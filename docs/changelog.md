@@ -17,6 +17,26 @@ roadmap as it read that day, and the *Done* entries keep the shape they had
 there. `check_docs.py` does not check this file, for the reason its module
 docstring gives: it is a record, not a claim about now.
 
+## 2026-11-28
+
+- **Lab domain: #1770 applied to `siren`, the last guest without it.** The
+  2026-11-27 entry left `siren` out because it was stopped (`--onboot 0`). It
+  was started for the run and shut down again after it. `lab-domain.yml
+  --limit siren --tags base,sysmon,soc,exporter` ran from `phoenix` after a
+  `--check --diff` run that predicted the same changes. It removed the Sysmon
+  zip and its unpacked folder and the Wazuh, Velociraptor and exporter MSIs,
+  and cut the textfile directory to SYSTEM and Administrators. Nothing
+  reinstalled. `siren` had no `Panther\unattend.xml`, so #1778 changed nothing
+  there. `verify.yml` then held: 28 checks. Both PRs are now on all six guests.
+- **Weekly audit, scripts, systemd and workflows: one row was short.**
+  `scripts/README.md` said `check_tool_versions.py` checks the Packer plugin
+  and Galaxy collection pins; it also checks the Alpine and Gentoo cloud image
+  pins, and the row says so now. Every script has a row and every named script
+  exists, every timer schedule matches its `OnCalendar`, and the runbooks' script
+  names and flags exist. `.github/OVERVIEW.md` has the same gap and is not
+  editable by the audit (Refs #1799), and still lacks rows for two workflows
+  (Refs #1795).
+
 ## 2026-11-27
 
 - **`phoenix`'s audit closes out (ADR-0143, ADR-0144).** The 2026-11-27
@@ -36,6 +56,26 @@ docstring gives: it is a record, not a claim about now.
   `build-the-jumpbox.md` §6 gains the textfile-collector step whose absence
   left `SecurityUpdatesPending` and `RebootRequired` blind to `phoenix`.
   Neither ADR is applied yet.
+- **Household wiki swept against the repository
+  ([#1457](https://github.com/Gerrrt/HomeLab/issues/1457)): 269 corrections
+  on 73 pages.** Every page was read against `network.md`, `hardware.md`,
+  `architecture.md` and the ADRs for the issue's fact groups D1–D11 and
+  anything else they contradicted. The largest groups were the `curl`
+  commands still aimed at `10.0.99.20:9090` and `:3100` (behind the ingest
+  proxy since 2026-09-30, so they now run against `localhost` on
+  `prometheus`), `trinity`, `smaug`, the offsite copy and the switch backup
+  still described as not built, the passes added to the firewall since
+  September, and SSH described as still taking passwords. Passages inside a
+  page's "kept as written" callouts were left as the record they are.
+  The edits went in through the wiki's REST API under a personal access token,
+  so each page's history shows them. An API key cannot save a page in this
+  Wiki.js: saves need a user. The sweep also found
+  `hardware.md`'s U18 row still saying `gandalf` is off between range
+  sessions, against ADR-0125; it says always on now. The pages' HTML would not
+  re-render: the server renders through headless Chrome, and inside
+  `wiki-app`'s 512 MiB, beside the app's 417 MiB, Chrome lost its renderer on
+  every page and each render timed out. `wiki-app` gets 1 GiB now
+  (`stacks/wiki/compose.yaml`).
 - **The read-only audit of `leviathan` (2026-11-13, re-checked 2026-11-25,
   and followed up from `phoenix` on 11-26 and 11-27).** AD is healthy:
   `dcdiag` is clean, replication shows no failures either way, the five GPOs
@@ -89,6 +129,11 @@ docstring gives: it is a record, not a claim about now.
   `LAB_ENDPOINT_ADMIN_PASSWORD` in the playbook and the runbook's tag table
   but not in the README's roles, tags or secrets list. Added all three. No
   code changed.
+- **Weekly docs audit 2026-48, focus 2: two rule counts corrected.**
+  `docs/observability.md`'s unit-test coverage paragraph said "all eight in
+  `deploy.test.yaml`" and "all sixty-one in `host.rules.yaml`"; the rule files
+  hold ten and sixty-seven. It now says ten and sixty-seven. The 187-of-187
+  total was already right.
 - **Lab domain: #1770 and #1778 applied to every guest but `siren`.**
   `lab-domain.yml --limit 'lab_domain:!siren' --tags base,sysmon,soc,exporter`
   ran from `phoenix` after a `--check --diff` run that predicted the same ten
