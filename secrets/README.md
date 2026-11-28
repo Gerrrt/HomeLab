@@ -21,11 +21,11 @@ file on `oracle` readable by uid 1000 alone, and never passes through SOPS:
 [its README](../stacks/wiki/README.md#the-one-secret) says where and why.
 
 **One encrypted file belongs to no stack: `tofu.sops.yaml`.** It is the escrow
-copy of `tofu/`'s state passphrase
+copy of `tofu/`'s state passphrase and its guest identities file
 ([ADR-0076](../docs/adr/0076-provision-lab-guests-with-opentofu-and-encrypt-its-state-from-the-first-apply.md)),
 encrypted on `phoenix` to the catch-all rule's recipients. `phoenix` holds no
 age key, so it can write the file and cannot read it. Nothing renders it.
-`tofu.example.yaml` documents its one key.
+`tofu.example.yaml` documents its two keys.
 
 **One encrypted file is never committed: `scratch.sops.yaml`.** It is encrypted
 to the key of `diabolos`, a guest destroyed after every investigation

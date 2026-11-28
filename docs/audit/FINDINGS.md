@@ -1,11 +1,11 @@
 | id | status | severity | area | first-seen | last-seen | issue | summary |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| b64e73144b | open | low | stacks observability | 2026-11-28 | 2026-11-28 | #1805 | observability compose.yaml comment says docker compose ps shows nine services; the stack runs ten |
+| b64e73144b | fixed | low | stacks observability | 2026-11-28 | 2026-11-28 | #1805 | observability compose.yaml comment says docker compose ps shows nine services; the stack runs ten |
 | 830b648391 | fixed | low | stacks media | 2026-11-28 | 2026-11-28 | — | media README said stacks/sensitive puts seventeen services behind Caddy; compose has twenty-three |
 | 4fd953fdfd | fixed | low | stacks observability | 2026-11-28 | 2026-11-28 | — | renderer service (capture profile) in compose.yaml not named in the observability README |
-| f0f7777d3a | open | low | scripts-systemd-github | 2026-11-28 | 2026-11-28 | #1799 | .github/OVERVIEW.md digests.yml row omits the cloud image pins its tool-versions job checks |
+| f0f7777d3a | fixed | low | scripts-systemd-github | 2026-11-28 | 2026-11-28 | #1799 | .github/OVERVIEW.md digests.yml row omits the cloud image pins its tool-versions job checks |
 | e8db150ef8 | fixed | low | scripts-systemd-github | 2026-11-28 | 2026-11-28 | — | scripts/README.md check_tool_versions.py row omitted the cloud image pins it checks |
-| e3f55c9e3e | open | low | scripts-systemd-github | 2026-11-27 | 2026-11-28 | #1795 | .github/OVERVIEW.md has no rows for cve-scan.yml and wiki-watch.yml |
+| e3f55c9e3e | fixed | low | scripts-systemd-github | 2026-11-27 | 2026-11-28 | #1795 | .github/OVERVIEW.md has no rows for cve-scan.yml and wiki-watch.yml |
 | 77fd409354 | fixed | low | scripts-systemd-github | 2026-11-27 | 2026-11-27 | — | 14 scripts had no row or mention in scripts/README.md |
 | fb041b8be3 | fixed | low | scripts-systemd-github | 2026-11-27 | 2026-11-27 | — | agent/homelab-range-state had no row in systemd/README.md |
 | 1a7bc73c1d | private | high | cross-repo wiki contract | 2026-11-26 | 2026-11-26 | — | security finding in cross-repo wiki contract; operator review |
