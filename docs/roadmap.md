@@ -79,10 +79,6 @@ Closes when it is empty.
   [`move-the-wan-onto-neo.md`](runbooks/move-the-wan-onto-neo.md). Gate: the
   two S+RJ10s, bought and tracked on the issue until they arrive. Until it is built, the remedy for
   `WanReceiveErrors` is rebooting `morpheus`.
-- **[#1454](https://github.com/Gerrrt/HomeLab/issues/1454) Deploy MakeMKV on
-  `smaug`.** Decided by
-  [ADR-0114](adr/0114-rip-discs-on-smaug-with-makemkv-started-only-to-rip.md):
-  deploy it, measure what capabilities it needs, and create the `5800` pass.
 
 The milestone has no order between its issues.
 

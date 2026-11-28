@@ -443,10 +443,12 @@ services:
   # there is no unauthenticated GUI on the segment with the game consoles —
   # the reason ADR-0114 declined running it all day.
   #
-  # READ FROM THE REGISTRY 2026-11-10, NOT YET MEASURED IN A CONTAINER. No
-  # daemon was available where this was authored, so the lines below that a
-  # sibling service would mark MEASURED are written from the image's config
-  # and build history instead, and §6.11's first start is what measures them:
+  # READ FROM THE REGISTRY 2026-11-10, MEASURED ON SMAUG 2026-11-28 (§6.11
+  # step 5): the first start, a full DVD rip, and one trial per capability.
+  # (1) is MEASURED: only /init (PID 1) runs as root; dbus, Xvnc, openbox,
+  # nginx, makemkv and makemkvcon all run as `app`, 65534:65534, which is
+  # also in group 24 (cdrom), the group of /dev/sr0 and /dev/sg3 on the host.
+  # The capabilities and the memory ceiling below are MEASURED too.
   #
   #   1. The image declares NO user and starts `/init` as root, which creates
   #      the app user from USER_ID/GROUP_ID, prepares /config and runs MakeMKV
@@ -514,23 +516,38 @@ services:
     devices:
       - "${MAKEMKV_SR_DEVICE:?}:${MAKEMKV_SR_DEVICE:?}"
       - "${MAKEMKV_SG_DEVICE:?}:${MAKEMKV_SG_DEVICE:?}"
-    # A ceiling to catch a leak, not a measurement — there is no measurement
-    # yet. MakeMKV holds a title's buffers and the GUI is Java on a virtual X
-    # display; 2g is Jellyfin's ceiling, and §6.11 replaces it with a number.
-    mem_limit: 2g
-    memswap_limit: 2g
-    # Written from the image's design, the way speedtest-tracker's set was
-    # measured: /init needs CHOWN, FOWNER and DAC_OVERRIDE to prepare /config,
-    # SETUID and SETGID to drop to USER_ID, and KILL because, still root, it
-    # signals processes running as another uid. no-new-privileges holds
-    # because the drop is setuid(2), not a setuid binary. §6.11 measures the
-    # set and narrows it if the container runs without one.
+    # MEASURED 2026-11-28: 155 MiB idle, 165 MiB with a disc open, and a
+    # peak of 498.5 MiB while ripping a full DVD (8.0 GB). Three times the
+    # peak, rounded up.
+    mem_limit: 1536m
+    memswap_limit: 1536m
+    # MEASURED 2026-11-28, one capability removed per trial. A set passed only
+    # if a rip wrote a 65534-owned file into rips/, the toolbar ejected the
+    # disc, and `docker compose stop` returned in ~3 s with exit code 0.
+    #   CHOWN             kept: 10-init-users.sh fails `chown /etc/shadow`
+    #   DAC_OVERRIDE      kept: 10-openbox.sh cannot create
+    #                     /var/run/openbox/rc.xml
+    #   KILL              kept: dbus never becomes ready, and the supervisor
+    #                     falls back to SIGKILL
+    #   SETGID            kept: dbus exits 50, `setgroups: Operation not
+    #                     permitted`
+    #   SETUID            kept: dbus exits 50, `setuid(65534): Operation not
+    #                     permitted`
+    #   FOWNER            DROPPED: rip, eject and stop all pass without it
+    #   NET_BIND_SERVICE  ADDED: the image's /opt/base/sbin/nginx carries it as
+    #                     a file capability, so without it in the bounding set
+    #                     the exec fails (`Operation not permitted`) and the
+    #                     container exits 1 before 5800 listens. That was the
+    #                     first start's failure, with the set as written.
+    # no-new-privileges holds: the drop to 65534 is setuid(2), not a setuid
+    # binary, and the measured set ran with it.
     cap_drop: [ALL]
-    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, KILL, SETGID, SETUID]
+    cap_add: [CHOWN, DAC_OVERRIDE, KILL, SETGID, SETUID, NET_BIND_SERVICE]
     security_opt:
       - no-new-privileges:true
-    # NOT read_only: /init writes the app user into /etc/passwd and generates
-    # the front end's config on every start. §6.11 confirms it.
+    # NOT read_only: /init writes the app user into /etc/passwd and /etc/shadow
+    # and generates the front end's config under /var/run on every start. The
+    # CHOWN and DAC_OVERRIDE trials above failed on exactly those writes.
     tmpfs:
       # See (3). Empty and not writable, so MakeMKV's file dialogs show
       # nothing of the host here.
