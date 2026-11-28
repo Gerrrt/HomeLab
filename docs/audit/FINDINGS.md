@@ -1,5 +1,9 @@
 | id | status | severity | area | first-seen | last-seen | issue | summary |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| 965778131d | fixed | low | scripts-systemd-github | 2026-11-28 | 2026-11-28 | #1807 | .github/OVERVIEW.md Dependabot section says one entry per stack and one Alloy PR per stack; dependabot.yml shares one entry across eight stacks and groups Alloy |
+| bc4669b371 | fixed | medium | secrets tofu packer | 2026-11-28 | 2026-11-28 | #1810 | secrets/observability.example.yaml lacks INGEST_TOKEN_GANDALF, which render-config.sh and compose require |
+| 539596a23f | fixed | low | secrets tofu packer | 2026-11-28 | 2026-11-28 | #1809 | secrets/README.md says tofu.example.yaml documents one key; it documents two |
+| 6ce6eec68d | private | high | cross-repo wiki contract | 2026-11-28 | 2026-11-28 | — | security finding in cross-repo wiki contract; operator review |
 | b64e73144b | fixed | low | stacks observability | 2026-11-28 | 2026-11-28 | #1805 | observability compose.yaml comment says docker compose ps shows nine services; the stack runs ten |
 | 830b648391 | fixed | low | stacks media | 2026-11-28 | 2026-11-28 | — | media README said stacks/sensitive puts seventeen services behind Caddy; compose has twenty-three |
 | 4fd953fdfd | fixed | low | stacks observability | 2026-11-28 | 2026-11-28 | — | renderer service (capture profile) in compose.yaml not named in the observability README |
