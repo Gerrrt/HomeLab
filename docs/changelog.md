@@ -19,6 +19,12 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-11-28
 
+- **Weekly docs audit, week 2026-48, stacks.** Two READMEs corrected.
+  `stacks/media/README.md` said `stacks/sensitive` puts seventeen services
+  behind Caddy; its compose file has twenty-three. `stacks/observability/README.md`
+  did not name `renderer`, the screenshot service behind the `capture` profile;
+  it does now. Ledger: `docs/audit/FINDINGS.md`. Refs #1805.
+
 - **Lab domain: #1770 applied to `siren`, the last guest without it.** The
   2026-11-27 entry left `siren` out because it was stopped (`--onboot 0`). It
   was started for the run and shut down again after it. `lab-domain.yml
