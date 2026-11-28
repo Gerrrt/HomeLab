@@ -631,8 +631,8 @@ everything:
   NBA, NFL, MLB and NHL scores
   from ESPN; the full ticker list with charts; and the TSP L 2060 fund with a
   year's sparkline.
-- **Homelab** (`homelab.yml`): a headline strip, the Estate panel, uptime
-  badges, hosts, every console by category, the household monitor and
+- **Homelab** (`homelab.yml`): a headline strip, the Estate panel, what
+  fired in the last 24 hours, uptime badges, hosts, every console by category, the household monitor and
   Saruman's VMs.
 - **Network & Storage** (`network.yml`): traffic per VLAN and at the WAN, the
   last speed test, pools and SMART, and the UPS.

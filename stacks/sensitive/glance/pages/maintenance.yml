@@ -312,10 +312,12 @@
         # New releases of the software this estate pins: the services, not the
         # lint and build tools. Dependabot opens the PR; this is the heads-up.
         # Once per six hours per repository, with the no-permission token so
-        # the 32 requests do not spend the house's anonymous 60 an hour.
+        # the 32 requests do not spend the house's anonymous 60 an hour. The
+        # newest 25 of them, six until expanded; Glance's default is 10.
         - type: releases
           cache: 6h
           token: ${GLANCE_GITHUB_TOKEN}
+          limit: 25
           show-source-icon: false
           collapse-after: 6
           repositories:
