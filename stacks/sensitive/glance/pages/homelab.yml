@@ -1,9 +1,9 @@
-# Homelab: the estate at a glance (ADR-0100) — the headline
-# strip, alerts, uptime, hosts, guests and every console. Network & Storage
-# and Maintenance have the detail. Status here comes from Prometheus, never
-# from a check this container makes, except the Household monitor: trinity
-# cannot reach VLANs 30 and 40, so a direct check of a console there would
-# always read down.
+# Homelab: the estate at a glance (ADR-0100) — the headline strip, alerts
+# now and over the last day, uptime, hosts, guests and every console. Network
+# & Storage and Maintenance have the detail. Status here comes from
+# Prometheus, never from a check this container makes, except the Household
+# monitor: trinity cannot reach VLANs 30 and 40, so a direct check of a
+# console there would always read down.
 - name: Homelab
   width: wide
   head-widgets:
@@ -359,6 +359,41 @@
                 <p class="color-positive margin-top-15">All clear.</p>
               {{ end }}
               <p class="size-h6 margin-top-15">CHECKED <span {{ now | toRelativeTime }}></span> AGO</p>
+            {{ end }}
+
+        # What fired in the last 24 hours, firing still or not: the warnings
+        # and criticals, which are what Alertmanager sends to ntfy. Read back
+        # from Prometheus's own ALERTS series with the reader token, so it
+        # needs no ntfy credential. The value is seconds since each was last
+        # firing; the one-minute subquery step can miss an alert shorter than
+        # a minute.
+        - type: custom-api
+          title: Last 24 hours
+          cache: 5m
+          <<: *prometheus
+          parameters:
+            query: >-
+              time() - max by (alertname, instance, severity) (last_over_time(timestamp(
+              ALERTS{alertstate="firing", severity=~"warning|critical"})[24h:1m]))
+          template: |
+            {{ $rows := sortByFloat "value.1" "asc" (.JSON.Array "data.result") }}
+            {{ if ne .Response.StatusCode 200 }}
+              <p class="color-negative">Prometheus answered {{ .Response.StatusCode }}</p>
+            {{ else if not $rows }}
+              <p class="color-positive">Nothing fired.</p>
+            {{ else }}
+              <ul class="list list-gap-10 collapsible-container" data-collapse-after="6">
+              {{ range $rows }}
+                {{ $age := .Float "value.1" }}
+                <li class="flex justify-between">
+                  <span class="{{ if eq (.String "metric.severity") "critical" }}color-negative{{ end }}">
+                    {{ .String "metric.alertname" }}{{ with .String "metric.instance" }} · {{ . }}{{ end }}</span>
+                  {{ if lt $age 120.0 }}<span class="size-h6 color-negative">firing</span>
+                  {{ else if lt $age 3600.0 }}<span class="size-h6">{{ printf "%.0f" (div $age 60.0) }}m ago</span>
+                  {{ else }}<span class="size-h6">{{ printf "%.0f" (div $age 3600.0) }}h ago</span>{{ end }}
+                </li>
+              {{ end }}
+              </ul>
             {{ end }}
 
         # Uptime-Kuma-style badges from the blackbox probes Prometheus already
