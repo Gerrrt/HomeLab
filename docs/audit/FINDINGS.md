@@ -1,5 +1,6 @@
 | id | status | severity | area | first-seen | last-seen | issue | summary |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| 965778131d | open | low | scripts-systemd-github | 2026-11-28 | 2026-11-28 | #1807 | .github/OVERVIEW.md Dependabot section says one entry per stack and one Alloy PR per stack; dependabot.yml shares one entry across eight stacks and groups Alloy |
 | f0f7777d3a | open | low | scripts-systemd-github | 2026-11-28 | 2026-11-28 | #1799 | .github/OVERVIEW.md digests.yml row omits the cloud image pins its tool-versions job checks |
 | e8db150ef8 | fixed | low | scripts-systemd-github | 2026-11-28 | 2026-11-28 | — | scripts/README.md check_tool_versions.py row omitted the cloud image pins it checks |
 | e3f55c9e3e | open | low | scripts-systemd-github | 2026-11-27 | 2026-11-28 | #1795 | .github/OVERVIEW.md has no rows for cve-scan.yml and wiki-watch.yml |
