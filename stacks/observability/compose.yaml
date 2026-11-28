@@ -1330,7 +1330,7 @@ services:
   # ---------------------------------------------------------------------------
   # Headless renderer for dashboard screenshots. NOT part of the running stack:
   # it sits behind the `capture` profile, so `make up` neither starts it nor
-  # pulls it, and `docker compose ps` shows nine services as before.
+  # pulls it, and `docker compose ps` shows ten services as before.
   #
   # It exists because the monitoring host has no browser and Grafana has no
   # built-in PNG export — screenshots for the README were the one artefact this
@@ -1432,7 +1432,7 @@ services:
   # ---------------------------------------------------------------------------
   # tar and gzip for scripts/backup-volumes.sh. NOT part of the running stack:
   # it sits behind the `backup` profile, so `make up` neither starts it nor
-  # pulls it, and `docker compose ps` shows nine services as before.
+  # pulls it, and `docker compose ps` shows ten services as before.
   #
   # This service is never actually started. It exists so that the image the
   # backup script runs is pinned in the one place this repository pins images.
@@ -1468,7 +1468,7 @@ services:
   # ---------------------------------------------------------------------------
   # gitleaks for the secret-scan CI job. NOT part of the running stack: it sits
   # behind the `scan` profile, so `make up` neither starts it nor pulls it, and
-  # `docker compose ps` shows nine services as before.
+  # `docker compose ps` shows ten services as before.
   #
   # Here for the same reason `archiver` above is. This one was a version pinned
   # in ci.yml's env: block — directly underneath the comment saying image
@@ -1507,7 +1507,7 @@ services:
   # ---------------------------------------------------------------------------
   # actionlint and editorconfig-checker for scripts/lint.sh. NOT part of the
   # running stack: both sit behind the `lint` profile, so `make up` neither
-  # starts nor pulls them, and `docker compose ps` shows nine services as before.
+  # starts nor pulls them, and `docker compose ps` shows ten services as before.
   #
   # Here for the same reason `archiver` and `gitleaks` above are. These two were
   # GitHub Actions — raven-actions/actionlint and

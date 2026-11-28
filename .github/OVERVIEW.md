@@ -56,8 +56,8 @@ difference made in the UI.
 
 [`dependabot.yml`](dependabot.yml) watches:
 
-- **Every stack's `compose.yaml`, weekly**, one entry per directory under
-  `stacks/`. Each bump changes a tag and its digest together, and
+- **Every stack's `compose.yaml`, weekly.** Eight stacks share one entry;
+  `stacks/media` and `stacks/wiki` keep their own. Each bump changes a tag and its digest together, and
   [`scripts/check_docs.py`](../scripts/check_docs.py) bans image versions in
   prose, so `compose.yaml` stays the only place a version is written.
 - **`ansible/`'s and `scripts/`'s Python pins, monthly.** `scripts/` holds
@@ -65,12 +65,12 @@ difference made in the UI.
 - **The OpenTofu provider in `tofu/`, monthly.**
 - **The workflows' actions, weekly.**
 
-`stacks/soc` and `stacks/scratch` share one entry, so a Wazuh release is one PR
-to both: scratch mounts soc's config, and
+The shared entry groups bumps so that stacks sharing config move together:
+a Wazuh release is one PR to `stacks/soc` and `stacks/scratch`, since scratch
+mounts soc's config, and an Alloy, Caddy or socket-proxy bump is one PR per
+image covering every directory that pins it.
 [`scripts/check_image_pins.py`](../scripts/check_image_pins.py) fails an image
-that runs another stack's config on a different pin. Alloy, which four stacks
-run on observability's `config.alloy`, still arrives as one PR per stack, so
-put the bump to all four on one PR. The Packer plugin and the Galaxy
+that runs another stack's config on a different pin. The Packer plugin and the Galaxy
 collections have no Dependabot ecosystem; `digests.yml` reports them weekly.
 
 A red Dependabot PR is usually a stale base rather than a bad bump. Ask
