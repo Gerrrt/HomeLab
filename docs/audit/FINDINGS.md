@@ -1,5 +1,7 @@
 | id | status | severity | area | first-seen | last-seen | issue | summary |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| bc4669b371 | open | medium | secrets tofu packer | 2026-11-28 | 2026-11-28 | #1810 | secrets/observability.example.yaml lacks INGEST_TOKEN_GANDALF, which render-config.sh and compose require |
+| 539596a23f | open | low | secrets tofu packer | 2026-11-28 | 2026-11-28 | #1809 | secrets/README.md says tofu.example.yaml documents one key; it documents two |
 | f0f7777d3a | open | low | scripts-systemd-github | 2026-11-28 | 2026-11-28 | #1799 | .github/OVERVIEW.md digests.yml row omits the cloud image pins its tool-versions job checks |
 | e8db150ef8 | fixed | low | scripts-systemd-github | 2026-11-28 | 2026-11-28 | — | scripts/README.md check_tool_versions.py row omitted the cloud image pins it checks |
 | e3f55c9e3e | open | low | scripts-systemd-github | 2026-11-27 | 2026-11-28 | #1795 | .github/OVERVIEW.md has no rows for cve-scan.yml and wiki-watch.yml |
