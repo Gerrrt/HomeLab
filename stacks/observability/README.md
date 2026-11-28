@@ -32,6 +32,12 @@ make up        # from the repository root
 | `speedtest-tracker` | `lscr.io/linuxserver/speedtest-tracker` | 8443 (https) | Ookla speed test every 30 minutes, its history UI, and the latest result for Prometheus (#914) |
 | `docker-socket-proxy` | `tecnativa/docker-socket-proxy` | *internal* | Holds the Docker socket so Alloy does not: GET-only, an allowlist of endpoints ([#836](https://github.com/Gerrrt/HomeLab/issues/836)) |
 
+An eleventh service, `renderer` (`grafana/grafana-image-renderer`), is in
+`compose.yaml` behind the `capture` profile. `make up` neither pulls nor starts
+it; `scripts/capture-screenshots.sh` runs it for one `make screenshots` capture
+and removes it ([`docs/images/README.md`](../../docs/images/README.md)). It is
+not one of the ten.
+
 "(localhost)" means bound to `127.0.0.1`: reachable from the monitoring host
 itself and over the compose network, and from no VLAN at all. A port is
 published only when something off-host uses it, and nothing off-host uses
