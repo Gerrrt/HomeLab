@@ -80,6 +80,7 @@ jobs:
         run: echo ".lemmiwinks/" >> .git/info/exclude
 
       - name: Run audit
+        id: audit
         uses: anthropics/claude-code-action@4411a9e9b0283becf4b924f7bce360fd7756c78c # v1.0.290
         env:
           GH_TOKEN: ${{ github.token }}   # gh issue list/create only
@@ -109,6 +110,7 @@ jobs:
                   "Bash(wc *)", "Bash(sort *)", "Bash(uniq *)",
                   "Bash(date *)", "Bash(printf *)", "Bash(sha256sum)",
                   "Bash(cut *)",
+                  "Bash(grep *)", "Bash(find *)",
                   "Bash(python3 scripts/check_docs.py)",
                   "Bash(python3 scripts/check_docs.py *)",
                   "Bash(python3 scripts/check_close_keywords.py --text docs/audit/pr-body.md)",
@@ -123,10 +125,42 @@ jobs:
                   "Edit(**/*.png)", "Edit(**/*.jpg)", "Edit(**/*.jpeg)",
                   "Bash(sops *)", "Bash(git push *)", "Bash(git commit *)",
                   "Bash(git -C * push *)", "Bash(git -C * commit *)",
-                  "Bash(curl *)", "Bash(wget *)"
+                  "Bash(curl *)", "Bash(wget *)",
+                  "Bash(find *-exec*)", "Bash(find *-ok*)",
+                  "Bash(find *-delete*)", "Bash(find *-fprint*)",
+                  "Bash(find *-fls*)"
                 ]
               }
             }
+
+      # Which tools the session had, and the shape of each denied call: the
+      # command's first words and whether it held a shell operator. Never the
+      # whole command, since the job summary is public.
+      - name: Report tools and denials
+        if: always() && steps.audit.outputs.execution_file != ''
+        env:
+          EXEC_FILE: ${{ steps.audit.outputs.execution_file }}
+        run: |
+          set -euo pipefail
+          [ -f "$EXEC_FILE" ] || exit 0
+          jq -rs '
+            (if (.[0] | type) == "array" then .[0] else . end) as $m
+            | ($m | map(select(.type == "system" and .subtype == "init"))
+                  | first | .tools // [] | join(", ")) as $tools
+            | ($m | map(select(.type == "result")) | last
+                  | .permission_denials // []) as $d
+            | "### Tools and denials\n\nTools: \($tools)\n\nDenied calls: \($d | length)\n\n"
+              + ($d | map(
+                  .tool_name as $t
+                  | (.tool_input.command // "") as $c
+                  | ($c | split(" ") | map(select(. != ""))) as $w
+                  | (if $w[0] == "git" and $w[1] == "-C" then $w[0:4] else $w[0:2] end
+                     | join(" ")) as $head
+                  | "- \($t)"
+                    + (if $c != "" then ": `\($head)`" else "" end)
+                    + (if ($c | test("[|;&<>]")) then " (shell operator)" else "" end)
+                ) | join("\n"))
+          ' "$EXEC_FILE" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Package doc changes
         id: patch
