@@ -103,6 +103,7 @@ for it in `stacks/lab/prometheus/rules/lab.rules.yaml`.
 | `homelab-smart-state` | daily 08:30 | hosts with disks to read | SMART health |
 | `homelab-prune-images` | Monday 04:00 | hosts that run Docker | Removes unused images |
 | `homelab-drift-check` | daily 06:30 | `oracle` | The wiki's drift check |
+| `homelab-container-state` | every 15 min | `oracle` | When each wiki container was created, which is the stack's last deploy |
 | `homelab-pve-version` | daily 08:15 | `Saruman` | The Proxmox VE version |
 | `homelab-cert-expiry` | daily 08:30 | `Saruman` | When its own `:8006` certificate and the iLO's expire ([#857](https://github.com/Gerrrt/HomeLab/issues/857)) |
 | `homelab-pve-firewall-state` | every 5 min | `Saruman` | Whether the Proxmox firewall is on |
