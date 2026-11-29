@@ -31,6 +31,15 @@ docstring gives: it is a record, not a claim about now.
   With that, §6.14 is done: a 13-track CD ripped through the deployed
   service, every track AccurateRip-accurate, and it played in Navidrome.
 
+- **Media: `cdrip` saves each album's cover.** The first two albums reached
+  Navidrome with no art: whipper fetches none unless asked, and neither
+  album's FLACs carried any. The rip now passes `--cover-art file`, which
+  saves the release's front cover from the Cover Art Archive as `cover.jpg`
+  in the album folder, the first place Navidrome looks. whipper moves that
+  file out of `/tmp` with `shutil.move`, whose `copystat` chmods, so the patch
+  that ignores `EPERM` from `copymode` now covers `copystat` too. ADR-0147
+  gains a note, and `rip-a-disc.md` says how to add a cover to an older album.
+
 - **OpenSSF Scorecard runs weekly.** `.github/workflows/scorecard.yml` scores
   the repository every Monday and on every push to `main`, publishes the
   result, and uploads its SARIF to code scanning. Every action in it is pinned

@@ -59,7 +59,7 @@ someone rips a disc in `smaug`'s DVD-RW from a browser on Hicks:
 **And one more for audio CDs: `cdrip`, whipper** ([ADR-0147]). It sits behind
 its own profile, `cd`, and is a one-shot: a person runs it from the TrueNAS
 shell, it rips the CD in the same drive to FLAC, checks every track against
-AccurateRip, tags it from MusicBrainz and exits. It is the one image here that
+AccurateRip, tags it from MusicBrainz, saves its cover and exits. It is the one image here that
 is **built on `smaug`** rather than pulled, from [`cdrip/`](cdrip), on a base
 pinned by digest. [`build-the-nas.md`] §6.14 is its first deploy, **done
 2026-11-29**.
