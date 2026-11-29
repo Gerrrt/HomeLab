@@ -1708,9 +1708,9 @@ services:
   # ADR-0103)
   # ---------------------------------------------------------------------------
   # What the operator's browser opens to, at https://start.matrix.elysium: a
-  # page per subject — Home, Read, Watch, Sports, Markets, Homelab, Network &
-  # Storage and Maintenance — each a file under glance/pages/, all read from
-  # Prometheus or a public API. And the household's directory, at
+  # page per subject — Home, Read, Listen, Watch, Sports, Markets, Homelab,
+  # Network & Storage and Maintenance — each a file under glance/pages/, all
+  # read from Prometheus or a public API. And the household's directory, at
   # https://home.matrix.elysium, which Caddy sends to the Household page; it
   # replaced Homepage (#137) under ADR-0103. glance/ is the whole
   # configuration, in the repository and mounted read-only, except the
@@ -1800,6 +1800,7 @@ services:
       - ./glance/glance.yml:/app/config/glance.yml:ro
       - ./glance/pages/home.yml:/app/config/pages/home.yml:ro
       - ./glance/pages/read.yml:/app/config/pages/read.yml:ro
+      - ./glance/pages/listen.yml:/app/config/pages/listen.yml:ro
       - ./glance/pages/watch.yml:/app/config/pages/watch.yml:ro
       - ./glance/pages/sports.yml:/app/config/pages/sports.yml:ro
       - ./glance/pages/markets.yml:/app/config/pages/markets.yml:ro

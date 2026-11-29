@@ -6,8 +6,8 @@
 #
 # https://github.com/glanceapp/glance/blob/main/docs/configuration.md
 #
-# Nine pages, one file each under pages/ (ADR-0100, ADR-0103): Home, the
-# start page; Read; Watch; Sports; Markets; Homelab; Network & Storage;
+# Ten pages, one file each under pages/ (ADR-0100, ADR-0103): Home, the
+# start page; Read; Listen; Watch; Sports; Markets; Homelab; Network & Storage;
 # Maintenance; and Household, the household's page, which Caddy serves at
 # home.matrix.elysium and which carries none of the others' content. This
 # file holds what they share: the server, the theme and the widget anchors
@@ -281,6 +281,7 @@ pages:
   # yamllint disable rule:key-duplicates
   $include: pages/home.yml
   $include: pages/read.yml
+  $include: pages/listen.yml
   $include: pages/watch.yml
   $include: pages/sports.yml
   $include: pages/markets.yml
