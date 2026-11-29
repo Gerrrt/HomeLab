@@ -3,6 +3,13 @@
 **Status:** Accepted · 2026-10
 
 > [!NOTE]
+> [ADR-0147](0147-build-the-cd-ripper-on-smaug-from-debians-whipper.md) builds
+> the estate's first image, the media stack's CD ripper, so "nothing is
+> built" below is no longer true. `check_image_pins.py`, `scan-images.sh` and
+> Dependabot learned about `build:` in the same change. The JA4 decision
+> stands. The text here is left as written, per ADR-0001 and ADR-0115.
+>
+> [!NOTE]
 > **The baseline below was an artefact, 2026-10-01.** The 8.1%
 > `percent_lost` this ADR records "before any JA4" was not segments missing
 > upstream of Zeek. Every packet reached the capture tap in order. GRO on

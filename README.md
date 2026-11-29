@@ -129,14 +129,16 @@ documents for different readers.
   hand: it said six while ten ran, and the list beside it had been overtaken
   by four — drift in the sentence advertising that drift gets caught.
 - **Supply chain pinned by digest.** Every image carries both a tag and a
-  `sha256:` digest, so a moved tag cannot change what deploys. CI enforces it;
+  `sha256:` digest, so a moved tag cannot change what deploys. The one image
+  built here, the media stack's CD ripper, builds `FROM` a base pinned the
+  same way ([ADR-0147](docs/adr/0147-build-the-cd-ripper-on-smaug-from-debians-whipper.md)). CI enforces it;
   `make pin-digests` re-resolves them from the registry. Every `docker run` in
   the Makefile, the scripts, the workflow and the runbooks resolves its image
   from `compose.yaml` too, so an image that is not pinned there cannot be run
   at all. Every pinned digest is also scanned weekly for fixable HIGH and
   CRITICAL CVEs, and each image with findings has an open issue until a scan
   finds it clean.
-- **Documented decisions and runbooks.** 146 ADRs covering what was chosen
+- **Documented decisions and runbooks.** 147 ADRs covering what was chosen
   and what was rejected — including the costs accepted knowingly; 57
   runbooks for the operations that are easy to get wrong at 1am, one of which
   is the handover page a successor reads first. Every critical alert links to
@@ -236,7 +238,7 @@ inbound passes may still reach it. Data flow and the maintained Mermaid topology
 │   ├── architecture.md  network.md  hardware.md
 │   ├── observability.md  security.md  roadmap.md  changelog.md
 │   ├── diagrams/             # the network diagram (SVG) and its predecessors
-│   ├── adr/                  # 146 ADRs — architecture decision records
+│   ├── adr/                  # 147 ADRs — architecture decision records
 │   ├── exercises/            # purple-team exercise records — see its README
 │   └── runbooks/             # 57 runbooks; successor-handover.md is the front door
 └── Makefile                  # make help

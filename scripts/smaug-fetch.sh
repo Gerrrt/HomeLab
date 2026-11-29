@@ -19,6 +19,8 @@
 #
 #   PATH is repository-relative. NAME is the file's name in D, by default
 #   PATH's basename (stacks/media/.env.example:.env installs it as .env).
+#   A NAME with a directory in it is installed there, the directory created
+#   if it is missing (stacks/media/cdrip/Dockerfile:cdrip/Dockerfile).
 #   D defaults to /mnt/erebor/apps/stack. A .sh is made executable.
 #
 # It refuses a dirty tree, and a HEAD that is not on origin/main: the commit
@@ -53,6 +55,7 @@ emit_fetch() {
     name="$(basename "${path}")"
     [[ "${spec}" == *:* ]] && name="${spec#*:}"
     sum="$(sha256_of "${path}")"
+    [[ "${name}" == */* ]] && printf '  && mkdir -p %q \\\n' "$(dirname "${name}")"
     printf '  && curl -fsSL %q -o %q \\\n' \
       "https://raw.githubusercontent.com/${REPO_SLUG}/${rev}/${path}" "${name}.new"
     printf '  && printf %%s\\\\n %q | sha256sum -c - \\\n' "${sum}  ${name}.new"
@@ -125,6 +128,12 @@ if [[ "${1:-}" == "--self-test" ]]; then
     ok "a directory and a NAME with spaces are quoted in the fetch block"
   else
     bad "a directory or NAME with spaces broke the fetch block"
+  fi
+  sub="$(emit_fetch deadbeefcafe "${T}/smaug" "scripts/a.sh:tool/Dockerfile")"
+  if PATH="${T}/bin:${PATH}" bash -c "${sub}" >/dev/null 2>&1 && [[ -f "${T}/smaug/tool/Dockerfile" ]]; then
+    ok "a NAME with a directory is installed there, the directory created"
+  else
+    bad "a NAME with a directory was not installed"
   fi
   vs="$(emit_verify "${T}/sm aug" "scripts/a.sh:collector copy.sh")"
   if bash -c "${vs}" >/dev/null 2>&1; then ok "--verify quotes a directory with spaces"; else bad "--verify broke on a directory with spaces"; fi
