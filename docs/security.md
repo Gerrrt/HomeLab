@@ -1513,6 +1513,15 @@ fingerprint of a house is not. Withheld on purpose:
   naming the provider narrows the search for the name to one zone, and the
   token lives in `config.xml`, which this repository already keeps out of
   the tree.
+- **Anything in an image besides its pixels.** EXIF from a phone photo carries
+  a GPS fix and the camera's serial, and a draw.io PNG carries the whole
+  editable diagram, labels and all, which can say more than the picture.
+  `scripts/check_image_metadata.py`, run by `lint.sh`, fails a tracked image
+  with any chunk or segment a renderer does not need, or with bytes after its
+  end marker. Until 2026-11-29 two diagrams under `docs/diagrams/previous/`
+  had their draw.io source embedded, one of them 9.9 MB appended after IEND,
+  naming devices by room. Both were stripped without changing a pixel, and
+  git history still holds the old files.
 
 The public IP was already redacted in the original inventory — the rest of this
 is the same instinct applied consistently.

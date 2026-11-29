@@ -440,6 +440,27 @@ else
   fail "merge-conflict markers: git is not available to list the files"
 fi
 
+# Image metadata. The repository is public, and an image can carry more than
+# it shows: EXIF GPS and serials in a photo, a draw.io diagram's whole source
+# in a PNG text chunk, or megabytes appended after IEND. Two tracked PNGs had
+# the last two until 2026-11-29. scripts/check_image_metadata.py allows only
+# the chunks a renderer needs; its header has the list and why. Standard
+# library only, so it needs no image or pipx, and only python3 can make it
+# skip.
+if have python3; then
+  if image_out="$(python3 scripts/check_image_metadata.py 2>&1)"; then
+    pass "no tracked image carries metadata"
+  else
+    printf '%s
+' "${image_out}" | sed 's/^/        /'
+    fail "a tracked image carries metadata"
+  fi
+elif ((REQUIRE_ALL)); then
+  fail "image metadata: python3 is unreachable, and this run requires every linter"
+else
+  skip "image metadata unchecked (needs python3)"
+fi
+
 # ---------------------------------------------------------------------------
 # Self-check: the three callers must actually be callers
 # ---------------------------------------------------------------------------
