@@ -329,7 +329,7 @@ and has no deadline
 
 ## Dashboards
 
-Rendered from the running stack by `make screenshots` on 2026-10-10, over a
+Rendered from the running stack by `make screenshots` on 2026-11-28, over a
 24-hour window. Every dashboard but Logs and Security is here;
 `docs/images/README.md` explains why those two are deliberately left out, and
 what in these renders is a known fault rather than the steady state.

@@ -12,7 +12,7 @@ out rather than illustrated.
 
 ## What is here now
 
-Six images, captured in a single run on 2026-10-10 over a 24-hour window. One
+Six images, captured in a single run on 2026-11-28 over a 24-hour window. One
 run rather than six afternoons: a set shot at the same moment is comparable,
 and a gap in one of them is visible against the others.
 
@@ -29,25 +29,25 @@ recorded here instead of being cropped out:
   comment above it in `host.rules.yaml` has why). The `HypervisorGuestStopped`
   rows for the Packer templates the 2026-10-04 set showed are gone
   ([#885](https://github.com/Gerrrt/HomeLab/issues/885)).
-- **`docker-containers.png`:** `memtest-ag2` and `memtest-ag3` lead three of
-  the legends. They were scratch containers measuring an image's memory, and
-  were removed before this was written.
-- **`internet.png`:** this is its first capture. The download dips near 20:00,
-  07:00 and late morning and the 32 % loss spike near 09:00 are real tests and real loss,
-  not render artefacts; WAN receive errors stayed at zero throughout, so they
-  are not the #914 cable.
+- **`internet.png`:** the download dips near 18:00 (to 157 Mb/s), 22:00,
+  04:00 and 14:00 are real tests, not render artefacts. WAN receive errors
+  stayed at zero throughout, so they are not the #914 cable.
 
-The 2026-10-04 set recorded four panel faults that this one shows fixed:
+The 2026-10-10 set showed `memtest-ag2` and `memtest-ag3` leading three of the
+Docker Containers legends, scratch containers since removed, and a 32 % uplink
+loss spike on *Internet*, its first capture; this set shows neither.
+
+The 2026-10-04 set recorded four panel faults that the 2026-10-10 set showed fixed:
 *Firewall uptime* reading 12 years ([#886](https://github.com/Gerrrt/HomeLab/issues/886)),
 the firewall's *Filesystem usage* saying *No data* ([#887](https://github.com/Gerrrt/HomeLab/issues/887)),
 raw `cpqHeTemperature` column names in the iLO *Hardware health* table
 ([#888](https://github.com/Gerrrt/HomeLab/issues/888)), and *Input frequency*
 reading 600 ([#889](https://github.com/Gerrrt/HomeLab/issues/889)). Every image in
 that set also lost its last legend row: the kiosk footer covered the bottom
-~40px, which the height formula did not allow for until this capture
+~40px, which the height formula did not allow for until the 2026-10-10 capture
 ([#924](https://github.com/Gerrrt/HomeLab/issues/924)).
 
-The set before this one was shot on 2026-08-22 and showed `mjolnir` with no
+An earlier set, shot on 2026-08-22, showed `mjolnir` with no
 battery fitted. The Container inventory panel in an earlier set published the
 absolute path of `compose.yaml`, and so a username, because it excluded fields
 by name and cAdvisor kept adding new ones. It now filters to an allowlist. That

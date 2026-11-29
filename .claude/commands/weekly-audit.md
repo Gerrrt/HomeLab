@@ -145,6 +145,9 @@ everything on disk is in the doc, and everything in the doc is on disk.
    - Every creation rule: matches at least one file.
    - Every `*.example*` file: its keys match the keys the docs tell the reader
      to set.
+   - Every `stacks/*/.env.example`: its keys match the variables that stack's
+     `compose.yaml` reads and its README tells the reader to set. These are
+     checked here, not in focus 2.
    - Every `tofu/` and `packer/` file against its README and runbook.
    Most findings here are security-sensitive: apply that section.
 5. `.lemmiwinks/` (if checked out) and the cross-repo contract: what HomeLab
