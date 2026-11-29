@@ -1,5 +1,8 @@
 | id | status | severity | area | first-seen | last-seen | issue | summary |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1c073c1d6d | fixed | low | ansible readme | 2026-11-29 | 2026-11-29 | — | ansible/README.md roles list omitted weakness_unsigned_ldap, weakness_maq and weakness_spooler, which lab-domain.yml runs |
+| b488a8bd4a | fixed | low | ansible readme | 2026-11-29 | 2026-11-29 | — | ansible/README.md groups list omitted lab_domain, the parent of all six hosts in hosts.yaml |
+| 1d32bf19cb | fixed | low | ansible runbook | 2026-11-29 | 2026-11-29 | — | build-the-lab-domain.md tag table omitted the unsigned_ldap, maq, spooler and sysmon tags, and called six of the weakness tags the last; there are nine |
 | 03dd06a283 | fixed | low | secrets tofu packer | 2026-11-29 | 2026-11-29 | — | packer/README.md did not name ubuntu/prune.sh and ubuntu/no-initramfs-network.sh, which the Ubuntu build runs |
 | bcdd53ccbd | fixed | low | stacks observability | 2026-11-29 | 2026-11-29 | — | observability.md said eleven rules carry category: security; the rule files carry thirty-seven |
 | 0d226bf220 | fixed | low | stacks media | 2026-11-29 | 2026-11-29 | — | root README layout comment for stacks/media omitted MakeMKV |

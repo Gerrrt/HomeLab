@@ -19,6 +19,14 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-11-29
 
+- **Weekly audit 2026-48, focus 1 (`ansible/`): three doc fixes.**
+  `ansible/README.md` now lists `weakness_unsigned_ldap`, `weakness_maq` and
+  `weakness_spooler` among the roles, and `lab_domain` among the groups.
+  `build-the-lab-domain.md`'s tag table now has the `unsigned_ldap`, `maq`,
+  `spooler` and `sysmon` tags, and says nine weakness tags, not six. The
+  inventory addresses, the playbooks, the role use and the `phoenix.env`
+  variables matched.
+
 - **OpenSSF Scorecard runs weekly.** `.github/workflows/scorecard.yml` scores
   the repository every Monday and on every push to `main`, publishes the
   result, and uploads its SARIF to code scanning. Every action in it is pinned
