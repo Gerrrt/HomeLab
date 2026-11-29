@@ -19,6 +19,13 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-11-29
 
+- **`network.md` names each Wi-Fi network's wired eero.** It is the unit
+  reserved at `.11`: `eero-trusted-1` in the media room on `ether6`,
+  `eero-iot-1` in the bedroom on `ether21`, and `eero-guest-1` in the kitchen
+  on `ether23`. The rooms were reported by the operator and match the
+  reservation names on `morpheus`. The ports were read from `neo`'s
+  forwarding table the same day. The other five eeros mesh.
+
 - **`network.md` names the UPS card's switch port, `ether5`.** `mjolnir`'s
   AP9641 MAC is learned there on `neo`, untagged in VLAN 99. Winterfell's
   notes now say so, as CasaBonita's already did for `smaug`'s `ether17`.
