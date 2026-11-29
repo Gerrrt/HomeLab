@@ -115,15 +115,31 @@ updates:
   # README repeat the claim. The pins and make validate did reach it. This is
   # the third.
   #
-  # Four images now: #256 added a node_exporter beside Jellyfin, because this
+  # Five images now: #256 added a node_exporter beside Jellyfin, because this
   # host is scraped rather than running an agent, #140 added Audiobookshelf,
-  # from ghcr.io, and #141 Navidrome. They share nothing, so no groups — each bump is its own PR.
+  # from ghcr.io, #141 Navidrome, and #1454 MakeMKV. They share nothing, so no
+  # groups — each bump is its own PR.
   - package-ecosystem: docker-compose
     directory: /stacks/media
     schedule:
       interval: weekly
       day: sunday
     open-pull-requests-limit: 10  # above the image count (#1433)
+    commit-message:
+      prefix: "chore(deps)"
+    labels: ["dependencies", "media"]
+
+  # stacks/media/cdrip: the CD ripper's base, the one image this repository
+  # builds rather than pulls (ADR-0146). Its FROM is pinned by digest like an
+  # image: line, and the docker-compose entry above does not read Dockerfiles,
+  # so without this the base would never move. A bump reaches smaug only when
+  # the Dockerfile is fetched there and the image rebuilt (rip-a-disc.md).
+  - package-ecosystem: docker
+    directory: /stacks/media/cdrip
+    schedule:
+      interval: weekly
+      day: sunday
+    open-pull-requests-limit: 2
     commit-message:
       prefix: "chore(deps)"
     labels: ["dependencies", "media"]

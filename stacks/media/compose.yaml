@@ -23,7 +23,9 @@
 #              fourth since #616, scripts/collect-truenas-version.sh, the
 #              same way for the version check-versions compares (§6.7); and a
 #              fifth since #744, scripts/collect-zpool-state.sh, every five
-#              minutes, for ZFS leaf state (§6.8).
+#              minutes, for ZFS leaf state (§6.8);
+#              and cdrip/Dockerfile with cdrip/cdrip_copymode.py since
+#              ADR-0146, the build context of the one service built here.
 #
 # ---------------------------------------------------------------------------
 # Why this stack is three media services
@@ -39,6 +41,9 @@
 #
 # MakeMKV (ADR-0114) is a fourth, and not a server: it is behind the `rip`
 # profile and runs only while someone is ripping a disc in smaug's drive.
+# cdrip (ADR-0146) is a fifth, and not a server either: whipper, behind the
+# `cd` profile, run once per audio CD from the shell. It is the one image here
+# built on smaug rather than pulled, from cdrip/ beside this file.
 #
 # ---------------------------------------------------------------------------
 # Why there is no reverse proxy here, and why that is not an oversight
@@ -579,6 +584,113 @@ services:
       # /init starts an X server, a window manager, nginx and a JVM before
       # the page answers.
       start_period: 60s
+
+  # ---------------------------------------------------------------------------
+  # cdrip — whipper, the audio-CD ripper, run once per disc (ADR-0146)
+  # ---------------------------------------------------------------------------
+  # The same DVD-RW as MakeMKV, for the other kind of disc: an audio CD,
+  # ripped to FLAC, checked against AccurateRip and tagged from MusicBrainz.
+  # No GUI and no port. A person runs it from the TrueNAS shell, it rips the
+  # disc in the drive into rips/music/ and exits, and they move the album
+  # into music/ for Navidrome. docs/runbooks/rip-a-disc.md is that loop, and
+  # build-the-nas.md §6.14 is the deploy.
+  #
+  # BUILT ON SMAUG, NOT PULLED: no maintained whipper image exists, so
+  # cdrip/Dockerfile installs Debian's own package on a digest-pinned
+  # debian:13-slim. ADR-0146 is the estate's first locally built image and
+  # says what that costs: the base is pinned, scanned and bumped like every
+  # image, and the packages installed on top of it are not.
+  #
+  # BEHIND ITS OWN PROFILE, `cd`, so neither `up -d` nor MakeMKV's
+  # `--profile rip up -d` ever starts it. It is a one-shot: rip-a-disc.md
+  # runs it with `docker compose --profile cd run --rm cdrip`, which runs the
+  # `command:` below, and an argument after `cdrip` replaces that command.
+  #
+  # MEASURED ON SMAUG 2026-11-28, in a trial project of its own, ripping a
+  # 13-track, 54-minute CD:
+  #
+  #   1. No capabilities at all. As 65534 with group 24 (cdrom), it reads the
+  #      TOC, analyses the drive, finds the offset and rips with cap_drop ALL.
+  #   2. The drive: `drive analyze` found the audio cache defeatable, and
+  #      `offset find` found +6 against AccurateRip. Both are in whipper.conf
+  #      under CDRIP_CONFIG_PATH, so neither is repeated per disc.
+  #   3. Every track was AccurateRip-accurate at confidence 193 to 196. The
+  #      TOC pass took 7 minutes and the rip 19. cdrdao reports thousands of
+  #      Q sub-channel CRC errors per track on this drive; they are the
+  #      drive's sub-channel reads, not the audio, and the AccurateRip match
+  #      is what says the audio is right.
+  #   4. The first rip died on erebor/media's aclmode=restricted, which
+  #      refuses chmod; cdrip/cdrip_copymode.py is the fix and says why.
+  #   5. The tray cannot be closed by software (`eject -t` fails, harmlessly).
+  cdrip:
+    <<: *service-defaults
+    profiles: ["cd"]
+    # No `image:`: compose names the build `media-cdrip`. check_image_pins.py
+    # fails a service with both, so a pulled image of that name can never
+    # stand in for the build.
+    build: ./cdrip
+    # A one-shot, never restarted: a reboot mid-rip leaves nothing running.
+    restart: "no"
+    labels:
+      homelab.logs: "off"
+    user: "${CDRIP_UID:?}:${CDRIP_GID:?}"
+    # The host group of /dev/sr0 and /dev/sg3, so 65534 can open the drive
+    # with no capability. See (1).
+    group_add:
+      - "${CDROM_GID:?}"
+    environment:
+      # whipper keeps its drive settings under XDG_CONFIG_HOME and its
+      # AccurateRip cache under XDG_CACHE_HOME. The cache is a tmpfs: it is
+      # re-fetched per disc.
+      HOME: /config
+      XDG_CONFIG_HOME: /config
+      XDG_DATA_HOME: /config/share
+      XDG_CACHE_HOME: /tmp/cache
+      TZ: America/Los_Angeles
+    # The same two nodes as MakeMKV, and the same rule: the sg node is read
+    # off the host, never guessed. rip-a-disc.md's guard checks it before
+    # every run, and refuses while media-makemkv holds the drive.
+    devices:
+      - "${MAKEMKV_SR_DEVICE:?}:${MAKEMKV_SR_DEVICE:?}"
+      - "${MAKEMKV_SG_DEVICE:?}:${MAKEMKV_SG_DEVICE:?}"
+    # MEASURED 2026-11-28: 30 MiB through the TOC pass and a peak of
+    # 106.5 MiB while ripping and encoding. Five times the peak, rounded up.
+    mem_limit: 512m
+    memswap_limit: 512m
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+    working_dir: /output
+    volumes:
+      # whipper.conf, with the drive's offset and cache result. A directory on
+      # erebor/apps, created 0755 65534:65534 before the first run (§6.14).
+      # Not one of backup-nas.sh's pulls: `drive analyze` and `offset find`
+      # rebuild it in minutes.
+      - ${CDRIP_CONFIG_PATH:?}:/config
+      # rips/, the one writable path into the library, as for MakeMKV.
+      # Every album lands in rips/music/ and is moved into music/ by a person.
+      - ${MEDIA_PATH:?}/rips:/output
+    # What `run --rm cdrip` does with no arguments: rip the disc in the drive,
+    # look it up in MusicBrainz, rip it even if MusicBrainz does not know it,
+    # and eject it if the rip succeeds. Paths are Navidrome's layout,
+    # Artist/Album (Year)/NN - Title.flac.
+    command:
+      - --eject
+      - success
+      - cd
+      - rip
+      - --unknown
+      - -O
+      - /output/music
+      - --disc-template
+      - "%A/%d (%y)/%A - %d"
+      - --track-template
+      - "%A/%d (%y)/%t - %n"
+    # No healthcheck: it is a one-shot that exits, and check_compose_health.py
+    # --probe execs healthchecks in a pulled image, which this is not.
 
   # ---------------------------------------------------------------------------
   # node_exporter — how this host is monitored at all (#256, ADR-0016)

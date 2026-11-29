@@ -104,6 +104,17 @@ Read-only mounts are not checked mechanically. Mount syntax varies
 There is deliberately no ignore mechanism. If a case needs one, the rule is
 wrong — see the .gitleaksignore argument in the docstring of check_docs.py.
 
+The built-image rule
+--------------------
+A service may be built on its host from a Dockerfile in its stack (ADR-0146)
+instead of pulled. Such a service carries `build:` and no `image:`: an
+`image:` beside `build:` names what Compose would try to pull first, and is
+not pinned by anything. What is pinned is the base. Every `FROM` in a
+Dockerfile under stacks/ must carry a digest, as an `image:` must, because
+that line is what Dependabot bumps and what scan-images.sh scans. The packages
+the Dockerfile installs on top are outside every check here, which ADR-0146
+accepts and says why.
+
 Usage: scripts/check_image_pins.py
 """
 
@@ -113,6 +124,7 @@ import pathlib
 import re
 import subprocess
 import sys
+import tempfile
 from collections.abc import Iterator
 from typing import NamedTuple
 
@@ -760,6 +772,55 @@ def arch_tag_problems() -> list[str]:
     return problems
 
 
+def _from_refs(dockerfile: str) -> list[tuple[int, str]]:
+    """(line, reference) for every FROM that names an image, not an earlier stage."""
+    stages: set[str] = set()
+    refs = []
+    for n, raw in enumerate(dockerfile.splitlines(), 1):
+        words = raw.split()
+        if not words or words[0].upper() != "FROM":
+            continue
+        rest = [w for w in words[1:] if not w.startswith("--")]
+        if not rest:
+            continue
+        ref = rest[0]
+        if ref not in stages:
+            refs.append((n, ref))
+        if len(rest) >= 3 and rest[1].upper() == "AS":
+            stages.add(rest[2])
+    return refs
+
+
+def built_image_problems(stacks_root: pathlib.Path | None = None) -> list[str]:
+    """A built service has build: and no image:, and every FROM under stacks/ has a digest."""
+    root = stacks_root or REPO / "stacks"
+    problems = []
+    for cf in sorted(root.glob("*/compose.yaml")):
+        doc = yaml.safe_load(cf.read_text(encoding="utf-8")) or {}
+        rel = cf.relative_to(root.parent)
+        for name, svc in (doc.get("services") or {}).items():
+            build = (svc or {}).get("build")
+            if build is None:
+                continue
+            if (svc or {}).get("image"):
+                problems.append(
+                    f"{rel}: {name} has both build: and image: — Compose would try to pull "
+                    f"{svc['image']} first, and nothing pins it; drop image: (ADR-0146)"
+                )
+            context = build if isinstance(build, str) else (build or {}).get("context", ".")
+            dockerfile = "Dockerfile" if isinstance(build, str) else (build or {}).get("dockerfile", "Dockerfile")
+            if not (cf.parent / context / dockerfile).is_file():
+                problems.append(f"{rel}: {name} builds from {context}/{dockerfile}, which does not exist")
+    for df in sorted(root.glob("**/Dockerfile")):
+        rel = df.relative_to(root.parent)
+        for n, ref in _from_refs(df.read_text(encoding="utf-8")):
+            if "@sha256:" not in ref:
+                problems.append(f"{rel}:{n} FROM {ref} is not pinned by digest — pin it as compose.yaml would")
+            elif ARCH_TAG.search(ref.split("@", 1)[0]):
+                problems.append(f"{rel}:{n} FROM {ref} is a single-architecture tag")
+    return problems
+
+
 def _repository(image: str) -> str:
     """An image reference minus its tag and digest: `repo[:tag][@digest]` → `repo`."""
     ref = image.partition("@")[0]
@@ -847,6 +908,7 @@ def main() -> int:
     problems.extend(pattern_problems())
     problems.extend(digest_problems())
     problems.extend(arch_tag_problems())
+    problems.extend(built_image_problems())
     shared, pairs = shared_config_problems()
     problems.extend(shared)
     for rel, lines in sources():
@@ -863,7 +925,8 @@ def main() -> int:
             f"\n{len(problems)} image pin problem(s): a docker command running an "
             f"image from outside compose.yaml, holding the Docker socket or "
             f"not stating its --network, or "
-            f"a compose image without a digest, on a single-architecture tag, "
+            f"a compose image or Dockerfile FROM without a digest, on a "
+            f"single-architecture tag, a built service that also names an image, "
             f"or apart from the stack whose config it mounts",
             file=sys.stderr,
         )
@@ -1031,6 +1094,32 @@ def self_test() -> int:
     for name, want, fixture in shared_cases:
         found, pairs = shared_config_pairs(fixture, root)
         got = (len(found), pairs)
+        ok = got == want
+        failed += not ok
+        print(f"  {'PASS' if ok else 'FAIL'} {name}" + ("" if ok else f" (got {got}, expected {want})"))
+
+    # The built-image rule (ADR-0146), on fixture directories.
+    pinned = "debian:13-slim@sha256:" + "a" * 64
+    built_cases = [
+        ("a built service with a pinned FROM passes", 0, {"build": "./tool"}, f"FROM {pinned}\n"),
+        ("build: with image: fails", 1, {"build": "./tool", "image": "local/tool:1"}, f"FROM {pinned}\n"),
+        ("a FROM without a digest fails", 1, {"build": "./tool"}, "FROM debian:13-slim\n"),
+        ("a missing Dockerfile fails", 1, {"build": {"context": "./tool", "dockerfile": "Nope"}}, f"FROM {pinned}\n"),
+        (
+            "a later stage FROM an earlier one is not an image",
+            0,
+            {"build": "./tool"},
+            f"FROM --platform=linux/amd64 {pinned} AS base\nFROM base\n",
+        ),
+        ("a lowercase unpinned from fails", 1, {"build": "./tool"}, "from alpine:3\n"),
+    ]
+    for name, want, svc, dockerfile in built_cases:
+        with tempfile.TemporaryDirectory() as tmp:
+            st = pathlib.Path(tmp) / "stacks" / "demo"
+            (st / "tool").mkdir(parents=True)
+            (st / "tool" / "Dockerfile").write_text(dockerfile, encoding="utf-8")
+            (st / "compose.yaml").write_text(yaml.safe_dump({"services": {"tool": svc}}), encoding="utf-8")
+            got = len(built_image_problems(st.parent))
         ok = got == want
         failed += not ok
         print(f"  {'PASS' if ok else 'FAIL'} {name}" + ("" if ok else f" (got {got}, expected {want})"))
