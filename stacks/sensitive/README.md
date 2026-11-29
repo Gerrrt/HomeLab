@@ -634,8 +634,9 @@ everything:
 - **Sports & Markets** (`sports.yml`): the teams in `GLANCE_TEAMS`, each
   with its record, last result and next game, and the table each sits in;
   NBA, NFL, MLB and NHL scores
-  from ESPN; the full ticker list with charts; and the TSP L 2060 fund with a
-  year's sparkline.
+  from ESPN; the full ticker list with charts; the TSP L 2060 fund with a
+  year's sparkline; the 401(k) fund's mutual-fund twin, LIZKX, likewise; and
+  the 529 portfolio's unit value, day and year.
 - **Homelab** (`homelab.yml`): a headline strip, the Estate panel, what
   fired in the last 24 hours, uptime badges, hosts, every console by category, the household monitor and
   Saruman's VMs.
@@ -702,6 +703,8 @@ is a file under `pages/`, an `$include` line in `glance.yml` and a mount in
   `trinity` through the Sheets API with a key restricted to that API. The
   portfolio sheet itself stays private. `GLANCE_TSP_SHEET_ID` and
   `GLANCE_GOOGLE_API_KEY` are in SOPS, and the example file has the steps.
+  The 529 card reads a second tab of the same price sheet, `529`, holding
+  the plan's own line of text for the one portfolio.
 - **What is in the files is what anyone running this estate would see:** the
   consoles and addresses `docs/network.md` already lists, the weather
   (Bellevue, rounded to a city), Hacker News,
