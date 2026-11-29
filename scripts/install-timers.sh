@@ -154,6 +154,7 @@ JOBS=(
   "silence-state     homelab-silence-state         5400  silence-state"
   "port-state        homelab-port-state            5400  port-state"
   "prune-images      homelab-prune-images       1209600  prune-images"
+  "workflow-state    homelab-workflow-state      172800  workflow-state"
   "verify-ca-key-backup -                       7776000  certs-verify-backup"
   "offsite-copy      -                          7776000  backup-offsite"
 )
