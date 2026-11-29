@@ -1,7 +1,7 @@
 ---
 # The lab stack watching itself.
 #
-# Twenty-five rules, and the number is still the point. The estate has 48;
+# Twenty-nine rules, and the number is still the point. The estate has 48;
 # ADR-0007 names giving up "Loki, the dashboards and 40 alert rules" as the
 # price of keeping lab telemetry out of the estate, and this file does not
 # pretend to replace them. Five cover this stack's own working, its agents'
@@ -17,7 +17,8 @@
 # cover the guests' patch state, which their own patch-state timers write and
 # which no estate rule can see, because these guests push here and not there.
 # Two cover whether fenrir is still the appliance its runbook leaves (#1577),
-# which nothing else checks at all.
+# which nothing else checks at all. Four cover the lab's own leaf, whose expiry
+# would stop every agent's pushes at once and which no estate probe can reach.
 #
 # NOTHING HERE PAGES. There is no Alertmanager in this stack (ADR-0020), so a
 # firing alert is visible in Prometheus's /alerts and in Grafana and nowhere
@@ -325,6 +326,116 @@ groups:
             `systemctl status homelab-patch-state.timer` on the guest, and that
             /var/lib/node_exporter/textfile_collector/apt-patch-state.prom is
             being written and is world-readable.
+
+      # -----------------------------------------------------------------------
+      # The lab's own leaf, grafana-lab.matrix.elysium, as alexander serves it
+      # on :9443 and :3000. homelab-lab-cert-expiry.timer reads it off the
+      # handshakes daily with ADR-0084's collector. Without these, an 825-day
+      # leaf from the estate's CA expires unannounced, and that day every lab
+      # agent's push fails verification at once (audit of alexander,
+      # 2026-11-13, finding 8). Renewal: generate-certificates.md, *The lab's
+      # leaf*.
+      #
+      # The names are the estate's for the same conditions, as above, except
+      # TlsCertificateUnchecked: the estate's twin is named for its consoles.
+      # One alert per endpoint, as ManagementCertificateExpiringSoon, so a
+      # renewal that restarted Caddy and not Grafana leaves the one still on
+      # the old leaf firing.
+      # -----------------------------------------------------------------------
+
+      - alert: TlsCertificateExpiringSoon
+        expr: >-
+          min by (endpoint, host)
+            (homelab_cert_expiry_timestamp_seconds - time())
+          / 86400 < 30
+        for: 1h
+        labels:
+          component: lab
+          severity: warning
+          category: availability
+        annotations:
+          summary: >-
+            {{ $labels.endpoint }} on {{ $labels.host }} has a certificate
+            with {{ $value | printf "%.0f" }} days left
+          description: >-
+            Read from the handshake, so this is the leaf actually served. Issue
+            a new one on the monitoring host, carry it to alexander from Hicks,
+            and restart Grafana and the ingest proxy:
+            docs/runbooks/generate-certificates.md, The lab's leaf. It resolves
+            at the next collection after both serve it, the next day, or now
+            with `sudo systemctl start homelab-lab-cert-expiry` on alexander.
+
+      - alert: TlsCertificateExpiryImminent
+        expr: >-
+          min by (endpoint, host)
+            (homelab_cert_expiry_timestamp_seconds - time())
+          / 86400 < 7
+        for: 10m
+        labels:
+          component: lab
+          severity: critical
+          category: availability
+        annotations:
+          summary: >-
+            {{ $labels.endpoint }} on {{ $labels.host }} has a certificate
+            with {{ $value | printf "%.0f" }} days left
+          description: >-
+            Under a week, or already expired if the number is negative. On the
+            day it lapses every agent's push to the lab fails verification and
+            Prometheus's own grafana scrape with it. Reissue it now:
+            docs/runbooks/generate-certificates.md, The lab's leaf.
+
+      # The reader ran and got no certificate. Kept apart from expiry, the
+      # homelab_ddns_record_checked pattern: an unread leaf has no expiry
+      # sample, so without this a refused handshake would make both rules above
+      # quietly impossible. Six hours, so a restart is not worth a word.
+      - alert: TlsCertificateUnchecked
+        expr: homelab_cert_checked == 0
+        for: 6h
+        labels:
+          component: lab
+          severity: warning
+          category: config
+        annotations:
+          summary: "{{ $labels.endpoint }} on {{ $labels.host }}: its certificate could not be read"
+          description: >-
+            homelab-lab-cert-expiry ran but completed no handshake with
+            {{ $labels.endpoint }}, so its expiry is not being watched. Run
+            `sudo systemctl start homelab-lab-cert-expiry` on alexander and read
+            its journal. If the service itself is down, InstanceDown says so.
+
+      # The collector stopped: its series went absent, or its file stopped being
+      # rewritten and Alloy re-serves the last dates forever. PatchStateStopped's
+      # two branches and reasons; alexander is never off, so no on-demand
+      # exception. Two days against a daily timer.
+      - alert: CertExpiryStateStale
+        expr: >-
+          (
+            count by (host) (present_over_time(homelab_cert_checked[14d] offset 6h))
+            unless
+            count by (host) (present_over_time(homelab_cert_checked[6h]))
+          )
+          or
+          count by (host) (
+            label_replace(
+              time() - node_textfile_mtime_seconds{file=~".*cert-expiry-.*\\.prom"} > 2 * 86400,
+              "host", "$1", "instance", "(.*)"
+            )
+          )
+        for: 30m
+        labels:
+          component: lab
+          severity: warning
+          category: correctness
+        annotations:
+          summary: "{{ $labels.host }} has stopped recording the lab leaf's expiry"
+          description: >-
+            Its certificate series have gone absent, or cert-expiry-*.prom has
+            not been rewritten in two days, so TlsCertificateExpiringSoon is
+            reading dates nobody has checked since. Check
+            `systemctl status homelab-lab-cert-expiry.timer` on alexander, and
+            that /etc/homelab/lab-guest still exists: the unit is conditioned on
+            it.
 
       # -----------------------------------------------------------------------
       # The domain (ADR-0029). Scraped, never pushed — publishing a remote-write

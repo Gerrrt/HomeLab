@@ -499,6 +499,34 @@ already permits it — no new firewall rule anywhere, which is what ADR-0007
 promised. Your browser will warn until you trust `certificates/ca.pem`; see
 [`generate-certificates.md`](generate-certificates.md).
 
+### Watch the leaf's expiry
+
+The leaf from §5 is good for 825 days, and no estate probe can reach it. With
+the stack up, mark this guest as the lab guest, on `alexander`:
+
+```bash
+sudo install -d -m 0755 /etc/homelab/lab-guest
+```
+
+Then install the reader from a checkout that can reach `alexander` over ssh,
+`phoenix` for one. It prompts for the sudo password on `alexander`:
+
+```bash
+make install-agent-collectors AGENT=garnet@10.0.30.40 ARGS="--only lab-cert-expiry"
+```
+
+The directory is the installer's only way to tell this guest from the other
+agent hosts, so the collector lands here and nowhere else. The timer reads the
+leaf daily off `:9443` and `:3000`. The lab's rules for it, and how to renew,
+are in [`generate-certificates.md`](generate-certificates.md#the-labs-leaf).
+Check it with:
+
+```bash
+cat /var/lib/node_exporter/textfile_collector/cert-expiry-alexander.prom
+```
+
+Two `homelab_cert_checked` lines reading `1` are the pass.
+
 ## 7. Verify — including the thing that fails quietly
 
 ```bash

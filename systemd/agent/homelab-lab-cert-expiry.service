@@ -1,0 +1,55 @@
+# When the lab's leaf expires, as alexander itself serves it, written where the
+# lab's Alloy will find it (ADR-0084's collector, brought to the lab).
+#
+# WHAT NOTHING WAS WATCHING. grafana-lab.matrix.elysium is an 825-day leaf from
+# the estate's CA, served by Grafana on :3000 and by the ingest proxy on :9443
+# and :13100. The estate's blackbox probes cannot reach 10.0.30.40, and the lab
+# runs no blackbox exporter, so the first sign of its expiry would have been
+# every lab agent's pushes failing verification on the same day (audit of
+# alexander, 2026-11-13, finding 8).
+#
+# TWO ENDPOINTS. Grafana and the proxy each load the leaf at start, so a renewal
+# that restarted one and not the other would leave the old leaf served. :13100
+# is the same Caddy as :9443 and adds nothing.
+#
+# THE REQUIREMENT IS A MARKER, /etc/homelab/lab-guest, because nothing else on
+# alexander is both unique to it and visible to the installer's unprivileged
+# check (build-the-lab-guest.md §6). Every other agent host reports it cannot
+# run this one.
+#
+# THE NETWORK IS NEEDED, so no PrivateNetwork=true, as with homelab-cert-expiry.
+# The handshakes are with this host's own address and cross no firewall.
+#
+# ROOT ONLY FOR THE DIRECTORY: a handshake needs no privilege, and the textfile
+# directory is root-owned.
+[Unit]
+Description=HomeLab: record when the lab's leaf expires, as alexander serves it
+Documentation=file:///home/garnet/code/Gerrrt/HomeLab/docs/runbooks/generate-certificates.md
+ConditionPathIsDirectory=/var/lib/node_exporter/textfile_collector
+ConditionPathExists=/etc/homelab/lab-guest
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+ExecStart=/usr/local/bin/homelab-collect-lab-cert-expiry --probe lab-ingest=-=10.0.30.40:9443 --probe lab-grafana=-=10.0.30.40:3000
+TimeoutStartSec=120
+Restart=no
+Nice=10
+NoNewPrivileges=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictRealtime=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/node_exporter/textfile_collector
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=homelab-lab-cert-expiry

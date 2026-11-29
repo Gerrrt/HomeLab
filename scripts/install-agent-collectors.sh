@@ -82,6 +82,13 @@
 # /usr/local/sbin/homelab-ragnarok-stop, which only gandalf has. Each unit's
 # ConditionPathExists names the same path.
 #
+# lab-cert-expiry is cert-expiry's script under a second name, for alexander:
+# the lab's leaf, read off its own handshakes, with the lab's rules reading the
+# result. Its requirement is a marker directory, /etc/homelab/lab-guest, made
+# by build-the-lab-guest.md §6, because nothing unique to alexander is visible
+# to an unprivileged `test -x`: its Docker volumes are under /var/lib/docker,
+# 0710 root, and a checkout's paths exist on any host with a checkout.
+#
 # drift-check's requirement is not a binary but the wiki checkout's own guard
 # script, which exists on exactly the host that holds the wiki — oracle — and
 # nowhere else. That is the per-collector check doing its job: every other host
@@ -133,6 +140,7 @@ COLLECTORS=(
   "smart-state scripts/collect-smart-state.sh   smart-state-HOST.prom  /usr/sbin/smartctl"
   "pve-version scripts/collect-pve-version.sh   pve-version.prom       /usr/bin/pveversion"
   "cert-expiry scripts/collect-cert-expiry.sh   cert-expiry-HOST.prom  /usr/bin/pveproxy"
+  "lab-cert-expiry scripts/collect-cert-expiry.sh cert-expiry-HOST.prom /etc/homelab/lab-guest"
   "guest-state scripts/collect-guest-state.sh   guest-state.prom       /usr/sbin/qm"
   "thin-pool-state scripts/collect-thin-pool-state.sh thin-pool-state.prom /usr/bin/pveversion"
   "guest-disk-state scripts/collect-guest-disk-state.sh guest-disk-state.prom /usr/sbin/qm"

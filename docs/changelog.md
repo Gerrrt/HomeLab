@@ -26,6 +26,18 @@ docstring gives: it is a record, not a claim about now.
   Modify entry. The ADR numbers, status lines, supersession links and README
   counts were all current.
 
+- **The lab's leaf has an expiry watch.** `grafana-lab.matrix.elysium`,
+  served by Grafana and the ingest proxy on `alexander` and due 2028-12-08,
+  was read by nothing: no estate probe reaches `10.0.30.40` and the lab runs
+  no blackbox exporter (audit of `alexander`, 2026-11-13, finding 8). ADR-0084's
+  collector now runs there too, as `homelab-lab-cert-expiry.timer`, reading
+  `:9443` and `:3000` daily. Four lab rules read it:
+  `TlsCertificateExpiringSoon` at 30 days, `TlsCertificateExpiryImminent` at
+  7, `TlsCertificateUnchecked` and `CertExpiryStateStale`. The installer gates
+  it on a marker directory, `/etc/homelab/lab-guest`, which
+  `build-the-lab-guest.md` §6 creates. `generate-certificates.md` gains *The
+  lab's leaf*, with its renewal. Not yet installed on `alexander`.
+
 ## 2026-11-28
 
 - **`trinity`: `converge-sensitive` refused twice because a secrets edit was

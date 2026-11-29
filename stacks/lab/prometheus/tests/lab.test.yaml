@@ -11,7 +11,7 @@
 # input, the second proves it does not produce one for the input production
 # actually supplies.
 #
-# All twenty-five rules in lab.rules.yaml are covered here. That is a deliberate
+# All twenty-nine rules in lab.rules.yaml are covered here. That is a deliberate
 # difference from the estate's tests, where four of the nine stack rules are
 # syntax-checked only: this file is small enough that "test the ones that were
 # hard" has no advantage over testing all of them, and a new stack has no
@@ -1151,4 +1151,180 @@ tests:
     alert_rule_test:
       - eval_time: 5h
         alertname: ApplianceStateStopped
+        exp_alerts: []
+
+  # =========================================================================
+  # The lab's own leaf (homelab-lab-cert-expiry). Production's value is the
+  # leaf served on 2026-11-29, due 2028-12-08: every quiet case below feeds it.
+  # =========================================================================
+
+  # --- TlsCertificateExpiringSoon: fires at 20 days left ---------------
+  - interval: 5m
+    input_series:
+      - series: 'homelab_cert_expiry_timestamp_seconds{endpoint="lab-ingest",host="alexander",instance="alexander"}'
+        values: "1728000x30"
+    alert_rule_test:
+      - eval_time: 2h
+        alertname: TlsCertificateExpiringSoon
+        exp_alerts:
+          - exp_labels:
+              endpoint: lab-ingest
+              host: alexander
+              component: lab
+              severity: warning
+              category: availability
+            exp_annotations:
+              summary: >-
+                lab-ingest on alexander has a certificate
+                with 20 days left
+              description: >-
+                Read from the handshake, so this is the leaf actually served. Issue
+                a new one on the monitoring host, carry it to alexander from Hicks,
+                and restart Grafana and the ingest proxy:
+                docs/runbooks/generate-certificates.md, The lab's leaf. It resolves
+                at the next collection after both serve it, the next day, or now
+                with `sudo systemctl start homelab-lab-cert-expiry` on alexander.
+
+  # --- TlsCertificateExpiringSoon: quiet on the leaf production serves ---
+  - interval: 5m
+    input_series:
+      - series: 'homelab_cert_expiry_timestamp_seconds{endpoint="lab-ingest",host="alexander",instance="alexander"}'
+        values: "1859861501x30"
+    alert_rule_test:
+      - eval_time: 2h
+        alertname: TlsCertificateExpiringSoon
+        exp_alerts: []
+
+  # --- TlsCertificateExpiryImminent: fires at 3 days left --------------
+  - interval: 5m
+    input_series:
+      - series: 'homelab_cert_expiry_timestamp_seconds{endpoint="lab-ingest",host="alexander",instance="alexander"}'
+        values: "259200x30"
+    alert_rule_test:
+      - eval_time: 2h
+        alertname: TlsCertificateExpiryImminent
+        exp_alerts:
+          - exp_labels:
+              endpoint: lab-ingest
+              host: alexander
+              component: lab
+              severity: critical
+              category: availability
+            exp_annotations:
+              summary: >-
+                lab-ingest on alexander has a certificate
+                with 3 days left
+              description: >-
+                Under a week, or already expired if the number is negative. On the
+                day it lapses every agent's push to the lab fails verification and
+                Prometheus's own grafana scrape with it. Reissue it now:
+                docs/runbooks/generate-certificates.md, The lab's leaf.
+
+  # --- TlsCertificateExpiryImminent: quiet at 20 days, which is only a warning
+  - interval: 5m
+    input_series:
+      - series: 'homelab_cert_expiry_timestamp_seconds{endpoint="lab-ingest",host="alexander",instance="alexander"}'
+        values: "1728000x30"
+    alert_rule_test:
+      - eval_time: 2h
+        alertname: TlsCertificateExpiryImminent
+        exp_alerts: []
+
+  # --- TlsCertificateUnchecked: fires after six hours of a refused handshake -
+  - interval: 5m
+    input_series:
+      - series: 'homelab_cert_checked{endpoint="lab-grafana",host="alexander",instance="alexander"}'
+        values: "0x90"
+    alert_rule_test:
+      - eval_time: 7h
+        alertname: TlsCertificateUnchecked
+        exp_alerts:
+          - exp_labels:
+              endpoint: lab-grafana
+              host: alexander
+              instance: alexander
+              component: lab
+              severity: warning
+              category: config
+            exp_annotations:
+              summary: "lab-grafana on alexander: its certificate could not be read"
+              description: >-
+                homelab-lab-cert-expiry ran but completed no handshake with
+                lab-grafana, so its expiry is not being watched. Run
+                `sudo systemctl start homelab-lab-cert-expiry` on alexander and read
+                its journal. If the service itself is down, InstanceDown says so.
+
+  # --- TlsCertificateUnchecked: quiet while the handshake succeeds -------
+  - interval: 5m
+    input_series:
+      - series: 'homelab_cert_checked{endpoint="lab-grafana",host="alexander",instance="alexander"}'
+        values: "1x90"
+    alert_rule_test:
+      - eval_time: 7h
+        alertname: TlsCertificateUnchecked
+        exp_alerts: []
+
+  # --- CertExpiryStateStale: fires when the file stops being rewritten -------
+  # The series stay present, re-served from the old file; only its mtime says.
+  - interval: 5m
+    input_series:
+      - series: 'homelab_cert_checked{endpoint="lab-ingest",host="alexander",instance="alexander"}'
+        values: "1x900"
+      - series: 'node_textfile_mtime_seconds{instance="alexander",file="/rootfs/var/lib/node_exporter/textfile_collector/cert-expiry-alexander.prom"}'
+        values: "0x900"
+    alert_rule_test:
+      - eval_time: 3d
+        alertname: CertExpiryStateStale
+        exp_alerts:
+          - exp_labels:
+              host: alexander
+              component: lab
+              severity: warning
+              category: correctness
+            exp_annotations:
+              summary: "alexander has stopped recording the lab leaf's expiry"
+              description: >-
+                Its certificate series have gone absent, or cert-expiry-*.prom has
+                not been rewritten in two days, so TlsCertificateExpiringSoon is
+                reading dates nobody has checked since. Check
+                `systemctl status homelab-lab-cert-expiry.timer` on alexander, and
+                that /etc/homelab/lab-guest still exists: the unit is conditioned on
+                it.
+
+  # --- CertExpiryStateStale: fires when the series go absent -----------------
+  # 20 hours of reporting, then a real gap (`_`).
+  - interval: 5m
+    input_series:
+      - series: 'homelab_cert_checked{endpoint="lab-ingest",host="alexander",instance="alexander"}'
+        values: "1x240 _x120"
+    alert_rule_test:
+      - eval_time: 30h
+        alertname: CertExpiryStateStale
+        exp_alerts:
+          - exp_labels:
+              host: alexander
+              component: lab
+              severity: warning
+              category: correctness
+            exp_annotations:
+              summary: "alexander has stopped recording the lab leaf's expiry"
+              description: >-
+                Its certificate series have gone absent, or cert-expiry-*.prom has
+                not been rewritten in two days, so TlsCertificateExpiringSoon is
+                reading dates nobody has checked since. Check
+                `systemctl status homelab-lab-cert-expiry.timer` on alexander, and
+                that /etc/homelab/lab-guest still exists: the unit is conditioned on
+                it.
+
+  # --- CertExpiryStateStale: quiet while the daily rewrite happens -------
+  # Five-minute samples, the mtime moving once a day as the timer's does.
+  - interval: 5m
+    input_series:
+      - series: 'homelab_cert_checked{endpoint="lab-ingest",host="alexander",instance="alexander"}'
+        values: "1x900"
+      - series: 'node_textfile_mtime_seconds{instance="alexander",file="/rootfs/var/lib/node_exporter/textfile_collector/cert-expiry-alexander.prom"}'
+        values: "0x287 86400x287 172800x287 259200x36"
+    alert_rule_test:
+      - eval_time: 3d
+        alertname: CertExpiryStateStale
         exp_alerts: []
