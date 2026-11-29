@@ -1191,12 +1191,17 @@ from Home Assistant with *not enough permissions*.
   fetched by Miniflux's fetcher, under the flag above, and Glance reads them
   from Miniflux. It has no login. It shows the names of
   firing alerts, which Grafana shows to the same networks behind a login, and
-  that difference is accepted. Every credential it holds reads one thing:
-  the reader token, which can only query; a Fever key that can only mark
-  items read for a Miniflux user that follows public feeds; an Immich key
-  with only `server.statistics`; the token of Paperless's view-only user; a
-  Google API key restricted to the Sheets API, which can read only sheets
-  already shared by link; and a GitHub token with no permissions.
+  that difference is accepted. Every credential it holds but one reads one
+  thing: the reader token, which can only query; a Fever key that can only
+  mark items read for a Miniflux user that follows public feeds; an Immich
+  key with only `server.statistics`; the token of Paperless's view-only
+  user; a Google API key restricted to the Sheets API, which can read only
+  sheets already shared by link; and a GitHub token with no permissions.
+  The one that can write is the token of Mealie's `glance` user, for the
+  meal plan: Mealie has no read-only token, so it can edit the household's
+  recipes and plans, and
+  [ADR-0146](adr/0146-let-glance-read-mealies-meal-plan-with-a-user-of-its-own.md)
+  accepts that.
 - **The wall page answers twelve fixed questions**
   ([ADR-0119](adr/0119-put-the-office-wall-dashboard-on-a-pi-5-on-hicks.md)):
   `wall.matrix.elysium` on `trinity`'s Caddy. Each `/api/q/NAME` is one PromQL
