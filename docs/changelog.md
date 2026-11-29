@@ -19,6 +19,15 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-11-29
 
+- **Weekly docs audit, week 2026-48, stacks (third pass).** Two counts and a
+  list had drifted. `docs/observability.md` said eleven rules carry
+  `category: security`; the Prometheus and Loki rule files carry thirty-seven,
+  so it says thirty-seven. The root README's repository-layout comment for
+  `stacks/media` omitted MakeMKV and now names it. Every stack has a README and
+  is listed in the root README and `docs/architecture.md`, every compose
+  service is named in its stack's README, and the alert counts, scrape jobs,
+  dashboards, Alertmanager receivers and the ports and paths that runbooks name
+  in `stacks/` all matched. Ledger: `docs/audit/FINDINGS.md`.
 - **Weekly docs audit, week 2026-48, stacks (second pass).** Three current-state
   documents still called MakeMKV undeployed after the 2026-11-28 entry
   recorded it deployed and its `Allow 5800 to smaug` pass created:
