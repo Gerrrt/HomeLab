@@ -19,6 +19,13 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-11-29
 
+- **Weekly docs audit 2026-48, focus 4 (secrets, tofu, packer).** One doc fix:
+  `packer/README.md` named neither `ubuntu/prune.sh` nor
+  `ubuntu/no-initramfs-network.sh` under *What is here*, though the Ubuntu
+  build runs both and the template runbook describes them. It names both now.
+  Every `secrets/*.sops.yaml` has a `sops:` block and a rule, every rule
+  matches a file or is a documented placeholder, and every example's keys match
+  its encrypted twin. Ledger: `docs/audit/FINDINGS.md`.
 - **Weekly docs audit, week 2026-48, stacks (third pass).** Two counts and a
   list had drifted. `docs/observability.md` said eleven rules carry
   `category: security`; the Prometheus and Loki rule files carry thirty-seven,
