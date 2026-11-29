@@ -22,7 +22,7 @@ above CasaBonita, which the spectrum does not. Reasoning in
 | Segment | VLAN | Rack | Subnet | Purpose | Reaches |
 | --- | --- | --- | --- | --- | --- |
 | WAN | — | — | ISP-assigned | Uplink | — |
-| LAN | — | — | `10.7.7.0/24` | Switch management only | Everything[^lan] |
+| LAN | — | — | `10.7.7.0/24` | Switch management only | The gateway's DNS, NTP and syslog[^lan] |
 | [Winterfell](#winterfell--vlan-99--management) | 99 | 🔴 Red | `10.0.99.0/24` | Infrastructure management | Internet, named ports on 20 and 40, ping to the eeros on 10, 20 and 50 |
 | [Hicks](#hicks--vlan-50--trusted) | 50 | 🟠 Orange | `10.0.50.0/24` | Trusted workstations | Internet, 30, named ports on 99[^hicks] |
 | [CasaBonita](#casabonita--vlan-40--media) | 40 | 🟡 Yellow | `10.0.40.0/24` | TVs and consoles | Internet |
@@ -30,7 +30,7 @@ above CasaBonita, which the spectrum does not. Reasoning in
 | [Skids](#skids--vlan-20--iot) | 20 | 🔵 Blue | `10.0.20.0/24` | IoT and cameras | Internet |
 | [Degens](#degens--vlan-10--guest) | 10 | 🟣 Purple | `10.0.10.0/24` | Guest Wi-Fi | Internet |
 
-[^lan]: True in both directions since 2026-09-06, and in neither before
+[^lan]: Closed in both directions since 2026-09-06, and in neither before
     2026-09-02. Outbound, the interface carried pfSense's stock *Default allow
     LAN to any* until 2026-09-02, when six logged blocks — one per VLAN — were
     placed above an egress rule renamed *Allow internet*, leaving DNS and NTP to
