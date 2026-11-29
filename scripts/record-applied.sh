@@ -56,7 +56,10 @@ write_metric() {
     printf '# HELP homelab_stack_applied_timestamp_seconds When make up last finished deploying this stack, and the revision it applied.\n'
     printf '# TYPE homelab_stack_applied_timestamp_seconds gauge\n'
     printf 'homelab_stack_applied_timestamp_seconds{stack="%s",revision="%s"} %s\n' "$1" "$2" "$(date +%s)"
-  } > "${tmp}" && chmod 0644 "${tmp}" && mv -f "${tmp}" "${prom}" || rm -f "${tmp}"
+  } > "${tmp}" || { rm -f "${tmp}"; return 0; }
+  if ! { chmod 0644 "${tmp}" && mv -f "${tmp}" "${prom}"; }; then
+    rm -f "${tmp}"
+  fi
 }
 
 applied_value() {
