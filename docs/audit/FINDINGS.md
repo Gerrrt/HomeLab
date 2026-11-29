@@ -1,7 +1,7 @@
 | id | status | severity | area | first-seen | last-seen | issue | summary |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 03dd06a283 | fixed | low | secrets tofu packer | 2026-11-29 | 2026-11-29 | — | packer/README.md did not name ubuntu/prune.sh and ubuntu/no-initramfs-network.sh, which the Ubuntu build runs |
-| a3cf65add6 | open | low | images | 2026-11-29 | 2026-11-29 | #1826 | docs/images/README.md and README.md date the screenshots 2026-10-10; the six PNGs were re-shot and merged 2026-11-28 (#1803) |
+| a3cf65add6 | fixed | low | images | 2026-11-29 | 2026-11-29 | #1826 | docs/images/README.md and README.md date the screenshots 2026-10-10; the six PNGs were re-shot and merged 2026-11-28 (#1803) |
 | e62c719da3 | fixed | low | stacks observability | 2026-11-29 | 2026-11-29 | — | observability README did not name the archiver, gitleaks, trivy and seven lint-profile services in compose.yaml |
 | 3128f7442f | fixed | low | stacks media | 2026-11-29 | 2026-11-29 | — | media README and architecture.md said MakeMKV not yet deployed and its 5800 pass not yet created; changelog and network.md record both on 2026-11-28 |
 | 65a5df621c | fixed | low | adr | 2026-11-29 | 2026-11-29 | — | build-the-nas.md step on rips/ said builtin_users Modify lets samwise move rips; ADR-0134 replaced that entry with one for samwise |
