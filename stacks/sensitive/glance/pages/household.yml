@@ -2,7 +2,8 @@
 # at https://home.matrix.elysium — the one address the people who live here are
 # given. It took over from Homepage (#137) and keeps that page's promise: a
 # directory, not a status page. No up/down, no alerts, no feeds and nothing of
-# the operator's own; the two numbers it shows are read with read-only keys.
+# the operator's own; the two numbers it shows are read with read-only keys,
+# and the week's meals with the token of Mealie's `glance` user (ADR-0146).
 #
 # Caddy sends home.matrix.elysium/ here, and the bar of tabs is hidden on it,
 # so the household lands on this page alone. Glance has no per-page login, so
@@ -24,6 +25,9 @@
           location: Bellevue, Washington, United States
           units: imperial
           hour-format: 24h
+
+        # What is for dinner: the household's meal plan (glance.yml, ADR-0146).
+        - <<: *meals
 
         # The two live numbers, as Homepage showed them, each read with a key
         # that can read and do nothing else: an Immich key with the single

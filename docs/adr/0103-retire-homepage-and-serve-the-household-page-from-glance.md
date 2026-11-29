@@ -6,6 +6,12 @@ and the choice of software in
 [#137](https://github.com/Gerrrt/HomeLab/issues/137); refs
 [#1250](https://github.com/Gerrrt/HomeLab/issues/1250)
 
+> [!NOTE]
+> [ADR-0146](0146-let-glance-read-mealies-meal-plan-with-a-user-of-its-own.md) adds the week's meal plan to the Household page,
+> read with a Mealie token that can also write, so not every key the page
+> holds is read-only any more. The text here is left as written, per
+> ADR-0001 and ADR-0115.
+
 ## Context
 
 Two front pages run on `trinity`. Homepage ([#137](https://github.com/Gerrrt/HomeLab/issues/137))

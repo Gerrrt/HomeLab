@@ -1,5 +1,6 @@
 # Home: the start page (ADR-0098, ADR-0100). Deliberately short —
-# search, your bookmarks, the time and weather, the estate in a line. Every
+# search, your bookmarks, the time and weather, the week's meals, the estate
+# in a line. Every
 # other subject has a page of its own in the bar along the top. Everything
 # named ${GLANCE_*} except the two credentials is the operator's own list,
 # kept in secrets/sensitive.sops.yaml.
@@ -25,6 +26,9 @@
           location: Bellevue, Washington, United States
           units: imperial
           hour-format: 24h
+
+        # The meal plan, as on the Household page (glance.yml, ADR-0146).
+        - <<: *meals
     # ---------------------------------------------------------------------
     - size: full
       widgets:
