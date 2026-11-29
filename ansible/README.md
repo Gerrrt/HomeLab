@@ -38,8 +38,9 @@ covered in the runbook's [*Run it from `phoenix`*][run] section.
 ## What is here
 
 - `inventory/hosts.yaml`: the six guests, at their final addresses.
-  - Groups: `dc_primary`, `dc_replica`, `dcs`, `members`, `endpoints`, and
-    `servers` (the four evaluation-licensed guests).
+  - Groups: `lab_domain` (all six), `dc_primary`, `dc_replica`, `dcs`,
+    `members`, `endpoints`, and `servers` (the four evaluation-licensed
+    guests).
   - `lab_role` matches the `role` label in the lab Prometheus.
 - `inventory/group_vars/all.yaml`: ADR-0029's values, plus how a guest is
   reached:
@@ -102,6 +103,9 @@ covered in the runbook's [*Run it from `phoenix`*][run] section.
     `weakness_ucd`, `weakness_cd`, `weakness_rbcd`: #449's deliberate
     weaknesses, on `bahamut`, each behind its own tag and off by default
     ([ADR-0083]). Their fixed identifiers are in `group_vars/all.yaml`.
+  - `weakness_unsigned_ldap`, `weakness_maq`, `weakness_spooler`: the three
+    more that switch the DCs' shipped defaults ([ADR-0141]). `unsigned_ldap`
+    and `spooler` run on both DCs, `maq` on `bahamut`.
   - `sysmon`: Sysmon at the pinned version, running sysmon-modular's balanced
     config, with its channel sized to 256 MiB (#450, [ADR-0080]). The config
     in `files/` is vendored byte for byte by
