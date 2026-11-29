@@ -19,6 +19,13 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-11-29
 
+- **Weekly audit 2026-48, focus 1 (`ansible/`): three doc fixes.**
+  `ansible/README.md` now lists `weakness_unsigned_ldap`, `weakness_maq` and
+  `weakness_spooler` among the roles, and `lab_domain` among the groups.
+  `build-the-lab-domain.md`'s tag table now has the `unsigned_ldap`, `maq`,
+  `spooler` and `sysmon` tags, and says nine weakness tags, not six. The
+  inventory addresses, the playbooks, the role use and the `phoenix.env`
+  variables matched.
 - **The weekly audit's commands no longer see its token.** The job set no
   subprocess scrub: claude-code-action turns
   `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` on only for `allowed_non_write_users`,

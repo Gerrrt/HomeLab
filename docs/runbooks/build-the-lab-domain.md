@@ -281,11 +281,17 @@ build, preview one stage at a time and apply it before previewing the next:
 | `ucd` | §5a | Unconstrained delegation on `ramuh` |
 | `cd` | §5a | `svc-web` allowed to delegate to `titan`'s CIFS (Kerberos only) |
 | `rbcd` | §5a | `titan` set to trust `svc-rbcd` to act on its behalf |
+| `unsigned_ldap` | §5a | LDAP signing enforcement lifted on both DCs |
+| `maq` | §5a | The machine account quota set to the shipped 10 |
+| `spooler` | §5a | Print Spooler running on both DCs, as shipped |
+| `sysmon` | §7 | Sysmon and its vendored config on all six |
 
 The tiers, the shares and the SOC agents (the rest of §5, and §11's deployment)
-are applied by the `tiers`, `shares` and `soc` tags. The last six are #449's
-deliberate weaknesses ([ADR-0083](../adr/0083-give-the-lab-domain-its-deliberate-weaknesses-as-switchable-tags.md)),
-each off until asked for and driven one at a time — §5a below.
+are applied by the `tiers`, `shares` and `soc` tags. The nine from `kerberoast`
+to `spooler` are #449's deliberate weaknesses ([ADR-0083](../adr/0083-give-the-lab-domain-its-deliberate-weaknesses-as-switchable-tags.md),
+and [ADR-0141](../adr/0141-switch-three-of-the-dcs-shipped-defaults-and-keep-dsheuristics.md)
+for the last three), each off until asked for and driven one at a time — §5a
+below.
 `ansible-playbook population-credentials.yml` prints the population's passwords,
 on `phoenix`, when you need one.
 
