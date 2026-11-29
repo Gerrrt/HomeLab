@@ -1708,7 +1708,7 @@ services:
   # ADR-0103)
   # ---------------------------------------------------------------------------
   # What the operator's browser opens to, at https://start.matrix.elysium: a
-  # page per subject — Home, Read, Watch, Sports & Markets, Homelab, Network &
+  # page per subject — Home, Read, Watch, Sports, Markets, Homelab, Network &
   # Storage and Maintenance — each a file under glance/pages/, all read from
   # Prometheus or a public API. And the household's directory, at
   # https://home.matrix.elysium, which Caddy sends to the Household page; it
@@ -1770,7 +1770,7 @@ services:
       GLANCE_MINIFLUX_FEVER_KEY: ${GLANCE_MINIFLUX_FEVER_KEY:?set in secrets/sensitive.sops.yaml}
       GLANCE_IMMICH_API_KEY: ${GLANCE_IMMICH_API_KEY:?set in secrets/sensitive.sops.yaml}
       GLANCE_PAPERLESS_TOKEN: ${GLANCE_PAPERLESS_TOKEN:?set in secrets/sensitive.sops.yaml}
-      # The TSP widget on Sports & Markets: a Google API key restricted to the
+      # The fund widgets on Markets: a Google API key restricted to the
       # Sheets API, and the id of the link-shared sheet of public prices it
       # reads. The id is in SOPS because the sheet is the operator's.
       GLANCE_GOOGLE_API_KEY: ${GLANCE_GOOGLE_API_KEY:?set in secrets/sensitive.sops.yaml}
@@ -1799,6 +1799,7 @@ services:
       - ./glance/pages/read.yml:/app/config/pages/read.yml:ro
       - ./glance/pages/watch.yml:/app/config/pages/watch.yml:ro
       - ./glance/pages/sports.yml:/app/config/pages/sports.yml:ro
+      - ./glance/pages/markets.yml:/app/config/pages/markets.yml:ro
       - ./glance/pages/homelab.yml:/app/config/pages/homelab.yml:ro
       - ./glance/pages/network.yml:/app/config/pages/network.yml:ro
       - ./glance/pages/maintenance.yml:/app/config/pages/maintenance.yml:ro
