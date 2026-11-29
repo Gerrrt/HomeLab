@@ -19,6 +19,14 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-11-29
 
+- **OpenSSF Scorecard runs weekly.** `.github/workflows/scorecard.yml` scores
+  the repository every Monday and on every push to `main`, publishes the
+  result, and uploads its SARIF to code scanning. Every action in it is pinned
+  to a commit SHA, and Dependabot's `github-actions` entry keeps them current.
+  Code-Review and Branch-Protection are expected to score low for a
+  one-maintainer repository; [`security.md`](security.md#openssf-scorecard)
+  says why.
+
 - **Weekly docs audit 2026-48, focus 4 (secrets, tofu, packer).** One doc fix:
   `packer/README.md` named neither `ubuntu/prune.sh` nor
   `ubuntu/no-initramfs-network.sh` under *What is here*, though the Ubuntu
