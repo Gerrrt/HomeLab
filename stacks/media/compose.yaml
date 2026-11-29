@@ -673,6 +673,8 @@ services:
       # rips/, the one writable path into the library, as for MakeMKV.
       # Every album lands in rips/music/ and is moved into music/ by a person.
       - ${MEDIA_PATH:?}/rips:/output
+    # No healthcheck: it is a one-shot that exits, and check_compose_health.py
+    # --probe execs healthchecks in a pulled image, which this is not.
     # What `run --rm cdrip` does with no arguments: rip the disc in the drive,
     # look it up in MusicBrainz, rip it even if MusicBrainz does not know it,
     # and eject it if the rip succeeds. Paths are Navidrome's layout,
@@ -689,8 +691,6 @@ services:
       - "%A/%d (%y)/%A - %d"
       - --track-template
       - "%A/%d (%y)/%t - %n"
-    # No healthcheck: it is a one-shot that exits, and check_compose_health.py
-    # --probe execs healthchecks in a pulled image, which this is not.
 
   # ---------------------------------------------------------------------------
   # node_exporter — how this host is monitored at all (#256, ADR-0016)
