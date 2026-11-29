@@ -616,6 +616,70 @@ ls -1 /mnt/erebor/apps/.zfs/snapshot/
 > both gave `1789884000`. Recursive is off for the reason the table now
 > states, not the one it used to.
 
+### §4.2 — Snapshot `erebor/media` nightly
+
+This is an undo, not a backup. The library stays unbacked-up (the table in
+§4), but a deletion through the share was final until this task existed: the
+share has no recycle bin, and a delete over SMB skips the Windows one. On
+2026-11-29 a ripped album was lost that way within hours of the rip, while
+being moved from `rips/music/` into `music/`, and the CD had to be ripped
+again. A snapshot holds the deleted blocks for its lifetime, and an SMB client
+cannot change or delete a snapshot, so this also undoes a workstation that
+encrypts the library ([`security.md`](../security.md), the `445` residual).
+
+**Data Protection → Periodic Snapshot Tasks → Add:**
+
+| Setting | Value | Why |
+| --- | --- | --- |
+| Dataset | `erebor/media` | It has no child datasets |
+| Recursive | off | Nothing beneath it to include |
+| Naming schema | `auto-%Y-%m-%d_%H-%M` | The default. Nothing reads these names; the same schema as §4.1 keeps one shape on the box |
+| Schedule | daily, `03:00` | The same hour as §4.1. A rip finished in the evening is held by the next morning |
+| Lifetime | 2 weeks | Long enough to notice a missing album. A film deleted to free space frees it two weeks later, which the pool's headroom allows |
+| Allow Taking Empty Snapshots | off | Nothing depends on a snapshot every night, and a night with no change needs none |
+
+The same task from the root shell, which is how it was created:
+
+```bash
+midclt call pool.snapshottask.create '{"dataset":"erebor/media","recursive":false,"lifetime_value":2,"lifetime_unit":"WEEK","naming_schema":"auto-%Y-%m-%d_%H-%M","allow_empty":false,"enabled":true,"schedule":{"minute":"0","hour":"3","dom":"*","month":"*","dow":"*","begin":"00:00","end":"23:59"}}'
+```
+
+Take the first snapshot now rather than at 03:00, and list it. The
+directory is hidden from `ls /mnt/erebor/media` and reachable by path:
+
+```bash
+zfs snapshot erebor/media@auto-$(date +%Y-%m-%d_%H-%M) && ls /mnt/erebor/media/.zfs/snapshot/
+```
+
+**To restore a deleted folder**, from the root shell. List the snapshots,
+newest last, and pick the newest one taken before the delete:
+
+```bash
+ls /mnt/erebor/media/.zfs/snapshot/
+```
+
+Copy the folder out of that snapshot into the same place it was deleted
+from. For an artist deleted from `music/`, with the snapshot name and the
+artist's folder name filled in:
+
+```bash
+cp -a "/mnt/erebor/media/.zfs/snapshot/auto-2026-11-29_09-55/music/John Mayer" /mnt/erebor/media/music/
+```
+
+The path after the snapshot name is the folder's path under `/mnt/erebor/media/`.
+Check it is back with `ls "/mnt/erebor/media/music/John Mayer"`.
+
+**Do not restore through Windows' Previous Versions.** The share offers the
+snapshots there, under **Properties → Previous Versions** on a folder in
+`\\smaug\media\`, but copying a folder out of one hung File Explorer until
+Windows killed it on 2026-11-29. Restore from the root shell.
+
+> **Done 2026-11-29, 09:55 PST.** Created with the `midclt` call above, which
+> sets every value in the table; the task is id 3. The first snapshot is
+> `erebor/media@auto-2026-11-29_09-55`, taken by hand. A Hicks workstation's
+> Previous Versions tab on `music` listed it, and copying a folder out of it
+> hung File Explorer, which Windows then killed.
+
 ## §5 — The household share
 
 > **Done 2026-09-18.** The share is **`media`**, reached as
@@ -942,6 +1006,19 @@ mkdir -p /mnt/erebor/apps/stack
 To see later whether what smaug runs is still what the repository holds, paste
 the output of `scripts/smaug-fetch.sh --verify` with the same files: it prints
 `OK` or `FAILED` for each one.
+
+Since §6.14 the stack also has a build context, `cdrip/`, and its two files
+join the block's arguments:
+
+```text
+stacks/media/cdrip/Dockerfile:cdrip/Dockerfile
+stacks/media/cdrip/cdrip_copymode.py:cdrip/cdrip_copymode.py
+```
+
+When an update
+changes either one, `docker compose build --pull --no-cache cdrip` follows
+it, because `up -d` never builds a profiled service
+([ADR-0147](../adr/0147-build-the-cd-ripper-on-smaug-from-debians-whipper.md)).
 
 The folder is under `erebor/apps` because that is the dataset §4 set aside
 for application state; its name is arbitrary, since the compose file sets its
@@ -2411,6 +2488,76 @@ the registries its pulls come from. All of it was decided 2026-11-24.
 > Audiobookshelf answered their health endpoints; `up{instance="smaug"}` read
 > `1`. From Hicks, `80` times out: no Hicks pass names it, so HTTPS is the
 > only way to the UI from there.
+
+### §6.14 — Add cdrip, the audio-CD ripper
+
+[ADR-0147](../adr/0147-build-the-cd-ripper-on-smaug-from-debians-whipper.md).
+`cdrip` is whipper, in `compose.yaml` behind the `cd` profile, built on this
+host from `cdrip/Dockerfile`. It shares MakeMKV's drive and its two device
+variables, and it is run once per CD, never started by `up -d`. §6.11 must be
+done first: it read the drive's nodes and made `rips/`.
+
+> **Trial 2026-11-28, before this section existed.** A compose project of its
+> own, `cdrip-trial`, built the same Dockerfile and ripped a 13-track, 54-minute
+> CD as 65534 with group 24 and no capabilities. `drive analyze` found the
+> audio cache defeatable, and `offset find` found **+6**. Both were written to
+> `apps/cdrip/config`, which step 2 keeps. Every track was AccurateRip-accurate,
+> at confidence 193 to 196. The table-of-contents pass took 7 minutes and the
+> rip 19. Memory peaked at 106.5 MiB. The first rip died on `chmod` in
+> `erebor/media` (`aclmode=restricted`), which `cdrip_copymode.py` fixes. These
+> are the numbers in `compose.yaml`. The trial is not the deploy, which is
+> below.
+
+1. **Confirm the drive**, as §6.11 step 2 does: the line naming `sr0` is
+   still `sg3`, and both nodes are group `24`, which `.env.example` gives as
+   `CDROM_GID`:
+
+   ```bash
+   ls /sys/class/scsi_generic/*/device/block/
+   stat -c '%n %g %G' /dev/sr0 /dev/sg3
+   ```
+
+2. **The directories**, as root:
+
+   ```bash
+   install -d -m 0755 -o 65534 -g 65534 /mnt/erebor/apps/cdrip/config
+   mkdir -p /mnt/erebor/media/rips/music /mnt/erebor/media/music \
+     && chown 65534:65534 /mnt/erebor/media/rips/music
+   ```
+
+   **No `chmod` in `erebor/media`**, for §6.11 step 3's reason. If the trial's
+   `apps/cdrip/config` exists, this leaves its `whipper.conf` in place.
+3. **Fetch and build.** Re-fetch with §6's block, with the two `cdrip/` files
+   added to it, then:
+
+   ```bash
+   cd /mnt/erebor/apps/stack
+   docker compose build --pull cdrip
+   docker compose --profile cd run --rm cdrip --version
+   ```
+
+   The build takes about 90 seconds. The last line prints whipper's version.
+   The other services are unchanged.
+4. **The drive's settings.** If step 2 found no `whipper.conf`, measure the
+   drive with a CD in it. `offset find` needs a pressing that AccurateRip
+   knows, so use a well-known album:
+
+   ```bash
+   docker compose --profile cd run --rm cdrip drive analyze
+   docker compose --profile cd run --rm cdrip offset find
+   ```
+
+   The first says the cache can be defeated, and the second finds `+6`.
+   Either way, `cat /mnt/erebor/apps/cdrip/config/whipper/whipper.conf`
+   shows `defeats_cache = True` and `read_offset = 6`.
+5. **Rip one CD** by [`rip-a-disc.md`](rip-a-disc.md)'s *An audio CD*,
+   guard included. The run ends `rip accurate` on every track that
+   AccurateRip knows, the files in `rips/music/` are owned `65534:65534`, and
+   the tray opens.
+6. **Prove it in Navidrome.** Move the album into `music/` over the share,
+   let Navidrome's next scheduled scan find it, and play a track from a phone.
+7. **Record it here** with the date and the readings, and say in the
+   `stacks/media/README.md` paragraph that §6.14 is done.
 
 ## §7 — Verify
 

@@ -390,9 +390,12 @@ and the libraries behind both are mounted read-only.
 `media` share ([ADR-0051](adr/0051-let-hicks-workstations-mount-the-media-share-as-a-user-of-their-own.md)).
 It was created on 2026-09-23, and a Hicks workstation has mounted the share
 through it. Its residual is the one write access always
-carries: a workstation holding the password can delete or encrypt the library,
-and `erebor/media` is not snapshotted. The library is replaceable (ADR-0008),
-so this is accepted. What limits it is the user: `samwise` is a second SMB
+carries: a workstation holding the password can delete or encrypt the library.
+The library is replaceable (ADR-0008), so this is accepted. Since
+2026-11-29, [`build-the-nas.md`](runbooks/build-the-nas.md) §4.2 snapshots
+`erebor/media` nightly and keeps two weeks, so a deletion or an encryption
+through the share can be undone from the root shell. An SMB client cannot
+change or delete a snapshot. What limits it is the user: `samwise` is a second SMB
 user, typed on workstations and never stored on a television, so the
 televisions' `bilbo` and the workstations' credential are revoked apart.
 Only `samwise` can write the library. Since 2026-11-25
@@ -1391,6 +1394,14 @@ from Home Assistant with *not enough permissions*.
 - All images are pinned to explicit versions, so an upstream compromise cannot
   arrive silently via `:latest`. Dependabot proposes the bumps; CI validates
   them.
+  One image is built rather than pulled: the media stack's `cdrip`, whipper
+  for audio CDs, built on `smaug` from Debian's package
+  ([ADR-0147](adr/0147-build-the-cd-ripper-on-smaug-from-debians-whipper.md)).
+  Its base is pinned by digest, scanned and bumped like every image. **The
+  Debian packages installed on top are not**: they are whatever the archive
+  held on the day of the build. It is bounded by what the container may do.
+  It runs as 65534 with no capabilities and no port, only when a person runs
+  it, and writes only into `erebor/media/rips/`.
 - Grafana telemetry and update checks disabled.
 - Stirling-PDF's analytics, PostHog, Scarf and update checks disabled, and its
   heap dump on OOM too, because a dump would put the document being processed

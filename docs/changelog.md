@@ -122,6 +122,17 @@ docstring gives: it is a record, not a claim about now.
   Modify entry. The ADR numbers, status lines, supersession links and README
   counts were all current.
 
+- **Media: a ripped album was lost from the share, and `erebor/media` gets a
+  nightly snapshot task.** The 13-track CD ripped in the `cdrip` trial on
+  2026-11-28 was deleted from `rips/music/` at 06:05 while being moved into
+  `music/`. It was on no other path on `smaug`, the share has no recycle bin,
+  and `erebor/media` had no snapshots, so the CD was ripped again.
+  [`build-the-nas.md`](runbooks/build-the-nas.md) §4.2 now specifies a daily
+  snapshot of `erebor/media`, kept two weeks. It is an undo, not a backup.
+  The task was created at 09:55 and the first snapshot taken by hand. Windows'
+  Previous Versions tab lists the snapshots, but copying a folder out of one
+  hung File Explorer, so restores go through the root shell.
+
 ## 2026-11-28
 
 - **The Xumo Stream Box is at `10.0.40.100`, not `.101`.** The 2026-11-11
@@ -141,6 +152,18 @@ docstring gives: it is a record, not a claim about now.
   `stacks/sensitive/README.md` now say to edit secrets from a worktree. Running
   `sops -d` from outside the tree confirmed that the age key does not depend
   on which tree it runs in.
+
+- **Media: `cdrip`, whipper for audio CDs, added behind the `cd` profile, and
+  the estate's first image built rather than pulled (ADR-0147).** No
+  maintained whipper image exists, so `stacks/media/cdrip/Dockerfile`
+  installs Debian's package on a base pinned by digest. `check_image_pins.py`,
+  `scan-images.sh` and Dependabot now cover a `build:` and its `FROM`, and
+  `smaug-fetch.sh` installs a file into a subdirectory. A trial on `smaug`, in
+  a project of its own, ripped a 13-track CD with no capabilities. Every
+  track was AccurateRip-accurate, the drive's read offset is +6, and memory
+  peaked at 106.5 MiB. The first rip died on `chmod` in `erebor/media`, whose
+  `aclmode=restricted` refuses it, and the image now ignores that one
+  `EPERM`. The deploy is `build-the-nas.md` §6.14.
 
 - **`network.md`'s LAN row said the switch LAN reaches "Everything"; it reaches
   the gateway's DNS, NTP and syslog.** The cell went from "Nothing" to

@@ -21,6 +21,12 @@
 # reported against all three. A reference without a digest is refused: the scan
 # is a statement about what is deployed, and a tag is not that.
 #
+# Also every `FROM` in a Dockerfile under a stack's directory, under that stack
+# (ADR-0147). A service built on its host has no `image:` to read; its base is
+# what Dependabot pins, so its base is what is scanned. The packages the
+# Dockerfile layers on top are not: they exist only on the host that built
+# them, and trivy --image-src remote reads registries, not hosts.
+#
 # An image whose service is profiled `lint` or `scan` only is reported under
 # the pseudo-stack `tooling`, not the stack whose compose.yaml pins it. Those
 # are the linters and scanners CI and the Mac run (markdownlint, tofu, packer,
@@ -114,6 +120,27 @@ images_of() {
   ' "$1"
 }
 
+# Every `FROM` reference in the Dockerfiles under a directory, one per line.
+# Only the plain form is read (`FROM ref` or `FROM ref AS name`); a `--platform`
+# flag is skipped over, and a stage that builds FROM an earlier stage's name is
+# not an image and is left out.
+froms_of() {
+  local f
+  while IFS= read -r -d '' f; do
+    awk '
+      toupper($1) == "FROM" {
+        i = 2
+        while ($i ~ /^--/) i++
+        ref = $i
+        if (ref == "") next
+        if (ref in stage) next
+        print ref
+        if (toupper($(i + 1)) == "AS" && $(i + 2) != "") stage[$(i + 2)] = 1
+      }
+    ' "${f}"
+  done < <(find "$1" -name Dockerfile -type f -print0 | sort -z)
+}
+
 self_test() {
   local dir failed=0 got want
   dir="$(mktemp -d)" || die "mktemp failed"
@@ -160,6 +187,18 @@ YAML
   check "lint plus a host profile keeps its stack" "$(sed -n 5p <<<"${got}")" "$(sed -n 5p <<<"${want}")"
   check "a block-list profile is not read as a tool" "$(sed -n 6p <<<"${got}")" "$(sed -n 6p <<<"${want}")"
   check "every image is listed once, none outside services invented" "$(wc -l <<<"${got}" | tr -d ' ')" "6"
+  mkdir -p "${dir}/stack/tool"
+  cat >"${dir}/stack/tool/Dockerfile" <<'DOCKERFILE'
+# a comment naming FROM debian is not read
+FROM --platform=linux/amd64 debian:13-slim@sha256:aa AS build
+RUN true
+FROM build
+from alpine:3@sha256:bb
+DOCKERFILE
+  got="$(froms_of "${dir}/stack")"
+  check "a Dockerfile's FROM images are read, flags skipped" "$(sed -n 1p <<<"${got}")" "debian:13-slim@sha256:aa"
+  check "a lowercase from is read" "$(sed -n 2p <<<"${got}")" "alpine:3@sha256:bb"
+  check "a FROM an earlier stage is not an image" "$(wc -l <<<"${got}" | tr -d ' ')" "2"
   return "${failed}"
 }
 
@@ -169,7 +208,7 @@ while (($#)); do
     --cache) CACHE="${2:?--cache needs a directory}"; shift 2 ;;
     --extra) EXTRA="${2:-}"; shift 2 ;;
     --self-test) self_test; exit $? ;;
-    -h | --help) sed -n '55,65p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h | --help) sed -n '61,71p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) die "unknown argument: $1" ;;
   esac
 done
@@ -221,6 +260,10 @@ while read -r sd; do
     [[ "${ref}" == *@sha256:* ]] || { unpinned+=("${stack}: ${ref}"); continue; }
     if ((tool)); then add "${ref}" "tooling"; else add "${ref}" "${stack}"; fi
   done < <(images_of "${REPO_ROOT}/${sd}/compose.yaml")
+  while read -r ref; do
+    [[ "${ref}" == *@sha256:* ]] || { unpinned+=("${stack}: ${ref}"); continue; }
+    add "${ref}" "${stack}"
+  done < <(froms_of "${REPO_ROOT}/${sd}")
 done <<<"${stack_paths}"
 
 ((${#unpinned[@]} == 0)) || die "refusing to scan unpinned references: ${unpinned[*]}"
