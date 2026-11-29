@@ -19,6 +19,18 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-11-28
 
+- **`prometheus`: converge refused from 15:27 UTC because the deployment
+  checkout was left on a branch.** The screenshot re-shoot was committed on
+  `gerrrt/update-screenshots` in `robo`'s tree. It merged as #1803 at 15:44,
+  but the tree stayed on the branch. Every hourly converge then exited 2 on the
+  branch check, so four warnings fired on `prometheus` and stayed up:
+  `ScheduledJobFailed` and `ScheduledJobStale` for `converge`, `DeployUnapplied`
+  (HEAD was the branch commit, never applied), and `DeployUnverified` (a
+  commit made on the host carries no GitHub signature). The tree was clean and
+  its one commit was on `main` as #1803, so `git switch main` lost nothing. It
+  was switched back at about 23:50. `docs/images/README.md` now says to commit
+  a re-shoot from a worktree, so the deployment checkout stays on `main`.
+
 - **MakeMKV is deployed on `smaug`, and its hardening is measured**
   ([#1454](https://github.com/Gerrrt/HomeLab/issues/1454), ADR-0114).
   `build-the-nas.md` §6.11 was done end to end. The first start failed: the
@@ -28,6 +40,7 @@ docstring gives: it is a record, not a claim about now.
   dropped `FOWNER`. A full DVD rip peaked at 498.5 MiB, so the ceiling went
   from 2g to 1536m. `Allow 5800 to smaug` was created, the *Movies* library
   plays on a television, and the `igc0.40` tripwire still matched 0 packets.
+
 - **Weekly docs audit, week 2026-48, stacks.** Two READMEs corrected.
   `stacks/media/README.md` said `stacks/sensitive` puts seventeen services
   behind Caddy; its compose file has twenty-three. `stacks/observability/README.md`

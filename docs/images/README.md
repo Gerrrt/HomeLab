@@ -95,6 +95,29 @@ Overwrite the existing files in place. The root `README.md` references them
 by name, so a re-shoot needs no edit there — but it does need the checklist
 at the bottom of this file running over it again before it is committed.
 
+### Commit them from a worktree, not the deployment checkout
+
+`make screenshots` has to run where the stack runs, so on `prometheus` it
+writes the PNGs into the deployment checkout, `robo`'s tree. Do not branch and
+commit there. The hourly converge refuses while that tree is off `main`, and
+`ScheduledJobFailed`, `ScheduledJobStale`, `DeployUnverified` and
+`DeployUnapplied` all fire on `prometheus` until somebody switches it back
+([`converge-the-host.md`](../runbooks/converge-the-host.md), *The tree is on
+another branch*). On 2026-11-28 the re-shoot merged as #1803 inside twenty
+minutes, but the checkout stayed on its branch for the rest of the day.
+
+Carry the images to a worktree instead, and put the deployment checkout back
+the way it was:
+
+```bash
+git worktree add -b gerrrt/update-screenshots ../screenshots origin/main
+cp docs/images/*.png ../screenshots/docs/images/
+git restore docs/images/          # the deployment checkout is clean on main again
+cd ../screenshots                 # review, commit and push from here
+```
+
+`git status` in the deployment checkout should then print nothing.
+
 ### The window matters
 
 The renderer captures `now-24h` to `now`, so **anything that was broken in the
