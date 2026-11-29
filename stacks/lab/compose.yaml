@@ -557,7 +557,13 @@ services:
     # journal is /var/log/journal, and tmpfs is excluded from the filesystem
     # collector, so the mask changes no series. check_compose_health.py fails a
     # rootfs mount without it.
+    # read_only, as the estate's Alloy in stacks/observability/compose.yaml,
+    # where it was measured (#186): /root/.cache was found by `docker diff`, and
+    # /tmp is insurance. This copy had drifted from it (2026-11-29).
+    read_only: true
     tmpfs:
+      - /tmp:size=32m
+      - /root/.cache:size=16m
       - /rootfs/run:size=64k,mode=0755
     ports:
       # Debug UI, loopback only. No syslog receiver on 1514/udp, because

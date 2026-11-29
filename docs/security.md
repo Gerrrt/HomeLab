@@ -1350,9 +1350,10 @@ from Home Assistant with *not enough permissions*.
   the same flags to every Docker host it deploys to, so `oracle`'s agent is
   no longer the privileged copy it was until #88; on `Saruman` the native
   package runs as its own unprivileged `alloy` user.
-- Every service runs with a read-only root filesystem (#186) but two.
+- Every service runs with a read-only root filesystem (#186) but three.
   speedtest-tracker is an s6-overlay image that starts as root and prepares its
-  own runtime before dropping to `PUID`.
+  own runtime before dropping to `PUID`. The screenshot renderer, which runs
+  only while the `capture` profile is up, has not been measured read-only.
   docker-socket-proxy's entrypoint generates `haproxy.cfg` at every start, the
   exception its `compose.yaml` entry records. On the others, writable state is
   confined to the named volumes and, where a process genuinely needs scratch
