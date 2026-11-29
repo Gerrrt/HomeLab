@@ -19,6 +19,12 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-11-29
 
+- **The Xumo Stream Box has a Kea reservation at `10.0.40.50`.** It held a
+  lease, which moved from `.101` to `.100` between 2026-11-11 and 2026-11-28.
+  The reservation on `morpheus`'s CasaBonita server sits below the
+  `.100–.200` pool, beside the television's at `.40`, so no lease can take
+  it. `network.md`'s row and note and the diagram say `.50`; the 2026-11-28
+  entry's `.100` was true when written.
 - **Weekly docs audit 2026-48, focus 4 (secrets, tofu, packer).** One doc fix:
   `packer/README.md` named neither `ubuntu/prune.sh` nor
   `ubuntu/no-initramfs-network.sh` under *What is here*, though the Ubuntu
