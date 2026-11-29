@@ -28,6 +28,23 @@ docstring gives: it is a record, not a claim about now.
   service is named in its stack's README, and the alert counts, scrape jobs,
   dashboards, Alertmanager receivers and the ports and paths that runbooks name
   in `stacks/` all matched. Ledger: `docs/audit/FINDINGS.md`.
+
+- **The scheduled GitHub workflows have a heartbeat.** cve-scan, digests, the
+  weekly audit, wiki-watch and Scorecard run only on GitHub's schedule.
+  GitHub stops a public repository's schedules after 60 days without
+  activity and tells nobody. A new daily job, `workflow-state`
+  (`scripts/collect-workflow-state.py`), records each workflow's state and
+  newest finished scheduled run from the public API. Three warnings read it:
+  `ScheduledWorkflowStale`, `ScheduledWorkflowDisabled`, and
+  `AuditTokenExpiringSoon`, which fires 30 days before the audit's one-year
+  `CLAUDE_CODE_OAUTH_TOKEN` lapses. The issue date in the script is
+  2026-11-26, the day the audit was added (#1773). The clock is "last run",
+  not "last success": the first live read found `digests` had failed on each
+  of the four Mondays since 2026-11-02. Each failure was reported, and none
+  of them means the schedule stopped. 190 Prometheus rules now, 218 in all.
+  [`schedule-maintenance.md`](runbooks/schedule-maintenance.md#the-workflows-github-runs-and-the-audits-token)
+  has the rotation steps.
+
 - **Weekly docs audit, week 2026-48, stacks (second pass).** Three current-state
   documents still called MakeMKV undeployed after the 2026-11-28 entry
   recorded it deployed and its `Allow 5800 to smaug` pass created:

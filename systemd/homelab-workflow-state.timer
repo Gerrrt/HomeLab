@@ -1,0 +1,15 @@
+[Unit]
+Description=HomeLab: daily scheduled-workflow and audit-token check
+Documentation=file:///home/robo/code/Gerrrt/HomeLab/docs/runbooks/schedule-maintenance.md
+
+[Timer]
+Unit=homelab-workflow-state.service
+# 10:00 daily, after the morning collectors. Daily, though every workflow it
+# watches is weekly: a disabled schedule is then seen within a day, not a week.
+OnCalendar=*-*-* 10:00:00
+RandomizedDelaySec=900
+Persistent=true
+AccuracySec=1m
+
+[Install]
+WantedBy=timers.target

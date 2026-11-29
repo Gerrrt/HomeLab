@@ -1,0 +1,44 @@
+# Daily check that GitHub is still running this repository's scheduled
+# workflows, and how long the weekly audit's Claude token has left.
+#
+# cve-scan, digests, the weekly docs audit, wiki-watch and Scorecard run on
+# GitHub's runners, not here, so nothing on this host ran them and nothing on
+# this host noticed when a schedule stopped. GitHub disables a public
+# repository's schedules after 60 days with no activity and tells nobody.
+# scripts/collect-workflow-state.py asks the public API for each workflow's
+# state and newest finished scheduled run, and writes github-workflows.prom;
+# ScheduledWorkflowStale, ScheduledWorkflowDisabled and AuditTokenExpiringSoon
+# read it.
+#
+# Needs the network (api.github.com, anonymously) and no secret, no lock and
+# no docker. GITHUB_TOKEN in /etc/default/homelab-timers is used if present,
+# but the anonymous limit is far above the ten calls this makes a day.
+#
+# See homelab-backup-volumes.service for why each directive below is set.
+[Unit]
+Description=HomeLab: check GitHub is still running the scheduled workflows
+Documentation=file:///home/robo/code/Gerrrt/HomeLab/docs/runbooks/schedule-maintenance.md
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=robo
+Group=robo
+WorkingDirectory=/home/robo/code/Gerrrt/HomeLab
+Environment=STACK=observability
+EnvironmentFile=-/etc/default/homelab-timers
+ExecStart=/home/robo/code/Gerrrt/HomeLab/scripts/run-scheduled.sh --job workflow-state -- /usr/bin/make -C /home/robo/code/Gerrrt/HomeLab workflow-state
+TimeoutStartSec=120
+Restart=no
+Nice=10
+ProtectHome=false
+ProtectSystem=false
+PrivateTmp=true
+NoNewPrivileges=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictRealtime=true
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=homelab-workflow-state
