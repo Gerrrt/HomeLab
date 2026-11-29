@@ -159,7 +159,12 @@ export/                    untracked: where document_exporter writes. Likewise
 
 Secrets are `secrets/sensitive.sops.yaml`, encrypted to this stack's own rule
 in `.sops.yaml` — `trinity`'s key opens this file and nothing else of the
-estate's (`secrets/sensitive.example.yaml` says why, and lists every key). The one file under
+estate's (`secrets/sensitive.example.yaml` says why, and lists every key).
+Run `make secrets-edit STACK=sensitive` from a `git worktree`, not from the
+deployment checkout. An edit waiting for its pull request leaves that checkout
+dirty, and the hourly `converge-sensitive` refuses until it is clean
+([`converge-the-host.md`](../../docs/runbooks/converge-the-host.md), *The tree
+is dirty*). The one file under
 `certificates/` this stack reads is `tier-ca.pem`, the tier's root
 certificate, written by `make tier-ca ARGS="--install …"` from the bundle
 minted on the monitoring host; every leaf is obtained from step-ca at run

@@ -387,6 +387,24 @@ To keep it, get it into the repository the normal way — a branch, a pull
 request, CI. To discard it, `git checkout -- .` in that directory, and delete
 any untracked files the status listed.
 
+On `trinity` the usual dirty file is `secrets/sensitive.sops.yaml`, because
+`make secrets-edit STACK=sensitive` was run in the deployment checkout and the
+change is waiting for its pull request. `converge-sensitive` refused like this
+at about 05:30 UTC on 2026-11-27 and again on 2026-11-28, both times during a
+Glance secrets edit (#1779, #1796). Each one cleared within the hour, once the
+pull request merged and the checkout was pulled back onto `main`, but
+`ScheduledJobFailed` fired for each. Edit secrets from a worktree instead. The
+age key is per user rather than per tree, so `make secrets-edit` works the same
+from one:
+
+```bash
+git -C ~/code/Gerrrt/HomeLab worktree add -b gerrrt/some-secret ../secret-edit origin/main
+cd ~/code/Gerrrt/secret-edit && make secrets-edit STACK=sensitive
+```
+
+Commit, push and merge from the worktree. Converge then deploys the merged
+secret on its next run, and the deployment checkout never goes dirty.
+
 ### The tree is on another branch
 
 ```text

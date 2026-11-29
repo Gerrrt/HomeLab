@@ -19,6 +19,17 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-11-28
 
+- **`trinity`: `converge-sensitive` refused twice because a secrets edit was
+  in progress in its deployment checkout.** At 05:26 UTC on 2026-11-27 and
+  05:30 on 2026-11-28 the only dirty file was `secrets/sensitive.sops.yaml`.
+  Both were Glance edits made with `make secrets-edit` in `~/code/Gerrrt/HomeLab`
+  that were waiting for their pull requests (#1779, #1796). Each cleared on the
+  next run, after the merge and a pull, but `ScheduledJobFailed` fired for
+  each. `converge-the-host.md` (*The tree is dirty*) and
+  `stacks/sensitive/README.md` now say to edit secrets from a worktree. Running
+  `sops -d` from outside the tree confirmed that the age key does not depend
+  on which tree it runs in.
+
 - **`prometheus`: converge refused from 15:27 UTC because the deployment
   checkout was left on a branch.** The screenshot re-shoot was committed on
   `gerrrt/update-screenshots` in `robo`'s tree. It merged as #1803 at 15:44,
