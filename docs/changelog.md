@@ -17,6 +17,20 @@ roadmap as it read that day, and the *Done* entries keep the shape they had
 there. `check_docs.py` does not check this file, for the reason its module
 docstring gives: it is a record, not a claim about now.
 
+## 2026-11-29
+
+- **Weekly docs audit, week 2026-48, stacks (second pass).** Three current-state
+  documents still called MakeMKV undeployed after the 2026-11-28 entry
+  recorded it deployed and its `Allow 5800 to smaug` pass created:
+  `stacks/media/README.md` (twice) and `docs/architecture.md`. They say so now,
+  and the root README's media row names MakeMKV. `stacks/observability/README.md`
+  named neither `archiver`, `gitleaks`, `trivy` nor the seven `lint` profile
+  services in `compose.yaml`; it names all ten now. Every service in the other
+  stacks is in its README, the alert counts (187 metric, 28 log, 25 and 13 in
+  `stacks/lab`), the fourteen and six scrape jobs, the eight dashboards and 156
+  panels, and Alertmanager's receivers match their prose. Ledger:
+  `docs/audit/FINDINGS.md`.
+
 ## 2026-11-28
 
 - **`prometheus`: converge refused from 15:27 UTC because the deployment

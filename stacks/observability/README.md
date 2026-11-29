@@ -38,6 +38,14 @@ it; `scripts/capture-screenshots.sh` runs it for one `make screenshots` capture
 and removes it ([`docs/images/README.md`](../../docs/images/README.md)). It is
 not one of the ten.
 
+Ten more are in `compose.yaml` only to hold a pinned image, so Dependabot and
+`make pin-digests` see it, and none runs in the stack: `archiver` (profile
+`backup`, the throwaway container `scripts/backup-volumes.sh` tars volumes
+through), `gitleaks` and `trivy` (`scan`, the secret scan and the weekly CVE
+scan), and `actionlint`, `editorconfig-checker`, `zizmor`, `markdownlint-cli2`,
+`shellcheck`, `packer` and `tofu` (`lint`, the linters of `scripts/lint.sh`).
+`make up` neither pulls nor starts any of them.
+
 "(localhost)" means bound to `127.0.0.1`: reachable from the monitoring host
 itself and over the compose network, and from no VLAN at all. A port is
 published only when something off-host uses it, and nothing off-host uses

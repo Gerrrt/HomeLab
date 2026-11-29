@@ -54,7 +54,7 @@ server: MakeMKV, the disc ripper** ([ADR-0114]). It sits behind the compose
 profile `rip`, so the `up -d` above never starts it. It runs only while
 someone rips a disc in `smaug`'s DVD-RW from a browser on Hicks:
 [`rip-a-disc.md`](../../docs/runbooks/rip-a-disc.md) is a session, and
-[`build-the-nas.md`] §6.11 is its first deploy, **not yet done**. It is the
+[`build-the-nas.md`] §6.11 is its first deploy, **done 2026-11-28**. It is the
 one service here that writes into `erebor/media`, and only into `rips/`. A
 person moves each film from there into `movies/`, and every server's library
 mount stays read-only.
@@ -115,7 +115,7 @@ every television would have to trust, and a second thing to be down.
 | A Hicks workstation, on `445` | `50 → 10.0.40.30:445`, `Allow SMB to smaug`, to mount the `media` share as `samwise` — **created 2026-09-23** by [`build-the-nas.md`] §5's *Workstations* steps, and mounted from a Hicks workstation ([ADR-0051]) |
 | `Saruman`, on `2049` | `10.0.30.20 → 10.0.40.30:2049`, `Allow NFS from Saruman to smaug`, to mount `erebor/iso` as the ISO store. Not the media stack's, and listed because it is a way into this host. **Created 2026-10-01** by [`build-the-nas.md`] §5b, and mounted by `Saruman` ([ADR-0072]) |
 | `golem`, on `2049` | `10.0.30.80 → 10.0.40.30:2049`, `Allow NFS from golem to smaug`, to mount `erebor/pbs` as the PBS datastore. Not the media stack's either, and listed for the same reason. **Created 2026-10-03** by [`build-the-backup-guest.md`](../../docs/runbooks/build-the-backup-guest.md) §4, and mounted by `golem` ([ADR-0053](../../docs/adr/0053-run-pbs-on-saruman-with-its-datastore-on-smaug-over-nfs.md)) |
-| A Hicks workstation, on `5800` | `50 → 10.0.40.30:5800`, `Allow 5800 to smaug`, for MakeMKV's web GUI while a disc is being ripped. **Specified, not yet created**: [`build-the-nas.md`] §6.11 creates it ([ADR-0114](../../docs/adr/0114-rip-discs-on-smaug-with-makemkv-started-only-to-rip.md)) |
+| A Hicks workstation, on `5800` | `50 → 10.0.40.30:5800`, `Allow 5800 to smaug`, for MakeMKV's web GUI while a disc is being ripped. **Created 2026-11-28** by [`build-the-nas.md`] §6.11 ([ADR-0114](../../docs/adr/0114-rip-discs-on-smaug-with-makemkv-started-only-to-rip.md)) |
 | Everything else on the estate | Not at all — default deny |
 
 [ADR-0012] asks for a named off-host consumer before a port is published, and

@@ -184,7 +184,7 @@ inbound passes may still reach it. Data flow and the maintained Mermaid topology
 | Firewall / routing | [pfSense on FreeBSD 16](docs/network.md) | `morpheus` | VLANs, Kea DHCP, Unbound, Suricata, NUT, default-deny, the one WireGuard `rdr` |
 | Virtualisation | Proxmox VE | `Saruman` | Lab hypervisor; iLO on `shiva` |
 | Storage | [TrueNAS 25.10](docs/runbooks/build-the-nas.md) | `smaug` | 2× 18 TB ZFS mirror `erebor`, the SMB share, and the Docker the media stack runs under |
-| Media | [Jellyfin, Audiobookshelf, Navidrome](stacks/media) | `smaug` | Quick Sync transcoding on the NAS, audiobooks with synced progress and music over Subsonic ([#140](https://github.com/Gerrrt/HomeLab/issues/140), [#141](https://github.com/Gerrrt/HomeLab/issues/141)); the one stack deployed from TrueNAS rather than by `make deploy` |
+| Media | [Jellyfin, Audiobookshelf, Navidrome, MakeMKV](stacks/media) | `smaug` | Quick Sync transcoding on the NAS, audiobooks with synced progress, music over Subsonic and a disc ripper started only to rip ([#140](https://github.com/Gerrrt/HomeLab/issues/140), [#141](https://github.com/Gerrrt/HomeLab/issues/141)); the one stack deployed from TrueNAS rather than by `make deploy` |
 | Household services | [Caddy, step-ca, Home Assistant, AdGuard Home, Immich, Paperless-ngx, Vaultwarden and more](stacks/sensitive) | `trinity` | The sensitive tier, behind its own CA, and the house's DNS filter |
 | Wiki | [Wiki.js and Postgres](stacks/wiki) | `oracle` | The household's documentation, and the off-host backup copies |
 | Metrics | [Prometheus](stacks/observability/prometheus) | `prometheus` | 30-day retention capped at 12 GiB, remote-write receiver |
