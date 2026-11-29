@@ -466,7 +466,7 @@
 <rect x="816" y="1012" width="342" height="50" rx="8" class="card"/>
 <rect x="816" y="1018" width="4" height="38" rx="2" fill="#e3b341"/>
 <text x="830" y="1034" class="hn">streambox</text>
-<text x="1146" y="1034" class="ip" text-anchor="end" fill="#e3b341">.101</text>
+<text x="1146" y="1034" class="ip" text-anchor="end" fill="#e3b341">.100</text>
 <text x="830" y="1052" class="sub">Xumo Stream Box · wired</text>
 </g>
 <g class="host" data-host="nibelheim">
