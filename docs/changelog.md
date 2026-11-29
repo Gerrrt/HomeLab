@@ -19,6 +19,19 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-11-29
 
+- **A new checker cannot land without fixtures.** `self-tests.sh` runs every
+  suite it finds, but a `check_*` with no suite was simply not found, and 14
+  of the 28 had none. `scripts/check_negative_fixtures.sh`, run by `lint.sh`,
+  fails a `check_*` that has neither a `--self-test` suite nor a line in
+  `scripts/negative-fixtures-exempt.txt`. The 14 are listed there: two as
+  `probe` (`check_socket_proxy.sh` and `check_syslog_senders.sh` send what
+  must be refused against the pinned image), twelve as `todo`. The list only
+  shrinks: an entry for a checker that gained a suite, or that is gone, fails.
+  It checks that a suite exists, not that it holds a known-bad case.
+  `scripts/README.md` also gains the row `check_image_metadata.py` missed, and
+  `lint.sh`'s image block gets back its `printf '%s\n'`, which was committed
+  with the `\n` as a literal line break.
+
 - **Lab domain: the guests' clocks are right from boot (#1868).** Every
   lab guest booted 8 hours behind. Proxmox presents an `ostype=win*` guest's
   RTC in `Saruman`'s Pacific time, and the guests run on UTC, which Windows
