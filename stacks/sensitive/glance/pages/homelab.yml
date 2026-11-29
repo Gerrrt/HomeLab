@@ -543,6 +543,106 @@
               </ul>
             {{ end }}
 
+        # Deploys: when each stack was last deployed. Two sources, because
+        # stacks are deployed two ways:
+        #
+        # - make up, on trinity and prometheus, by converge or by hand. Its
+        #   last step, scripts/record-applied.sh, writes when it finished and
+        #   the commit it applied, so the row has the commit, linked, and a
+        #   `dirty` mark if the checkout had local edits. The host's converge
+        #   state sits beside it: "behind" when main has commits the host has
+        #   not taken, "unapplied" when the checkout moved and no deploy
+        #   followed.
+        # - docker compose up by hand, for media on smaug and wiki on oracle.
+        #   No commit is recorded there, so the row is dated by when compose
+        #   last created one of the stack's containers
+        #   (scripts/collect-container-state.sh), which only a deploy that
+        #   changed something does; a restart or a reboot does not.
+        #
+        # A stack with a make up record is never also listed from its
+        # containers. A stack missing here is unmeasured, not undeployed.
+        - type: custom-api
+          title: Deploys
+          cache: 5m
+          <<: *prometheus
+          parameters:
+            query: time() - homelab_stack_applied_timestamp_seconds
+          subrequests:
+            created:
+              <<: *prometheus
+              parameters:
+                query: >-
+                  time() - max by (project, instance) (homelab_container_created_timestamp_seconds)
+                  unless on (project)
+                  label_replace(homelab_stack_applied_timestamp_seconds, "project", "$1", "stack", "(.*)")
+            behind:
+              <<: *prometheus
+              parameters:
+                query: homelab_deploy_behind_commits
+            unapplied:
+              <<: *prometheus
+              parameters:
+                query: homelab_deploy_unapplied
+          template: |
+            {{ $rows := sortByFloat "value.1" "asc" (.JSON.Array "data.result") }}
+            {{ $made := sortByFloat "value.1" "asc" ((.Subrequest "created").JSON.Array "data.result") }}
+            {{ $behind := (.Subrequest "behind").JSON.Array "data.result" }}
+            {{ $unapplied := (.Subrequest "unapplied").JSON.Array "data.result" }}
+            {{ if ne .Response.StatusCode 200 }}
+              <p class="color-negative">Prometheus answered {{ .Response.StatusCode }}</p>
+            {{ else if and (not $rows) (not $made) }}
+              <p class="color-negative">No stack has reported a deploy.</p>
+            {{ else }}
+              <ul class="list list-gap-10">
+              {{ range $rows }}
+                {{ $host := .String "metric.host" }}
+                {{ $rev := .String "metric.revision" }}
+                {{ $short := findSubmatch `^([0-9a-f]{7})` $rev }}
+                {{ $age := .Float "value.1" }}
+                <li class="flex justify-between items-center gap-10">
+                  <div class="min-width-0">
+                    <div class="color-highlight">{{ .String "metric.stack" }}</div>
+                    <ul class="list-horizontal-text size-h6">
+                      <li>{{ $host }}</li>
+                      {{ $sha := findSubmatch `^([0-9a-f]+)` $rev }}
+                      <li><a target="_blank" rel="noreferrer"
+                             href="https://github.com/Gerrrt/HomeLab/commit/{{ $sha }}">{{ $short }}</a>
+                        {{ if findMatch `-dirty$` $rev }}<span class="color-negative">dirty</span>{{ end }}</li>
+                      {{ range $behind }}{{ if and (eq (.String "metric.host") $host) (gt (.Int "value.1") 0) }}
+                        <li class="color-negative">{{ .String "value.1" }} behind</li>
+                      {{ end }}{{ end }}
+                      {{ range $unapplied }}{{ if and (eq (.String "metric.host") $host) (eq (.String "value.1") "1") }}
+                        <li class="color-negative">unapplied</li>
+                      {{ end }}{{ end }}
+                    </ul>
+                  </div>
+                  <div class="size-h6 shrink-0">
+                    {{ if lt $age 3600.0 }}{{ printf "%.0f" (div $age 60.0) }}m ago
+                    {{ else if lt $age 86400.0 }}{{ printf "%.0f" (div $age 3600.0) }}h ago
+                    {{ else }}{{ printf "%.0f" (div $age 86400.0) }}d ago{{ end }}
+                  </div>
+                </li>
+              {{ end }}
+              {{ range $made }}
+                {{ $age := .Float "value.1" }}
+                <li class="flex justify-between items-center gap-10">
+                  <div class="min-width-0">
+                    <div class="color-highlight">{{ .String "metric.project" }}</div>
+                    <ul class="list-horizontal-text size-h6">
+                      <li>{{ .String "metric.instance" }}</li>
+                      <li>by hand</li>
+                    </ul>
+                  </div>
+                  <div class="size-h6 shrink-0">
+                    {{ if lt $age 3600.0 }}{{ printf "%.0f" (div $age 60.0) }}m ago
+                    {{ else if lt $age 86400.0 }}{{ printf "%.0f" (div $age 3600.0) }}h ago
+                    {{ else }}{{ printf "%.0f" (div $age 86400.0) }}d ago{{ end }}
+                  </div>
+                </li>
+              {{ end }}
+              </ul>
+            {{ end }}
+
         # Recent changes: the last commits on main, which are the merged pull
         # requests, since every change lands as one squashed commit. Each is
         # its title, its PR and how long ago it merged; the title links to the
