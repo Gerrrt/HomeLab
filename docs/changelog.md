@@ -19,6 +19,10 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-11-29
 
+- **`network.md` names the UPS card's switch port, `ether5`.** `mjolnir`'s
+  AP9641 MAC is learned there on `neo`, untagged in VLAN 99. Winterfell's
+  notes now say so, as CasaBonita's already did for `smaug`'s `ether17`.
+
 - **The Xumo Stream Box has a Kea reservation at `10.0.40.50`.** It held a
   lease, which moved from `.101` to `.100` between 2026-11-11 and 2026-11-28.
   The reservation on `morpheus`'s CasaBonita server sits below the
