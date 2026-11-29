@@ -541,7 +541,7 @@ Televisions and consoles. Internet only.
 | hyrule | `10.0.40.20` | `00:05:1b:xx:xx:xx` | Nintendo Switch[^Nintendo] | — | Basement | Console |
 | smaug | `10.0.40.30` | `4c:cc:6a:xx:xx:xx` | Lenovo ThinkServer TS150 | TrueNAS 25.10 | Rack U5–U9 | NAS |
 | mediatv | `10.0.40.40` | `58:fd:b1:xx:xx:xx` | LG OLED[^OLEDTV] | webOS | Media room | TV |
-| streambox | `10.0.40.101` | `f0:46:3b:xx:xx:xx` | Xumo Stream Box[^StreamBox] | entOS | Media room | Streaming |
+| streambox | `10.0.40.100` | `f0:46:3b:xx:xx:xx` | Xumo Stream Box[^StreamBox] | entOS | Media room | Streaming |
 
 ### Notes
 
@@ -549,6 +549,11 @@ Televisions and consoles. Internet only.
 - Internet only, no path to any other segment. Smart TVs run unauditable
   firmware with a permanent internet connection and no patch guarantee, so they
   get the same trust level as a guest.
+- **`streambox` holds its address by lease, with no reservation.** It was
+  `.101` on 2026-11-11 and `.100` on 2026-11-28, the pool's first address,
+  which the television left when it was reserved at `.40` (ADR-0097). Read
+  on 2026-11-28: its MAC learned on `ether16`, VLAN 40, and in `morpheus`'s
+  ARP table at `.100`, with no static mapping in the firewall's config.
 - **The NAS is here and addressed since 2026-09-16** — `smaug` at
   `10.0.40.30`, decided by
   [ADR-0016](adr/0016-open-casabonita-inward-and-keep-it-terminal-outward.md)
