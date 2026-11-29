@@ -612,6 +612,12 @@ directory, not a status page.
   keys Homepage used, renamed and not reminted. `secrets/sensitive.example.yaml`
   has how each was made, and why the Paperless user needs view on the
   consumption workflow's documents.
+- **The week's meals, on a key that can write.** Today and the next six days
+  of Mealie's meal plan, linked to each recipe, also on Home. Mealie has no
+  read-only token, so `GLANCE_MEALIE_TOKEN` belongs to a Mealie user of its
+  own, `glance`, with every permission switch off. It can still edit the
+  household's recipes and plans; [ADR-0146] accepts that, and records why
+  the read-only iCal feed does not work with Glance.
 - **Probed.** The blackbox target `household-page` asks
   `https://home.matrix.elysium/api/healthz`.
 
@@ -625,18 +631,23 @@ each a file under `glance/pages/` and a tab along the top, so none carries
 everything:
 
 - **Home** (`home.yml`): the ticker strip, search, bookmarks, the time and
-  weather, the estate in brief with the fullest disk, the year and a random
-  fact. Short on purpose.
-- **Read** (`read.yml`): Following, the Reddit tabs, Listen (the podcasts
-  in `GLANCE_PODCASTS`, a few episodes per show), Hacker News, Lobsters and
-  trending repositories.
+  weather, the week's meals from Mealie, the estate in brief with the
+  fullest disk, the year and a random fact. Short on purpose.
+- **Read** (`read.yml`): Following, the Reddit tabs, Hacker News, Lobsters
+  and trending repositories.
+- **Listen** (`listen.yml`): the podcasts in `GLANCE_PODCASTS` at full width,
+  a few episodes per show.
 - **Watch** (`watch.yml`): the YouTube tabs at full width, as a grid.
 - **Sports** (`sports.yml`): the teams in `GLANCE_TEAMS`, each with its
   record, last result and next game, and the table each sits in; and NBA,
   NFL, MLB and NHL scores from ESPN.
-- **Markets** (`markets.yml`): the full ticker list with charts; the TSP
-  L 2060 fund with a year's sparkline; the 401(k) fund's mutual-fund twin,
-  LIZKX, likewise; and the 529 portfolio's unit value, day and year.
+- **Markets** (`markets.yml`), wide, in three columns: the operator's funds
+  (the TSP L 2060 fund with a year's sparkline; the 401(k) fund's
+  mutual-fund twin, LIZKX, likewise; and the 529 portfolio's unit value, day
+  and year, with a sparkline from the history that
+  `glance/apps-script/record-529.gs` keeps in the price sheet); the full
+  ticker list with charts and the day's market news; and Yahoo's most
+  active, gainers and losers.
 - **Homelab** (`homelab.yml`): a headline strip, the Estate panel, what
   fired in the last 24 hours, uptime badges, hosts, every console by category, the household monitor and
   Saruman's VMs.
@@ -1513,6 +1524,7 @@ it matters:
 [ADR-0061]: ../../docs/adr/0061-add-linkding-to-the-sensitive-tier-behind-one-factor.md
 [#124]: https://github.com/Gerrrt/HomeLab/issues/124
 [ADR-0060]: ../../docs/adr/0060-add-mealie-to-the-sensitive-tier-as-recipes.md
+[ADR-0146]: ../../docs/adr/0146-let-glance-read-mealies-meal-plan-with-a-user-of-its-own.md
 [ADR-0062]: ../../docs/adr/0062-add-actual-to-the-sensitive-tier.md
 [ADR-0063]: ../../docs/adr/0063-add-stirling-pdf-to-the-sensitive-tier-and-keep-its-documents-in-memory.md
 [ADR-0098]: ../../docs/adr/0098-add-glance-as-the-operators-start-page-beside-homepage.md

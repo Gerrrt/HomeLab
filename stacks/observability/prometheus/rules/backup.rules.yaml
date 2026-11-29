@@ -330,3 +330,83 @@ groups:
             `make backup-offsite DEST=<path>`; it re-verifies what is there,
             copies the newest of each kind and proves the copy:
             docs/runbooks/copy-the-backups-offsite.md.
+
+      - alert: ScheduledWorkflowStale
+        # The GitHub half of ScheduledJobStale. cve-scan, digests, the weekly
+        # docs audit, wiki-watch and Scorecard run only on a schedule, on
+        # GitHub's runners, and a schedule that stops firing sends nothing:
+        # no failed run, so no email. scripts/collect-workflow-state.py
+        # records each one's newest FINISHED scheduled run, whatever its
+        # conclusion. A failing run is its own notification, and digests.yml
+        # fails on purpose whenever it finds drift, so a "last success" clock
+        # would fire on it every week (the collector's header has the date).
+        #
+        # Disabled workflows are left to ScheduledWorkflowDisabled, which
+        # names the cause and the one-line fix, so the two do not both fire
+        # for the same workflow.
+        #
+        # The labels are `workflow`, not `job`, for the reason run-scheduled.sh
+        # gives for `homelab_job`.
+        expr: |
+          ((time() - homelab_workflow_last_run_timestamp_seconds)
+            > on(workflow, instance) group_left() homelab_workflow_max_age_seconds)
+          and on(workflow, instance) homelab_workflow_active == 1
+        for: 1h
+        labels:
+          component: backup
+          severity: warning
+          category: correctness
+        annotations:
+          summary: "GitHub has not run {{ $labels.workflow }} on its schedule in {{ $value | humanizeDuration }}"
+          description: >-
+            The workflow is enabled but no scheduled run has finished inside
+            its window. Check
+            https://github.com/Gerrrt/HomeLab/actions/workflows/{{ $labels.workflow }}:
+            a run stuck queued, a cron line edited away, or a GitHub Actions
+            outage — docs/runbooks/schedule-maintenance.md.
+
+      - alert: ScheduledWorkflowDisabled
+        # GitHub disables a public repository's scheduled workflows after 60
+        # days with no activity, and says so to nobody (digests.yml's header).
+        # The state is also `disabled_manually` after someone turns one off
+        # from the Actions tab and forgets. Either way the schedule has
+        # stopped and nothing else here can see it.
+        expr: homelab_workflow_active == 0
+        for: 1h
+        labels:
+          component: backup
+          severity: warning
+          category: correctness
+        annotations:
+          summary: "GitHub has disabled the scheduled workflow {{ $labels.workflow }}"
+          description: >-
+            Its schedule no longer fires. If the repository went 60 days
+            without activity GitHub did this by itself; otherwise someone
+            turned it off. Re-enable it with
+            `gh workflow enable {{ $labels.workflow }}` —
+            docs/runbooks/schedule-maintenance.md.
+
+      - alert: AuditTokenExpiringSoon
+        # CLAUDE_CODE_OAUTH_TOKEN comes from `claude setup-token`, which
+        # issues a token for one year. When it lapses the weekly docs audit
+        # fails on its next Monday and every Monday after. The expiry is
+        # computed from the date declared in collect-workflow-state.py, so
+        # rotating the token means changing that date in the same PR; until
+        # then this keeps firing, which is the reminder.
+        #
+        # Thirty days ahead, and it stays firing past the date. A warning and
+        # not a page: nothing in the estate breaks, one weekly report stops.
+        expr: |
+          homelab_audit_token_expiry_timestamp_seconds < time() + 30 * 86400
+        for: 1h
+        labels:
+          component: backup
+          severity: warning
+          category: correctness
+        annotations:
+          summary: "The weekly audit's {{ $labels.secret }} expires {{ $value | humanizeTimestamp }}"
+          description: >-
+            Run `claude setup-token`, set the result with
+            `gh secret set CLAUDE_CODE_OAUTH_TOKEN`, then change
+            CLAUDE_OAUTH_TOKEN_ISSUED in scripts/collect-workflow-state.py to
+            today — docs/runbooks/schedule-maintenance.md.
