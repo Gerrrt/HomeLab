@@ -2168,6 +2168,12 @@ PATH=/usr/sbin:/usr/bin:/sbin:/bin /bin/bash /mnt/erebor/apps/stack/collect-cont
 service, each `1`: `media-jellyfin`, `media-audiobookshelf`,
 `media-navidrome` and `media-node-exporter`. A service missing from the list means its container was
 not started from the `media` project. Check `docker ps -a` before going on.
+After those, one `homelab_container_created_timestamp_seconds` line per
+container: when Docker created it, which is when `docker compose up -d` last
+changed it. The newest is the media stack's last deploy, and Glance's Homelab
+page shows it. A copy on the pool fetched before 2026-11-29 writes only the
+running gauges; fetch it again with this block, and the cron job needs no
+change.
 
 **2. The cron job.** **System → Advanced Settings → Cron Jobs → Add**:
 

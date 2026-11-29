@@ -57,7 +57,10 @@
 # pve-firewall-state (#576),
 # iso-store-state (#440), zeek-mirror-state (#437), pbs-task-state (#485) and
 # drift-check (#470), appliance-state (#1577, fenrir only, for the same
-# reason as zeek-archive-prune below: its requirement is /srv/sensor-data), plus
+# reason as zeek-archive-prune below: its requirement is /srv/sensor-data),
+# container-state (oracle only: its requirement is the wiki's checkout,
+# /opt/wiki/HomeLab, and its unit runs it --created-only for the wiki stack's
+# deploy times; smaug runs the same script from a TrueNAS cron job), plus
 # two rows that collect nothing (below) and zeek-archive-prune (#850), a
 # scheduled job rather than a collector (above). Its requirement is the archive
 # directory, so like iso-store-state's it exists on exactly one host: fenrir.
@@ -148,6 +151,7 @@ COLLECTORS=(
   "prune-images scripts/prune-images.sh         -                      /usr/bin/docker"
   "zeek-archive-prune scripts/run-scheduled.sh zeek-archive-prune.prom /srv/sensor-data/zeek/archive"
   "appliance-state scripts/collect-appliance-state.sh appliance-state.prom /srv/sensor-data"
+  "container-state scripts/collect-container-state.sh homelab-containers-wiki.prom /opt/wiki/HomeLab"
 )
 
 GREEN=$'\033[0;32m'; RED=$'\033[0;31m'; YELLOW=$'\033[0;33m'
