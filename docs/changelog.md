@@ -19,6 +19,13 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-11-29
 
+- **Focus 0 checks every ADR's Decision about once a year.** It checked the
+  Decision of the 15 newest ADRs against the code, so of 147 the oldest 132
+  never had that check. The workflow now picks 15 of those 132 as
+  `ADR_WINDOW`, and the window moves on by 15 every six weeks, one focus-0
+  cycle: about 54 weeks for all of them. The focus-0 *Coverage* list grows
+  from fifteen lines to thirty. The last focus-0 run used 59 turns of 150.
+
 - **A new checker cannot land without fixtures.** `self-tests.sh` runs every
   suite it finds, but a `check_*` with no suite was simply not found, and 14
   of the 28 had none. `scripts/check_negative_fixtures.sh`, run by `lint.sh`,
