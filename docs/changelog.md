@@ -30,8 +30,35 @@ docstring gives: it is a record, not a claim about now.
   `stacks/lab`), the fourteen and six scrape jobs, the eight dashboards and 156
   panels, and Alertmanager's receivers match their prose. Ledger:
   `docs/audit/FINDINGS.md`.
+- **Weekly docs audit 2026-48, focus 0 (ADRs).** One doc fix:
+  `build-the-nas.md`'s step on `rips/` named `builtin_users` Modify as the
+  entry that lets `samwise` move rips. ADR-0134 replaced that entry with one
+  for `samwise` on 2026-11-25, so the sentence now names `samwise`'s own
+  Modify entry. The ADR numbers, status lines, supersession links and README
+  counts were all current.
 
 ## 2026-11-28
+
+- **`trinity`: `converge-sensitive` refused twice because a secrets edit was
+  in progress in its deployment checkout.** At 05:26 UTC on 2026-11-27 and
+  05:30 on 2026-11-28 the only dirty file was `secrets/sensitive.sops.yaml`.
+  Both were Glance edits made with `make secrets-edit` in `~/code/Gerrrt/HomeLab`
+  that were waiting for their pull requests (#1779, #1796). Each cleared on the
+  next run, after the merge and a pull, but `ScheduledJobFailed` fired for
+  each. `converge-the-host.md` (*The tree is dirty*) and
+  `stacks/sensitive/README.md` now say to edit secrets from a worktree. Running
+  `sops -d` from outside the tree confirmed that the age key does not depend
+  on which tree it runs in.
+
+- **`network.md`'s LAN row said the switch LAN reaches "Everything"; it reaches
+  the gateway's DNS, NTP and syslog.** The cell went from "Nothing" to
+  "Everything" on 2026-09-01 (#104), when *Default allow LAN to any* still
+  stood. The six blocks of 2026-09-02 made it wrong the next day. The
+  2026-09-06 entry corrected the prose but not the cell, and its footnote
+  has described the closed state since. `successor-handover.md` carried the
+  same claim, that the switch LAN reaches every segment, as a path into
+  Hicks's management; it now names ImaginationLAN's two host-scoped passes to
+  `10.0.99.20` instead. Found during the household wiki sweep.
 
 - **`prometheus`: converge refused from 15:27 UTC because the deployment
   checkout was left on a branch.** The screenshot re-shoot was committed on

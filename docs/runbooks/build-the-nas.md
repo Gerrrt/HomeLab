@@ -2233,7 +2233,7 @@ and every later `docker compose up -d`, leave it stopped.
    preset (§4), which refuses a mode change on its inherited NFSv4 ACL.
    `music/` and `audiobooks/` were made with a plain `mkdir` for the same
    reason. The two folders inherit §5's ACL, and that ACL does two jobs:
-   `builtin_users` Modify lets `samwise` move rips out of `rips/`, and
+   `samwise`'s Modify entry lets `samwise` move rips out of `rips/`, and
    `everyone@` read lets Jellyfin see them. `chown` is what lets MakeMKV,
    as 65534, write into `rips/`. `erebor/apps` is on the Apps preset and
    takes the mode, so the config directory uses `install`, as Jellyfin's
