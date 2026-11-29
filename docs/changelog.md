@@ -17,6 +17,15 @@ roadmap as it read that day, and the *Done* entries keep the shape they had
 there. `check_docs.py` does not check this file, for the reason its module
 docstring gives: it is a record, not a claim about now.
 
+## 2026-11-29
+
+- **Weekly docs audit 2026-48, focus 0 (ADRs).** One doc fix:
+  `build-the-nas.md`'s step on `rips/` named `builtin_users` Modify as the
+  entry that lets `samwise` move rips. ADR-0134 replaced that entry with one
+  for `samwise` on 2026-11-25, so the sentence now names `samwise`'s own
+  Modify entry. The ADR numbers, status lines, supersession links and README
+  counts were all current.
+
 ## 2026-11-28
 
 - **`prometheus`: converge refused from 15:27 UTC because the deployment
