@@ -26,6 +26,15 @@ docstring gives: it is a record, not a claim about now.
   `spooler` and `sysmon` tags, and says nine weakness tags, not six. The
   inventory addresses, the playbooks, the role use and the `phoenix.env`
   variables matched.
+
+- **OpenSSF Scorecard runs weekly.** `.github/workflows/scorecard.yml` scores
+  the repository every Monday and on every push to `main`, publishes the
+  result, and uploads its SARIF to code scanning. Every action in it is pinned
+  to a commit SHA, and Dependabot's `github-actions` entry keeps them current.
+  Code-Review and Branch-Protection are expected to score low for a
+  one-maintainer repository; [`security.md`](security.md#openssf-scorecard)
+  says why.
+
 - **The weekly audit's commands no longer see its token.** The job set no
   subprocess scrub: claude-code-action turns
   `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` on only for `allowed_non_write_users`,
