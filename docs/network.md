@@ -274,6 +274,9 @@ listed under [Hicks](#hicks--vlan-50--trusted), and nothing else.
   `prometheus` and `oracle` hang off. It draws from a UPS-fed outlet, so on a mains cut the
   two laptops keep their network as well as their batteries
   ([#110](https://github.com/Gerrrt/HomeLab/issues/110)).
+- **`mjolnir`'s network card is on `ether5` of the main switch**, untagged
+  with PVID 99. This was read from `neo`'s forwarding table on 2026-11-29,
+  where the card's MAC is learned on `ether5`, VLAN 99.
 - **`trinity` polls the internet on a timer.** Miniflux ([#147](https://github.com/Gerrrt/HomeLab/issues/147)) fetches every
   subscribed feed about once an hour, so a steady trickle of outbound HTTPS
   from `10.0.99.40` on the WAN graphs is that and not something to chase. It
