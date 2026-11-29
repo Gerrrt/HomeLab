@@ -215,8 +215,8 @@ inbound passes may still reach it. Data flow and the maintained Mermaid topology
 │   │   └── grafana/          #   provisioning + 8 dashboards
 │   ├── sensitive/            # the household's tier on trinity — its own CA,
 │   │                         #   leaves over ACME (ADR-0034, ADR-0037)
-│   ├── media/                # Jellyfin, Audiobookshelf and Navidrome on smaug,
-│   │                         #   under TrueNAS's own Docker (ADR-0040)
+│   ├── media/                # Jellyfin, Audiobookshelf, Navidrome and MakeMKV on
+│   │                         #   smaug, under TrueNAS's own Docker (ADR-0040)
 │   ├── wiki/                 # Wiki.js on oracle (ADR-0011, ADR-0015)
 │   ├── lab/                  # the lab's own stack on alexander — six services,
 │   │                         #   never remote-writes to VLAN 99 (ADR-0020)
