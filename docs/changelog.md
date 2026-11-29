@@ -39,6 +39,13 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-11-28
 
+- **The Xumo Stream Box is at `10.0.40.100`, not `.101`.** The 2026-11-11
+  entry read `.101` from a lease, and the box has no reservation, so its
+  address moved. On 2026-11-28 its MAC was learned on `neo`'s `ether16` in
+  VLAN 40 and `morpheus`'s ARP table had it at `.100`. The household wiki
+  listed it as an unnamed device on `ether16`; the operator named it.
+  `network.md`'s row is corrected and now says the address is a lease.
+
 - **`trinity`: `converge-sensitive` refused twice because a secrets edit was
   in progress in its deployment checkout.** At 05:26 UTC on 2026-11-27 and
   05:30 on 2026-11-28 the only dirty file was `secrets/sensitive.sops.yaml`.
