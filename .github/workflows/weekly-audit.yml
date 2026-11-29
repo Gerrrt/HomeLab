@@ -61,6 +61,22 @@ jobs:
           fi
           echo "week=$week" >> "$GITHUB_OUTPUT"
           echo "focus=$focus" >> "$GITHUB_OUTPUT"
+          # Focus 0 checks the Decision of the 15 newest ADRs against the
+          # code, and of 15 older ones that rotate. The window moves 15 ADRs
+          # every six weeks, one focus-0 cycle, so every older ADR gets the
+          # same check about once a year. It is picked here so the prompt
+          # does no arithmetic.
+          mapfile -t older < <(ls docs/adr | grep -E '^[0-9]{4}-.*[.]md$' |
+            sort | head -n -15 | cut -c1-4)
+          n=${#older[@]}
+          window=""
+          if (( n > 0 )); then
+            start=$(( $(date -u +%s) / 604800 / 6 * 15 % n ))
+            for i in $(seq 0 $(( (n < 15 ? n : 15) - 1 ))); do
+              window+="${older[$(( (start + i) % n ))]} "
+            done
+          fi
+          echo "adr_window=${window% }" >> "$GITHUB_OUTPUT"
 
       # Lemmiwinks is private, so this needs LEMMIWINKS_READ_TOKEN (a
       # fine-grained PAT, Contents: Read on Lemmiwinks only). Without it the
@@ -122,6 +138,7 @@ jobs:
             Read .claude/commands/weekly-audit.md and follow it exactly.
             FOCUS=${{ steps.focus.outputs.focus }}
             WEEK=${{ steps.focus.outputs.week }}
+            ADR_WINDOW=${{ steps.focus.outputs.adr_window }}
           claude_args: |
             --model sonnet
             --max-turns 150
