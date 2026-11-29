@@ -6,6 +6,12 @@ the list [ADR-0022](0022-expire-the-sso-deferral-when-the-tier-holds-real-data.m
 keeps of services that cannot carry a factor; decides
 [#146](https://github.com/Gerrrt/HomeLab/issues/146)
 
+> [!NOTE]
+> [ADR-0146](0146-let-glance-read-mealies-meal-plan-with-a-user-of-its-own.md) lets Glance read the meal plan with the token of a
+> Mealie user of its own, which ends the consequence below that the front
+> page links to Mealie and does not read it. The text here is left as
+> written, per ADR-0001 and ADR-0115.
+
 ## Context
 
 [#146](https://github.com/Gerrrt/HomeLab/issues/146) proposed Mealie, a recipe
