@@ -19,6 +19,13 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-11-29
 
+- **The Xumo Stream Box has a Kea reservation at `10.0.40.50`.** It held a
+  lease, which moved from `.101` to `.100` between 2026-11-11 and 2026-11-28.
+  The reservation on `morpheus`'s CasaBonita server sits below the
+  `.100–.200` pool, beside the television's at `.40`, so no lease can take
+  it. `network.md`'s row and note and the diagram say `.50`; the 2026-11-28
+  entry's `.100` was true when written.
+
 - **Weekly docs audit, week 2026-48, stacks (second pass).** Three current-state
   documents still called MakeMKV undeployed after the 2026-11-28 entry
   recorded it deployed and its `Allow 5800 to smaug` pass created:
