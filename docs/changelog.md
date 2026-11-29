@@ -56,7 +56,6 @@ docstring gives: it is a record, not a claim about now.
     after boot (event 52, offset 28801 s). ADR-0029 named the trap, and
     [#1868](https://github.com/Gerrrt/HomeLab/issues/1868) now tracks closing
     it.
-||||||| 92b35671
 
 - **Weekly audit 2026-48, focus 1 (`ansible/`): three doc fixes.**
   `ansible/README.md` now lists `weakness_unsigned_ldap`, `weakness_maq` and
