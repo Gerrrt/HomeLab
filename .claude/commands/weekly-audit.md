@@ -17,8 +17,11 @@ right, record a FINDING. Do not edit.
 ## Tools
 
 Bash runs under a fixed allow list; anything else is denied, not asked.
-Read files with Read, find them with Glob, search with Grep. In Bash, run one
-command per call: no `cd`, no `&&` or `;`, no redirects (`2>&1`, `>`).
+Read files with Read, find them with Glob, search with Grep. If Glob or Grep
+is not in your tool list, use `find` and `grep -rn` in Bash instead; both are
+allowed. `find` with `-exec`, `-ok`, `-delete` or `-fprint` is denied.
+In Bash, run one command per call: no `cd`, no `&&` or `;`, no redirects
+(`2>&1`, `>`).
 The id hash in step 3 is the one allowed pipe. Keep `|`, `;` and `&` out of
 arguments: `git log --format=%h|%cs|%s` is three piped commands, and is
 denied. Separate fields with spaces or `%x09` instead:
@@ -87,6 +90,9 @@ say what it checked and found clean.
   as running short. Only past that may you leave items unchecked, and the PR
   body must name each one under *Not reached*. "Not reached" with fewer than
   120 tool calls used is a failed run.
+- A denied call is never a reason to leave an item unchecked. Read the
+  Tools section, rewrite the call in an allowed form (Read, `grep`, `find`,
+  `git show`) and carry on.
 - Step 9 (stale images) runs every week, whatever the focus. It is not part
   of the checklist and cannot be "not reached": do it before step 10.
 
@@ -102,8 +108,10 @@ everything on disk is in the doc, and everything in the doc is on disk.
    - Every link to an ADR from a current-state document (`CLAUDE.md` lists
      them): it does not cite a Superseded ADR as the current decision.
    - Every ADR count in a README matches the number of files.
-   - The 15 newest ADRs: their Decision against the code and the changelog
-     entries dated after them.
+   - The 15 newest ADRs, every one of them: their Decision against the code
+     and the changelog entries dated after them. In *Coverage*, give each of
+     the 15 its own line: the ADR number, the Decision claim you checked, and
+     the file that bears it out or contradicts it. Fifteen lines, no sampling.
 1. `ansible/`.
    - Every role directory: listed in `ansible/README.md` (roles, tags, secret
      variables) and used by a playbook.
