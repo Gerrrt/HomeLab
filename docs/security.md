@@ -432,11 +432,11 @@ that took `golem`'s address reads ciphertext, and what it could still do,
 destroy the datastore, is what the fourteen daily snapshots TrueNAS keeps of
 `erebor/pbs` are for. Root on `golem` maps to `backup`, uid 34, which owns
 that one dataset.
-**One more from Hicks is specified, not created, and it writes.**
+**One more from Hicks writes.**
 `vlan50 net → 10.0.40.30:5800`, `Allow 5800 to smaug`, is for MakeMKV, the
 disc ripper
 ([ADR-0114](adr/0114-rip-discs-on-smaug-with-makemkv-started-only-to-rip.md));
-[`build-the-nas.md`](runbooks/build-the-nas.md) §6.11 creates it. The GUI
+[`build-the-nas.md`](runbooks/build-the-nas.md) §6.11 created it on 2026-11-28. The GUI
 behind it has **no login**, and while it runs everything on CasaBonita
 reaches it too, the game consoles included. Whoever reaches it can read the
 disc in the drive and write into `erebor/media/rips`, the one library folder
@@ -1124,8 +1124,9 @@ from Home Assistant with *not enough permissions*.
   the ripper itself as 65534. It is cut to six capabilities, keeps
   no-new-privileges, and runs only while a disc is being ripped
   ([ADR-0114](adr/0114-rip-discs-on-smaug-with-makemkv-started-only-to-rip.md)).
-  Its capability set was written from the image's design and is measured at
-  its first start ([`build-the-nas.md`](runbooks/build-the-nas.md) §6.11).
+  The set was measured on 2026-11-28, one trial per capability
+  ([`build-the-nas.md`](runbooks/build-the-nas.md) §6.11): `FOWNER` was
+  dropped, and `NET_BIND_SERVICE` was added for the front end's nginx.
   speedtest-tracker's image is built on s6-overlay, which must start as root
   and as PID 1; s6 then runs nginx, php-fpm and the test itself as the
   operator's `${RENDER_UID}`. Its capabilities are cut to the six that drop
