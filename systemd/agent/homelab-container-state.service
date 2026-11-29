@@ -1,0 +1,53 @@
+# The wiki stack's container state, on the host that runs it.
+#
+# collect-container-state.sh was written for smaug, where a root cron job in
+# TrueNAS's UI runs it (build-the-nas.md §6.9). On oracle cAdvisor already
+# catches a container that stops, so this runs it --created-only, for the other
+# half of its output: when each container of the wiki stack was created, which is when
+# a deploy last changed it. The wiki is deployed by hand (stacks/wiki/README.md),
+# with no `make up` and so no record-applied.sh to say when, and this is what
+# Glance's Deploys card reads for it.
+#
+# ONE HOST, ONE PROJECT. The project is named below rather than discovered: the
+# only compose stack on oracle is `wiki`, and its checkout, /opt/wiki/HomeLab,
+# is the installer's requirement for this row, so no other agent host gets it.
+#
+# ROOT, for the reason patch-state's unit gives: the textfile directory on an
+# agent host is root-owned. It reads the Docker socket and nothing else, so the
+# network is limited to AF_UNIX. ProtectHome hides /root, so the Docker CLI's
+# config directory is pointed into the private /tmp.
+#
+# Installed at /usr/local/bin/homelab-collect-container-state by
+# scripts/install-agent-collectors.sh, which is also what installs this file.
+[Unit]
+Description=HomeLab: collect the wiki stack's container state for the textfile collector
+Documentation=file:///home/robo/code/Gerrrt/HomeLab/docs/runbooks/schedule-maintenance.md
+ConditionPathIsDirectory=/var/lib/node_exporter/textfile_collector
+ConditionPathIsDirectory=/opt/wiki/HomeLab
+After=docker.service
+
+[Service]
+Type=oneshot
+Environment=DOCKER_CONFIG=/tmp/docker
+# --created-only: cAdvisor already catches a wiki container that stops, and
+# the stack's one-shot bootstrap-guard exits by design, so a running gauge
+# here would only raise ContainerNotRunning for it.
+ExecStart=/usr/local/bin/homelab-collect-container-state --project wiki --created-only
+TimeoutStartSec=60
+Restart=no
+Nice=10
+NoNewPrivileges=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictRealtime=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/node_exporter/textfile_collector
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_UNIX
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=homelab-container-state
