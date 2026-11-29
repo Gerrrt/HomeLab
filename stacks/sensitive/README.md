@@ -650,7 +650,8 @@ everything:
   active, gainers and losers.
 - **Homelab** (`homelab.yml`): a headline strip, the Estate panel, what
   fired in the last 24 hours, uptime badges, hosts, every console by category, the household monitor,
-  Saruman's VMs and the changes merged to `main` most recently.
+  Saruman's VMs and the changes merged to `main` most recently, less
+  the dependency bumps.
 - **Network & Storage** (`network.yml`): traffic per VLAN and at the WAN, the
   last speed test, pools and SMART, and the UPS.
 - **Maintenance** (`maintenance.yml`): every scheduled job against its

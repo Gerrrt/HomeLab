@@ -547,13 +547,17 @@
         # requests, since every change lands as one squashed commit. Each is
         # its title, its PR and how long ago it merged; the title links to the
         # PR. A merge is not a deploy: a stack changes when `make up` is run
-        # on its host. GitHub's API with GLANCE_GITHUB_TOKEN, a token with no
-        # permissions, as the Maintenance page's GitHub widgets send it.
+        # on its host. Dependency bumps, Dependabot's `chore(deps)` and
+        # `build(deps)` PRs, are left out: they land in bursts and would push
+        # everything else off the card. So it asks for 50 commits and shows
+        # the first 12 that are not bumps. GitHub's API with
+        # GLANCE_GITHUB_TOKEN, a token with no permissions, as the Maintenance
+        # page's GitHub widgets send it.
         - type: custom-api
           title: Recent changes
-          title-url: https://github.com/Gerrrt/HomeLab/pulls?q=is%3Apr+is%3Amerged
+          title-url: https://github.com/Gerrrt/HomeLab/pulls?q=is%3Apr+is%3Amerged+-author%3Aapp%2Fdependabot
           cache: 15m
-          url: https://api.github.com/repos/Gerrrt/HomeLab/commits?sha=main&per_page=12
+          url: https://api.github.com/repos/Gerrrt/HomeLab/commits?sha=main&per_page=50
           headers:
             Accept: application/vnd.github+json
             Authorization: Bearer ${GLANCE_GITHUB_TOKEN}
@@ -563,8 +567,11 @@
               <p class="color-negative">GitHub answered {{ .Response.StatusCode }}</p>
             {{ else }}
               <ul class="list list-gap-10 collapsible-container" data-collapse-after="6">
+              {{ $shown := 0 }}
               {{ range $commits }}
                 {{ $line := findSubmatch `^([^\n]*)` (.String "commit.message") }}
+                {{ if and (lt $shown 12) (not (findMatch `^(chore|build)\(deps` $line)) }}
+                {{ $shown = add $shown 1 }}
                 {{ $pr := findSubmatch ` \(#([0-9]+)\)$` $line }}
                 {{ $title := findSubmatch `^(.*?)(?: \(#[0-9]+\))?$` $line }}
                 <li>
@@ -577,6 +584,7 @@
                     <li {{ .String "commit.committer.date" | parseRelativeTime "rfc3339" }}></li>
                   </ul>
                 </li>
+                {{ end }}
               {{ end }}
               </ul>
             {{ end }}
