@@ -414,7 +414,7 @@ groups:
       # ADR-0053 and ADR-0027 require a verify job's outcome to reach where the
       # lab already looks; PBS keeps it in its own task log on golem.
       # scripts/collect-pbs-task-state.py publishes it hourly from golem's
-      # textfile directory, and these seven read it. Like everything in this
+      # textfile directory, and these eight read it. Like everything in this
       # file they page nobody: they are in /alerts and Grafana for whoever is
       # looking at the lab.
 
@@ -529,6 +529,27 @@ groups:
             line in /etc/pve/storage.cfg, and which job wrote the snapshot.
             Delete the unencrypted snapshots on golem once a good backup
             exists.
+
+      # No disk image has been restored from the datastore for 35 days, or the
+      # task log holds none (the collector writes 0). build-the-backup-guest.md
+      # §9 restores one guest a month, so this is a month missed plus a week.
+      # A verify proves the chunks are intact; only a restore proves the key
+      # and the path back to Saruman work. The collector sees the read, not the
+      # boot, so the boot check stays the operator's.
+      - alert: PbsRestoreTestOverdue
+        expr: time() - homelab_pbs_restore_last_timestamp_seconds > 35 * 86400
+        for: 1h
+        labels:
+          component: backup
+          severity: warning
+          category: correctness
+        annotations:
+          summary: "Nothing has been restored from {{ $labels.host }}'s {{ $labels.store }} for {{ $value | humanizeDuration }}"
+          description: >-
+            Backups never restored are not known to be restorable. Restore one
+            guest's newest nightly to VMID 979 on Saruman, unlinked, as
+            build-the-backup-guest.md §9 does, check it boots, destroy it,
+            and record it in the changelog.
 
       # The collector stopped, which is not PBS being fine: every rule above
       # reads its last answer and cannot fire on a new failure. Three hours is
