@@ -542,3 +542,41 @@
               {{ end }}
               </ul>
             {{ end }}
+
+        # Recent changes: the last commits on main, which are the merged pull
+        # requests, since every change lands as one squashed commit. Each is
+        # its title, its PR and how long ago it merged; the title links to the
+        # PR. A merge is not a deploy: a stack changes when `make up` is run
+        # on its host. GitHub's API with GLANCE_GITHUB_TOKEN, a token with no
+        # permissions, as the Maintenance page's GitHub widgets send it.
+        - type: custom-api
+          title: Recent changes
+          title-url: https://github.com/Gerrrt/HomeLab/pulls?q=is%3Apr+is%3Amerged
+          cache: 15m
+          url: https://api.github.com/repos/Gerrrt/HomeLab/commits?sha=main&per_page=12
+          headers:
+            Accept: application/vnd.github+json
+            Authorization: Bearer ${GLANCE_GITHUB_TOKEN}
+          template: |
+            {{ $commits := .JSON.Array "" }}
+            {{ if or (ne .Response.StatusCode 200) (eq (len $commits) 0) }}
+              <p class="color-negative">GitHub answered {{ .Response.StatusCode }}</p>
+            {{ else }}
+              <ul class="list list-gap-10 collapsible-container" data-collapse-after="6">
+              {{ range $commits }}
+                {{ $line := findSubmatch `^([^\n]*)` (.String "commit.message") }}
+                {{ $pr := findSubmatch ` \(#([0-9]+)\)$` $line }}
+                {{ $title := findSubmatch `^(.*?)(?: \(#[0-9]+\))?$` $line }}
+                <li>
+                  {{ $href := .String "html_url" }}
+                  {{ if $pr }}{{ $href = printf "https://github.com/Gerrrt/HomeLab/pull/%s" $pr }}{{ end }}
+                  <a class="color-highlight" target="_blank" rel="noreferrer" href="{{ $href }}">
+                    {{ $title }}</a>
+                  <ul class="list-horizontal-text size-h6">
+                    {{ if $pr }}<li>#{{ $pr }}</li>{{ end }}
+                    <li {{ .String "commit.committer.date" | parseRelativeTime "rfc3339" }}></li>
+                  </ul>
+                </li>
+              {{ end }}
+              </ul>
+            {{ end }}

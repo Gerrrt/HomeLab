@@ -649,16 +649,16 @@ everything:
   ticker list with charts and the day's market news; and Yahoo's most
   active, gainers and losers.
 - **Homelab** (`homelab.yml`): a headline strip, the Estate panel, what
-  fired in the last 24 hours, uptime badges, hosts, every console by category, the household monitor and
-  Saruman's VMs.
+  fired in the last 24 hours, uptime badges, hosts, every console by category, the household monitor,
+  Saruman's VMs and the changes merged to `main` most recently.
 - **Network & Storage** (`network.yml`): traffic per VLAN and at the WAN, the
   last speed test, pools and SMART, and the UPS.
 - **Maintenance** (`maintenance.yml`): every scheduled job against its
   allowed age (backups and the off-site copy among them), the open
   `security` issues, pending updates and reboots, certificates by days left,
   whether Glance itself is behind its latest release, and upstream releases.
-  Both GitHub widgets send `GLANCE_GITHUB_TOKEN`, a token with no
-  permissions, so they are not limited to the 60 requests an hour GitHub
+  Both GitHub widgets, like Homelab's recent changes, send
+  `GLANCE_GITHUB_TOKEN`, a token with no permissions, so they are not limited to the 60 requests an hour GitHub
   gives the house's address.
 
 `glance.yml` holds what they share: the server, the theme, and the
