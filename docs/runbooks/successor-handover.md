@@ -69,7 +69,7 @@ Four facts that reorder everything else:
 | `morpheus` routes every segment, serves DHCP on every tagged interface, and is the only resolver any DHCP scope hands out ([ADR-0010](../adr/0010-keep-the-resolver-on-the-gateway.md)) | When it is down the house has no network. Not degraded — none. DNS and gateway are deliberately one failure and never two |
 | `neo` carries every VLAN | Rebooting it takes the whole house offline. Pick the window deliberately |
 | Nothing in the house depends on the observability stack | It can be down for a week and the only loss is the record. See [`restore-the-stack.md`](restore-the-stack.md) |
-| Hicks (VLAN 50) is the segment you administer from | Since 2026-09-02 it reaches management on an enumerated list of destinations rather than wholesale. It is not the only path in — the switch LAN reaches every segment, and `Saruman` has a host-scoped pass to the monitoring host. [`network.md`](../network.md#hicks--vlan-50--trusted) holds the list |
+| Hicks (VLAN 50) is the segment you administer from | Since 2026-09-02 it reaches management on an enumerated list of destinations rather than wholesale. It is not the only path in — ImaginationLAN has two host-scoped passes to the monitoring host, `10.0.99.20`. [`network.md`](../network.md#hicks--vlan-50--trusted) holds the list |
 
 Topology and data flow: [`architecture.md`](../architecture.md). Device
 inventory and what each segment may reach: [`network.md`](../network.md). Why

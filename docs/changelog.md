@@ -30,6 +30,16 @@ docstring gives: it is a record, not a claim about now.
   `sops -d` from outside the tree confirmed that the age key does not depend
   on which tree it runs in.
 
+- **`network.md`'s LAN row said the switch LAN reaches "Everything"; it reaches
+  the gateway's DNS, NTP and syslog.** The cell went from "Nothing" to
+  "Everything" on 2026-09-01 (#104), when *Default allow LAN to any* still
+  stood. The six blocks of 2026-09-02 made it wrong the next day. The
+  2026-09-06 entry corrected the prose but not the cell, and its footnote
+  has described the closed state since. `successor-handover.md` carried the
+  same claim, that the switch LAN reaches every segment, as a path into
+  Hicks's management; it now names ImaginationLAN's two host-scoped passes to
+  `10.0.99.20` instead. Found during the household wiki sweep.
+
 - **`prometheus`: converge refused from 15:27 UTC because the deployment
   checkout was left on a branch.** The screenshot re-shoot was committed on
   `gerrrt/update-screenshots` in `robo`'s tree. It merged as #1803 at 15:44,
