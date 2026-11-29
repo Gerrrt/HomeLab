@@ -27,6 +27,19 @@ docstring gives: it is a record, not a claim about now.
   one-maintainer repository; [`security.md`](security.md#openssf-scorecard)
   says why.
 
+- **The weekly audit's commands no longer see its token.** The job set no
+  subprocess scrub: claude-code-action turns
+  `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` on only for `allowed_non_write_users`,
+  which the audit does not use. It is set in the step now. The job installs
+  `bubblewrap` and `socat`, which the scrub's sandbox needs and which the
+  action installs only in that same case. It denies reads of `/proc`, `/sys`,
+  the runner's `_temp` and the home config directories, and allows the
+  sandbox only `api.github.com` and `github.com`. The pinned action installs
+  Claude Code 2.1.332, which already refuses `/proc` by itself. Prompted by an
+  outside gap analysis of the audit system; its other claims are being checked
+  against the repository before anything else is adopted. See
+  [`security.md`](security.md#the-weekly-audit-cannot-read-its-own-token).
+
 - **Tracked images carry nothing but pixels.** A new lint check,
   `scripts/check_image_metadata.py`, fails a PNG with any chunk beyond the
   ones a renderer needs (EXIF, text chunks other than `Software`, private

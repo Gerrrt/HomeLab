@@ -1473,6 +1473,24 @@ Anyone who can write there can already run the jobs themselves, so this adds no
 privilege — but it is a new file-backed input to the metrics pipeline, and that
 is worth stating rather than discovering.
 
+### The weekly audit cannot read its own token
+
+The weekly docs audit (`.github/workflows/weekly-audit.yml`) runs Claude in a
+GitHub Actions job that holds `CLAUDE_CODE_OAUTH_TOKEN`, and the repository is
+public, so whatever that job prints is public too. Every command Claude starts
+has those values stripped from its environment
+(`CLAUDE_CODE_SUBPROCESS_ENV_SCRUB`). The action does that by itself only when
+it serves people without write access, which this job does not. The scrub
+also runs each command in Claude Code's sandbox, so the job installs the
+sandbox's two packages itself. Deny rules refuse reads of `/proc`, `/sys`, the
+runner's `_temp` directory and the home config directories, which hold the
+same values on disk. The pinned Claude Code release also refuses to read
+`/proc` by itself (Microsoft Threat Intelligence's report of June 2026).
+
+`GH_TOKEN` stays visible on purpose: `gh` needs it to file the audit's issues,
+and the job grants it `issues: write` on this repository and nothing more.
+That is accepted.
+
 ## What this repository deliberately does not publish
 
 Being able to describe a network precisely is useful; publishing a complete
