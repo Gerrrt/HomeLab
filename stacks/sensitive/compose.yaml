@@ -404,7 +404,7 @@ services:
   # reasoning.
   home-assistant:
     <<: *service-defaults
-    image: ghcr.io/home-assistant/home-assistant:2026.11.2@sha256:493a07e8f6530fc640223f4a0a5248f20a61ca2f718bb1d31efbf08a2c5ea28f
+    image: ghcr.io/home-assistant/home-assistant:2026.11.3@sha256:24e541ddae5818bf8eb27898b9ba00d0c344a655aa5097e9e9bd4b19356be847
     container_name: sensitive-home-assistant
     # `mqtt` as well, for the broker (DIFFERENCE 14, ADR-0104).
     networks: [sensitive, mqtt]
@@ -857,7 +857,7 @@ services:
   # Eight times that, to bound a leak rather than to size.
   memos:
     <<: *service-defaults
-    image: neosmemo/memos:26.11.1@sha256:5dcd6e6b973a55b964f2fe2ccdaa33319463ab448a23404ebb5d2acbd19299ba
+    image: neosmemo/memos:26.11.2@sha256:3c7bd779510403350465ecabb7e6fbc0887206f9d55b8decf51a205613fa5616
     container_name: sensitive-memos
     user: "10001:10001"
     mem_limit: 128m
@@ -938,7 +938,7 @@ services:
   # 128m: 14 MiB and ten tasks on that boot. Ten times, to bound a leak.
   ntfy:
     <<: *service-defaults
-    image: binwiederhier/ntfy:v2.38.1@sha256:038da2be5e668fee6d36a62884eea48975e1b71c29a56964e5298c1b9165a573
+    image: binwiederhier/ntfy:v2.38.2@sha256:ca35419d29a834824db2440fa9320897fbe40b026c5fc2360c76ed3501b5e716
     container_name: sensitive-ntfy
     command: ["serve"]
     mem_limit: 128m
@@ -1606,7 +1606,7 @@ services:
   # ceiling of four is counting on.
   stirling-pdf:
     <<: *service-defaults
-    image: stirlingtools/stirling-pdf:3.4.0@sha256:972ffc10fbd63a9e7178253a49050c7658e0d4e03b2701005c3e12e210d2e068
+    image: stirlingtools/stirling-pdf:3.5.0@sha256:f5a38801f2dd551c26d0089ee3ea48d86a565e3adb414cb31e974bc9562cb48a
     container_name: sensitive-stirling-pdf
     # DIFFERENCE 5 and 8 again: the image's entrypoint is `tini --
     # /scripts/init.sh`, an init of its own.
