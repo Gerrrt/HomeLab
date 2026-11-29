@@ -144,31 +144,43 @@
 
         # 529: a plan portfolio, not a fund, so not on Yahoo. The operator's
         # sheet already scrapes the plan's daily table; a "529" tab of the
-        # same link-shared price sheet that TSP reads holds this portfolio's
-        # row of it (A1:E1: name, unit value, day's change in dollars and in
-        # per cent, year to date) and the unit value's date (F1). The
-        # portfolio's name is read from the row, so it is not in this file.
-        # Glance cannot turn text into a number, so the figures are shown as
-        # the plan writes them, each picked out of its cell by a pattern
-        # because the scrape leaves stray spaces and line breaks; a minus
-        # picks the colour. The scrape keeps only today, so there is no line
-        # to draw.
+        # same link-shared price sheet that TSP reads imports this
+        # portfolio's part of it: header rows, then the portfolio's row with
+        # name, unit value, day's change in dollars and in per cent, and year
+        # to date in B to F. The card takes the first row whose column C is a
+        # dollar figure, and the first date above it in C as the unit value's
+        # date, so a header row more or less does not break it and the
+        # portfolio's name stays in the sheet, not in this file. Glance cannot
+        # turn text into a number, so the figures are shown as the plan
+        # writes them, each picked out of its cell by a pattern because the
+        # scrape leaves stray spaces and line breaks; a minus picks the
+        # colour. The scrape keeps only today, so there is no line to draw.
         - type: custom-api
           title: 529
           cache: 6h
-          url: https://sheets.googleapis.com/v4/spreadsheets/${GLANCE_TSP_SHEET_ID}/values/%27529%27!A1:F1
+          url: https://sheets.googleapis.com/v4/spreadsheets/${GLANCE_TSP_SHEET_ID}/values/%27529%27!A1:F20
           headers:
             X-Goog-Api-Key: ${GLANCE_GOOGLE_API_KEY}
           template: |
-            {{ $unit := findSubmatch `(\$[0-9.,]+)` (.JSON.String "values.0.1") }}
+            {{ $unit := "" }}{{ $asof := "" }}{{ $name := "" }}
+            {{ $dc := "" }}{{ $dp := "" }}{{ $ytd := "" }}
+            {{ range .JSON.Array "values" }}
+              {{ if not $unit }}
+                {{ $u := findSubmatch `(\$[0-9.,]+)` (.String "2") }}
+                {{ if $u }}
+                  {{ $unit = $u }}
+                  {{ $name = findSubmatch `(\S.*\S)` (.String "1") }}
+                  {{ $dc = findSubmatch `(-?\$[0-9.,]+)` (.String "3") }}
+                  {{ $dp = findSubmatch `(-?[0-9.]+%)` (.String "4") }}
+                  {{ $ytd = findSubmatch `(-?[0-9.]+%)` (.String "5") }}
+                {{ else if not $asof }}
+                  {{ $asof = findSubmatch `([0-9]+/[0-9]+/[0-9]+)` (.String "2") }}
+                {{ end }}
+              {{ end }}
+            {{ end }}
             {{ if or (ne .Response.StatusCode 200) (not $unit) }}
               <p class="color-negative">No unit value: the sheet answered {{ .Response.StatusCode }}.</p>
             {{ else }}
-              {{ $name := findSubmatch `(\S.*\S)` (.JSON.String "values.0.0") }}
-              {{ $dc := findSubmatch `(-?\$[0-9.,]+)` (.JSON.String "values.0.2") }}
-              {{ $dp := findSubmatch `(-?[0-9.]+%)` (.JSON.String "values.0.3") }}
-              {{ $ytd := findSubmatch `(-?[0-9.]+%)` (.JSON.String "values.0.4") }}
-              {{ $asof := findSubmatch `([0-9]+/[0-9]+/[0-9]+)` (.JSON.String "values.0.5") }}
               <div class="flex justify-between items-end">
                 <div>
                   <div class="size-h3 color-highlight">{{ $unit }}</div>
