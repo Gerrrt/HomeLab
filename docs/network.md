@@ -429,7 +429,8 @@ though not the only one — ImaginationLAN has two host-scoped passes to
 
 ### Notes
 
-- Desktops are wired Cat6; one eero is wired as backhaul, the other two mesh.
+- Desktops are wired Cat6. `eero-trusted-1`, in the media room, is wired as
+  backhaul on the switch's `ether6`; the other two mesh.
 - **The three eeros advertise IPv6 on this segment, and pfSense does not.**
   Measured 2026-11-17: as Thread border routers, they send router
   advertisements with a ULA on-link prefix (hosts SLAAC an address from it), a
@@ -1033,7 +1034,8 @@ the least trusted.
 
 ### Notes
 
-- All wireless. One eero is wired as backhaul.
+- All wireless. `eero-iot-1`, in the bedroom, is wired as backhaul on the
+  switch's `ether21`; the other two mesh.
 - Internet only. No device here can initiate a connection to any other segment,
   which is the entire reason this VLAN exists. A camera or a $20 Tuya device
   with a hardcoded credential is a foothold, not a light switch.
@@ -1127,6 +1129,8 @@ the least trusted.
 
 - Wired and wireless. A small unmanaged switch on the main floor serves wired
   guests.
+- `eero-guest-1`, in the kitchen, is wired as backhaul on the switch's
+  `ether23`; `eero-guest-2` meshes.
 - Internet only, client isolation on, no access to any other segment.
 
 ---
