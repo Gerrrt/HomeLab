@@ -19,6 +19,74 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-11-29
 
+- **`network.md` names each Wi-Fi network's wired eero.** It is the unit
+  reserved at `.11`: `eero-trusted-1` in the media room on `ether6`,
+  `eero-iot-1` in the bedroom on `ether21`, and `eero-guest-1` in the kitchen
+  on `ether23`. The rooms were reported by the operator and match the
+  reservation names on `morpheus`. The ports were read from `neo`'s
+  forwarding table the same day. The other five eeros mesh.
+
+- **`network.md` names the UPS card's switch port, `ether5`.** `mjolnir`'s
+  AP9641 MAC is learned there on `neo`, untagged in VLAN 99. Winterfell's
+  notes now say so, as CasaBonita's already did for `smaug`'s `ether17`.
+
+- **The Xumo Stream Box has a Kea reservation at `10.0.40.50`.** It held a
+  lease, which moved from `.101` to `.100` between 2026-11-11 and 2026-11-28.
+  The reservation on `morpheus`'s CasaBonita server sits below the
+  `.100–.200` pool, beside the television's at `.40`, so no lease can take
+  it. `network.md`'s row and note and the diagram say `.50`; the 2026-11-28
+  entry's `.100` was true when written.
+- **Weekly docs audit 2026-48, focus 4 (secrets, tofu, packer).** One doc fix:
+  `packer/README.md` named neither `ubuntu/prune.sh` nor
+  `ubuntu/no-initramfs-network.sh` under *What is here*, though the Ubuntu
+  build runs both and the template runbook describes them. It names both now.
+  Every `secrets/*.sops.yaml` has a `sops:` block and a rule, every rule
+  matches a file or is a documented placeholder, and every example's keys match
+  its encrypted twin. Ledger: `docs/audit/FINDINGS.md`.
+- **Weekly docs audit, week 2026-48, stacks (third pass).** Two counts and a
+  list had drifted. `docs/observability.md` said eleven rules carry
+  `category: security`; the Prometheus and Loki rule files carry thirty-seven,
+  so it says thirty-seven. The root README's repository-layout comment for
+  `stacks/media` omitted MakeMKV and now names it. Every stack has a README and
+  is listed in the root README and `docs/architecture.md`, every compose
+  service is named in its stack's README, and the alert counts, scrape jobs,
+  dashboards, Alertmanager receivers and the ports and paths that runbooks name
+  in `stacks/` all matched. Ledger: `docs/audit/FINDINGS.md`.
+
+- **The scheduled GitHub workflows have a heartbeat.** cve-scan, digests, the
+  weekly audit, wiki-watch and Scorecard run only on GitHub's schedule.
+  GitHub stops a public repository's schedules after 60 days without
+  activity and tells nobody. A new daily job, `workflow-state`
+  (`scripts/collect-workflow-state.py`), records each workflow's state and
+  newest finished scheduled run from the public API. Three warnings read it:
+  `ScheduledWorkflowStale`, `ScheduledWorkflowDisabled`, and
+  `AuditTokenExpiringSoon`, which fires 30 days before the audit's one-year
+  `CLAUDE_CODE_OAUTH_TOKEN` lapses. The issue date in the script is
+  2026-11-26, the day the audit was added (#1773). The clock is "last run",
+  not "last success": the first live read found `digests` had failed on each
+  of the four Mondays since 2026-11-02. Each failure was reported, and none
+  of them means the schedule stopped. 190 Prometheus rules now, 218 in all.
+  [`schedule-maintenance.md`](runbooks/schedule-maintenance.md#the-workflows-github-runs-and-the-audits-token)
+  has the rotation steps.
+
+- **Weekly docs audit, week 2026-48, stacks (second pass).** Three current-state
+  documents still called MakeMKV undeployed after the 2026-11-28 entry
+  recorded it deployed and its `Allow 5800 to smaug` pass created:
+  `stacks/media/README.md` (twice) and `docs/architecture.md`. They say so now,
+  and the root README's media row names MakeMKV. `stacks/observability/README.md`
+  named neither `archiver`, `gitleaks`, `trivy` nor the seven `lint` profile
+  services in `compose.yaml`; it names all ten now. Every service in the other
+  stacks is in its README, the alert counts (187 metric, 28 log, 25 and 13 in
+  `stacks/lab`), the fourteen and six scrape jobs, the eight dashboards and 156
+  panels, and Alertmanager's receivers match their prose. Ledger:
+  `docs/audit/FINDINGS.md`.
+- **Weekly docs audit 2026-48, focus 0 (ADRs).** One doc fix:
+  `build-the-nas.md`'s step on `rips/` named `builtin_users` Modify as the
+  entry that lets `samwise` move rips. ADR-0134 replaced that entry with one
+  for `samwise` on 2026-11-25, so the sentence now names `samwise`'s own
+  Modify entry. The ADR numbers, status lines, supersession links and README
+  counts were all current.
+
 - **Media: a ripped album was lost from the share, and `erebor/media` gets a
   nightly snapshot task.** The 13-track CD ripped in the `cdrip` trial on
   2026-11-28 was deleted from `rips/music/` at 06:05 while being moved into
@@ -32,8 +100,26 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-11-28
 
+- **The Xumo Stream Box is at `10.0.40.100`, not `.101`.** The 2026-11-11
+  entry read `.101` from a lease, and the box has no reservation, so its
+  address moved. On 2026-11-28 its MAC was learned on `neo`'s `ether16` in
+  VLAN 40 and `morpheus`'s ARP table had it at `.100`. The household wiki
+  listed it as an unnamed device on `ether16`; the operator named it.
+  `network.md`'s row is corrected and now says the address is a lease.
+
+- **`trinity`: `converge-sensitive` refused twice because a secrets edit was
+  in progress in its deployment checkout.** At 05:26 UTC on 2026-11-27 and
+  05:30 on 2026-11-28 the only dirty file was `secrets/sensitive.sops.yaml`.
+  Both were Glance edits made with `make secrets-edit` in `~/code/Gerrrt/HomeLab`
+  that were waiting for their pull requests (#1779, #1796). Each cleared on the
+  next run, after the merge and a pull, but `ScheduledJobFailed` fired for
+  each. `converge-the-host.md` (*The tree is dirty*) and
+  `stacks/sensitive/README.md` now say to edit secrets from a worktree. Running
+  `sops -d` from outside the tree confirmed that the age key does not depend
+  on which tree it runs in.
+
 - **Media: `cdrip`, whipper for audio CDs, added behind the `cd` profile, and
-  the estate's first image built rather than pulled (ADR-0146).** No
+  the estate's first image built rather than pulled (ADR-0147).** No
   maintained whipper image exists, so `stacks/media/cdrip/Dockerfile`
   installs Debian's package on a base pinned by digest. `check_image_pins.py`,
   `scan-images.sh` and Dependabot now cover a `build:` and its `FROM`, and
@@ -42,9 +128,7 @@ docstring gives: it is a record, not a claim about now.
   track was AccurateRip-accurate, the drive's read offset is +6, and memory
   peaked at 106.5 MiB. The first rip died on `chmod` in `erebor/media`, whose
   `aclmode=restricted` refuses it, and the image now ignores that one
-  `EPERM`. The deploy is `build-the-nas.md` §6.14. The same change marks
-  MakeMKV's §6.11 deploy and its 5800 pass done in `stacks/media/README.md`
-  and `architecture.md`, which still said *not yet*.
+  `EPERM`. The deploy is `build-the-nas.md` §6.14.
 
 - **`network.md`'s LAN row said the switch LAN reaches "Everything"; it reaches
   the gateway's DNS, NTP and syslog.** The cell went from "Nothing" to

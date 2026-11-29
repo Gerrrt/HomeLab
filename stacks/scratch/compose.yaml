@@ -71,7 +71,7 @@ x-service-defaults: &service-defaults
 services:
   wazuh.indexer:
     <<: *service-defaults
-    image: wazuh/wazuh-indexer:4.14.10@sha256:1d2aeadb9de88c6d17ce12030606425deca5a210cdf5c87008843da38eb629ea
+    image: wazuh/wazuh-indexer:4.14.11@sha256:6855bea0a883fda201cba1b9969a744d01559bb4ee05aa4703b937edee0c11e5
     container_name: scratch-wazuh-indexer
     hostname: wazuh.indexer
     pids_limit: 4096
@@ -123,7 +123,7 @@ services:
 
   wazuh.manager:
     <<: *service-defaults
-    image: wazuh/wazuh-manager:4.14.10@sha256:eabfa7ee4e63acb51c2130fa0583e30f843d030b091cf45a4fbd93d78fa21517
+    image: wazuh/wazuh-manager:4.14.11@sha256:3d0e5752ea98cb3b036530074cd9851dce6ab1fa01122e0d939226b766389a6d
     container_name: scratch-wazuh-manager
     hostname: wazuh.manager
     init: false
@@ -199,7 +199,7 @@ services:
 
   wazuh.dashboard:
     <<: *service-defaults
-    image: wazuh/wazuh-dashboard:4.14.10@sha256:4d48be7210a291c00a2bd148cbd8bd61a25876e947b81790fd03f7d2aabda95a
+    image: wazuh/wazuh-dashboard:4.14.11@sha256:38ad3289540e4c5d42a4e434c82299f092ae8aeb1e10bc28a472fdc268ffb752
     container_name: scratch-wazuh-dashboard
     hostname: wazuh.dashboard
     mem_limit: 1024m

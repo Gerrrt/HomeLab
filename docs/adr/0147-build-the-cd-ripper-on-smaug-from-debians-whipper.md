@@ -1,4 +1,4 @@
-# ADR-0146: Build the CD ripper on smaug from Debian's whipper
+# ADR-0147: Build the CD ripper on smaug from Debian's whipper
 
 **Status:** Accepted · 2026-11 · supersedes the *nothing is built* premise of
 [ADR-0069](0069-vendor-the-ja4-scripts-into-the-sensor-stack-rather-than-build-an-image.md)

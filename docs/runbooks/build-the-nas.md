@@ -1018,7 +1018,7 @@ stacks/media/cdrip/cdrip_copymode.py:cdrip/cdrip_copymode.py
 When an update
 changes either one, `docker compose build --pull --no-cache cdrip` follows
 it, because `up -d` never builds a profiled service
-([ADR-0146](../adr/0146-build-the-cd-ripper-on-smaug-from-debians-whipper.md)).
+([ADR-0147](../adr/0147-build-the-cd-ripper-on-smaug-from-debians-whipper.md)).
 
 The folder is under `erebor/apps` because that is the dataset §4 set aside
 for application state; its name is arbitrary, since the compose file sets its
@@ -2310,7 +2310,7 @@ and every later `docker compose up -d`, leave it stopped.
    preset (§4), which refuses a mode change on its inherited NFSv4 ACL.
    `music/` and `audiobooks/` were made with a plain `mkdir` for the same
    reason. The two folders inherit §5's ACL, and that ACL does two jobs:
-   `builtin_users` Modify lets `samwise` move rips out of `rips/`, and
+   `samwise`'s Modify entry lets `samwise` move rips out of `rips/`, and
    `everyone@` read lets Jellyfin see them. `chown` is what lets MakeMKV,
    as 65534, write into `rips/`. `erebor/apps` is on the Apps preset and
    takes the mode, so the config directory uses `install`, as Jellyfin's
@@ -2491,7 +2491,7 @@ the registries its pulls come from. All of it was decided 2026-11-24.
 
 ### §6.14 — Add cdrip, the audio-CD ripper
 
-[ADR-0146](../adr/0146-build-the-cd-ripper-on-smaug-from-debians-whipper.md).
+[ADR-0147](../adr/0147-build-the-cd-ripper-on-smaug-from-debians-whipper.md).
 `cdrip` is whipper, in `compose.yaml` behind the `cd` profile, built on this
 host from `cdrip/Dockerfile`. It shares MakeMKV's drive and its two device
 variables, and it is run once per CD, never started by `up -d`. §6.11 must be

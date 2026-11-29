@@ -101,7 +101,7 @@ documents for different readers.
   can't run an agent (firewall, switch, UPS, iLO). One agent config, deployed
   identically everywhere. [How](docs/architecture.md#observability-data-flow)
 - **Dashboards and alerting as code.** 8 provisioned dashboards, 156 panels, and
-  215 alert rules — 187 metric-based in Prometheus, 28 log-based in Loki — sharing
+  218 alert rules — 190 metric-based in Prometheus, 28 log-based in Loki — sharing
   one Alertmanager routing tree. No dashboard exists only in a database.
 - **Secrets encrypted in-repo with SOPS + age.** Per-device credentials,
   decrypted at deploy time into gitignored paths, with `git log` showing which
@@ -131,14 +131,14 @@ documents for different readers.
 - **Supply chain pinned by digest.** Every image carries both a tag and a
   `sha256:` digest, so a moved tag cannot change what deploys. The one image
   built here, the media stack's CD ripper, builds `FROM` a base pinned the
-  same way ([ADR-0146](docs/adr/0146-build-the-cd-ripper-on-smaug-from-debians-whipper.md)). CI enforces it;
+  same way ([ADR-0147](docs/adr/0147-build-the-cd-ripper-on-smaug-from-debians-whipper.md)). CI enforces it;
   `make pin-digests` re-resolves them from the registry. Every `docker run` in
   the Makefile, the scripts, the workflow and the runbooks resolves its image
   from `compose.yaml` too, so an image that is not pinned there cannot be run
   at all. Every pinned digest is also scanned weekly for fixable HIGH and
   CRITICAL CVEs, and each image with findings has an open issue until a scan
   finds it clean.
-- **Documented decisions and runbooks.** 146 ADRs covering what was chosen
+- **Documented decisions and runbooks.** 147 ADRs covering what was chosen
   and what was rejected — including the costs accepted knowingly; 57
   runbooks for the operations that are easy to get wrong at 1am, one of which
   is the handover page a successor reads first. Every critical alert links to
@@ -186,7 +186,7 @@ inbound passes may still reach it. Data flow and the maintained Mermaid topology
 | Firewall / routing | [pfSense on FreeBSD 16](docs/network.md) | `morpheus` | VLANs, Kea DHCP, Unbound, Suricata, NUT, default-deny, the one WireGuard `rdr` |
 | Virtualisation | Proxmox VE | `Saruman` | Lab hypervisor; iLO on `shiva` |
 | Storage | [TrueNAS 25.10](docs/runbooks/build-the-nas.md) | `smaug` | 2× 18 TB ZFS mirror `erebor`, the SMB share, and the Docker the media stack runs under |
-| Media | [Jellyfin, Audiobookshelf, Navidrome](stacks/media) | `smaug` | Quick Sync transcoding on the NAS, audiobooks with synced progress and music over Subsonic ([#140](https://github.com/Gerrrt/HomeLab/issues/140), [#141](https://github.com/Gerrrt/HomeLab/issues/141)); the one stack deployed from TrueNAS rather than by `make deploy` |
+| Media | [Jellyfin, Audiobookshelf, Navidrome, MakeMKV](stacks/media) | `smaug` | Quick Sync transcoding on the NAS, audiobooks with synced progress, music over Subsonic and a disc ripper started only to rip ([#140](https://github.com/Gerrrt/HomeLab/issues/140), [#141](https://github.com/Gerrrt/HomeLab/issues/141)); the one stack deployed from TrueNAS rather than by `make deploy` |
 | Household services | [Caddy, step-ca, Home Assistant, AdGuard Home, Immich, Paperless-ngx, Vaultwarden and more](stacks/sensitive) | `trinity` | The sensitive tier, behind its own CA, and the house's DNS filter |
 | Wiki | [Wiki.js and Postgres](stacks/wiki) | `oracle` | The household's documentation, and the off-host backup copies |
 | Metrics | [Prometheus](stacks/observability/prometheus) | `prometheus` | 30-day retention capped at 12 GiB, remote-write receiver |
@@ -209,7 +209,7 @@ inbound passes may still reach it. Data flow and the maintained Mermaid topology
 .
 ├── stacks/
 │   ├── observability/        # the estate's stack on prometheus — ten services
-│   │   ├── prometheus/       #   config, file_sd targets, 187 alert rules
+│   │   ├── prometheus/       #   config, file_sd targets, 190 alert rules
 │   │   ├── alertmanager/     #   routing and inhibition
 │   │   ├── loki/             #   single-binary config + 28 LogQL rules
 │   │   ├── alloy/            #   the agent config directory, shipped to every host
@@ -217,8 +217,8 @@ inbound passes may still reach it. Data flow and the maintained Mermaid topology
 │   │   └── grafana/          #   provisioning + 8 dashboards
 │   ├── sensitive/            # the household's tier on trinity — its own CA,
 │   │                         #   leaves over ACME (ADR-0034, ADR-0037)
-│   ├── media/                # Jellyfin, Audiobookshelf and Navidrome on smaug,
-│   │                         #   under TrueNAS's own Docker (ADR-0040)
+│   ├── media/                # Jellyfin, Audiobookshelf, Navidrome and MakeMKV on
+│   │                         #   smaug, under TrueNAS's own Docker (ADR-0040)
 │   ├── wiki/                 # Wiki.js on oracle (ADR-0011, ADR-0015)
 │   ├── lab/                  # the lab's own stack on alexander — six services,
 │   │                         #   never remote-writes to VLAN 99 (ADR-0020)
@@ -238,7 +238,7 @@ inbound passes may still reach it. Data flow and the maintained Mermaid topology
 │   ├── architecture.md  network.md  hardware.md
 │   ├── observability.md  security.md  roadmap.md  changelog.md
 │   ├── diagrams/             # the network diagram (SVG) and its predecessors
-│   ├── adr/                  # 146 ADRs — architecture decision records
+│   ├── adr/                  # 147 ADRs — architecture decision records
 │   ├── exercises/            # purple-team exercise records — see its README
 │   └── runbooks/             # 57 runbooks; successor-handover.md is the front door
 └── Makefile                  # make help
@@ -331,7 +331,7 @@ and has no deadline
 
 ## Dashboards
 
-Rendered from the running stack by `make screenshots` on 2026-10-10, over a
+Rendered from the running stack by `make screenshots` on 2026-11-28, over a
 24-hour window. Every dashboard but Logs and Security is here;
 `docs/images/README.md` explains why those two are deliberately left out, and
 what in these renders is a known fault rather than the steady state.

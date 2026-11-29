@@ -274,6 +274,9 @@ listed under [Hicks](#hicks--vlan-50--trusted), and nothing else.
   `prometheus` and `oracle` hang off. It draws from a UPS-fed outlet, so on a mains cut the
   two laptops keep their network as well as their batteries
   ([#110](https://github.com/Gerrrt/HomeLab/issues/110)).
+- **`mjolnir`'s network card is on `ether5` of the main switch**, untagged
+  with PVID 99. This was read from `neo`'s forwarding table on 2026-11-29,
+  where the card's MAC is learned on `ether5`, VLAN 99.
 - **`trinity` polls the internet on a timer.** Miniflux ([#147](https://github.com/Gerrrt/HomeLab/issues/147)) fetches every
   subscribed feed about once an hour, so a steady trickle of outbound HTTPS
   from `10.0.99.40` on the WAN graphs is that and not something to chase. It
@@ -426,7 +429,8 @@ though not the only one — ImaginationLAN has two host-scoped passes to
 
 ### Notes
 
-- Desktops are wired Cat6; one eero is wired as backhaul, the other two mesh.
+- Desktops are wired Cat6. `eero-trusted-1`, in the media room, is wired as
+  backhaul on the switch's `ether6`; the other two mesh.
 - **The three eeros advertise IPv6 on this segment, and pfSense does not.**
   Measured 2026-11-17: as Thread border routers, they send router
   advertisements with a ULA on-link prefix (hosts SLAAC an address from it), a
@@ -541,7 +545,7 @@ Televisions and consoles. Internet only.
 | hyrule | `10.0.40.20` | `00:05:1b:xx:xx:xx` | Nintendo Switch[^Nintendo] | — | Basement | Console |
 | smaug | `10.0.40.30` | `4c:cc:6a:xx:xx:xx` | Lenovo ThinkServer TS150 | TrueNAS 25.10 | Rack U5–U9 | NAS |
 | mediatv | `10.0.40.40` | `58:fd:b1:xx:xx:xx` | LG OLED[^OLEDTV] | webOS | Media room | TV |
-| streambox | `10.0.40.101` | `f0:46:3b:xx:xx:xx` | Xumo Stream Box[^StreamBox] | entOS | Media room | Streaming |
+| streambox | `10.0.40.50` | `f0:46:3b:xx:xx:xx` | Xumo Stream Box[^StreamBox] | entOS | Media room | Streaming |
 
 ### Notes
 
@@ -549,6 +553,11 @@ Televisions and consoles. Internet only.
 - Internet only, no path to any other segment. Smart TVs run unauditable
   firmware with a permanent internet connection and no patch guarantee, so they
   get the same trust level as a guest.
+- **`streambox` has a Kea reservation at `.50` since 2026-11-29**, below the
+  pool, as ADR-0097 placed the television's at `.40`. Before it, the box held
+  a lease that moved: `.101` on 2026-11-11 and `.100` on 2026-11-28. Its MAC
+  is learned on `ether16`, VLAN 40. The reservation carries no static ARP
+  entry, which only the television needs, for Wake-on-LAN.
 - **The NAS is here and addressed since 2026-09-16** — `smaug` at
   `10.0.40.30`, decided by
   [ADR-0016](adr/0016-open-casabonita-inward-and-keep-it-terminal-outward.md)
@@ -1025,7 +1034,8 @@ the least trusted.
 
 ### Notes
 
-- All wireless. One eero is wired as backhaul.
+- All wireless. `eero-iot-1`, in the bedroom, is wired as backhaul on the
+  switch's `ether21`; the other two mesh.
 - Internet only. No device here can initiate a connection to any other segment,
   which is the entire reason this VLAN exists. A camera or a $20 Tuya device
   with a hardcoded credential is a foothold, not a light switch.
@@ -1119,6 +1129,8 @@ the least trusted.
 
 - Wired and wireless. A small unmanaged switch on the main floor serves wired
   guests.
+- `eero-guest-1`, in the kitchen, is wired as backhaul on the switch's
+  `ether23`; `eero-guest-2` meshes.
 - Internet only, client isolation on, no access to any other segment.
 
 ---

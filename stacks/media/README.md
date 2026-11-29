@@ -56,7 +56,7 @@ someone rips a disc in `smaug`'s DVD-RW from a browser on Hicks:
 [`rip-a-disc.md`](../../docs/runbooks/rip-a-disc.md) is a session, and
 [`build-the-nas.md`] §6.11 is its first deploy, **done 2026-11-28**.
 
-**And one more for audio CDs: `cdrip`, whipper** ([ADR-0146]). It sits behind
+**And one more for audio CDs: `cdrip`, whipper** ([ADR-0147]). It sits behind
 its own profile, `cd`, and is a one-shot: a person runs it from the TrueNAS
 shell, it rips the CD in the same drive to FLAC, checks every track against
 AccurateRip, tags it from MusicBrainz and exits. It is the one image here that
@@ -70,7 +70,7 @@ into `rips/`. A person moves each film into `movies/` and each album into
 | Service | Image | Port | Purpose |
 | --- | --- | --- | --- |
 | makemkv | `jlesage/makemkv` | 5800 (http), to Hicks through the 5800 pass, only during a session | MakeMKV's GUI in the browser, reading `smaug`'s DVD-RW and writing into `erebor/media/rips` ([ADR-0114]) |
-| cdrip | built from [`cdrip/Dockerfile`](cdrip/Dockerfile) | none | whipper, run once per audio CD from the shell, reading the same drive and writing FLAC into `erebor/media/rips/music` ([ADR-0146]) |
+| cdrip | built from [`cdrip/Dockerfile`](cdrip/Dockerfile) | none | whipper, run once per audio CD from the shell, reading the same drive and writing FLAC into `erebor/media/rips/music` ([ADR-0147]) |
 
 Jellyfin is the one video service, and that is a decision rather than a
 starting point. [ADR-0016]
@@ -124,7 +124,7 @@ every television would have to trust, and a second thing to be down.
 | A Hicks workstation, on `445` | `50 → 10.0.40.30:445`, `Allow SMB to smaug`, to mount the `media` share as `samwise` — **created 2026-09-23** by [`build-the-nas.md`] §5's *Workstations* steps, and mounted from a Hicks workstation ([ADR-0051]) |
 | `Saruman`, on `2049` | `10.0.30.20 → 10.0.40.30:2049`, `Allow NFS from Saruman to smaug`, to mount `erebor/iso` as the ISO store. Not the media stack's, and listed because it is a way into this host. **Created 2026-10-01** by [`build-the-nas.md`] §5b, and mounted by `Saruman` ([ADR-0072]) |
 | `golem`, on `2049` | `10.0.30.80 → 10.0.40.30:2049`, `Allow NFS from golem to smaug`, to mount `erebor/pbs` as the PBS datastore. Not the media stack's either, and listed for the same reason. **Created 2026-10-03** by [`build-the-backup-guest.md`](../../docs/runbooks/build-the-backup-guest.md) §4, and mounted by `golem` ([ADR-0053](../../docs/adr/0053-run-pbs-on-saruman-with-its-datastore-on-smaug-over-nfs.md)) |
-| A Hicks workstation, on `5800` | `50 → 10.0.40.30:5800`, `Allow 5800 to smaug`, for MakeMKV's web GUI while a disc is being ripped. **Created 2026-11-28** by [`build-the-nas.md`] §6.11 ((../../docs/adr/0114-rip-discs-on-smaug-with-makemkv-started-only-to-rip.md)) |
+| A Hicks workstation, on `5800` | `50 → 10.0.40.30:5800`, `Allow 5800 to smaug`, for MakeMKV's web GUI while a disc is being ripped. **Created 2026-11-28** by [`build-the-nas.md`] §6.11 ([ADR-0114](../../docs/adr/0114-rip-discs-on-smaug-with-makemkv-started-only-to-rip.md)) |
 | Everything else on the estate | Not at all — default deny |
 
 [ADR-0012] asks for a named off-host consumer before a port is published, and
@@ -408,4 +408,4 @@ reopen condition is closed; the stack stays here.
 [#528]: https://github.com/Gerrrt/HomeLab/issues/528
 [#484]: https://github.com/Gerrrt/HomeLab/issues/484
 [ADR-0114]: ../../docs/adr/0114-rip-discs-on-smaug-with-makemkv-started-only-to-rip.md
-[ADR-0146]: ../../docs/adr/0146-build-the-cd-ripper-on-smaug-from-debians-whipper.md
+[ADR-0147]: ../../docs/adr/0147-build-the-cd-ripper-on-smaug-from-debians-whipper.md

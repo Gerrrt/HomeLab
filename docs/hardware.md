@@ -737,7 +737,7 @@ the runbook rather than backed up.
   stack's MakeMKV rips DVDs from
   ([ADR-0114](adr/0114-rip-discs-on-smaug-with-makemkv-started-only-to-rip.md)),
   and its `cdrip` rips audio CDs from
-  ([ADR-0146](adr/0146-build-the-cd-ripper-on-smaug-from-debians-whipper.md)),
+  ([ADR-0147](adr/0147-build-the-cd-ripper-on-smaug-from-debians-whipper.md)),
   with a read offset of +6. It reads DVDs and CDs, not Blu-ray. The boot disk stays on its bracket
   in the same place and on `ata6`, and the cage fan was re-checked spinning.
   The bay is a cage carrying its own fan on the board's `AUX1_FAN` header, and

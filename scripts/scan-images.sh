@@ -22,7 +22,7 @@
 # is a statement about what is deployed, and a tag is not that.
 #
 # Also every `FROM` in a Dockerfile under a stack's directory, under that stack
-# (ADR-0146). A service built on its host has no `image:` to read; its base is
+# (ADR-0147). A service built on its host has no `image:` to read; its base is
 # what Dependabot pins, so its base is what is scanned. The packages the
 # Dockerfile layers on top are not: they exist only on the host that built
 # them, and trivy --image-src remote reads registries, not hosts.

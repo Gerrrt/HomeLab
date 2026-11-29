@@ -106,13 +106,13 @@ wrong — see the .gitleaksignore argument in the docstring of check_docs.py.
 
 The built-image rule
 --------------------
-A service may be built on its host from a Dockerfile in its stack (ADR-0146)
+A service may be built on its host from a Dockerfile in its stack (ADR-0147)
 instead of pulled. Such a service carries `build:` and no `image:`: an
 `image:` beside `build:` names what Compose would try to pull first, and is
 not pinned by anything. What is pinned is the base. Every `FROM` in a
 Dockerfile under stacks/ must carry a digest, as an `image:` must, because
 that line is what Dependabot bumps and what scan-images.sh scans. The packages
-the Dockerfile installs on top are outside every check here, which ADR-0146
+the Dockerfile installs on top are outside every check here, which ADR-0147
 accepts and says why.
 
 Usage: scripts/check_image_pins.py
@@ -805,7 +805,7 @@ def built_image_problems(stacks_root: pathlib.Path | None = None) -> list[str]:
             if (svc or {}).get("image"):
                 problems.append(
                     f"{rel}: {name} has both build: and image: — Compose would try to pull "
-                    f"{svc['image']} first, and nothing pins it; drop image: (ADR-0146)"
+                    f"{svc['image']} first, and nothing pins it; drop image: (ADR-0147)"
                 )
             context = build if isinstance(build, str) else (build or {}).get("context", ".")
             dockerfile = "Dockerfile" if isinstance(build, str) else (build or {}).get("dockerfile", "Dockerfile")
@@ -1098,7 +1098,7 @@ def self_test() -> int:
         failed += not ok
         print(f"  {'PASS' if ok else 'FAIL'} {name}" + ("" if ok else f" (got {got}, expected {want})"))
 
-    # The built-image rule (ADR-0146), on fixture directories.
+    # The built-image rule (ADR-0147), on fixture directories.
     pinned = "debian:13-slim@sha256:" + "a" * 64
     built_cases = [
         ("a built service with a pinned FROM passes", 0, {"build": "./tool"}, f"FROM {pinned}\n"),

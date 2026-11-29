@@ -25,7 +25,7 @@
 #              fifth since #744, scripts/collect-zpool-state.sh, every five
 #              minutes, for ZFS leaf state (§6.8);
 #              and cdrip/Dockerfile with cdrip/cdrip_copymode.py since
-#              ADR-0146, the build context of the one service built here.
+#              ADR-0147, the build context of the one service built here.
 #
 # ---------------------------------------------------------------------------
 # Why this stack is three media services
@@ -41,7 +41,7 @@
 #
 # MakeMKV (ADR-0114) is a fourth, and not a server: it is behind the `rip`
 # profile and runs only while someone is ripping a disc in smaug's drive.
-# cdrip (ADR-0146) is a fifth, and not a server either: whipper, behind the
+# cdrip (ADR-0147) is a fifth, and not a server either: whipper, behind the
 # `cd` profile, run once per audio CD from the shell. It is the one image here
 # built on smaug rather than pulled, from cdrip/ beside this file.
 #
@@ -475,7 +475,7 @@ services:
   makemkv:
     <<: *service-defaults
     profiles: ["rip"]
-    image: jlesage/makemkv:v26.09.2@sha256:bfdddd29c5a9958da3003df1e673de7ad6915c846723449c76196d4ef6ca1ca2
+    image: jlesage/makemkv:v26.11.1@sha256:a5a7a3132f77d5a3a8e2204c91775719695aefcda477bb7b2ec5ea5bca293240
     container_name: media-makemkv
     # NOT the anchor's `unless-stopped`. A profile only decides what `up`
     # starts; Docker's restart manager ignores it. Inherited, a reboot of
@@ -586,7 +586,7 @@ services:
       start_period: 60s
 
   # ---------------------------------------------------------------------------
-  # cdrip — whipper, the audio-CD ripper, run once per disc (ADR-0146)
+  # cdrip — whipper, the audio-CD ripper, run once per disc (ADR-0147)
   # ---------------------------------------------------------------------------
   # The same DVD-RW as MakeMKV, for the other kind of disc: an audio CD,
   # ripped to FLAC, checked against AccurateRip and tagged from MusicBrainz.
@@ -597,7 +597,7 @@ services:
   #
   # BUILT ON SMAUG, NOT PULLED: no maintained whipper image exists, so
   # cdrip/Dockerfile installs Debian's own package on a digest-pinned
-  # debian:13-slim. ADR-0146 is the estate's first locally built image and
+  # debian:13-slim. ADR-0147 is the estate's first locally built image and
   # says what that costs: the base is pinned, scanned and bumped like every
   # image, and the packages installed on top of it are not.
   #

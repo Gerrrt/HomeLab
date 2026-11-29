@@ -60,7 +60,7 @@ Two kinds of document, edited differently:
   `rsvg-convert --zoom=1.5 docs/diagrams/current/network.svg -o docs/diagrams/current/network.png`
   and commit both.
 - Image versions live only in `stacks/<stack>/compose.yaml`, and in the
-  digest-pinned `FROM` of a stack's Dockerfile (ADR-0146). Prose never pins a
+  digest-pinned `FROM` of a stack's Dockerfile (ADR-0147). Prose never pins a
   version; `scripts/check_docs.py` fails it.
 - Counts in prose (alert rules, dashboards, ADRs, runbooks) are checked
   against the files. Adding one means updating the count.

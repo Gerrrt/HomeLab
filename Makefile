@@ -543,6 +543,14 @@ recipient-state: ## Record which age recipients can open the secrets, and when e
 	@# is what sets a proof.
 	./scripts/key-recipients.sh --record --stack $(STACK)
 
+.PHONY: workflow-state
+workflow-state: ## Record whether GitHub still runs the scheduled workflows, and the audit token's expiry
+	@# Asks GitHub's public API, anonymously, for each scheduled workflow's state
+	@# and newest finished scheduled run, and writes github-workflows.prom into
+	@# the textfile dir. ScheduledWorkflowStale, ScheduledWorkflowDisabled and
+	@# AuditTokenExpiringSoon read it. ARGS=--stdout prints instead of writing.
+	./scripts/collect-workflow-state.py $(ARGS)
+
 .PHONY: ca-key-state
 ca-key-state: ## Record the estate CA key's fingerprint and when a copy of it was last proved (#496)
 	@# The CA-key twin of recipient-state. Reads the PUBLIC certificate, hashes

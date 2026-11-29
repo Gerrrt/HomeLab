@@ -1,5 +1,12 @@
 | id | status | severity | area | first-seen | last-seen | issue | summary |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| 03dd06a283 | fixed | low | secrets tofu packer | 2026-11-29 | 2026-11-29 | — | packer/README.md did not name ubuntu/prune.sh and ubuntu/no-initramfs-network.sh, which the Ubuntu build runs |
+| bcdd53ccbd | fixed | low | stacks observability | 2026-11-29 | 2026-11-29 | — | observability.md said eleven rules carry category: security; the rule files carry thirty-seven |
+| 0d226bf220 | fixed | low | stacks media | 2026-11-29 | 2026-11-29 | — | root README layout comment for stacks/media omitted MakeMKV |
+| a3cf65add6 | fixed | low | images | 2026-11-29 | 2026-11-29 | #1826 | docs/images/README.md and README.md date the screenshots 2026-10-10; the six PNGs were re-shot and merged 2026-11-28 (#1803) |
+| e62c719da3 | fixed | low | stacks observability | 2026-11-29 | 2026-11-29 | — | observability README did not name the archiver, gitleaks, trivy and seven lint-profile services in compose.yaml |
+| 3128f7442f | fixed | low | stacks media | 2026-11-29 | 2026-11-29 | — | media README and architecture.md said MakeMKV not yet deployed and its 5800 pass not yet created; changelog and network.md record both on 2026-11-28 |
+| 65a5df621c | fixed | low | adr | 2026-11-29 | 2026-11-29 | — | build-the-nas.md step on rips/ said builtin_users Modify lets samwise move rips; ADR-0134 replaced that entry with one for samwise |
 | 965778131d | fixed | low | scripts-systemd-github | 2026-11-28 | 2026-11-28 | #1807 | .github/OVERVIEW.md Dependabot section says one entry per stack and one Alloy PR per stack; dependabot.yml shares one entry across eight stacks and groups Alloy |
 | bc4669b371 | fixed | medium | secrets tofu packer | 2026-11-28 | 2026-11-28 | #1810 | secrets/observability.example.yaml lacks INGEST_TOKEN_GANDALF, which render-config.sh and compose require |
 | 539596a23f | fixed | low | secrets tofu packer | 2026-11-28 | 2026-11-28 | #1809 | secrets/README.md says tofu.example.yaml documents one key; it documents two |

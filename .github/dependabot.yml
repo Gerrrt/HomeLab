@@ -130,7 +130,7 @@ updates:
     labels: ["dependencies", "media"]
 
   # stacks/media/cdrip: the CD ripper's base, the one image this repository
-  # builds rather than pulls (ADR-0146). Its FROM is pinned by digest like an
+  # builds rather than pulls (ADR-0147). Its FROM is pinned by digest like an
   # image: line, and the docker-compose entry above does not read Dockerfiles,
   # so without this the base would never move. A bump reaches smaug only when
   # the Dockerfile is fetched there and the image rebuilt (rip-a-disc.md).

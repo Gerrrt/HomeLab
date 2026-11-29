@@ -5,7 +5,7 @@ and MakeMKV in a browser
 ([ADR-0114](../adr/0114-rip-discs-on-smaug-with-makemkv-started-only-to-rip.md)).
 An audio CD goes into Navidrome instead, through whipper from the TrueNAS
 shell: [*An audio CD*](#an-audio-cd) below
-([ADR-0146](../adr/0146-build-the-cd-ripper-on-smaug-from-debians-whipper.md)).
+([ADR-0147](../adr/0147-build-the-cd-ripper-on-smaug-from-debians-whipper.md)).
 
 ---
 

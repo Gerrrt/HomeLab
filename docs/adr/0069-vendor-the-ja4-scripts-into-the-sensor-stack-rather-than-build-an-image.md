@@ -3,7 +3,7 @@
 **Status:** Accepted · 2026-10
 
 > [!NOTE]
-> [ADR-0146](0146-build-the-cd-ripper-on-smaug-from-debians-whipper.md) builds
+> [ADR-0147](0147-build-the-cd-ripper-on-smaug-from-debians-whipper.md) builds
 > the estate's first image, the media stack's CD ripper, so "nothing is
 > built" below is no longer true. `check_image_pins.py`, `scan-images.sh` and
 > Dependabot learned about `build:` in the same change. The JA4 decision
