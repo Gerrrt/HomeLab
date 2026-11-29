@@ -19,6 +19,18 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-11-29
 
+- **Media: `cdrip`'s first build loaded no patch, and its `COPY` now sets
+  the mode.** §6.14's fetch and build ran on `smaug` from `f17c8cc3`.
+  `--version` printed `whipper 0.10.0` under a `PermissionError` on
+  `cdrip_copymode.py`, so whipper ran without the `chmod` fix and the first
+  rip would have died as the trial's first did. Files root fetches into
+  `erebor/apps` are `0770 root:root` by the dataset's inherited ACL, `COPY`
+  kept that, and 65534 could not read the file; the trial had built from
+  `0644` copies. The Dockerfile's `COPY` sets `--chmod=0644`, and §6.14 step
+  3 now checks that the patch loaded, not only that whipper starts.
+  With that, §6.14 is done: a 13-track CD ripped through the deployed
+  service, every track AccurateRip-accurate, and it played in Navidrome.
+
 - **OpenSSF Scorecard runs weekly.** `.github/workflows/scorecard.yml` scores
   the repository every Monday and on every push to `main`, publishes the
   result, and uploads its SARIF to code scanning. Every action in it is pinned

@@ -2534,10 +2534,23 @@ done first: it read the drive's nodes and made `rips/`.
    cd /mnt/erebor/apps/stack
    docker compose build --pull cdrip
    docker compose --profile cd run --rm cdrip --version
+   docker compose --profile cd run --rm --entrypoint python3 cdrip \
+     -c 'import shutil; print(shutil.copymode.__module__)'
    ```
 
-   The build takes about 90 seconds. The last line prints whipper's version.
+   The build takes about 90 seconds. The second command prints whipper's
+   version, and the third prints `cdrip_copymode`: the patch loaded. Anything
+   else, or an `Error processing line 1 of …cdrip_copymode.pth` above the
+   version, means whipper runs unpatched and the first rip dies on `chmod`.
    The other services are unchanged.
+
+   > **The first build, 2026-11-29, loaded no patch.** `--version` printed
+   > `whipper 0.10.0` under a `PermissionError` on `cdrip_copymode.py`. A
+   > file root fetches into `erebor/apps` inherits the dataset's ACL and is
+   > `0770 root:root`; `COPY` kept that mode, and 65534 could not read it.
+   > The trial had built from files owned by `gerrrt`, `0644`. The `COPY` now
+   > sets `--chmod=0644`, and the third command above is the check that would
+   > have caught it.
 4. **The drive's settings.** If step 2 found no `whipper.conf`, measure the
    drive with a CD in it. `offset find` needs a pressing that AccurateRip
    knows, so use a well-known album:
@@ -2558,6 +2571,21 @@ done first: it read the drive's nodes and made `rips/`.
    let Navidrome's next scheduled scan find it, and play a track from a phone.
 7. **Record it here** with the date and the readings, and say in the
    `stacks/media/README.md` paragraph that §6.14 is done.
+
+> **Done 2026-11-29.** Step 1: `sg3` still names `sr0`, and both nodes are
+> group `24`. Step 2 found the trial's `apps/cdrip/config` in place. Step 3:
+> §6's block, with the two `cdrip/` files, fetched from `f17c8cc3`, every
+> sha256 matched, and `.env` gained only the four `CDRIP_…` and `CDROM_GID`
+> lines. The first build loaded no patch, for the reason the note under step
+> 3 gives. With `COPY --chmod=0644`, `--version` printed `whipper 0.10.0` with
+> no error, and the check printed `cdrip_copymode`. Step 4:
+> `whipper.conf` held the trial's `read_offset = 6` and the defeated cache, so
+> nothing was measured again. Step 5: a 13-track, 45-minute compilation, *The
+> Best of George Harrison* (Nimbus pressing, 1987), ripped through the guard.
+> Every track was `rip accurate`, at confidence 14 of 72 to 78, the log ends
+> *All tracks accurately ripped* and *No errors occurred*, the files are
+> `65534:65534`, and the tray opened. Step 6: the album was moved into
+> `music/`, and a track from it played in Navidrome on a phone.
 
 ## §7 — Verify
 

@@ -61,7 +61,8 @@ its own profile, `cd`, and is a one-shot: a person runs it from the TrueNAS
 shell, it rips the CD in the same drive to FLAC, checks every track against
 AccurateRip, tags it from MusicBrainz and exits. It is the one image here that
 is **built on `smaug`** rather than pulled, from [`cdrip/`](cdrip), on a base
-pinned by digest. [`build-the-nas.md`] §6.14 is its first deploy.
+pinned by digest. [`build-the-nas.md`] §6.14 is its first deploy, **done
+2026-11-29**.
 
 These two are the only services here that write into `erebor/media`, and only
 into `rips/`. A person moves each film into `movies/` and each album into
