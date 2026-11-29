@@ -264,7 +264,7 @@ first row here on ImaginationLAN. `golem`'s `2049` pass is ImaginationLAN's othe
 | Hicks (50) | `tcp` `vlan50 net` → `10.0.40.30` port `445` | `Allow SMB to smaug` | **above** *Block access to CasaBonita* — §5 |
 | ImaginationLAN (30) | `tcp` `10.0.30.20` → `10.0.40.30` port `2049` | `Allow NFS from Saruman to smaug` | **above** *Block access to CasaBonita* on `igc0.30` — §5b |
 | ImaginationLAN (30) | `tcp` `10.0.30.80` → `10.0.40.30` port `2049` | `Allow NFS from golem to smaug` | **above** *Block access to CasaBonita* on `igc0.30` — [`build-the-backup-guest.md`](build-the-backup-guest.md) §4 |
-| Hicks (50) | `tcp` `vlan50 net` → `10.0.40.30` port `5800` | `Allow 5800 to smaug` | **above** *Block access to CasaBonita* — §6.11, **specified, not yet created** |
+| Hicks (50) | `tcp` `vlan50 net` → `10.0.40.30` port `5800` | `Allow 5800 to smaug` | **above** *Block access to CasaBonita* — §6.11, created 2026-11-28 |
 
 **Four, where [ADR-0016](../adr/0016-open-casabonita-inward-and-keep-it-terminal-outward.md)
 wrote three.** The Hicks pass is one rule per port rather than one rule
@@ -2169,10 +2169,35 @@ next day's file carries the new date; see
 
 [ADR-0114](../adr/0114-rip-discs-on-smaug-with-makemkv-started-only-to-rip.md).
 MakeMKV is in `compose.yaml` behind the `rip` profile, so the steps above,
-and every later `docker compose up -d`, leave it stopped. **None of these
-steps has been done yet.** The service was written from the image's registry
-config, with no daemon to boot it, so step 5 is where its hardening is first
-measured.
+and every later `docker compose up -d`, leave it stopped.
+
+> **Done 2026-11-28.** Every step below, in order, with one change to the
+> service that step 5 found.
+>
+> - **1.** `Allow 5800 to smaug` was created as a copy of `Allow 4533 to
+>   smaug`. `pfctl -sr -vv` on `morpheus` printed it on `igc0.50` after
+>   `Allow 4533` and before both *Block access to CasaBonita* lines. From the
+>   monitoring host, `nc -z 10.0.40.30 5800` was refused.
+> - **2.** `sg3` was still `sr0`, and both nodes are group 24, `cdrom`.
+> - **3.** `apps/makemkv/config` and `media/rips` were created 65534:65534.
+> - **4.** The first guarded start **exited 1**. `/opt/base/sbin/nginx`
+>   carries `NET_BIND_SERVICE` as a file capability, and the written set
+>   lacked it, so the exec failed with `Operation not permitted`. A start
+>   with it added read `healthy`.
+> - **5.** The measured set is `CHOWN DAC_OVERRIDE KILL SETGID SETUID
+>   NET_BIND_SERVICE`. `FOWNER` was dropped. `compose.yaml` gives each
+>   trial's result. Only `/init` is root, the app user is 65534 and in group
+>   24, and the peak during a full DVD rip was 498.5 MiB, so the ceiling is
+>   now `1536m`. The baseline stop took 3.4 s with exit code 0.
+> - **6.** From a Hicks workstation, the GUI listed the DVD-RW, and a full
+>   film ripped to an 8.0 GB `.mkv`, owned 65534:65534. The toolbar ejected
+>   the disc.
+> - **7.** The film was copied into `movies/` over the share. The *Movies*
+>   library on `/media/movies` was added and scanned, and the film played on
+>   a television.
+> - **8.** The container was removed, and nothing listened on `5800`.
+> - **9.** The `igc0.40` tripwire, `TRIPWIRE (issue 223)`, still matched **0
+>   packets**.
 
 1. **The 5800 pass.** Create `Allow 5800 to smaug` on Hicks exactly as the
    §0.5 table gives it, as a copy of `Allow 4533 to smaug` with the port

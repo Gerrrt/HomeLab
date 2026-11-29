@@ -623,12 +623,12 @@ Televisions and consoles. Internet only.
   2026-11-24, when both TrueNAS settings that allowed it (the user's and the
   SSH service's *Password Login Groups*) were cleared; `smaug` now offers
   every user `publickey` alone.
-- **One more from Hicks is specified and not yet created.**
+- **One more from Hicks is for ripping discs.**
   `Allow 5800 to smaug`, Hicks → `10.0.40.30:5800`, is for MakeMKV's web GUI,
   the disc ripper that runs on `smaug` only while someone is ripping
   ([ADR-0114](adr/0114-rip-discs-on-smaug-with-makemkv-started-only-to-rip.md)).
-  [`build-the-nas.md`](runbooks/build-the-nas.md) §6.11 creates it, above
-  *Block access to CasaBonita*, and until then it does not exist.
+  [`build-the-nas.md`](runbooks/build-the-nas.md) §6.11 created it on
+  2026-11-28, above *Block access to CasaBonita*.
 - **One pair lets `smaug` initiate, and only to its own gateway.**
   `Allow NUT from smaug`, `10.0.40.30 → 10.0.40.1:3493`, sits above
   `Block NUT to pfSense`, CasaBonita net → `10.0.40.1:3493`, and both sit

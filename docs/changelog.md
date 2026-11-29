@@ -31,6 +31,16 @@ docstring gives: it is a record, not a claim about now.
   was switched back at about 23:50. `docs/images/README.md` now says to commit
   a re-shoot from a worktree, so the deployment checkout stays on `main`.
 
+- **MakeMKV is deployed on `smaug`, and its hardening is measured**
+  ([#1454](https://github.com/Gerrrt/HomeLab/issues/1454), ADR-0114).
+  `build-the-nas.md` §6.11 was done end to end. The first start failed: the
+  front end's nginx carries `NET_BIND_SERVICE` as a file capability, and the
+  set written from the image's design lacked it. One trial per capability
+  then kept `CHOWN`, `DAC_OVERRIDE`, `KILL`, `SETGID` and `SETUID`, and
+  dropped `FOWNER`. A full DVD rip peaked at 498.5 MiB, so the ceiling went
+  from 2g to 1536m. `Allow 5800 to smaug` was created, the *Movies* library
+  plays on a television, and the `igc0.40` tripwire still matched 0 packets.
+
 - **Weekly docs audit, week 2026-48, stacks.** Two READMEs corrected.
   `stacks/media/README.md` said `stacks/sensitive` puts seventeen services
   behind Caddy; its compose file has twenty-three. `stacks/observability/README.md`
