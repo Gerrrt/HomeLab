@@ -19,6 +19,19 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-11-29
 
+- **Tracked images carry nothing but pixels.** A new lint check,
+  `scripts/check_image_metadata.py`, fails a PNG with any chunk beyond the
+  ones a renderer needs (EXIF, text chunks other than `Software`, private
+  chunks) or with bytes after IEND. It fails a JPEG with EXIF, XMP, IPTC or a
+  comment. Its first run found two of the ten tracked images carrying their
+  draw.io source. `docs/diagrams/previous/Network_Diagram.png` had it in a
+  `tEXt` chunk. `matrix_elysium.png` had 9.9 MB of another diagram after IEND,
+  whose labels name devices by room, against
+  [`security.md`](security.md#what-this-repository-deliberately-does-not-publish).
+  Both were stripped with the script's `--strip`. The decoded pixels are
+  byte-identical, and `matrix_elysium.png` went from 12.5 MB to 2.6 MB. Git
+  history still holds the old files.
+
 - **`network.md` names each Wi-Fi network's wired eero.** It is the unit
   reserved at `.11`: `eero-trusted-1` in the media room on `ether6`,
   `eero-iot-1` in the bedroom on `ether21`, and `eero-guest-1` in the kitchen
@@ -36,6 +49,7 @@ docstring gives: it is a record, not a claim about now.
   `.100–.200` pool, beside the television's at `.40`, so no lease can take
   it. `network.md`'s row and note and the diagram say `.50`; the 2026-11-28
   entry's `.100` was true when written.
+
 - **Weekly docs audit 2026-48, focus 4 (secrets, tofu, packer).** One doc fix:
   `packer/README.md` named neither `ubuntu/prune.sh` nor
   `ubuntu/no-initramfs-network.sh` under *What is here*, though the Ubuntu
