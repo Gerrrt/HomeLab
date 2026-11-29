@@ -1453,6 +1453,16 @@ behind a proxy that permits only the handful of GETs cAdvisor and the log
 discovery actually use is tracked separately; the privilege reduction above is
 defence in depth, not a closed door.
 
+### OpenSSF Scorecard
+
+`.github/workflows/scorecard.yml` scores the repository against the OpenSSF
+Scorecard checks every Monday and on every push to `main`. It publishes the
+result to the public Scorecard API and uploads the findings to code scanning,
+beside CodeQL's default setup. Two checks score low by construction:
+Code-Review, because one maintainer merges their own PRs, and
+Branch-Protection, because required reviews would block every merge. A drop
+in any other check is worth reading.
+
 ### A writable directory inside Alloy's read scope
 
 Scheduling the maintenance jobs ([#77](https://github.com/Gerrrt/HomeLab/issues/77))
