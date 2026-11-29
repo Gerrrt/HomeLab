@@ -39,6 +39,11 @@ scripts/packer-smoke.sh 912
   twice. Nothing secret has a default.
 - `ubuntu/user-data.pkrtpl`: autoinstall. The `packer` build user is
   key-only and deleted at the end of the build.
+- `ubuntu/prune.sh` and `ubuntu/no-initramfs-network.sh`: run in the Ubuntu
+  build. The first purges the server seed's services no clone uses and takes
+  `autoinstall` off the kernel line. The second rebuilds every initramfs
+  without networking, so a clone does not ask for an address while it boots.
+  Each fails the build if what it removes is still there.
 - `kali/preseed.cfg.pkrtpl`: the same shape for Debian's installer.
 - `debian/preseed.cfg.pkrtpl`: Kali's preseed with Debian trixie's mirror,
   for the dotfiles-Debian VM ([ADR-0090]). Served over HTTP, as Kali's is.
