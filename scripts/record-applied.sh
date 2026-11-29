@@ -28,11 +28,36 @@
 # so it is per checkout (a worktree has its own), never shown by `git status`,
 # never committed, and gone with the clone. One file per stack, because `make
 # up STACK=x` deploys x and nothing else.
+#
+# AND WHEN, FOR PROMETHEUS. The same write also leaves
+# homelab_stack_applied_timestamp_seconds{stack, revision} in the textfile
+# collector's directory, homelab-applied-STACK.prom: when this stack's last
+# deploy finished, and what it applied. Glance's Homelab page shows it per
+# stack. Only where that directory exists and this user can write it (the
+# hosts whose deploy user owns it, as on trinity and prometheus); anywhere
+# else it is skipped without a word, because the record above is what
+# converge needs and the metric is only for people.
 set -euo pipefail
 
 die() { printf '\033[0;31merror:\033[0m %s\n' "$*" >&2; exit 1; }
 
+TEXTFILE_DIR="${TEXTFILE_DIR:-/var/lib/node_exporter/textfile_collector}"
+
 record_path() { git rev-parse --git-path "homelab-applied-$1"; }
+
+# $1 stack, $2 the value just recorded. Atomic, like every textfile writer:
+# node_exporter must never read half a file.
+write_metric() {
+  local prom tmp
+  [[ -d "${TEXTFILE_DIR}" && -w "${TEXTFILE_DIR}" ]] || return 0
+  prom="${TEXTFILE_DIR}/homelab-applied-$1.prom"
+  tmp="${prom}.$$"
+  {
+    printf '# HELP homelab_stack_applied_timestamp_seconds When make up last finished deploying this stack, and the revision it applied.\n'
+    printf '# TYPE homelab_stack_applied_timestamp_seconds gauge\n'
+    printf 'homelab_stack_applied_timestamp_seconds{stack="%s",revision="%s"} %s\n' "$1" "$2" "$(date +%s)"
+  } > "${tmp}" && chmod 0644 "${tmp}" && mv -f "${tmp}" "${prom}" || rm -f "${tmp}"
+}
 
 applied_value() {
   local sha
@@ -50,7 +75,10 @@ if [[ "${1:-}" == "--self-test" ]]; then
   fail=0
   here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
   tmp="$(mktemp -d)"
-  trap 'rm -rf "$tmp"' EXIT
+  # Outside the test repository, so the metric never makes its tree dirty,
+  # and never the host's real directory.
+  export TEXTFILE_DIR; TEXTFILE_DIR="$(mktemp -d)"
+  trap 'rm -rf "$tmp" "$TEXTFILE_DIR"' EXIT
   check() {
     if [[ "$2" == "$3" ]]; then printf '\033[0;32m  PASS\033[0m %s\n' "$1"
     else printf '\033[0;31m  FAIL\033[0m %s\n       got      %s\n       expected %s\n' "$1" "$2" "$3"; fail=1; fi
@@ -66,6 +94,17 @@ if [[ "${1:-}" == "--self-test" ]]; then
   (cd "$tmp" && "$here" observability)
   check "a clean deploy records HEAD" "$(cd "$tmp" && "$here" --read observability)" "$sha"
   check "it is not in the working tree" "$(git -C "$tmp" status --porcelain)" ""
+  check "the metric names the stack and the revision" \
+    "$(sed -n 's/^homelab_stack_applied_timestamp_seconds{\(.*\)} [0-9][0-9]*$/\1/p' "$TEXTFILE_DIR/homelab-applied-observability.prom")" \
+    "stack=\"observability\",revision=\"$sha\""
+  check "--read writes no metric" "$(cd "$tmp" && "$here" --read lab; ls "$TEXTFILE_DIR")" "homelab-applied-observability.prom"
+  # root writes through 0555, so this one means something only for a user.
+  if (( $(id -u) != 0 )); then
+    chmod 0555 "$TEXTFILE_DIR"
+    (cd "$tmp" && "$here" wiki) && rc=0 || rc=$?
+    check "a directory it cannot write is skipped, not an error" "$rc $(cd "$tmp" && "$here" --read wiki)" "0 $sha"
+    chmod 0755 "$TEXTFILE_DIR"
+  fi
   check "another stack has its own record" "$(cd "$tmp" && "$here" --read lab)" ""
   mkdir -p "$tmp/.rendered" && : > "$tmp/.rendered/.env"
   (cd "$tmp" && "$here" observability)
@@ -93,3 +132,4 @@ fi
 tmp="${path}.$$"
 applied_value > "$tmp"
 mv -f "$tmp" "$path"
+write_metric "$stack" "$(cat "$path")"
