@@ -633,16 +633,21 @@ everything:
 - **Home** (`home.yml`): the ticker strip, search, bookmarks, the time and
   weather, the week's meals from Mealie, the estate in brief with the
   fullest disk, the year and a random fact. Short on purpose.
-- **Read** (`read.yml`): Following, the Reddit tabs, Listen (the podcasts
-  in `GLANCE_PODCASTS`, a few episodes per show), Hacker News, Lobsters and
-  trending repositories.
+- **Read** (`read.yml`): Following, the Reddit tabs, Hacker News, Lobsters
+  and trending repositories.
+- **Listen** (`listen.yml`): the podcasts in `GLANCE_PODCASTS` at full width,
+  a few episodes per show.
 - **Watch** (`watch.yml`): the YouTube tabs at full width, as a grid.
 - **Sports** (`sports.yml`): the teams in `GLANCE_TEAMS`, each with its
   record, last result and next game, and the table each sits in; and NBA,
   NFL, MLB and NHL scores from ESPN.
-- **Markets** (`markets.yml`): the full ticker list with charts; the TSP
-  L 2060 fund with a year's sparkline; the 401(k) fund's mutual-fund twin,
-  LIZKX, likewise; and the 529 portfolio's unit value, day and year.
+- **Markets** (`markets.yml`), wide, in three columns: the operator's funds
+  (the TSP L 2060 fund with a year's sparkline; the 401(k) fund's
+  mutual-fund twin, LIZKX, likewise; and the 529 portfolio's unit value, day
+  and year, with a sparkline from the history that
+  `glance/apps-script/record-529.gs` keeps in the price sheet); the full
+  ticker list with charts and the day's market news; and Yahoo's most
+  active, gainers and losers.
 - **Homelab** (`homelab.yml`): a headline strip, the Estate panel, what
   fired in the last 24 hours, uptime badges, hosts, every console by category, the household monitor and
   Saruman's VMs.

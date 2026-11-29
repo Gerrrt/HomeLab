@@ -1,17 +1,16 @@
-# Markets. The tickers are GLANCE_MARKETS, shown here in full with their
-# charts, from Yahoo with no key; Home shows the same list as a strip. Three
-# funds have cards of their own beside them: the TSP fund and the 529
+# Markets, on a wide page in three columns. Left, the three funds the
+# operator holds, each with a card of its own: the TSP fund and the 529
 # portfolio are not on Yahoo and are read from a Google Sheet, and the 401(k)
-# fund, which has no public price, is charted by its mutual-fund twin.
+# fund, which has no public price, is charted by its mutual-fund twin. In the
+# middle, the tickers of GLANCE_MARKETS in full with their charts, from Yahoo
+# with no key (Home shows the same list as a strip), and the day's market
+# news. Right, what moved today: Yahoo's most active stocks, biggest gainers
+# and biggest losers. Every fetch is Glance's, server-side; links open the
+# source, and nothing on the page makes the browser fetch from a third party.
 - name: Markets
   slug: markets
+  width: wide
   columns:
-    # ---------------------------------------------------------------------
-    - size: full
-      widgets:
-        - type: markets
-          cache: 15m
-          markets: ${GLANCE_MARKETS}
     # ---------------------------------------------------------------------
     - size: small
       widgets:
@@ -154,13 +153,28 @@
         # turn text into a number, so the figures are shown as the plan
         # writes them, each picked out of its cell by a pattern because the
         # scrape leaves stray spaces and line breaks; a minus picks the
-        # colour. The scrape keeps only today, so there is no line to draw.
+        # colour.
+        #
+        # The scrape keeps only today, so the line comes from a second tab,
+        # "529 history": the date and the unit value, newest first like the
+        # TSP sheet, which glance/apps-script/record-529.gs, an Apps Script
+        # in that sheet, writes once a day and trims to a year. Until it has
+        # two days the card shows no line; if the tab is missing the card
+        # still shows today.
         - type: custom-api
           title: 529
           cache: 6h
           url: https://sheets.googleapis.com/v4/spreadsheets/${GLANCE_TSP_SHEET_ID}/values/%27529%27!A1:F20
           headers:
             X-Goog-Api-Key: ${GLANCE_GOOGLE_API_KEY}
+          subrequests:
+            history:
+              url: https://sheets.googleapis.com/v4/spreadsheets/${GLANCE_TSP_SHEET_ID}/values/%27529%20history%27!A1:B400
+              headers:
+                X-Goog-Api-Key: ${GLANCE_GOOGLE_API_KEY}
+              parameters:
+                valueRenderOption: UNFORMATTED_VALUE
+                dateTimeRenderOption: FORMATTED_STRING
           template: |
             {{ $unit := "" }}{{ $asof := "" }}{{ $name := "" }}
             {{ $dc := "" }}{{ $dp := "" }}{{ $ytd := "" }}
@@ -184,14 +198,109 @@
               <div class="flex justify-between items-end">
                 <div>
                   <div class="size-h3 color-highlight">{{ $unit }}</div>
-                  <div class="size-h6">{{ $name }}</div>
+                  <div class="size-h6">{{ $asof }}</div>
                 </div>
                 <div class="text-right size-h6">
                   <div class="{{ if findMatch `-` $dp }}color-negative{{ else }}color-positive{{ end }}">
                     {{ $dc }} ({{ $dp }}) day</div>
                   <div class="{{ if findMatch `-` $ytd }}color-negative{{ else }}color-positive{{ end }}">
                     {{ $ytd }} this year</div>
-                  {{ if $asof }}<div>as of {{ $asof }}</div>{{ end }}
                 </div>
               </div>
+              <div class="size-h6 text-truncate">{{ $name }}</div>
+              {{ $h := .Subrequest "history" }}
+              {{ $rows := $h.JSON.Array "values" }}
+              {{ $n := len $rows }}
+              {{ if and (eq $h.Response.StatusCode 200) (ge $n 2) }}
+                {{ $p := (index $rows 0).Float "1" }}
+                {{ $y0 := (index $rows (sub $n 1)).Float "1" }}
+                {{ $min := $p }}{{ $max := $p }}
+                {{ range $rows }}
+                  {{ $v := .Float "1" }}
+                  {{ if lt $v $min }}{{ $min = $v }}{{ end }}
+                  {{ if gt $v $max }}{{ $max = $v }}{{ end }}
+                {{ end }}
+                {{ $span := sub $max $min }}{{ if le $span 0.0 }}{{ $span = 1.0 }}{{ end }}
+                {{ $step := div 300.0 (toFloat (sub $n 1)) }}
+                {{ $pts := "" }}
+                {{ range $i, $r := $rows }}
+                  {{ $x := sub 300.0 (mul (toFloat $i) $step) }}
+                  {{ $y := sub 58.0 (mul (div (sub ($r.Float "1") $min) $span) 56.0) }}
+                  {{ $pts = printf "%s %.1f,%.1f" $pts $x $y }}
+                {{ end }}
+                {{ $chg := mul (div (sub $p $y0) $y0) 100.0 }}
+                <svg viewBox="0 0 300 60" preserveAspectRatio="none" class="margin-top-10"
+                     style="width: 100%; height: 60px;">
+                  <polyline fill="none" stroke="var(--color-primary)" stroke-width="1.5"
+                            vector-effect="non-scaling-stroke" points="{{ $pts }}"/>
+                </svg>
+                <div class="size-h6 text-right {{ if lt $chg 0.0 }}color-negative{{ else }}color-positive{{ end }}">
+                  {{ printf "%+.2f" $chg }}% over {{ $n }} days</div>
+              {{ end }}
             {{ end }}
+    # ---------------------------------------------------------------------
+    - size: full
+      widgets:
+        - type: markets
+          cache: 15m
+          markets: ${GLANCE_MARKETS}
+
+        # The day's market news: CNBC's Investing and Economy feeds, public
+        # RSS. (MarketWatch's top stories are mostly personal finance, and its
+        # MarketPulse feed stopped in 2025.) Headlines only; this list style
+        # has no artwork, so the browser fetches nothing for it.
+        - type: rss
+          title: Market news
+          cache: 30m
+          limit: 20
+          collapse-after: 6
+          feeds:
+            - url: https://www.cnbc.com/id/15839069/device/rss/rss.html
+              title: CNBC Investing
+            - url: https://www.cnbc.com/id/20910258/device/rss/rss.html
+              title: CNBC Economy
+    # ---------------------------------------------------------------------
+    - size: small
+      widgets:
+        # What moved today: Yahoo's predefined screens, the same public API
+        # as the tickers, no key. One template for all three tabs, merged in
+        # from the first. Names are third-party text; html/template escapes
+        # them. Out of hours the lists are the last session's.
+        - type: group
+          widgets:
+            - &movers
+              type: custom-api
+              title: Most active
+              cache: 15m
+              url: https://query1.finance.yahoo.com/v1/finance/screener/predefined/saved?scrIds=most_actives&count=10
+              headers:
+                User-Agent: Mozilla/5.0
+              template: |
+                {{ $q := .JSON.Array "finance.result.0.quotes" }}
+                {{ if or (ne .Response.StatusCode 200) (eq (len $q) 0) }}
+                  <p class="color-negative">No list: Yahoo answered {{ .Response.StatusCode }}.</p>
+                {{ else }}
+                  <ul class="list list-gap-10 collapsible-container" data-collapse-after="6">
+                  {{ range $q }}
+                    {{ $c := .Float "regularMarketChangePercent" }}
+                    <li class="flex justify-between items-center gap-10">
+                      <div class="min-width-0">
+                        <a class="size-h4 color-highlight" target="_blank" rel="noreferrer"
+                           href="https://finance.yahoo.com/quote/{{ .String "symbol" }}">{{ .String "symbol" }}</a>
+                        <div class="size-h6 text-truncate">{{ .String "shortName" }}</div>
+                      </div>
+                      <div class="text-right shrink-0">
+                        <div class="size-h5">{{ printf "$%.2f" (.Float "regularMarketPrice") }}</div>
+                        <div class="size-h6 {{ if lt $c 0.0 }}color-negative{{ else }}color-positive{{ end }}">
+                          {{ printf "%+.2f" $c }}%</div>
+                      </div>
+                    </li>
+                  {{ end }}
+                  </ul>
+                {{ end }}
+            - <<: *movers
+              title: Gainers
+              url: https://query1.finance.yahoo.com/v1/finance/screener/predefined/saved?scrIds=day_gainers&count=10
+            - <<: *movers
+              title: Losers
+              url: https://query1.finance.yahoo.com/v1/finance/screener/predefined/saved?scrIds=day_losers&count=10
