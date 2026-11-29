@@ -25,7 +25,22 @@ docstring gives: it is a record, not a claim about now.
   `.100–.200` pool, beside the television's at `.40`, so no lease can take
   it. `network.md`'s row and note and the diagram say `.50`; the 2026-11-28
   entry's `.100` was true when written.
-
+- **Weekly docs audit 2026-48, focus 4 (secrets, tofu, packer).** One doc fix:
+  `packer/README.md` named neither `ubuntu/prune.sh` nor
+  `ubuntu/no-initramfs-network.sh` under *What is here*, though the Ubuntu
+  build runs both and the template runbook describes them. It names both now.
+  Every `secrets/*.sops.yaml` has a `sops:` block and a rule, every rule
+  matches a file or is a documented placeholder, and every example's keys match
+  its encrypted twin. Ledger: `docs/audit/FINDINGS.md`.
+- **Weekly docs audit, week 2026-48, stacks (third pass).** Two counts and a
+  list had drifted. `docs/observability.md` said eleven rules carry
+  `category: security`; the Prometheus and Loki rule files carry thirty-seven,
+  so it says thirty-seven. The root README's repository-layout comment for
+  `stacks/media` omitted MakeMKV and now names it. Every stack has a README and
+  is listed in the root README and `docs/architecture.md`, every compose
+  service is named in its stack's README, and the alert counts, scrape jobs,
+  dashboards, Alertmanager receivers and the ports and paths that runbooks name
+  in `stacks/` all matched. Ledger: `docs/audit/FINDINGS.md`.
 - **Weekly docs audit, week 2026-48, stacks (second pass).** Three current-state
   documents still called MakeMKV undeployed after the 2026-11-28 entry
   recorded it deployed and its `Allow 5800 to smaug` pass created:

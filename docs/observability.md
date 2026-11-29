@@ -768,7 +768,7 @@ described in [its own section](#the-dead-mans-switch) below.
 | `warning` (anything else) | `default` | 30s | 12h |
 | `info` | `null` | never | — |
 
-Security has its own destination at both severities because eleven rules carry
+Security has its own destination at both severities because thirty-seven rules carry
 `category: security` — SSH brute force, a terminal segment reaching the internal
 network, IoT lateral movement, priority-1 Suricata, Suricata not running — and routed on `severity`
 alone, the warning-severity half of that list arrived in the default channel on
