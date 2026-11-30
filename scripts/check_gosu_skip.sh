@@ -30,6 +30,17 @@
 # carry homelab.logs=off, so production Alloy does not ingest them.
 #
 # Usage: scripts/check_gosu_skip.sh [--skips-file PATH]
+#        scripts/check_gosu_skip.sh --self-test
+#
+# --self-test runs this script four times at once, each over the pinned
+# postgres images only: as it is, which must pass; with an entrypoint that
+# calls gosu whatever the user, which must fail on the gosu call; with one
+# that never calls it, even as root, which must fail on the control; and with
+# a list that names a repository no stack pins, which must fail on the stale
+# entry. A real image cannot be made to change its entrypoint on demand, so
+# the two entrypoints are shell wrappers mounted over the image's, chosen by
+# --entrypoint-wrapper FILE; --gosu-skip FILE stands in for gosu-skip.txt.
+# Both are for the suite only.
 
 set -euo pipefail
 
@@ -46,10 +57,63 @@ fail() { printf '\033[0;31m  FAIL\033[0m %s\n' "$*"; FAILED=1; }
 while (($#)); do
   case "$1" in
     --skips-file) SKIPS_FILE="${2:?--skips-file needs a path}"; shift ;;
+    --gosu-skip) GOSU_SKIP_FILE="${2:?--gosu-skip needs a path}"; shift ;;
+    --entrypoint-wrapper) WRAPPER="${2:?--entrypoint-wrapper needs a path}"; shift ;;
+    --self-test) SELF_TEST=1 ;;
     *) die "unknown argument: $1" ;;
   esac
   shift
 done
+GOSU_SKIP_FILE="${GOSU_SKIP_FILE:-${REPO_ROOT}/scripts/gosu-skip.txt}"
+WRAP=()
+[[ -n "${WRAPPER:-}" ]] && WRAP=(-v "${WRAPPER}:/hl-entry:ro" --entrypoint /hl-entry)
+
+if ((${SELF_TEST:-0})); then
+  if ! { command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; }; then
+    printf '\033[0;33m  SKIP\033[0m %s\n' "check_gosu_skip.sh --self-test: no docker daemon"
+    exit 0
+  fi
+  tmp="$(mktemp -d)"
+  trap 'rm -rf "${tmp}"' EXIT
+  printf 'postgres\n' > "${tmp}/list"
+  printf 'postgres\nexample.invalid/no-such-repository\n' > "${tmp}/stale"
+  # The official image's entrypoint and command, run after the wrapper's own
+  # decision. `always` calls the stand-in gosu first, whoever it runs as;
+  # `never` exits as root without it, where the real entrypoint would call it.
+  # Exiting, not waiting, so the control ends at once rather than after the
+  # whole READY_TIMEOUT.
+  printf '#!/bin/sh\ngosu postgres true\nexec docker-entrypoint.sh postgres\n' > "${tmp}/always"
+  printf '#!/bin/sh\n[ "$(id -u)" = 0 ] && exit 0\nexec docker-entrypoint.sh postgres\n' > "${tmp}/never"
+  chmod 0755 "${tmp}/always" "${tmp}/never"
+  run() { # name args...
+    local name="$1" rc=0
+    shift
+    "$0" "$@" > "${tmp}/${name}.out" 2>&1 || rc=$?
+    echo "${rc}" > "${tmp}/${name}.rc"
+  }
+  run real --gosu-skip "${tmp}/list" &
+  run always --gosu-skip "${tmp}/list" --entrypoint-wrapper "${tmp}/always" &
+  run never --gosu-skip "${tmp}/list" --entrypoint-wrapper "${tmp}/never" &
+  run stale --gosu-skip "${tmp}/stale" &
+  wait
+  st_failed=0
+  verdict() { # description name want_rc pattern
+    local rc
+    rc="$(cat "${tmp}/$2.rc")"
+    if [[ "${rc}" == "$3" ]] && grep -qE "$4" "${tmp}/$2.out"; then
+      pass "$1"
+    else
+      printf '\033[0;31m  FAIL\033[0m %s (exit %s; output:)\n' "$1" "${rc}"
+      sed 's/^/        /' "${tmp}/$2.out" | tail -8
+      st_failed=1
+    fi
+  }
+  verdict "the pinned postgres images pass" real 0 'OK.* never run gosu as 999:999'
+  verdict "an entrypoint that calls gosu as 999:999 fails" always 1 'FAIL.*as 999:999 .*the entrypoint ran gosu'
+  verdict "an entrypoint that never calls gosu fails the control" never 1 'FAIL.*stand-in gosu was never called'
+  verdict "a listed repository no stack pins fails" stale 1 'FAIL.*no-such-repository, which no stack pins'
+  exit "${st_failed}"
+fi
 
 # Same contract as the other boot checks: no docker is a recorded skip, never
 # a pass (#68).
@@ -60,7 +124,7 @@ if ! { command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; }; then
   exit 0
 fi
 
-GOSU_SKIP="$(grep -vE '^[[:space:]]*(#|$)' "${REPO_ROOT}/scripts/gosu-skip.txt")" \
+GOSU_SKIP="$(grep -vE '^[[:space:]]*(#|$)' "${GOSU_SKIP_FILE}")" \
   || die "scripts/gosu-skip.txt lists no repository"
 
 # A reference's repository: the digest dropped, then a tag dropped only from the
@@ -150,7 +214,7 @@ boot() { # image user markdir name mode data...
   docker run --network none -d --name "${name}" --label homelab.logs=off --label "homelab.gosucheck=${TAG}" \
     "${as[@]}" -e POSTGRES_PASSWORD=gosucheck "$@" \
     -v "${WORK}/bin/gosu:/usr/local/bin/gosu:ro" -v "${mark}:/gosu-mark" \
-    "${img}" >/dev/null
+    "${WRAP[@]}" "${img}" >/dev/null
   # The last "ready" line is the real server's: an init run's temporary
   # server logs one too, before "init process complete".
   if [[ "${mode}" == init ]]; then
