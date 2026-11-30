@@ -19,6 +19,19 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-11-30
 
+- **`make up` now restarts the ingest relay, as it restarts Alloy.** The
+  relay's token tables are mounted files that compose never sees change, and
+  `reload-config.sh` did not list the relay. So a change to its config alone
+  reached the container's view and not its process. Found while verifying
+  #1900 on `prometheus`: the converge at 23:27 ran `make up` on the commit
+  that splits the estate relay into `bind.alloy` and `relay.alloy`, and the
+  relay kept running the graph it had loaded at 21:28. It was harmless
+  there, because the old graph binds the same four tokens the same way, but
+  a new agent's ports would have been refused until someone restarted the
+  relay by hand. `restart_alloy` now takes the service's name, and the relay
+  is restarted in a stack that declares one. Run against the live lab stack
+  on `alexander`, the script printed `ingest-relay (restarted)`, the relay
+  came back healthy, and all six lab tokens were writing within the minute.
 - **`check_loki_coverage.py` reduces a rule stage by stage, and says when
   Loki refused its query.** The nightly `loki-coverage` run on `prometheus`
   failed from 22:30 UTC with "cannot reach Loki: HTTP Error 400", the night
