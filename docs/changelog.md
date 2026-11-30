@@ -47,6 +47,29 @@ docstring gives: it is a record, not a claim about now.
     that `firewall-claims.yaml` does not have yet. That block is the Degens
     guest-segment work landing; this change did not cause it.
 
+- **`Saruman` is updated and rebooted, `harden-saruman.md` §5's reboot
+  check passes, and §2 is done.** The entry of 2026-11-25 left that check owed.
+  - **Updates.** On 2026-11-25 all 27 pending packages were installed, every
+    one from Proxmox: `pve-manager` 9.3.1, `qemu-server`, `pve-firewall`, and
+    the storage, cluster and access-control libraries. None was a kernel and
+    nothing was removed. No service failed. An `apt-get full-upgrade` on
+    2026-11-29 then installed kernel 7.0.14-31, and today's reboot is the one
+    that runs it.
+  - **§5.** After the reboot, `findmnt -t nfs4` shows the ISO share over
+    NFSv4.2, `pvesm status` shows `smaug-iso` `active`, both `rpcbind` units
+    are masked and inactive, and nothing listens on `111`, TCP or UDP.
+  - **The rest came back.** The ten guests with `onboot` set started in
+    their order, `golem` last, and its backup store went `active` once it
+    was up. No unit failed. The firewall is enabled, `sshd -T` still reads
+    `without-password` and `no`, and nothing is left to upgrade.
+  - **`/root/pre-421-s3/`** was deleted on 2026-11-25. It held four copies
+    of network configuration from before #421, 20 KB in all, and nothing
+    had them open.
+  - **§2.** The operator added a TOTP factor and recovery keys to
+    `root@pam` in the web UI. `pvesh get /access/tfa/root@pam` lists one
+    `totp` entry and one `recovery` entry, and a fresh login on `8006`
+    asks for the code. Every section of the runbook is
+    now applied, which completes the audit of 2026-11-13.
 - **The jobs' key on `morpheus` runs only the gate, from 21:29 UTC.** This
   completes the entry below, "The jobs' SSH key on `prometheus` is held to a
   forced command on `morpheus` and taken off `trinity`", which left the key's
