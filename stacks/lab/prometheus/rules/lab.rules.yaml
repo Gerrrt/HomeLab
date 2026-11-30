@@ -544,7 +544,9 @@ groups:
           severity: warning
           category: correctness
         annotations:
-          summary: "Nothing has been restored from {{ $labels.host }}'s {{ $labels.store }} for {{ $value | humanizeDuration }}"
+          summary: >-
+            Nothing has been restored from {{ $labels.host }}'s {{ $labels.store }}
+            for {{ $value | humanizeDuration }}
           description: >-
             Backups never restored are not known to be restorable. Restore one
             guest's newest nightly to VMID 979 on Saruman, unlinked, as
