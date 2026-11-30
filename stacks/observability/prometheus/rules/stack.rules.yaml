@@ -753,3 +753,46 @@ groups:
             Part of what that agent collects has stopped while the agent stays
             up. Its debug UI on 127.0.0.1:12345 (an SSH tunnel away) lists each
             component with its health and last error.
+
+      - alert: IngestRelayDroppingSeries
+        # The ingest relay dropping a series because its job is not the
+        # pushing host's own (ADR-0149, ingest-relay/relay.alloy). An agent
+        # writes only `<host>-metrics`, `<host>-alloy` and
+        # integrations/cadvisor, so in steady state this is zero, and it is
+        # not zero for one of two reasons:
+        #
+        #   - an agent token is being used to write series under a job that
+        #     is not its own, which the relay exists to refuse;
+        #   - an agent legitimately started writing a new job, which the relay
+        #     is now dropping, silently but for this.
+        #
+        # increase over 30m with a 5m `for`, so one refused push fires and
+        # stays up for half an hour rather than being a step a rate()
+        # smooths away. Measured from the relay's self-scrape, where
+        # processed minus written is exactly what the keep rule refused.
+        expr: |
+          label_replace(
+            sum by (component_path) (
+              increase(alloy_prometheus_relabel_metrics_processed{job="ingest-relay-alloy"}[30m])
+              - increase(alloy_prometheus_relabel_metrics_written{job="ingest-relay-alloy"}[30m])
+            ),
+            "token", "$1", "component_path", `/bound_metrics\.(.+)`
+          ) > 0
+        for: 5m
+        labels:
+          component: stack
+          severity: warning
+          category: security
+        annotations:
+          summary: >-
+            The ingest relay dropped {{ $value | printf "%.0f" }} series
+            pushed with {{ $labels.token }}'s token
+          description: >-
+            Series pushed with that host's agent token named a job that is not
+            the host's own, and were not written. Either the token is being
+            used to write another job's series, or the host's agent has
+            started a job the relay does not yet allow. On prometheus,
+            `docker logs ingest-proxy` has no line for it (served pushes are
+            not logged); compare the agent's config on that host with its
+            deployed copy, and treat a difference nobody made as a
+            compromise of the host (docs/runbooks/respond-to-a-security-alert.md).

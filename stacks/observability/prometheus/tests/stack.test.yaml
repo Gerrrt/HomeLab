@@ -1083,3 +1083,49 @@ tests:
       - eval_time: 90m
         alertname: LokiIngestionStalled
         exp_alerts: []
+
+  # IngestRelayDroppingSeries: at 11m the relay refuses five series pushed
+  # with Saruman's token. Pending at 13m, firing at 20m with the five.
+  - interval: 1m
+    input_series:
+      - series: 'alloy_prometheus_relabel_metrics_processed{job="ingest-relay-alloy",instance="ingest-relay",component_id="prometheus.relabel.bind",component_path="/bound_metrics.saruman"}'
+        values: "0+10x40"
+      - series: 'alloy_prometheus_relabel_metrics_written{job="ingest-relay-alloy",instance="ingest-relay",component_id="prometheus.relabel.bind",component_path="/bound_metrics.saruman"}'
+        values: "0+10x10 105+10x29"
+    alert_rule_test:
+      - eval_time: 13m
+        alertname: IngestRelayDroppingSeries
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: IngestRelayDroppingSeries
+        exp_alerts:
+          - exp_labels:
+              alertname: IngestRelayDroppingSeries
+              component_path: /bound_metrics.saruman
+              token: saruman
+              component: stack
+              severity: warning
+              category: security
+            exp_annotations:
+              summary: "The ingest relay dropped 5 series pushed with saruman's token"
+              description: >-
+                Series pushed with that host's agent token named a job that is not
+                the host's own, and were not written. Either the token is being
+                used to write another job's series, or the host's agent has
+                started a job the relay does not yet allow. On prometheus,
+                `docker logs ingest-proxy` has no line for it (served pushes are
+                not logged); compare the agent's config on that host with its
+                deployed copy, and treat a difference nobody made as a
+                compromise of the host (docs/runbooks/respond-to-a-security-alert.md).
+
+  # IngestRelayDroppingSeries: everything processed is written, so it is quiet.
+  - interval: 1m
+    input_series:
+      - series: 'alloy_prometheus_relabel_metrics_processed{job="ingest-relay-alloy",instance="ingest-relay",component_id="prometheus.relabel.bind",component_path="/bound_metrics.oracle"}'
+        values: "0+10x40"
+      - series: 'alloy_prometheus_relabel_metrics_written{job="ingest-relay-alloy",instance="ingest-relay",component_id="prometheus.relabel.bind",component_path="/bound_metrics.oracle"}'
+        values: "0+10x40"
+    alert_rule_test:
+      - eval_time: 35m
+        alertname: IngestRelayDroppingSeries
+        exp_alerts: []

@@ -19,6 +19,14 @@
 > [ADR-0086](0086-serve-the-ingest-ports-over-tls-under-the-estate-ca.md)
 > ([#764](https://github.com/Gerrrt/HomeLab/issues/764), 2026-10), which closes
 > the "Plain HTTP, for now" paragraph below. The lab's proxy is unchanged.
+>
+> Amended by
+> [ADR-0149](0149-bind-each-ingest-token-to-its-host-through-a-relay.md),
+> 2026-11: an agent token's pushes no longer go straight to Prometheus or
+> Loki. The proxy sends them to ports of that token's own on an ingest relay,
+> which forces `host` and `instance` to the token's host first. The tokens,
+> the roles and the allowlist below are unchanged. The estate's proxy only;
+> the lab's is unchanged.
 
 ## Context
 

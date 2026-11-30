@@ -15,7 +15,7 @@ push only to a token it knows (#182,
 
 ### First, the host's token
 
-Three edits, then `make up` on the monitoring host. `<HOST>` is the host's
+Four edits, then `make up` on the monitoring host. `<HOST>` is the host's
 `hostname` upper-cased, with anything that is not a letter or digit written
 as `_`. That is the name `deploy-agent.sh` looks the token up by.
 
@@ -23,9 +23,18 @@ as `_`. That is the name `deploy-agent.sh` looks the token up by.
    `INGEST_TOKEN_<HOST>: <value>`. Make the value with
    `make gen-secret ARGS="--length 48"`. `render-config.sh` refuses one under
    32 characters, or one that equals another token.
-2. A line in the `map` in `stacks/observability/Caddyfile`:
-   `"Bearer {$INGEST_TOKEN_<HOST>}" <host> agent`.
-3. A guard in the `caddy` service's `environment:` in
+2. A line in the `map` in `stacks/observability/Caddyfile`, with the next
+   free remote-write and Loki ports on the ingest relay:
+   `"Bearer {$INGEST_TOKEN_<HOST>}" <host> agent <9105> <3104>`. A
+   metrics-only host gets `-` for the Loki port. No two lines may share a
+   port: the port is how the relay knows whose push it is
+   ([ADR-0149](../adr/0149-bind-each-ingest-token-to-its-host-through-a-relay.md)).
+3. The same ports in `stacks/observability/ingest-relay/relay.alloy`: a
+   `bound_metrics` block, and a `bound_logs` block unless the host is
+   metrics-only, with `host` spelled exactly as the agent's `ALLOY_HOSTNAME`
+   (`Saruman`, not `saruman`). If the host reports on another one, as
+   `Saruman` reports `shiva`'s iLO, name that host in `reports_on`.
+4. A guard in the `caddy` service's `environment:` in
    `stacks/observability/compose.yaml`:
    `INGEST_TOKEN_<HOST>: ${INGEST_TOKEN_<HOST>:?set in secrets/observability.sops.yaml}`,
    and the same name in `COMPOSE_VARS` in `scripts/render-config.sh` and in
@@ -34,7 +43,7 @@ as `_`. That is the name `deploy-agent.sh` looks the token up by.
 `make up` recreates the proxy with the new line. Until it has, the agent's
 pushes are refused with a 401, and the deploy below says so. An Alloy agent
 retries a refused push without complaint, so a missing token otherwise looks
-like a healthy agent that ships nothing. Revoking a host is the same three
+like a healthy agent that ships nothing. Revoking a host is the same four
 edits in reverse.
 
 ### Then deploy
