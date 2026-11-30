@@ -135,7 +135,8 @@ Tick all nine. Steps 1 to 6 assume every one of these is done.
       loopback, so that host is the only one that can reach it.
 - [ ] **A browser that can reach three web interfaces**: the UPS card at
       `https://10.0.99.10`, the firewall at `https://10.0.99.1`, and TrueNAS
-      at `https://10.0.40.30` (that one from a Hicks workstation).
+      at `https://10.0.40.30`. Use `desktop-02`: since 2026-11-30 it is the
+      one Hicks host the firewall passes to the UPS card.
 
 Rendering the secrets, for the third box above:
 
