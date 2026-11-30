@@ -310,6 +310,14 @@ groups:
         #   - morpheus is read from its sshd lines only (source="network",
         #     app="sshd-session"). Its php log quotes configuration
         #     descriptions, which are free text as well.
+        #   - Saruman ships its journal and nothing else, so it is read from
+        #     sshd's own unit there (unit="ssh.service"). Those streams carry
+        #     no `source` and no `app`, which is why both matchers admit an
+        #     empty value. The label filter straight after the selector then
+        #     keeps a journal line only when it is Saruman's ssh.service, so
+        #     the Ubuntu hosts are still read from auth.log alone and no other
+        #     unit's free text gets in. Until 2026-11-30 Saruman was not read
+        #     at all; the coverage check found it.
         # `app=~"sshd.*|"` matches auth.log, which has no `app` label at all.
         #
         # The address is captured as digits, hex, dots and colons. A line that
@@ -320,7 +328,8 @@ groups:
         expr: |
           sum by (host, login_user, login_from) (
             count_over_time(
-              {host=~"morpheus|oracle|prometheus|trinity", source=~"authlog|network", app=~"sshd.*|"}
+              {host=~"Saruman|morpheus|oracle|prometheus|trinity", log_type=~"authlog|syslog|journal", source=~"authlog|network|", app=~"sshd.*|"}
+              | log_type != "journal" or (host = "Saruman" and unit = "ssh.service")
               |= "Accepted "
               | regexp `Accepted \S+ for (?P<login_user>\S+) from (?P<login_from>[0-9A-Fa-f.:]+) port [0-9]+`
               | login_from != ""
@@ -333,6 +342,8 @@ groups:
               | login !~ `trinity rabbit 10\.0\.50\.(80|90|100)`
               | login !~ `oracle atropos 10\.0\.50\.(80|90|100)`
               | login !~ `oracle atropos 10\.0\.99\.(20|40)`
+              | login !~ `Saruman root 10\.0\.50\.(80|90|100)`
+              | login !~ `Saruman root 10\.0\.30\.20`
               [10m]
             )
           ) > 0

@@ -19,6 +19,21 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-11-30
 
+- **`SshLoginOutsideExpectedSet` reads `Saruman`.** Its selector named
+  `morpheus`, `prometheus`, `trinity` and `oracle`, and required a `source`
+  label, which `Saruman`'s journal does not carry.
+  - The selector now admits journal streams. A label filter straight after it
+    keeps a journal line only when it is `Saruman`'s `ssh.service`, so the
+    Ubuntu hosts are still read from auth.log alone.
+  - The owner confirmed the set from 30 days of `Saruman`'s logins: root from
+    `laptop-02` (`.80` wired, `.100` on Wi-Fi) and `desktop-02`, and
+    `Saruman` to itself. Each is one line in the set.
+  - `neo` stays out. RouterOS logs its logins in its own format, and
+    `SwitchLoginFromUnexpectedSource` already holds an expected set for them.
+  - Applied to the last 30 days on the live Loki, the new expression returns
+    no `Saruman` login. The other results are unchanged from the rule as #1894
+    left it.
+
 - **`Saruman` is updated and rebooted, `harden-saruman.md` §5's reboot
   check passes, and §2 is done.** The entry of 2026-11-25 left that check owed.
   - **Updates.** On 2026-11-25 all 27 pending packages were installed, every

@@ -265,6 +265,57 @@ tests:
               (?P<login_from>[0-9A-Fa-f.:]+) port [0-9]+
     expect: []
 
+  # Saruman ships only its journal, so its sshd lines arrive as the bare
+  # message on unit="ssh.service", with no `source` and no `app`. Read off
+  # Loki on 2026-11-30.
+  - alert: SshLoginOutsideExpectedSet
+    name: Saruman is read from its journal, and an unexpected login there fires
+    streams:
+      - labels: {log_type: journal, host: Saruman, unit: ssh.service}
+        entries:
+          - before: 4m
+            line: >-
+              Accepted publickey for root from 10.0.99.20 port 47120 ssh2:
+              ED25519 SHA256:Zk3uQe9xJbm4lPp1YtR2vS0wN8aC7dF6gH5iJ4kL3mO
+          - before: 3m
+            line: >-
+              Accepted publickey for root from 10.0.50.100 port 62919 ssh2:
+              ED25519 SHA256:Zk3uQe9xJbm4lPp1YtR2vS0wN8aC7dF6gH5iJ4kL3mO
+          - before: 3m
+            line: >-
+              Accepted publickey for root from 10.0.50.80 port 58020 ssh2:
+              ED25519 SHA256:Zk3uQe9xJbm4lPp1YtR2vS0wN8aC7dF6gH5iJ4kL3mO
+          - before: 2m
+            line: >-
+              Accepted publickey for root from 10.0.30.20 port 47684 ssh2:
+              RSA SHA256:Zk3uQe9xJbm4lPp1YtR2vS0wN8aC7dF6gH5iJ4kL3mO
+    expect:
+      - {host: Saruman, login_user: root, login_from: 10.0.99.20}
+
+  - alert: SshLoginOutsideExpectedSet
+    name: no journal but Saruman's ssh.service is read
+    streams:
+      # The Ubuntu hosts' journal repeats auth.log, which is what is read there.
+      - labels: {log_type: journal, host: oracle, unit: ssh.service}
+        entries:
+          - before: 3m
+            line: >-
+              Accepted publickey for atropos from 10.0.30.40 port 49236 ssh2:
+              ED25519 SHA256:Zk3uQe9xJbm4lPp1YtR2vS0wN8aC7dF6gH5iJ4kL3mO
+      # Another unit on Saruman, quoting a login in free text.
+      - labels: {log_type: journal, host: Saruman, unit: homelab-guest-service-state.service}
+        entries:
+          - before: 2m
+            line: >-
+              Accepted publickey for root from 10.0.30.40 port 1 ssh2
+      # A journal line with no unit at all, as the kernel's are.
+      - labels: {log_type: journal, host: Saruman}
+        entries:
+          - before: 2m
+            line: >-
+              Accepted publickey for root from 10.0.30.40 port 2 ssh2
+    expect: []
+
   # --- FirewallRootSessionHeldOpen: a root session on morpheus over 20m -------
   - alert: FirewallRootSessionHeldOpen
     name: a root login 22 minutes ago with no disconnect fires
