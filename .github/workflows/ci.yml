@@ -162,8 +162,7 @@ jobs:
       # the pulls they make are ones the steps below would make anyway. A
       # broken fixture is still reported before the six minutes of registry
       # traffic the probe step spends below, which is the ordering #602 asked
-      # for when
-      # check_compose_health.py's own suite had a dedicated step here. That
+      # for when check_compose_health.py's own suite had a dedicated step here. That
       # suite is discovered with the rest now, so the step is gone and this one
       # covers it.
       #

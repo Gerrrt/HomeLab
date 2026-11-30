@@ -19,16 +19,6 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-11-30
 
-<<<<<<< Updated upstream
-- **Weekly docs audit 2026-49, ADRs: two current-state lines still said
-  `smaug` was deployed by hand.** `deploy-merged-changes.md` opened with "two
-  hosts only", `prometheus` and `trinity`, above a table whose `smaug` row says
-  it converges hourly. `architecture.md` described `oracle`'s by-hand deploy as
-  "like `smaug`'s", and its `smaug` row said nothing of the converge. Both now
-  follow [ADR-0148](adr/0148-converge-smaug-from-a-root-owned-checkout-on-the-pool.md).
-  Two ADR notes are for the owner to decide, in #1882 and #1883.
-||||||| Stash base
-=======
 - **Every checker has a fixture suite or is a probe; the to-do list is
   empty.** The eight Docker-backed checkers that were `todo` in
   `negative-fixtures-exempt.txt` each gained a `--self-test`, which
@@ -70,7 +60,14 @@ docstring gives: it is a record, not a claim about now.
   package, which that change does not touch. `siren`'s `up=0` is
   `onboot: 0` (ADR-0029): the lab automation shut it down at 15:37 on
   2026-11-29 after #1872's clock change, as the runbook describes.
->>>>>>> Stashed changes
+
+- **Weekly docs audit 2026-49, ADRs: two current-state lines still said
+  `smaug` was deployed by hand.** `deploy-merged-changes.md` opened with "two
+  hosts only", `prometheus` and `trinity`, above a table whose `smaug` row says
+  it converges hourly. `architecture.md` described `oracle`'s by-hand deploy as
+  "like `smaug`'s", and its `smaug` row said nothing of the converge. Both now
+  follow [ADR-0148](adr/0148-converge-smaug-from-a-root-owned-checkout-on-the-pool.md).
+  Two ADR notes are for the owner to decide, in #1882 and #1883.
 
 - **`smaug` is set to converge on `main`, like `prometheus` and `trinity`
   ([ADR-0148](adr/0148-converge-smaug-from-a-root-owned-checkout-on-the-pool.md)).**
