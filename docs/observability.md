@@ -69,6 +69,29 @@ the limit that applies; if the size cap ever binds, that 30 days stops being
 true and `PrometheusSizeRetentionActive` is what says so. Loki has no
 equivalent size bound.
 
+### Each push is bound to the host whose token sent it
+
+An agent off this host pushes through the ingest proxy on `10.0.99.20`, which
+wants that host's own token
+([ADR-0067](adr/0067-authenticate-the-ingest-ports-with-a-token-per-client.md)).
+Since 2026-11-30 the proxy does not hand the push to Prometheus or Loki. It
+hands it to `ingest-relay`, a second Alloy that listens on two ports per
+token, and the token decides the port
+([ADR-0149](adr/0149-bind-each-ingest-token-to-its-host-through-a-relay.md)).
+Before anything is stored the relay makes the labels agree with the token:
+
+| Pipeline | Forced to the token's host | Kept as sent | Refused |
+| --- | --- | --- | --- |
+| metrics | `instance`, and `host` | a `host` the token reports on (`shiva` for `Saruman`), or an `address:port` (Alloy's `loki_write_*` endpoint label) | a series whose `job` is not `<host>-metrics`, `<host>-alloy` or `integrations/cadvisor` |
+| logs | `host`, `instance`, and `hostname` where present | every other label | nothing; a metrics-only host (`gandalf`) has no Loki port, and its token is refused on the push path |
+
+So the `host` and `instance` a rule or panel selects on are the host that
+pushed, for everything that comes through the proxy. The monitoring host's
+own agent writes over the compose network, not through the proxy, and is the
+only source of `host="morpheus"` and `host="neo"` (network syslog). The relay
+is scraped as `ingest-relay-alloy`, so the agent rules cover it, and
+`IngestRelayDroppingSeries` fires when it refuses a series.
+
 ## Log level normalisation
 
 Logs arrive spelling severity about twenty different ways — `ERROR`, `err`,
@@ -192,7 +215,7 @@ it should report hundreds. Both were invisible for hours because the only view
 of the collection path was `up{job="alloy"}`, which stayed `1` throughout.
 
 `up` is a poor liveness signal for half of what this stack collects, and the
-dashboard says so rather than papering over it. Prometheus scrapes fourteen jobs
+dashboard says so rather than papering over it. Prometheus scrapes fifteen jobs
 directly; the rest arrive by remote_write — one `<host>-metrics` and one
 `<host>-alloy` per agent, plus `integrations/cadvisor` wherever there is
 Docker. **A directly scraped target that dies sets `up` to 0. A remote-writing
@@ -352,7 +375,7 @@ separates a quiet stream from a stopped one.
 
 ## Alerting
 
-221 rules in total: 190 metric-based in `prometheus/rules/`, and 31 log-based in
+222 rules in total: 191 metric-based in `prometheus/rules/`, and 31 log-based in
 `loki/rules/`.
 
 ### Log-based (Loki ruler)
@@ -565,7 +588,7 @@ argument and for what to do when it exits 1.
 
 ### Metric-based (Prometheus)
 
-190 rules across 13 files in `prometheus/rules/`:
+191 rules across 13 files in `prometheus/rules/`:
 
 | File | Covers |
 | --- | --- |
@@ -602,7 +625,7 @@ as loaded and healthy and could not fire for any input ([#63](https://github.com
 `prometheus/tests/*.test.yaml` holds `promtool test rules` unit tests, which
 feed a rule synthetic series and assert it fires — paired with a case asserting
 it stays quiet, because a test that only ever expects silence would have passed
-against the broken rule too. Coverage is 190 rules of 190 so far ([#843](https://github.com/Gerrrt/HomeLab/issues/843)) — all twelve
+against the broken rule too. Coverage is 191 rules of 191 so far ([#843](https://github.com/Gerrrt/HomeLab/issues/843)) — all twelve
 in `blackbox.rules.yaml`, all three in `dns.rules.yaml`, all seven in `range.rules.yaml`, `GatewayFilesystemCritical`, `ContainerHighMemory`,
 `ContainerNearMemoryLimit`, `ContainerRestartLoop`, `ContainerCpuThrottled`,
 the three container-state rules from
@@ -1069,7 +1092,8 @@ short:
 - **A Linux host:** run Alloy with `LOKI_URL` and
   `PROMETHEUS_REMOTE_WRITE_URL` pointed at `https://10.0.99.20`, and
   `INGEST_CA_FILE` at the estate CA; `deploy-agent.sh` sets all three. The
-  monitoring host needs the host's token added (the runbook).
+  monitoring host needs the host's token, and its two ports on the ingest
+  relay, added (the runbook).
 - **A Linux host that may not push:** a firewall pass first, then
   `node_exporter` in that host's own compose stack, then a target in
   `prometheus/targets/node.yaml` with `instance` set to the hostname. The

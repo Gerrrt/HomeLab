@@ -10,7 +10,8 @@
 # yields a role. A request is served only if its role is allowed on the path it
 # asked for:
 #
-#   agent   POST the two push endpoints, and nothing else
+#   agent   POST the two push endpoints, and nothing else, through the
+#           ingest relay rather than straight to Prometheus or Loki
 #   reader  query endpoints, and nothing else
 #   none    health endpoints, and nothing else
 #
@@ -24,7 +25,13 @@
 # a token shorter than 32 characters, or one that equals another. An empty one
 # would make the literal "Bearer " a credential.
 #
-# A NEW AGENT is one line in the map, a key in the SOPS file, and a guard in
+# WHAT A TOKEN MAY WRITE (ADR-0149). The map below names a token's host, and
+# the push routes send it to ports on the ingest relay that only that token
+# reaches. The relay makes the labels in the body agree with the token: a
+# series or stream pushed with Saruman's token says host="Saruman".
+#
+# A NEW AGENT is one line in the map with the next two relay ports, the same
+# blocks in ingest-relay/relay.alloy, a key in the SOPS file, and a guard in
 # compose.yaml (docs/runbooks/add-monitored-device.md). Revoking one host is
 # deleting its line.
 #
@@ -56,13 +63,17 @@
 }
 
 (ingest_auth) {
-	map {http.request.header.Authorization} {ingest_client} {ingest_role} {
-		"Bearer {$INGEST_TOKEN_ORACLE}" oracle agent
-		"Bearer {$INGEST_TOKEN_TRINITY}" trinity agent
-		"Bearer {$INGEST_TOKEN_SARUMAN}" saruman agent
-		"Bearer {$INGEST_TOKEN_GANDALF}" gandalf agent
-		"Bearer {$INGEST_TOKEN_READER}" reader reader
-		default - -
+	# The last two columns are the token's own ports on the ingest relay
+	# (ingest-relay/relay.alloy): remote-write, then Loki push. A port is the
+	# token's identity from here on, so no two lines may share one. `-` is no
+	# port, and that push is refused: gandalf is metrics-only.
+	map {http.request.header.Authorization} {ingest_client} {ingest_role} {ingest_prom_port} {ingest_loki_port} {
+		"Bearer {$INGEST_TOKEN_ORACLE}" oracle agent 9101 3101
+		"Bearer {$INGEST_TOKEN_TRINITY}" trinity agent 9102 3102
+		"Bearer {$INGEST_TOKEN_SARUMAN}" saruman agent 9103 3103
+		"Bearer {$INGEST_TOKEN_GANDALF}" gandalf agent 9104 -
+		"Bearer {$INGEST_TOKEN_READER}" reader reader - -
+		default - - - -
 	}
 	log {
 		output stdout
@@ -91,14 +102,20 @@
 		reverse_proxy prometheus:9090
 	}
 
+	# Not to Prometheus: to this token's own port on the ingest relay, which
+	# forces the series' host and instance to the token's host and drops any
+	# job not its own (ADR-0149). receive_http serves remote-write at its own
+	# path.
 	@push {
 		method POST
 		path /api/v1/write
 		vars {ingest_role} agent
+		not vars {ingest_prom_port} -
 	}
 	handle @push {
 		log_skip
-		reverse_proxy prometheus:9090
+		rewrite * /api/v1/metrics/write
+		reverse_proxy ingest-relay:{ingest_prom_port}
 	}
 
 	# What Glance's panels call (query, ADR-0098), what Home Assistant's rack
@@ -132,14 +149,18 @@
 		reverse_proxy loki:3100
 	}
 
+	# To this token's own port on the ingest relay, which forces host and
+	# instance on every stream (ADR-0149). A token with no Loki port is
+	# refused.
 	@push {
 		method POST
 		path /loki/api/v1/push
 		vars {ingest_role} agent
+		not vars {ingest_loki_port} -
 	}
 	handle @push {
 		log_skip
-		reverse_proxy loki:3100
+		reverse_proxy ingest-relay:{ingest_loki_port}
 	}
 
 	# deploy-agent.sh's arrival check: which hosts Loki has heard from, and a

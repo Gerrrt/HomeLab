@@ -257,7 +257,7 @@ proxy.
 
 | Network | Members | Why |
 | --- | --- | --- |
-| `observability` | prometheus, alertmanager, loki, ingest proxy, snmp-exporter, blackbox-exporter, alloy | The core: scrapes, pushes, the ingest proxy's upstreams, Loki's ruler and blackbox's probe of Alertmanager |
+| `observability` | prometheus, alertmanager, loki, ingest proxy, ingest relay, snmp-exporter, blackbox-exporter, alloy | The core: scrapes, pushes, the ingest proxy's upstreams (the relay for pushes, [ADR-0149](adr/0149-bind-each-ingest-token-to-its-host-through-a-relay.md)), Loki's ruler and blackbox's probe of Alertmanager |
 | `grafana` | grafana, prometheus, loki, renderer | Grafana's two datasources, and the screenshot renderer, which calls Grafana back |
 | `speedtest` | speedtest-tracker, prometheus | Prometheus's scrape of `/prometheus` on port 80 |
 | `socket-proxy` | docker-socket-proxy, alloy | Internal, with no route out. Alloy's Docker API reads, as on `oracle` |

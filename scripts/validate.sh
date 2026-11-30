@@ -342,9 +342,11 @@ fi
 # docker.alloy straight out of stacks/observability/alloy/ (ADR-0007's "reused
 # unchanged"), so those files are checked once here and are the same bytes both
 # stacks run. A stack that grows its own agent config is picked up with no
-# change to this block.
+# change to this block. By name, not by an alloy/ directory: the ingest
+# relay's config is in stacks/observability/ingest-relay/, kept out of alloy/
+# because the host agent loads that whole directory (ADR-0149).
 shopt -s nullglob globstar
-alloy_files=(stacks/**/alloy/*.alloy)
+alloy_files=(stacks/**/*.alloy)
 shopt -u nullglob globstar
 
 if ((${#alloy_files[@]} == 0)); then

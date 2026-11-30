@@ -1,0 +1,222 @@
+// The ingest relay: what binds an agent token to the host it belongs to
+// (ADR-0149).
+//
+// The ingest proxy (../Caddyfile) knows which token a push carried. Prometheus
+// and Loki do not: the body of a push names its own labels. This relay makes
+// those labels agree with the token, which Caddy cannot do, because it cannot
+// rewrite a remote-write or push body.
+//
+// THE SHAPE. One pair of listeners per agent token, one for remote-write and
+// one for Loki push, on a port only that token reaches: Caddy's map sends each
+// token to its own two ports and no other. What arrives on a port therefore
+// came from that host, whatever its body says, and the rules below make the
+// labels say the same thing before anything is written. A metrics-only host
+// (gandalf) gets no Loki port, so its token cannot push logs at all.
+//
+// WHAT IS FORCED, metrics:
+//   instance  always the token's host
+//   host      the token's host, unless the series names one of the hosts that
+//             token reports on (Saruman collects shiva's iLO certificate) or
+//             an address:port, which is Alloy's own loki_write_* `host`
+//             label for its endpoint and names no host
+//   job       must be the host's own (`<host>-metrics`, `<host>-alloy`) or
+//             integrations/cadvisor; a series under any other job is dropped,
+//             and counted (alloy_prometheus_relabel_metrics_processed minus
+//             _written, which IngestRelayDroppingSeries watches)
+// WHAT IS FORCED, logs: `host` and `instance` on every stream, and `hostname`
+// where a stream has one (the journal's).
+//
+// WHAT IS NOT. The relay binds a token to its host, its instance and its
+// jobs. What the token writes under them is that host's to write.
+//
+// A NEW AGENT is one more bound_metrics (and bound_logs, unless it is
+// metrics-only) block here, on the next port, and the same ports in the
+// Caddyfile's map. The ports are on the compose network only; nothing here is
+// published.
+//
+// The relay is its own container, not the host agent, on purpose: the agent
+// holds a read-only mount of the whole root filesystem and the Docker API
+// proxy, and this is the one component that parses bodies from VLAN 30.
+
+declare "bound_metrics" {
+	argument "host" {
+		comment = "The host this token belongs to, exactly as its agent's ALLOY_HOSTNAME spells it."
+	}
+
+	argument "reports_on" {
+		comment  = "A regex alternation of other hosts this one legitimately reports on, as `host`."
+		optional = true
+		default  = "-"
+	}
+
+	argument "port" {
+		comment = "The remote-write port Caddy sends only this token to."
+	}
+
+	argument "forward_to" {
+		comment = "Where bound series go."
+	}
+
+	prometheus.receive_http "in" {
+		http {
+			listen_address = "0.0.0.0"
+			listen_port    = argument.port.value
+		}
+		forward_to = [prometheus.relabel.bind.receiver]
+	}
+
+	prometheus.relabel "bind" {
+		forward_to = argument.forward_to.value
+
+		// Only this host's own jobs. Relabel regexes are anchored.
+		rule {
+			source_labels = ["job"]
+			regex         = string.format("%s-.+|integrations/cadvisor", argument.host.value)
+			action        = "keep"
+		}
+
+		// Remember a `host` this token may write, then force it, then put a
+		// remembered one back. RE2 has no negative lookahead, so "replace
+		// unless allowed" takes these three steps.
+		rule {
+			source_labels = ["host"]
+			regex         = string.format("(%s|%s|[^:]+:[0-9]+)", argument.host.value, argument.reports_on.value)
+			target_label  = "__bound_host"
+			replacement   = "$1"
+		}
+
+		rule {
+			target_label = "host"
+			replacement  = argument.host.value
+		}
+
+		rule {
+			source_labels = ["__bound_host"]
+			regex         = "(.+)"
+			target_label  = "host"
+			replacement   = "$1"
+		}
+
+		rule {
+			regex  = "__bound_host"
+			action = "labeldrop"
+		}
+
+		rule {
+			target_label = "instance"
+			replacement  = argument.host.value
+		}
+	}
+}
+
+declare "bound_logs" {
+	argument "host" {
+		comment = "The host this token belongs to, exactly as its agent's ALLOY_HOSTNAME spells it."
+	}
+
+	argument "port" {
+		comment = "The Loki push port Caddy sends only this token to."
+	}
+
+	argument "forward_to" {
+		comment = "Where bound streams go."
+	}
+
+	loki.source.api "in" {
+		http {
+			listen_address = "0.0.0.0"
+			listen_port    = argument.port.value
+		}
+
+		// No gRPC listener is wanted. Port 0 asks the kernel for any free one,
+		// so the instances below do not collide on a default.
+		grpc {
+			listen_address = "127.0.0.1"
+			listen_port    = 0
+		}
+		// The agent's timestamps, not the time the relay saw the line: a
+		// backlog replayed after an outage has to land where it happened.
+		use_incoming_timestamp = true
+		forward_to             = [loki.relabel.bind.receiver]
+	}
+
+	loki.relabel "bind" {
+		forward_to = argument.forward_to.value
+
+		rule {
+			target_label = "host"
+			replacement  = argument.host.value
+		}
+
+		rule {
+			target_label = "instance"
+			replacement  = argument.host.value
+		}
+
+		rule {
+			source_labels = ["hostname"]
+			regex         = ".+"
+			target_label  = "hostname"
+			replacement   = argument.host.value
+		}
+	}
+}
+
+prometheus.remote_write "prometheus" {
+	endpoint {
+		url = "http://prometheus:9090/api/v1/write"
+	}
+}
+
+loki.write "loki" {
+	endpoint {
+		url = "http://loki:3100/loki/api/v1/push"
+	}
+}
+
+// Ports 9101-9104 remote-write and 3101-3103 Loki push, in the order of the
+// Caddyfile's map.
+
+bound_metrics "oracle" {
+	host       = "oracle"
+	port       = 9101
+	forward_to = [prometheus.remote_write.prometheus.receiver]
+}
+
+bound_logs "oracle" {
+	host       = "oracle"
+	port       = 3101
+	forward_to = [loki.write.loki.receiver]
+}
+
+bound_metrics "trinity" {
+	host       = "trinity"
+	port       = 9102
+	forward_to = [prometheus.remote_write.prometheus.receiver]
+}
+
+bound_logs "trinity" {
+	host       = "trinity"
+	port       = 3102
+	forward_to = [loki.write.loki.receiver]
+}
+
+bound_metrics "saruman" {
+	host       = "Saruman"
+	reports_on = "shiva"
+	port       = 9103
+	forward_to = [prometheus.remote_write.prometheus.receiver]
+}
+
+bound_logs "saruman" {
+	host       = "Saruman"
+	port       = 3103
+	forward_to = [loki.write.loki.receiver]
+}
+
+// Metrics-only (logs.alloy is not deployed to the range host), so no Loki port.
+bound_metrics "gandalf" {
+	host       = "gandalf"
+	port       = 9104
+	forward_to = [prometheus.remote_write.prometheus.receiver]
+}

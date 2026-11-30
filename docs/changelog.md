@@ -19,6 +19,27 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-11-30
 
+- **Each estate ingest token is bound to its host**
+  ([ADR-0149](adr/0149-bind-each-ingest-token-to-its-host-through-a-relay.md)).
+  The proxy on `prometheus` sends an agent token's pushes to two ports of
+  that token's own on a new service, `ingest-relay`, an Alloy that sets
+  `host` and `instance` to the token's host and keeps only that host's own
+  jobs before Prometheus or Loki store anything. Loki stays one tenant: the
+  ruler, Grafana and retention read across hosts as before. Measured first
+  on the live stores: every agent pushes `instance` equal to its host and
+  three jobs, and `host` equal to its host but for `Saruman`'s `shiva`
+  certificate series and Alloy's `loki_write_*` endpoint label, which the
+  relay keeps. `gandalf` pushes no logs, so its token is now refused on the
+  Loki push path. Proved before the merge with the branch's relay and
+  Caddyfile run beside the live stack on the real tokens: a log line and a
+  series pushed with `Saruman`'s token and labelled as another host were stored
+  as `host="Saruman"`, `instance="Saruman"`, a series under the job
+  `blackbox` was dropped (6 processed, 3 written), and `gandalf`'s, the
+  reader's and no token were refused on push while the reader's queries
+  still answered 200. The proof left one log line (`app="ingest-relay-proof"`)
+  and one stale series (`homelab_ingest_relay_proof`) under `Saruman`. One
+  new rule, `IngestRelayDroppingSeries`, with its tests, one more
+  metric rule.
 - **The lab stack is split across three Docker networks.** Network hardening
   on `alexander`, applying the observability stack's split of the same day to
   `stacks/lab`: until today every service shared the one `lab` bridge. Now
