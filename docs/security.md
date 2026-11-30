@@ -12,7 +12,7 @@ What this network is actually built to survive:
 | A compromised IoT device pivoting to a workstation | VLAN 20 is terminal — no route to any other segment |
 | A guest on the Wi-Fi enumerating the LAN | VLAN 10 is terminal, client isolation on |
 | A smart TV's firmware phoning somewhere unexpected | VLAN 40 is terminal **outward** — egress only, and nothing on it initiates into another segment. Since 2026-09-16 two more-trusted segments reach one host on it on named ports ([ADR-0016](adr/0016-open-casabonita-inward-and-keep-it-terminal-outward.md)), which changes what reaches *in* and not what gets *out*; the `igc0.40` tripwire still reads zero packets |
-| A corporate laptop carrying something in from outside | Sits on VLAN 50 but has no management access |
+| A corporate laptop carrying something in from outside | Sits on VLAN 50 but has no management access, **enforced on `morpheus` since 2026-11-30.** Both corporate laptops are in the `WORK_PC` alias, and logged blocks above every Hicks pass stop it from reaching Winterfell, the switch LAN and ImaginationLAN. The firewall's own admin ports were already closed to all of Hicks. Until then this row stated a policy that no rule enforced ([`network.md`](network.md#hicks--vlan-50--trusted)) |
 | A lab VM escaping into the house | VLAN 30 reachable only *from* trusted, never *to* it; the lab tripwire logs anything that gets past the blocks ([#234](https://github.com/Gerrrt/HomeLab/issues/234)) |
 | A lost or stolen tunnel peer | **Accepted.** A WireGuard peer is a device with a key and no second factor ([ADR-0042](adr/0042-terminate-the-remote-path-on-the-lab-and-route-it.md)); the firewall, not the key, bounds what it reaches — the lab and nothing else — with a `/32` pin on the server and a preshared key per peer. Revocation is a `wg0.conf` edit on `phoenix` ([runbook](runbooks/open-the-remote-path.md#rollback)), proportionate at two or three devices and recorded as the thing that stops being so |
 | An attacker on the lab segment reaching the hypervisor's BMC | **Accepted.** `shiva` stays on VLAN 30 by decision ([ADR-0033](adr/0033-keep-the-ilo-on-the-lab-segment.md)), hardened on 2026-09-09 — IPMI-over-LAN, SSH and Federation off, and its rule to the monitoring host deleted — and again on 2026-11-13, when a re-read found what that missed: a second administrator account, now deleted, the unauthenticated XML reply and SSDP, now off, and the lab's outbound internet through its DHCP gateway, blocked on `morpheus` since 2026-11-29 and tested by traffic, so it reaches nothing off the segment ([`hardware.md`](hardware.md#management)); a BMC compromise in the lab costs the lab, and the tripwire watches what it initiates |
@@ -329,9 +329,11 @@ at the rack is the one place a password still opens it.
 interface gained ten host- and port-scoped passes into 99 and a logged *Block
 access to Winterfell* under them, so Hicks now reaches management on an
 enumerated list — SSH and ping to the segment, the firewall's admin UI, resolver
-and NTP, the wiki, Grafana, and the UPS card — and nothing else.
-[`network.md`](network.md#hicks--vlan-50--trusted) holds the list and is the
-document to read for it. ADR-0013 read the ruleset the day before that landed
+and NTP, the wiki, Grafana, and the UPS card — and nothing else. Since
+2026-11-30 two parts of that list name hosts rather than the segment: the UPS
+card answers `desktop-02` alone, and the two corporate laptops reach none of
+it. [`network.md`](network.md#hicks--vlan-50--trusted) holds the list and is
+the document to read for it. ADR-0013 read the ruleset the day before that landed
 and describes the wider state; it is left as written, per ADR-0001, and this
 section is where the current posture lives.
 

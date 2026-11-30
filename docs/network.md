@@ -222,15 +222,17 @@ truth for what a box actually does.
     leaves out users, certificates and the SNMPv3 passphrases.
     [`swap-the-switch.md`](runbooks/swap-the-switch.md) has the restore.
 - DHCP disabled.
-- **`morpheus` pins thirteen reservations in its ARP table, on every
+- **`morpheus` pins fourteen reservations in its ARP table, on every
   segment but Skids and Degens.** Each is a Kea reservation with *Create a
-  static ARP table entry* set: `mjolnir`, `prometheus` and `oracle` on
-  Winterfell; `laptop-01`, `desktop-01`, `workstation-01`, `workstation-02`,
+  static ARP table entry* set: `mjolnir`, `prometheus`, `oracle` and
+  `trinity` on Winterfell; `laptop-01`, `desktop-01`, `workstation-01`, `workstation-02`,
   `laptop-02` and `desktop-02` on Hicks; `nibelheim`, `hyrule` and `mediatv`
-  on CasaBonita; and `shiva`'s iLO on ImaginationLAN. `arp -an` shows 21
-  permanent entries, these thirteen and the firewall's own eight interface
-  addresses. Read on 2026-11-23 for the audit of 2026-11-13. Only `mediatv`'s
-  has a recorded reason, the wake across the VLAN (CasaBonita, below). The
+  on CasaBonita; and `shiva`'s iLO on ImaginationLAN. `arp -an` shows 22
+  permanent entries, these fourteen and the firewall's own eight interface
+  addresses. Read on 2026-11-23 for the audit of 2026-11-13, and again on
+  2026-11-30, when `trinity`'s was added. Two have a recorded reason:
+  `mediatv`'s, the wake across the VLAN (CasaBonita, below), and `trinity`'s,
+  because most of Winterfell's host-scoped passes name its address. The
   cost of the others: a host whose NIC or MAC changes keeps its address in
   DHCP and is still unreachable through the firewall until the reservation's
   MAC is edited, because the pinned entry never ages out. Check this list
@@ -453,14 +455,15 @@ though not the only one — ImaginationLAN has two host-scoped passes to
   desktop moves to `.20` when its lease renews. `mobile-01` held `.105` when its row was
   written; it was not on the network on 2026-11-24.
 - **What this segment reaches on Winterfell is a list of destinations, not the
-  segment.** Eleven passes sit above a logged *Block access to Winterfell*, and
-  everything else from 50 to 99 is dropped:
+  segment.** Twelve passes sit above a logged *Block access to Winterfell*, and
+  everything else from 50 to 99 is dropped. Two of them, to the UPS card, are
+  `desktop-02`'s alone; the rest are the segment's:
 
   | Destination | Ports |
   | --- | --- |
   | `10.0.99.0/24` — the segment | `22/tcp`, ICMP echo |
   | `10.0.99.1` — `morpheus` | `443/tcp` admin UI, `53/tcp+udp` resolver, `123/udp` NTP |
-  | `10.0.99.10` — `mjolnir` | `443/tcp` UPS card, and `22/tcp` through the segment's row above. `80/tcp` was passed too until 2026-11-23, to a port the card keeps closed |
+  | `10.0.99.10` — `mjolnir` | `443/tcp` and `22/tcp`, from `desktop-02` (`10.0.50.90`) only, since 2026-11-30. A logged block above the segment's `22` row takes the card out of it for every other Hicks host. Until then both ports were open to the whole segment. `80/tcp` was passed too until 2026-11-23, to a port the card keeps closed |
   | `10.0.99.20` — `prometheus` | `3000/tcp` Grafana, `8443/tcp` speedtest-tracker's UI (since 2026-10-06, [#914](https://github.com/Gerrrt/HomeLab/issues/914)) |
   | `10.0.99.30` — `oracle` | `443/tcp` the wiki, served by its Caddy since [#847](https://github.com/Gerrrt/HomeLab/issues/847)'s cutover on 2026-10-07, and `80/tcp`, which only redirects to it ([`stacks/wiki/README.md`](../stacks/wiki/README.md#tls)). 443 had been dropped on 2026-09-30, when nothing listened on it ([#251](https://github.com/Gerrrt/HomeLab/issues/251)) |
   | `10.0.99.40` — `trinity` | `443/tcp` the sensitive tier, since 2026-09-28 |
@@ -474,27 +477,31 @@ though not the only one — ImaginationLAN has two host-scoped passes to
   `sshd` takes keys only, so the `22` pass gets a corporate laptop a prompt it
   cannot answer.
 
-  **The source is the segment, not named hosts.** Every one of those passes is
-  `vlan50 → …`, so any device on Hicks may use any of them. This note used to
-  say the opposite — "only specific hosts, and only on management ports" — and
-  had the narrowing backwards in both halves: it is by destination and port, and
-  never by host.
-- **Corporate laptops are subject to exactly the same rules as everything else
-  here.** They are intended to be treated as untrusted endpoints that happen to
-  sit on a trusted segment, and nothing on the firewall enforces that. This note
-  used to say "no alias holds `10.0.50.69` or `10.0.50.70`, and no rule names
-  them," and the first half of that is false: a host alias `WORK_PC` holds
-  `10.0.50.69` and has for as long as anyone has looked. The claim survives on
-  the second half alone — **no rule references it**, and `pfctl -t WORK_PC -T
-  show` prints nothing at all, because pf never loads an alias no rule uses.
-  `10.0.50.70` is named nowhere. So it remains a policy about how these machines
-  are used, written here as one rather than as a control; `WORK_PC` is just the
-  shape such a control would take if someone reached for it.
-- **The two corporate machines' model strings are unverified, and they
-  disagree with the firewall.** The table above calls both a Surface Laptop 6
-  for Business, citing the product page rather than the hardware, while
-  `WORK_PC`'s description on `morpheus` calls `10.0.50.69` a Surface Pro 6 —
-  a different machine from a different generation. Both strings arrived in a
+  **The source is the segment, not named hosts, with two exceptions.** Every
+  pass but the UPS card's is `vlan50 → …`, so any device on Hicks may use it,
+  except the corporate laptops (below). This note used to say the opposite —
+  "only specific hosts, and only on management ports" — and had the narrowing
+  backwards in both halves: it is by destination and port, and by host only
+  for the UPS card and the corporate laptops.
+- **Corporate laptops reach no management segment, and the firewall enforces
+  it since 2026-11-30.** The host alias `WORK_PC` holds both, `10.0.50.69` and
+  `10.0.50.70`. Three logged blocks at the top of Hicks' rules stop it from
+  reaching Winterfell, the switch LAN and ImaginationLAN, above every pass to
+  them. The firewall's own `22`, `80` and `443` were already blocked to all of
+  Hicks. So a corporate laptop keeps the internet, the rest of Hicks, DNS and
+  NTP from `10.0.50.1`, and the media host's passes on CasaBonita. It no
+  longer reaches the wiki, Grafana or `trinity`'s `443`. Until 2026-11-30 this
+  was a policy and not a control: `WORK_PC` held `10.0.50.69` alone, no rule
+  used it, and `pfctl -t WORK_PC -T show` printed nothing, because pf never
+  loads an alias no rule uses. This and the UPS card's scoping are the
+  follow-up [ADR-0031](adr/0031-narrow-hicks-to-a-named-list-on-winterfell-and-leave-the-lab-open.md)
+  left for when the devices had reservations. Every other pass keeps the whole
+  segment as its source.
+- **The two corporate machines' model strings are unverified.** The table
+  above calls both a Surface Laptop 6 for Business, citing the product page
+  rather than the hardware. Until 2026-11-30 `WORK_PC`'s description on
+  `morpheus` called `10.0.50.69` a Surface Pro 6, a different machine from a
+  different generation; it now reads *Corporate laptops* and names no model. Both strings arrived in a
   bulk restructure with no measurement behind either, and nothing here has read
   a model off either device. Treat both rows as unconfirmed until someone does.
 - **Prometheus' and Loki's ingest ports are not on the list above.** `9090` and
