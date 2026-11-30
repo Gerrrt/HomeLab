@@ -297,7 +297,7 @@ it prompts, and it is recoverable from a backup set — see
 | `a previous run of the stack created these as directories` | A `make up` predating the guard bind-mounted the absent certificates and Docker created directories | `rmdir` the paths it lists, then issue the certificates |
 | SNMP targets `DOWN` | Community mismatch, or the device is not reachable from VLAN 99 | `make snmp-verify` (keeps the community out of your shell history) |
 | Grafana panels empty, no error | Datasource UID mismatch | `make check-dashboards` |
-| Loki `ready` returns 503 for a while | Normal on first start | Wait ~45s |
+| Loki `ready` returns 503, `waiting for 15s after being ready` | The 15 seconds start at the first request to `/ready`, so on a stack where nothing asks it, the first check after a start always sees this | Ask again after 15 seconds; once it says `ready` it stays ready until Loki restarts |
 | Every log line labelled `info` | The level regex is not matching | See `docs/observability.md` |
 | `make up` fails: `did not accept a reload within 60s` | A service started but never bound its listener, so it may be serving a stale config | `make logs SERVICE=<name>`; raise `RELOAD_TIMEOUT` only if the box is genuinely that slow |
 | `make up` fails: `refused the reload` | The service is up and answering, and would not take the new config — it is still serving the one it last parsed | Read the `wget` output printed above it: a 500 names what will not parse; a 404 means that build serves no `/-/reload` (Prometheus needs `--web.enable-lifecycle`) |

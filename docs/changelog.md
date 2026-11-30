@@ -405,6 +405,17 @@ docstring gives: it is a record, not a claim about now.
   records why the bit may cross and the alert's name may not. Not yet
   installed on `Saruman`.
 
+- **The lab Loki's `/ready` 503 was the probing, not Loki.** The audit of
+  `alexander` reported `/ready` answering `Ingester not ready: waiting for 15s
+  after being ready` for four days. dskit's lifecycler starts that 15-second
+  wait at the first request to `/ready` and never reverts once ready, and
+  nothing in the lab asked it, so every hand check after a restart began the
+  wait afresh. On 2026-11-30 a restarted Loki left alone for a minute still
+  answered 503 to its first `/ready`, and 200 sixteen seconds later. The lab's ingest proxy now asks
+  `/ready` every 30 seconds as an active health check on its Loki routes, and
+  the comments in `compose.yaml` and `prometheus.yaml` and the row in
+  `deploy-stack.md` say why. This corrects the audit's finding 4.
+
 ## 2026-11-29
 
 - **`shiva`'s block on `morpheus` did not exist until today, and is now in
