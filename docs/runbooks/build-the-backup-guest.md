@@ -551,7 +551,7 @@ the changelog entry stay yours.
 
 ADR-0053 and ADR-0027 both require that a verify job's outcome reaches where
 the lab already looks, because a verify nobody watches is a green check with
-nothing behind it. Two pieces:
+nothing behind it. Three pieces:
 
 1. **`golem`'s agent**, as `phoenix`'s: the native Alloy package, from the
    Mac, pushing to `alexander`
@@ -597,6 +597,17 @@ nothing behind it. Two pieces:
    `PbsTaskStateStale` for the collector itself. Like every lab rule they
    page nobody (ADR-0020); they are in the lab Prometheus's `/alerts` and in
    Grafana. Built 2026-10-04, after the first nightly run had been verified.
+
+3. **Its patch state**, as `odin`'s and `phoenix`'s. `patch-state` counts
+   the updates waiting and whether a reboot is pending, daily, and
+   `SecurityUpdatesPending` and `RebootRequired` in `lab.rules.yaml` read
+   it. §2's `unattended-upgrades` keeps the first at zero for Debian's
+   packages, so what it shows is mostly a kernel waiting for §13's reboot.
+   From `Saruman`, as for item 2:
+
+   ```bash
+   ./scripts/install-agent-collectors.sh --only patch-state root@10.0.30.80
+   ```
 
 **PBS's own mail is off.** PBS mails `root@pam` after its jobs, and
 `root`'s `.forward` sends that off the lab. Nothing on the lab segment relays
@@ -647,6 +658,6 @@ snapshots all run on their own timers. These do not:
 | --- | --- |
 | Monthly | `apt update && apt list --upgradable` on `golem`: what is left is Proxmox's, which §2's `unattended-upgrades` leaves alone. `apt full-upgrade -y` applies it. Not from 20:30 to the end of the 21:00 backup, and not in the Saturday or Sunday 03:00 jobs |
 | After a kernel upgrade | If `/run/reboot-required` exists, `reboot`, then `uname -r` and §10's collector's next run. Keep the running kernel and the one before it: `dpkg -l 'proxmox-kernel-*-pve-signed'`, then `apt purge` the older ones |
-| Weekly | Look at the lab Prometheus's `/alerts` for the `Pbs*` rules. They page nobody (ADR-0020), so a failed job waits there until someone reads it |
+| Weekly | Look at the lab Prometheus's `/alerts` for the `Pbs*` rules, `SecurityUpdatesPending` and `RebootRequired`. They page nobody (ADR-0020), so a failed job waits there until someone reads it |
 | Quarterly | §9's restore, from a nightly, and `df -h /mnt/datastore/erebor` against §3's 4 TiB quota |
 | When an address moves | §11's row for the `admin` set |
