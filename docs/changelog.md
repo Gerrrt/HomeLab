@@ -19,6 +19,15 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-11-30
 
+- **`phoenix` runs its `patch-state` collector, and `build-the-jumpbox.md`
+  §6 now installs only that one.** The step added on 2026-11-27 ran
+  `install-agent-collectors` with no `--only`, so the script tried every
+  collector in its table on `phoenix`. It installed `patch-state` and failed
+  the other 19 on a missing `qm`, `smartctl`, `docker` or data path, then
+  exited non-zero. `apt-patch-state.prom` is written, so
+  `SecurityUpdatesPending` and `RebootRequired` can fire for `phoenix`. The
+  step now passes `--only patch-state`, as the other guests' runbooks do. The
+  same day Alloy on `phoenix` was redeployed to the pinned 1.22.0 from 1.21.3.
 - **Wazuh's SCA scores and open vulnerabilities reach the lab's Prometheus.**
   SCA and vulnerability detection had been on since the SOC was built, and
   nothing watched either. `scripts/collect-wazuh-posture-state.sh` now runs
