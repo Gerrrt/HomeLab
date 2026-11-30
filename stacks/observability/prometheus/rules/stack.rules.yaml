@@ -784,7 +784,9 @@ groups:
           severity: warning
           category: security
         annotations:
-          summary: "The ingest relay dropped {{ $value | printf \"%.0f\" }} series pushed with {{ $labels.token }}'s token"
+          summary: >-
+            The ingest relay dropped {{ $value | printf "%.0f" }} series
+            pushed with {{ $labels.token }}'s token
           description: >-
             Series pushed with that host's agent token named a job that is not
             the host's own, and were not written. Either the token is being
