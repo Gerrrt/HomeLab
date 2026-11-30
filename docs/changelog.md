@@ -19,6 +19,15 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-11-30
 
+- **`smaug`'s UI allowlist refuses the API from CasaBonita, as well as the
+  UI.** [ADR-0139](adr/0139-keep-the-mcp-servers-api-key-on-smaug.md) kept the
+  `ClaudeCode2` API key on the ground that the allowlist limits it to Hicks,
+  and said that had not been tested from another segment. CasaBonita has no
+  Wi-Fi to test from, so the request went from `morpheus` with its
+  CasaBonita address, `10.0.40.1`, as the source: `403`. The same request from
+  `desktop-02` on Hicks: `401`, the API asking for a key. The check is now part
+  of `build-the-nas.md` §6.13 step 6, and `security.md` states the result.
+  This closes the last open point of the `smaug` audit of 2026-11-13.
 - **The jobs' SSH key on `prometheus` is held to a forced command on
   `morpheus` and taken off `trinity`
   ([ADR-0150](adr/0150-hold-the-job-key-to-a-forced-command-on-the-firewall-and-off-trinity.md)).**
