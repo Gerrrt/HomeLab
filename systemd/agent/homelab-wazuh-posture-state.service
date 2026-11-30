@@ -1,0 +1,33 @@
+# Each Wazuh agent's SCA score and open vulnerabilities by severity.
+#
+# WHAT IT IS FOR. SCA and vulnerability detection ran in the SOC with nothing
+# watching them. This reads the manager's SCA tables and the indexer's
+# vulnerability state by `docker exec` into the manager, and writes a textfile
+# that odin's Alloy pushes to the lab's Prometheus, where soc.rules.yaml says
+# when a score falls or a High or Critical count rises. Counts only: which
+# check and which CVE stay in the SOC.
+#
+# Root, for `docker exec`. The one query it makes runs inside the manager
+# container, to the indexer on the stack's own network, with the manager's
+# own credential; this host's side talks to nothing.
+[Unit]
+Description=HomeLab: record each Wazuh agent's SCA score and open vulnerabilities
+Documentation=file:///home/robo/code/Gerrrt/HomeLab/scripts/collect-wazuh-posture-state.sh
+ConditionPathIsDirectory=/var/lib/node_exporter/textfile_collector
+ConditionPathExists=/srv/soc-data/manager-queue
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+ExecStart=/usr/local/bin/homelab-collect-wazuh-posture-state
+TimeoutStartSec=300
+Restart=no
+Nice=10
+NoNewPrivileges=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictRealtime=true
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=homelab-wazuh-posture-state

@@ -4,7 +4,7 @@
 #
 # Firing case AND quiet case for every rule, for the reason lab.test.yaml
 # gives: a case that only ever expects silence passes against a rule that can
-# never fire (#63). All thirteen are covered; two of the quiet cases prove a rule
+# never fire (#63). All seventeen are covered; two of the quiet cases prove a rule
 # stays quiet for a state that is CORRECT rather than merely absent — a green
 # cluster is not yellow, and a heap that sawtooths under the line is a JVM
 # working as designed.
@@ -807,4 +807,161 @@ tests:
     alert_rule_test:
       - eval_time: 65m
         alertname: ZeekConnLogStopped
+        exp_alerts: []
+
+  # --- WazuhScaScoreRegressed: a score seven points under its week ---------
+  # 27% for a day, then 20%: under the week's best less five from 24h05m,
+  # firing two hours later.
+  - interval: 5m
+    input_series:
+      - series: 'homelab_wazuh_sca_score_ratio{job="odin-metrics",instance="odin",agent="bahamut",policy="cis_win2025"}'
+        values: "0.27x288 0.20x60"
+    alert_rule_test:
+      - eval_time: 26h
+        alertname: WazuhScaScoreRegressed
+        exp_alerts: []
+      - eval_time: 28h
+        alertname: WazuhScaScoreRegressed
+        exp_alerts:
+          - exp_labels:
+              job: odin-metrics
+              instance: odin
+              agent: bahamut
+              policy: cis_win2025
+              component: soc
+              severity: warning
+              category: security
+            exp_annotations:
+              summary: "bahamut's cis_win2025 score fell to 20%"
+              description: >-
+                More than five points under its best in the last week. The Wazuh
+                dashboard's Configuration Assessment for bahamut lists
+                the checks that now fail; a change made to the guest since its last
+                good scan is the first suspect.
+
+  # --- WazuhScaScoreRegressed: scan-to-scan wobble is not a regression -----
+  # 25 and 27 alternate, as two scans of one unchanged build did on 2026-11-30.
+  - interval: 12h
+    input_series:
+      - series: 'homelab_wazuh_sca_score_ratio{job="odin-metrics",instance="odin",agent="titan",policy="cis_win2025"}'
+        values: "0.27 0.25 0.27 0.25 0.27 0.25 0.25 0.25"
+    alert_rule_test:
+      - eval_time: 84h
+        alertname: WazuhScaScoreRegressed
+        exp_alerts: []
+
+  # --- WazuhSevereVulnerabilitiesRose: ten more High than all last week -----
+  # 2220 for two days, then 2230. Critical, flat beside it, does not fire.
+  - interval: 5m
+    input_series:
+      - series: 'homelab_wazuh_vulnerabilities{job="odin-metrics",instance="odin",agent="titan",cve_severity="high"}'
+        values: "2220x576 2230x48"
+      - series: 'homelab_wazuh_vulnerabilities{job="odin-metrics",instance="odin",agent="titan",cve_severity="critical"}'
+        values: "110x624"
+    alert_rule_test:
+      - eval_time: 48h
+        alertname: WazuhSevereVulnerabilitiesRose
+        exp_alerts: []
+      - eval_time: 50h
+        alertname: WazuhSevereVulnerabilitiesRose
+        exp_alerts:
+          - exp_labels:
+              job: odin-metrics
+              instance: odin
+              agent: titan
+              cve_severity: high
+              severity: warning
+              component: soc
+              category: security
+            exp_annotations:
+              summary: "titan: 2230 open high vulnerabilities, a week's high"
+              description: >-
+                The Wazuh dashboard's Vulnerability Detection for
+                titan, filtered to high and sorted
+                by detection time, shows which arrived. A new CVE feed and an
+                unpatched guest is the usual pair.
+
+  # --- WazuhSevereVulnerabilitiesRose: a re-scan refills to the same count --
+  # The 2026-11-30 manager upgrade emptied the state index and refilled it.
+  - interval: 5m
+    input_series:
+      - series: 'homelab_wazuh_vulnerabilities{job="odin-metrics",instance="odin",agent="leviathan",cve_severity="high"}'
+        values: "2220x576 0x6 900x6 2220x72"
+    alert_rule_test:
+      - eval_time: 55h
+        alertname: WazuhSevereVulnerabilitiesRose
+        exp_alerts: []
+
+  # --- WazuhPostureStateUnreadable: SCA gone after an upgrade ---------------
+  - interval: 5m
+    input_series:
+      - series: 'homelab_wazuh_posture_source_ok{job="odin-metrics",instance="odin",source="sca"}'
+        values: "0x36"
+      - series: 'homelab_wazuh_posture_source_ok{job="odin-metrics",instance="odin",source="vulnerabilities"}'
+        values: "1x36"
+    alert_rule_test:
+      - eval_time: 1h
+        alertname: WazuhPostureStateUnreadable
+        exp_alerts: []
+      - eval_time: 2h30m
+        alertname: WazuhPostureStateUnreadable
+        exp_alerts:
+          - exp_labels:
+              job: odin-metrics
+              instance: odin
+              source: sca
+              component: soc
+              severity: warning
+              category: correctness
+            exp_annotations:
+              summary: "The Wazuh sca posture could not be read"
+              description: >-
+                scripts/collect-wazuh-posture-state.sh --print on odin shows what
+                it got. sca turning 0 after an upgrade is the move to the indexer
+                that 5.0 makes (#1176); vulnerabilities turning 0 is the indexer
+                refusing the manager's credential or the index pattern changing.
+
+  # --- WazuhPostureStateUnreadable: every source read ------------------------
+  - interval: 5m
+    input_series:
+      - series: 'homelab_wazuh_posture_source_ok{job="odin-metrics",instance="odin",source="agents"}'
+        values: "1x36"
+    alert_rule_test:
+      - eval_time: 3h
+        alertname: WazuhPostureStateUnreadable
+        exp_alerts: []
+
+  # --- WazuhPostureStateStale: the hourly file stopped ----------------------
+  - interval: 5m
+    input_series:
+      - series: 'node_textfile_mtime_seconds{job="odin-metrics",instance="odin",file="wazuh-posture-state.prom"}'
+        values: "0x48"
+    alert_rule_test:
+      - eval_time: 3h
+        alertname: WazuhPostureStateStale
+        exp_alerts: []
+      - eval_time: 3h30m
+        alertname: WazuhPostureStateStale
+        exp_alerts:
+          - exp_labels:
+              job: odin-metrics
+              instance: odin
+              file: wazuh-posture-state.prom
+              component: soc
+              severity: warning
+              category: correctness
+            exp_annotations:
+              summary: "odin has not rewritten the Wazuh posture in three hours"
+              description: >-
+                The file is 3h 30m 0s old. `journalctl -u
+                homelab-wazuh-posture-state` on odin says why.
+
+  # --- WazuhPostureStateStale: rewritten hourly is not stale ----------------
+  - interval: 5m
+    input_series:
+      - series: 'node_textfile_mtime_seconds{job="odin-metrics",instance="odin",file="wazuh-posture-state.prom"}'
+        values: "0+300x60"
+    alert_rule_test:
+      - eval_time: 5h
+        alertname: WazuhPostureStateStale
         exp_alerts: []
