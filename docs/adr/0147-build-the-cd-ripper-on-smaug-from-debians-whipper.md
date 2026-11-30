@@ -3,6 +3,15 @@
 **Status:** Accepted · 2026-11 · supersedes the *nothing is built* premise of
 [ADR-0069](0069-vendor-the-ja4-scripts-into-the-sensor-stack-rather-than-build-an-image.md)
 
+> [!NOTE]
+> **whipper chmods in two places, not one, 2026-11-29.** *One patch*, below,
+> says whipper calls `chmod` only when it copies its `.toc`. Fetching cover
+> art, which `cdrip` turned on the same day, moves `cover.jpg` from `/tmp`
+> into the album folder with `shutil.move`. Across filesystems that calls
+> `copystat`, which chmods too. `cdrip_copymode.py` now ignores `EPERM` from
+> both, and nothing else. The decision is unchanged. The text here is left
+> as written, per ADR-0001.
+
 ## Context
 
 [ADR-0114](0114-rip-discs-on-smaug-with-makemkv-started-only-to-rip.md) put

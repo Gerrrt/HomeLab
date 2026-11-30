@@ -40,6 +40,27 @@ docstring gives: it is a record, not a claim about now.
   estate's stack that list now reads Alloy, speedtest-tracker and the socket
   proxy, and it points to the table for the rest.
 
+- **Media: `cdrip`'s first build loaded no patch, and its `COPY` now sets
+  the mode.** §6.14's fetch and build ran on `smaug` from `f17c8cc3`.
+  `--version` printed `whipper 0.10.0` under a `PermissionError` on
+  `cdrip_copymode.py`, so whipper ran without the `chmod` fix and the first
+  rip would have died as the trial's first did. Files root fetches into
+  `erebor/apps` are `0770 root:root` by the dataset's inherited ACL, `COPY`
+  kept that, and 65534 could not read the file; the trial had built from
+  `0644` copies. The Dockerfile's `COPY` sets `--chmod=0644`, and §6.14 step
+  3 now checks that the patch loaded, not only that whipper starts.
+  With that, §6.14 is done: a 13-track CD ripped through the deployed
+  service, every track AccurateRip-accurate, and it played in Navidrome.
+
+- **Media: `cdrip` saves each album's cover.** The first two albums reached
+  Navidrome with no art: whipper fetches none unless asked, and neither
+  album's FLACs carried any. The rip now passes `--cover-art file`, which
+  saves the release's front cover from the Cover Art Archive as `cover.jpg`
+  in the album folder, the first place Navidrome looks. whipper moves that
+  file out of `/tmp` with `shutil.move`, whose `copystat` chmods, so the patch
+  that ignores `EPERM` from `copymode` now covers `copystat` too. ADR-0147
+  gains a note, and `rip-a-disc.md` says how to add a cover to an older album.
+
 - **Focus 0 checks every ADR's Decision about once a year.** It checked the
   Decision of the 15 newest ADRs against the code, so of 147 the oldest 132
   never had that check. The workflow now picks 15 of those 132 as
@@ -59,7 +80,52 @@ docstring gives: it is a record, not a claim about now.
   `scripts/README.md` also gains the row `check_image_metadata.py` missed, and
   `lint.sh`'s image block gets back its `printf '%s\n'`, which was committed
   with the `\n` as a literal line break.
+- **`titan`'s audit: the last three findings, read rather than left.**
+  - **The fs-freeze timeouts.** This is the open line in the 2026-11-25
+    `Saruman` entry. In `Saruman`'s task logs, the nightly backup's freeze of
+    `titan` failed twice: on 2026-11-08 and on 2026-11-13, with
+    `couldn't hold writes: fsfreeze is limited up to 10 seconds` (`0x80042314`)
+    and VSS 12340 and 12298 on the guest. Both runs still finished, without a
+    quiesced filesystem. From 2026-11-14 to 2026-11-29 every freeze went
+    through. Three runs (2026-11-10 and 2026-11-24 on `titan`, 2026-11-27 on
+    `ramuh`) logged `unable to check guest fs freeze status - got timeout` and
+    then froze and thawed normally. The cause of the two failures is
+    unconfirmed: VSS could not hold writes for ten seconds, which is what one
+    mirrored spindle pair under the nightly window would do. Nothing to fix
+    while it does not recur.
+  - **The feature firewall rules** are Windows's shipped allows, with nothing
+    listening behind them. They are left as shipped, and
+    `build-the-lab-domain.md` §10 now says so.
+  - **The log noise.** `PendingFileRenameOperations` holds an Edge updater
+    folder that it removes at the next boot. CertEnroll 86 is the SCEP client
+    at boot, with no CA to enrol from. The Kerberos 5 and GroupPolicy 1126 of
+    2026-11-24 were a new problem: every lab guest boots with its clock 8 hours
+    behind, because Proxmox presents a `win11` guest's RTC in `Saruman`'s
+    Pacific time and the guests run on UTC. w32time corrects it about a minute
+    after boot (event 52, offset 28801 s). ADR-0029 named the trap, and
+    [#1868](https://github.com/Gerrrt/HomeLab/issues/1868) now tracks closing
+    it.
 
+- **Lab domain: the guests' clocks are right from boot (#1868).** Every
+  lab guest booted 8 hours behind. Proxmox presents an `ostype=win*` guest's
+  RTC in `Saruman`'s Pacific time, and the guests run on UTC, which Windows
+  also takes the RTC to be in. The six were built on Pacific and moved to UTC
+  by `roles/base`'s first real run, which is when this began. ADR-0029 named
+  the trap. Until w32time stepped the clock, about a minute after boot,
+  Kerberos failed: `titan` logged Kerberos 5 and GroupPolicy 1126 on
+  2026-11-24, then w32time 52 with an offset of 28801 s.
+  - **Fixed** with `localtime=0` on the six VMs and on templates 911 and 912,
+    set through the API on 2026-11-29. Neither `bpg/proxmox` nor the Packer
+    builder has the option, so `wait-for-sysprep.sh` now sets it on each
+    Windows build before conversion, and a full clone copies it.
+    `tofu plan` reports no changes.
+  - **Applied** by a cold restart of each guest, since the RTC mode is read
+    at VM start: `titan`, `ramuh`, `carbuncle`, `bahamut`, then `leviathan`.
+    `siren` was booted for the check and stopped again. Each booted on time,
+    with no step at boot. `verify.yml`'s new check, "the clock was right at
+    boot", fails on `titan`'s 2026-11-24 boot and holds on today's.
+    `verify.yml` then held on all five running guests: `bahamut` 71 checks,
+    `leviathan` 38, `titan` 31, `carbuncle` 29, `ramuh` 27.
 - **Weekly audit 2026-48, focus 1 (`ansible/`): three doc fixes.**
   `ansible/README.md` now lists `weakness_unsigned_ldap`, `weakness_maq` and
   `weakness_spooler` among the roles, and `lab_domain` among the groups.

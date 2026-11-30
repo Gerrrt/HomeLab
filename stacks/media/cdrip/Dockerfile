@@ -5,6 +5,8 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends whipper flac eject ca-certificates \
  && rm -rf /var/lib/apt/lists/*
 # A .pth line runs at interpreter start-up; cdrip_copymode.py says why.
-COPY cdrip_copymode.py /usr/local/lib/python3.13/dist-packages/
+# --chmod because COPY keeps the file's mode on the host, and a file root
+# fetches into erebor/apps is 0770 root:root, which 65534 cannot read.
+COPY --chmod=0644 cdrip_copymode.py /usr/local/lib/python3.13/dist-packages/
 RUN echo 'import cdrip_copymode' > /usr/local/lib/python3.13/dist-packages/cdrip_copymode.pth
 ENTRYPOINT ["whipper"]
