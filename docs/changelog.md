@@ -19,6 +19,19 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-11-30
 
+- **"Client isolation on" for guests is no longer stated as a control.** The
+  fourth finding of the 2026-11 review of Degens. The eero setting has never
+  been tested from two guest devices, and the wired guests share an
+  unmanaged switch that cannot isolate anything, so `security.md`'s threat
+  table, `network.md` and `enable-suricata.md` now say what is shown and what
+  is not. What the repository can add is detection on `morpheus`:
+  `FirewallAddressClaimed` pages when the kernel logs a device answering ARP
+  for one of the firewall's own addresses, or trying to rewrite one of the
+  fourteen pinned entries. It hears the broadcast form of a spoof and not
+  one sent to a single victim. Where the wired switch attaches, and whether
+  the eero setting holds, are the owner's to measure; `network.md` says
+  where it attaches is not yet recorded.
+
 - **The guest segment is closed to the firewall itself, to the WireGuard
   peers and to the switch LAN over IPv6, and its blocked probes now log.**
   Three of the four findings of the 2026-11 security review of Degens.
