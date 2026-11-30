@@ -85,6 +85,56 @@ docstring gives: it is a record, not a claim about now.
   and the quarterly restore. Two old kernels were purged, keeping one
   fallback.
 
+- **`golem` now says when a backup was last restored, and
+  `PbsRestoreTestOverdue` fires after 35 days without one.** 50 days passed
+  between the restore of 2026-10-07 (the correction below) and the one of
+  2026-11-26, and nothing noticed.
+  - **The signal.** PBS logs every restore as a `reader` task by
+    `Saruman`'s token. A nightly backup opens none: the two nights before
+    the 2026-11-26 restore had 32 backup tasks and no reader. A disk
+    restore's log registers the image early, as
+    `register chunks in 'drive-scsi0.img.fidx' as downloadable`. PVE's
+    *Show Configuration* also opens a reader, but fetches only `.blob`
+    files. `scripts/collect-pbs-task-state.py` now publishes
+    `homelab_pbs_restore_last_timestamp_seconds{store}`. It is the end of
+    the newest reader task that ended `OK` and registered a `drive-*` image
+    or a `.didx` archive, and 0 when the task log holds none. It reads logs
+    newest first and stops at the first match. Run with `--print` on
+    `golem`, it read `1795758139`, 2026-11-27 05:42 UTC. That is when the
+    2026-11-26 restore's last image finished, 21:42 PST.
+  - **The rule.** `PbsRestoreTestOverdue` in `stacks/lab` fires at 35
+    days, with a firing case and a quiet case in `lab.test.yaml`.
+    `build-the-backup-guest.md` §9 now restores one guest's nightly a
+    month, a different guest each time. The rule sees the read, not the
+    boot, so the boot check and the changelog entry stay the operator's.
+  - **Not deployed yet.** `golem` runs the old collector until
+    `install-agent-collectors.sh --only pbs-task-state root@10.0.30.80` is
+    run from `Saruman`, and the rule loads when `stacks/lab` next deploys on
+    `alexander`.
+- **The `large_data` overcommit the 2026-11-26 restore warned about is
+  watched, and nothing was changed.** The 2026-11-26 entry recorded LVM's
+  warning that `Saruman`'s thin volumes sum to under 2.00 TiB on an
+  876.21 GiB pool. ADR-0081 accepted that overcommit on 2026-10-06, on the
+  condition that what is written stays well under the pool. Read by the
+  operator on `Saruman` today:
+  - **`lvs`:** `large_data` 55.83% data and 2.02% metadata. `pve/data` is
+    at 3.51% and 0.36%.
+  - **`thin-pool-state.prom`:** it matched to within a tenth of a point,
+    written at 15:00:36 PST. `homelab-thin-pool-state.timer` next ran ten
+    minutes later.
+
+  So `ThinPoolNearlyFull` (80% data, 60% metadata), `ThinPoolWillFillIn24h`
+  and `ThinPoolStateStale` in `stacks/observability` are reading live
+  numbers. Autoextend would change nothing: `vgs` shows 124.00 MiB free in
+  `large_data`, so the pool has nothing to extend into. The first look for
+  a thin-pool alert searched `stacks/lab` alone, which is why it found none.
+- **Correction to the 2026-11-26 entry "A nightly backup of the lab domain
+  restores and boots".** It says that entry's restore was the first since
+  2026-10-03. `golem`'s task log shows another between them. On 2026-10-07,
+  between 13:26 and 13:31 UTC, `Saruman`'s token read
+  `vm/155/2026-10-07T06:48:48Z`'s `drive-scsi0` and TPM-state images, so
+  that nightly was fully restored. The repository has no record of it.
+
 - **Every long-running service is held to `cap_drop: [ALL]`, a read-only root
   and a non-root user.** `check_compose_health.py` now checks all three, next
   to its no-new-privileges guard. A survey of the 69 long-running services found

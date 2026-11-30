@@ -17,6 +17,8 @@ as root on golem, so no token or password is involved:
     /admin/datastore                         the datastores
     /admin/datastore/<store>/snapshots       every snapshot: its verify state
                                              and each file's crypt mode
+    /nodes/localhost/tasks (reader)          restores: each reader session,
+                                             and the first lines of its log
 
 WHAT IT WRITES, to pbs-task-state.prom in the textfile directory:
 
@@ -47,6 +49,14 @@ WHAT IT WRITES, to pbs-task-state.prom in the textfile directory:
     homelab_pbs_snapshot_newest_timestamp_seconds{store}         the newest
         backup's time; 0 for an empty store, which is not one being
         backed up.
+    homelab_pbs_restore_last_timestamp_seconds{store}            when the
+        newest restore of a disk image from the store ended. A restore is a
+        reader task that ended `OK` and whose log registers a `drive-*` or
+        `*.didx` archive as downloadable. A nightly backup opens no reader.
+        PVE's *Show Configuration* opens one that fetches only the `.blob`
+        files, so it does not count. 0 when the task log holds no restore, so
+        a store never restored from reads as overdue, not as absent. A read
+        is not a boot: the boot check is still the operator's (runbook §9).
 
 `kind` is verify, prune or gc, and `pbs_job` is the job's ID; a garbage
 collection's is its store. Not `job`, which Prometheus already uses for the
@@ -86,10 +96,10 @@ class ReadError(Exception):
     pass
 
 
-def api_get(path):
+def api_get(path, *args):
     try:
         out = subprocess.run(
-            [DEBUG, "api", "get", path, "--output-format", "json"],
+            [DEBUG, "api", "get", path, *args, "--output-format", "json"],
             capture_output=True,
             text=True,
             timeout=300,
@@ -152,6 +162,47 @@ def snapshot_summary(snapshots):
     return counts, unencrypted, newest
 
 
+def is_image_restore(log_lines):
+    """Whether a reader task's log shows a disk image being read.
+
+    A restore registers each image's index before fetching chunks:
+    `register chunks in 'drive-scsi0.img.fidx' as downloadable.` A container's
+    archive is a `.didx`. *Show Configuration* fetches only blobs.
+    """
+    for line in log_lines:
+        if "register chunks in '" in line and "as downloadable" in line:
+            name = line.split("register chunks in '", 1)[1].split("'", 1)[0]
+            if name.startswith("drive-") or name.endswith(".didx"):
+                return True
+    return False
+
+
+def restore_times(tasks, read_log, stores):
+    """{store: end of the newest image restore}, 0 for a store with none.
+
+    tasks: /nodes/localhost/tasks entries. read_log(upid) returns the first
+    lines of that task's log, and is called newest first, only until each
+    store has its answer.
+    """
+    if not isinstance(tasks, list):
+        raise ReadError("/nodes/localhost/tasks: expected a list")
+    newest = dict.fromkeys(stores, 0)
+    readers = [
+        t
+        for t in tasks
+        if t.get("worker_type") == "reader" and t.get("status") == "OK" and t.get("endtime") and t.get("upid")
+    ]
+    for t in sorted(readers, key=lambda t: int(t["endtime"]), reverse=True):
+        store = str(t.get("worker_id") or "").split(":", 1)[0]
+        if store not in newest or newest[store]:
+            continue
+        if is_image_restore(read_log(t["upid"])):
+            newest[store] = int(t["endtime"])
+        if all(newest.values()):
+            break
+    return newest
+
+
 def job_counts(jobs, stores):
     """{(store, kind): n} for every datastore and kind, 0 included."""
     counts = {(st, k): 0 for st in stores for k, _ in KINDS}
@@ -160,8 +211,10 @@ def job_counts(jobs, stores):
     return counts
 
 
-def render(host, jobs, stores):
-    """jobs: job_rows output. stores: {store: snapshot_summary output}."""
+def render(host, jobs, stores, restores=None):
+    """jobs: job_rows output. stores: {store: snapshot_summary output}.
+    restores: restore_times output; a store missing from it reads 0."""
+    restores = restores or {}
     out = []
 
     def metric(name, help_, type_, samples):
@@ -205,6 +258,12 @@ def render(host, jobs, stores):
         "gauge",
         [({"store": st}, n) for st, (_, _, n) in sorted(stores.items())],
     )
+    metric(
+        "homelab_pbs_restore_last_timestamp_seconds",
+        "When the newest restore of a disk image from the datastore ended; 0 if none is in the task log.",
+        "gauge",
+        [({"store": st}, restores.get(st, 0)) for st in sorted(stores)],
+    )
     return "\n".join(out) + "\n"
 
 
@@ -221,7 +280,15 @@ def collect():
         if not store:
             raise ReadError("/admin/datastore: an entry with no store")
         stores[store] = snapshot_summary(api_get(f"/admin/datastore/{store}/snapshots"))
-    return jobs, stores
+    tasks = api_get("/nodes/localhost/tasks", "--typefilter", "reader", "--limit", "10000")
+
+    def read_log(upid):
+        lines = api_get(f"/nodes/localhost/tasks/{upid}/log", "--limit", "50")
+        if not isinstance(lines, list):
+            raise ReadError(f"{upid}: log is not a list")
+        return [str(entry.get("t", "")) for entry in lines if isinstance(entry, dict)]
+
+    return jobs, stores, restore_times(tasks, read_log, stores)
 
 
 def self_test():
@@ -367,6 +434,71 @@ def self_test():
         job_counts(job_rows("prune", prune) + job_rows("gc", gc_never), {"erebor": None}),
     )
     check("a label value is escaped", '{host="a\\"b"}', labels(host='a"b'))
+
+    # golem's reader tasks for 2026-11-26's restore of 150: one session per
+    # image, and their logs' first lines as PBS wrote them.
+    def reader(n, end, status="OK", store="erebor"):
+        return {
+            "upid": f"UPID:{n}",
+            "worker_type": "reader",
+            "worker_id": f"{store}:vm/150/6B07BCD7",
+            "status": status,
+            "starttime": end - 10,
+            "endtime": end,
+            "user": "pve@pbs!saruman",
+        }
+
+    head = [
+        "2026-11-26T21:37:28-08:00: starting new backup reader datastore 'erebor': \"/mnt/datastore/erebor\"",
+        "2026-11-26T21:37:28-08:00: protocol upgrade done",
+        "2026-11-26T21:37:28-08:00: GET /download",
+        '2026-11-26T21:37:28-08:00: download "/mnt/datastore/erebor/vm/150/2026-11-26T05:00:07Z/index.json.blob"',
+    ]
+    disk = head + [
+        '2026-11-26T21:37:28-08:00: download "/mnt/datastore/erebor/vm/150/2026-11-26T05:00:07Z/drive-scsi0.img.fidx"',
+        "2026-11-26T21:37:28-08:00: register chunks in 'drive-scsi0.img.fidx' as downloadable.",
+    ]
+    conf = head + [
+        '2026-11-26T21:37:28-08:00: download "/mnt/datastore/erebor/vm/150/2026-11-26T05:00:07Z/qemu-server.conf.blob"',
+        "2026-11-26T21:37:28-08:00: reader finished successfully",
+    ]
+    ct = head + ["2026-11-26T21:37:28-08:00: register chunks in 'root.pxar.didx' as downloadable."]
+    check("a disk image registered is a restore", True, is_image_restore(disk))
+    check("a container archive registered is a restore", True, is_image_restore(ct))
+    check("Show Configuration is not a restore", False, is_image_restore(conf))
+    logs = {"UPID:1": disk, "UPID:2": conf, "UPID:3": disk, "UPID:4": disk}
+    asked = []
+
+    def read(upid):
+        asked.append(upid)
+        return logs[upid]
+
+    check(
+        "the newest image restore wins, and a newer config read does not",
+        {"erebor": 1795758066},
+        restore_times(
+            [reader(1, 1795758066), reader(2, 1795760000), reader(3, 1791000000), reader(4, 1795770000, "error")],
+            read,
+            ["erebor"],
+        ),
+    )
+    check("logs are read newest first and stop at the answer", ["UPID:2", "UPID:1"], asked)
+    check("no restore in the task log reads 0", {"erebor": 0}, restore_times([reader(2, 1795760000)], read, ["erebor"]))
+    check(
+        "a reader on another store does not count",
+        {"erebor": 0},
+        restore_times([reader(1, 1795758066, store="other")], read, ["erebor"]),
+    )
+    empty = snapshot_summary([])
+    text = render("golem", [], {"erebor": empty, "a": empty}, {"erebor": 1795758066})
+    check(
+        "the restore time is written, and 0 for a store with none",
+        [
+            'homelab_pbs_restore_last_timestamp_seconds{host="golem",store="a"} 0',
+            'homelab_pbs_restore_last_timestamp_seconds{host="golem",store="erebor"} 1795758066',
+        ],
+        [line for line in text.splitlines() if line.startswith("homelab_pbs_restore_last")],
+    )
     return failed
 
 
@@ -379,10 +511,10 @@ def main():
 
     host = socket.gethostname().split(".")[0]
     try:
-        jobs, stores = collect()
+        jobs, stores, restores = collect()
     except ReadError as e:
         sys.exit(f"pbs-task-state: nothing written: {e}")
-    text = render(host, jobs, stores)
+    text = render(host, jobs, stores, restores)
     if print_only:
         sys.stdout.write(text)
         return
@@ -400,7 +532,8 @@ def main():
         f"{st}=ok:{c['ok']}/failed:{c['failed']}/none:{c['none']}/unencrypted:{u}"
         for st, (c, u, _) in sorted(stores.items())
     )
-    print(f"pbs-task-state host={host} {summary} {snaps}")
+    restored = " ".join(f"{st}=restored:{t}" for st, t in sorted(restores.items()))
+    print(f"pbs-task-state host={host} {summary} {snaps} {restored}")
 
 
 if __name__ == "__main__":

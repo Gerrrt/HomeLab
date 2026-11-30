@@ -11,7 +11,7 @@
 # input, the second proves it does not produce one for the input production
 # actually supplies.
 #
-# All twenty-five rules in lab.rules.yaml are covered here. That is a deliberate
+# All twenty-six rules in lab.rules.yaml are covered here. That is a deliberate
 # difference from the estate's tests, where four of the nine stack rules are
 # syntax-checked only: this file is small enough that "test the ones that were
 # hard" has no advantage over testing all of them, and a new stack has no
@@ -631,6 +631,48 @@ tests:
     alert_rule_test:
       - eval_time: 4d
         alertname: PbsBackupStale
+        exp_alerts: []
+
+  # --- PbsRestoreTestOverdue ------------------------------------------------
+  # The restore's timestamp is set in the past, so the case needs hours of
+  # evaluation, not 35 days of it: a restore 35 days before t=0 is overdue
+  # from the first minute and fires once the hour's hold passes. One 34 days
+  # before is quiet. A store never restored from reads 0, which is the same
+  # case as the first, only older.
+  - interval: 1m
+    input_series:
+      - series: 'homelab_pbs_restore_last_timestamp_seconds{instance="golem",job="golem-metrics",host="golem",store="erebor"}'
+        values: "-3024000x150"
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: PbsRestoreTestOverdue
+        exp_alerts: []
+      - eval_time: 2h
+        alertname: PbsRestoreTestOverdue
+        exp_alerts:
+          - exp_labels:
+              instance: golem
+              job: golem-metrics
+              host: golem
+              store: erebor
+              component: backup
+              severity: warning
+              category: correctness
+            exp_annotations:
+              summary: "Nothing has been restored from golem's erebor for 35d 2h 0m 0s"
+              description: >-
+                Backups never restored are not known to be restorable. Restore one
+                guest's newest nightly to VMID 979 on Saruman, unlinked, as
+                build-the-backup-guest.md §9 does, check it boots, destroy it,
+                and record it in the changelog.
+
+  - interval: 1m
+    input_series:
+      - series: 'homelab_pbs_restore_last_timestamp_seconds{instance="golem",job="golem-metrics",host="golem",store="erebor"}'
+        values: "-2937600x150"
+    alert_rule_test:
+      - eval_time: 2h
+        alertname: PbsRestoreTestOverdue
         exp_alerts: []
 
   # --- PbsSnapshotUnencrypted ------------------------------------------------

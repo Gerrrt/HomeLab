@@ -532,15 +532,20 @@ it has stored.
 proxmox-backup-debug api delete /admin/datastore/erebor/snapshots --backup-type vm --backup-id 170 --backup-time <epoch>
 ```
 
-**Later restores run from a nightly.** Once §8 runs, repeat the restore
-without a test backup. Restore one guest's newest snapshot from the job,
+**Later restores run from a nightly, once a month.** Once §8 runs, repeat
+the restore without a test backup, and take a different guest each time.
+Restore one guest's newest snapshot from the job,
 `golem:backup/vm/<vmid>/<timestamp>`, to 979 the same way, unlinked, then
 destroy it. There is nothing to delete on `golem` afterwards. A copy of a
 domain controller must never boot with its NIC linked.
+`PbsRestoreTestOverdue` fires when 35 days pass with no disk image restored
+from `erebor` (§10). It sees the read, not the boot, so the boot check and
+the changelog entry stay yours.
 
 > **Done 2026-11-26** from `bahamut`'s (150) nightly: restored in 4 min 56 s,
-> booted unlinked, and the guest agent reported Windows Server 2025. The one
-> before it was §9's first run, 2026-10-03.
+> booted unlinked, and the guest agent reported Windows Server 2025.
+> `golem`'s task log shows one restore before it after §9's first run: of
+> 155's nightly, on 2026-10-07, which the repository did not record.
 
 ## 10. Make the verification visible
 
@@ -574,7 +579,10 @@ nothing behind it. Two pieces:
    each datastore's snapshots by verify state, the ones not encrypted (by
    each archive's crypt mode, since a `sign-only` backup has a key
    fingerprint and readable data), the newest, and how many jobs of each
-   kind exist. Install it from `Saruman`, which can reach `golem` as root:
+   kind exist. It also reads when a disk image was last restored: a reader
+   task that ended `OK` and registered a `drive-*` image or a `.didx`
+   archive. A nightly backup opens no reader, and *Show Configuration* reads
+   only blobs. Install it from `Saruman`, which can reach `golem` as root:
 
    ```bash
    ./scripts/install-agent-collectors.sh --only pbs-task-state root@10.0.30.80
@@ -584,7 +592,8 @@ nothing behind it. Two pieces:
    `stacks/lab/prometheus/rules/lab.rules.yaml` reads it: `PbsJobFailed`,
    `PbsVerifyOverdue` (no verify for a fortnight), `PbsNoVerifyJob`,
    `PbsSnapshotVerifyFailed`,
-   `PbsBackupStale` (nothing for 36 hours), `PbsSnapshotUnencrypted`, and
+   `PbsBackupStale` (nothing for 36 hours), `PbsSnapshotUnencrypted`,
+   `PbsRestoreTestOverdue` (no restore for 35 days, §9), and
    `PbsTaskStateStale` for the collector itself. Like every lab rule they
    page nobody (ADR-0020); they are in the lab Prometheus's `/alerts` and in
    Grafana. Built 2026-10-04, after the first nightly run had been verified.
