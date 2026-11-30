@@ -1,5 +1,8 @@
 | id | status | severity | area | first-seen | last-seen | issue | summary |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| 2daf47029f | fixed | low | adr | 2026-11-30 | 2026-11-30 | — | deploy-merged-changes.md said a merge deploys itself on two hosts only; smaug converges hourly since ADR-0148, and architecture.md still said oracle's deploy was "like smaug's" |
+| 006c93b921 | open | low | adr | 2026-11-30 | 2026-11-30 | #1882 | ADR-0100 decision 1 says two Glance pages; stacks/sensitive/glance/pages has ten |
+| db03eeecf1 | open | low | adr | 2026-11-30 | 2026-11-30 | #1883 | ADR-0098 decision 1 says a 64 MiB ceiling for Glance; compose.yaml sets 256m |
 | 1c073c1d6d | fixed | low | ansible readme | 2026-11-29 | 2026-11-29 | — | ansible/README.md roles list omitted weakness_unsigned_ldap, weakness_maq and weakness_spooler, which lab-domain.yml runs |
 | b488a8bd4a | fixed | low | ansible readme | 2026-11-29 | 2026-11-29 | — | ansible/README.md groups list omitted lab_domain, the parent of all six hosts in hosts.yaml |
 | 1d32bf19cb | fixed | low | ansible runbook | 2026-11-29 | 2026-11-29 | — | build-the-lab-domain.md tag table omitted the unsigned_ldap, maq, spooler and sysmon tags, and called six of the weakness tags the last; there are nine |

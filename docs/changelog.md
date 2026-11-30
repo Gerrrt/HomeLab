@@ -19,6 +19,14 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-11-30
 
+- **Weekly docs audit 2026-49, ADRs: two current-state lines still said
+  `smaug` was deployed by hand.** `deploy-merged-changes.md` opened with "two
+  hosts only", `prometheus` and `trinity`, above a table whose `smaug` row says
+  it converges hourly. `architecture.md` described `oracle`'s by-hand deploy as
+  "like `smaug`'s", and its `smaug` row said nothing of the converge. Both now
+  follow [ADR-0148](adr/0148-converge-smaug-from-a-root-owned-checkout-on-the-pool.md).
+  Two ADR notes are for the owner to decide, in #1882 and #1883.
+
 - **`smaug` is set to converge on `main`, like `prometheus` and `trinity`
   ([ADR-0148](adr/0148-converge-smaug-from-a-root-owned-checkout-on-the-pool.md)).**
   Until now a change reached `smaug` by hand. `smaug-fetch.sh` printed a
