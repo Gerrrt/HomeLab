@@ -181,6 +181,10 @@ tests:
             line: >-
               Accepted publickey for root from 10.0.99.201 port 51727 ssh2:
               ED25519 SHA256:Zk3uQe9xJbm4lPp1YtR2vS0wN8aC7dF6gH5iJ4kL3mO
+          - before: 3m
+            line: >-
+              Accepted publickey for admin from 10.0.99.20 port 51725 ssh2:
+              ED25519 SHA256:Zk3uQe9xJbm4lPp1YtR2vS0wN8aC7dF6gH5iJ4kL3mO
       - labels: {log_type: authlog, source: authlog, host: oracle}
         entries:
           - before: 3m
@@ -189,6 +193,7 @@ tests:
               Accepted password for atroposx from 10.0.99.20 port 57955 ssh2
     expect:
       - {host: morpheus, login_user: root, login_from: 10.0.99.201}
+      - {host: morpheus, login_user: admin, login_from: 10.0.99.20}
       - {host: oracle, login_user: atroposx, login_from: 10.0.99.20}
 
   - alert: SshLoginOutsideExpectedSet
@@ -208,10 +213,6 @@ tests:
             line: >-
               Accepted keyboard-interactive/pam for admin from 10.0.50.90
               port 51724 ssh2
-          - before: 5m
-            line: >-
-              Accepted publickey for admin from 10.0.99.20 port 51725 ssh2:
-              ED25519 SHA256:Zk3uQe9xJbm4lPp1YtR2vS0wN8aC7dF6gH5iJ4kL3mO
           - before: 5m
             line: >-
               Accepted publickey for root from 10.0.50.90 port 51730 ssh2:
