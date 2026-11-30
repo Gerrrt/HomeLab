@@ -1091,7 +1091,7 @@ tests:
       - series: 'alloy_prometheus_relabel_metrics_processed{job="ingest-relay-alloy",instance="ingest-relay",component_id="prometheus.relabel.bind",component_path="/bound_metrics.saruman"}'
         values: "0+10x40"
       - series: 'alloy_prometheus_relabel_metrics_written{job="ingest-relay-alloy",instance="ingest-relay",component_id="prometheus.relabel.bind",component_path="/bound_metrics.saruman"}'
-        values: "0+10x10 95+10x30"
+        values: "0+10x10 105+10x29"
     alert_rule_test:
       - eval_time: 13m
         alertname: IngestRelayDroppingSeries
