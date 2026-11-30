@@ -307,6 +307,21 @@ curl -s http://localhost:9090/api/v1/targets \
            | "\(.labels.device)\t\(.health)"'
 ```
 
+The `ssh root@10.0.99.1` reads from here on run from a Hicks workstation, as
+the operator. `prometheus`'s key reaches only the firewall's gate
+([ADR-0150](../adr/0150-hold-the-job-key-to-a-forced-command-on-the-firewall-and-off-trinity.md)),
+which runs a fixed list of read verbs and nothing typed. A restored firewall
+does not have that gate yet. `config.xml` brings back `admin`'s key lines,
+options included, and the tunnel-only `swjump` user, but not
+`/root/bin/homelab-gate`. So every job that reads the firewall fails until the
+gate is installed. Install it from the workstation and check it from
+`prometheus`:
+
+```bash
+make firewall-gate                  # on the Hicks workstation
+make firewall-gate ARGS=--check     # on prometheus: the installed gate matches the checkout
+```
+
 ```bash
 # 5. Are the segmentation tripwires back? A config restored from a backup taken
 #    before 2026-09-01 does not have them, and their absence is silent.

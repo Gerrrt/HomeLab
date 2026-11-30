@@ -100,10 +100,13 @@ Drag them to the top of the interface so it opens:
 
 Everything else follows in the order it already had. **Apply Changes.**
 
-Then, from `prometheus`, prove its key still gets in before going further:
+Then, from `prometheus`, prove its key still gets in before going further. It
+runs only the firewall's gate since
+[ADR-0150](../adr/0150-hold-the-job-key-to-a-forced-command-on-the-firewall-and-off-trinity.md),
+so ask the gate for its version rather than running `true`:
 
 ```bash
-ssh -o BatchMode=yes root@10.0.99.1 true && echo prometheus-ok
+ssh -o BatchMode=yes root@10.0.99.1 version && echo prometheus-ok
 ```
 
 If that fails, the pass is wrong or below the block. Fix it from the UI on
@@ -176,10 +179,12 @@ rule. A `FAIL` names the interface, the port and the address by segment. Fix
 the rule it points at rather than the claims file.
 
 Then prove it with packets, from `prometheus`. The WAN address is read off the
-firewall and never typed or printed:
+firewall and never typed or printed. It comes from the `ifconfig` half of the
+gate's `pf-rules` verb, the same read `make check-firewall` makes:
 
 ```bash
-wan="$(ssh root@10.0.99.1 'ifconfig em0 inet' | awk '/inet /{print $2; exit}')"
+wan="$(ssh root@10.0.99.1 pf-rules | sed -n '/^@@HOMELAB-IFCONFIG@@$/,$p' \
+  | awk '/^em0:/{f=1; next} /^[^[:space:]]/{f=0} f && /inet /{print $2; exit}')"
 curl -sk -m 5 -o /dev/null -w 'https %{http_code}\n' "https://${wan}/"
 timeout 5 bash -c "</dev/tcp/${wan}/22" && echo 'ssh OPEN' || echo 'ssh blocked'
 unset wan

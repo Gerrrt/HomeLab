@@ -6,8 +6,9 @@
 # the switch, and a dead neo meant rebuilding it by hand from network.md.
 #
 # It logs in as `backup` (read and ssh policy, from 10.7.7.1 only), jumped
-# through morpheus as admin, because the switch LAN admits SSH from itself
-# alone. Its own lock, not `firewall`: the jump is one short login on morpheus,
+# through morpheus as `swjump`, because the switch LAN admits SSH from itself
+# alone. `swjump` is tunnel-only and its key may open 10.7.7.2:22 and nothing
+# else (ADR-0150). Its own lock, not `firewall`: the jump is one short login on morpheus,
 # and the firewall export holding it for five minutes is no reason to wait.
 #
 # See homelab-backup-firewall.service for why each directive below is set.

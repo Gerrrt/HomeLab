@@ -37,6 +37,8 @@
 # NEEDS SSH TO THE FIREWALL and nothing else — no age key, no docker, no lock.
 # FW_HOST and FW_USER default to 10.0.99.1 and root, the same pair
 # scripts/backup-firewall.sh uses, and override in /etc/default/homelab-timers.
+# The key runs only the firewall's gate there (scripts/firewall-gate.sh,
+# ADR-0150); the check asks it for `pf-rules` and `pf-tables`.
 #
 # Failure here is a documentation finding, not an outage. Nothing is broken when
 # it exits 1: the firewall is right and a document is stale. The fix is to

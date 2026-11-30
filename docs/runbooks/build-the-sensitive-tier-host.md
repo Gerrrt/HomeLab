@@ -56,8 +56,11 @@ what §9 below proves on the real host.
 
 **Who does what.** Anything that types a secret, answers a `sudo` prompt or
 clicks in pfSense is the operator's. The rest can be done over SSH from
-`prometheus` once §3 has authorised a key, including by a Claude Code session
-there. Nothing in this runbook needs a secret to cross that SSH session.
+a Hicks workstation once §3 has authorised a key, including by a Claude Code
+session there. Not from `prometheus`: its key is the one its unattended jobs
+use, and `trinity` does not take it
+([ADR-0150](../adr/0150-hold-the-job-key-to-a-forced-command-on-the-firewall-and-off-trinity.md)).
+Nothing in this runbook needs a secret to cross that SSH session.
 
 ## 1. Firmware, at the bench
 
@@ -128,7 +131,7 @@ Winterfell, like `prometheus` and `oracle`, so the switch needs no change.
 The first boot stops at the LUKS prompt. Type the passphrase once: §4 is
 what makes this the last time.
 
-From `prometheus`, in your own terminal:
+From a Hicks workstation, in your own terminal:
 
 ```bash
 ssh-copy-id <you>@10.0.99.40
@@ -155,9 +158,11 @@ holds the household's data. `trinity` has no host firewall by decision
 ([`security.md`](../security.md)), so this drop-in is the control on `22`.
 
 Keep `~/.ssh/authorized_keys` to the machines you administer it from:
-`prometheus`'s key, put there by `ssh-copy-id` above, Hicks's, and the
-operator's laptop's, which was kept by decision on 2026-11-20. Install
-Hicks's now, from Hicks, while a password still works:
+Hicks's, put there by `ssh-copy-id` above, and the operator's laptop's, which
+was kept by decision on 2026-11-20. Not `prometheus`'s: its key is its
+unattended jobs', none of them logs in here, and it came off on 2026-11-30
+(ADR-0150). Install the laptop's now, from the laptop, while a password still
+works:
 
 ```bash
 ssh-copy-id <you>@10.0.99.40
@@ -165,8 +170,7 @@ ssh-copy-id <you>@10.0.99.40
 
 Delete every other line in the file, including any `gh:` import. Before
 going further, prove a fresh key login from each machine; run this on
-`prometheus`, on Hicks and on the laptop, and each must succeed with no
-password prompt:
+Hicks and on the laptop, and each must succeed with no password prompt:
 
 ```bash
 ssh -o ControlPath=none -o PreferredAuthentications=publickey -o PasswordAuthentication=no <you>@10.0.99.40 true
@@ -189,7 +193,7 @@ sudo sshd -t && sudo systemctl reload ssh
 sudo sshd -T | grep -E '^(passwordauthentication|kbdinteractiveauthentication|permitrootlogin|x11forwarding) '
 ```
 
-All four read `no`. Then, from `prometheus`, in a new terminal, prove both
+All four read `no`. Then, from Hicks, in a new terminal, prove both
 halves. `ControlPath=none` makes each probe open a fresh connection instead
 of riding on the session you kept open:
 
@@ -512,7 +516,7 @@ aliases in `compose.yaml`. A later service adds its name in all three places.
   already sit there.
 - Save, then Apply.
 
-**Then read the tripwire immediately**, from `prometheus`, before anything
+**Then read the tripwire immediately**, from a Hicks workstation, before anything
 has used the rule:
 
 ```bash
