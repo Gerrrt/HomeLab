@@ -358,7 +358,13 @@ services:
       - /var/log:/var/log:ro
       - /:/rootfs:ro
     # /rootfs/run masked: stacks/lab/compose.yaml's alloy has the reason.
+    # read_only, as the estate's Alloy in stacks/observability/compose.yaml,
+    # where it was measured (#186): /root/.cache was found by `docker diff`, and
+    # /tmp is insurance. This copy had drifted from it (2026-11-29).
+    read_only: true
     tmpfs:
+      - /tmp:size=32m
+      - /root/.cache:size=16m
       - /rootfs/run:size=64k,mode=0755
     depends_on:
       docker-socket-proxy:

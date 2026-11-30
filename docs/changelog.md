@@ -19,6 +19,27 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-11-29
 
+- **Every long-running service is held to `cap_drop: [ALL]`, a read-only root
+  and a non-root user.** `check_compose_health.py` now checks all three, next
+  to its no-new-privileges guard. A survey of the 69 long-running services found
+  every one dropping every capability, and the Docker socket only in the six
+  socket proxies. 20 had no read-only root. Five of those were the Alloys in
+  `analyst`, `bloodhound`, `lab`, `sensor` and `soc`, which had drifted from the
+  estate's Alloy, measured read-only under #186. They now carry the same
+  `read_only: true` and `/tmp` and `/root/.cache` tmpfs mounts, which take
+  effect at each host's next `make up`. The other 15 are in a new
+  `HARDENING_EXEMPT` table, each with the reason its `compose.yaml` already
+  records. The screenshot renderer is the exception: it is listed as not
+  measured. A `user:` of root fails statically. With no `user:`, `--probe`
+  reads the image's own user, which is cached per digest like the binary
+  proofs. The first probe run found 26 more services running as root, so 27
+  in all with `bloodhound`'s chosen uid 0. 20 have a measured reason in their
+  stack's comments. The six socket proxies and zeek have none, and are listed
+  as not measured as non-root, which leaves them open. `security.md` named
+  only Alloy, speedtest-tracker and MakeMKV as running as root. In the
+  estate's stack that list now reads Alloy, speedtest-tracker and the socket
+  proxy, and it points to the table for the rest.
+
 - **Media: `cdrip`'s first build loaded no patch, and its `COPY` now sets
   the mode.** §6.14's fetch and build ran on `smaug` from `f17c8cc3`.
   `--version` printed `whipper 0.10.0` under a `PermissionError` on

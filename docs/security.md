@@ -1122,8 +1122,13 @@ from Home Assistant with *not enough permissions*.
 ## Hardening applied to the stack
 
 - Anonymous Grafana access disabled; sign-up disabled; admin password from SOPS.
-- Every service except Alloy, speedtest-tracker and the media stack's MakeMKV
-  runs as a non-root uid. MakeMKV's image starts `/init` as root, which runs
+- In this stack, every service except Alloy, speedtest-tracker and
+  docker-socket-proxy runs as a non-root uid. Across all ten stacks, 27
+  long-running services run as root, each with every capability dropped
+  except the ones it adds back. Each is listed with its reason under
+  `HARDENING_EXEMPT` in `scripts/check_compose_health.py`, and a new root
+  service without a reason fails CI. The media stack's MakeMKV is not
+  long-running. Its image starts `/init` as root, which runs
   the ripper itself as 65534. It is cut to six capabilities, keeps
   no-new-privileges, and runs only while a disc is being ripped
   ([ADR-0114](adr/0114-rip-discs-on-smaug-with-makemkv-started-only-to-rip.md)).
@@ -1350,9 +1355,10 @@ from Home Assistant with *not enough permissions*.
   the same flags to every Docker host it deploys to, so `oracle`'s agent is
   no longer the privileged copy it was until #88; on `Saruman` the native
   package runs as its own unprivileged `alloy` user.
-- Every service runs with a read-only root filesystem (#186) but two.
+- Every service runs with a read-only root filesystem (#186) but three.
   speedtest-tracker is an s6-overlay image that starts as root and prepares its
-  own runtime before dropping to `PUID`.
+  own runtime before dropping to `PUID`. The screenshot renderer, which runs
+  only while the `capture` profile is up, has not been measured read-only.
   docker-socket-proxy's entrypoint generates `haproxy.cfg` at every start, the
   exception its `compose.yaml` entry records. On the others, writable state is
   confined to the named volumes and, where a process genuinely needs scratch
