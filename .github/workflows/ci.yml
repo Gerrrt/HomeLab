@@ -351,10 +351,12 @@ jobs:
         # deploy script ships a subset of it, so each file must stand alone.
         # Every *.alloy under stacks/, found rather than assumed to live under
         # one of them. stacks/lab has no alloy/ directory — it mounts the
-        # estate's two files rather than copying them (ADR-0007) — so a `find`
-        # here covers both today and any stack that grows its own tomorrow.
+        # estate's two files rather than copying them (ADR-0007) — and the
+        # ingest relay's config is in ingest-relay/, not alloy/, because the
+        # host agent loads the whole of alloy/ (ADR-0149). So this matches the
+        # name, not the directory.
         run: |
-          found=$(find stacks -path '*/alloy/*.alloy' | sort)
+          found=$(find stacks -name '*.alloy' | sort)
           [ -n "$found" ] || { echo "::error::no *.alloy under stacks/"; exit 1; }
           for f in $found; do
             # Alloy's image runs as root, so it runs as the runner here: a root

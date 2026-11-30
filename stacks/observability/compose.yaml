@@ -547,6 +547,11 @@ services:
       - "${INGEST_BIND_ADDR:-10.0.99.20}:${PROMETHEUS_PORT:-9090}:9090"
       - "${INGEST_BIND_ADDR:-10.0.99.20}:${LOKI_PORT:-3100}:3100"
     depends_on:
+      # Every agent push goes through the relay (ADR-0149), and nothing else
+      # needs Prometheus or Loki to be up first any more: the reads still go
+      # straight to them, and a read that races their start gets a 502.
+      ingest-relay:
+        condition: service_healthy
       prometheus:
         condition: service_healthy
       loki:
@@ -560,6 +565,70 @@ services:
       timeout: 5s
       retries: 3
       start_period: 10s
+
+  # ---------------------------------------------------------------------------
+  # The ingest relay: what binds an agent token to its host (ADR-0149).
+  # ---------------------------------------------------------------------------
+  # The proxy above knows which token a push carried; Prometheus and Loki do
+  # not, and a push body names its own labels. So the proxy sends each agent
+  # token to two ports of its own here, and ingest-relay/relay.alloy rewrites
+  # host and instance to that token's host before anything is written. The
+  # file's header says what is forced and what is not.
+  #
+  # Its own container, not the host agent above, because that agent holds a
+  # read-only mount of the whole root filesystem and the Docker API proxy,
+  # and this is the one component that parses bodies sent from VLAN 30. This
+  # one mounts its config and nothing else, publishes nothing, and runs as
+  # the image's own alloy user (473) rather than root.
+  #
+  # The data directory is a tmpfs: it holds remote_write's WAL, which only
+  # has to outlive a Prometheus restart, not one of this container. A relay
+  # restart loses what it had not yet forwarded, at most a minute of samples.
+  # The agents keep their own WAL and retry; it is the relay that answered
+  # them.
+  ingest-relay:
+    <<: *service-defaults
+    image: grafana/alloy:v1.22.0@sha256:9acc2529bc1edb7f5b2bd801dd8334ebc80c158e3a9e5526ecd7c9a273d43189
+    container_name: ingest-relay
+    user: "473:473"
+    mem_limit: 512m
+    memswap_limit: 512m
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+      - /var/lib/alloy/data:size=192m,uid=473,gid=473,mode=0700
+    command:
+      - run
+      - --server.http.listen-addr=0.0.0.0:12345
+      - --disable-reporting
+      - --storage.path=/var/lib/alloy/data
+      - /etc/alloy
+    volumes:
+      - ./ingest-relay:/etc/alloy:ro
+    healthcheck:
+      # The host agent's probe, for its reason: bash is the only client in
+      # the image, and /-/ready is 200 only once the config graph has loaded,
+      # which here means every listener is up.
+      test:
+        - CMD
+        - bash
+        - -c
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/12345
+          && printf 'GET /-/ready HTTP/1.0\r\n\r\n' >&3
+          && head -n1 <&3 | grep -q ' 200 '
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    depends_on:
+      prometheus:
+        condition: service_healthy
+      loki:
+        condition: service_started
 
   # ---------------------------------------------------------------------------
   # SNMP polling proxy for pfSense, the CRS326 switch, the APC UPS and iLO.
@@ -1336,7 +1405,7 @@ services:
   # ---------------------------------------------------------------------------
   # Headless renderer for dashboard screenshots. NOT part of the running stack:
   # it sits behind the `capture` profile, so `make up` neither starts it nor
-  # pulls it, and `docker compose ps` shows ten services as before.
+  # pulls it, and `docker compose ps` shows eleven services, the running stack.
   #
   # It exists because the monitoring host has no browser and Grafana has no
   # built-in PNG export — screenshots for the README were the one artefact this
@@ -1446,7 +1515,7 @@ services:
   # ---------------------------------------------------------------------------
   # tar and gzip for scripts/backup-volumes.sh. NOT part of the running stack:
   # it sits behind the `backup` profile, so `make up` neither starts it nor
-  # pulls it, and `docker compose ps` shows ten services as before.
+  # pulls it, and `docker compose ps` shows eleven services, the running stack.
   #
   # This service is never actually started. It exists so that the image the
   # backup script runs is pinned in the one place this repository pins images.
@@ -1482,7 +1551,7 @@ services:
   # ---------------------------------------------------------------------------
   # gitleaks for the secret-scan CI job. NOT part of the running stack: it sits
   # behind the `scan` profile, so `make up` neither starts it nor pulls it, and
-  # `docker compose ps` shows ten services as before.
+  # `docker compose ps` shows eleven services, the running stack.
   #
   # Here for the same reason `archiver` above is. This one was a version pinned
   # in ci.yml's env: block — directly underneath the comment saying image
@@ -1521,7 +1590,8 @@ services:
   # ---------------------------------------------------------------------------
   # actionlint and editorconfig-checker for scripts/lint.sh. NOT part of the
   # running stack: both sit behind the `lint` profile, so `make up` neither
-  # starts nor pulls them, and `docker compose ps` shows ten services as before.
+  # starts nor pulls them, and `docker compose ps` shows eleven services, the
+  # running stack.
   #
   # Here for the same reason `archiver` and `gitleaks` above are. These two were
   # GitHub Actions — raven-actions/actionlint and
