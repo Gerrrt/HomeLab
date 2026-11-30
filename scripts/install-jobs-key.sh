@@ -47,13 +47,20 @@ die() { printf '\033[0;31merror:\033[0m %s\n' "$*" >&2; exit 1; }
 ok()  { printf '\033[0;32m  PASS\033[0m %s\n' "$*"; }
 bad() { printf '\033[0;31m  FAIL\033[0m %s\n' "$*"; fail=1; }
 
+# Written into the config as is: ssh expands the ~, the shell must not.
+# shellcheck disable=SC2088
+KEY_IN_CONFIG='~/.ssh/id_ed25519_jobs'
+
+# PASS when the command succeeds, FAIL otherwise.
+check() { local yes="$1" no="$2"; shift 2; if "$@"; then ok "$yes"; else bad "$no"; fi; }
+
 render() {
   printf '# Written by scripts/install-jobs-key.sh (ADR-0152). Edit it there, not here.\n'
   printf '# The unattended jobs'"'"' logins, and only those, use the jobs'"'"' own key.\n'
   local pair
   for pair in "${PAIRS[@]}"; do
     printf 'Match user %s host %s\n  IdentityFile %s\n  IdentitiesOnly yes\n' \
-      "${pair% *}" "${pair#* }" "~/.ssh/id_ed25519_jobs"
+      "${pair% *}" "${pair#* }" "$KEY_IN_CONFIG"
   done
   printf 'Match all\n'
 }
@@ -61,14 +68,15 @@ render() {
 if [[ "${1:-}" == "--check" ]]; then
   fail=0
   [[ -r "$KEY" ]] || die "no $KEY"
-  cmp -s "$DROPIN" <(render) && ok "$DROPIN is as committed" || bad "$DROPIN differs from the committed blocks; run without --check"
+  check "$DROPIN is as committed" "$DROPIN differs from the committed blocks; run without --check" \
+    cmp -s "$DROPIN" <(render)
   for pair in "${PAIRS[@]}"; do
     host="${pair#* }"
     users="${pair% *}"
     for user in ${users//,/ }; do
       cfg="$(ssh -G "${user}@${host}" 2>/dev/null)"
       # -G prints the path as configured, ~ and all.
-      if grep -qx "identityfile ~/.ssh/id_ed25519_jobs" <<<"$cfg" && grep -qx 'identitiesonly yes' <<<"$cfg" \
+      if grep -qx "identityfile ${KEY_IN_CONFIG}" <<<"$cfg" && grep -qx 'identitiesonly yes' <<<"$cfg" \
          && [[ "$(grep -c '^identityfile ' <<<"$cfg")" == 1 ]]; then
         ok "${user}@${host} offers the jobs' key and nothing else"
       else
@@ -79,15 +87,22 @@ if [[ "${1:-}" == "--check" ]]; then
   # And each login works. Harmless reads: the gate's version, the switch's
   # name, and nothing at all on the two hosts that run shell commands. `admin`
   # is root's line on morpheus, so root's login proves it.
+  # shellcheck disable=SC2329  # called through check(), which shellcheck cannot follow
   login() { ssh -o BatchMode=yes -o ConnectTimeout=10 -o ControlPath=none "$@" </dev/null >/dev/null 2>&1; }
-  login root@10.0.99.1 version && ok "root@10.0.99.1 logs in (the gate answers)" || bad "root@10.0.99.1 refused the jobs' key"
-  login -J swjump@10.0.99.1 backup@10.7.7.2 '/system identity print' \
-    && ok "swjump@10.0.99.1 -> backup@10.7.7.2 logs in" || bad "the switch export's jump or login refused the jobs' key"
-  login atropos@10.0.99.30 true && ok "atropos@10.0.99.30 logs in" || bad "atropos@10.0.99.30 refused the jobs' key"
-  login frodo@10.0.40.30 true && ok "frodo@10.0.40.30 logs in" || bad "frodo@10.0.40.30 refused the jobs' key"
+  check "root@10.0.99.1 logs in (the gate answers)" "root@10.0.99.1 refused the jobs' key" \
+    login root@10.0.99.1 version
+  check "swjump@10.0.99.1 -> backup@10.7.7.2 logs in" "the switch export's jump or login refused the jobs' key" \
+    login -J swjump@10.0.99.1 backup@10.7.7.2 '/system identity print'
+  check "atropos@10.0.99.30 logs in" "atropos@10.0.99.30 refused the jobs' key" \
+    login atropos@10.0.99.30 true
+  check "frodo@10.0.40.30 logs in" "frodo@10.0.40.30 refused the jobs' key" \
+    login frodo@10.0.40.30 true
   # The default key keeps everything that is not a job: GitHub here.
-  grep -qx 'identitiesonly yes' <<<"$(ssh -G git@github.com 2>/dev/null)" \
-    && bad "git@github.com was caught by a jobs block" || ok "git@github.com is not a job login"
+  if grep -qx 'identitiesonly yes' <<<"$(ssh -G git@github.com 2>/dev/null)"; then
+    bad "git@github.com was caught by a jobs block"
+  else
+    ok "git@github.com is not a job login"
+  fi
   exit "$fail"
 fi
 
