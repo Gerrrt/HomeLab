@@ -70,7 +70,13 @@ locals {
       bahamut   = { vm_id = 150, template = 912, memory_mib = 4096, disk_gib = 60, startup = 1 }
       leviathan = { vm_id = 151, template = 912, memory_mib = 4096, disk_gib = 60, startup = 2 }
       titan     = { vm_id = 152, template = 912, memory_mib = 6144, disk_gib = 80, startup = 3 }
-      ramuh     = { vm_id = 153, template = 912, memory_mib = 6144, disk_gib = 80, startup = 4 }
+      # ramuh: 4 cores for a while, not the 2 the others have. Defender's
+      # system-file cache build (MPLog `CCacheGenerator::Build`, trigger 4)
+      # is cut off at 60 minutes and has never finished on ramuh, so it
+      # restarts every two hours and keeps the guest ~40% busy. titan
+      # finished it once in 47 minutes and has not needed it since. Set back
+      # to 2 once the build has finished.
+      ramuh     = { vm_id = 153, template = 912, memory_mib = 6144, disk_gib = 80, startup = 4, cores = 4 }
       carbuncle = { vm_id = 154, template = 911, memory_mib = 4096, disk_gib = 64, startup = null }
       siren     = { vm_id = 155, template = 911, memory_mib = 4096, disk_gib = 64, startup = null }
     } :
@@ -79,7 +85,7 @@ locals {
       smbios_uuid = var.guest_identities[name].smbios_uuid
 
       pool    = "lab-domain"
-      cores   = 2
+      cores   = try(g.cores, 2)
       linux   = false
       on_boot = g.startup != null
       # `lab-domain` on all six, so no clone keeps its template's
