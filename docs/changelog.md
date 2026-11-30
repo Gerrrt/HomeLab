@@ -19,6 +19,32 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-11-30
 
+- **The jobs' key on `morpheus` runs only the gate, from 21:29 UTC.** This
+  completes the entry below, "The jobs' SSH key on `prometheus` is held to a
+  forced command on `morpheus` and taken off `trinity`", which left the key's
+  own line unrestricted until `prometheus` converged onto
+  [ADR-0150](adr/0150-hold-the-job-key-to-a-forced-command-on-the-firewall-and-off-trinity.md).
+  - It converged at 21:28. The gate's hash there matched the checkout,
+    `984d427b`. The first install, `3ccf3feb`, was replaced when the ADR
+    was renumbered from 0149, because the gate's header names it.
+  - `admin`'s *Authorized SSH Keys* in `config.xml` now give the key
+    `restrict,from="10.0.99.20",command="/root/bin/homelab-gate"`. The
+    temporary test key was removed in the same write, and pfSense rewrote
+    `/root/.ssh/authorized_keys` to the three lines.
+  - With the real key, `id`, `cat` and `sh -s` were refused for `root` and
+    `admin`, `swjump` ran nothing, and `trinity` refused it.
+  - Run by hand through their own `ExecStart` lines, `backup-firewall`,
+    `backup-switch`, `gateway-state`, `pkg-state`, `smart-state-remote`
+    and `firewall-claims` each exited 0. They wrote a fresh export of each
+    device and new `morpheus` series, the DDNS record matching. No alert
+    about them fired.
+  - `SshLoginOutsideExpectedSet` no longer admits `admin` from
+    `10.0.99.20`. That line was for the switch export's old jump.
+  - Still to do by hand on `prometheus`: `sudo make install-timers`.
+    `homelab-backup-switch.service` and `homelab-firewall-claims.service`
+    changed only in their comments, and `install-timers.sh --check` reports
+    them installed but not as committed until then.
+
 - **The lab's ingest tokens are bound to their guests too**, the estate's
   ADR-0149 on `alexander`. The lab's proxy sends each of its six agent
   tokens to ports of its own on a lab `ingest-relay`, which runs the
