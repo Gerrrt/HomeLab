@@ -281,11 +281,17 @@ build, preview one stage at a time and apply it before previewing the next:
 | `ucd` | §5a | Unconstrained delegation on `ramuh` |
 | `cd` | §5a | `svc-web` allowed to delegate to `titan`'s CIFS (Kerberos only) |
 | `rbcd` | §5a | `titan` set to trust `svc-rbcd` to act on its behalf |
+| `unsigned_ldap` | §5a | LDAP signing enforcement lifted on both DCs |
+| `maq` | §5a | The machine account quota set to the shipped 10 |
+| `spooler` | §5a | Print Spooler running on both DCs, as shipped |
+| `sysmon` | §7 | Sysmon and its vendored config on all six |
 
 The tiers, the shares and the SOC agents (the rest of §5, and §11's deployment)
-are applied by the `tiers`, `shares` and `soc` tags. The last six are #449's
-deliberate weaknesses ([ADR-0083](../adr/0083-give-the-lab-domain-its-deliberate-weaknesses-as-switchable-tags.md)),
-each off until asked for and driven one at a time — §5a below.
+are applied by the `tiers`, `shares` and `soc` tags. The nine from `kerberoast`
+to `spooler` are #449's deliberate weaknesses ([ADR-0083](../adr/0083-give-the-lab-domain-its-deliberate-weaknesses-as-switchable-tags.md),
+and [ADR-0141](../adr/0141-switch-three-of-the-dcs-shipped-defaults-and-keep-dsheuristics.md)
+for the last three), each off until asked for and driven one at a time — §5a
+below.
 `ansible-playbook population-credentials.yml` prints the population's passwords,
 on `phoenix`, when you need one.
 
@@ -1320,6 +1326,15 @@ Firewall. The prose this table replaces was wrong in three places:
 `9182` is filtered from Hicks on all six, because §7's rule admits
 `alexander` alone, as intended. `22` was not scanned: ADR-0077 scopes it to
 `phoenix`.
+
+**The feature allow rules Windows ships stay enabled.** Cast to Device, DIAL,
+AllJoyn, Wireless Display, Wi-Fi Direct, Delivery Optimization, Media
+Foundation's network source, mDNS and an app package's rule on `7000` are all
+enabled inbound allows, as Windows ships them. They are left alone, like the
+rest of §0's defaults. A rule opens nothing without a listener, and these have
+none. Read on `titan` on 2026-11-29: the only listeners are `22`, `135`, `139`,
+`445`, `9182` and RPC's dynamic range. An audit that lists them has found the
+shipped defaults, not a hole.
 
 Recorded here because [#228](https://github.com/Gerrrt/HomeLab/issues/228)
 cannot narrow that rule without a list of what is actually behind it, and

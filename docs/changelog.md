@@ -40,6 +40,59 @@ docstring gives: it is a record, not a claim about now.
   that ignores `EPERM` from `copymode` now covers `copystat` too. ADR-0147
   gains a note, and `rip-a-disc.md` says how to add a cover to an older album.
 
+- **Focus 0 checks every ADR's Decision about once a year.** It checked the
+  Decision of the 15 newest ADRs against the code, so of 147 the oldest 132
+  never had that check. The workflow now picks 15 of those 132 as
+  `ADR_WINDOW`, and the window moves on by 15 every six weeks, one focus-0
+  cycle: about 54 weeks for all of them. The focus-0 *Coverage* list grows
+  from fifteen lines to thirty. The last focus-0 run used 59 turns of 150.
+
+- **A new checker cannot land without fixtures.** `self-tests.sh` runs every
+  suite it finds, but a `check_*` with no suite was simply not found, and 14
+  of the 28 had none. `scripts/check_negative_fixtures.sh`, run by `lint.sh`,
+  fails a `check_*` that has neither a `--self-test` suite nor a line in
+  `scripts/negative-fixtures-exempt.txt`. The 14 are listed there: two as
+  `probe` (`check_socket_proxy.sh` and `check_syslog_senders.sh` send what
+  must be refused against the pinned image), twelve as `todo`. The list only
+  shrinks: an entry for a checker that gained a suite, or that is gone, fails.
+  It checks that a suite exists, not that it holds a known-bad case.
+  `scripts/README.md` also gains the row `check_image_metadata.py` missed, and
+  `lint.sh`'s image block gets back its `printf '%s\n'`, which was committed
+  with the `\n` as a literal line break.
+- **`titan`'s audit: the last three findings, read rather than left.**
+  - **The fs-freeze timeouts.** This is the open line in the 2026-11-25
+    `Saruman` entry. In `Saruman`'s task logs, the nightly backup's freeze of
+    `titan` failed twice: on 2026-11-08 and on 2026-11-13, with
+    `couldn't hold writes: fsfreeze is limited up to 10 seconds` (`0x80042314`)
+    and VSS 12340 and 12298 on the guest. Both runs still finished, without a
+    quiesced filesystem. From 2026-11-14 to 2026-11-29 every freeze went
+    through. Three runs (2026-11-10 and 2026-11-24 on `titan`, 2026-11-27 on
+    `ramuh`) logged `unable to check guest fs freeze status - got timeout` and
+    then froze and thawed normally. The cause of the two failures is
+    unconfirmed: VSS could not hold writes for ten seconds, which is what one
+    mirrored spindle pair under the nightly window would do. Nothing to fix
+    while it does not recur.
+  - **The feature firewall rules** are Windows's shipped allows, with nothing
+    listening behind them. They are left as shipped, and
+    `build-the-lab-domain.md` §10 now says so.
+  - **The log noise.** `PendingFileRenameOperations` holds an Edge updater
+    folder that it removes at the next boot. CertEnroll 86 is the SCEP client
+    at boot, with no CA to enrol from. The Kerberos 5 and GroupPolicy 1126 of
+    2026-11-24 were a new problem: every lab guest boots with its clock 8 hours
+    behind, because Proxmox presents a `win11` guest's RTC in `Saruman`'s
+    Pacific time and the guests run on UTC. w32time corrects it about a minute
+    after boot (event 52, offset 28801 s). ADR-0029 named the trap, and
+    [#1868](https://github.com/Gerrrt/HomeLab/issues/1868) now tracks closing
+    it.
+
+- **Weekly audit 2026-48, focus 1 (`ansible/`): three doc fixes.**
+  `ansible/README.md` now lists `weakness_unsigned_ldap`, `weakness_maq` and
+  `weakness_spooler` among the roles, and `lab_domain` among the groups.
+  `build-the-lab-domain.md`'s tag table now has the `unsigned_ldap`, `maq`,
+  `spooler` and `sysmon` tags, and says nine weakness tags, not six. The
+  inventory addresses, the playbooks, the role use and the `phoenix.env`
+  variables matched.
+
 - **OpenSSF Scorecard runs weekly.** `.github/workflows/scorecard.yml` scores
   the repository every Monday and on every push to `main`, publishes the
   result, and uploads its SARIF to code scanning. Every action in it is pinned

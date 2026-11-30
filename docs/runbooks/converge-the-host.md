@@ -271,6 +271,18 @@ HEAD differs from it. A hand pull therefore clears on the next run in apply
 mode, and `DeployUnapplied` fires if it is still true after two. The first run
 after this shipped has no record and redeploys once, which is expected.
 
+`record-applied.sh` also writes one gauge of its own,
+`homelab_stack_applied_timestamp_seconds{stack, revision}`, to
+`homelab-applied-<stack>.prom` in the same directory: when that stack's last
+`make up` finished, by convergence or by hand, and the revision it applied.
+Glance's Homelab page lists it per stack. It is written only where the deploy
+user can write the directory, as on `trinity` and `prometheus`; elsewhere it is
+skipped and the record inside `.git` is still written. The two stacks deployed
+without `make up`, media on `smaug` and wiki on `oracle`, are dated instead by
+`collect-container-state.sh`'s `homelab_container_created_timestamp_seconds`:
+when compose last created a container, which a restart or a reboot does not
+change.
+
 Still, on this host, **`make converge`, not `git pull`**. It is the same fetch,
 verified, and it deploys what it moves to.
 
