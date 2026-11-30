@@ -142,6 +142,16 @@
           # A rule made through the COM API reads back as 10.0.30.40/255.255.255.255.
           $sources = @($open | ForEach-Object { $_.RemoteAddress }) -replace '/(255\.255\.255\.255|32)$', ''
           $r["$Port admits $Scraper and nothing else"] = ($sources.Count -gt 0 -and -not ($sources -ne $Scraper))
+          # --- #1868: the clock is right from boot -----------------------------
+          # An RTC Proxmox presents in Saruman's local time, read as UTC, starts
+          # the guest hours out until w32time steps it, with Kerberos failing in
+          # between. The step is Kernel-General 1. The window is read from the
+          # boot as the guest saw it, so a wrong boot clock is still inside it.
+          $boot = (Get-CimInstance Win32_OperatingSystem).LastBootUpTime
+          $jump = Get-WinEvent -FilterHashtable @{ LogName = 'System'; ProviderName = 'Microsoft-Windows-Kernel-General'
+              Id = 1; StartTime = $boot.AddMinutes(-1) } -ErrorAction SilentlyContinue |
+            Where-Object { [math]::Abs(($_.Properties[0].Value - $_.Properties[1].Value).TotalSeconds) -gt 300 }
+          $r['the clock was right at boot, not stepped by more than five minutes'] = -not $jump
 
           # --- §0: the shipped weaknesses are still shipped -------------------
           $llmnr = (Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\DNSClient' `

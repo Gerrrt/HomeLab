@@ -17,6 +17,32 @@ roadmap as it read that day, and the *Done* entries keep the shape they had
 there. `check_docs.py` does not check this file, for the reason its module
 docstring gives: it is a record, not a claim about now.
 
+## 2026-11-30
+
+- **The socket proxies run non-root and read-only, the renderer read-only,
+  and zeek's root is measured.** These were the seven root services and one
+  read-only gap that `HARDENING_EXEMPT` recorded as not measured on
+  2026-11-29. Each pinned image was booted on a GitHub runner against a root
+  or writable control:
+  - **docker-socket-proxy:** as 65534 with the socket's group added, it died
+    on `Cannot create pidfile /run/haproxy.pid`. With `/run` and `/tmp` on
+    tmpfs it ran read-only, answered `/version` and still refused
+    `/containers/{id}/archive` with 403. The #186 reason it was writable, that
+    the entrypoint generates `haproxy.cfg`, stopped holding once the command
+    read the committed file. All six proxies now run that way. Their group is
+    `DOCKER_GID`, which `render-config.sh` reads from `/var/run/docker.sock`,
+    because Docker's gid differs between hosts. `check_socket_proxy.sh` now
+    boots the proxy with the user, groups, read-only root and tmpfs mounts
+    from `compose.yaml`, not as root.
+  - **renderer:** read-only with a 256 MiB `/tmp` tmpfs rendered an external
+    page and a local one to the same PNG as the writable control.
+  - **zeek:** as 65534 with NET_RAW and NET_ADMIN, capture failed with
+    `pcap_activate: socket: Operation not permitted`, so it stays root, and
+    that is now its recorded reason.
+
+  `HARDENING_EXEMPT` drops from 27 root and 15 read-only entries to 21 and 8.
+  The proxies and the renderer change at each host's next `make up`.
+
 ## 2026-11-29
 
 - **`golem` patches Debian's updates itself, and its upkeep is written down.**
@@ -32,6 +58,113 @@ docstring gives: it is a record, not a claim about now.
   and the quarterly restore. Two old kernels were purged, keeping one
   fallback.
 
+- **Every long-running service is held to `cap_drop: [ALL]`, a read-only root
+  and a non-root user.** `check_compose_health.py` now checks all three, next
+  to its no-new-privileges guard. A survey of the 69 long-running services found
+  every one dropping every capability, and the Docker socket only in the six
+  socket proxies. 20 had no read-only root. Five of those were the Alloys in
+  `analyst`, `bloodhound`, `lab`, `sensor` and `soc`, which had drifted from the
+  estate's Alloy, measured read-only under #186. They now carry the same
+  `read_only: true` and `/tmp` and `/root/.cache` tmpfs mounts, which take
+  effect at each host's next `make up`. The other 15 are in a new
+  `HARDENING_EXEMPT` table, each with the reason its `compose.yaml` already
+  records. The screenshot renderer is the exception: it is listed as not
+  measured. A `user:` of root fails statically. With no `user:`, `--probe`
+  reads the image's own user, which is cached per digest like the binary
+  proofs. The first probe run found 26 more services running as root, so 27
+  in all with `bloodhound`'s chosen uid 0. 20 have a measured reason in their
+  stack's comments. The six socket proxies and zeek have none, and are listed
+  as not measured as non-root, which leaves them open. `security.md` named
+  only Alloy, speedtest-tracker and MakeMKV as running as root. In the
+  estate's stack that list now reads Alloy, speedtest-tracker and the socket
+  proxy, and it points to the table for the rest.
+
+- **Media: `cdrip`'s first build loaded no patch, and its `COPY` now sets
+  the mode.** §6.14's fetch and build ran on `smaug` from `f17c8cc3`.
+  `--version` printed `whipper 0.10.0` under a `PermissionError` on
+  `cdrip_copymode.py`, so whipper ran without the `chmod` fix and the first
+  rip would have died as the trial's first did. Files root fetches into
+  `erebor/apps` are `0770 root:root` by the dataset's inherited ACL, `COPY`
+  kept that, and 65534 could not read the file; the trial had built from
+  `0644` copies. The Dockerfile's `COPY` sets `--chmod=0644`, and §6.14 step
+  3 now checks that the patch loaded, not only that whipper starts.
+  With that, §6.14 is done: a 13-track CD ripped through the deployed
+  service, every track AccurateRip-accurate, and it played in Navidrome.
+
+- **Media: `cdrip` saves each album's cover.** The first two albums reached
+  Navidrome with no art: whipper fetches none unless asked, and neither
+  album's FLACs carried any. The rip now passes `--cover-art file`, which
+  saves the release's front cover from the Cover Art Archive as `cover.jpg`
+  in the album folder, the first place Navidrome looks. whipper moves that
+  file out of `/tmp` with `shutil.move`, whose `copystat` chmods, so the patch
+  that ignores `EPERM` from `copymode` now covers `copystat` too. ADR-0147
+  gains a note, and `rip-a-disc.md` says how to add a cover to an older album.
+
+- **Focus 0 checks every ADR's Decision about once a year.** It checked the
+  Decision of the 15 newest ADRs against the code, so of 147 the oldest 132
+  never had that check. The workflow now picks 15 of those 132 as
+  `ADR_WINDOW`, and the window moves on by 15 every six weeks, one focus-0
+  cycle: about 54 weeks for all of them. The focus-0 *Coverage* list grows
+  from fifteen lines to thirty. The last focus-0 run used 59 turns of 150.
+
+- **A new checker cannot land without fixtures.** `self-tests.sh` runs every
+  suite it finds, but a `check_*` with no suite was simply not found, and 14
+  of the 28 had none. `scripts/check_negative_fixtures.sh`, run by `lint.sh`,
+  fails a `check_*` that has neither a `--self-test` suite nor a line in
+  `scripts/negative-fixtures-exempt.txt`. The 14 are listed there: two as
+  `probe` (`check_socket_proxy.sh` and `check_syslog_senders.sh` send what
+  must be refused against the pinned image), twelve as `todo`. The list only
+  shrinks: an entry for a checker that gained a suite, or that is gone, fails.
+  It checks that a suite exists, not that it holds a known-bad case.
+  `scripts/README.md` also gains the row `check_image_metadata.py` missed, and
+  `lint.sh`'s image block gets back its `printf '%s\n'`, which was committed
+  with the `\n` as a literal line break.
+- **`titan`'s audit: the last three findings, read rather than left.**
+  - **The fs-freeze timeouts.** This is the open line in the 2026-11-25
+    `Saruman` entry. In `Saruman`'s task logs, the nightly backup's freeze of
+    `titan` failed twice: on 2026-11-08 and on 2026-11-13, with
+    `couldn't hold writes: fsfreeze is limited up to 10 seconds` (`0x80042314`)
+    and VSS 12340 and 12298 on the guest. Both runs still finished, without a
+    quiesced filesystem. From 2026-11-14 to 2026-11-29 every freeze went
+    through. Three runs (2026-11-10 and 2026-11-24 on `titan`, 2026-11-27 on
+    `ramuh`) logged `unable to check guest fs freeze status - got timeout` and
+    then froze and thawed normally. The cause of the two failures is
+    unconfirmed: VSS could not hold writes for ten seconds, which is what one
+    mirrored spindle pair under the nightly window would do. Nothing to fix
+    while it does not recur.
+  - **The feature firewall rules** are Windows's shipped allows, with nothing
+    listening behind them. They are left as shipped, and
+    `build-the-lab-domain.md` §10 now says so.
+  - **The log noise.** `PendingFileRenameOperations` holds an Edge updater
+    folder that it removes at the next boot. CertEnroll 86 is the SCEP client
+    at boot, with no CA to enrol from. The Kerberos 5 and GroupPolicy 1126 of
+    2026-11-24 were a new problem: every lab guest boots with its clock 8 hours
+    behind, because Proxmox presents a `win11` guest's RTC in `Saruman`'s
+    Pacific time and the guests run on UTC. w32time corrects it about a minute
+    after boot (event 52, offset 28801 s). ADR-0029 named the trap, and
+    [#1868](https://github.com/Gerrrt/HomeLab/issues/1868) now tracks closing
+    it.
+
+- **Lab domain: the guests' clocks are right from boot (#1868).** Every
+  lab guest booted 8 hours behind. Proxmox presents an `ostype=win*` guest's
+  RTC in `Saruman`'s Pacific time, and the guests run on UTC, which Windows
+  also takes the RTC to be in. The six were built on Pacific and moved to UTC
+  by `roles/base`'s first real run, which is when this began. ADR-0029 named
+  the trap. Until w32time stepped the clock, about a minute after boot,
+  Kerberos failed: `titan` logged Kerberos 5 and GroupPolicy 1126 on
+  2026-11-24, then w32time 52 with an offset of 28801 s.
+  - **Fixed** with `localtime=0` on the six VMs and on templates 911 and 912,
+    set through the API on 2026-11-29. Neither `bpg/proxmox` nor the Packer
+    builder has the option, so `wait-for-sysprep.sh` now sets it on each
+    Windows build before conversion, and a full clone copies it.
+    `tofu plan` reports no changes.
+  - **Applied** by a cold restart of each guest, since the RTC mode is read
+    at VM start: `titan`, `ramuh`, `carbuncle`, `bahamut`, then `leviathan`.
+    `siren` was booted for the check and stopped again. Each booted on time,
+    with no step at boot. `verify.yml`'s new check, "the clock was right at
+    boot", fails on `titan`'s 2026-11-24 boot and holds on today's.
+    `verify.yml` then held on all five running guests: `bahamut` 71 checks,
+    `leviathan` 38, `titan` 31, `carbuncle` 29, `ramuh` 27.
 - **Weekly audit 2026-48, focus 1 (`ansible/`): three doc fixes.**
   `ansible/README.md` now lists `weakness_unsigned_ldap`, `weakness_maq` and
   `weakness_spooler` among the roles, and `lab_domain` among the groups.

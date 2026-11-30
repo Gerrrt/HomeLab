@@ -451,14 +451,25 @@ if have python3; then
   if image_out="$(python3 scripts/check_image_metadata.py 2>&1)"; then
     pass "no tracked image carries metadata"
   else
-    printf '%s
-' "${image_out}" | sed 's/^/        /'
+    printf '%s\n' "${image_out}" | sed 's/^/        /'
     fail "a tracked image carries metadata"
   fi
 elif ((REQUIRE_ALL)); then
   fail "image metadata: python3 is unreachable, and this run requires every linter"
 else
   skip "image metadata unchecked (needs python3)"
+fi
+
+# Every checker has a fixture suite, or an entry saying why not. A checker
+# never shown a bad input has not been shown to fail, and self-tests.sh treats
+# a checker with no suite as nothing to run. scripts/check_negative_fixtures.sh
+# says why the exemptions are a list that only shrinks. Bash and git only, so
+# nothing makes it skip.
+if nf_out="$(./scripts/check_negative_fixtures.sh 2>&1)"; then
+  pass "every checker has a fixture suite or a stated exemption"
+else
+  printf '%s\n' "${nf_out}" | sed 's/^/        /'
+  fail "a checker has no fixture suite and no stated exemption"
 fi
 
 # ---------------------------------------------------------------------------

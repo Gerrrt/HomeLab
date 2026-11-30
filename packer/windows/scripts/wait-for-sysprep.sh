@@ -56,6 +56,23 @@ status() {
   printf '%s' "${s}"
 }
 
+# The RTC in UTC, set on the template so every clone inherits it (#1868).
+# Proxmox gives an `ostype=win*` guest an RTC in the host's local time unless
+# `localtime` says otherwise, and Saruman runs on Pacific. The guests run on UTC
+# (autounattend.xml, roles/base), and Windows reads the RTC as local time, so
+# every guest booted 8 hours behind until w32time corrected it about a minute
+# later, with Kerberos failing in between. Neither bpg/proxmox nor this builder
+# has the option, so it is set here through the API, with the VM stopped and
+# before the builder converts it. A clone is a full copy of this config.
+utc_rtc() {
+  local body
+  body="$(printf 'header = "Authorization: PVEAPIToken=%s=%s"\n' "${PROXMOX_TOKEN_ID}" "${PROXMOX_TOKEN_SECRET}" \
+    | curl -K - -fsS --connect-timeout 10 --max-time 30 "${CURL_TLS[@]}" -X PUT --data-urlencode localtime=0 \
+    "${PROXMOX_URL}/nodes/${NODE}/qemu/${VMID}/config" 2>&1)" \
+    || die "could not set localtime=0 on VM ${VMID}, so its clones would boot 8 hours behind: ${body}"
+  printf 'VM %s: localtime=0 (RTC in UTC)\n' "${VMID}"
+}
+
 # Whole lines, once a minute. Packer shows a shell-local script's output a
 # line at a time, so the dots this printed on one line stayed invisible until
 # the end: the 911 build sat silent through sysprep (2026-10-03).
@@ -72,6 +89,7 @@ while ((SECONDS < deadline)); do
     if [[ "${s}" == stopped ]]; then
       printf 'VM %s is stopped after %dm%02ds: sysprep finished\n' "${VMID}" \
         $(((SECONDS - start) / 60)) $(((SECONDS - start) % 60))
+      utc_rtc
       exit 0
     fi
   else

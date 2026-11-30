@@ -21,7 +21,8 @@ carries the Blu-ray logo, and a 4K UHD case is black with *4K Ultra HD*
 across the top. Neither will open in this drive, and neither will a
 soundtrack pressed on Blu-ray: the kernel reports it as a disc of several
 gigabytes, and whipper says it cannot analyse the drive. Put them aside: ADR-0114 says what a Blu-ray
-drive would take.
+drive would take, and one is on the roadmap's
+[*Everything still to buy*](../roadmap.md#everything-still-to-buy).
 
 ---
 
@@ -108,7 +109,8 @@ container is the boundary ADR-0114 chose instead of a password.
 ## An audio CD
 
 whipper rips the CD to FLAC, checks every track against AccurateRip, names
-and tags it from MusicBrainz, and ejects the disc. There is no browser and no
+and tags it from MusicBrainz, saves the front cover as `cover.jpg`, and
+ejects the disc. There is no browser and no
 port: it runs in the TrueNAS shell and exits when the disc is done.
 [`build-the-nas.md`](build-the-nas.md) §6.14 has to have been done once.
 
@@ -152,7 +154,7 @@ again only if a track sounds wrong.
 ### 2. File it in the library
 
 The album is in `rips\music\Artist\Album (Year)\`, with a `.log` of the
-rip, a `.cue` and an `.m3u` beside the FLAC files. Over the share
+rip, a `.cue`, an `.m3u` and the cover, `cover.jpg`, beside the FLAC files. Over the share
 `\\10.0.40.30\media`, signed in as `samwise`, move the **artist folder**
 into `music\`. If the artist is already there, move the album folder into
 the artist's folder instead. It is a move within one dataset, so it is
@@ -169,6 +171,22 @@ command, or rip the CD again.
 names. Rename the folders before you move them, and tag the files with a
 desktop tagger such as MusicBrainz Picard: Navidrome goes by the tags, not
 the folder names.
+
+**An album with no `cover.jpg`** is one whose release has no front cover in
+the Cover Art Archive, or one ripped before 2026-11-29, when the cover was
+not fetched; the rip's output says *error fetching cover art* in the first
+case. Navidrome then shows a placeholder. To add one, read the album's
+release ID from a track's tags, then fetch its front cover into the album
+folder, as root, with the folder's path filled in:
+
+```bash
+cd "/mnt/erebor/media/music/<Artist>/<Album (Year)>"
+id=$(python3 -c 'import re,sys; d=open(sys.argv[1],"rb").read(65536); print(re.search(rb"MUSICBRAINZ_ALBUMID=([0-9a-f-]{36})", d, re.I).group(1).decode())' "$(ls *.flac | head -1)")
+curl -fsSL -o cover.jpg "https://coverartarchive.org/release/$id/front-500"
+```
+
+If `curl` fails with a 404, the archive has no cover for that release. Any
+JPEG of the cover saved as `cover.jpg` in the folder does the same job.
 
 **First time with this drive**, or after replacing it, §6.14 step 4
 measures it once. Nothing is measured per disc.
