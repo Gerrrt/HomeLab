@@ -19,6 +19,21 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-11-30
 
+- **The observability stack is split across four Docker networks.** Network
+  hardening on `prometheus`: until today every service shared the one
+  `observability` bridge. Now Grafana shares `grafana` with Prometheus, Loki
+  and the renderer; speedtest-tracker shares `speedtest` with Prometheus
+  alone; and `docker-socket-proxy` shares the internal `socket-proxy` with
+  Alloy alone, as `oracle`'s `alloy-socket-proxy` already did. Everything
+  else stays on `observability`. Each member was kept for a peer read from
+  the configs: the scrape jobs, the ingest proxy's upstreams, Alloy's push
+  URLs, Loki's ruler, blackbox's one `via: compose` probe of Alertmanager,
+  and Grafana's datasources and renderer. Grafana's Alertmanager datasource
+  is removed. No dashboard named it, `grafana_datasource_request_total`
+  showed it used on two days in thirty, and the runbooks already silence over
+  loopback. Loki's delete API is off (`deletion_mode: disabled`): nothing
+  used it, and Grafana's network still reaches Loki.
+  [architecture.md](architecture.md#networks-inside-the-stack) has the table.
 - **`golem` reports its patch state.** The re-check after
   [#1878](https://github.com/Gerrrt/HomeLab/pull/1878) found every audit fix
   holding, and one gap: unlike `odin` and `phoenix`, `golem` had no

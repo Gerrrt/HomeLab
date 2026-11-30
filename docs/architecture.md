@@ -229,25 +229,44 @@ re-shard of everything. Reasoning in
 | Service | Port | Bound to | Notes |
 | --- | --- | --- | --- |
 | Grafana | 3000 | `${BIND_ADDR}` | The main UI meant to be opened by a human — `https://`, on a lab-CA certificate a browser will warn about until you trust `certificates/ca.pem` |
-| speedtest-tracker | 443 | `${BIND_ADDR}` | Published on the host as `SPEEDTEST_PORT`, 8443 by default. The speed-test history UI (#914), `https://` on its own lab-CA leaf, behind the app's login. `/prometheus` and `/api/healthcheck` answer without it — see [security.md](security.md#hardening-applied-to-the-stack). Prometheus scrapes port 80 on the compose network instead |
+| speedtest-tracker | 443 | `${BIND_ADDR}` | Published on the host as `SPEEDTEST_PORT`, 8443 by default. The speed-test history UI (#914), `https://` on its own lab-CA leaf, behind the app's login. `/prometheus` and `/api/healthcheck` answer without it — see [security.md](security.md#hardening-applied-to-the-stack). Prometheus scrapes port 80 on the `speedtest` network instead |
 | Caddy (ingest proxy) | 9090 | `${INGEST_BIND_ADDR}` | Where the agents on `oracle`, `trinity` and `Saruman` remote-write, and where Glance and Home Assistant query. `https://` on a lab-CA leaf every client verifies ([ADR-0086](adr/0086-serve-the-ingest-ports-over-tls-under-the-estate-ca.md)), a bearer token per client, and a path allowlist per role; see [ADR-0067](adr/0067-authenticate-the-ingest-ports-with-a-token-per-client.md) |
 | Caddy (ingest proxy) | 3100 | `${INGEST_BIND_ADDR}` | Where the same agents push logs, `https://` on the same leaf. Loki's delete API is refused to every token |
 | Prometheus | 9090 | `127.0.0.1` | Unauthenticated, so loopback only; off-host clients come through the ingest proxy |
 | Loki | 3100 | `127.0.0.1` | Unauthenticated, so loopback only; off-host clients come through the ingest proxy |
-| Alertmanager | 9093 | `127.0.0.1` | Nothing off-host uses it; silences are reached through Grafana |
+| Alertmanager | 9093 | `127.0.0.1` | Nothing off-host uses it; silences are made on this host, with `amtool` or `curl` over loopback |
 | Alloy | 12345 | `127.0.0.1` | Debug UI, deliberately not exposed |
 | Alloy syslog (TLS) | 6514/tcp | `${INGEST_BIND_ADDR}` | The network syslog receiver, and its only port. morpheus's own client certificate is required and pinned, so no other certificate passes, and lines from any address `syslog.alloy` does not name are dropped (#844). The UDP listener on 1514, with 514 mapped to it, was removed: a UDP source can be forged from VLAN 99 (#1049) |
-| snmp-exporter | 9116 | *compose network only* | Never published to a host interface |
-| blackbox-exporter | 9115 | *compose network only* | Never published — an open prober is an SSRF primitive |
-| docker-socket-proxy | 2375 | *compose network only* | Never published — it holds the Docker socket, and an open one is root on this host |
+| snmp-exporter | 9116 | *compose network only* (`observability`) | Never published to a host interface |
+| blackbox-exporter | 9115 | *compose network only* (`observability`) | Never published — an open prober is an SSRF primitive |
+| docker-socket-proxy | 2375 | *compose network only* (`socket-proxy`) | Never published, and its network is internal and shared with Alloy alone — it holds the Docker socket, and an open one is root on this host |
 
 A port is published only when something off this host uses it
 ([ADR-0012](adr/0012-publish-only-ports-with-an-off-host-consumer.md)). Grafana
 and speedtest-tracker are opened in a browser from Hicks, the syslog receiver takes pushes from
 `morpheus`, and the ingest proxy takes metrics and logs from the Alloy agents
 on `oracle`, `trinity` and `Saruman`. Alertmanager has no such client, so it
-binds to `127.0.0.1`; silences are reached through Grafana, which proxies it
-over the compose network behind a login.
+binds to `127.0.0.1`; silences are made on this host, over loopback.
+
+### Networks inside the stack
+
+The stack is split across four Docker bridges, so each service shares a
+network only with the peers it talks to. The two apps published to Hicks,
+Grafana and speedtest-tracker, share none with Alertmanager or the socket
+proxy.
+
+| Network | Members | Why |
+| --- | --- | --- |
+| `observability` | prometheus, alertmanager, loki, ingest proxy, snmp-exporter, blackbox-exporter, alloy | The core: scrapes, pushes, the ingest proxy's upstreams, Loki's ruler and blackbox's probe of Alertmanager |
+| `grafana` | grafana, prometheus, loki, renderer | Grafana's two datasources, and the screenshot renderer, which calls Grafana back |
+| `speedtest` | speedtest-tracker, prometheus | Prometheus's scrape of `/prometheus` on port 80 |
+| `socket-proxy` | docker-socket-proxy, alloy | Internal, with no route out. Alloy's Docker API reads, as on `oracle` |
+
+Grafana has no Alertmanager datasource. What is firing shows in each
+dashboard's alert table, which reads Prometheus's `ALERTS` series. Loki's
+delete API is off, so Grafana's network reaches Loki's queries and pushes
+only. `stacks/observability/compose.yaml` states each member's peer beside
+the `networks:` block.
 
 A published port must also say what a client has to prove before it is served
 ([ADR-0067](adr/0067-authenticate-the-ingest-ports-with-a-token-per-client.md)).
