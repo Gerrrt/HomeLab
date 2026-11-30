@@ -1122,8 +1122,10 @@ from Home Assistant with *not enough permissions*.
 ## Hardening applied to the stack
 
 - Anonymous Grafana access disabled; sign-up disabled; admin password from SOPS.
-- In this stack, every service except Alloy, speedtest-tracker and
-  docker-socket-proxy runs as a non-root uid. Across all ten stacks, 27
+- In this stack, every service except Alloy and speedtest-tracker runs as a
+  non-root uid. docker-socket-proxy runs as 65534 and reaches the socket
+  through its group, `DOCKER_GID`, which `render-config.sh` reads from the
+  socket on each host. Across all ten stacks, 21
   long-running services run as root, each with every capability dropped
   except the ones it adds back. Each is listed with its reason under
   `HARDENING_EXEMPT` in `scripts/check_compose_health.py`, and a new root
@@ -1355,15 +1357,16 @@ from Home Assistant with *not enough permissions*.
   the same flags to every Docker host it deploys to, so `oracle`'s agent is
   no longer the privileged copy it was until #88; on `Saruman` the native
   package runs as its own unprivileged `alloy` user.
-- Every service runs with a read-only root filesystem (#186) but three.
+- Every service runs with a read-only root filesystem (#186) but one.
   speedtest-tracker is an s6-overlay image that starts as root and prepares its
-  own runtime before dropping to `PUID`. The screenshot renderer, which runs
-  only while the `capture` profile is up, has not been measured read-only.
-  docker-socket-proxy's entrypoint generates `haproxy.cfg` at every start, the
-  exception its `compose.yaml` entry records. On the others, writable state is
+  own runtime before dropping to `PUID`. docker-socket-proxy and the screenshot
+  renderer joined the rest on 2026-11-30, each measured read-only against a
+  writable control. On the others, writable state is
   confined to the named volumes and, where a process genuinely needs scratch
   space, to a sized `tmpfs`: 64 MiB on Grafana, which extracts plugins into
-  `/tmp`, and 32 + 16 MiB on Alloy for `/tmp` and `/root/.cache`. The sizes are
+  `/tmp`, 32 + 16 MiB on Alloy for `/tmp` and `/root/.cache`, 1 + 8 MiB on
+  docker-socket-proxy for its pidfile in `/run` and `/tmp`, and 256 MiB on the
+  renderer for Chromium's `/tmp`. The sizes are
   set rather than defaulted because a tmpfs is memory, and the default is half
   of host RAM — an unbounded one would be a second memory budget beside the
   `mem_limit` each service already has.

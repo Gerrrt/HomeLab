@@ -767,11 +767,6 @@ def privilege_problems(services: dict, stack: str, exempt: dict[tuple[str, str],
 # NNP_EXEMPT: an entry for a service that is gone, a rule it no longer
 # breaks, or a blank reason is stale.
 HARDENING_RULES = ("read_only", "root")
-_PROXY_RO = (
-    "the entrypoint writes haproxy.cfg from the environment at every start; measured "
-    "for the estate's proxy (#186), see the comment above docker-socket-proxy in "
-    "stacks/observability/compose.yaml"
-)
 _INDEXER_RO = (
     "`docker diff`: the entrypoint creates config/opensearch.keystore beside the files "
     "the image ships in config/, and writes /var/log/wazuh-indexer; see stacks/soc"
@@ -785,12 +780,6 @@ _VELOCIRAPTOR_RO = (
     "(DIFFERENCE 4 in stacks/soc/compose.yaml)"
 )
 HARDENING_EXEMPT: dict[tuple[str, str], dict[str, str]] = {
-    ("analyst", "docker-socket-proxy"): {"read_only": _PROXY_RO},
-    ("bloodhound", "docker-socket-proxy"): {"read_only": _PROXY_RO},
-    ("lab", "docker-socket-proxy"): {"read_only": _PROXY_RO},
-    ("observability", "docker-socket-proxy"): {"read_only": _PROXY_RO},
-    ("sensor", "docker-socket-proxy"): {"read_only": _PROXY_RO},
-    ("soc", "docker-socket-proxy"): {"read_only": _PROXY_RO},
     ("soc", "wazuh.indexer"): {"read_only": _INDEXER_RO},
     ("scratch", "wazuh.indexer"): {"read_only": _INDEXER_RO + ", whose DIFFERENCE 5 this copies"},
     ("soc", "wazuh.manager"): {"read_only": _MANAGER_RO},
@@ -810,9 +799,6 @@ HARDENING_EXEMPT: dict[tuple[str, str], dict[str, str]] = {
             "/run at start (the comment above it); not measured read-only"
         )
     },
-    ("observability", "renderer"): {
-        "read_only": "headless Chromium; not measured read-only, which a capture run would show",
-    },
     ("bloodhound", "bloodhound"): {
         "root": (
             "the image's SharpHound collectors are readable by root only, and the operator "
@@ -825,8 +811,9 @@ HARDENING_EXEMPT: dict[tuple[str, str], dict[str, str]] = {
 # The root half, from the first --probe run (2026-11-29): every long-running
 # service whose image runs as uid 0 and whose compose sets no `user:`. Twenty
 # cite the measurement in their stack's comment. The socket proxies and zeek
-# record no measurement of a non-root run, so theirs say so: those entries are
-# open questions, not decisions.
+# had none, so on 2026-11-30 each was booted non-root against a root control:
+# the proxies ran non-root and read-only and lost their entries, and zeek could
+# not capture, which is now its recorded reason.
 _ROOT_OWNED_VOLUMES = (
     "its volume is created root-owned, mode 755, and a non-root process cannot write "
     "it; root with every capability dropped writes only what it owns (the DIFFERENCE 2 "
@@ -838,13 +825,6 @@ _ROOT_EXEMPT: dict[tuple[str, str], str] = {
             "uid 0 with every capability dropped, so root is held to file permissions and "
             "reads the logs through LOG_READ_GID (#188, measured 2026-08-31 on the estate's "
             "Alloy; see the comment above it in stacks/observability/compose.yaml)"
-        )
-        for stack in ("analyst", "bloodhound", "lab", "observability", "sensor", "soc")
-    },
-    **{
-        (stack, "docker-socket-proxy"): (
-            "the image's entrypoint runs as root to generate haproxy.cfg at every start; "
-            "not measured as non-root. It drops every capability and holds no secret"
         )
         for stack in ("analyst", "bloodhound", "lab", "observability", "sensor", "soc")
     },
@@ -866,8 +846,10 @@ _ROOT_EXEMPT: dict[tuple[str, str], str] = {
         "s6-overlay must start as root, chowns /config and drops every process to PUID (the comment above it)"
     ),
     ("sensor", "zeek"): (
-        "packet capture: it holds NET_RAW and NET_ADMIN, which a non-root process would need "
-        "as ambient or file capabilities; not measured as non-root"
+        "packet capture. MEASURED 2026-11-30 on the pinned image: as 65534 with NET_RAW and "
+        "NET_ADMIN added, pcap_activate fails with 'socket: Operation not permitted', because "
+        "Docker gives a non-root user no effective capabilities and no-new-privileges stops "
+        "file capabilities; as root with every other capability dropped it captures"
     ),
     ("sensitive", "caddy"): _ROOT_OWNED_VOLUMES,
     ("wiki", "caddy"): (

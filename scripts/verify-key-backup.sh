@@ -254,7 +254,7 @@ if [[ "${STACK}" != observability ]]; then
   fi
   while read -r var; do
     [[ -n "${var}" ]] || continue
-    case "${var}" in RENDER_UID | RENDER_GID | LOG_READ_GID) continue ;; esac
+    case "${var}" in RENDER_UID | RENDER_GID | LOG_READ_GID | DOCKER_GID) continue ;; esac
     REQUIRED+=("${var}")
   done <<< "${GUARDS}"
   ((${#REQUIRED[@]})) || die "stacks/${STACK}/compose.yaml guards no secrets, so there is nothing to hold the decrypted file to"

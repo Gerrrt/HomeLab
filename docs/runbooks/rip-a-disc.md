@@ -21,7 +21,8 @@ carries the Blu-ray logo, and a 4K UHD case is black with *4K Ultra HD*
 across the top. Neither will open in this drive, and neither will a
 soundtrack pressed on Blu-ray: the kernel reports it as a disc of several
 gigabytes, and whipper says it cannot analyse the drive. Put them aside: ADR-0114 says what a Blu-ray
-drive would take.
+drive would take, and one is on the roadmap's
+[*Everything still to buy*](../roadmap.md#everything-still-to-buy).
 
 ---
 
