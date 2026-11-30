@@ -60,6 +60,55 @@ docstring gives: it is a record, not a claim about now.
     `firewall-claims` run fails on Degens' `inet6` row, because `main`'s
     claims file still says `[LAN]`.
 
+- **`check_loki_coverage.py` reduces a rule stage by stage, and says when
+  Loki refused its query.** The nightly `loki-coverage` run on `prometheus`
+  failed from 22:30 UTC with "cannot reach Loki: HTTP Error 400", the night
+  [#1894](https://github.com/Gerrrt/HomeLab/pull/1894) added
+  `SshLoginOutsideExpectedSet`.
+  - The reducer drops a rule's negative filters to find what the rule is
+    looking for. It split the pipeline at every `!=` and `!~`, so
+    `| login_from != ""` became a bare `| login_from`, and Loki refused the
+    query. It now splits the pipeline into whole stages. A label filter with a
+    negative comparison goes whole, and a parser, a formatter or a positive
+    label filter stays whole.
+  - A 4xx from Loki was reported as an unreachable Loki, because `HTTPError`
+    is a `URLError`. It is now reported as a malformed query, a bug in the
+    reduction, with the query and Loki's answer.
+  - With the query fixed, the run reached the end and failed
+    `FirewallRootSessionHeldOpen` and `FirewallGateRefusedRequest` on hosts
+    other than `morpheus`. Both pin `host="morpheus"` and are about that
+    device, so a rule whose every selector names one host with `=` is now
+    skipped and named, like the rules that do not aggregate by host.
+  - Run against the live Loki on `prometheus` over 24 hours from a scratch
+    clone, every query was accepted. One rule/host pair still fails: lines
+    the rule hunts exist on a host its selector does not name. That is a
+    question about the rule, left to the owner, so the next run is expected
+    to exit 1 with that pair named rather than 2.
+
+- **`Saruman` is updated and rebooted, `harden-saruman.md` §5's reboot
+  check passes, and §2 is done.** The entry of 2026-11-25 left that check owed.
+  - **Updates.** On 2026-11-25 all 27 pending packages were installed, every
+    one from Proxmox: `pve-manager` 9.3.1, `qemu-server`, `pve-firewall`, and
+    the storage, cluster and access-control libraries. None was a kernel and
+    nothing was removed. No service failed. An `apt-get full-upgrade` on
+    2026-11-29 then installed kernel 7.0.14-31, and today's reboot is the one
+    that runs it.
+  - **§5.** After the reboot, `findmnt -t nfs4` shows the ISO share over
+    NFSv4.2, `pvesm status` shows `smaug-iso` `active`, both `rpcbind` units
+    are masked and inactive, and nothing listens on `111`, TCP or UDP.
+  - **The rest came back.** The ten guests with `onboot` set started in
+    their order, `golem` last, and its backup store went `active` once it
+    was up. No unit failed. The firewall is enabled, `sshd -T` still reads
+    `without-password` and `no`, and nothing is left to upgrade.
+  - **`/root/pre-421-s3/`** was deleted on 2026-11-25. It held four copies
+    of network configuration from before #421, 20 KB in all, and nothing
+    had them open.
+  - **§2.** The operator added a TOTP factor and recovery keys to
+    `root@pam` in the web UI. `pvesh get /access/tfa/root@pam` lists one
+    `totp` entry and one `recovery` entry, and a fresh login on `8006`
+    asks for the code. Every section of the runbook is
+    now applied, which completes the audit of 2026-11-13.
+
 - **The jobs' key on `morpheus` runs only the gate, from 21:29 UTC.** This
   completes the entry below, "The jobs' SSH key on `prometheus` is held to a
   forced command on `morpheus` and taken off `trinity`", which left the key's
