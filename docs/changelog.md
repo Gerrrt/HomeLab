@@ -40,6 +40,39 @@ docstring gives: it is a record, not a claim about now.
   (`homelab_ingest_relay_proof`) under `odin` in the lab's stores. The
   lab's rules gain `IngestRelayDroppingSeries`, which is visible there and
   pages nowhere (ADR-0020).
+- **The jobs' SSH key on `prometheus` is held to a forced command on
+  `morpheus` and taken off `trinity`
+  ([ADR-0150](adr/0150-hold-the-job-key-to-a-forced-command-on-the-firewall-and-off-trinity.md)).**
+  Every collector, the firewall export and `make check-firewall` now send a
+  verb to `scripts/firewall-gate.sh` instead of a shell command or a script on
+  `sh -s`. The switch export jumps as `swjump`, a tunnel-only pfSense user
+  whose key may open `10.7.7.2:22` and nothing else. Applied the same day,
+  before merge:
+  - The gate was installed as `/root/bin/homelab-gate` from a Hicks
+    workstation with `make firewall-gate`, which read back the hash
+    `3ccf3feb`.
+  - `swjump` was created in `config.xml`. pfSense 2.9's
+    `local_user_set_password` left the hash under `item`, and
+    `local_user_set` refused the user until it was moved to `bcrypt-hash`.
+  - `admin`'s *Authorized SSH Keys* gained the two operator keys that had
+    been only in `/root/.ssh/authorized_keys`. pfSense rewrites that file
+    from `config.xml`, so any user save would have dropped them.
+  - A temporary key with the final `restrict,from=,command=` options ran
+    every job's request through real `sshd` from the branch's scripts. The
+    gateway, DDNS, certificate, NUT, pkg and SMART collectors all wrote
+    their series, `check_firewall_claims.py` passed 35 posture assertions,
+    as it does from `main`, and a jump through `swjump` reached `neo`.
+  - Through the same key, `id`, `sh -s`, metacharacters, a pty, `sftp`,
+    `scp`, a local forward and `-W` were all refused. `swjump` refused a
+    command and every forward except the switch's SSH port.
+  - On `trinity`, the key came off `rabbit`'s `authorized_keys`. In the
+    fourteen days before, its 13 logins there were operators working
+    through `prometheus`, not jobs. From `prometheus` it is now refused for
+    `rabbit` and `root`, the host's two login accounts.
+  - The job key's own line on `morpheus` stays unrestricted until this
+    merges and `prometheus` converges, because the scripts on `main` still
+    send shell commands.
+
 - **Each estate ingest token is bound to its host**
   ([ADR-0149](adr/0149-bind-each-ingest-token-to-its-host-through-a-relay.md)).
   The proxy on `prometheus` sends an agent token's pushes to two ports of
