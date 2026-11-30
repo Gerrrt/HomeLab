@@ -2,8 +2,8 @@
 #
 # WHY IT IS SEPARATE FROM homelab-smart-state.service. The two halves of this
 # job need opposite privileges. Reading local disks needs root. Reading
-# morpheus needs the OPERATOR KEY at /home/robo/.ssh/id_ed25519 — the one
-# homelab-backup-firewall.service has used since #92 — and root does not have it.
+# morpheus needs the JOBS KEY at /home/robo/.ssh/id_ed25519_jobs (ADR-0152) —
+# the one homelab-backup-firewall.service uses — and root does not have it.
 #
 # One unit tried to do both and failed twice, each time in the gap between "works
 # by hand as robo" and "works as the unit": as root it hit "Permission denied
