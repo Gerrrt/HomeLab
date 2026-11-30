@@ -29,6 +29,8 @@ x-logging: &default-logging
 x-service-defaults: &service-defaults
   restart: unless-stopped
   logging: *default-logging
+  # The core network. A service that should not share it states its own
+  # `networks:`, which replaces this list; see `networks:` at the foot.
   networks: [observability]
   # A real init as PID 1, so orphaned children are reaped. Not hygiene: on
   # 2026-08-31 grafana was holding 2437 defunct `ssl_client` processes and
@@ -256,6 +258,9 @@ services:
     # written to the image layer — and a read-only copy on the stack's own
     # network answered its own healthcheck endpoint.
     read_only: true
+    # The one service on all three bridges, because it scrapes Grafana and
+    # speedtest-tracker on theirs and everything else on the core one.
+    networks: [observability, grafana, speedtest]
     command:
       - --config.file=/etc/prometheus/prometheus.yaml
       - --storage.tsdb.path=/prometheus
@@ -384,8 +389,10 @@ services:
       # who can reach an unauthenticated Alertmanager can create a silence,
       # which switches off an alert using the same system that would otherwise
       # have recorded the act. Unlike Prometheus and Loki above, nothing
-      # off-host talks to it: silences are reached through Grafana, which
-      # proxies this service over the compose network behind a login.
+      # off-host talks to it: silences are made on this host, with amtool or
+      # curl against this loopback port, as the runbooks do. Grafana no longer
+      # has an Alertmanager datasource and is not on this service's network,
+      # so neither app published to Hicks can reach it.
       - "127.0.0.1:${ALERTMANAGER_PORT:-9093}:9093"
     healthcheck:
       test: ["CMD", "wget", "--spider", "-q", "http://localhost:9093/-/healthy"]
@@ -436,6 +443,10 @@ services:
     read_only: true
     tmpfs:
       - /tmp:size=64m
+    # The core network for its writers (Alloy, the ingest proxy) and the
+    # ruler's Alertmanager; Grafana's for Grafana's queries. Its delete API is
+    # off in loki-config.yaml, so Grafana's network cannot erase logs.
+    networks: [observability, grafana]
     command: -config.file=/etc/loki/loki-config.yaml
     volumes:
       - ./loki/loki-config.yaml:/etc/loki/loki-config.yaml:ro
@@ -445,9 +456,10 @@ services:
       - loki-data:/loki
     ports:
       # Loopback only, for Prometheus's reason above. auth_enabled is false,
-      # so the push and delete APIs are open to whatever reaches this port.
-      # The agents push through `caddy` below, which serves the push endpoint
-      # to an agent token and the delete API to nobody (#182).
+      # so the push API is open to whatever reaches this port. The delete API
+      # is off in loki-config.yaml. The agents push through `caddy` below,
+      # which serves the push endpoint to an agent token and the delete API to
+      # nobody (#182).
       - "127.0.0.1:${LOKI_PORT:-3100}:3100"
 
   # No healthcheck on loki, deliberately.
@@ -853,8 +865,13 @@ services:
       # of /config did not trip over them: measured healthy with this shape.
       - ../../certificates/speedtest.matrix.elysium.pem:/config/keys/cert.crt:ro
       - ../../certificates/speedtest.matrix.elysium-key.pem:/config/keys/cert.key:ro
-    # 80 for Prometheus on the compose network; 443 is the UI, published
+    # 80 for Prometheus on the `speedtest` network; 443 is the UI, published
     # for the operator's browser and behind the app's own login.
+    #
+    # Its own bridge, shared only with Prometheus for that scrape. It is
+    # published to Hicks and has no other peer here. The bridge is not
+    # internal, because the speed test itself needs the internet.
+    networks: [speedtest]
     expose:
       - "80"
     ports:
@@ -996,6 +1013,14 @@ services:
     # as the operator's uid would strand it from its own 472-owned data volume.
     group_add:
       - "${RENDER_GID:?run make render}"
+    # Its own bridge, shared with the two datasources it queries (Prometheus
+    # and Loki) and the renderer. Not the core network: Grafana is published to
+    # Hicks, and the core network holds Alertmanager. The socket proxy has a
+    # bridge of its own. Measured before the split: every dashboard queries
+    # Prometheus or Loki, none names the Alertmanager datasource, and
+    # grafana_datasource_request_total shows that datasource used on two days
+    # in thirty. It is gone, and silences are made on this host.
+    networks: [grafana]
     ports:
       # The only published port a human is meant to open, and the only one that
       # authenticates: anonymous access and sign-up are both off, and the admin
@@ -1119,7 +1144,10 @@ services:
       # A directory, not the file, so a git checkout that replaces the file is
       # not left behind on the old inode (#355).
       - ./docker-socket-proxy:/usr/local/etc/socket-proxy:ro
-    # Not published. The only client is Alloy, on this network.
+    # Not published, and on a private, internal network with its one client,
+    # Alloy, as oracle's alloy-socket-proxy is. No other service needs the
+    # Docker API, so no other service shares a network with it.
+    networks: [socket-proxy]
     expose:
       - "2375"
     mem_limit: 64m
@@ -1279,6 +1307,9 @@ services:
     # series. Necessity is what #188 measured — dropping every capability
     # changed no container metric at all.
     cgroup: host
+    # The core network for its pushes and Prometheus's scrape, and the private
+    # one for the socket proxy, which no other service joins.
+    networks: [observability, socket-proxy]
     environment:
       LOKI_URL: http://loki:3100/loki/api/v1/push
       PROMETHEUS_REMOTE_WRITE_URL: http://prometheus:9090/api/v1/write
@@ -1464,7 +1495,9 @@ services:
       # fails if it does not, or if a captured dashboard has outgrown it.
       BROWSER_MAX_HEIGHT: 7000
       LOG_LEVEL: info
-    # Deliberately not published. The only client is Grafana, on this network.
+    # Deliberately not published. The only client is Grafana, and the only
+    # host it fetches is Grafana, so it joins Grafana's network and no other.
+    networks: [grafana]
     expose:
       - "8081"
     # Chromium in a container with the default 64MB /dev/shm crashes part-way
@@ -1683,9 +1716,38 @@ services:
     image: ghcr.io/opentofu/opentofu:1.13.10@sha256:f89e790760542e8ca6c168301e7ab7fb0885ea9a4856fb810e75ee02b40ae727
     command: ["version"]
 
+# Four bridges, so that the two apps published to Hicks (Grafana and
+# speedtest-tracker) share no network with Alertmanager or the socket proxy.
+# Until 2026-11-30 every service shared `observability`; now each service
+# joins only the networks of the peers it talks to.
+#
+#   observability  prometheus, alertmanager, loki, caddy, ingest-relay,
+#                  snmp-exporter, blackbox-exporter, alloy
+#   grafana        grafana, prometheus, loki, renderer
+#   speedtest      speedtest-tracker, prometheus
+#   socket-proxy   docker-socket-proxy, alloy   (internal: no route out)
+#
+# Each member is there for a measured peer. Prometheus scrapes everything.
+# Loki's ruler and blackbox's `via: compose` probe reach Alertmanager. The
+# ingest proxy forwards pushes to the ingest relay and reads to Prometheus
+# and Loki, the relay writes to both, and Alloy pushes to both.
+# Grafana queries Prometheus and Loki, and calls the renderer, which calls it
+# back. Probes of published addresses go through the host and need no shared
+# network.
+#
+# Prometheus and Loki stay on Grafana's network by decision, because they are
+# its datasources; Loki's delete API is off (loki-config.yaml).
+# speedtest-tracker shares a network with Prometheus alone.
 networks:
   observability:
     driver: bridge
+  grafana:
+    driver: bridge
+  speedtest:
+    driver: bridge
+  socket-proxy:
+    driver: bridge
+    internal: true
 
 volumes:
   prometheus-data:

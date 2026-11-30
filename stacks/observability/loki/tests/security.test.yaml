@@ -134,6 +134,216 @@ tests:
               password for robo from 10.0.30.40 port 50122 ssh2
     expect: []
 
+  # --- SshLoginOutsideExpectedSet: a (host, user, source) not in the set -----
+  # The lines are the real ones, read off Loki on 2026-11-30: Ubuntu 26.04's
+  # sshd-session in auth.log, and pfSense's bare message over syslog. The
+  # labels are the ones those streams carry, including `source`, which the
+  # selector reads.
+  - alert: SshLoginOutsideExpectedSet
+    name: the lateral chain through Winterfell fires on every hop
+    streams:
+      - labels: {log_type: authlog, source: authlog, host: prometheus}
+        entries:
+          - before: 5m
+            line: >-
+              2026-11-30T18:31:34.737659+00:00 prometheus
+              sshd-session[1534778]: Accepted publickey for robo from
+              10.0.99.40 port 50770 ssh2: ED25519
+              SHA256:Zk3uQe9xJbm4lPp1YtR2vS0wN8aC7dF6gH5iJ4kL3mO
+      - labels: {log_type: authlog, source: authlog, host: trinity}
+        entries:
+          - before: 4m
+            line: >-
+              2026-11-30T18:30:45.019590+00:00 trinity sshd-session[1299480]:
+              Accepted publickey for rabbit from 10.0.99.20 port 58741 ssh2:
+              ED25519 SHA256:Zk3uQe9xJbm4lPp1YtR2vS0wN8aC7dF6gH5iJ4kL3mO
+      - labels: {log_type: syslog, source: network, host: morpheus, app: sshd-session}
+        entries:
+          - before: 3m
+            line: >-
+              Accepted password for admin from 10.0.99.30 port 51726 ssh2
+          - before: 2m
+            line: >-
+              Accepted publickey for root from 10.0.99.30 port 51727 ssh2:
+              ED25519 SHA256:Zk3uQe9xJbm4lPp1YtR2vS0wN8aC7dF6gH5iJ4kL3mO
+    expect:
+      - {host: prometheus, login_user: robo, login_from: 10.0.99.40}
+      - {host: trinity, login_user: rabbit, login_from: 10.0.99.20}
+      - {host: morpheus, login_user: admin, login_from: 10.0.99.30}
+      - {host: morpheus, login_user: root, login_from: 10.0.99.30}
+
+  - alert: SshLoginOutsideExpectedSet
+    name: an entry matches whole, so a neighbouring address or user fires
+    streams:
+      - labels: {log_type: syslog, source: network, host: morpheus, app: sshd-session}
+        entries:
+          - before: 3m
+            line: >-
+              Accepted publickey for root from 10.0.99.201 port 51727 ssh2:
+              ED25519 SHA256:Zk3uQe9xJbm4lPp1YtR2vS0wN8aC7dF6gH5iJ4kL3mO
+      - labels: {log_type: authlog, source: authlog, host: oracle}
+        entries:
+          - before: 3m
+            line: >-
+              2026-11-30T16:48:11.105961+00:00 oracle sshd-session[1110471]:
+              Accepted password for atroposx from 10.0.99.20 port 57955 ssh2
+    expect:
+      - {host: morpheus, login_user: root, login_from: 10.0.99.201}
+      - {host: oracle, login_user: atroposx, login_from: 10.0.99.20}
+
+  - alert: SshLoginOutsideExpectedSet
+    name: every expected login, and lines that only quote one, do not fire
+    streams:
+      - labels: {log_type: syslog, source: network, host: morpheus, app: sshd-session}
+        entries:
+          - before: 6m
+            line: >-
+              Accepted publickey for root from 10.0.99.20 port 48288 ssh2:
+              ED25519 SHA256:Zk3uQe9xJbm4lPp1YtR2vS0wN8aC7dF6gH5iJ4kL3mO
+          - before: 6m
+            line: >-
+              Accepted publickey for swjump from 10.0.99.20 port 48290 ssh2:
+              ED25519 SHA256:Zk3uQe9xJbm4lPp1YtR2vS0wN8aC7dF6gH5iJ4kL3mO
+          - before: 5m
+            line: >-
+              Accepted keyboard-interactive/pam for admin from 10.0.50.90
+              port 51724 ssh2
+          - before: 5m
+            line: >-
+              Accepted publickey for admin from 10.0.99.20 port 51725 ssh2:
+              ED25519 SHA256:Zk3uQe9xJbm4lPp1YtR2vS0wN8aC7dF6gH5iJ4kL3mO
+          - before: 5m
+            line: >-
+              Accepted publickey for root from 10.0.50.90 port 51730 ssh2:
+              ED25519 SHA256:Zk3uQe9xJbm4lPp1YtR2vS0wN8aC7dF6gH5iJ4kL3mO
+          - before: 5m
+            line: Disconnected from user root 10.0.99.20 port 48288
+      - labels: {log_type: authlog, source: authlog, host: prometheus}
+        entries:
+          - before: 4m
+            line: >-
+              2026-11-30T18:31:33.837087+00:00 prometheus
+              sshd-session[1534688]: Accepted publickey for robo from
+              10.0.50.100 port 50767 ssh2: ED25519
+              SHA256:Zk3uQe9xJbm4lPp1YtR2vS0wN8aC7dF6gH5iJ4kL3mO
+      - labels: {log_type: authlog, source: authlog, host: trinity}
+        entries:
+          - before: 4m
+            line: >-
+              2026-11-30T18:30:39.352616+00:00 trinity sshd-session[1299280]:
+              Accepted publickey for rabbit from 10.0.50.80 port 58725 ssh2:
+              ED25519 SHA256:Zk3uQe9xJbm4lPp1YtR2vS0wN8aC7dF6gH5iJ4kL3mO
+      - labels: {log_type: authlog, source: authlog, host: oracle}
+        entries:
+          - before: 3m
+            line: >-
+              2026-11-30T16:48:04.956802+00:00 oracle sshd-session[1110332]:
+              Accepted publickey for atropos from 10.0.99.40 port 49236 ssh2:
+              ED25519 SHA256:Zk3uQe9xJbm4lPp1YtR2vS0wN8aC7dF6gH5iJ4kL3mO
+          - before: 3m
+            line: >-
+              2026-11-30T16:48:05.956802+00:00 oracle sshd-session[1110333]:
+              Accepted publickey for atropos from 10.0.99.20 port 49237 ssh2:
+              ED25519 SHA256:Zk3uQe9xJbm4lPp1YtR2vS0wN8aC7dF6gH5iJ4kL3mO
+      # converge logs commit subjects to /var/log/syslog, and a subject can
+      # quote a login. Not auth.log, so not read.
+      - labels: {log_type: syslog, source: syslog, host: prometheus}
+        entries:
+          - before: 2m
+            line: >-
+              2026-11-30T18:40:04.682143+00:00 prometheus
+              homelab-converge[2219817]: b830bd7 docs: Accepted publickey for
+              root from 10.0.30.40 port 1 (#1)
+      # The ruler logging its own query: the pattern, not an address.
+      - labels: {log_type: authlog, source: authlog, host: prometheus}
+        entries:
+          - before: 1m
+            line: >-
+              2026-11-30T18:41:00.000000+00:00 prometheus loki[1]: query=
+              Accepted \S+ for (?P<login_user>\S+) from
+              (?P<login_from>[0-9A-Fa-f.:]+) port [0-9]+
+    expect: []
+
+  # --- FirewallRootSessionHeldOpen: a root session on morpheus over 20m -------
+  - alert: FirewallRootSessionHeldOpen
+    name: a root login 22 minutes ago with no disconnect fires
+    window: 25m
+    streams:
+      - labels: {log_type: syslog, source: network, host: morpheus, app: sshd-session}
+        entries:
+          - before: 22m
+            line: >-
+              Accepted publickey for root from 10.0.99.20 port 48288 ssh2:
+              ED25519 SHA256:Zk3uQe9xJbm4lPp1YtR2vS0wN8aC7dF6gH5iJ4kL3mO
+          - before: 21m
+            line: >-
+              Accepted publickey for root from 10.0.99.20 port 48300 ssh2:
+              ED25519 SHA256:Zk3uQe9xJbm4lPp1YtR2vS0wN8aC7dF6gH5iJ4kL3mO
+          - before: 21m
+            line: Disconnected from user root 10.0.99.20 port 48300
+    expect:
+      - {host: morpheus, login_port: "48288"}
+
+  - alert: FirewallRootSessionHeldOpen
+    name: a job, a multiplexing master's ten minutes, a young session and admin do not
+    window: 25m
+    streams:
+      - labels: {log_type: syslog, source: network, host: morpheus, app: sshd-session}
+        entries:
+          # A scheduled job: three seconds.
+          - before: 24m
+            line: >-
+              Accepted publickey for root from 10.0.99.20 port 48288 ssh2:
+              ED25519 SHA256:Zk3uQe9xJbm4lPp1YtR2vS0wN8aC7dF6gH5iJ4kL3mO
+          - before: 24m
+            line: "Received disconnect from 10.0.99.20 port 48288:11: disconnected by user"
+          - before: 24m
+            line: Disconnected from user root 10.0.99.20 port 48288
+          # A ControlPersist 10m master: open eleven minutes, then closed.
+          - before: 23m
+            line: >-
+              Accepted publickey for root from 10.0.99.20 port 48290 ssh2:
+              ED25519 SHA256:Zk3uQe9xJbm4lPp1YtR2vS0wN8aC7dF6gH5iJ4kL3mO
+          - before: 12m
+            line: Disconnected from user root 10.0.99.20 port 48290
+          - before: 22m
+            line: >-
+              Accepted keyboard-interactive/pam for admin from 10.0.50.90
+              port 51724 ssh2
+          # Open fourteen minutes and counting: not yet twenty.
+          - before: 14m
+            line: >-
+              Accepted publickey for root from 10.0.99.20 port 48400 ssh2:
+              ED25519 SHA256:Zk3uQe9xJbm4lPp1YtR2vS0wN8aC7dF6gH5iJ4kL3mO
+    expect: []
+
+  # --- FirewallGateRefusedRequest: homelab-gate refused the job key ---------
+  - alert: FirewallGateRefusedRequest
+    name: an interactive login and an unknown verb fire
+    streams:
+      - labels: {log_type: syslog, source: network, host: morpheus, app: homelab-gate}
+        entries:
+          - before: 3m
+            line: "request from 10.0.99.20: sh -s"
+          - before: 3m
+            line: "refused from 10.0.99.20: an unknown verb, sh"
+          - before: 2m
+            line: "refused from 10.0.99.20: an interactive login"
+    expect:
+      - {host: morpheus, gate_from: 10.0.99.20, gate_reason: an unknown verb}
+      - {host: morpheus, gate_from: 10.0.99.20, gate_reason: an interactive login}
+
+  - alert: FirewallGateRefusedRequest
+    name: the jobs' own requests do not
+    streams:
+      - labels: {log_type: syslog, source: network, host: morpheus, app: homelab-gate}
+        entries:
+          - before: 3m
+            line: "request from 10.0.99.20: pf-rules"
+          - before: 2m
+            line: "request from 10.0.99.20: config-xml"
+    expect: []
+
   # --- FilesystemRemountedReadOnly -------------------------------------------
   - alert: FilesystemRemountedReadOnly
     name: ext4 remounting read-only fires

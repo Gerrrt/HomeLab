@@ -443,7 +443,7 @@ Put it back to `24h` afterwards.
 | --- | --- |
 | External check DOWN, daily heartbeat still arriving | The heartbeat URL is wrong or that specific destination is unreachable. The alert path itself is fine. |
 | External check UP, daily heartbeat stopped | The **real alert channel** is broken — since #136 the in-house ntfy: a token that no longer matches, a topic renamed on one host and not the other, the phone's subscription or password. This is #67's original failure. Pages still reach you over the ntfy.sh copies; nothing else does. |
-| `EndpointUnreachable` for `ntfy` on the ntfy.sh topic | The in-house ntfy, Caddy, or `trinity` itself. Warnings sent meanwhile reached no one — `default` has no second route — so read what fired in Alertmanager, through Grafana, once it is back. |
+| `EndpointUnreachable` for `ntfy` on the ntfy.sh topic | The in-house ntfy, Caddy, or `trinity` itself. Warnings sent meanwhile reached no one — `default` has no second route — so read what fired in Alertmanager once it is back, on `prometheus` with `docker exec alertmanager amtool alert query --alertmanager.url=http://localhost:9093`. |
 | Both stopped | Prometheus, Alertmanager, or this host. Start with `docker compose ps` and `curl -s localhost:9093/-/healthy`. |
 | `LokiRulerSilent` or `LokiRulerNotificationsFailing` | The heartbeat is fine and Loki's ruler is not: every log-based alert, the security ones among them, is silent. `docker logs loki 2>&1 \| grep -i ruler`. |
 | Both fine, but you expected an alert about something else | Not this runbook. The path works; check the rule, then the routing tree with `amtool config routes test`. |
