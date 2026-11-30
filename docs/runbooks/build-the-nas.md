@@ -2451,6 +2451,20 @@ the registries its pulls come from. All of it was decided 2026-11-24.
    §5's `samwise` mount still opens, and Jellyfin, Navidrome and
    Audiobookshelf still load. On the monitoring host, `up` for
    `instance="smaug"` is still `1`.
+   The allowlist must refuse the API as well as the UI. A test from `smaug`
+   proves nothing, since it admits its own address, so send one request from
+   `morpheus`'s CasaBonita address and one from a Hicks workstation:
+
+   ```bash
+   ssh admin@10.0.99.1 "curl -sk --interface 10.0.40.1 -o /dev/null -w '%{http_code}\n' https://10.0.40.30/api/v2.0/system/info"
+   ```
+
+   ```bash
+   curl -sk -o /dev/null -w '%{http_code}\n' https://10.0.40.30/api/v2.0/system/info
+   ```
+
+   The first prints `403`: the allowlist refused it. The second prints `401`:
+   the API answered and asked for a key.
 7. **Record it here** with the date and the readings. Then turn
    `security.md`'s CasaBonita paragraph, which names this section, into the
    past tense in the same commit.
@@ -2465,6 +2479,12 @@ the registries its pulls come from. All of it was decided 2026-11-24.
 > Audiobookshelf answered their health endpoints; `up{instance="smaug"}` read
 > `1`. From Hicks, `80` times out: no Hicks pass names it, so HTTPS is the
 > only way to the UI from there.
+>
+> **The API checked 2026-11-30**, the half of step 6 that the record above
+> did not cover. From `morpheus` with source `10.0.40.1` the API answered
+> `403`; from `desktop-02` on Hicks it answered `401`. So the allowlist holds
+> `ClaudeCode2` ([ADR-0139](../adr/0139-keep-the-mcp-servers-api-key-on-smaug.md))
+> to Hicks, and the question that ADR left open is answered.
 
 ### §6.14 — Add cdrip, the audio-CD ripper
 

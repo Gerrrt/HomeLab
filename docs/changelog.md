@@ -45,6 +45,15 @@ docstring gives: it is a record, not a claim about now.
     changed only in their comments, and `install-timers.sh --check` reports
     them installed but not as committed until then.
 
+- **`smaug`'s UI allowlist refuses the API from CasaBonita, as well as the
+  UI.** [ADR-0139](adr/0139-keep-the-mcp-servers-api-key-on-smaug.md) kept the
+  `ClaudeCode2` API key on the ground that the allowlist limits it to Hicks,
+  and said that had not been tested from another segment. CasaBonita has no
+  Wi-Fi to test from, so the request went from `morpheus` with its
+  CasaBonita address, `10.0.40.1`, as the source: `403`. The same request from
+  `desktop-02` on Hicks: `401`, the API asking for a key. The check is now part
+  of `build-the-nas.md` §6.13 step 6, and `security.md` states the result.
+  This closes the last open point of the `smaug` audit of 2026-11-13.
 - **The lab's ingest tokens are bound to their guests too**, the estate's
   ADR-0149 on `alexander`. The lab's proxy sends each of its six agent
   tokens to ports of its own on a lab `ingest-relay`, which runs the
