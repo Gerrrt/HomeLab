@@ -59,7 +59,7 @@ clicks in pfSense is the operator's. The rest can be done over SSH from
 a Hicks workstation once §3 has authorised a key, including by a Claude Code
 session there. Not from `prometheus`: its key is the one its unattended jobs
 use, and `trinity` does not take it
-([ADR-0149](../adr/0149-hold-the-job-key-to-a-forced-command-on-the-firewall-and-off-trinity.md)).
+([ADR-0150](../adr/0150-hold-the-job-key-to-a-forced-command-on-the-firewall-and-off-trinity.md)).
 Nothing in this runbook needs a secret to cross that SSH session.
 
 ## 1. Firmware, at the bench
@@ -161,7 +161,7 @@ Keep `~/.ssh/authorized_keys` to the machines you administer it from:
 Hicks's, put there by `ssh-copy-id` above, and the operator's laptop's, which
 was kept by decision on 2026-11-20. Not `prometheus`'s: its key is its
 unattended jobs', none of them logs in here, and it came off on 2026-11-30
-(ADR-0149). Install the laptop's now, from the laptop, while a password still
+(ADR-0150). Install the laptop's now, from the laptop, while a password still
 works:
 
 ```bash

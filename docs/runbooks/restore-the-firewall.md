@@ -309,7 +309,7 @@ curl -s http://localhost:9090/api/v1/targets \
 
 The `ssh root@10.0.99.1` reads from here on run from a Hicks workstation, as
 the operator. `prometheus`'s key reaches only the firewall's gate
-([ADR-0149](../adr/0149-hold-the-job-key-to-a-forced-command-on-the-firewall-and-off-trinity.md)),
+([ADR-0150](../adr/0150-hold-the-job-key-to-a-forced-command-on-the-firewall-and-off-trinity.md)),
 which runs a fixed list of read verbs and nothing typed. A restored firewall
 does not have that gate yet. `config.xml` brings back `admin`'s key lines,
 options included, and the tunnel-only `swjump` user, but not

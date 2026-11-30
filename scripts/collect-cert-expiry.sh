@@ -62,7 +62,7 @@
 #              this host's hostname
 #   --ssh      run the probes on that host instead of here. That host is
 #              morpheus, and the key reaches only its gate
-#              (scripts/firewall-gate.sh, ADR-0149), which handshakes with
+#              (scripts/firewall-gate.sh, ADR-0150), which handshakes with
 #              127.0.0.1 and nothing else
 #   --file     endpoint name, host label, and a PEM certificate on this host;
 #              always read here, never over --ssh
@@ -228,7 +228,7 @@ results=""
 if ((${#PROBES[@]})); then
   STDERR_FILE="$(mktemp)"; trap 'rm -f "${STDERR_FILE}"' EXIT
   if [[ -n "$SSH_TARGET" ]]; then
-    # --ssh is morpheus, where the key runs only the gate (ADR-0149): one
+    # --ssh is morpheus, where the key runs only the gate (ADR-0150): one
     # `cert-enddate ADDR:PORT` per probe, the same read_end and fallback as
     # probe_script, and the same "ENDPOINT notAfter=..." line built here.
     raw=""

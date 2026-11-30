@@ -14,7 +14,7 @@
 #
 # So this asks NUT itself, the way a secondary does: `upsc mjolnir@127.0.0.1
 # ups.status` on the firewall, over the ssh `make gateway-state` already makes,
-# as the gate verb `ups-status NAME` (scripts/firewall-gate.sh, ADR-0149).
+# as the gate verb `ups-status NAME` (scripts/firewall-gate.sh, ADR-0150).
 # A status (OL, OB, LB, ...) is readable; anything else ("Error: Data stale",
 # "Error: Driver not connected", no answer) is not. The reason goes to the job's
 # output, not to a label, so the series keeps one identity and `for` works.

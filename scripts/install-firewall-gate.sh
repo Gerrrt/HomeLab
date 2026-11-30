@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Install, or check, the forced command for prometheus's job key on morpheus
-# (scripts/firewall-gate.sh, ADR-0149).
+# (scripts/firewall-gate.sh, ADR-0150).
 #
 # INSTALL needs a login that is NOT the job key: that key runs only the gate,
 # so it cannot replace it, and that is the point. Run it from a Hicks

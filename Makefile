@@ -67,7 +67,7 @@ WINDOW      ?= 24h
 # same defaults as scripts/backup-firewall.sh, which has reached it this way
 # since #92 — one pair of variables, overridable in /etc/default/homelab-timers.
 # FW_USER is root, but the key behind it runs only scripts/firewall-gate.sh
-# there (ADR-0149): every job sends one of the gate's verbs, never a command.
+# there (ADR-0150): every job sends one of the gate's verbs, never a command.
 FW_HOST     ?= 10.0.99.1
 FW_USER     ?= root
 STACK_DIR   := stacks/$(STACK)
@@ -614,7 +614,7 @@ check-firewall: ## Diff docs/firewall-claims.yaml against the LIVE pfSense rules
 
 .PHONY: firewall-gate
 firewall-gate: ## Install the forced command the job key runs on morpheus, from a Hicks workstation (ARGS=--check from prometheus)
-	@# ADR-0149. The key on prometheus reaches morpheus only through
+	@# ADR-0150. The key on prometheus reaches morpheus only through
 	@# scripts/firewall-gate.sh, so it cannot replace it: installing needs an
 	@# operator's key on `admin`. --check, with the job key, compares the
 	@# installed gate's sha256 with this checkout's.

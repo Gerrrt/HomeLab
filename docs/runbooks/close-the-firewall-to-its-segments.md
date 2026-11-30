@@ -102,7 +102,7 @@ Everything else follows in the order it already had. **Apply Changes.**
 
 Then, from `prometheus`, prove its key still gets in before going further. It
 runs only the firewall's gate since
-[ADR-0149](../adr/0149-hold-the-job-key-to-a-forced-command-on-the-firewall-and-off-trinity.md),
+[ADR-0150](../adr/0150-hold-the-job-key-to-a-forced-command-on-the-firewall-and-off-trinity.md),
 so ask the gate for its version rather than running `true`:
 
 ```bash

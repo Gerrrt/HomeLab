@@ -44,7 +44,7 @@
 #
 # The comparison runs ON THE FIREWALL. The hostname is on the withheld list and
 # lives only in config.xml; the WAN address is withheld too. The firewall's
-# gate (scripts/firewall-gate.sh, ADR-0149) reads both there, asks the resolver
+# gate (scripts/firewall-gate.sh, ADR-0150) reads both there, asks the resolver
 # there, and prints one word for the verb `ddns-state`. Neither value is in an
 # argv, a variable or a log on this host, and the metric is that word as a
 # boolean.

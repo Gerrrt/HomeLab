@@ -1,5 +1,5 @@
 #!/bin/sh
-# The forced command for prometheus's job key on morpheus (ADR-0149).
+# The forced command for prometheus's job key on morpheus (ADR-0150).
 #
 # Installed on the firewall as /root/bin/homelab-gate by
 # scripts/install-firewall-gate.sh, and named in root's authorized_keys as

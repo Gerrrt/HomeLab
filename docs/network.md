@@ -191,7 +191,7 @@ truth for what a box actually does.
     switch only jumped through morpheus, which arrives from `10.7.7.1`. The
     nightly export from `prometheus` jumps as `swjump`, a tunnel-only pfSense
     user whose key may open `10.7.7.2:22` and nothing else
-    ([ADR-0149](adr/0149-hold-the-job-key-to-a-forced-command-on-the-firewall-and-off-trinity.md)).
+    ([ADR-0150](adr/0150-hold-the-job-key-to-a-forced-command-on-the-firewall-and-off-trinity.md)).
     The operator jumps from Hicks (`ssh -J admin@10.0.99.1 gerrrt@10.7.7.2`).
   - IPv6 is disabled on the switch (`disable-ipv6=yes`), so it has no
     address of either kind, link-local included.
@@ -296,7 +296,7 @@ listed under [Hicks](#hicks--vlan-50--trusted), and nothing else.
   `10.0.99.20 → 10.0.99.1:22`, for the collectors, the nightly export and
   `make check-firewall`. The key that pass carries runs only a forced command
   of read verbs, and the switch export jumps as a tunnel-only user
-  ([ADR-0149](adr/0149-hold-the-job-key-to-a-forced-command-on-the-firewall-and-off-trinity.md)).
+  ([ADR-0150](adr/0150-hold-the-job-key-to-a-forced-command-on-the-firewall-and-off-trinity.md)).
   Nothing else on Winterfell reaches either. Until then
   each interface's blocks named only its own address, so every segment
   reached both on the WAN address; the 2026-11-13 audit proved it from

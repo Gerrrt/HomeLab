@@ -47,7 +47,7 @@
 #             NEEDS THE OPERATOR KEY, NOT ROOT: that key is robo's, and root has
 #             none. homelab-smart-state-remote.service, User=robo. On the
 #             firewall the key runs only the gate (scripts/firewall-gate.sh,
-#             ADR-0149), so --ssh sends its verb `smart TYPE NODE`, not a
+#             ADR-0150), so --ssh sends its verb `smart TYPE NODE`, not a
 #             smartctl command line.
 #
 #             The cost, stated: those series carry instance="prometheus", because

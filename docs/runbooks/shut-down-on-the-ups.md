@@ -336,7 +336,7 @@ Click **Save**. The page restarts the service for you.
 ### 1.6 Check what it wrote
 
 On a Hicks workstation, as the operator (`prometheus`'s key reaches only the
-firewall's gate, [ADR-0149](../adr/0149-hold-the-job-key-to-a-forced-command-on-the-firewall-and-off-trinity.md)):
+firewall's gate, [ADR-0150](../adr/0150-hold-the-job-key-to-a-forced-command-on-the-firewall-and-off-trinity.md)):
 
 ```bash
 ssh admin@10.0.99.1 'grep -vE "^\s*#|^\s*$" /usr/local/etc/nut/nut.conf; grep -vE "^\s*#|^\s*$|[Pp]assword|^MONITOR" /usr/local/etc/nut/ups.conf /usr/local/etc/nut/upsd.conf /usr/local/etc/nut/upsmon.conf; sockstat -l4 | grep 3493'

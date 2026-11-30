@@ -21,7 +21,7 @@ docstring gives: it is a record, not a claim about now.
 
 - **The jobs' SSH key on `prometheus` is held to a forced command on
   `morpheus` and taken off `trinity`
-  ([ADR-0149](adr/0149-hold-the-job-key-to-a-forced-command-on-the-firewall-and-off-trinity.md)).**
+  ([ADR-0150](adr/0150-hold-the-job-key-to-a-forced-command-on-the-firewall-and-off-trinity.md)).**
   Every collector, the firewall export and `make check-firewall` now send a
   verb to `scripts/firewall-gate.sh` instead of a shell command or a script on
   `sh -s`. The switch export jumps as `swjump`, a tunnel-only pfSense user

@@ -1,4 +1,4 @@
-# ADR-0149: Hold the job key to a forced command on the firewall, and off `trinity`
+# ADR-0150: Hold the job key to a forced command on the firewall, and off `trinity`
 
 **Status:** Accepted · 2026-11 · supersedes, in
 [ADR-0129](0129-close-the-firewalls-own-addresses-and-take-passwords-off-its-ssh.md)'s

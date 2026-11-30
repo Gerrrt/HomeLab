@@ -101,7 +101,7 @@ issuing for its whole lifetime without it.
 
 Both hosts are on Winterfell, but `trinity` does not take `prometheus`'s key:
 that key is its unattended jobs', and none of them logs in there
-([ADR-0149](../adr/0149-hold-the-job-key-to-a-forced-command-on-the-firewall-and-off-trinity.md)).
+([ADR-0150](../adr/0150-hold-the-job-key-to-a-forced-command-on-the-firewall-and-off-trinity.md)).
 So the copy goes from a Hicks workstation that logs in to both, and `scp -3`
 streams it through that workstation without writing it there:
 

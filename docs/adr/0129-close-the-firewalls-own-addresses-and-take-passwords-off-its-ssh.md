@@ -7,7 +7,7 @@
 > as `root`, but their key now runs a forced command of read verbs, not a
 > shell, and the switch export jumps as the tunnel-only `swjump`, not
 > `admin`. That is
-> [ADR-0149](0149-hold-the-job-key-to-a-forced-command-on-the-firewall-and-off-trinity.md)'s.
+> [ADR-0150](0150-hold-the-job-key-to-a-forced-command-on-the-firewall-and-off-trinity.md)'s.
 > The rest of this decision is unchanged.
 
 ## Context

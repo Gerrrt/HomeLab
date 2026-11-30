@@ -78,7 +78,7 @@ Usage: scripts/check_firewall_claims.py [--derive] [--claims PATH]
 
 Environment: FW_HOST (default 10.0.99.1), FW_USER (default root) — the same
 pair scripts/backup-firewall.sh uses. The key behind that pair runs only the
-firewall's gate (scripts/firewall-gate.sh, ADR-0149), so the reads below are
+firewall's gate (scripts/firewall-gate.sh, ADR-0150), so the reads below are
 its verbs `pf-rules` and `pf-tables`, not shell.
 """
 

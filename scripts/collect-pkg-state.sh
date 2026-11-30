@@ -48,7 +48,7 @@
 # timeout is generous.
 #
 # The two reads are the firewall gate's verbs `pkg-version` and `pkg-count`
-# (scripts/firewall-gate.sh, ADR-0149): the key runs nothing else there.
+# (scripts/firewall-gate.sh, ADR-0150): the key runs nothing else there.
 #
 # Usage: scripts/collect-pkg-state.sh --ssh USER@HOST --host NAME [--print]
 #        scripts/collect-pkg-state.sh --self-test

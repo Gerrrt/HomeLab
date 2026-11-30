@@ -99,7 +99,7 @@
 # Environment:
 #   FW_HOST      default morpheus.matrix.elysium (falls back to 10.0.99.1)
 #   FW_USER      default root. The key that logs in runs only the forced
-#                command on the firewall (scripts/firewall-gate.sh, ADR-0149),
+#                command on the firewall (scripts/firewall-gate.sh, ADR-0150),
 #                so the pull asks for the verb `config-xml`, which reads
 #                /cf/conf/config.xml, and not for a shell command.
 #   FW_OFFHOST   default atropos@10.0.99.30:backups/firewall — user@host:dir,
@@ -123,7 +123,7 @@
 #   SW_JUMP      default swjump@10.0.99.1 the switch LAN admits SSH from itself
 #                only, so the login arrives from morpheus's 10.7.7.1. swjump is
 #                a tunnel-only pfSense user whose key opens 10.7.7.2:22 and
-#                nothing else (ADR-0149)
+#                nothing else (ADR-0150)
 #   SW_OFFHOST   default atropos@10.0.99.30:backups/switch
 #   SW_KEEP      default 30
 set -euo pipefail
