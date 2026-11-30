@@ -54,6 +54,7 @@
 # under it, as first written: requirements are checked with `test -x` as the
 # SSH user, and manager-queue is 0750 root:systemd-journal, so the check
 # failed on the one host it was meant for),
+# wazuh-posture-state (odin only, for the same reason),
 # pve-firewall-state (#576),
 # iso-store-state (#440), zeek-mirror-state (#437), pbs-task-state (#485) and
 # drift-check (#470), appliance-state (#1577, fenrir only, for the same
@@ -149,6 +150,7 @@ COLLECTORS=(
   "guest-disk-state scripts/collect-guest-disk-state.sh guest-disk-state.prom /usr/sbin/qm"
   "guest-service-state scripts/collect-guest-service-state.sh guest-service-state.prom /usr/sbin/qm"
   "wazuh-manager-state scripts/collect-wazuh-manager-state.sh wazuh-manager-state.prom /srv/soc-data"
+  "wazuh-posture-state scripts/collect-wazuh-posture-state.sh wazuh-posture-state.prom /srv/soc-data"
   "pve-firewall-state scripts/collect-pve-firewall-state.sh pve-firewall-state.prom /usr/sbin/pve-firewall"
   "range-state scripts/collect-range-state.sh range-state.prom /usr/local/sbin/homelab-ragnarok-stop"
   "iso-store-state scripts/collect-iso-store-state.sh iso-store-state.prom /mnt/smaug-iso"

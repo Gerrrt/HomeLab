@@ -357,6 +357,94 @@ groups:
             it means the manager is down, which the estate's
             GuestServiceUnhealthy reports too.
 
+  # --- Posture: SCA scores and open vulnerabilities -----------------------
+  #
+  # scripts/collect-wazuh-posture-state.sh on odin writes each agent's SCA
+  # score and its open vulnerabilities by severity, hourly. SCA scans every
+  # 12 h and the lab's domain guests are deliberately weak (#449), so the
+  # level is not the alert: a fall in a score, or a rise in what is severe, is.
+  # Counts only reach this Prometheus; which check failed and which CVE is
+  # open stay in the SOC, where the dashboard shows them. Nothing pages
+  # (ADR-0020).
+  - name: soc-posture
+    interval: 5m
+    rules:
+      # A score more than five points under its own best of the last week.
+      # Successive scans of an unchanged guest move by a point or two (25 and
+      # 27 on the same build, 2026-11-30), so five is a change, not noise. Two
+      # hours lets a scan that ran mid-change be replaced by the next.
+      - alert: WazuhScaScoreRegressed
+        expr: |
+          homelab_wazuh_sca_score_ratio
+            < max_over_time(homelab_wazuh_sca_score_ratio[7d]) - 0.05
+        for: 2h
+        labels:
+          component: soc
+          severity: warning
+          category: security
+        annotations:
+          summary: "{{ $labels.agent }}'s {{ $labels.policy }} score fell to {{ $value | humanizePercentage }}"
+          description: >-
+            More than five points under its best in the last week. The Wazuh
+            dashboard's Configuration Assessment for {{ $labels.agent }} lists
+            the checks that now fail; a change made to the guest since its last
+            good scan is the first suspect.
+
+      # More High or Critical vulnerabilities than at any point in the week
+      # before yesterday. Compared with a window that ends a day ago, so it
+      # fires for about a day after the count rises and then stands down once
+      # the new level is the week's. Not a re-scan: a manager upgrade empties
+      # and refills the state index (2026-11-30), which returns to the same
+      # count and never above it. A patch that closes as many as it opens
+      # nets out and does not fire; this is a count, not a set.
+      - alert: WazuhSevereVulnerabilitiesRose
+        expr: |
+          homelab_wazuh_vulnerabilities{cve_severity=~"critical|high"}
+            > max_over_time(homelab_wazuh_vulnerabilities{cve_severity=~"critical|high"}[7d] offset 1d)
+        for: 1h
+        labels:
+          component: soc
+          severity: warning
+          category: security
+        annotations:
+          summary: "{{ $labels.agent }}: {{ $value }} open {{ $labels.cve_severity }} vulnerabilities, a week's high"
+          description: >-
+            The Wazuh dashboard's Vulnerability Detection for
+            {{ $labels.agent }}, filtered to {{ $labels.cve_severity }} and sorted
+            by detection time, shows which arrived. A new CVE feed and an
+            unpatched guest is the usual pair.
+
+      - alert: WazuhPostureStateUnreadable
+        expr: |
+          homelab_wazuh_posture_source_ok == 0
+        for: 2h
+        labels:
+          component: soc
+          severity: warning
+          category: correctness
+        annotations:
+          summary: "The Wazuh {{ $labels.source }} posture could not be read"
+          description: >-
+            scripts/collect-wazuh-posture-state.sh --print on odin shows what
+            it got. sca turning 0 after an upgrade is the move to the indexer
+            that 5.0 makes (#1176); vulnerabilities turning 0 is the indexer
+            refusing the manager's credential or the index pattern changing.
+
+      # Hourly, with up to five minutes of jitter: three hours is two missed runs.
+      - alert: WazuhPostureStateStale
+        expr: |
+          time() - node_textfile_mtime_seconds{file=~".*wazuh-posture-state\\.prom"} > 10800
+        for: 15m
+        labels:
+          component: soc
+          severity: warning
+          category: correctness
+        annotations:
+          summary: "odin has not rewritten the Wazuh posture in three hours"
+          description: >-
+            The file is {{ $value | humanizeDuration }} old. `journalctl -u
+            homelab-wazuh-posture-state` on odin says why.
+
   # --- Zeek's conn stream (#1038) -----------------------------------------
   #
   # The estate's GuestServiceUnhealthy says Zeek's event loop is turning
