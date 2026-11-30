@@ -32,7 +32,7 @@ docstring gives: it is a record, not a claim about now.
   relay keeps. `gandalf` pushes no logs, so its token is now refused on the
   Loki push path. Proved before the merge with the branch's relay and
   Caddyfile run beside the live stack on the real tokens: a log line and a
-  series pushed with `Saruman`'s token and labelled `morpheus` were stored
+  series pushed with `Saruman`'s token and labelled as another host were stored
   as `host="Saruman"`, `instance="Saruman"`, a series under the job
   `blackbox` was dropped (6 processed, 3 written), and `gandalf`'s, the
   reader's and no token were refused on push while the reader's queries
