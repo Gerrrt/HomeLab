@@ -39,7 +39,8 @@ docstring gives: it is a record, not a claim about now.
     had them open.
   - **§2.** The operator added a TOTP factor and recovery keys to
     `root@pam` in the web UI. `pvesh get /access/tfa/root@pam` lists one
-    `totp` entry and one `recovery` entry. Every section of the runbook is
+    `totp` entry and one `recovery` entry, and a fresh login on `8006`
+    asks for the code. Every section of the runbook is
     now applied, which completes the audit of 2026-11-13.
 - **The jobs' key on `morpheus` runs only the gate, from 21:29 UTC.** This
   completes the entry below, "The jobs' SSH key on `prometheus` is held to a
