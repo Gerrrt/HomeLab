@@ -20,21 +20,31 @@
 # bloodhound.sops.yaml on eden, analyst.sops.yaml on garuda, and exported on the Mac when deploy-agent.sh ships phoenix's or golem's
 # agent. The reader token is for that script's arrival check. None of these is an estate token, and none may be:
 # a lab host holding an estate credential is the inversion ADR-0007 forbids.
+#
+# EACH TOKEN IS BOUND TO ITS HOST (ADR-0149). A push goes to the token's own
+# two ports on the ingest relay, which makes the labels in the body agree
+# with the token before the lab's Prometheus or Loki stores anything. A new
+# client is a line in the map with the next two ports, and the same ports in
+# ingest-relay/relay.alloy.
 {
 	admin off
 	auto_https off
 }
 
 (ingest_auth) {
-	map {http.request.header.Authorization} {ingest_client} {ingest_role} {
-		"Bearer {$INGEST_TOKEN_ODIN}" odin agent
-		"Bearer {$INGEST_TOKEN_PHOENIX}" phoenix agent
-		"Bearer {$INGEST_TOKEN_FENRIR}" fenrir agent
-		"Bearer {$INGEST_TOKEN_GOLEM}" golem agent
-		"Bearer {$INGEST_TOKEN_EDEN}" eden agent
-		"Bearer {$INGEST_TOKEN_GARUDA}" garuda agent
-		"Bearer {$INGEST_TOKEN_READER}" reader reader
-		default - -
+	# The last two columns are the token's own ports on the ingest relay
+	# (ingest-relay/relay.alloy): remote-write, then Loki push. As on the
+	# estate (ADR-0149), a port is the token's identity from here on, so no
+	# two lines may share one.
+	map {http.request.header.Authorization} {ingest_client} {ingest_role} {ingest_prom_port} {ingest_loki_port} {
+		"Bearer {$INGEST_TOKEN_ODIN}" odin agent 9101 3101
+		"Bearer {$INGEST_TOKEN_PHOENIX}" phoenix agent 9102 3102
+		"Bearer {$INGEST_TOKEN_FENRIR}" fenrir agent 9103 3103
+		"Bearer {$INGEST_TOKEN_GOLEM}" golem agent 9104 3104
+		"Bearer {$INGEST_TOKEN_EDEN}" eden agent 9105 3105
+		"Bearer {$INGEST_TOKEN_GARUDA}" garuda agent 9106 3106
+		"Bearer {$INGEST_TOKEN_READER}" reader reader - -
+		default - - - -
 	}
 	log {
 		output stdout
@@ -64,14 +74,18 @@
 		reverse_proxy prometheus:9090
 	}
 
+	# To this token's own port on the ingest relay, which forces host and
+	# instance to the token's host and drops a job not its own (ADR-0149).
 	@push {
 		method POST
 		path /api/v1/write
 		vars {ingest_role} agent
+		not vars {ingest_prom_port} -
 	}
 	handle @push {
 		log_skip
-		reverse_proxy prometheus:9090
+		rewrite * /api/v1/metrics/write
+		reverse_proxy ingest-relay:{ingest_prom_port}
 	}
 
 	@read {
@@ -99,14 +113,17 @@
 		reverse_proxy loki:3100
 	}
 
+	# To this token's own port on the ingest relay, which forces host and
+	# instance on every stream (ADR-0149).
 	@push {
 		method POST
 		path /loki/api/v1/push
 		vars {ingest_role} agent
+		not vars {ingest_loki_port} -
 	}
 	handle @push {
 		log_skip
-		reverse_proxy loki:3100
+		reverse_proxy ingest-relay:{ingest_loki_port}
 	}
 
 	@read {

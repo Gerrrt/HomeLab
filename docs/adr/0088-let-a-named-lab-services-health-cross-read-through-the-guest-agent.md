@@ -4,6 +4,13 @@
 [ADR-0028](0028-let-guest-liveness-cross-but-not-guest-telemetry.md), as
 [ADR-0070](0070-let-guest-disk-capacity-cross-read-through-the-hypervisor.md) did
 
+> [!NOTE]
+> The table in the Decision is widened by
+> [ADR-0151](0151-let-whether-a-lab-alert-has-gone-unattended-cross.md),
+> 2026-11: whether a warning or critical lab alert has been firing for six
+> hours now crosses as one bit, read through the same agent by one fixed query
+> of `lab-prometheus`. Which alert does not.
+
 ## Context
 
 ADR-0028 named its own open half in its first consequence: *"The guest died"

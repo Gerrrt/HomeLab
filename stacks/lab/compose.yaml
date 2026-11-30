@@ -345,6 +345,9 @@ services:
       # Grafana, on the host port it had, for Hicks only (#1428).
       - "${BIND_ADDR:-0.0.0.0}:${GRAFANA_PORT:-3000}:3443"
     depends_on:
+      # Every agent push goes through the relay (ADR-0149).
+      ingest-relay:
+        condition: service_healthy
       prometheus:
         condition: service_healthy
       loki:
@@ -355,6 +358,64 @@ services:
       timeout: 5s
       retries: 3
       start_period: 10s
+
+  # ---------------------------------------------------------------------------
+  # The ingest relay (ADR-0149): the estate's `ingest-relay`, moved one segment
+  # down as the proxy above is. Its comment in stacks/observability/compose.yaml
+  # carries the reasoning (its own container, uid 473, no mounts but its
+  # config, the WAL on tmpfs) and is not repeated. What differs is the table of
+  # tokens, ingest-relay/relay.alloy here, beside the estate's bind.alloy,
+  # mounted unchanged.
+  #
+  # On `grafana`, because that is the network the proxy is on, and Prometheus
+  # and Loki are on it too. It joins no other.
+  # ---------------------------------------------------------------------------
+  ingest-relay:
+    <<: *service-defaults
+    image: grafana/alloy:v1.22.0@sha256:9acc2529bc1edb7f5b2bd801dd8334ebc80c158e3a9e5526ecd7c9a273d43189
+    container_name: lab-ingest-relay
+    user: "473:473"
+    mem_limit: 512m
+    memswap_limit: 512m
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+      - /var/lib/alloy/data:size=192m,uid=473,gid=473,mode=0700
+    networks: [grafana]
+    command:
+      - run
+      - --server.http.listen-addr=0.0.0.0:12345
+      - --disable-reporting
+      - --storage.path=/var/lib/alloy/data
+      - /etc/ingest-relay
+    # A directory of its own, not /etc/alloy: the image ships a default
+    # /etc/alloy/config.alloy, which two single-file mounts there would leave
+    # in place and load. The estate mounts a whole directory over /etc/alloy
+    # instead, which hides it.
+    volumes:
+      - ./ingest-relay/relay.alloy:/etc/ingest-relay/relay.alloy:ro
+      - ../observability/ingest-relay/bind.alloy:/etc/ingest-relay/bind.alloy:ro
+    healthcheck:
+      test:
+        - CMD
+        - bash
+        - -c
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/12345
+          && printf 'GET /-/ready HTTP/1.0\r\n\r\n' >&3
+          && head -n1 <&3 | grep -q ' 200 '
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    depends_on:
+      prometheus:
+        condition: service_healthy
+      loki:
+        condition: service_started
 
   # ---------------------------------------------------------------------------
   # Visualisation. The one service here a human opens, and the one this stack
@@ -628,13 +689,14 @@ services:
 # networks of the peers it talks to, as in stacks/observability/compose.yaml.
 #
 #   lab           prometheus, loki, alloy
-#   grafana       grafana, prometheus, loki, caddy
+#   grafana       grafana, prometheus, loki, caddy, ingest-relay
 #   socket-proxy  docker-socket-proxy, alloy   (internal: no route out)
 #
 # Each member is there for a peer read from the configs. Alloy pushes to
 # Prometheus and Loki, and Prometheus scrapes Alloy (lab). Grafana queries
-# Prometheus and Loki, Prometheus scrapes Grafana, and the ingest proxy
-# forwards to all three (grafana; see the Caddyfile). Alloy reads the Docker
+# Prometheus and Loki, Prometheus scrapes Grafana and the ingest relay, the
+# ingest proxy forwards pushes to the relay and reads to Prometheus and Loki,
+# and the relay writes to both (grafana; see the Caddyfile). Alloy reads the Docker
 # API (socket-proxy). Loki has no ruler here, and Prometheus's other targets
 # are lab guests, reached through the host.
 networks:

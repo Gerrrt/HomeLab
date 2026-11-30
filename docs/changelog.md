@@ -28,6 +28,27 @@ docstring gives: it is a record, not a claim about now.
   `desktop-02` on Hicks: `401`, the API asking for a key. The check is now part
   of `build-the-nas.md` §6.13 step 6, and `security.md` states the result.
   This closes the last open point of the `smaug` audit of 2026-11-13.
+- **The lab's ingest tokens are bound to their guests too**, the estate's
+  ADR-0149 on `alexander`. The lab's proxy sends each of its six agent
+  tokens to ports of its own on a lab `ingest-relay`, which runs the
+  estate's mechanism, now `stacks/observability/ingest-relay/bind.alloy`,
+  mounted unchanged beside a table of the lab's tokens. Measured first on
+  the lab's stores: every lab agent pushes logs, and two push a job besides
+  their own (`odin` the Wazuh indexer's exporter, `eden` BloodHound's),
+  which the token table now names. `odin`'s indexer series label `host`
+  with the node's address, so the relay now keeps an address with no port
+  as it already kept an `address:port`. On the estate that changes nothing
+  stored today. Proved before the merge with the branch's relay and
+  Caddyfile run beside the live lab stack on its real tokens: a log line
+  and a series pushed with `odin`'s token and labelled as another guest
+  were stored as `host="odin"`, a series under a job not `odin`'s was
+  dropped (6 processed, 3 written), a `wazuh-indexer` series with an
+  address in `host` was kept as sent, the reader's token and no token were
+  refused on push, and the reader's queries answered 200. The proof left
+  one log line (`app="ingest-relay-proof"`) and two stale series
+  (`homelab_ingest_relay_proof`) under `odin` in the lab's stores. The
+  lab's rules gain `IngestRelayDroppingSeries`, which is visible there and
+  pages nowhere (ADR-0020).
 - **The jobs' SSH key on `prometheus` is held to a forced command on
   `morpheus` and taken off `trinity`
   ([ADR-0150](adr/0150-hold-the-job-key-to-a-forced-command-on-the-firewall-and-off-trinity.md)).**
@@ -371,6 +392,18 @@ docstring gives: it is a record, not a claim about now.
   that are in use. `security.md` and `build-the-bloodhound-guest.md` §3,
   which took "the one" operator key from that file, follow. This closes the
   last open key finding from the audit of `alexander`.
+
+- **A lab alert nobody has looked at now reaches the phone.** The audit of
+  `alexander` found `PbsJobFailed` firing in the lab for four and a half days
+  with nobody seeing it, because the lab pages nobody (ADR-0020).
+  `collect-guest-service-state.sh` on `Saruman` now also asks `lab-prometheus`,
+  through `alexander`'s guest agent, one fixed query: is a warning or critical
+  lab alert firing now that was firing six hours ago. Only the 0 or 1 crosses,
+  as `homelab_guest_lab_alerts_unattended`. The estate's new
+  `LabAlertsUnattended` warns on it, so `default` carries it to ntfy.
+  [ADR-0151](adr/0151-let-whether-a-lab-alert-has-gone-unattended-cross.md)
+  records why the bit may cross and the alert's name may not. Not yet
+  installed on `Saruman`.
 
 ## 2026-11-29
 

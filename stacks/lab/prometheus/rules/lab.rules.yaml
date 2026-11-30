@@ -163,6 +163,36 @@ groups:
             An entry older than 168 hours means an agent is re-sending old
             lines: a Docker log follow that keeps reconnecting does that (#1552).
 
+      # The estate's rule of the same name (stack.rules.yaml), on the lab's
+      # relay: a token's pushes named a job that is not its host's own. On
+      # this segment that is the likelier of its two causes to matter, since
+      # every client is on the VLAN that holds the deliberately weak domain.
+      # Visible here and in Grafana; nothing pages (ADR-0020).
+      - alert: IngestRelayDroppingSeries
+        expr: |
+          label_replace(
+            sum by (component_path) (
+              increase(alloy_prometheus_relabel_metrics_processed{job="ingest-relay-alloy"}[30m])
+              - increase(alloy_prometheus_relabel_metrics_written{job="ingest-relay-alloy"}[30m])
+            ),
+            "token", "$1", "component_path", `/bound_metrics\.(.+)`
+          ) > 0
+        for: 5m
+        labels:
+          component: lab
+          severity: warning
+          category: security
+        annotations:
+          summary: >-
+            The lab's ingest relay dropped {{ $value | printf "%.0f" }} series
+            pushed with {{ $labels.token }}'s token
+          description: >-
+            Series pushed with that guest's agent token named a job that is not
+            the guest's own, and were not written. Either the token is being
+            used to write another job's series, or the guest's agent has started
+            a job stacks/lab/ingest-relay/relay.alloy does not yet allow (its
+            `also_jobs`).
+
       # The guests' own disks: `alexander`, and `odin`, whose Alloy pushes here
       # (stacks/soc). The estate's HostDisk* rules cannot see either, because
       # neither pushes to VLAN 99 (ADR-0007). So until 2026-10-01 nothing
