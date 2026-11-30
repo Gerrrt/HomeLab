@@ -46,6 +46,30 @@ docstring gives: it is a record, not a claim about now.
   - On the rerun, `check-firewall` exited 2 on a new IPv6 block on Degens
     that `firewall-claims.yaml` does not have yet. That block is the Degens
     guest-segment work landing; this change did not cause it.
+- **`check_loki_coverage.py` reduces a rule stage by stage, and says when
+  Loki refused its query.** The nightly `loki-coverage` run on `prometheus`
+  failed from 22:30 UTC with "cannot reach Loki: HTTP Error 400", the night
+  [#1894](https://github.com/Gerrrt/HomeLab/pull/1894) added
+  `SshLoginOutsideExpectedSet`.
+  - The reducer drops a rule's negative filters to find what the rule is
+    looking for. It split the pipeline at every `!=` and `!~`, so
+    `| login_from != ""` became a bare `| login_from`, and Loki refused the
+    query. It now splits the pipeline into whole stages. A label filter with a
+    negative comparison goes whole, and a parser, a formatter or a positive
+    label filter stays whole.
+  - A 4xx from Loki was reported as an unreachable Loki, because `HTTPError`
+    is a `URLError`. It is now reported as a malformed query, a bug in the
+    reduction, with the query and Loki's answer.
+  - With the query fixed, the run reached the end and failed
+    `FirewallRootSessionHeldOpen` and `FirewallGateRefusedRequest` on hosts
+    other than `morpheus`. Both pin `host="morpheus"` and are about that
+    device, so a rule whose every selector names one host with `=` is now
+    skipped and named, like the rules that do not aggregate by host.
+  - Run against the live Loki on `prometheus` over 24 hours from a scratch
+    clone, every query was accepted. One rule/host pair still fails: lines
+    the rule hunts exist on a host its selector does not name. That is a
+    question about the rule, left to the owner, so the next run is expected
+    to exit 1 with that pair named rather than 2.
 
 - **`Saruman` is updated and rebooted, `harden-saruman.md` §5's reboot
   check passes, and §2 is done.** The entry of 2026-11-25 left that check owed.
