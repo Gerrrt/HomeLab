@@ -161,8 +161,7 @@ tests:
         entries:
           - before: 3m
             line: >-
-              Accepted publickey for admin from 10.0.99.20 port 51726 ssh2:
-              ED25519 SHA256:Zk3uQe9xJbm4lPp1YtR2vS0wN8aC7dF6gH5iJ4kL3mO
+              Accepted password for admin from 10.0.99.30 port 51726 ssh2
           - before: 2m
             line: >-
               Accepted publickey for root from 10.0.99.30 port 51727 ssh2:
@@ -170,7 +169,7 @@ tests:
     expect:
       - {host: prometheus, login_user: robo, login_from: 10.0.99.40}
       - {host: trinity, login_user: rabbit, login_from: 10.0.99.20}
-      - {host: morpheus, login_user: admin, login_from: 10.0.99.20}
+      - {host: morpheus, login_user: admin, login_from: 10.0.99.30}
       - {host: morpheus, login_user: root, login_from: 10.0.99.30}
 
   - alert: SshLoginOutsideExpectedSet
@@ -209,6 +208,14 @@ tests:
             line: >-
               Accepted keyboard-interactive/pam for admin from 10.0.50.90
               port 51724 ssh2
+          - before: 5m
+            line: >-
+              Accepted publickey for admin from 10.0.99.20 port 51725 ssh2:
+              ED25519 SHA256:Zk3uQe9xJbm4lPp1YtR2vS0wN8aC7dF6gH5iJ4kL3mO
+          - before: 5m
+            line: >-
+              Accepted publickey for root from 10.0.50.90 port 51730 ssh2:
+              ED25519 SHA256:Zk3uQe9xJbm4lPp1YtR2vS0wN8aC7dF6gH5iJ4kL3mO
           - before: 5m
             line: Disconnected from user root 10.0.99.20 port 48288
       - labels: {log_type: authlog, source: authlog, host: prometheus}
@@ -257,43 +264,54 @@ tests:
               (?P<login_from>[0-9A-Fa-f.:]+) port [0-9]+
     expect: []
 
-  # --- FirewallRootSessionHeldOpen: a root session on morpheus over 10m -------
+  # --- FirewallRootSessionHeldOpen: a root session on morpheus over 20m -------
   - alert: FirewallRootSessionHeldOpen
-    name: a root login twelve minutes ago with no disconnect fires
+    name: a root login 22 minutes ago with no disconnect fires
+    window: 25m
     streams:
       - labels: {log_type: syslog, source: network, host: morpheus, app: sshd-session}
         entries:
-          - before: 12m
+          - before: 22m
             line: >-
               Accepted publickey for root from 10.0.99.20 port 48288 ssh2:
               ED25519 SHA256:Zk3uQe9xJbm4lPp1YtR2vS0wN8aC7dF6gH5iJ4kL3mO
-          - before: 11m
+          - before: 21m
             line: >-
               Accepted publickey for root from 10.0.99.20 port 48300 ssh2:
               ED25519 SHA256:Zk3uQe9xJbm4lPp1YtR2vS0wN8aC7dF6gH5iJ4kL3mO
-          - before: 11m
+          - before: 21m
             line: Disconnected from user root 10.0.99.20 port 48300
     expect:
       - {host: morpheus, login_port: "48288"}
 
   - alert: FirewallRootSessionHeldOpen
-    name: a job that disconnects, a session still young, and admin do not
+    name: a job, a multiplexing master's ten minutes, a young session and admin do not
+    window: 25m
     streams:
       - labels: {log_type: syslog, source: network, host: morpheus, app: sshd-session}
         entries:
-          - before: 13m
+          # A scheduled job: three seconds.
+          - before: 24m
             line: >-
               Accepted publickey for root from 10.0.99.20 port 48288 ssh2:
               ED25519 SHA256:Zk3uQe9xJbm4lPp1YtR2vS0wN8aC7dF6gH5iJ4kL3mO
-          - before: 13m
+          - before: 24m
             line: "Received disconnect from 10.0.99.20 port 48288:11: disconnected by user"
-          - before: 13m
+          - before: 24m
             line: Disconnected from user root 10.0.99.20 port 48288
+          # A ControlPersist 10m master: open eleven minutes, then closed.
+          - before: 23m
+            line: >-
+              Accepted publickey for root from 10.0.99.20 port 48290 ssh2:
+              ED25519 SHA256:Zk3uQe9xJbm4lPp1YtR2vS0wN8aC7dF6gH5iJ4kL3mO
           - before: 12m
+            line: Disconnected from user root 10.0.99.20 port 48290
+          - before: 22m
             line: >-
               Accepted keyboard-interactive/pam for admin from 10.0.50.90
               port 51724 ssh2
-          - before: 4m
+          # Open fourteen minutes and counting: not yet twenty.
+          - before: 14m
             line: >-
               Accepted publickey for root from 10.0.99.20 port 48400 ssh2:
               ED25519 SHA256:Zk3uQe9xJbm4lPp1YtR2vS0wN8aC7dF6gH5iJ4kL3mO

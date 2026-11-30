@@ -272,16 +272,20 @@ groups:
   #
   #   morpheus    root     10.0.99.20     prometheus's job key, which runs only
   #                                       the forced command homelab-gate
+  #   morpheus    root     Hicks workstations, the operator's key, as
+  #                                       restore-the-firewall.md runs it
   #   morpheus    swjump   10.0.99.20     the switch backup's tunnel-only jump
-  #   morpheus    admin    Hicks workstations
+  #   morpheus    admin    Hicks workstations, and from 10.0.99.20 until
+  #                                       the switch export's jump moves to
+  #                                       swjump. Delete that line then.
   #   prometheus  robo     Hicks workstations
   #   trinity     rabbit   Hicks workstations
   #   oracle      atropos  Hicks workstations; prometheus's and trinity's
   #                                       backup pushes, 10.0.99.20 and .40
   #
   # Some logins in that window are no longer expected and would now fire.
-  # admin@morpheus came from prometheus, and from oracle with a password
-  # before 2026-11-23. rabbit@trinity came from prometheus before its key
+  # admin@morpheus came from oracle with a password before 2026-11-23, and
+  # once from the firewall itself. rabbit@trinity came from prometheus before its key
   # came off trinity. Each host also had one password login from itself.
   # "Hicks workstations" are desktop-02 (.90), laptop-02 wired (.80) and
   # laptop-02's Wi-Fi lease (.100), the same three the dotfiles RDP rule
@@ -322,8 +326,10 @@ groups:
               | login_from != ""
               | label_format login=`{{ .host }} {{ .login_user }} {{ .login_from }}`
               | login !~ `morpheus root 10\.0\.99\.20`
+              | login !~ `morpheus root 10\.0\.50\.(80|90|100)`
               | login !~ `morpheus swjump 10\.0\.99\.20`
               | login !~ `morpheus admin 10\.0\.50\.(80|90|100)`
+              | login !~ `morpheus admin 10\.0\.99\.20`
               | login !~ `prometheus robo 10\.0\.50\.(80|90|100)`
               | login !~ `trinity rabbit 10\.0\.50\.(80|90|100)`
               | login !~ `oracle atropos 10\.0\.50\.(80|90|100)`
@@ -356,9 +362,18 @@ groups:
         # session. It works whether or not the key's forced command is in
         # place.
         #
-        # A root login accepted 10 to 15 minutes ago, with no "Disconnected
+        # Twenty minutes, not ten, because of SSH multiplexing. robo's
+        # ~/.ssh/config on prometheus sets ControlMaster auto and
+        # ControlPersist 10m for every host. The scheduled jobs measured on
+        # 2026-11-30 still took about 3 seconds each, but a command run by
+        # hand leaves its master open ten minutes after it exits. Two such
+        # sessions that day lasted 732 and 780 seconds. Twenty minutes clears
+        # that margin, and still catches 7 of the 19 longer root sessions in
+        # the 30 days.
+        #
+        # A root login accepted 20 to 25 minutes ago, with no "Disconnected
         # from user root" on the same source port since, is a session that
-        # has been open for at least ten minutes. The port is the join key
+        # has been open for at least twenty minutes. The port is the join key
         # because both lines carry it and nothing else in them pairs them.
         # The 5m window spans five evaluations, so the alert fires once per
         # session.
@@ -369,7 +384,7 @@ groups:
               |= " for root from "
               | regexp `Accepted \S+ for root from [0-9A-Fa-f.:]+ port (?P<login_port>[0-9]+)`
               | login_port != ""
-              [5m] offset 10m
+              [5m] offset 20m
             )
           )
           unless on (host, login_port)
@@ -378,7 +393,7 @@ groups:
               {host="morpheus", app=~"sshd.*"}
               |= "Disconnected from user root "
               | regexp `Disconnected from user root [0-9A-Fa-f.:]+ port (?P<login_port>[0-9]+)`
-              [15m]
+              [25m]
             )
           )
         for: 0s
@@ -388,7 +403,7 @@ groups:
           category: security
         annotations:
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/respond-to-a-security-alert.md#firewallrootsessionheldopen"
-          summary: "morpheus: a root SSH session from port {{ $labels.login_port }} has been open for over ten minutes"
+          summary: "morpheus: a root SSH session from port {{ $labels.login_port }} open over twenty minutes"
           description: >-
             Every unattended root login on the firewall finishes in seconds.
             A session that stays open is a shell or a tunnel. Find the login

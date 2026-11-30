@@ -379,9 +379,9 @@ on VLAN 99. The first rule fires on an accepted SSH login to `morpheus`,
 `prometheus`, `trinity` or `oracle` whose host, user and source together are
 not in an expected set. The set is written once in the rule, one line per
 login, and each line names the job or workstation behind it. The second
-fires when a root session on the firewall stays open for ten minutes. The
-unattended jobs all finish within a minute, so a session that long is a
-person's shell or a tunnel. The third fires when the forced command on the
+fires when a root session on the firewall stays open for twenty minutes. The
+unattended jobs all finish within a minute, and robo's SSH multiplexing holds
+a master for ten, so a session that long is a person's shell or a tunnel. The third fires when the forced command on the
 firewall's job key, `homelab-gate`, refuses a request, including an
 interactive login.
 

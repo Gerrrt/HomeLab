@@ -28,14 +28,16 @@ docstring gives: it is a record, not a claim about now.
     accepted login on `morpheus`, `prometheus`, `trinity` or `oracle` are not
     in an expected set. The set is written once, in the rule.
   - `FirewallRootSessionHeldOpen` fires when a root session on the firewall
-    stays open for ten minutes.
+    stays open for twenty minutes. That is twice the ten minutes for which
+    robo's SSH multiplexing holds a master open.
   - `FirewallGateRefusedRequest` fires when the forced command on the
     firewall's job key refuses a request.
 
   The set was read off 30 days of Loki. Over that window it would have fired
-  on six (host, user, source) pairs, none of them a job's:
-  - `admin@morpheus` from `prometheus`, from `oracle` with a password before
-    2026-11-23, and from the firewall itself;
+  on five (host, user, source) pairs, none of them a job's:
+  - `admin@morpheus` from `oracle` with a password before 2026-11-23, and
+    from the firewall itself. `admin` from `prometheus`, the switch export's
+    jump, stays in the set until that jump moves to a user of its own;
   - `rabbit@trinity` from `prometheus`, whose key has since come off
     `trinity`;
   - one password login on `prometheus` and one on `trinity`, each from the

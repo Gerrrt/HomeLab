@@ -110,19 +110,21 @@ which job or workstation it is for.
 
 ## FirewallRootSessionHeldOpen
 
-A root SSH session on `morpheus` has been open for over ten minutes. Every
-unattended root login on the firewall is a job that finishes within a minute,
-so this is a shell or a held tunnel. The alert names the session's source
+A root SSH session on `morpheus` has been open for over twenty minutes. Every
+unattended root login on the firewall is a job that finishes within a minute.
+robo's `ControlPersist 10m` on `prometheus` keeps a master open for at most ten
+minutes after its last command, so this is a shell or a held tunnel. The alert names the session's source
 port.
 
 ```logql
 {host="morpheus", app="sshd-session"} |= "port <port>"
 ```
 
-- **Was it you?** A person working as root on the firewall through
-  `prometheus` fires this. That is intended: root on the firewall is the
-  prometheus job key, and it is not for people. Use `admin` from a Hicks
-  workstation instead.
+- **Was it you?** A person working as root on the firewall fires this,
+  whether through `prometheus`, which is the case it exists for, or from a
+  Hicks workstation during a restore. From Hicks, the login line's source is
+  a `10.0.50.x` address, and that answers the question. Work as root through
+  `prometheus` is what to stop doing: that key belongs to the jobs.
 - **If it was not you:** in the firewall's shell (Diagnostics → Command
   Prompt in the GUI, from Hicks), `sockstat -4 -p 22` shows the session.
   Kill **its** `sshd-session` process only, not every root process. Then
