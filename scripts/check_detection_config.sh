@@ -13,7 +13,9 @@
 #     top-level elements, so each is read inside a wrapper);
 #   - every rule id in local_rules.xml is unique and inside the range the
 #     file's header gives itself, 100100-100199;
-#   - the indexer's two JSON files parse.
+#   - the indexer's two JSON files parse;
+#   - ossec.conf keeps <sca> and <vulnerability-detection> enabled, which
+#     scripts/collect-wazuh-posture-state.sh and its alerts depend on.
 #
 # In the pinned images, when docker is reachable (SKIP otherwise):
 #   - `wazuh-analysisd -t` in compose.yaml's wazuh.manager, with the three
@@ -110,6 +112,10 @@ if ((SELF_TEST)); then
     '0,/<rule id="1001[0-9][0-9]"/s//<rule id="100200"/'
   fixture "an ossec.conf that is not well-formed fails" 'not well-formed XML' "${OSSEC}" \
     '0,/<\/global>/s//<\/globall>/'
+  fixture "SCA turned off fails" '<sca> is missing or not' "${OSSEC}" \
+    '/<sca>/,/<\/sca>/s/<enabled>yes<\/enabled>/<enabled>no<\/enabled>/'
+  fixture "vulnerability detection turned off fails" '<vulnerability-detection> is missing or not' "${OSSEC}" \
+    '/<vulnerability-detection>/,/<\/vulnerability-detection>/s/<enabled>yes<\/enabled>/<enabled>no<\/enabled>/'
   fixture "indexer JSON that does not parse fails" 'not valid JSON' \
     "$(cd "${REPO_ROOT}" && find "${WAZUH}/indexer" -maxdepth 1 -name '*.json' | sort | head -1)" '1s/^/,/'
   fixture "an ossec.conf element the manager refuses fails analysisd" 'wazuh-analysisd -t rejects' "${OSSEC}" \
@@ -148,6 +154,16 @@ for f in (rules, ossec, agent):
         print(f"ok   {f} parses as XML")
     except ET.ParseError as e:
         problems.append(f"{f}: not well-formed XML: {e}")
+# SCA and vulnerability detection feed collect-wazuh-posture-state.sh and its
+# alerts. Turned off, both would go quiet as a lower score and fewer CVEs never
+# could, so their being on is checked here rather than trusted.
+if ossec in trees:
+    for block in ("sca", "vulnerability-detection"):
+        found = trees[ossec].findall(f".//{block}")
+        if not any((b.findtext("enabled") or "").strip() == "yes" for b in found):
+            problems.append(f"{ossec}: <{block}> is missing or not <enabled>yes</enabled>")
+        else:
+            print(f"ok   {ossec}: <{block}> is enabled")
 if rules in trees:
     ids = [r.get("id") for r in trees[rules].iter("rule")]
     seen, dupes = set(), set()

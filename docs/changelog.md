@@ -19,6 +19,32 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-11-30
 
+- **Wazuh's SCA scores and open vulnerabilities reach the lab's Prometheus.**
+  SCA and vulnerability detection had been on since the SOC was built, and
+  nothing watched either. `scripts/collect-wazuh-posture-state.sh` now runs
+  hourly on `odin`. It reads each agent's last SCA scan from the manager's
+  own databases, and its open vulnerabilities by severity from the indexer's
+  state index. The indexer query runs inside the manager, with the
+  credential compose.yaml already gives it. Four lab rules, each with promtool
+  cases, watch them:
+  - `WazuhScaScoreRegressed`, a score five points under its week's best;
+  - `WazuhSevereVulnerabilitiesRose`, a High or Critical count above anything
+    in the week before;
+  - `WazuhPostureStateUnreadable` and `WazuhPostureStateStale`.
+
+  `check_detection_config.sh` now fails CI if `ossec.conf` turns either
+  feature off, with a fixture for each.
+
+  Two things were measured before the rules were written. The alert stream
+  could not be the source of "new": the morning's manager upgrade re-scanned
+  and wrote 765 Active and 764 Solved vulnerability alerts. And the
+  vulnerability label is `cve_severity`, because an alert's own `severity`
+  overwrote it in the first promtool run.
+
+  The first baseline is in `security.md`: 25–27% on the domain's Windows
+  guests and 46% on `garuda`. This is the first half of the gap analysis's
+  January batch. The second, the monthly security review, lives in the
+  private Lemmiwinks repository, and nothing of its output comes here.
 - **Every checker has a fixture suite or is a probe; the to-do list is
   empty.** The eight Docker-backed checkers that were `todo` in
   `negative-fixtures-exempt.txt` each gained a `--self-test`, which

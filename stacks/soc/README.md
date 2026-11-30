@@ -74,7 +74,7 @@ That is what says *the SIEM stopped ingesting*, which is the #62/#63 failure
 this repository keeps paying for and the one thing worth alerting on across
 the boundary. The rules live where the series arrive:
 [`stacks/lab/prometheus/rules/soc.rules.yaml`](../lab/prometheus/rules/soc.rules.yaml),
-seven of them, each with a firing and a quiet promtool case.
+seventeen of them, each with a firing and a quiet promtool case.
 
 **The manager's own numbers** come from a collector on odin, not from Alloy:
 [`scripts/collect-wazuh-manager-state.sh`](../../scripts/collect-wazuh-manager-state.sh)
@@ -92,6 +92,17 @@ textfile odin's Alloy already pushes. The rules beside the indexer's say:
 
 Install it from the Mac, since VLAN 99 cannot reach VLAN 30 on port 22:
 `make install-agent-collectors AGENT=<you>@10.0.30.60 ARGS='--only wazuh-manager-state'`, with your own account on odin.
+
+**The posture** comes from a second collector beside it,
+[`scripts/collect-wazuh-posture-state.sh`](../../scripts/collect-wazuh-posture-state.sh).
+Every hour it reads each agent's SCA score from the manager's own databases
+and its open vulnerabilities by severity from the indexer. The indexer query
+runs inside `soc-wazuh-manager`, with the credential compose.yaml already
+gives the manager, so it is never on odin's side. Only counts leave the SOC.
+The rules say when a score falls five points under its week's best, when an
+agent's High or Critical count passes anything in the week before, and when a
+source stops being readable or the file stops being written. Install it the
+same way, with `ARGS='--only wazuh-posture-state'`.
 
 The file lives here and **not** in `stacks/observability/alloy/`, because the
 estate's Alloy mounts that whole directory and would load it on VLAN 99

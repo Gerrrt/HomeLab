@@ -1,0 +1,13 @@
+[Unit]
+Description=HomeLab: Wazuh SCA scores and vulnerability counts, for the lab's Prometheus
+Documentation=file:///home/robo/code/Gerrrt/HomeLab/scripts/collect-wazuh-posture-state.sh
+
+[Timer]
+Unit=homelab-wazuh-posture-state.service
+OnCalendar=hourly
+RandomizedDelaySec=300
+Persistent=true
+AccuracySec=1m
+
+[Install]
+WantedBy=timers.target

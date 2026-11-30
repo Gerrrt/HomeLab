@@ -1475,6 +1475,29 @@ Code-Review, because one maintainer merges their own PRs, and
 Branch-Protection, because required reviews would block every merge. A drop
 in any other check is worth reading.
 
+### Configuration assessment and vulnerability detection
+
+The SOC's Wazuh manager runs SCA every 12 hours on each enrolled agent, and
+vulnerability detection against Wazuh's CVE feed, refreshed hourly.
+`check_detection_config.sh` fails CI if `ossec.conf` turns either off.
+`scripts/collect-wazuh-posture-state.sh` on `odin` writes each agent's SCA
+score and its open vulnerabilities by severity to the lab's Prometheus every
+hour. There `WazuhScaScoreRegressed` fires when a score falls more than five
+points under its week's best, and `WazuhSevereVulnerabilitiesRose` fires when
+an agent's High or Critical count goes above anything in the week before.
+Neither pages ([ADR-0020](adr/0020-run-the-lab-stack-in-a-guest-with-its-own-prometheus.md)).
+Only those counts leave the SOC: which check fails and which CVE is open stay
+in the indexer and its dashboard.
+
+The first measured baseline, on 2026-11-30, was 25–27% for the domain's
+Windows guests on the CIS Windows Server 2025 and Windows 11 Enterprise
+policies, and 46% for `garuda` on Wazuh's distribution-independent Linux
+policy. Low scores are expected on a domain built to carry deliberate
+weaknesses ([#449](https://github.com/Gerrrt/HomeLab/issues/449)); the alerts
+watch for change, not level. No agent runs Debian, so Wazuh's known false
+fails in `cis_debian12` and `cis_debian13` (wazuh/wazuh#37766) do not apply
+yet. A Debian agent will need a suppression list for them.
+
 ### A writable directory inside Alloy's read scope
 
 Scheduling the maintenance jobs ([#77](https://github.com/Gerrrt/HomeLab/issues/77))
