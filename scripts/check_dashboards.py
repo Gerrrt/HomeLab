@@ -270,8 +270,179 @@ def check_level_vocabulary(dashboards: dict[str, dict]) -> list[str]:
     return problems
 
 
+def self_test() -> int:
+    """Known-good and known-bad dashboards, each of which must be judged right.
+
+    Every defect this script exists for gets a fixture that must FAIL, next to
+    a clean control that must pass, so a checker that stopped looking would
+    show here rather than by passing the real folder over nothing.
+    """
+    import tempfile
+
+    global DATASOURCES, ALLOY_DIR
+    failed = 0
+
+    def check(name: str, expected: object, got: object) -> None:
+        nonlocal failed
+        if got == expected:
+            print(f"\033[0;32m  PASS\033[0m {name}")
+        else:
+            print(f"\033[0;31m  FAIL\033[0m {name}\n       got      {got!r}\n       expected {expected!r}")
+            failed = 1
+
+    prom = {"type": "prometheus", "uid": "prom"}
+    loki = {"type": "loki", "uid": "loki"}
+    declared = {"prom": "prometheus", "loki": "loki"}
+
+    def panel(title: str, x: int = 0, y: int = 0, w: int = 12, h: int = 8, **extra) -> dict:
+        base = {
+            "title": title,
+            "type": "timeseries",
+            "gridPos": {"x": x, "y": y, "w": w, "h": h},
+            "datasource": prom,
+            "targets": [{"expr": "up", "datasource": prom}],
+        }
+        base.update(extra)
+        return base
+
+    def run(*dashboards: dict | str) -> tuple[list[str], list[str], list[str], int]:
+        with tempfile.TemporaryDirectory() as tmp:
+            files = []
+            for i, dash in enumerate(dashboards):
+                path = pathlib.Path(tmp) / f"d{i}.json"
+                path.write_text(dash if isinstance(dash, str) else json.dumps(dash), encoding="utf-8")
+                files.append(path)
+            problems, promql, logql, _, count = dashboard_problems(files, declared)
+        return problems, promql, logql, count
+
+    def dash(uid: str, *panels: dict) -> dict:
+        return {"uid": uid, "title": uid, "panels": list(panels)}
+
+    clean = dash("a", panel("left"), panel("right", x=12))
+    problems, promql, _, count = run(clean)
+    check("a clean dashboard passes", [], problems)
+    check("and its PromQL is collected", ["up", "up"], promql)
+    check("and both panels are counted", 2, count)
+
+    def fails(name: str, *dashboards: dict | str, needle: str) -> None:
+        problems = run(*dashboards)[0]
+        check(name, True, any(needle in p for p in problems))
+
+    fails(
+        "a datasource uid nothing provisions fails",
+        dash("a", panel("p", datasource={"type": "prometheus", "uid": "gone"})),
+        needle="'gone' is not provisioned",
+    )
+    fails("overlapping panels fail", dash("a", panel("one"), panel("two", x=6)), needle="overlap")
+    fails("a panel past column 24 fails", dash("a", panel("wide", x=20, w=8)), needle="overflows the 24-column grid")
+    fails("a panel with no gridPos fails", dash("a", {"title": "p", "type": "text"}), needle="has no gridPos")
+    fails("a data panel with no targets fails", dash("a", panel("p", targets=[])), needle="has no targets")
+    check(
+        "an alertlist with no targets is allowed",
+        [],
+        run(dash("a", panel("alerts", type="alertlist", targets=[])))[0],
+    )
+    fails("a reused dashboard uid fails", dash("a", panel("p")), dash("a", panel("q")), needle="already used by")
+    fails("invalid JSON fails", "{ not json", needle="invalid JSON")
+    fails("a dashboard with no uid fails", {"title": "t", "panels": []}, needle="missing top-level 'uid'")
+    fails(
+        "a target with no datasource anywhere fails",
+        dash("a", panel("p", datasource=None, targets=[{"expr": "up"}])),
+        needle="query language cannot be determined",
+    )
+    _, promql, _, _ = run(dash("a", panel("p", targets=[{"expr": "rate(x[5m])"}])))
+    check("a target with none of its own inherits the panel's datasource", ["rate(x[5m])"], promql)
+    row = {
+        "title": "collapsed",
+        "type": "row",
+        "gridPos": {"x": 0, "y": 8, "w": 24, "h": 1},
+        # A defect only the panel walk can see. A bad datasource uid would not
+        # do: walk_datasource_uids reads the whole JSON, rows or not.
+        "panels": [panel("hidden", targets=[])],
+    }
+    fails(
+        "a collapsed row's panels are walked (#78)",
+        dash("a", panel("top", w=24), row),
+        needle="'collapsed → hidden' has no targets",
+    )
+    _, _, logql, _ = run(dash("a", panel("logs", type="logs", datasource=loki, targets=[{"expr": '{job="x"}'}])))
+    check("a logs panel's selector is wrapped for the ruler", ['count_over_time({job="x"} [5m])'], logql)
+
+    check(
+        "panels that only touch do not overlap",
+        False,
+        overlaps({"x": 0, "y": 0, "w": 12, "h": 8}, {"x": 12, "y": 0, "w": 12, "h": 8}),
+    )
+
+    with tempfile.TemporaryDirectory() as tmp:
+        saved_ds, saved_alloy = DATASOURCES, ALLOY_DIR
+        try:
+            DATASOURCES = pathlib.Path(tmp) / "datasources.yaml"
+            DATASOURCES.write_text(
+                "datasources:\n"
+                "  - name: Prometheus\n"
+                "    type: prometheus\n"
+                "    uid: prom\n"
+                "  - name: Loki\n"
+                "    type: loki\n"
+                "    uid: loki\n"
+                "    jsonData:\n"
+                "      derivedFields:\n"
+                "        - datasourceUid: tempo\n",
+                encoding="utf-8",
+            )
+            check(
+                "declared datasources are read, and a nested datasourceUid is not one",
+                {"prom": "prometheus", "loki": "loki"},
+                declared_datasources(),
+            )
+
+            ALLOY_DIR = pathlib.Path(tmp) / "alloy"
+            ALLOY_DIR.mkdir()
+            picker = {"templating": {"list": [{"name": "level", "type": "custom", "query": "info,warning,error"}]}}
+            (ALLOY_DIR / "a.alloy").write_text(
+                'template = `{{ if eq .level_lower "warn" }}warning{{ else if eq .level_lower "err" }}error'
+                "{{ else }}info{{ end }}`\n",
+                encoding="utf-8",
+            )
+            check("a picker that matches the agent passes", [], check_level_vocabulary({"logs.json": picker}))
+            offers_more = {
+                "templating": {"list": [{"name": "level", "type": "custom", "query": "info,warning,error,critical"}]}
+            }
+            check(
+                "a picker value no path can produce fails (#83)",
+                True,
+                any("offers 'critical'" in p for p in check_level_vocabulary({"logs.json": offers_more})),
+            )
+            (ALLOY_DIR / "b.alloy").write_text(
+                'rule {\n  source_labels = ["__journal_priority_keyword"]\n  target_label = "level"\n}\n',
+                encoding="utf-8",
+            )
+            check(
+                "a relabel that copies its source into level fails (#83)",
+                True,
+                any("with no replacement" in p for p in check_level_vocabulary({"logs.json": picker})),
+            )
+            (ALLOY_DIR / "b.alloy").write_text(
+                'rule {\n  source_labels = ["x"]\n  target_label = "level"\n  replacement = "$1"\n}\n',
+                encoding="utf-8",
+            )
+            check(
+                "a $1 replacement is a copy too, and fails",
+                True,
+                any("capture group" in p for p in check_level_vocabulary({"logs.json": picker})),
+            )
+        finally:
+            DATASOURCES, ALLOY_DIR = saved_ds, saved_alloy
+
+    return failed
+
+
 def main() -> int:
+    if sys.argv[1:] == ["--self-test"]:
+        return self_test()
     parser = argparse.ArgumentParser()
+    parser.add_argument("--self-test", action="store_true", help="run the fixtures and exit")
     emit = parser.add_mutually_exclusive_group()
     emit.add_argument("--emit-promql", action="store_true", help="print dashboard PromQL as a rules file for promtool")
     emit.add_argument(
@@ -299,14 +470,6 @@ def main() -> int:
     # lab's dashboards against an alloy directory that does not exist.
 
     declared = declared_datasources()
-    known = set(declared) | BUILTIN_UIDS
-    problems: list[str] = []
-    seen_dashboard_uids: dict[str, str] = {}
-    promql: list[str] = []
-    logql: list[str] = []
-    parsed: dict[str, dict] = {}
-    panel_count = 0
-
     files = sorted(DASHBOARDS.glob("*.json"))
     if not files:
         # Not an error. `stacks/lab` ships no dashboards on purpose — copying
@@ -330,6 +493,78 @@ def main() -> int:
             return 1
         print(f"no dashboards in {DASHBOARDS.relative_to(REPO)} — nothing to check")
         return 0
+
+    problems, promql, logql, parsed, panel_count = dashboard_problems(files, declared)
+    problems.extend(check_level_vocabulary(parsed))
+
+    for problem in problems:
+        print(f"  {problem}", file=sys.stderr)
+
+    if problems:
+        print(f"\n{len(problems)} problem(s) in {len(files)} dashboard(s)", file=sys.stderr)
+        return 1
+
+    if args.emit_promql:
+        # Emission is gated on the datasource map resolving, so a run that finds
+        # no PromQL at all is a broken classifier rather than a dashboard folder
+        # with no metrics in it. Saying so here keeps promtool from being handed
+        # an empty rules file and reporting success over it.
+        if not promql:
+            print("no PromQL expressions found — refusing to emit an empty rules file", file=sys.stderr)
+            return 1
+        print("groups:")
+        print("  - name: dashboard-expressions")
+        print("    rules:")
+        for i, expr in enumerate(promql):
+            # Block scalar keeps multi-line expressions and quoting intact.
+            print(f"      - record: dashboard:expr{i}")
+            print("        expr: |")
+            for line in expr.splitlines():
+                print(f"          {line}")
+        return 0
+
+    if args.emit_logql:
+        # Same reasoning as the PromQL guard above: an empty rules file is a
+        # broken classifier, not a folder with no log panels in it.
+        if not logql:
+            print("no LogQL expressions found — refusing to emit an empty rules file", file=sys.stderr)
+            return 1
+        print("groups:")
+        print("  - name: dashboard-expressions")
+        print("    rules:")
+        for i, expr in enumerate(logql):
+            # Alerting rules rather than recording rules: Loki's ruler only
+            # writes recording-rule output to a remote_write target, and there
+            # is none in the throwaway config check_loki_rules.sh builds. An
+            # alert expression needs no comparison operator — FirewallLogsStopped
+            # is a bare absent_over_time() and evaluates fine.
+            print(f"      - alert: DashboardExpr{i}")
+            print("        expr: |")
+            for line in expr.splitlines():
+                print(f"          {line}")
+        return 0
+
+    print(f"{len(files)} dashboards OK ({panel_count} panels, {len(promql)} PromQL and {len(logql)} LogQL expressions)")
+    return 0
+
+
+def dashboard_problems(
+    files: list[pathlib.Path], declared: dict[str, str]
+) -> tuple[list[str], list[str], list[str], dict[str, dict], int]:
+    """Every per-dashboard check, over the files given.
+
+    Returns the problems, the PromQL and LogQL expressions to emit, the parsed
+    dashboards (for check_level_vocabulary) and the panel count. Split out of
+    main() so --self-test can hand it fixture files and a fixture datasource
+    map instead of the real folder.
+    """
+    known = set(declared) | BUILTIN_UIDS
+    problems: list[str] = []
+    seen_dashboard_uids: dict[str, str] = {}
+    promql: list[str] = []
+    logql: list[str] = []
+    parsed: dict[str, dict] = {}
+    panel_count = 0
 
     for path in files:
         name = path.name
@@ -415,57 +650,7 @@ def main() -> int:
                             expr = f"count_over_time({expr} [5m])"
                         logql.append(expr)
 
-    problems.extend(check_level_vocabulary(parsed))
-
-    for problem in problems:
-        print(f"  {problem}", file=sys.stderr)
-
-    if problems:
-        print(f"\n{len(problems)} problem(s) in {len(files)} dashboard(s)", file=sys.stderr)
-        return 1
-
-    if args.emit_promql:
-        # Emission is gated on the datasource map resolving, so a run that finds
-        # no PromQL at all is a broken classifier rather than a dashboard folder
-        # with no metrics in it. Saying so here keeps promtool from being handed
-        # an empty rules file and reporting success over it.
-        if not promql:
-            print("no PromQL expressions found — refusing to emit an empty rules file", file=sys.stderr)
-            return 1
-        print("groups:")
-        print("  - name: dashboard-expressions")
-        print("    rules:")
-        for i, expr in enumerate(promql):
-            # Block scalar keeps multi-line expressions and quoting intact.
-            print(f"      - record: dashboard:expr{i}")
-            print("        expr: |")
-            for line in expr.splitlines():
-                print(f"          {line}")
-        return 0
-
-    if args.emit_logql:
-        # Same reasoning as the PromQL guard above: an empty rules file is a
-        # broken classifier, not a folder with no log panels in it.
-        if not logql:
-            print("no LogQL expressions found — refusing to emit an empty rules file", file=sys.stderr)
-            return 1
-        print("groups:")
-        print("  - name: dashboard-expressions")
-        print("    rules:")
-        for i, expr in enumerate(logql):
-            # Alerting rules rather than recording rules: Loki's ruler only
-            # writes recording-rule output to a remote_write target, and there
-            # is none in the throwaway config check_loki_rules.sh builds. An
-            # alert expression needs no comparison operator — FirewallLogsStopped
-            # is a bare absent_over_time() and evaluates fine.
-            print(f"      - alert: DashboardExpr{i}")
-            print("        expr: |")
-            for line in expr.splitlines():
-                print(f"          {line}")
-        return 0
-
-    print(f"{len(files)} dashboards OK ({panel_count} panels, {len(promql)} PromQL and {len(logql)} LogQL expressions)")
-    return 0
+    return problems, promql, logql, parsed, panel_count
 
 
 if __name__ == "__main__":

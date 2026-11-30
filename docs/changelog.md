@@ -19,6 +19,33 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-11-30
 
+- **Four checkers have fixture suites, and the exemption list is down to
+  eight.** `check_alert_channels.py`, `check_dashboards.py`,
+  `check_loki_coverage.py` and `check_versions.py` each gained a `--self-test`,
+  which `self-tests.sh` now runs in CI:
+  - `check_alert_channels.py`, 17 fixtures: #214's url_file that nothing
+    renders, an empty rendered file, and each heartbeat destination that cannot
+    detect absence or dies with the house.
+  - `check_dashboards.py`, 22: an unprovisioned datasource uid, overlapping and
+    overflowing panels, a collapsed row's hidden panel (#78), and #83's level
+    picker against the agent.
+  - `check_loki_coverage.py`, 11: #261's rule blind to a host producing its
+    lines, against a fake Loki, and the parsers on regexes holding braces and
+    an unbalanced `)`.
+  - `check_versions.py`, 15: #292's two documents stale together, a pfSense
+    claim read off the wrong device, and the appliance skip (#616), against
+    fixture Prometheus series.
+
+  Each suite was checked by breaking the code it guards. Three mutations first
+  went uncaught: the collapsed-row fixture used a defect the whole-JSON walk
+  finds anyway, a push-service heartbeat warned exactly like an unknown one, and
+  a balanced `(for user)` never tested quote tracking. Each fixture was
+  sharpened until its mutation failed it. `check_dashboards.py` and
+  `check_versions.py` had their per-item loops moved out of `main()` to be
+  testable. Their output is unchanged, which for `check_dashboards.py` was
+  confirmed byte for byte in all three modes. `check_negative_fixtures.sh`
+  failed on the four stale exemption lines until they were removed.
+
 - **The socket proxies run non-root and read-only, the renderer read-only,
   and zeek's root is measured.** These were the seven root services and one
   read-only gap that `HARDENING_EXEMPT` recorded as not measured on
