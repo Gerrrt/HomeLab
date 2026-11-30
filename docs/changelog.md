@@ -371,7 +371,7 @@ docstring gives: it is a record, not a claim about now.
   lab alert firing now that was firing six hours ago. Only the 0 or 1 crosses,
   as `homelab_guest_lab_alerts_unattended`. The estate's new
   `LabAlertsUnattended` warns on it, so `default` carries it to ntfy.
-  [ADR-0150](adr/0150-let-whether-a-lab-alert-has-gone-unattended-cross.md)
+  [ADR-0151](adr/0151-let-whether-a-lab-alert-has-gone-unattended-cross.md)
   records why the bit may cross and the alert's name may not. Not yet
   installed on `Saruman`.
 

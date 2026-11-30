@@ -790,7 +790,7 @@ critical lab alert firing now that was firing six hours ago. Only the 0 or 1
 crosses, as `homelab_guest_lab_alerts_unattended`, and `LabAlertsUnattended`
 **warns** on 1, so `default` carries it. Which alert it is stays in the lab:
 open the lab's Grafana from Hicks
-([ADR-0150](adr/0150-let-whether-a-lab-alert-has-gone-unattended-cross.md)).
+([ADR-0151](adr/0151-let-whether-a-lab-alert-has-gone-unattended-cross.md)).
 
 ### Routing
 

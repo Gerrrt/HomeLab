@@ -41,7 +41,7 @@
 # service whose agent does not answer gets homelab_guest_service_checked 0 and
 # no healthy series, and the run carries on to the next.
 #
-# AND ONE BIT ABOUT THE LAB'S OWN ALERTS (ADR-0150). The lab's Prometheus
+# AND ONE BIT ABOUT THE LAB'S OWN ALERTS (ADR-0151). The lab's Prometheus
 # evaluates its rules and tells nobody (ADR-0020); the audit of `alexander` on
 # 2026-11-13 found PbsJobFailed firing there for four and a half days unseen.
 # So one more fixed command runs on `alexander`: a fixed PromQL query, asked of
@@ -235,7 +235,7 @@ family("homelab_guest_service_healthy",
 family("homelab_guest_service_checked",
        "1 when the guest agent ran the health check to completion this run.", checked)
 family("homelab_guest_lab_alerts_unattended",
-       "1 when a warning or critical lab alert has been firing for six hours (ADR-0150).", unattended)
+       "1 when a warning or critical lab alert has been firing for six hours (ADR-0151).", unattended)
 family("homelab_guest_service_guests_queried",
        "Running VMs this hypervisor asked about a named service.",
        [f'homelab_guest_service_guests_queried{{host="{host}"}} {len(guests)}'])
@@ -432,7 +432,7 @@ while read -r vmid guest container; do
   printf 'inspect\t%s\t%s\t%s\t%s\t%s\n' "$vmid" "$guest" "$container" "$rc" "${WORK_DIR}/out.$n" >> "${WORK_DIR}/manifest"
 done < <(printf '%s\n' "$qm_raw" | parse_running_vms | services_to_ask)
 
-# The lab-alerts query (ADR-0150), on the same terms: fixed argv, bounded twice,
+# The lab-alerts query (ADR-0151), on the same terms: fixed argv, bounded twice,
 # capped. busybox wget is in the Prometheus image; -T bounds it inside the guest.
 lab_vmid="$(printf '%s\n' "$qm_raw" | parse_running_vms \
   | awk -v g="$LAB_ALERTS_GUEST" '$2 == g && NF == 2 { print $1; exit }')"

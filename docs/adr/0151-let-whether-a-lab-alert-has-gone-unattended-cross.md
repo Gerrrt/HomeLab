@@ -1,4 +1,4 @@
-# ADR-0150: Let whether a lab alert has gone unattended cross
+# ADR-0151: Let whether a lab alert has gone unattended cross
 
 **Status:** Accepted · 2026-11 · widens
 [ADR-0088](0088-let-a-named-lab-services-health-cross-read-through-the-guest-agent.md),
