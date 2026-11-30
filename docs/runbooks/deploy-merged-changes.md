@@ -1,7 +1,8 @@
 # Runbook: Get merged changes onto the hosts
 
-A merge to `main` deploys itself on two hosts only: `prometheus` and
-`trinity`. Every other host takes a change by hand, in its own way, and some
+A merge to `main` deploys itself on three hosts only: `prometheus`, `trinity`
+and, since [ADR-0148](../adr/0148-converge-smaug-from-a-root-owned-checkout-on-the-pool.md),
+`smaug`. Every other host takes a change by hand, in its own way, and some
 changes have to go in a set order. This page is the map: what changed, which
 hosts it touches, what to run on each, and in what order.
 
