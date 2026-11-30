@@ -19,6 +19,27 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-11-29
 
+- **Media: `cdrip`'s first build loaded no patch, and its `COPY` now sets
+  the mode.** §6.14's fetch and build ran on `smaug` from `f17c8cc3`.
+  `--version` printed `whipper 0.10.0` under a `PermissionError` on
+  `cdrip_copymode.py`, so whipper ran without the `chmod` fix and the first
+  rip would have died as the trial's first did. Files root fetches into
+  `erebor/apps` are `0770 root:root` by the dataset's inherited ACL, `COPY`
+  kept that, and 65534 could not read the file; the trial had built from
+  `0644` copies. The Dockerfile's `COPY` sets `--chmod=0644`, and §6.14 step
+  3 now checks that the patch loaded, not only that whipper starts.
+  With that, §6.14 is done: a 13-track CD ripped through the deployed
+  service, every track AccurateRip-accurate, and it played in Navidrome.
+
+- **Media: `cdrip` saves each album's cover.** The first two albums reached
+  Navidrome with no art: whipper fetches none unless asked, and neither
+  album's FLACs carried any. The rip now passes `--cover-art file`, which
+  saves the release's front cover from the Cover Art Archive as `cover.jpg`
+  in the album folder, the first place Navidrome looks. whipper moves that
+  file out of `/tmp` with `shutil.move`, whose `copystat` chmods, so the patch
+  that ignores `EPERM` from `copymode` now covers `copystat` too. ADR-0147
+  gains a note, and `rip-a-disc.md` says how to add a cover to an older album.
+
 - **Focus 0 checks every ADR's Decision about once a year.** It checked the
   Decision of the 15 newest ADRs against the code, so of 147 the oldest 132
   never had that check. The workflow now picks 15 of those 132 as

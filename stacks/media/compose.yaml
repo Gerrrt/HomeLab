@@ -677,14 +677,17 @@ services:
     # --probe execs healthchecks in a pulled image, which this is not.
     # What `run --rm cdrip` does with no arguments: rip the disc in the drive,
     # look it up in MusicBrainz, rip it even if MusicBrainz does not know it,
-    # and eject it if the rip succeeds. Paths are Navidrome's layout,
-    # Artist/Album (Year)/NN - Title.flac.
+    # save the release's front cover from the Cover Art Archive as cover.jpg,
+    # which Navidrome reads, and eject it if the rip succeeds. Paths are
+    # Navidrome's layout, Artist/Album (Year)/NN - Title.flac.
     command:
       - --eject
       - success
       - cd
       - rip
       - --unknown
+      - --cover-art
+      - file
       - -O
       - /output/music
       - --disc-template
