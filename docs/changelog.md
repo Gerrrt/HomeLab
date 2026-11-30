@@ -224,6 +224,16 @@ docstring gives: it is a record, not a claim about now.
   `HARDENING_EXEMPT` drops from 27 root and 15 read-only entries to 21 and 8.
   The proxies and the renderer change at each host's next `make up`.
 
+- **`alexander`'s `authorized_keys` names five machines, not two.**
+  `build-the-lab-guest.md` §2 said only Hicks's and `phoenix`'s keys belong in
+  `garnet`'s file. A read on 2026-11-30 found five keys, each tied to a
+  machine and each used in the previous 30 days: Hicks, `phoenix`,
+  `desktop-02`, `laptop-02` and `root@Saruman` for deploys. The runbook now
+  names those machines, with a fingerprint check, rather than trimming keys
+  that are in use. `security.md` and `build-the-bloodhound-guest.md` §3,
+  which took "the one" operator key from that file, follow. This closes the
+  last open key finding from the audit of `alexander`.
+
 ## 2026-11-29
 
 - **`shiva`'s block on `morpheus` did not exist until today, and is now in
