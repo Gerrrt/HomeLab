@@ -78,6 +78,81 @@ An SSH login was **accepted** from outside VLAN 50 and VLAN 99.
   [TerminalSegmentReachedInternalNetwork](#terminalsegmentreachedinternalnetwork)
   explains how to read it from the firewall.
 
+## SshLoginOutsideExpectedSet
+
+An SSH login was **accepted** on `morpheus`, `prometheus`, `trinity` or
+`oracle` for a host, user and source that are not in the expected set. The
+alert's labels name all three. The set is the `login !~` lines in
+`SshLoginOutsideExpectedSet`'s expr, in
+`stacks/observability/loki/rules/security.rules.yaml`, and each line says
+which job or workstation it is for.
+
+```logql
+{host="<host>", source=~"authlog|network", app=~"sshd.*|"} |= "Accepted " |= " from <source> "
+```
+
+- **Is the source a Winterfell host?** If so, this is the lateral path the
+  rule exists for: a key on that host used to reach this one. Look at what was
+  running on the source at that minute, such as a scheduled job, a person's
+  session or a Claude Code session, with
+  `{host="<source host>"} |~ "session opened|Accepted "` over the same
+  window.
+- **Was it a job or a workstation you know about?** Then the set is out of
+  date. Add one line for that host, user and source, with a comment naming the
+  job, in the same PR that added the job. Do not widen an existing line to a
+  whole subnet. laptop-02's Wi-Fi address is a lease, so if it changes, change
+  that one address.
+- **If nobody can say what it was, treat both hosts as compromised.** End the
+  session and revoke the key as described in
+  [SshLoginFromUnexpectedSubnet](#sshloginfromunexpectedsubnet). Then read
+  the source host's own `auth.log` for how *its* session began. The first
+  hop is the one that matters.
+
+## FirewallRootSessionHeldOpen
+
+A root SSH session on `morpheus` has been open for over ten minutes. Every
+unattended root login on the firewall is a job that finishes within a minute,
+so this is a shell or a held tunnel. The alert names the session's source
+port.
+
+```logql
+{host="morpheus", app="sshd-session"} |= "port <port>"
+```
+
+- **Was it you?** A person working as root on the firewall through
+  `prometheus` fires this. That is intended: root on the firewall is the
+  prometheus job key, and it is not for people. Use `admin` from a Hicks
+  workstation instead.
+- **If it was not you:** in the firewall's shell (Diagnostics → Command
+  Prompt in the GUI, from Hicks), `sockstat -4 -p 22` shows the session.
+  Kill **its** `sshd-session` process only, not every root process. Then
+  look at `prometheus`'s own `auth.log` and journal for who held the key at
+  that minute, and handle `prometheus` as the compromised host.
+
+## FirewallGateRefusedRequest
+
+`homelab-gate` refused a request. It is the forced command that is all
+`prometheus`'s root key on `morpheus` can run. The alert's labels give the
+source and the reason, for example `an interactive login` or
+`an unknown verb`.
+
+```logql
+{host="morpheus", app="homelab-gate"}
+```
+
+- **Did a deploy just change a job?** A job script newer than the gate it
+  calls asks for a verb the gate does not know yet. The `request from` line
+  just before the refusal names that verb. If it is a verb the repository's
+  `firewall-gate.sh` now has, re-run the gate's installer from `prometheus`.
+  The alert should clear within ten minutes.
+- **Otherwise someone holds the job key and is trying to do more than read.**
+  An `interactive login` or a shell command (`sh`, `cat`, `id`) is that
+  someone. Treat `prometheus` as compromised: take the key off morpheus by
+  removing its line from root's `authorized_keys` in the GUI's user manager,
+  from Hicks, and then follow
+  [SshLoginOutsideExpectedSet](#sshloginoutsideexpectedset) to find the
+  hop that reached `prometheus`.
+
 ## SwitchLoginFromUnexpectedSource
 
 Someone logged in to `neo`, the core switch, from a source other than the

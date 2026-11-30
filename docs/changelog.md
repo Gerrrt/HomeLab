@@ -19,6 +19,32 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-11-30
 
+- **Logins between Winterfell hosts now raise an alert.** Until today, an SSH
+  login from one VLAN 99 host to another could raise no alert. morpheus never
+  routes that traffic, none of these hosts runs a Wazuh agent, and
+  `SshLoginFromUnexpectedSubnet` passes any source on VLAN 99. Three critical
+  Loki rules now cover it:
+  - `SshLoginOutsideExpectedSet` fires when the host, user and source of an
+    accepted login on `morpheus`, `prometheus`, `trinity` or `oracle` are not
+    in an expected set. The set is written once, in the rule.
+  - `FirewallRootSessionHeldOpen` fires when a root session on the firewall
+    stays open for ten minutes.
+  - `FirewallGateRefusedRequest` fires when the forced command on the
+    firewall's job key refuses a request.
+
+  The set was read off 30 days of Loki. Over that window it would have fired
+  on six (host, user, source) pairs, none of them a job's:
+  - `admin@morpheus` from `prometheus`, from `oracle` with a password before
+    2026-11-23, and from the firewall itself;
+  - `rabbit@trinity` from `prometheus`, whose key has since come off
+    `trinity`;
+  - one password login on `prometheus` and one on `trinity`, each from the
+    host itself.
+
+  Of 2,538 root sessions on the firewall in that window, 19 stayed open for
+  more than a minute. All 19 were people working as root through
+  `prometheus`. There are 31 Loki rules now, and 221 in all.
+
 - **No MCP server runs on `phoenix`, and §6a's check can now say so.** This
   follows the entry below, "ADR-0143 and ADR-0144 are applied on `phoenix`",
   which found four sessions from before the managed-settings file still

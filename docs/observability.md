@@ -352,7 +352,7 @@ separates a quiet stream from a stopped one.
 
 ## Alerting
 
-218 rules in total: 190 metric-based in `prometheus/rules/`, and 28 log-based in
+221 rules in total: 190 metric-based in `prometheus/rules/`, and 31 log-based in
 `loki/rules/`.
 
 ### Log-based (Loki ruler)
@@ -370,6 +370,20 @@ login to the core switch from anywhere but the switch LAN, desktop-02, or Home
 Assistant's read-only API user. The second fires when 30 minutes pass without a
 line, and the switch logs a heartbeat every five minutes so that silence means
 the path is broken.
+
+**`SshLoginOutsideExpectedSet`**, **`FirewallRootSessionHeldOpen`** and
+**`FirewallGateRefusedRequest`** watch logins between the four Winterfell
+hosts. That traffic never crosses morpheus and runs past no Wazuh agent.
+`SshLoginFromUnexpectedSubnet` passes it too, because it accepts any source
+on VLAN 99. The first rule fires on an accepted SSH login to `morpheus`,
+`prometheus`, `trinity` or `oracle` whose host, user and source together are
+not in an expected set. The set is written once in the rule, one line per
+login, and each line names the job or workstation behind it. The second
+fires when a root session on the firewall stays open for ten minutes. The
+unattended jobs all finish within a minute, so a session that long is a
+person's shell or a tunnel. The third fires when the forced command on the
+firewall's job key, `homelab-gate`, refuses a request, including an
+interactive login.
 
 **`SystemdUnitFailed`** reads the same systemd verdict as `UnitOomKilled`
 below, for any result but `oom-kill`, from PID 1's own stream. It fires when a
