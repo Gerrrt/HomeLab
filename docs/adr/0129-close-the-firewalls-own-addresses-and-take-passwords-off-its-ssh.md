@@ -2,6 +2,14 @@
 
 **Status:** Accepted · 2026-11
 
+> [!NOTE]
+> **Superseded in part, 2026-11-30.** The jobs on `prometheus` still log in
+> as `root`, but their key now runs a forced command of read verbs, not a
+> shell, and the switch export jumps as the tunnel-only `swjump`, not
+> `admin`. That is
+> [ADR-0150](0150-hold-the-job-key-to-a-forced-command-on-the-firewall-and-off-trinity.md)'s.
+> The rest of this decision is unchanged.
+
 ## Context
 
 A read-only audit of `morpheus` from `prometheus` on 2026-11-13 found two

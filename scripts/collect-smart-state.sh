@@ -45,7 +45,10 @@
 #             own SMART status page) and the monitoring host already has a key
 #             that reaches it, which is how backup-firewall.sh gets there.
 #             NEEDS THE OPERATOR KEY, NOT ROOT: that key is robo's, and root has
-#             none. homelab-smart-state-remote.service, User=robo.
+#             none. homelab-smart-state-remote.service, User=robo. On the
+#             firewall the key runs only the gate (scripts/firewall-gate.sh,
+#             ADR-0150), so --ssh sends its verb `smart TYPE NODE`, not a
+#             smartctl command line.
 #
 #             The cost, stated: those series carry instance="prometheus", because
 #             that is the Alloy that scraped them. Every alert here keys on
@@ -164,7 +167,7 @@ run_smartctl() {
   local devtype="$1" node="$2"
   if [[ -n "$SSH_TARGET" ]]; then
     ssh -o BatchMode=yes -o ConnectTimeout=10 "$SSH_TARGET" \
-      "smartctl --json -x -d ${devtype} ${node}" 2>"${STDERR_FILE}"
+      "smart ${devtype} ${node}" 2>"${STDERR_FILE}" </dev/null
   else
     smartctl --json -x -d "${devtype}" "${node}" 2>"${STDERR_FILE}"
   fi

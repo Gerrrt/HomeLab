@@ -335,7 +335,8 @@ Click **Save**. The page restarts the service for you.
 
 ### 1.6 Check what it wrote
 
-On `prometheus`:
+On a Hicks workstation, as the operator (`prometheus`'s key reaches only the
+firewall's gate, [ADR-0150](../adr/0150-hold-the-job-key-to-a-forced-command-on-the-firewall-and-off-trinity.md)):
 
 ```bash
 ssh admin@10.0.99.1 'grep -vE "^\s*#|^\s*$" /usr/local/etc/nut/nut.conf; grep -vE "^\s*#|^\s*$|[Pp]assword|^MONITOR" /usr/local/etc/nut/ups.conf /usr/local/etc/nut/upsd.conf /usr/local/etc/nut/upsmon.conf; sockstat -l4 | grep 3493'
@@ -736,7 +737,7 @@ From a Hicks workstation, at `https://10.0.40.30`.
 
 ### 4.1 Note the tripwire counter first
 
-On `prometheus`:
+On a Hicks workstation:
 
 ```bash
 ssh admin@10.0.99.1 'pfctl -vsr | grep -A2 "TRIPWIRE" | grep -E "igc0\.40|Packets"'
@@ -788,7 +789,7 @@ OL
 **If you see `Connection refused`:** check the `LISTEN 10.0.40.1 3493` line
 from 1.4 and the pass rule from 2.3.
 
-**The same proof without a trip to the NAS console:** from `prometheus`,
+**The same proof without a trip to the NAS console:** from a Hicks workstation,
 `ssh admin@10.0.99.1 'upsc -c mjolnir@localhost'` lists `10.0.40.30` once
 the NAS is logged in. On 2026-09-23 it listed `10.0.40.30`, `10.0.30.110`
 and `::1`. Record the tripwire count from 4.1 either way: it read 0 on every
@@ -846,14 +847,14 @@ which is harmless. Then re-run the readback from 1.6, which leaves out the
 
 ### 4b.3 Verify the rules from the firewall, and the block from `prometheus`
 
-On `prometheus`:
+On a Hicks workstation:
 
 ```bash
 ssh admin@10.0.99.1 'pfctl -sr | grep -E "igc0\.99" | grep -nE "port = nut|Block HTTPS to pfSense"'
 ```
 
 **You should see** the `pass` on `port = nut` before the `block` on
-`port = nut`, near the HTTPS block. Then, still on `prometheus`, which is
+`port = nut`, near the HTTPS block. Then, on `prometheus`, which is
 on Winterfell and is not `trinity`:
 
 ```bash
@@ -904,7 +905,7 @@ On `trinity`:
 upsc mjolnir@10.0.99.1 ups.status
 ```
 
-**You should see `OL`.** Then, from `prometheus`:
+**You should see `OL`.** Then, from a Hicks workstation:
 
 ```bash
 ssh admin@10.0.99.1 'upsc -c mjolnir@localhost'
@@ -1051,7 +1052,7 @@ watch -n 5 'curl -s http://localhost:9093/api/v2/alerts | python3 -c "import jso
 
 ### 5.2 Note the time, then fire it
 
-Note the wall-clock time to the second, then in another terminal:
+Note the wall-clock time to the second, then in a terminal on a Hicks workstation:
 
 ```bash
 ssh admin@10.0.99.1 'upsmon -c fsd'
