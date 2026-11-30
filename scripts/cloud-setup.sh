@@ -54,7 +54,7 @@ self_test() {
   printf '%s\n' "$imgs" | grep -qv '@sha256:' && { log "FAIL undigested lint image"; return 1; }
   for p in "yamllint scripts/requirements-lint.txt" "ruff scripts/requirements-lint.txt" \
            "ansible-lint ansible/requirements-lint.txt" "ansible-core ansible/requirements.txt"; do
-    set -- $p; need_pin "$1" "$ROOT/$2" >/dev/null
+    read -r pkg file <<<"$p"; need_pin "$pkg" "$ROOT/$file" >/dev/null
   done
   log "self-test OK"
 }
@@ -91,9 +91,9 @@ main() {
   run mkdir -p "$STATE"
 
   # apt (signed) in the background: pipx, the diagram renderer and its fonts
-  ( run apt-get update -qq && run env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq \
-      pipx librsvg2-bin fonts-inter fonts-jetbrains-mono \
-    || log "DEGRADED: apt install failed" ) &
+  ( if ! { run apt-get update -qq && run env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq \
+      pipx librsvg2-bin fonts-inter fonts-jetbrains-mono; }; then
+      log "DEGRADED: apt install failed"; fi ) &
   local apt_pid=$!
 
   ensure_pyyaml
