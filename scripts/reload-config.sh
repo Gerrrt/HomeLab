@@ -310,26 +310,34 @@ reload_one() {
 # WAL, is the right trade against a deploy that silently does nothing — and
 # comparing file mtime against container start time to skip it would reintroduce
 # a decision this script exists to stop making.
+#
+# The ingest relay (ADR-0149) is the same image on the same terms, so it takes
+# the same restart, by name. Its token tables are mounted files that compose
+# never sees change: until this was added, a relay.alloy edit reached the
+# container's view at once and its process never, which is how #1900's split
+# of that file sat on prometheus unloaded behind a healthy relay. Its WAL is a
+# tmpfs, so a restart loses what it had not forwarded; the agents retry what
+# the relay refused while it was down.
 restart_alloy() {
-  local stable=0 deadline
+  local svc="${1:-alloy}" stable=0 deadline
 
-  is_running alloy || die \
-    "alloy is not running, so there is nothing to reload. Check 'make ps', then 'make up'."
+  is_running "${svc}" || die \
+    "${svc} is not running, so there is nothing to reload. Check 'make ps', then 'make up'."
 
-  "${COMPOSE[@]}" restart alloy >/dev/null 2>&1 || die "could not restart alloy"
+  "${COMPOSE[@]}" restart "${svc}" >/dev/null 2>&1 || die "could not restart ${svc}"
 
   # A container about to die from a bad config is briefly `running`, so require
   # it to stay that way rather than sampling once and believing the first answer.
   deadline=$((SECONDS + TIMEOUT))
   while ((stable < 3)); do
-    if is_running alloy; then stable=$((stable + 1)); else stable=0; fi
+    if is_running "${svc}"; then stable=$((stable + 1)); else stable=0; fi
     if ((SECONDS >= deadline)); then
-      die "alloy did not stay up within ${TIMEOUT}s. Its config on disk probably does not parse — check 'make logs SERVICE=alloy'."
+      die "${svc} did not stay up within ${TIMEOUT}s. Its config on disk probably does not parse — check 'make logs SERVICE=${svc}'."
     fi
     sleep 1
   done
 
-  ok "alloy (restarted)"
+  ok "${svc} (restarted)"
 }
 
 # Home Assistant is restarted on the same terms as Alloy. Its packages/ and
@@ -442,7 +450,13 @@ if [[ -z "${declared}" ]] || grep -qx docker-socket-proxy <<<"${declared}"; then
   restart_socket_proxy
 fi
 if [[ -z "${declared}" ]] || grep -qx alloy <<<"${declared}"; then
-  restart_alloy
+  restart_alloy alloy
+fi
+# Only when declared, as Home Assistant below: two stacks run a relay, and a
+# compose that cannot list its services is no reason to restart one it may
+# not have.
+if grep -qx ingest-relay <<<"${declared}"; then
+  restart_alloy ingest-relay
 fi
 # Only when the stack declares it, with no fall-back to "restart it anyway":
 # one stack runs Home Assistant, and a compose that cannot list its services is
