@@ -362,5 +362,150 @@ def main() -> int:
     return 0
 
 
+def self_test() -> int:
+    """A throwaway repository and a faked `docker exec`, and a verdict for each.
+
+    #214's shape gets a fixture that must FAIL: a receiver whose url_file
+    nothing renders. So do an empty rendered file, and each heartbeat
+    destination that cannot detect absence or dies with the house. The clean
+    case passes beside them, so a checker that stopped matching shows here.
+    """
+    import contextlib
+    import io
+    import tempfile
+    import types
+
+    global REPO
+    failed = 0
+
+    def check(name: str, expected: object, got: object) -> None:
+        nonlocal failed
+        if got == expected:
+            print(f"{GREEN}  PASS{RESET} {name}")
+        else:
+            print(f"{RED}  FAIL{RESET} {name}\n       got      {got!r}\n       expected {expected!r}")
+            failed = 1
+
+    def reset() -> None:
+        _FAILURES.clear()
+        _WARNINGS.clear()
+
+    def run_main(*argv: str) -> tuple[int, int, int]:
+        """(exit code, failures, warnings) of main() with these arguments."""
+        reset()
+        saved_argv = sys.argv
+        sys.argv = ["check_alert_channels.py", *argv]
+        try:
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                code = main()
+        except SystemExit as exc:
+            code = exc.code if isinstance(exc.code, int) else 2
+        finally:
+            sys.argv = saved_argv
+        return code, len(_FAILURES), len(_WARNINGS)
+
+    yaml_two = (
+        "receivers:\n"
+        "  - name: urgent\n"
+        "    webhook_configs:\n"
+        "      - url_file: /etc/alertmanager/secrets/urgent_url\n"
+        "  - name: ntfy\n"
+        "    webhook_configs:\n"
+        "      - http_config:\n"
+        "          authorization:\n"
+        "            credentials_file: /etc/alertmanager/secrets/ntfy_token\n"
+        "# see secrets/observability.sops.yaml for where these come from\n"
+    )
+
+    def render(*pairs: str) -> str:
+        lines = "\n".join(f'  "{pair}"' for pair in pairs)
+        return f"#!/usr/bin/env bash\nAM_CHANNELS=(\n{lines}\n)\n"
+
+    saved_repo = REPO
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            REPO = pathlib.Path(tmp)
+            (REPO / "scripts").mkdir()
+            am = REPO / "stacks/est/alertmanager"
+            am.mkdir(parents=True)
+            (REPO / "stacks/est/compose.yaml").write_text(
+                "services:\n  alertmanager:\n    image: x\n", encoding="utf-8"
+            )
+            (REPO / "stacks/quiet").mkdir()
+            (REPO / "stacks/quiet/compose.yaml").write_text("services:\n  loki:\n    image: x\n", encoding="utf-8")
+            (am / "alertmanager.yaml").write_text(yaml_two, encoding="utf-8")
+            render_sh = REPO / "scripts/render-config.sh"
+
+            render_sh.write_text(render("URGENT_URL:urgent_url", "NTFY_TOKEN:ntfy_token"), encoding="utf-8")
+            check(
+                "url_file and credentials_file are both read, and prose is not",
+                ({"urgent_url", "ntfy_token"}, {"urgent_url", "ntfy_token"}),
+                declared("est"),
+            )
+            check("a config that matches the render passes", (0, 0, 0), run_main("est"))
+
+            render_sh.write_text(render("URGENT_URL:urgent_url"), encoding="utf-8")
+            check("a url_file nothing renders fails (#214)", (1, 1, 0), run_main("est"))
+            render_sh.write_text(
+                render("URGENT_URL:urgent_url", "NTFY_TOKEN:ntfy_token", "SPARE_URL:spare_url"), encoding="utf-8"
+            )
+            check("a rendered file no receiver reads fails", (1, 1, 0), run_main("est"))
+
+            render_sh.write_text(render("URGENT_URL:urgent_url", "NTFY_TOKEN:ntfy_token"), encoding="utf-8")
+            rendered = am / ".rendered"
+            rendered.mkdir()
+            (rendered / "urgent_url").write_text("https://example.invalid/x", encoding="utf-8")
+            (rendered / "ntfy_token").write_text("", encoding="utf-8")
+            check("an EMPTY rendered file fails under --files", (1, 1, 0), run_main("--files", "est"))
+            (rendered / "ntfy_token").write_text("tk_x", encoding="utf-8")
+            check("non-empty rendered files pass under --files", (0, 0, 0), run_main("--files", "est"))
+            (rendered / "ntfy_token").unlink()
+            check("a missing rendered file fails under --files", (1, 1, 0), run_main("--files", "est"))
+
+            check("a stack with no alertmanager has nothing to check", (0, 0, 0), run_main("quiet"))
+            (am / "alertmanager.yaml").write_text("receivers:\n  - name: inline\n", encoding="utf-8")
+            check("a config that names no url_file at all stops", 1, run_main("est")[0] != 0)
+    finally:
+        REPO = saved_repo
+
+    # The heartbeat's destination, with `docker exec cat` faked.
+    real_run = subprocess.run
+
+    def heartbeat(url: str | None) -> tuple[int, int]:
+        reset()
+
+        def fake(*_args, **_kwargs):
+            if url is None:
+                return types.SimpleNamespace(returncode=1, stdout="", stderr="no such file")
+            return types.SimpleNamespace(returncode=0, stdout=url + "\n", stderr="")
+
+        subprocess.run = fake
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                check_heartbeat_destination("alertmanager", "heartbeat_url")
+        finally:
+            subprocess.run = real_run
+        return len(_FAILURES), len(_WARNINGS)
+
+    check("a watcher that expects pings passes", (0, 0), heartbeat("https://hc-ping.com/uuid"))
+    check("a self-hosted Uptime Kuma is known by its path", (0, 0), heartbeat("https://kuma.example/api/push/abc"))
+    check("a push service cannot detect absence, and warns (#359)", (0, 1), heartbeat("https://ntfy.sh/topic"))
+    # And says why: an unknown host also warns once, so the count alone would
+    # not notice a push service being taken for one.
+    check("the push warning names it as a push service", True, "PUSH service" in " ".join(_WARNINGS))
+    check(
+        "a destination inside the house fails (#408)",
+        (1, 0),
+        heartbeat("https://ntfy.matrix.elysium/heartbeat"),
+    )
+    check("something that is not a URL fails", (1, 0), heartbeat("not a url"))
+    check("an unknown host warns rather than passes", (0, 1), heartbeat("https://pings.example.org/x"))
+    check("an unreadable file warns", (0, 1), heartbeat(None))
+    reset()
+    return failed
+
+
 if __name__ == "__main__":
+    if "--self-test" in sys.argv[1:]:
+        sys.exit(self_test())
     sys.exit(main())
