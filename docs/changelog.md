@@ -19,6 +19,25 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-11-30
 
+- **`deploy-agent.sh` had missed the compose hardening, and `soc` had not been
+  redeployed since.** The deploy check of 1873 and 1874 found the new
+  settings running on `alexander` and `prometheus`. The renderer rendered all
+  six dashboards read-only with `make screenshots`. Two hosts still ran the
+  old shape:
+  - `odin`'s checkout was 253 commits behind, so `soc`'s proxy ran as root
+    with a writable root. `make up STACK=soc` brought it to main, with the
+    Wazuh 4.14.11 and Velociraptor 0.77.4 patch bumps. All seven services
+    passed their healthchecks and all six ship logs.
+  - `trinity`'s `alloy` and `alloy-socket-proxy` are started by
+    `deploy-agent.sh` with `docker run`, which no compose check reads, and the
+    script had not been changed. It now gives the proxy `--user 65534:65534`,
+    the socket's group, `--read-only` and tmpfs `/run` and `/tmp`, and Alloy
+    `--read-only` with tmpfs `/tmp` and `/root/.cache`. Run against `trinity`,
+    both came up that way and data arrived. The run still ended on the
+    dropped-entries warning: the new Alloy replayed one container's log from
+    2026-11-01 and Loki refused about 404,000 entries as too old, all in the
+    first minute, with none since.
+
 - **Four checkers have fixture suites, and the exemption list is down to
   eight.** `check_alert_channels.py`, `check_dashboards.py`,
   `check_loki_coverage.py` and `check_versions.py` each gained a `--self-test`,
