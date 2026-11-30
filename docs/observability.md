@@ -375,7 +375,7 @@ separates a quiet stream from a stopped one.
 
 ## Alerting
 
-222 rules in total: 191 metric-based in `prometheus/rules/`, and 31 log-based in
+223 rules in total: 192 metric-based in `prometheus/rules/`, and 31 log-based in
 `loki/rules/`.
 
 ### Log-based (Loki ruler)
@@ -588,7 +588,7 @@ argument and for what to do when it exits 1.
 
 ### Metric-based (Prometheus)
 
-191 rules across 13 files in `prometheus/rules/`:
+192 rules across 13 files in `prometheus/rules/`:
 
 | File | Covers |
 | --- | --- |
@@ -625,7 +625,7 @@ as loaded and healthy and could not fire for any input ([#63](https://github.com
 `prometheus/tests/*.test.yaml` holds `promtool test rules` unit tests, which
 feed a rule synthetic series and assert it fires — paired with a case asserting
 it stays quiet, because a test that only ever expects silence would have passed
-against the broken rule too. Coverage is 191 rules of 191 so far ([#843](https://github.com/Gerrrt/HomeLab/issues/843)) — all twelve
+against the broken rule too. Coverage is 192 rules of 192 so far ([#843](https://github.com/Gerrrt/HomeLab/issues/843)) — all twelve
 in `blackbox.rules.yaml`, all three in `dns.rules.yaml`, all seven in `range.rules.yaml`, `GatewayFilesystemCritical`, `ContainerHighMemory`,
 `ContainerNearMemoryLimit`, `ContainerRestartLoop`, `ContainerCpuThrottled`,
 the three container-state rules from
@@ -781,6 +781,16 @@ after fifteen minutes. A blind SOC is serious, and not a 2 a.m. page.
 and `GuestServiceStateStale` when the collector stops writing
 ([#858](https://github.com/Gerrrt/HomeLab/issues/858),
 [ADR-0088](adr/0088-let-a-named-lab-services-health-cross-read-through-the-guest-agent.md)).
+
+**A lab alert nobody has looked at reaches the phone the same way.** The lab's
+own rules fire and page nobody, and the audit of `alexander` on 2026-11-13
+found one firing for four and a half days unseen. The same collector asks
+`lab-prometheus` one fixed query through `alexander`'s agent: is a warning or
+critical lab alert firing now that was firing six hours ago. Only the 0 or 1
+crosses, as `homelab_guest_lab_alerts_unattended`, and `LabAlertsUnattended`
+**warns** on 1, so `default` carries it. Which alert it is stays in the lab:
+open the lab's Grafana from Hicks
+([ADR-0151](adr/0151-let-whether-a-lab-alert-has-gone-unattended-cross.md)).
 
 ### Routing
 

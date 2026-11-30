@@ -41,6 +41,17 @@
 # service whose agent does not answer gets homelab_guest_service_checked 0 and
 # no healthy series, and the run carries on to the next.
 #
+# AND ONE BIT ABOUT THE LAB'S OWN ALERTS (ADR-0151). The lab's Prometheus
+# evaluates its rules and tells nobody (ADR-0020); the audit of `alexander` on
+# 2026-11-13 found PbsJobFailed firing there for four and a half days unseen.
+# So one more fixed command runs on `alexander`: a fixed PromQL query, asked of
+# lab-prometheus on its own loopback through `docker exec`, whose answer is 1
+# when some warning or critical lab alert was firing six hours ago and still
+# is, and 0 otherwise. Only that digit crosses, as
+# homelab_guest_lab_alerts_unattended: not which alert, not how many. The
+# check's completion is reported as homelab_guest_service_checked with
+# service="lab-alerts", so GuestServiceUnchecked covers it with the rest.
+#
 # ROOT IS NEEDED: `qm guest exec` talks to the guest's agent socket.
 #
 # Usage: scripts/collect-guest-service-state.sh [--print]
@@ -64,6 +75,19 @@ SERVICES=(
   "odin soc-wazuh-manager"
   "odin soc-velociraptor"
 )
+
+# The lab-alerts check: the guest it runs on, the container it asks, and the
+# query, already URL-encoded, so nothing is assembled at run time. Decoded:
+#   (count(ALERTS{alertstate="firing",severity=~"warning|critical"}
+#     and ALERTS{alertstate="firing",severity=~"warning|critical"} offset 6h)
+#    > bool 0) or vector(0)
+# Firing now and firing six hours ago, matched on every label, so it is the
+# same alert both times. An alert that resolved and fired again in between
+# still counts: it has been a problem for six hours either way.
+LAB_ALERTS_GUEST="alexander"
+LAB_ALERTS_SERVICE="lab-alerts"
+LAB_ALERTS_CONTAINER="lab-prometheus"
+LAB_ALERTS_URL='http://127.0.0.1:9090/api/v1/query?query=%28count%28ALERTS%7Balertstate%3D%22firing%22%2Cseverity%3D~%22warning%7Ccritical%22%7D%20and%20ALERTS%7Balertstate%3D%22firing%22%2Cseverity%3D~%22warning%7Ccritical%22%7D%20offset%206h%29%20%3E%20bool%200%29%20or%20vector%280%29'
 
 # What Docker is asked. `{{if .State.Health}}` keeps a container with no
 # healthcheck from erroring: it answers `running ` and is not healthy, because a
@@ -120,8 +144,9 @@ services_to_ask() {
 }
 
 # render MANIFEST — the exposition, from a manifest of one tab-separated line per
-# service asked: vmid, guest, container, the exit status of `qm guest exec`, and
-# the path its stdout was saved to.
+# check made: its kind (`inspect` for a service's health, `alerts` for the
+# lab-alerts query), vmid, guest, service, the exit status of `qm guest exec`,
+# and the path its stdout was saved to.
 render() {
   HOST_LABEL="$HOSTNAME_LABEL" MAX_BYTES="$MAX_BYTES" python3 - "$1" <<'PY'
 import json, os, re, sys
@@ -135,17 +160,18 @@ def clean(value, limit: int) -> str:
     return LABEL_OK.sub("_", str(value))[:limit]
 
 
-checked, healthy = [], []
+checked, healthy, unattended = [], [], []
 guests = set()
 with open(sys.argv[1], encoding="utf-8") as fh:
     for line in fh:
         parts = line.rstrip("\n").split("\t")
-        if len(parts) != 5:
+        if len(parts) != 6:
             continue
-        vmid, guest, container, rc, path = parts
-        if not vmid.isdigit():
+        kind, vmid, guest, container, rc, path = parts
+        if kind not in ("inspect", "alerts") or not vmid.isdigit():
             continue
-        guests.add(vmid)
+        if kind == "inspect":
+            guests.add(vmid)
         labels = (f'host="{host}",guest="{clean(guest, 64)}",vmid="{vmid}",'
                   f'service="{clean(container, 64)}"')
         doc = None
@@ -167,8 +193,32 @@ with open(sys.argv[1], encoding="utf-8") as fh:
         if not answered:
             checked.append(f"homelab_guest_service_checked{{{labels}}} 0")
             continue
-        checked.append(f"homelab_guest_service_checked{{{labels}}} 1")
         said = doc.get("out-data")
+        if kind == "alerts":
+            # Prometheus's answer, as the guest relayed it. Only a successful
+            # instant query with exactly one sample whose value is the string
+            # "0" or "1" is an answer; anything else leaves the check undone.
+            bit = None
+            if exitcode == 0 and isinstance(said, str):
+                try:
+                    reply = json.loads(said)
+                    result = reply["data"]["result"]
+                    if (reply.get("status") == "success" and isinstance(result, list)
+                            and len(result) == 1):
+                        value = result[0]["value"][1]
+                        if value in ("0", "1"):
+                            bit = value
+                except (ValueError, RecursionError, KeyError, IndexError, TypeError):
+                    bit = None
+            if bit is None:
+                checked.append(f"homelab_guest_service_checked{{{labels}}} 0")
+                continue
+            checked.append(f"homelab_guest_service_checked{{{labels}}} 1")
+            unattended.append(
+                f'homelab_guest_lab_alerts_unattended{{host="{host}",guest="{clean(guest, 64)}",'
+                f'vmid="{vmid}"}} {bit}')
+            continue
+        checked.append(f"homelab_guest_service_checked{{{labels}}} 1")
         ok = exitcode == 0 and isinstance(said, str) and said.strip() == "running healthy"
         healthy.append(f"homelab_guest_service_healthy{{{labels}}} {1 if ok else 0}")
 
@@ -184,6 +234,8 @@ family("homelab_guest_service_healthy",
        "1 when Docker in the guest said the container is running and its healthcheck passes.", healthy)
 family("homelab_guest_service_checked",
        "1 when the guest agent ran the health check to completion this run.", checked)
+family("homelab_guest_lab_alerts_unattended",
+       "1 when a warning or critical lab alert has been firing for six hours (ADR-0151).", unattended)
 family("homelab_guest_service_guests_queried",
        "Running VMs this hypervisor asked about a named service.",
        [f'homelab_guest_service_guests_queried{{host="{host}"}} {len(guests)}'])
@@ -197,12 +249,21 @@ if [[ "${1:-}" == "--self-test" ]]; then
   flunk() { printf '\033[0;31m  FAIL\033[0m %s\n%s\n' "$1" "$2"; fail=1; }
 
   # A service: write qm's answer and its manifest line. vmid, guest, container,
-  # exit of `qm guest exec`, JSON.
+  # exit of `qm guest exec`, JSON. alrt() is the same for the lab-alerts check.
   n=0
-  svc() {
+  check() {
     n=$((n + 1))
-    printf '%s' "$5" > "${WORK_DIR}/out.$n"
-    printf '%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "$4" "${WORK_DIR}/out.$n" >> "${WORK_DIR}/manifest"
+    printf '%s' "$6" > "${WORK_DIR}/out.$n"
+    printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "$4" "$5" "${WORK_DIR}/out.$n" >> "${WORK_DIR}/manifest"
+  }
+  svc() { check inspect "$@"; }
+  alrt() { check alerts "$1" "$2" lab-alerts "$3" "$4"; }
+  # qm's JSON around a Prometheus reply, as `qm guest exec` relays wget's stdout.
+  # The reply comes on stdin when it is given as "-", for one too long for argv.
+  qm_wrap() {
+    local reply="$1"
+    [[ "$reply" == "-" ]] && reply="$(cat)"
+    printf '%s' "$reply" | python3 -c 'import json,sys; print(json.dumps({"exitcode": int(sys.argv[1]), "exited": 1, "out-data": sys.stdin.read()}))' "${2:-0}"
   }
   has() {
     if grep -qxF -- "$2" <<<"$out"; then pass "$1"; else flunk "$1" "       missing  $2"; fi
@@ -284,6 +345,47 @@ if [[ "${1:-}" == "--self-test" ]]; then
   out="$(render "${WORK_DIR}/manifest")"
   has "no running guests is zero, not silence" 'homelab_guest_service_guests_queried{host="Saruman"} 0'
 
+  # The lab-alerts check. The reply shape is what lab-prometheus returned for
+  # this query on 2026-11-30.
+  alabel='host="Saruman",guest="alexander",vmid="140",service="lab-alerts"'
+  ulabel='host="Saruman",guest="alexander",vmid="140"'
+  : > "${WORK_DIR}/manifest"
+  alrt 140 alexander 0 "$(qm_wrap '{"status":"success","data":{"resultType":"vector","result":[{"metric":{},"value":[1796068205.553,"0"]}]}}')"
+  out="$(render "${WORK_DIR}/manifest")"
+  has "a quiet lab is 0" "homelab_guest_lab_alerts_unattended{$ulabel} 0"
+  has "and the check is recorded as done" "homelab_guest_service_checked{$alabel} 1"
+  lacks "and it is no service's health" "homelab_guest_service_healthy{$alabel}"
+  has "and the lab-alerts check counts no guest as queried for a service" 'homelab_guest_service_guests_queried{host="Saruman"} 0'
+
+  : > "${WORK_DIR}/manifest"
+  alrt 140 alexander 0 "$(qm_wrap '{"status":"success","data":{"resultType":"vector","result":[{"metric":{},"value":[1796068205.553,"1"]}]}}')"
+  out="$(render "${WORK_DIR}/manifest")"
+  has "a lab alert six hours old is 1" "homelab_guest_lab_alerts_unattended{$ulabel} 1"
+
+  undone() {
+    : > "${WORK_DIR}/manifest"
+    alrt 140 alexander "$2" "$3"
+    out="$(render "${WORK_DIR}/manifest")"
+    if grep -qxF "homelab_guest_service_checked{$alabel} 0" <<<"$out" \
+      && ! grep -qF "homelab_guest_lab_alerts_unattended{" <<<"$out"; then pass "$1"
+    else flunk "$1" "$out"; fi
+  }
+  undone "a count rather than a bit is not an answer" 0 \
+    "$(qm_wrap '{"status":"success","data":{"resultType":"vector","result":[{"metric":{},"value":[1,"7"]}]}}')"
+  undone "two samples are not an answer" 0 \
+    "$(qm_wrap '{"status":"success","data":{"resultType":"vector","result":[{"metric":{},"value":[1,"0"]},{"metric":{},"value":[1,"1"]}]}}')"
+  undone "no sample is not an answer" 0 \
+    "$(qm_wrap '{"status":"success","data":{"resultType":"vector","result":[]}}')"
+  undone "a number rather than a string is not an answer" 0 \
+    "$(qm_wrap '{"status":"success","data":{"resultType":"vector","result":[{"metric":{},"value":[1,1]}]}}')"
+  undone "a Prometheus error is not an answer" 0 \
+    "$(qm_wrap '{"status":"error","errorType":"bad_data","error":"parse error"}')"
+  undone "wget failing inside the guest is not an answer" 0 "$(qm_wrap '' 1)"
+  undone "a reply that is not JSON is not an answer" 0 "$(qm_wrap 'wget: cannot connect to remote host')"
+  undone "a reply nested past the recursion limit is not an answer" 0 \
+    "$( { printf '%0.s[' $(seq 1 100000); printf '%0.s]' $(seq 1 100000); } | qm_wrap -)"
+  undone "an agent that did not answer is not an answer" 255 ''
+
   got="$(printf '%s\n' "  VMID NAME        STATUS     MEM(MB)    BOOTDISK(GB) PID
        140 alexander   running    16384             64.00 1234
        150 bahamut     running    4096              64.00 2345
@@ -327,8 +429,22 @@ while read -r vmid guest container; do
       docker inspect --format "${INSPECT_FORMAT}" "${container}" 2>/dev/null \
     | head -c "$((MAX_BYTES + 1))" > "${WORK_DIR}/out.$n"
   rc=${PIPESTATUS[0]}
-  printf '%s\t%s\t%s\t%s\t%s\n' "$vmid" "$guest" "$container" "$rc" "${WORK_DIR}/out.$n" >> "${WORK_DIR}/manifest"
+  printf 'inspect\t%s\t%s\t%s\t%s\t%s\n' "$vmid" "$guest" "$container" "$rc" "${WORK_DIR}/out.$n" >> "${WORK_DIR}/manifest"
 done < <(printf '%s\n' "$qm_raw" | parse_running_vms | services_to_ask)
+
+# The lab-alerts query (ADR-0151), on the same terms: fixed argv, bounded twice,
+# capped. busybox wget is in the Prometheus image; -T bounds it inside the guest.
+lab_vmid="$(printf '%s\n' "$qm_raw" | parse_running_vms \
+  | awk -v g="$LAB_ALERTS_GUEST" '$2 == g && NF == 2 { print $1; exit }')"
+if [[ -n "$lab_vmid" ]]; then
+  n=$((n + 1))
+  timeout -k 5 "$((AGENT_TIMEOUT + 5))" \
+    qm guest exec "$lab_vmid" --timeout "${AGENT_TIMEOUT}" -- \
+      docker exec "${LAB_ALERTS_CONTAINER}" wget -q -T 10 -O - "${LAB_ALERTS_URL}" 2>/dev/null \
+    | head -c "$((MAX_BYTES + 1))" > "${WORK_DIR}/out.$n"
+  rc=${PIPESTATUS[0]}
+  printf 'alerts\t%s\t%s\t%s\t%s\t%s\n' "$lab_vmid" "$LAB_ALERTS_GUEST" "$LAB_ALERTS_SERVICE" "$rc" "${WORK_DIR}/out.$n" >> "${WORK_DIR}/manifest"
+fi
 
 out="$(render "${WORK_DIR}/manifest")" || die "could not render the guests' answers."
 
@@ -339,6 +455,6 @@ tmp="${PROM}.$$"
 printf '%s\n' "$out" > "${tmp}" || { rm -f "${tmp}"; die "could not write ${tmp}"; }
 chmod 0644 "${tmp}"
 mv -f "${tmp}" "${PROM}"
-printf 'guest-service-state host=%s services=%s healthy=%s unchecked=%s\n' "$HOSTNAME_LABEL" "$n" \
+printf 'guest-service-state host=%s checks=%s healthy=%s unchecked=%s\n' "$HOSTNAME_LABEL" "$n" \
   "$(grep -c '^homelab_guest_service_healthy{.*} 1$' <<<"$out" || true)" \
   "$(grep -c '^homelab_guest_service_checked{.*} 0$' <<<"$out" || true)"
