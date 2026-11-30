@@ -231,13 +231,15 @@ services:
   # ---------------------------------------------------------------------------
   # Log store. No healthcheck, for the reason written out against the `loki`
   # service in stacks/observability/compose.yaml: the image is distroless and
-  # holds no shell, wget or curl to probe with. Nothing watches /ready either:
-  # the `loki` scrape job reads /metrics, which answers whatever /ready says.
-  # The audit of alexander on 2026-11-13 found /ready returning 503 for four
-  # days while ingest ran normally, and it flapped again on 2026-11-25. What
-  # is watched is the process (InstanceDown on `up{job="loki"}`) and ingest
-  # (LokiIngestionStalled). Check readiness by hand with
-  # `curl -s localhost:3100/ready` on this host.
+  # holds no shell, wget or curl to probe with. The ingest proxy asks /ready
+  # every 30 seconds instead (the Caddyfile's loki_upstream), and that is what
+  # makes it answer: Loki starts its 15-second min-ready wait at the first
+  # request and then stays ready, so with nobody asking, every hand check after
+  # a restart saw 503. That was the audit of alexander's "503 for four days" on
+  # 2026-11-13 and the flap on 2026-11-25. The `loki` scrape job reads /metrics,
+  # which answers whatever /ready says, so what alerts is still the process
+  # (InstanceDown on `up{job="loki"}`) and ingest (LokiIngestionStalled). Check
+  # readiness by hand with `curl -s localhost:3100/ready` on this host.
   # ---------------------------------------------------------------------------
   loki:
     <<: *service-defaults
