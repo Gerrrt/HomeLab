@@ -256,6 +256,195 @@ groups:
           description: >-
             Expected during provisioning, worth a second look otherwise.
 
+  # ---------------------------------------------------------------------------
+  # Who logs in to the four Winterfell hosts, and from where.
+  #
+  # SshLoginFromUnexpectedSubnet above asks only whether a login came from
+  # VLAN 50 or 99. That passes every login made from one Winterfell host to
+  # another. morpheus never sees that traffic, because it stays on the
+  # segment, and no Winterfell host runs a Wazuh agent. So a chain such as
+  # trinity -> prometheus -> root@morpheus wrote only lines that looked
+  # expected. The rules below name each expected (host, user, source) and
+  # alert on any accepted login outside that set.
+  #
+  # The set was read off Loki for the 30 days to 2026-11-30. Every accepted
+  # login on these hosts in that time was one of:
+  #
+  #   morpheus    root     10.0.99.20     prometheus's job key, which runs only
+  #                                       the forced command homelab-gate
+  #   morpheus    root     Hicks workstations, the operator's key, as
+  #                                       restore-the-firewall.md runs it
+  #   morpheus    swjump   10.0.99.20     the switch backup's tunnel-only jump
+  #   morpheus    admin    Hicks workstations, and from 10.0.99.20 until
+  #                                       the switch export's jump moves to
+  #                                       swjump. Delete that line then.
+  #   prometheus  robo     Hicks workstations
+  #   trinity     rabbit   Hicks workstations
+  #   oracle      atropos  Hicks workstations; prometheus's and trinity's
+  #                                       backup pushes, 10.0.99.20 and .40
+  #
+  # Some logins in that window are no longer expected and would now fire.
+  # admin@morpheus came from oracle with a password before 2026-11-23, and
+  # once from the firewall itself. rabbit@trinity came from prometheus before its key
+  # came off trinity. Each host also had one password login from itself.
+  # "Hicks workstations" are desktop-02 (.90), laptop-02 wired (.80) and
+  # laptop-02's Wi-Fi lease (.100), the same three the dotfiles RDP rule
+  # admits (docs/runbooks/test-the-dotfiles-layers.md). .100 is a lease, not
+  # a reservation. If it moves, this rule fires and says so.
+  - name: ssh-logins
+    interval: 1m
+    rules:
+      - alert: SshLoginOutsideExpectedSet
+        # THE EXPECTED SET is the run of `login !~` lines in the middle of the
+        # expr, one (host, user, source) per line and nowhere else. To allow a
+        # login, add a line. To retire one, delete it. Each line is a full,
+        # anchored regex over "host user address". `login` is built just above
+        # it by label_format.
+        #
+        # One selector, not the three-branch union the authentication group
+        # uses, so that the set is written once:
+        #   - Ubuntu hosts are read from auth.log only (source="authlog"). The
+        #     journal carries the same lines, and /var/log/syslog
+        #     (source="syslog") carries converge's git log, where a commit
+        #     subject can say anything.
+        #   - morpheus is read from its sshd lines only (source="network",
+        #     app="sshd-session"). Its php log quotes configuration
+        #     descriptions, which are free text as well.
+        # `app=~"sshd.*|"` matches auth.log, which has no `app` label at all.
+        #
+        # The address is captured as digits, hex, dots and colons. A line that
+        # only quotes the pattern, such as the ruler's own query log, cannot
+        # produce one. A line that does not match leaves login_from empty, and
+        # the `!= ""` filter drops it before the set is consulted. Without
+        # that filter, every such line would read as "host  " and fire.
+        expr: |
+          sum by (host, login_user, login_from) (
+            count_over_time(
+              {host=~"morpheus|oracle|prometheus|trinity", source=~"authlog|network", app=~"sshd.*|"}
+              |= "Accepted "
+              | regexp `Accepted \S+ for (?P<login_user>\S+) from (?P<login_from>[0-9A-Fa-f.:]+) port [0-9]+`
+              | login_from != ""
+              | label_format login=`{{ .host }} {{ .login_user }} {{ .login_from }}`
+              | login !~ `morpheus root 10\.0\.99\.20`
+              | login !~ `morpheus root 10\.0\.50\.(80|90|100)`
+              | login !~ `morpheus swjump 10\.0\.99\.20`
+              | login !~ `morpheus admin 10\.0\.50\.(80|90|100)`
+              | login !~ `morpheus admin 10\.0\.99\.20`
+              | login !~ `prometheus robo 10\.0\.50\.(80|90|100)`
+              | login !~ `trinity rabbit 10\.0\.50\.(80|90|100)`
+              | login !~ `oracle atropos 10\.0\.50\.(80|90|100)`
+              | login !~ `oracle atropos 10\.0\.99\.(20|40)`
+              [10m]
+            )
+          ) > 0
+        for: 0s
+        labels:
+          component: logs
+          severity: critical
+          category: security
+        annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/respond-to-a-security-alert.md#sshloginoutsideexpectedset"
+          summary: "{{ $labels.host }}: unexpected login, {{ $labels.login_user }} from {{ $labels.login_from }}"
+          description: >-
+            An SSH login was accepted for a user and source that the expected
+            set in loki/rules/security.rules.yaml does not name. On Winterfell
+            that is either a key in use from a host that should not hold it,
+            or a new job nobody added to the set. Find out which before you
+            edit the set.
+
+      - alert: FirewallRootSessionHeldOpen
+        # The firewall's root logins are all prometheus's unattended jobs.
+        # 2,538 of them in the 30 days to 2026-11-30, and all but 19 ended
+        # within a minute. Every one of the 19 was a person working as root
+        # through prometheus, which is the path this rule exists to show.
+        # pfSense's sshd logs nothing about a PTY at its default level, so
+        # duration is the signal for an interactive or tunnel-holding root
+        # session. It works whether or not the key's forced command is in
+        # place.
+        #
+        # Twenty minutes, not ten, because of SSH multiplexing. robo's
+        # ~/.ssh/config on prometheus sets ControlMaster auto and
+        # ControlPersist 10m for every host. The scheduled jobs measured on
+        # 2026-11-30 still took about 3 seconds each, but a command run by
+        # hand leaves its master open ten minutes after it exits. Two such
+        # sessions that day lasted 732 and 780 seconds. Twenty minutes clears
+        # that margin, and still catches 7 of the 19 longer root sessions in
+        # the 30 days.
+        #
+        # A root login accepted 20 to 25 minutes ago, with no "Disconnected
+        # from user root" on the same source port since, is a session that
+        # has been open for at least twenty minutes. The port is the join key
+        # because both lines carry it and nothing else in them pairs them.
+        # The 5m window spans five evaluations, so the alert fires once per
+        # session.
+        expr: |
+          sum by (host, login_port) (
+            count_over_time(
+              {host="morpheus", app=~"sshd.*"}
+              |= " for root from "
+              | regexp `Accepted \S+ for root from [0-9A-Fa-f.:]+ port (?P<login_port>[0-9]+)`
+              | login_port != ""
+              [5m] offset 20m
+            )
+          )
+          unless on (host, login_port)
+          sum by (host, login_port) (
+            count_over_time(
+              {host="morpheus", app=~"sshd.*"}
+              |= "Disconnected from user root "
+              | regexp `Disconnected from user root [0-9A-Fa-f.:]+ port (?P<login_port>[0-9]+)`
+              [25m]
+            )
+          )
+        for: 0s
+        labels:
+          component: logs
+          severity: critical
+          category: security
+        annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/respond-to-a-security-alert.md#firewallrootsessionheldopen"
+          summary: "morpheus: a root SSH session from port {{ $labels.login_port }} open over twenty minutes"
+          description: >-
+            Every unattended root login on the firewall finishes in seconds.
+            A session that stays open is a shell or a tunnel. Find the login
+            with {host="morpheus", app="sshd-session"} |= "port {{ $labels.login_port }}".
+
+      - alert: FirewallGateRefusedRequest
+        # prometheus's root key on morpheus runs only the forced command
+        # homelab-gate, which reads a verb and its arguments and refuses
+        # anything else. That includes an interactive login, because the key
+        # is `restrict`ed and gets no PTY. Each refusal goes to the firewall's
+        # syslog as
+        #
+        #   refused from 10.0.99.20: an interactive login
+        #   refused from 10.0.99.20: an unknown verb, sh
+        #
+        # read off Loki on 2026-11-30, with app="homelab-gate". The jobs only
+        # ever ask for verbs the gate knows, so any refusal is the key being
+        # used by something other than a job. The one benign cause is a gate
+        # older than the script that calls it. Re-run its installer and check
+        # that this resolves.
+        expr: |
+          sum by (host, gate_from, gate_reason) (
+            count_over_time(
+              {host="morpheus", app="homelab-gate"}
+              |= "refused from "
+              | regexp `refused from (?P<gate_from>[0-9A-Fa-f.:]+): (?P<gate_reason>[^,\n]+)`
+              [10m]
+            )
+          ) > 0
+        for: 0s
+        labels:
+          component: logs
+          severity: critical
+          category: security
+        annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/respond-to-a-security-alert.md#firewallgaterefusedrequest"
+          summary: "morpheus: homelab-gate refused a request from {{ $labels.gate_from }}: {{ $labels.gate_reason }}"
+          description: >-
+            The firewall's job key asked for something no job asks for. Read
+            the request lines around it with {host="morpheus", app="homelab-gate"}.
+
   - name: system
     interval: 1m
     rules:
