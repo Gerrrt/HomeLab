@@ -100,6 +100,7 @@ from __future__ import annotations
 
 import argparse
 import ipaddress
+import itertools
 import os
 import pathlib
 import re
@@ -650,7 +651,7 @@ def port_probes(rules: list[Rule]) -> list[int]:
                 named.add(n)
     points = sorted(named)
     probes = set(points)
-    for lo, hi in zip(points, points[1:]):
+    for lo, hi in itertools.pairwise(points):
         if hi - lo > 1:
             probes.add(lo + 1)
     return sorted(probes)
