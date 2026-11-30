@@ -821,6 +821,74 @@ HARDENING_EXEMPT: dict[tuple[str, str], dict[str, str]] = {
         )
     },
 }
+
+# The root half, from the first --probe run (2026-11-29): every long-running
+# service whose image runs as uid 0 and whose compose sets no `user:`. Twenty
+# cite the measurement in their stack's comment. The socket proxies and zeek
+# record no measurement of a non-root run, so theirs say so: those entries are
+# open questions, not decisions.
+_ROOT_OWNED_VOLUMES = (
+    "its volume is created root-owned, mode 755, and a non-root process cannot write "
+    "it; root with every capability dropped writes only what it owns (the DIFFERENCE 2 "
+    "argument in stacks/sensitive/compose.yaml, measured per service in the comment above it)"
+)
+_ROOT_EXEMPT: dict[tuple[str, str], str] = {
+    **{
+        (stack, "alloy"): (
+            "uid 0 with every capability dropped, so root is held to file permissions and "
+            "reads the logs through LOG_READ_GID (#188, measured 2026-08-31 on the estate's "
+            "Alloy; see the comment above it in stacks/observability/compose.yaml)"
+        )
+        for stack in ("analyst", "bloodhound", "lab", "observability", "sensor", "soc")
+    },
+    **{
+        (stack, "docker-socket-proxy"): (
+            "the image's entrypoint runs as root to generate haproxy.cfg at every start; "
+            "not measured as non-root. It drops every capability and holds no secret"
+        )
+        for stack in ("analyst", "bloodhound", "lab", "observability", "sensor", "soc")
+    },
+    **{
+        (stack, "wazuh.manager"): (
+            "s6-overlay's /init and the manager's daemons run as root, measured (#845); see "
+            "the comment above it in stacks/soc/compose.yaml"
+        )
+        for stack in ("soc", "scratch")
+    },
+    **{
+        (stack, "velociraptor"): (
+            "the entrypoint writes the generated config and the datastore, both root-owned on "
+            "first use, and a numeric user cannot (DIFFERENCE 4 in stacks/soc/compose.yaml)"
+        )
+        for stack in ("soc", "scratch")
+    },
+    ("observability", "speedtest-tracker"): (
+        "s6-overlay must start as root, chowns /config and drops every process to PUID (the comment above it)"
+    ),
+    ("sensor", "zeek"): (
+        "packet capture: it holds NET_RAW and NET_ADMIN, which a non-root process would need "
+        "as ambient or file capabilities; not measured as non-root"
+    ),
+    ("sensitive", "caddy"): _ROOT_OWNED_VOLUMES,
+    ("wiki", "caddy"): (
+        "as a non-root uid with no-new-privileges the exec is refused, so it runs as root "
+        "with every capability but NET_BIND_SERVICE dropped (the comment above it)"
+    ),
+    ("sensitive", "home-assistant"): (
+        "s6-overlay v3 must run as PID 1 and starts as root (DIFFERENCE 5 and the comment "
+        "above it in stacks/sensitive/compose.yaml)"
+    ),
+    ("sensitive", "vaultwarden"): _ROOT_OWNED_VOLUMES,
+    ("sensitive", "ntfy"): _ROOT_OWNED_VOLUMES,
+    ("sensitive", "immich-machine-learning"): _ROOT_OWNED_VOLUMES,
+    ("sensitive", "mealie"): _ROOT_OWNED_VOLUMES,
+    ("sensitive", "linkding"): (
+        "bootstrap.sh runs as root to create the data tree and migrate, then uwsgi drops to "
+        "uid 33, with four capabilities each measured by removal (the comment above it)"
+    ),
+}
+for _key, _reason in _ROOT_EXEMPT.items():
+    HARDENING_EXEMPT.setdefault(_key, {})["root"] = _reason
 ROOT_USERS = {"", "0", "root"}
 IMAGE_USER_PROOF = "@config-user"
 

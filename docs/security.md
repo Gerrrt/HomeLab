@@ -1122,8 +1122,13 @@ from Home Assistant with *not enough permissions*.
 ## Hardening applied to the stack
 
 - Anonymous Grafana access disabled; sign-up disabled; admin password from SOPS.
-- Every service except Alloy, speedtest-tracker and the media stack's MakeMKV
-  runs as a non-root uid. MakeMKV's image starts `/init` as root, which runs
+- In this stack, every service except Alloy, speedtest-tracker and
+  docker-socket-proxy runs as a non-root uid. Across all ten stacks, 27
+  long-running services run as root, each with every capability dropped
+  except the ones it adds back. Each is listed with its reason under
+  `HARDENING_EXEMPT` in `scripts/check_compose_health.py`, and a new root
+  service without a reason fails CI. The media stack's MakeMKV is not
+  long-running. Its image starts `/init` as root, which runs
   the ripper itself as 65534. It is cut to six capabilities, keeps
   no-new-privileges, and runs only while a disc is being ripped
   ([ADR-0114](adr/0114-rip-discs-on-smaug-with-makemkv-started-only-to-rip.md)).
