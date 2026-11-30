@@ -328,7 +328,8 @@ groups:
         expr: |
           sum by (host, login_user, login_from) (
             count_over_time(
-              {host=~"Saruman|morpheus|oracle|prometheus|trinity", log_type=~"authlog|syslog|journal", source=~"authlog|network|", app=~"sshd.*|"}
+              {host=~"Saruman|morpheus|oracle|prometheus|trinity",
+               log_type=~"authlog|syslog|journal", source=~"authlog|network|", app=~"sshd.*|"}
               | log_type != "journal" or (host = "Saruman" and unit = "ssh.service")
               |= "Accepted "
               | regexp `Accepted \S+ for (?P<login_user>\S+) from (?P<login_from>[0-9A-Fa-f.:]+) port [0-9]+`
