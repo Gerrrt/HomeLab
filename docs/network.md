@@ -739,7 +739,8 @@ Where things get broken on purpose.
 - Reachable from Hicks only; outbound internet permitted, except for `shiva`.
 - **`shiva` reaches nothing off the segment.** A block on `igc0.30` from
   `10.0.30.10` to anything outside `10.0.30.0/24` sits above *Allow
-  internet*, since 2026-11-13. The iLO takes the segment's gateway by DHCP and
+  internet*, since 2026-11-29, and blocked an iLO-initiated connection to
+  `1.1.1.1:80` the same day. The iLO takes the segment's gateway by DHCP and
   had the lab's outbound internet until then. Its SNMP replies to the
   monitoring host still pass, because pf state carries them, as it did for the
   return-path rule deleted on 2026-09-09.
