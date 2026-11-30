@@ -68,7 +68,7 @@ prometheus/
   targets/snmp.yaml        SNMP targets — hot-reloaded, no restart needed
   targets/node.yaml        node_exporter scrapes, for the host that runs no Alloy (smaug)
   targets/blackbox*.yaml   probe targets, http, dns and latency — hot-reloaded, no restart
-  rules/*.rules.yaml       190 alert rules: host, network, ups, containers, blackbox,
+  rules/*.rules.yaml       191 alert rules: host, network, ups, containers, blackbox,
                            dns, backup, ids, deploy, stack, internet, watchdog and range
   tests/*.test.yaml        promtool unit tests — assert the rules can fire
 blackbox/blackbox.yaml     probe modules — reachability, and what a resolver said
@@ -81,6 +81,9 @@ alloy/                     the agent config — Alloy loads the directory
   config.alloy             every monitored host
   docker.alloy             hosts with a Docker socket
   syslog.alloy             this host only: the listener morpheus sends to
+ingest-relay/
+  relay.alloy              binds each agent token to its host (ADR-0149); not in
+                           alloy/, which the host agent loads whole
 snmp-exporter/
   generator.yaml           source of truth — edit this
   snmp.yaml                generated, never hand-edited; ${PLACEHOLDER} communities
