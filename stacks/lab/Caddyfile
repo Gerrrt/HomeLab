@@ -104,13 +104,30 @@
 # auth_enabled is false upstream, so this allowlist is what stands between the
 # segment and the lab's logs. Loki's delete API is also off since 2026-11-30
 # (loki-config.yaml: deletion_mode), and this proxy still refuses it.
+# Loki's /ready, asked every 30 seconds. Loki's ingester starts its 15-second
+# min-ready wait only when something first asks /ready, and once it has said
+# ready it never says otherwise (dskit's lifecycler latches). Nothing else in
+# the lab asks, so every hand check after a restart began that wait afresh and
+# saw `Ingester not ready: waiting for 15s after being ready`: the "503 for
+# four days" in the audit of alexander on 2026-11-13. Asking here starts the
+# wait at Caddy's first probe, so /ready reads 200 within a minute of a start,
+# and a Loki that is not ready is taken out of these two routes rather than
+# proxied to. Pushes go through the ingest relay and are not held by this.
+(loki_upstream) {
+	reverse_proxy loki:3100 {
+		health_uri /ready
+		health_interval 30s
+		health_timeout 5s
+	}
+}
+
 (loki_routes) {
 	import ingest_auth
 
 	@health path /ready
 	handle @health {
 		log_skip
-		reverse_proxy loki:3100
+		import loki_upstream
 	}
 
 	# To this token's own port on the ingest relay, which forces host and
@@ -133,7 +150,7 @@
 	}
 	handle @read {
 		log_skip
-		reverse_proxy loki:3100
+		import loki_upstream
 	}
 
 	import refuse
