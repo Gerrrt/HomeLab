@@ -34,6 +34,13 @@ docstring gives: it is a record, not a claim about now.
   loopback. Loki's delete API is off (`deletion_mode: disabled`): nothing
   used it, and Grafana's network still reaches Loki.
   [architecture.md](architecture.md#networks-inside-the-stack) has the table.
+- **`golem` reports its patch state.** The re-check after
+  [#1878](https://github.com/Gerrrt/HomeLab/pull/1878) found every audit fix
+  holding, and one gap: unlike `odin` and `phoenix`, `golem` had no
+  `patch-state` collector, so updates waiting on it reached no alert.
+  `build-the-backup-guest.md` §10 now installs it, and §13's weekly look
+  includes `SecurityUpdatesPending` and `RebootRequired`.
+
 - **No MCP server runs on `phoenix`, and §6a's check can now say so.** This
   follows the entry below, "ADR-0143 and ADR-0144 are applied on `phoenix`",
   which found four sessions from before the managed-settings file still
