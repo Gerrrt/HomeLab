@@ -83,6 +83,7 @@ if ((${SELF_TEST:-0})); then
   # Exiting, not waiting, so the control ends at once rather than after the
   # whole READY_TIMEOUT.
   printf '#!/bin/sh\ngosu postgres true\nexec docker-entrypoint.sh postgres\n' > "${tmp}/always"
+  # shellcheck disable=SC2016  # $(id -u) is the wrapper's, run inside the container
   printf '#!/bin/sh\n[ "$(id -u)" = 0 ] && exit 0\nexec docker-entrypoint.sh postgres\n' > "${tmp}/never"
   chmod 0755 "${tmp}/always" "${tmp}/never"
   run() { # name args...

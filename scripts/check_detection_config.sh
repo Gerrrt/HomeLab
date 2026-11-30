@@ -111,9 +111,10 @@ if ((SELF_TEST)); then
   fixture "an ossec.conf that is not well-formed fails" 'not well-formed XML' "${OSSEC}" \
     '0,/<\/global>/s//<\/globall>/'
   fixture "indexer JSON that does not parse fails" 'not valid JSON' \
-    "$(cd "${REPO_ROOT}" && ls "${WAZUH}"/indexer/*.json | head -1)" '1s/^/,/'
+    "$(cd "${REPO_ROOT}" && find "${WAZUH}/indexer" -maxdepth 1 -name '*.json' | sort | head -1)" '1s/^/,/'
   fixture "an ossec.conf element the manager refuses fails analysisd" 'wazuh-analysisd -t rejects' "${OSSEC}" \
     '0,/<global>/s//<global><no_such_option>yes<\/no_such_option>/'
+  # shellcheck disable=SC2016  # sed's own $a (append after the last line), not a shell expansion
   fixture "a Zeek script that does not parse fails" 'zeek --parse-only rejects' "${ZEEK_LOCAL}" \
     '$a event zeek_init( {'
   wait
