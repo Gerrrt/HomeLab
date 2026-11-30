@@ -19,6 +19,16 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-11-30
 
+- **The lab stack is split across three Docker networks.** Network hardening
+  on `alexander`, applying the observability stack's split of the same day to
+  `stacks/lab`: until today every service shared the one `lab` bridge. Now
+  Grafana shares `grafana` with Prometheus, Loki and the lab's ingest proxy;
+  `docker-socket-proxy` shares the internal `socket-proxy` with Alloy alone;
+  and Alloy, Prometheus and Loki keep `lab`. Each member was kept for a peer
+  read from the configs: the scrape jobs, the `Caddyfile`'s upstreams, Alloy's
+  push URLs and Grafana's datasources; the lab's Loki has no ruler. Loki's
+  delete API is off (`deletion_mode: disabled`): nothing used it.
+  [architecture.md](architecture.md#networks-inside-the-stack) has the table.
 - **Logins between Winterfell hosts now raise an alert.** Until today, an SSH
   login from one VLAN 99 host to another could raise no alert. morpheus never
   routes that traffic, none of these hosts runs a Wazuh agent, and

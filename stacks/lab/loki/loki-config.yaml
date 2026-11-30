@@ -67,6 +67,11 @@ limits_config:
   retention_period: 360h
   max_query_series: 5000
   allow_structured_metadata: true
+  # The log-deletion API is off, as on the estate. Nothing in this repository
+  # deletes log lines, the ingest proxy already refused it to every token, and
+  # Grafana's network reaches Loki directly. Retention above is unaffected: it
+  # is the compactor's own pass, not a delete request.
+  deletion_mode: disabled
 
 analytics:
   reporting_enabled: false
