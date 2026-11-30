@@ -72,6 +72,19 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-11-29
 
+- **`golem` patches Debian's updates itself, and its upkeep is written down.**
+  A re-check after the audit ([#1774](https://github.com/Gerrrt/HomeLab/pull/1774))
+  found ten updates waiting, two of them Debian security fixes and one a
+  kernel. They were applied and `golem` rebooted onto the new kernel.
+  `build-the-backup-guest.md` §2 now installs `unattended-upgrades` for
+  Debian's origins, and masks systemd's SSH generator, which logged an
+  `AF_VSOCK` error on every boot. §10 turns PBS's own mail off: it had no
+  route off the lab, and three job reports sat undelivered in Postfix's
+  queue. The new §13 lists what still needs a person: Proxmox's packages
+  monthly, a reboot and old-kernel purge after a kernel, the `/alerts` look,
+  and the quarterly restore. Two old kernels were purged, keeping one
+  fallback.
+
 - **`golem` now says when a backup was last restored, and
   `PbsRestoreTestOverdue` fires after 35 days without one.** 50 days passed
   between the restore of 2026-10-07 (the correction below) and the one of
