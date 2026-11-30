@@ -1269,6 +1269,13 @@ from Home Assistant with *not enough permissions*.
   Loki stay on Grafana's network by decision, because Grafana cannot query
   them otherwise. The table is in
   [architecture.md](architecture.md#networks-inside-the-stack).
+- **The lab stack on `alexander` is split the same way** (2026-11-30), across
+  three networks: `lab` for Alloy, Prometheus and Loki; `grafana` for Grafana,
+  its two datasources and the lab's ingest proxy; and an internal
+  `socket-proxy` for `docker-socket-proxy` and Alloy alone. Grafana and the
+  ingest proxy, the two services published off that host, share no network
+  with the socket proxy or Alloy. The lab's Loki has its delete API off
+  (`deletion_mode: disabled`) as well; nothing used it.
 - Alertmanager binds to `127.0.0.1` only. It is unauthenticated, and a silence
   is how monitoring gets switched off — quietly, since the record lives in the
   system being switched off. Nothing off-host used the port; silences are

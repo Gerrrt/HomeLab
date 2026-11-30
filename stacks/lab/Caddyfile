@@ -87,9 +87,9 @@
 	import refuse
 }
 
-# Loki's delete API is on (loki-config.yaml: retention_enabled with a
-# delete_request_store), and auth_enabled is false upstream, so this allowlist
-# is the only thing between the segment and the lab's logs being edited.
+# auth_enabled is false upstream, so this allowlist is what stands between the
+# segment and the lab's logs. Loki's delete API is also off since 2026-11-30
+# (loki-config.yaml: deletion_mode), and this proxy still refuses it.
 (loki_routes) {
 	import ingest_auth
 
