@@ -771,15 +771,17 @@ assumption consistent with what they are.
   `phoenix` to the nightly backup for the state, so a copy of all of them
   leaves the host every night, encrypted on `Saruman` with `golem.enc` before
   it reaches `smaug`. That key's holders, `Saruman`'s `root` and the lab's
-  SOPS file, already reach everything `phoenix` holds. Decided, not yet
-  applied.
+  SOPS file, already reach everything `phoenix` holds. Applied 2026-11-29:
+  `golem-nightly` selects VMID 170, which carries the `backup` tag, and the
+  first backup completed that night.
 - **Agent sessions on `phoenix` are accepted, and launch no MCP server**
   ([ADR-0144](adr/0144-allow-agent-sessions-on-phoenix-and-launch-no-mcp-servers-there.md)).
   A session runs as the operator, with all of the reach above. What it may
   not do is run a package fetched at launch: a root-owned Claude Code
   managed-settings file refuses every MCP server a plugin or a
   configuration names. `phoenix` has no GitHub credential, so a session's
-  changes leave as a patch the operator pushes. Decided, not yet applied.
+  changes leave as a patch the operator pushes. Applied 2026-11-29; a session
+  started after the file launched no MCP server.
 - **The alert path's credentials are in SOPS on two hosts, and one of them
   crosses the CA boundary on purpose.** Since
   [#136](https://github.com/Gerrrt/HomeLab/issues/136) Alertmanager delivers to

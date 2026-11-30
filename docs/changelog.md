@@ -45,6 +45,17 @@ docstring gives: it is a record, not a claim about now.
   guests and 46% on `garuda`. This is the first half of the gap analysis's
   January batch. The second, the monthly security review, lives in the
   private Lemmiwinks repository, and nothing of its output comes here.
+- **ADR-0143 and ADR-0144 are applied on `phoenix`.** The 2026-11-27 entry
+  "`phoenix`'s audit closes out" decided both and applied neither. On
+  2026-11-29 `/etc/claude-code/managed-settings.json` was written as
+  `build-the-jumpbox.md` §6a gives it, root-owned and mode 644. A session
+  started after it ran no MCP server, while the four started before it still
+  ran theirs. The same day `phoenix` (170) joined `golem-nightly` with the
+  `backup` tag, as `build-the-backup-guest.md` §8 gives it. It also carries
+  `toolchain`, which no script reads. That night's run ended `OK` at 21:45 on
+  `Saruman`, and `golem` holds `vm/170/2026-11-30T05:38:38Z`. The run took 45
+  minutes against the night before's 18, because the first backup of a guest
+  is a full one.
 - **Every checker has a fixture suite or is a probe; the to-do list is
   empty.** The eight Docker-backed checkers that were `todo` in
   `negative-fixtures-exempt.txt` each gained a `--self-test`, which
