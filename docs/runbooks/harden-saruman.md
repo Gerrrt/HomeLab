@@ -4,10 +4,10 @@
 in front of a root password, and its apt sources trust vendors that the
 host does not need.**
 
-> **Status — 2026-11-30: §1 and §3 to §6 applied and checked; §2 not
-> done.** A read-only audit of `Saruman` on 2026-11-13 found each item below.
-> Every section ends with the check that proves it was applied. §5's passed
-> after a reboot on 2026-11-30. §2 is the operator's, in the web UI.
+> **Status — 2026-11-30: every section applied.** A read-only audit of
+> `Saruman` on 2026-11-13 found each item below. Every section ends with the
+> check that proves it was applied. §5's passed after a reboot on
+> 2026-11-30, and §2's factor and recovery keys were added the same day.
 > `pre-421-s3/` was deleted from `/root` on 2026-11-25.
 
 `Saruman`'s Proxmox firewall admits `22`, `8006` and `8007` from Hicks and

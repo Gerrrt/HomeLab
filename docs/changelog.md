@@ -19,8 +19,8 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-11-30
 
-- **`Saruman` is updated and rebooted, and `harden-saruman.md` §5's reboot
-  check passes.** The entry of 2026-11-25 left that check owed.
+- **`Saruman` is updated and rebooted, `harden-saruman.md` §5's reboot
+  check passes, and §2 is done.** The entry of 2026-11-25 left that check owed.
   - **Updates.** On 2026-11-25 all 27 pending packages were installed, every
     one from Proxmox: `pve-manager` 9.3.1, `qemu-server`, `pve-firewall`, and
     the storage, cluster and access-control libraries. None was a kernel and
@@ -37,7 +37,10 @@ docstring gives: it is a record, not a claim about now.
   - **`/root/pre-421-s3/`** was deleted on 2026-11-25. It held four copies
     of network configuration from before #421, 20 KB in all, and nothing
     had them open.
-  - **Still open.** §2, a second factor on `root@pam`, is the operator's.
+  - **§2.** The operator added a TOTP factor and recovery keys to
+    `root@pam` in the web UI. `pvesh get /access/tfa/root@pam` lists one
+    `totp` entry and one `recovery` entry. Every section of the runbook is
+    now applied, which completes the audit of 2026-11-13.
 - **The jobs' key on `morpheus` runs only the gate, from 21:29 UTC.** This
   completes the entry below, "The jobs' SSH key on `prometheus` is held to a
   forced command on `morpheus` and taken off `trinity`", which left the key's
