@@ -575,7 +575,9 @@ each host-scoped rule it compares the hosts the rule's own stream selectors
 reach against the hosts shipping logs at all, and for a host it cannot reach it
 asks whether lines matching what the rule hunts exist there anyway. A rule blind
 to a host that is producing exactly those lines fails; one blind to a host with
-nothing to see warns.
+nothing to see warns. A rule whose every selector names one host with `=`, such
+as `FirewallGateRefusedRequest`'s `host="morpheus"`, is about that device, so
+it is skipped and named with the rules that do not aggregate by host.
 
 There is no table of which rule should see which host, deliberately — a table
 like that drifts, and a drifting table is the same class of defect. The
