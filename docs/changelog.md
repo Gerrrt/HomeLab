@@ -19,6 +19,18 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-11-30
 
+- **No MCP server runs on `phoenix`, and §6a's check can now say so.** This
+  follows the entry below, "ADR-0143 and ADR-0144 are applied on `phoenix`",
+  which found four sessions from before the managed-settings file still
+  running their servers. All four have now closed. The check that
+  `build-the-jumpbox.md` §6a gave, `pgrep -af 'mcp'`, could never print
+  `no MCP server running`, because every Claude Code session's own command
+  line names its `mcp__` tools, so it matched the sessions themselves, the
+  fresh one running it included. §6a now leaves the sessions out and adds a
+  check of what the fresh session itself started. Run from a session started
+  on 2026-11-30, after the last old one closed, the host check printed
+  `no MCP server running`, and the session's only child process was its shell.
+  ADR-0144's condition for an audit, no MCP server process, holds.
 - **`phoenix` runs its `patch-state` collector, and `build-the-jumpbox.md`
   §6 now installs only that one.** The step added on 2026-11-27 ran
   `install-agent-collectors` with no `--only`, so the script tried every

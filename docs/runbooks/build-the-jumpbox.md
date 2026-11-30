@@ -578,15 +578,21 @@ sudo chmod 644 /etc/claude-code/managed-settings.json
 ```
 
 It binds sessions that start after it is written. Start a fresh remote
-session, then on `phoenix`:
+session, and from it, on `phoenix`:
 
 ```bash
-pgrep -af 'mcp' || echo 'no MCP server running'
+ps -o pid,args --ppid "$(ps -o ppid= -p $$ | tr -d ' ')"
+pgrep -af mcp | grep -v -- '--output-format stream-json' || echo 'no MCP server running'
 ```
 
-After every session that started before the file has closed, it prints
-`no MCP server running`. Connectors that the desktop app delivers from
-claude.ai run in-process and start no process here.
+The first command lists what the fresh session itself started, and it shows
+only the shell that runs the command. The second covers the whole host. Its
+`grep -v` leaves out the sessions themselves: every session's own command
+line names its `mcp__` tools, so a bare `pgrep -af mcp` matches every running
+session, the fresh one included, and never prints the line. A server it does
+list belongs to a session that started before the file. Once those sessions
+have closed, it prints `no MCP server running`. Connectors that the desktop
+app delivers from claude.ai run in-process and start no process here.
 
 ## 7. Verify — including the thing that fails quietly
 
