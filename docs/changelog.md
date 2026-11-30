@@ -91,6 +91,26 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-11-29
 
+- **`shiva`'s block on `morpheus` did not exist until today, and is now in
+  place and tested.** This corrects the 2026-11-13 entry *`shiva` re-read over
+  Redfish, from `Saruman`*. That entry says a block on `igc0.30` from
+  `10.0.30.10` to anything off the segment sits above *Allow internet*, and
+  [#1487](https://github.com/Gerrrt/HomeLab/pull/1487) wrote the same into
+  `hardware.md`, `network.md`, `security.md` and `SECURITY.md`. The rule had
+  not been added. A check in pfSense on 2026-11-24 was taken as confirming
+  it, but nobody read the rule list. Read today, ImaginationLAN held no rule
+  naming `10.0.30.10`, so the iLO had kept the lab's outbound internet through
+  *Allow internet* the whole time.
+  - The rule was added at the top of ImaginationLAN: Block, IPv4, any
+    protocol, `10.0.30.10` to `! 10.0.30.0/24`, logged.
+  - The test was a virtual-media *Insert Media* from the iLO with
+    `http://1.1.1.1/test.iso`. The firewall log shows the rule blocking nine
+    SYNs from `10.0.30.10` to `1.1.1.1:80` (three connection attempts, each
+    retried), and its counter read 576 B. No reply came back.
+  - The four current-state documents now date the block 2026-11-29. It covers
+    IPv4 only. The iLO holds just a link-local IPv6 address, because the lab
+    routes no IPv6.
+
 - **`golem` patches Debian's updates itself, and its upkeep is written down.**
   A re-check after the audit ([#1774](https://github.com/Gerrrt/HomeLab/pull/1774))
   found ten updates waiting, two of them Debian security fixes and one a
