@@ -1327,6 +1327,15 @@ Firewall. The prose this table replaces was wrong in three places:
 `alexander` alone, as intended. `22` was not scanned: ADR-0077 scopes it to
 `phoenix`.
 
+**The feature allow rules Windows ships stay enabled.** Cast to Device, DIAL,
+AllJoyn, Wireless Display, Wi-Fi Direct, Delivery Optimization, Media
+Foundation's network source, mDNS and an app package's rule on `7000` are all
+enabled inbound allows, as Windows ships them. They are left alone, like the
+rest of §0's defaults. A rule opens nothing without a listener, and these have
+none. Read on `titan` on 2026-11-29: the only listeners are `22`, `135`, `139`,
+`445`, `9182` and RPC's dynamic range. An audit that lists them has found the
+shipped defaults, not a hole.
+
 Recorded here because [#228](https://github.com/Gerrrt/HomeLab/issues/228)
 cannot narrow that rule without a list of what is actually behind it, and
 [`build-the-playground.md`](build-the-playground.md) has been accumulating the
