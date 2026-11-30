@@ -47,7 +47,6 @@ docstring gives: it is a record, not a claim about now.
   more than a minute. All 19 were people working as root through
   `prometheus`. There are 31 Loki rules now, and 221 in all.
 
-
 - **The observability stack is split across four Docker networks.** Network
   hardening on `prometheus`: until today every service shared the one
   `observability` bridge. Now Grafana shares `grafana` with Prometheus, Loki
