@@ -19,6 +19,12 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-11-30
 
+- **`golem` reports its patch state.** The re-check after
+  [#1878](https://github.com/Gerrrt/HomeLab/pull/1878) found every audit fix
+  holding, and one gap: unlike `odin` and `phoenix`, `golem` had no
+  `patch-state` collector, so updates waiting on it reached no alert.
+  `build-the-backup-guest.md` §10 now installs it, and §13's weekly look
+  includes `SecurityUpdatesPending` and `RebootRequired`.
 - **Firewall and inventory hardening on `morpheus`: `trinity`'s ARP entry is
   pinned, the UPS card answers one Hicks host, and the corporate laptops are
   blocked from management.** Applied on 2026-11-30 with the owner's go-ahead,
