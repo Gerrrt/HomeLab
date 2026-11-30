@@ -159,7 +159,9 @@ staleness threshold on each.
 Grafana on `https://10.0.99.20:3000`, signed by the lab's own CA, so a browser
 warns until you trust `certificates/ca.pem` — step 4 of
 [`generate-certificates.md`](generate-certificates.md). Alertmanager binds to
-loopback and is reached through Grafana; there is no separate login.
+loopback and has no login of its own: on `prometheus`, `docker exec alertmanager
+amtool alert query --alertmanager.url=http://localhost:9093` lists what is
+firing, and each dashboard's alert table shows the same from Prometheus.
 
 ### 6. Check the certificates and the backups
 

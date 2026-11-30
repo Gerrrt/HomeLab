@@ -12,7 +12,7 @@ What this network is actually built to survive:
 | A compromised IoT device pivoting to a workstation | VLAN 20 is terminal — no route to any other segment |
 | A guest on the Wi-Fi enumerating the LAN | VLAN 10 is terminal, client isolation on |
 | A smart TV's firmware phoning somewhere unexpected | VLAN 40 is terminal **outward** — egress only, and nothing on it initiates into another segment. Since 2026-09-16 two more-trusted segments reach one host on it on named ports ([ADR-0016](adr/0016-open-casabonita-inward-and-keep-it-terminal-outward.md)), which changes what reaches *in* and not what gets *out*; the `igc0.40` tripwire still reads zero packets |
-| A corporate laptop carrying something in from outside | Sits on VLAN 50 but has no management access |
+| A corporate laptop carrying something in from outside | Sits on VLAN 50 but has no management access, **enforced on `morpheus` since 2026-11-30.** Both corporate laptops are in the `WORK_PC` alias, and logged blocks above every Hicks pass stop it from reaching Winterfell, the switch LAN and ImaginationLAN. The firewall's own admin ports were already closed to all of Hicks. Until then this row stated a policy that no rule enforced ([`network.md`](network.md#hicks--vlan-50--trusted)) |
 | A lab VM escaping into the house | VLAN 30 reachable only *from* trusted, never *to* it; the lab tripwire logs anything that gets past the blocks ([#234](https://github.com/Gerrrt/HomeLab/issues/234)) |
 | A lost or stolen tunnel peer | **Accepted.** A WireGuard peer is a device with a key and no second factor ([ADR-0042](adr/0042-terminate-the-remote-path-on-the-lab-and-route-it.md)); the firewall, not the key, bounds what it reaches — the lab and nothing else — with a `/32` pin on the server and a preshared key per peer. Revocation is a `wg0.conf` edit on `phoenix` ([runbook](runbooks/open-the-remote-path.md#rollback)), proportionate at two or three devices and recorded as the thing that stops being so |
 | An attacker on the lab segment reaching the hypervisor's BMC | **Accepted.** `shiva` stays on VLAN 30 by decision ([ADR-0033](adr/0033-keep-the-ilo-on-the-lab-segment.md)), hardened on 2026-09-09 — IPMI-over-LAN, SSH and Federation off, and its rule to the monitoring host deleted — and again on 2026-11-13, when a re-read found what that missed: a second administrator account, now deleted, the unauthenticated XML reply and SSDP, now off, and the lab's outbound internet through its DHCP gateway, blocked on `morpheus` since 2026-11-29 and tested by traffic, so it reaches nothing off the segment ([`hardware.md`](hardware.md#management)); a BMC compromise in the lab costs the lab, and the tripwire watches what it initiates |
@@ -37,7 +37,7 @@ What this network is actually built to survive:
 | Someone on Hicks or Winterfell logging in to `smaug` | **Key-only `sshd` since 2026-11-24.** `smaug` holds the household's media and the `erebor` pool. Two hosts reach its `22`, each by a host-scoped pass on `morpheus` ([`network.md`](network.md)): `prometheus`, as the read-only backup user `frodo`, and `desktop-02` on Hicks, as the administrator `gerrrt`. From 2026-11-13 `gerrrt` logged in by password, allowed both on the user and in the SSH service's *Password Login Groups*, while the documents said `frodo` was the only user. Both settings were cleared in the TrueNAS UI on 2026-11-24. `sshd_config` then had no `Match` block left, and a connection as `gerrrt` or `root` was offered `publickey` alone. `gerrrt` is kept by [ADR-0138](adr/0138-keep-gerrrt-as-smaugs-administrator-account.md): `FULL_ADMIN` and sudo for all commands, with the password asked every time, and a checkout of this repository that can neither push nor decrypt. Its key and its password together are root on `smaug`; that is the residual. Since [ADR-0148](adr/0148-converge-smaug-from-a-root-owned-checkout-on-the-pool.md) root also holds a checkout, at `/mnt/erebor/apps/converge/HomeLab`, which converges `stacks/media` and the root-run collectors on `main` hourly. So a merge to `main` runs as root on `smaug` within the hour, behind the signature and CI gates `prometheus` and `trinity` have. It needs no key: the keyring holds GitHub's public signing key, and the stack has no secrets. [ADR-0139](adr/0139-keep-the-mcp-servers-api-key-on-smaug.md) keeps `ClaudeCode2`, an API key on `truenas_admin` with no expiry, which the TrueNAS MCP server on the operator's Windows desktop uses. The key alone is `FULL_ADMIN` over the API. The UI allowlist is meant to limit it to Hicks, which has not been tested from CasaBonita. |
 | Someone with the trusted Wi-Fi key quietly joining | Kea's lease log reaches Loki; `UnknownDeviceOnTrustedSegment` fires the first time a MAC appears on VLAN 50 in seven days ([ADR-0019](adr/0019-read-device-joins-from-the-dhcp-server.md)) |
 | Losing visibility of a failure | 218 alert rules, 30 days of metrics and logs |
-| Someone on a reachable VLAN silencing an alert to hide a failure | Alertmanager binds to `127.0.0.1`; silences go through authenticated Grafana |
+| Someone on a reachable VLAN silencing an alert to hide a failure | Alertmanager binds to `127.0.0.1`, and shares a Docker network with neither published app (Grafana, speedtest-tracker); silences are made on `prometheus` itself |
 | Mains power loss | **The rack, yes; the monitoring path, yes — on two laptop cells that were measured for the first time on 2026-09-12.** A pack fitted to `mjolnir` on 2026-08-28 passed its self-test; the TP-Link carrying `prometheus` and `oracle` has been on UPS power since 2026-09-08 ([#110](https://github.com/Gerrrt/HomeLab/issues/110)); the laptops ride a cut out on their own batteries, which `HostBatteryHealthLow` in `host.rules.yaml` now reads — `prometheus`'s cell was replaced on 2026-09-18 and reads 101 % of design, `oracle`'s was replaced on 2026-09-29 and reads 100 %, its design figure rather than a learned one ([#531](https://github.com/Gerrrt/HomeLab/issues/531)) — and **each runtime was measured once: `prometheus`'s on 2026-09-19, about 2.5 hours from full at the stack's load, and `oracle`'s on 2026-09-29, about 5.2 hours**; since the same day the projection is recorded on every cut and pages under thirty minutes (`HostBatteryRuntimeLow`, [#532](https://github.com/Gerrrt/HomeLab/issues/532)), but neither pack reports a moving cell temperature, so this row is answered for both hosts' runtime and for neither's cell temperature — see below. **What happens when the cut outlasts the pack is configured and accepted without a live test.** Since 2026-09-23 the firewall's NUT server reads `mjolnir`, and `Saruman` and `smaug` subscribe to it on their own gateway addresses, so a real cut would now try to run the sequence [ADR-0049](adr/0049-shut-down-on-the-ups-from-a-nut-server-on-the-firewall.md) decides: `Saruman` and `smaug` halt first and `morpheus` last. Since the move into the 32U rack on 2026-11-06 the PDU also carries `trinity`, `gandalf` (off until its build) and the console, with `smaug` racked and on the PDU directly rather than by its old long cord to the media room. [ADR-0107](adr/0107-subscribe-trinity-to-the-ups-and-bound-saruman-s-guest-stop.md) makes `trinity` a third subscriber and bounds `Saruman`'s guest stop. `Saruman`'s half was applied on 2026-11-13 (`down=90` on the four ordered guests, and its monitor stays logged in until they are down); `trinity`'s subscription, `HOSTSYNC 600` on `morpheus` and the card's 16-minute threshold followed on 2026-11-20, so all three subscribers would now halt before the pack empties; `gandalf`, the console and `neo` are left to the pack by decision. The pack itself is unmeasured: about 47 minutes at 21 % load is the card's own estimate. Neither the forced-shutdown proof nor a mains pull will be run ([ADR-0121](adr/0121-accept-the-ups-shutdown-without-a-live-test.md)) |
 | The estate being down while the person who runs it is unavailable | **Documentation, yes; data, no copy outside the house, by decision.** ADR-0011 puts the emergency tier on paper; [ADR-0023](adr/0023-keep-the-household-recovery-path-outside-the-estate.md) extends the same reasoning to the sensitive tier's data. That tier has held real photographs since 2026-09-28. [ADR-0122](adr/0122-drop-the-household-copy.md) dropped their copy outside the estate, so a loss of the house loses them — see below |
 
@@ -329,9 +329,11 @@ at the rack is the one place a password still opens it.
 interface gained ten host- and port-scoped passes into 99 and a logged *Block
 access to Winterfell* under them, so Hicks now reaches management on an
 enumerated list — SSH and ping to the segment, the firewall's admin UI, resolver
-and NTP, the wiki, Grafana, and the UPS card — and nothing else.
-[`network.md`](network.md#hicks--vlan-50--trusted) holds the list and is the
-document to read for it. ADR-0013 read the ruleset the day before that landed
+and NTP, the wiki, Grafana, and the UPS card — and nothing else. Since
+2026-11-30 two parts of that list name hosts rather than the segment: the UPS
+card answers `desktop-02` alone, and the two corporate laptops reach none of
+it. [`network.md`](network.md#hicks--vlan-50--trusted) holds the list and is
+the document to read for it. ADR-0013 read the ruleset the day before that landed
 and describes the wider state; it is left as written, per ADR-0001, and this
 section is where the current posture lives.
 
@@ -1255,11 +1257,22 @@ from Home Assistant with *not enough permissions*.
   when no calendar carries that label, so a calendar is routed only once
   someone chooses it.
 - `snmp-exporter` is never published to a host interface — it is reachable only
-  on the compose network.
+  on the stack's core `observability` network.
+- **The stack is split across four Docker networks** (2026-11-30). Until
+  then every service shared one. Now Grafana shares a network with its two
+  datasources, Prometheus and Loki, and the renderer; speedtest-tracker with
+  Prometheus alone, for its scrape; and `docker-socket-proxy` with Alloy alone,
+  on an internal network, as `oracle`'s `alloy-socket-proxy` is. Neither
+  published app shares a network with Alertmanager or the socket proxy.
+  Grafana's Alertmanager datasource was removed with it, and Loki's delete API
+  is off (`deletion_mode: disabled`), since nothing used it. Prometheus and
+  Loki stay on Grafana's network by decision, because Grafana cannot query
+  them otherwise. The table is in
+  [architecture.md](architecture.md#networks-inside-the-stack).
 - Alertmanager binds to `127.0.0.1` only. It is unauthenticated, and a silence
   is how monitoring gets switched off — quietly, since the record lives in the
   system being switched off. Nothing off-host used the port; silences are
-  reached through Grafana.
+  made on this host, over loopback.
 - Prometheus and Loki bind to `127.0.0.1` only, since #182. Their off-host
   clients (three agents, Glance and Home Assistant) reach them
   through the ingest proxy on `10.0.99.20`, which wants a token and serves

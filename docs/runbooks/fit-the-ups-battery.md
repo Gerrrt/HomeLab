@@ -128,7 +128,8 @@ Depth is not a constraint. U4 is empty only because nothing had been chosen for
 it, so there is no service clearance to preserve.
 
 You will also need the stack up on `prometheus`, and access to the management
-card's web UI for `mjolnir` at `10.0.99.10`.
+card's web UI for `mjolnir` at `10.0.99.10`. From Hicks, only `desktop-02`
+reaches it since 2026-11-30.
 
 ## 1. Record the baseline before touching anything
 

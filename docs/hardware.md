@@ -385,7 +385,9 @@ is the procedure for both. The card's update was
 [#1731](https://github.com/Gerrrt/HomeLab/issues/1731). The card answers HTTPS and SSH; its HTTP port is closed. Since 2026-11-24
 its HTTPS serves a leaf from the estate CA, for an RSA key made on the card,
 and the `ups-ui` probe verifies it ([`generate-certificates.md`](runbooks/generate-certificates.md), *The APC card's leaf*).
-SSH stays on by the owner's decision of 2026-11-23. **Input sensitivity is
+SSH stays on by the owner's decision of 2026-11-23. From Hicks, the
+firewall passes `desktop-02` alone to the card's `22` and `443` since
+2026-11-30 ([`network.md`](network.md#hicks--vlan-50--trusted)). **Input sensitivity is
 medium**, lowered from high by 2026-11-24, and `UpsInputSensitivityChanged`
 warns if a card reset or anyone else moves it. The card's event log gives the
 reason. It shows three transfers to battery since 2026-10-29, and the UPS

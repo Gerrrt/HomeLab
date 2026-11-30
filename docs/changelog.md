@@ -19,13 +19,50 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-11-30
 
+- **The observability stack is split across four Docker networks.** Network
+  hardening on `prometheus`: until today every service shared the one
+  `observability` bridge. Now Grafana shares `grafana` with Prometheus, Loki
+  and the renderer; speedtest-tracker shares `speedtest` with Prometheus
+  alone; and `docker-socket-proxy` shares the internal `socket-proxy` with
+  Alloy alone, as `oracle`'s `alloy-socket-proxy` already did. Everything
+  else stays on `observability`. Each member was kept for a peer read from
+  the configs: the scrape jobs, the ingest proxy's upstreams, Alloy's push
+  URLs, Loki's ruler, blackbox's one `via: compose` probe of Alertmanager,
+  and Grafana's datasources and renderer. Grafana's Alertmanager datasource
+  is removed. No dashboard named it, `grafana_datasource_request_total`
+  showed it used on two days in thirty, and the runbooks already silence over
+  loopback. Loki's delete API is off (`deletion_mode: disabled`): nothing
+  used it, and Grafana's network still reaches Loki.
+  [architecture.md](architecture.md#networks-inside-the-stack) has the table.
 - **`golem` reports its patch state.** The re-check after
   [#1878](https://github.com/Gerrrt/HomeLab/pull/1878) found every audit fix
   holding, and one gap: unlike `odin` and `phoenix`, `golem` had no
   `patch-state` collector, so updates waiting on it reached no alert.
   `build-the-backup-guest.md` §10 now installs it, and §13's weekly look
   includes `SecurityUpdatesPending` and `RebootRequired`.
-
+- **Firewall and inventory hardening on `morpheus`: `trinity`'s ARP entry is
+  pinned, the UPS card answers one Hicks host, and the corporate laptops are
+  blocked from management.** Applied on 2026-11-30 with the owner's go-ahead,
+  after a copy of `config.xml` was kept on the firewall.
+  - `trinity`'s Kea reservation now has *Create a static ARP table entry* set,
+    so `arp -an` shows `10.0.99.40` as permanent on `igc0.99`, on the MAC it
+    already had. `morpheus` pins fourteen reservations now, not thirteen. Most
+    of Winterfell's host-scoped passes name `trinity`'s address, and it was the
+    one Winterfell host with passes of its own that was not pinned.
+  - `mjolnir`'s card is reached from Hicks by `desktop-02` alone. A pass for its
+    `22` and a logged block for the rest of Hicks sit above the segment's `22`
+    row, and the card's `443` pass now has `desktop-02` as its source. The two
+    UPS runbooks that open the card's UI say to use `desktop-02`.
+  - `WORK_PC` holds both corporate laptops, `10.0.50.69` and `10.0.50.70`, and
+    its description no longer names a model. Three logged blocks at the top of
+    Hicks' rules stop it from reaching Winterfell, the switch LAN and
+    ImaginationLAN. `security.md`'s threat row, "has no management access", is
+    now a control. Until today no rule used the alias, which held one laptop.
+    `pfctl -t WORK_PC -T show` lists both addresses.
+  - `check_firewall_claims.py` passes against the live ruleset with no change
+    to `firewall-claims.yaml`. Each of these rules is host-scoped, and the
+    claims file records only segment-wide reach and the firewall's own
+    addresses.
 - **No MCP server runs on `phoenix`, and §6a's check can now say so.** This
   follows the entry below, "ADR-0143 and ADR-0144 are applied on `phoenix`",
   which found four sessions from before the managed-settings file still
