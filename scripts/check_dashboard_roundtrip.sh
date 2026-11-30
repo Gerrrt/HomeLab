@@ -41,12 +41,21 @@
 # thing that will serve it.
 #
 # Usage: scripts/check_dashboard_roundtrip.sh [--skips-file <path>]
+#        scripts/check_dashboard_roundtrip.sh --self-test
+#
+# --self-test runs this script over three copies of the observability
+# grafana/ tree at once, each in its own throwaway Grafana: the real one,
+# which must pass all three steps; one with a dashboard re-indented to four
+# spaces, which Grafana loads but whose file is not what the export would
+# write, so the round trip must fail; and one with allowUiUpdates false, so
+# the save must be refused. A check that stopped seeing either fails here.
+# --stack-dir points the script at a copy, and is for that only.
 
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-STACK="${REPO_ROOT}/stacks/observability"
-DASHBOARD_DIR="${STACK}/grafana/dashboards"
+STACK_DIR=""
+SELF_TEST=0
 # A ceiling, not a wait: the poll below returns the moment the first dashboard
 # is there, so a larger number costs nothing where Grafana is quick. It was 90,
 # and on oracle (2 cores) grafana-oss 13.0.2's first boot ran 710 database
@@ -65,13 +74,61 @@ SKIPS_FILE=""
 while (($#)); do
   case "$1" in
     --skips-file) SKIPS_FILE="${2:?--skips-file needs a path}"; shift ;;
+    --stack-dir) STACK_DIR="${2:?--stack-dir needs a path}"; shift ;;
+    --self-test) SELF_TEST=1 ;;
     -h|--help) sed -n '/^# Usage:/,/^$/p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) die "unknown argument: $1" ;;
   esac
   shift
 done
 
+STACK="${STACK_DIR:-${REPO_ROOT}/stacks/observability}"
+DASHBOARD_DIR="${STACK}/grafana/dashboards"
 [[ -d "${DASHBOARD_DIR}" ]] || die "no dashboards at ${DASHBOARD_DIR}"
+
+if ((SELF_TEST)); then
+  if ! command -v docker >/dev/null 2>&1 || ! docker info >/dev/null 2>&1 \
+     || ! command -v python3 >/dev/null 2>&1; then
+    printf '\033[0;33m  SKIP\033[0m %s\n' "check_dashboard_roundtrip.sh --self-test: no docker daemon or no python3"
+    exit 0
+  fi
+  tmp="$(mktemp -d)"
+  trap 'rm -rf "${tmp}"' EXIT
+  for t in real reindented locked; do
+    mkdir -p "${tmp}/${t}"
+    cp -r "${STACK}/grafana" "${tmp}/${t}/"
+  done
+  first="$(find "${tmp}/reindented/grafana/dashboards" -maxdepth 1 -name '*.json' | sort | head -1)"
+  python3 -c 'import json, sys; p = sys.argv[1]; d = json.load(open(p, encoding="utf-8")); open(p, "w", encoding="utf-8").write(json.dumps(d, indent=4, ensure_ascii=False) + "\n")' "${first}"
+  sed -i -E 's/allowUiUpdates: true/allowUiUpdates: false/' \
+    "${tmp}/locked/grafana/provisioning/dashboards/dashboards.yaml"
+  grep -q 'allowUiUpdates: false' "${tmp}/locked/grafana/provisioning/dashboards/dashboards.yaml" \
+    || { printf '\033[0;31m  FAIL\033[0m the allowUiUpdates edit changed nothing — the fixture is stale\n'; exit 1; }
+  for t in real reindented locked; do
+    # `|| rc=$?` and not `; echo $?`: under set -e a failing run would end
+    # the subshell before its status was written.
+    { rc=0; "$0" --stack-dir "${tmp}/${t}" > "${tmp}/${t}.out" 2>&1 || rc=$?; echo "${rc}" > "${tmp}/${t}.rc"; } &
+  done
+  wait
+  failed=0
+  # verdict NAME TREE WANT_RC PATTERN: the run over TREE exited WANT_RC and
+  # printed PATTERN.
+  verdict() {
+    local rc
+    rc="$(cat "${tmp}/$2.rc")"
+    if [[ "${rc}" == "$3" ]] && grep -qE "$4" "${tmp}/$2.out"; then
+      printf '\033[0;32m  PASS\033[0m %s\n' "$1"
+    else
+      printf '\033[0;31m  FAIL\033[0m %s (exit %s; output:)\n' "$1" "${rc}"
+      sed 's/^/        /' "${tmp}/$2.out" | tail -8
+      failed=1
+    fi
+  }
+  verdict "the real dashboards round-trip, save and export" real 0 'PASS.*a UI edit travels'
+  verdict "a file the export would rewrite fails the round trip" reindented 1 'FAIL.*not what grafana produces'
+  verdict "allowUiUpdates false fails the save" locked 1 'FAIL.*refused a UI-shaped save'
+  exit "${failed}"
+fi
 
 # Settled before anything with a side effect, for the same reason
 # check_loki_rules.sh settles it first: a check that cannot run must say so, and
