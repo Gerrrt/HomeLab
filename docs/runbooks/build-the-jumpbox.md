@@ -445,11 +445,16 @@ The audit of 2026-11-25 found `/var/lib/node_exporter/textfile_collector`
 empty for that reason:
 
 ```bash
-make install-agent-collectors AGENT=<user>@10.0.30.70
-make install-agent-collectors AGENT=<user>@10.0.30.70 ARGS=--check
+make install-agent-collectors AGENT=<user>@10.0.30.70 ARGS='--only patch-state'
+make install-agent-collectors AGENT=<user>@10.0.30.70 ARGS='--only patch-state --check'
 ```
 
-The second changes nothing and reports each collector installed.
+The second changes nothing and reports `patch-state` installed, its timer
+enabled and `apt-patch-state.prom` written. `patch-state` is the only
+collector this host can run. Without `--only`, the script tries every one in
+its table and fails each of the rest on a missing `qm`, `smartctl` or
+`docker`. It still installs `patch-state`, but exits non-zero. `phoenix` is
+a guest, so SMART belongs to `Saruman`.
 
 ## 6a. Close the way in
 
