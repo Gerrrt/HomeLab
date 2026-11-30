@@ -394,6 +394,10 @@ docker)
   LOG_GID="$(stat -c %g /var/log/syslog 2>/dev/null || echo 4)"
   ALLOY_GID="$(docker run --network none --rm --entrypoint sh "$IMAGE" -c 'stat -c %g /var/lib/alloy')"
   [[ "$ALLOY_GID" =~ ^[0-9]+$ ]] || die "could not read the alloy group out of the image (got '${ALLOY_GID}')"
+  # The third: the socket's group, which the proxy below joins as uid 65534,
+  # read the way render-config.sh reads DOCKER_GID for the compose stacks.
+  DOCKER_GID="$(stat -c %g /var/run/docker.sock 2>/dev/null || true)"
+  [[ "$DOCKER_GID" =~ ^[0-9]+$ ]] || die "could not read the group of /var/run/docker.sock (got '${DOCKER_GID}')"
 
   # The config lives in a named volume, populated from the stage by the image
   # that is about to run it — no second image, nothing unpinned, no sudo. Stale
@@ -432,9 +436,19 @@ docker)
   docker volume create alloy-socket-proxy-config >/dev/null
   docker run --network none --rm -v alloy-socket-proxy-config:/dst -v "${PROXY_STAGE}:/src:ro" --entrypoint sh "$IMAGE" \
     -c 'rm -f /dst/* && cp /src/haproxy.cfg /dst/ && chmod 0644 /dst/haproxy.cfg'
+  # The user, group and filesystem are compose.yaml's docker-socket-proxy
+  # (#1874): nobody plus the socket's group, a read-only root, and the two
+  # tmpfs its HAProxy writes, a pidfile in /run and scratch in /tmp. This
+  # script missed that change until trinity was found still running the old
+  # shape as root on 2026-11-30.
   docker run -d --name alloy-socket-proxy \
     --network alloy \
     --restart unless-stopped \
+    --user 65534:65534 \
+    --group-add "$DOCKER_GID" \
+    --read-only \
+    --tmpfs /run:size=1m,uid=65534,gid=65534 \
+    --tmpfs /tmp:size=8m,uid=65534,gid=65534 \
     --cap-drop ALL \
     --security-opt no-new-privileges:true \
     --memory 64m --memory-swap 64m \
@@ -447,7 +461,7 @@ docker)
     -v alloy-socket-proxy-config:/usr/local/etc/socket-proxy:ro \
     "$PROXY_IMAGE" haproxy -f /usr/local/etc/socket-proxy/haproxy.cfg >/dev/null
   require_stable "[[ \$(docker inspect -f '{{.State.Running}}' alloy-socket-proxy 2>/dev/null) == true ]]"
-  pass "alloy-socket-proxy running"
+  pass "alloy-socket-proxy running: $(docker inspect -f 'user={{.Config.User}} groups={{.HostConfig.GroupAdd}} read_only={{.HostConfig.ReadonlyRootfs}}' alloy-socket-proxy)"
 
   info "recreating container alloy (log gid ${LOG_GID}, alloy gid ${ALLOY_GID}, host label ${HOSTNAME_LABEL})"
 
@@ -460,12 +474,16 @@ docker)
   # reason compose.yaml's alloy gives: /:/rootfs:ro otherwise carries
   # /rootfs/run/docker.sock, a read-only mount does not stop connect(), and
   # Alloy runs as the socket's owner, which would put the API one connect()
-  # away around the proxy above.
+  # away around the proxy above. The root is read-only with compose's two
+  # tmpfs (#1873): /root/.cache, which Alloy writes at start, and /tmp.
   docker run -d --name alloy \
     --network alloy \
     --restart unless-stopped \
     --init \
     --pids-limit 1024 \
+    --read-only \
+    --tmpfs /tmp:size=32m \
+    --tmpfs /root/.cache:size=16m \
     --cap-drop ALL \
     --security-opt no-new-privileges:true \
     --cgroupns host \
@@ -491,7 +509,7 @@ docker)
       /etc/alloy >/dev/null
 
   require_stable "[[ \$(docker inspect -f '{{.State.Running}}' alloy 2>/dev/null) == true ]]"
-  pass "alloy running: $(docker inspect -f '{{.Config.Image}} privileged={{.HostConfig.Privileged}} cgroupns={{.HostConfig.CgroupnsMode}} caps={{.HostConfig.CapDrop}}' alloy)"
+  pass "alloy running: $(docker inspect -f '{{.Config.Image}} privileged={{.HostConfig.Privileged}} cgroupns={{.HostConfig.CgroupnsMode}} caps={{.HostConfig.CapDrop}} read_only={{.HostConfig.ReadonlyRootfs}}' alloy)"
   # 2>&1 is the whole point: Alloy logs to stderr, and without it this count
   # is always zero — see the header.
   require_quiet "docker logs --since 60s alloy 2>&1"

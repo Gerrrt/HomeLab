@@ -1356,7 +1356,10 @@ from Home Assistant with *not enough permissions*.
   and syslog sources stay readable (#188). `scripts/deploy-agent.sh` applies
   the same flags to every Docker host it deploys to, so `oracle`'s agent is
   no longer the privileged copy it was until #88; on `Saruman` the native
-  package runs as its own unprivileged `alloy` user.
+  package runs as its own unprivileged `alloy` user. That includes the
+  read-only root and tmpfs below, and its `alloy-socket-proxy` runs as 65534
+  with the socket's group, as the compose proxies do. No compose check reads
+  a `docker run`, so the script is kept in step by hand.
 - Every service runs with a read-only root filesystem (#186) but one.
   speedtest-tracker is an s6-overlay image that starts as root and prepares its
   own runtime before dropping to `PUID`. docker-socket-proxy and the screenshot
