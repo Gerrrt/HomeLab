@@ -9,11 +9,3 @@
 # Written 2026-11-29 from each script's header.
 check_socket_proxy.sh       probe  sends the archive, export and create calls the proxies must answer 403, against the pinned proxy
 check_syslog_senders.sh     probe  boots the pinned Loki and Alloy and sends forged and unauthenticated lines that must not be stored
-check_gosu_skip.sh          todo   starts each covered image as 999:999; an entrypoint that reaches gosu is the fixture
-check_hardened_boot.sh      todo   boots a real image; a service that cannot start under its hardening is the fixture
-check_container_health.py   todo   deploy-time, asks a live Docker daemon; a fixture would fake its answers
-check_caddyfile.sh          todo   runs caddy validate; a Caddyfile with a typo is the fixture
-check_glance_config.sh      todo   runs the pinned Glance; an unparseable page is the fixture
-check_loki_rules.sh         todo   runs the pinned Loki ruler; a rule that does not parse is the fixture
-check_detection_config.sh   todo   Wazuh and Zeek parsers; a malformed rule is the fixture
-check_dashboard_roundtrip.sh todo  boots the pinned Grafana; a dashboard that does not round-trip is the fixture

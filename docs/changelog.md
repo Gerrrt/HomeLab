@@ -19,6 +19,7 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-11-30
 
+<<<<<<< Updated upstream
 - **Weekly docs audit 2026-49, ADRs: two current-state lines still said
   `smaug` was deployed by hand.** `deploy-merged-changes.md` opened with "two
   hosts only", `prometheus` and `trinity`, above a table whose `smaug` row says
@@ -26,6 +27,50 @@ docstring gives: it is a record, not a claim about now.
   "like `smaug`'s", and its `smaug` row said nothing of the converge. Both now
   follow [ADR-0148](adr/0148-converge-smaug-from-a-root-owned-checkout-on-the-pool.md).
   Two ADR notes are for the owner to decide, in #1882 and #1883.
+||||||| Stash base
+=======
+- **Every checker has a fixture suite or is a probe; the to-do list is
+  empty.** The eight Docker-backed checkers that were `todo` in
+  `negative-fixtures-exempt.txt` each gained a `--self-test`, which
+  `self-tests.sh` runs in CI. Each boots the same pinned image the check uses.
+  A clean input must pass, and an input broken the way the checker exists to
+  catch must fail on that check's own line:
+  - `check_glance_config.sh`, 4 fixtures: a misspelt widget type, an unseeded
+    variable, and YAML that does not parse.
+  - `check_caddyfile.sh`, 5: an unknown directive, two token-map keys from one
+    variable, an unmounted leaf path, and a space-indented line for `fmt`.
+  - `check_loki_rules.sh`, 3: a rule whose LogQL does not parse, and a file
+    the ruler evaluates nothing from.
+  - `check_detection_config.sh`, 7: a duplicate rule id, an id out of range,
+    malformed XML, bad indexer JSON, an `ossec.conf` element
+    `wazuh-analysisd -t` refuses, and a Zeek script that does not parse.
+  - `check_dashboard_roundtrip.sh`, 3: a dashboard Grafana loads but the
+    export would rewrite, and `allowUiUpdates: false`.
+  - `check_gosu_skip.sh`, 4: an entrypoint that calls gosu as 999:999, one
+    that never calls it as root (the control), and a stale list entry. The
+    entrypoints are wrappers mounted over the postgres image's own.
+  - `check_hardened_boot.sh`, 7: a probe service that must boot, then hit the
+    proof cache, and fail with a writable root, a kept capability, no
+    `no-new-privileges`, a healthcheck that never passes, or a failing
+    `smoke.sh`.
+  - `check_container_health.py`, 15: the duration parser and the deadline,
+    then a throwaway compose project with containers that are healthy,
+    unhealthy, without a health status, never started, exited, and without a
+    healthcheck. Its exemption said a fixture would have to fake the daemon's
+    answers; these are the daemon's real answers.
+
+  Each suite was mutation-tested on `alexander`: every check a fixture names
+  was disabled in turn, and the fixture for it failed. The suites that boot
+  more than one container run their cases at once, so the slowest, the
+  dashboard round trip, takes about 30 seconds.
+- **`oracle`'s agent is hardened too, and `siren` is off on purpose.** Running
+  `deploy-agent.sh` from #1879 against `oracle` started `alloy-socket-proxy`
+  as 65534 with the socket's group and both containers read-only. Its three
+  jobs are up and nothing was dropped. `gandalf` and `Saruman` run the native
+  package, which that change does not touch. `siren`'s `up=0` is
+  `onboot: 0` (ADR-0029): the lab automation shut it down at 15:37 on
+  2026-11-29 after #1872's clock change, as the runbook describes.
+>>>>>>> Stashed changes
 
 - **`smaug` is set to converge on `main`, like `prometheus` and `trinity`
   ([ADR-0148](adr/0148-converge-smaug-from-a-root-owned-checkout-on-the-pool.md)).**

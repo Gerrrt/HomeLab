@@ -151,13 +151,18 @@ jobs:
       # hand-kept list gets you. Discovery also means a suite added later is
       # covered here without anyone remembering to add it.
       #
-      # First among the real work, because none of it needs a secret and all of
-      # it finishes in seconds. Two suites do need the daemon and one image
-      # pull — backup-volumes.sh and restore-volumes.sh round-trip a throwaway
-      # volume through real age (#854) — and the runner has docker already;
-      # age is installed in the step above. A broken fixture
-      # is reported before the six minutes of registry traffic the probe step
-      # spends below, which is the ordering #602 asked for when
+      # First among the real work, because none of it needs a secret. Most of
+      # it finishes in seconds. Some suites need the daemon and the pinned
+      # images — backup-volumes.sh and restore-volumes.sh round-trip a
+      # throwaway volume through real age (#854), and the eight checkers that
+      # boot Glance, Caddy, Loki, Wazuh and Zeek, Grafana, postgres and their
+      # own probe containers run their broken inputs through those images —
+      # and the runner has docker already; age is installed in the step above.
+      # Those eight add about two and a half minutes, measured 2026-11-30, and
+      # the pulls they make are ones the steps below would make anyway. A
+      # broken fixture is still reported before the six minutes of registry
+      # traffic the probe step spends below, which is the ordering #602 asked
+      # for when
       # check_compose_health.py's own suite had a dedicated step here. That
       # suite is discovered with the rest now, so the step is gone and this one
       # covers it.
