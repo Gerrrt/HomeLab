@@ -90,7 +90,9 @@ pushed, for everything that comes through the proxy. The monitoring host's
 own agent writes over the compose network, not through the proxy, and is the
 only source of `host="morpheus"` and `host="neo"` (network syslog). The relay
 is scraped as `ingest-relay-alloy`, so the agent rules cover it, and
-`IngestRelayDroppingSeries` fires when it refuses a series.
+`IngestRelayDroppingSeries` fires when it refuses a series. The lab's proxy on
+`alexander` binds its own six tokens the same way, with the same
+`ingest-relay/bind.alloy`, into the lab's stores.
 
 ## Log level normalisation
 

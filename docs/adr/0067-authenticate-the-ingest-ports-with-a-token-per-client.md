@@ -27,6 +27,9 @@
 > which forces `host` and `instance` to the token's host first. The tokens,
 > the roles and the allowlist below are unchanged. The estate's proxy only;
 > the lab's is unchanged.
+>
+> The lab's proxy followed on 2026-11-30, under the same ADR: its six agent
+> tokens go to ports of their own on a lab ingest relay.
 
 ## Context
 
