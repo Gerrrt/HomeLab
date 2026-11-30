@@ -4360,6 +4360,52 @@ tests:
                 unknown. `systemctl status qemu-guest-agent` inside the guest; if it
                 has hung, restarting it is safe.
 
+  # --- LabAlertsUnattended: a lab alert six hours old reaches the phone ---
+  # The collector's bit goes to 1. Pending at 10 minutes, firing at 20.
+  - interval: 5m
+    input_series:
+      - series: 'homelab_guest_lab_alerts_unattended{instance="Saruman",job="Saruman-metrics",host="Saruman",guest="alexander",vmid="140"}'
+        values: "1x6"
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: LabAlertsUnattended
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: LabAlertsUnattended
+        exp_alerts:
+          - exp_labels:
+              instance: Saruman
+              job: Saruman-metrics
+              host: Saruman
+              guest: alexander
+              vmid: "140"
+              component: host
+              severity: warning
+              category: availability
+            exp_annotations:
+              summary: "alexander: a lab alert has been firing for six hours"
+              description: >-
+                The lab's Prometheus on alexander has had a warning or
+                critical alert firing for at least six hours, and the lab pages
+                nobody. Which alert is not sent here (ADR-0149): open the lab's
+                Grafana from Hicks, or on alexander run
+                `curl -s 127.0.0.1:9090/api/v1/alerts`.
+
+  # --- LabAlertsUnattended: quiet on the production answer, and on one blip -
+  # 0 is what the query returned on 2026-11-30. A single 1 between zeros is
+  # under the `for`.
+  - interval: 5m
+    input_series:
+      - series: 'homelab_guest_lab_alerts_unattended{instance="Saruman",job="Saruman-metrics",host="Saruman",guest="alexander",vmid="140"}'
+        values: "0x6 1 0x6"
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: LabAlertsUnattended
+        exp_alerts: []
+      - eval_time: 60m
+        alertname: LabAlertsUnattended
+        exp_alerts: []
+
   # --- GuestServiceStateStale: fires when the file stops being rewritten --
   - interval: 5m
     input_series:

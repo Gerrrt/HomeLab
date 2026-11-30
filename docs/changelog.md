@@ -309,6 +309,18 @@ docstring gives: it is a record, not a claim about now.
   which took "the one" operator key from that file, follow. This closes the
   last open key finding from the audit of `alexander`.
 
+- **A lab alert nobody has looked at now reaches the phone.** The audit of
+  `alexander` found `PbsJobFailed` firing in the lab for four and a half days
+  with nobody seeing it, because the lab pages nobody (ADR-0020).
+  `collect-guest-service-state.sh` on `Saruman` now also asks `lab-prometheus`,
+  through `alexander`'s guest agent, one fixed query: is a warning or critical
+  lab alert firing now that was firing six hours ago. Only the 0 or 1 crosses,
+  as `homelab_guest_lab_alerts_unattended`. The estate's new
+  `LabAlertsUnattended` warns on it, so `default` carries it to ntfy.
+  [ADR-0149](adr/0149-let-whether-a-lab-alert-has-gone-unattended-cross.md)
+  records why the bit may cross and the alert's name may not. Not yet
+  installed on `Saruman`.
+
 ## 2026-11-29
 
 - **`shiva`'s block on `morpheus` did not exist until today, and is now in

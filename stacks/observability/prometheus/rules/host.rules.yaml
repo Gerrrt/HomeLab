@@ -1573,6 +1573,30 @@ groups:
             the journal (`journalctl -u homelab-guest-service-state`); a failed
             `qm list` writes nothing on purpose, so the journal says why.
 
+      - alert: LabAlertsUnattended
+        # The lab's own rules fire and page nobody (ADR-0020): the audit of
+        # alexander on 2026-11-13 found PbsJobFailed firing there for four and
+        # a half days. The collector asks the lab Prometheus one fixed query
+        # and only its 0/1 answer crosses (ADR-0149): a warning or critical
+        # lab alert firing now and six hours ago. The six hours are in the
+        # query, so a short-lived lab alert never reaches here; the `for` only
+        # rides out one odd answer. Warning, so `default` carries it to the
+        # phone at home, and which alert it is stays in the lab.
+        expr: homelab_guest_lab_alerts_unattended == 1
+        for: 15m
+        labels:
+          component: host
+          severity: warning
+          category: availability
+        annotations:
+          summary: "{{ $labels.guest }}: a lab alert has been firing for six hours"
+          description: >-
+            The lab's Prometheus on {{ $labels.guest }} has had a warning or
+            critical alert firing for at least six hours, and the lab pages
+            nobody. Which alert is not sent here (ADR-0149): open the lab's
+            Grafana from Hicks, or on {{ $labels.guest }} run
+            `curl -s 127.0.0.1:9090/api/v1/alerts`.
+
       # --- The hypervisor's own firewall (#576) ------------------------------
       #
       # #566 found `Saruman`'s Proxmox firewall disabled while ADR-0014 and
