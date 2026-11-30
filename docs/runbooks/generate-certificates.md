@@ -224,6 +224,38 @@ verifies, so an expired leaf fails it outright and `EndpointUnreachable` fires
 for Grafana — alongside `up{job="grafana"}` going to 0, since Prometheus
 verifies the same chain on its scrape.
 
+### The lab's leaf
+
+`grafana-lab.matrix.elysium` is the third leaf from this CA that a service
+serves. Grafana serves it on `alexander` at `:3000`, and the lab's ingest proxy
+serves it at `:9443` and `:13100`. It is due **2028-12-08**. No blackbox probe
+reaches `10.0.30.40`, so `homelab-lab-cert-expiry.timer` on `alexander` reads it
+daily off its own handshakes, with the collector the consoles below use. The
+lab's Prometheus raises `TlsCertificateExpiringSoon` at 30 days and
+`TlsCertificateExpiryImminent` at 7, per endpoint (`lab-ingest`, `lab-grafana`).
+`TlsCertificateUnchecked` fires when a handshake fails, and
+`CertExpiryStateStale` when the reader stops. Like every lab alert, they page
+nobody ([ADR-0020](../adr/0020-run-the-lab-stack-in-a-guest-with-its-own-prometheus.md)):
+they show on the lab's `/alerts` page and in its Grafana.
+
+To renew, issue it again on the monitoring host:
+
+```bash
+make certs ARGS="--host grafana-lab.matrix.elysium --ip 10.0.30.40 --dns grafana --force"
+```
+
+Then carry the leaf and its key to `alexander` from Hicks, exactly as
+[`build-the-lab-guest.md`](build-the-lab-guest.md) §5 does, and restart the
+two services that load it at start, on `alexander`:
+
+```bash
+docker restart lab-grafana lab-ingest-proxy
+sudo systemctl start homelab-lab-cert-expiry
+```
+
+The second line clears the alerts now rather than at the next daily run. Let
+the leaf lapse and every lab agent's push fails verification on the same day.
+
 ## Management console certificates
 
 Four consoles serve certificates the blackbox probes above cannot reach: each
