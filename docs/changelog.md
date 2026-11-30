@@ -19,6 +19,34 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-11-30
 
+- **`prometheus`'s jobs log in with a key of their own
+  ([ADR-0152](adr/0152-give-prometheuss-jobs-a-key-of-their-own.md)).** Until
+  today they used `robo`'s default key, which is also on the GitHub account.
+  The jobs log in to five places, read off Loki for 30 days and off the key
+  lists on `smaug` and the switch: `root` (and `admin`) and `swjump` on
+  `morpheus`, `backup` on the switch, `atropos` on `oracle` and `frodo` on
+  `smaug`.
+  - The jobs now hold `~/.ssh/id_ed25519_jobs`, `SHA256:CkpWKUuq`. It was
+    added to all five beside the old key, with the options each line had.
+    `frodo`'s line also gained `from="10.0.99.20"`, through TrueNAS's
+    middleware, which accepted the option.
+  - `make jobs-key` wrote the drop-in that picks it. Every job that uses
+    these logins then exited 0 on it alone: the firewall and switch exports,
+    the gateway, pkg and SMART collectors, `check-firewall`, the NAS pull,
+    the wiki dump, `verify-backups` (610 s), and `backup-volumes --list` and
+    `--copy-only`. The weekly volume set itself was not rerun.
+  - The old key then came off all five: the switch's `backup` first, through
+    `swjump`, then `atropos`, `frodo`, and `morpheus`'s `admin` and `swjump`
+    in `config.xml`. Offered alone with no config, it is refused at each,
+    and at `trinity`. `make jobs-key ARGS=--check` passes all 12 of its
+    checks.
+  - The old key stays on `prometheus` for pushes to GitHub, and on the
+    switch's `gerrrt`, the operator's account. `swjump` now takes only the
+    jobs' key, so `prometheus` has no way left to reach that login.
+  - On the rerun, `check-firewall` exited 2 on a new IPv6 block on Degens
+    that `firewall-claims.yaml` does not have yet. That block is the Degens
+    guest-segment work landing; this change did not cause it.
+
 - **The jobs' key on `morpheus` runs only the gate, from 21:29 UTC.** This
   completes the entry below, "The jobs' SSH key on `prometheus` is held to a
   forced command on `morpheus` and taken off `trinity`", which left the key's
