@@ -451,6 +451,35 @@ def main() -> int:
     failures: list[str] = []
 
     print(f"\n{BOLD}OS versions, documents against the running hosts{OFF}")
+    check_hosts(documented, running, failures)
+
+    print(f"\n{BOLD}Devices outside the Compute table{OFF}")
+    check_out_of_band_versions(args.prometheus, failures)
+
+    print(f"\n{BOLD}The one version claim in prose{OFF}")
+    check_runbook_pfsense_version(args.prometheus, failures)
+
+    print()
+    sys.stdout.flush()
+    if failures:
+        print(
+            f"{RED}{len(failures)} document(s) disagree with the running system{OFF}",
+            file=sys.stderr,
+        )
+        return 1
+    print(f"{GREEN}versions OK — every documented OS matches the host{OFF}")
+    return 0
+
+
+def check_hosts(
+    documented: dict[str, list[tuple[str, str]]],
+    running: dict[str, tuple[str, str]],
+    failures: list[str],
+) -> None:
+    """Compare every documented host's OS cells against what it reports.
+
+    Split out of main() so --self-test can hand it fixture maps.
+    """
     for host in sorted(documented):
         if host in NO_COMPARABLE_SOURCE:
             skip(f"{host} — {NO_COMPARABLE_SOURCE[host]}")
@@ -494,23 +523,151 @@ def main() -> int:
                 fail(f"{document} says {host} runs {cell!r}; {source} reports {value!r}")
                 failures.append(f"{document}:{host}")
 
-    print(f"\n{BOLD}Devices outside the Compute table{OFF}")
-    check_out_of_band_versions(args.prometheus, failures)
 
-    print(f"\n{BOLD}The one version claim in prose{OFF}")
-    check_runbook_pfsense_version(args.prometheus, failures)
+def self_test() -> int:
+    """Fixture series in place of Prometheus, and fixture documents.
 
-    print()
-    sys.stdout.flush()
-    if failures:
-        print(
-            f"{RED}{len(failures)} document(s) disagree with the running system{OFF}",
-            file=sys.stderr,
+    Each defect this script exists for has a case that must FAIL: the
+    #292 shape (both documents stale together against the box), a pfSense
+    claim compared against the wrong device, an iLO firmware that moved.
+    And each case it must NOT fail on has one too, because a check that
+    fails on point releases gets switched off.
+    """
+    import contextlib
+    import io
+    import pathlib
+    import tempfile
+
+    global query, documented_cells, HARDWARE_MD
+    failed = 0
+
+    def check(name: str, expected: object, got: object) -> None:
+        nonlocal failed
+        if got == expected:
+            print(f"{GREEN}  PASS{OFF} {name}")
+        else:
+            print(f"{RED}  FAIL{OFF} {name}\n       got      {got!r}\n       expected {expected!r}")
+            failed = 1
+
+    def series(**metric: str) -> dict:
+        return {"metric": metric}
+
+    def fake(results: dict[str, list[dict]]):
+        return lambda _prom, expr: results.get(expr, [])
+
+    def quietly(fn, *args) -> list[str]:
+        failures: list[str] = []
+        with contextlib.redirect_stdout(io.StringIO()):
+            fn(*args, failures)
+        return failures
+
+    check("a point release reduces to its line", ("ubuntu", "24.04"), release_line(("ubuntu", "24.04.4")))
+
+    saved = (query, documented_cells, HARDWARE_MD)
+    try:
+        query = fake(
+            {
+                "node_os_info": [
+                    series(instance="Eden", pretty_name="Ubuntu 24.04.4 LTS"),
+                    series(instance="saruman", pretty_name="Debian GNU/Linux 13 (trixie)"),
+                ],
+                "pve_version_info": [series(host="saruman", release="9", version="9.2.11")],
+                "sysDescr": [
+                    series(device="shiva", sysDescr="Integrated Lights-Out 4 2.82 Feb 06 2023"),
+                    series(device="morpheus", sysDescr="pfSense morpheus 2.9.0-RELEASE FreeBSD 16.0-CURRENT amd64"),
+                ],
+            }
         )
-        return 1
-    print(f"{GREEN}versions OK — every documented OS matches the host{OFF}")
-    return 0
+        running = running_versions("fixture")
+        check("node_os_info is read, host lower-cased", ("Ubuntu 24.04.4 LTS", "node_os_info"), running.get("eden"))
+        check(
+            "pve_version_info's release outranks the Debian underneath",
+            ("Proxmox VE 9", "pve_version_info"),
+            running.get("saruman"),
+        )
+        check("sysDescr gives morpheus its FreeBSD half", ("FreeBSD 16.0-CURRENT", "sysDescr"), running.get("morpheus"))
+
+        doc = "docs/hardware.md"
+        check(
+            "a documented release line matches a point release",
+            [],
+            quietly(check_hosts, {"eden": [(doc, "Ubuntu 24.04 LTS")]}, running),
+        )
+        check(
+            "both documents stale together still fail (#292)",
+            [f"{doc}:morpheus", "docs/network.md:morpheus"],
+            quietly(
+                check_hosts,
+                {"morpheus": [(doc, "FreeBSD 15.0"), ("docs/network.md", "FreeBSD 15.0")]},
+                running,
+            ),
+        )
+        check(
+            "an older Ubuntu line fails",
+            [f"{doc}:eden"],
+            quietly(check_hosts, {"eden": [(doc, "Ubuntu 22.04 LTS")]}, running),
+        )
+        check(
+            "an appliance seen only through node_os_info is skipped, not failed (#616)",
+            [],
+            quietly(
+                check_hosts,
+                {"smaug": [(doc, "TrueNAS 25.10")]},
+                {"smaug": ("Debian GNU/Linux 12 (bookworm)", "node_os_info")},
+            ),
+        )
+        check("a host nothing reports is skipped", [], quietly(check_hosts, {"gone": [(doc, "Ubuntu 24.04 LTS")]}, {}))
+
+        documented_cells = lambda device: {"shiva": [("docs/network.md", "iLO 2.82")]}.get(device, [])
+        check("an iLO firmware that matches passes", [], quietly(check_out_of_band_versions, "fixture"))
+        documented_cells = lambda device: {"shiva": [("docs/network.md", "iLO 2.81")]}.get(device, [])
+        check(
+            "an iLO firmware that moved fails",
+            ["docs/network.md:shiva"],
+            quietly(check_out_of_band_versions, "fixture"),
+        )
+        documented_cells = lambda device: {"shiva": [("docs/network.md", "iLO four")]}.get(device, [])
+        check(
+            "a documented cell it cannot read fails rather than passes",
+            ["docs/network.md:shiva"],
+            quietly(check_out_of_band_versions, "fixture"),
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            (root / "docs/runbooks").mkdir(parents=True)
+            HARDWARE_MD = root / "docs/hardware.md"
+            runbook = root / RUNBOOK
+            runbook.write_text("`morpheus` now runs 2.9.0-RELEASE, since the upgrade.\n", encoding="utf-8")
+            check(
+                "the runbook's pfSense claim that holds passes", [], quietly(check_runbook_pfsense_version, "fixture")
+            )
+            runbook.write_text("`morpheus` now runs 2.8.1-RELEASE, since the upgrade.\n", encoding="utf-8")
+            check(
+                "a stale pfSense claim fails",
+                [RUNBOOK],
+                quietly(check_runbook_pfsense_version, "fixture"),
+            )
+            query = fake(
+                {
+                    "sysDescr": [
+                        series(device="shiva", sysDescr="Integrated Lights-Out 4 2.82.1 Feb 06 2023"),
+                        series(device="morpheus", sysDescr="pfSense morpheus 2.8.1-RELEASE FreeBSD 16.0-CURRENT"),
+                    ]
+                }
+            )
+            check(
+                "the pfSense claim is read off morpheus, not the first series that parses",
+                [],
+                quietly(check_runbook_pfsense_version, "fixture"),
+            )
+    finally:
+        query, documented_cells, HARDWARE_MD = saved
+
+    return failed
 
 
 if __name__ == "__main__":
+    if "--self-test" in sys.argv[1:]:
+        sys.exit(self_test())
     sys.exit(main())

@@ -441,5 +441,132 @@ def main() -> int:
     return 0
 
 
+def self_test() -> int:
+    """The parsers on the shapes that broke them, and main() against a fake Loki.
+
+    The #261 shape must FAIL: a rule whose selectors miss a host that is
+    producing the lines it hunts. A rule that misses a quiet host must only
+    warn, and one that reaches every host must pass, so the verdict is graded
+    rather than all-or-nothing.
+    """
+    import contextlib
+    import io
+    import tempfile
+
+    global REPO, query
+    failed = 0
+
+    def check(name: str, expected: object, got: object) -> None:
+        nonlocal failed
+        if got == expected:
+            print(f"{GREEN}  PASS{RESET} {name}")
+        else:
+            print(f"{RED}  FAIL{RESET} {name}\n       got      {got!r}\n       expected {expected!r}")
+            failed = 1
+
+    dhcp = 'sum by (host) (count_over_time({app="dhcpd"} |~ `DHCPACK on [0-9.]+ to [0-9a-f:]{17}` [5m]))'
+    check(
+        "a regex holding braces and brackets does not end the selector early",
+        [('{app="dhcpd"}', "|~ `DHCPACK on [0-9.]+ to [0-9a-f:]{17}`")],
+        split_fragments(dhcp),
+    )
+    either = (
+        'sum by (host) (count_over_time({log_type="authlog"} |~ "Failed password" [5m])'
+        ' or count_over_time({log_type="journal"} |~ "Failed password" [5m]))'
+    )
+    check(
+        "each `or` branch is its own fragment",
+        [('{log_type="authlog"}', '|~ "Failed password"'), ('{log_type="journal"}', '|~ "Failed password"')],
+        split_fragments(either),
+    )
+    paren = 'sum by (host) (count_over_time({app="x"} |~ `session closed) for user` [5m]))'
+    check(
+        "a ) inside a backtick filter does not close count_over_time",
+        [('{app="x"}', "|~ `session closed) for user`")],
+        split_fragments(paren),
+    )
+    check(
+        "negative filters are dropped and positive ones kept",
+        '|~ "Accepted" |= "ssh"',
+        positive_filters('|~ "Accepted" != "10.0.50." |= "ssh" !~ "10\\\\.0\\\\.99\\\\."'),
+    )
+    check("a `!` inside a filter's own regex is not a filter", '|~ "a!=b"', positive_filters('|~ "a!=b"'))
+
+    def series(host: str, value: int, **extra: str) -> dict:
+        return {"metric": {"host": host, **extra}, "value": [0, str(value)]}
+
+    def fake(estate: dict[str, int], reach: dict[str, int], subject: dict[str, int]):
+        def answer(_url: str, logql: str) -> list[dict]:
+            if "by (host, log_type)" in logql:
+                return [series(h, n, log_type="journal") for h, n in subject.items()]
+            if CANDIDATE_SELECTOR in logql:
+                return [series(h, n) for h, n in estate.items()]
+            return [series(h, n) for h, n in reach.items()]
+
+        return answer
+
+    rule = 'sum by (host) (count_over_time({log_type="authlog"} |~ "sudo: .*incorrect password" [5m])) > 0'
+    watchdog = 'absent_over_time({app="filterlog"} [15m])'
+    # Counts lines but does not aggregate by host: BY_HOST alone has to skip it.
+    device = 'sum(count_over_time({app="filterlog"} |= "block" [5m])) > 100'
+    rules = {
+        "groups": [
+            {
+                "name": "auth",
+                "rules": [
+                    {"alert": "SudoFailure", "expr": rule},
+                    {"alert": "FilterlogSilent", "expr": watchdog},
+                    {"alert": "FirewallBlocks", "expr": device},
+                ],
+            }
+        ]
+    }
+
+    def run(estate: dict[str, int], reach: dict[str, int], subject: dict[str, int]) -> tuple[int, str]:
+        global query
+        query = fake(estate, reach, subject)
+        out = io.StringIO()
+        saved = sys.argv
+        sys.argv = ["check_loki_coverage.py", "est"]
+        try:
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+                code = main()
+        except SystemExit as exc:
+            code = exc.code if isinstance(exc.code, int) else 2
+        finally:
+            sys.argv = saved
+        return code, out.getvalue()
+
+    saved_repo, saved_query = REPO, query
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            REPO = pathlib.Path(tmp)
+            rules_dir = REPO / "stacks/est/loki/rules"
+            rules_dir.mkdir(parents=True)
+            (rules_dir / "auth.rules.yaml").write_text(yaml.safe_dump(rules), encoding="utf-8")
+            hosts = {"oracle": 900, "saruman": 400}
+
+            code, out = run(hosts, {"oracle": 50}, {"saruman": 2})
+            check("a rule blind to a host producing its lines fails (#261)", 1, code)
+            check("and names the host", True, "cannot see saruman" in out)
+            code, out = run(hosts, {"oracle": 50}, {})
+            check("a rule blind to a quiet host only warns", (0, True), (code, "WARN" in out))
+            code, out = run(hosts, {"oracle": 50, "saruman": 3}, {})
+            check("a rule that reaches every host passes", (0, True), (code, "reaches all 2 hosts" in out))
+            check(
+                "a rule not aggregated by host is skipped and named, not checked",
+                (True, False),
+                ("FilterlogSilent, FirewallBlocks" in out, "FirewallBlocks: reaches" in out),
+            )
+            code, _ = run({}, {}, {})
+            check("a Loki with no host logs at all stops rather than passing", True, code != 0)
+    finally:
+        REPO, query = saved_repo, saved_query
+
+    return failed
+
+
 if __name__ == "__main__":
+    if "--self-test" in sys.argv[1:]:
+        sys.exit(self_test())
     sys.exit(main())
