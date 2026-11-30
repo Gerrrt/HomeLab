@@ -5,6 +5,7 @@
 #              of #413, running TrueNAS per ADR-0040. DEPLOYED 2026-09-19, from
 #              a copy of this directory's two files at /mnt/erebor/apps/stack,
 #              under TrueNAS's own Docker — docs/runbooks/build-the-nas.md §6.
+#              From root's converge checkout since ADR-0148, 2026-11-30.
 #              Audiobookshelf joined it 2026-09-29 (§6.5).
 #              Navidrome joined it 2026-09-30 (§6.6).
 #              Authored on 2026-09-16, before the pool existed, as
@@ -12,20 +13,15 @@
 # Deploy with:  NOT `make up STACK=media`. That target renders a secrets file
 #              this stack does not have — by decision, #528 and
 #              docs/security.md § Secrets — on a box with neither make nor sops.
-#              A change here reaches smaug by fetching compose.yaml and
-#              .env.example from one pinned commit into that folder, with the
-#              block scripts/smaug-fetch.sh prints, and running
-#              `docker compose up -d` there, by hand — nothing on smaug pulls
-#              from main on its own. README.md has the procedure. A third
-#              file sits beside those two since ADR-0047:
-#              scripts/collect-smart-state.sh, fetched the same way and run
-#              by TrueNAS's cron rather than by this file (§6.4); and a
-#              fourth since #616, scripts/collect-truenas-version.sh, the
-#              same way for the version check-versions compares (§6.7); and a
-#              fifth since #744, scripts/collect-zpool-state.sh, every five
-#              minutes, for ZFS leaf state (§6.8);
-#              and cdrip/Dockerfile with cdrip/cdrip_copymode.py since
-#              ADR-0147, the build context of the one service built here.
+#              Since ADR-0148 smaug converges on main hourly, as root, from
+#              a checkout at /mnt/erebor/apps/converge/HomeLab, and deploys
+#              this directory with scripts/smaug-up.sh: the .env from
+#              .env.example, the cdrip build, `docker compose up -d`.
+#              docs/runbooks/converge-the-host.md §On smaug has the setup.
+#              The root-run collectors TrueNAS's cron calls come from the
+#              same checkout (build-the-nas.md §6.4, §6.7, §6.8), and
+#              cdrip/ since ADR-0147 is the build context of the one service
+#              built here.
 #
 # ---------------------------------------------------------------------------
 # Why this stack is three media services

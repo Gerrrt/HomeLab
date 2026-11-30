@@ -3,7 +3,7 @@
 # Bring the deployment checkout to what `main` says, and record what is
 # deployed (#99).
 #
-#   scripts/converge.sh [--stack observability|sensitive] [--dry-run] [--allow-unsigned]
+#   scripts/converge.sh [--stack observability|sensitive|media] [--dry-run] [--allow-unsigned]
 #
 # WHY THIS EXISTS
 #
@@ -112,6 +112,8 @@
 #                                          repository and key (#854)
 #   scripts/converge.sh --stack sensitive  converge trinity's tier, not the
 #                                          monitoring host's (default observability)
+#   scripts/converge.sh --stack media      converge smaug's stack, as root, from
+#                                          scripts/smaug-converge.sh (ADR-0148)
 #
 # Environment:
 #   TEXTFILE_DIR             where homelab-deploy.prom goes
@@ -553,6 +555,15 @@ EOF
     git init -q "${T}/work"
     mkdir "${T}/work/scripts"
     cp "${here}/converge.sh" "${here}/record-applied.sh" "${here}/deploy-lock.sh" "${T}/work/scripts/"
+    # smaug's stand-in for `make up`, stubbed as make is: it ran, and it ended
+    # by recording what it applied (scripts/smaug-up.sh, ADR-0148).
+    cat > "${T}/work/scripts/smaug-up.sh" <<STUB
+#!/usr/bin/env bash
+set -euo pipefail
+printf 'smaug-up\n' >> '${T}/make.log'
+./scripts/record-applied.sh media
+STUB
+    chmod +x "${T}/work/scripts/smaug-up.sh"
     printf 'fixture\n' > "${T}/work/README"
     # As the repository's own .gitignore has it: the backup lock lives there.
     printf 'backups/\n' > "${T}/work/.gitignore"
@@ -660,6 +671,13 @@ EOF
   fi
 
   # --- the paths that proceed -------------------------------------------
+  # smaug's stack: the same gates, and smaug-up.sh where make up would be.
+  fresh; advance pinned; converge --stack media
+  expect "deploys smaug's stack through smaug-up.sh, not make" 0 "converged to" 1
+  check "  and only through it" "$(cat "${T}/make.log")" "smaug-up"
+  converge --stack media
+  expect "  and is a no-op at the tip it applied" 0 "converged —" 0
+
   fresh; advance pinned; converge
   expect "deploys a signed fast-forward that CI passed" 0 "converged to" 1
   check "  with the stack named" "$(cat "${T}/make.log")" "up STACK=observability"
@@ -902,17 +920,34 @@ done
 # copy — so converging a second clone would report success while changing
 # nothing the stack can see.
 #
-# Two stacks pull, on two hosts (#533). The monitoring host's checkout is robo's
-# and is pinned by name. trinity's operator is written <you> by the build
-# runbook, so its checkout is the one under the running user's home — the same
-# derivation as install-timers.sh's sensitive profile, which renders the unit
-# that runs this. Any other stack is pushed to (ADR-0021), not pulled, and is
-# refused here rather than converged from a root nobody chose.
+# Three stacks pull, on three hosts (#533, ADR-0148). The monitoring host's
+# checkout is robo's and is pinned by name. trinity's operator is written <you>
+# by the build runbook, so its checkout is the one under the running user's
+# home — the same derivation as install-timers.sh's sensitive profile, which
+# renders the unit that runs this. smaug's is root's, on the pool and outside
+# every home, so nothing an account other than root can edit is what root
+# runs; scripts/smaug-converge.sh runs this from TrueNAS's cron. Any other
+# stack is pushed to (ADR-0021), not pulled, and is refused here rather than
+# converged from a root nobody chose.
 case "${DEPLOY_STACK}" in
   observability) DEPLOY_ROOT="/home/robo/code/Gerrrt/HomeLab" ;;
   sensitive)     DEPLOY_ROOT="${HOME:?}/code/Gerrrt/HomeLab" ;;
-  *) die "nothing converges stack '${DEPLOY_STACK}' — only observability (prometheus) and sensitive (trinity) pull" ;;
+  media)         DEPLOY_ROOT="/mnt/erebor/apps/converge/HomeLab" ;;
+  *) die "nothing converges stack '${DEPLOY_STACK}' — only observability (prometheus), sensitive (trinity) and media (smaug) pull" ;;
 esac
+
+# What deploys the stack: `make up`, everywhere it exists. smaug has no make
+# and no sops, and the media stack has no secrets to render (#528), so there
+# scripts/smaug-up.sh is the same step — the stack's .env from .env.example,
+# the one built image, `docker compose up -d`, then record-applied.sh, under
+# the same deploy lock (ADR-0148).
+apply_stack() {
+  if [[ "${DEPLOY_STACK}" == "media" ]]; then
+    ./scripts/smaug-up.sh
+  else
+    make up STACK="${DEPLOY_STACK}"
+  fi
+}
 
 # The self-test's seams (#854). After the stack refusal, so the fixture still
 # meets it, and before every other one, so it meets those against its own
@@ -1465,7 +1500,7 @@ if [[ "${TARGET}" == "$(git rev-parse HEAD)" ]]; then
     exit 0
   fi
   info "applying ${REVISION}"
-  make up STACK="${DEPLOY_STACK}"
+  apply_stack
   UNAPPLIED=0
   CI_FALLBACK="${fell_back}"
   if ((CI_FALLBACK)); then
@@ -1516,7 +1551,7 @@ UNAPPLIED=1
 # already tells a human to type, so there is exactly one deployment path and it
 # is exercised both ways.
 info "applying ${REVISION}"
-make up STACK="${DEPLOY_STACK}"
+apply_stack
 UNAPPLIED=0
 # Only now, after make up applied it. A dry run, report-only mode or a failed
 # make up deployed nothing, and must leave DeployBehind free to say so.

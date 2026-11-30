@@ -2,7 +2,10 @@
 #
 # Print the commands that put repository files on smaug, pinned and verified.
 #
-# smaug (TrueNAS) has no checkout of this repository. build-the-nas.md used to
+# Since ADR-0148 smaug converges on main from a checkout of root's, and this is
+# the fallback: for a smaug with no converge checkout, as in a rebuild before
+# converge-the-host.md §On smaug's step 1. Before that, smaug had no checkout
+# of this repository, and build-the-nas.md used to
 # `curl` its compose file and the root-run cron scripts straight from
 # raw.githubusercontent.com/…/main/, so whatever `main` held at that second ran
 # as root on the NAS, unreviewed and unrecorded (#1424). This is run on YOUR

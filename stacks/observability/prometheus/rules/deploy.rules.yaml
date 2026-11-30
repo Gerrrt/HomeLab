@@ -8,12 +8,13 @@
 # scripts/converge.sh now runs hourly and writes eleven gauges into the same
 # textfile directory the maintenance jobs use.
 #
-# TWO HOSTS PULL. prometheus converges the observability stack as robo, from
+# THREE HOSTS PULL. prometheus converges the observability stack as robo, from
 # /home/robo/code/Gerrrt/HomeLab, under homelab-converge; trinity converges the
 # sensitive tier as its operator, from ~/code/Gerrrt/HomeLab, under
-# homelab-converge-sensitive (#533). Every rule here is per series, so each
-# fires with the host's own `instance` and the descriptions name both units
-# rather than guess which one it is.
+# homelab-converge-sensitive (#533); smaug converges the media stack as root,
+# from /mnt/erebor/apps/converge/HomeLab, under TrueNAS's cron (ADR-0148).
+# Every rule here is per series, so each fires with the host's own `instance`
+# and the descriptions name both units rather than guess which one it is.
 #
 # WHAT backup.rules.yaml ALREADY COVERS, AND IS NOT REPEATED HERE
 #
@@ -356,9 +357,11 @@ groups:
         # deploy record is a host whose deployment is unknown. Both files come
         # through the same textfile collector, so they carry the same
         # `instance` and the join is one-to-one per host. Hosts that are pushed
-        # to (oracle, saruman) declare no converge job and never match.
+        # to (oracle, saruman) declare no converge job and never match. smaug's
+        # converge-media row is written by scripts/smaug-converge.sh, since
+        # TrueNAS has no install-timers.sh (ADR-0148).
         expr: |
-          homelab_job_max_age_seconds{homelab_job=~"converge|converge-sensitive"}
+          homelab_job_max_age_seconds{homelab_job=~"converge|converge-sensitive|converge-media"}
             unless on(instance) homelab_deploy_revision_info
         for: 1h
         labels:
@@ -372,5 +375,7 @@ groups:
             and no homelab-deploy.prom has arrived from it, so what it is
             running is unknown and no other rule in this file can fire for it.
             Check /var/lib/node_exporter/textfile_collector/homelab-deploy.prom
-            on that host and `journalctl -u 'homelab-converge*' -n 50` —
+            on that host and `journalctl -u 'homelab-converge*' -n 50`, or on
+            smaug /mnt/erebor/apps/textfile/homelab-deploy.prom and
+            /mnt/erebor/apps/converge/last-run.log —
             docs/runbooks/converge-the-host.md.

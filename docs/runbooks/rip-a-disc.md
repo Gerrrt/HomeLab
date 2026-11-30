@@ -33,7 +33,7 @@ drive would take, and one is on the roadmap's
 In the TrueNAS shell (**System → Shell**):
 
 ```bash
-cd /mnt/erebor/apps/stack
+cd /mnt/erebor/apps/converge/HomeLab/stacks/media
 sg=$(sed -n 's|^MAKEMKV_SG_DEVICE=/dev/||p' .env)
 if [ -n "$sg" ] && [ "$(ls "/sys/class/scsi_generic/$sg/device/block" 2>/dev/null)" = sr0 ]; then
   docker compose --profile rip up -d makemkv
@@ -96,7 +96,7 @@ next scan. **Dashboard → Libraries → Scan All Libraries** brings it in now.
 In the TrueNAS shell:
 
 ```bash
-cd /mnt/erebor/apps/stack
+cd /mnt/erebor/apps/converge/HomeLab/stacks/media
 docker compose rm -sf makemkv
 ```
 
@@ -119,7 +119,7 @@ port: it runs in the TrueNAS shell and exits when the disc is done.
 Put the CD in the drive. In the TrueNAS shell (**System → Shell**):
 
 ```bash
-cd /mnt/erebor/apps/stack
+cd /mnt/erebor/apps/converge/HomeLab/stacks/media
 sg=$(sed -n 's|^MAKEMKV_SG_DEVICE=/dev/||p' .env)
 if [ -n "$(docker ps -aq -f name=media-makemkv)" ]; then
   echo "REFUSING: MakeMKV holds the drive. End its session first."

@@ -16,6 +16,13 @@
 > applying. `oracle` and `saruman` are still pushed to. The text here is left
 > as written, per ADR-0001.
 >
+> A third host pulls since
+> [ADR-0148](0148-converge-smaug-from-a-root-owned-checkout-on-the-pool.md),
+> 2026-11-30. `smaug` converges `stacks/media` as root, from
+> `/mnt/erebor/apps/converge/HomeLab`, under TrueNAS's cron, with
+> `scripts/smaug-up.sh` in place of `make up`. It needs no age key, because
+> that stack has no secrets.
+>
 > "What actually protects `main` today" (Context, below) is amended by
 > [#833](https://github.com/Gerrrt/HomeLab/issues/833), 2026-10.
 >

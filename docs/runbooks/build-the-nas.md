@@ -18,8 +18,9 @@ and the two Exos X20 drives for §1 onward.
 > as in SMART, which is the reading that settles the listing's claim (§2).
 > `erebor` is a mirror with encryption off by decision (§3); `erebor/media`
 > and `erebor/apps` exist (§4); the share is `media` and its user is `bilbo`
-> (§5); the stack runs from `/mnt/erebor/apps/stack` under TrueNAS's Docker,
-> and **§6 as previously written could not run on this box** — it is rewritten
+> (§5); the stack ran from `/mnt/erebor/apps/stack` under TrueNAS's Docker
+> until [ADR-0148](../adr/0148-converge-smaug-from-a-root-owned-checkout-on-the-pool.md)
+> moved it to root's converge checkout, and **§6 as previously written could not run on this box** — it is rewritten
 > below. `node_exporter` answered the three §6.1 checks from the monitoring
 > host and the target in `targets/node.yaml` is live. Inside the container the
 > render node is present and the process carries GID 107 — the two halves of
@@ -981,49 +982,23 @@ one: **Apps → Configuration → Choose Pool → `erebor`**, and wait for Apps 
 report running. That creates `erebor/ix-apps`, where Docker's images and named
 volumes live from then on.
 
-**Then fetch the files the stack is.** This host has no checkout, so every
-file here, and every script later sections run as root from cron, is fetched
-from GitHub. It is never fetched from `main`: on your own machine, in a
-checkout of `main`, [`scripts/smaug-fetch.sh`](../../scripts/smaug-fetch.sh)
-prints a block that fetches each file from that one commit and checks it
-against a sha256 computed from your checkout before it replaces anything
-([#1424](https://github.com/Gerrrt/HomeLab/issues/1424)). Paste that block
-here, as root: run as `gerrrt`, it leaves root's cron scripts owned by an
-account that can edit them
+**Then clone the checkout the stack runs from.** Every file the stack is, and
+every script later sections run as root from cron, comes from one checkout
+of root's at `/mnt/erebor/apps/converge/HomeLab`. It converges on `main`
+hourly, behind the same signature and CI gates as the other hosts
+([ADR-0148](../adr/0148-converge-smaug-from-a-root-owned-checkout-on-the-pool.md)).
+Do steps 1–3 of
+[`converge-the-host.md`](converge-the-host.md#on-smaug) §On smaug now: the
+clone, the signing key and report-only. Steps 4 and 5, the hourly job and the
+first deploy, come where this section brings the stack up, below. Steps 6
+and 7 are for a host that ran from `/mnt/erebor/apps/stack`, and a fresh
+build skips them.
+
+The stack directory is `stacks/media` in that checkout. Its `.env` is a copy
+of `.env.example`, written by the deploy, because every value in it is a plain
+host fact. Root owns the checkout, and it lives outside `gerrrt`'s home, so
+`gerrrt` cannot edit what root runs
 ([ADR-0138](../adr/0138-keep-gerrrt-as-smaugs-administrator-account.md)).
-A file that does not match stops the block and is not installed; its
-`.new` is left for you to look at. The `.env` is copied as-is, because every
-value in it is a plain host fact. The third file is the SMART collector §6.4
-runs from cron
-([ADR-0047](../adr/0047-collect-smaug-smart-through-a-root-cron-and-the-textfile-collector.md)):
-
-```bash
-mkdir -p /mnt/erebor/apps/stack
-# Then paste the output of, on your machine:
-#   scripts/smaug-fetch.sh stacks/media/compose.yaml stacks/media/.env.example:.env scripts/collect-smart-state.sh
-```
-
-To see later whether what smaug runs is still what the repository holds, paste
-the output of `scripts/smaug-fetch.sh --verify` with the same files: it prints
-`OK` or `FAILED` for each one.
-
-Since §6.14 the stack also has a build context, `cdrip/`, and its two files
-join the block's arguments:
-
-```text
-stacks/media/cdrip/Dockerfile:cdrip/Dockerfile
-stacks/media/cdrip/cdrip_copymode.py:cdrip/cdrip_copymode.py
-```
-
-When an update
-changes either one, `docker compose build --pull --no-cache cdrip` follows
-it, because `up -d` never builds a profiled service
-([ADR-0147](../adr/0147-build-the-cd-ripper-on-smaug-from-debians-whipper.md)).
-
-The folder is under `erebor/apps` because that is the dataset §4 set aside
-for application state; its name is arbitrary, since the compose file sets its
-own project name. **Do not call it `media`** — that is the library's name one
-level up, and the collision confused the first person to do this.
 
 **Then create the directory Jellyfin's state lives in.** `.env` names it as
 `JELLYFIN_CONFIG_PATH`, and it is a bind mount on this dataset rather than a
@@ -1064,7 +1039,7 @@ mkdir -p /mnt/erebor/apps/navidrome/data /mnt/erebor/media/music \
 >
 > The mountpoint is asked for rather than written down, because where TrueNAS
 > keeps its volumes is its business. Then re-fetch the two files (§6's
-> `smaug-fetch.sh` block), `docker compose up -d`, and prove the state came across
+> `smaug-fetch.sh` block as it was then), `docker compose up -d`, and prove the state came across
 > before anything is removed: the users and the watch history are there in
 > the web UI, and `docker exec media-jellyfin ls /config/data` lists
 > `jellyfin.db`. Only then remove the orphan — compose will warn about it on
@@ -1079,12 +1054,21 @@ mkdir -p /mnt/erebor/apps/navidrome/data /mnt/erebor/media/music \
 > transcode cache the compose file declares. `media_jellyfin-config` was gone,
 > and `/mnt/erebor/apps/jellyfin/config` holds the state.
 
-Confirm `RENDER_GID` still matches what this host reports — it is hard-coded
-in `.env`, and `107 render` was re-read on 2026-09-19 — then bring it up:
+Confirm `RENDER_GID` still matches what this host reports. It is hard-coded
+in `.env.example`, and `107 render` was re-read on 2026-09-19:
 
 ```bash
 stat -c '%g %G' /dev/dri/renderD128
-docker compose up -d && docker compose ps
+```
+
+Then bring the stack up by doing steps 4 and 5 of
+[`converge-the-host.md`](converge-the-host.md#on-smaug) §On smaug: the
+hourly job, then the first deploy. That deploy is
+[`scripts/smaug-up.sh`](../../scripts/smaug-up.sh), run by `converge.sh`, and
+it ends in `docker compose up -d`. Check what it started:
+
+```bash
+cd /mnt/erebor/apps/converge/HomeLab/stacks/media && docker compose ps
 ```
 
 Jellyfin binds `8096` and reads `erebor/media`. Navidrome binds `4533` and
@@ -1105,12 +1089,14 @@ is why this stack still has no secrets file. `-it` because it prompts twice:
 docker exec -it media-navidrome navidrome user create --admin -u <name> -n
 ```
 
-**Updating the stack is the same `smaug-fetch.sh` block and
-`docker compose up -d` again.** Nothing on this host pulls from `main` on its own: there is no
-converge timer here, so a Dependabot bump that merges is not deployed until
-someone does this. That is a residual of ADR-0040's shape and not a defect in
-it, and it wants a line in `stacks/media/README.md` rather than an issue until
-it bites.
+**Updating the stack is merging to `main`.** The hourly converge deploys a
+merge that verifies and passed CI within the hour, a Dependabot bump
+included ([ADR-0148](../adr/0148-converge-smaug-from-a-root-owned-checkout-on-the-pool.md)).
+To deploy now rather than at the next run, as root:
+
+```bash
+bash /mnt/erebor/apps/converge/HomeLab/scripts/smaug-converge.sh; tail -n 15 /mnt/erebor/apps/converge/last-run.log
+```
 
 ### §6.1 — Turn the scrape on, and prove it before you do
 
@@ -1438,18 +1424,13 @@ is what resolves it.
 > here, it is the tracer and the argument size, not the machine.
 
 **1. The script, the directory, and a dry run.** From the console shell, as
-root. **The `curl` is here and not only in §6 because §6 ran on 2026-09-19,
-before that block named a third file** — so on a host built to that section's
-done block, `/mnt/erebor/apps/stack` holds `compose.yaml` and `.env` and
-nothing else, and step 2 would fail on a file that was never fetched.
-Confirmed from the monitoring host on 2026-09-21, over the read path §6.2
-opened. It is idempotent: run it whether or not the file is there.
+root. The script is already in the converge checkout §6 cloned. The
+directory command is idempotent: run it whether or not the directory is
+there.
 
 ```bash
-# Paste the output of, on your machine (see §6's fetch):
-#   scripts/smaug-fetch.sh scripts/collect-smart-state.sh
 mkdir -p /mnt/erebor/apps/textfile && chmod 0755 /mnt/erebor/apps/textfile
-PATH=/usr/sbin:/usr/bin:/sbin:/bin timeout 600 /bin/bash /mnt/erebor/apps/stack/collect-smart-state.sh --print --host smaug
+PATH=/usr/sbin:/usr/bin:/sbin:/bin timeout 600 /bin/bash /mnt/erebor/apps/converge/HomeLab/scripts/collect-smart-state.sh --print --host smaug
 ```
 
 `--print` writes nothing. Read three things off it: `homelab_smart_devices`
@@ -1471,7 +1452,7 @@ gives the scrape, rather than to whatever `hostname` says.
 directory named:
 
 ```bash
-PATH=/usr/sbin:/usr/bin:/sbin:/bin TEXTFILE_DIR=/mnt/erebor/apps/textfile timeout 600 /bin/bash /mnt/erebor/apps/stack/collect-smart-state.sh --host smaug
+PATH=/usr/sbin:/usr/bin:/sbin:/bin TEXTFILE_DIR=/mnt/erebor/apps/textfile timeout 600 /bin/bash /mnt/erebor/apps/converge/HomeLab/scripts/collect-smart-state.sh --host smaug
 ls -l /mnt/erebor/apps/textfile
 ```
 
@@ -1484,7 +1465,7 @@ every field is load-bearing. The **Command** field takes exactly this, one
 line, nothing after it:
 
 ```text
-PATH=/usr/sbin:/usr/bin:/sbin:/bin TEXTFILE_DIR=/mnt/erebor/apps/textfile timeout 600 /bin/bash /mnt/erebor/apps/stack/collect-smart-state.sh --host smaug
+PATH=/usr/sbin:/usr/bin:/sbin:/bin TEXTFILE_DIR=/mnt/erebor/apps/textfile timeout 600 /bin/bash /mnt/erebor/apps/converge/HomeLab/scripts/collect-smart-state.sh --host smaug
 ```
 
 | Field | Value | Why |
@@ -1521,12 +1502,12 @@ That re-renders `smart-baselines.prom`; confirm with
 before step 5. Nothing is silenced, here or later: a silence matches labels
 and not values, and the table is where a static count belongs.
 
-**5. The redeploy.** From the console shell, §6's `smaug-fetch.sh` block for
-`compose.yaml` and `.env` — the compose file now carries the mount and the
-`.env` the path — then:
+**5. The redeploy.** The compose file carries the mount and `.env.example`
+the path, and the hourly converge deploys both. To deploy and check at once,
+from the console shell:
 
 ```bash
-cd /mnt/erebor/apps/stack && docker compose up -d
+cd /mnt/erebor/apps/converge/HomeLab/stacks/media && docker compose up -d
 docker exec media-node-exporter ls -la /textfile
 ```
 
@@ -1606,9 +1587,7 @@ From the console shell, as root, fetch the script next to the collector and
 prove it writes:
 
 ```bash
-# Paste the output of, on your machine (see §6's fetch):
-#   scripts/smaug-fetch.sh scripts/mark-clean-shutdown.sh
-/bin/bash /mnt/erebor/apps/stack/mark-clean-shutdown.sh --self-test
+/bin/bash /mnt/erebor/apps/converge/HomeLab/scripts/mark-clean-shutdown.sh --self-test
 ```
 
 Do **not** run it for real by hand. Every run records a stop that did not
@@ -1620,7 +1599,7 @@ Then **System → Advanced Settings → Init/Shutdown Scripts → Add**, twice:
 | --- | --- | --- |
 | Description | `homelab clean-shutdown count (#746)` | `homelab smart-state at boot (#746, ADR-0047)` |
 | Type | Command | Command |
-| Command | `TEXTFILE_DIR=/mnt/erebor/apps/textfile /bin/bash /mnt/erebor/apps/stack/mark-clean-shutdown.sh --host smaug` | the step-2 command line, exactly, without the `ls` |
+| Command | `TEXTFILE_DIR=/mnt/erebor/apps/textfile /bin/bash /mnt/erebor/apps/converge/HomeLab/scripts/mark-clean-shutdown.sh --host smaug` | the step-2 command line, exactly, without the `ls` |
 | When | Shutdown | Post Init |
 | Timeout | `10` | `660` — the collector's own `timeout 600`, plus a minute |
 | Enabled | on | on |
@@ -1685,11 +1664,11 @@ service that was not there yet. Step 8 is where that stopped being allowed.
      && mkdir -p /mnt/erebor/media/audiobooks
    ```
 
-3. **Re-fetch the stack's two files and bring it up** — §6's `smaug-fetch.sh` block
-   for `compose.yaml` and `.env.example`, then:
+3. **Bring it up.** The converge checkout already holds the compose file and
+   `.env.example` that name it, so:
 
    ```bash
-   cd /mnt/erebor/apps/stack && docker compose up -d && docker compose ps
+   cd /mnt/erebor/apps/converge/HomeLab/stacks/media && docker compose up -d && docker compose ps
    ```
 
    `media-audiobookshelf` should read `healthy` within a minute; it answered in
@@ -1782,9 +1761,10 @@ absent from the snapshot. Step 8 is where that stopped being allowed.
    §0.5 table gives it, and read its position from `morpheus` with the
    §0.6 `pfctl` line: it sits above *Block access to CasaBonita* on `igc0.50`.
 2. **The directories**, as root on this host — the Navidrome block in §6.
-3. **Re-fetch the two files and bring it up** — §6's `smaug-fetch.sh` block,
-   then `docker compose up -d`. The services already running are unchanged
-   and compose leaves them running.
+3. **Bring it up** with `docker compose up -d` in
+   `/mnt/erebor/apps/converge/HomeLab/stacks/media`, or let the hourly
+   converge do it. The services already running are unchanged and compose
+   leaves them running.
 4. **Create the admin, at once** — the `docker exec -it … user create`
    line in §6. Then `docker compose ps` shows `media-navidrome` healthy.
 5. **Prove the reach.** From a Hicks workstation,
@@ -1893,9 +1873,7 @@ upgrade replacing the root touches neither of. It is **not** pulled over
 is idempotent; `--print` writes nothing:
 
 ```bash
-# Paste the output of, on your machine (see §6's fetch):
-#   scripts/smaug-fetch.sh scripts/collect-truenas-version.sh
-/bin/bash /mnt/erebor/apps/stack/collect-truenas-version.sh --print --host smaug
+/bin/bash /mnt/erebor/apps/converge/HomeLab/scripts/collect-truenas-version.sh --print --host smaug
 ```
 
 It prints one `truenas_version_info` line with `version="25.10.7"` (or
@@ -1906,7 +1884,7 @@ confirms it as root, from the copy cron will run.
 **2. The first real write:**
 
 ```bash
-TEXTFILE_DIR=/mnt/erebor/apps/textfile /bin/bash /mnt/erebor/apps/stack/collect-truenas-version.sh --host smaug
+TEXTFILE_DIR=/mnt/erebor/apps/textfile /bin/bash /mnt/erebor/apps/converge/HomeLab/scripts/collect-truenas-version.sh --host smaug
 ls -l /mnt/erebor/apps/textfile
 ```
 
@@ -1918,7 +1896,7 @@ A second file beside `smart-state-smaug.prom`: `truenas-version.prom`,
 The **Command** field takes exactly this, one line, nothing after it:
 
 ```text
-TEXTFILE_DIR=/mnt/erebor/apps/textfile /bin/bash /mnt/erebor/apps/stack/collect-truenas-version.sh --host smaug
+TEXTFILE_DIR=/mnt/erebor/apps/textfile /bin/bash /mnt/erebor/apps/converge/HomeLab/scripts/collect-truenas-version.sh --host smaug
 ```
 
 | Field | Value | Why |
@@ -1978,9 +1956,7 @@ gone a day unpaged.
 writes nothing:
 
 ```bash
-# Paste the output of, on your machine (see §6's fetch):
-#   scripts/smaug-fetch.sh scripts/collect-zpool-state.sh
-PATH=/usr/sbin:/usr/bin:/sbin:/bin /bin/bash /mnt/erebor/apps/stack/collect-zpool-state.sh --print --host smaug
+PATH=/usr/sbin:/usr/bin:/sbin:/bin /bin/bash /mnt/erebor/apps/converge/HomeLab/scripts/collect-zpool-state.sh --print --host smaug
 ```
 
 Read four things off it. `homelab_zpool_vdev_leaves` is **2** for `erebor`
@@ -1996,7 +1972,7 @@ script says so: it needs OpenZFS 2.3, which TrueNAS has shipped since 25.04.
 **2. The first real write:**
 
 ```bash
-PATH=/usr/sbin:/usr/bin:/sbin:/bin TEXTFILE_DIR=/mnt/erebor/apps/textfile timeout 60 /bin/bash /mnt/erebor/apps/stack/collect-zpool-state.sh --host smaug
+PATH=/usr/sbin:/usr/bin:/sbin:/bin TEXTFILE_DIR=/mnt/erebor/apps/textfile timeout 60 /bin/bash /mnt/erebor/apps/converge/HomeLab/scripts/collect-zpool-state.sh --host smaug
 ls -l /mnt/erebor/apps/textfile
 ```
 
@@ -2008,7 +1984,7 @@ root. The one line it prints includes `not-online=0`.
 The **Command** field takes exactly this, one line, nothing after it:
 
 ```text
-PATH=/usr/sbin:/usr/bin:/sbin:/bin TEXTFILE_DIR=/mnt/erebor/apps/textfile timeout 60 /bin/bash /mnt/erebor/apps/stack/collect-zpool-state.sh --host smaug
+PATH=/usr/sbin:/usr/bin:/sbin:/bin TEXTFILE_DIR=/mnt/erebor/apps/textfile timeout 60 /bin/bash /mnt/erebor/apps/converge/HomeLab/scripts/collect-zpool-state.sh --host smaug
 ```
 
 On 2026-10-02 step 2's `ls` line was pasted into this field with it.
@@ -2158,9 +2134,7 @@ fires if the job stops.
 **1. Fetch it and read one run**, in the TrueNAS shell:
 
 ```bash
-# Paste the output of, on your machine (see §6's fetch):
-#   scripts/smaug-fetch.sh scripts/collect-container-state.sh
-PATH=/usr/sbin:/usr/bin:/sbin:/bin /bin/bash /mnt/erebor/apps/stack/collect-container-state.sh --print --project media
+PATH=/usr/sbin:/usr/bin:/sbin:/bin /bin/bash /mnt/erebor/apps/converge/HomeLab/scripts/collect-container-state.sh --print --project media
 ```
 
 `--print` prints the metrics to the terminal and writes no file. Expect one
@@ -2178,7 +2152,7 @@ change.
 **2. The cron job.** **System → Advanced Settings → Cron Jobs → Add**:
 
 ```text
-PATH=/usr/sbin:/usr/bin:/sbin:/bin TEXTFILE_DIR=/mnt/erebor/apps/textfile timeout 60 /bin/bash /mnt/erebor/apps/stack/collect-container-state.sh --project media
+PATH=/usr/sbin:/usr/bin:/sbin:/bin TEXTFILE_DIR=/mnt/erebor/apps/textfile timeout 60 /bin/bash /mnt/erebor/apps/converge/HomeLab/scripts/collect-container-state.sh --project media
 ```
 
 | Field | Value | Why |
@@ -2210,9 +2184,7 @@ days, and `CertExpiryStateStale` fires if the job stops.
 **1. Fetch it and read one run**, in the TrueNAS shell:
 
 ```bash
-# Paste the output of, on your machine (see §6's fetch):
-#   scripts/smaug-fetch.sh scripts/collect-cert-expiry.sh
-PATH=/usr/sbin:/usr/bin:/sbin:/bin /bin/bash /mnt/erebor/apps/stack/collect-cert-expiry.sh --print --host smaug --probe truenas-ui=smaug=127.0.0.1:443
+PATH=/usr/sbin:/usr/bin:/sbin:/bin /bin/bash /mnt/erebor/apps/converge/HomeLab/scripts/collect-cert-expiry.sh --print --host smaug --probe truenas-ui=smaug=127.0.0.1:443
 ```
 
 `--print` writes no file. Expect a
@@ -2225,7 +2197,7 @@ in step 2.
 **2. The cron job.** **System → Advanced Settings → Cron Jobs → Add**:
 
 ```text
-PATH=/usr/sbin:/usr/bin:/sbin:/bin TEXTFILE_DIR=/mnt/erebor/apps/textfile timeout 60 /bin/bash /mnt/erebor/apps/stack/collect-cert-expiry.sh --host smaug --probe truenas-ui=smaug=127.0.0.1:443
+PATH=/usr/sbin:/usr/bin:/sbin:/bin TEXTFILE_DIR=/mnt/erebor/apps/textfile timeout 60 /bin/bash /mnt/erebor/apps/converge/HomeLab/scripts/collect-cert-expiry.sh --host smaug --probe truenas-ui=smaug=127.0.0.1:443
 ```
 
 | Field | Value | Why |
@@ -2321,8 +2293,7 @@ and every later `docker compose up -d`, leave it stopped.
    as 65534, write into `rips/`. `erebor/apps` is on the Apps preset and
    takes the mode, so the config directory uses `install`, as Jellyfin's
    did.
-4. **Re-fetch the two files** with §6's `smaug-fetch.sh` block, then start a
-   session from the same folder. **Use the guarded start in
+4. **Start a session** from `/mnt/erebor/apps/converge/HomeLab/stacks/media`. **Use the guarded start in
    *1. Start the ripper* in [`rip-a-disc.md`](rip-a-disc.md), never a bare `up`,** here and for
    every trial in step 5. It starts the container only if the sg node `.env`
    names still belongs to `sr0`, which step 2 read once and a reboot can
@@ -2533,11 +2504,11 @@ done first: it read the drive's nodes and made `rips/`.
 
    **No `chmod` in `erebor/media`**, for §6.11 step 3's reason. If the trial's
    `apps/cdrip/config` exists, this leaves its `whipper.conf` in place.
-3. **Fetch and build.** Re-fetch with §6's block, with the two `cdrip/` files
-   added to it, then:
+3. **Build.** The converge checkout holds the two `cdrip/` files, and every
+   deploy builds the image. To build and check it by hand:
 
    ```bash
-   cd /mnt/erebor/apps/stack
+   cd /mnt/erebor/apps/converge/HomeLab/stacks/media
    docker compose build --pull cdrip
    docker compose --profile cd run --rm cdrip --version
    docker compose --profile cd run --rm --entrypoint python3 cdrip \

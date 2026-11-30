@@ -91,6 +91,11 @@
 #   backup-volumes.sh         a real backup of a throwaway volume with real age:
 #                             the set opens with either recipient's key and not
 #                             a third's (#835), and the refusals refuse (#854)
+#   smaug-up.sh               smaug's stand-in for `make up` (ADR-0148): the
+#                             .env, the build, the one-time recreate from the
+#                             old stack directory and the record, against a
+#                             stubbed docker, because the real one is the
+#                             media stack the household is watching
 #   restore-volumes.sh        the path taken on the worst day: restored into a
 #                             second volume and compared byte for byte, the
 #                             safety net rolled back (#854). These two need

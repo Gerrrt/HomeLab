@@ -65,7 +65,7 @@
 #
 #               PATH=/usr/sbin:/usr/bin:/sbin:/bin \
 #               TEXTFILE_DIR=/mnt/erebor/apps/textfile \
-#               timeout 600 /bin/bash /mnt/erebor/apps/stack/collect-smart-state.sh --host smaug
+#               timeout 600 /bin/bash /mnt/erebor/apps/converge/HomeLab/scripts/collect-smart-state.sh --host smaug
 #
 #             and each piece is there for a reason: cron's default PATH has no
 #             /usr/sbin, which is where smartctl lives; TEXTFILE_DIR is the
