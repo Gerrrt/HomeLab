@@ -52,7 +52,6 @@ docstring gives: it is a record, not a claim about now.
     merges and `prometheus` converges, because the scripts on `main` still
     send shell commands.
 
-||||||| b4df9769
 - **The lab stack is split across three Docker networks.** Network hardening
   on `alexander`, applying the observability stack's split of the same day to
   `stacks/lab`: until today every service shared the one `lab` bridge. Now
