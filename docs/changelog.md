@@ -38,6 +38,31 @@ docstring gives: it is a record, not a claim about now.
   `scripts/README.md` also gains the row `check_image_metadata.py` missed, and
   `lint.sh`'s image block gets back its `printf '%s\n'`, which was committed
   with the `\n` as a literal line break.
+- **`titan`'s audit: the last three findings, read rather than left.**
+  - **The fs-freeze timeouts.** This is the open line in the 2026-11-25
+    `Saruman` entry. In `Saruman`'s task logs, the nightly backup's freeze of
+    `titan` failed twice: on 2026-11-08 and on 2026-11-13, with
+    `couldn't hold writes: fsfreeze is limited up to 10 seconds` (`0x80042314`)
+    and VSS 12340 and 12298 on the guest. Both runs still finished, without a
+    quiesced filesystem. From 2026-11-14 to 2026-11-29 every freeze went
+    through. Three runs (2026-11-10 and 2026-11-24 on `titan`, 2026-11-27 on
+    `ramuh`) logged `unable to check guest fs freeze status - got timeout` and
+    then froze and thawed normally. The cause of the two failures is
+    unconfirmed: VSS could not hold writes for ten seconds, which is what one
+    mirrored spindle pair under the nightly window would do. Nothing to fix
+    while it does not recur.
+  - **The feature firewall rules** are Windows's shipped allows, with nothing
+    listening behind them. They are left as shipped, and
+    `build-the-lab-domain.md` §10 now says so.
+  - **The log noise.** `PendingFileRenameOperations` holds an Edge updater
+    folder that it removes at the next boot. CertEnroll 86 is the SCEP client
+    at boot, with no CA to enrol from. The Kerberos 5 and GroupPolicy 1126 of
+    2026-11-24 were a new problem: every lab guest boots with its clock 8 hours
+    behind, because Proxmox presents a `win11` guest's RTC in `Saruman`'s
+    Pacific time and the guests run on UTC. w32time corrects it about a minute
+    after boot (event 52, offset 28801 s). ADR-0029 named the trap, and
+    [#1868](https://github.com/Gerrrt/HomeLab/issues/1868) now tracks closing
+    it.
 
 - **Weekly audit 2026-48, focus 1 (`ansible/`): three doc fixes.**
   `ansible/README.md` now lists `weakness_unsigned_ldap`, `weakness_maq` and
