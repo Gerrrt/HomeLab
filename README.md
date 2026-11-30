@@ -283,7 +283,7 @@ proxy each mount their leaf, and Prometheus verifies Grafana's with the CA, so
 [`docs/runbooks/generate-certificates.md`](docs/runbooks/generate-certificates.md).
 
 Grafana on `:3000` over https, Prometheus on `:9090`. Alertmanager binds to
-`127.0.0.1` and is reached through Grafana
+`127.0.0.1` and is reached on the monitoring host itself
 ([#70](https://github.com/Gerrrt/HomeLab/issues/70)). Grafana's certificate is
 signed by the lab's own CA, so a browser warns and `curl` needs `-k` until you
 trust `certificates/ca.pem` — step 4 of that runbook. Full procedure,
