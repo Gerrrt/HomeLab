@@ -4,6 +4,17 @@
 [ADR-0067](0067-authenticate-the-ingest-ports-with-a-token-per-client.md),
 whose proxy forwarded an agent's push straight to Prometheus or Loki
 
+> [!NOTE]
+> Extended to the lab, 2026-11-30. `stacks/lab/Caddyfile` sends each of the
+> six lab tokens to ports of its own on a lab `ingest-relay`, which runs
+> `bind.alloy` from the estate's directory unchanged beside a table of the
+> lab's tokens. Measured first on `alexander`: two lab tokens write a job
+> besides their own (odin `wazuh-indexer`, eden `bloodhound`), which a new
+> `also_jobs` argument allows, and odin's Elasticsearch exporter labels node
+> series with the node's address, so an address with no port is now kept
+> like an `address:port`. The last bullet of *Consequences* below is closed
+> by this. The text below is left as written.
+
 ## Context
 
 [ADR-0067](0067-authenticate-the-ingest-ports-with-a-token-per-client.md)

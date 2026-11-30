@@ -689,13 +689,14 @@ services:
 # networks of the peers it talks to, as in stacks/observability/compose.yaml.
 #
 #   lab           prometheus, loki, alloy
-#   grafana       grafana, prometheus, loki, caddy
+#   grafana       grafana, prometheus, loki, caddy, ingest-relay
 #   socket-proxy  docker-socket-proxy, alloy   (internal: no route out)
 #
 # Each member is there for a peer read from the configs. Alloy pushes to
 # Prometheus and Loki, and Prometheus scrapes Alloy (lab). Grafana queries
-# Prometheus and Loki, Prometheus scrapes Grafana, and the ingest proxy
-# forwards to all three (grafana; see the Caddyfile). Alloy reads the Docker
+# Prometheus and Loki, Prometheus scrapes Grafana and the ingest relay, the
+# ingest proxy forwards pushes to the relay and reads to Prometheus and Loki,
+# and the relay writes to both (grafana; see the Caddyfile). Alloy reads the Docker
 # API (socket-proxy). Loki has no ruler here, and Prometheus's other targets
 # are lab guests, reached through the host.
 networks:

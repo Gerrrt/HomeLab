@@ -699,6 +699,11 @@ One residual is recorded rather than fixed, and a second was fixed:
   All six lab agents push there, and the plain `9090` and `3100` were closed on
   2026-11-12 (`stacks/lab/README.md`, *The move to TLS*). A stolen token could
   only ever push, or read; it cannot quit or delete.
+- **Each lab token is bound to its guest** since the estate's were
+  ([ADR-0149](adr/0149-bind-each-ingest-token-to-its-host-through-a-relay.md)).
+  The lab's proxy sends a push to that token's own ports on the lab's ingest
+  relay, which sets `host` and `instance` to the token's guest and keeps only
+  that guest's jobs, with the estate's mechanism mounted unchanged.
 - **Nothing pages if the proxy is bypassed.** The lab has no blackbox exporter
   and no Alertmanager (ADR-0020), so its version of `IngestAuthNotEnforced` is
   a step in the rollout check, not a rule. Making the lab's failures reach the

@@ -25,11 +25,12 @@ make up STACK=lab        # from the repository root
 | `prometheus` | `prom/prometheus` | 9090 (localhost) | Metrics store, remote-write receiver, rule evaluation |
 | `loki` | `grafana/loki` | 3100 (localhost) | Log store |
 | `caddy` | `caddy` | 9443, 13100 (https) on 10.0.30.40; 3000 (https) | The ingest proxy: odin, phoenix, fenrir, golem, eden and garuda push through it with a token each; apart from the health paths, everything else on the segment gets a 401 ([#834]). On 3000 it is also Grafana's fence: Hicks's `10.0.50.0/24` only ([#1428](https://github.com/Gerrrt/HomeLab/issues/1428)) |
+| `ingest-relay` | `grafana/alloy` | *internal* | Binds each agent token to its guest: caddy sends a token's pushes to its own two ports here, which force `host` and `instance` before Prometheus or Loki store anything ([ADR-0149](../../docs/adr/0149-bind-each-ingest-token-to-its-host-through-a-relay.md)) |
 | `grafana` | `grafana/grafana` | *internal* (https) | Dashboards, the one service a human opens, through caddy's 3000 |
 | `alloy` | `grafana/alloy` | 12345 (localhost) | Metric and log collection |
 | `docker-socket-proxy` | `tecnativa/docker-socket-proxy` | *internal* | Holds the Docker socket so Alloy does not: GET-only, the estate's allowlist ([#836](https://github.com/Gerrrt/HomeLab/issues/836)) |
 
-Six services, where the estate has nine. What is absent is as deliberate as
+Seven services, where the estate has eleven. What is absent is as deliberate as
 what is here:
 
 - **No Alertmanager.** Nothing in the lab pages. ADR-0020 decided it, and it is
@@ -52,15 +53,19 @@ pass ([#88]).
 ## Layout
 
 ```text
-compose.yaml               six services, one network, health-gated ordering
+compose.yaml               seven services, three networks, health-gated ordering
 Caddyfile                  the ingest proxy's token table and path allowlist
+ingest-relay/relay.alloy   the relay's token table; the mechanism is the
+                           estate's ingest-relay/bind.alloy, mounted unchanged
 .env.example               non-sensitive tunables — edit this, not .env
 prometheus/
-  prometheus.yaml          six scrape jobs — this stack's four, the domain's
+  prometheus.yaml          seven scrape jobs — this stack's five, the domain's
                            windows_exporter and odin's Velociraptor; no
                            alerting block, no file_sd
-  rules/lab.rules.yaml     30 rules — four for this stack watching itself,
+  rules/lab.rules.yaml     31 rules — four for this stack watching itself,
                            one for its agents dropping log lines (#1552),
+                           one for the ingest relay dropping a series
+                           (ADR-0149),
                            two for the guests' disks, three for the domain
                            ADR-0029 sized, eight for golem's backups
                            (ADR-0053), three for fenrir's Zeek archive
@@ -291,7 +296,7 @@ matters:
 - **That it runs.** It has — `alexander` was built and this stack brought up
   on 2026-09-05 ([#262]) — but nothing in `make validate` knows that. Every
   check is static: configs parse, images resolve, healthcheck binaries exist
-  inside their pinned images. None of it says the six services come up and
+  inside their pinned images. None of it says the seven services come up and
   talk to each other; that is
   [`build-the-lab-guest.md`](../../docs/runbooks/build-the-lab-guest.md) §7,
   by hand.
