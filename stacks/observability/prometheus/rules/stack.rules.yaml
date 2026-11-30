@@ -776,7 +776,7 @@ groups:
               increase(alloy_prometheus_relabel_metrics_processed{job="ingest-relay-alloy"}[30m])
               - increase(alloy_prometheus_relabel_metrics_written{job="ingest-relay-alloy"}[30m])
             ),
-            "token", "$1", "component_path", "/bound_metrics\.(.+)"
+            "token", "$1", "component_path", `/bound_metrics\.(.+)`
           ) > 0
         for: 5m
         labels:
