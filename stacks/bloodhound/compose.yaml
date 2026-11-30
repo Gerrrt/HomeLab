@@ -64,7 +64,7 @@ services:
   # layout; that file's comment has why.
   # ---------------------------------------------------------------------------
   app-db:
-    image: postgres:18.7@sha256:c699303802144847d238196173655dbbecf7a96aeca1565f2b02eb671a1f0b6b
+    image: postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
     container_name: bloodhound-app-db
     restart: unless-stopped
     logging: *default-logging
@@ -290,6 +290,15 @@ services:
       - "2375"
     mem_limit: 64m
     memswap_limit: 64m
+    # Non-root and read-only, as the estate's proxy, where it was measured
+    # (2026-11-30): 65534 with the socket's group, /run and /tmp on tmpfs.
+    user: "65534:65534"
+    group_add:
+      - "${DOCKER_GID:?run make render STACK=bloodhound}"
+    read_only: true
+    tmpfs:
+      - /run:size=1m,uid=65534,gid=65534
+      - /tmp:size=8m,uid=65534,gid=65534
     cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
@@ -358,7 +367,13 @@ services:
       - /var/log:/var/log:ro
       - /:/rootfs:ro
     # /rootfs/run masked: stacks/lab/compose.yaml's alloy has the reason.
+    # read_only, as the estate's Alloy in stacks/observability/compose.yaml,
+    # where it was measured (#186): /root/.cache was found by `docker diff`, and
+    # /tmp is insurance. This copy had drifted from it (2026-11-29).
+    read_only: true
     tmpfs:
+      - /tmp:size=32m
+      - /root/.cache:size=16m
       - /rootfs/run:size=64k,mode=0755
     depends_on:
       docker-socket-proxy:

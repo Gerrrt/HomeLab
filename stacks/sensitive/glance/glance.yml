@@ -6,8 +6,8 @@
 #
 # https://github.com/glanceapp/glance/blob/main/docs/configuration.md
 #
-# Eight pages, one file each under pages/ (ADR-0100, ADR-0103): Home, the
-# start page; Read; Watch; Sports & Markets; Homelab; Network & Storage;
+# Ten pages, one file each under pages/ (ADR-0100, ADR-0103): Home, the
+# start page; Read; Listen; Watch; Sports; Markets; Homelab; Network & Storage;
 # Maintenance; and Household, the household's page, which Caddy serves at
 # home.matrix.elysium and which carries none of the others' content. This
 # file holds what they share: the server, the theme and the widget anchors
@@ -43,7 +43,7 @@ document:
   # nothing is being typed into, and at once when a stale tab is shown again.
   # Inline, so the browser still fetches nothing but this page.
   #
-  # The second script is for Sports & Markets' "My teams": the container has
+  # The second script is for Sports' "My teams": the container has
   # no time zones (Alpine, no tzdata), so a template can only write a kickoff
   # in UTC. It writes the ISO time into data-kickoff, and this rewrites each
   # one in the browser's own zone as widgets arrive. textContent, never HTML.
@@ -215,6 +215,64 @@ x-widgets:
         </ul>
       {{ end }}
 
+  # The household's meal plan from Mealie, today and the six days after
+  # (ADR-0146), on Home and on the Household page. Mealie has no read-only
+  # token, so this is the token of a Mealie user of its own, `glance`, with
+  # every permission switch off; ADR-0146 is why that is accepted. Its iCal
+  # feed would be read-only, but Glance can only read JSON. The primary
+  # request is the group, whose slug the recipe links need; the plan is asked
+  # in the template because its dates are. "Today" is UTC-8, Pacific
+  # Standard Time: the container has no time zones, so in summer the day
+  # turns at 01:00. Recipe names come from pages people import, so they are
+  # printed as text, never through safeHTML.
+  - &meals
+    type: custom-api
+    title: Meals
+    cache: 15m
+    url: https://recipes.matrix.elysium/api/groups/self
+    headers:
+      Authorization: Bearer ${GLANCE_MEALIE_TOKEN}
+    options:
+      token: ${GLANCE_MEALIE_TOKEN}
+    template: |
+      {{ $from := offsetNow "-8h" | formatTime "2006-01-02" }}
+      {{ $to := offsetNow "136h" | formatTime "2006-01-02" }}
+      {{ $plan := newRequest "https://recipes.matrix.elysium/api/households/mealplans"
+           | withHeader "Authorization" (concat "Bearer " (.Options.StringOr "token" ""))
+           | withParameter "start_date" $from
+           | withParameter "end_date" $to
+           | withParameter "orderBy" "date"
+           | withParameter "orderDirection" "asc"
+           | withParameter "perPage" "100"
+           | getResponse }}
+      {{ $group := .JSON.String "slug" }}
+      {{ $items := $plan.JSON.Array "items" }}
+      {{ if or (ne .Response.StatusCode 200) (ne $plan.Response.StatusCode 200) }}
+        <p class="color-negative">
+          No plan: Mealie answered {{ .Response.StatusCode }} and {{ $plan.Response.StatusCode }}.</p>
+      {{ else if eq (len $items) 0 }}
+        <p>Nothing planned for the next seven days.</p>
+      {{ else }}
+        <ul class="list list-gap-10 collapsible-container" data-collapse-after="7">
+        {{ range $items }}
+          {{ $d := .String "date" }}
+          {{ $name := .String "recipe.name" }}
+          <li class="flex justify-between items-baseline gap-10">
+            <span class="size-h6 shrink-0">
+              {{ if eq $d $from }}Today{{ else }}{{ parseTime "DateOnly" $d | formatTime "Mon 2" }}{{ end }}
+              · {{ .String "entryType" }}
+            </span>
+            {{ if $name }}
+              <a class="color-highlight text-truncate" target="_blank" rel="noreferrer"
+                 href="https://recipes.matrix.elysium/g/{{ $group }}/r/{{ .String "recipe.slug" }}">{{ $name }}</a>
+            {{ else }}
+              <span class="color-highlight text-truncate">{{ .String "title" }}</span>
+            {{ end }}
+          </li>
+        {{ end }}
+        </ul>
+      {{ end }}
+
 # Each page file is a one-item list: $include replaces its whole line, the
 # list marker included, so the marker lives in the included file.
 # Glance reads the rest of an $include line as the path, so the yamllint
@@ -223,8 +281,10 @@ pages:
   # yamllint disable rule:key-duplicates
   $include: pages/home.yml
   $include: pages/read.yml
+  $include: pages/listen.yml
   $include: pages/watch.yml
   $include: pages/sports.yml
+  $include: pages/markets.yml
   $include: pages/homelab.yml
   $include: pages/network.yml
   $include: pages/maintenance.yml

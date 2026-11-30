@@ -17,14 +17,461 @@ roadmap as it read that day, and the *Done* entries keep the shape they had
 there. `check_docs.py` does not check this file, for the reason its module
 docstring gives: it is a record, not a claim about now.
 
+## 2026-11-30
+
+- **Every checker has a fixture suite or is a probe; the to-do list is
+  empty.** The eight Docker-backed checkers that were `todo` in
+  `negative-fixtures-exempt.txt` each gained a `--self-test`, which
+  `self-tests.sh` runs in CI. Each boots the same pinned image the check uses.
+  A clean input must pass, and an input broken the way the checker exists to
+  catch must fail on that check's own line:
+  - `check_glance_config.sh`, 4 fixtures: a misspelt widget type, an unseeded
+    variable, and YAML that does not parse.
+  - `check_caddyfile.sh`, 5: an unknown directive, two token-map keys from one
+    variable, an unmounted leaf path, and a space-indented line for `fmt`.
+  - `check_loki_rules.sh`, 3: a rule whose LogQL does not parse, and a file
+    the ruler evaluates nothing from.
+  - `check_detection_config.sh`, 7: a duplicate rule id, an id out of range,
+    malformed XML, bad indexer JSON, an `ossec.conf` element
+    `wazuh-analysisd -t` refuses, and a Zeek script that does not parse.
+  - `check_dashboard_roundtrip.sh`, 3: a dashboard Grafana loads but the
+    export would rewrite, and `allowUiUpdates: false`.
+  - `check_gosu_skip.sh`, 4: an entrypoint that calls gosu as 999:999, one
+    that never calls it as root (the control), and a stale list entry. The
+    entrypoints are wrappers mounted over the postgres image's own.
+  - `check_hardened_boot.sh`, 7: a probe service that must boot, then hit the
+    proof cache, and fail with a writable root, a kept capability, no
+    `no-new-privileges`, a healthcheck that never passes, or a failing
+    `smoke.sh`.
+  - `check_container_health.py`, 15: the duration parser and the deadline,
+    then a throwaway compose project with containers that are healthy,
+    unhealthy, without a health status, never started, exited, and without a
+    healthcheck. Its exemption said a fixture would have to fake the daemon's
+    answers; these are the daemon's real answers.
+
+  Each suite was mutation-tested on `alexander`: every check a fixture names
+  was disabled in turn, and the fixture for it failed. The suites that boot
+  more than one container run their cases at once, so the slowest, the
+  dashboard round trip, takes about 30 seconds.
+- **`oracle`'s agent is hardened too, and `siren` is off on purpose.** Running
+  `deploy-agent.sh` from #1879 against `oracle` started `alloy-socket-proxy`
+  as 65534 with the socket's group and both containers read-only. Its three
+  jobs are up and nothing was dropped. `gandalf` and `Saruman` run the native
+  package, which that change does not touch. `siren`'s `up=0` is
+  `onboot: 0` (ADR-0029): the lab automation shut it down at 15:37 on
+  2026-11-29 after #1872's clock change, as the runbook describes.
+
+- **Weekly docs audit 2026-49, ADRs: two current-state lines still said
+  `smaug` was deployed by hand.** `deploy-merged-changes.md` opened with "two
+  hosts only", `prometheus` and `trinity`, above a table whose `smaug` row says
+  it converges hourly. `architecture.md` described `oracle`'s by-hand deploy as
+  "like `smaug`'s", and its `smaug` row said nothing of the converge. Both now
+  follow [ADR-0148](adr/0148-converge-smaug-from-a-root-owned-checkout-on-the-pool.md).
+  Two ADR notes are for the owner to decide, in #1882 and #1883.
+
+- **`smaug` is set to converge on `main`, like `prometheus` and `trinity`
+  ([ADR-0148](adr/0148-converge-smaug-from-a-root-owned-checkout-on-the-pool.md)).**
+  Until now a change reached `smaug` by hand. `smaug-fetch.sh` printed a
+  block, someone pasted it into a root shell, and then ran
+  `docker compose up -d`. The cdrip work of 2026-11-28 and 2026-11-29 went
+  through that four times. The new path:
+
+  - `converge.sh` gains `--stack media`, with a checkout of root's at
+    `/mnt/erebor/apps/converge/HomeLab`, outside every home.
+  - `scripts/smaug-up.sh` stands in for `make up`, which TrueNAS cannot run.
+  - `scripts/smaug-converge.sh` is the hourly job TrueNAS's cron runs.
+  - The root-run collectors move into the same checkout.
+
+  The gates and the record are the other hosts': signature, green CI,
+  fast-forward only, a hard stop on a dirty tree. `DeployRecordMissing` now
+  names `converge-media`. It supersedes ADR-0138's second decision, that the
+  checkout on `smaug` was never a deploy path. `gerrrt`'s checkout still is
+  not one. **Authored, not yet live:** the setup is
+  `converge-the-host.md` §On smaug, steps 1–7, run as root on `smaug`.
+
+- **`deploy-agent.sh` had missed the compose hardening, and `soc` had not been
+  redeployed since.** The deploy check of 1873 and 1874 found the new
+  settings running on `alexander` and `prometheus`. The renderer rendered all
+  six dashboards read-only with `make screenshots`. Two hosts still ran the
+  old shape:
+  - `odin`'s checkout was 253 commits behind, so `soc`'s proxy ran as root
+    with a writable root. `make up STACK=soc` brought it to main, with the
+    Wazuh 4.14.11 and Velociraptor 0.77.4 patch bumps. All seven services
+    passed their healthchecks and all six ship logs.
+  - `trinity`'s `alloy` and `alloy-socket-proxy` are started by
+    `deploy-agent.sh` with `docker run`, which no compose check reads, and the
+    script had not been changed. It now gives the proxy `--user 65534:65534`,
+    the socket's group, `--read-only` and tmpfs `/run` and `/tmp`, and Alloy
+    `--read-only` with tmpfs `/tmp` and `/root/.cache`. Run against `trinity`,
+    both came up that way and data arrived. The run still ended on the
+    dropped-entries warning: the new Alloy replayed one container's log from
+    2026-11-01 and Loki refused about 404,000 entries as too old, all in the
+    first minute, with none since.
+
+- **Four checkers have fixture suites, and the exemption list is down to
+  eight.** `check_alert_channels.py`, `check_dashboards.py`,
+  `check_loki_coverage.py` and `check_versions.py` each gained a `--self-test`,
+  which `self-tests.sh` now runs in CI:
+  - `check_alert_channels.py`, 17 fixtures: #214's url_file that nothing
+    renders, an empty rendered file, and each heartbeat destination that cannot
+    detect absence or dies with the house.
+  - `check_dashboards.py`, 22: an unprovisioned datasource uid, overlapping and
+    overflowing panels, a collapsed row's hidden panel (#78), and #83's level
+    picker against the agent.
+  - `check_loki_coverage.py`, 11: #261's rule blind to a host producing its
+    lines, against a fake Loki, and the parsers on regexes holding braces and
+    an unbalanced `)`.
+  - `check_versions.py`, 15: #292's two documents stale together, a pfSense
+    claim read off the wrong device, and the appliance skip (#616), against
+    fixture Prometheus series.
+
+  Each suite was checked by breaking the code it guards. Three mutations first
+  went uncaught: the collapsed-row fixture used a defect the whole-JSON walk
+  finds anyway, a push-service heartbeat warned exactly like an unknown one, and
+  a balanced `(for user)` never tested quote tracking. Each fixture was
+  sharpened until its mutation failed it. `check_dashboards.py` and
+  `check_versions.py` had their per-item loops moved out of `main()` to be
+  testable. Their output is unchanged, which for `check_dashboards.py` was
+  confirmed byte for byte in all three modes. `check_negative_fixtures.sh`
+  failed on the four stale exemption lines until they were removed.
+
+- **The socket proxies run non-root and read-only, the renderer read-only,
+  and zeek's root is measured.** These were the seven root services and one
+  read-only gap that `HARDENING_EXEMPT` recorded as not measured on
+  2026-11-29. Each pinned image was booted on a GitHub runner against a root
+  or writable control:
+  - **docker-socket-proxy:** as 65534 with the socket's group added, it died
+    on `Cannot create pidfile /run/haproxy.pid`. With `/run` and `/tmp` on
+    tmpfs it ran read-only, answered `/version` and still refused
+    `/containers/{id}/archive` with 403. The #186 reason it was writable, that
+    the entrypoint generates `haproxy.cfg`, stopped holding once the command
+    read the committed file. All six proxies now run that way. Their group is
+    `DOCKER_GID`, which `render-config.sh` reads from `/var/run/docker.sock`,
+    because Docker's gid differs between hosts. `check_socket_proxy.sh` now
+    boots the proxy with the user, groups, read-only root and tmpfs mounts
+    from `compose.yaml`, not as root.
+  - **renderer:** read-only with a 256 MiB `/tmp` tmpfs rendered an external
+    page and a local one to the same PNG as the writable control.
+  - **zeek:** as 65534 with NET_RAW and NET_ADMIN, capture failed with
+    `pcap_activate: socket: Operation not permitted`, so it stays root, and
+    that is now its recorded reason.
+
+  `HARDENING_EXEMPT` drops from 27 root and 15 read-only entries to 21 and 8.
+  The proxies and the renderer change at each host's next `make up`.
+
 ## 2026-11-29
 
+- **`shiva`'s block on `morpheus` did not exist until today, and is now in
+  place and tested.** This corrects the 2026-11-13 entry *`shiva` re-read over
+  Redfish, from `Saruman`*. That entry says a block on `igc0.30` from
+  `10.0.30.10` to anything off the segment sits above *Allow internet*, and
+  [#1487](https://github.com/Gerrrt/HomeLab/pull/1487) wrote the same into
+  `hardware.md`, `network.md`, `security.md` and `SECURITY.md`. The rule had
+  not been added. A check in pfSense on 2026-11-24 was taken as confirming
+  it, but nobody read the rule list. Read today, ImaginationLAN held no rule
+  naming `10.0.30.10`, so the iLO had kept the lab's outbound internet through
+  *Allow internet* the whole time.
+  - The rule was added at the top of ImaginationLAN: Block, IPv4, any
+    protocol, `10.0.30.10` to `! 10.0.30.0/24`, logged.
+  - The test was a virtual-media *Insert Media* from the iLO with
+    `http://1.1.1.1/test.iso`. The firewall log shows the rule blocking nine
+    SYNs from `10.0.30.10` to `1.1.1.1:80` (three connection attempts, each
+    retried), and its counter read 576 B. No reply came back.
+  - The four current-state documents now date the block 2026-11-29. It covers
+    IPv4 only. The iLO holds just a link-local IPv6 address, because the lab
+    routes no IPv6.
+
+- **`golem` patches Debian's updates itself, and its upkeep is written down.**
+  A re-check after the audit ([#1774](https://github.com/Gerrrt/HomeLab/pull/1774))
+  found ten updates waiting, two of them Debian security fixes and one a
+  kernel. They were applied and `golem` rebooted onto the new kernel.
+  `build-the-backup-guest.md` §2 now installs `unattended-upgrades` for
+  Debian's origins, and masks systemd's SSH generator, which logged an
+  `AF_VSOCK` error on every boot. §10 turns PBS's own mail off: it had no
+  route off the lab, and three job reports sat undelivered in Postfix's
+  queue. The new §13 lists what still needs a person: Proxmox's packages
+  monthly, a reboot and old-kernel purge after a kernel, the `/alerts` look,
+  and the quarterly restore. Two old kernels were purged, keeping one
+  fallback.
+
+- **`golem` now says when a backup was last restored, and
+  `PbsRestoreTestOverdue` fires after 35 days without one.** 50 days passed
+  between the restore of 2026-10-07 (the correction below) and the one of
+  2026-11-26, and nothing noticed.
+  - **The signal.** PBS logs every restore as a `reader` task by
+    `Saruman`'s token. A nightly backup opens none: the two nights before
+    the 2026-11-26 restore had 32 backup tasks and no reader. A disk
+    restore's log registers the image early, as
+    `register chunks in 'drive-scsi0.img.fidx' as downloadable`. PVE's
+    *Show Configuration* also opens a reader, but fetches only `.blob`
+    files. `scripts/collect-pbs-task-state.py` now publishes
+    `homelab_pbs_restore_last_timestamp_seconds{store}`. It is the end of
+    the newest reader task that ended `OK` and registered a `drive-*` image
+    or a `.didx` archive, and 0 when the task log holds none. It reads logs
+    newest first and stops at the first match. Run with `--print` on
+    `golem`, it read `1795758139`, 2026-11-27 05:42 UTC. That is when the
+    2026-11-26 restore's last image finished, 21:42 PST.
+  - **The rule.** `PbsRestoreTestOverdue` in `stacks/lab` fires at 35
+    days, with a firing case and a quiet case in `lab.test.yaml`.
+    `build-the-backup-guest.md` §9 now restores one guest's nightly a
+    month, a different guest each time. The rule sees the read, not the
+    boot, so the boot check and the changelog entry stay the operator's.
+  - **Not deployed yet.** `golem` runs the old collector until
+    `install-agent-collectors.sh --only pbs-task-state root@10.0.30.80` is
+    run from `Saruman`, and the rule loads when `stacks/lab` next deploys on
+    `alexander`.
+- **The `large_data` overcommit the 2026-11-26 restore warned about is
+  watched, and nothing was changed.** The 2026-11-26 entry recorded LVM's
+  warning that `Saruman`'s thin volumes sum to under 2.00 TiB on an
+  876.21 GiB pool. ADR-0081 accepted that overcommit on 2026-10-06, on the
+  condition that what is written stays well under the pool. Read by the
+  operator on `Saruman` today:
+  - **`lvs`:** `large_data` 55.83% data and 2.02% metadata. `pve/data` is
+    at 3.51% and 0.36%.
+  - **`thin-pool-state.prom`:** it matched to within a tenth of a point,
+    written at 15:00:36 PST. `homelab-thin-pool-state.timer` next ran ten
+    minutes later.
+
+  So `ThinPoolNearlyFull` (80% data, 60% metadata), `ThinPoolWillFillIn24h`
+  and `ThinPoolStateStale` in `stacks/observability` are reading live
+  numbers. Autoextend would change nothing: `vgs` shows 124.00 MiB free in
+  `large_data`, so the pool has nothing to extend into. The first look for
+  a thin-pool alert searched `stacks/lab` alone, which is why it found none.
+- **Correction to the 2026-11-26 entry "A nightly backup of the lab domain
+  restores and boots".** It says that entry's restore was the first since
+  2026-10-03. `golem`'s task log shows another between them. On 2026-10-07,
+  between 13:26 and 13:31 UTC, `Saruman`'s token read
+  `vm/155/2026-10-07T06:48:48Z`'s `drive-scsi0` and TPM-state images, so
+  that nightly was fully restored. The repository has no record of it.
+
+- **Every long-running service is held to `cap_drop: [ALL]`, a read-only root
+  and a non-root user.** `check_compose_health.py` now checks all three, next
+  to its no-new-privileges guard. A survey of the 69 long-running services found
+  every one dropping every capability, and the Docker socket only in the six
+  socket proxies. 20 had no read-only root. Five of those were the Alloys in
+  `analyst`, `bloodhound`, `lab`, `sensor` and `soc`, which had drifted from the
+  estate's Alloy, measured read-only under #186. They now carry the same
+  `read_only: true` and `/tmp` and `/root/.cache` tmpfs mounts, which take
+  effect at each host's next `make up`. The other 15 are in a new
+  `HARDENING_EXEMPT` table, each with the reason its `compose.yaml` already
+  records. The screenshot renderer is the exception: it is listed as not
+  measured. A `user:` of root fails statically. With no `user:`, `--probe`
+  reads the image's own user, which is cached per digest like the binary
+  proofs. The first probe run found 26 more services running as root, so 27
+  in all with `bloodhound`'s chosen uid 0. 20 have a measured reason in their
+  stack's comments. The six socket proxies and zeek have none, and are listed
+  as not measured as non-root, which leaves them open. `security.md` named
+  only Alloy, speedtest-tracker and MakeMKV as running as root. In the
+  estate's stack that list now reads Alloy, speedtest-tracker and the socket
+  proxy, and it points to the table for the rest.
+
+- **Media: `cdrip`'s first build loaded no patch, and its `COPY` now sets
+  the mode.** §6.14's fetch and build ran on `smaug` from `f17c8cc3`.
+  `--version` printed `whipper 0.10.0` under a `PermissionError` on
+  `cdrip_copymode.py`, so whipper ran without the `chmod` fix and the first
+  rip would have died as the trial's first did. Files root fetches into
+  `erebor/apps` are `0770 root:root` by the dataset's inherited ACL, `COPY`
+  kept that, and 65534 could not read the file; the trial had built from
+  `0644` copies. The Dockerfile's `COPY` sets `--chmod=0644`, and §6.14 step
+  3 now checks that the patch loaded, not only that whipper starts.
+  With that, §6.14 is done: a 13-track CD ripped through the deployed
+  service, every track AccurateRip-accurate, and it played in Navidrome.
+
+- **Media: `cdrip` saves each album's cover.** The first two albums reached
+  Navidrome with no art: whipper fetches none unless asked, and neither
+  album's FLACs carried any. The rip now passes `--cover-art file`, which
+  saves the release's front cover from the Cover Art Archive as `cover.jpg`
+  in the album folder, the first place Navidrome looks. whipper moves that
+  file out of `/tmp` with `shutil.move`, whose `copystat` chmods, so the patch
+  that ignores `EPERM` from `copymode` now covers `copystat` too. ADR-0147
+  gains a note, and `rip-a-disc.md` says how to add a cover to an older album.
+
+- **Focus 0 checks every ADR's Decision about once a year.** It checked the
+  Decision of the 15 newest ADRs against the code, so of 147 the oldest 132
+  never had that check. The workflow now picks 15 of those 132 as
+  `ADR_WINDOW`, and the window moves on by 15 every six weeks, one focus-0
+  cycle: about 54 weeks for all of them. The focus-0 *Coverage* list grows
+  from fifteen lines to thirty. The last focus-0 run used 59 turns of 150.
+
+- **A new checker cannot land without fixtures.** `self-tests.sh` runs every
+  suite it finds, but a `check_*` with no suite was simply not found, and 14
+  of the 28 had none. `scripts/check_negative_fixtures.sh`, run by `lint.sh`,
+  fails a `check_*` that has neither a `--self-test` suite nor a line in
+  `scripts/negative-fixtures-exempt.txt`. The 14 are listed there: two as
+  `probe` (`check_socket_proxy.sh` and `check_syslog_senders.sh` send what
+  must be refused against the pinned image), twelve as `todo`. The list only
+  shrinks: an entry for a checker that gained a suite, or that is gone, fails.
+  It checks that a suite exists, not that it holds a known-bad case.
+  `scripts/README.md` also gains the row `check_image_metadata.py` missed, and
+  `lint.sh`'s image block gets back its `printf '%s\n'`, which was committed
+  with the `\n` as a literal line break.
+- **`titan`'s audit: the last three findings, read rather than left.**
+  - **The fs-freeze timeouts.** This is the open line in the 2026-11-25
+    `Saruman` entry. In `Saruman`'s task logs, the nightly backup's freeze of
+    `titan` failed twice: on 2026-11-08 and on 2026-11-13, with
+    `couldn't hold writes: fsfreeze is limited up to 10 seconds` (`0x80042314`)
+    and VSS 12340 and 12298 on the guest. Both runs still finished, without a
+    quiesced filesystem. From 2026-11-14 to 2026-11-29 every freeze went
+    through. Three runs (2026-11-10 and 2026-11-24 on `titan`, 2026-11-27 on
+    `ramuh`) logged `unable to check guest fs freeze status - got timeout` and
+    then froze and thawed normally. The cause of the two failures is
+    unconfirmed: VSS could not hold writes for ten seconds, which is what one
+    mirrored spindle pair under the nightly window would do. Nothing to fix
+    while it does not recur.
+  - **The feature firewall rules** are Windows's shipped allows, with nothing
+    listening behind them. They are left as shipped, and
+    `build-the-lab-domain.md` §10 now says so.
+  - **The log noise.** `PendingFileRenameOperations` holds an Edge updater
+    folder that it removes at the next boot. CertEnroll 86 is the SCEP client
+    at boot, with no CA to enrol from. The Kerberos 5 and GroupPolicy 1126 of
+    2026-11-24 were a new problem: every lab guest boots with its clock 8 hours
+    behind, because Proxmox presents a `win11` guest's RTC in `Saruman`'s
+    Pacific time and the guests run on UTC. w32time corrects it about a minute
+    after boot (event 52, offset 28801 s). ADR-0029 named the trap, and
+    [#1868](https://github.com/Gerrrt/HomeLab/issues/1868) now tracks closing
+    it.
+
+- **Lab domain: the guests' clocks are right from boot (#1868).** Every
+  lab guest booted 8 hours behind. Proxmox presents an `ostype=win*` guest's
+  RTC in `Saruman`'s Pacific time, and the guests run on UTC, which Windows
+  also takes the RTC to be in. The six were built on Pacific and moved to UTC
+  by `roles/base`'s first real run, which is when this began. ADR-0029 named
+  the trap. Until w32time stepped the clock, about a minute after boot,
+  Kerberos failed: `titan` logged Kerberos 5 and GroupPolicy 1126 on
+  2026-11-24, then w32time 52 with an offset of 28801 s.
+  - **Fixed** with `localtime=0` on the six VMs and on templates 911 and 912,
+    set through the API on 2026-11-29. Neither `bpg/proxmox` nor the Packer
+    builder has the option, so `wait-for-sysprep.sh` now sets it on each
+    Windows build before conversion, and a full clone copies it.
+    `tofu plan` reports no changes.
+  - **Applied** by a cold restart of each guest, since the RTC mode is read
+    at VM start: `titan`, `ramuh`, `carbuncle`, `bahamut`, then `leviathan`.
+    `siren` was booted for the check and stopped again. Each booted on time,
+    with no step at boot. `verify.yml`'s new check, "the clock was right at
+    boot", fails on `titan`'s 2026-11-24 boot and holds on today's.
+    `verify.yml` then held on all five running guests: `bahamut` 71 checks,
+    `leviathan` 38, `titan` 31, `carbuncle` 29, `ramuh` 27.
+- **Weekly audit 2026-48, focus 1 (`ansible/`): three doc fixes.**
+  `ansible/README.md` now lists `weakness_unsigned_ldap`, `weakness_maq` and
+  `weakness_spooler` among the roles, and `lab_domain` among the groups.
+  `build-the-lab-domain.md`'s tag table now has the `unsigned_ldap`, `maq`,
+  `spooler` and `sysmon` tags, and says nine weakness tags, not six. The
+  inventory addresses, the playbooks, the role use and the `phoenix.env`
+  variables matched.
+
+- **OpenSSF Scorecard runs weekly.** `.github/workflows/scorecard.yml` scores
+  the repository every Monday and on every push to `main`, publishes the
+  result, and uploads its SARIF to code scanning. Every action in it is pinned
+  to a commit SHA, and Dependabot's `github-actions` entry keeps them current.
+  Code-Review and Branch-Protection are expected to score low for a
+  one-maintainer repository; [`security.md`](security.md#openssf-scorecard)
+  says why.
+
+- **The weekly audit's commands no longer see its token.** The job set no
+  subprocess scrub: claude-code-action turns
+  `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` on only for `allowed_non_write_users`,
+  which the audit does not use. It is set in the step now. The job installs
+  `bubblewrap` and `socat`, which the scrub's sandbox needs and which the
+  action installs only in that same case. It denies reads of `/proc`, `/sys`,
+  the runner's `_temp` and the home config directories, and allows the
+  sandbox only `api.github.com` and `github.com`. The pinned action installs
+  Claude Code 2.1.332, which already refuses `/proc` by itself. Prompted by an
+  outside gap analysis of the audit system; its other claims are being checked
+  against the repository before anything else is adopted. See
+  [`security.md`](security.md#the-weekly-audit-cannot-read-its-own-token).
+
+- **Tracked images carry nothing but pixels.** A new lint check,
+  `scripts/check_image_metadata.py`, fails a PNG with any chunk beyond the
+  ones a renderer needs (EXIF, text chunks other than `Software`, private
+  chunks) or with bytes after IEND. It fails a JPEG with EXIF, XMP, IPTC or a
+  comment. Its first run found two of the ten tracked images carrying their
+  draw.io source. `docs/diagrams/previous/Network_Diagram.png` had it in a
+  `tEXt` chunk. `matrix_elysium.png` had 9.9 MB of another diagram after IEND,
+  whose labels name devices by room, against
+  [`security.md`](security.md#what-this-repository-deliberately-does-not-publish).
+  Both were stripped with the script's `--strip`. The decoded pixels are
+  byte-identical, and `matrix_elysium.png` went from 12.5 MB to 2.6 MB. Git
+  history still holds the old files.
+
+- **`network.md` names each Wi-Fi network's wired eero.** It is the unit
+  reserved at `.11`: `eero-trusted-1` in the media room on `ether6`,
+  `eero-iot-1` in the bedroom on `ether21`, and `eero-guest-1` in the kitchen
+  on `ether23`. The rooms were reported by the operator and match the
+  reservation names on `morpheus`. The ports were read from `neo`'s
+  forwarding table the same day. The other five eeros mesh.
+
+- **`network.md` names the UPS card's switch port, `ether5`.** `mjolnir`'s
+  AP9641 MAC is learned there on `neo`, untagged in VLAN 99. Winterfell's
+  notes now say so, as CasaBonita's already did for `smaug`'s `ether17`.
+
+- **The Xumo Stream Box has a Kea reservation at `10.0.40.50`.** It held a
+  lease, which moved from `.101` to `.100` between 2026-11-11 and 2026-11-28.
+  The reservation on `morpheus`'s CasaBonita server sits below the
+  `.100–.200` pool, beside the television's at `.40`, so no lease can take
+  it. `network.md`'s row and note and the diagram say `.50`; the 2026-11-28
+  entry's `.100` was true when written.
+
+- **Weekly docs audit 2026-48, focus 4 (secrets, tofu, packer).** One doc fix:
+  `packer/README.md` named neither `ubuntu/prune.sh` nor
+  `ubuntu/no-initramfs-network.sh` under *What is here*, though the Ubuntu
+  build runs both and the template runbook describes them. It names both now.
+  Every `secrets/*.sops.yaml` has a `sops:` block and a rule, every rule
+  matches a file or is a documented placeholder, and every example's keys match
+  its encrypted twin. Ledger: `docs/audit/FINDINGS.md`.
+- **Weekly docs audit, week 2026-48, stacks (third pass).** Two counts and a
+  list had drifted. `docs/observability.md` said eleven rules carry
+  `category: security`; the Prometheus and Loki rule files carry thirty-seven,
+  so it says thirty-seven. The root README's repository-layout comment for
+  `stacks/media` omitted MakeMKV and now names it. Every stack has a README and
+  is listed in the root README and `docs/architecture.md`, every compose
+  service is named in its stack's README, and the alert counts, scrape jobs,
+  dashboards, Alertmanager receivers and the ports and paths that runbooks name
+  in `stacks/` all matched. Ledger: `docs/audit/FINDINGS.md`.
+
+- **The scheduled GitHub workflows have a heartbeat.** cve-scan, digests, the
+  weekly audit, wiki-watch and Scorecard run only on GitHub's schedule.
+  GitHub stops a public repository's schedules after 60 days without
+  activity and tells nobody. A new daily job, `workflow-state`
+  (`scripts/collect-workflow-state.py`), records each workflow's state and
+  newest finished scheduled run from the public API. Three warnings read it:
+  `ScheduledWorkflowStale`, `ScheduledWorkflowDisabled`, and
+  `AuditTokenExpiringSoon`, which fires 30 days before the audit's one-year
+  `CLAUDE_CODE_OAUTH_TOKEN` lapses. The issue date in the script is
+  2026-11-26, the day the audit was added (#1773). The clock is "last run",
+  not "last success": the first live read found `digests` had failed on each
+  of the four Mondays since 2026-11-02. Each failure was reported, and none
+  of them means the schedule stopped. 190 Prometheus rules now, 218 in all.
+  [`schedule-maintenance.md`](runbooks/schedule-maintenance.md#the-workflows-github-runs-and-the-audits-token)
+  has the rotation steps.
+
+- **Weekly docs audit, week 2026-48, stacks (second pass).** Three current-state
+  documents still called MakeMKV undeployed after the 2026-11-28 entry
+  recorded it deployed and its `Allow 5800 to smaug` pass created:
+  `stacks/media/README.md` (twice) and `docs/architecture.md`. They say so now,
+  and the root README's media row names MakeMKV. `stacks/observability/README.md`
+  named neither `archiver`, `gitleaks`, `trivy` nor the seven `lint` profile
+  services in `compose.yaml`; it names all ten now. Every service in the other
+  stacks is in its README, the alert counts (187 metric, 28 log, 25 and 13 in
+  `stacks/lab`), the fourteen and six scrape jobs, the eight dashboards and 156
+  panels, and Alertmanager's receivers match their prose. Ledger:
+  `docs/audit/FINDINGS.md`.
 - **Weekly docs audit 2026-48, focus 0 (ADRs).** One doc fix:
   `build-the-nas.md`'s step on `rips/` named `builtin_users` Modify as the
   entry that lets `samwise` move rips. ADR-0134 replaced that entry with one
   for `samwise` on 2026-11-25, so the sentence now names `samwise`'s own
   Modify entry. The ADR numbers, status lines, supersession links and README
   counts were all current.
+
+- **Media: a ripped album was lost from the share, and `erebor/media` gets a
+  nightly snapshot task.** The 13-track CD ripped in the `cdrip` trial on
+  2026-11-28 was deleted from `rips/music/` at 06:05 while being moved into
+  `music/`. It was on no other path on `smaug`, the share has no recycle bin,
+  and `erebor/media` had no snapshots, so the CD was ripped again.
+  [`build-the-nas.md`](runbooks/build-the-nas.md) §4.2 now specifies a daily
+  snapshot of `erebor/media`, kept two weeks. It is an undo, not a backup.
+  The task was created at 09:55 and the first snapshot taken by hand. Windows'
+  Previous Versions tab lists the snapshots, but copying a folder out of one
+  hung File Explorer, so restores go through the root shell.
 
 - **The lab's leaf has an expiry watch.** `grafana-lab.matrix.elysium`,
   served by Grafana and the ingest proxy on `alexander` and due 2028-12-08,
@@ -40,6 +487,13 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-11-28
 
+- **The Xumo Stream Box is at `10.0.40.100`, not `.101`.** The 2026-11-11
+  entry read `.101` from a lease, and the box has no reservation, so its
+  address moved. On 2026-11-28 its MAC was learned on `neo`'s `ether16` in
+  VLAN 40 and `morpheus`'s ARP table had it at `.100`. The household wiki
+  listed it as an unnamed device on `ether16`; the operator named it.
+  `network.md`'s row is corrected and now says the address is a lease.
+
 - **`trinity`: `converge-sensitive` refused twice because a secrets edit was
   in progress in its deployment checkout.** At 05:26 UTC on 2026-11-27 and
   05:30 on 2026-11-28 the only dirty file was `secrets/sensitive.sops.yaml`.
@@ -50,6 +504,18 @@ docstring gives: it is a record, not a claim about now.
   `stacks/sensitive/README.md` now say to edit secrets from a worktree. Running
   `sops -d` from outside the tree confirmed that the age key does not depend
   on which tree it runs in.
+
+- **Media: `cdrip`, whipper for audio CDs, added behind the `cd` profile, and
+  the estate's first image built rather than pulled (ADR-0147).** No
+  maintained whipper image exists, so `stacks/media/cdrip/Dockerfile`
+  installs Debian's package on a base pinned by digest. `check_image_pins.py`,
+  `scan-images.sh` and Dependabot now cover a `build:` and its `FROM`, and
+  `smaug-fetch.sh` installs a file into a subdirectory. A trial on `smaug`, in
+  a project of its own, ripped a 13-track CD with no capabilities. Every
+  track was AccurateRip-accurate, the drive's read offset is +6, and memory
+  peaked at 106.5 MiB. The first rip died on `chmod` in `erebor/media`, whose
+  `aclmode=restricted` refuses it, and the image now ignores that one
+  `EPERM`. The deploy is `build-the-nas.md` §6.14.
 
 - **`network.md`'s LAN row said the switch LAN reaches "Everything"; it reaches
   the gateway's DNS, NTP and syslog.** The cell went from "Nothing" to

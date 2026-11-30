@@ -1,7 +1,7 @@
 # Runbook: Let the host deploy itself
 
-How `prometheus` and `trinity` converge on `main`, how to set each up, and what
-to do when either refuses.
+How `prometheus`, `trinity` and `smaug` converge on `main`, how to set each up,
+and what to do when one refuses.
 
 The decision and its reasoning are in
 [ADR-0021](../adr/0021-converge-on-a-timer-instead-of-deploying-over-ssh.md).
@@ -11,16 +11,18 @@ it does not replace is [`deploy-stack.md`](deploy-stack.md).
 
 ## Read this part first
 
-`scripts/converge.sh` runs hourly on two hosts, each converging its own stack:
+`scripts/converge.sh` runs hourly on three hosts, each converging its own stack:
 
 | Host | Stack | Unit | Runs as, from |
 | --- | --- | --- | --- |
 | `prometheus` | `observability` | `homelab-converge` | `robo`, `/home/robo/code/Gerrrt/HomeLab` |
 | `trinity` | `sensitive` | `homelab-converge-sensitive` | the operator, `~/code/Gerrrt/HomeLab` |
+| `smaug` | `media` | TrueNAS cron, `scripts/smaug-converge.sh` | root, `/mnt/erebor/apps/converge/HomeLab` |
 
 `trinity` joined in #533 — before that the tier holding the household's real
-data was the one tier deployed by hand. Everything below applies to both; the
-differences are in §On trinity. On each host it does five things:
+data was the one tier deployed by hand. `smaug` joined in ADR-0148, the last
+stack deployed by hand. Everything below applies to all three; the
+differences are in §On trinity and §On smaug. On each host it does five things:
 
 1. Fetches `main` from `https://github.com/Gerrrt/HomeLab.git` — anonymously,
    with no credential, over a URL that cannot push.
@@ -28,7 +30,9 @@ differences are in §On trinity. On each host it does five things:
 3. Refuses to continue unless the fetched tip carries a good GPG signature from
    GitHub's web-flow key.
 4. Fast-forwards `main` — never a merge, never a rebase, never a rollback.
-5. Runs `make up`, which is the same command a human runs.
+5. Runs `make up`, which is the same command a human runs. On `smaug`, which
+   has no `make`, it runs `scripts/smaug-up.sh`, the same deploy without the
+   render step.
 
 **A merged pull request is deployed within the hour.** That is the point of it.
 If you need it sooner, `make converge` on the host does it now
@@ -240,6 +244,166 @@ What differs from the monitoring host, and why:
 - **The checkout has no push credentials**, which convergence never needs: it
   fetches the public https URL.
 
+### On smaug
+
+`smaug` is TrueNAS, so it has no systemd timers of its own, no `make` and no
+`sops`. The same `converge.sh` runs there as root, from a checkout of root's
+on the pool, under TrueNAS's cron
+([ADR-0148](../adr/0148-converge-smaug-from-a-root-owned-checkout-on-the-pool.md)).
+Every command below is for a root shell on `smaug`: the UI's
+**System → Shell**, or `sudo -i` after SSH as `gerrrt`. Root's `~` is `/root`,
+so every path is written in full. Do the steps in order.
+
+1. Clone the checkout, and tell git to ignore file modes. Files created under
+   `erebor/apps` can come out 0770 through its inherited ACL, and without the
+   second command git would count that as a change to every file:
+
+   ```bash
+   mkdir -p /mnt/erebor/apps/converge && git clone https://github.com/Gerrrt/HomeLab.git /mnt/erebor/apps/converge/HomeLab
+   ```
+
+   ```bash
+   git -C /mnt/erebor/apps/converge/HomeLab config core.fileMode false && git -C /mnt/erebor/apps/converge/HomeLab status --short | wc -l
+   ```
+
+   The second command prints `0`. Any other number means the tree is dirty,
+   and every run will refuse until it is fixed. Stop there and find out why.
+
+2. Import GitHub's signing key into the keyring on the pool, then check it:
+
+   ```bash
+   mkdir -p -m 0700 /mnt/erebor/apps/converge/gnupg && curl -fsSL https://github.com/web-flow.gpg | GNUPGHOME=/mnt/erebor/apps/converge/gnupg gpg --import
+   ```
+
+   ```bash
+   GNUPGHOME=/mnt/erebor/apps/converge/gnupg gpg --fingerprint 968479A1AFF927E37D1A566BB5690EEEBB952194
+   ```
+
+   The second command prints the key, with the fingerprint in groups of four.
+   It does not say `No public key`.
+
+3. Switch report-only on, then run one converge by hand:
+
+   ```bash
+   touch /mnt/erebor/apps/converge/report-only
+   ```
+
+   ```bash
+   bash /mnt/erebor/apps/converge/HomeLab/scripts/smaug-converge.sh; tail -n 15 /mnt/erebor/apps/converge/last-run.log
+   ```
+
+   The log ends with
+   `the checkout is at <revision>, but make up last applied nothing on record`
+   and then `dry run — not applying`. Nothing has been deployed from this
+   checkout yet. The line that starts `homelab-deploy` shows `verified=1` and
+   `apply=0`.
+
+4. Create the hourly job:
+
+   ```bash
+   midclt call cronjob.create '{"description": "converge stacks/media onto main (ADR-0148)", "user": "root", "command": "/bin/bash /mnt/erebor/apps/converge/HomeLab/scripts/smaug-converge.sh", "schedule": {"minute": "17", "hour": "*", "dom": "*", "month": "*", "dow": "*"}, "stdout": true, "stderr": true, "enabled": true}'
+   ```
+
+   It prints the new job as JSON. It shows in **System → Advanced Settings →
+   Cron Jobs**.
+
+5. Let it act. This is the cut-over. The run recreates the media containers
+   from the new checkout, so Jellyfin, Audiobookshelf and Navidrome restart
+   once, for under a minute. Do it when nobody is watching:
+
+   ```bash
+   rm /mnt/erebor/apps/converge/report-only
+   ```
+
+   ```bash
+   bash /mnt/erebor/apps/converge/HomeLab/scripts/smaug-converge.sh; tail -n 15 /mnt/erebor/apps/converge/last-run.log
+   ```
+
+   The log ends with `converged — <revision> is main, and now deployed`, or
+   with `converged to <revision>` if `main` moved since step 1. Then check
+   that every container was created from the new checkout:
+
+   ```bash
+   docker ps --format '{{.Names}}  {{.Label "com.docker.compose.project.working_dir"}}'
+   ```
+
+   Every line ends with `/mnt/erebor/apps/converge/HomeLab/stacks/media`.
+
+6. Point the root-run scripts at the checkout. These rewrite every cron job,
+   and every init or shutdown script, whose command names
+   `/mnt/erebor/apps/stack/`, and change nothing else:
+
+   ```bash
+   for id in $(midclt call cronjob.query | jq -r '.[] | select(.command | contains("/mnt/erebor/apps/stack/")) | .id'); do midclt call cronjob.update "$id" "$(midclt call cronjob.get_instance "$id" | jq -c '{command: (.command | gsub("/mnt/erebor/apps/stack/"; "/mnt/erebor/apps/converge/HomeLab/scripts/"))}')" >/dev/null && echo "cron $id updated"; done
+   ```
+
+   ```bash
+   for id in $(midclt call initshutdownscript.query | jq -r '.[] | select(.command | contains("/mnt/erebor/apps/stack/")) | .id'); do midclt call initshutdownscript.update "$id" "$(midclt call initshutdownscript.get_instance "$id" | jq -c '{command: (.command | gsub("/mnt/erebor/apps/stack/"; "/mnt/erebor/apps/converge/HomeLab/scripts/"))}')" >/dev/null && echo "init $id updated"; done
+   ```
+
+   On the `smaug` of 2026-11-30 they print `cron 1 updated` through
+   `cron 5 updated`, then `init 1 updated` and `init 2 updated`. Check that
+   nothing still points at the old directory:
+
+   ```bash
+   midclt call cronjob.query | jq -r '.[].command'; midclt call initshutdownscript.query | jq -r '.[].command'
+   ```
+
+   No line contains `/mnt/erebor/apps/stack/`.
+
+7. Retire the old directory once the next collector run has written its
+   metric: the zpool collector runs every five minutes. Move it aside rather
+   than delete it, so it can be put back:
+
+   ```bash
+   mv /mnt/erebor/apps/stack /mnt/erebor/apps/stack.retired
+   ```
+
+   After a week with `homelab_deploy_unapplied` at 0 and no
+   `ScheduledJobFailed` for `smaug`, delete it:
+
+   ```bash
+   rm -r /mnt/erebor/apps/stack.retired
+   ```
+
+From then on a merge that touches `stacks/media`, or a collector `smaug`
+runs, is on `smaug` within the hour. Ripping a disc starts from
+`/mnt/erebor/apps/converge/HomeLab/stacks/media`
+([`rip-a-disc.md`](rip-a-disc.md)).
+
+What differs from the other two hosts, and why:
+
+- **`scripts/smaug-up.sh` runs where `make up` would.** It writes the
+  stack's `.env` from `.env.example`, builds `cdrip`, runs
+  `docker compose up -d --remove-orphans` and records the revision. The
+  stack has no secrets, so there is nothing to render.
+- **Report-only is a file, not a line in `/etc/default/homelab-timers`:**
+  `/mnt/erebor/apps/converge/report-only`. `touch` it to stop applying, `rm`
+  it to start again. `DeployApplyDisabled` fires while it exists, as it does
+  for the line elsewhere.
+- **The run's output is `/mnt/erebor/apps/converge/last-run.log`,** replaced
+  each run. There is no journal for a TrueNAS cron job.
+- **A converge now, by hand:**
+  `bash /mnt/erebor/apps/converge/HomeLab/scripts/smaug-converge.sh`. To deploy
+  a commit that will not verify or is red, run
+  `scripts/converge.sh --stack media --allow-unsigned` or `--allow-red` with
+  `GNUPGHOME=/mnt/erebor/apps/converge/gnupg TEXTFILE_DIR=/mnt/erebor/apps/textfile`
+  in front of it.
+- **If converge itself is broken,** deploy by hand from the same checkout,
+  never by editing it. Fast-forward it, then run the deploy step:
+
+  ```bash
+  git -C /mnt/erebor/apps/converge/HomeLab pull --ff-only https://github.com/Gerrrt/HomeLab.git main
+  ```
+
+  ```bash
+  bash /mnt/erebor/apps/converge/HomeLab/scripts/smaug-up.sh
+  ```
+
+  That skips the signature and CI gates, so check the commit first. The next
+  converge run records whether it verifies. `scripts/smaug-fetch.sh` is for a
+  `smaug` with no converge checkout at all, such as a rebuild before step 1.
+
 ## What it records
 
 Eleven gauges in `/var/lib/node_exporter/textfile_collector/homelab-deploy.prom`,
@@ -270,6 +434,18 @@ file inside the checkout's `.git`), and convergence deploys any checkout whose
 HEAD differs from it. A hand pull therefore clears on the next run in apply
 mode, and `DeployUnapplied` fires if it is still true after two. The first run
 after this shipped has no record and redeploys once, which is expected.
+
+`record-applied.sh` also writes one gauge of its own,
+`homelab_stack_applied_timestamp_seconds{stack, revision}`, to
+`homelab-applied-<stack>.prom` in the same directory: when that stack's last
+`make up` finished, by convergence or by hand, and the revision it applied.
+Glance's Homelab page lists it per stack. It is written only where the deploy
+user can write the directory, as on `trinity` and `prometheus`; elsewhere it is
+skipped and the record inside `.git` is still written. The two stacks deployed
+without `make up`, media on `smaug` and wiki on `oracle`, are dated instead by
+`collect-container-state.sh`'s `homelab_container_created_timestamp_seconds`:
+when compose last created a container, which a restart or a reboot does not
+change.
 
 Still, on this host, **`make converge`, not `git pull`**. It is the same fetch,
 verified, and it deploys what it moves to.
@@ -527,7 +703,7 @@ and why, and `homelab_deploy_ci_fallback` is `1` on a run that deployed one.
 
 The walk looks at most `HOMELAB_CONVERGE_WALK` commits (default 10) below the
 tip, counting skipped ones. The API calls are anonymous, 60 an hour per address,
-and `prometheus` and `trinity` share one. So an ask that fails stops the walk,
+and `prometheus`, `trinity` and `smaug` share one. So an ask that fails stops the walk,
 and a tip whose own ask failed is not walked at all. Either way, with nothing
 found, the run says so, exits 0, stays where it is, and the next hourly run
 asks again.

@@ -119,6 +119,7 @@ the host.
 | `gateway-state` | `make gateway-state` | every 15 minutes | 90 minutes |
 | `silence-state` | `make silence-state` | every 15 minutes | 90 minutes |
 | `prune-images` | `make prune-images` | Mondays 04:00 | 14 days |
+| `workflow-state` | `make workflow-state` | daily 10:00 | 2 days |
 | `verify-ca-key-backup` | **you**, `make certs-verify-backup KEY=…` | no timer | 90 days |
 | `offsite-copy` | **you**, `make backup-offsite DEST=…` | no timer | 90 days |
 | `neo`'s HTTPS leaf | **you**, `make certs ARGS="--host neo.matrix.elysium --ip 10.7.7.2 --force"`, then import it on the switch | no timer; once, before **2029-01-06** | **nothing alerts** |
@@ -201,7 +202,7 @@ runs Alloy but has no checkout of this repository — `oracle` — gets the
 collectors and their own timers installed directly, by `make
 install-agent-collectors AGENT=user@host`. It ships every collector the script's
 `COLLECTORS` table names — `patch-state`, `smart-state`, `pve-version`, `cert-expiry`,
-`guest-state`, `thin-pool-state`, `guest-disk-state`, `guest-service-state`, `pve-firewall-state`, `iso-store-state`, `zeek-mirror-state`, `pbs-task-state`, `drift-check` and `appliance-state`, plus the two
+`guest-state`, `thin-pool-state`, `guest-disk-state`, `guest-service-state`, `pve-firewall-state`, `iso-store-state`, `zeek-mirror-state`, `pbs-task-state`, `drift-check`, `appliance-state` and `container-state`, plus the two
 rows that collect nothing, `zeek-mirror` and `prune-images`, and one scheduled job, `zeek-archive-prune` — and checks each host's requirements **per
 collector**, so a host without apt still gets SMART and the one it cannot have
 is reported rather than skipped silently. `ARGS='--only smart-state'` narrows
@@ -724,6 +725,31 @@ it. Both checks then apply to it, with nothing else to change.
 
 ---
 
+### The workflows GitHub runs, and the audit's token
+
+Five workflows run on GitHub's schedule rather than on a timer here:
+`cve-scan`, `digests`, `weekly-audit`, `wiki-watch` and `scorecard`. A failed
+run is its own notification, because GitHub emails it. A schedule that has
+stopped firing sends nothing, and GitHub stops a public repository's schedules
+after 60 days with no activity. `workflow-state` asks the public API every day
+for each workflow's state and its newest finished scheduled run, whatever the
+conclusion. `digests` fails on purpose when it finds drift, so "last success"
+would be the wrong clock. The job writes `github-workflows.prom`. A new
+scheduled workflow must be added to `WORKFLOWS` in
+`scripts/collect-workflow-state.py`, and its self-test fails until it is.
+
+The same job carries the expiry of `CLAUDE_CODE_OAUTH_TOKEN`, which the weekly
+audit uses. `claude setup-token` issues it for one year, and
+`AuditTokenExpiringSoon` fires 30 days before it lapses. To rotate it:
+
+1. On a machine signed in to Claude, run `claude setup-token`.
+2. `gh secret set CLAUDE_CODE_OAUTH_TOKEN` and paste the token. Do not put it
+   in a file or a commit.
+3. In a PR, change `CLAUDE_OAUTH_TOKEN_ISSUED` in
+   `scripts/collect-workflow-state.py` to today's date. The alert clears the
+   day after converge brings that commit here.
+4. `gh workflow run weekly-audit.yml` proves the new token.
+
 ## Install
 
 ```bash
@@ -945,6 +971,9 @@ expected rather than a second fault.
 | `ScheduledJobStaleCritical` | A job has gone three of its own periods without a success — one and a half of the allowance in the `JOBS` table, which is twice the period; a weekly backup three weeks stale, a nightly one three nights, and never under a day for the hourly collectors — and the `ScheduledJobStale` warning for it has been repeating on the in-house channel unanswered | The same first look as the warning: `systemctl list-timers 'homelab-*'`, then `journalctl -u homelab-<job>.service`. The rows below name the usual cause per job. The page holds the warning back while it is up, so a job that recovers clears both at once |
 | `OffsiteCopyStale` | Ninety days since the newest sets were last copied to the offsite drive, the spare `HOUSEHOLD` drive ([ADR-0132](../adr/0132-carry-the-offsite-copy-on-the-spare-drive.md)), and proved there | Bring it back, mount it and run `make backup-offsite DEST=…` — [`copy-the-backups-offsite.md`](copy-the-backups-offsite.md). `--list`, `--verify-only` and `--prune` do not clear it, on purpose |
 | `CaKeyBackupUnproven` | No offline copy of `certificates/ca-key.pem` has been proved in ninety days — or ever, or not since the CA was re-minted, which the fingerprint label tells apart | Mount the medium and `make certs-verify-backup KEY=…` ([`back-up-the-ca-key.md`](back-up-the-ca-key.md)). After a re-mint, copy the new key there first; the old copy is refused |
+| `ScheduledWorkflowDisabled` | GitHub stopped a workflow's schedule after 60 days with no repository activity, or someone turned it off | `gh workflow enable <file>`. Nothing ran in the gap, so run it once by hand too: `gh workflow run <file>` |
+| `ScheduledWorkflowStale` | The workflow is enabled but no scheduled run has finished in nine days | Open its page under Actions. A run stuck *queued* is a GitHub Actions incident; no runs at all means the `cron:` line has changed or gone. A failing run does not cause this alert |
+| `AuditTokenExpiringSoon` | `CLAUDE_CODE_OAUTH_TOKEN` is within 30 days of its one-year expiry, or past it | Rotate it as [The workflows GitHub runs, and the audit's token](#the-workflows-github-runs-and-the-audits-token) says. The alert clears only once the date in `collect-workflow-state.py` changes |
 | `ScheduledJobMetricsAbsent` | Nothing from the textfile directory has reached Prometheus in six hours | This is the whole directory, not one file — check Alloy is up and the directory still exists. A single malformed file shows as `node_textfile_scrape_error 1` and costs only that file |
 | One job's series missing, `node_textfile_scrape_error` is 1 | That job's `.prom` failed to parse — a truncated write, or something wrote it without the temp-then-rename | The other files are unaffected. Re-run the job; if it recurs, something is writing the file directly instead of through `run-scheduled.sh` |
 | Every `homelab_job_*` series missing, no scrape error | The `textfile` block in `config.alloy` is not reading the right path | It must carry the `ALLOY_ROOTFS` prefix (`/rootfs` in the container). `rootfs_path` does **not** apply to that argument, and a wrong path reports an empty directory rather than an error |

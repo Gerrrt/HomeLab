@@ -61,6 +61,24 @@ jobs:
           fi
           echo "week=$week" >> "$GITHUB_OUTPUT"
           echo "focus=$focus" >> "$GITHUB_OUTPUT"
+          # Focus 0 checks the Decision of the 15 newest ADRs against the
+          # code, and of 15 older ones that rotate. The window moves 15 ADRs
+          # every six weeks, one focus-0 cycle, so every older ADR gets the
+          # same check about once a year. It is picked here so the prompt
+          # does no arithmetic.
+          # A glob sorts, and the numbers are zero-padded, so oldest first.
+          adrs=(docs/adr/[0-9][0-9][0-9][0-9]-*.md)
+          n=$(( ${#adrs[@]} > 15 ? ${#adrs[@]} - 15 : 0 ))
+          window=""
+          if (( n > 0 )); then
+            cycle=$(( $(date -u +%s) / 604800 / 6 ))   # whole focus-0 cycles
+            start=$(( cycle * 15 % n ))
+            for (( i = 0; i < (n < 15 ? n : 15); i++ )); do
+              f="${adrs[(start + i) % n]##*/}"
+              window+="${f:0:4} "
+            done
+          fi
+          echo "adr_window=${window% }" >> "$GITHUB_OUTPUT"
 
       # Lemmiwinks is private, so this needs LEMMIWINKS_READ_TOKEN (a
       # fine-grained PAT, Contents: Read on Lemmiwinks only). Without it the
@@ -79,11 +97,42 @@ jobs:
         if: steps.focus.outputs.focus == '5'
         run: echo ".lemmiwinks/" >> .git/info/exclude
 
+      # The subprocess scrub below runs every Bash command in Claude Code's
+      # sandbox on Linux, and the sandbox needs bubblewrap and socat. The
+      # action installs them only when allowed_non_write_users is set, which
+      # this job does not set, so it is done here, as the action does it
+      # (action.yml, "Install subprocess isolation dependencies"). Without
+      # them the sandbox cannot start and every Bash call fails.
+      - name: Install sandbox dependencies
+        run: |
+          for i in 1 2 3; do
+            sudo apt-get update -qq \
+              && sudo apt-get install -y --no-install-recommends bubblewrap socat \
+              && break
+            echo "apt-get attempt $i failed, retrying..."
+            sleep 5
+          done
+          command -v bwrap >/dev/null && command -v socat >/dev/null
+          # Ubuntu 24.04 restricts unprivileged user namespaces, which
+          # bubblewrap needs. Older kernels have no such sysctl.
+          if [ -f /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          fi
+
+      # CLAUDE_CODE_SUBPROCESS_ENV_SCRUB strips the OAuth token, cloud and
+      # OIDC credentials and the Actions runtime tokens from every subprocess
+      # Claude starts. The action turns it on by itself only for
+      # allowed_non_write_users, so it is set here. GH_TOKEN is deliberately
+      # left visible by the scrub: gh needs it, and its reach is issues: write
+      # on this repository. The deny rules on /proc, the runner's _temp and
+      # the home config directories close the other ways to read the same
+      # values from disk.
       - name: Run audit
         id: audit
         uses: anthropics/claude-code-action@4411a9e9b0283becf4b924f7bce360fd7756c78c # v1.0.290
         env:
           GH_TOKEN: ${{ github.token }}   # gh issue list/create only
+          CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: "1"
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ github.token }}
@@ -91,6 +140,7 @@ jobs:
             Read .claude/commands/weekly-audit.md and follow it exactly.
             FOCUS=${{ steps.focus.outputs.focus }}
             WEEK=${{ steps.focus.outputs.week }}
+            ADR_WINDOW=${{ steps.focus.outputs.adr_window }}
           claude_args: |
             --model sonnet
             --max-turns 150
@@ -128,8 +178,20 @@ jobs:
                   "Bash(curl *)", "Bash(wget *)",
                   "Bash(find *-exec*)", "Bash(find *-ok*)",
                   "Bash(find *-delete*)", "Bash(find *-fprint*)",
-                  "Bash(find *-fls*)"
+                  "Bash(find *-fls*)",
+                  "Read(//proc/**)", "Grep(//proc/**)", "Glob(//proc/**)",
+                  "Read(//sys/**)",
+                  "Read(~/.claude/**)", "Read(~/.config/**)",
+                  "Read(//home/runner/work/_temp/**)",
+                  "Grep(//home/runner/work/_temp/**)",
+                  "Bash(*/proc/*)", "Bash(*/proc)", "Bash(*environ*)",
+                  "Bash(*_temp*)"
                 ]
+              },
+              "sandbox": {
+                "network": {
+                  "allowedDomains": ["api.github.com", "github.com"]
+                }
               }
             }
 
@@ -284,7 +346,19 @@ jobs:
           if [ -n "$open_pr" ]; then
             gh pr edit "$open_pr" --body-file "$body"
           else
+            # No --label here: gh adds it in a second call once the PR
+            # exists, and a GitHub error in that call failed a run whose PR
+            # was already open. The label goes on below, with retries.
             gh pr create --base main --head "$BRANCH" \
               --title "docs(audit): weekly doc fixes $WEEK, focus $FOCUS" \
-              --body-file "$body" --label audit
+              --body-file "$body"
           fi
+          for delay in 5 15 45 0; do
+            if gh pr edit "$BRANCH" --add-label audit; then
+              exit 0
+            fi
+            [ "$delay" -eq 0 ] && break
+            echo "Adding the audit label failed; retrying in ${delay}s"
+            sleep "$delay"
+          done
+          echo "::warning::The PR is open but the audit label could not be added; add it by hand."

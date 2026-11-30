@@ -1,0 +1,18 @@
+[Unit]
+Description=HomeLab: wiki container state, every 15 minutes
+Documentation=file:///home/robo/code/Gerrrt/HomeLab/docs/runbooks/schedule-maintenance.md
+
+[Timer]
+Unit=homelab-container-state.service
+# Every 15 minutes, the schedule smaug's cron job keeps, so ContainerStateStale's
+# 30 minutes means the same two missed runs on both hosts. Persistent=true as on
+# the other agent timers: oracle is a laptop and can be off, and while it is,
+# Alloy pushes nothing and the timestamp series ends rather than going stale,
+# so it raises no alert; the run at the next boot brings it back.
+OnBootSec=2min
+OnCalendar=*:0/15
+Persistent=true
+AccuracySec=1m
+
+[Install]
+WantedBy=timers.target

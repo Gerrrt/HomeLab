@@ -1,5 +1,17 @@
 | id | status | severity | area | first-seen | last-seen | issue | summary |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| 2daf47029f | fixed | low | adr | 2026-11-30 | 2026-11-30 | — | deploy-merged-changes.md said a merge deploys itself on two hosts only; smaug converges hourly since ADR-0148, and architecture.md still said oracle's deploy was "like smaug's" |
+| 006c93b921 | open | low | adr | 2026-11-30 | 2026-11-30 | #1882 | ADR-0100 decision 1 says two Glance pages; stacks/sensitive/glance/pages has ten |
+| db03eeecf1 | open | low | adr | 2026-11-30 | 2026-11-30 | #1883 | ADR-0098 decision 1 says a 64 MiB ceiling for Glance; compose.yaml sets 256m |
+| 1c073c1d6d | fixed | low | ansible readme | 2026-11-29 | 2026-11-29 | — | ansible/README.md roles list omitted weakness_unsigned_ldap, weakness_maq and weakness_spooler, which lab-domain.yml runs |
+| b488a8bd4a | fixed | low | ansible readme | 2026-11-29 | 2026-11-29 | — | ansible/README.md groups list omitted lab_domain, the parent of all six hosts in hosts.yaml |
+| 1d32bf19cb | fixed | low | ansible runbook | 2026-11-29 | 2026-11-29 | — | build-the-lab-domain.md tag table omitted the unsigned_ldap, maq, spooler and sysmon tags, and called six of the weakness tags the last; there are nine |
+| 03dd06a283 | fixed | low | secrets tofu packer | 2026-11-29 | 2026-11-29 | — | packer/README.md did not name ubuntu/prune.sh and ubuntu/no-initramfs-network.sh, which the Ubuntu build runs |
+| bcdd53ccbd | fixed | low | stacks observability | 2026-11-29 | 2026-11-29 | — | observability.md said eleven rules carry category: security; the rule files carry thirty-seven |
+| 0d226bf220 | fixed | low | stacks media | 2026-11-29 | 2026-11-29 | — | root README layout comment for stacks/media omitted MakeMKV |
+| a3cf65add6 | fixed | low | images | 2026-11-29 | 2026-11-29 | #1826 | docs/images/README.md and README.md date the screenshots 2026-10-10; the six PNGs were re-shot and merged 2026-11-28 (#1803) |
+| e62c719da3 | fixed | low | stacks observability | 2026-11-29 | 2026-11-29 | — | observability README did not name the archiver, gitleaks, trivy and seven lint-profile services in compose.yaml |
+| 3128f7442f | fixed | low | stacks media | 2026-11-29 | 2026-11-29 | — | media README and architecture.md said MakeMKV not yet deployed and its 5800 pass not yet created; changelog and network.md record both on 2026-11-28 |
 | 65a5df621c | fixed | low | adr | 2026-11-29 | 2026-11-29 | — | build-the-nas.md step on rips/ said builtin_users Modify lets samwise move rips; ADR-0134 replaced that entry with one for samwise |
 | 965778131d | fixed | low | scripts-systemd-github | 2026-11-28 | 2026-11-28 | #1807 | .github/OVERVIEW.md Dependabot section says one entry per stack and one Alloy PR per stack; dependabot.yml shares one entry across eight stacks and groups Alloy |
 | bc4669b371 | fixed | medium | secrets tofu packer | 2026-11-28 | 2026-11-28 | #1810 | secrets/observability.example.yaml lacks INGEST_TOKEN_GANDALF, which render-config.sh and compose require |

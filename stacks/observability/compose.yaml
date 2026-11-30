@@ -330,7 +330,7 @@ services:
   # ---------------------------------------------------------------------------
   alertmanager:
     <<: *service-defaults
-    image: prom/alertmanager:v0.35.0@sha256:e638797febd034838eca8b98cdbd46f951e9bf7f178777aa8669167406a9946c
+    image: prom/alertmanager:v0.35.1@sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36
     container_name: alertmanager
     # Mounts ./alertmanager/.rendered, written 0600 by render-config.sh, so it
     # must run as the UID that rendered it. Required rather than defaulted: a
@@ -722,7 +722,7 @@ services:
   # ---------------------------------------------------------------------------
   speedtest-tracker:
     <<: *service-defaults
-    image: lscr.io/linuxserver/speedtest-tracker:1.15.1@sha256:132d35a355474be17822e2ff3df4866407187ca978a768935fea06f52ae24493
+    image: lscr.io/linuxserver/speedtest-tracker:1.15.2@sha256:5b9532220c558055a999bee20b190adc5a17c6fdbdc81b7af44538773899ae59
     container_name: speedtest-tracker
     # No docker-init. The linuxserver image is built on s6-overlay, whose
     # suexec refuses to start anywhere but PID 1 — "s6-overlay-suexec: fatal:
@@ -1055,23 +1055,29 @@ services:
       - "2375"
     mem_limit: 64m
     memswap_limit: 64m
-    # NOT read_only, and this is the exception #186 asked to have recorded rather
-    # than skipped. The entrypoint GENERATES haproxy.cfg from the environment
-    # above at every start, into its own config directory:
+    # Non-root and read-only, MEASURED 2026-11-30 on the pinned image against
+    # a root control, booted with the committed haproxy.cfg and this
+    # environment. As 65534 with the socket's group added it answered
+    # /version and still refused /containers/{id}/archive with 403. It was
+    # root with a writable layer until then, for #186's recorded reason: the
+    # image's own entrypoint generates haproxy.cfg at start. That stopped
+    # applying when the command above began reading the committed file
+    # instead (Tecnativa/docker-socket-proxy#182). Two writes were left:
     #
-    #   can't create /usr/local/etc/haproxy/haproxy.cfg: Read-only file system
+    #   [ALERT] Cannot create pidfile /run/haproxy.pid
     #
-    # A tmpfs over that directory does not rescue it — it shadows the
-    # haproxy.cfg.template the image ships, and the next start fails with
-    #
-    #   sed: /usr/local/etc/haproxy/haproxy.cfg.template: No such file or directory
-    #
-    # Both were observed by running it, not predicted. So this one container
-    # keeps a writable layer. It still drops every capability and takes
-    # no-new-privileges, it holds no secret, and what it can write is a config
-    # file it generated from environment variables that are themselves in this
-    # file. The thing worth protecting here is the socket, and that is protected
-    # by the allowlist rather than by the filesystem.
+    # as 65534, which the /run tmpfs answers, and /tmp as insurance. The
+    # socket stays the thing worth protecting, and the allowlist protects it.
+    # DOCKER_GID is the socket's group on this host, which render-config.sh
+    # reads from /var/run/docker.sock, because Docker's gid differs between
+    # hosts.
+    user: "65534:65534"
+    group_add:
+      - "${DOCKER_GID:?run make render}"
+    read_only: true
+    tmpfs:
+      - /run:size=1m,uid=65534,gid=65534
+      - /tmp:size=8m,uid=65534,gid=65534
     cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
@@ -1428,6 +1434,14 @@ services:
     cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
+    # Read-only, MEASURED 2026-11-30 on the pinned image against a writable
+    # control: with /tmp on this tmpfs, both rendered an external page and a
+    # local one to the same PNG, byte for byte. Chromium's profile and cache go
+    # to /tmp. 256 MiB is charged to this container's memory, so it is sized,
+    # not defaulted.
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m
 
   # ---------------------------------------------------------------------------
   # tar and gzip for scripts/backup-volumes.sh. NOT part of the running stack:
@@ -1552,7 +1566,7 @@ services:
   # Both entrypoints ARE the linter.
   markdownlint-cli2:
     profiles: ["lint"]
-    image: davidanson/markdownlint-cli2:v0.24.1@sha256:caf0698eaea0268bcf35b5e2d7ba946b5899d323e765bc2862054405658cd948
+    image: davidanson/markdownlint-cli2:v0.24.2@sha256:c768e94d8bb161c449bde28f60656929ca1f02c3010a405f65c9cac71563a889
     command: ["--help"]
 
   shellcheck:
@@ -1572,7 +1586,7 @@ services:
   # ---------------------------------------------------------------------------
   packer:
     profiles: ["lint"]
-    image: hashicorp/packer:1.16.2@sha256:5aa2160b623fad0b99f8ae8d9cc162ba9775ae428367edca88addc01bb86dd52
+    image: hashicorp/packer:1.16.3@sha256:c121d98042d4a720a8028cf077aeb66f22cffaa2db26bcfaf17050ae39d859c0
     command: ["version"]
 
   # ---------------------------------------------------------------------------
@@ -1596,7 +1610,7 @@ services:
   # ---------------------------------------------------------------------------
   tofu:
     profiles: ["lint"]
-    image: ghcr.io/opentofu/opentofu:1.13.9@sha256:f5aef7f2632b490e3c289a239d7974497d0583f3df6bfa35e8eb31a367ee5ec0
+    image: ghcr.io/opentofu/opentofu:1.13.10@sha256:f89e790760542e8ca6c168301e7ab7fb0885ea9a4856fb810e75ee02b40ae727
     command: ["version"]
 
 networks:

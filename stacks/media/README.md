@@ -15,23 +15,27 @@ and [ADR-0040] gave TrueNAS. **Deployed 2026-09-19**, from a copy of this
 directory's two files on the pool, under TrueNAS's own Docker;
 [`build-the-nas.md`] §6 is the procedure. `make up STACK=media` does **not**
 work on that host — it renders secrets this stack does not have, on a box
-without `make` or `sops` — so a change here reaches `smaug` by fetching
-`compose.yaml` and `.env.example` from one pinned commit into
-`/mnt/erebor/apps/stack`, with the block
-[`scripts/smaug-fetch.sh`](../../scripts/smaug-fetch.sh) prints, and running
-`docker compose up -d` there. Nothing pulls from `main` on that
-host on its own: a Dependabot bump is merged here and deployed there by hand.
-A third file lives beside them since [ADR-0047]: `scripts/collect-smart-state.sh`,
-fetched the same way and run by TrueNAS's cron — a change to it reaches
-`smaug` only by the same re-fetch. A fourth, `scripts/collect-truenas-version.sh`,
+without `make` or `sops`. Since
+[ADR-0148](../../docs/adr/0148-converge-smaug-from-a-root-owned-checkout-on-the-pool.md)
+the stack runs from this directory in a checkout of root's at
+`/mnt/erebor/apps/converge/HomeLab`, which converges on `main` hourly:
+`scripts/converge.sh --stack media`, from TrueNAS's cron, with
+[`scripts/smaug-up.sh`](../../scripts/smaug-up.sh) where `make up` would be
+([`converge-the-host.md`](../../docs/runbooks/converge-the-host.md), §On smaug).
+A Dependabot bump that merges here is on `smaug` within the hour.
+The root-run collectors TrueNAS's cron calls come from the same checkout, so a
+change to one reaches `smaug` the same way. The first, since [ADR-0047], is
+`scripts/collect-smart-state.sh`. A second, `scripts/collect-truenas-version.sh`,
 is the same shape for the product version `check-versions` compares
-([#616], [`build-the-nas.md`] §6.7). A fifth, `scripts/collect-zpool-state.sh`,
+([#616], [`build-the-nas.md`] §6.7). A third, `scripts/collect-zpool-state.sh`,
 writes every ZFS leaf's state every five minutes, so a faulted disk under a pool
 that still reads `ONLINE` pages
 ([#744](https://github.com/Gerrrt/HomeLab/issues/744), [`build-the-nas.md`] §6.8).
 
+To deploy now rather than at the next hourly run, as root on `smaug`:
+
 ```bash
-cd /mnt/erebor/apps/stack && docker compose up -d
+bash /mnt/erebor/apps/converge/HomeLab/scripts/smaug-converge.sh; tail -n 15 /mnt/erebor/apps/converge/last-run.log
 ```
 
 `.env.example` names `JELLYFIN_CONFIG_PATH`, `AUDIOBOOKSHELF_STATE_PATH` and
@@ -54,14 +58,24 @@ server: MakeMKV, the disc ripper** ([ADR-0114]). It sits behind the compose
 profile `rip`, so the `up -d` above never starts it. It runs only while
 someone rips a disc in `smaug`'s DVD-RW from a browser on Hicks:
 [`rip-a-disc.md`](../../docs/runbooks/rip-a-disc.md) is a session, and
-[`build-the-nas.md`] §6.11 is its first deploy, **not yet done**. It is the
-one service here that writes into `erebor/media`, and only into `rips/`. A
-person moves each film from there into `movies/`, and every server's library
-mount stays read-only.
+[`build-the-nas.md`] §6.11 is its first deploy, **done 2026-11-28**.
+
+**And one more for audio CDs: `cdrip`, whipper** ([ADR-0147]). It sits behind
+its own profile, `cd`, and is a one-shot: a person runs it from the TrueNAS
+shell, it rips the CD in the same drive to FLAC, checks every track against
+AccurateRip, tags it from MusicBrainz, saves its cover and exits. It is the one image here that
+is **built on `smaug`** rather than pulled, from [`cdrip/`](cdrip), on a base
+pinned by digest. [`build-the-nas.md`] §6.14 is its first deploy, **done
+2026-11-29**.
+
+These two are the only services here that write into `erebor/media`, and only
+into `rips/`. A person moves each film into `movies/` and each album into
+`music/`, and every server's library mount stays read-only.
 
 | Service | Image | Port | Purpose |
 | --- | --- | --- | --- |
 | makemkv | `jlesage/makemkv` | 5800 (http), to Hicks through the 5800 pass, only during a session | MakeMKV's GUI in the browser, reading `smaug`'s DVD-RW and writing into `erebor/media/rips` ([ADR-0114]) |
+| cdrip | built from [`cdrip/Dockerfile`](cdrip/Dockerfile) | none | whipper, run once per audio CD from the shell, reading the same drive and writing FLAC into `erebor/media/rips/music` ([ADR-0147]) |
 
 Jellyfin is the one video service, and that is a decision rather than a
 starting point. [ADR-0016]
@@ -115,7 +129,7 @@ every television would have to trust, and a second thing to be down.
 | A Hicks workstation, on `445` | `50 → 10.0.40.30:445`, `Allow SMB to smaug`, to mount the `media` share as `samwise` — **created 2026-09-23** by [`build-the-nas.md`] §5's *Workstations* steps, and mounted from a Hicks workstation ([ADR-0051]) |
 | `Saruman`, on `2049` | `10.0.30.20 → 10.0.40.30:2049`, `Allow NFS from Saruman to smaug`, to mount `erebor/iso` as the ISO store. Not the media stack's, and listed because it is a way into this host. **Created 2026-10-01** by [`build-the-nas.md`] §5b, and mounted by `Saruman` ([ADR-0072]) |
 | `golem`, on `2049` | `10.0.30.80 → 10.0.40.30:2049`, `Allow NFS from golem to smaug`, to mount `erebor/pbs` as the PBS datastore. Not the media stack's either, and listed for the same reason. **Created 2026-10-03** by [`build-the-backup-guest.md`](../../docs/runbooks/build-the-backup-guest.md) §4, and mounted by `golem` ([ADR-0053](../../docs/adr/0053-run-pbs-on-saruman-with-its-datastore-on-smaug-over-nfs.md)) |
-| A Hicks workstation, on `5800` | `50 → 10.0.40.30:5800`, `Allow 5800 to smaug`, for MakeMKV's web GUI while a disc is being ripped. **Specified, not yet created**: [`build-the-nas.md`] §6.11 creates it ([ADR-0114](../../docs/adr/0114-rip-discs-on-smaug-with-makemkv-started-only-to-rip.md)) |
+| A Hicks workstation, on `5800` | `50 → 10.0.40.30:5800`, `Allow 5800 to smaug`, for MakeMKV's web GUI while a disc is being ripped. **Created 2026-11-28** by [`build-the-nas.md`] §6.11 ([ADR-0114](../../docs/adr/0114-rip-discs-on-smaug-with-makemkv-started-only-to-rip.md)) |
 | Everything else on the estate | Not at all — default deny |
 
 [ADR-0012] asks for a named off-host consumer before a port is published, and
@@ -250,8 +264,8 @@ operator's password manager, beside pfSense's and iLO's. `docs/security.md`
 class, and names what would retire it.
 
 What that costs is one command: `make render STACK=media` dies on the missing
-file, and that is expected. This stack is deployed by the `smaug-fetch.sh` block in
-[`build-the-nas.md`] §6, never by `make up`.
+file, and that is expected. This stack is deployed by `scripts/smaug-up.sh`,
+run by the hourly converge on `smaug`, never by `make up`.
 
 **Nobody needs the password to get back in.** From a workstation on Hicks,
 *Forgot Password* on `http://10.0.40.30:8096` writes a PIN file into the
@@ -399,3 +413,4 @@ reopen condition is closed; the stack stays here.
 [#528]: https://github.com/Gerrrt/HomeLab/issues/528
 [#484]: https://github.com/Gerrrt/HomeLab/issues/484
 [ADR-0114]: ../../docs/adr/0114-rip-discs-on-smaug-with-makemkv-started-only-to-rip.md
+[ADR-0147]: ../../docs/adr/0147-build-the-cd-ripper-on-smaug-from-debians-whipper.md

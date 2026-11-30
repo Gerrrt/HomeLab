@@ -18,8 +18,9 @@ and the two Exos X20 drives for §1 onward.
 > as in SMART, which is the reading that settles the listing's claim (§2).
 > `erebor` is a mirror with encryption off by decision (§3); `erebor/media`
 > and `erebor/apps` exist (§4); the share is `media` and its user is `bilbo`
-> (§5); the stack runs from `/mnt/erebor/apps/stack` under TrueNAS's Docker,
-> and **§6 as previously written could not run on this box** — it is rewritten
+> (§5); the stack ran from `/mnt/erebor/apps/stack` under TrueNAS's Docker
+> until [ADR-0148](../adr/0148-converge-smaug-from-a-root-owned-checkout-on-the-pool.md)
+> moved it to root's converge checkout, and **§6 as previously written could not run on this box** — it is rewritten
 > below. `node_exporter` answered the three §6.1 checks from the monitoring
 > host and the target in `targets/node.yaml` is live. Inside the container the
 > render node is present and the process carries GID 107 — the two halves of
@@ -616,6 +617,70 @@ ls -1 /mnt/erebor/apps/.zfs/snapshot/
 > both gave `1789884000`. Recursive is off for the reason the table now
 > states, not the one it used to.
 
+### §4.2 — Snapshot `erebor/media` nightly
+
+This is an undo, not a backup. The library stays unbacked-up (the table in
+§4), but a deletion through the share was final until this task existed: the
+share has no recycle bin, and a delete over SMB skips the Windows one. On
+2026-11-29 a ripped album was lost that way within hours of the rip, while
+being moved from `rips/music/` into `music/`, and the CD had to be ripped
+again. A snapshot holds the deleted blocks for its lifetime, and an SMB client
+cannot change or delete a snapshot, so this also undoes a workstation that
+encrypts the library ([`security.md`](../security.md), the `445` residual).
+
+**Data Protection → Periodic Snapshot Tasks → Add:**
+
+| Setting | Value | Why |
+| --- | --- | --- |
+| Dataset | `erebor/media` | It has no child datasets |
+| Recursive | off | Nothing beneath it to include |
+| Naming schema | `auto-%Y-%m-%d_%H-%M` | The default. Nothing reads these names; the same schema as §4.1 keeps one shape on the box |
+| Schedule | daily, `03:00` | The same hour as §4.1. A rip finished in the evening is held by the next morning |
+| Lifetime | 2 weeks | Long enough to notice a missing album. A film deleted to free space frees it two weeks later, which the pool's headroom allows |
+| Allow Taking Empty Snapshots | off | Nothing depends on a snapshot every night, and a night with no change needs none |
+
+The same task from the root shell, which is how it was created:
+
+```bash
+midclt call pool.snapshottask.create '{"dataset":"erebor/media","recursive":false,"lifetime_value":2,"lifetime_unit":"WEEK","naming_schema":"auto-%Y-%m-%d_%H-%M","allow_empty":false,"enabled":true,"schedule":{"minute":"0","hour":"3","dom":"*","month":"*","dow":"*","begin":"00:00","end":"23:59"}}'
+```
+
+Take the first snapshot now rather than at 03:00, and list it. The
+directory is hidden from `ls /mnt/erebor/media` and reachable by path:
+
+```bash
+zfs snapshot erebor/media@auto-$(date +%Y-%m-%d_%H-%M) && ls /mnt/erebor/media/.zfs/snapshot/
+```
+
+**To restore a deleted folder**, from the root shell. List the snapshots,
+newest last, and pick the newest one taken before the delete:
+
+```bash
+ls /mnt/erebor/media/.zfs/snapshot/
+```
+
+Copy the folder out of that snapshot into the same place it was deleted
+from. For an artist deleted from `music/`, with the snapshot name and the
+artist's folder name filled in:
+
+```bash
+cp -a "/mnt/erebor/media/.zfs/snapshot/auto-2026-11-29_09-55/music/John Mayer" /mnt/erebor/media/music/
+```
+
+The path after the snapshot name is the folder's path under `/mnt/erebor/media/`.
+Check it is back with `ls "/mnt/erebor/media/music/John Mayer"`.
+
+**Do not restore through Windows' Previous Versions.** The share offers the
+snapshots there, under **Properties → Previous Versions** on a folder in
+`\\smaug\media\`, but copying a folder out of one hung File Explorer until
+Windows killed it on 2026-11-29. Restore from the root shell.
+
+> **Done 2026-11-29, 09:55 PST.** Created with the `midclt` call above, which
+> sets every value in the table; the task is id 3. The first snapshot is
+> `erebor/media@auto-2026-11-29_09-55`, taken by hand. A Hicks workstation's
+> Previous Versions tab on `music` listed it, and copying a folder out of it
+> hung File Explorer, which Windows then killed.
+
 ## §5 — The household share
 
 > **Done 2026-09-18.** The share is **`media`**, reached as
@@ -917,36 +982,23 @@ one: **Apps → Configuration → Choose Pool → `erebor`**, and wait for Apps 
 report running. That creates `erebor/ix-apps`, where Docker's images and named
 volumes live from then on.
 
-**Then fetch the files the stack is.** This host has no checkout, so every
-file here, and every script later sections run as root from cron, is fetched
-from GitHub. It is never fetched from `main`: on your own machine, in a
-checkout of `main`, [`scripts/smaug-fetch.sh`](../../scripts/smaug-fetch.sh)
-prints a block that fetches each file from that one commit and checks it
-against a sha256 computed from your checkout before it replaces anything
-([#1424](https://github.com/Gerrrt/HomeLab/issues/1424)). Paste that block
-here, as root: run as `gerrrt`, it leaves root's cron scripts owned by an
-account that can edit them
+**Then clone the checkout the stack runs from.** Every file the stack is, and
+every script later sections run as root from cron, comes from one checkout
+of root's at `/mnt/erebor/apps/converge/HomeLab`. It converges on `main`
+hourly, behind the same signature and CI gates as the other hosts
+([ADR-0148](../adr/0148-converge-smaug-from-a-root-owned-checkout-on-the-pool.md)).
+Do steps 1–3 of
+[`converge-the-host.md`](converge-the-host.md#on-smaug) §On smaug now: the
+clone, the signing key and report-only. Steps 4 and 5, the hourly job and the
+first deploy, come where this section brings the stack up, below. Steps 6
+and 7 are for a host that ran from `/mnt/erebor/apps/stack`, and a fresh
+build skips them.
+
+The stack directory is `stacks/media` in that checkout. Its `.env` is a copy
+of `.env.example`, written by the deploy, because every value in it is a plain
+host fact. Root owns the checkout, and it lives outside `gerrrt`'s home, so
+`gerrrt` cannot edit what root runs
 ([ADR-0138](../adr/0138-keep-gerrrt-as-smaugs-administrator-account.md)).
-A file that does not match stops the block and is not installed; its
-`.new` is left for you to look at. The `.env` is copied as-is, because every
-value in it is a plain host fact. The third file is the SMART collector §6.4
-runs from cron
-([ADR-0047](../adr/0047-collect-smaug-smart-through-a-root-cron-and-the-textfile-collector.md)):
-
-```bash
-mkdir -p /mnt/erebor/apps/stack
-# Then paste the output of, on your machine:
-#   scripts/smaug-fetch.sh stacks/media/compose.yaml stacks/media/.env.example:.env scripts/collect-smart-state.sh
-```
-
-To see later whether what smaug runs is still what the repository holds, paste
-the output of `scripts/smaug-fetch.sh --verify` with the same files: it prints
-`OK` or `FAILED` for each one.
-
-The folder is under `erebor/apps` because that is the dataset §4 set aside
-for application state; its name is arbitrary, since the compose file sets its
-own project name. **Do not call it `media`** — that is the library's name one
-level up, and the collision confused the first person to do this.
 
 **Then create the directory Jellyfin's state lives in.** `.env` names it as
 `JELLYFIN_CONFIG_PATH`, and it is a bind mount on this dataset rather than a
@@ -987,7 +1039,7 @@ mkdir -p /mnt/erebor/apps/navidrome/data /mnt/erebor/media/music \
 >
 > The mountpoint is asked for rather than written down, because where TrueNAS
 > keeps its volumes is its business. Then re-fetch the two files (§6's
-> `smaug-fetch.sh` block), `docker compose up -d`, and prove the state came across
+> `smaug-fetch.sh` block as it was then), `docker compose up -d`, and prove the state came across
 > before anything is removed: the users and the watch history are there in
 > the web UI, and `docker exec media-jellyfin ls /config/data` lists
 > `jellyfin.db`. Only then remove the orphan — compose will warn about it on
@@ -1002,12 +1054,21 @@ mkdir -p /mnt/erebor/apps/navidrome/data /mnt/erebor/media/music \
 > transcode cache the compose file declares. `media_jellyfin-config` was gone,
 > and `/mnt/erebor/apps/jellyfin/config` holds the state.
 
-Confirm `RENDER_GID` still matches what this host reports — it is hard-coded
-in `.env`, and `107 render` was re-read on 2026-09-19 — then bring it up:
+Confirm `RENDER_GID` still matches what this host reports. It is hard-coded
+in `.env.example`, and `107 render` was re-read on 2026-09-19:
 
 ```bash
 stat -c '%g %G' /dev/dri/renderD128
-docker compose up -d && docker compose ps
+```
+
+Then bring the stack up by doing steps 4 and 5 of
+[`converge-the-host.md`](converge-the-host.md#on-smaug) §On smaug: the
+hourly job, then the first deploy. That deploy is
+[`scripts/smaug-up.sh`](../../scripts/smaug-up.sh), run by `converge.sh`, and
+it ends in `docker compose up -d`. Check what it started:
+
+```bash
+cd /mnt/erebor/apps/converge/HomeLab/stacks/media && docker compose ps
 ```
 
 Jellyfin binds `8096` and reads `erebor/media`. Navidrome binds `4533` and
@@ -1028,12 +1089,14 @@ is why this stack still has no secrets file. `-it` because it prompts twice:
 docker exec -it media-navidrome navidrome user create --admin -u <name> -n
 ```
 
-**Updating the stack is the same `smaug-fetch.sh` block and
-`docker compose up -d` again.** Nothing on this host pulls from `main` on its own: there is no
-converge timer here, so a Dependabot bump that merges is not deployed until
-someone does this. That is a residual of ADR-0040's shape and not a defect in
-it, and it wants a line in `stacks/media/README.md` rather than an issue until
-it bites.
+**Updating the stack is merging to `main`.** The hourly converge deploys a
+merge that verifies and passed CI within the hour, a Dependabot bump
+included ([ADR-0148](../adr/0148-converge-smaug-from-a-root-owned-checkout-on-the-pool.md)).
+To deploy now rather than at the next run, as root:
+
+```bash
+bash /mnt/erebor/apps/converge/HomeLab/scripts/smaug-converge.sh; tail -n 15 /mnt/erebor/apps/converge/last-run.log
+```
 
 ### §6.1 — Turn the scrape on, and prove it before you do
 
@@ -1361,18 +1424,13 @@ is what resolves it.
 > here, it is the tracer and the argument size, not the machine.
 
 **1. The script, the directory, and a dry run.** From the console shell, as
-root. **The `curl` is here and not only in §6 because §6 ran on 2026-09-19,
-before that block named a third file** — so on a host built to that section's
-done block, `/mnt/erebor/apps/stack` holds `compose.yaml` and `.env` and
-nothing else, and step 2 would fail on a file that was never fetched.
-Confirmed from the monitoring host on 2026-09-21, over the read path §6.2
-opened. It is idempotent: run it whether or not the file is there.
+root. The script is already in the converge checkout §6 cloned. The
+directory command is idempotent: run it whether or not the directory is
+there.
 
 ```bash
-# Paste the output of, on your machine (see §6's fetch):
-#   scripts/smaug-fetch.sh scripts/collect-smart-state.sh
 mkdir -p /mnt/erebor/apps/textfile && chmod 0755 /mnt/erebor/apps/textfile
-PATH=/usr/sbin:/usr/bin:/sbin:/bin timeout 600 /bin/bash /mnt/erebor/apps/stack/collect-smart-state.sh --print --host smaug
+PATH=/usr/sbin:/usr/bin:/sbin:/bin timeout 600 /bin/bash /mnt/erebor/apps/converge/HomeLab/scripts/collect-smart-state.sh --print --host smaug
 ```
 
 `--print` writes nothing. Read three things off it: `homelab_smart_devices`
@@ -1394,7 +1452,7 @@ gives the scrape, rather than to whatever `hostname` says.
 directory named:
 
 ```bash
-PATH=/usr/sbin:/usr/bin:/sbin:/bin TEXTFILE_DIR=/mnt/erebor/apps/textfile timeout 600 /bin/bash /mnt/erebor/apps/stack/collect-smart-state.sh --host smaug
+PATH=/usr/sbin:/usr/bin:/sbin:/bin TEXTFILE_DIR=/mnt/erebor/apps/textfile timeout 600 /bin/bash /mnt/erebor/apps/converge/HomeLab/scripts/collect-smart-state.sh --host smaug
 ls -l /mnt/erebor/apps/textfile
 ```
 
@@ -1407,7 +1465,7 @@ every field is load-bearing. The **Command** field takes exactly this, one
 line, nothing after it:
 
 ```text
-PATH=/usr/sbin:/usr/bin:/sbin:/bin TEXTFILE_DIR=/mnt/erebor/apps/textfile timeout 600 /bin/bash /mnt/erebor/apps/stack/collect-smart-state.sh --host smaug
+PATH=/usr/sbin:/usr/bin:/sbin:/bin TEXTFILE_DIR=/mnt/erebor/apps/textfile timeout 600 /bin/bash /mnt/erebor/apps/converge/HomeLab/scripts/collect-smart-state.sh --host smaug
 ```
 
 | Field | Value | Why |
@@ -1444,12 +1502,12 @@ That re-renders `smart-baselines.prom`; confirm with
 before step 5. Nothing is silenced, here or later: a silence matches labels
 and not values, and the table is where a static count belongs.
 
-**5. The redeploy.** From the console shell, §6's `smaug-fetch.sh` block for
-`compose.yaml` and `.env` — the compose file now carries the mount and the
-`.env` the path — then:
+**5. The redeploy.** The compose file carries the mount and `.env.example`
+the path, and the hourly converge deploys both. To deploy and check at once,
+from the console shell:
 
 ```bash
-cd /mnt/erebor/apps/stack && docker compose up -d
+cd /mnt/erebor/apps/converge/HomeLab/stacks/media && docker compose up -d
 docker exec media-node-exporter ls -la /textfile
 ```
 
@@ -1529,9 +1587,7 @@ From the console shell, as root, fetch the script next to the collector and
 prove it writes:
 
 ```bash
-# Paste the output of, on your machine (see §6's fetch):
-#   scripts/smaug-fetch.sh scripts/mark-clean-shutdown.sh
-/bin/bash /mnt/erebor/apps/stack/mark-clean-shutdown.sh --self-test
+/bin/bash /mnt/erebor/apps/converge/HomeLab/scripts/mark-clean-shutdown.sh --self-test
 ```
 
 Do **not** run it for real by hand. Every run records a stop that did not
@@ -1543,7 +1599,7 @@ Then **System → Advanced Settings → Init/Shutdown Scripts → Add**, twice:
 | --- | --- | --- |
 | Description | `homelab clean-shutdown count (#746)` | `homelab smart-state at boot (#746, ADR-0047)` |
 | Type | Command | Command |
-| Command | `TEXTFILE_DIR=/mnt/erebor/apps/textfile /bin/bash /mnt/erebor/apps/stack/mark-clean-shutdown.sh --host smaug` | the step-2 command line, exactly, without the `ls` |
+| Command | `TEXTFILE_DIR=/mnt/erebor/apps/textfile /bin/bash /mnt/erebor/apps/converge/HomeLab/scripts/mark-clean-shutdown.sh --host smaug` | the step-2 command line, exactly, without the `ls` |
 | When | Shutdown | Post Init |
 | Timeout | `10` | `660` — the collector's own `timeout 600`, plus a minute |
 | Enabled | on | on |
@@ -1608,11 +1664,11 @@ service that was not there yet. Step 8 is where that stopped being allowed.
      && mkdir -p /mnt/erebor/media/audiobooks
    ```
 
-3. **Re-fetch the stack's two files and bring it up** — §6's `smaug-fetch.sh` block
-   for `compose.yaml` and `.env.example`, then:
+3. **Bring it up.** The converge checkout already holds the compose file and
+   `.env.example` that name it, so:
 
    ```bash
-   cd /mnt/erebor/apps/stack && docker compose up -d && docker compose ps
+   cd /mnt/erebor/apps/converge/HomeLab/stacks/media && docker compose up -d && docker compose ps
    ```
 
    `media-audiobookshelf` should read `healthy` within a minute; it answered in
@@ -1705,9 +1761,10 @@ absent from the snapshot. Step 8 is where that stopped being allowed.
    §0.5 table gives it, and read its position from `morpheus` with the
    §0.6 `pfctl` line: it sits above *Block access to CasaBonita* on `igc0.50`.
 2. **The directories**, as root on this host — the Navidrome block in §6.
-3. **Re-fetch the two files and bring it up** — §6's `smaug-fetch.sh` block,
-   then `docker compose up -d`. The services already running are unchanged
-   and compose leaves them running.
+3. **Bring it up** with `docker compose up -d` in
+   `/mnt/erebor/apps/converge/HomeLab/stacks/media`, or let the hourly
+   converge do it. The services already running are unchanged and compose
+   leaves them running.
 4. **Create the admin, at once** — the `docker exec -it … user create`
    line in §6. Then `docker compose ps` shows `media-navidrome` healthy.
 5. **Prove the reach.** From a Hicks workstation,
@@ -1816,9 +1873,7 @@ upgrade replacing the root touches neither of. It is **not** pulled over
 is idempotent; `--print` writes nothing:
 
 ```bash
-# Paste the output of, on your machine (see §6's fetch):
-#   scripts/smaug-fetch.sh scripts/collect-truenas-version.sh
-/bin/bash /mnt/erebor/apps/stack/collect-truenas-version.sh --print --host smaug
+/bin/bash /mnt/erebor/apps/converge/HomeLab/scripts/collect-truenas-version.sh --print --host smaug
 ```
 
 It prints one `truenas_version_info` line with `version="25.10.7"` (or
@@ -1829,7 +1884,7 @@ confirms it as root, from the copy cron will run.
 **2. The first real write:**
 
 ```bash
-TEXTFILE_DIR=/mnt/erebor/apps/textfile /bin/bash /mnt/erebor/apps/stack/collect-truenas-version.sh --host smaug
+TEXTFILE_DIR=/mnt/erebor/apps/textfile /bin/bash /mnt/erebor/apps/converge/HomeLab/scripts/collect-truenas-version.sh --host smaug
 ls -l /mnt/erebor/apps/textfile
 ```
 
@@ -1841,7 +1896,7 @@ A second file beside `smart-state-smaug.prom`: `truenas-version.prom`,
 The **Command** field takes exactly this, one line, nothing after it:
 
 ```text
-TEXTFILE_DIR=/mnt/erebor/apps/textfile /bin/bash /mnt/erebor/apps/stack/collect-truenas-version.sh --host smaug
+TEXTFILE_DIR=/mnt/erebor/apps/textfile /bin/bash /mnt/erebor/apps/converge/HomeLab/scripts/collect-truenas-version.sh --host smaug
 ```
 
 | Field | Value | Why |
@@ -1901,9 +1956,7 @@ gone a day unpaged.
 writes nothing:
 
 ```bash
-# Paste the output of, on your machine (see §6's fetch):
-#   scripts/smaug-fetch.sh scripts/collect-zpool-state.sh
-PATH=/usr/sbin:/usr/bin:/sbin:/bin /bin/bash /mnt/erebor/apps/stack/collect-zpool-state.sh --print --host smaug
+PATH=/usr/sbin:/usr/bin:/sbin:/bin /bin/bash /mnt/erebor/apps/converge/HomeLab/scripts/collect-zpool-state.sh --print --host smaug
 ```
 
 Read four things off it. `homelab_zpool_vdev_leaves` is **2** for `erebor`
@@ -1919,7 +1972,7 @@ script says so: it needs OpenZFS 2.3, which TrueNAS has shipped since 25.04.
 **2. The first real write:**
 
 ```bash
-PATH=/usr/sbin:/usr/bin:/sbin:/bin TEXTFILE_DIR=/mnt/erebor/apps/textfile timeout 60 /bin/bash /mnt/erebor/apps/stack/collect-zpool-state.sh --host smaug
+PATH=/usr/sbin:/usr/bin:/sbin:/bin TEXTFILE_DIR=/mnt/erebor/apps/textfile timeout 60 /bin/bash /mnt/erebor/apps/converge/HomeLab/scripts/collect-zpool-state.sh --host smaug
 ls -l /mnt/erebor/apps/textfile
 ```
 
@@ -1931,7 +1984,7 @@ root. The one line it prints includes `not-online=0`.
 The **Command** field takes exactly this, one line, nothing after it:
 
 ```text
-PATH=/usr/sbin:/usr/bin:/sbin:/bin TEXTFILE_DIR=/mnt/erebor/apps/textfile timeout 60 /bin/bash /mnt/erebor/apps/stack/collect-zpool-state.sh --host smaug
+PATH=/usr/sbin:/usr/bin:/sbin:/bin TEXTFILE_DIR=/mnt/erebor/apps/textfile timeout 60 /bin/bash /mnt/erebor/apps/converge/HomeLab/scripts/collect-zpool-state.sh --host smaug
 ```
 
 On 2026-10-02 step 2's `ls` line was pasted into this field with it.
@@ -2081,9 +2134,7 @@ fires if the job stops.
 **1. Fetch it and read one run**, in the TrueNAS shell:
 
 ```bash
-# Paste the output of, on your machine (see §6's fetch):
-#   scripts/smaug-fetch.sh scripts/collect-container-state.sh
-PATH=/usr/sbin:/usr/bin:/sbin:/bin /bin/bash /mnt/erebor/apps/stack/collect-container-state.sh --print --project media
+PATH=/usr/sbin:/usr/bin:/sbin:/bin /bin/bash /mnt/erebor/apps/converge/HomeLab/scripts/collect-container-state.sh --print --project media
 ```
 
 `--print` prints the metrics to the terminal and writes no file. Expect one
@@ -2091,11 +2142,17 @@ PATH=/usr/sbin:/usr/bin:/sbin:/bin /bin/bash /mnt/erebor/apps/stack/collect-cont
 service, each `1`: `media-jellyfin`, `media-audiobookshelf`,
 `media-navidrome` and `media-node-exporter`. A service missing from the list means its container was
 not started from the `media` project. Check `docker ps -a` before going on.
+After those, one `homelab_container_created_timestamp_seconds` line per
+container: when Docker created it, which is when `docker compose up -d` last
+changed it. The newest is the media stack's last deploy, and Glance's Homelab
+page shows it. A copy on the pool fetched before 2026-11-29 writes only the
+running gauges; fetch it again with this block, and the cron job needs no
+change.
 
 **2. The cron job.** **System → Advanced Settings → Cron Jobs → Add**:
 
 ```text
-PATH=/usr/sbin:/usr/bin:/sbin:/bin TEXTFILE_DIR=/mnt/erebor/apps/textfile timeout 60 /bin/bash /mnt/erebor/apps/stack/collect-container-state.sh --project media
+PATH=/usr/sbin:/usr/bin:/sbin:/bin TEXTFILE_DIR=/mnt/erebor/apps/textfile timeout 60 /bin/bash /mnt/erebor/apps/converge/HomeLab/scripts/collect-container-state.sh --project media
 ```
 
 | Field | Value | Why |
@@ -2127,9 +2184,7 @@ days, and `CertExpiryStateStale` fires if the job stops.
 **1. Fetch it and read one run**, in the TrueNAS shell:
 
 ```bash
-# Paste the output of, on your machine (see §6's fetch):
-#   scripts/smaug-fetch.sh scripts/collect-cert-expiry.sh
-PATH=/usr/sbin:/usr/bin:/sbin:/bin /bin/bash /mnt/erebor/apps/stack/collect-cert-expiry.sh --print --host smaug --probe truenas-ui=smaug=127.0.0.1:443
+PATH=/usr/sbin:/usr/bin:/sbin:/bin /bin/bash /mnt/erebor/apps/converge/HomeLab/scripts/collect-cert-expiry.sh --print --host smaug --probe truenas-ui=smaug=127.0.0.1:443
 ```
 
 `--print` writes no file. Expect a
@@ -2142,7 +2197,7 @@ in step 2.
 **2. The cron job.** **System → Advanced Settings → Cron Jobs → Add**:
 
 ```text
-PATH=/usr/sbin:/usr/bin:/sbin:/bin TEXTFILE_DIR=/mnt/erebor/apps/textfile timeout 60 /bin/bash /mnt/erebor/apps/stack/collect-cert-expiry.sh --host smaug --probe truenas-ui=smaug=127.0.0.1:443
+PATH=/usr/sbin:/usr/bin:/sbin:/bin TEXTFILE_DIR=/mnt/erebor/apps/textfile timeout 60 /bin/bash /mnt/erebor/apps/converge/HomeLab/scripts/collect-cert-expiry.sh --host smaug --probe truenas-ui=smaug=127.0.0.1:443
 ```
 
 | Field | Value | Why |
@@ -2238,8 +2293,7 @@ and every later `docker compose up -d`, leave it stopped.
    as 65534, write into `rips/`. `erebor/apps` is on the Apps preset and
    takes the mode, so the config directory uses `install`, as Jellyfin's
    did.
-4. **Re-fetch the two files** with §6's `smaug-fetch.sh` block, then start a
-   session from the same folder. **Use the guarded start in
+4. **Start a session** from `/mnt/erebor/apps/converge/HomeLab/stacks/media`. **Use the guarded start in
    *1. Start the ripper* in [`rip-a-disc.md`](rip-a-disc.md), never a bare `up`,** here and for
    every trial in step 5. It starts the container only if the sg node `.env`
    names still belongs to `sr0`, which step 2 read once and a reboot can
@@ -2411,6 +2465,104 @@ the registries its pulls come from. All of it was decided 2026-11-24.
 > Audiobookshelf answered their health endpoints; `up{instance="smaug"}` read
 > `1`. From Hicks, `80` times out: no Hicks pass names it, so HTTPS is the
 > only way to the UI from there.
+
+### §6.14 — Add cdrip, the audio-CD ripper
+
+[ADR-0147](../adr/0147-build-the-cd-ripper-on-smaug-from-debians-whipper.md).
+`cdrip` is whipper, in `compose.yaml` behind the `cd` profile, built on this
+host from `cdrip/Dockerfile`. It shares MakeMKV's drive and its two device
+variables, and it is run once per CD, never started by `up -d`. §6.11 must be
+done first: it read the drive's nodes and made `rips/`.
+
+> **Trial 2026-11-28, before this section existed.** A compose project of its
+> own, `cdrip-trial`, built the same Dockerfile and ripped a 13-track, 54-minute
+> CD as 65534 with group 24 and no capabilities. `drive analyze` found the
+> audio cache defeatable, and `offset find` found **+6**. Both were written to
+> `apps/cdrip/config`, which step 2 keeps. Every track was AccurateRip-accurate,
+> at confidence 193 to 196. The table-of-contents pass took 7 minutes and the
+> rip 19. Memory peaked at 106.5 MiB. The first rip died on `chmod` in
+> `erebor/media` (`aclmode=restricted`), which `cdrip_copymode.py` fixes. These
+> are the numbers in `compose.yaml`. The trial is not the deploy, which is
+> below.
+
+1. **Confirm the drive**, as §6.11 step 2 does: the line naming `sr0` is
+   still `sg3`, and both nodes are group `24`, which `.env.example` gives as
+   `CDROM_GID`:
+
+   ```bash
+   ls /sys/class/scsi_generic/*/device/block/
+   stat -c '%n %g %G' /dev/sr0 /dev/sg3
+   ```
+
+2. **The directories**, as root:
+
+   ```bash
+   install -d -m 0755 -o 65534 -g 65534 /mnt/erebor/apps/cdrip/config
+   mkdir -p /mnt/erebor/media/rips/music /mnt/erebor/media/music \
+     && chown 65534:65534 /mnt/erebor/media/rips/music
+   ```
+
+   **No `chmod` in `erebor/media`**, for §6.11 step 3's reason. If the trial's
+   `apps/cdrip/config` exists, this leaves its `whipper.conf` in place.
+3. **Build.** The converge checkout holds the two `cdrip/` files, and every
+   deploy builds the image. To build and check it by hand:
+
+   ```bash
+   cd /mnt/erebor/apps/converge/HomeLab/stacks/media
+   docker compose build --pull cdrip
+   docker compose --profile cd run --rm cdrip --version
+   docker compose --profile cd run --rm --entrypoint python3 cdrip \
+     -c 'import shutil; print(shutil.copymode.__module__)'
+   ```
+
+   The build takes about 90 seconds. The second command prints whipper's
+   version, and the third prints `cdrip_copymode`: the patch loaded. Anything
+   else, or an `Error processing line 1 of …cdrip_copymode.pth` above the
+   version, means whipper runs unpatched and the first rip dies on `chmod`.
+   The other services are unchanged.
+
+   > **The first build, 2026-11-29, loaded no patch.** `--version` printed
+   > `whipper 0.10.0` under a `PermissionError` on `cdrip_copymode.py`. A
+   > file root fetches into `erebor/apps` inherits the dataset's ACL and is
+   > `0770 root:root`; `COPY` kept that mode, and 65534 could not read it.
+   > The trial had built from files owned by `gerrrt`, `0644`. The `COPY` now
+   > sets `--chmod=0644`, and the third command above is the check that would
+   > have caught it.
+4. **The drive's settings.** If step 2 found no `whipper.conf`, measure the
+   drive with a CD in it. `offset find` needs a pressing that AccurateRip
+   knows, so use a well-known album:
+
+   ```bash
+   docker compose --profile cd run --rm cdrip drive analyze
+   docker compose --profile cd run --rm cdrip offset find
+   ```
+
+   The first says the cache can be defeated, and the second finds `+6`.
+   Either way, `cat /mnt/erebor/apps/cdrip/config/whipper/whipper.conf`
+   shows `defeats_cache = True` and `read_offset = 6`.
+5. **Rip one CD** by [`rip-a-disc.md`](rip-a-disc.md)'s *An audio CD*,
+   guard included. The run ends `rip accurate` on every track that
+   AccurateRip knows, the files in `rips/music/` are owned `65534:65534`, and
+   the tray opens.
+6. **Prove it in Navidrome.** Move the album into `music/` over the share,
+   let Navidrome's next scheduled scan find it, and play a track from a phone.
+7. **Record it here** with the date and the readings, and say in the
+   `stacks/media/README.md` paragraph that §6.14 is done.
+
+> **Done 2026-11-29.** Step 1: `sg3` still names `sr0`, and both nodes are
+> group `24`. Step 2 found the trial's `apps/cdrip/config` in place. Step 3:
+> §6's block, with the two `cdrip/` files, fetched from `f17c8cc3`, every
+> sha256 matched, and `.env` gained only the four `CDRIP_…` and `CDROM_GID`
+> lines. The first build loaded no patch, for the reason the note under step
+> 3 gives. With `COPY --chmod=0644`, `--version` printed `whipper 0.10.0` with
+> no error, and the check printed `cdrip_copymode`. Step 4:
+> `whipper.conf` held the trial's `read_offset = 6` and the defeated cache, so
+> nothing was measured again. Step 5: a 13-track, 45-minute compilation, *The
+> Best of George Harrison* (Nimbus pressing, 1987), ripped through the guard.
+> Every track was `rip accurate`, at confidence 14 of 72 to 78, the log ends
+> *All tracks accurately ripped* and *No errors occurred*, the files are
+> `65534:65534`, and the tray opened. Step 6: the album was moved into
+> `music/`, and a track from it played in Navidrome on a phone.
 
 ## §7 — Verify
 

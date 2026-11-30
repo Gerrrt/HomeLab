@@ -270,7 +270,7 @@ fi
 REQUIRED=()
 while read -r var; do
   [[ -n "${var}" ]] || continue
-  case "${var}" in RENDER_UID | RENDER_GID | LOG_READ_GID) continue ;; esac
+  case "${var}" in RENDER_UID | RENDER_GID | LOG_READ_GID | DOCKER_GID) continue ;; esac
   REQUIRED+=("${var}")
 done <<< "${GUARDS}"
 
@@ -591,6 +591,7 @@ COMPOSE_VARS=(
   LINKDING_SUPERUSER_PASSWORD
   GLANCE_IMMICH_API_KEY
   GLANCE_PAPERLESS_TOKEN
+  GLANCE_MEALIE_TOKEN
   GLANCE_MINIFLUX_FEVER_KEY
   GLANCE_GOOGLE_API_KEY
   GLANCE_TSP_SHEET_ID
@@ -651,6 +652,15 @@ env_escape() { printf '%s' "${1//\$/\$\$}"; }
 # Here rather than at the top of the script: the bind-mount directories created
 # near the top are read by containers running as other uids, and must not be
 # 0700.
+# The group that owns the Docker socket on THIS host, for docker-socket-proxy,
+# which runs as 65534 and reaches the socket through it (measured 2026-11-30:
+# non-root, read-only, /version answered and /archive still refused). Docker's
+# gid is assigned at package install, so it differs between hosts and cannot be
+# a default in compose.yaml. Read before the .env is opened, so a host with no
+# socket stops here rather than writing half a file.
+DOCKER_GID="$(stat -c '%g' /var/run/docker.sock 2>/dev/null)" \
+  || die "no Docker socket at /var/run/docker.sock, so DOCKER_GID cannot be read — is Docker installed and running?"
+
 umask 077
 : > "${ENV_FILE}"
 chmod 600 "${ENV_FILE}"
@@ -696,6 +706,7 @@ chmod 600 "${ENV_FILE}"
   # repository. Falls back to 4 only if the file is absent, which on a host with
   # no syslog is the case where the source has nothing to read anyway.
   printf 'LOG_READ_GID=%s\n' "$(stat -c '%g' /var/log/syslog 2>/dev/null || echo 4)"
+  printf 'DOCKER_GID=%s\n' "${DOCKER_GID}"
   # Glance's lists (ADR-0100) are JSON, where `#` is ordinary text — a
   # bookmark called "Daily #1" — but in an UNQUOTED .env value ` #` starts a
   # comment, and compose cut such a value off there (measured on compose

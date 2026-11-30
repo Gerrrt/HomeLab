@@ -59,10 +59,10 @@ prometheus/
   prometheus.yaml          six scrape jobs — this stack's four, the domain's
                            windows_exporter and odin's Velociraptor; no
                            alerting block, no file_sd
-  rules/lab.rules.yaml     29 rules — four for this stack watching itself,
+  rules/lab.rules.yaml     30 rules — four for this stack watching itself,
                            one for its agents dropping log lines (#1552),
                            two for the guests' disks, three for the domain
-                           ADR-0029 sized, seven for golem's backups
+                           ADR-0029 sized, eight for golem's backups
                            (ADR-0053), three for fenrir's Zeek archive
                            prune (#850), three for the guests' patch
                            state, two for whether fenrir is still an

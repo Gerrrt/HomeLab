@@ -179,6 +179,26 @@ After §5's mount exists, reboot once and check that `findmnt
 factor in the web UI, *Configuration → Access Control → Two Factor
 Authentication → Add → TOTP*: that login is root over the datastore.
 
+**Then Debian's updates, on their own.** Nothing on `golem` installs an
+update unless someone runs `apt`, and two security fixes waited five days
+for that in November. `unattended-upgrades` does it daily, as it does on
+`gandalf` ([`build-the-playground.md`](build-the-playground.md) §4). Its
+default origins are Debian and Debian-Security only, so PBS's own packages
+and the kernel stay with §13, and it never reboots:
+
+```bash
+apt install -y unattended-upgrades && systemctl is-enabled apt-daily-upgrade.timer
+```
+
+**Then quiet the boot.** systemd's SSH generator asks for a VM socket
+(`AF_VSOCK`) that `golem`'s VM does not have, and logs *Failed to query local
+AF_VSOCK CID* on every boot. `sshd` runs as `ssh.service` and does not use
+the generator, so it is masked:
+
+```bash
+ln -sf /dev/null /etc/systemd/system-generators/systemd-ssh-generator
+```
+
 ## 3. The dataset, the share and the snapshots, on `smaug`
 
 In the TrueNAS UI.
@@ -512,15 +532,20 @@ it has stored.
 proxmox-backup-debug api delete /admin/datastore/erebor/snapshots --backup-type vm --backup-id 170 --backup-time <epoch>
 ```
 
-**Later restores run from a nightly.** Once §8 runs, repeat the restore
-without a test backup. Restore one guest's newest snapshot from the job,
+**Later restores run from a nightly, once a month.** Once §8 runs, repeat
+the restore without a test backup, and take a different guest each time.
+Restore one guest's newest snapshot from the job,
 `golem:backup/vm/<vmid>/<timestamp>`, to 979 the same way, unlinked, then
 destroy it. There is nothing to delete on `golem` afterwards. A copy of a
 domain controller must never boot with its NIC linked.
+`PbsRestoreTestOverdue` fires when 35 days pass with no disk image restored
+from `erebor` (§10). It sees the read, not the boot, so the boot check and
+the changelog entry stay yours.
 
 > **Done 2026-11-26** from `bahamut`'s (150) nightly: restored in 4 min 56 s,
-> booted unlinked, and the guest agent reported Windows Server 2025. The one
-> before it was §9's first run, 2026-10-03.
+> booted unlinked, and the guest agent reported Windows Server 2025.
+> `golem`'s task log shows one restore before it after §9's first run: of
+> 155's nightly, on 2026-10-07, which the repository did not record.
 
 ## 10. Make the verification visible
 
@@ -554,7 +579,10 @@ nothing behind it. Two pieces:
    each datastore's snapshots by verify state, the ones not encrypted (by
    each archive's crypt mode, since a `sign-only` backup has a key
    fingerprint and readable data), the newest, and how many jobs of each
-   kind exist. Install it from `Saruman`, which can reach `golem` as root:
+   kind exist. It also reads when a disk image was last restored: a reader
+   task that ended `OK` and registered a `drive-*` image or a `.didx`
+   archive. A nightly backup opens no reader, and *Show Configuration* reads
+   only blobs. Install it from `Saruman`, which can reach `golem` as root:
 
    ```bash
    ./scripts/install-agent-collectors.sh --only pbs-task-state root@10.0.30.80
@@ -564,10 +592,23 @@ nothing behind it. Two pieces:
    `stacks/lab/prometheus/rules/lab.rules.yaml` reads it: `PbsJobFailed`,
    `PbsVerifyOverdue` (no verify for a fortnight), `PbsNoVerifyJob`,
    `PbsSnapshotVerifyFailed`,
-   `PbsBackupStale` (nothing for 36 hours), `PbsSnapshotUnencrypted`, and
+   `PbsBackupStale` (nothing for 36 hours), `PbsSnapshotUnencrypted`,
+   `PbsRestoreTestOverdue` (no restore for 35 days, §9), and
    `PbsTaskStateStale` for the collector itself. Like every lab rule they
    page nobody (ADR-0020); they are in the lab Prometheus's `/alerts` and in
    Grafana. Built 2026-10-04, after the first nightly run had been verified.
+
+**PBS's own mail is off.** PBS mails `root@pam` after its jobs, and
+`root`'s `.forward` sends that off the lab. Nothing on the lab segment relays
+mail, and `golem`'s direct delivery to port 25 outside times out, so each
+message sat in Postfix's queue until it expired. The collector above is the
+lab's one path for these outcomes (ADR-0020), so the matcher is disabled
+rather than given a relay, and the queue emptied:
+
+```bash
+proxmox-backup-manager notification matcher update default-matcher --disable true
+postsuper -d ALL deferred && mailq    # Mail queue is empty
+```
 
 ## 11. If something goes wrong
 
@@ -596,3 +637,16 @@ nothing behind it. Two pieces:
 - [#485](https://github.com/Gerrrt/HomeLab/issues/485) closes when §10's
   collector exists and the first real backup of a guest from §8 has
   verified, not on the day `golem` boots.
+
+## 13. Keep it running
+
+Backups, prune, garbage collection, verify, the collector and `smaug`'s
+snapshots all run on their own timers. These do not:
+
+| When | What |
+| --- | --- |
+| Monthly | `apt update && apt list --upgradable` on `golem`: what is left is Proxmox's, which §2's `unattended-upgrades` leaves alone. `apt full-upgrade -y` applies it. Not from 20:30 to the end of the 21:00 backup, and not in the Saturday or Sunday 03:00 jobs |
+| After a kernel upgrade | If `/run/reboot-required` exists, `reboot`, then `uname -r` and §10's collector's next run. Keep the running kernel and the one before it: `dpkg -l 'proxmox-kernel-*-pve-signed'`, then `apt purge` the older ones |
+| Weekly | Look at the lab Prometheus's `/alerts` for the `Pbs*` rules. They page nobody (ADR-0020), so a failed job waits there until someone reads it |
+| Quarterly | §9's restore, from a nightly, and `df -h /mnt/datastore/erebor` against §3's 4 TiB quota |
+| When an address moves | §11's row for the `admin` set |

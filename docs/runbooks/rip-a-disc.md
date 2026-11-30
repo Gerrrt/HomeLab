@@ -3,6 +3,9 @@
 Turn a DVD into a film in Jellyfin's *Movies* library, using `smaug`'s DVD-RW
 and MakeMKV in a browser
 ([ADR-0114](../adr/0114-rip-discs-on-smaug-with-makemkv-started-only-to-rip.md)).
+An audio CD goes into Navidrome instead, through whipper from the TrueNAS
+shell: [*An audio CD*](#an-audio-cd) below
+([ADR-0147](../adr/0147-build-the-cd-ripper-on-smaug-from-debians-whipper.md)).
 
 ---
 
@@ -13,10 +16,13 @@ and MakeMKV in a browser
 *Movies* library in Jellyfin. **Until its Done block exists, it has not
 been.**
 
-**This drive reads DVDs only.** A Blu-ray case is blue and carries the
-Blu-ray logo, and a 4K UHD case is black with *4K Ultra HD* across the top.
-Neither will open in this drive. Put them aside: ADR-0114 says what a Blu-ray
-drive would take.
+**This drive reads DVDs and CDs, not Blu-ray.** A Blu-ray case is blue and
+carries the Blu-ray logo, and a 4K UHD case is black with *4K Ultra HD*
+across the top. Neither will open in this drive, and neither will a
+soundtrack pressed on Blu-ray: the kernel reports it as a disc of several
+gigabytes, and whipper says it cannot analyse the drive. Put them aside: ADR-0114 says what a Blu-ray
+drive would take, and one is on the roadmap's
+[*Everything still to buy*](../roadmap.md#everything-still-to-buy).
 
 ---
 
@@ -27,7 +33,7 @@ drive would take.
 In the TrueNAS shell (**System → Shell**):
 
 ```bash
-cd /mnt/erebor/apps/stack
+cd /mnt/erebor/apps/converge/HomeLab/stacks/media
 sg=$(sed -n 's|^MAKEMKV_SG_DEVICE=/dev/||p' .env)
 if [ -n "$sg" ] && [ "$(ls "/sys/class/scsi_generic/$sg/device/block" 2>/dev/null)" = sr0 ]; then
   docker compose --profile rip up -d makemkv
@@ -90,13 +96,100 @@ next scan. **Dashboard → Libraries → Scan All Libraries** brings it in now.
 In the TrueNAS shell:
 
 ```bash
-cd /mnt/erebor/apps/stack
+cd /mnt/erebor/apps/converge/HomeLab/stacks/media
 docker compose rm -sf makemkv
 ```
 
 **Do not leave it running.** Its page has no login, and while it runs anything
 on CasaBonita can reach it, the game consoles included. Removing the
 container is the boundary ADR-0114 chose instead of a password.
+
+---
+
+## An audio CD
+
+whipper rips the CD to FLAC, checks every track against AccurateRip, names
+and tags it from MusicBrainz, saves the front cover as `cover.jpg`, and
+ejects the disc. There is no browser and no
+port: it runs in the TrueNAS shell and exits when the disc is done.
+[`build-the-nas.md`](build-the-nas.md) §6.14 has to have been done once.
+
+### 1. Rip it
+
+Put the CD in the drive. In the TrueNAS shell (**System → Shell**):
+
+```bash
+cd /mnt/erebor/apps/converge/HomeLab/stacks/media
+sg=$(sed -n 's|^MAKEMKV_SG_DEVICE=/dev/||p' .env)
+if [ -n "$(docker ps -aq -f name=media-makemkv)" ]; then
+  echo "REFUSING: MakeMKV holds the drive. End its session first."
+elif [ -n "$sg" ] && [ "$(ls "/sys/class/scsi_generic/$sg/device/block" 2>/dev/null)" = sr0 ]; then
+  docker compose --profile cd run --rm cdrip
+else
+  echo "REFUSING: ${sg:-no sg device} is not the DVD drive. See build-the-nas.md §6.11 step 2."
+fi
+```
+
+The drive check is *Start the ripper*'s, for the same reason. The other
+check keeps the two rippers off one drive.
+
+A 50-minute CD takes about half an hour: a pass over the table of contents
+first, then each track read until two reads agree.
+
+- **Thousands of `Q sub-channels with CRC errors` per track** are normal on
+  this drive. They are the drive's reads of the track markers, not of the
+  audio.
+- **`eject -t` failed** at the start is the drive refusing to close its tray
+  by software. It is harmless.
+- **Several *Matching releases*** means MusicBrainz knows more than one
+  pressing with this track list. whipper takes the first. The name is what
+  tells them apart in Navidrome, so check it in step 2.
+
+It ends with one line per track. **`rip accurate`** means the track matches
+other people's rips of the same pressing. **`rip NOT accurate`** or
+**`not present in AccurateRip database`** does not by itself mean a bad rip.
+Every track was still read until two reads agreed. Clean the disc and rip
+again only if a track sounds wrong.
+
+### 2. File it in the library
+
+The album is in `rips\music\Artist\Album (Year)\`, with a `.log` of the
+rip, a `.cue`, an `.m3u` and the cover, `cover.jpg`, beside the FLAC files. Over the share
+`\\10.0.40.30\media`, signed in as `samwise`, move the **artist folder**
+into `music\`. If the artist is already there, move the album folder into
+the artist's folder instead. It is a move within one dataset, so it is
+instant. Navidrome picks it up at its next scan.
+
+**Drag it within the share's own window**, onto the `music` folder there. A
+drop anywhere on the workstation copies the files off the share and then
+deletes them from it, and a delete over SMB skips the Recycle Bin. An album
+was lost that way on 2026-11-29. If an album goes missing, restore it from
+the root shell by [`build-the-nas.md`](build-the-nas.md) §4.2, which has the
+command, or rip the CD again.
+
+**A CD MusicBrainz does not know** is ripped anyway, under placeholder
+names. Rename the folders before you move them, and tag the files with a
+desktop tagger such as MusicBrainz Picard: Navidrome goes by the tags, not
+the folder names.
+
+**An album with no `cover.jpg`** is one whose release has no front cover in
+the Cover Art Archive, or one ripped before 2026-11-29, when the cover was
+not fetched; the rip's output says *error fetching cover art* in the first
+case. Navidrome then shows a placeholder. To add one, read the album's
+release ID from a track's tags, then fetch its front cover into the album
+folder, as root, with the folder's path filled in:
+
+```bash
+cd "/mnt/erebor/media/music/<Artist>/<Album (Year)>"
+id=$(python3 -c 'import re,sys; d=open(sys.argv[1],"rb").read(65536); print(re.search(rb"MUSICBRAINZ_ALBUMID=([0-9a-f-]{36})", d, re.I).group(1).decode())' "$(ls *.flac | head -1)")
+curl -fsSL -o cover.jpg "https://coverartarchive.org/release/$id/front-500"
+```
+
+If `curl` fails with a 404, the archive has no cover for that release. Any
+JPEG of the cover saved as `cover.jpg` in the folder does the same job.
+
+**First time with this drive**, or after replacing it, §6.14 step 4
+measures it once. Nothing is measured per disc.
 
 ---
 
@@ -114,6 +207,11 @@ container is the boundary ADR-0114 chose instead of a password.
 - **Jellyfin shows the wrong film.** The folder name is the fix: correct the
   title or year, and rescan. **Identify** on the film's menu matches it by
   hand.
+- **`cannot analyze the drive: is there a CD in it?`** with a disc in the
+  drive means it is not an audio CD. A Blu-ray reads as one here, and this
+  drive cannot read it. A DVD is MakeMKV's.
+- **`REFUSING: MakeMKV holds the drive`** means a MakeMKV session is still
+  up. End it with `docker compose rm -sf makemkv`.
 - **`rips\` is filling.** Files there are not in any library. Move them or
   delete them. The pool has room for thousands of DVDs, but nothing cleans
   that folder on its own.

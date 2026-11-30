@@ -15,7 +15,7 @@ What this network is actually built to survive:
 | A corporate laptop carrying something in from outside | Sits on VLAN 50 but has no management access |
 | A lab VM escaping into the house | VLAN 30 reachable only *from* trusted, never *to* it; the lab tripwire logs anything that gets past the blocks ([#234](https://github.com/Gerrrt/HomeLab/issues/234)) |
 | A lost or stolen tunnel peer | **Accepted.** A WireGuard peer is a device with a key and no second factor ([ADR-0042](adr/0042-terminate-the-remote-path-on-the-lab-and-route-it.md)); the firewall, not the key, bounds what it reaches — the lab and nothing else — with a `/32` pin on the server and a preshared key per peer. Revocation is a `wg0.conf` edit on `phoenix` ([runbook](runbooks/open-the-remote-path.md#rollback)), proportionate at two or three devices and recorded as the thing that stops being so |
-| An attacker on the lab segment reaching the hypervisor's BMC | **Accepted.** `shiva` stays on VLAN 30 by decision ([ADR-0033](adr/0033-keep-the-ilo-on-the-lab-segment.md)), hardened on 2026-09-09 — IPMI-over-LAN, SSH and Federation off, and its rule to the monitoring host deleted — and again on 2026-11-13, when a re-read found what that missed: a second administrator account, now deleted, the unauthenticated XML reply and SSDP, now off, and the lab's outbound internet through its DHCP gateway, now blocked on `morpheus`, so it reaches nothing off the segment ([`hardware.md`](hardware.md#management)); a BMC compromise in the lab costs the lab, and the tripwire watches what it initiates |
+| An attacker on the lab segment reaching the hypervisor's BMC | **Accepted.** `shiva` stays on VLAN 30 by decision ([ADR-0033](adr/0033-keep-the-ilo-on-the-lab-segment.md)), hardened on 2026-09-09 — IPMI-over-LAN, SSH and Federation off, and its rule to the monitoring host deleted — and again on 2026-11-13, when a re-read found what that missed: a second administrator account, now deleted, the unauthenticated XML reply and SSDP, now off, and the lab's outbound internet through its DHCP gateway, blocked on `morpheus` since 2026-11-29 and tested by traffic, so it reaches nothing off the segment ([`hardware.md`](hardware.md#management)); a BMC compromise in the lab costs the lab, and the tripwire watches what it initiates |
 | An attacker on the lab segment reaching the hypervisor's management plane | **Closed at the host, and watched.** `Saruman`'s Proxmox firewall admits `8006`, `8007` and `22` from Hicks and `8006` from the deployment host only. Nothing on `Saruman` listens on `8007`: ADR-0014 wrote one rule for two hypervisors ([ADR-0014](adr/0014-put-ifrit-on-imaginationlan-and-give-the-targets-no-route.md), [ADR-0043](adr/0043-keep-the-ca-on-prometheus-and-build-phoenix-as-the-deployment-host.md)). It was found disabled and turned on on 2026-09-20 ([#566](https://github.com/Gerrrt/HomeLab/issues/566)); since [#576](https://github.com/Gerrrt/HomeLab/issues/576) `homelab_pve_firewall_enabled` is read every five minutes and `PveFirewallDisabled` pages after ten, so a `pve-firewall stop` left in place is noticed rather than found. `PveFirewallPolicyAccept` does the same for `policy_in` left at `ACCEPT`, which reads as enabled and admits the whole segment. Behind the firewall, an audit on 2026-11-13 found `sshd` taking root's password and `root@pam` with no second factor on `8006`. Since 2026-11-25 `sshd` takes keys only and refuses X11 forwarding ([`harden-saruman.md`](runbooks/harden-saruman.md) §1). The second factor is §2, and it is not set yet |
 | Someone on the lab segment reaching the domain's configuration path | **Scoped, key-only, and accepted for `phoenix` itself.** Each of ADR-0029's six listens on `22` for `ansible/` ([ADR-0077](adr/0077-configure-the-lab-domain-with-ansible-from-phoenix.md)). The rule admits `10.0.30.70` alone, `sshd` refuses passwords, and the only administrators' key is `phoenix`'s, installed by the template and never by hand on a clone. The residual: whoever owns `phoenix` owns the lab domain. That was already true through its Proxmox token, so it adds reach to nothing. Host keys are not pinned, because every rebuild replaces them. `phoenix`'s own way in is narrowed to match by [ADR-0117](adr/0117-give-phoenix-a-key-only-sshd-and-a-default-deny-inbound-policy.md): its `sshd` takes keys only, and its `ufw` admits `22` from Hicks and the tunnel's peers and nothing from the rest of VLAN 30. Applied 2026-11-19 ([#1496](https://github.com/Gerrrt/HomeLab/issues/1496)): `sshd -T` reads `no` for password, keyboard-interactive and root login, and `22` from `alexander` times out. [ADR-0135](adr/0135-turn-forwarding-off-on-phoenixs-sshd-and-remove-cloud-inits-file.md) adds `DisableForwarding yes`, so no key tunnels through `phoenix` to `8006` or anywhere else, and removes cloud-init's `50-cloud-init.conf`. Applied 2026-11-26: `sshd -T` reads `disableforwarding yes`, `10-phoenix.conf` is the only drop-in, and an `ssh -L` from a workstation is refused as administratively prohibited |
 | Someone on the lab segment logging in to the sensor | **Closed at `sshd`.** `fenrir` sees every frame on `Saruman`'s lab bridge, and its `sshd` answers all of VLAN 30 with no host firewall. [`build-the-sensor-guest.md`](runbooks/build-the-sensor-guest.md) §3 makes `sshd` key-only for one user through a drop-in that outranks cloud-init's, refuses root and X11 forwarding, and keeps `authorized_keys` to the machines that administer the guest. The audit of 2026-11-13 found it very likely taking passwords, with X11 forwarding on and 18 distinct keys authorized, most imported from GitHub. The step was applied on 2026-11-17: `sshd -T` read `no` for all four settings with `allowusers atreus`, and `authorized_keys` went from 20 lines to the 2 keys that had logged in. The source address stays open: anyone on the segment can still offer a key |
@@ -34,9 +34,9 @@ What this network is actually built to survive:
 | A rooted range target reaching `gandalf` itself | **Dropped at `vmbr1`, before the host firewall.** The host has no address on the range bridge, but Linux answers ARP for its addresses on any interface and accepts a packet for them on any interface. So a target that adds an on-link route to `10.0.30.30` was reaching the host, and only the Proxmox firewall dropped it. `gandalf`'s own `pve-firewall-state` collector watches that firewall now ([ADR-0126](adr/0126-monitor-gandalf-now-that-it-stays-on.md), [#1651](https://github.com/Gerrrt/HomeLab/issues/1651)). A netdev `ingress` table on `vmbr1` now drops every frame the bridge passes up to the host, ARP included, without touching guest-to-guest traffic ([`build-the-playground.md`](runbooks/build-the-playground.md) §2, proved by §8 check four). Behind it, `gandalf` holds no estate credential, no GitHub login, no personal tooling and no third-party apt repository (§4, *Nothing else on `gandalf`*), so the host gives nothing beyond itself. The audits of 2026-11-13 and 2026-11-22 found credentials, then tooling and two third-party repositories. The credentials were gone by 2026-11-22 and the `.claude` footprint by 2026-11-23. **The `vmbr1` table is applied (verified live).** Root's SSH key is Proxmox's node key; the audit found it had reached github, so it was regenerated fresh on 2026-11-23, minutes after a too-broad deletion that day briefly broke self-SSH ([changelog](changelog.md)). The new key is not one github recognises, so no host credential reaches the repository — revoking the old key on github, if it was ever a deploy key, is off-host |
 | Someone on Winterfell or Hicks logging in to `trinity` | **Key-only `sshd` since 2026-11-20; no host firewall by decision.** `trinity` holds the household's data and the sensitive tier's age key, and its `sshd` answers Hicks (by [ADR-0031](adr/0031-narrow-hicks-to-a-named-list-on-winterfell-and-leave-the-lab-open.md)'s list) and every host on VLAN 99, between which pfSense never filters. [`build-the-sensitive-tier-host.md`](runbooks/build-the-sensitive-tier-host.md) §3 now makes `sshd` key-only through a drop-in that outranks cloud-init's, refuses root and X11 forwarding, and keeps `authorized_keys` to `prometheus`'s key and Hicks's. The audit of 2026-11-13 found it taking passwords, with X11 forwarding on and 17 keys imported from GitHub. The step was applied on 2026-11-20: a password-only login is refused with `Permission denied (publickey)`, and three keys remain, `prometheus`'s, Hicks's and the operator's laptop, the last kept by decision. Agent sessions run on `trinity` as the operator, by decision ([ADR-0123](adr/0123-keep-agent-sessions-on-trinity.md)). `ufw` is installed and stays disabled, unlike `phoenix`'s ([ADR-0117](adr/0117-give-phoenix-a-key-only-sshd-and-a-default-deny-inbound-policy.md)): the other two ports `trinity` answers, `443` and `53`, are published by Docker, whose rules run ahead of `ufw`'s, so a policy would govern `22` alone, which the drop-in already closes to anything without a key. Nothing routes through `trinity`, and as the spare firewall a host policy is one more thing to get in the way the day it stands in for `morpheus`. What reaches `443` and `53` is set by pfSense and by the stack's bind addresses |
 | Someone on Winterfell or Hicks logging in to `prometheus` | **Key-only `sshd` since 2026-11-23; no host firewall by decision.** `prometheus` holds the estate's CA key and the age key that opens every volume backup set, and converge runs as the operator, who is in `sudo` and `docker`. Its `sshd` answers all of Hicks (by `morpheus`'s pass for `22` to the segment) and every host on VLAN 99. The audit's root-only reads on 2026-11-23 found it taking passwords, with X11 forwarding on and `ufw` inactive. [ADR-0128](adr/0128-give-prometheus-a-key-only-sshd-and-no-host-firewall.md) makes `sshd` key-only through a drop-in that outranks cloud-init's, refusing root and X11 forwarding ([`restore-the-stack.md`](runbooks/restore-the-stack.md#make-sshd-key-only)). It adds no host firewall, because Docker's rules run ahead of `ufw`'s for the published ports, so a policy would cover `22` alone. Those ports stay fenced as before: by `morpheus` by destination, by the ingest proxy's tokens on `9090` and `3100`, and on `6514` by the syslog listener's pinned client certificate and its sender list. The step was applied the same day. `sshd -T` read `no` for all four settings, a password login and a keyboard-interactive login were each refused with `Permission denied (publickey)`, and a key login from Hicks succeeded after the reload. |
-| Someone on Hicks or Winterfell logging in to `smaug` | **Key-only `sshd` since 2026-11-24.** `smaug` holds the household's media and the `erebor` pool. Two hosts reach its `22`, each by a host-scoped pass on `morpheus` ([`network.md`](network.md)): `prometheus`, as the read-only backup user `frodo`, and `desktop-02` on Hicks, as the administrator `gerrrt`. From 2026-11-13 `gerrrt` logged in by password, allowed both on the user and in the SSH service's *Password Login Groups*, while the documents said `frodo` was the only user. Both settings were cleared in the TrueNAS UI on 2026-11-24. `sshd_config` then had no `Match` block left, and a connection as `gerrrt` or `root` was offered `publickey` alone. `gerrrt` is kept by [ADR-0138](adr/0138-keep-gerrrt-as-smaugs-administrator-account.md): `FULL_ADMIN` and sudo for all commands, with the password asked every time, and a checkout of this repository that can neither push nor decrypt. Its key and its password together are root on `smaug`; that is the residual. [ADR-0139](adr/0139-keep-the-mcp-servers-api-key-on-smaug.md) keeps `ClaudeCode2`, an API key on `truenas_admin` with no expiry, which the TrueNAS MCP server on the operator's Windows desktop uses. The key alone is `FULL_ADMIN` over the API. The UI allowlist is meant to limit it to Hicks, which has not been tested from CasaBonita. |
+| Someone on Hicks or Winterfell logging in to `smaug` | **Key-only `sshd` since 2026-11-24.** `smaug` holds the household's media and the `erebor` pool. Two hosts reach its `22`, each by a host-scoped pass on `morpheus` ([`network.md`](network.md)): `prometheus`, as the read-only backup user `frodo`, and `desktop-02` on Hicks, as the administrator `gerrrt`. From 2026-11-13 `gerrrt` logged in by password, allowed both on the user and in the SSH service's *Password Login Groups*, while the documents said `frodo` was the only user. Both settings were cleared in the TrueNAS UI on 2026-11-24. `sshd_config` then had no `Match` block left, and a connection as `gerrrt` or `root` was offered `publickey` alone. `gerrrt` is kept by [ADR-0138](adr/0138-keep-gerrrt-as-smaugs-administrator-account.md): `FULL_ADMIN` and sudo for all commands, with the password asked every time, and a checkout of this repository that can neither push nor decrypt. Its key and its password together are root on `smaug`; that is the residual. Since [ADR-0148](adr/0148-converge-smaug-from-a-root-owned-checkout-on-the-pool.md) root also holds a checkout, at `/mnt/erebor/apps/converge/HomeLab`, which converges `stacks/media` and the root-run collectors on `main` hourly. So a merge to `main` runs as root on `smaug` within the hour, behind the signature and CI gates `prometheus` and `trinity` have. It needs no key: the keyring holds GitHub's public signing key, and the stack has no secrets. [ADR-0139](adr/0139-keep-the-mcp-servers-api-key-on-smaug.md) keeps `ClaudeCode2`, an API key on `truenas_admin` with no expiry, which the TrueNAS MCP server on the operator's Windows desktop uses. The key alone is `FULL_ADMIN` over the API. The UI allowlist is meant to limit it to Hicks, which has not been tested from CasaBonita. |
 | Someone with the trusted Wi-Fi key quietly joining | Kea's lease log reaches Loki; `UnknownDeviceOnTrustedSegment` fires the first time a MAC appears on VLAN 50 in seven days ([ADR-0019](adr/0019-read-device-joins-from-the-dhcp-server.md)) |
-| Losing visibility of a failure | 215 alert rules, 30 days of metrics and logs |
+| Losing visibility of a failure | 218 alert rules, 30 days of metrics and logs |
 | Someone on a reachable VLAN silencing an alert to hide a failure | Alertmanager binds to `127.0.0.1`; silences go through authenticated Grafana |
 | Mains power loss | **The rack, yes; the monitoring path, yes — on two laptop cells that were measured for the first time on 2026-09-12.** A pack fitted to `mjolnir` on 2026-08-28 passed its self-test; the TP-Link carrying `prometheus` and `oracle` has been on UPS power since 2026-09-08 ([#110](https://github.com/Gerrrt/HomeLab/issues/110)); the laptops ride a cut out on their own batteries, which `HostBatteryHealthLow` in `host.rules.yaml` now reads — `prometheus`'s cell was replaced on 2026-09-18 and reads 101 % of design, `oracle`'s was replaced on 2026-09-29 and reads 100 %, its design figure rather than a learned one ([#531](https://github.com/Gerrrt/HomeLab/issues/531)) — and **each runtime was measured once: `prometheus`'s on 2026-09-19, about 2.5 hours from full at the stack's load, and `oracle`'s on 2026-09-29, about 5.2 hours**; since the same day the projection is recorded on every cut and pages under thirty minutes (`HostBatteryRuntimeLow`, [#532](https://github.com/Gerrrt/HomeLab/issues/532)), but neither pack reports a moving cell temperature, so this row is answered for both hosts' runtime and for neither's cell temperature — see below. **What happens when the cut outlasts the pack is configured and accepted without a live test.** Since 2026-09-23 the firewall's NUT server reads `mjolnir`, and `Saruman` and `smaug` subscribe to it on their own gateway addresses, so a real cut would now try to run the sequence [ADR-0049](adr/0049-shut-down-on-the-ups-from-a-nut-server-on-the-firewall.md) decides: `Saruman` and `smaug` halt first and `morpheus` last. Since the move into the 32U rack on 2026-11-06 the PDU also carries `trinity`, `gandalf` (off until its build) and the console, with `smaug` racked and on the PDU directly rather than by its old long cord to the media room. [ADR-0107](adr/0107-subscribe-trinity-to-the-ups-and-bound-saruman-s-guest-stop.md) makes `trinity` a third subscriber and bounds `Saruman`'s guest stop. `Saruman`'s half was applied on 2026-11-13 (`down=90` on the four ordered guests, and its monitor stays logged in until they are down); `trinity`'s subscription, `HOSTSYNC 600` on `morpheus` and the card's 16-minute threshold followed on 2026-11-20, so all three subscribers would now halt before the pack empties; `gandalf`, the console and `neo` are left to the pack by decision. The pack itself is unmeasured: about 47 minutes at 21 % load is the card's own estimate. Neither the forced-shutdown proof nor a mains pull will be run ([ADR-0121](adr/0121-accept-the-ups-shutdown-without-a-live-test.md)) |
 | The estate being down while the person who runs it is unavailable | **Documentation, yes; data, no copy outside the house, by decision.** ADR-0011 puts the emergency tier on paper; [ADR-0023](adr/0023-keep-the-household-recovery-path-outside-the-estate.md) extends the same reasoning to the sensitive tier's data. That tier has held real photographs since 2026-09-28. [ADR-0122](adr/0122-drop-the-household-copy.md) dropped their copy outside the estate, so a loss of the house loses them — see below |
@@ -390,9 +390,12 @@ and the libraries behind both are mounted read-only.
 `media` share ([ADR-0051](adr/0051-let-hicks-workstations-mount-the-media-share-as-a-user-of-their-own.md)).
 It was created on 2026-09-23, and a Hicks workstation has mounted the share
 through it. Its residual is the one write access always
-carries: a workstation holding the password can delete or encrypt the library,
-and `erebor/media` is not snapshotted. The library is replaceable (ADR-0008),
-so this is accepted. What limits it is the user: `samwise` is a second SMB
+carries: a workstation holding the password can delete or encrypt the library.
+The library is replaceable (ADR-0008), so this is accepted. Since
+2026-11-29, [`build-the-nas.md`](runbooks/build-the-nas.md) §4.2 snapshots
+`erebor/media` nightly and keeps two weeks, so a deletion or an encryption
+through the share can be undone from the root shell. An SMB client cannot
+change or delete a snapshot. What limits it is the user: `samwise` is a second SMB
 user, typed on workstations and never stored on a television, so the
 televisions' `bilbo` and the workstations' credential are revoked apart.
 Only `samwise` can write the library. Since 2026-11-25
@@ -1119,8 +1122,15 @@ from Home Assistant with *not enough permissions*.
 ## Hardening applied to the stack
 
 - Anonymous Grafana access disabled; sign-up disabled; admin password from SOPS.
-- Every service except Alloy, speedtest-tracker and the media stack's MakeMKV
-  runs as a non-root uid. MakeMKV's image starts `/init` as root, which runs
+- In this stack, every service except Alloy and speedtest-tracker runs as a
+  non-root uid. docker-socket-proxy runs as 65534 and reaches the socket
+  through its group, `DOCKER_GID`, which `render-config.sh` reads from the
+  socket on each host. Across all ten stacks, 21
+  long-running services run as root, each with every capability dropped
+  except the ones it adds back. Each is listed with its reason under
+  `HARDENING_EXEMPT` in `scripts/check_compose_health.py`, and a new root
+  service without a reason fails CI. The media stack's MakeMKV is not
+  long-running. Its image starts `/init` as root, which runs
   the ripper itself as 65534. It is cut to six capabilities, keeps
   no-new-privileges, and runs only while a disc is being ripped
   ([ADR-0114](adr/0114-rip-discs-on-smaug-with-makemkv-started-only-to-rip.md)).
@@ -1191,12 +1201,17 @@ from Home Assistant with *not enough permissions*.
   fetched by Miniflux's fetcher, under the flag above, and Glance reads them
   from Miniflux. It has no login. It shows the names of
   firing alerts, which Grafana shows to the same networks behind a login, and
-  that difference is accepted. Every credential it holds reads one thing:
-  the reader token, which can only query; a Fever key that can only mark
-  items read for a Miniflux user that follows public feeds; an Immich key
-  with only `server.statistics`; the token of Paperless's view-only user; a
-  Google API key restricted to the Sheets API, which can read only sheets
-  already shared by link; and a GitHub token with no permissions.
+  that difference is accepted. Every credential it holds but one reads one
+  thing: the reader token, which can only query; a Fever key that can only
+  mark items read for a Miniflux user that follows public feeds; an Immich
+  key with only `server.statistics`; the token of Paperless's view-only
+  user; a Google API key restricted to the Sheets API, which can read only
+  sheets already shared by link; and a GitHub token with no permissions.
+  The one that can write is the token of Mealie's `glance` user, for the
+  meal plan: Mealie has no read-only token, so it can edit the household's
+  recipes and plans, and
+  [ADR-0146](adr/0146-let-glance-read-mealies-meal-plan-with-a-user-of-its-own.md)
+  accepts that.
 - **The wall page answers twelve fixed questions**
   ([ADR-0119](adr/0119-put-the-office-wall-dashboard-on-a-pi-5-on-hicks.md)):
   `wall.matrix.elysium` on `trinity`'s Caddy. Each `/api/q/NAME` is one PromQL
@@ -1341,15 +1356,20 @@ from Home Assistant with *not enough permissions*.
   and syslog sources stay readable (#188). `scripts/deploy-agent.sh` applies
   the same flags to every Docker host it deploys to, so `oracle`'s agent is
   no longer the privileged copy it was until #88; on `Saruman` the native
-  package runs as its own unprivileged `alloy` user.
-- Every service runs with a read-only root filesystem (#186) but two.
+  package runs as its own unprivileged `alloy` user. That includes the
+  read-only root and tmpfs below, and its `alloy-socket-proxy` runs as 65534
+  with the socket's group, as the compose proxies do. No compose check reads
+  a `docker run`, so the script is kept in step by hand.
+- Every service runs with a read-only root filesystem (#186) but one.
   speedtest-tracker is an s6-overlay image that starts as root and prepares its
-  own runtime before dropping to `PUID`.
-  docker-socket-proxy's entrypoint generates `haproxy.cfg` at every start, the
-  exception its `compose.yaml` entry records. On the others, writable state is
+  own runtime before dropping to `PUID`. docker-socket-proxy and the screenshot
+  renderer joined the rest on 2026-11-30, each measured read-only against a
+  writable control. On the others, writable state is
   confined to the named volumes and, where a process genuinely needs scratch
   space, to a sized `tmpfs`: 64 MiB on Grafana, which extracts plugins into
-  `/tmp`, and 32 + 16 MiB on Alloy for `/tmp` and `/root/.cache`. The sizes are
+  `/tmp`, 32 + 16 MiB on Alloy for `/tmp` and `/root/.cache`, 1 + 8 MiB on
+  docker-socket-proxy for its pidfile in `/run` and `/tmp`, and 256 MiB on the
+  renderer for Chromium's `/tmp`. The sizes are
   set rather than defaulted because a tmpfs is memory, and the default is half
   of host RAM — an unbounded one would be a second memory budget beside the
   `mem_limit` each service already has.
@@ -1386,6 +1406,14 @@ from Home Assistant with *not enough permissions*.
 - All images are pinned to explicit versions, so an upstream compromise cannot
   arrive silently via `:latest`. Dependabot proposes the bumps; CI validates
   them.
+  One image is built rather than pulled: the media stack's `cdrip`, whipper
+  for audio CDs, built on `smaug` from Debian's package
+  ([ADR-0147](adr/0147-build-the-cd-ripper-on-smaug-from-debians-whipper.md)).
+  Its base is pinned by digest, scanned and bumped like every image. **The
+  Debian packages installed on top are not**: they are whatever the archive
+  held on the day of the build. It is bounded by what the container may do.
+  It runs as 65534 with no capabilities and no port, only when a person runs
+  it, and writes only into `erebor/media/rips/`.
 - Grafana telemetry and update checks disabled.
 - Stirling-PDF's analytics, PostHog, Scarf and update checks disabled, and its
   heap dump on OOM too, because a dump would put the document being processed
@@ -1437,6 +1465,16 @@ behind a proxy that permits only the handful of GETs cAdvisor and the log
 discovery actually use is tracked separately; the privilege reduction above is
 defence in depth, not a closed door.
 
+### OpenSSF Scorecard
+
+`.github/workflows/scorecard.yml` scores the repository against the OpenSSF
+Scorecard checks every Monday and on every push to `main`. It publishes the
+result to the public Scorecard API and uploads the findings to code scanning,
+beside CodeQL's default setup. Two checks score low by construction:
+Code-Review, because one maintainer merges their own PRs, and
+Branch-Protection, because required reviews would block every merge. A drop
+in any other check is worth reading.
+
 ### A writable directory inside Alloy's read scope
 
 Scheduling the maintenance jobs ([#77](https://github.com/Gerrrt/HomeLab/issues/77))
@@ -1457,6 +1495,24 @@ whatever it finds. Two things bound that: only the deploying user can write, and
 Anyone who can write there can already run the jobs themselves, so this adds no
 privilege — but it is a new file-backed input to the metrics pipeline, and that
 is worth stating rather than discovering.
+
+### The weekly audit cannot read its own token
+
+The weekly docs audit (`.github/workflows/weekly-audit.yml`) runs Claude in a
+GitHub Actions job that holds `CLAUDE_CODE_OAUTH_TOKEN`, and the repository is
+public, so whatever that job prints is public too. Every command Claude starts
+has those values stripped from its environment
+(`CLAUDE_CODE_SUBPROCESS_ENV_SCRUB`). The action does that by itself only when
+it serves people without write access, which this job does not. The scrub
+also runs each command in Claude Code's sandbox, so the job installs the
+sandbox's two packages itself. Deny rules refuse reads of `/proc`, `/sys`, the
+runner's `_temp` directory and the home config directories, which hold the
+same values on disk. The pinned Claude Code release also refuses to read
+`/proc` by itself (Microsoft Threat Intelligence's report of June 2026).
+
+`GH_TOKEN` stays visible on purpose: `gh` needs it to file the audit's issues,
+and the job grants it `issues: write` on this repository and nothing more.
+That is accepted.
 
 ## What this repository deliberately does not publish
 
@@ -1490,6 +1546,15 @@ fingerprint of a house is not. Withheld on purpose:
   naming the provider narrows the search for the name to one zone, and the
   token lives in `config.xml`, which this repository already keeps out of
   the tree.
+- **Anything in an image besides its pixels.** EXIF from a phone photo carries
+  a GPS fix and the camera's serial, and a draw.io PNG carries the whole
+  editable diagram, labels and all, which can say more than the picture.
+  `scripts/check_image_metadata.py`, run by `lint.sh`, fails a tracked image
+  with any chunk or segment a renderer does not need, or with bytes after its
+  end marker. Until 2026-11-29 two diagrams under `docs/diagrams/previous/`
+  had their draw.io source embedded, one of them 9.9 MB appended after IEND,
+  naming devices by room. Both were stripped without changing a pixel, and
+  git history still holds the old files.
 
 The public IP was already redacted in the original inventory — the rest of this
 is the same instinct applied consistently.

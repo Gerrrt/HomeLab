@@ -404,7 +404,7 @@ services:
   # reasoning.
   home-assistant:
     <<: *service-defaults
-    image: ghcr.io/home-assistant/home-assistant:2026.11.2@sha256:493a07e8f6530fc640223f4a0a5248f20a61ca2f718bb1d31efbf08a2c5ea28f
+    image: ghcr.io/home-assistant/home-assistant:2026.11.3@sha256:24e541ddae5818bf8eb27898b9ba00d0c344a655aa5097e9e9bd4b19356be847
     container_name: sensitive-home-assistant
     # `mqtt` as well, for the broker (DIFFERENCE 14, ADR-0104).
     networks: [sensitive, mqtt]
@@ -857,7 +857,7 @@ services:
   # Eight times that, to bound a leak rather than to size.
   memos:
     <<: *service-defaults
-    image: neosmemo/memos:26.11.1@sha256:5dcd6e6b973a55b964f2fe2ccdaa33319463ab448a23404ebb5d2acbd19299ba
+    image: neosmemo/memos:26.11.2@sha256:3c7bd779510403350465ecabb7e6fbc0887206f9d55b8decf51a205613fa5616
     container_name: sensitive-memos
     user: "10001:10001"
     mem_limit: 128m
@@ -938,7 +938,7 @@ services:
   # 128m: 14 MiB and ten tasks on that boot. Ten times, to bound a leak.
   ntfy:
     <<: *service-defaults
-    image: binwiederhier/ntfy:v2.38.1@sha256:038da2be5e668fee6d36a62884eea48975e1b71c29a56964e5298c1b9165a573
+    image: binwiederhier/ntfy:v2.38.2@sha256:ca35419d29a834824db2440fa9320897fbe40b026c5fc2360c76ed3501b5e716
     container_name: sensitive-ntfy
     command: ["serve"]
     mem_limit: 128m
@@ -1253,7 +1253,7 @@ services:
     # upstream's compose names: the Debian 9.1.2 carried libssl3t64 and
     # libpcre2-8-0 that Debian had fixed and the image had not taken (#1006),
     # and one variant for both brokers is one thing to rebuild and rescan.
-    image: valkey/valkey:9.2.0-alpine@sha256:c8e2d17498838af5d91e12eb7c11220b3434a7b7131a333e3af52ad5e0b80882
+    image: valkey/valkey:9.2.1-alpine@sha256:3ad5a213cb1bc2fd4a113c89b6248a88655a6bf1dda69519d04e03cd3e3d2742
     container_name: sensitive-immich-valkey
     # DIFFERENCE 16 again, Paperless's argument for Immich: not on
     # `sensitive`, and neither is immich-db. Valkey has no password, and the
@@ -1464,7 +1464,7 @@ services:
   # application's: shared_buffers defaults to 128 MB and this is four times it.
   paperless-db:
     <<: *service-defaults
-    image: postgres:18.7@sha256:c699303802144847d238196173655dbbecf7a96aeca1565f2b02eb671a1f0b6b
+    image: postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
     container_name: sensitive-paperless-db
     # Not `sensitive`: DIFFERENCE 16 says why.
     networks: [paperless-backend]
@@ -1508,7 +1508,7 @@ services:
   # regardless, so `user:` only makes the drop unnecessary.
   paperless-broker:
     <<: *service-defaults
-    image: valkey/valkey:9.2.0-alpine@sha256:c8e2d17498838af5d91e12eb7c11220b3434a7b7131a333e3af52ad5e0b80882
+    image: valkey/valkey:9.2.1-alpine@sha256:3ad5a213cb1bc2fd4a113c89b6248a88655a6bf1dda69519d04e03cd3e3d2742
     container_name: sensitive-paperless-broker
     # DIFFERENCE 16: not on `sensitive`, and neither is paperless-db. The
     # broker has no password: any client that can open 6379 is Valkey's
@@ -1606,7 +1606,7 @@ services:
   # ceiling of four is counting on.
   stirling-pdf:
     <<: *service-defaults
-    image: stirlingtools/stirling-pdf:3.4.0@sha256:972ffc10fbd63a9e7178253a49050c7658e0d4e03b2701005c3e12e210d2e068
+    image: stirlingtools/stirling-pdf:3.5.0@sha256:f5a38801f2dd551c26d0089ee3ea48d86a565e3adb414cb31e974bc9562cb48a
     container_name: sensitive-stirling-pdf
     # DIFFERENCE 5 and 8 again: the image's entrypoint is `tini --
     # /scripts/init.sh`, an init of its own.
@@ -1708,9 +1708,9 @@ services:
   # ADR-0103)
   # ---------------------------------------------------------------------------
   # What the operator's browser opens to, at https://start.matrix.elysium: a
-  # page per subject — Home, Read, Watch, Sports & Markets, Homelab, Network &
-  # Storage and Maintenance — each a file under glance/pages/, all read from
-  # Prometheus or a public API. And the household's directory, at
+  # page per subject — Home, Read, Listen, Watch, Sports, Markets, Homelab,
+  # Network & Storage and Maintenance — each a file under glance/pages/, all
+  # read from Prometheus or a public API. And the household's directory, at
   # https://home.matrix.elysium, which Caddy sends to the Household page; it
   # replaced Homepage (#137) under ADR-0103. glance/ is the whole
   # configuration, in the repository and mounted read-only, except the
@@ -1770,7 +1770,10 @@ services:
       GLANCE_MINIFLUX_FEVER_KEY: ${GLANCE_MINIFLUX_FEVER_KEY:?set in secrets/sensitive.sops.yaml}
       GLANCE_IMMICH_API_KEY: ${GLANCE_IMMICH_API_KEY:?set in secrets/sensitive.sops.yaml}
       GLANCE_PAPERLESS_TOKEN: ${GLANCE_PAPERLESS_TOKEN:?set in secrets/sensitive.sops.yaml}
-      # The TSP widget on Sports & Markets: a Google API key restricted to the
+      # The meal plan on Home and Household: the API token of Mealie's
+      # `glance` user, which can write as well as read (ADR-0146).
+      GLANCE_MEALIE_TOKEN: ${GLANCE_MEALIE_TOKEN:?set in secrets/sensitive.sops.yaml}
+      # The fund widgets on Markets: a Google API key restricted to the
       # Sheets API, and the id of the link-shared sheet of public prices it
       # reads. The id is in SOPS because the sheet is the operator's.
       GLANCE_GOOGLE_API_KEY: ${GLANCE_GOOGLE_API_KEY:?set in secrets/sensitive.sops.yaml}
@@ -1797,8 +1800,10 @@ services:
       - ./glance/glance.yml:/app/config/glance.yml:ro
       - ./glance/pages/home.yml:/app/config/pages/home.yml:ro
       - ./glance/pages/read.yml:/app/config/pages/read.yml:ro
+      - ./glance/pages/listen.yml:/app/config/pages/listen.yml:ro
       - ./glance/pages/watch.yml:/app/config/pages/watch.yml:ro
       - ./glance/pages/sports.yml:/app/config/pages/sports.yml:ro
+      - ./glance/pages/markets.yml:/app/config/pages/markets.yml:ro
       - ./glance/pages/homelab.yml:/app/config/pages/homelab.yml:ro
       - ./glance/pages/network.yml:/app/config/pages/network.yml:ro
       - ./glance/pages/maintenance.yml:/app/config/pages/maintenance.yml:ro
@@ -1920,7 +1925,7 @@ services:
   # cleanup job archives after 60 days read and 180 unread.
   miniflux-db:
     <<: *service-defaults
-    image: postgres:18.7@sha256:c699303802144847d238196173655dbbecf7a96aeca1565f2b02eb671a1f0b6b
+    image: postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
     container_name: sensitive-miniflux-db
     user: "999:999"
     mem_limit: 512m

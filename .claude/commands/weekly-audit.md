@@ -1,7 +1,8 @@
 # Weekly docs audit — Elysian (Gerrrt/HomeLab)
 
-Run by `.github/workflows/weekly-audit.yml`. Inputs: FOCUS (0–5) and WEEK
-(YYYY-WW) are in the prompt. Read `CLAUDE.md` first; its rules apply here.
+Run by `.github/workflows/weekly-audit.yml`. Inputs: FOCUS (0–5), WEEK
+(YYYY-WW) and ADR_WINDOW (focus 0 only) are in the prompt. Read
+`CLAUDE.md` first; its rules apply here.
 
 This repository is public. Every issue you file, every line you commit and
 this job's log are readable by anyone.
@@ -108,10 +109,14 @@ everything on disk is in the doc, and everything in the doc is on disk.
    - Every link to an ADR from a current-state document (`CLAUDE.md` lists
      them): it does not cite a Superseded ADR as the current decision.
    - Every ADR count in a README matches the number of files.
-   - The 15 newest ADRs, every one of them: their Decision against the code
-     and the changelog entries dated after them. In *Coverage*, give each of
-     the 15 its own line: the ADR number, the Decision claim you checked, and
-     the file that bears it out or contradicts it. Fifteen lines, no sampling.
+   - The 15 newest ADRs and the 15 older ADRs whose numbers ADR_WINDOW
+     lists, every one of them: their Decision against the code and the
+     changelog entries dated after them. The window rotates so that every
+     ADR gets this check about once a year. An older ADR the code has moved
+     past is handled by step 7, as any other. In *Coverage*, give each ADR
+     its own line: the ADR number, the Decision claim you checked, and the
+     file that bears it out or contradicts it. Thirty lines, no sampling.
+     If ADR_WINDOW is empty, check the 15 newest only.
 1. `ansible/`.
    - Every role directory: listed in `ansible/README.md` (roles, tags, secret
      variables) and used by a playbook.
@@ -145,6 +150,9 @@ everything on disk is in the doc, and everything in the doc is on disk.
    - Every creation rule: matches at least one file.
    - Every `*.example*` file: its keys match the keys the docs tell the reader
      to set.
+   - Every `stacks/*/.env.example`: its keys match the variables that stack's
+     `compose.yaml` reads and its README tells the reader to set. These are
+     checked here, not in focus 2.
    - Every `tofu/` and `packer/` file against its README and runbook.
    Most findings here are security-sensitive: apply that section.
 5. `.lemmiwinks/` (if checked out) and the cross-repo contract: what HomeLab

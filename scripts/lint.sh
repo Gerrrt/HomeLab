@@ -440,6 +440,38 @@ else
   fail "merge-conflict markers: git is not available to list the files"
 fi
 
+# Image metadata. The repository is public, and an image can carry more than
+# it shows: EXIF GPS and serials in a photo, a draw.io diagram's whole source
+# in a PNG text chunk, or megabytes appended after IEND. Two tracked PNGs had
+# the last two until 2026-11-29. scripts/check_image_metadata.py allows only
+# the chunks a renderer needs; its header has the list and why. Standard
+# library only, so it needs no image or pipx, and only python3 can make it
+# skip.
+if have python3; then
+  if image_out="$(python3 scripts/check_image_metadata.py 2>&1)"; then
+    pass "no tracked image carries metadata"
+  else
+    printf '%s\n' "${image_out}" | sed 's/^/        /'
+    fail "a tracked image carries metadata"
+  fi
+elif ((REQUIRE_ALL)); then
+  fail "image metadata: python3 is unreachable, and this run requires every linter"
+else
+  skip "image metadata unchecked (needs python3)"
+fi
+
+# Every checker has a fixture suite, or an entry saying why not. A checker
+# never shown a bad input has not been shown to fail, and self-tests.sh treats
+# a checker with no suite as nothing to run. scripts/check_negative_fixtures.sh
+# says why the exemptions are a list that only shrinks. Bash and git only, so
+# nothing makes it skip.
+if nf_out="$(./scripts/check_negative_fixtures.sh 2>&1)"; then
+  pass "every checker has a fixture suite or a stated exemption"
+else
+  printf '%s\n' "${nf_out}" | sed 's/^/        /'
+  fail "a checker has no fixture suite and no stated exemption"
+fi
+
 # ---------------------------------------------------------------------------
 # Self-check: the three callers must actually be callers
 # ---------------------------------------------------------------------------

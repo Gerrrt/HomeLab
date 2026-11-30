@@ -35,7 +35,7 @@ and only its fixtures run in CI, through `self-tests.sh`.
 | Script | `make` | Checks |
 | --- | --- | --- |
 | `validate.sh` | `validate` | Everything in this table that does not need a live host, in CI's order |
-| `lint.sh` | `lint` | yamllint, markdownlint, shellcheck, ruff, actionlint, zizmor, editorconfig-checker, ansible-lint, `tofu fmt` and `packer fmt`, and a check for merge-conflict markers in tracked files — the one list all three callers share; `pipx` pins for yamllint and ruff are in `requirements-lint.txt` |
+| `lint.sh` | `lint` | yamllint, markdownlint, shellcheck, ruff, actionlint, zizmor, editorconfig-checker, ansible-lint, `tofu fmt` and `packer fmt`, and checks for merge-conflict markers, a tracked image that carries metadata and a checker with no fixture suite — the one list all three callers share; `pipx` pins for yamllint and ruff are in `requirements-lint.txt` |
 | `check_docs.py` | `check-docs` | The prose against the configs: counted claims, inventories, ports, ADR numbering, the buy list ([ADR-0026](../docs/adr/0026-check-the-documents-where-the-truth-is.md)) |
 | `check_dashboards.py` | `check-dashboards` | Dashboard JSON, datasource references, every panel's PromQL |
 | `check_rule_tests.py` | `check-rules` | Every Prometheus alert has a promtool test that names it |
@@ -63,6 +63,8 @@ and only its fixtures run in CI, through `self-tests.sh`.
 | `require-no-skip.sh` | — | CI's wrapper for the docker-backed checks above: runs one with a skips file and fails if it skipped, because a skip in CI is a check nobody runs |
 | `check_hardened_boot.sh` | `check-hardened-boot` | Boots a service under its real hardening and waits for healthy — CI's *Boot hardened services* job |
 | `check_close_keywords.py` | — | No close keyword sits in prose that says the issue stays open — the *Close keywords* workflow; `--text FILE` lints a draft |
+| `check_image_metadata.py` | via `lint` | No tracked PNG or JPEG carries metadata: only the chunks a renderer needs, nothing after IEND, no EXIF, XMP, IPTC or comment; `--strip` removes them |
+| `check_negative_fixtures.sh` | via `lint` | Every `check_*` has a `--self-test` suite or a line in `negative-fixtures-exempt.txt` saying why not; that list only shrinks |
 | `check_tool_versions.py` | — | The Packer plugin, Galaxy collection and Alpine and Gentoo cloud image pins, against upstream's newest release — weekly in the *Digest drift* workflow |
 | `scan-images.sh`, `cve_report.py` | `scan-images` | Every pinned image for fixable HIGH and CRITICAL CVEs, and the job summary and one issue per image repository from the reports — weekly in the *CVE scan* workflow (#852) |
 | `wiki_watch.py` | — | ADR-0089's three triggers for leaving Wiki.js 2.x, read off the project's advisories and releases — weekly in the *Wiki.js watch* workflow |
@@ -81,7 +83,9 @@ and only its fixtures run in CI, through `self-tests.sh`.
 | `check_mounted_config.py`, `check_container_health.py`, `check_alert_channels.py` | via `up` | After a deploy: each container runs the repo's config, its healthcheck passes, and Alertmanager can read every receiver URL |
 | `seed-ha-http.sh`, `seed-actual-password.sh` | via `up` | First-start state for Home Assistant and Actual, written before anything can reach them |
 | `deploy-agent.sh` | `deploy-agent` | Deploys the Alloy agent on a monitored host, with no privilege on the target |
-| `smaug-fetch.sh` | — | Prints the block that fetches files onto `smaug` from one reviewed commit, each verified by sha256 against your checkout, and with `--verify` the command that checks what `smaug` has; its fixtures run in `self-tests.sh` |
+| `smaug-converge.sh` | — | `smaug`'s hourly converge, as TrueNAS's cron runs it: the environment, the job declaration and `converge.sh --stack media` under `run-scheduled.sh` ([ADR-0148](../docs/adr/0148-converge-smaug-from-a-root-owned-checkout-on-the-pool.md)) |
+| `smaug-up.sh` | — | `make up` on `smaug`, which has no `make`: the stack's `.env` from `.env.example`, the `cdrip` build, `docker compose up -d` and the applied record, under the deploy lock |
+| `smaug-fetch.sh` | — | The fallback for a `smaug` with no converge checkout: prints the block that fetches files onto it from one reviewed commit, each verified by sha256 against your checkout, and with `--verify` the command that checks what it has; its fixtures run in `self-tests.sh` |
 | `install-timers.sh` | `install-timers`, `check-timers` | The schedule, and the staleness each job's alert allows — see [`systemd/`](../systemd/README.md) |
 | `install-agent-collectors.sh` | `install-agent-collectors` | The textfile collectors on an agent host. Run by hand, once per host, with a TTY for its sudo prompt |
 | `run-scheduled.sh` | — | Runs a job under a lock and records its outcome as `homelab_job_*` metrics |
@@ -147,7 +151,7 @@ they describe. The rest are installed on the host they describe by
 | `collect-range-state.sh` | `gandalf`'s own range controls: the `vmbr1_host_in` ingress barrier, `vmbr0` and `sshd` forwarding, and the `ragnarok` stop timer and its deadline ([ADR-0126](../docs/adr/0126-monitor-gandalf-now-that-it-stays-on.md)) |
 | `collect-iso-store-state.sh` | Whether the ISOs on the NFS store are the ones the repository expects |
 | `collect-zeek-mirror-state.sh`, `zeek-mirror.sh` | The `tc` mirror to the Zeek sensor: build it, and whether it carries packets ([ADR-0068](../docs/adr/0068-mirror-the-lab-bridge-to-zeek-with-tc-not-open-vswitch.md)) |
-| `collect-pbs-task-state.py` | What `golem`'s Proxmox Backup Server last did: verify, prune and garbage-collection outcomes, and its snapshots by verify state and encryption ([ADR-0053](../docs/adr/0053-run-pbs-on-saruman-with-its-datastore-on-smaug-over-nfs.md)) |
+| `collect-pbs-task-state.py` | What `golem`'s Proxmox Backup Server last did: verify, prune and garbage-collection outcomes, its snapshots by verify state and encryption, and when a disk image was last restored ([ADR-0053](../docs/adr/0053-run-pbs-on-saruman-with-its-datastore-on-smaug-over-nfs.md)) |
 | `collect-drift-check.sh` | The wiki's drift check and what it found |
 | `collect-appliance-state.sh` | Whether `fenrir` is still the appliance its runbook leaves, one pass-or-fail per check ([#1577](https://github.com/Gerrrt/HomeLab/issues/1577)) |
 | `mark-clean-shutdown.sh` | Clean stops by kind, so a disk-fault page can tell a power cut from a shutdown |
@@ -195,4 +199,5 @@ They need the running estate, so CI cannot run them. Timers do.
   needs a row in `install-timers.sh` and a unit pair under `systemd/`;
   `make check-timers` fails until all three agree.
 - **If it is a check, give it fixtures** that `self-tests.sh` runs, so the
-  check is itself checked.
+  check is itself checked. A `check_*` with neither a suite nor a line in
+  `negative-fixtures-exempt.txt` fails `check_negative_fixtures.sh`.

@@ -77,6 +77,7 @@ STACK="${REPO_ROOT}/stacks/${2:-observability}"
   echo "LINKDING_SUPERUSER_PASSWORD=validation-only"
   echo "GLANCE_IMMICH_API_KEY=validation-only"
   echo "GLANCE_PAPERLESS_TOKEN=validation-only"
+  echo "GLANCE_MEALIE_TOKEN=validation-only"
   echo "GLANCE_MINIFLUX_FEVER_KEY=validation-only"
   echo "GLANCE_GOOGLE_API_KEY=validation-only"
   echo "GLANCE_TSP_SHEET_ID=validation-only"
@@ -119,6 +120,10 @@ STACK="${REPO_ROOT}/stacks/${2:-observability}"
   echo "RENDER_GID=65534"
   # Likewise host-specific: render-config.sh reads it off /var/log/syslog.
   echo "LOG_READ_GID=4"
+  # And off the Docker socket. The runner's own socket gid where there is one,
+  # so a proxy booted from this .env reaches it; 999 is only a placeholder for
+  # `docker compose config` on a host with no daemon.
+  echo "DOCKER_GID=$(stat -c '%g' /var/run/docker.sock 2>/dev/null || echo 999)"
 } >> "${OUT}"
 
 # Sharing this script stops the two callers drifting from each other. This check

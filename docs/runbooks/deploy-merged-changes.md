@@ -1,7 +1,8 @@
 # Runbook: Get merged changes onto the hosts
 
-A merge to `main` deploys itself on two hosts only: `prometheus` and
-`trinity`. Every other host takes a change by hand, in its own way, and some
+A merge to `main` deploys itself on three hosts only: `prometheus`, `trinity`
+and, since [ADR-0148](../adr/0148-converge-smaug-from-a-root-owned-checkout-on-the-pool.md),
+`smaug`. Every other host takes a change by hand, in its own way, and some
 changes have to go in a set order. This page is the map: what changed, which
 hosts it touches, what to run on each, and in what order.
 
@@ -21,7 +22,7 @@ linked from its section, and that page wins where the two differ.
 | `eden` | `stacks/bloodhound` | by hand: `git pull`, `make up STACK=bloodhound` |
 | `garuda` | `stacks/analyst` | by hand: `git pull`, `make up STACK=analyst` |
 | `phoenix` | `tofu/` | by hand: `git pull`, then plan and apply ([`provision-lab-guests.md`](provision-lab-guests.md)) |
-| `smaug` | `stacks/media` | by hand, commit-pinned ([`build-the-nas.md`](build-the-nas.md), `scripts/smaug-fetch.sh`) |
+| `smaug` | `stacks/media`, its root-run collectors | itself, hourly (`converge-the-host.md`, §On smaug) |
 | agent hosts | the Alloy agent | `deploy-agent.sh`, from the Mac |
 | agent hosts | the textfile collectors | `make install-agent-collectors`, from the Mac |
 
@@ -40,9 +41,9 @@ Three rules decide the order:
 
 ## 1. Find what changed
 
-On the Mac, `git pull` first: `deploy-agent.sh`, `install-agent-collectors.sh`
-and `smaug-fetch.sh` all ship this checkout's files, so a stale checkout ships
-stale files.
+On the Mac, `git pull` first: `deploy-agent.sh` and
+`install-agent-collectors.sh` ship this checkout's files, so a stale checkout
+ships stale files.
 
 Then list what changed since a host was last deployed. That is not the
 checkout's `HEAD`: a `git pull` whose `make up` failed, or never ran, moves
@@ -169,11 +170,19 @@ From the Mac, after `git pull`:
 
 ## 8. `smaug`
 
-Changes to `stacks/media` follow [`build-the-nas.md`](build-the-nas.md):
-`scripts/smaug-fetch.sh` prints the commit-pinned, checksum-checked commands
-to run there. To see whether `smaug` has drifted, run
-`scripts/smaug-fetch.sh --verify` with the same files and run what it prints
-on `smaug`. It says OK or FAILED for each file.
+`smaug` converges itself, like §2's hosts, since
+[ADR-0148](../adr/0148-converge-smaug-from-a-root-owned-checkout-on-the-pool.md).
+TrueNAS's cron runs `converge.sh --stack media` hourly, as root, from
+`/mnt/erebor/apps/converge/HomeLab`. A merge to `stacks/media`, or to a
+collector that `smaug`'s cron runs, is deployed within the hour. To deploy it
+now, as root on `smaug`:
+
+```bash
+bash /mnt/erebor/apps/converge/HomeLab/scripts/smaug-converge.sh; tail -n 15 /mnt/erebor/apps/converge/last-run.log
+```
+
+A refusal is in that log, and in the same alerts as on the other hosts
+([`converge-the-host.md`](converge-the-host.md), §On smaug).
 
 ## Open one-time steps
 
@@ -192,4 +201,4 @@ None is open.
 | A lab agent logs `x509` or `connection refused` | `alexander` is behind the agent: §4 first |
 | `make up` failed naming a service | the service's healthcheck output is in the failure; [`recover-a-container-without-its-ports.md`](recover-a-container-without-its-ports.md) if it lost its ports |
 | `tofu plan` hangs or fails on the `gandalf` provider | `gandalf` is off, or `phoenix.env` lacks the `TF_VAR_gandalf_*` lines |
-| `smaug-fetch.sh` refuses | the checkout is dirty, or `HEAD` is not on `origin/main` |
+| `smaug` did not take a merge | `/mnt/erebor/apps/converge/last-run.log` on `smaug`, then *When it refuses* in [`converge-the-host.md`](converge-the-host.md) |
