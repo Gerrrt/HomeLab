@@ -64,6 +64,26 @@ docstring gives: it is a record, not a claim about now.
     [#1868](https://github.com/Gerrrt/HomeLab/issues/1868) now tracks closing
     it.
 
+- **Lab domain: the guests' clocks are right from boot (#1868).** Every
+  lab guest booted 8 hours behind. Proxmox presents an `ostype=win*` guest's
+  RTC in `Saruman`'s Pacific time, and the guests run on UTC, which Windows
+  also takes the RTC to be in. The six were built on Pacific and moved to UTC
+  by `roles/base`'s first real run, which is when this began. ADR-0029 named
+  the trap. Until w32time stepped the clock, about a minute after boot,
+  Kerberos failed: `titan` logged Kerberos 5 and GroupPolicy 1126 on
+  2026-11-24, then w32time 52 with an offset of 28801 s.
+  - **Fixed** with `localtime=0` on the six VMs and on templates 911 and 912,
+    set through the API on 2026-11-29. Neither `bpg/proxmox` nor the Packer
+    builder has the option, so `wait-for-sysprep.sh` now sets it on each
+    Windows build before conversion, and a full clone copies it.
+    `tofu plan` reports no changes.
+  - **Applied** by a cold restart of each guest, since the RTC mode is read
+    at VM start: `titan`, `ramuh`, `carbuncle`, `bahamut`, then `leviathan`.
+    `siren` was booted for the check and stopped again. Each booted on time,
+    with no step at boot. `verify.yml`'s new check, "the clock was right at
+    boot", fails on `titan`'s 2026-11-24 boot and holds on today's.
+    `verify.yml` then held on all five running guests: `bahamut` 71 checks,
+    `leviathan` 38, `titan` 31, `carbuncle` 29, `ramuh` 27.
 - **Weekly audit 2026-48, focus 1 (`ansible/`): three doc fixes.**
   `ansible/README.md` now lists `weakness_unsigned_ldap`, `weakness_maq` and
   `weakness_spooler` among the roles, and `lab_domain` among the groups.
