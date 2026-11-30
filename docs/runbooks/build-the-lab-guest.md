@@ -189,19 +189,30 @@ than on most hosts. `sshd` answers on all of VLAN 30,
 which holds the deliberately weak domain and expects ARP spoofing, and this
 guest holds the lab's age key (§4).
 
-First put two public keys in `garnet`'s `~/.ssh/authorized_keys`, one line
-each: Hicks's, and `phoenix`'s (`~/.ssh/id_ed25519.pub` there, made by
-[`build-the-jumpbox.md`](build-the-jumpbox.md)). Those are the two machines
-that administer the lab guests, as on `garuda` and `eden`; no other key
-belongs in the file. From Hicks, which can still use a password at this
-point:
+First put the keys of the machines that administer `alexander` in
+`garnet`'s `~/.ssh/authorized_keys`, one line each: Hicks's, `phoenix`'s
+(`~/.ssh/id_ed25519.pub` there, made by
+[`build-the-jumpbox.md`](build-the-jumpbox.md)), `desktop-02`'s and
+`laptop-02`'s, and `root@Saruman`'s, which deploys and checks from the
+hypervisor. That is wider than `garuda` and `eden`, which take Hicks's and
+`phoenix`'s only: the lab is worked on from here, and the operator's own
+machines log in directly. A key may be carried by more than one of these
+machines, so the file can hold fewer lines than there are machines. No key
+from any other machine belongs in it. Every line must be one you can name:
+
+```bash
+ssh-keygen -lf ~/.ssh/authorized_keys
+```
+
+lists them with their comments, and a key you cannot tie to a machine on this
+list comes out. From Hicks, which can still use a password at this point:
 
 ```bash
 ssh-copy-id garnet@10.0.30.40
 ```
 
-Then append `phoenix`'s line on `alexander`, pasting it from `cat
-~/.ssh/id_ed25519.pub` on `phoenix`:
+Then append each other machine's line on `alexander`, pasting it from `cat
+~/.ssh/id_ed25519.pub` on that machine. `phoenix`'s, for example:
 
 ```bash
 echo '<phoenix line>' >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys

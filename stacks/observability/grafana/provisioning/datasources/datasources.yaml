@@ -1,6 +1,15 @@
 ---
 apiVersion: 1
 
+# The Alertmanager datasource once provisioned here is removed from Grafana's
+# database on start. Grafana does not share a network with Alertmanager:
+# silences are made on the monitoring host over loopback, with amtool or curl,
+# and what is firing is in the dashboards' alert tables, which read
+# Prometheus's ALERTS series.
+deleteDatasources:
+  - name: Alertmanager
+    orgId: 1
+
 datasources:
   - name: Prometheus
     type: prometheus
@@ -32,13 +41,3 @@ datasources:
           datasourceUid: prometheus
           url: '$${__value.raw}'
           urlDisplayLabel: "View host metrics"
-
-  - name: Alertmanager
-    type: alertmanager
-    uid: alertmanager
-    access: proxy
-    url: http://alertmanager:9093
-    editable: false
-    jsonData:
-      implementation: prometheus
-      handleGrafanaManagedAlerts: false

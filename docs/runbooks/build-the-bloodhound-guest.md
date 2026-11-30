@@ -90,10 +90,12 @@ Three things have to be in place first:
    [`provision-lab-guests.md` §3](provision-lab-guests.md)'s command. A first
    build takes any free `BC:24:11` address; a rebuild keeps the one it had.
 3. **`garnet`'s key on `phoenix`.** The guest's user is `garnet`, and it takes
-   two keys: `phoenix`'s, which every pipeline guest has, and the one in
-   `garnet`'s `authorized_keys` on `alexander`. Read that one on `Saruman`,
-   and put it on `phoenix` as `~/.config/proxmox/eden-garnet.pub`
-   (`var.eden_operator_key_file`):
+   two keys: `phoenix`'s, which every pipeline guest has, and Hicks's, from
+   `garnet`'s `authorized_keys` on `alexander`. That file holds several keys
+   ([`build-the-lab-guest.md`](build-the-lab-guest.md) §2), so take the line
+   whose fingerprint matches `ssh-keygen -lf ~/.ssh/id_ed25519.pub` on Hicks.
+   Read the file on `Saruman`, and put that line on `phoenix` as
+   `~/.config/proxmox/eden-garnet.pub` (`var.eden_operator_key_file`):
 
    ```bash
    qm guest exec 140 -- cat /home/garnet/.ssh/authorized_keys \

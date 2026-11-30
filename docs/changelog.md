@@ -52,6 +52,89 @@ docstring gives: it is a record, not a claim about now.
     merges and `prometheus` converges, because the scripts on `main` still
     send shell commands.
 
+||||||| b4df9769
+- **The lab stack is split across three Docker networks.** Network hardening
+  on `alexander`, applying the observability stack's split of the same day to
+  `stacks/lab`: until today every service shared the one `lab` bridge. Now
+  Grafana shares `grafana` with Prometheus, Loki and the lab's ingest proxy;
+  `docker-socket-proxy` shares the internal `socket-proxy` with Alloy alone;
+  and Alloy, Prometheus and Loki keep `lab`. Each member was kept for a peer
+  read from the configs: the scrape jobs, the `Caddyfile`'s upstreams, Alloy's
+  push URLs and Grafana's datasources; the lab's Loki has no ruler. Loki's
+  delete API is off (`deletion_mode: disabled`): nothing used it.
+  [architecture.md](architecture.md#networks-inside-the-stack) has the table.
+- **Logins between Winterfell hosts now raise an alert.** Until today, an SSH
+  login from one VLAN 99 host to another could raise no alert. morpheus never
+  routes that traffic, none of these hosts runs a Wazuh agent, and
+  `SshLoginFromUnexpectedSubnet` passes any source on VLAN 99. Three critical
+  Loki rules now cover it:
+  - `SshLoginOutsideExpectedSet` fires when the host, user and source of an
+    accepted login on `morpheus`, `prometheus`, `trinity` or `oracle` are not
+    in an expected set. The set is written once, in the rule.
+  - `FirewallRootSessionHeldOpen` fires when a root session on the firewall
+    stays open for twenty minutes. That is twice the ten minutes for which
+    robo's SSH multiplexing holds a master open.
+  - `FirewallGateRefusedRequest` fires when the forced command on the
+    firewall's job key refuses a request.
+
+  The set was read off 30 days of Loki. Over that window it would have fired
+  on five (host, user, source) pairs, none of them a job's:
+  - `admin@morpheus` from `oracle` with a password before 2026-11-23, and
+    from the firewall itself. `admin` from `prometheus`, the switch export's
+    jump, stays in the set until that jump moves to a user of its own;
+  - `rabbit@trinity` from `prometheus`, whose key has since come off
+    `trinity`;
+  - one password login on `prometheus` and one on `trinity`, each from the
+    host itself.
+
+  Of 2,538 root sessions on the firewall in that window, 19 stayed open for
+  more than a minute. All 19 were people working as root through
+  `prometheus`. There are 31 Loki rules now, and 221 in all.
+
+- **The observability stack is split across four Docker networks.** Network
+  hardening on `prometheus`: until today every service shared the one
+  `observability` bridge. Now Grafana shares `grafana` with Prometheus, Loki
+  and the renderer; speedtest-tracker shares `speedtest` with Prometheus
+  alone; and `docker-socket-proxy` shares the internal `socket-proxy` with
+  Alloy alone, as `oracle`'s `alloy-socket-proxy` already did. Everything
+  else stays on `observability`. Each member was kept for a peer read from
+  the configs: the scrape jobs, the ingest proxy's upstreams, Alloy's push
+  URLs, Loki's ruler, blackbox's one `via: compose` probe of Alertmanager,
+  and Grafana's datasources and renderer. Grafana's Alertmanager datasource
+  is removed. No dashboard named it, `grafana_datasource_request_total`
+  showed it used on two days in thirty, and the runbooks already silence over
+  loopback. Loki's delete API is off (`deletion_mode: disabled`): nothing
+  used it, and Grafana's network still reaches Loki.
+  [architecture.md](architecture.md#networks-inside-the-stack) has the table.
+- **`golem` reports its patch state.** The re-check after
+  [#1878](https://github.com/Gerrrt/HomeLab/pull/1878) found every audit fix
+  holding, and one gap: unlike `odin` and `phoenix`, `golem` had no
+  `patch-state` collector, so updates waiting on it reached no alert.
+  `build-the-backup-guest.md` §10 now installs it, and §13's weekly look
+  includes `SecurityUpdatesPending` and `RebootRequired`.
+- **Firewall and inventory hardening on `morpheus`: `trinity`'s ARP entry is
+  pinned, the UPS card answers one Hicks host, and the corporate laptops are
+  blocked from management.** Applied on 2026-11-30 with the owner's go-ahead,
+  after a copy of `config.xml` was kept on the firewall.
+  - `trinity`'s Kea reservation now has *Create a static ARP table entry* set,
+    so `arp -an` shows `10.0.99.40` as permanent on `igc0.99`, on the MAC it
+    already had. `morpheus` pins fourteen reservations now, not thirteen. Most
+    of Winterfell's host-scoped passes name `trinity`'s address, and it was the
+    one Winterfell host with passes of its own that was not pinned.
+  - `mjolnir`'s card is reached from Hicks by `desktop-02` alone. A pass for its
+    `22` and a logged block for the rest of Hicks sit above the segment's `22`
+    row, and the card's `443` pass now has `desktop-02` as its source. The two
+    UPS runbooks that open the card's UI say to use `desktop-02`.
+  - `WORK_PC` holds both corporate laptops, `10.0.50.69` and `10.0.50.70`, and
+    its description no longer names a model. Three logged blocks at the top of
+    Hicks' rules stop it from reaching Winterfell, the switch LAN and
+    ImaginationLAN. `security.md`'s threat row, "has no management access", is
+    now a control. Until today no rule used the alias, which held one laptop.
+    `pfctl -t WORK_PC -T show` lists both addresses.
+  - `check_firewall_claims.py` passes against the live ruleset with no change
+    to `firewall-claims.yaml`. Each of these rules is host-scoped, and the
+    claims file records only segment-wide reach and the firewall's own
+    addresses.
 - **No MCP server runs on `phoenix`, and §6a's check can now say so.** This
   follows the entry below, "ADR-0143 and ADR-0144 are applied on `phoenix`",
   which found four sessions from before the managed-settings file still
@@ -249,6 +332,16 @@ docstring gives: it is a record, not a claim about now.
 
   `HARDENING_EXEMPT` drops from 27 root and 15 read-only entries to 21 and 8.
   The proxies and the renderer change at each host's next `make up`.
+
+- **`alexander`'s `authorized_keys` names five machines, not two.**
+  `build-the-lab-guest.md` §2 said only Hicks's and `phoenix`'s keys belong in
+  `garnet`'s file. A read on 2026-11-30 found five keys, each tied to a
+  machine and each used in the previous 30 days: Hicks, `phoenix`,
+  `desktop-02`, `laptop-02` and `root@Saruman` for deploys. The runbook now
+  names those machines, with a fingerprint check, rather than trimming keys
+  that are in use. `security.md` and `build-the-bloodhound-guest.md` §3,
+  which took "the one" operator key from that file, follow. This closes the
+  last open key finding from the audit of `alexander`.
 
 ## 2026-11-29
 
