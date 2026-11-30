@@ -237,9 +237,9 @@ re-shard of everything. Reasoning in
 | Alertmanager | 9093 | `127.0.0.1` | Nothing off-host uses it; silences are made on this host, with `amtool` or `curl` over loopback |
 | Alloy | 12345 | `127.0.0.1` | Debug UI, deliberately not exposed |
 | Alloy syslog (TLS) | 6514/tcp | `${INGEST_BIND_ADDR}` | The network syslog receiver, and its only port. morpheus's own client certificate is required and pinned, so no other certificate passes, and lines from any address `syslog.alloy` does not name are dropped (#844). The UDP listener on 1514, with 514 mapped to it, was removed: a UDP source can be forged from VLAN 99 (#1049) |
-| snmp-exporter | 9116 | *`observability` network only* | Never published to a host interface |
-| blackbox-exporter | 9115 | *`observability` network only* | Never published — an open prober is an SSRF primitive |
-| docker-socket-proxy | 2375 | *`socket-proxy` network only* | Never published, and its network is internal and shared with Alloy alone — it holds the Docker socket, and an open one is root on this host |
+| snmp-exporter | 9116 | *compose network only* (`observability`) | Never published to a host interface |
+| blackbox-exporter | 9115 | *compose network only* (`observability`) | Never published — an open prober is an SSRF primitive |
+| docker-socket-proxy | 2375 | *compose network only* (`socket-proxy`) | Never published, and its network is internal and shared with Alloy alone — it holds the Docker socket, and an open one is root on this host |
 
 A port is published only when something off this host uses it
 ([ADR-0012](adr/0012-publish-only-ports-with-an-off-host-consumer.md)). Grafana
