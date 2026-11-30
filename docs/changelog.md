@@ -19,6 +19,26 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-11-30
 
+- **`smaug` is set to converge on `main`, like `prometheus` and `trinity`
+  ([ADR-0148](adr/0148-converge-smaug-from-a-root-owned-checkout-on-the-pool.md)).**
+  Until now a change reached `smaug` by hand. `smaug-fetch.sh` printed a
+  block, someone pasted it into a root shell, and then ran
+  `docker compose up -d`. The cdrip work of 2026-11-28 and 2026-11-29 went
+  through that four times. The new path:
+
+  - `converge.sh` gains `--stack media`, with a checkout of root's at
+    `/mnt/erebor/apps/converge/HomeLab`, outside every home.
+  - `scripts/smaug-up.sh` stands in for `make up`, which TrueNAS cannot run.
+  - `scripts/smaug-converge.sh` is the hourly job TrueNAS's cron runs.
+  - The root-run collectors move into the same checkout.
+
+  The gates and the record are the other hosts': signature, green CI,
+  fast-forward only, a hard stop on a dirty tree. `DeployRecordMissing` now
+  names `converge-media`. It supersedes ADR-0138's second decision, that the
+  checkout on `smaug` was never a deploy path. `gerrrt`'s checkout still is
+  not one. **Authored, not yet live:** the setup is
+  `converge-the-host.md` §On smaug, steps 1–7, run as root on `smaug`.
+
 - **Four checkers have fixture suites, and the exemption list is down to
   eight.** `check_alert_channels.py`, `check_dashboards.py`,
   `check_loki_coverage.py` and `check_versions.py` each gained a `--self-test`,

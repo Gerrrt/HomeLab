@@ -25,8 +25,8 @@ until this directory ([#251]).
 this stack does not have, and `oracle` holds no age identity and must not get
 one: [ADR-0015] put the estate's ciphertext there on the condition that no key
 which opens it sits beside it. Nor does `homelab-converge` reach it: the agent
-pulls on `prometheus` and `trinity` only, each its own stack, and ends in
-`make up` ([ADR-0021]).
+pulls on `prometheus`, `trinity` and `smaug` only, each its own stack, and
+ends in `make up` or, on `smaug`, its stand-in ([ADR-0021]).
 [ADR-0082] records why this stays a hand step and what would move it.
 
 A change reaches `oracle` from a checkout of this repository, and only once

@@ -472,6 +472,8 @@ tests:
         values: "10800+0x180"
       - series: 'homelab_job_max_age_seconds{homelab_job="backup-volumes", instance="oracle"}'
         values: "1209600+0x180"
+      - series: 'homelab_job_max_age_seconds{homelab_job="converge-media", instance="smaug"}'
+        values: "10800+0x180"
     alert_rule_test:
       - eval_time: 55m
         alertname: DeployRecordMissing
@@ -494,5 +496,25 @@ tests:
                 homelab-deploy.prom has arrived from it, so what it is running
                 is unknown and no other rule in this file can fire for it. Check
                 /var/lib/node_exporter/textfile_collector/homelab-deploy.prom on
-                that host and `journalctl -u 'homelab-converge*' -n 50` —
+                that host and `journalctl -u 'homelab-converge*' -n 50`, or on
+                smaug /mnt/erebor/apps/textfile/homelab-deploy.prom and
+                /mnt/erebor/apps/converge/last-run.log —
+                docs/runbooks/converge-the-host.md.
+          - exp_labels:
+              alertname: DeployRecordMissing
+              instance: smaug
+              homelab_job: converge-media
+              component: deploy
+              severity: warning
+              category: correctness
+            exp_annotations:
+              summary: "smaug converges but has no deployment record"
+              description: >-
+                smaug declares the converge-media job and no
+                homelab-deploy.prom has arrived from it, so what it is running
+                is unknown and no other rule in this file can fire for it. Check
+                /var/lib/node_exporter/textfile_collector/homelab-deploy.prom on
+                that host and `journalctl -u 'homelab-converge*' -n 50`, or on
+                smaug /mnt/erebor/apps/textfile/homelab-deploy.prom and
+                /mnt/erebor/apps/converge/last-run.log —
                 docs/runbooks/converge-the-host.md.

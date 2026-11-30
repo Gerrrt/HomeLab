@@ -55,7 +55,7 @@
 # The command line TrueNAS runs is
 #
 #   TEXTFILE_DIR=/mnt/erebor/apps/textfile \
-#   /bin/bash /mnt/erebor/apps/stack/mark-clean-shutdown.sh --host smaug
+#   /bin/bash /mnt/erebor/apps/converge/HomeLab/scripts/mark-clean-shutdown.sh --host smaug
 #
 # `--host` because the label has to match the `host` collect-smart-state.sh
 # writes; the rule joins on it. HOMELAB_STOP_KIND=poweroff|reboot overrides the

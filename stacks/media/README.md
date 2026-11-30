@@ -15,23 +15,27 @@ and [ADR-0040] gave TrueNAS. **Deployed 2026-09-19**, from a copy of this
 directory's two files on the pool, under TrueNAS's own Docker;
 [`build-the-nas.md`] §6 is the procedure. `make up STACK=media` does **not**
 work on that host — it renders secrets this stack does not have, on a box
-without `make` or `sops` — so a change here reaches `smaug` by fetching
-`compose.yaml` and `.env.example` from one pinned commit into
-`/mnt/erebor/apps/stack`, with the block
-[`scripts/smaug-fetch.sh`](../../scripts/smaug-fetch.sh) prints, and running
-`docker compose up -d` there. Nothing pulls from `main` on that
-host on its own: a Dependabot bump is merged here and deployed there by hand.
-A third file lives beside them since [ADR-0047]: `scripts/collect-smart-state.sh`,
-fetched the same way and run by TrueNAS's cron — a change to it reaches
-`smaug` only by the same re-fetch. A fourth, `scripts/collect-truenas-version.sh`,
+without `make` or `sops`. Since
+[ADR-0148](../../docs/adr/0148-converge-smaug-from-a-root-owned-checkout-on-the-pool.md)
+the stack runs from this directory in a checkout of root's at
+`/mnt/erebor/apps/converge/HomeLab`, which converges on `main` hourly:
+`scripts/converge.sh --stack media`, from TrueNAS's cron, with
+[`scripts/smaug-up.sh`](../../scripts/smaug-up.sh) where `make up` would be
+([`converge-the-host.md`](../../docs/runbooks/converge-the-host.md), §On smaug).
+A Dependabot bump that merges here is on `smaug` within the hour.
+The root-run collectors TrueNAS's cron calls come from the same checkout, so a
+change to one reaches `smaug` the same way. The first, since [ADR-0047], is
+`scripts/collect-smart-state.sh`. A second, `scripts/collect-truenas-version.sh`,
 is the same shape for the product version `check-versions` compares
-([#616], [`build-the-nas.md`] §6.7). A fifth, `scripts/collect-zpool-state.sh`,
+([#616], [`build-the-nas.md`] §6.7). A third, `scripts/collect-zpool-state.sh`,
 writes every ZFS leaf's state every five minutes, so a faulted disk under a pool
 that still reads `ONLINE` pages
 ([#744](https://github.com/Gerrrt/HomeLab/issues/744), [`build-the-nas.md`] §6.8).
 
+To deploy now rather than at the next hourly run, as root on `smaug`:
+
 ```bash
-cd /mnt/erebor/apps/stack && docker compose up -d
+bash /mnt/erebor/apps/converge/HomeLab/scripts/smaug-converge.sh; tail -n 15 /mnt/erebor/apps/converge/last-run.log
 ```
 
 `.env.example` names `JELLYFIN_CONFIG_PATH`, `AUDIOBOOKSHELF_STATE_PATH` and
@@ -260,8 +264,8 @@ operator's password manager, beside pfSense's and iLO's. `docs/security.md`
 class, and names what would retire it.
 
 What that costs is one command: `make render STACK=media` dies on the missing
-file, and that is expected. This stack is deployed by the `smaug-fetch.sh` block in
-[`build-the-nas.md`] §6, never by `make up`.
+file, and that is expected. This stack is deployed by `scripts/smaug-up.sh`,
+run by the hourly converge on `smaug`, never by `make up`.
 
 **Nobody needs the password to get back in.** From a workstation on Hicks,
 *Forgot Password* on `http://10.0.40.30:8096` writes a PIN file into the

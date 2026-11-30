@@ -12,6 +12,13 @@ and whose context said the host has "no repository checkout"
 > rotated. Both are
 > [ADR-0139](0139-keep-the-mcp-servers-api-key-on-smaug.md)'s. The rest of
 > this decision is unchanged.
+>
+> **The second decision is superseded, 2026-11-30.** Since
+> [ADR-0148](0148-converge-smaug-from-a-root-owned-checkout-on-the-pool.md),
+> `smaug` converges `stacks/media` from a checkout of root's at
+> `/mnt/erebor/apps/converge/HomeLab`. `gerrrt`'s checkout is still never a
+> deploy path, and `smaug-fetch.sh` is the fallback. The text here is left as
+> written, per ADR-0001.
 
 ## Context
 

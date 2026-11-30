@@ -546,14 +546,15 @@
         # Deploys: when each stack was last deployed. Two sources, because
         # stacks are deployed two ways:
         #
-        # - make up, on trinity and prometheus, by converge or by hand. Its
-        #   last step, scripts/record-applied.sh, writes when it finished and
+        # - make up, on trinity and prometheus, by converge or by hand, and
+        #   scripts/smaug-up.sh on smaug (ADR-0148). The last step of each,
+        #   scripts/record-applied.sh, writes when it finished and
         #   the commit it applied, so the row has the commit, linked, and a
         #   `dirty` mark if the checkout had local edits. The host's converge
         #   state sits beside it: "behind" when main has commits the host has
         #   not taken, "unapplied" when the checkout moved and no deploy
         #   followed.
-        # - docker compose up by hand, for media on smaug and wiki on oracle.
+        # - docker compose up by hand, for wiki on oracle.
         #   No commit is recorded there, so the row is dated by when compose
         #   last created one of the stack's containers
         #   (scripts/collect-container-state.sh), which only a deploy that
