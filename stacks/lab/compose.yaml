@@ -390,10 +390,14 @@ services:
       - --server.http.listen-addr=0.0.0.0:12345
       - --disable-reporting
       - --storage.path=/var/lib/alloy/data
-      - /etc/alloy
+      - /etc/ingest-relay
+    # A directory of its own, not /etc/alloy: the image ships a default
+    # /etc/alloy/config.alloy, which two single-file mounts there would leave
+    # in place and load. The estate mounts a whole directory over /etc/alloy
+    # instead, which hides it.
     volumes:
-      - ./ingest-relay/relay.alloy:/etc/alloy/relay.alloy:ro
-      - ../observability/ingest-relay/bind.alloy:/etc/alloy/bind.alloy:ro
+      - ./ingest-relay/relay.alloy:/etc/ingest-relay/relay.alloy:ro
+      - ../observability/ingest-relay/bind.alloy:/etc/ingest-relay/bind.alloy:ro
     healthcheck:
       test:
         - CMD
