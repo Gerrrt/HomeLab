@@ -179,6 +179,26 @@ After §5's mount exists, reboot once and check that `findmnt
 factor in the web UI, *Configuration → Access Control → Two Factor
 Authentication → Add → TOTP*: that login is root over the datastore.
 
+**Then Debian's updates, on their own.** Nothing on `golem` installs an
+update unless someone runs `apt`, and two security fixes waited five days
+for that in November. `unattended-upgrades` does it daily, as it does on
+`gandalf` ([`build-the-playground.md`](build-the-playground.md) §4). Its
+default origins are Debian and Debian-Security only, so PBS's own packages
+and the kernel stay with §13, and it never reboots:
+
+```bash
+apt install -y unattended-upgrades && systemctl is-enabled apt-daily-upgrade.timer
+```
+
+**Then quiet the boot.** systemd's SSH generator asks for a VM socket
+(`AF_VSOCK`) that `golem`'s VM does not have, and logs *Failed to query local
+AF_VSOCK CID* on every boot. `sshd` runs as `ssh.service` and does not use
+the generator, so it is masked:
+
+```bash
+ln -sf /dev/null /etc/systemd/system-generators/systemd-ssh-generator
+```
+
 ## 3. The dataset, the share and the snapshots, on `smaug`
 
 In the TrueNAS UI.
@@ -578,6 +598,18 @@ nothing behind it. Two pieces:
    page nobody (ADR-0020); they are in the lab Prometheus's `/alerts` and in
    Grafana. Built 2026-10-04, after the first nightly run had been verified.
 
+**PBS's own mail is off.** PBS mails `root@pam` after its jobs, and
+`root`'s `.forward` sends that off the lab. Nothing on the lab segment relays
+mail, and `golem`'s direct delivery to port 25 outside times out, so each
+message sat in Postfix's queue until it expired. The collector above is the
+lab's one path for these outcomes (ADR-0020), so the matcher is disabled
+rather than given a relay, and the queue emptied:
+
+```bash
+proxmox-backup-manager notification matcher update default-matcher --disable true
+postsuper -d ALL deferred && mailq    # Mail queue is empty
+```
+
 ## 11. If something goes wrong
 
 | Symptom | Likely cause | Fix |
@@ -605,3 +637,16 @@ nothing behind it. Two pieces:
 - [#485](https://github.com/Gerrrt/HomeLab/issues/485) closes when §10's
   collector exists and the first real backup of a guest from §8 has
   verified, not on the day `golem` boots.
+
+## 13. Keep it running
+
+Backups, prune, garbage collection, verify, the collector and `smaug`'s
+snapshots all run on their own timers. These do not:
+
+| When | What |
+| --- | --- |
+| Monthly | `apt update && apt list --upgradable` on `golem`: what is left is Proxmox's, which §2's `unattended-upgrades` leaves alone. `apt full-upgrade -y` applies it. Not from 20:30 to the end of the 21:00 backup, and not in the Saturday or Sunday 03:00 jobs |
+| After a kernel upgrade | If `/run/reboot-required` exists, `reboot`, then `uname -r` and §10's collector's next run. Keep the running kernel and the one before it: `dpkg -l 'proxmox-kernel-*-pve-signed'`, then `apt purge` the older ones |
+| Weekly | Look at the lab Prometheus's `/alerts` for the `Pbs*` rules. They page nobody (ADR-0020), so a failed job waits there until someone reads it |
+| Quarterly | §9's restore, from a nightly, and `df -h /mnt/datastore/erebor` against §3's 4 TiB quota |
+| When an address moves | §11's row for the `admin` set |
