@@ -60,7 +60,10 @@
 #              host's hostname), and the address to handshake with
 #   --host     names the output file, cert-expiry-<NAME>.prom; defaults to
 #              this host's hostname
-#   --ssh      run the probes on that host instead of here
+#   --ssh      run the probes on that host instead of here. That host is
+#              morpheus, and the key reaches only its gate
+#              (scripts/firewall-gate.sh, ADR-0149), which handshakes with
+#              127.0.0.1 and nothing else
 #   --file     endpoint name, host label, and a PEM certificate on this host;
 #              always read here, never over --ssh
 set -uo pipefail
@@ -225,8 +228,15 @@ results=""
 if ((${#PROBES[@]})); then
   STDERR_FILE="$(mktemp)"; trap 'rm -f "${STDERR_FILE}"' EXIT
   if [[ -n "$SSH_TARGET" ]]; then
-    raw="$(probe_script "${pairs[@]}" \
-      | ssh -o BatchMode=yes -o ConnectTimeout=10 "$SSH_TARGET" 'sh -s' 2>"${STDERR_FILE}")"
+    # --ssh is morpheus, where the key runs only the gate (ADR-0149): one
+    # `cert-enddate ADDR:PORT` per probe, the same read_end and fallback as
+    # probe_script, and the same "ENDPOINT notAfter=..." line built here.
+    raw=""
+    for pair in "${pairs[@]}"; do
+      e="$(ssh -o BatchMode=yes -o ConnectTimeout=10 "$SSH_TARGET" \
+        "cert-enddate ${pair#* }" 2>>"${STDERR_FILE}" </dev/null)" || continue
+      [[ -n "$e" ]] && raw+="${pair%% *} ${e}"$'\n'
+    done
   else
     raw="$(probe_script "${pairs[@]}" | sh -s 2>"${STDERR_FILE}")"
   fi

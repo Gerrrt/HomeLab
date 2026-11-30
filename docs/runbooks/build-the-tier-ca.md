@@ -99,12 +99,16 @@ issuing for its whole lifetime without it.
 
 ## 3. Carry the bundle to `trinity`
 
-Both hosts are on Winterfell, so unlike the lab guest's certificate this is
-one hop and no Mac. From `prometheus`:
+Both hosts are on Winterfell, but `trinity` does not take `prometheus`'s key:
+that key is its unattended jobs', and none of them logs in there
+([ADR-0149](../adr/0149-hold-the-job-key-to-a-forced-command-on-the-firewall-and-off-trinity.md)).
+So the copy goes from a Hicks workstation that logs in to both, and `scp -3`
+streams it through that workstation without writing it there:
 
 ```bash
 ssh <you>@10.0.99.40 'mkdir -p HomeLab/certificates && chmod 700 HomeLab/certificates'
-scp -p certificates/tier-ca-bundle.tar <you>@10.0.99.40:HomeLab/certificates/
+scp -3 -p robo@10.0.99.20:code/Gerrrt/HomeLab/certificates/tier-ca-bundle.tar \
+  <you>@10.0.99.40:HomeLab/certificates/
 ```
 
 `-p` keeps the mode (`0600`). The bundle holds the intermediate's key,

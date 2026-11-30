@@ -13,7 +13,8 @@
 # is down or hung logs nothing at all.
 #
 # So this asks NUT itself, the way a secondary does: `upsc mjolnir@127.0.0.1
-# ups.status` on the firewall, over the ssh `make gateway-state` already makes.
+# ups.status` on the firewall, over the ssh `make gateway-state` already makes,
+# as the gate verb `ups-status NAME` (scripts/firewall-gate.sh, ADR-0149).
 # A status (OL, OB, LB, ...) is readable; anything else ("Error: Data stale",
 # "Error: Driver not connected", no answer) is not. The reason goes to the job's
 # output, not to a label, so the series keeps one identity and `for` works.
@@ -93,11 +94,11 @@ while (($#)); do
 done
 [[ -n "$SSH_TARGET" ]] || die "--ssh USER@HOST is required"
 [[ "$HOST_LABEL" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || die "--host NAME is required"
-# Interpolated into the command the firewall runs, so checked for shape.
+# Sent to the firewall's gate, which refuses any other shape; checked here first.
 [[ "$UPS" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || die "--ups ${UPS@Q} is not a UPS name"
 
 answer="$(ssh -o BatchMode=yes -o ConnectTimeout=10 "$SSH_TARGET" \
-  "upsc ${UPS}@127.0.0.1 ups.status 2>&1; echo rc=\$?" 2>/dev/null)"
+  "ups-status ${UPS}" 2>/dev/null </dev/null)"
 [[ "$answer" == *rc=* ]] || die "could not ask NUT on ${SSH_TARGET}"
 
 read -r readable detail <<<"$(classify "$answer")"

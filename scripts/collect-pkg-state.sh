@@ -47,6 +47,9 @@
 # firewall, which is why this is daily rather than hourly and why the unit's
 # timeout is generous.
 #
+# The two reads are the firewall gate's verbs `pkg-version` and `pkg-count`
+# (scripts/firewall-gate.sh, ADR-0149): the key runs nothing else there.
+#
 # Usage: scripts/collect-pkg-state.sh --ssh USER@HOST --host NAME [--print]
 #        scripts/collect-pkg-state.sh --self-test
 set -uo pipefail
@@ -157,7 +160,7 @@ trap 'rm -f "${STDERR_FILE}"' EXIT
 # a failure reports why rather than looking like a host with no packages. That
 # lesson cost three rounds on the SMART collector (#370).
 raw="$(ssh -o BatchMode=yes -o ConnectTimeout=10 "$SSH_TARGET" \
-  'pkg version -vRL=' 2>"${STDERR_FILE}")"
+  pkg-version 2>"${STDERR_FILE}")"
 rc=$?
 
 if ((rc != 0)) || [[ -z "$raw" ]]; then
@@ -174,7 +177,7 @@ read -r behind system_update <<<"$(printf '%s\n' "$raw" | parse_pkg_version)"
 # Installed total, for context rather than for an alert. Cheap, and it makes
 # "behind" readable as a proportion rather than a bare number.
 installed="$(ssh -o BatchMode=yes -o ConnectTimeout=10 "$SSH_TARGET" \
-  'pkg info | wc -l' 2>/dev/null | tr -d ' \r')"
+  pkg-count 2>/dev/null | tr -d ' \r')"
 [[ "$installed" =~ ^[0-9]+$ ]] || installed=0
 
 emit() {

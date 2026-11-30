@@ -77,7 +77,9 @@ Usage: scripts/check_firewall_claims.py [--derive] [--claims PATH]
        --derive prints the live posture as YAML, for updating the claims file.
 
 Environment: FW_HOST (default 10.0.99.1), FW_USER (default root) — the same
-pair scripts/backup-firewall.sh uses.
+pair scripts/backup-firewall.sh uses. The key behind that pair runs only the
+firewall's gate (scripts/firewall-gate.sh, ADR-0149), so the reads below are
+its verbs `pf-rules` and `pf-tables`, not shell.
 """
 
 from __future__ import annotations
@@ -184,17 +186,16 @@ class Address:
     net: ipaddress.IPv4Network | ipaddress.IPv6Network
 
 
-def ssh(script: str) -> str:
-    """Run a POSIX sh script on the firewall and return its stdout.
+def ssh(request: str) -> str:
+    """Ask the firewall's gate for one verb and return its stdout.
 
-    The script goes on stdin to `sh -s` rather than on the command line,
-    because root's login shell on pfSense is not sh and the table loop below
-    is sh syntax."""
+    The request is a verb and its arguments, which the gate checks for shape
+    before it runs anything; nothing goes on stdin."""
     host = os.environ.get("FW_HOST", "10.0.99.1")
     user = os.environ.get("FW_USER", "root")
     result = subprocess.run(
-        ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", f"{user}@{host}", "sh -s"],
-        input=script,
+        ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", f"{user}@{host}", request],
+        stdin=subprocess.DEVNULL,
         capture_output=True,
         text=True,
         check=False,
@@ -220,8 +221,8 @@ def fetch() -> tuple[list[str], str, dict[str, list[str]]]:
     Order is the whole point — `quick` means first match wins, so a block below
     the catch-all blocks nothing. Table contents stay in memory: the WAN
     network is in one of them, and nothing here prints an address it read."""
-    marker = "@@HOMELAB-IFCONFIG@@"
-    out = ssh(f"pfctl -a '*' -sr\necho '{marker}'\nifconfig\n")
+    marker = "@@HOMELAB-IFCONFIG@@"  # GATE_IFCONFIG_MARKER in firewall-gate.sh
+    out = ssh("pf-rules")
     if marker not in out:
         sys.exit("the firewall's answer has no ifconfig section — stopping rather than passing")
     rules_text, ifconfig = out.split(marker, 1)
@@ -231,10 +232,9 @@ def fetch() -> tuple[list[str], str, dict[str, list[str]]]:
     if names:
         # A rule can name a table pf has not created (an empty alias, a VPN
         # that is not configured); `-T show` fails on it, and that is an empty
-        # table, not a failed read.
-        script = "".join(f"echo '@@T {n}'; pfctl -t '{n}' -T show 2>/dev/null || :\n" for n in names)
+        # table, not a failed read. The gate prints an empty table the same way.
         current = None
-        for line in ssh(script).splitlines():
+        for line in ssh("pf-tables " + " ".join(names)).splitlines():
             if line.startswith("@@T "):
                 current = line[4:].strip()
                 tables[current] = []

@@ -98,8 +98,10 @@
 #
 # Environment:
 #   FW_HOST      default morpheus.matrix.elysium (falls back to 10.0.99.1)
-#   FW_USER      default root
-#   FW_PATH      default /cf/conf/config.xml
+#   FW_USER      default root. The key that logs in runs only the forced
+#                command on the firewall (scripts/firewall-gate.sh, ADR-0149),
+#                so the pull asks for the verb `config-xml`, which reads
+#                /cf/conf/config.xml, and not for a shell command.
 #   FW_OFFHOST   default atropos@10.0.99.30:backups/firewall — user@host:dir,
 #                the dir relative to that user's home unless absolute. The
 #                nightly unit can override it in /etc/default/homelab-timers.
@@ -118,8 +120,10 @@
 # and an FW_OFFHOST set there for the firewall must not redirect the switch.
 #   SW_HOST      default 10.7.7.2
 #   SW_USER      default backup          read and ssh policy only, address 10.7.7.1/32
-#   SW_JUMP      default admin@10.0.99.1 the switch LAN admits SSH from itself
-#                only, so the login arrives from morpheus's 10.7.7.1
+#   SW_JUMP      default swjump@10.0.99.1 the switch LAN admits SSH from itself
+#                only, so the login arrives from morpheus's 10.7.7.1. swjump is
+#                a tunnel-only pfSense user whose key opens 10.7.7.2:22 and
+#                nothing else (ADR-0149)
 #   SW_OFFHOST   default atropos@10.0.99.30:backups/switch
 #   SW_KEEP      default 30
 set -euo pipefail
@@ -129,11 +133,11 @@ case $BACKUP_DEVICE in
   firewall)
     FW_HOST="${FW_HOST:-10.0.99.1}"
     FW_USER="${FW_USER:-root}"
-    FW_PATH="${FW_PATH:-/cf/conf/config.xml}"
+    FW_PATH=/cf/conf/config.xml
     FW_OFFHOST="${FW_OFFHOST:-atropos@10.0.99.30:backups/firewall}"
     FW_KEEP="${FW_KEEP:-30}"
     KEEP_VAR=FW_KEEP
-    PULL_CMD="cat $FW_PATH"
+    PULL_CMD=config-xml
     PULL_JUMP=()
     RUNBOOK=docs/runbooks/restore-the-firewall.md
     ;;
@@ -145,7 +149,7 @@ case $BACKUP_DEVICE in
     FW_KEEP="${SW_KEEP:-30}"
     KEEP_VAR=SW_KEEP
     PULL_CMD="/export"
-    PULL_JUMP=(-J "${SW_JUMP:-admin@10.0.99.1}")
+    PULL_JUMP=(-J "${SW_JUMP:-swjump@10.0.99.1}")
     RUNBOOK=docs/runbooks/swap-the-switch.md
     ;;
   *)

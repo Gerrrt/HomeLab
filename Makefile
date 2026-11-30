@@ -66,6 +66,8 @@ WINDOW      ?= 24h
 # with no node_exporter and no textfile directory of its own. Same names and
 # same defaults as scripts/backup-firewall.sh, which has reached it this way
 # since #92 — one pair of variables, overridable in /etc/default/homelab-timers.
+# FW_USER is root, but the key behind it runs only scripts/firewall-gate.sh
+# there (ADR-0149): every job sends one of the gate's verbs, never a command.
 FW_HOST     ?= 10.0.99.1
 FW_USER     ?= root
 STACK_DIR   := stacks/$(STACK)
@@ -609,6 +611,14 @@ check-firewall: ## Diff docs/firewall-claims.yaml against the LIVE pfSense rules
 	@# over SSH, and `make check-docs` covers the half that is pure text.
 	@# Prose about pfctl was wrong three times on 2026-09-06 alone (#363).
 	$(PYTHON) scripts/check_firewall_claims.py
+
+.PHONY: firewall-gate
+firewall-gate: ## Install the forced command the job key runs on morpheus, from a Hicks workstation (ARGS=--check from prometheus)
+	@# ADR-0149. The key on prometheus reaches morpheus only through
+	@# scripts/firewall-gate.sh, so it cannot replace it: installing needs an
+	@# operator's key on `admin`. --check, with the job key, compares the
+	@# installed gate's sha256 with this checkout's.
+	./scripts/install-firewall-gate.sh $(ARGS)
 
 .PHONY: check-ruleset
 check-ruleset: ## Diff .github/rulesets/main.json against the LIVE ruleset on main
