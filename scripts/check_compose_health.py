@@ -45,12 +45,14 @@ and the pair is strictly stronger than the single check it replaces:
     That is what still catches an array naming a service nothing has, which is
     the case the old "not defined" message existed for.
 
-Three checks here are about hardening rather than health, because this is the
+Four checks here are about hardening rather than health, because this is the
 script that already parses every service: no path to the Docker socket except
 through the proxy (#836), no long-running service without
-`no-new-privileges` unless NNP_EXEMPT records why (#845), and no official
+`no-new-privileges` unless NNP_EXEMPT records why (#845), no official
 postgres that starts as anyone but 999:999, which the CVE scan's gosu skip
-stands on (#995).
+stands on (#995), and no long-running service without `cap_drop: [ALL]`, a
+read-only root and a non-root user unless HARDENING_EXEMPT records why. The
+user of an image with no `user:` in compose is read under --probe only.
 
 The completeness half is only claimed when this script discovered the stacks
 itself, which it does when given no paths. Explicit paths mean the caller chose
@@ -742,6 +744,243 @@ def privilege_problems(services: dict, stack: str, exempt: dict[tuple[str, str],
     return problems
 
 
+# The rest of the hardening every long-running service carries, held the way
+# no-new-privileges is above. On 2026-11-29 every one of the 69 long-running
+# services dropped every capability, and the Docker socket reached only the six
+# socket proxies, which socket_mount_problems() already holds. What varied was
+# a read-only root and a non-root user:
+#
+#   * `cap_drop: [ALL]` has no exemption. A service that needs a capability
+#     adds it back with cap_add, which keeps the list of what it holds in the
+#     file, where review sees it.
+#   * `read_only: true`, unless HARDENING_EXEMPT records why not.
+#   * not root, unless HARDENING_EXEMPT records why. A `user:` in compose
+#     decides it statically. With no `user:`, the image's own USER decides,
+#     and only --probe can read that (`docker image inspect`). Without
+#     --probe such a service is not judged: the static layer cannot know, and
+#     guessing from the image name is the DISTROLESS_MARKERS mistake.
+#
+# An exemption is keyed like NNP_EXEMPT, by (stack directory, service), and
+# holds one reason per rule it excuses. Every reason here was read off the
+# comment the stack already carries above that service, which is where the
+# measurement is. --cross-stack checks the table both ways, as it does
+# NNP_EXEMPT: an entry for a service that is gone, a rule it no longer
+# breaks, or a blank reason is stale.
+HARDENING_RULES = ("read_only", "root")
+_INDEXER_RO = (
+    "`docker diff`: the entrypoint creates config/opensearch.keystore beside the files "
+    "the image ships in config/, and writes /var/log/wazuh-indexer; see stacks/soc"
+)
+_MANAGER_RO = (
+    "s6-overlay writes /run, the cont-init scripts rewrite /etc, and the daemons write "
+    "/var/ossec: 320 paths in `docker diff`; see stacks/soc"
+)
+_VELOCIRAPTOR_RO = (
+    "the entrypoint writes the generated config into /etc/velociraptor on first start "
+    "(DIFFERENCE 4 in stacks/soc/compose.yaml)"
+)
+HARDENING_EXEMPT: dict[tuple[str, str], dict[str, str]] = {
+    ("soc", "wazuh.indexer"): {"read_only": _INDEXER_RO},
+    ("scratch", "wazuh.indexer"): {"read_only": _INDEXER_RO + ", whose DIFFERENCE 5 this copies"},
+    ("soc", "wazuh.manager"): {"read_only": _MANAGER_RO},
+    ("scratch", "wazuh.manager"): {"read_only": _MANAGER_RO + ", whose DIFFERENCE 6 this copies"},
+    ("soc", "velociraptor"): {"read_only": _VELOCIRAPTOR_RO},
+    ("scratch", "velociraptor"): {"read_only": _VELOCIRAPTOR_RO + ", which this copies"},
+    ("sensitive", "paperless"): {
+        "read_only": (
+            "OCR renders every page under /tmp, and a tmpfs there is charged to the "
+            "cgroup's memory, so a long scan would be an OOM kill (DIFFERENCE 11 in "
+            "stacks/sensitive/compose.yaml)"
+        )
+    },
+    ("observability", "speedtest-tracker"): {
+        "read_only": (
+            "a linuxserver s6-overlay image: s6 starts as root, chowns /config and writes "
+            "/run at start (the comment above it); not measured read-only"
+        )
+    },
+    ("bloodhound", "bloodhound"): {
+        "root": (
+            "the image's SharpHound collectors are readable by root only, and the operator "
+            "chose uid 0 over fetching SharpHound separately: no capabilities, a read-only "
+            "root and no-new-privileges (the comment above it in stacks/bloodhound/compose.yaml)"
+        )
+    },
+}
+
+# The root half, from the first --probe run (2026-11-29): every long-running
+# service whose image runs as uid 0 and whose compose sets no `user:`. Twenty
+# cite the measurement in their stack's comment. The socket proxies and zeek
+# had none, so on 2026-11-30 each was booted non-root against a root control:
+# the proxies ran non-root and read-only and lost their entries, and zeek could
+# not capture, which is now its recorded reason.
+_ROOT_OWNED_VOLUMES = (
+    "its volume is created root-owned, mode 755, and a non-root process cannot write "
+    "it; root with every capability dropped writes only what it owns (the DIFFERENCE 2 "
+    "argument in stacks/sensitive/compose.yaml, measured per service in the comment above it)"
+)
+_ROOT_EXEMPT: dict[tuple[str, str], str] = {
+    **{
+        (stack, "alloy"): (
+            "uid 0 with every capability dropped, so root is held to file permissions and "
+            "reads the logs through LOG_READ_GID (#188, measured 2026-08-31 on the estate's "
+            "Alloy; see the comment above it in stacks/observability/compose.yaml)"
+        )
+        for stack in ("analyst", "bloodhound", "lab", "observability", "sensor", "soc")
+    },
+    **{
+        (stack, "wazuh.manager"): (
+            "s6-overlay's /init and the manager's daemons run as root, measured (#845); see "
+            "the comment above it in stacks/soc/compose.yaml"
+        )
+        for stack in ("soc", "scratch")
+    },
+    **{
+        (stack, "velociraptor"): (
+            "the entrypoint writes the generated config and the datastore, both root-owned on "
+            "first use, and a numeric user cannot (DIFFERENCE 4 in stacks/soc/compose.yaml)"
+        )
+        for stack in ("soc", "scratch")
+    },
+    ("observability", "speedtest-tracker"): (
+        "s6-overlay must start as root, chowns /config and drops every process to PUID (the comment above it)"
+    ),
+    ("sensor", "zeek"): (
+        "packet capture. MEASURED 2026-11-30 on the pinned image: as 65534 with NET_RAW and "
+        "NET_ADMIN added, pcap_activate fails with 'socket: Operation not permitted', because "
+        "Docker gives a non-root user no effective capabilities and no-new-privileges stops "
+        "file capabilities; as root with every other capability dropped it captures"
+    ),
+    ("sensitive", "caddy"): _ROOT_OWNED_VOLUMES,
+    ("wiki", "caddy"): (
+        "as a non-root uid with no-new-privileges the exec is refused, so it runs as root "
+        "with every capability but NET_BIND_SERVICE dropped (the comment above it)"
+    ),
+    ("sensitive", "home-assistant"): (
+        "s6-overlay v3 must run as PID 1 and starts as root (DIFFERENCE 5 and the comment "
+        "above it in stacks/sensitive/compose.yaml)"
+    ),
+    ("sensitive", "vaultwarden"): _ROOT_OWNED_VOLUMES,
+    ("sensitive", "ntfy"): _ROOT_OWNED_VOLUMES,
+    ("sensitive", "immich-machine-learning"): _ROOT_OWNED_VOLUMES,
+    ("sensitive", "mealie"): _ROOT_OWNED_VOLUMES,
+    ("sensitive", "linkding"): (
+        "bootstrap.sh runs as root to create the data tree and migrate, then uwsgi drops to "
+        "uid 33, with four capabilities each measured by removal (the comment above it)"
+    ),
+}
+for _key, _reason in _ROOT_EXEMPT.items():
+    HARDENING_EXEMPT.setdefault(_key, {})["root"] = _reason
+ROOT_USERS = {"", "0", "root"}
+IMAGE_USER_PROOF = "@config-user"
+
+
+def runs_as_root(user: str) -> bool:
+    """True for a user spec that is uid 0: empty, 0, root, or 0:<gid>."""
+    return str(user).strip().split(":")[0] in ROOT_USERS
+
+
+def _long_running(svc: dict) -> bool:
+    return str(svc.get("restart", "no")).split(":")[0] in LONG_RUNNING_RESTARTS
+
+
+def _exempt_reason(exempt: dict[tuple[str, str], dict[str, str]], stack: str, name: str, rule: str) -> str:
+    return str((exempt.get((stack, name)) or {}).get(rule, "")).strip()
+
+
+def hardening_problems(
+    services: dict, stack: str, exempt: dict[tuple[str, str], dict[str, str]] | None = None
+) -> list[str]:
+    """The static half: cap_drop, read_only, and a compose `user:` that is root.
+
+    `exempt` is HARDENING_EXEMPT unless --self-test hands it a fixture.
+    """
+    exempt = HARDENING_EXEMPT if exempt is None else exempt
+    problems = []
+    me = pathlib.Path(__file__).name
+    for name, svc in services.items():
+        svc = svc or {}
+        if not _long_running(svc):
+            continue
+        if "ALL" not in {str(cap).upper() for cap in svc.get("cap_drop") or []}:
+            problems.append(
+                f"{name} is long-running but does not set `cap_drop: [ALL]`. Drop "
+                f"everything and add back what it needs with cap_add, so what it "
+                f"holds is in the file (#845)"
+            )
+        if not svc.get("read_only") and not _exempt_reason(exempt, stack, name, "read_only"):
+            problems.append(
+                f"{name} is long-running but does not set `read_only: true`. Set it, "
+                f"with a tmpfs for what it writes, or record why not under "
+                f"HARDENING_EXEMPT in {me}"
+            )
+        user = str(svc.get("user", "")).strip()
+        if user and runs_as_root(user) and not _exempt_reason(exempt, stack, name, "root"):
+            problems.append(
+                f"{name} sets `user: {user}`, which is root. Run it as a numeric "
+                f"non-root user, or record why not under HARDENING_EXEMPT in {me}"
+            )
+    return problems
+
+
+def image_user_targets(
+    services: dict, stack: str, exempt: dict[tuple[str, str], dict[str, str]] | None = None
+) -> list[tuple[str, str]]:
+    """(service, image) pairs whose user only the image can answer, for --probe."""
+    exempt = HARDENING_EXEMPT if exempt is None else exempt
+    targets = []
+    for name, svc in services.items():
+        svc = svc or {}
+        if not _long_running(svc) or str(svc.get("user", "")).strip():
+            continue
+        if _exempt_reason(exempt, stack, name, "root") or not svc.get("image"):
+            continue
+        targets.append((name, str(svc["image"])))
+    return targets
+
+
+def image_config_user(image: str) -> str | None:
+    """The image's configured USER, '' for none; None if docker could not say."""
+    proc = subprocess.run(
+        ["docker", "image", "inspect", "--format", "{{.Config.User}}", image],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return proc.stdout.strip() if proc.returncode == 0 else None
+
+
+def hardening_exempt_problems(
+    exempt: dict[tuple[str, str], dict[str, str]], by_stack: dict[tuple[str, str], dict]
+) -> list[str]:
+    """HARDENING_EXEMPT entries that no longer hold, given every stack's services.
+
+    The root half can only be called stale statically, when compose now sets a
+    non-root `user:`. An exemption whose image has since become non-root by
+    itself is not caught here; --probe does not look at exempt services.
+    """
+    problems = []
+    for (stack, name), rules in exempt.items():
+        svc = by_stack.get((stack, name))
+        where = f"{name} in stacks/{stack}"
+        if svc is None:
+            problems.append(
+                f"HARDENING_EXEMPT names {where}, which does not exist — the reason "
+                f"it records has gone with the service"
+            )
+            continue
+        for rule, reason in (rules or {}).items():
+            if rule not in HARDENING_RULES:
+                problems.append(f"HARDENING_EXEMPT excuses {where} from {rule!r}, which is not a rule")
+            elif not str(reason or "").strip():
+                problems.append(f"HARDENING_EXEMPT excuses {where} from {rule} with no reason")
+            elif rule == "read_only" and svc.get("read_only"):
+                problems.append(f"HARDENING_EXEMPT still excuses {where} from read_only, which it now sets")
+            elif rule == "root" and str(svc.get("user", "")).strip() and not runs_as_root(str(svc["user"])):
+                problems.append(f"HARDENING_EXEMPT still excuses {where} from root, which now sets a non-root user")
+    return problems
+
+
 # scripts/scan-images.sh skips /usr/local/bin/gosu in every repository
 # scripts/gosu-skip.txt lists (#995, #980), on the grounds that gosu never runs
 # here: the entrypoint calls it only when the container starts as root. That
@@ -853,6 +1092,7 @@ def cross_stack_problems() -> list[str]:
             by_stack[(compose_path.parent.name, name)] = svc or {}
 
     problems: list[str] = nnp_exempt_problems(NNP_EXEMPT, by_stack)
+    problems += hardening_exempt_problems(HARDENING_EXEMPT, by_stack)
     entries, problems_from_parse = reload_entries()
     problems += problems_from_parse
     for name, _port in entries:
@@ -1322,6 +1562,90 @@ def self_test() -> int:
         "registry:5000/postgres",
         image_repository("registry:5000/postgres@sha256:" + "0" * 64),
     )
+
+    # Hardening: cap_drop, read_only and the user (HARDENING_EXEMPT). The
+    # fixtures pass their own table, so they do not depend on the real one.
+    hard = {"restart": "unless-stopped", "cap_drop": ["ALL"], "read_only": True, "user": "65534:65534"}
+    ro_exempt = {("s", "a"): {"read_only": "measured: it writes /etc"}}
+    check("a fully hardened long-runner passes", 0, len(hardening_problems({"a": hard}, "s", {})))
+    check(
+        "a long-runner without cap_drop ALL fails",
+        1,
+        len(hardening_problems({"a": {**hard, "cap_drop": ["NET_RAW"]}}, "s", {})),
+    )
+    check(
+        "cap_drop is matched in either case", 0, len(hardening_problems({"a": {**hard, "cap_drop": ["all"]}}, "s", {}))
+    )
+    check(
+        "a long-runner without read_only fails",
+        1,
+        len(hardening_problems({"a": {**hard, "read_only": False}}, "s", {})),
+    )
+    check(
+        "a read_only exemption is honoured for its own stack",
+        0,
+        len(hardening_problems({"a": {**hard, "read_only": False}}, "s", ro_exempt)),
+    )
+    check(
+        "and does not leak to another stack",
+        1,
+        len(hardening_problems({"a": {**hard, "read_only": False}}, "t", ro_exempt)),
+    )
+    check(
+        "a read_only exemption does not excuse root",
+        1,
+        len(hardening_problems({"a": {**hard, "read_only": False, "user": "0:0"}}, "s", ro_exempt)),
+    )
+    check("user: root fails statically", 1, len(hardening_problems({"a": {**hard, "user": "root"}}, "s", {})))
+    check(
+        "a one-shot is not held to any of it",
+        0,
+        len(hardening_problems({"a": {"profiles": ["scan"]}}, "s", {})),
+    )
+    check("uid 0 with a group is root", True, runs_as_root("0:1000"))
+    check("no USER at all is root", True, runs_as_root(""))
+    check("a named non-root user is not root", False, runs_as_root("grafana"))
+    no_user = {k: v for k, v in hard.items() if k != "user"}
+    check(
+        "a long-runner with no user: is left to the image",
+        [("a", "img@sha256:0")],
+        image_user_targets({"a": {**no_user, "image": "img@sha256:0"}}, "s", {}),
+    )
+    check(
+        "a root exemption takes it off the image list",
+        [],
+        image_user_targets({"a": {**no_user, "image": "img"}}, "s", {("s", "a"): {"root": "why"}}),
+    )
+    check("a compose user: means no image lookup", [], image_user_targets({"a": {**hard, "image": "img"}}, "s", {}))
+    by = {("s", "a"): {**hard, "read_only": False}}
+    check("a reasoned hardening exemption is fine", 0, len(hardening_exempt_problems(ro_exempt, by)))
+    check(
+        "a hardening exemption for a gone service is stale",
+        1,
+        len(hardening_exempt_problems({("s", "gone"): {"read_only": "why"}}, by)),
+    )
+    check(
+        "a read_only exemption for a service that now sets it is stale",
+        1,
+        len(hardening_exempt_problems(ro_exempt, {("s", "a"): hard})),
+    )
+    check(
+        "a root exemption for a service that now sets a non-root user is stale",
+        1,
+        len(hardening_exempt_problems({("s", "a"): {"root": "why"}}, {("s", "a"): hard})),
+    )
+    check(
+        "an unknown rule and a blank reason are both rejected",
+        2,
+        len(hardening_exempt_problems({("s", "a"): {"readonly": "typo", "root": " "}}, by)),
+    )
+    check(
+        "the real HARDENING_EXEMPT names only known rules, each with a reason",
+        True,
+        all(
+            r in HARDENING_RULES and str(why).strip() for rules in HARDENING_EXEMPT.values() for r, why in rules.items()
+        ),
+    )
     return failed
 
 
@@ -1380,6 +1704,7 @@ def main() -> int:
     problems += socket_mount_problems(services)
     problems += socket_proxy_config_problems(path, services)
     problems += privilege_problems(services, path.resolve().parent.name)
+    problems += hardening_problems(services, path.resolve().parent.name)
     problems += gosu_skip_user_problems(services)
 
     for name, svc in services.items():
@@ -1502,8 +1827,19 @@ def main() -> int:
         # Only images with something still to prove are worth pulling. On a diff
         # that moved no pin this is empty, and the step touches no registry at
         # all — which is the whole point (#602).
-        images = {image for _, image, _, _ in targets + claims}
+        # The image's own USER, for a long-running service with no `user:`
+        # (see HARDENING_EXEMPT). A digest-pinned image's config cannot change,
+        # so the answer is a proof like the binaries': (image, the sentinel, the
+        # user it reported).
+        user_targets = image_user_targets(services, path.resolve().parent.name)
+        held_user = {image: user for image, binary, user in held if binary == IMAGE_USER_PROOF}
+
+        def user_known(image: str) -> bool:
+            return proof_cache is not None and is_digest_pinned(image) and image in held_user
+
+        images = {image for _, image, _, _ in targets + claims} | {image for _, image in user_targets}
         needed = {image for name, image, binary, user in targets + claims if not already_proved(image, binary, user)}
+        needed |= {image for _, image in user_targets if not user_known(image)}
         carried = len(images) - len(needed)
         if carried:
             note(f"{carried} of {len(images)} image(s) already proved at this digest — not pulled")
@@ -1569,6 +1905,28 @@ def main() -> int:
                     f"{name} ({detail}) — unverified, which is the state this "
                     f"probe exists to eliminate"
                 )
+        for name, image in user_targets:
+            if user_known(image):
+                image_user: str | None = held_user[image]
+            elif pulled.get(image):
+                problems.append(f"could not pull {image} to read {name}'s user: {pulled[image]}")
+                continue
+            else:
+                image_user = image_config_user(image)
+                if image_user is None:
+                    problems.append(f"could not read the configured user of {image} for {name}")
+                    continue
+                proven.add((image, IMAGE_USER_PROOF, image_user))
+            if runs_as_root(image_user):
+                problems.append(
+                    f"{name} sets no `user:`, and {image} runs as "
+                    f"{image_user or 'root (no USER)'}. Set a numeric non-root "
+                    f"user, or record why not under HARDENING_EXEMPT in "
+                    f"{pathlib.Path(__file__).name}"
+                )
+            else:
+                note(f"{name}: {image} runs as {image_user}")
+
         # Written even when this run found problems: each entry is a proof that
         # was established, and a defect elsewhere does not make it untrue. The
         # image that failed simply has no proof, so the next run pulls it again.

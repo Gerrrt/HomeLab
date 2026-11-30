@@ -160,10 +160,39 @@ mkdir -p "${WORK}/cfg"
 cp "${CFG}" "${WORK}/cfg/haproxy.cfg"
 chmod -R a+rX "${WORK}/cfg"
 
+# And its hardening, the same way: the user, the group, read_only and the two
+# tmpfs mounts compose.yaml gives it, so what is proved here is the proxy as it
+# runs and not a root copy of it. DOCKER_GID is this daemon's socket group,
+# which render-config.sh reads on a real host the same way.
+#
+# Named flags rather than one array: check_image_pins.py decides that a
+# `docker run` holding the socket runs the proxy by reading its image operand,
+# and an array expansion in front of the image reads as the image. So the shape
+# is fixed here and asserted against compose.yaml: a proxy that gains or loses
+# one of these stops this script, rather than being booted some other way.
+sock_gid="$(stat -c '%g' /var/run/docker.sock)" || die "no Docker socket at /var/run/docker.sock"
+hardening="$(DOCKER_GID="${sock_gid}" python3 - "${COMPOSE}" <<'FLAGS'
+import os, re, sys, yaml
+svc = yaml.safe_load(open(sys.argv[1], encoding="utf-8"))["services"]["docker-socket-proxy"]
+def expand(value):
+    return re.sub(r"\$\{DOCKER_GID[^}]*\}", os.environ["DOCKER_GID"], str(value))
+groups, tmpfs = svc.get("group_add") or [], svc.get("tmpfs") or []
+if not (svc.get("user") and len(groups) == 1 and svc.get("read_only") is True and len(tmpfs) == 2):
+    sys.exit("compose.yaml's docker-socket-proxy no longer has one user, one group_add, "
+             "read_only and two tmpfs mounts; update scripts/check_socket_proxy.sh to match")
+for value in (expand(svc["user"]), expand(groups[0]), *tmpfs):
+    print(value)
+FLAGS
+)" || die "could not read docker-socket-proxy's hardening from ${COMPOSE#"${REPO_ROOT}"/}"
+{ read -r P_USER; read -r P_GROUP; read -r P_TMPFS1; read -r P_TMPFS2; } <<<"${hardening}"
+info "booting it as compose.yaml does: user ${P_USER}, group ${P_GROUP}, read-only, tmpfs ${P_TMPFS1} ${P_TMPFS2}"
+
 # homelab.logs=off keeps production Alloy, if it runs on this daemon, from
 # ingesting this container's request log.
 docker run --network none -d --name "${TAG}" --label homelab.logs=off \
   --cap-drop ALL --security-opt no-new-privileges:true \
+  --user="${P_USER}" --group-add="${P_GROUP}" --read-only \
+  --tmpfs="${P_TMPFS1}" --tmpfs="${P_TMPFS2}" \
   --env-file "${WORK}/env" \
   -v /var/run/docker.sock:/var/run/docker.sock:ro \
   -v "${WORK}/cfg:/usr/local/etc/socket-proxy:ro" \
@@ -325,6 +354,8 @@ QUIET="$(docker inspect -f '{{.Id}}' "${QUIET_TAG}")"
 boot() { # name dir
   docker run --network none -d --name "$1" --label homelab.logs=off \
     --cap-drop ALL --security-opt no-new-privileges:true \
+    --user="${P_USER}" --group-add="${P_GROUP}" --read-only \
+    --tmpfs="${P_TMPFS1}" --tmpfs="${P_TMPFS2}" \
     --env-file "${WORK}/env" \
     -v /var/run/docker.sock:/var/run/docker.sock:ro \
     -v "$2:/usr/local/etc/socket-proxy:ro" \

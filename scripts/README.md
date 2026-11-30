@@ -35,7 +35,7 @@ and only its fixtures run in CI, through `self-tests.sh`.
 | Script | `make` | Checks |
 | --- | --- | --- |
 | `validate.sh` | `validate` | Everything in this table that does not need a live host, in CI's order |
-| `lint.sh` | `lint` | yamllint, markdownlint, shellcheck, ruff, actionlint, zizmor, editorconfig-checker, ansible-lint, `tofu fmt` and `packer fmt`, and a check for merge-conflict markers in tracked files — the one list all three callers share; `pipx` pins for yamllint and ruff are in `requirements-lint.txt` |
+| `lint.sh` | `lint` | yamllint, markdownlint, shellcheck, ruff, actionlint, zizmor, editorconfig-checker, ansible-lint, `tofu fmt` and `packer fmt`, and checks for merge-conflict markers, a tracked image that carries metadata and a checker with no fixture suite — the one list all three callers share; `pipx` pins for yamllint and ruff are in `requirements-lint.txt` |
 | `check_docs.py` | `check-docs` | The prose against the configs: counted claims, inventories, ports, ADR numbering, the buy list ([ADR-0026](../docs/adr/0026-check-the-documents-where-the-truth-is.md)) |
 | `check_dashboards.py` | `check-dashboards` | Dashboard JSON, datasource references, every panel's PromQL |
 | `check_rule_tests.py` | `check-rules` | Every Prometheus alert has a promtool test that names it |
@@ -63,6 +63,8 @@ and only its fixtures run in CI, through `self-tests.sh`.
 | `require-no-skip.sh` | — | CI's wrapper for the docker-backed checks above: runs one with a skips file and fails if it skipped, because a skip in CI is a check nobody runs |
 | `check_hardened_boot.sh` | `check-hardened-boot` | Boots a service under its real hardening and waits for healthy — CI's *Boot hardened services* job |
 | `check_close_keywords.py` | — | No close keyword sits in prose that says the issue stays open — the *Close keywords* workflow; `--text FILE` lints a draft |
+| `check_image_metadata.py` | via `lint` | No tracked PNG or JPEG carries metadata: only the chunks a renderer needs, nothing after IEND, no EXIF, XMP, IPTC or comment; `--strip` removes them |
+| `check_negative_fixtures.sh` | via `lint` | Every `check_*` has a `--self-test` suite or a line in `negative-fixtures-exempt.txt` saying why not; that list only shrinks |
 | `check_tool_versions.py` | — | The Packer plugin, Galaxy collection and Alpine and Gentoo cloud image pins, against upstream's newest release — weekly in the *Digest drift* workflow |
 | `scan-images.sh`, `cve_report.py` | `scan-images` | Every pinned image for fixable HIGH and CRITICAL CVEs, and the job summary and one issue per image repository from the reports — weekly in the *CVE scan* workflow (#852) |
 | `wiki_watch.py` | — | ADR-0089's three triggers for leaving Wiki.js 2.x, read off the project's advisories and releases — weekly in the *Wiki.js watch* workflow |
@@ -195,4 +197,5 @@ They need the running estate, so CI cannot run them. Timers do.
   needs a row in `install-timers.sh` and a unit pair under `systemd/`;
   `make check-timers` fails until all three agree.
 - **If it is a check, give it fixtures** that `self-tests.sh` runs, so the
-  check is itself checked.
+  check is itself checked. A `check_*` with neither a suite nor a line in
+  `negative-fixtures-exempt.txt` fails `check_negative_fixtures.sh`.

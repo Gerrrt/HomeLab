@@ -122,7 +122,11 @@
 # UTC on every guest, hand-built or cloned, so that event times line up with
 # Wazuh, Velociraptor, Zeek and Prometheus without converting. The six built by
 # hand were on Pacific; Kerberos and w32time run on UTC internally, so moving
-# the zone changes what is displayed, not what is synchronised.
+# the zone changes what is displayed, not what is synchronised, once the guest
+# is up. At boot it changes how Windows reads the RTC, which it takes to be in
+# this zone: the VM's `localtime=0` makes Proxmox present it in UTC to match
+# (#1868; packer's wait-for-sysprep.sh sets it on the templates, and verify.yml
+# fails a guest whose clock was stepped at boot).
 - name: Keep the clock zone UTC, as the template set it
   ansible.windows.win_timezone:
     timezone: UTC
