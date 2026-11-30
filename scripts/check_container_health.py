@@ -140,6 +140,7 @@ def parse_duration(value: object, default: float) -> float:
 
 def compose_healthchecks(
     stack: str,
+    path: pathlib.Path | None = None,
 ) -> tuple[str, dict[str, float], list[str], list[str]]:
     """Split a stack's services into checked, unchecked and profile-only.
 
@@ -153,7 +154,7 @@ def compose_healthchecks(
     which is the wrong answer given confidently. Falling back to the directory
     is what compose itself does when `name:` is absent.
     """
-    path = REPO / "stacks" / stack / "compose.yaml"
+    path = path or REPO / "stacks" / stack / "compose.yaml"
     if not path.is_file():
         sys.exit(f"no compose.yaml for stack {stack!r} at {path}")
     compose = yaml.safe_load(path.read_text(encoding="utf-8"))
@@ -236,9 +237,13 @@ def main() -> int:
         help="report the current status without polling; for asking about a "
         "stack that has been up for a while rather than one just deployed",
     )
+    ap.add_argument("--self-test", action="store_true", help="run the fixture suite and exit")
+    ap.add_argument("--compose", type=pathlib.Path, help="read this compose file, not the stack's; for --self-test")
     args = ap.parse_args()
+    if args.self_test:
+        return self_test()
 
-    project, deadlines, unchecked, profiled = compose_healthchecks(args.stack)
+    project, deadlines, unchecked, profiled = compose_healthchecks(args.stack, args.compose)
     if not deadlines:
         print(f"{args.stack}: no service declares a healthcheck — nothing to assert")
         return 0
@@ -349,6 +354,183 @@ def main() -> int:
         f"({len(unchecked)} declare none, {len(profiled)} behind a profile)"
     )
     return 0
+
+
+def self_test() -> int:
+    """Fixtures: the duration parser and deadline, then a real daemon.
+
+    The daemon half is why this suite exists at all: the check reads states a
+    deployed stack only reaches by accident. So it makes them. One throwaway
+    compose project is started from compose A, from the pinned SOC caddy image,
+    and this script is run against compose B, which names the same project and
+    declares what A did not:
+
+      ok       healthy                                   PASS
+      sick     its probe always fails                    FAIL unhealthy
+      quiet    started with no healthcheck, B declares one   FAIL no health status
+      gone     never started, B declares it              FAIL never started
+      stopped  exits at once                             FAIL exited
+      plain    no healthcheck in either                  NOTE not covered
+
+    and once more against compose C, ok and plain and a profiled service,
+    which must pass and count the other two. B and C give the checked services
+    a long start_period, which only lengthens the deadline this script derives,
+    so a slow runner gets time without changing what Docker does.
+    """
+    import math
+    import os
+    import shutil
+    import tempfile
+
+    failed = 0
+
+    def check(name: str, ok: bool, detail: str = "") -> None:
+        nonlocal failed
+        if ok:
+            print(f"{GREEN}  PASS{RESET} {name}")
+        else:
+            failed = 1
+            print(f"{RED}  FAIL{RESET} {name}" + (f" ({detail})" if detail else ""))
+
+    # --- the parser and the deadline, no daemon needed ---
+    check('"1m30s" is 90 seconds', parse_duration("1m30s", 0) == 90.0)
+    check("an integer is nanoseconds, not seconds", math.isclose(parse_duration(30, 0), 30e-9))
+    check("an absent value takes the default", parse_duration(None, 7.0) == 7.0)
+    try:
+        parse_duration("30 s", 0)
+        check('"30 s" is refused', False, "it parsed")
+    except ValueError:
+        check('"30 s" is refused', True)
+
+    with tempfile.TemporaryDirectory() as scratch:
+        path = pathlib.Path(scratch) / "compose.yaml"
+        path.write_text(
+            "name: fixture\nservices:\n"
+            "  a:\n    image: x\n    healthcheck:\n      test: [CMD, 'true']\n"
+            "      start_period: 10s\n      interval: 5s\n      timeout: 3s\n      retries: 2\n"
+            "  b:\n    image: x\n    healthcheck:\n      test: [CMD, 'true']\n"
+            "  c:\n    image: x\n    healthcheck:\n      disable: true\n"
+            "  d:\n    image: x\n    profiles: [extra]\n",
+            encoding="utf-8",
+        )
+        project, deadlines, unchecked, profiled = compose_healthchecks("fixture", path)
+        check(
+            "the deadline is start_period + retries x (interval + timeout)",
+            deadlines.get("a") == 10 + 2 * (5 + 3),
+            f"got {deadlines.get('a')}",
+        )
+        check(
+            "an unset field takes Docker's default",
+            deadlines.get("b") == DEFAULT_START_PERIOD + DEFAULT_RETRIES * (DEFAULT_INTERVAL + DEFAULT_TIMEOUT),
+            f"got {deadlines.get('b')}",
+        )
+        check(
+            "a disabled healthcheck is unchecked and a profiled service is skipped",
+            unchecked == ["c"] and profiled == ["d"] and project == "fixture",
+            f"got unchecked={unchecked} profiled={profiled} project={project}",
+        )
+
+    # --- a real daemon ---
+    if not shutil.which("docker") or subprocess.run(["docker", "info"], capture_output=True, check=False).returncode:
+        print(
+            f"{YELLOW}  SKIP{RESET} check_container_health.py --self-test: no docker daemon, so the live fixtures did not run"
+        )
+        return failed
+
+    image = subprocess.run(
+        [str(REPO / "scripts/image-for.sh"), "caddy"],
+        capture_output=True,
+        check=False,
+        text=True,
+        env={**os.environ, "COMPOSE_FILE": str(REPO / "stacks/soc/compose.yaml")},
+    ).stdout.strip()
+    if not image:
+        check("the SOC caddy image resolves", False)
+        return 1
+
+    project = f"healthcheck-selftest-{os.getpid()}"
+    run = '["sh", "-c", "touch /tmp/ok && exec sleep 600"]'
+    probe = "    healthcheck:\n      test: [CMD, test, -f, /tmp/ok]\n      interval: 1s\n      timeout: 2s\n      retries: 2\n"
+    slack = "      start_period: 60s\n"
+
+    def service(name: str, entry: str, health: str, extra: str = "") -> str:
+        # homelab.logs=off: these must not reach a production Alloy on the host.
+        return (
+            f"  {name}:\n    image: {image}\n    entrypoint: {entry}\n"
+            f'    labels:\n      homelab.logs: "off"\n{health}{extra}'
+        )
+
+    sick = "    healthcheck:\n      test: [CMD, 'false']\n      interval: 1s\n      timeout: 2s\n      retries: 1\n"
+    off = "    healthcheck:\n      disable: true\n"
+    compose_a = f"name: {project}\nservices:\n" + "".join(
+        [
+            service("ok", run, probe),
+            service("sick", run, sick),
+            service("quiet", run, off),
+            service("stopped", '["sh", "-c", "exit 0"]', probe),
+            service("plain", run, off),
+        ]
+    )
+    compose_b = f"name: {project}\nservices:\n" + "".join(
+        [
+            service("ok", run, probe + slack),
+            service("sick", run, sick + slack),
+            service("quiet", run, probe + slack),
+            service("gone", run, probe + slack),
+            service("stopped", '["sh", "-c", "exit 0"]', probe + slack),
+            service("plain", run, off),
+        ]
+    )
+    compose_c = f"name: {project}\nservices:\n" + "".join(
+        [
+            service("ok", run, probe + slack),
+            service("plain", run, off),
+            service("later", run, probe, "    profiles: [extra]\n"),
+        ]
+    )
+
+    with tempfile.TemporaryDirectory() as scratch:
+        files = {}
+        for key, text in (("a", compose_a), ("b", compose_b), ("c", compose_c)):
+            files[key] = pathlib.Path(scratch) / f"{key}.yaml"
+            files[key].write_text(text, encoding="utf-8")
+        compose = ["docker", "compose", "-p", project, "-f", str(files["a"])]
+        try:
+            up = subprocess.run([*compose, "up", "--detach"], capture_output=True, check=False, text=True)
+            if up.returncode:
+                check("the fixture project starts", False, up.stderr.strip()[-300:])
+                return 1
+            me = [sys.executable, str(pathlib.Path(__file__).resolve())]
+            b = subprocess.run([*me, "--compose", str(files["b"])], capture_output=True, check=False, text=True)
+            lines = b.stdout.splitlines()
+
+            def line(service_name: str, mark: str, text: str) -> bool:
+                return any(mark in ln and f" {service_name}: " in ln and text in ln for ln in lines)
+
+            check("a failing stack exits 1", b.returncode == 1, f"exit {b.returncode}")
+            check("a healthy container passes", line("ok", "PASS", "healthy"))
+            check("an unhealthy container fails", line("sick", "FAIL", "unhealthy"))
+            check(
+                "a container with no health status that compose says should have one fails",
+                line("quiet", "FAIL", "no health status"),
+            )
+            check("a declared service with no container fails", line("gone", "FAIL", "never started"))
+            check("an exited container fails", line("stopped", "FAIL", "container is exited"))
+            check(
+                "a service with no healthcheck is noted, not passed",
+                any("NOTE" in ln and "plain" in ln for ln in lines) and not line("plain", "PASS", ""),
+            )
+            c = subprocess.run([*me, "--compose", str(files["c"])], capture_output=True, check=False, text=True)
+            check(
+                "a healthy stack passes and counts what it could not check",
+                c.returncode == 0 and "(1 declare none, 1 behind a profile)" in c.stdout,
+                f"exit {c.returncode}: {c.stdout.strip()[-200:]}",
+            )
+            if failed:
+                print("        " + "\n        ".join((b.stdout + b.stderr).splitlines()[-12:]))
+        finally:
+            subprocess.run([*compose, "down", "--volumes", "--timeout", "1"], capture_output=True, check=False)
+    return failed
 
 
 if __name__ == "__main__":
