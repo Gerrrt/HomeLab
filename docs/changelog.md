@@ -29,6 +29,34 @@ docstring gives: it is a record, not a claim about now.
   push URLs and Grafana's datasources; the lab's Loki has no ruler. Loki's
   delete API is off (`deletion_mode: disabled`): nothing used it.
   [architecture.md](architecture.md#networks-inside-the-stack) has the table.
+- **Logins between Winterfell hosts now raise an alert.** Until today, an SSH
+  login from one VLAN 99 host to another could raise no alert. morpheus never
+  routes that traffic, none of these hosts runs a Wazuh agent, and
+  `SshLoginFromUnexpectedSubnet` passes any source on VLAN 99. Three critical
+  Loki rules now cover it:
+  - `SshLoginOutsideExpectedSet` fires when the host, user and source of an
+    accepted login on `morpheus`, `prometheus`, `trinity` or `oracle` are not
+    in an expected set. The set is written once, in the rule.
+  - `FirewallRootSessionHeldOpen` fires when a root session on the firewall
+    stays open for twenty minutes. That is twice the ten minutes for which
+    robo's SSH multiplexing holds a master open.
+  - `FirewallGateRefusedRequest` fires when the forced command on the
+    firewall's job key refuses a request.
+
+  The set was read off 30 days of Loki. Over that window it would have fired
+  on five (host, user, source) pairs, none of them a job's:
+  - `admin@morpheus` from `oracle` with a password before 2026-11-23, and
+    from the firewall itself. `admin` from `prometheus`, the switch export's
+    jump, stays in the set until that jump moves to a user of its own;
+  - `rabbit@trinity` from `prometheus`, whose key has since come off
+    `trinity`;
+  - one password login on `prometheus` and one on `trinity`, each from the
+    host itself.
+
+  Of 2,538 root sessions on the firewall in that window, 19 stayed open for
+  more than a minute. All 19 were people working as root through
+  `prometheus`. There are 31 Loki rules now, and 221 in all.
+
 - **The observability stack is split across four Docker networks.** Network
   hardening on `prometheus`: until today every service shared the one
   `observability` bridge. Now Grafana shares `grafana` with Prometheus, Loki
