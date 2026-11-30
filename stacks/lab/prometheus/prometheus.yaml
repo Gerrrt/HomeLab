@@ -64,6 +64,14 @@ scrape_configs:
     static_configs:
       - targets: ["alloy:12345"]
 
+  # The ingest relay (ADR-0149), named as the estate names its own, so its
+  # instance is the service and IngestRelayDroppingSeries reads it.
+  - job_name: ingest-relay-alloy
+    static_configs:
+      - targets: ["ingest-relay:12345"]
+        labels:
+          instance: ingest-relay
+
   # No `snmp` or `blackbox` jobs: this stack runs neither exporter. The devices
   # on this segment that answer SNMP — `shiva`, the iLO of this guest's own host
   # — are polled by the estate's stack over the exception ADR-0013 records, and

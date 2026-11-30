@@ -1370,3 +1370,48 @@ tests:
       - eval_time: 3d
         alertname: CertExpiryStateStale
         exp_alerts: []
+
+  # --- IngestRelayDroppingSeries ---------------------------------------------
+  # At 11m the relay refuses five series pushed with odin's token. Pending at
+  # 13m, firing at 20m with the five.
+  - interval: 1m
+    input_series:
+      - series: 'alloy_prometheus_relabel_metrics_processed{job="ingest-relay-alloy",instance="ingest-relay",component_id="prometheus.relabel.bind",component_path="/bound_metrics.odin"}'
+        values: "0+10x40"
+      - series: 'alloy_prometheus_relabel_metrics_written{job="ingest-relay-alloy",instance="ingest-relay",component_id="prometheus.relabel.bind",component_path="/bound_metrics.odin"}'
+        values: "0+10x10 105+10x29"
+    alert_rule_test:
+      - eval_time: 13m
+        alertname: IngestRelayDroppingSeries
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: IngestRelayDroppingSeries
+        exp_alerts:
+          - exp_labels:
+              component_path: /bound_metrics.odin
+              token: odin
+              component: lab
+              severity: warning
+              category: security
+            exp_annotations:
+              summary: >-
+                The lab's ingest relay dropped 5 series
+                pushed with odin's token
+              description: >-
+                Series pushed with that guest's agent token named a job that is not
+                the guest's own, and were not written. Either the token is being
+                used to write another job's series, or the guest's agent has started
+                a job stacks/lab/ingest-relay/relay.alloy does not yet allow (its
+                `also_jobs`).
+
+  # Everything processed is written: quiet.
+  - interval: 1m
+    input_series:
+      - series: 'alloy_prometheus_relabel_metrics_processed{job="ingest-relay-alloy",instance="ingest-relay",component_id="prometheus.relabel.bind",component_path="/bound_metrics.garuda"}'
+        values: "0+10x40"
+      - series: 'alloy_prometheus_relabel_metrics_written{job="ingest-relay-alloy",instance="ingest-relay",component_id="prometheus.relabel.bind",component_path="/bound_metrics.garuda"}'
+        values: "0+10x40"
+    alert_rule_test:
+      - eval_time: 35m
+        alertname: IngestRelayDroppingSeries
+        exp_alerts: []

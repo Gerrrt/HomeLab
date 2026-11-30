@@ -1,0 +1,83 @@
+// The lab's ingest tokens, each bound to its host by
+// stacks/observability/ingest-relay/bind.alloy, which compose.yaml mounts
+// beside this file (ADR-0149, the estate's relay reused unchanged as
+// ADR-0007 reuses config.alloy). The ports are the last two columns of the
+// token map in ../Caddyfile, and must stay equal to them.
+//
+// Every lab agent ships logs, so every token has both ports. Two push a job
+// besides their own, measured on 2026-11-30: odin the Wazuh indexer's
+// exporter, and eden BloodHound's.
+
+bound_metrics "odin" {
+	host       = "odin"
+	also_jobs  = "wazuh-indexer"
+	port       = 9101
+	forward_to = [prometheus.remote_write.prometheus.receiver]
+}
+
+bound_logs "odin" {
+	host       = "odin"
+	port       = 3101
+	forward_to = [loki.write.loki.receiver]
+}
+
+bound_metrics "phoenix" {
+	host       = "phoenix"
+	port       = 9102
+	forward_to = [prometheus.remote_write.prometheus.receiver]
+}
+
+bound_logs "phoenix" {
+	host       = "phoenix"
+	port       = 3102
+	forward_to = [loki.write.loki.receiver]
+}
+
+bound_metrics "fenrir" {
+	host       = "fenrir"
+	port       = 9103
+	forward_to = [prometheus.remote_write.prometheus.receiver]
+}
+
+bound_logs "fenrir" {
+	host       = "fenrir"
+	port       = 3103
+	forward_to = [loki.write.loki.receiver]
+}
+
+bound_metrics "golem" {
+	host       = "golem"
+	port       = 9104
+	forward_to = [prometheus.remote_write.prometheus.receiver]
+}
+
+bound_logs "golem" {
+	host       = "golem"
+	port       = 3104
+	forward_to = [loki.write.loki.receiver]
+}
+
+bound_metrics "eden" {
+	host       = "eden"
+	also_jobs  = "bloodhound"
+	port       = 9105
+	forward_to = [prometheus.remote_write.prometheus.receiver]
+}
+
+bound_logs "eden" {
+	host       = "eden"
+	port       = 3105
+	forward_to = [loki.write.loki.receiver]
+}
+
+bound_metrics "garuda" {
+	host       = "garuda"
+	port       = 9106
+	forward_to = [prometheus.remote_write.prometheus.receiver]
+}
+
+bound_logs "garuda" {
+	host       = "garuda"
+	port       = 3106
+	forward_to = [loki.write.loki.receiver]
+}
