@@ -148,6 +148,13 @@ On ImaginationLAN, source **Any** rather than *ImaginationLAN net* also
 covers the WireGuard peers (`Tunnel_Peers`), which arrive on that interface from
 another network. **Apply Changes** once, after the last tab.
 
+Degens goes further than the other three since 2026-11-30: below the three
+blocks it has passes from *Degens net* to *Degens address* for DNS
+(TCP/UDP 53), NTP (UDP 123) and ICMP echo, then a logged block of everything
+else to **This Firewall (self)**, IPv4+IPv6. A rebuild of that tab adds those
+four rows in that order, and `make check-firewall` fails on its `other` row
+until it has them.
+
 ## 5. The switch LAN
 
 **Firewall → Rules → LAN.** Add the three blocks from §2.2 with interface

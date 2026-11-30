@@ -21,6 +21,15 @@
 # A host-scoped pass (Winterfell's `prometheus` to 10.0.99.1:22) is not the
 # segment's and is not listed here; docs/network.md names it.
 #
+# `firewall.other` asks the same of every other TCP and UDP port: which of the
+# firewall's addresses a host on the segment reaches on a port that is neither
+# ssh, http or https nor one of its own gateway's services (DHCP, DNS, NTP on
+# the segment's own address). Addresses only, never ports, so this file says
+# whether the firewall is closed to a segment and not what listens on it. An
+# address listed here is reachable on at least one such port; the 2026-11
+# review of Degens found every segment's list was every address it could route
+# to, because the blocks above each catch-all closed three ports.
+#
 # It is deliberately NOT a list of what each segment can reach. The narrow
 # host-and-port exceptions — SNMP to the iLO, SSH to the firewall, the passes
 # from Hicks into management — are enumerated in docs/network.md, they change far
@@ -66,6 +75,7 @@ interfaces:
       ssh: [Switch LAN, link-local]
       http: [Switch LAN, link-local]
       https: [Switch LAN, link-local]
+      other: [Switch LAN, WAN, link-local]
 
   # Management. The one segment whose catch-all reaches nothing in either family.
   igc0.99:
@@ -79,6 +89,9 @@ interfaces:
       ssh: []
       http: []
       https: []
+      # The segment's own passes to its gateway beyond DHCP, DNS and NTP, and
+      # the catch-all's reach to the WAN address.
+      other: [WAN, Winterfell]
 
   # Trusted workstations, and the one IPv4 exception in the estate: nothing
   # blocks Hicks from ImaginationLAN, so the catch-all grants that segment
@@ -103,14 +116,17 @@ interfaces:
       ssh: [Winterfell]
       http: []
       https: [Winterfell]
+      other: [Hicks, ImaginationLAN, WAN, Winterfell]
 
-  # Media, lab, IoT and guest. Identical posture, and the inet6 row is identical
-  # for a reason worth stating: each of these carries paired inet/inet6 blocks
+  # Media, lab and IoT. Identical posture, and the inet6 row is identical for a
+  # reason worth stating: each of these carries paired inet/inet6 blocks
   # toward the six VLAN macros and neither toward LAN, so their IPv6 catch-all
   # still reaches the switch LAN. It is the mirror of igc0's residual above and
   # latent for the same reason — no routable IPv6 on that interface. The
   # documents recorded igc0's half and never this one. #353 settled that pfSense
-  # carries no IPv6 inside, which is what keeps both halves latent.
+  # carries no IPv6 inside, which is what keeps both halves latent. Their
+  # `other` row is the shape Degens had until 2026-11-30: three ports closed to
+  # (self), everything else on the gateway and the WAN address reachable.
   igc0.40:
     segment: CasaBonita
     wholesale:
@@ -120,6 +136,7 @@ interfaces:
       ssh: []
       http: []
       https: []
+      other: [CasaBonita, WAN, link-local]
 
   igc0.30:
     segment: ImaginationLAN
@@ -130,6 +147,7 @@ interfaces:
       ssh: []
       http: []
       https: []
+      other: [ImaginationLAN, WAN, link-local]
 
   igc0.20:
     segment: Skids
@@ -140,13 +158,21 @@ interfaces:
       ssh: []
       http: []
       https: []
+      other: [Skids, WAN, link-local]
 
+  # Guest. Closed in both families and to the firewall itself since
+  # 2026-11-30: the switch-LAN block is paired for IPv6, so nothing falls
+  # through either catch-all to another segment, and a block to (self) under
+  # passes for DNS, NTP and ping on 10.0.10.1 leaves a guest the gateway's
+  # services and nothing else of the box. The segment blocks log, and the
+  # tripwire points at every internal prefix in both families.
   igc0.10:
     segment: Degens
     wholesale:
       inet: []
-      inet6: [LAN]
+      inet6: []
     firewall:
       ssh: []
       http: []
       https: []
+      other: []

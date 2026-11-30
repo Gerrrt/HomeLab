@@ -497,6 +497,62 @@ tests:
               60,10.0.99.20,10.0.20.15,50124,8080,0,S,3520011236,,64240,,mss;sackOK;TS;nop;wscale"
     expect: []
 
+  - alert: TerminalSegmentReachedInternalNetwork
+    name: a guest passed to Skids, to CasaBonita or to the WireGuard peers fires
+    streams:
+      - labels: {app: filterlog, action: pass, direction: in, reason: match,
+                 interface: igc0.10, host: morpheus}
+        entries:
+          - before: 2m
+            line: "81,,,1788237087,igc0.10,match,pass,in,4,0x0,,64,51234,0,DF,6,tcp,\
+              60,10.0.10.57,10.0.20.31,50122,554,0,S,3520011234,,64240,,mss;sackOK;TS;nop;wscale"
+          - before: 2m
+            line: "81,,,1788237087,igc0.10,match,pass,in,4,0x0,,64,51234,0,DF,6,tcp,\
+              60,10.0.10.57,10.0.40.10,50122,445,0,S,3520011234,,64240,,mss;sackOK;TS;nop;wscale"
+          - before: 2m
+            line: "81,,,1788237087,igc0.10,match,pass,in,4,0x0,,64,51234,0,DF,6,tcp,\
+              60,10.0.10.57,172.31.0.2,50122,22,0,S,3520011234,,64240,,mss;sackOK;TS;nop;wscale"
+    expect:
+      - {interface: igc0.10}
+
+  - alert: TerminalSegmentReachedInternalNetwork
+    name: an IPv6 pass from a terminal segment to a ULA fires
+    streams:
+      - labels: {app: filterlog, action: pass, direction: in, reason: match,
+                 interface: igc0.10, host: morpheus}
+        entries:
+          - before: 2m
+            line: "82,,,1788237087,igc0.10,match,pass,in,6,0x00,0x5694a,64,TCP,6,40,\
+              2001:db8:10::57,fd3e:f438:f0e8:1::5,50122,443,40,S,3520011234,,64240,,mss"
+    expect:
+      - {interface: igc0.10}
+
+  - alert: TerminalSegmentReachedInternalNetwork
+    name: a segment's own gateway, Hicks into Skids, and IPv6 to the internet do not
+    streams:
+      - labels: {app: filterlog, action: pass, direction: in, reason: match,
+                 interface: igc0.10, host: morpheus}
+        entries:
+          - before: 2m
+            line: "81,,,1788237087,igc0.10,match,pass,in,4,0x0,,64,51234,0,DF,6,tcp,\
+              60,10.0.10.57,10.0.10.1,50122,53,0,S,3520011234,,64240,,mss;sackOK;TS;nop;wscale"
+          - before: 2m
+            line: "82,,,1788237087,igc0.10,match,pass,in,6,0x00,0x5694a,64,TCP,6,40,\
+              2001:db8:10::57,2606:4700:4700::1111,50122,443,40,S,3520011234,,64240,,mss"
+      - labels: {app: filterlog, action: pass, direction: in, reason: match,
+                 interface: igc0.20, host: morpheus}
+        entries:
+          - before: 2m
+            line: "81,,,1788237087,igc0.20,match,pass,in,4,0x0,,64,51234,0,DF,6,tcp,\
+              60,10.0.20.15,10.0.20.1,50122,123,0,S,3520011234,,64240,,mss;sackOK;TS;nop;wscale"
+      - labels: {app: filterlog, action: pass, direction: in, reason: match,
+                 interface: igc0.50, host: morpheus}
+        entries:
+          - before: 2m
+            line: "81,,,1788237087,igc0.50,match,pass,in,4,0x0,,64,51234,0,DF,6,tcp,\
+              60,10.0.50.100,10.0.20.31,50122,554,0,S,3520011234,,64240,,mss;sackOK;TS;nop;wscale"
+    expect: []
+
   # --- LabSegmentReachedInternalNetwork: a PASS from the lab inward ----------
   - alert: LabSegmentReachedInternalNetwork
     name: the lab passed to Hicks, and its range behind odin to management, fire
@@ -973,6 +1029,39 @@ tests:
             every: 10s
             line: "5,,,1000000103,igc0.20,match,block,in,4,0x0,,64,51236,0,DF,6,tcp,60,\
               10.0.20.15,1.1.1.1,50124,853,0,S,3520011236,,64240,,mss;sackOK;TS;nop;wscale"
+    expect: []
+
+  # --- GuestAttemptedLateralMovement: more than 10 blocked guest->internal --
+  - alert: GuestAttemptedLateralMovement
+    name: 11 blocked attempts from a guest toward Skids fire
+    streams:
+      - labels: {app: filterlog, action: block, direction: in, reason: match,
+                 interface: igc0.10, host: morpheus}
+        entries:
+          - before: 8m
+            count: 11
+            every: 10s
+            line: "5,,,1760732481,igc0.10,match,block,in,4,0x0,,64,51235,0,DF,6,tcp,60,\
+              10.0.10.57,10.0.20.31,50123,554,0,S,3520011235,,64240,,mss;sackOK;TS;nop;wscale"
+    expect:
+      - {interface: igc0.10}
+
+  - alert: GuestAttemptedLateralMovement
+    name: 10 is not over the threshold, and blocks to the gateway itself do not count
+    streams:
+      - labels: {app: filterlog, action: block, direction: in, reason: match,
+                 interface: igc0.10, host: morpheus}
+        entries:
+          - before: 8m
+            count: 10
+            every: 10s
+            line: "5,,,1760732481,igc0.10,match,block,in,4,0x0,,64,51235,0,DF,6,tcp,60,\
+              10.0.10.57,10.0.99.20,50123,22,0,S,3520011235,,64240,,mss;sackOK;TS;nop;wscale"
+          - before: 8m
+            count: 30
+            every: 10s
+            line: "5,,,1760732481,igc0.10,match,block,in,4,0x0,,64,51235,0,DF,6,tcp,60,\
+              10.0.10.57,10.0.10.1,50123,5351,0,S,3520011235,,64240,,mss;sackOK;TS;nop;wscale"
     expect: []
 
   # --- FirewallLogsStopped: no filterlog line for 30 minutes -----------------

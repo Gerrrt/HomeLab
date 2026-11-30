@@ -36,7 +36,7 @@ What this network is actually built to survive:
 | Someone on Winterfell or Hicks logging in to `prometheus` | **Key-only `sshd` since 2026-11-23; no host firewall by decision.** `prometheus` holds the estate's CA key and the age key that opens every volume backup set, and converge runs as the operator, who is in `sudo` and `docker`. Its `sshd` answers all of Hicks (by `morpheus`'s pass for `22` to the segment) and every host on VLAN 99. The audit's root-only reads on 2026-11-23 found it taking passwords, with X11 forwarding on and `ufw` inactive. [ADR-0128](adr/0128-give-prometheus-a-key-only-sshd-and-no-host-firewall.md) makes `sshd` key-only through a drop-in that outranks cloud-init's, refusing root and X11 forwarding ([`restore-the-stack.md`](runbooks/restore-the-stack.md#make-sshd-key-only)). It adds no host firewall, because Docker's rules run ahead of `ufw`'s for the published ports, so a policy would cover `22` alone. Those ports stay fenced as before: by `morpheus` by destination, by the ingest proxy's tokens on `9090` and `3100`, and on `6514` by the syslog listener's pinned client certificate and its sender list. The step was applied the same day. `sshd -T` read `no` for all four settings, a password login and a keyboard-interactive login were each refused with `Permission denied (publickey)`, and a key login from Hicks succeeded after the reload. |
 | Someone on Hicks or Winterfell logging in to `smaug` | **Key-only `sshd` since 2026-11-24.** `smaug` holds the household's media and the `erebor` pool. Two hosts reach its `22`, each by a host-scoped pass on `morpheus` ([`network.md`](network.md)): `prometheus`, as the read-only backup user `frodo`, and `desktop-02` on Hicks, as the administrator `gerrrt`. From 2026-11-13 `gerrrt` logged in by password, allowed both on the user and in the SSH service's *Password Login Groups*, while the documents said `frodo` was the only user. Both settings were cleared in the TrueNAS UI on 2026-11-24. `sshd_config` then had no `Match` block left, and a connection as `gerrrt` or `root` was offered `publickey` alone. `gerrrt` is kept by [ADR-0138](adr/0138-keep-gerrrt-as-smaugs-administrator-account.md): `FULL_ADMIN` and sudo for all commands, with the password asked every time, and a checkout of this repository that can neither push nor decrypt. Its key and its password together are root on `smaug`; that is the residual. Since [ADR-0148](adr/0148-converge-smaug-from-a-root-owned-checkout-on-the-pool.md) root also holds a checkout, at `/mnt/erebor/apps/converge/HomeLab`, which converges `stacks/media` and the root-run collectors on `main` hourly. So a merge to `main` runs as root on `smaug` within the hour, behind the signature and CI gates `prometheus` and `trinity` have. It needs no key: the keyring holds GitHub's public signing key, and the stack has no secrets. [ADR-0139](adr/0139-keep-the-mcp-servers-api-key-on-smaug.md) keeps `ClaudeCode2`, an API key on `truenas_admin` with no expiry, which the TrueNAS MCP server on the operator's Windows desktop uses. The key alone is `FULL_ADMIN` over the API. The UI allowlist limits it to Hicks: on 2026-11-30 a request to the API from `morpheus`'s CasaBonita address, `10.0.40.1`, was refused with `403`, while the same request from `desktop-02` on Hicks reached it and was answered `401` for want of a key. |
 | Someone with the trusted Wi-Fi key quietly joining | Kea's lease log reaches Loki; `UnknownDeviceOnTrustedSegment` fires the first time a MAC appears on VLAN 50 in seven days ([ADR-0019](adr/0019-read-device-joins-from-the-dhcp-server.md)) |
-| Losing visibility of a failure | 223 alert rules, 30 days of metrics and logs |
+| Losing visibility of a failure | 224 alert rules, 30 days of metrics and logs |
 | Someone on a reachable VLAN silencing an alert to hide a failure | Alertmanager binds to `127.0.0.1`, and shares a Docker network with neither published app (Grafana, speedtest-tracker); silences are made on `prometheus` itself |
 | Mains power loss | **The rack, yes; the monitoring path, yes — on two laptop cells that were measured for the first time on 2026-09-12.** A pack fitted to `mjolnir` on 2026-08-28 passed its self-test; the TP-Link carrying `prometheus` and `oracle` has been on UPS power since 2026-09-08 ([#110](https://github.com/Gerrrt/HomeLab/issues/110)); the laptops ride a cut out on their own batteries, which `HostBatteryHealthLow` in `host.rules.yaml` now reads — `prometheus`'s cell was replaced on 2026-09-18 and reads 101 % of design, `oracle`'s was replaced on 2026-09-29 and reads 100 %, its design figure rather than a learned one ([#531](https://github.com/Gerrrt/HomeLab/issues/531)) — and **each runtime was measured once: `prometheus`'s on 2026-09-19, about 2.5 hours from full at the stack's load, and `oracle`'s on 2026-09-29, about 5.2 hours**; since the same day the projection is recorded on every cut and pages under thirty minutes (`HostBatteryRuntimeLow`, [#532](https://github.com/Gerrrt/HomeLab/issues/532)), but neither pack reports a moving cell temperature, so this row is answered for both hosts' runtime and for neither's cell temperature — see below. **What happens when the cut outlasts the pack is configured and accepted without a live test.** Since 2026-09-23 the firewall's NUT server reads `mjolnir`, and `Saruman` and `smaug` subscribe to it on their own gateway addresses, so a real cut would now try to run the sequence [ADR-0049](adr/0049-shut-down-on-the-ups-from-a-nut-server-on-the-firewall.md) decides: `Saruman` and `smaug` halt first and `morpheus` last. Since the move into the 32U rack on 2026-11-06 the PDU also carries `trinity`, `gandalf` (off until its build) and the console, with `smaug` racked and on the PDU directly rather than by its old long cord to the media room. [ADR-0107](adr/0107-subscribe-trinity-to-the-ups-and-bound-saruman-s-guest-stop.md) makes `trinity` a third subscriber and bounds `Saruman`'s guest stop. `Saruman`'s half was applied on 2026-11-13 (`down=90` on the four ordered guests, and its monitor stays logged in until they are down); `trinity`'s subscription, `HOSTSYNC 600` on `morpheus` and the card's 16-minute threshold followed on 2026-11-20, so all three subscribers would now halt before the pack empties; `gandalf`, the console and `neo` are left to the pack by decision. The pack itself is unmeasured: about 47 minutes at 21 % load is the card's own estimate. Neither the forced-shutdown proof nor a mains pull will be run ([ADR-0121](adr/0121-accept-the-ups-shutdown-without-a-live-test.md)) |
 | The estate being down while the person who runs it is unavailable | **Documentation, yes; data, no copy outside the house, by decision.** ADR-0011 puts the emergency tier on paper; [ADR-0023](adr/0023-keep-the-household-recovery-path-outside-the-estate.md) extends the same reasoning to the sensitive tier's data. That tier has held real photographs since 2026-09-28. [ADR-0122](adr/0122-drop-the-household-copy.md) dropped their copy outside the estate, so a loss of the house loses them — see below |
@@ -269,6 +269,18 @@ so no firewall rule sees it. Whether the eeros may keep doing this, and
 whether their Thread network is the one the HomePods on Skids also serve, is
 [#1554](https://github.com/Gerrrt/HomeLab/issues/1554).
 
+**The guest eeros do the same on Degens, measured 2026-11-30.** A five-minute
+capture of ICMPv6 type 134 on `morpheus`'s `igc0.10` heard both guest eeros
+(OUIs `fc:3f:a6` and `9c:57:bc`), each every minute or two, with the Hicks
+shape exactly: router lifetime 0, one ULA on-link prefix with the autonomous
+flag, and a route-information option to a second ULA prefix. A week of
+`filterlog` agrees: the mDNS that reaches the firewall from Degens comes from
+addresses in that on-link prefix. So guests hold a ULA address and, on macOS, iOS and Windows, a
+route into a Thread mesh through an eero, and no v6 default route. None of it
+crosses `morpheus`: the Degens network table holds no IPv6 prefix, so a v6
+packet from a guest matches no pass and falls to the default deny, and the
+tripwire is IPv4+IPv6 toward `fc00::/7` for the day that changes.
+
 **The `WAN_DHCP6` gateway's monitor answers, since 2026-09-30.** From
 2026-09-07 it reported 100% loss while the link was fine. `dpinger` was
 monitoring the ISP gateway's link-local address, which does not answer
@@ -287,9 +299,11 @@ the same alert that fired for a working link.
 worth naming because the documents recorded only one of them for a while. The
 switch LAN interface still carries pfSense's stock *Default allow LAN IPv6 to
 any* with no IPv6 blocks above it, so on paper it reaches every VLAN. Going the
-other way, CasaBonita, ImaginationLAN, Skids and Degens each carry paired
+other way, CasaBonita, ImaginationLAN and Skids each carry paired
 `inet`/`inet6` blocks toward the six VLAN macros and neither toward the switch
-LAN, so their IPv6 catch-all reaches it. Both are latent rather than live for
+LAN, so their IPv6 catch-all reaches it. Degens did too until 2026-11-30, when
+its switch-LAN block became IPv4+IPv6 and its IPv6 row in the claims file went
+to nothing. Both are latent rather than live for
 the same reason — `igc0` has only a link-local address, which does not route —
 and on the far side `neo` has IPv6 disabled since 2026-11-23, so the switch
 LAN holds no v6 address of the switch's to reach. Both are divergences from the pattern rather than paths anything can use
@@ -298,7 +312,8 @@ today. Whether IPv6 is carried inside at all was settled when
 carry it, as the paragraph headed *pfSense terminates IPv6 at the WAN*
 records, so neither half has anything to route. A third v6 path is not a
 firewall rule at all. It is the
-eeros' Thread mesh on Hicks, described above, which pfSense does not mediate.
+eeros' Thread mesh on Hicks and Degens, described above, which pfSense does
+not mediate.
 Whether it also reaches Skids is open on
 [#1554](https://github.com/Gerrrt/HomeLab/issues/1554).
 
@@ -573,7 +588,10 @@ sit below the block rules that stop each cross-segment path and above the
 ([#223](https://github.com/Gerrrt/HomeLab/issues/223)), `pass` + `log` for
 `<terminal net> → Internal_Segments`, and a fourth on ImaginationLAN
 ([#234](https://github.com/Gerrrt/HomeLab/issues/234), decided by ADR-0014),
-`pass` + `log` for `<lab net> → House_Segments`. The lab's rule points at a
+`pass` + `log` for `<lab net> → House_Segments`. Degens' rule has pointed
+at its own alias since 2026-11-30, `Degens_Tripwire`: every internal prefix
+but its own, which adds Skids, CasaBonita and the WireGuard peers to what
+`Internal_Segments` names, and `fc00::/7`, with the rule IPv4+IPv6. The lab's rule points at a
 different alias on purpose: `Internal_Segments` names the lab itself, so
 against it every DNS query from the lab to its own gateway logs as a crossing
 — 1,239 such lines in the rule's first three days after 2026-09-06, none of
@@ -609,8 +627,8 @@ records that ([#483](https://github.com/Gerrrt/HomeLab/issues/483)). Suricata
 does not watch `igc0.40` either; it runs on Skids and Degens only. So the
 tripwire is what is left, and it is worth being exact about what that buys:
 `TerminalSegmentReachedInternalNetwork` fires on a `pass` from 10, 20 or 40
-toward 30, 50, 99 or the switch LAN, which is a compromise *leaving* the
-segment. Anything `smaug` does that stays on CasaBonita, or goes straight out
+toward any other internal prefix, the switch LAN or the WireGuard peers, which
+is a compromise *leaving* the segment. Anything `smaug` does that stays on CasaBonita, or goes straight out
 to the internet, is not merely unalerted — it is unrecorded.
 
 **There is no alert for that and there cannot be one**, which is a decision and

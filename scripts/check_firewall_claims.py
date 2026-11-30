@@ -28,7 +28,7 @@ segments and nothing else. It never writes a rule body anywhere, and its output
 names rules by `descr` only and the firewall's addresses by the segment they
 sit on, never by number.
 
-WHAT IT ASSERTS. Two questions, per interface.
+WHAT IT ASSERTS. Three questions, per interface.
 
 1. `wholesale`, per address family: which other segments can be reached
    through this interface's catch-all `pass ... to any`, because no
@@ -45,8 +45,17 @@ WHAT IT ASSERTS. Two questions, per interface.
    `quick` match wins, so a named pass above the block and a block that names
    one address of several both show up as what they are.
 
-`docs/firewall-claims.yaml` declares both answers; this script derives them from
-the running firewall and diffs the two.
+3. `other`: which of the firewall's own addresses does a host on this
+   segment reach on ANY other TCP or UDP port? Question 2 asks about three
+   ports, and the 2026-11 review of the guest segment found every other
+   listener on the box open to it or unverified. The one allowance is the
+   gateway's services on the segment's own address: DHCP, DNS and NTP
+   (GATEWAY_SERVICES). Anything else, on any address, names that address
+   here. Ports are not listed, only addresses, so the claims file says
+   whether the firewall is closed to a segment without saying what listens.
+
+`docs/firewall-claims.yaml` declares all three answers; this script derives
+them from the running firewall and diffs the two.
 
 WHAT COUNTS AS A COVERING BLOCK for question 1, deliberately narrowly: a `quick`
 block, of the same address family, from the interface's own network macro to
@@ -55,7 +64,7 @@ a block above the catch-all and does NOT count, because it closes a port rather
 than a segment. Reading it as one would report Hicks as safer than it is, which
 is the direction that matters.
 
-HOW QUESTION 2 IS EVALUATED. The source is "a host on this segment": a rule
+HOW QUESTIONS 2 AND 3 ARE EVALUATED. The source is "a host on this segment": a rule
 from `any` or from the interface's own network macro applies to it, and a rule
 from a single host or a narrower table does not. So a host-scoped pass — Winterfell's
 `prometheus` to `10.0.99.1:22` — is not a path for the segment, and the claims
@@ -64,6 +73,11 @@ resolved toward "reachable": an unrecognised port name or table counts as
 matching for a pass and not matching for a block, so a parser gap reads as an
 open path and fails, never as a closed one that passes. A rule this parser
 cannot read at all stops the run.
+
+Question 3 is exact over the whole port range without trying 65,535 ports:
+every port a rule names splits the range, and each comparison pf makes gives
+one answer between two named ports, so the named ports and one port from each
+gap between them answer for all the rest. ICMP is not asked about.
 
 WHAT IT DOES NOT ASSERT. Not the other pass rules — which hosts and ports are
 excepted between segments is `network.md`'s enumerated list, it changes far
@@ -106,6 +120,12 @@ FAMILIES = ("inet", "inet6")
 
 # The management ports question 2 asks about, by the names pfctl prints.
 MANAGEMENT = {"ssh": 22, "http": 80, "https": 443}
+
+# What a host may reach on its OWN segment's gateway address without question 3
+# reporting it: the services DHCP hands every segment. On any other address of
+# the firewall these count like any other port.
+GATEWAY_SERVICES = {("udp", 67), ("tcp", 53), ("udp", 53), ("udp", 123)}
+PROTOS = ("tcp", "udp")
 
 # pfctl prints labels and a ridentifier after the rule body. Stripping them
 # first lets every pattern below anchor on `$`, which is what makes "no proto,
@@ -350,10 +370,14 @@ def port_number(name: str) -> int | None:
         return int(name)
     if name in MANAGEMENT:
         return MANAGEMENT[name]
-    try:
-        return socket.getservbyname(name, "tcp")
-    except OSError:
-        return None
+    # pfctl names a port by whichever /etc/services entry it finds, and some
+    # services files list a name (ntp, syslog) under udp only.
+    for proto in PROTOS:
+        try:
+            return socket.getservbyname(name, proto)
+        except OSError:
+            continue
+    return None
 
 
 def port_matches(spec: str | None, port: int, lenient: bool) -> bool:
@@ -386,10 +410,10 @@ def port_matches(spec: str | None, port: int, lenient: bool) -> bool:
     return lenient if n is None else port == n
 
 
-def carries_tcp(proto: str | None) -> bool:
+def carries(proto: str | None, wanted: str = "tcp") -> bool:
     if proto is None:
         return True
-    return "tcp" in proto.strip("{} ").replace(",", " ").split()
+    return wanted in proto.strip("{} ").replace(",", " ").split()
 
 
 def table_entries(entries: list[str]) -> list[tuple[bool, object]]:
@@ -539,23 +563,21 @@ def destination_matches(spec: str, target: Address, addresses: list[Address], ta
     return (not inner()) if negated else inner()
 
 
-def reaches(
+def applicable(
     rules: list[Rule],
     iface: str,
     own_macro: str,
     own_nets: list,
     target: Address,
-    port: int,
+    proto: str,
     addresses: list[Address],
     tables: dict,
-) -> bool:
-    """pf's own evaluation, for one segment host, one firewall address, one port.
-
-    First matching `quick` rule decides; otherwise the last matching non-quick
-    rule does; otherwise pf passes. Unknowns resolve toward the rule's action
-    being taken for a pass and skipped for a block — toward "reachable"."""
+) -> list[Rule]:
+    """The rules that can decide for one segment host, one firewall address and
+    one protocol, in order. Everything but the destination port is settled
+    here, so each port after that is one pass over a short list."""
     family = "inet" if target.ip.version == 4 else "inet6"
-    last: str | None = None
+    out: list[Rule] = []
     for r in rules:
         if r.direction == "out":
             continue
@@ -563,7 +585,7 @@ def reaches(
             continue
         if r.family is not None and r.family != family:
             continue
-        if not carries_tcp(r.proto):
+        if not carries(r.proto, proto):
             continue
         lenient = r.action == "pass"
         # A source-port condition narrows a block to less than "this segment",
@@ -576,12 +598,62 @@ def reaches(
             continue
         if not destination_matches(r.dst, target, addresses, tables, lenient):
             continue
-        if not port_matches(r.dport, port, lenient):
+        out.append(r)
+    return out
+
+
+def decide(rules: list[Rule], port: int) -> bool:
+    """pf's order: the first matching `quick` rule decides; otherwise the last
+    matching non-quick rule does; otherwise pf passes."""
+    last: str | None = None
+    for r in rules:
+        if not port_matches(r.dport, port, r.action == "pass"):
             continue
         if r.quick:
             return r.action == "pass"
         last = r.action
     return last != "block"
+
+
+def reaches(
+    rules: list[Rule],
+    iface: str,
+    own_macro: str,
+    own_nets: list,
+    target: Address,
+    port: int,
+    addresses: list[Address],
+    tables: dict,
+    proto: str = "tcp",
+) -> bool:
+    """pf's own evaluation, for one segment host, one firewall address, one port.
+
+    Unknowns resolve toward the rule's action being taken for a pass and
+    skipped for a block — toward "reachable"."""
+    return decide(applicable(rules, iface, own_macro, own_nets, target, proto, addresses, tables), port)
+
+
+def port_probes(rules: list[Rule]) -> list[int]:
+    """One port for every stretch of the range that pf cannot tell apart.
+
+    Every number a destination-port spec names is a probe of its own, and so is
+    the first port of each gap between two of them: pf's comparisons (=, !=,
+    <, >, ranges) each give one answer across a gap. The management ports and
+    the gateway services are always probes, so they are always told apart."""
+    named = {1, 65535, *MANAGEMENT.values(), *(p for _, p in GATEWAY_SERVICES)}
+    for r in rules:
+        if r.dport is None:
+            continue
+        for word in re.findall(r"[A-Za-z0-9_-]+", r.dport):
+            n = port_number(word)
+            if n is not None and 1 <= n <= 65535:
+                named.add(n)
+    points = sorted(named)
+    probes = set(points)
+    for lo, hi in zip(points, points[1:]):
+        if hi - lo > 1:
+            probes.add(lo + 1)
+    return sorted(probes)
 
 
 def address_name(a: Address, segments: dict[str, str]) -> str:
@@ -605,13 +677,16 @@ def derive_firewall(
     segments: dict[str, str],
 ) -> dict[str, dict[str, list[str]]]:
     """Per interface: which of the firewall's addresses a host there reaches,
-    per management port, as names. A link-local address is only reachable from
-    its own link, so each interface is asked about its own and no other."""
+    per management port and on any other port (`other`), as names. A
+    link-local address is only reachable from its own link, so each interface
+    is asked about its own and no other."""
+    probes = port_probes(rules)
+    management = {("tcp", p) for p in MANAGEMENT.values()}
     out: dict[str, dict[str, list[str]]] = {}
     for iface, spec in posture.items():
         own_nets = [a.net for a in addresses if a.iface == iface and not a.ip.is_link_local]
         targets = [a for a in addresses if not a.ip.is_link_local or a.iface == iface]
-        out[iface] = {
+        answer = {
             name: sorted(
                 {
                     address_name(t, segments)
@@ -621,6 +696,20 @@ def derive_firewall(
             )
             for name, port in MANAGEMENT.items()
         }
+        other = set()
+        for t in targets:
+            gateway = t.iface == iface and not t.ip.is_link_local
+            for proto in PROTOS:
+                these = applicable(rules, iface, spec["macro"], own_nets, t, proto, addresses, tables)
+                if any(
+                    decide(these, port)
+                    for port in probes
+                    if (proto, port) not in management and not (gateway and (proto, port) in GATEWAY_SERVICES)
+                ):
+                    other.add(address_name(t, segments))
+                    break
+        answer["other"] = sorted(other)
+        out[iface] = answer
     return out
 
 
@@ -719,6 +808,29 @@ def compare(declared: dict, posture: dict, firewall: dict, claims_name: str) -> 
             msg = f"{iface} ({name(iface)}): " + "; ".join(detail)
             failures.append(msg)
             print(f"{RED}  FAIL{RESET} {msg}")
+
+        if "other" not in want_fw:
+            msg = f"{iface} ({name(iface)}): no `firewall.other` declared — re-derive the claims file"
+            failures.append(msg)
+            print(f"{RED}  FAIL{RESET} {msg}")
+            continue
+        got = firewall[iface]["other"]
+        expected = sorted(want_fw.get("other") or [])
+        if expected == got:
+            shape = ", ".join(got) or "none of its addresses"
+            print(f"{GREEN}  PASS{RESET} {iface} ({name(iface)}) other ports: reaches the firewall on {shape}")
+            continue
+        detail = []
+        gained = sorted(set(got) - set(expected))
+        closed = sorted(set(expected) - set(got))
+        if gained:
+            opened = True
+            detail.append(f"now reaches the firewall on some other port at {plural(gained)}, which is not declared")
+        if closed:
+            detail.append(f"no longer reaches the firewall on any other port at {plural(closed)}")
+        msg = f"{iface} ({name(iface)}): " + "; ".join(detail)
+        failures.append(msg)
+        print(f"{RED}  FAIL{RESET} {msg}")
     return failures, opened
 
 
@@ -795,7 +907,7 @@ def main() -> int:
             # that names too little, the defect ADR-0129 closed; re-deriving
             # would write the hole into the claims file and call it policy.
             print(
-                "\nA segment reaches the firewall itself on a management port the claims "
+                "\nA segment reaches the firewall itself on a port the claims "
                 "file does not grant. Treat that as a rule to fix before a claim to "
                 "re-derive: see docs/runbooks/close-the-firewall-to-its-segments.md.",
                 file=sys.stderr,
@@ -815,7 +927,7 @@ def main() -> int:
 
     print(
         f"\nfirewall claims OK — {len(posture)} interface(s), "
-        f"{(len(FAMILIES) + len(MANAGEMENT)) * len(posture)} posture assertion(s) against the live ruleset"
+        f"{(len(FAMILIES) + len(MANAGEMENT) + 1) * len(posture)} posture assertion(s) against the live ruleset"
     )
     return 0
 
@@ -1018,6 +1130,64 @@ FIXTURES: list[tuple[str, list[str], str, dict[str, list[str]]]] = [
         "igc0.99",
         {"ssh": OPEN_ALL, "http": [], "https": []},
     ),
+    # Question 3. The guest segment's shape before the 2026-11 review: the
+    # three management blocks, and a catch-all that carries every other port.
+    (
+        "blocks on the three management ports leave every other port open on every address",
+        [*_blocks("igc0.99", "(self)"), CATCH_ALL_99],
+        "igc0.99",
+        {"ssh": [], "http": [], "other": OPEN_ALL},
+    ),
+    (
+        "gateway services on the segment's own address, then a block to (self), leave nothing",
+        [
+            "pass in quick on igc0.99 inet proto { tcp udp } from <OPT1__NETWORK> to (igc0.99) port = domain keep state",
+            "pass in quick on igc0.99 inet proto udp from <OPT1__NETWORK> to 10.0.99.1 port = ntp keep state",
+            "block drop in log quick on igc0.99 from any to (self)",
+            CATCH_ALL_99,
+        ],
+        "igc0.99",
+        {"ssh": [], "https": [], "other": []},
+    ),
+    (
+        "DNS passed to (self) is a gateway service on the own address only; elsewhere it is another port",
+        [
+            "pass in quick on igc0.99 inet proto udp from <OPT1__NETWORK> to (self) port = domain keep state",
+            "block drop in log quick on igc0.99 from any to (self)",
+            CATCH_ALL_99,
+        ],
+        "igc0.99",
+        {"other": ["Hicks", "ImaginationLAN", "WAN"]},
+    ),
+    (
+        "one UDP port that is no gateway service opens the own address",
+        [
+            "pass in quick on igc0.99 inet proto udp from <OPT1__NETWORK> to 10.0.99.1 port = syslog keep state",
+            "block drop in log quick on igc0.99 from any to (self)",
+            CATCH_ALL_99,
+        ],
+        "igc0.99",
+        {"other": ["Winterfell"]},
+    ),
+    (
+        "an exclusive range opens only the ports between its ends, and a probe inside the gap finds them",
+        [
+            "pass in quick on igc0.99 inet proto tcp from <OPT1__NETWORK> to 10.0.50.1 port 5000 >< 5010 flags S/SA keep state",
+            "block drop in log quick on igc0.99 from any to (self)",
+            CATCH_ALL_99,
+        ],
+        "igc0.99",
+        {"other": ["Hicks"]},
+    ),
+    (
+        "a TCP-only block to (self) leaves UDP open on every address",
+        [
+            "block drop in log quick on igc0.99 inet proto tcp from any to (self)",
+            CATCH_ALL_99,
+        ],
+        "igc0.99",
+        {"ssh": [], "other": OPEN_ALL},
+    ),
 ]
 
 
@@ -1053,6 +1223,10 @@ def self_test() -> int:
             print(f"{RED}  FAIL{RESET} {title}: unreadable {unreadable}, posture {sorted(posture)}")
             continue
         got = derive_firewall(rules, {iface: posture[iface]}, addresses, FIXTURE_TABLES, SEGMENTS)[iface]
+        # A fixture asks the questions it names: the management-port cases
+        # predate `other`, and the `other` cases say nothing new about ports 22,
+        # 80 and 443.
+        got = {k: v for k, v in got.items() if k in want}
         if got == want:
             print(f"{GREEN}  PASS{RESET} {title}")
         else:

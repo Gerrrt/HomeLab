@@ -391,7 +391,8 @@ And once the denials are verified, verify the thing that watches them.
 > [#234](https://github.com/Gerrrt/HomeLab/issues/234)) are what let
 > `TerminalSegmentReachedInternalNetwork` and `LabSegmentReachedInternalNetwork`
 > fire at all: they are `pass` + `log` rules for
-> `<terminal net> → Internal_Segments` on `igc0.10`, `igc0.20` and `igc0.40`,
+> `<terminal net> → Internal_Segments` on `igc0.20` and `igc0.40`,
+> `<guest net> → Degens_Tripwire` (IPv4+IPv6) on `igc0.10`,
 > and `<lab net> → House_Segments` on `igc0.30`, sitting below the block rules
 > and above the `→ any` egress rule. They log nothing while segmentation holds,
 > so a restore that drops them looks exactly like a restore that kept them — and

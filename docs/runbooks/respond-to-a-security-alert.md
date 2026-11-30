@@ -180,12 +180,18 @@ The alert's labels name the user, the source address and the service.
 
 ## TerminalSegmentReachedInternalNetwork
 
-pfSense **passed** a packet from VLAN 10, 20 or 40 toward VLAN 30, 50 or 99,
-or the switch LAN. ADR-0002 says that path does not exist.
+pfSense **passed** a packet from VLAN 10, 20 or 40 toward another internal
+segment, the switch LAN, the WireGuard peers or, over IPv6, a ULA. ADR-0002
+says that path does not exist.
 
 ```logql
-{app="filterlog", action="pass"} |~ `,10\.0\.(10|20|40)\.[0-9]+,(10\.0\.(30|50|99)|10\.7\.7)\.[0-9]+,`
+{app="filterlog", action="pass", interface="<interface>"}
 ```
+
+The interface is in the alert's labels. On these three interfaces only the
+tripwire rule logs a pass, so every line this returns is one of the lines the
+alert matched; the alert's own expression in `security.rules.yaml` has the
+per-source destinations and the IPv6 arm.
 
 - **Which rule passed it?** Each filterlog line carries the rule's tracker
   number. In pfSense, Firewall → Rules on the interface named in the alert;

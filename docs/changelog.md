@@ -19,6 +19,47 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-11-30
 
+- **The guest segment is closed to the firewall itself, to the WireGuard
+  peers and to the switch LAN over IPv6, and its blocked probes now log.**
+  Three of the four findings of the 2026-11 security review of Degens.
+  Applied on `morpheus` at 22:52 UTC with `config.xml`'s own API over SSH,
+  seconds after an encrypted export to `atropos`.
+  - **The firewall's own addresses.** `firewall-claims.yaml` asked about
+    ssh, http and https only, and the catch-all carried every other port on
+    every address the firewall holds. Degens now passes DNS, NTP and ping to
+    `10.0.10.1` and then blocks everything else to *This Firewall (self)*,
+    IPv4+IPv6, logged. `check_firewall_claims.py` gained a third question,
+    `other`: which of the firewall's addresses a segment reaches on any TCP
+    or UDP port beyond its own gateway's DHCP, DNS and NTP. It answers for
+    the whole port range by probing each port a rule names and one port in
+    each gap between them, and names addresses, never ports. Derived live,
+    Degens reads `other: []`; every other segment's row still names its own
+    gateway and the WAN address, recorded as they are.
+  - **The WireGuard peer subnet was passed.** `172.31.0.0/24` is in no
+    segment macro, so the catch-all passed a guest's packet on toward
+    `phoenix`, and only `phoenix`'s routed policy stood behind it. A logged
+    *Block access to the tunnel peers* now stops it on `morpheus`.
+  - **Blocked probes left no line.** None of Degens' segment blocks logged,
+    so a scan of the house from the guest Wi-Fi was invisible: a week of
+    Loki held no block from a `10.0.10.x` source. They log now, and
+    `GuestAttemptedLateralMovement` warns on more than 10 in ten minutes
+    toward any other internal prefix. The threshold has no baseline yet and
+    is to be re-read against the first weeks of lines.
+  - **The tripwire missed three destinations and IPv6.**
+    `TerminalSegmentReachedInternalNetwork` matched 30, 50, 99 and the
+    switch LAN. It now matches every internal prefix but the source's own,
+    the WireGuard peers, and an IPv6 pass to a ULA from the three terminal
+    interfaces; seven days of logs match none of it. Degens' tripwire rule
+    points at a new alias, `Degens_Tripwire`, and is IPv4+IPv6.
+  - **IPv6.** The switch-LAN block is IPv4+IPv6, so Degens' `inet6` row is
+    empty. A capture on `igc0.10` heard both guest eeros advertise a ULA
+    prefix with router lifetime 0, the Hicks shape of 2026-11-17;
+    `security.md` records it.
+  - `make check-firewall` against the live ruleset with this branch's
+    claims file: 42 assertions, all pass. Until this merges, the daily
+    `firewall-claims` run fails on Degens' `inet6` row, because `main`'s
+    claims file still says `[LAN]`.
+
 - **The jobs' key on `morpheus` runs only the gate, from 21:29 UTC.** This
   completes the entry below, "The jobs' SSH key on `prometheus` is held to a
   forced command on `morpheus` and taken off `trinity`", which left the key's
