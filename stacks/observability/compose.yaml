@@ -1055,23 +1055,29 @@ services:
       - "2375"
     mem_limit: 64m
     memswap_limit: 64m
-    # NOT read_only, and this is the exception #186 asked to have recorded rather
-    # than skipped. The entrypoint GENERATES haproxy.cfg from the environment
-    # above at every start, into its own config directory:
+    # Non-root and read-only, MEASURED 2026-11-30 on the pinned image against
+    # a root control, booted with the committed haproxy.cfg and this
+    # environment. As 65534 with the socket's group added it answered
+    # /version and still refused /containers/{id}/archive with 403. It was
+    # root with a writable layer until then, for #186's recorded reason: the
+    # image's own entrypoint generates haproxy.cfg at start. That stopped
+    # applying when the command above began reading the committed file
+    # instead (Tecnativa/docker-socket-proxy#182). Two writes were left:
     #
-    #   can't create /usr/local/etc/haproxy/haproxy.cfg: Read-only file system
+    #   [ALERT] Cannot create pidfile /run/haproxy.pid
     #
-    # A tmpfs over that directory does not rescue it — it shadows the
-    # haproxy.cfg.template the image ships, and the next start fails with
-    #
-    #   sed: /usr/local/etc/haproxy/haproxy.cfg.template: No such file or directory
-    #
-    # Both were observed by running it, not predicted. So this one container
-    # keeps a writable layer. It still drops every capability and takes
-    # no-new-privileges, it holds no secret, and what it can write is a config
-    # file it generated from environment variables that are themselves in this
-    # file. The thing worth protecting here is the socket, and that is protected
-    # by the allowlist rather than by the filesystem.
+    # as 65534, which the /run tmpfs answers, and /tmp as insurance. The
+    # socket stays the thing worth protecting, and the allowlist protects it.
+    # DOCKER_GID is the socket's group on this host, which render-config.sh
+    # reads from /var/run/docker.sock, because Docker's gid differs between
+    # hosts.
+    user: "65534:65534"
+    group_add:
+      - "${DOCKER_GID:?run make render}"
+    read_only: true
+    tmpfs:
+      - /run:size=1m,uid=65534,gid=65534
+      - /tmp:size=8m,uid=65534,gid=65534
     cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
@@ -1428,6 +1434,14 @@ services:
     cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
+    # Read-only, MEASURED 2026-11-30 on the pinned image against a writable
+    # control: with /tmp on this tmpfs, both rendered an external page and a
+    # local one to the same PNG, byte for byte. Chromium's profile and cache go
+    # to /tmp. 256 MiB is charged to this container's memory, so it is sized,
+    # not defaulted.
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m
 
   # ---------------------------------------------------------------------------
   # tar and gzip for scripts/backup-volumes.sh. NOT part of the running stack:

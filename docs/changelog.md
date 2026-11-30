@@ -17,6 +17,32 @@ roadmap as it read that day, and the *Done* entries keep the shape they had
 there. `check_docs.py` does not check this file, for the reason its module
 docstring gives: it is a record, not a claim about now.
 
+## 2026-11-30
+
+- **The socket proxies run non-root and read-only, the renderer read-only,
+  and zeek's root is measured.** These were the seven root services and one
+  read-only gap that `HARDENING_EXEMPT` recorded as not measured on
+  2026-11-29. Each pinned image was booted on a GitHub runner against a root
+  or writable control:
+  - **docker-socket-proxy:** as 65534 with the socket's group added, it died
+    on `Cannot create pidfile /run/haproxy.pid`. With `/run` and `/tmp` on
+    tmpfs it ran read-only, answered `/version` and still refused
+    `/containers/{id}/archive` with 403. The #186 reason it was writable, that
+    the entrypoint generates `haproxy.cfg`, stopped holding once the command
+    read the committed file. All six proxies now run that way. Their group is
+    `DOCKER_GID`, which `render-config.sh` reads from `/var/run/docker.sock`,
+    because Docker's gid differs between hosts. `check_socket_proxy.sh` now
+    boots the proxy with the user, groups, read-only root and tmpfs mounts
+    from `compose.yaml`, not as root.
+  - **renderer:** read-only with a 256 MiB `/tmp` tmpfs rendered an external
+    page and a local one to the same PNG as the writable control.
+  - **zeek:** as 65534 with NET_RAW and NET_ADMIN, capture failed with
+    `pcap_activate: socket: Operation not permitted`, so it stays root, and
+    that is now its recorded reason.
+
+  `HARDENING_EXEMPT` drops from 27 root and 15 read-only entries to 21 and 8.
+  The proxies and the renderer change at each host's next `make up`.
+
 ## 2026-11-29
 
 - **Every long-running service is held to `cap_drop: [ALL]`, a read-only root

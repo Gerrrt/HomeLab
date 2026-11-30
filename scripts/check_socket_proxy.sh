@@ -160,10 +160,33 @@ mkdir -p "${WORK}/cfg"
 cp "${CFG}" "${WORK}/cfg/haproxy.cfg"
 chmod -R a+rX "${WORK}/cfg"
 
+# And its hardening, the same way: the user, the groups, read_only and the
+# tmpfs mounts compose.yaml gives it, so what is proved here is the proxy as it
+# runs and not a root copy of it. DOCKER_GID is this daemon's socket group,
+# which render-config.sh reads on a real host the same way.
+sock_gid="$(stat -c '%g' /var/run/docker.sock)" || die "no Docker socket at /var/run/docker.sock"
+mapfile -t HARDENING < <(DOCKER_GID="${sock_gid}" python3 - "${COMPOSE}" <<'FLAGS'
+import os, re, sys, yaml
+svc = yaml.safe_load(open(sys.argv[1], encoding="utf-8"))["services"]["docker-socket-proxy"]
+def expand(value):
+    return re.sub(r"\$\{DOCKER_GID[^}]*\}", os.environ["DOCKER_GID"], str(value))
+if svc.get("user"):
+    print(f"--user={expand(svc['user'])}")
+for group in svc.get("group_add") or []:
+    print(f"--group-add={expand(group)}")
+if svc.get("read_only"):
+    print("--read-only")
+for mount in svc.get("tmpfs") or []:
+    print(f"--tmpfs={mount}")
+FLAGS
+)
+((${#HARDENING[@]})) || die "read no hardening for docker-socket-proxy from ${COMPOSE#"${REPO_ROOT}"/}"
+info "booting it as compose.yaml does: ${HARDENING[*]}"
+
 # homelab.logs=off keeps production Alloy, if it runs on this daemon, from
 # ingesting this container's request log.
 docker run --network none -d --name "${TAG}" --label homelab.logs=off \
-  --cap-drop ALL --security-opt no-new-privileges:true \
+  --cap-drop ALL --security-opt no-new-privileges:true "${HARDENING[@]}" \
   --env-file "${WORK}/env" \
   -v /var/run/docker.sock:/var/run/docker.sock:ro \
   -v "${WORK}/cfg:/usr/local/etc/socket-proxy:ro" \
@@ -324,7 +347,7 @@ QUIET="$(docker inspect -f '{{.Id}}' "${QUIET_TAG}")"
 
 boot() { # name dir
   docker run --network none -d --name "$1" --label homelab.logs=off \
-    --cap-drop ALL --security-opt no-new-privileges:true \
+    --cap-drop ALL --security-opt no-new-privileges:true "${HARDENING[@]}" \
     --env-file "${WORK}/env" \
     -v /var/run/docker.sock:/var/run/docker.sock:ro \
     -v "$2:/usr/local/etc/socket-proxy:ro" \
