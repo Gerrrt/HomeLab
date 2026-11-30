@@ -25,20 +25,36 @@
 # scan0-egress.nft (nft -c needs CAP_NET_ADMIN).
 #
 # Usage: scripts/check_detection_config.sh [--skips-file PATH]
+#        scripts/check_detection_config.sh --self-test
 #   --skips-file  append each SKIP's reason, as the other docker-backed checks
 #                 do, so validate.sh counts it and require-no-skip.sh fails it
+#   --self-test   run this script over copies of the two config trees, the
+#                 real one and six each broken one way, and expect the real
+#                 one to pass and each copy to fail the check named for it:
+#                 a duplicate rule id, an id outside the range, XML that is
+#                 not well-formed, indexer JSON that does not parse, an
+#                 ossec.conf element the manager refuses, and a Zeek script
+#                 that does not parse. It needs docker, as the check does.
+#   --root DIR    read stacks/soc/wazuh and stacks/sensor/zeek under DIR
+#                 rather than this checkout; for --self-test, which builds
+#                 its copies there. Images still come from this checkout.
 set -uo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-cd "${REPO_ROOT}" || exit 1
 
 SKIPS_FILE=""
+ROOT=""
+SELF_TEST=0
 while (($#)); do
   case "$1" in
     --skips-file) SKIPS_FILE="${2:?--skips-file needs a path}"; shift 2 ;;
-    *) printf 'usage: %s [--skips-file PATH]\n' "$0" >&2; exit 2 ;;
+    --root) ROOT="${2:?--root needs a directory}"; shift 2 ;;
+    --self-test) SELF_TEST=1; shift ;;
+    *) printf 'usage: %s [--skips-file PATH] [--self-test]\n' "$0" >&2; exit 2 ;;
   esac
 done
+ROOT="${ROOT:-${REPO_ROOT}}"
+cd "${ROOT}" || exit 1
 
 FAILED=0
 pass() { printf '\033[0;32m  PASS\033[0m %s\n' "$*"; }
@@ -55,6 +71,67 @@ OSSEC="${WAZUH}/manager/ossec.conf"
 AGENT="${WAZUH}/manager/shared/default/agent.conf"
 ZEEK_LOCAL=stacks/sensor/zeek/local.zeek
 ZEEK_JA4=stacks/sensor/zeek/ja4
+
+if ((SELF_TEST)); then
+  if ! command -v docker >/dev/null 2>&1 || ! docker info >/dev/null 2>&1; then
+    printf '\033[0;33m  SKIP\033[0m %s\n' "check_detection_config.sh --self-test: no docker daemon"
+    exit 0
+  fi
+  tmp="$(mktemp -d)"
+  trap 'rm -rf "${tmp}"' EXIT
+  st_failed=0
+  # fixture NAME WANT FILE EDIT: copy both trees, apply EDIT (a sed script)
+  # to FILE in the copy, and start this script over it in the background.
+  # WANT is ok for a clean pass, or a pattern its FAIL output must match. The
+  # runs go at once because each boots the manager and Zeek, which one after
+  # another took three minutes.
+  names=() wants=() dirs=()
+  fixture() {
+    local name="$1" want="$2" file="$3" edit="$4" dir="${tmp}/${#dirs[@]}"
+    mkdir -p "${dir}/stacks/soc" "${dir}/stacks/sensor"
+    cp -r "${REPO_ROOT}/${WAZUH}" "${dir}/stacks/soc/"
+    cp -r "${REPO_ROOT}/stacks/sensor/zeek" "${dir}/stacks/sensor/"
+    if [[ -n "${file}" ]]; then
+      sed -i -E "${edit}" "${dir}/${file}"
+      # An edit that matched nothing would test the real tree twice.
+      if cmp -s "${REPO_ROOT}/${file}" "${dir}/${file}"; then
+        printf '\033[0;31m  FAIL\033[0m %s: the edit changed nothing — the fixture is stale\n' "${name}"
+        st_failed=1
+        return
+      fi
+    fi
+    names+=("${name}") wants+=("${want}") dirs+=("${dir}")
+    { "$0" --root "${dir}" > "${dir}.out" 2>&1; echo $? > "${dir}.rc"; } &
+  }
+  fixture "the real configuration passes" ok "" ""
+  fixture "a duplicate rule id fails" 'duplicate rule id' "${RULES}" \
+    '0,/<rule id="100101"/s//<rule id="100100"/'
+  fixture "a rule id outside 100100-100199 fails" 'outside 100100-100199' "${RULES}" \
+    '0,/<rule id="1001[0-9][0-9]"/s//<rule id="100200"/'
+  fixture "an ossec.conf that is not well-formed fails" 'not well-formed XML' "${OSSEC}" \
+    '0,/<\/global>/s//<\/globall>/'
+  fixture "indexer JSON that does not parse fails" 'not valid JSON' \
+    "$(cd "${REPO_ROOT}" && ls "${WAZUH}"/indexer/*.json | head -1)" '1s/^/,/'
+  fixture "an ossec.conf element the manager refuses fails analysisd" 'wazuh-analysisd -t rejects' "${OSSEC}" \
+    '0,/<global>/s//<global><no_such_option>yes<\/no_such_option>/'
+  fixture "a Zeek script that does not parse fails" 'zeek --parse-only rejects' "${ZEEK_LOCAL}" \
+    '$a event zeek_init( {'
+  wait
+  for i in "${!dirs[@]}"; do
+    rc="$(cat "${dirs[i]}.rc")"
+    if [[ "${wants[i]}" == ok ]]; then
+      if ((rc == 0)) && ! grep -q 'FAIL' "${dirs[i]}.out"; then
+        pass "${names[i]}"; continue
+      fi
+    elif ((rc != 0)) && grep -qE "${wants[i]}" "${dirs[i]}.out"; then
+      pass "${names[i]}"; continue
+    fi
+    printf '\033[0;31m  FAIL\033[0m %s (exit %s; output:)\n' "${names[i]}" "${rc}"
+    sed 's/^/        /' "${dirs[i]}.out" | tail -8
+    st_failed=1
+  done
+  exit "${st_failed}"
+fi
 
 # --- static -----------------------------------------------------------------
 if out="$(python3 -I - "${RULES}" "${OSSEC}" "${AGENT}" "${WAZUH}"/indexer/*.json 2>&1 <<'PY'
@@ -134,12 +211,12 @@ exec bin/wazuh-analysisd -t
 # The compose service is wazuh.manager. An image that cannot be resolved is a
 # failure of this check, not an empty reference handed to docker: the first
 # CI run asked for wazuh-manager and docker said "invalid reference format".
-if ! manager="$(COMPOSE_FILE=stacks/soc/compose.yaml ./scripts/image-for.sh wazuh.manager)" || [[ -z "${manager}" ]]; then
+if ! manager="$(COMPOSE_FILE="${REPO_ROOT}/stacks/soc/compose.yaml" "${REPO_ROOT}/scripts/image-for.sh" wazuh.manager)" || [[ -z "${manager}" ]]; then
   fail "could not resolve wazuh.manager's image from stacks/soc/compose.yaml"
 elif out="$(docker run --rm --network none --entrypoint /bin/sh \
-      -v "${REPO_ROOT}/${OSSEC}:/hl/ossec.conf:ro" \
-      -v "${REPO_ROOT}/${RULES}:/hl/local_rules.xml:ro" \
-      -v "${REPO_ROOT}/${AGENT}:/hl/agent.conf:ro" \
+      -v "${ROOT}/${OSSEC}:/hl/ossec.conf:ro" \
+      -v "${ROOT}/${RULES}:/hl/local_rules.xml:ro" \
+      -v "${ROOT}/${AGENT}:/hl/agent.conf:ro" \
       "${manager}" -c "${wazuh_test}" 2>&1)"; then
   pass "wazuh-analysisd -t accepts ossec.conf and the rules (${manager%%@*})"
 else
@@ -147,10 +224,10 @@ else
   fail "wazuh-analysisd -t rejects the configuration (${manager%%@*})"
 fi
 
-zeek="$(COMPOSE_FILE=stacks/sensor/compose.yaml ./scripts/image-for.sh zeek)"
+zeek="$(COMPOSE_FILE="${REPO_ROOT}/stacks/sensor/compose.yaml" "${REPO_ROOT}/scripts/image-for.sh" zeek)"
 if out="$(docker run --rm --network none --entrypoint zeek -w /tmp \
-      -v "${REPO_ROOT}/${ZEEK_LOCAL}:/zeek/site/local.zeek:ro" \
-      -v "${REPO_ROOT}/${ZEEK_JA4}:/zeek/site/ja4:ro" \
+      -v "${ROOT}/${ZEEK_LOCAL}:/zeek/site/local.zeek:ro" \
+      -v "${ROOT}/${ZEEK_JA4}:/zeek/site/ja4:ro" \
       "${zeek}" --parse-only local /zeek/site/local.zeek 2>&1)"; then
   pass "zeek --parse-only accepts local.zeek and ja4 (${zeek%%@*})"
 else
