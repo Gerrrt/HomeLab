@@ -19,6 +19,26 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-11-30
 
+- **`Saruman` is updated and rebooted, and `harden-saruman.md` §5's reboot
+  check passes.** The entry of 2026-11-25 left that check owed.
+  - **Updates.** On 2026-11-25 all 27 pending packages were installed, every
+    one from Proxmox: `pve-manager` 9.3.1, `qemu-server`, `pve-firewall`, and
+    the storage, cluster and access-control libraries. None was a kernel and
+    nothing was removed. No service failed. An `apt-get full-upgrade` on
+    2026-11-29 then installed kernel 7.0.14-31, and today's reboot is the one
+    that runs it.
+  - **§5.** After the reboot, `findmnt -t nfs4` shows the ISO share over
+    NFSv4.2, `pvesm status` shows `smaug-iso` `active`, both `rpcbind` units
+    are masked and inactive, and nothing listens on `111`, TCP or UDP.
+  - **The rest came back.** The ten guests with `onboot` set started in
+    their order, `golem` last, and its backup store went `active` once it
+    was up. No unit failed. The firewall is enabled, `sshd -T` still reads
+    `without-password` and `no`, and nothing is left to upgrade.
+  - **`/root/pre-421-s3/`** was deleted on 2026-11-25. It held four copies
+    of network configuration from before #421, 20 KB in all, and nothing
+    had them open.
+  - **Still open.** §2, a second factor on `root@pam`, is the operator's.
+
 - **`smaug`'s UI allowlist refuses the API from CasaBonita, as well as the
   UI.** [ADR-0139](adr/0139-keep-the-mcp-servers-api-key-on-smaug.md) kept the
   `ClaudeCode2` API key on the ground that the allowlist limits it to Hicks,
