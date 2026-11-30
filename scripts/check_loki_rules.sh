@@ -19,6 +19,16 @@
 # so a typo in a Loki panel reached production unchallenged.
 #
 # Usage: scripts/check_loki_rules.sh [--stack NAME] [--skips-file PATH]
+#        scripts/check_loki_rules.sh --self-test
+#
+# --self-test runs this script, through the same Loki, over three throwaway
+# stack trees that hold the observability compose.yaml and loki-config.yaml
+# and one rule file each: a rule that parses, a rule whose LogQL does not,
+# and a file with no rules in it. The first must pass, the second must fail on
+# the parse error and the third on the ruler evaluating nothing, so a check
+# that stopped seeing either fails here. The three run at once, so the suite
+# costs one BOOT_SECONDS, not three. --stack-dir is how it points the script
+# at a tree outside stacks/, and is for that only.
 
 # -e is on: a failed cp or config rewrite must not produce a cheerful PASS.
 # The one command allowed to fail is the timeout below, which is guarded.
@@ -35,16 +45,68 @@ info() { printf '\033[0;34m--\033[0m %s\n' "$*"; }
 # passes an mktemp it removes on exit and adds the line count to its SKIPPED
 # total, so a skip here cannot be mistaken for a pass. The caller owns the path.
 SKIPS_FILE=""
+STACK_DIR=""
+SELF_TEST=0
 while (($#)); do
   case "$1" in
     --skips-file) SKIPS_FILE="${2:?--skips-file needs a path}"; shift ;;
     --stack) STACK_NAME="${2:?--stack needs a name}"; shift ;;
+    --stack-dir) STACK_DIR="${2:?--stack-dir needs a path}"; shift ;;
+    --self-test) SELF_TEST=1 ;;
     *) die "unknown argument: $1" ;;
   esac
   shift
 done
 
-STACK="${REPO_ROOT}/stacks/${STACK_NAME}"
+STACK="${STACK_DIR:-${REPO_ROOT}/stacks/${STACK_NAME}}"
+
+if ((SELF_TEST)); then
+  if ! command -v loki >/dev/null 2>&1 && ! { command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; }; then
+    printf '\033[0;33m  SKIP\033[0m %s\n' "check_loki_rules.sh --self-test: no loki binary and no docker daemon"
+    exit 0
+  fi
+  tmp="$(mktemp -d)"
+  trap 'rm -rf "${tmp}" 2>/dev/null || true' EXIT
+  src="${REPO_ROOT}/stacks/observability"
+  # tree NAME EXPR: a stack tree whose one rule file holds a rule with EXPR,
+  # or no rule at all when EXPR is empty.
+  tree() {
+    local d="${tmp}/$1"
+    mkdir -p "${d}/loki/rules"
+    cp "${src}/compose.yaml" "${d}/"
+    cp "${src}/loki/loki-config.yaml" "${d}/loki/"
+    if [[ -n "$2" ]]; then
+      printf 'groups:\n  - name: fixture\n    rules:\n      - alert: FixtureRule\n        expr: %s\n' "$2" > "${d}/loki/rules/fixture.rules.yaml"
+    else
+      printf 'groups: []\n' > "${d}/loki/rules/fixture.rules.yaml"
+    fi
+  }
+  tree good "'sum(count_over_time({job=\"fixture\"} [5m])) >= 0'"
+  tree broken "'sum(count_over_time({job=\"fixture\"} [5m]) >= 0'"
+  tree empty ""
+  for t in good broken empty; do
+    "$0" --stack-dir "${tmp}/${t}" > "${tmp}/${t}.out" 2>&1 &
+    echo $! > "${tmp}/${t}.pid"
+  done
+  failed=0
+  # verdict NAME WANT_RC PATTERN: the run over tree NAME exited WANT_RC and
+  # printed PATTERN.
+  verdict() {
+    local rc=0
+    wait "$(cat "${tmp}/$2.pid")" || rc=$?
+    if [[ "${rc}" == "$3" ]] && grep -qE "$4" "${tmp}/$2.out"; then
+      printf '\033[0;32m  PASS\033[0m %s\n' "$1"
+    else
+      printf '\033[0;31m  FAIL\033[0m %s (exit %s; output:)\n' "$1" "${rc}"
+      sed 's/^/        /' "${tmp}/$2.out" | tail -8
+      failed=1
+    fi
+  }
+  verdict "a rule that parses passes" good 0 'PASS.* 1 Loki rule'
+  verdict "a rule whose LogQL does not parse fails" broken 1 'FAIL.*LogQL parse error'
+  verdict "a rule file the ruler evaluates nothing from fails" empty 1 'FAIL.*evaluated no rules'
+  exit "${failed}"
+fi
 [[ -f "${STACK}/compose.yaml" ]] || die "no such stack: ${STACK}"
 RULES_DIR="${STACK}/loki/rules"
 
