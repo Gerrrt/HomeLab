@@ -91,6 +91,13 @@ so "which hosts should report" is not a question they have. They are listed in
 the output rather than passed over, because a check that silently examines four
 of sixteen rules is worse than one that says so.
 
+Rules whose every selector names one host by equality, `{host="morpheus", ...}`.
+FirewallRootSessionHeldOpen and FirewallGateRefusedRequest aggregate by host so
+that the alert carries it, and are still about one device. Until this learnt
+the difference they were judged blind to every other host, and failed on any
+host that happened to log the same words. A host-scoped rule names its hosts
+with `=~`, or not at all.
+
 Usage: scripts/check_loki_coverage.py [--window 7d] [--url http://...] [STACK]
 """
 
@@ -128,6 +135,10 @@ CANDIDATE_SELECTOR = '{log_type=~".+", log_type!="docker"}'
 # host-scoped rule in this repository uses, and a rule that meant to be
 # host-scoped without it could not label an alert with the host it fired for.
 BY_HOST = re.compile(r"\bby\s*\(\s*host\b")
+
+# A selector that names exactly one host. `=~` is not this, even with a single
+# alternative, because a regex is how a rule says "these hosts", and it grows.
+ONE_HOST = re.compile(r'\bhost\s*=\s*"[^"]*"')
 
 
 def split_fragments(expr: str) -> list[tuple[str, str]]:
@@ -220,47 +231,122 @@ def _split_selector(fragment: str) -> tuple[str, str]:
     return selector, " ".join(pipeline.split())
 
 
+# A pipeline's tokens, outside and inside strings. Backtick strings have no
+# escapes in LogQL; double-quoted ones do.
+_TOKEN = re.compile(
+    r"""(?P<string>`[^`]*`|"(?:\\.|[^"\\])*")"""
+    r"|(?P<op>\|=|\|~|\|>|!=|!~|!>|\|)"
+    r"|(?P<word>[A-Za-z_][A-Za-z0-9_]*)"
+    r"|(?P<space>\s+)"
+    r"|(?P<other>.)",
+    re.DOTALL,
+)
+
+# Stages after a `|` that take no comparison of their own, so a `!=` straight
+# after one is a line filter starting, not this stage's operator.
+_STAGE_KEYWORDS = frozenset(
+    {
+        "json",
+        "logfmt",
+        "regexp",
+        "pattern",
+        "unpack",
+        "line_format",
+        "label_format",
+        "drop",
+        "keep",
+        "decolorize",
+        "unwrap",
+        "distinct",
+    }
+)
+
+
+def pipeline_stages(pipeline: str) -> list[tuple[str, str]]:
+    """A pipeline split into whole stages, as (kind, text).
+
+    kind is "line+" or "line-" for a positive or negative line filter, and
+    "parse" or "label" for a `|` stage: a parser or formatter, or a label
+    filter. Every stage is whole, so that a caller dropping one never leaves a
+    fragment of it behind.
+
+    The hard case is that `!=` and `!~` are both a line filter's opening and a
+    label filter's operator. `| login !~ "x"` is ONE stage, a label filter;
+    `!~ "x"` alone is a line filter. Splitting on the operator alone, as this
+    did until #1894's SshLoginOutsideExpectedSet, cut `| login_from != ""` into
+    a bare `| login_from` that Loki rejects with a 400. The rule here: inside a
+    `|` stage that is not a parser or formatter, a `!=`/`!~` straight after a
+    label name is that stage's operator. Anywhere else it starts a line filter.
+    """
+    stages: list[list] = []  # [kind, [texts], keyword, last token kind]
+    for m in _TOKEN.finditer(pipeline):
+        kind, text = m.lastgroup, m.group()
+        if kind == "space":
+            if stages:
+                stages[-1][1].append(text)
+            continue
+        if kind == "op":
+            current = stages[-1] if stages else None
+            if text in ("|=", "|~", "|>"):
+                stages.append(["line+", [text], None, "op"])
+                continue
+            if text == "|":
+                stages.append(["parse", [text], None, "op"])
+                continue
+            # != !~ !>
+            if (
+                current is not None
+                and current[0] in ("parse", "label")
+                and current[2] not in _STAGE_KEYWORDS
+                and current[3] == "word"
+            ):
+                current[0] = "label"
+                current[1].append(text)
+                current[3] = "op"
+                continue
+            stages.append(["line-", [text], None, "op"])
+            continue
+        if not stages:
+            # Text before the first stage cannot happen in a rule Loki loaded;
+            # keep it attached to nothing rather than inventing a stage.
+            continue
+        current = stages[-1]
+        if current[0] in ("parse", "label") and current[2] is None and kind == "word":
+            current[2] = text
+            if text not in _STAGE_KEYWORDS:
+                current[0] = "label"
+        current[1].append(text)
+        current[3] = kind
+    return [(kind, "".join(texts).strip()) for kind, texts, _kw, _last in stages]
+
+
 def positive_filters(pipeline: str) -> str:
-    """The rule's pipeline with its negative line filters dropped.
+    """The rule's pipeline with its negative filters dropped, stage by stage.
 
     `!=` and `!~` are the rule's policy, `|~` and `|=` are its subject. See the
     docstring: keeping the negatives makes a rule that currently matches
     nothing anywhere indistinguishable from one that is blind to a host, which
     is precisely the #261 case this has to be able to fail on.
 
-    Split string-aware, because a filter's own regex can contain a `!`.
+    The same holds for label filters: SshLoginOutsideExpectedSet's expected
+    set is a run of `| login !~ ...` stages, and that is policy. A label filter
+    with a negative comparison anywhere in it is dropped whole; parsers,
+    formatters and positive label filters (`| vlan = "50"`) are kept whole, so
+    a kept label filter still has the stage that made its label.
     """
-    kept, quote, token = [], "", []
-    i = 0
-    while i < len(pipeline):
-        ch = pipeline[i]
-        if quote:
-            token.append(ch)
-            if quote == '"' and ch == "\\":
-                token.append(pipeline[i + 1])
-                i += 2
-                continue
-            if ch == quote:
-                quote = ""
-            i += 1
+    kept = []
+    for kind, text in pipeline_stages(pipeline):
+        if kind == "line-":
             continue
-        if ch in '`"':
-            quote = ch
-            token.append(ch)
-            i += 1
+        if kind == "label" and re.search(r"!=|!~", _strip_strings(text)):
             continue
-        # A filter starts at |~ |= != !~ outside a string.
-        if pipeline[i : i + 2] in ("|~", "|=", "!=", "!~"):
-            if token:
-                kept.append("".join(token))
-            token = [pipeline[i : i + 2]]
-            i += 2
-            continue
-        token.append(ch)
-        i += 1
-    if token:
-        kept.append("".join(token))
-    return " ".join(part.strip() for part in kept if part.strip() and not part.lstrip().startswith(("!=", "!~")))
+        kept.append(text)
+    return " ".join(kept)
+
+
+def _strip_strings(text: str) -> str:
+    """text with its string literals emptied, so an operator inside one is not read."""
+    return "".join(m.group() if m.lastgroup != "string" else '""' for m in _TOKEN.finditer(text))
 
 
 def query(url: str, logql: str) -> list[dict]:
@@ -268,10 +354,27 @@ def query(url: str, logql: str) -> list[dict]:
     try:
         with urllib.request.urlopen(endpoint, timeout=180) as response:
             payload = json.load(response)
+    except urllib.error.HTTPError as exc:
+        # Loki answered. HTTPError is a URLError, so without this branch a 400
+        # for a malformed query read as "cannot reach Loki" and sent the reader
+        # looking at the network, which is what #1894's
+        # SshLoginOutsideExpectedSet did to the nightly run.
+        body = exc.read().decode("utf-8", "replace").strip()
+        if 400 <= exc.code < 500:
+            sys.exit(
+                f"Loki at {url} refused a query this script built (HTTP {exc.code}). "
+                f"Loki is reachable and the query is malformed: that is a bug in how "
+                f"this script reduces a rule, not a network fault.\n"
+                f"  query: {logql}\n  loki:  {body[:500]}"
+            )
+        sys.exit(f"Loki at {url} failed a query (HTTP {exc.code}): {body[:500]}\n  query: {logql}")
     except urllib.error.URLError as exc:
-        sys.exit(f"cannot reach Loki at {url}: {exc}")
+        sys.exit(f"cannot reach Loki at {url}: {exc.reason}")
     if payload.get("status") != "success":
-        sys.exit(f"Loki rejected a query: {str(payload)[:300]}\n  {logql}")
+        sys.exit(
+            f"Loki at {url} answered without success for a query this script built: "
+            f"{str(payload)[:300]}\n  query: {logql}"
+        )
     return payload["data"]["result"]
 
 
@@ -382,7 +485,7 @@ def main() -> int:
                     skipped.append(name)
                     continue
                 fragments = split_fragments(expr)
-                if not fragments:
+                if not fragments or all(ONE_HOST.search(selector) for selector, _ in fragments):
                     skipped.append(name)
                     continue
 
@@ -418,7 +521,9 @@ def main() -> int:
     if skipped:
         # Named, not counted away. A check that silently examined eight of
         # sixteen rules would be worse than one that says which eight.
-        print(f"{YELLOW}  NOTE{RESET} not host-scoped, so not checked ({len(skipped)}): {', '.join(skipped)}")
+        print(
+            f"{YELLOW}  NOTE{RESET} not host-scoped or pinned to one host, so not checked ({len(skipped)}): {', '.join(skipped)}"
+        )
 
     if live:
         sys.stdout.flush()
@@ -492,6 +597,82 @@ def self_test() -> int:
     )
     check("a `!` inside a filter's own regex is not a filter", '|~ "a!=b"', positive_filters('|~ "a!=b"'))
 
+    # #1894's SshLoginOutsideExpectedSet, cut down to one line of its set. The
+    # old reducer split `| login_from != ""` at the `!=` and kept `| login_from`,
+    # which Loki refused with a 400 every night from 2026-11-30.
+    expected_set = (
+        "sum by (host, login_user, login_from) (count_over_time("
+        '{host=~"oracle", source=~"authlog"} |= "Accepted "'
+        " | regexp `Accepted \\S+ for (?P<login_user>\\S+) from (?P<login_from>[0-9A-Fa-f.:]+) port [0-9]+`"
+        ' | login_from != ""'
+        " | label_format login=`{{ .host }} {{ .login_user }} {{ .login_from }}`"
+        " | login !~ `oracle atropos 10\\.0\\.50\\.(80|90|100)`"
+        " [10m])) > 0"
+    )
+    ((_selector, pipeline),) = split_fragments(expected_set)
+    check(
+        "label filters after a parser are dropped whole, not cut at their operator",
+        '|= "Accepted " | regexp `Accepted \\S+ for (?P<login_user>\\S+) from (?P<login_from>[0-9A-Fa-f.:]+) port [0-9]+`'
+        " | label_format login=`{{ .host }} {{ .login_user }} {{ .login_from }}`",
+        positive_filters(pipeline),
+    )
+    check(
+        "a positive label filter is kept whole with the parser that made its label",
+        '|= "DHCPACK" | regexp `10\\.0\\.(?P<vlan>[0-9]{1,3})\\.` | vlan = "50"',
+        positive_filters('|= "DHCPACK" | regexp `10\\.0\\.(?P<vlan>[0-9]{1,3})\\.` | vlan = "50"'),
+    )
+    check(
+        "a chained label filter with a negative in it goes whole",
+        '|= "logged in" | regexp `(?P<user>\\S+)`',
+        positive_filters('|= "logged in" | regexp `(?P<user>\\S+)` | user != "ha" or via != "api"'),
+    )
+    check(
+        "a line filter after a parser is still a line filter",
+        '|= "a" | json |= "b"',
+        positive_filters('|= "a" | json != "x" |= "b"'),
+    )
+    # Every host-scoped rule in the repository, reduced: no `|` stage may be a
+    # bare label name, which is the fragment Loki refuses.
+    dangling = []
+    for rules_file in sorted(REPO.glob("stacks/*/loki/rules/*.rules.yaml")):
+        for group in (yaml.safe_load(rules_file.read_text(encoding="utf-8")) or {}).get("groups") or []:
+            for each in group.get("rules") or []:
+                for _sel, pipe in split_fragments(each.get("expr", "")):
+                    for kind, text in pipeline_stages(positive_filters(pipe)):
+                        if kind == "label" and re.fullmatch(r"\|\s*[A-Za-z_][A-Za-z0-9_]*", text):
+                            dangling.append(f"{each.get('alert')}: {text}")
+    check("no rule in the repository reduces to a dangling label name", [], dangling)
+
+    # A Loki that answers 400 is a malformed query, not an unreachable Loki.
+    import http.server
+    import threading
+
+    class Refuses(http.server.BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            body = b"parse error at line 1, col 99: syntax error: unexpected ["
+            self.send_response(400)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *_args: object) -> None:
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Refuses)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        query(f"http://127.0.0.1:{server.server_port}", "{a=1} | b [1h]")
+        refused = ""
+    except SystemExit as exc:
+        refused = str(exc.code)
+    finally:
+        server.shutdown()
+    check(
+        "a 400 is reported as a bad query, with the query, not as an unreachable Loki",
+        (True, True, False),
+        ("not a network fault" in refused, "{a=1} | b [1h]" in refused, "cannot reach" in refused),
+    )
+
     def series(host: str, value: int, **extra: str) -> dict:
         return {"metric": {"host": host, **extra}, "value": [0, str(value)]}
 
@@ -509,6 +690,8 @@ def self_test() -> int:
     watchdog = 'absent_over_time({app="filterlog"} [15m])'
     # Counts lines but does not aggregate by host: BY_HOST alone has to skip it.
     device = 'sum(count_over_time({app="filterlog"} |= "block" [5m])) > 100'
+    # Aggregates by host so the alert carries it, and is still about one device.
+    pinned = 'sum by (host, gate_from) (count_over_time({host="morpheus", app="gate"} |= "refused from " [5m])) > 0'
     rules = {
         "groups": [
             {
@@ -517,6 +700,7 @@ def self_test() -> int:
                     {"alert": "SudoFailure", "expr": rule},
                     {"alert": "FilterlogSilent", "expr": watchdog},
                     {"alert": "FirewallBlocks", "expr": device},
+                    {"alert": "GateRefused", "expr": pinned},
                 ],
             }
         ]
@@ -557,6 +741,11 @@ def self_test() -> int:
                 "a rule not aggregated by host is skipped and named, not checked",
                 (True, False),
                 ("FilterlogSilent, FirewallBlocks" in out, "FirewallBlocks: reaches" in out),
+            )
+            check(
+                "a rule pinned to one host by equality is skipped and named, though it aggregates by host",
+                (True, False),
+                ("FirewallBlocks, GateRefused" in out, "GateRefused: reaches" in out),
             )
             code, _ = run({}, {}, {})
             check("a Loki with no host logs at all stops rather than passing", True, code != 0)
