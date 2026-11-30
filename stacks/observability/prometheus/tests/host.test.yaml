@@ -4387,7 +4387,7 @@ tests:
               description: >-
                 The lab's Prometheus on alexander has had a warning or
                 critical alert firing for at least six hours, and the lab pages
-                nobody. Which alert is not sent here (ADR-0149): open the lab's
+                nobody. Which alert is not sent here (ADR-0150): open the lab's
                 Grafana from Hicks, or on alexander run
                 `curl -s 127.0.0.1:9090/api/v1/alerts`.
 

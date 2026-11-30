@@ -6,7 +6,7 @@
 
 > [!NOTE]
 > The table in the Decision is widened by
-> [ADR-0149](0149-let-whether-a-lab-alert-has-gone-unattended-cross.md),
+> [ADR-0150](0150-let-whether-a-lab-alert-has-gone-unattended-cross.md),
 > 2026-11: whether a warning or critical lab alert has been firing for six
 > hours now crosses as one bit, read through the same agent by one fixed query
 > of `lab-prometheus`. Which alert does not.

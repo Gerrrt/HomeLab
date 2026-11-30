@@ -52,6 +52,17 @@ scrape_configs:
     static_configs:
       - targets: ["alloy:12345"]
 
+  # The ingest relay (ADR-0149). `<name>-alloy`, as every agent's self-scrape
+  # is, so AlloyDown, AlloyRemoteWriteFailing and AlloyComponentUnhealthy
+  # cover it with no rule of its own, and IngestRelayDroppingSeries reads its
+  # relabel counters. The instance is the service name, not ingest-relay:12345,
+  # so the alerts name it the way they name a host.
+  - job_name: ingest-relay-alloy
+    static_configs:
+      - targets: ["ingest-relay:12345"]
+        labels:
+          instance: ingest-relay
+
   - job_name: blackbox-exporter
     static_configs:
       - targets: ["blackbox-exporter:9115"]

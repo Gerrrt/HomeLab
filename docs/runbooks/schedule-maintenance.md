@@ -271,7 +271,7 @@ warns when an agent stops running the check, and `GuestServiceStateStale` when
 the collector stops writing. The same run asks `lab-prometheus` whether a
 warning or critical lab alert has been firing for six hours, and
 `LabAlertsUnattended` warns when one has
-([ADR-0149](../adr/0149-let-whether-a-lab-alert-has-gone-unattended-cross.md)).
+([ADR-0150](../adr/0150-let-whether-a-lab-alert-has-gone-unattended-cross.md)).
 It requires `qm`, so it installs on the hypervisor
 only, from the Mac, because VLAN 99 cannot reach VLAN 30 on port 22:
 `make install-agent-collectors AGENT=root@10.0.30.20 ARGS='--only guest-service-state'`.

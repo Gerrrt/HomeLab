@@ -25,6 +25,7 @@ make up        # from the repository root
 | `alertmanager` | `prom/alertmanager` | 9093 (localhost) | Alert routing, grouping, inhibition |
 | `loki` | `grafana/loki` | 3100 (localhost) | Log store |
 | `caddy` | `caddy` | 9090, 3100 (`INGEST_BIND_ADDR`, https) | The ingest proxy: TLS on a lab-CA leaf (#764), a bearer token per agent to push, a reader token to query, the admin and delete APIs to nobody (#182) |
+| `ingest-relay` | `grafana/alloy` | *internal* | Binds each agent token to its host: the proxy sends a token's pushes to its own ports here, which force `host` and `instance` before Prometheus or Loki see them ([ADR-0149](../../docs/adr/0149-bind-each-ingest-token-to-its-host-through-a-relay.md)) |
 | `grafana` | `grafana/grafana` | 3000 (https) | Dashboards — the main published UI |
 | `snmp-exporter` | `prom/snmp-exporter` | *internal* | SNMP polling proxy |
 | `blackbox-exporter` | `prom/blackbox-exporter` | *internal* | Probes from outside a service: is it reachable, and what did the resolver answer |
@@ -32,11 +33,11 @@ make up        # from the repository root
 | `speedtest-tracker` | `lscr.io/linuxserver/speedtest-tracker` | 8443 (https) | Ookla speed test every 30 minutes, its history UI, and the latest result for Prometheus (#914) |
 | `docker-socket-proxy` | `tecnativa/docker-socket-proxy` | *internal* | Holds the Docker socket so Alloy does not: GET-only, an allowlist of endpoints ([#836](https://github.com/Gerrrt/HomeLab/issues/836)) |
 
-An eleventh service, `renderer` (`grafana/grafana-image-renderer`), is in
+A twelfth service, `renderer` (`grafana/grafana-image-renderer`), is in
 `compose.yaml` behind the `capture` profile. `make up` neither pulls nor starts
 it; `scripts/capture-screenshots.sh` runs it for one `make screenshots` capture
 and removes it ([`docs/images/README.md`](../../docs/images/README.md)). It is
-not one of the ten.
+not one of the eleven.
 
 Ten more are in `compose.yaml` only to hold a pinned image, so Dependabot and
 `make pin-digests` see it, and none runs in the stack: `archiver` (profile
@@ -58,7 +59,7 @@ TLS-only on 6514/tcp since #1049, to `INGEST_BIND_ADDR`. Reasoning in
 ## Layout
 
 ```text
-compose.yaml               all ten services, one network, health-gated ordering
+compose.yaml               all eleven services, one network, health-gated ordering
 Caddyfile                  the ingest proxy's policy: which token may reach which path
 .env.example               non-sensitive tunables (ports, retention, bind address)
                            edit this, not .env — .env is regenerated on `make up`
@@ -67,7 +68,7 @@ prometheus/
   targets/snmp.yaml        SNMP targets — hot-reloaded, no restart needed
   targets/node.yaml        node_exporter scrapes, for the host that runs no Alloy (smaug)
   targets/blackbox*.yaml   probe targets, http, dns and latency — hot-reloaded, no restart
-  rules/*.rules.yaml       191 alert rules: host, network, ups, containers, blackbox,
+  rules/*.rules.yaml       192 alert rules: host, network, ups, containers, blackbox,
                            dns, backup, ids, deploy, stack, internet, watchdog and range
   tests/*.test.yaml        promtool unit tests — assert the rules can fire
 blackbox/blackbox.yaml     probe modules — reachability, and what a resolver said
@@ -80,6 +81,9 @@ alloy/                     the agent config — Alloy loads the directory
   config.alloy             every monitored host
   docker.alloy             hosts with a Docker socket
   syslog.alloy             this host only: the listener morpheus sends to
+ingest-relay/
+  relay.alloy              binds each agent token to its host (ADR-0149); not in
+                           alloy/, which the host agent loads whole
 snmp-exporter/
   generator.yaml           source of truth — edit this
   snmp.yaml                generated, never hand-edited; ${PLACEHOLDER} communities
