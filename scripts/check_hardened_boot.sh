@@ -49,6 +49,17 @@
 # Needs docker with compose v2. Exits 1 on any failure, and fails rather than
 # skips when there is no daemon, for --probe's reason: a CI step that can
 # quietly degrade is one nobody will notice degrading.
+#
+#        scripts/check_hardened_boot.sh --self-test
+#
+# --self-test boots a probe service, the pinned SOC caddy image running a
+# shell with a file-based healthcheck, from a compose file of its own given
+# by --compose FILE (for the suite only). Hardened and healthy it must pass,
+# and then pass again from the proof cache without booting. Each of five
+# copies breaks one thing and must fail on it: read_only off, a capability
+# kept, no-new-privileges unset, a healthcheck that never passes, and a
+# smoke.sh that exits 1. Unlike the check itself, the suite says SKIP without
+# docker, which self-tests.sh --require-all fails in CI.
 set -uo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -66,16 +77,104 @@ while (($#)); do
     --service)     SERVICE="${2:?--service needs a value}"; shift 2 ;;
     --config-dir)  CONFIG_DIR="${2:?--config-dir needs a value}"; shift 2 ;;
     --proof-cache) PROOF_CACHE="${2:?--proof-cache needs a path}"; shift 2 ;;
+    --compose)     COMPOSE_OVERRIDE="${2:?--compose needs a path}"; shift 2 ;;
+    --self-test)   SELF_TEST=1; shift ;;
     -h|--help) sed -n '/^# Usage:/,/^#             --config-dir/p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) printf 'unknown argument %s\n' "$1" >&2; exit 2 ;;
   esac
 done
 CONFIG_DIR="${CONFIG_DIR:-stacks/${STACK}/${SERVICE}}"
-COMPOSE="stacks/${STACK}/compose.yaml"
+COMPOSE="${COMPOSE_OVERRIDE:-stacks/${STACK}/compose.yaml}"
 
 pass() { printf '\033[0;32m  PASS\033[0m %s\n' "$*"; }
 fail() { printf '\033[0;31m  FAIL\033[0m %s\n' "$*"; }
 die()  { printf '\033[0;31merror:\033[0m %s\n' "$*" >&2; exit 1; }
+
+if ((${SELF_TEST:-0})); then
+  if ! { command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; }; then
+    printf '\033[0;33m  SKIP\033[0m %s\n' "check_hardened_boot.sh --self-test: no docker daemon"
+    exit 0
+  fi
+  img="$(COMPOSE_FILE=stacks/soc/compose.yaml ./scripts/image-for.sh caddy)" \
+    || die "could not resolve the SOC caddy image"
+  tmp="$(mktemp -d)"
+  trap 'rm -rf "${tmp}"' EXIT
+  # probe NAME [SED]: a fixture directory holding a compose file for the probe
+  # service, edited by SED (a sed script) when one is given.
+  probe() {
+    mkdir -p "${tmp}/$1/probe"
+    cat > "${tmp}/$1/compose.yaml" <<EOF
+services:
+  probe:
+    image: ${img}
+    entrypoint: ["sh", "-c", "touch /tmp/ok && exec sleep 600"]
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "test", "-f", "/tmp/ok"]
+      interval: 1s
+      timeout: 2s
+      retries: 5
+    networks: [inner]
+networks:
+  inner: {}
+EOF
+    if [[ -n "${2:-}" ]]; then
+      cp "${tmp}/$1/compose.yaml" "${tmp}/$1/before"
+      sed -i -E "$2" "${tmp}/$1/compose.yaml"
+      cmp -s "${tmp}/$1/before" "${tmp}/$1/compose.yaml" \
+        && die "fixture $1: the edit changed nothing"
+    fi
+  }
+  probe good
+  probe writable 's/read_only: true/read_only: false/'
+  probe caps 's/cap_drop: \[ALL\]/cap_drop: [NET_RAW]/'
+  probe privs 's/no-new-privileges:true/apparmor:unconfined/'
+  probe unhealthy 's/"test", "-f", "\/tmp\/ok"/"test", "-f", "\/tmp\/never"/'
+  probe smoke
+  printf '#!/usr/bin/env bash\nexit 1\n' > "${tmp}/smoke/probe/smoke.sh"
+  # run NAME ARGS...: this script over fixture NAME, its exit status kept.
+  run() {
+    local name="$1" rc=0
+    shift
+    WAIT_TIMEOUT=30 "$0" --service probe --compose "${tmp}/${name}/compose.yaml" \
+      --config-dir "${tmp}/${name}/probe" "$@" > "${tmp}/${name}.out" 2>&1 || rc=$?
+    echo "${rc}" > "${tmp}/${name}.rc"
+  }
+  run good --proof-cache "${tmp}/proofs" &
+  for f in writable caps privs unhealthy smoke; do
+    run "${f}" &
+  done
+  wait
+  # Only after the good boot wrote its proof: the same inputs must not boot.
+  cp "${tmp}/good.out" "${tmp}/first.out" && cp "${tmp}/good.rc" "${tmp}/first.rc"
+  run good --proof-cache "${tmp}/proofs"
+  mv "${tmp}/good.out" "${tmp}/cached.out" && mv "${tmp}/good.rc" "${tmp}/cached.rc"
+  st_failed=0
+  verdict() { # description name want_rc pattern
+    local rc
+    rc="$(cat "${tmp}/$2.rc")"
+    if [[ "${rc}" == "$3" ]] && grep -qE "$4" "${tmp}/$2.out"; then
+      pass "$1"
+    else
+      printf '\033[0;31m  FAIL\033[0m %s (exit %s; output:)\n' "$1" "${rc}"
+      sed 's/^/        /' "${tmp}/$2.out" | tail -8
+      st_failed=1
+    fi
+  }
+  verdict "a hardened, healthy probe passes" first 0 'PASS.*ran read-only, CapDrop=ALL, no-new-privileges'
+  verdict "the same inputs pass from the proof cache without a boot" cached 0 'PASS.*with exactly these inputs before'
+  verdict "a writable root fails" writable 1 'FAIL.*root filesystem is not read-only'
+  verdict "a kept capability fails" caps 1 'FAIL.*capabilities are not all dropped'
+  verdict "no-new-privileges unset fails" privs 1 'FAIL.*no-new-privileges is not set'
+  verdict "a healthcheck that never passes fails" unhealthy 1 'FAIL.*not healthy within'
+  verdict "a smoke.sh that exits 1 fails" smoke 1 'FAIL.*smoke.sh failed'
+  exit "${st_failed}"
+fi
 
 [[ -f "${COMPOSE}" ]] || die "no ${COMPOSE}"
 command -v docker >/dev/null 2>&1 || die "no docker — this check boots a container and cannot run without one"
