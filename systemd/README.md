@@ -30,7 +30,7 @@ job goes stale, is
 | `systemd/` | `prometheus`, the monitoring host | `make install-timers` | `scripts/run-scheduled.sh`, from the deployment checkout |
 | [`sensitive/`](sensitive) | `trinity` | `make install-timers ARGS="--profile sensitive"` | the same, with `@DEPLOY_ROOT@` and `@RUN_USER@` filled in at install |
 | [`agent/`](agent) | each agent host, by what it can run | `make install-agent-collectors AGENT=user@host` | a collector copied to `/usr/local/bin`; an agent host has no checkout |
-| [`host/`](host) | `prometheus` | `make install-host-units` | nothing: boot ordering, not a schedule. Docker waits for `10.0.99.20` ([ADR-0105](../docs/adr/0105-hold-docker-until-the-monitoring-hosts-address-exists.md)) |
+| [`host/`](host) | `prometheus`, and `trinity` for one unit | `make install-host-units` (`PROFILE=sensitive` on `trinity`) | nothing: not a schedule. On `prometheus`, Docker waits for `10.0.99.20` ([ADR-0105](../docs/adr/0105-hold-docker-until-the-monitoring-hosts-address-exists.md)). On both, `DOCKER-USER` drops conntrack-INVALID packets after every Docker start ([ADR-0153](../docs/adr/0153-drop-conntrack-invalid-packets-in-docker-user.md)) |
 | [`range/`](range) | `gandalf` | by hand, [`build-the-playground.md`](../docs/runbooks/build-the-playground.md) §7 | `scripts/ragnarok-stop.sh`, copied to `/usr/local/sbin`. Stops the attack VM `ragnarok` at its deadline, checked every minute ([ADR-0125](../docs/adr/0125-keep-gandalf-on-and-stop-ragnarok-on-a-timer.md)); it reports nothing until [#1651](https://github.com/Gerrrt/HomeLab/issues/1651) |
 
 The estate's units name the deployment checkout's absolute path, because the

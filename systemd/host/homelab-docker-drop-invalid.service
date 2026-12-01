@@ -1,0 +1,45 @@
+# Drop forwarded packets conntrack calls INVALID, in DOCKER-USER (ADR-0153).
+#
+# WHY. A container's late RST or FIN, sent after the host's conntrack entry
+# for that connection has gone, is ctstate INVALID: conntrack makes no new
+# entry from a RST or a FIN. Docker's MASQUERADE works through conntrack, so it
+# never rewrites the packet, and Docker's FORWARD chain still accepts it. It
+# leaves the host with the container's 172.16/12 address as its source. On
+# 2026-12-01 `speedtest-tracker` on `prometheus` and Home Assistant, `glance`
+# and `linkding` on `trinity` were putting about 460 of these a week onto
+# VLAN 99, where `morpheus` dropped every one (Gerrrt/Lemmiwinks#404).
+#
+# WHAT. One rule at the head of DOCKER-USER, the chain Docker jumps to first
+# from FORWARD and never flushes. The packet it drops would have been dropped
+# one hop later by `morpheus` anyway; dropping it here keeps the container's
+# address off the wire and out of the firewall's block log.
+#
+# WHY NOT nf_conntrack_tcp_be_liberal=1. That relaxes the window check on an
+# entry that still exists. These packets have no entry, so it would not stop
+# them.
+#
+# LIFETIME. WantedBy=docker.service starts this after every start of Docker,
+# so the rule is back after a reboot. PartOf= restarts it with Docker. The
+# rule is added only if it is missing, so a start never stacks a second copy.
+# Stopping this unit removes the rule.
+#
+# Self-contained on purpose, as homelab-wait-address is: no script from the
+# checkout. It goes on `prometheus` and on `trinity`
+# (`install-host-units.sh --install [--profile sensitive]`).
+[Unit]
+Description=HomeLab: drop conntrack-INVALID forwarded packets in DOCKER-USER
+Documentation=https://github.com/Gerrrt/HomeLab/blob/main/docs/adr/0153-drop-conntrack-invalid-packets-in-docker-user.md
+After=docker.service
+PartOf=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c '/usr/sbin/iptables -w -C DOCKER-USER -m conntrack --ctstate INVALID -j DROP 2>/dev/null || /usr/sbin/iptables -w -I DOCKER-USER 1 -m conntrack --ctstate INVALID -j DROP'
+ExecStop=-/usr/sbin/iptables -w -D DOCKER-USER -m conntrack --ctstate INVALID -j DROP
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=homelab-docker-drop-invalid
+
+[Install]
+WantedBy=docker.service

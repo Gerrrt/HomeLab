@@ -326,6 +326,19 @@ docker ps > /dev/null && echo docker-ok
 
 Deploy from this checkout: `make render` writes into the tree it runs from.
 
+Then the one host unit `trinity` takes from `systemd/host/`:
+
+```bash
+make install-host-units PROFILE=sensitive
+```
+
+It puts `-m conntrack --ctstate INVALID -j DROP` at the head of
+`DOCKER-USER`, after this and every later start of Docker. Without it, a
+container's late RST or FIN leaves with its `172.16/12` address and lands in
+`morpheus`'s block log
+([ADR-0153](../adr/0153-drop-conntrack-invalid-packets-in-docker-user.md)).
+It ends by printing `DOCKER-USER`, with that rule first.
+
 ## 5. The photo disk
 
 Plug in the 2 TB drive and find it by size and transport, not by letter:
