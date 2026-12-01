@@ -336,7 +336,9 @@ tripwire now names them and `fc00::/7`, in both families. The lab's rule moved
 the same day to `Lab_Tripwire`, which nests `House_Segments` and adds
 `fc00::/7`, in both families; `LabSegmentReachedInternalNetwork` gained the
 matching IPv6 arm. It does not name the WireGuard peers, because the lab
-reaches them through the firewall by design. Each is placed *below* the block rules that already
+reaches them through the firewall by design. CasaBonita's rule
+followed the same evening, toward `CasaBonita_Tripwire`: every internal prefix
+but 10.0.40.0/24, and `fc00::/7`, in both families. Each is placed *below* the block rules that already
 stop that path and *above* the `→ any` egress rule. While segmentation holds,
 the blocks match first and the tripwire logs nothing, so it adds no volume. It
 can only match if those blocks are removed or reordered — the exact failure the
@@ -384,7 +386,7 @@ separates a quiet stream from a stopped one.
 
 ## Alerting
 
-226 rules in total: 192 metric-based in `prometheus/rules/`, and 34 log-based in
+227 rules in total: 192 metric-based in `prometheus/rules/`, and 35 log-based in
 `loki/rules/`.
 
 ### Log-based (Loki ruler)

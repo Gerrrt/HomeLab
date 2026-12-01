@@ -1154,7 +1154,7 @@ tests:
       - {interface: igc0.10}
 
   - alert: GuestAttemptedLateralMovement
-    name: 10 is not over the threshold, and blocks to the gateway itself do not count
+    name: 10 is not over the threshold, and blocks to any firewall address do not count
     streams:
       - labels: {app: filterlog, action: block, direction: in, reason: match,
                  interface: igc0.10, host: morpheus}
@@ -1169,6 +1169,78 @@ tests:
             every: 10s
             line: "5,,,1760732481,igc0.10,match,block,in,4,0x0,,64,51235,0,DF,6,tcp,60,\
               10.0.10.57,10.0.10.1,50123,5351,0,S,3520011235,,64240,,mss;sackOK;TS;nop;wscale"
+          - before: 8m
+            count: 30
+            every: 10s
+            line: "7,,,1796079137,igc0.10,match,block,in,4,0x0,,64,51236,0,DF,6,tcp,60,\
+              10.0.10.57,10.0.99.1,50124,8080,0,S,3520011236,,64240,,mss;sackOK;TS;nop;wscale"
+          - before: 8m
+            count: 30
+            every: 10s
+            line: "7,,,1796079137,igc0.10,match,block,in,4,0x0,,64,51237,0,none,17,udp,40,\
+              10.0.10.57,10.7.7.1,50000,514,20"
+    expect: []
+
+  # --- MediaAttemptedLateralMovement: more than 10 new attempts out of 40 -----
+  - alert: MediaAttemptedLateralMovement
+    name: 11 blocked SYNs from a television toward Hicks fire
+    streams:
+      - labels: {app: filterlog, action: block, direction: in, reason: match,
+                 interface: igc0.40, host: morpheus}
+        entries:
+          - before: 8m
+            count: 11
+            every: 10s
+            line: "8,,,1760894870,igc0.40,match,block,in,4,0x0,,64,51235,0,DF,6,tcp,60,\
+              10.0.40.40,10.0.50.12,50123,445,0,S,3520011235,,64240,,mss;sackOK;TS;nop;wscale"
+    expect:
+      - {interface: igc0.40}
+
+  - alert: MediaAttemptedLateralMovement
+    name: 11 blocked UDP probes toward the WireGuard peers fire
+    streams:
+      - labels: {app: filterlog, action: block, direction: in, reason: match,
+                 interface: igc0.40, host: morpheus}
+        entries:
+          - before: 8m
+            count: 11
+            every: 10s
+            line: "9,,,1796093895,igc0.40,match,block,in,4,0x0,,64,40011,0,none,17,udp,40,\
+              10.0.40.10,172.31.0.2,50000,1900,20"
+    expect:
+      - {interface: igc0.40}
+
+  - alert: MediaAttemptedLateralMovement
+    name: out-of-state replies, a SYN-ACK and blocks to the gateway do not count
+    streams:
+      - labels: {app: filterlog, action: block, direction: in, reason: match,
+                 interface: igc0.40, host: morpheus}
+        entries:
+          - before: 8m
+            count: 30
+            every: 10s
+            line: "6,,,1760894850,igc0.40,match,block,in,4,0x0,,64,4669,0,DF,6,tcp,330,\
+              10.0.40.40,10.0.99.40,3001,39582,278,PA,2116352314:2116352592,181608168,531,,nop;nop;TS"
+          - before: 8m
+            count: 30
+            every: 10s
+            line: "6,,,1760894850,igc0.40,match,block,in,4,0x0,,64,4670,0,DF,6,tcp,60,\
+              10.0.40.30,10.0.99.20,9100,40200,0,SA,1200040001,1200040000,64240,,mss;sackOK;TS;nop;wscale"
+          - before: 8m
+            count: 30
+            every: 10s
+            line: "7,,,1796093894,igc0.40,match,block,in,4,0x0,,64,51235,0,DF,6,tcp,60,\
+              10.0.40.10,10.0.40.1,50123,5351,0,S,3520011235,,64240,,mss;sackOK;TS;nop;wscale"
+          - before: 8m
+            count: 30
+            every: 10s
+            line: "7,,,1796093892,igc0.40,match,block,in,4,0x0,,64,51236,0,DF,6,tcp,60,\
+              10.0.40.10,10.0.99.1,50124,8080,0,S,3520011236,,64240,,mss;sackOK;TS;nop;wscale"
+          - before: 8m
+            count: 30
+            every: 10s
+            line: "7,,,1796093892,igc0.40,match,block,in,4,0x0,,64,51237,0,none,17,udp,40,\
+              10.0.40.10,10.7.7.1,50000,514,20"
     expect: []
 
   # --- LabAttemptedLateralMovement: more than 10 blocked lab->house --------
@@ -1192,7 +1264,7 @@ tests:
       - {interface: igc0.30}
 
   - alert: LabAttemptedLateralMovement
-    name: 10 is not over the threshold, and the gateway, the peers and the internet do not count
+    name: 10 is not over the threshold, and late replies, gateways, the peers and the internet do not count
     streams:
       - labels: {app: filterlog, action: block, direction: in, reason: match,
                  interface: igc0.30, host: morpheus}
@@ -1217,6 +1289,16 @@ tests:
             every: 10s
             line: "5,,,1796017473,igc0.30,match,block,in,4,0x0,,64,51239,0,DF,6,tcp,60,\
               10.0.30.10,1.1.1.1,50127,80,0,S,3520011239,,64240,,mss;sackOK;TS;nop;wscale"
+          - before: 8m
+            count: 30
+            every: 10s
+            line: "5,,,1760895238,igc0.30,match,block,in,4,0x0,,64,51240,0,DF,6,tcp,52,\
+              10.0.30.20,10.0.50.80,8006,62952,0,FA,3520011240,1,501,,nop;nop;TS"
+          - before: 8m
+            count: 30
+            every: 10s
+            line: "5,,,1760895238,igc0.30,match,block,in,4,0x0,,64,51241,0,DF,17,udp,60,\
+              10.0.30.130,10.0.50.1,50128,5353,40"
     expect: []
 
   # --- FirewallLogsStopped: no filterlog line for 30 minutes -----------------

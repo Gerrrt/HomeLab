@@ -344,14 +344,14 @@ make firewall-gate ARGS=--check     # on prometheus: the installed gate matches 
 #    legitimately log one day, and a count alone would then pass while a
 #    tripwire was missing.
 ssh root@10.0.99.1 'pfctl -sr | grep -cE \
-  "^pass in log quick on igc0\.(10|20|30|40) inet6? from <OPT[0-9]+__NETWORK> to <(Internal_Segments|House_Segments|Degens_Tripwire|Lab_Tripwire)>"'
-# expect exactly 6 — one per terminal interface, plus the lab's (#234), plus
-# the IPv6 halves of Degens' and the lab's since 2026-11-30, which are both
+  "^pass in log quick on igc0\.(10|20|30|40) inet6? from <OPT[0-9]+__NETWORK> to <(Internal_Segments|House_Segments|Degens_Tripwire|CasaBonita_Tripwire|Lab_Tripwire)>"'
+# expect exactly 7 — one per terminal interface, plus the lab's (#234), plus
+# the IPv6 halves of Degens', CasaBonita's and the lab's since 2026-11-30, which are
 # IPv4+IPv6
 
 # And that all four interfaces are represented, not one of them four times:
 ssh root@10.0.99.1 'pfctl -sr \
-  | sed -nE "s/^pass in log quick on (igc0\.(10|20|30|40)) .* to <(Internal_Segments|House_Segments|Degens_Tripwire|Lab_Tripwire)>.*/\1/p" \
+  | sed -nE "s/^pass in log quick on (igc0\.(10|20|30|40)) .* to <(Internal_Segments|House_Segments|Degens_Tripwire|CasaBonita_Tripwire|Lab_Tripwire)>.*/\1/p" \
   | sort -u'
 # expect igc0.10, igc0.20, igc0.30, igc0.40
 
@@ -360,8 +360,17 @@ ssh root@10.0.99.1 'pfctl -sr \
 # fc00::/7. An empty alias makes the tripwire match nothing.
 ssh root@10.0.99.1 'pfctl -sr | grep -E "^pass in log quick on igc0\.10 " | grep -c "<Degens_Tripwire>"; \
   pfctl -t Degens_Tripwire -T show | wc -l'
-# expect 2, then 8. A restore older than 2026-11-30 has neither; re-add the
-# alias and the rule as close-the-firewall-to-its-segments.md §4 describes
+# expect 2, then 8. A restore older than 2026-11-30 has neither; the Degens
+# part of close-the-firewall-to-its-segments.md §4 lists the alias's eight
+# entries and rebuilds the rule
+
+# CasaBonita's the same way: every internal prefix but 10.0.40.0/24, and
+# fc00::/7.
+ssh root@10.0.99.1 'pfctl -sr | grep -E "^pass in log quick on igc0\.40 " | grep -c "<CasaBonita_Tripwire>"; \
+  pfctl -t CasaBonita_Tripwire -T show | wc -l'
+# expect 2, then 8. A restore older than 2026-11-30 has neither; the
+# CasaBonita part of close-the-firewall-to-its-segments.md §4 lists the
+# alias's eight entries and rebuilds the rule
 
 # The lab's rule must point at Lab_Tripwire, which nests House_Segments and
 # adds fc00::/7, and never at Internal_Segments: the latter names 10.0.30.0/24
@@ -382,10 +391,11 @@ ssh root@10.0.99.1 'pfctl -sr | grep -E "^pass in log quick on igc0\.30 " | grep
 #    tripwire and its blocks need asking after separately, or a restore drops
 #    them as silently as it drops the other four.
 ssh root@10.0.99.1 'pfctl -sr | grep -c "<Tunnel_Peers>"'
-# expect 13 as of 2026-11-30 — one tripwire plus eleven blocks (six inet, one
+# expect 14 as of 2026-11-30 — one tripwire plus eleven blocks (six inet, one
 # per house segment, and five inet6 that a v4-only tunnel never matches) on
-# igc0.30, and since 2026-11-30 Degens' *Block access to the tunnel peers* on
-# igc0.10, which is the guests' block toward the peers rather than theirs — and
+# igc0.30, and since 2026-11-30 *Block access to the tunnel peers* on igc0.10
+# (Degens) and igc0.40 (CasaBonita), which are those segments' blocks toward
+# the peers rather than the peers' own — and
 # `pfctl -t Tunnel_Peers -T show` must print the peer
 # subnet rather than an empty table — an alias that survived with no contents
 # makes every rule using it match nothing, which reads as "no leaks".
@@ -433,8 +443,9 @@ And once the denials are verified, verify the thing that watches them.
 > [#234](https://github.com/Gerrrt/HomeLab/issues/234)) are what let
 > `TerminalSegmentReachedInternalNetwork` and `LabSegmentReachedInternalNetwork`
 > fire at all: they are `pass` + `log` rules for
-> `<terminal net> → Internal_Segments` on `igc0.20` and `igc0.40`,
+> `<terminal net> → Internal_Segments` on `igc0.20`,
 > `<guest net> → Degens_Tripwire` (IPv4+IPv6) on `igc0.10`,
+> `<media net> → CasaBonita_Tripwire` (IPv4+IPv6) on `igc0.40`,
 > and `<lab net> → Lab_Tripwire` (IPv4+IPv6) on `igc0.30`, sitting below the block rules
 > and above the `→ any` egress rule. They log nothing while segmentation holds,
 > so a restore that drops them looks exactly like a restore that kept them — and

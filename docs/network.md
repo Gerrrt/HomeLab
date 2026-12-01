@@ -315,10 +315,12 @@ listed under [Hicks](#hicks--vlan-50--trusted), and nothing else.
   shape on `10.0.50.1`, below its passes to `10.0.99.1`, so its `other` row
   names only the management address, for the resolver and NTP there.
   ImaginationLAN has it too since the same day, with `Saruman`'s NUT pass kept
-  above it; its block's source is any, so it covers the WireGuard peers. By
-  that evening Skids, CasaBonita and Winterfell read `other: []` as well;
-  Winterfell's is described in the next note. One row still names more: the
-  switch LAN's names its own gateway, the WAN address and the link-local.
+  above it; its block's source is any, so it covers the WireGuard peers.
+  CasaBonita has the same shape since the same evening, with `smaug`'s NUT
+  pass above the block. By that evening Skids and Winterfell read `other: []`
+  as well; Winterfell's is described in the next note. One row still names
+  more: the switch LAN's names its own gateway, the WAN address and the
+  link-local.
 - **Winterfell reaches the firewall on named passes only, since
   2026-11-30.** Below the three ssh, http and https blocks and the NUT pair,
   the segment has *Allow DNS to the gateway* (TCP/UDP 53), *Allow NTP to the
@@ -613,6 +615,19 @@ Televisions and consoles. Internet only.
 - Internet only, no path to any other segment. Smart TVs run unauditable
   firmware with a permanent internet connection and no patch guarantee, so they
   get the same trust level as a guest.
+- **Closed to the firewall itself since 2026-11-30**, in the shape Degens got
+  the same day. The segment reaches DHCP, DNS, NTP and ping on `10.0.40.1`,
+  `smaug` alone reaches NUT there (the pair in the NUT bullet below, moved up
+  above the new block), and a logged *Block everything else to pfSense*
+  stops every other port on every address the firewall holds, both families.
+  The six segment blocks log, a seventh stops the WireGuard peer subnet
+  (`Tunnel_Peers`), which the catch-all passed toward `phoenix` until then,
+  and the block to the switch LAN is IPv4+IPv6. The #223 tripwire points at
+  `CasaBonita_Tripwire`, every internal prefix but this one plus `fc00::/7`,
+  in both families. A run of blocked attempts to open a connection toward the
+  house raises `MediaAttemptedLateralMovement`. None of it touches the
+  inbound passes ADR-0016 decided: they sit on the other segments'
+  interfaces, and their replies leave this one on the state they created.
 - **`streambox` has a Kea reservation at `.50` since 2026-11-29**, below the
   pool, as ADR-0097 placed the television's at `.40`. Before it, the box held
   a lease that moved: `.101` on 2026-11-11 and `.100` on 2026-11-28. Its MAC
