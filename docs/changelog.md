@@ -1137,6 +1137,16 @@ docstring gives: it is a record, not a claim about now.
   generator for and a version in its output. It is the first of the README
   inventories to move: it covers inventories only, and prose stays
   hand-written.
+- **A green merge can converge within minutes (ADR-0159).** The new
+  *Deploy ping* workflow posts each SHA that CI passed on `main` to an ntfy.sh
+  topic named by the `DEPLOY_PING_TOPIC` secret. On `prometheus` and
+  `trinity`, `homelab-deploy-listen` holds that subscription as a dynamic user
+  and touches a file. A path unit then starts the host's own converge unit two
+  minutes later, with every signature and CI gate unchanged. The ping carries
+  no authority, so a forged one costs one fetch. The hourly timer stays as the
+  backstop. It is installed by `scripts/install-deploy-kick.sh`, and nothing
+  happens until the secret is set and a host runs the installer
+  (`converge-the-host.md`, *Converge within minutes of a merge*).
 
 ## 2026-11-29
 

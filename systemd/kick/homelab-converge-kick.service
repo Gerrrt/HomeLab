@@ -1,0 +1,21 @@
+# Wait, then start this host's converge service once.
+#
+# The 120 s sleep lets a burst of merges settle into one run: pings that land
+# while this is sleeping find it already active and add nothing. The converge
+# unit is the one the hourly timer starts, so the run is identical to an hourly
+# one: same user, same lock, same signature and CI gates. If converge is
+# already running, `systemctl start` does nothing. The listener caps a flood of
+# pings, forged or real, at one kick per five minutes (deploy-listen.sh says
+# why the cap is there and not a StartLimit here). PartOf= the path unit, so
+# stopping the path also cancels a kick already sleeping.
+# @CONVERGE_UNIT@ is filled in by scripts/install-deploy-kick.sh:
+# homelab-converge.service, or homelab-converge-sensitive.service on trinity.
+[Unit]
+Description=HomeLab: settle, then start converge early
+PartOf=homelab-converge-kick.path
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sleep 120
+ExecStart=/bin/systemctl start --no-block @CONVERGE_UNIT@
+SyslogIdentifier=homelab-converge-kick

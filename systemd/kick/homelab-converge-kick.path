@@ -1,0 +1,10 @@
+# Start the kick when the listener writes the kick file.
+[Unit]
+Description=HomeLab: start converge early when a deploy ping arrives
+
+[Path]
+PathModified=/run/homelab-kick/kick
+Unit=homelab-converge-kick.service
+
+[Install]
+WantedBy=multi-user.target
