@@ -299,6 +299,17 @@ jobs:
       - name: Sensitive tier readiness ledger
         run: python3 scripts/check_services.py
 
+      # The login probe's runner: its textfile, its credential rule and its
+      # journey files, without a browser (ADR-0163).
+      - name: Probe runner fixtures
+        run: node stacks/observability/probe/runner.mjs --self-test
+
+      # The probe's Chromium trusts the tier CA it is given and nothing else:
+      # the built image, with the service's own hardening, accepts a leaf from
+      # a test CA and refuses another CA's with ERR_CERT_AUTHORITY_INVALID.
+      - name: Probe trusts only the tier CA
+        run: ./scripts/require-no-skip.sh ./scripts/test_probe_trust.sh
+
       # No secret needed: the receiver URL comes from url_file, which
       # Alertmanager reads at notify time rather than at config load time.
       # Only stacks that run one. stacks/lab has no Alertmanager by decision

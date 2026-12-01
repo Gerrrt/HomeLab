@@ -1,0 +1,90 @@
+# Runbook: Enable the login journeys
+
+**Target:** the `probe` service on `prometheus` (`stacks/observability`), and
+one account in each of Immich, Paperless and Home Assistant on `trinity`
+**Time:** about half an hour
+**You will need:** an administrator login to each of the three apps, the age
+key that opens `secrets/observability.sops.yaml`, and a shell on `prometheus`
+
+The probe logs in to each household app every 15 minutes in a real Chromium
+and records whether it worked
+([ADR-0163](../adr/0163-prove-household-logins-with-a-browser-probe.md)). It
+is in `compose.yaml` behind the `journeys` profile, so `make up` does not
+start it, and it needs an account in each app before it can do anything.
+
+---
+
+## 1. Make one account per app, for the probe alone
+
+Each account is the least the journey needs: it logs in, and nothing more.
+
+- **Immich**, as an administrator: *Administration → Users → Create user*. An
+  email such as `probe@…` on the household's own domain. Not an admin. Share
+  no album with it.
+- **Paperless**: *Settings → Users & Groups → Create*. Not staff, not
+  superuser. No permissions and no documents beyond what login itself needs.
+  The journey only reaches the dashboard.
+- **Home Assistant**: *Settings → People → Add person*. Allow login. Not an
+  administrator. *Can only log in from the local network* stays on.
+
+Use a long, generated password for each.
+
+## 2. Put the logins in SOPS
+
+```bash
+make secrets-edit STACK=observability
+```
+
+Add the six keys `secrets/observability.example.yaml` describes:
+
+```yaml
+PROBE_IMMICH_USER: …
+PROBE_IMMICH_PASSWORD: …
+PROBE_PAPERLESS_USER: …
+PROBE_PAPERLESS_PASSWORD: …
+PROBE_HA_USER: …
+PROBE_HA_PASSWORD: …
+```
+
+A journey whose two keys are not both there is skipped, so one app can be
+added at a time. Commit the encrypted file through a pull request, as for any
+other secret.
+
+## 3. Render, build and start it, on `prometheus`
+
+Once that PR is on `main` and converge has pulled it:
+
+```bash
+cd ~/code/Gerrrt/HomeLab
+make render
+ls -l stacks/observability/probe/.rendered/credentials.json   # 0600, the operator's
+docker compose -f stacks/observability/compose.yaml --profile journeys build probe
+docker compose -f stacks/observability/compose.yaml --profile journeys up -d probe
+```
+
+## 4. Check it worked
+
+```bash
+docker logs probe | head          # one PASS line per journey, and no FAIL
+cat /var/lib/node_exporter/textfile_collector/homelab-journeys.prom
+```
+
+The first round runs at start. Each journey should read
+`homelab_journey_success{journey="…"} 1`. In Prometheus,
+`homelab_journey_success` has one series per journey within a minute of that.
+
+**If a journey FAILs on its first run**, read the line `docker logs probe`
+gives:
+
+- a timeout waiting for a URL means the selector or the landing page in
+  `probe/journeys/<app>.mjs` is not what this version of the app serves. The
+  journeys were written against the apps' current login pages and had not
+  run against these instances when this runbook was written. Fix the journey
+  in a pull request;
+- `ERR_CERT_AUTHORITY_INVALID` means the tier CA mounted is not the one that
+  signed the site's leaf: `make tier-ca ARGS=--check`.
+
+## 5. As run
+
+| Date | Journeys enabled | Result |
+| --- | --- | --- |

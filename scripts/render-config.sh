@@ -557,6 +557,50 @@ fi
 # one fact, and scripts/seed-validation-env.sh is the third.
 # scripts/check_compose_vars.py holds the three together in CI: #1566 added
 # WALL_HA_TOKEN's guard and stand-in but not this line, and only trinity saw it.
+# The login probe's accounts (ADR-0163), into probe/.rendered/credentials.json.
+# Optional, unlike every block above: the probe stays off (its compose profile)
+# until these keys exist, and a journey whose keys are absent is skipped. So
+# nothing here is REQUIRED, and a render with none of them writes no file and
+# removes a stale one. JSON, not an env_file: compose interpolates `$` in an
+# env_file, and a password may hold one. docs/runbooks/enable-the-login-
+# journeys.md names the keys.
+PROBE_DIR="${STACK_DIR}/probe"
+PROBE_KEYS=(
+  PROBE_IMMICH_USER
+  PROBE_IMMICH_PASSWORD
+  PROBE_PAPERLESS_USER
+  PROBE_PAPERLESS_PASSWORD
+  PROBE_HA_USER
+  PROBE_HA_PASSWORD
+)
+if [[ -d "${PROBE_DIR}" ]]; then
+  mkdir -p "${PROBE_DIR}/.rendered"
+  chmod 700 "${PROBE_DIR}/.rendered"
+  present=()
+  for var in "${PROBE_KEYS[@]}"; do
+    [[ -n "${!var:-}" ]] && present+=("${var}")
+  done
+  if ((${#present[@]})); then
+    info "rendering the probe's credentials (${#present[@]} key(s))"
+    # The values go to python3 in its environment, never on a command line.
+    (
+      for var in "${present[@]}"; do export "${var?}"; done
+      umask 077
+      # Written to a temporary file beside it and renamed over it, so the
+      # running probe, which re-reads it every round, never reads half a file.
+      python3 -c 'import json, os, sys
+path, keys = sys.argv[1], sys.argv[2:]
+tmp = f"{path}.{os.getpid()}.tmp"
+with open(tmp, "w") as f:
+    json.dump({k: os.environ[k] for k in keys}, f)
+os.replace(tmp, path)' \
+        "${PROBE_DIR}/.rendered/credentials.json" "${present[@]}"
+    )
+  else
+    rm -f "${PROBE_DIR}/.rendered/credentials.json"
+  fi
+fi
+
 COMPOSE_VARS=(
   GRAFANA_ADMIN_USER
   GRAFANA_ADMIN_PASSWORD

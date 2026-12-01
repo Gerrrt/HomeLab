@@ -88,6 +88,22 @@ docstring gives: it is a record, not a claim about now.
   key it does not publish beside the image, and stays unverified. Controls
   catalogue row `SUP-04`.
 
+- **A browser probe for household logins, shipped off.**
+  [ADR-0163](adr/0163-prove-household-logins-with-a-browser-probe.md). A
+  `probe` service, built from `stacks/observability/probe/` and behind the
+  `journeys` profile, runs one journey per app every 15 minutes in Chromium:
+  log in to Immich, Paperless and Home Assistant and reach the page a
+  logged-in person sees. It writes `homelab_journey_success`, `_duration_seconds`
+  and `_last_run_timestamp_seconds` per journey to the textfile collector.
+  Trust is the tier CA, loaded into Chromium's NSS database at start, and
+  certificate errors are not ignored. `scripts/test_probe_trust.sh` proves it
+  in CI: a throwaway CA's leaf is accepted and another CA's is refused with
+  `ERR_CERT_AUTHORITY_INVALID`, under the service's own hardening. Its accounts do not exist yet,
+  so it runs nothing until
+  [`enable-the-login-journeys.md`](runbooks/enable-the-login-journeys.md) is
+  followed; render writes its credentials only when the `PROBE_*` keys are
+  in SOPS.
+
 - **The switch LAN's way back into the firewall is signed off as complete.**
   The 2026-11-30 entry below, *The switch LAN is closed to the firewall
   itself*, said the anti-lockout path was not exercised with a packet. The
