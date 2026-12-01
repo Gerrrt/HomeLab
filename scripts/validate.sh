@@ -255,6 +255,15 @@ else
   fail "stacks/sensitive/services.yaml disagrees with the stack (scripts/check_services.py)"
 fi
 
+# The office wall's stylesheet: every size at least 20px, every text colour
+# at least 4.5:1 on each surface it can sit on (ADR-0119).
+if python3 scripts/check_wall_css.py >/dev/null 2>&1; then
+  pass "the wall's sizes and text contrast hold"
+else
+  python3 scripts/check_wall_css.py
+  fail "stacks/sensitive/wall/wall.css is too small or too dim somewhere (scripts/check_wall_css.py)"
+fi
+
 # The login probe's runner fixtures (ADR-0163). Needs node, which CI has; a
 # host without it records a skip.
 if command -v node >/dev/null 2>&1; then

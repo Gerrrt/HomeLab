@@ -139,7 +139,12 @@ REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 UNIT_DIR="${REPO}/systemd/agent"
 
 REMOTE_UNITS=/etc/systemd/system
-TEXTFILE_DIR=/var/lib/node_exporter/textfile_collector
+# The textfile directory is a collector's, not a host's: the one its unit
+# names in Environment=TEXTFILE_DIR=, or the Alloy agents' (deploy-agent.sh
+# creates it) when the unit names none. heimdall's pi-throttle names Debian's
+# prometheus-node-exporter directory, since heimdall runs that package and no
+# Alloy. The same path is the one checked for, and the one verified.
+DEFAULT_TEXTFILE_DIR=/var/lib/node_exporter/textfile_collector
 
 # name         local script                     .prom it writes        requirement
 COLLECTORS=(
@@ -166,6 +171,7 @@ COLLECTORS=(
   "appliance-state scripts/collect-appliance-state.sh appliance-state.prom /srv/sensor-data"
   "hardening-state scripts/collect-hardening-state.sh hardening-state.prom /etc/systemd/system/nut-monitor.service.d"
   "container-state scripts/collect-container-state.sh homelab-containers-wiki.prom /opt/wiki/HomeLab"
+  "pi-throttle scripts/collect-pi-throttle.sh pi-throttle.prom /usr/bin/vcgencmd"
 )
 
 GREEN=$'\033[0;32m'; RED=$'\033[0;31m'; YELLOW=$'\033[0;33m'
@@ -246,6 +252,12 @@ ssh_in()  { ssh -o BatchMode=yes -o ConnectTimeout=10 "$1" "${@:2}"; }
 sha256_local() {
   if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1"; else shasum -a 256 "$1"; fi \
     | cut -d' ' -f1
+}
+
+dir_for() {
+  local dir
+  dir="$(sed -n 's/^Environment=TEXTFILE_DIR=//p' "${UNIT_DIR}/homelab-$1.service" | head -1)"
+  printf '%s' "${dir:-${DEFAULT_TEXTFILE_DIR}}"
 }
 
 prom_for() {
@@ -338,7 +350,7 @@ verify_one() {
   # metric silently never appears — the failure run-scheduled.sh records having
   # measured, and worth asserting rather than trusting.
   local prom mode
-  prom="${TEXTFILE_DIR}/$(prom_for "$prom_pattern" "$remote_hostname")"
+  prom="$(dir_for "$name")/$(prom_for "$prom_pattern" "$remote_hostname")"
   mode="$(ssh_q "$target" "stat -c %a ${prom} 2>/dev/null" | tr -d '\r')"
   if [[ -z "$mode" ]]; then
     fail "${target}/${name}: ${prom} does not exist — the timer has not run yet"
@@ -441,12 +453,22 @@ for target in "${TARGETS[@]}"; do
   fi
 
   if ((NEEDS_TEXTFILE)); then
-    if ! ssh_q "$target" "test -d ${TEXTFILE_DIR}"; then
-      fail "${target}: no ${TEXTFILE_DIR} — deploy Alloy to this host first
-       (scripts/deploy-agent.sh), which is what creates it"
+    missing_dirs=""
+    for row in "${COLLECTORS[@]}"; do
+      read -r name _ prom _ <<<"$row"
+      [[ -n "$ONLY" && "$ONLY" != "$name" ]] && continue
+      [[ "$prom" == - ]] && continue
+      d="$(dir_for "$name")"
+      ssh_q "$target" "test -d ${d}" || missing_dirs+=" ${name}:${d}"
+    done
+    if [[ -n "$missing_dirs" ]]; then
+      fail "${target}: no textfile directory for${missing_dirs} — deploy Alloy to
+       this host first (scripts/deploy-agent.sh), which creates
+       ${DEFAULT_TEXTFILE_DIR}; a unit that names another directory needs the
+       package that creates it (prometheus-node-exporter on heimdall)"
       continue
     fi
-    pass "${target}: textfile directory present, hostname ${remote_hostname}"
+    pass "${target}: each collector's textfile directory exists, hostname ${remote_hostname}"
   else
     pass "${target}: hostname ${remote_hostname}; no selected row writes a .prom, so no textfile directory needed"
   fi

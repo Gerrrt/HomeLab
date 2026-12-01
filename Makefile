@@ -342,6 +342,10 @@ lint: ## Lint YAML, Markdown, shell, workflows and EditorConfig
 check-docs: ## Verify the documents agree with the configs
 	$(PYTHON) scripts/check_docs.py
 
+.PHONY: check-wall-css
+check-wall-css: ## Verify the wall's stylesheet: sizes in px, at least 20px, text at 4.5:1
+	$(PYTHON) scripts/check_wall_css.py
+
 .PHONY: check-services
 check-services: ## Verify stacks/sensitive/services.yaml agrees with the stack
 	$(PYTHON) scripts/check_services.py
@@ -792,6 +796,12 @@ check-versions: ## Check the documented OS versions against what the hosts repor
 	@# hardware.md and network.md agree with each other, which passed for a whole
 	@# pfSense release while both said FreeBSD 15 and the box ran 16 (#292).
 	./scripts/check_versions.py $(ARGS)
+
+.PHONY: capacity-report
+capacity-report: ## Energy (kWh, and cost with ARGS="--rate 0.15"), rack inlet, and when each disk fills
+	@# Reads Prometheus on the monitoring host, so not in `make validate`, for
+	@# check-versions' reason. Changes nothing; prints markdown.
+	$(PYTHON) scripts/capacity_report.py $(ARGS)
 
 .PHONY: snmp-verify
 snmp-verify: ## Check each SNMP device answers to its community (ARGS=--old)

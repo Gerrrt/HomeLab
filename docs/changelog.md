@@ -31,6 +31,18 @@ docstring gives: it is a record, not a claim about now.
     snapshot from before this change reads "Snapshot stale" until the setup
     script's `rev` is bumped to 5.
   - `.claude/settings.json` denies bare `env`, `printenv` and `set`.
+
+- **The cloud session's Stop hook now also holds it to `gen_docs.py
+  --check`, and `.claude/` carries eight skills.** A stale GENERATED block
+  used to surface only in CI's `make docs-check`; the hook now sends the
+  session back with "run make docs, then commit the result", and never
+  rewrites a file itself. `make docs`, `make docs-check` and `gen_docs.py`
+  no longer prompt. The four new skills are `/verify-cloud` (the runbook's
+  prompt, not a copy), `/sync` (rebase on `main`, resolving only generated
+  blocks, counts and changelog entries), `/host-handoff` (a paste-ready block
+  for an SSH session on a lab host) and `/correct` (a correcting changelog
+  entry plus the current-state fixes).
+
 - **`Saruman`'s hardening is now watched.** The `rc` kernel in the entry
   below had failed §6's check with nothing alerting, and so would the next
   one. `scripts/collect-hardening-state.sh` now re-runs every section's check
@@ -104,6 +116,19 @@ docstring gives: it is a record, not a claim about now.
   followed; render writes its credentials only when the `PROBE_*` keys are
   in SOPS.
 
+- **A public trust page.** [`TRUST.md`](../TRUST.md) lists every control in
+  the catalogue (ADR-0154) with where anyone can see it proven:
+  - on every merge, through a required CI check;
+  - weekly, through a scheduled workflow, each with its live badge;
+  - inside the house, through a timer whose freshness is in a Prometheus
+    nobody outside can reach.
+
+  The page says so instead of showing a freshness it does not have. A
+  control is as public as its least public evidence. The table is written by
+  `scripts/check_controls.py --write`, and CI fails when it drifts from the
+  catalogue. Linked from the README. From the outside gap analysis of
+  2026-11-30; its quarterly "State of Elysian" report is not built.
+
 - **The switch LAN's way back into the firewall is signed off as complete.**
   The 2026-11-30 entry below, *The switch LAN is closed to the firewall
   itself*, said the anti-lockout path was not exercised with a packet. The
@@ -122,6 +147,53 @@ docstring gives: it is a record, not a claim about now.
   pinned digests before any pull. `lint.sh --require-all` and
   `self-tests.sh --require-all` (88 suites, 1654 fixtures) passed with nothing
   skipped. No row failed and none was left unrun.
+- **The wall's page has a heartbeat (`WallKioskSilent`).** `DisplayDown`
+  watches `heimdall`'s exporter, which stays up when the kiosk's Chromium
+  freezes, crashes to a sad tab or sits on an error page. A new Loki rule,
+  `loki/rules/display.rules.yaml`, fires when trinity's Caddy has logged no
+  `/api/q/` request from `heimdall`'s address for 15 minutes. That is 30 of
+  `wall.js`'s polls, and longer than the nightly reboot, the six-hourly reload
+  or the longest Wi-Fi gap measured. The lines were already in Loki: Caddy logs
+  the wall's requests and trinity's Alloy ships them. Three fixture cases:
+  polling keeps it quiet; another client's requests do not; a page that loads
+  but never asks fires. It is a warning and never pages: the first of at most
+  two new alerts this heimdall work adds.
+
+- **One report for energy, cost and capacity.** `make capacity-report` runs
+  `scripts/capacity_report.py` on `prometheus`. It reads what is already
+  collected and prints markdown:
+  - the rack's energy over 28 days, estimated from `mjolnir`'s load times its
+    rating in `capacity/energy.yaml` (the card reports output power as 0);
+  - Saruman's energy, from its iLO power meter;
+  - a cost line once `usd_per_kwh` is set or `--rate` is given;
+  - the rack inlet temperature, from the DL360's ambient sensor;
+  - each filling filesystem's "full on" date, from the last 7 days of change
+    in free space.
+
+  The UPS rating, 1200 W, is APC's datasheet figure for the 1500 VA model,
+  not a polled value, and is marked there to confirm. From the outside gap
+  analysis of 2026-11-30, its energy, cost and capacity item. Per-service
+  apportioning and a dashboard are not built.
+- **heimdall's supply is watched, not checked once.** `build-heimdall.md`
+  read `vcgencmd get_throttled` by hand at the build and never again, and a
+  sagging supply throttles a cool SoC, which `DisplayHot` cannot see.
+  `scripts/collect-pi-throttle.sh` writes the eight `get_throttled` flags and
+  a `homelab_pi_throttle_read` gauge every five minutes, from
+  `homelab-pi-throttle.timer`. `install-agent-collectors.sh` now probes for
+  the textfile directory, since `heimdall` runs Debian's exporter at
+  `/var/lib/prometheus/node-exporter`, and gains a `pi-throttle` row. One
+  grouped warning, `DisplayPowerShort`, fires on either under-voltage flag;
+  the since-boot latch catches a sag between reads and clears at the nightly
+  reboot. Not done here: the install on `heimdall`, from Hicks.
+- **The wall's legibility is checked, and its labels are lifted to pass.**
+  `wall.css` set its own floor in a comment, 20px labels read from seven
+  feet, and nothing measured it. `scripts/check_wall_css.py` now fails CI on
+  a font size under 20px or not in px, and on a text colour under WCAG AA's
+  4.5:1 against any of the four surfaces text sits on. Its first run failed
+  `--mute`, the colour of every label and the status bar: Tokyo Night's
+  `#737aa2` is 3.49:1 on a node tile. It is now `#888fb6`, the least lift
+  toward `--fg-dim` that clears 4.5:1 everywhere. The header's claim that
+  hero numbers are at least 64px was not true (`.hero` is 44px) and is gone.
 
 ## 2026-11-30
 
