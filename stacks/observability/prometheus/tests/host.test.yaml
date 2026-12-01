@@ -2934,6 +2934,114 @@ tests:
         alertname: ZeekMirrorStateStale
         exp_alerts: []
 
+  # --- HardeningCheckFailed: fires on two failed runs, not before 75m -----
+  # The 2026-12-01 case: an `rc` kernel left by an update and never purged.
+  - interval: 5m
+    input_series:
+      - series: 'homelab_hardening_check{host="Saruman",check="rc_kernels"}'
+        values: "0x30"
+      - series: 'homelab_hardening_check{host="Saruman",check="sshd"}'
+        values: "1x30"
+    alert_rule_test:
+      - eval_time: 70m
+        alertname: HardeningCheckFailed
+        exp_alerts: []
+      - eval_time: 2h
+        alertname: HardeningCheckFailed
+        exp_alerts:
+          - exp_labels:
+              host: Saruman
+              check: rc_kernels
+              component: host
+              severity: warning
+              category: security
+            exp_annotations:
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/harden-saruman.md"
+              summary: "Saruman has drifted from its hardening runbook: rc_kernels"
+              description: >-
+                The `rc_kernels` check has failed on two hourly runs. The header
+                of scripts/collect-hardening-state.sh maps each check to its
+                section of harden-saruman.md or to ADR-0107; re-run that
+                section's check on the host and put it back. If the change was
+                meant, change the runbook and the collector's allowlist in one
+                PR.
+
+  # --- HardeningCheckFailed: quiet for one bad run at its longest ----------
+  # A run caught between a kernel's install and its refresh, put right by the
+  # next: 0 for about 67m, then 1 again.
+  - interval: 5m
+    input_series:
+      - series: 'homelab_hardening_check{host="Saruman",check="boot_kernels"}'
+        values: "1x6 0x13 1x20"
+    alert_rule_test:
+      - eval_time: 100m
+        alertname: HardeningCheckFailed
+        exp_alerts: []
+
+  # --- HardeningStateStale: fires when the series is gone from Saruman -----
+  - interval: 5m
+    input_series:
+      - series: 'homelab_hardening_check{host="other",check="sshd"}'
+        values: "1x20"
+    alert_rule_test:
+      - eval_time: 1h
+        alertname: HardeningStateStale
+        exp_alerts:
+          - exp_labels:
+              host: Saruman
+              component: host
+              severity: warning
+              category: security
+            exp_annotations:
+              summary: "Saruman has stopped reporting its hardening checks"
+              description: >-
+                Its hardening checks have gone absent, or hardening-state.prom
+                has not been rewritten in three hours, so HardeningCheckFailed
+                is reading stale or no data for it. Check `systemctl status
+                homelab-hardening-state.timer` and `journalctl -u
+                homelab-hardening-state` on the host.
+
+  # --- HardeningStateStale: fires when the file stops being rewritten ------
+  # Alloy keeps serving the last values, so the series stays present.
+  - interval: 5m
+    input_series:
+      - series: 'homelab_hardening_check{host="Saruman",check="sshd"}'
+        values: "1x60"
+      - series: 'node_textfile_mtime_seconds{instance="Saruman",job="Saruman-metrics",file="hardening-state.prom"}'
+        values: "0x60"
+    alert_rule_test:
+      - eval_time: 3h20m
+        alertname: HardeningStateStale
+        exp_alerts: []
+      - eval_time: 4h
+        alertname: HardeningStateStale
+        exp_alerts:
+          - exp_labels:
+              host: Saruman
+              component: host
+              severity: warning
+              category: security
+            exp_annotations:
+              summary: "Saruman has stopped reporting its hardening checks"
+              description: >-
+                Its hardening checks have gone absent, or hardening-state.prom
+                has not been rewritten in three hours, so HardeningCheckFailed
+                is reading stale or no data for it. Check `systemctl status
+                homelab-hardening-state.timer` and `journalctl -u
+                homelab-hardening-state` on the host.
+
+  # --- HardeningStateStale: quiet while the timer keeps rewriting it -------
+  - interval: 5m
+    input_series:
+      - series: 'homelab_hardening_check{host="Saruman",check="sshd"}'
+        values: "1x60"
+      - series: 'node_textfile_mtime_seconds{instance="Saruman",job="Saruman-metrics",file="hardening-state.prom"}'
+        values: "0+300x60"
+    alert_rule_test:
+      - eval_time: 4h
+        alertname: HardeningStateStale
+        exp_alerts: []
+
   # --- SmartDriveBadSectorsGrowing: fires when the count rises --------------
   # interval 5m because Prometheus's lookback is 5m; a coarser fixture leaves
   # evaluations with no sample in range and `for` never completes.
