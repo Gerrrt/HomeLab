@@ -19,6 +19,19 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-11-30
 
+- **The weekly audit's sandbox fails closed and proves it was on.** This
+  follows the entry further down, "The weekly audit's commands no longer see
+  its token". The settings never set `sandbox.enabled`: the subprocess scrub
+  ran each command sandboxed, but by default Claude Code runs commands without
+  the sandbox when it cannot start, and `failIfUnavailable` takes effect only
+  with `enabled: true`. The settings now carry `enabled`, `failIfUnavailable`
+  and `allowUnsandboxedCommands: false`. Claude's first command is
+  `touch ~/sandbox-probe`, and a new step, *Prove the sandbox was on*, fails
+  the job (so no PR opens) unless the transcript shows that call refused with
+  "Read-only file system". From the same outside gap analysis. Its AppArmor
+  point was already handled: the job sets
+  `kernel.apparmor_restrict_unprivileged_userns=0` before Claude starts.
+
 - **Scorecard re-scores only on a push that changes what it reads.** This
   narrows the entry further down, "OpenSSF Scorecard runs weekly": the
   workflow ran on every push to `main`, dozens a day. A push now triggers it

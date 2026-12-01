@@ -1622,7 +1622,12 @@ has those values stripped from its environment
 (`CLAUDE_CODE_SUBPROCESS_ENV_SCRUB`). The action does that by itself only when
 it serves people without write access, which this job does not. The scrub
 also runs each command in Claude Code's sandbox, so the job installs the
-sandbox's two packages itself. Deny rules refuse reads of `/proc`, `/sys`, the
+sandbox's two packages itself. The sandbox fails closed: the settings turn it
+on with `failIfUnavailable` and `allowUnsandboxedCommands: false`, so a
+sandbox that cannot start stops Claude Code rather than letting commands run
+without it. The job then proves it was on. Claude's first command is
+`touch ~/sandbox-probe`, and a step with no AI in it fails the run unless
+the transcript shows that call refused with "Read-only file system". Deny rules refuse reads of `/proc`, `/sys`, the
 runner's `_temp` directory and the home config directories, which hold the
 same values on disk. The pinned Claude Code release also refuses to read
 `/proc` by itself (Microsoft Threat Intelligence's report of June 2026).

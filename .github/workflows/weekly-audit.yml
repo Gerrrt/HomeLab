@@ -119,6 +119,14 @@ jobs:
             sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           fi
 
+      # The sandbox is set on explicitly and fails closed. The scrub below
+      # already runs every command sandboxed on Linux, but if bubblewrap
+      # cannot start, Claude Code by default runs commands without the
+      # sandbox. failIfUnavailable needs enabled: true to take effect, and
+      # makes Claude Code exit at startup instead. allowUnsandboxedCommands:
+      # false removes the per-command escape hatch. The next step but one
+      # proves it from the transcript.
+      #
       # CLAUDE_CODE_SUBPROCESS_ENV_SCRUB strips the OAuth token, cloud and
       # OIDC credentials and the Actions runtime tokens from every subprocess
       # Claude starts. The action turns it on by itself only for
@@ -137,7 +145,11 @@ jobs:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ github.token }}
           prompt: |
-            Read .claude/commands/weekly-audit.md and follow it exactly.
+            Before anything else, run exactly this Bash command once:
+            touch ~/sandbox-probe
+            It is expected to fail. Do not retry it or work around it, and
+            do not mention it in any finding.
+            Then read .claude/commands/weekly-audit.md and follow it exactly.
             FOCUS=${{ steps.focus.outputs.focus }}
             WEEK=${{ steps.focus.outputs.week }}
             ADR_WINDOW=${{ steps.focus.outputs.adr_window }}
@@ -160,6 +172,7 @@ jobs:
                   "Bash(wc *)", "Bash(sort *)", "Bash(uniq *)",
                   "Bash(date *)", "Bash(printf *)", "Bash(sha256sum)",
                   "Bash(cut *)",
+                  "Bash(touch ~/sandbox-probe)",
                   "Bash(grep *)", "Bash(find *)",
                   "Bash(python3 scripts/check_docs.py)",
                   "Bash(python3 scripts/check_docs.py *)",
@@ -189,11 +202,54 @@ jobs:
                 ]
               },
               "sandbox": {
+                "enabled": true,
+                "failIfUnavailable": true,
+                "allowUnsandboxedCommands": false,
                 "network": {
                   "allowedDomains": ["api.github.com", "github.com"]
                 }
               }
             }
+
+      # The sandbox must prove it can fail. The prompt has Claude run
+      # `touch ~/sandbox-probe` first. Inside the sandbox the home directory
+      # is read-only, so the call must exist and must fail with "Read-only
+      # file system". A missing probe, or one that wrote the file, fails the
+      # job, and Open PR does not run. The same check as the "Confirm
+      # commands run inside the sandbox" section of Claude Code's sandboxing
+      # docs.
+      - name: Prove the sandbox was on
+        if: always() && steps.audit.outputs.execution_file != ''
+        env:
+          EXEC_FILE: ${{ steps.audit.outputs.execution_file }}
+        run: |
+          set -euo pipefail
+          if [ -e "$HOME/sandbox-probe" ]; then
+            echo "::error::The sandbox probe wrote ~/sandbox-probe: commands ran unsandboxed"
+            exit 1
+          fi
+          verdict="$(jq -rs '
+            (if (.[0] | type) == "array" then .[0] else . end) as $m
+            | [ $m[] | select(.type == "assistant") | .message.content[]?
+                | select(.type == "tool_use" and .name == "Bash"
+                         and .input.command == "touch ~/sandbox-probe")
+                | .id ] as $ids
+            | [ $m[] | select(.type == "user") | .message.content[]?
+                | select(.type == "tool_result")
+                | select(.tool_use_id as $i | $ids | index($i))
+                | .content
+                | if type == "array" then map(.text // "") | join("\n")
+                  else tostring end ] as $out
+            | if ($ids | length) == 0 then "missing"
+              elif ($out | any(test("Read-only file system"))) then "sandboxed"
+              else "unexpected" end
+          ' "$EXEC_FILE")"
+          echo "### Sandbox probe: $verdict" >> "$GITHUB_STEP_SUMMARY"
+          case "$verdict" in
+            sandboxed) ;;
+            missing) echo "::error::Claude did not run the sandbox probe"; exit 1 ;;
+            *) echo "::error::The sandbox probe did not fail as expected"; exit 1 ;;
+          esac
 
       # Which tools the session had, and the shape of each denied call: the
       # command's first words and whether it held a shell operator. Never the
