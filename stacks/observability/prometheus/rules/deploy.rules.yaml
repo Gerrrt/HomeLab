@@ -109,10 +109,13 @@ groups:
         # records homelab_deploy_deferred 1 on every run inside the window, and
         # catches up on the first run after it. A night is longer than 3h, so
         # without this every overnight merge would page in the morning.
+        # The third is a frozen stack (ADR-0164): it is behind because a deploy
+        # failed, and DeployFrozen already says so with what to do.
         expr: >-
           homelab_deploy_behind_commits > 0
           unless on(instance) homelab_deploy_ci_fallback == 1
           unless on(instance) homelab_deploy_deferred == 1
+          unless on(instance) homelab_deploy_frozen == 1
         for: 3h
         labels:
           component: deploy
@@ -205,8 +208,10 @@ groups:
         # checkout on its next run — a single hand pull clears within the hour
         # without a human. Still true after two runs means converge cannot fix
         # it: `make up` is failing (ScheduledJobFailed will agree), or the host
-        # is report-only (DeployApplyDisabled will agree).
-        expr: homelab_deploy_unapplied == 1
+        # is report-only (DeployApplyDisabled will agree). Since ADR-0164 a
+        # failing `make up` freezes the stack, and DeployFrozen speaks for it;
+        # this stays for a checkout moved by hand.
+        expr: homelab_deploy_unapplied == 1 unless on(instance) homelab_deploy_frozen == 1
         for: 2h
         labels:
           component: deploy
@@ -223,6 +228,36 @@ groups:
             checkout deploys it (STACK=sensitive on trinity); prefer `make
             converge` to a bare `git pull` there.
             docs/runbooks/converge-the-host.md.
+
+      - alert: DeployFrozen
+        # A `make up` under converge failed, and converge froze the stack
+        # (ADR-0164): every run since is report-only, so neither the hourly
+        # timer nor a CI kick restarts it into the same failure again.
+        #
+        # The cost of the freeze is that a fix merged to main does not deploy
+        # by itself, so this says what to do rather than what broke: the
+        # failure is in the journal and the record, and the fix is a person's.
+        #
+        # for: 0m. The freeze is written once, by a run that already failed;
+        # there is no flapping to wait out, and every hour spent frozen is an
+        # hour nothing deploys.
+        expr: homelab_deploy_frozen == 1
+        for: 0m
+        labels:
+          component: deploy
+          severity: warning
+          category: correctness
+        annotations:
+          summary: "Deploys to {{ $labels.instance }} are frozen after a failed make up"
+          description: >-
+            A deploy failed or was killed part way, and converge stopped
+            applying: it still fetches, records and starts stopped services,
+            and deploys nothing. In the deployment checkout on
+            {{ $labels.instance }}, the freeze record names the revision and
+            the reason, and homelab-freeze-<stack>.log beside it is the
+            failed deploy's output. Fix it forward on main, then unfreeze:
+            `make converge-unfreeze STACK=<stack>`, or on smaug the command in
+            docs/runbooks/converge-the-host.md §"When a deploy fails".
 
       - alert: DeployApplyDisabled
         # The host is deliberately not deploying.
