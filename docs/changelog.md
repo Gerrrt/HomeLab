@@ -19,6 +19,19 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-11-30
 
+- **The Phoenix drill: a timed, repository-only rebuild of the lab domain.**
+  [ADR-0156](adr/0156-time-a-repository-only-rebuild-of-the-lab-domain-each-quarter.md).
+  Quarterly, and after any change the rebuild depends on, the six guests are
+  rebuilt by following *Rebuild from the pipeline* as it stands on `main`.
+  `scripts/phoenix-drill.sh` times each phase on `phoenix` and prints the
+  record for the new runbook
+  [`run-the-phoenix-drill.md`](runbooks/run-the-phoenix-drill.md). The first
+  run's total sets the RTO; no number is stated before one is measured. A step
+  done by hand makes the run *missed* and opens an issue. Nothing has been run
+  yet. The controls-catalogue row and the deadline metric follow the first
+  run, so that `ScheduledJobNeverRan` does not fire on a drill that has not
+  had its first date. The third piece of the outside gap analysis.
+
 - **Zeek is proven by replay.** [ADR-0155](adr/0155-prove-detections-by-replay.md).
   `scripts/test_zeek_replay.py` builds a TLS client connection from a lab
   address and replays it through the pinned Zeek with `local.zeek` and the
