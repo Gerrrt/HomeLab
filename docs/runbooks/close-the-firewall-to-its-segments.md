@@ -193,6 +193,14 @@ Skids passes nothing else to its gateway: on 2026-11-30 nothing on it used
 the gateway for more than DHCP, DNS and ping, and the firewall serves the
 segment no NUT, mDNS relay or UPnP for a device to need.
 
+Skids has one more row, directly above its logged block: a block with
+**Log** unticked, IPv4, UDP, from *Skids net* to *Skids address*, port
+`21065`, named *Drop the Ring cameras UDP to the gateway, unlogged*. The Ring
+cameras send to that port in bursts of about 5,000 packets in ten minutes.
+Nothing on the firewall serves it, and logged, they were 14,017 lines in the
+first hour. A rebuild that leaves the row out still closes the firewall to
+Skids, but floods Loki.
+
 `make check-firewall` fails on the `other` row until the block is there, but it
 proves only the closure: it does not count the gateway's DNS and NTP as other
 ports and does not evaluate ICMP, so the block without the three passes still

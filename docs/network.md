@@ -1083,7 +1083,10 @@ the least trusted.
   (`Tunnel_Peers`), which the catch-all passed toward `phoenix` until then,
   and the block to the switch LAN is IPv4+IPv6. Above them the segment reaches
   DNS, NTP and ping on `10.0.20.1` and a logged block takes everything else to
-  the firewall's own addresses, the WAN address included. Kea hands out
+  the firewall's own addresses, the WAN address included. The one exception to
+  the logging is the Ring cameras' bursts of UDP to the gateway, dropped by an
+  unlogged block just above it since 04:18 UTC on 1 December, because nothing
+  serves them and they were 14,017 lines an hour. Kea hands out
   `10.0.20.1` as the segment's DNS server and no NTP server. The #223 tripwire
   points at `Skids_Tripwire`, every internal prefix but this one plus
   `fc00::/7`, in both families. A blocked probe of the house raises

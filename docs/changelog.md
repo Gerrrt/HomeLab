@@ -68,10 +68,13 @@ docstring gives: it is a record, not a claim about now.
     UDP to one port on `10.0.20.1`, about 5,000 packets in ten minutes each,
     14,017 *Block everything else to pfSense* lines in the hour. Nothing on
     the firewall serves that port, so these packets got nothing before the
-    block either, and the alert does not count them. Left logged for now.
-    At that rate it would be several times the firewall's present volume of
-    about 98,000 lines a day. Whether to drop that one flow unlogged is the
-    owner's call, once a day of it has been read.
+    block either, and the alert does not count them. At that rate they
+    would have been several times the firewall's present volume of about
+    98,000 lines a day. On the owner's word, an unlogged block of that one
+    flow, UDP from *Skids net* to that port on *Skids address*, went in
+    directly above *Block everything else to pfSense* at 04:18 UTC, after
+    another verified export to `atropos`. Every other probe of the firewall
+    from Skids still logs.
 - **Claude Code cloud sessions have their own environment, and it verifies
   clean.** The `HomeLab` cloud environment's setup script runs
   `scripts/cloud-setup.sh`, which pre-pulls the seven `lint`-profile images
