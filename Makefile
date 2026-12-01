@@ -793,6 +793,12 @@ check-versions: ## Check the documented OS versions against what the hosts repor
 	@# pfSense release while both said FreeBSD 15 and the box ran 16 (#292).
 	./scripts/check_versions.py $(ARGS)
 
+.PHONY: capacity-report
+capacity-report: ## Energy (kWh, and cost with ARGS="--rate 0.15"), rack inlet, and when each disk fills
+	@# Reads Prometheus on the monitoring host, so not in `make validate`, for
+	@# check-versions' reason. Changes nothing; prints markdown.
+	$(PYTHON) scripts/capacity_report.py $(ARGS)
+
 .PHONY: snmp-verify
 snmp-verify: ## Check each SNMP device answers to its community (ARGS=--old)
 	@# Deliberately under Maintenance, not Validation: everything under

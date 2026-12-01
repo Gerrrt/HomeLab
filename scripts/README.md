@@ -181,6 +181,7 @@ They need the running estate, so CI cannot run them. Timers do.
 | `check_firewall_claims.py` | `check-firewall` | [`docs/firewall-claims.yaml`](../docs/firewall-claims.yaml) against the live pfSense ruleset: what each segment's catch-all reaches, and which of the firewall's own addresses it reaches on ssh, http and https and on any other port |
 | `check_loki_coverage.py` | `check-loki-coverage` | No Loki rule is blind to a host whose logs it would match |
 | `check_versions.py` | `check-versions` | The OS versions the documents claim against what the hosts report |
+| `capacity_report.py` | `capacity-report` | Reads, not checks: the rack's and Saruman's energy over 28 days (and its cost, with a rate), the rack inlet temperature, and the date each filling filesystem fills, as one markdown report from Prometheus. Rack watts are an estimate from the UPS load and `capacity/energy.yaml`'s rating |
 | `qga-resync.py` | `qga-resync` | Resets a guest agent's parser and proves it with a ping, when `qm agent` says it is not running but the guest is fine — on `Saruman`, as root |
 | `check-ruleset.sh` | `check-ruleset`, `apply-ruleset` | The ruleset on `main` against [`.github/rulesets/main.json`](../.github/OVERVIEW.md) |
 | `snmp-verify.sh`, `snmp-walk.sh` | `snmp-verify`, `snmp-walk` | Each SNMP device answers its current credential; walk one subtree the way the exporter would |
