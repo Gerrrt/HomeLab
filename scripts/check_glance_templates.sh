@@ -67,6 +67,14 @@ if ! command -v docker >/dev/null 2>&1 || ! docker info >/dev/null 2>&1; then
   exit 0
 fi
 
+# PyYAML for the heredocs below, from the one bootstrap (scripts/_deps.py,
+# #848): the host's python3-yaml, or on a runner the pinned, hashed
+# requirements.txt in a scratch directory the child python3 sees only through
+# PYTHONPATH.
+pydeps="$(python3 "${REPO_ROOT}/scripts/_deps.py" --pythonpath)" \
+  || { fail "PyYAML is required: sudo apt install python3-yaml"; exit 1; }
+[[ -n "${pydeps}" ]] && export PYTHONPATH="${pydeps}${PYTHONPATH:+:${PYTHONPATH}}"
+
 glance_image="$(COMPOSE_FILE="${STACK_DIR}/compose.yaml" "${REPO_ROOT}/scripts/image-for.sh" glance)"
 caddy_image="$(COMPOSE_FILE="${STACK_DIR}/compose.yaml" "${REPO_ROOT}/scripts/image-for.sh" caddy)"
 
@@ -171,7 +179,9 @@ if not cases:
         {"name": "empty", "columns": [{"size": "full", "widgets": []}]}]}, sort_keys=False),
     encoding="utf-8")
 (out / "Caddyfile").write_text(
-    "{\n\tadmin off\n\tauto_https off\n}\n:8080 {\n" + "".join(handles) + "\trespond 404\n}\n", encoding="utf-8")
+    "{\n\tadmin off\n\tauto_https off\n}\n:8080 {\n\trespond /ready 200\n" + "".join(handles) + "\trespond 404\n}\n",
+    encoding="utf-8",
+)
 (out / "cases.json").write_text(json.dumps({"cases": meta, "problems": problems}), encoding="utf-8")
 PY
 }
@@ -232,6 +242,19 @@ run() {
   docker run -d --rm --name "${net}-fixtures" --network "${net}" --network-alias fixtures \
     -v "${out}/Caddyfile:/etc/caddy/Caddyfile:ro" \
     "${caddy_image}" >/dev/null
+  # Glance fetches each card's answer on its first page load, so the stand-in
+  # must be listening first, or a valid case renders as a fetch error. Asked
+  # from inside its container with the image's own busybox wget, for up to
+  # 30 s.
+  local tries=0
+  until docker exec "${net}-fixtures" wget -q -O /dev/null http://127.0.0.1:8080/ready 2>/dev/null; do
+    tries=$((tries + 1))
+    if ((tries >= 60)); then
+      fail "the stand-in Caddy did not answer within 30 s"
+      return 1
+    fi
+    sleep 0.5
+  done
   docker run -d --rm --name "${net}-glance" --network "${net}" -p 127.0.0.1::8080 \
     -v "${out}/config:/app/config:ro" \
     "${glance_image}" >/dev/null
