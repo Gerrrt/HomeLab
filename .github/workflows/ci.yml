@@ -538,6 +538,11 @@ jobs:
       - name: Validate glance.yml
         run: ./scripts/require-no-skip.sh ./scripts/check_glance_config.sh
 
+      # Its custom-api templates, run against recorded answers and read back:
+      # validate parses a template but never executes one.
+      - name: Render Glance's templates
+        run: ./scripts/require-no-skip.sh ./scripts/check_glance_templates.sh
+
       # The detection and sensor configs that break only on odin or fenrir
       # otherwise: Wazuh's rules and ossec.conf through wazuh-analysisd -t,
       # Zeek's local.zeek and ja4 through zeek --parse-only, each in its pinned

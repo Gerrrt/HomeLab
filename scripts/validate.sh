@@ -584,6 +584,9 @@ head_ "Glance"
 # healthcheck that never goes green (ADR-0098).
 GLANCE_SKIPS="$(mktemp)"
 ./scripts/check_glance_config.sh --skips-file "${GLANCE_SKIPS}" || FAILED=1
+# And its custom-api templates, which config:validate parses but never runs,
+# rendered against recorded answers (stacks/sensitive/glance/tests/).
+./scripts/check_glance_templates.sh --skips-file "${GLANCE_SKIPS}" || FAILED=1
 SKIPPED=$((SKIPPED + $(wc -l < "${GLANCE_SKIPS}")))
 rm -f "${GLANCE_SKIPS}"
 

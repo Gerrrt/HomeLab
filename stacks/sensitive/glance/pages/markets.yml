@@ -32,34 +32,44 @@
             valueRenderOption: UNFORMATTED_VALUE
             dateTimeRenderOption: FORMATTED_STRING
           template: |
-            {{ $rows := .JSON.Array "values" }}
-            {{ $n := len $rows }}
-            {{ if or (ne .Response.StatusCode 200) (lt $n 2) }}
-              <p class="color-negative">No prices: the sheet answered {{ .Response.StatusCode }} with {{ $n }} rows.</p>
-            {{ else }}
-              {{ $p := (index $rows 0).Float "1" }}
-              {{ $q := (index $rows 1).Float "1" }}
-              {{ $y0 := (index $rows (sub $n 1)).Float "1" }}
-              {{ $min := $p }}{{ $max := $p }}
-              {{ range $rows }}
-                {{ $v := .Float "1" }}
+            {{/* A price is a number above zero; a header row ("Date",
+                 "L 2060") reads as 0 and is skipped, wherever it sits. */}}
+            {{ $p := 0.0 }}{{ $q := 0.0 }}{{ $y0 := 0.0 }}{{ $date := "" }}
+            {{ $n := 0 }}{{ $min := 0.0 }}{{ $max := 0.0 }}
+            {{ range .JSON.Array "values" }}
+              {{ $v := .Float "1" }}
+              {{ if gt $v 0.0 }}
+                {{ if eq $n 0 }}
+                  {{ $p = $v }}{{ $date = .String "0" }}{{ $min = $v }}{{ $max = $v }}
+                {{ end }}
+                {{ if eq $n 1 }}{{ $q = $v }}{{ end }}
                 {{ if lt $v $min }}{{ $min = $v }}{{ end }}
                 {{ if gt $v $max }}{{ $max = $v }}{{ end }}
+                {{ $y0 = $v }}{{ $n = add $n 1 }}
               {{ end }}
+            {{ end }}
+            {{ if or (ne .Response.StatusCode 200) (lt $n 2) }}
+              <p class="color-negative">
+                No prices: the sheet answered {{ .Response.StatusCode }} with {{ $n }} prices.</p>
+            {{ else }}
               {{ $span := sub $max $min }}{{ if le $span 0.0 }}{{ $span = 1.0 }}{{ end }}
               {{ $step := div 300.0 (toFloat (sub $n 1)) }}
-              {{ $pts := "" }}
-              {{ range $i, $r := $rows }}
-                {{ $x := sub 300.0 (mul (toFloat $i) $step) }}
-                {{ $y := sub 58.0 (mul (div (sub ($r.Float "1") $min) $span) 56.0) }}
-                {{ $pts = printf "%s %.1f,%.1f" $pts $x $y }}
+              {{ $pts := "" }}{{ $i := 0 }}
+              {{ range .JSON.Array "values" }}
+                {{ $v := .Float "1" }}
+                {{ if gt $v 0.0 }}
+                  {{ $x := sub 300.0 (mul (toFloat $i) $step) }}
+                  {{ $y := sub 58.0 (mul (div (sub $v $min) $span) 56.0) }}
+                  {{ $pts = printf "%s %.1f,%.1f" $pts $x $y }}
+                  {{ $i = add $i 1 }}
+                {{ end }}
               {{ end }}
               {{ $day := mul (div (sub $p $q) $q) 100.0 }}
               {{ $year := mul (div (sub $p $y0) $y0) 100.0 }}
               <div class="flex justify-between items-end">
                 <div>
                   <div class="size-h3 color-highlight">{{ printf "$%.4f" $p }}</div>
-                  <div class="size-h6">{{ (index $rows 0).String "0" }}</div>
+                  <div class="size-h6">{{ $date }}</div>
                 </div>
                 <div class="text-right size-h6">
                   <div class="{{ if lt $day 0.0 }}color-negative{{ else }}color-positive{{ end }}">
@@ -209,24 +219,31 @@
               </div>
               <div class="size-h6 text-truncate">{{ $name }}</div>
               {{ $h := .Subrequest "history" }}
-              {{ $rows := $h.JSON.Array "values" }}
-              {{ $n := len $rows }}
-              {{ if and (eq $h.Response.StatusCode 200) (ge $n 2) }}
-                {{ $p := (index $rows 0).Float "1" }}
-                {{ $y0 := (index $rows (sub $n 1)).Float "1" }}
-                {{ $min := $p }}{{ $max := $p }}
-                {{ range $rows }}
+              {{/* As TSP's: a header row reads as 0 and is skipped. */}}
+              {{ $p := 0.0 }}{{ $y0 := 0.0 }}{{ $n := 0 }}{{ $min := 0.0 }}{{ $max := 0.0 }}
+              {{ if eq $h.Response.StatusCode 200 }}
+                {{ range $h.JSON.Array "values" }}
                   {{ $v := .Float "1" }}
-                  {{ if lt $v $min }}{{ $min = $v }}{{ end }}
-                  {{ if gt $v $max }}{{ $max = $v }}{{ end }}
+                  {{ if gt $v 0.0 }}
+                    {{ if eq $n 0 }}{{ $p = $v }}{{ $min = $v }}{{ $max = $v }}{{ end }}
+                    {{ if lt $v $min }}{{ $min = $v }}{{ end }}
+                    {{ if gt $v $max }}{{ $max = $v }}{{ end }}
+                    {{ $y0 = $v }}{{ $n = add $n 1 }}
+                  {{ end }}
                 {{ end }}
+              {{ end }}
+              {{ if ge $n 2 }}
                 {{ $span := sub $max $min }}{{ if le $span 0.0 }}{{ $span = 1.0 }}{{ end }}
                 {{ $step := div 300.0 (toFloat (sub $n 1)) }}
-                {{ $pts := "" }}
-                {{ range $i, $r := $rows }}
-                  {{ $x := sub 300.0 (mul (toFloat $i) $step) }}
-                  {{ $y := sub 58.0 (mul (div (sub ($r.Float "1") $min) $span) 56.0) }}
-                  {{ $pts = printf "%s %.1f,%.1f" $pts $x $y }}
+                {{ $pts := "" }}{{ $i := 0 }}
+                {{ range $h.JSON.Array "values" }}
+                  {{ $v := .Float "1" }}
+                  {{ if gt $v 0.0 }}
+                    {{ $x := sub 300.0 (mul (toFloat $i) $step) }}
+                    {{ $y := sub 58.0 (mul (div (sub $v $min) $span) 56.0) }}
+                    {{ $pts = printf "%s %.1f,%.1f" $pts $x $y }}
+                    {{ $i = add $i 1 }}
+                  {{ end }}
                 {{ end }}
                 {{ $chg := mul (div (sub $p $y0) $y0) 100.0 }}
                 <svg viewBox="0 0 300 60" preserveAspectRatio="none" class="margin-top-10"

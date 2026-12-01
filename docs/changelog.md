@@ -205,6 +205,17 @@ docstring gives: it is a record, not a claim about now.
   fifteen ideas and what became of each, with no household detail, and
   `/wall-critique` scores the page and appends to it. Rendered at 1920x1080
   in Chromium against stand-in answers, with no console errors.
+- **Glance's templates are run, not only parsed.** `config:validate` parses
+  a custom-api template and never executes it, so a card that misreads its
+  answer showed only on the page. `scripts/check_glance_templates.sh` boots
+  the pinned Glance beside a stand-in Caddy that answers with recorded
+  replies, renders each case's card and reads it back; CI runs it under
+  `require-no-skip.sh`. Its first run caught the TSP card reading row 0 as
+  the latest price: a header row in A1 showed `$0.0000` and pulled the
+  sparkline to zero, and the 529 history line had the same flaw. Both now
+  take only rows whose price is a number. Nine cases cover the three fund
+  cards on Markets, with made-up figures and placeholders for every key and
+  sheet id.
 
 ## 2026-11-30
 
