@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Bash(./scripts/lint.sh *)",
+      "Bash(./scripts/self-tests.sh *)",
+      "Bash(./scripts/check_negative_fixtures.sh *)",
+      "Bash(./scripts/seed-validation-env.sh *)",
+      "Bash(./scripts/cloud-setup.sh --self-test)",
+      "Bash(python3 scripts/check_*.py *)",
+      "Bash(make lint *)",
+      "Bash(make check-docs *)",
+      "Bash(docker compose * config *)",
+      "Bash(rsvg-convert *)",
+      "Bash(git fetch *)",
+      "Bash(git status *)",
+      "Bash(git diff *)",
+      "Bash(git log *)"
+    ],
+    "ask": [
+      "Bash(make validate *)",
+      "Bash(./scripts/validate.sh *)"
+    ],
+    "deny": [
+      "Bash(sops -d *)",
+      "Bash(sops --decrypt *)",
+      "Bash(sops decrypt *)",
+      "Bash(sops exec-env *)",
+      "Bash(sops exec-file *)",
+      "Bash(age -d *)",
+      "Bash(age --decrypt *)",
+      "Bash(make secrets-edit *)",
+      "Bash(git push --force *)",
+      "Bash(git push -f *)",
+      "Bash(git push * --force *)",
+      "Bash(git push * -f *)",
+      "Bash(git push --mirror *)",
+      "Bash(git push *+*)",
+      "Read(~/.config/sops/**)",
+      "Read(./**/keys.txt)"
+    ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/session-start.sh",
+            "timeout": 60
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/stop-checks.sh",
+            "timeout": 180
+          }
+        ]
+      }
+    ]
+  }
+}
