@@ -42,11 +42,11 @@ above CasaBonita, which the spectrum does not. Reasoning in
     logged block from `10.0.99.0/24`, leaving SNMP as the one pass above that.
     One residual, in both directions: the stock *Default allow LAN IPv6 to any*
     rule is still there with no IPv6 blocks above it, so on paper this interface
-    reaches every VLAN over v6. Going the other way, CasaBonita, ImaginationLAN
-    and Skids each carry paired `inet`/`inet6` blocks toward the six VLAN
-    macros and neither toward this one, so their IPv6 catch-all reaches it.
-    Degens carried the same gap until 2026-11-30, when its block toward this
-    interface became IPv4+IPv6. Both
+    reaches every VLAN over v6. Going the other way, ImaginationLAN and Skids
+    each carry paired `inet`/`inet6` blocks toward the six VLAN macros and
+    neither toward this one, so their IPv6 catch-all reaches it. Degens and
+    CasaBonita carried the same gap until 2026-11-30, when each one's block
+    toward this interface became IPv4+IPv6. Both
     halves are latent rather than live — `igc0` has only a link-local address,
     which does not route — and the second half went unrecorded until
     `make check-firewall` derived it
@@ -312,8 +312,28 @@ listed under [Hicks](#hicks--vlan-50--trusted), and nothing else.
   DHCP, DNS, NTP and ping on `10.0.10.1` and nothing else of the firewall, by
   passes above a logged *Block everything else to pfSense*. Hicks has the same
   shape on `10.0.50.1`, below its passes to `10.0.99.1`, so its `other` row
-  names only the management address, for the resolver and NTP there. The other
-  segments' `other` rows still name the gateway and the WAN address.
+  names only the management address, for the resolver and NTP there.
+  CasaBonita has the same shape since the same evening, with `smaug`'s NUT
+  pass above the block. The other segments' `other` rows still name the
+  gateway and the WAN address, apart from Winterfell's, described in the next
+  note.
+- **Winterfell reaches the firewall on named passes only, since
+  2026-11-30.** Below the three ssh, http and https blocks and the NUT pair,
+  the segment has *Allow DNS to the gateway* (TCP/UDP 53), *Allow NTP to the
+  gateway* (UDP 123) and *Allow ping to the gateway* (ICMP echo), all to
+  `10.0.99.1`. Next comes one host-scoped pass, *Allow SNMP to pfSense from
+  prometheus*, `10.0.99.20 → 10.0.99.1:161/udp`, for the `snmp` job's scrape
+  of bsnmpd
+  ([ADR-0036](adr/0036-poll-the-ilo-and-the-ups-card-over-snmpv3-and-keep-the-firewall-on-bsnmpd.md)).
+  Under those sits a logged *Block everything else to pfSense* to *This
+  Firewall (self)*, IPv4+IPv6. Until then the scrape and every other port
+  rode *Allow internet*, which also carried the segment to the WAN address.
+  pf states sampled every five minutes for an hour before the change showed
+  the segment using the firewall for DNS, `prometheus`'s ssh and SNMP,
+  `trinity`'s NUT and a ping from the UPS card, and nothing else. No host on
+  the segment takes its time from `10.0.99.1`, so the NTP pass is kept for a
+  host that does. Winterfell's `other` row in `docs/firewall-claims.yaml` is
+  empty.
 - **One pass into Skids, in force since 2026-09-28:**
   `10.0.99.40 → 10.0.20.20` on `80,443/tcp` — `trinity`'s Home Assistant to
   `bifrost`, the Hue bridge, and nothing else on 20 — **above** *Block access
@@ -411,7 +431,8 @@ listed under [Hicks](#hicks--vlan-50--trusted), and nothing else.
   ([ADR-0107](adr/0107-subscribe-trinity-to-the-ups-and-bound-saruman-s-guest-stop.md)).
   The destination is the firewall's address on this segment, so the
   *Reaches* column is unchanged. The block is what keeps `prometheus`,
-  `oracle` and the UPS card off the listener.
+  `oracle` and the UPS card off the listener. Since 2026-11-30 *Block
+  everything else to pfSense* below it would do the same.
 
 [^UPS]: [APC Smart-UPS](https://www.apc.com/us/en/product-range/61913-smart-ups/)
 [^MacBookPro]: [Apple MacBook Pro (2012)](https://support.apple.com/en-us/111958)
@@ -590,6 +611,19 @@ Televisions and consoles. Internet only.
 - Internet only, no path to any other segment. Smart TVs run unauditable
   firmware with a permanent internet connection and no patch guarantee, so they
   get the same trust level as a guest.
+- **Closed to the firewall itself since 2026-11-30**, in the shape Degens got
+  the same day. The segment reaches DHCP, DNS, NTP and ping on `10.0.40.1`,
+  `smaug` alone reaches NUT there (the pair in the NUT bullet below, moved up
+  above the new block), and a logged *Block everything else to pfSense*
+  stops every other port on every address the firewall holds, both families.
+  The six segment blocks log, a seventh stops the WireGuard peer subnet
+  (`Tunnel_Peers`), which the catch-all passed toward `phoenix` until then,
+  and the block to the switch LAN is IPv4+IPv6. The #223 tripwire points at
+  `CasaBonita_Tripwire`, every internal prefix but this one plus `fc00::/7`,
+  in both families. A run of blocked attempts to open a connection toward the
+  house raises `MediaAttemptedLateralMovement`. None of it touches the
+  inbound passes ADR-0016 decided: they sit on the other segments'
+  interfaces, and their replies leave this one on the state they created.
 - **`streambox` has a Kea reservation at `.50` since 2026-11-29**, below the
   pool, as ADR-0097 placed the television's at `.40`. Before it, the box held
   a lease that moved: `.101` on 2026-11-11 and `.100` on 2026-11-28. Its MAC
