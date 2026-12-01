@@ -299,6 +299,14 @@ docstring gives: it is a record, not a claim about now.
   labels. Adding that exclusion to `HostClockUnsynchronised` was tried, and
   the test fails. `build-heimdall.md` names both. Not done here: checking
   that `node_timex_sync_status{instance="heimdall"}` exists in Prometheus.
+- **The wall page moves a few pixels every ten minutes.** `wall.js` steps
+  the whole stage around a loop of 14 offsets, none more than 4 px from the
+  centre, so no edge or label sits on the same pixels for days. The set is
+  an LED-backlit LCD, which does not burn in, but a static layout can leave
+  a faint temporary image. `build-heimdall.md` said only that the panel
+  does not burn in, and now says that too. Rendered in Chromium under a
+  simulated clock: every offset reached, the loop wraps, no card leaves the
+  1920x1080 frame, and no page errors.
 
 ## 2026-11-30
 

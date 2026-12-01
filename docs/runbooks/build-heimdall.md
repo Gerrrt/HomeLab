@@ -549,7 +549,10 @@ What the manual does say, and what follows from it:
   the picture is fine.
 
 **The screen therefore stays on, day and night.** The page is dark and still
-when nothing is wrong, and an LED panel does not burn in. Turning it off on a
+when nothing is wrong, and an LED-backlit LCD does not burn in the way OLED
+or plasma does. A layout held for days can still leave a faint, temporary
+image behind, so `wall.js` moves the whole page by up to 4 px every ten
+minutes, too little and too slowly to notice. Turning it off on a
 schedule would take a smart plug (only if the set comes back on by itself
 when power returns, which is untested) or an infrared LED on the Pi
 replaying the remote's power code. Either is a purchase, so it goes through

@@ -117,14 +117,29 @@
 
 
   // ---------- layout: scale the 1920x1080 stage to the window ----------
+  // The stage also moves a few pixels every ten minutes, around a small
+  // loop, so no edge or label sits on the same pixels for days. The set is an
+  // LED-backlit LCD, which does not burn in as OLED or plasma does, but a
+  // layout held still for days can leave a faint image behind for a while;
+  // this costs nothing and is too small and too slow to notice. The stage's
+  // own padding (36 px and more) keeps every card on screen at any offset.
   const stage = $("stage");
+  const SHIFT_MS = 10 * 60 * 1000;
+  const SHIFTS = [[0, 0], [2, 1], [4, 2], [3, 4], [1, 3], [-1, 4], [-3, 2], [-4, 0],
+    [-3, -2], [-1, -4], [1, -3], [3, -4], [4, -2], [2, -1]];
+  let shift = 0;
   function fit() {
     const vp = $("viewport");
     const s = Math.min(vp.clientWidth / 1920, vp.clientHeight / 1080);
-    stage.style.transform = `translate(${-960 * s}px, ${-540 * s}px) scale(${s})`;
+    const [dx, dy] = SHIFTS[shift % SHIFTS.length];
+    stage.style.transform = `translate(${(dx - 960) * s}px, ${(dy - 540) * s}px) scale(${s})`;
   }
   addEventListener("resize", fit);
   fit();
+  setInterval(() => {
+    shift += 1;
+    fit();
+  }, SHIFT_MS);
 
   // ---------- clock: minutes only, so nothing ticks every second ----------
   const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
