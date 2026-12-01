@@ -124,7 +124,10 @@ jobs:
       # cannot start, Claude Code by default runs commands without the
       # sandbox. failIfUnavailable needs enabled: true to take effect, and
       # makes Claude Code exit at startup instead. allowUnsandboxedCommands:
-      # false removes the per-command escape hatch. The next step but one
+      # false removes the per-command escape hatch.
+      # autoAllowBashIfSandboxed: false keeps the allow list below in force:
+      # its default, true, approves any sandboxed Bash command whatever the
+      # permission mode. The next step but one
       # proves it from the transcript.
       #
       # CLAUDE_CODE_SUBPROCESS_ENV_SCRUB strips the OAuth token, cloud and
@@ -205,6 +208,7 @@ jobs:
                 "enabled": true,
                 "failIfUnavailable": true,
                 "allowUnsandboxedCommands": false,
+                "autoAllowBashIfSandboxed": false,
                 "network": {
                   "allowedDomains": ["api.github.com", "github.com"]
                 }
@@ -214,16 +218,22 @@ jobs:
       # The sandbox must prove it can fail. The prompt has Claude run
       # `touch ~/sandbox-probe` first. Inside the sandbox the home directory
       # is read-only, so the call must exist and must fail with "Read-only
-      # file system". A missing probe, or one that wrote the file, fails the
-      # job, and Open PR does not run. The same check as the "Confirm
+      # file system". A missing transcript or probe, or a probe that wrote
+      # the file, fails the job, and Open PR does not run. The same check as the "Confirm
       # commands run inside the sandbox" section of Claude Code's sandboxing
       # docs.
+      # It runs even when the action left no transcript, so a missing one
+      # fails closed rather than skipping the proof.
       - name: Prove the sandbox was on
-        if: always() && steps.audit.outputs.execution_file != ''
+        if: always()
         env:
           EXEC_FILE: ${{ steps.audit.outputs.execution_file }}
         run: |
           set -euo pipefail
+          if [ -z "$EXEC_FILE" ] || [ ! -s "$EXEC_FILE" ]; then
+            echo "::error::No execution transcript, so the sandbox cannot be proven"
+            exit 1
+          fi
           if [ -e "$HOME/sandbox-probe" ]; then
             echo "::error::The sandbox probe wrote ~/sandbox-probe: commands ran unsandboxed"
             exit 1

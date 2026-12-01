@@ -25,9 +25,12 @@ docstring gives: it is a record, not a claim about now.
   ran each command sandboxed, but by default Claude Code runs commands without
   the sandbox when it cannot start, and `failIfUnavailable` takes effect only
   with `enabled: true`. The settings now carry `enabled`, `failIfUnavailable`
-  and `allowUnsandboxedCommands: false`. Claude's first command is
+  and `allowUnsandboxedCommands: false`, plus `autoAllowBashIfSandboxed:
+  false`, without which a sandboxed Bash command is approved whatever the
+  allow list says. Claude's first command is
   `touch ~/sandbox-probe`, and a new step, *Prove the sandbox was on*, fails
-  the job (so no PR opens) unless the transcript shows that call refused with
+  the job (so no PR opens), also when the action left no transcript, unless
+  the transcript shows that call refused with
   "Read-only file system". From the same outside gap analysis. Its AppArmor
   point was already handled: the job sets
   `kernel.apparmor_restrict_unprivileged_userns=0` before Claude starts.

@@ -1623,7 +1623,8 @@ has those values stripped from its environment
 it serves people without write access, which this job does not. The scrub
 also runs each command in Claude Code's sandbox, so the job installs the
 sandbox's two packages itself. The sandbox fails closed: the settings turn it
-on with `failIfUnavailable` and `allowUnsandboxedCommands: false`, so a
+on with `failIfUnavailable` and `allowUnsandboxedCommands: false`, and
+`autoAllowBashIfSandboxed: false` keeps the Bash allow list in force, so a
 sandbox that cannot start stops Claude Code rather than letting commands run
 without it. The job then proves it was on. Claude's first command is
 `touch ~/sandbox-probe`, and a step with no AI in it fails the run unless
