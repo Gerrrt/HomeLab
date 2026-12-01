@@ -19,6 +19,16 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-11-30
 
+- **Scorecard re-scores only on a push that changes what it reads.** This
+  narrows the entry further down, "OpenSSF Scorecard runs weekly": the
+  workflow ran on every push to `main`, dozens a day. A push now triggers it
+  only when it touches `.github/**`, a Dockerfile, `SECURITY.md` or `LICENSE`.
+  The Monday run and `workflow_dispatch` are unchanged. No
+  `branch_protection_rule` trigger was added: `main` is guarded by a ruleset,
+  which `digests.yml` already diffs. From the outside gap analysis that entry
+  names; its README-count claim (90 ADRs, 47 runbooks) came from a stale cached
+  page, and the counts here (152 and 58) are right.
+
 - **Hicks' gateway answers DNS-over-TLS probes with a reset.** This follows
   the entry further down, "Hicks is closed to the firewall itself past its
   gateway's services and the management passes". In the new block's first

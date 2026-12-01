@@ -1561,7 +1561,8 @@ defence in depth, not a closed door.
 ### OpenSSF Scorecard
 
 `.github/workflows/scorecard.yml` scores the repository against the OpenSSF
-Scorecard checks every Monday and on every push to `main`. It publishes the
+Scorecard checks every Monday, and on a push to `main` that touches a file a
+check reads: the workflows, a Dockerfile, `SECURITY.md` or `LICENSE`. It publishes the
 result to the public Scorecard API and uploads the findings to code scanning,
 beside CodeQL's default setup. Two checks score low by construction:
 Code-Review, because one maintainer merges their own PRs, and
