@@ -389,6 +389,13 @@ also selects four warnings in `rules/host.rules.yaml`, none of which pages:
 `DisplayUnitFailed`, `DisplayHot` (the SoC above 75 °C for 15 minutes) and
 `DisplayDown` (unscraped for two hours).
 
+One more watches the page rather than the Pi. `WallKioskSilent`, in
+`loki/rules/display.rules.yaml`, fires when trinity's Caddy has logged no
+`/api/q/` request from `10.0.50.15` for 15 minutes. That is a frozen or
+crashed Chromium, or an error page, while the Pi itself stays up. It is a
+warning and never pages. If the Pi's address changes in `docs/network.md`,
+change it in that rule too.
+
 ## 5. HDMI
 
 Use the micro-HDMI port **next to the USB-C power port** (`HDMI-A-1`). Make

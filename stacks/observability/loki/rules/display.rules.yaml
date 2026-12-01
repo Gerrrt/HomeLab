@@ -1,0 +1,43 @@
+---
+# The office wall's kiosk, seen from the server side (ADR-0119).
+#
+# DisplayDown answers "is heimdall up": its node_exporter, scraped. It cannot
+# answer "is the page on the wall working": a Chromium that froze, crashed to
+# a sad tab, or sits on an error page leaves the Pi up and the exporter
+# answering, while the screen shows something stale. The page itself is the
+# better witness. wall.js asks /api/q/alerts every 30 s (POLL_MS), and
+# trinity's Caddy logs every wall request as JSON to stdout, which trinity's
+# Alloy ships to Loki as service_name="sensitive-caddy". So no question from
+# heimdall's address for 15 minutes means the page stopped asking, whatever
+# the Pi's health says.
+#
+# 15 minutes is 30 polls missed. The nightly reboot at 04:30 and wall.js's
+# six-hourly reload each cost about a minute, and the longest Wi-Fi gap the
+# 2026-11-23 audit found was ten.
+#
+# heimdall's address is docs/network.md's (Hicks, 10.0.50.15). Hicks reaches
+# trinity routed, not NATed, so Caddy logs the Pi's own address as remote_ip.
+groups:
+  - name: display
+    interval: 1m
+    rules:
+      - alert: WallKioskSilent
+        expr: |
+          absent_over_time({host="trinity", service_name="sensitive-caddy"}
+            |= `"host":"wall.matrix.elysium"`
+            |= `"remote_ip":"10.0.50.15"`
+            |= `"uri":"/api/q/` [15m])
+        for: 0s
+        labels:
+          component: host
+          severity: warning
+          category: availability
+        annotations:
+          summary: "The wall page on heimdall has asked trinity nothing for 15 minutes"
+          description: >-
+            heimdall's Chromium has stopped polling wall.matrix.elysium. If
+            DisplayDown is quiet, the Pi is up and the browser is the problem:
+            a frozen or crashed tab, or an error page. Look at the wall. Then,
+            from Hicks, `ssh` to heimdall and restart the kiosk
+            (build-heimdall.md). If DisplayDown is firing too, the Pi itself is
+            off or off Hicks, and that alert is the one to follow.
