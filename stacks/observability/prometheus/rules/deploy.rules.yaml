@@ -104,7 +104,15 @@ groups:
         # declares for the job, so a convergence that queued behind the weekly
         # backup and then missed its next slot does not alert twice for one
         # cause.
-        expr: homelab_deploy_behind_commits > 0 unless on(instance) homelab_deploy_ci_fallback == 1
+        # The second `unless` is the quiet window (HOMELAB_CONVERGE_QUIET): a
+        # host told not to restart services overnight is behind by decision,
+        # records homelab_deploy_deferred 1 on every run inside the window, and
+        # catches up on the first run after it. A night is longer than 3h, so
+        # without this every overnight merge would page in the morning.
+        expr: >-
+          homelab_deploy_behind_commits > 0
+          unless on(instance) homelab_deploy_ci_fallback == 1
+          unless on(instance) homelab_deploy_deferred == 1
         for: 3h
         labels:
           component: deploy

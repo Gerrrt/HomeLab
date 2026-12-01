@@ -125,6 +125,18 @@
 #                            homelab_deploy_apply_enabled, so the mode is
 #                            visible from Prometheus rather than only from a
 #                            file on the host.
+#   HOMELAB_CONVERGE_QUIET   HH:MM-HH:MM, local time, may wrap midnight. A run
+#                            inside the window that would run `make up` leaves
+#                            the checkout where it is and exits 0; the first run
+#                            after it catches up. Unset: no window. Recorded as
+#                            homelab_deploy_deferred, which DeployBehind reads,
+#                            so a night of waiting does not page.
+#   CONVERGE_GITHUB_TOKEN    optional. A fine-grained token with no permissions,
+#                            as GLANCE_GITHUB_TOKEN is: it raises the CI ask from
+#                            60 an hour per address, shared with every other
+#                            anonymous caller in the house, to 5,000. It reads
+#                            public data only and cannot push. Passed to curl on
+#                            stdin, never on its command line.
 #   CONVERGE_UNSAFE_SELF_TEST  the self-test's, and nobody else's. When set,
 #                            CONVERGE_DEPLOY_ROOT, CONVERGE_FETCH_URL and
 #                            CONVERGE_SIGNING_FPR replace the deployment root,
@@ -185,14 +197,21 @@ usage() { sed -n '/^# Usage:/,/^$/p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//';
 # scripts/check-ruleset.sh asserts this list sits inside the ruleset's.
 REQUIRED_CHECKS=("Lint" "Validate configs" "Boot hardened services" "Secret scan")
 
-# Anonymous and read-only, for the reason the fetch below uses an https URL:
-# nothing on this host holds a GitHub credential. 60 requests an hour per
-# address is the anonymous limit; this asks once per run, and only on runs that
-# have something to deploy.
+# Read-only, and anonymous unless CONVERGE_GITHUB_TOKEN is set. 60 requests an
+# hour per address is the anonymous limit, and both converging hosts and Glance
+# share the house's one address (#1796); this asks once per run, and only on
+# runs that have something to deploy. With a token the limit is the token's own
+# 5,000. The token is a no-permission fine-grained one: it reads what anybody
+# can read, so it adds no authority to this host, and it reaches curl through
+# --config on stdin so that `ps` on the host never shows it.
 ci_fetch() {
-  curl -fsS --max-time 20 \
-    -H 'Accept: application/vnd.github+json' \
-    "https://api.github.com/repos/Gerrrt/HomeLab/commits/$1/check-runs?per_page=100&filter=latest"
+  local url="https://api.github.com/repos/Gerrrt/HomeLab/commits/$1/check-runs?per_page=100&filter=latest"
+  if [[ -n "${CONVERGE_GITHUB_TOKEN:-}" ]]; then
+    printf 'header = "Authorization: Bearer %s"\n' "${CONVERGE_GITHUB_TOKEN}" \
+      | curl -fsS --max-time 20 --config - -H 'Accept: application/vnd.github+json' "${url}"
+  else
+    curl -fsS --max-time 20 -H 'Accept: application/vnd.github+json' "${url}"
+  fi
 }
 
 # check-runs JSON on stdin -> one line per required check:
@@ -490,6 +509,8 @@ for a in "\$@"; do
   case "\$a" in */commits/*/check-runs*) sha="\${a#*/commits/}"; sha="\${sha%%/*}" ;; esac
 done
 printf '%s\n' "\$sha" >> '${T}/curl.log'
+printf '%s\n' "\$*" >> '${T}/curl-args.log'
+[ -n "\${CURL_STDIN_LOG:-}" ] && cat >> "\${CURL_STDIN_LOG}"
 [ -n "\$sha" ] && [ -e '${T}/ci/'"\$sha"'.fail' ] && exit 22
 if [ -n "\$sha" ] && [ -f '${T}/ci/'"\$sha"'.json' ]; then cat '${T}/ci/'"\$sha"'.json'; else cat '${T}/ci.json'; fi
 EOF
@@ -550,7 +571,8 @@ EOF
   fresh() {
     rm -rf "${T}/work" "${T}/origin.git" "${T}/deploy" "${T}/make.log" "${T}/prom/"* \
            "${T}/containers" "${T}/docker.log" "${T}/docker-down" "${T}/services" \
-           "${T}/compose-fails" "${T}/ps-fails" "${T}/inspect-fails" "${T}/ci" "${T}/curl.log" "${T}/make-fails"
+           "${T}/compose-fails" "${T}/ps-fails" "${T}/inspect-fails" "${T}/ci" "${T}/curl.log" "${T}/make-fails" \
+           "${T}/curl-args.log" "${T}/curl-stdin.log"
     mkdir "${T}/ci"
     git init -q "${T}/work"
     mkdir "${T}/work/scripts"
@@ -579,6 +601,17 @@ STUB
   # GitHub's main moves by one commit, signed as $1.
   advance() {
     commit "${T}/work" "$1" "advance ($1)"
+    git -C "${T}/work" push -q "${T}/origin.git" HEAD:main
+  }
+  # GitHub's main moves by one commit that changes the files named, signed.
+  advance_files() {
+    local f
+    for f in "$@"; do
+      mkdir -p "$(dirname "${T}/work/${f}")"
+      printf '%s\n' "${RANDOM}" >> "${T}/work/${f}"
+      git -C "${T}/work" add -- "${f}"
+    done
+    git -C "${T}/work" commit -q -S"${PIN}" -m "advance ($*)"
     git -C "${T}/work" push -q "${T}/origin.git" HEAD:main
   }
   converge() {  # <args...> -> OUT, RC
@@ -812,6 +845,83 @@ STUB
   converge --allow-red
   expect "--allow-red deploys a tip whose CI failed" 0 "converged to" 1
 
+  # --- what a deploy may skip, and the quiet window ------------------------
+  applied_of() { (cd "${T}/deploy" && ./scripts/record-applied.sh --read observability); }
+
+  fresh; advance_files docs/runbooks/x.md README.md .github/workflows/ci.yml; converge
+  expect "a change only to docs, Markdown and CI moves without make up" 0 "nothing was redeployed" 0
+  check "  and is at the tip" "$(head_of "${T}/deploy")" "$(git -C "${T}/origin.git" rev-parse main)"
+  check "  and records it applied" "$(applied_of) $(prom unapplied)" "$(head_of "${T}/deploy") 0"
+
+  fresh; advance_files docs/x.md stacks/observability/compose.yaml; converge
+  expect "a change that also touches a stack deploys" 0 "converged to" 1
+
+  fresh; advance_files stacks/sensitive/compose.yaml; converge
+  expect "another stack's files still deploy, since a stack can mount them" 0 "converged to" 1
+
+  fresh; advance_files scripts/x.sh; converge
+  expect "a change to scripts/ deploys" 0 "converged to" 1
+
+  # Moved by hand past a docs-only commit, never deployed: HEAD is not what is
+  # running, so it deploys rather than trusting the diff.
+  fresh; advance_files docs/x.md
+  git -C "${T}/deploy" fetch -q "${T}/origin.git" main && git -C "${T}/deploy" merge -q --ff-only FETCH_HEAD
+  converge
+  expect "an unapplied HEAD deploys even when its change is docs only" 0 "now deployed" 1
+
+  # A runtime file moved into docs/ is a deletion from the live config.
+  fresh; advance_files stacks/observability/old.yaml; converge
+  mkdir -p "${T}/work/docs"
+  git -C "${T}/work" mv stacks/observability/old.yaml docs/old.yaml
+  git -C "${T}/work" commit -q -S"${PIN}" -m "move a runtime file to docs"
+  git -C "${T}/work" push -q "${T}/origin.git" HEAD:main
+  converge
+  expect "a file renamed out of stacks/ into docs/ deploys" 0 "converged to" 1
+
+  # A deploy that failed part way, then a commit that reverts it and adds docs:
+  # the diff from the record is docs only, but the host is half the failed
+  # revision and must be deployed back.
+  fresh; advance_files stacks/observability/compose.yaml
+  : > "${T}/make-fails"; converge; rm -f "${T}/make-fails"
+  git -C "${T}/work" revert --no-edit HEAD >/dev/null
+  git -C "${T}/work" commit -q --amend --no-edit -S"${PIN}"
+  git -C "${T}/work" push -q "${T}/origin.git" HEAD:main
+  advance_files docs/after-revert.md
+  converge
+  expect "after a failed deploy, a revert plus docs still deploys" 0 "converged to" 1
+
+  fresh; advance_files stacks/observability/compose.yaml
+  HOMELAB_CONVERGE_QUIET=21:30-06:30 CONVERGE_NOW=23:10 converge
+  expect "inside a quiet window that wraps midnight, a deploy waits" 0 "quiet window" 0
+  check "  and stays where it was" "$(head_of "${T}/deploy")" "$(git -C "${T}/origin.git" rev-parse main~1)"
+  check "  and records it deferred, not stuck" "$(prom deferred) $(prom behind_commits)" "1 1"
+
+  fresh; advance_files stacks/observability/compose.yaml
+  HOMELAB_CONVERGE_QUIET=21:30-06:30 CONVERGE_NOW=05:59 converge
+  expect "the window holds past midnight" 0 "quiet window" 0
+
+  fresh; advance_files stacks/observability/compose.yaml
+  HOMELAB_CONVERGE_QUIET=21:30-06:30 CONVERGE_NOW=06:30 converge
+  expect "the first run after the window deploys" 0 "converged to" 1
+  check "  and records nothing deferred" "$(prom deferred)" "0"
+
+  fresh; advance_files stacks/observability/compose.yaml
+  HOMELAB_CONVERGE_QUIET=01:00-05:00 CONVERGE_NOW=12:00 converge
+  expect "a window that does not wrap leaves midday alone" 0 "converged to" 1
+
+  fresh; advance_files docs/x.md
+  HOMELAB_CONVERGE_QUIET=21:30-06:30 CONVERGE_NOW=23:10 converge
+  expect "a docs-only change moves inside the window, since it restarts nothing" 0 "nothing was redeployed" 0
+
+  fresh; advance pinned; HOMELAB_CONVERGE_QUIET=9pm-6am converge
+  expect "a malformed window fails loudly" 1 "must be HH:MM-HH:MM" 0
+
+  fresh; advance_files stacks/observability/compose.yaml
+  CURL_STDIN_LOG="${T}/curl-stdin.log" CONVERGE_GITHUB_TOKEN=github_pat_fixture converge
+  expect "with a token, CI is still asked and the tip deploys" 0 "converged to" 1
+  check "  and the token is not on curl's command line" "$(grep -c github_pat_fixture "${T}/curl-args.log")" "0"
+  check "  but reaches curl on stdin" "$(grep -c 'Bearer github_pat_fixture' "${T}/curl-stdin.log")" "1"
+
   # --- stopped services (ADR-0087) ---------------------------------------
   # The 2026-10-07 shape: at a tip already applied, production alloy killed two
   # hours ago. Beside it, what must NOT be started: a scratch project's alloy
@@ -983,6 +1093,68 @@ if [[ "${HOMELAB_CONVERGE_APPLY:-1}" == "0" ]]; then
 fi
 
 # ---------------------------------------------------------------------------
+# What a deploy may skip, and when it may wait
+# ---------------------------------------------------------------------------
+#
+# Paths no stack's `make up` reads. A change made only of these moves the
+# checkout and records it applied, with no `make up`, because every `make up`
+# on the sensitive stack restarts Home Assistant (#1573) and a docs-only merge
+# should not. A deny-list, so a path nobody thought about still deploys:
+# docs, Markdown anywhere, CI and agent config, and the lab's build tooling
+# (ansible/, packer/, tofu/), which runs from phoenix by hand and never from a
+# deploy. stacks/<other>/ is NOT here: a stack can mount another stack's config
+# (check_image_pins.py says which), so a change there still deploys.
+SKIP_PATHS_RE='^(docs/|\.github/|\.claude/|ansible/|packer/|tofu/)|\.md$'
+
+# 0 when every path changed between <from> and <to> is one make up never reads.
+# Anything it cannot answer deploys: no record of what was applied, a record
+# that is not an ancestor (a dirty-tree record never is), or an empty change
+# set, which proves nothing about what is running.
+#
+# Only ever asked when HEAD is the applied revision (UNAPPLIED 0), so <from>
+# describes what is running. After a make up that failed part way, HEAD is
+# ahead of the record and the containers may be half the new revision's: a
+# later commit that reverts it and adds docs diffs as docs-only from the
+# record, yet the host still needs a deploy to undo the half. So any unapplied
+# state deploys, and the skip waits for a deploy that finished.
+#
+# --no-renames: with rename detection a file moved from stacks/ to docs/ is
+# listed by its new path only, and its removal from the live config would
+# read as a docs change.
+nothing_to_apply() {
+  local from="$1" to="$2" changed
+  [[ -n "${from}" ]] || return 1
+  git merge-base --is-ancestor "${from}" "${to}" 2>/dev/null || return 1
+  changed="$(git diff --no-renames --name-only "${from}" "${to}")" || return 1
+  [[ -n "${changed}" ]] || return 1
+  ! grep -qvE "${SKIP_PATHS_RE}" <<<"${changed}"
+}
+
+# The quiet window. Validated here so a typo fails every run loudly instead of
+# quietly never deferring.
+QUIET="${HOMELAB_CONVERGE_QUIET:-}"
+if [[ -n "${QUIET}" ]]; then
+  [[ "${QUIET}" =~ ^([01][0-9]|2[0-3]):[0-5][0-9]-([01][0-9]|2[0-3]):[0-5][0-9]$ ]] \
+    || die "HOMELAB_CONVERGE_QUIET must be HH:MM-HH:MM, not '${QUIET}'"
+fi
+# 0 inside the window. CONVERGE_NOW (HH:MM) is the self-test's clock.
+in_quiet() {
+  [[ -n "${QUIET}" ]] || return 1
+  local now start end
+  now="${CONVERGE_NOW:-$(date +%H:%M)}"
+  now="${now/:/}"
+  start="${QUIET%-*}"
+  start="${start/:/}"
+  end="${QUIET#*-}"
+  end="${end/:/}"
+  if ((10#${start} <= 10#${end})); then
+    ((10#${now} >= 10#${start} && 10#${now} < 10#${end}))
+  else
+    ((10#${now} >= 10#${start} || 10#${now} < 10#${end}))
+  fi
+}
+
+# ---------------------------------------------------------------------------
 # The record
 # ---------------------------------------------------------------------------
 #
@@ -1034,6 +1206,9 @@ WALK_CAP="${HOMELAB_CONVERGE_WALK:-10}"
 # -1 until measured, and stays -1 when docker cannot be asked.
 REVIVED=-1
 STOPPED=-1
+# 1 when this run had something to apply and left it for after the quiet
+# window (HOMELAB_CONVERGE_QUIET). DeployBehind stands down while it is 1.
+DEFERRED=0
 
 recorded=0
 record() {
@@ -1078,14 +1253,17 @@ homelab_deploy_services_revived ${REVIVED}
 # HELP homelab_deploy_services_stopped Stack services meant to be running that this run left stopped: held, inside the grace period, under a backup, or a dry run. -1 when docker could not be asked.
 # TYPE homelab_deploy_services_stopped gauge
 homelab_deploy_services_stopped ${STOPPED}
+# HELP homelab_deploy_deferred 1 when this run had something to apply and left it until HOMELAB_CONVERGE_QUIET's window ends.
+# TYPE homelab_deploy_deferred gauge
+homelab_deploy_deferred ${DEFERRED}
 EOF
   chmod 0644 "${tmp}"
   mv -f "${tmp}" "${PROM}"
 
   # One structured line for the journal, which Alloy already ships to Loki with
   # a `unit` label — findable with LogQL without parsing anything above it.
-  printf 'homelab-deploy revision=%s behind=%s dirty=%s verified=%s apply=%s unapplied=%s tip_ci=%s ci_fallback=%s revived=%s stopped=%s\n' \
-    "${REVISION}" "${BEHIND}" "${DIRTY}" "${VERIFIED}" "${APPLY_ENABLED}" "${UNAPPLIED}" "${CI_TIP}" "${CI_FALLBACK}" "${REVIVED}" "${STOPPED}"
+  printf 'homelab-deploy revision=%s behind=%s dirty=%s verified=%s apply=%s unapplied=%s tip_ci=%s ci_fallback=%s revived=%s stopped=%s deferred=%s\n' \
+    "${REVISION}" "${BEHIND}" "${DIRTY}" "${VERIFIED}" "${APPLY_ENABLED}" "${UNAPPLIED}" "${CI_TIP}" "${CI_FALLBACK}" "${REVIVED}" "${STOPPED}" "${DEFERRED}"
 }
 trap record EXIT
 
@@ -1499,6 +1677,11 @@ if [[ "${TARGET}" == "$(git rev-parse HEAD)" ]]; then
     warn "dry run — not applying"
     exit 0
   fi
+  if in_quiet; then
+    DEFERRED=1
+    warn "inside the quiet window ${QUIET} — leaving ${REVISION} unapplied until it ends"
+    exit 0
+  fi
   info "applying ${REVISION}"
   apply_stack
   UNAPPLIED=0
@@ -1533,6 +1716,17 @@ if ((DRY_RUN)); then
   exit 0
 fi
 
+# Decided before the merge, so a deferred run leaves the checkout where it is
+# and every gauge still describes what is running.
+skip_deploy=0
+if ((UNAPPLIED == 0)) && nothing_to_apply "${APPLIED}" "${TARGET}"; then
+  skip_deploy=1
+elif in_quiet; then
+  DEFERRED=1
+  warn "inside the quiet window ${QUIET} — staying on ${REVISION}; the first run after it applies $(git rev-parse --short=12 "${TARGET}")"
+  exit 0
+fi
+
 git merge --ff-only --quiet "${TARGET}"
 REVISION="$(git rev-parse --short=12 HEAD)"
 COMMIT_TS="$(git log -1 --format=%ct HEAD)"
@@ -1550,6 +1744,14 @@ UNAPPLIED=1
 # services that read their config once at startup — and it is what every runbook
 # already tells a human to type, so there is exactly one deployment path and it
 # is exercised both ways.
+if ((skip_deploy)); then
+  ./scripts/record-applied.sh "${DEPLOY_STACK}"
+  UNAPPLIED=0
+  CI_FALLBACK="${fell_back}"
+  green "converged to ${REVISION} — nothing make up reads changed since ${APPLIED:0:12}, so nothing was redeployed"
+  exit 0
+fi
+
 info "applying ${REVISION}"
 apply_stack
 UNAPPLIED=0
