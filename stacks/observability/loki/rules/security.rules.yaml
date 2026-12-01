@@ -916,12 +916,16 @@ groups:
         # the first weeks of lines.
         #
         # Blocks to the firewall itself (Block everything else to pfSense) are
-        # left out, as on the guest rule: they are not the house.
+        # left out: they are not the house. The firewall is .1 on every
+        # internal /24 it routes, not only on 10.0.40.1, so the second filter
+        # drops a destination of 10.0.x.1 or 10.7.7.1. 172.31.0.0/24 is
+        # phoenix's side of the tunnel, so it stays in.
         expr: |
           sum by (interface) (
             count_over_time(
               {host="morpheus", app="filterlog", action="block"}
               |~ `,10\.0\.40\.[0-9]+,(10\.0\.(10|20|30|50|99)|10\.7\.7|172\.31\.0)\.[0-9]+,`
+              !~ `,10\.0\.40\.[0-9]+,(10\.0\.[0-9]+|10\.7\.7)\.1,`
               !~ `,tcp,[0-9]+,[0-9.]+,[0-9.]+,[0-9]+,[0-9]+,[0-9]+,([^S,]|S[^,]*A)`
               [10m]
             )

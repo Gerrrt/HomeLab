@@ -367,7 +367,9 @@ ssh root@10.0.99.1 'pfctl -sr | grep -E "^pass in log quick on igc0\.10 " | grep
 # fc00::/7.
 ssh root@10.0.99.1 'pfctl -sr | grep -E "^pass in log quick on igc0\.40 " | grep -c "<CasaBonita_Tripwire>"; \
   pfctl -t CasaBonita_Tripwire -T show | wc -l'
-# expect 2, then 8, with the same remedy for an older restore
+# expect 2, then 8. A restore older than 2026-11-30 has neither; the
+# CasaBonita part of close-the-firewall-to-its-segments.md §4 lists the
+# alias's eight entries and rebuilds the rule
 
 # The lab's rule must point at House_Segments, not Internal_Segments: the
 # latter names 10.0.30.0/24 itself, and against it every DNS query from the lab

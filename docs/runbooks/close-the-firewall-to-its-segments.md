@@ -213,6 +213,25 @@ upsc mjolnir@10.0.40.1 ups.status     # OL, or OB on battery
 
 and on `morpheus`, `upsc -c mjolnir@localhost` must list `10.0.40.30`.
 
+The rest of the CasaBonita tab, below that block, is what its monitoring
+needs, and a restore older than 2026-11-30 lacks it:
+
+1. **Firewall → Aliases → IP**, add `CasaBonita_Tripwire`, type **Network(s)**:
+   `10.0.10.0/24`, `10.0.20.0/24`, `10.0.30.0/24`, `10.0.50.0/24`,
+   `10.0.99.0/24`, `10.7.7.0/24`, `172.31.0.0/24` and `fc00::/7`. Every
+   internal prefix but CasaBonita's own: eight entries.
+2. Tick **Log** on the five *Block access to …* rules (Hicks, Winterfell,
+   Degens, ImaginationLAN, Skids) and on *Block access to the untagged LAN*,
+   and set that last one's family to **IPv4+IPv6**.
+3. Below them, add *Block access to the tunnel peers*: block, **IPv4**,
+   source *CasaBonita net*, destination the `Tunnel_Peers` alias, **Log**.
+4. Edit the tripwire rule (*TRIPWIRE (issue 223) …*): family **IPv4+IPv6**,
+   destination `CasaBonita_Tripwire`, **Log** ticked. It stays below every
+   block and directly above *Allow internet*.
+
+**Apply Changes**, then run `restore-the-firewall.md` step 5's
+`CasaBonita_Tripwire` check: 2, then 8.
+
 ## 5. The switch LAN
 
 **Firewall → Rules → LAN.** Add the three blocks from §2.2 with interface
