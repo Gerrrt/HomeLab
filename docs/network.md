@@ -42,12 +42,13 @@ above CasaBonita, which the spectrum does not. Reasoning in
     logged block from `10.0.99.0/24`, leaving SNMP as the one pass above that.
     One residual, in both directions: the stock *Default allow LAN IPv6 to any*
     rule is still there with no IPv6 blocks above it, so on paper this interface
-    reaches every VLAN over v6. Going the other way, CasaBonita, ImaginationLAN
-    and Skids each carry paired `inet`/`inet6` blocks toward the six VLAN
-    macros and neither toward this one, so their IPv6 catch-all reaches it.
-    Degens carried the same gap until 2026-11-30, when its block toward this
-    interface became IPv4+IPv6. Both
-    halves are latent rather than live — `igc0` has only a link-local address,
+    reaches every VLAN over v6. Going the other way, CasaBonita, ImaginationLAN,
+    Skids and Degens each carried paired `inet`/`inet6` blocks toward the six
+    VLAN macros and neither toward this one, so their IPv6 catch-all reached
+    it. That half is closed: by the evening of 2026-11-30 each of the four
+    blocked this interface in both families, and their `inet6` rows in the
+    claims file are empty. The first half remains. Both
+    halves were latent rather than live — `igc0` has only a link-local address,
     which does not route — and the second half went unrecorded until
     `make check-firewall` derived it
     ([#363](https://github.com/Gerrrt/HomeLab/issues/363)).
@@ -314,8 +315,10 @@ listed under [Hicks](#hicks--vlan-50--trusted), and nothing else.
   shape on `10.0.50.1`, below its passes to `10.0.99.1`, so its `other` row
   names only the management address, for the resolver and NTP there.
   ImaginationLAN has it too since the same day, with `Saruman`'s NUT pass kept
-  above it; its block's source is any, so it covers the WireGuard peers. The
-  other segments' `other` rows still name the gateway and the WAN address.
+  above it; its block's source is any, so it covers the WireGuard peers. By
+  that evening Skids and CasaBonita read `other: []` as well. Two rows still
+  name more: Winterfell's names its own gateway and the WAN address, and the
+  switch LAN's names its own gateway, the WAN address and the link-local.
 - **One pass into Skids, in force since 2026-09-28:**
   `10.0.99.40 → 10.0.20.20` on `80,443/tcp` — `trinity`'s Home Assistant to
   `bifrost`, the Hue bridge, and nothing else on 20 — **above** *Block access

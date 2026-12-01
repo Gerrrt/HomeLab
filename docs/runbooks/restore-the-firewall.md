@@ -393,9 +393,11 @@ ssh root@10.0.99.1 'pfctl -sr | grep -c "<Tunnel_Peers>"'
 # The peers reach the firewall itself through no rule of their own: the lab's
 # *Block everything else to pfSense* has source any, so it stops them too.
 ssh root@10.0.99.1 'pfctl -sr | grep -E "^block drop in log quick on igc0\.30 inet6? from any to \(self\) label" | wc -l'
-# expect 2 since 2026-11-30, the IPv4 and IPv6 halves. 0 means the lab and the
-# peers reach every port of the gateway and the WAN address but ssh, http and
-# https; re-add the four rows as close-the-firewall-to-its-segments.md §4 says
+# expect 2 since 2026-11-30, the IPv4 and IPv6 halves. 0 means the block is
+# missing. The peers still fall to the default deny, since no rule passes them
+# to the gateway, but the lab's own *Allow internet* then carries it to every
+# port of the gateway and the WAN address but ssh, http and https. Re-add the
+# four rows as close-the-firewall-to-its-segments.md §4 says
 ```
 
 ```bash

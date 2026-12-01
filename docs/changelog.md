@@ -24,8 +24,8 @@ docstring gives: it is a record, not a claim about now.
   ImaginationLAN as far as ADR-0014 allows. Applied on `morpheus` at 19:01
   PST (03:01 UTC) with `config.xml`'s own API over SSH, three minutes after
   an encrypted export to `atropos`.
-  - **The firewall's own addresses.** The lab and the WireGuard peers reached
-    every port of the gateway and the WAN address but ssh, http and https.
+  - **The firewall's own addresses.** Lab hosts reached every port of the
+    gateway and the WAN address but ssh, http and https.
     The lab now passes DNS, NTP and ping to `10.0.30.1`, below the existing
     `Saruman` NUT pair, and then a logged *Block everything else to pfSense*
     drops anything else to *This Firewall (self)*, IPv4+IPv6. Its source is
