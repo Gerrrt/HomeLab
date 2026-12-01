@@ -439,7 +439,7 @@ though not the only one — ImaginationLAN has two host-scoped passes to
 | laptop-02 | `10.0.50.80` | `4c:ea:41:xx:xx:xx` | Apple MacBook Pro[^MacBook] | macOS 26 | Roaming | Laptop |
 | workstation-01 | `10.0.50.69` | `e8:f6:73:xx:xx:xx` | Microsoft Surface Laptop 6[^Surface] | Windows 11 | Roaming | Corporate |
 | workstation-02 | `10.0.50.70` | `4c:ea:41:xx:xx:xx` | Microsoft Surface Laptop 6[^Surface] | Windows 11 | Roaming | Corporate |
-| mobile-01 | pool | `fe:ee:aa:xx:xx:xx` | Apple iPhone[^iPhone16] | iOS 26 | Roaming | Phone |
+| mobile-01 | pool | `ce:2a:e8:xx:xx:xx` | Apple iPhone[^iPhone16] | iOS 26 | Roaming | Phone |
 | mobile-02 | pool | `fa:cc:aa:xx:xx:xx` | Google Pixel[^Pixel] | Android 13 | Roaming | Phone |
 | wearable-01 | `10.0.50.14` | `f6:b8:72:xx:xx:xx` | Apple Watch[^Watch10] | watchOS 26 | Roaming | Watch |
 | heimdall | `10.0.50.15` | `88:a2:9e:xx:xx:xx` | Raspberry Pi 5 | Raspberry Pi OS 13 | Basement | Wall dashboard |
@@ -469,7 +469,11 @@ though not the only one — ImaginationLAN has two host-scoped passes to
   operator re-pointed the reservation to that port's MAC the same day, and
   `morpheus`'s static ARP entry for `.20` ([LAN](#lan)'s notes) followed; the
   desktop moves to `.20` when its lease renews. `mobile-01` held `.105` when its row was
-  written; it was not on the network on 2026-11-24.
+  written; it was not on the network on 2026-11-24. On 2026-12-01 it held
+  `.101`, on a private Wi-Fi address its row now gives; the row had
+  `fe:ee:aa`. The owner confirmed it by turning the phone's Wi-Fi off and on
+  while `.101` was pinged. iOS can rotate a private address, so the row holds
+  only while the phone keeps it *Fixed* for this network.
 - **What this segment reaches on Winterfell is a list of destinations, not the
   segment.** Twelve passes sit above a logged *Block access to Winterfell*, and
   everything else from 50 to 99 is dropped. Two of them, to the UPS card, are
