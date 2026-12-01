@@ -80,8 +80,8 @@ An SSH login was **accepted** from outside VLAN 50 and VLAN 99.
 
 ## SshLoginOutsideExpectedSet
 
-An SSH login was **accepted** on `morpheus`, `prometheus`, `trinity` or
-`oracle` for a host, user and source that are not in the expected set. The
+An SSH login was **accepted** on `morpheus`, `prometheus`, `trinity`,
+`oracle` or `Saruman` for a host, user and source that are not in the expected set. The
 alert's labels name all three. The set is the `login !~` lines in
 `SshLoginOutsideExpectedSet`'s expr, in
 `stacks/observability/loki/rules/security.rules.yaml`, and each line says
@@ -89,6 +89,12 @@ which job or workstation it is for.
 
 ```logql
 {host="<host>", source=~"authlog|network", app=~"sshd.*|"} |= "Accepted " |= " from <source> "
+```
+
+On `Saruman`, which ships only its journal:
+
+```logql
+{host="Saruman", unit="ssh.service"} |= "Accepted " |= " from <source> "
 ```
 
 - **Is the source a Winterfell host?** If so, this is the lateral path the

@@ -46,6 +46,21 @@ docstring gives: it is a record, not a claim about now.
   - On the rerun, `check-firewall` exited 2 on a new IPv6 block on Degens
     that `firewall-claims.yaml` does not have yet. That block is the Degens
     guest-segment work landing; this change did not cause it.
+- **`SshLoginOutsideExpectedSet` reads `Saruman`.** Its selector named
+  `morpheus`, `prometheus`, `trinity` and `oracle`, and required a `source`
+  label, which `Saruman`'s journal does not carry.
+  - The selector now admits journal streams. A label filter straight after it
+    keeps a journal line only when it is `Saruman`'s `ssh.service`, so the
+    Ubuntu hosts are still read from auth.log alone.
+  - The owner confirmed the set from 30 days of `Saruman`'s logins: root from
+    `laptop-02` (`.80` wired, `.100` on Wi-Fi) and `desktop-02`, and
+    `Saruman` to itself. Each is one line in the set.
+  - `neo` stays out. RouterOS logs its logins in its own format, and
+    `SwitchLoginFromUnexpectedSource` already holds an expected set for them.
+  - Applied to the last 30 days on the live Loki, the new expression returns
+    no `Saruman` login. The other results are unchanged from the rule as #1894
+    left it.
+
 - **`make up` now restarts the ingest relay, as it restarts Alloy.** The
   relay's token tables are mounted files that compose never sees change, and
   `reload-config.sh` did not list the relay. So a change to its config alone
@@ -59,6 +74,7 @@ docstring gives: it is a record, not a claim about now.
   is restarted in a stack that declares one. Run against the live lab stack
   on `alexander`, the script printed `ingest-relay (restarted)`, the relay
   came back healthy, and all six lab tokens were writing within the minute.
+
 - **`check_loki_coverage.py` reduces a rule stage by stage, and says when
   Loki refused its query.** The nightly `loki-coverage` run on `prometheus`
   failed from 22:30 UTC with "cannot reach Loki: HTTP Error 400", the night
