@@ -268,6 +268,18 @@ docstring gives: it is a record, not a claim about now.
   household data. Each was run in Chromium against stand-ins with healthy and
   broken answers before this landed. They run once the `journeys` profile
   starts; no alert reads them yet.
+- **The wall's proxy allowlist is proved in CI.** HA has no per-entity
+  permission, so the wall's non-admin token can read every entity and call
+  services. What narrows it is the Caddyfile's allowlist, and that was
+  measured by hand once, on 2026-11-17. `scripts/check_wall_proxy.sh` runs
+  the wall's real site block in the pinned Caddy, against a stand-in that
+  echoes what reached it. It checks every question against the query in its
+  comment, and every entity. It checks the method gate, the 404 for
+  anything else under `/api/`, the token and the cookie, and that `wall.js`
+  asks exactly the handles. It adds 43 cases, from the files, so a new
+  question needs no edit there. Its self-test removes the method gate and
+  shows why it matters: without it, a POST reaches HA's
+  `/api/states/<entity>`, which sets that entity's state.
 
 ## 2026-11-30
 

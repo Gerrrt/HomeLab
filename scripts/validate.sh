@@ -590,6 +590,14 @@ GLANCE_SKIPS="$(mktemp)"
 SKIPPED=$((SKIPPED + $(wc -l < "${GLANCE_SKIPS}")))
 rm -f "${GLANCE_SKIPS}"
 
+# The office wall's proxy in the pinned Caddy, against an echoing stand-in:
+# each fixed question and entity forwarded as written, and nothing else
+# (ADR-0119). The allowlist is the only thing narrowing the wall's HA token.
+WALL_SKIPS="$(mktemp)"
+./scripts/check_wall_proxy.sh --skips-file "${WALL_SKIPS}" || FAILED=1
+SKIPPED=$((SKIPPED + $(wc -l < "${WALL_SKIPS}")))
+rm -f "${WALL_SKIPS}"
+
 # The detection and sensor configs: Wazuh's rules and ossec.conf, the
 # indexer's JSON, Zeek's local.zeek and ja4. XML/JSON everywhere; the
 # manager's and Zeek's own parsers in their pinned images when docker is up

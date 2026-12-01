@@ -809,10 +809,14 @@ static files.
   `/api/q/cpu?query=…` still asks the CPU question. Anything else under
   `/api/` is 404. Only GET and HEAD reach a handle: Prometheus reads a POST
   body's `query=` ahead of the URL's, so the method gate runs first, inside a
-  `route` that keeps it there. Measured against the pinned Caddy with a
-  stand-in upstream on 2026-11-17: the question rewritten, `?query=up`
-  ignored, POST and DELETE 405 without reaching upstream, `/api/v1/query`
-  404, the client's cookie stripped and the token added.
+  `route` that keeps it there. `scripts/check_wall_proxy.sh` proves it in
+  CI, against the pinned Caddy and an echoing stand-in upstream. For every
+  question it checks that the client's query is ignored and the comment's
+  query is sent. POST and DELETE get 405 without reaching upstream.
+  `/api/v1/query`, `/api/v1/alerts` and any name not listed get 404. The
+  client's cookie is stripped and the token added. It also checks that the
+  handles are exactly the questions `wall.js` asks. It was first measured by
+  hand on 2026-11-17.
 - **No credential in the page or on the Pi.** The token is
   `GLANCE_PROMETHEUS_TOKEN`, the estate's reader that Glance and Home
   Assistant already share, given to the caddy service. Its upstream's leaf

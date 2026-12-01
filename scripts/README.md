@@ -55,6 +55,7 @@ and only its fixtures run in CI, through `self-tests.sh`.
 | `check_compose_health.py` | `check-compose-health` | Every `depends_on: service_healthy` can actually be satisfied |
 | `check_caddyfile.sh` | — | Every stack's Caddyfile, validated by the pinned Caddy |
 | `check_glance_config.sh` | — | `stacks/sensitive/glance/glance.yml`, validated by the pinned Glance |
+| `check_wall_proxy.sh` | — | The office wall's proxy, in the pinned Caddy against an echoing stand-in: each `/api/q/` question asks exactly the query its comment states, each `/api/ha/` name reads only its entity, POST and DELETE never reach upstream, nothing else under `/api/` answers, and wall.js asks exactly the handles ([ADR-0119](../docs/adr/0119-put-the-office-wall-dashboard-on-a-pi-5-on-hicks.md)) |
 | `check_glance_templates.sh` | — | Glance's custom-api templates, run in the pinned Glance against the recorded answers in `stacks/sensitive/glance/tests/templates.test.yaml`, each card read back for what it must and must not say |
 | `check_detection_config.sh` | — | Wazuh's rules, `ossec.conf` and `agent.conf` parse, and the rule ids are unique and in range; the indexer JSON parses; and in their pinned images, `wazuh-analysisd -t` and `zeek --parse-only` accept the configs odin and fenrir run |
 | `check_image_pins.py` | `check-image-pins` | Every image the repository runs comes from a `compose.yaml`, and an image that mounts another stack's config runs that stack's exact pin |

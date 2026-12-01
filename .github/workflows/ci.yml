@@ -534,6 +534,11 @@ jobs:
           done
           exit $fail
 
+      # The office wall's proxy: each fixed question and HA entity forwarded as
+      # written, POST refused, and nothing else under /api/ (ADR-0119).
+      - name: Wall proxy allowlist
+        run: ./scripts/require-no-skip.sh ./scripts/check_wall_proxy.sh
+
       # The same for Glance's config, in the pinned image (ADR-0098).
       - name: Validate glance.yml
         run: ./scripts/require-no-skip.sh ./scripts/check_glance_config.sh
