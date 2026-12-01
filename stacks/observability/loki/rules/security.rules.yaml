@@ -674,8 +674,9 @@ groups:
         # mesh, which a terminal segment never reaches through the firewall.
         # It matches the v6 filterlog layout by position (ip version 6, class,
         # flow label, hop limit, proto, proto id, length, src, dst) on the
-        # three terminal interfaces. Degens' tripwire rule is inet46 toward an
-        # alias holding fc00::/7, so this arm has a rule to log it.
+        # three terminal interfaces. Degens', Skids' and CasaBonita's tripwire
+        # rules are inet46 toward aliases holding fc00::/7, so this arm has a
+        # rule to log it on each.
         expr: |
           sum by (interface) (
             count_over_time(
@@ -914,12 +915,18 @@ groups:
         #
         # Probes of the firewall itself (Block everything else to pfSense)
         # log too and are left out: a phone asks its gateway for NAT-PMP and
-        # UPnP on its own, and those are not the house.
+        # UPnP on its own, and those are not the house. The firewall is .1 on
+        # every internal /24 it routes, not only on 10.0.10.1, and until
+        # 2026-11-30 a probe of 10.0.99.1 or 10.7.7.1 still counted here; the
+        # second filter drops a destination of 10.0.x.1 or 10.7.7.1.
+        # 172.31.0.0/24 is phoenix's side of the tunnel, so it stays in.
         expr: |
           sum by (interface) (
             count_over_time(
               {host="morpheus", app="filterlog", action="block"}
-              |~ `,10\.0\.10\.[0-9]+,(10\.0\.(20|30|40|50|99)|10\.7\.7|172\.31\.0)\.[0-9]+,` [10m]
+              |~ `,10\.0\.10\.[0-9]+,(10\.0\.(20|30|40|50|99)|10\.7\.7|172\.31\.0)\.[0-9]+,`
+              !~ `,10\.0\.10\.[0-9]+,(10\.0\.[0-9]+|10\.7\.7)\.1,`
+              [10m]
             )
           ) > 10
         for: 5m
@@ -935,6 +942,53 @@ groups:
             the destinations from the filterlog lines, match the address to a
             device in the Kea lease log, and decide whether it is a
             misconfigured guest or a scan.
+
+      - alert: MediaAttemptedLateralMovement
+        # The same for CasaBonita: correctly BLOCKED attempts by a television,
+        # a console or smaug to open a connection toward the rest of the house.
+        # Suricata does not watch igc0.40 and smaug ships no logs, so this and
+        # the tripwire are what watch the segment (security.md).
+        #
+        # The segment blocks on igc0.40 have logged since 2026-11-30; the week
+        # before held no line from a 10.0.40.x source to an internal prefix,
+        # because none of them logged. The first minutes of the new lines held
+        # one benign source: mediatv's late replies from its own port 3001 to
+        # trinity's Home Assistant, arriving after the state closed and stopped
+        # by *Block access to Winterfell*. They are TCP segments that are not a
+        # bare SYN, and so is every other out-of-state straggler, so TCP counts
+        # here only when its flags are a SYN without ACK. UDP and ICMP count as
+        # they are. The threshold has no baseline and is to be re-read against
+        # the first weeks of lines.
+        #
+        # Blocks to the firewall itself (Block everything else to pfSense) are
+        # left out: they are not the house. The firewall is .1 on every
+        # internal /24 it routes, not only on 10.0.40.1, so the second filter
+        # drops a destination of 10.0.x.1 or 10.7.7.1. 172.31.0.0/24 is
+        # phoenix's side of the tunnel, so it stays in.
+        expr: |
+          sum by (interface) (
+            count_over_time(
+              {host="morpheus", app="filterlog", action="block"}
+              |~ `,10\.0\.40\.[0-9]+,(10\.0\.(10|20|30|50|99)|10\.7\.7|172\.31\.0)\.[0-9]+,`
+              !~ `,10\.0\.40\.[0-9]+,(10\.0\.[0-9]+|10\.7\.7)\.1,`
+              !~ `,tcp,[0-9]+,[0-9.]+,[0-9.]+,[0-9]+,[0-9]+,[0-9]+,([^S,]|S[^,]*A)`
+              [10m]
+            )
+          ) > 10
+        for: 5m
+        labels:
+          component: logs
+          severity: warning
+          category: security
+        annotations:
+          summary: "{{ $value }} blocked media→internal attempts in 10 minutes on {{ $labels.interface }}"
+          description: >-
+            Segmentation held. Something on the media segment, a television, a
+            console or smaug, is repeatedly trying to open connections to the
+            rest of the house. Read the source address and the destinations
+            from the filterlog lines, match the address to network.md's
+            CasaBonita table, and decide whether it is a device's discovery or
+            a compromise.
 
       - alert: FirewallLogsStopped
         # The pipeline breaking is indistinguishable from a quiet network, and

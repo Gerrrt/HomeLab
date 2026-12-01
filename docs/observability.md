@@ -329,12 +329,12 @@ Instead there are four **tripwire** rules: one per terminal interface
 `<terminal net> → Internal_Segments`, and one on the lab interface (`igc0.30`),
 a `pass` + `log` for `<lab net> → House_Segments` — every segment but its own,
 because `Internal_Segments` includes the lab and would turn its gateway DNS into
-a logged crossing (#234). Degens' and Skids' rules have aliases of their own
-since 2026-11-30, `Degens_Tripwire` and `Skids_Tripwire`, for the same reason
-in reverse: `Internal_Segments` leaves out the other terminal segments and the
-WireGuard peers, and each of those two tripwires now names them and
-`fc00::/7`, in both families. CasaBonita's still points at
-`Internal_Segments`. Each is placed *below* the block rules that already
+a logged crossing (#234). Degens', Skids' and CasaBonita's rules have aliases
+of their own since 2026-11-30, `Degens_Tripwire`, `Skids_Tripwire` and
+`CasaBonita_Tripwire`, for the same reason in reverse: `Internal_Segments`
+leaves out the other terminal segments and the WireGuard peers, and each of
+those three tripwires names them and `fc00::/7`, in both families. Each is
+placed *below* the block rules that already
 stop that path and *above* the `→ any` egress rule. While segmentation holds,
 the blocks match first and the tripwire logs nothing, so it adds no volume. It
 can only match if those blocks are removed or reordered — the exact failure the
@@ -382,7 +382,7 @@ separates a quiet stream from a stopped one.
 
 ## Alerting
 
-225 rules in total: 192 metric-based in `prometheus/rules/`, and 33 log-based in
+226 rules in total: 192 metric-based in `prometheus/rules/`, and 34 log-based in
 `loki/rules/`.
 
 ### Log-based (Loki ruler)

@@ -133,26 +133,33 @@ interfaces:
       https: [Winterfell]
       other: [Winterfell]
 
-  # Media and lab. Identical posture, and the inet6 row is identical for a
-  # reason worth stating: each of these carries paired inet/inet6 blocks
-  # toward the six VLAN macros and neither toward LAN, so their IPv6 catch-all
-  # still reaches the switch LAN. It is the mirror of igc0's residual above and
-  # latent for the same reason — no routable IPv6 on that interface. The
-  # documents recorded igc0's half and never this one. #353 settled that pfSense
-  # carries no IPv6 inside, which is what keeps both halves latent. Their
-  # `other` row is the shape Degens and Skids had until 2026-11-30: three ports
-  # closed to (self), everything else on the gateway and the WAN address
-  # reachable.
+  # Media. Closed in both families and to the firewall itself since
+  # 2026-11-30, in Degens' shape: the switch-LAN block is paired for IPv6, and
+  # a block to (self) under passes for DNS, NTP and ping on 10.0.40.1 leaves
+  # the segment the gateway's services and nothing else of the box. `smaug`'s
+  # NUT pass to 10.0.40.1:3493 sits above that block; it is host-scoped, so it
+  # is not the segment's and `other` does not list it. The segment blocks log,
+  # and the tripwire points at every internal prefix in both families.
   igc0.40:
     segment: CasaBonita
     wholesale:
       inet: []
-      inet6: [LAN]
+      inet6: []
     firewall:
       ssh: []
       http: []
       https: []
-      other: [CasaBonita, WAN, link-local]
+      other: []
+
+  # Lab. Its inet6 row is worth stating: it carries paired inet/inet6 blocks
+  # toward the six VLAN macros and neither toward LAN, so its IPv6 catch-all
+  # still reaches the switch LAN. It is the mirror of igc0's residual above and
+  # latent for the same reason — no routable IPv6 on that interface. The
+  # documents recorded igc0's half and never this one. #353 settled that pfSense
+  # carries no IPv6 inside, which is what keeps both halves latent. Its
+  # `other` row is the shape Degens, Skids and CasaBonita had until
+  # 2026-11-30: three ports closed to (self), everything else on the gateway
+  # and the WAN address reachable.
 
   igc0.30:
     segment: ImaginationLAN

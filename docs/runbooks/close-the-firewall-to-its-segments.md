@@ -215,7 +215,8 @@ On ImaginationLAN, source **Any** rather than *ImaginationLAN net* also
 covers the WireGuard peers (`Tunnel_Peers`), which arrive on that interface from
 another network. **Apply Changes** once, after the last tab.
 
-Degens and Skids go further than the other two since 2026-11-30: below the
+Degens and Skids go further than ImaginationLAN since 2026-11-30, and so
+does CasaBonita, as its part below describes: below the
 three blocks each has passes from its own *net* to its own *address* for DNS
 (TCP/UDP 53), NTP (UDP 123) and ICMP echo, then a logged block of everything
 else to **This Firewall (self)**, IPv4+IPv6. A rebuild of either tab adds those
@@ -224,7 +225,11 @@ block toward the untagged LAN is IPv4+IPv6, and below the segment blocks sits a
 logged *Block access to the tunnel peers* (IPv4, destination `Tunnel_Peers`).
 Each tripwire is IPv4+IPv6 and points at an alias of its own,
 `Degens_Tripwire` or `Skids_Tripwire`: every internal prefix but the
-segment's own, and `fc00::/7`.
+segment's own, and `fc00::/7`. For Skids that is eight entries:
+`10.0.10.0/24`, `10.0.30.0/24`, `10.0.40.0/24`, `10.0.50.0/24`,
+`10.0.99.0/24`, `10.7.7.0/24`, `172.31.0.0/24` and `fc00::/7`. Then run
+`restore-the-firewall.md` step 5's `Skids_Tripwire` check: 2, then 8.
+
 Skids passes nothing else to its gateway: on 2026-11-30 nothing on it used
 the gateway for more than DHCP, DNS and ping, and the firewall serves the
 segment no NUT, mDNS relay or UPnP for a device to need.
@@ -262,6 +267,62 @@ and no *Block everything else to pfSense* line from `10.0.20.x` to
 that rule are a device probing a port nothing serves, which is what the
 block is for. The Ring cameras' bursts leave no line only while the unlogged
 row above is in place.
+
+The rest of the Degens tab, below that block, is what its monitoring needs,
+and a restore older than 2026-11-30 lacks it:
+
+1. **Firewall → Aliases → IP**, add `Degens_Tripwire`, type **Network(s)**:
+   `10.0.20.0/24`, `10.0.30.0/24`, `10.0.40.0/24`, `10.0.50.0/24`,
+   `10.0.99.0/24`, `10.7.7.0/24`, `172.31.0.0/24` and `fc00::/7`. Every
+   internal prefix but Degens' own: eight entries.
+2. Tick **Log** on the five *Block access to …* rules (Hicks, Winterfell,
+   CasaBonita, ImaginationLAN, Skids) and on *Block access to the untagged
+   LAN*, and set that last one's family to **IPv4+IPv6**.
+3. Below them, add *Block access to the tunnel peers*: block, **IPv4**,
+   source *Degens net*, destination the `Tunnel_Peers` alias, **Log**.
+4. Edit the tripwire rule (*TRIPWIRE (issue 223) …*): family **IPv4+IPv6**,
+   destination `Degens_Tripwire`, **Log** ticked. It stays below every block
+   and directly above *Allow everything else*.
+
+**Apply Changes**, then run `restore-the-firewall.md` step 5's
+`Degens_Tripwire` check: 2, then 8.
+
+CasaBonita has the same shape since 2026-11-30, with one more pair. Below the
+three blocks: the same DNS, NTP and ping passes to *CasaBonita address*, then
+the existing *Allow NUT from smaug* and *Block NUT to pfSense*, moved up from
+below the segment blocks, then the logged block of everything else to
+**This Firewall (self)**, IPv4+IPv6. The NUT pass has to stay above that
+block, or `smaug` loses the UPS and would not shut down on a power cut
+([ADR-0049](../adr/0049-shut-down-on-the-ups-from-a-nut-server-on-the-firewall.md)).
+A rebuild of that tab adds the rows in that order. Check from `smaug`, the one
+host there with a shell:
+
+```bash
+dig +short @10.0.40.1 example.com     # an address
+ping -c 2 10.0.40.1                   # two replies
+upsc mjolnir@10.0.40.1 ups.status     # OL, or OB on battery
+```
+
+and on `morpheus`, `upsc -c mjolnir@localhost` must list `10.0.40.30`.
+
+The rest of the CasaBonita tab, below that block, is what its monitoring
+needs, and a restore older than 2026-11-30 lacks it:
+
+1. **Firewall → Aliases → IP**, add `CasaBonita_Tripwire`, type **Network(s)**:
+   `10.0.10.0/24`, `10.0.20.0/24`, `10.0.30.0/24`, `10.0.50.0/24`,
+   `10.0.99.0/24`, `10.7.7.0/24`, `172.31.0.0/24` and `fc00::/7`. Every
+   internal prefix but CasaBonita's own: eight entries.
+2. Tick **Log** on the five *Block access to …* rules (Hicks, Winterfell,
+   Degens, ImaginationLAN, Skids) and on *Block access to the untagged LAN*,
+   and set that last one's family to **IPv4+IPv6**.
+3. Below them, add *Block access to the tunnel peers*: block, **IPv4**,
+   source *CasaBonita net*, destination the `Tunnel_Peers` alias, **Log**.
+4. Edit the tripwire rule (*TRIPWIRE (issue 223) …*): family **IPv4+IPv6**,
+   destination `CasaBonita_Tripwire`, **Log** ticked. It stays below every
+   block and directly above *Allow internet*.
+
+**Apply Changes**, then run `restore-the-firewall.md` step 5's
+`CasaBonita_Tripwire` check: 2, then 8.
 
 ## 5. The switch LAN
 
