@@ -76,7 +76,6 @@ docstring gives: it is a record, not a claim about now.
     another verified export to `atropos`. Every other probe of the firewall
     from Skids still logs.
 
-
 - **The cloud environment verified: 12 PASS, 0 FAIL.** The first run recorded
   under the runbook's new *Last verified* section. A cached snapshot of setup
   script rev 3, `provisioned-at` `2026-12-01T03:06:53Z`, which is after the
