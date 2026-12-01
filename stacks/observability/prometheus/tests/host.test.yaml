@@ -210,6 +210,79 @@ tests:
         alertname: InstanceDown
         exp_alerts: []
 
+  # --- DisplayWifiPoor: a weak signal ------------------------------------
+  # -82 dBm for an hour fires once 30 minutes have passed; the same Pi at
+  # -50 dBm with a steady carrier count, the second case, is quiet.
+  - interval: 1m
+    input_series:
+      - series: 'homelab_wifi_signal_dbm{instance="heimdall",job="node",role="display",vlan="50",device="wlan0"}'
+        values: "-82x60"
+      - series: 'node_network_carrier_changes_total{instance="heimdall",job="node",role="display",vlan="50",device="wlan0"}'
+        values: "2x60"
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: DisplayWifiPoor
+        exp_alerts: []
+      - eval_time: 45m
+        alertname: DisplayWifiPoor
+        exp_alerts:
+          - exp_labels:
+              instance: heimdall
+              role: display
+              component: host
+              severity: warning
+              category: availability
+            exp_annotations:
+              summary: "heimdall's Wi-Fi is weak or keeps dropping"
+              description: >-
+                Either the signal has stayed under -75 dBm, or the link went down
+                and up more than twice an hour, for half an hour. On the Pi,
+                `cat /proc/net/wireless` gives the level and
+                `journalctl -u NetworkManager -b` the drops. Look first at what
+                moved near the Pi or the nearest access point (build-heimdall.md
+                §0 has the reading it was built with).
+
+  # --- DisplayWifiPoor: a good signal that keeps dropping -----------------
+  # -50 dBm throughout, but the carrier counter climbs by 2 (one drop and
+  # reconnect) every 10 minutes: 12 changes an hour, past the 4 allowed.
+  - interval: 1m
+    input_series:
+      - series: 'homelab_wifi_signal_dbm{instance="heimdall",job="node",role="display",vlan="50",device="wlan0"}'
+        values: "-50x150"
+      - series: 'node_network_carrier_changes_total{instance="heimdall",job="node",role="display",vlan="50",device="wlan0"}'
+        values: "0+0.2x150"
+    alert_rule_test:
+      - eval_time: 120m
+        alertname: DisplayWifiPoor
+        exp_alerts:
+          - exp_labels:
+              instance: heimdall
+              role: display
+              component: host
+              severity: warning
+              category: availability
+            exp_annotations:
+              summary: "heimdall's Wi-Fi is weak or keeps dropping"
+              description: >-
+                Either the signal has stayed under -75 dBm, or the link went down
+                and up more than twice an hour, for half an hour. On the Pi,
+                `cat /proc/net/wireless` gives the level and
+                `journalctl -u NetworkManager -b` the drops. Look first at what
+                moved near the Pi or the nearest access point (build-heimdall.md
+                §0 has the reading it was built with).
+
+  # --- DisplayWifiPoor: quiet on a good, steady link ----------------------
+  - interval: 1m
+    input_series:
+      - series: 'homelab_wifi_signal_dbm{instance="heimdall",job="node",role="display",vlan="50",device="wlan0"}'
+        values: "-50x150"
+      - series: 'node_network_carrier_changes_total{instance="heimdall",job="node",role="display",vlan="50",device="wlan0"}'
+        values: "0+0.03x150"
+    alert_rule_test:
+      - eval_time: 120m
+        alertname: DisplayWifiPoor
+        exp_alerts: []
+
   # --- DisplayDown: the same Pi, down for two hours, does warn -------------
   # The display's own down rule, at warning. Down for 2h10m it fires, and
   # the pair inside `for: 2h` is quiet: the nightly reboot and a Wi-Fi gap

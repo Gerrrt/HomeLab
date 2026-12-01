@@ -1,0 +1,29 @@
+# A Wi-Fi host's signal level and link quality, from /proc/net/wireless, into
+# the textfile collector (scripts/collect-wifi-signal.sh). On heimdall, whose
+# exporter is Debian's prometheus-node-exporter: its textfile directory is
+# /var/lib/prometheus/node-exporter, which TEXTFILE_DIR names here.
+# Installed by scripts/install-agent-collectors.sh, which runs it once and
+# checks the .prom it writes. DisplayWifiPoor in rules/host.rules.yaml reads
+# it.
+[Unit]
+Description=HomeLab: record the Wi-Fi signal level and link quality
+Documentation=file:///home/robo/code/Gerrrt/HomeLab/docs/runbooks/build-heimdall.md
+ConditionPathIsDirectory=/var/lib/prometheus/node-exporter
+ConditionPathExists=/proc/net/wireless
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+Environment=TEXTFILE_DIR=/var/lib/prometheus/node-exporter
+ExecStart=/usr/local/bin/homelab-collect-wifi-signal
+TimeoutStartSec=60
+Restart=no
+Nice=10
+NoNewPrivileges=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictRealtime=true
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=homelab-wifi-signal

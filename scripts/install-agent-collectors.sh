@@ -172,6 +172,7 @@ COLLECTORS=(
   "hardening-state scripts/collect-hardening-state.sh hardening-state.prom /etc/systemd/system/nut-monitor.service.d"
   "container-state scripts/collect-container-state.sh homelab-containers-wiki.prom /opt/wiki/HomeLab"
   "pi-throttle scripts/collect-pi-throttle.sh pi-throttle.prom /usr/bin/vcgencmd"
+  "wifi-signal scripts/collect-wifi-signal.sh wifi-signal.prom /usr/bin/nmcli"
 )
 
 GREEN=$'\033[0;32m'; RED=$'\033[0;31m'; YELLOW=$'\033[0;33m'

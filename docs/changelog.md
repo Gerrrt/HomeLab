@@ -307,6 +307,16 @@ docstring gives: it is a record, not a claim about now.
   does not burn in, and now says that too. Rendered in Chromium under a
   simulated clock: every offset reached, the loop wraps, no card leaves the
   1920x1080 frame, and no page errors.
+- **heimdall's Wi-Fi is watched.** The wall reaches trinity over Hicks's
+  Wi-Fi, and `build-heimdall.md` read the signal once, at the build.
+  `scripts/collect-wifi-signal.sh` writes `homelab_wifi_signal_dbm` and
+  `homelab_wifi_link_quality` from `/proc/net/wireless` every five minutes
+  (`homelab-wifi-signal.timer`; Raspberry Pi OS has no `iw`, and
+  node_exporter's wifi collector is off by default). One grouped warning,
+  `DisplayWifiPoor`, fires after 30 minutes of a signal under -75 dBm, or of
+  more than four carrier changes an hour, which node_exporter already
+  counts. A failed read exits non-zero, so `DisplayUnitFailed` covers the
+  collector itself. Not done here: the install on `heimdall`, from Hicks.
 
 ## 2026-11-30
 
