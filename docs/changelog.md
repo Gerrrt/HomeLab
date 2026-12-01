@@ -19,6 +19,19 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-11-30
 
+- **The cloud environment verified: 12 PASS, 0 FAIL.** The first run recorded
+  under the runbook's new *Last verified* section. A cached snapshot of setup
+  script rev 3, `provisioned-at` `2026-12-01T03:06:53Z`, which is after the
+  last `cloud-setup.sh` change on `main`. All seven lint images were present at
+  their pinned digests before any pull, and `lint.sh --require-all` and
+  `self-tests.sh --require-all` (82 suites) passed with nothing skipped.
+  - The same PR has `cloud-setup.sh` record its own sha256 in
+    `/var/lib/homelab-cloud/setup-sha256`, and the SessionStart banner compare
+    it with `main`'s copy and say "Snapshot stale" when they differ. The banner
+    now counts lint images against the current `compose.yaml` rather than the
+    list written at provision time. This snapshot predates the checksum, so
+    the banner says so until the setup script's `rev` is bumped to 4.
+
 - **Hicks' gateway answers DNS-over-TLS probes with a reset.** This follows
   the entry further down, "Hicks is closed to the firewall itself past its
   gateway's services and the management passes". In the new block's first

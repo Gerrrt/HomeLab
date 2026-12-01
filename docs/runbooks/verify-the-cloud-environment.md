@@ -15,6 +15,19 @@ Run it after anything that rebuilds the snapshot:
   (CLAUDE.md, *Cloud sessions*);
 - about a week has passed, so the cache expired and rebuilt itself.
 
+## Last verified
+
+Updated each time this runbook is run, by the session that runs it, in the
+same PR as that run's `docs/changelog.md` entry.
+
+| Date | Setup script `rev` | `provisioned-at` | Result |
+| --- | --- | --- | --- |
+| 2026-11-30 | 3 | `2026-12-01T03:06:53Z` (cached snapshot) | 12 PASS, 0 FAIL |
+
+That run used the prompt as it stood before the snapshot-staleness check was
+added, so row 0 compared dates by hand; the snapshot carries no
+`setup-sha256` yet and the banner now says it predates the check.
+
 ## How
 
 1. On claude.ai/code, start a **new** session and pick **HomeLab** in the
@@ -24,6 +37,14 @@ Run it after anything that rebuilds the snapshot:
    setup script, so it starts a few minutes slower.
 3. Read the table it returns. Every row should be PASS. A FAIL comes with the
    cause and a proposed fix, and nothing is changed.
+4. Review and merge the PR it opens. That PR only records the run: the
+   *Last verified* row above and a dated `docs/changelog.md` entry.
+
+Open the session on `main` or on a branch of this repository, never on a
+branch from an outside contributor's pull request. The SessionStart hook runs
+the checked-out copy of `.claude/hooks/` and `scripts/cloud-setup.sh` as root
+in the VM. The VM holds no secrets, so the exposure is the session's push
+access to this repository.
 
 The checks work out their own expected values (the suite count from
 `self-tests.sh --list`, the provenance from `provisioned-at`), so the prompt
@@ -43,14 +64,17 @@ wholesale (no env, printenv or set). Never print a credential's value. Don't rea
 0. Setup provenance: cat /var/lib/homelab-cloud/provisioned-at. Report it, the rev line of
    the environment's stored setup script (get_environment, if you have it), and whether
    this session came from a fresh setup run or a cached snapshot. Report the SessionStart
-   banner line exactly as shown.
+   banner lines exactly as shown. Compare /var/lib/homelab-cloud/setup-sha256 with
+   git show origin/main:scripts/cloud-setup.sh | sha256sum: equal is PASS; different
+   (banner "Snapshot stale") or missing (banner "predates") is FAIL.
 1. check-tools: Python, Node, Go and Docker versions listed.
 2. docker info --format '{{.ServerVersion}} {{.Driver}}': a version and overlayfs or overlay2.
    If it fails, show the last 20 lines of /var/log/homelab-dockerd.log.
 3. docker info --format '{{.RegistryConfig.Mirrors}}': includes https://mirror.gcr.io/.
-4. xargs -n1 docker image inspect --format '{{index .RepoDigests 0}}' < /var/lib/homelab-cloud/lint-images.txt
-   — expect 7 lines; check that every digest matches the lint-profile images in
-   stacks/observability/compose.yaml, and say whether all 7 were present before any pull.
+4. ./scripts/cloud-setup.sh --list-lint-images | xargs -n1 docker image inspect --format '{{index .RepoDigests 0}}'
+   — expect 7 lines, each digest equal to the one its image line pins (the list is read
+   from the current stacks/observability/compose.yaml), and say whether all 7 were present
+   before any pull (the banner's "lint images N/7").
 5. ./scripts/lint.sh --require-all: exit 0; every linter PASS, tofu included; no SKIP;
    no "NOT the pinned version".
 6. ./scripts/cloud-setup.sh --self-test: "cloud-setup: self-test OK".
@@ -68,8 +92,14 @@ wholesale (no env, printenv or set). Never print a credential's value. Don't rea
 11. df -h / → report Size and Avail. df shows the host disk, not the session's allowance,
     so only "Avail at least 20G" is a pass condition.
 
-Finish with: total PASS/FAIL. If cloud-setup.sh changed on main after provisioned-at,
-say the snapshot is stale and the setup script's rev line needs a bump.
+Finish with: total PASS/FAIL. If row 0 found the snapshot stale, say the setup script's
+rev line needs a bump.
+
+Last, record the run through a PR (CLAUDE.md, /ship), changing nothing else: replace the
+row in the "Last verified" section of docs/runbooks/verify-the-cloud-environment.md with
+today's date, the setup script's rev, provisioned-at (and fresh or cached), and the
+PASS/FAIL total; and add a dated docs/changelog.md entry with the total and each FAIL
+row's cause.
 ```
 
 ## The environment's settings
@@ -110,9 +140,12 @@ None is a secret.
 The logic is in `scripts/cloud-setup.sh`; the stored script only finds it.
 Bump the `rev` line to force a snapshot rebuild.
 
+Recorded at rev 4, the bump asked for by the PR that added `setup-sha256`;
+until that bump is made in the UI, the live script still reads rev 3.
+
 ```bash
 #!/bin/bash
-# HomeLab cloud setup, rev 3. Logic is version-controlled in scripts/cloud-setup.sh.
+# HomeLab cloud setup, rev 4. Logic is version-controlled in scripts/cloud-setup.sh.
 set -euo pipefail
 for d in "$PWD/HomeLab" "$PWD" /home/user/HomeLab /root/HomeLab; do
   [ -x "$d/scripts/cloud-setup.sh" ] && exec "$d/scripts/cloud-setup.sh"
@@ -129,10 +162,10 @@ exit 0
 
 | Row | Failure | Usual cause and fix |
 | --- | --- | --- |
-| 0 | `provisioned-at` older than the last `cloud-setup.sh` change on `main` | The snapshot did not rebuild. Bump the `rev` line in the environment's setup script, then start a new session. |
+| 0 | `setup-sha256` differs from `main`'s `cloud-setup.sh`, or is missing | The snapshot did not rebuild since `cloud-setup.sh` changed, or predates the check. Bump the `rev` line in the environment's setup script, then start a new session. |
 | 2 | Docker errors | dockerd did not start. Read `/var/log/homelab-dockerd.log`; an invalid `/etc/docker/daemon.json` stops it, and the SessionStart banner says so. |
 | 3 | No mirror | Docker Hub pulls will hit its anonymous rate limit (429). The banner carries a `DEGRADED: registry mirror not set` line with the reason. |
-| 4 | Fewer than 7 images | A pull failed during setup. `lint.sh` pulls the rest on demand; the setup log names the image. |
+| 4 | Fewer than 7 images | A pull failed during setup, or a pin moved on `main` since the snapshot (same fix as row 0). `lint.sh` pulls the rest on demand; the setup log names the image. |
 | 5 | tofu `x509: certificate signed by unknown authority` | The tofu container is not getting the proxy's CA bundle. `lint.sh` mounts `SSL_CERT_FILE` into it when `CLAUDE_CODE_REMOTE=true`. |
 | 7 | `missing dependency: ssh` in `backup-volumes.sh` | The snapshot predates `openssh-client` in `cloud-setup.sh`. Same fix as row 0. |
 | 8, 9 | A real token, or any sops or age material | Something was added to the environment's variables or network secrets. Remove it there; nothing secret belongs in this VM. |

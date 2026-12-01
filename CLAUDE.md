@@ -88,7 +88,12 @@ Two kinds of document, edited differently:
   start from a snapshot of the result. A change to `cloud-setup.sh` on `main` does not rebuild that
   snapshot: only an edit to the environment's setup script or allowed hosts does, or the cache
   expiring after about seven days. When a PR changes `cloud-setup.sh`, say in it that the user must
-  bump the `rev` line in the environment's setup script once it merges.
+  bump the `rev` line in the environment's setup script once it merges. The SessionStart banner
+  says "Snapshot stale" when `main`'s `cloud-setup.sh` differs from the copy that provisioned it.
+- Trust: the SessionStart hook runs the checked-out branch's copy of `.claude/hooks/` and
+  `scripts/cloud-setup.sh` as root in the VM, so never open a session in this environment on a
+  branch from an outside contributor's pull request. The VM holds no secrets; the exposure is the
+  session's push access to this repository.
 - The environment's setup script, allowed hosts and variables are recorded in
   `docs/runbooks/verify-the-cloud-environment.md`, *The environment's settings*. The UI is the
   live copy; mirror a change there into that section in the same sitting.
