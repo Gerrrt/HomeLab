@@ -789,7 +789,9 @@ Where things get broken on purpose.
 - **The block that stops it reaching CasaBonita is *Block access to
   CasaBonita*** on `igc0.30`, one of a run of per-segment blocks (Degens,
   Skids, CasaBonita, Hicks, Winterfell, the untagged LAN) that sit above the
-  #223 tripwire and *Allow internet*. A pass from this segment to `smaug`
+  #223 tripwire and *Allow internet*. All six log, both families, since
+  2026-11-30; before that only the untagged LAN's did, so a probe of the
+  house from the lab left no line. A pass from this segment to `smaug`
   goes directly above it. `Allow NFS from Saruman to smaug` does, since
   2026-10-01 ([ADR-0072](adr/0072-put-the-iso-store-on-smaug-over-nfs-to-saruman-alone.md)),
   and `Allow NFS from golem to smaug` does, since 2026-10-03

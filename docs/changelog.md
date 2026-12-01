@@ -51,11 +51,14 @@ docstring gives: it is a record, not a claim about now.
     `Degens_Tripwire` does. A week of Loki holds no line from or to
     `172.31.0.0/24`, and the one peer has not handshaken since `phoenix`
     last started.
-  - **Not done: logging the lab's segment blocks.** Degens' blocks log since
-    today; the lab's do not, apart from the switch LAN's and the peers'. The
-    lab holds attack tooling whose scans are scoped on the VM, and a logged
-    block of the house would be the line that shows one was not. Whether
-    that volume is wanted is a decision of its own, not a copy of Degens'.
+  - **The segment blocks log.** Until now only the lab's block to the switch
+    LAN and the peers' blocks logged, so a probe of the house from the
+    segment that holds attack tooling left no line. At the owner's request
+    the five blocks toward Degens, Skids, CasaBonita, Hicks and Winterfell
+    log too, both families, applied at 20:13 PST (04:13 UTC) after another
+    verified export. The attack VM scopes its scans to the lab and the range
+    on the VM itself, so a line here is a scan or a guest that was not
+    scoped. No alert reads them yet, and their volume has no baseline.
   - `make check-firewall` against the live ruleset with this branch's
     claims file: 42 assertions, all pass. Until this merges, the daily
     `firewall-claims` run fails on ImaginationLAN's `inet6` and `other`
