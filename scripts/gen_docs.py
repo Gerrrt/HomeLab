@@ -64,6 +64,7 @@ BLOCK = re.compile(
 INLINE = re.compile(r"(<!-- GEN (?P<name>[\w:.-]+) -->)(?P<body>.*?)(<!-- /GEN -->)", re.DOTALL)
 ANY_BEGIN = re.compile(r"<!-- BEGIN GENERATED ([\w:.-]+)")
 ANY_END = re.compile(r"<!-- END GENERATED ([\w:.-]+) -->")
+INLINE_TOKEN = re.compile(r"<!-- GEN [\w:.-]+ -->|<!-- /GEN -->")
 VERSIONISH = re.compile(r"@sha256:|\bv?\d+\.\d+\.\d+\b")
 
 DAYS = {
@@ -165,6 +166,21 @@ def check_markers(text: str, rel: str) -> None:
     for m in BLOCK.finditer(text):
         if ANY_BEGIN.search(m.group("body")):
             raise GenError(f"{rel}: GENERATED {m.group('name')} contains another block")
+    # The inline form must alternate open, close, open, close. An open with no
+    # close would leave its stale text in place and pass --check; an open
+    # closed by a LATER span's close would swallow the prose between them.
+    expect_open = True
+    for token in INLINE_TOKEN.findall(text):
+        is_open = token != "<!-- /GEN -->"
+        if is_open != expect_open:
+            what = "a <!-- GEN --> inside another" if is_open else "a <!-- /GEN --> with no <!-- GEN -->"
+            raise GenError(f"{rel}: {what}")
+        expect_open = not expect_open
+    if not expect_open:
+        raise GenError(f"{rel}: a <!-- GEN --> with no <!-- /GEN -->")
+    for m in INLINE.finditer(text):
+        if "\n\n" in m.group("body"):
+            raise GenError(f"{rel}: inline GEN {m.group('name')} spans a paragraph break; use a BEGIN/END block")
 
 
 def render(text: str, rel: str, root: pathlib.Path) -> str:
@@ -186,7 +202,7 @@ def run(root: pathlib.Path, write: bool) -> int:
     stale = 0
     for path in markdown_files(root):
         text = path.read_text()
-        if "GENERATED" not in text and "<!-- GEN " not in text:
+        if "GENERATED" not in text and "<!-- GEN " not in text and "<!-- /GEN -->" not in text:
             continue
         rel = str(path.relative_to(root))
         new = render(text, rel, root)
@@ -248,6 +264,27 @@ def self_test() -> int:
         ]
         inline = render("We run <!-- GEN timers:monitoring -->old<!-- /GEN --> now.", "R", root)
         cases.append(("an inline span is filled", "old" not in inline and "a-job" in inline))
+        cases += [
+            (
+                "an inline open with no close fails",
+                raises(lambda: render("a <!-- GEN timers:monitoring -->stale\n", "R", root)),
+            ),
+            ("an inline close with no open fails", raises(lambda: render("a <!-- /GEN --> b\n", "R", root))),
+            (
+                "an inline open closed by a later span's close fails",
+                raises(
+                    lambda: render(
+                        "<!-- GEN timers:monitoring -->old\nprose\n<!-- GEN timers:sensitive -->y<!-- /GEN -->",
+                        "R",
+                        root,
+                    )
+                ),
+            ),
+            (
+                "an inline span across a paragraph break fails",
+                raises(lambda: render("<!-- GEN timers:monitoring -->a\n\nb<!-- /GEN -->", "R", root)),
+            ),
+        ]
         GENERATORS["fx:versioned"] = lambda _root: "| image 1.2.3 |\n"
         try:
             cases.append(
