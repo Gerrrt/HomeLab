@@ -44,8 +44,8 @@
 #             smartctl 7.5 is ALREADY INSTALLED there (pfSense ships it for its
 #             own SMART status page) and the monitoring host already has a key
 #             that reaches it, which is how backup-firewall.sh gets there.
-#             NEEDS THE OPERATOR KEY, NOT ROOT: that key is robo's, and root has
-#             none. homelab-smart-state-remote.service, User=robo. On the
+#             NEEDS THE JOBS KEY, NOT ROOT: that key is robo's
+#             ~/.ssh/id_ed25519_jobs (ADR-0152), and root has none. homelab-smart-state-remote.service, User=robo. On the
 #             firewall the key runs only the gate (scripts/firewall-gate.sh,
 #             ADR-0150), so --ssh sends its verb `smart TYPE NODE`, not a
 #             smartctl command line.

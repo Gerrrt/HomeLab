@@ -1190,9 +1190,11 @@ is what makes step 7 safe.
    full name that says what it is for, **Disable Password** on, SMB off,
    no sudo, no auxiliary groups, shell **zsh** (the default for a user with
    shell access; the script's commands are written to behave the same under
-   zsh and bash). Paste the monitoring host's operator public key —
-   `/home/robo/.ssh/id_ed25519.pub`, the key that already reaches `morpheus`
-   and `oracle` — into **Authorized Keys**. If the form will not store a key
+   zsh and bash). Paste the monitoring host's jobs key —
+   `/home/robo/.ssh/id_ed25519_jobs.pub`, the key that already reaches
+   `morpheus` and `oracle`
+   ([ADR-0152](../adr/0152-give-prometheuss-jobs-a-key-of-their-own.md)) —
+   into **Authorized Keys**, as `from="10.0.99.20" ssh-ed25519 ...`. If the form will not store a key
    against the default home directory, give the user one at
    `/mnt/erebor/apps/home/frodo` — on the dataset the user already needs to
    read — and record that here. **Done 2026-09-19:** the form did need a

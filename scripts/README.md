@@ -163,6 +163,7 @@ They need the running estate, so CI cannot run them. Timers do.
 
 | Script | `make` | Checks |
 | --- | --- | --- |
+| `install-jobs-key.sh` | `jobs-key` | Gives `prometheus`'s jobs a key of their own, on no account and authorised only on their five logins; `ARGS=--check` proves each ([ADR-0152](../docs/adr/0152-give-prometheuss-jobs-a-key-of-their-own.md)) |
 | `firewall-gate.sh`, `install-firewall-gate.sh` | `firewall-gate` | The forced command `prometheus`'s job key runs on `morpheus`: a fixed list of read verbs, nothing typed. Installed from a Hicks workstation; `ARGS=--check` compares it from `prometheus` ([ADR-0150](../docs/adr/0150-hold-the-job-key-to-a-forced-command-on-the-firewall-and-off-trinity.md)) |
 | `check_firewall_claims.py` | `check-firewall` | [`docs/firewall-claims.yaml`](../docs/firewall-claims.yaml) against the live pfSense ruleset: what each segment's catch-all reaches, and which of the firewall's own addresses it reaches on ssh, http and https and on any other port |
 | `check_loki_coverage.py` | `check-loki-coverage` | No Loki rule is blind to a host whose logs it would match |

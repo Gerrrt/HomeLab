@@ -612,6 +612,14 @@ check-firewall: ## Diff docs/firewall-claims.yaml against the LIVE pfSense rules
 	@# Prose about pfctl was wrong three times on 2026-09-06 alone (#363).
 	$(PYTHON) scripts/check_firewall_claims.py
 
+.PHONY: jobs-key
+jobs-key: ## Point prometheus's jobs at their own SSH key, made if missing (ARGS=--check proves every login)
+	@# ADR-0152. The jobs log in with ~/.ssh/id_ed25519_jobs, never robo's
+	@# default key, which is also a key on the GitHub account. Writes
+	@# ~/.ssh/config.d/20-jobs-key.conf; authorising the key on each host is by
+	@# hand, from the list in the script's header.
+	./scripts/install-jobs-key.sh $(ARGS)
+
 .PHONY: firewall-gate
 firewall-gate: ## Install the forced command the job key runs on morpheus, from a Hicks workstation (ARGS=--check from prometheus)
 	@# ADR-0150. The key on prometheus reaches morpheus only through

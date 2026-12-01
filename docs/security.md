@@ -336,6 +336,11 @@ The key `prometheus` logs in with runs one forced command there, a gate that
 takes a fixed list of read verbs and refuses anything else, and the switch
 export jumps through a tunnel-only user
 ([ADR-0150](adr/0150-hold-the-job-key-to-a-forced-command-on-the-firewall-and-off-trinity.md)).
+That key is the jobs' own, `~/.ssh/id_ed25519_jobs`, on no account and
+authorised only on the five logins the jobs make. `robo`'s default key is
+also a key on the GitHub account, so a `gh:` import would trust it, and it
+is authorised on none of them
+([ADR-0152](adr/0152-give-prometheuss-jobs-a-key-of-their-own.md)).
 Until 2026-11-23 each interface's *Block … to pfSense* rows named only that
 interface's address. Every segment reached both on the WAN address, and Hicks
 reached them on the lab's gateway as well. The question above could not see

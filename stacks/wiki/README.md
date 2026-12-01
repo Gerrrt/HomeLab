@@ -146,7 +146,7 @@ from. Put the options in front of the key's line:
 
 | Whose key | Options in front of it |
 | --- | --- |
-| `robo` on `prometheus` (the volume, firewall, NAS and library copies, and the wiki's nightly `pg_dump` pull) | `from="10.0.99.20",no-port-forwarding,no-agent-forwarding,no-X11-forwarding,no-user-rc` |
+| The jobs' key on `prometheus`, `robo`'s `~/.ssh/id_ed25519_jobs` ([ADR-0152](../../docs/adr/0152-give-prometheuss-jobs-a-key-of-their-own.md)): the volume, firewall, NAS and library copies, and the wiki's nightly `pg_dump` pull | `from="10.0.99.20",no-port-forwarding,no-agent-forwarding,no-X11-forwarding,no-user-rc` |
 | `trinity`'s backup key (the sensitive tier's copies) | `from="10.0.99.40",no-port-forwarding,no-agent-forwarding,no-X11-forwarding,no-user-rc,no-pty` |
 | An operator key on Hicks | `from="10.0.50.0/24",no-agent-forwarding,no-X11-forwarding,no-user-rc` |
 

@@ -390,7 +390,8 @@ The export leaves out three more things. Put them back by hand:
   `homeassistant` as
   [`connect-the-switch-to-home-assistant.md`](connect-the-switch-to-home-assistant.md)
   §3 sets it. Add `backup` with address `10.7.7.1/32` and `prometheus`'s public
-  key (`/user/ssh-keys/add user=backup key="<~/.ssh/id_ed25519.pub>"`,
+  jobs key (`/user/ssh-keys/add user=backup key="<~/.ssh/id_ed25519_jobs.pub>"`,
+  [ADR-0152](../adr/0152-give-prometheuss-jobs-a-key-of-their-own.md),
   which RouterOS 7.24 takes; on a release that refuses it, upload the file and
   use `/user/ssh-keys/import`). The reset brings the default `admin` back,
   enabled: once `gerrrt` logs in, run `/user/disable admin`.
