@@ -24,15 +24,31 @@
 set -eu
 
 KICK_FILE="${KICK_FILE:-/run/homelab-kick/kick}"
+# The fewest seconds between two kicks. The rate limit lives here and not as
+# a StartLimit on the kick service: systemd fails a path unit whose triggered
+# unit hits its start limit, and a failed path unit stops watching for good,
+# so a flood would have switched the trigger off until someone noticed. Here
+# a ping inside the gap is logged and dropped, and the path unit never sees
+# it. 300 s is at most 12 kicks an hour; the run a dropped ping wanted is the
+# one the last kick already started, or the next.
+KICK_MIN_GAP="${KICK_MIN_GAP:-300}"
 
-# Lines on stdin -> one write to KICK_FILE per line that is a SHA.
+# Lines on stdin -> a write to KICK_FILE per line that is a SHA, at most one
+# per KICK_MIN_GAP seconds. KICK_NOW is the self-test's clock.
 kick_on_sha() {
   while IFS= read -r line; do
     case "${line}" in
       *[!0-9a-f]*|'') continue ;;
     esac
     [ "${#line}" -eq 40 ] || continue
-    date +%s > "${KICK_FILE}.tmp" && mv -f "${KICK_FILE}.tmp" "${KICK_FILE}"
+    now="${KICK_NOW:-$(date +%s)}"
+    last="$(cat "${KICK_FILE}" 2>/dev/null || echo 0)"
+    case "${last}" in *[!0-9]*|'') last=0 ;; esac
+    if [ $((now - last)) -lt "${KICK_MIN_GAP}" ]; then
+      printf 'deploy-listen: ping for %s inside %ss of the last kick; not kicking again\n' "${line}" "${KICK_MIN_GAP}"
+      continue
+    fi
+    printf '%s\n' "${now}" > "${KICK_FILE}.tmp" && mv -f "${KICK_FILE}.tmp" "${KICK_FILE}"
     printf 'deploy-listen: ping for %s\n' "${line}"
   done
 }
@@ -53,13 +69,21 @@ self_test() {
   check "keepalives, short, upper-case, path-like and long lines do not" "$([ -e "${T}/kick" ] && echo yes || echo no)" no
   printf '%s\n%s\n' "${sha}" "${sha}" | kick_on_sha > "${T}/out"
   check "each SHA is logged" "$(grep -c 'ping for' "${T}/out")" 2
+  rm -f "${T}/kick"
+  printf '%s\n' "${sha}" | KICK_NOW=1000 kick_on_sha > /dev/null
+  printf '%s\n' "${sha}" | KICK_NOW=1299 kick_on_sha > "${T}/out"
+  check "a second ping inside the gap does not kick again" "$(cat "${T}/kick")" 1000
+  check "  and says why" "$(grep -c 'not kicking again' "${T}/out")" 1
+  printf '%s\n' "${sha}" | KICK_NOW=1300 kick_on_sha > /dev/null
+  check "a ping once the gap has passed kicks" "$(cat "${T}/kick")" 1300
   return "${fail}"
 }
 
-if [ "${1:-}" = "--self-test" ]; then
-  self_test
-  exit $?
-fi
+# A case arm, not a [ ] test: scripts/self-tests.sh discovers suites by their
+# dispatch, and this is one of the shapes it reads.
+case "${1:-}" in
+  --self-test) self_test; exit $? ;;
+esac
 
 : "${DEPLOY_PING_TOPIC:?set DEPLOY_PING_TOPIC (from /etc/default/homelab-deploy-listen)}"
 case "${DEPLOY_PING_TOPIC}" in

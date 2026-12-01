@@ -49,7 +49,12 @@ starts its own converge service two minutes later. The hourly timer stays.**
   **`homelab-converge-kick.service`**, which sleeps 120 s so a burst of merges
   settles into one run. It then starts the same converge unit the hourly timer
   starts: `homelab-converge` on `prometheus`, `homelab-converge-sensitive` on
-  `trinity`. `StartLimitBurst=12` per hour caps a flood.
+  `trinity`. The listener writes at most one kick per five minutes, which caps
+  a flood at 12 runs an hour. The cap is not a `StartLimit` on the kick
+  service, because systemd fails a path unit whose triggered unit hits its
+  start limit, and a failed path unit stops watching. The kick service is
+  `PartOf=` the path unit, so stopping the path also cancels a kick that is
+  already waiting.
 - **`scripts/install-deploy-kick.sh`** installs the three units, copies the
   listener to `/usr/local/lib/homelab`, and refuses to start it without
   `/etc/default/homelab-deploy-listen` (root's, `0600`) holding the topic.

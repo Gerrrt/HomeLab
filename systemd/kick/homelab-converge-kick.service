@@ -4,14 +4,15 @@
 # while this is sleeping find it already active and add nothing. The converge
 # unit is the one the hourly timer starts, so the run is identical to an hourly
 # one: same user, same lock, same signature and CI gates. If converge is
-# already running, `systemctl start` does nothing. StartLimit caps a flood of
-# pings, forged or real, at 12 runs an hour; the hourly timer is unaffected.
+# already running, `systemctl start` does nothing. The listener caps a flood of
+# pings, forged or real, at one kick per five minutes (deploy-listen.sh says
+# why the cap is there and not a StartLimit here). PartOf= the path unit, so
+# stopping the path also cancels a kick already sleeping.
 # @CONVERGE_UNIT@ is filled in by scripts/install-deploy-kick.sh:
 # homelab-converge.service, or homelab-converge-sensitive.service on trinity.
 [Unit]
 Description=HomeLab: settle, then start converge early
-StartLimitIntervalSec=1h
-StartLimitBurst=12
+PartOf=homelab-converge-kick.path
 
 [Service]
 Type=oneshot

@@ -76,6 +76,13 @@ check() {
     verdict "profile ${p} kicks ${u}, which exists" "profile ${p} kicks ${u}, which is not in systemd/" \
       test -f "${REPO_ROOT}/systemd/${u}" -o -f "${REPO_ROOT}/systemd/sensitive/${u}"
   done
+  verdict "stopping the path cancels a pending kick" "${KICK} must be PartOf=${KPATH}" \
+    grep -qx "PartOf=${KPATH}" "${SRC}/${KICK}"
+  # A StartLimit here would fail the path unit at its limit and leave it
+  # stopped; the listener holds the rate limit instead (deploy-listen.sh).
+  verdict "the kick has no start limit that could stop the path unit" \
+    "${KICK} must not set StartLimitBurst or StartLimitIntervalSec" \
+    bash -c "! grep -qE '^StartLimit(Burst|IntervalSec)=' '${SRC}/${KICK}'"
   verdict "the listener runs as a dynamic user" "${LISTEN} must keep DynamicUser=yes" \
     grep -qx 'DynamicUser=yes' "${SRC}/${LISTEN}"
   verdict "the listener gains no new privileges" "${LISTEN} must keep NoNewPrivileges=yes" \
