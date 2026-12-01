@@ -353,6 +353,16 @@ Degens and Skids reach nothing of the firewall but their own gateway's DHCP,
 DNS and NTP, behind a logged block of everything else to (self); the other
 segments still reach their gateway and the WAN address on some port.
 
+**On Hicks the rest of the firewall is closed too, since 2026-11-30.** The
+segment's own gateway passes DNS, NTP and ping, and a logged block of
+everything else to *This Firewall (self)*, IPv4+IPv6, sits below them and
+above the rule that opens the lab to Hicks. So the workstation segment the
+operator administers from reaches the firewall on its management address, by
+the enumerated passes [`network.md`](network.md#hicks--vlan-50--trusted)
+lists, and on its gateway's services, and nowhere else: not the lab's gateway
+and not the WAN address, on any port. `firewall-claims.yaml`'s `other` row for
+Hicks reads `[Winterfell]`.
+
 **Winterfell is the half that has since been narrowed.** On 2026-09-02 the Hicks
 interface gained ten host- and port-scoped passes into 99 and a logged *Block
 access to Winterfell* under them, so Hicks now reaches management on an

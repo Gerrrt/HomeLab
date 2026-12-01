@@ -311,8 +311,10 @@ listed under [Hicks](#hicks--vlan-50--trusted), and nothing else.
   entries also cover every other TCP and UDP port (`other`): Degens and Skids
   each reach DHCP, DNS, NTP and ping on their own gateway, `10.0.10.1` and
   `10.0.20.1`, and nothing else of the firewall, by passes above a logged
-  *Block everything else to pfSense*. The other segments' `other` rows still
-  name the gateway and the WAN address.
+  *Block everything else to pfSense*. Hicks has the same shape on
+  `10.0.50.1`, below its passes to `10.0.99.1`, so its `other` row names only
+  the management address, for the resolver and NTP there. The other
+  segments' `other` rows still name the gateway and the WAN address.
 - **One pass into Skids, in force since 2026-09-28:**
   `10.0.99.40 → 10.0.20.20` on `80,443/tcp` — `trinity`'s Home Assistant to
   `bifrost`, the Hue bridge, and nothing else on 20 — **above** *Block access
@@ -491,6 +493,19 @@ though not the only one — ImaginationLAN has two host-scoped passes to
   `sshd` takes keys only, so the `22` pass gets a corporate laptop a prompt it
   cannot answer.
 
+  **Every other port of the firewall is closed to Hicks too, since
+  2026-11-30**, apart from the gateway's services on `10.0.50.1` and the
+  enumerated passes to `10.0.99.1` above. Below the three blocks, *Allow DNS
+  to the gateway* (`53/tcp+udp`), *Allow NTP to the gateway* (`123/udp`) and
+  *Allow ping to the gateway* (ICMP echo) pass the segment to `10.0.50.1`, and
+  a logged *Block everything else to pfSense*, IPv4+IPv6, follows them. A week
+  of firewall logs and samples of pf's state table showed Hicks using DNS and
+  ping on its gateway and nothing else of the box; NTP is passed with them as
+  the gateway's third service, as it is on Degens. Hicks reached nothing on
+  the lab's gateway or the WAN address, so neither has a pass. Until then
+  Hicks reached its gateway, the lab's gateway and the WAN address on every
+  other port.
+
   **The source is the segment, not named hosts, with two exceptions.** Every
   pass but the UPS card's is `vlan50 → …`, so any device on Hicks may use it,
   except the corporate laptops (below). This note used to say the opposite —
@@ -532,7 +547,9 @@ though not the only one — ImaginationLAN has two host-scoped passes to
 - **ImaginationLAN is reached entire**, on every protocol and port, by
   decision: [ADR-0031](adr/0031-narrow-hicks-to-a-named-list-on-winterfell-and-leave-the-lab-open.md)
   keeps it open until the lab build produces the list of what a workstation
-  needs there. *Allow Hicks access to ImaginationLAN* now sits on **this**
+  needs there. The one address on it Hicks does not reach is the lab's
+  gateway, `10.0.30.1`, which is the firewall and is closed on every port
+  (above). *Allow Hicks access to ImaginationLAN* now sits on **this**
   interface — ADR-0013 found it on the ImaginationLAN interface, where a rule
   can never match traffic that enters on Hicks — and is TCP-only, so the
   catch-all below still carries UDP and ICMP to the lab. Widen it before any

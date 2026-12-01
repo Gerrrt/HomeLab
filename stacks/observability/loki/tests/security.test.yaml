@@ -1059,47 +1059,58 @@ tests:
           - before: 8m
             count: 2
             every: 10s
-            line: "5,,,1760820451,igc0.20,match,block,in,4,0x0,,64,51235,0,DF,6,tcp,60,\n              10.0.20.15,10.0.10.57,50123,80,0,S,3520011235,,64240,,mss;sackOK;TS;nop;wscale"
+            line: "5,,,1760820451,igc0.20,match,block,in,4,0x0,,64,51235,0,DF,6,tcp,60,\
+              10.0.20.15,10.0.10.57,50123,80,0,S,3520011235,,64240,,mss;sackOK;TS;nop;wscale"
           - before: 8m
             count: 2
             every: 10s
-            line: "5,,,1760820451,igc0.20,match,block,in,4,0x0,,64,51235,0,DF,6,tcp,60,\n              10.0.20.15,10.0.10.58,50123,22,0,S,3520011235,,64240,,mss;sackOK;TS;nop;wscale"
+            line: "5,,,1760820451,igc0.20,match,block,in,4,0x0,,64,51235,0,DF,6,tcp,60,\
+              10.0.20.15,10.0.10.58,50123,22,0,S,3520011235,,64240,,mss;sackOK;TS;nop;wscale"
           - before: 8m
             count: 2
             every: 10s
-            line: "5,,,1796093413,igc0.20,match,block,in,4,0x0,,64,51235,0,DF,6,tcp,60,\n              10.0.20.15,172.31.0.2,50123,22,0,S,3520011235,,64240,,mss;sackOK;TS;nop;wscale"
+            line: "5,,,1796093413,igc0.20,match,block,in,4,0x0,,64,51235,0,DF,6,tcp,60,\
+              10.0.20.15,172.31.0.2,50123,22,0,S,3520011235,,64240,,mss;sackOK;TS;nop;wscale"
           - before: 8m
             count: 2
             every: 10s
-            line: "5,,,1760820363,igc0.20,match,block,in,4,0x0,,64,51235,0,DF,6,tcp,60,\n              10.0.20.15,10.0.99.20,50123,22,0,S,3520011235,,64240,,mss;sackOK;TS;nop;wscale"
+            line: "5,,,1760820363,igc0.20,match,block,in,4,0x0,,64,51235,0,DF,6,tcp,60,\
+              10.0.20.15,10.0.99.20,50123,22,0,S,3520011235,,64240,,mss;sackOK;TS;nop;wscale"
           - before: 8m
             count: 2
             every: 10s
-            line: "5,,,1760820363,igc0.20,match,block,in,4,0x0,,64,51235,0,DF,6,tcp,60,\n              10.0.20.15,10.0.99.20,50123,443,0,S,3520011235,,64240,,mss;sackOK;TS;nop;wscale"
+            line: "5,,,1760820363,igc0.20,match,block,in,4,0x0,,64,51235,0,DF,6,tcp,60,\
+              10.0.20.15,10.0.99.20,50123,443,0,S,3520011235,,64240,,mss;sackOK;TS;nop;wscale"
           - before: 8m
             count: 2
             every: 10s
-            line: "5,,,1760820363,igc0.20,match,block,in,4,0x0,,64,51235,0,DF,6,tcp,60,\n              10.0.20.15,10.0.99.30,50123,22,0,S,3520011235,,64240,,mss;sackOK;TS;nop;wscale"
+            line: "5,,,1760820363,igc0.20,match,block,in,4,0x0,,64,51235,0,DF,6,tcp,60,\
+              10.0.20.15,10.0.99.30,50123,22,0,S,3520011235,,64240,,mss;sackOK;TS;nop;wscale"
           - before: 8m
             count: 2
             every: 10s
-            line: "5,,,1760820387,igc0.20,match,block,in,4,0x0,,64,51235,0,DF,6,tcp,60,\n              10.0.20.15,10.0.50.12,50123,445,0,S,3520011235,,64240,,mss;sackOK;TS;nop;wscale"
+            line: "5,,,1760820387,igc0.20,match,block,in,4,0x0,,64,51235,0,DF,6,tcp,60,\
+              10.0.20.15,10.0.50.12,50123,445,0,S,3520011235,,64240,,mss;sackOK;TS;nop;wscale"
           - before: 8m
             count: 2
             every: 10s
-            line: "5,,,1760820387,igc0.20,match,block,in,4,0x0,,64,51235,0,DF,6,tcp,60,\n              10.0.20.15,10.0.50.12,50123,3389,0,S,3520011235,,64240,,mss;sackOK;TS;nop;wscale"
+            line: "5,,,1760820387,igc0.20,match,block,in,4,0x0,,64,51235,0,DF,6,tcp,60,\
+              10.0.20.15,10.0.50.12,50123,3389,0,S,3520011235,,64240,,mss;sackOK;TS;nop;wscale"
           - before: 8m
             count: 2
             every: 10s
-            line: "5,,,1760820408,igc0.20,match,block,in,4,0x0,,64,51235,0,DF,6,tcp,60,\n              10.0.20.15,10.0.40.30,50123,443,0,S,3520011235,,64240,,mss;sackOK;TS;nop;wscale"
+            line: "5,,,1760820408,igc0.20,match,block,in,4,0x0,,64,51235,0,DF,6,tcp,60,\
+              10.0.20.15,10.0.40.30,50123,443,0,S,3520011235,,64240,,mss;sackOK;TS;nop;wscale"
           - before: 8m
             count: 2
             every: 10s
-            line: "5,,,1760820431,igc0.20,match,block,in,4,0x0,,64,51235,0,DF,6,tcp,60,\n              10.0.20.15,10.0.30.20,50123,8006,0,S,3520011235,,64240,,mss;sackOK;TS;nop;wscale"
+            line: "5,,,1760820431,igc0.20,match,block,in,4,0x0,,64,51235,0,DF,6,tcp,60,\
+              10.0.20.15,10.0.30.20,50123,8006,0,S,3520011235,,64240,,mss;sackOK;TS;nop;wscale"
           - before: 8m
             count: 2
             every: 10s
-            line: "5,,,1788730012,igc0.20,match,block,in,4,0x0,,64,51235,0,DF,6,tcp,60,\n              10.0.20.15,10.7.7.2,50123,22,0,S,3520011235,,64240,,mss;sackOK;TS;nop;wscale"
+            line: "5,,,1788730012,igc0.20,match,block,in,4,0x0,,64,51235,0,DF,6,tcp,60,\
+              10.0.20.15,10.7.7.2,50123,22,0,S,3520011235,,64240,,mss;sackOK;TS;nop;wscale"
     expect:
       - {interface: igc0.20}
 
@@ -1112,7 +1123,8 @@ tests:
           - before: 8m
             count: 201
             every: 2s
-            line: "5,,,1760820363,igc0.20,match,block,in,4,0x0,,64,51235,0,DF,6,tcp,60,\n              10.0.20.109,10.0.99.40,50123,443,0,S,3520011235,,64240,,mss;sackOK;TS;nop;wscale"
+            line: "5,,,1760820363,igc0.20,match,block,in,4,0x0,,64,51235,0,DF,6,tcp,60,\
+              10.0.20.109,10.0.99.40,50123,443,0,S,3520011235,,64240,,mss;sackOK;TS;nop;wscale"
     expect:
       - {interface: igc0.20}
 
@@ -1125,23 +1137,28 @@ tests:
           - before: 8m
             count: 52
             every: 5s
-            line: "5,,,1760820363,igc0.20,match,block,in,4,0x0,,64,51235,0,DF,6,tcp,60,\n              10.0.20.109,10.0.99.40,50123,443,0,S,3520011235,,64240,,mss;sackOK;TS;nop;wscale"
+            line: "5,,,1760820363,igc0.20,match,block,in,4,0x0,,64,51235,0,DF,6,tcp,60,\
+              10.0.20.109,10.0.99.40,50123,443,0,S,3520011235,,64240,,mss;sackOK;TS;nop;wscale"
           - before: 8m
             count: 14
             every: 10s
-            line: "5,,,1760820387,igc0.20,match,block,in,4,0x0,,64,51235,0,DF,6,tcp,60,\n              10.0.20.120,10.0.50.100,50123,7000,0,S,3520011235,,64240,,mss;sackOK;TS;nop;wscale"
+            line: "5,,,1760820387,igc0.20,match,block,in,4,0x0,,64,51235,0,DF,6,tcp,60,\
+              10.0.20.120,10.0.50.100,50123,7000,0,S,3520011235,,64240,,mss;sackOK;TS;nop;wscale"
           - before: 8m
             count: 7
             every: 10s
-            line: "5,,,1760820387,igc0.20,match,block,in,4,0x0,,64,51235,0,DF,6,tcp,60,\n              10.0.20.21,10.0.50.100,50123,7000,0,S,3520011235,,64240,,mss;sackOK;TS;nop;wscale"
+            line: "5,,,1760820387,igc0.20,match,block,in,4,0x0,,64,51235,0,DF,6,tcp,60,\
+              10.0.20.21,10.0.50.100,50123,7000,0,S,3520011235,,64240,,mss;sackOK;TS;nop;wscale"
           - before: 8m
             count: 300
             every: 1s
-            line: "5,,,1796093412,igc0.20,match,block,in,4,0x0,,64,51235,0,DF,17,udp,60,\n              10.0.20.118,10.0.20.1,50123,21065,40"
+            line: "5,,,1796093412,igc0.20,match,block,in,4,0x0,,64,51235,0,DF,17,udp,60,\
+              10.0.20.118,10.0.20.1,50123,21065,40"
           - before: 8m
             count: 30
             every: 10s
-            line: "5,,,1000000103,igc0.20,match,block,in,4,0x0,,64,51235,0,DF,6,tcp,60,\n              10.0.20.15,1.1.1.1,50123,853,0,S,3520011235,,64240,,mss;sackOK;TS;nop;wscale"
+            line: "5,,,1000000103,igc0.20,match,block,in,4,0x0,,64,51235,0,DF,6,tcp,60,\
+              10.0.20.15,1.1.1.1,50123,853,0,S,3520011235,,64240,,mss;sackOK;TS;nop;wscale"
     expect: []
 
   # --- FirewallAddressClaimed: ARP for the firewall's own or a pinned address --
