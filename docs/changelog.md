@@ -57,7 +57,7 @@ docstring gives: it is a record, not a claim about now.
     block of the house would be the line that shows one was not. Whether
     that volume is wanted is a decision of its own, not a copy of Degens'.
   - `make check-firewall` against the live ruleset with this branch's
-    claims file: __ASSERTIONS__. Until this merges, the daily
+    claims file: 42 assertions, all pass. Until this merges, the daily
     `firewall-claims` run fails on ImaginationLAN's `inet6` and `other`
     rows, because `main`'s claims file still has the old ones.
 
