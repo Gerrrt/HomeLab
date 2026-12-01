@@ -19,6 +19,25 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-11-30
 
+- **Claude Code cloud sessions have their own environment, and it verifies
+  clean.** The `HomeLab` cloud environment's setup script runs
+  `scripts/cloud-setup.sh`, which pre-pulls the seven `lint`-profile images
+  through a registry mirror, warms the pinned pipx linters and installs the
+  Galaxy collections. A SessionStart hook starts dockerd, a Stop hook holds a
+  session to `check_docs.py`, and `.claude/` carries the permission rules and
+  four skills (#1911, #1913). The first verification found two gaps the plan
+  had not predicted, both addressed by #1915: the tofu linter's container did not
+  trust the session proxy's CA (`x509: certificate signed by unknown
+  authority`, not the missing network the plan expected), and the image has
+  no ssh client, which `backup-volumes.sh --self-test` needs. A second run
+  then showed the snapshot predating #1915, because a change to
+  `cloud-setup.sh` on `main` does not rebuild it; CLAUDE.md now says to bump
+  the setup script's `rev` line (#1916). After that bump, a fresh session
+  passed all twelve checks: images survived the snapshot, `lint.sh
+  --require-all` passed with no skip, 1512 fixtures across 82 suites passed,
+  and the VM held no credential and no sops or age material. The check is
+  now [`verify-the-cloud-environment.md`](runbooks/verify-the-cloud-environment.md).
+
 - **Defender's cache build on `ramuh` still cannot finish, and `ramuh` is
   back on 2 cores.** The system-file cache build (MPLog
   `CCacheGenerator::Build`, trigger 4) has been cut off at exactly 60 minutes
