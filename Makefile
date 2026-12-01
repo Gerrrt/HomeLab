@@ -148,6 +148,15 @@ _up: render
 	@# delivery path that was broken — so this has to be a check rather than an
 	@# alert.
 	$(PYTHON) scripts/check_alert_channels.py --files --live $(STACK)
+	@# The controls catalogue's evidence series, which this stack's Prometheus
+	@# joins to the jobs and workflows that prove each control (ADR-0154).
+	@# Silent where the textfile directory is not writable, as
+	@# record-applied.sh is. A failure warns and does not fail the deploy: CI
+	@# has already checked the catalogue, and the stack is up.
+	@if [ "$(STACK)" = observability ]; then \
+		$(PYTHON) scripts/check_controls.py --write-prom \
+			|| echo "warning: homelab-controls.prom not written (scripts/check_controls.py)" >&2; \
+	fi
 	@# Then remove the images this deploy superseded (#1027). Only now, after
 	@# every check above passed: if the new images were unhealthy, make stopped
 	@# there and the old ones are still on disk to go back to. Without this
@@ -331,6 +340,14 @@ lint: ## Lint YAML, Markdown, shell, workflows and EditorConfig
 check-docs: ## Verify the documents agree with the configs
 	$(PYTHON) scripts/check_docs.py
 
+.PHONY: docs
+docs: ## Rewrite every GENERATED block in the READMEs from its sources
+	$(PYTHON) scripts/gen_docs.py
+
+.PHONY: docs-check
+docs-check: ## Fail if a GENERATED block in a README is stale
+	$(PYTHON) scripts/gen_docs.py --check
+
 .PHONY: check-dashboards
 check-dashboards: ## Validate dashboard JSON and datasource references
 	$(PYTHON) scripts/check_dashboards.py
@@ -374,6 +391,10 @@ check-container-health: ## Ask the RUNNING stack whether its healthchecks pass (
 check-loki-rules: ## Validate Loki (LogQL) rules and panel queries, and behaviour-test the rules
 	./scripts/check_loki_rules.sh
 	$(PYTHON) scripts/test_loki_rules.py
+
+.PHONY: test-zeek-replay
+test-zeek-replay: ## Replay a built capture through the pinned Zeek and check ssl.log's ja4 and conn.log
+	$(PYTHON) scripts/test_zeek_replay.py
 
 .PHONY: check-syslog-senders
 check-syslog-senders: ## Send spoofed and real syslog through a scratch Alloy and Loki; only named senders are stored
@@ -611,6 +632,12 @@ check-firewall: ## Diff docs/firewall-claims.yaml against the LIVE pfSense rules
 	@# over SSH, and `make check-docs` covers the half that is pure text.
 	@# Prose about pfctl was wrong three times on 2026-09-06 alone (#363).
 	$(PYTHON) scripts/check_firewall_claims.py
+
+.PHONY: check-network-inventory
+check-network-inventory: ## Diff docs/network.md's hosts against the LIVE firewall's ARP table and DHCP pools (deploy-time)
+	@# Not in `make validate` and not in CI, for check-firewall's reason: it
+	@# reads the firewall, through the job key's gate (ADR-0150, ADR-0157).
+	$(PYTHON) scripts/check_network_inventory.py
 
 .PHONY: jobs-key
 jobs-key: ## Point prometheus's jobs at their own SSH key, made if missing (ARGS=--check proves every login)

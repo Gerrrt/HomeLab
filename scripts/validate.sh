@@ -228,6 +228,15 @@ else
   fail "an alert rule has no promtool test (scripts/check_rule_tests.py)"
 fi
 
+# The controls catalogue against the jobs, workflows and required checks it
+# names, and docs/controls.md against the catalogue (ADR-0154).
+if python3 scripts/check_controls.py >/dev/null 2>&1; then
+  pass "every control names evidence that exists, and every job backs a control"
+else
+  python3 scripts/check_controls.py
+  fail "the controls catalogue disagrees with the repository (scripts/check_controls.py)"
+fi
+
 # ---------------------------------------------------------------------------
 head_ "Alertmanager"
 # ---------------------------------------------------------------------------
@@ -448,6 +457,12 @@ for stack in "${STACKS[@]}"; do
     FAILED=1
   fi
 done
+# The same question for Zeek: a capture replayed through the pinned image with
+# the production site policy, and ssl.log's ja4 checked against a JA4 computed
+# independently (ADR-0155). Same skips contract.
+if ! python3 scripts/test_zeek_replay.py --skips-file "${LOKI_SKIPS}"; then
+  FAILED=1
+fi
 SKIPPED=$((SKIPPED + $(wc -l < "${LOKI_SKIPS}")))
 
 # ---------------------------------------------------------------------------
@@ -633,6 +648,19 @@ if have python3; then
     pass "documents agree with the configs"
   else
     fail "documents disagree with the configs"
+  fi
+else
+  skip "python3 not installed"
+fi
+
+# The inventory tables between GENERATED markers are written by gen_docs.py
+# from the files they describe; this fails when a source changed and
+# `make docs` was not run, or a block was edited by hand.
+if have python3; then
+  if python3 scripts/gen_docs.py --check; then
+    pass "GENERATED blocks are current"
+  else
+    fail "GENERATED blocks are stale: run make docs"
   fi
 else
   skip "python3 not installed"

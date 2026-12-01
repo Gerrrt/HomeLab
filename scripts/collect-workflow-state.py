@@ -98,6 +98,7 @@ WEEKLY = 9 * DAY
 WORKFLOWS: dict[str, int] = {
     "cve-scan.yml": WEEKLY,
     "digests.yml": WEEKLY,
+    "eol-watch.yml": WEEKLY,
     "scorecard.yml": WEEKLY,
     "weekly-audit.yml": WEEKLY,
     "wiki-watch.yml": WEEKLY,
@@ -167,18 +168,20 @@ def workflow_state(name: str, get=fetch) -> tuple[int, int] | None:
         or []
     )
     if runs:
-        last = parse_time(runs[0]["updated_at"])
-    else:
-        last = parse_time(wf["created_at"])
-    return active, last
+        return active, parse_time(runs[0]["updated_at"]), 1
+    # No finished scheduled run yet: the creation time starts the staleness
+    # clock, so a new workflow has its window to run once. has_run says which
+    # it was, because the controls catalogue (ADR-0154) must not count a
+    # creation time as a run.
+    return active, parse_time(wf["created_at"]), 0
 
 
-def render(states: dict[str, tuple[int, int]], ages: dict[str, int], expiry: int) -> str:
+def render(states: dict[str, tuple[int, int, int]], ages: dict[str, int], expiry: int) -> str:
     lines = [
         "# HELP homelab_workflow_active 1 when GitHub reports the workflow's state as active.",
         "# TYPE homelab_workflow_active gauge",
     ]
-    lines += [f'homelab_workflow_active{{workflow="{n}"}} {a}' for n, (a, _) in sorted(states.items())]
+    lines += [f'homelab_workflow_active{{workflow="{n}"}} {a}' for n, (a, _, _) in sorted(states.items())]
     lines += [
         (
             "# HELP homelab_workflow_last_run_timestamp_seconds Unix time the newest finished"
@@ -187,8 +190,16 @@ def render(states: dict[str, tuple[int, int]], ages: dict[str, int], expiry: int
         "# TYPE homelab_workflow_last_run_timestamp_seconds gauge",
     ]
     lines += [
-        f'homelab_workflow_last_run_timestamp_seconds{{workflow="{n}"}} {t}' for n, (_, t) in sorted(states.items())
+        f'homelab_workflow_last_run_timestamp_seconds{{workflow="{n}"}} {t}' for n, (_, t, _) in sorted(states.items())
     ]
+    lines += [
+        (
+            "# HELP homelab_workflow_has_run 1 when the workflow has a finished scheduled run, 0 when"
+            " last_run is only its creation time."
+        ),
+        "# TYPE homelab_workflow_has_run gauge",
+    ]
+    lines += [f'homelab_workflow_has_run{{workflow="{n}"}} {r}' for n, (_, _, r) in sorted(states.items())]
     lines += [
         "# HELP homelab_workflow_max_age_seconds How old the newest finished scheduled run may be.",
         "# TYPE homelab_workflow_max_age_seconds gauge",
@@ -206,7 +217,7 @@ def render(states: dict[str, tuple[int, int]], ages: dict[str, int], expiry: int
 
 
 def collect(get=fetch) -> str:
-    states: dict[str, tuple[int, int]] = {}
+    states: dict[str, tuple[int, int, int]] = {}
     for name in WORKFLOWS:
         got = workflow_state(name, get)
         if got is None:
@@ -266,7 +277,7 @@ def self_test() -> int:
     green = {"workflow_runs": [{"updated_at": "2026-11-23T06:41:02Z"}]}
 
     got = workflow_state("a.yml", fake({"runs?": green, "workflows/a.yml": created}))
-    check("an active workflow with a finished run", got, (1, parse_time("2026-11-23T06:41:02Z")))
+    check("an active workflow with a finished run", got, (1, parse_time("2026-11-23T06:41:02Z"), 1))
 
     disabled = dict(created, state="disabled_inactivity")
     got = workflow_state("a.yml", fake({"runs?": green, "workflows/a.yml": disabled}))
@@ -277,7 +288,11 @@ def self_test() -> int:
     check("disabled_manually is not active", got[0] if got else None, 0)
 
     got = workflow_state("a.yml", fake({"runs?": {"workflow_runs": []}, "workflows/a.yml": created}))
-    check("no scheduled run yet counts from creation", got, (1, parse_time("2026-11-01T00:00:00Z")))
+    check(
+        "no scheduled run yet counts from creation, and says it has not run",
+        got,
+        (1, parse_time("2026-11-01T00:00:00Z"), 0),
+    )
 
     got = workflow_state("gone.yml", fake({}))
     check("a workflow GitHub does not have is skipped", got, None)
@@ -302,7 +317,12 @@ def self_test() -> int:
         check("a malformed token date is refused", "ValueError", "ValueError")
     check("the declared token date parses", isinstance(token_expiry(CLAUDE_OAUTH_TOKEN_ISSUED), int), True)
 
-    text = render({"b.yml": (0, 20), "a.yml": (1, 10)}, {"a.yml": 5, "b.yml": 6}, 99)
+    text = render({"b.yml": (0, 20, 0), "a.yml": (1, 10, 1)}, {"a.yml": 5, "b.yml": 6}, 99)
+    check(
+        "has_run per workflow",
+        [ln for ln in text.splitlines() if ln.startswith("homelab_workflow_has_run")],
+        ['homelab_workflow_has_run{workflow="a.yml"} 1', 'homelab_workflow_has_run{workflow="b.yml"} 0'],
+    )
     check(
         "one active sample per workflow, sorted",
         [ln for ln in text.splitlines() if ln.startswith("homelab_workflow_active")],

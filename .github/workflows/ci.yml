@@ -283,6 +283,12 @@ jobs:
           python3 scripts/check_rule_tests.py || fail=1
           exit $fail
 
+      # Every control names evidence that exists, every job and scheduled
+      # workflow backs a control or says why not, and docs/controls.md is what
+      # the catalogue generates (ADR-0154).
+      - name: Controls catalogue
+        run: python3 scripts/check_controls.py
+
       # No secret needed: the receiver URL comes from url_file, which
       # Alertmanager reads at notify time rather than at config load time.
       # Only stacks that run one. stacks/lab has no Alertmanager by decision
@@ -513,6 +519,13 @@ jobs:
       - name: Validate the detection and sensor configs
         run: ./scripts/require-no-skip.sh ./scripts/check_detection_config.sh
 
+      # Parsing is not output. A capture replayed through the pinned Zeek with
+      # local.zeek and the vendored ja4, and ssl.log's ja4 checked against a
+      # JA4 computed independently of Zeek; then the same replay without ja4,
+      # which must fail the check (ADR-0155).
+      - name: Replay packets through Zeek
+        run: ./scripts/require-no-skip.sh python3 scripts/test_zeek_replay.py
+
       # The vendored ja4 and Sysmon config match the upstream commit VENDORED
       # names. Both re-fetch upstream, so this needs the network (#1426).
       - name: Vendored detection content matches upstream
@@ -553,6 +566,9 @@ jobs:
       # "and CI does not check Markdown") are both this check's absence.
       - name: Verify the documents agree with the configs
         run: python3 scripts/check_docs.py
+
+      - name: Verify the GENERATED README blocks are current
+        run: python3 scripts/gen_docs.py --check
 
       # Every url_file alertmanager.yaml reads must be one render-config.sh
       # writes. #214 lost every notification for ten and a half hours because

@@ -17,6 +17,16 @@ name: OpenSSF Scorecard
 # maintainer, so PRs are merged by their author) and Branch-Protection
 # (required reviews would block every merge). docs/security.md says so.
 #
+# A push to main re-scores only when it touches a file a check reads:
+# workflows and dependabot.yml (Pinned-Dependencies, Token-Permissions,
+# Dangerous-Workflow, Dependency-Update-Tool), a Dockerfile
+# (Pinned-Dependencies), SECURITY.md and LICENSE. The other checks follow
+# activity (Maintained, Code-Review, CI-Tests, Vulnerabilities), which the
+# Monday run picks up. Re-scoring every merge cost a run per merge and told
+# nothing new. There is no branch_protection_rule trigger: main is guarded by
+# a ruleset, and digests.yml already diffs the live one against
+# .github/rulesets/main.json.
+#
 # Like the other scheduled workflows, GitHub disables this schedule after 60
 # days with no repository activity. scripts/collect-workflow-state.py watches
 # for that.
@@ -25,6 +35,11 @@ on:
     - cron: "15 9 * * 1"   # Mondays 09:15 UTC, after the other weekly jobs
   push:
     branches: [main]
+    paths:
+      - ".github/**"
+      - "**/Dockerfile"
+      - "SECURITY.md"
+      - "LICENSE"
   workflow_dispatch:
 
 permissions: {}

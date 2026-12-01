@@ -322,10 +322,11 @@ listed under [Hicks](#hicks--vlan-50--trusted), and nothing else.
   [ADR-0129](adr/0129-close-the-firewalls-own-addresses-and-take-passwords-off-its-ssh.md)
   records the decision, and `docs/firewall-claims.yaml`'s `firewall` entries
   are what `make check-firewall` holds the ruleset to. Since 2026-11-30 those
-  entries also cover every other TCP and UDP port (`other`): Degens reaches
-  DHCP, DNS, NTP and ping on `10.0.10.1` and nothing else of the firewall, by
-  passes above a logged *Block everything else to pfSense*. Hicks has the same
-  shape on `10.0.50.1`, below its passes to `10.0.99.1`, so its `other` row
+  entries also cover every other TCP and UDP port (`other`): Degens and Skids
+  each reach DHCP, DNS, NTP and ping on their own gateway, `10.0.10.1` and
+  `10.0.20.1`, and nothing else of the firewall, by passes above a logged
+  *Block everything else to pfSense*. Hicks has the same shape on
+  `10.0.50.1`, below its passes to `10.0.99.1`, so its `other` row
   names only the management address, for the resolver and NTP there.
   ImaginationLAN has it too since the same day, with `Saruman`'s NUT pass kept
   above it; its block's source is any, so it covers the WireGuard peers.
@@ -1160,6 +1161,19 @@ the least trusted.
 - Internet only. No device here can initiate a connection to any other segment,
   which is the entire reason this VLAN exists. A camera or a $20 Tuya device
   with a hardcoded credential is a foothold, not a light switch.
+- On `morpheus` since 2026-11-30, the shape Degens took the same day: the six
+  segment blocks log, a seventh blocks the WireGuard peer subnet
+  (`Tunnel_Peers`), which the catch-all passed toward `phoenix` until then,
+  and the block to the switch LAN is IPv4+IPv6. Above them the segment reaches
+  DNS, NTP and ping on `10.0.20.1` and a logged block takes everything else to
+  the firewall's own addresses, the WAN address included. The one exception to
+  the logging is the Ring cameras' bursts of UDP to the gateway, dropped by an
+  unlogged block just above it since 04:18 UTC on 1 December, because nothing
+  serves them and they were 14,017 lines an hour. Kea hands out
+  `10.0.20.1` as the segment's DNS server and no NTP server. The #223 tripwire
+  points at `Skids_Tripwire`, every internal prefix but this one plus
+  `fc00::/7`, in both families. A blocked probe of the house raises
+  `IoTAttemptedLateralMovement`.
 - **Inbound, one exception, in force since 2026-09-28.** `trinity`'s Home
   Assistant reaches `bifrost` on `80,443/tcp` — the Hue bridge's local API,
   the only one on this segment; everything else here is reached through its

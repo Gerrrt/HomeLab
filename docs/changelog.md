@@ -37,6 +37,186 @@ docstring gives: it is a record, not a claim about now.
   passed on both. From 20:33 to 21:37 PST, Loki held no such block across
   two speedtest runs, at 21:00:04 and 21:30:03 by its own log, while
   taking 32 other `igc0.99` lines.
+- **Skids is closed to the firewall itself, to the WireGuard peers and to the
+  switch LAN over IPv6, and its blocked probes now log.** The same
+  derivation as Degens' entry below found the IoT segment with the same
+  gaps. Applied on `morpheus` at 02:50 UTC on 1 December (18:50 PST) with
+  `config.xml`'s own API over SSH, a minute after an encrypted export to
+  `atropos`. 143 filter rules became 148.
+  - **The firewall's own addresses.** Skids' claims row read
+    `other: [Skids, WAN, link-local]`. It now passes DNS, NTP and ping to
+    `10.0.20.1`, then blocks everything else to *This Firewall (self)*,
+    IPv4+IPv6, logged. Nothing else was passed: the state table showed the
+    segment using its gateway for DNS and ping only, Kea hands out
+    `10.0.20.1` for DNS and no NTP server, and the firewall serves the
+    segment no NUT, mDNS relay or UPnP. Skids had no host-scoped pass of its
+    own to keep above the block; `trinity`'s rows into Skids sit on
+    Winterfell's interface.
+  - **The WireGuard peer subnet.** A logged *Block access to the tunnel
+    peers* now stops a packet toward `172.31.0.0/24`, which the catch-all
+    passed on toward `phoenix`.
+  - **Blocked probes left no line.** None of Skids' six segment blocks
+    logged, so `IoTAttemptedLateralMovement` had nothing to count: a week of
+    Loki held no block from a `10.0.20.x` source to an internal prefix. They
+    log now, and the rule counts every internal prefix but Skids' own and
+    the peers, where it counted 30, 50 and 99. The dashboard panel follows
+    it, and the rule's threshold changed after the first hour (below).
+  - **The tripwire** points at a new alias, `Skids_Tripwire`: every internal
+    prefix but `10.0.20.0/24`, and `fc00::/7`, IPv4+IPv6. It pointed at
+    `Internal_Segments`, so a pass to Degens, CasaBonita or the peers was
+    not logged. `TerminalSegmentReachedInternalNetwork` already read every
+    destination from a `10.0.20.x` source.
+  - **IPv6.** The switch-LAN block is IPv4+IPv6, so Skids' `inet6` row is
+    empty.
+  - Derived live, Skids reads `other: []` and `inet6: []`.
+    `make check-firewall` with this branch's claims file passes against the
+    live ruleset. Until this merges, the daily `firewall-claims` run fails on
+    Skids' `inet6` and `other` rows, because `main`'s claims file still
+    states the old ones.
+  - **The first hour of the new lines**, 02:50 to 03:51 UTC, showed Skids
+    is not quiet. Apple devices retry AirPlay toward a Hicks host on 7000,
+    and they, and a Tuya plug, retry Home Assistant on `trinity`. All of it
+    is blocked, now with a line. The peak was 73 lines in ten minutes, and
+    the old threshold of 20 would have fired on it. It never touched more
+    than 3 distinct destination:port pairs. So `IoTAttemptedLateralMovement`
+    now fires on more than 10 distinct pairs in ten minutes, which is a
+    scan, or on more than 200 lines, which is one port hammered. Both are to
+    be re-read against the first weeks.
+  - **The gateway block is loud.** Three Ring cameras took turns sending
+    UDP to one port on `10.0.20.1`, about 5,000 packets in ten minutes each,
+    14,017 *Block everything else to pfSense* lines in the hour. Nothing on
+    the firewall serves that port, so these packets got nothing before the
+    block either, and the alert does not count them. At that rate they
+    would have been several times the firewall's present volume of about
+    98,000 lines a day. On the owner's word, an unlogged block of that one
+    flow, UDP from *Skids net* to that port on *Skids address*, went in
+    directly above *Block everything else to pfSense* at 04:18 UTC, after
+    another verified export to `atropos`. Every other probe of the firewall
+    from Skids still logs.
+
+- **Every documented release line is read against its end of life, weekly.**
+  [ADR-0158](adr/0158-read-every-documented-release-line-against-its-end-of-life.md).
+  The new `eol-watch.yml` runs `scripts/eol_watch.py` on Mondays. It reads the
+  OS column of `network.md`'s host tables and checks each mappable value
+  against endoflife.date. One issue (`security`, `infra`) lists anything past
+  its end of life or within 180 days of it, and closes when nothing is due.
+  Not tracked, and listed as such: pfSense's FreeBSD, the iLO, eero, RouterOS
+  (the table records only `7`), rolling distributions, and Windows 11 rows
+  with no feature release. Controls catalogue row `INV-03`;
+  `collect-workflow-state.py` watches the schedule. Nothing has run yet: the
+  first Monday run, or a `workflow_dispatch`, is the first reading.
+
+- **The firewall's neighbours are diffed against `network.md` daily.**
+  [ADR-0157](adr/0157-diff-the-firewalls-neighbours-against-network-md.md).
+  The gate gains one read-only verb, `arp-table`. The new `network-inventory`
+  job (08:20) compares each segment's ARP neighbours with its table in
+  `network.md` and with the DHCP pools in `config.xml`. It exits 1 on an
+  address outside every pool that no row holds, or on a documented address
+  answered by another vendor's hardware. A documented host with no entry is
+  reported and does not fail. The output names OUIs, never full MACs.
+  Controls catalogue row `INV-02`. **Not live yet:** it needs
+  `make firewall-gate` from a Hicks workstation, then `make install-timers`
+  on `prometheus`. The asset-discovery item of the outside gap analysis; its
+  firmware and end-of-life half is not started.
+
+- **The Phoenix drill: a timed, repository-only rebuild of the lab domain.**
+  [ADR-0156](adr/0156-time-a-repository-only-rebuild-of-the-lab-domain-each-quarter.md).
+  Quarterly, and after any change the rebuild depends on, the six guests are
+  rebuilt by following *Rebuild from the pipeline* as it stands on `main`.
+  `scripts/phoenix-drill.sh` times each phase on `phoenix` and prints the
+  record for the new runbook
+  [`run-the-phoenix-drill.md`](runbooks/run-the-phoenix-drill.md). The first
+  run's total sets the RTO; no number is stated before one is measured. A step
+  done by hand makes the run *missed* and opens an issue. Nothing has been run
+  yet. The controls-catalogue row and the deadline metric follow the first
+  run, so that `ScheduledJobNeverRan` does not fire on a drill that has not
+  had its first date. The third piece of the outside gap analysis.
+
+- **Zeek is proven by replay.** [ADR-0155](adr/0155-prove-detections-by-replay.md).
+  `scripts/test_zeek_replay.py` builds a TLS client connection from a lab
+  address and replays it through the pinned Zeek with `local.zeek` and the
+  vendored JA4 package. `ssl.log`'s `ja4` must equal a JA4 the test computes
+  independently from the same ClientHello. On the first run both gave
+  `t13d1111h2_47af8f603342_9ced094328c9`. A second replay with an empty JA4
+  package must fail the check. CI runs it in *Validate configs*. This is the
+  second piece of the outside gap analysis's proof-of-detection loop; the
+  Loki half already existed as `test_loki_rules.py`. Sigma was declined, and
+  deception and live canaries are left to their own decisions. Controls
+  catalogue row `DET-01`.
+
+- **A controls catalogue, joined to the evidence that already reports.**
+  [ADR-0154](adr/0154-keep-a-controls-catalogue-joined-to-existing-evidence.md).
+  `controls/controls.yaml` names 26 controls, each with the job, scheduled
+  workflow or required check that proves it, and a CIS v8 and CSF 2.0
+  mapping where one is certain. `scripts/check_controls.py` fails CI when a
+  control names evidence that does not exist, or when a job or scheduled
+  workflow backs no control and gives no reason. Four are not controls:
+  `prune-images`, `recipient-state`, `ca-key-state` and
+  `verify-ca-key-backup`, whose job time outlives a key rotation, so `KEY-01`
+  reads the per-key proof metric instead. It also generates
+  [`controls.md`](controls.md). `make up` writes
+  `homelab_control_evidence_info` on `prometheus`, and five recording rules in
+  `controls.rules.yaml` hold each piece of evidence to its own window and give
+  each control's last proof and `homelab_control_proven`. A workflow counts
+  only after its first finished scheduled run: `collect-workflow-state.py`
+  now writes `homelab_workflow_has_run`. No alert was added, because each piece of
+  evidence already has one. The first capstone of the outside gap analysis
+  named further down.
+
+- **The cloud environment verified: 12 PASS, 0 FAIL.** The first run recorded
+  under the runbook's new *Last verified* section. A cached snapshot of setup
+  script rev 3, `provisioned-at` `2026-12-01T03:06:53Z`, which is after the
+  last `cloud-setup.sh` change on `main`. All seven lint images were present at
+  their pinned digests before any pull, and `lint.sh --require-all` and
+  `self-tests.sh --require-all` (82 suites) passed with nothing skipped.
+  - The same PR has `cloud-setup.sh` record its own sha256 in
+    `/var/lib/homelab-cloud/setup-sha256`, and the SessionStart banner compare
+    it with `main`'s copy and say "Snapshot stale" when they differ. The banner
+    now counts lint images against the current `compose.yaml` rather than the
+    list written at provision time. This snapshot predates the checksum, so
+    the banner says so until the setup script's `rev` is bumped to 4.
+- **The weekly audit's sandbox fails closed and proves it was on.** This
+  follows the entry further down, "The weekly audit's commands no longer see
+  its token". The settings never set `sandbox.enabled`: the subprocess scrub
+  ran each command sandboxed, but by default Claude Code runs commands without
+  the sandbox when it cannot start, and `failIfUnavailable` takes effect only
+  with `enabled: true`. The settings now carry `enabled`, `failIfUnavailable`
+  and `allowUnsandboxedCommands: false`, plus `autoAllowBashIfSandboxed:
+  false`, without which a sandboxed Bash command is approved whatever the
+  allow list says. Claude's first command is
+  `touch ~/sandbox-probe`, and a new step, *Prove the sandbox was on*, fails
+  the job (so no PR opens), also when the action left no transcript, unless
+  the transcript shows that call refused with
+  "Read-only file system". From the same outside gap analysis. Its AppArmor
+  point was already handled: the job sets
+  `kernel.apparmor_restrict_unprivileged_userns=0` before Claude starts.
+
+- **Scorecard re-scores only on a push that changes what it reads.** This
+  narrows the entry further down, "OpenSSF Scorecard runs weekly": the
+  workflow ran on every push to `main`, dozens a day. A push now triggers it
+  only when it touches `.github/**`, a Dockerfile, `SECURITY.md` or `LICENSE`.
+  The Monday run and `workflow_dispatch` are unchanged. No
+  `branch_protection_rule` trigger was added: `main` is guarded by a ruleset,
+  which `digests.yml` already diffs. From the outside gap analysis that entry
+  names; its README-count claim (90 ADRs, 47 runbooks) came from a stale cached
+  page, and the counts here (152 and 58) are right.
+
+- **Correction to today's "Defender's cache build on `ramuh` still cannot
+  finish" entry: the 60-minute cut is Defender's own, not the scheduled
+  task's.** That entry said the cut lined up with the Cache Maintenance
+  task's limit. The task allows 72 hours (`ExecutionTimeLimit` `PT72H`), and
+  its definition is the same on `titan`.
+  - Run once outside Task Scheduler, as `MpCmdRun -IdleTask -TaskName
+    WdCacheMaintenance` from 19:10 PST, the build logged
+    `rsignal failed with 0x80508018` at 20:10, 60 minutes after it started.
+    `MpCmdRun` still exited 0 at 20:14, so its exit code says nothing about
+    the build.
+  - Task Scheduler's "exceeding the time allocated" event (329) on the
+    scheduled runs only coincides with Defender's own cut.
+  - CPU factor 100, 4 cores and a run outside the task all end at the same
+    mark. `titan`'s build fit under it in 47 minutes and `ramuh`'s does not.
+    No setting was changed on `ramuh`.
+
 - **The lab is closed to the firewall itself, and its switch-LAN block and
   tripwire cover IPv6.** What was done for Degens the same day, applied to
   ImaginationLAN as far as ADR-0014 allows. Applied on `morpheus` at 19:01
@@ -885,6 +1065,20 @@ docstring gives: it is a record, not a claim about now.
   `/ready` every 30 seconds as an active health check on its Loki routes, and
   the comments in `compose.yaml` and `prometheus.yaml` and the row in
   `deploy-stack.md` say why. This corrects the audit's finding 4.
+- **The systemd README's unit tables are written from the units.**
+  `scripts/gen_docs.py` (`make docs`) rewrites each table between
+  `<!-- BEGIN GENERATED … -->` markers from the timers' `OnCalendar=` and
+  their services' `Description=`. `make docs-check` runs in `validate.sh` and
+  CI, and fails when a source changed and the table did not. Writing the
+  tables the first time added `homelab-workflow-state`, which was installed
+  and alerting but missing from the table that claims to be the schedule.
+  The rows now use the units' own wording. The two notes the old rows carried,
+  converge installing report-only and trinity's SMART read needing root, are
+  hand-written prose under the tables. The generator refuses a schedule it
+  cannot put into words, a unit with no description, a marker it has no
+  generator for and a version in its output. It is the first of the README
+  inventories to move: it covers inventories only, and prose stays
+  hand-written.
 
 ## 2026-11-29
 

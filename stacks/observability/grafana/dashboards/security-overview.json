@@ -1493,7 +1493,7 @@
     {
       "type": "timeseries",
       "title": "Blocked IoT → internal attempts (VLAN 20)",
-      "description": "Segmentation holding against the Skids segment specifically, in the same 10-minute window IoTAttemptedLateralMovement uses. The threshold line is that rule's 20-in-10-minutes. Sustained traffic here means something on VLAN 20 is repeatedly trying to leave it — identify the source address from the log line and decide whether it is misconfigured or compromised.\n\nEmpty is the normal state and the rule has never fired; see the leftmost panel for how to tell that apart from a query that stopped matching.",
+      "description": "Segmentation holding against the Skids segment specifically, in the same 10-minute window IoTAttemptedLateralMovement uses. The threshold line is that rule's volume arm, 200 in 10 minutes; its other arm fires on more than 10 distinct destination:port pairs, which this panel does not draw. Sustained traffic here means something on VLAN 20 is repeatedly trying to leave it — identify the source address from the log line and decide whether it is misconfigured or compromised.\n\nUntil 2026-11-30 the segment blocks did not log and this panel was always empty. Since then a low line is normal: Apple devices and a Tuya plug retry Home Assistant and AirPlay hosts, up to 73 lines in ten minutes in the first hour. For an empty panel, see the leftmost panel for how to tell that apart from a query that stopped matching.",
       "datasource": {
         "type": "loki",
         "uid": "loki"
@@ -1535,7 +1535,7 @@
               },
               {
                 "color": "orange",
-                "value": 20
+                "value": 200
               }
             ]
           },
@@ -1566,7 +1566,7 @@
             "uid": "loki"
           },
           "editorMode": "code",
-          "expr": "sum by (interface) (count_over_time({app=\"filterlog\", action=\"block\"} |~ `,10\\.0\\.20\\.[0-9]+,10\\.0\\.(30|50|99)\\.[0-9]+,` [10m]))",
+          "expr": "sum by (interface) (count_over_time({app=\"filterlog\", action=\"block\"} |~ `,10\\.0\\.20\\.[0-9]+,(10\\.0\\.(10|30|40|50|99)|10\\.7\\.7|172\\.31\\.0)\\.[0-9]+,` [10m]))",
           "legendFormat": "{{interface}}",
           "range": true,
           "instant": false,
