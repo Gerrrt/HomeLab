@@ -13,8 +13,13 @@
 // tier CA applies. A widget that holds other widgets (a group, a split
 // column) is judged by the ones inside it.
 //
+// Two widget types arrive empty from the server and are drawn by Glance's
+// own script in the browser: the clock and the calendar (checked against the
+// pinned Glance). They are judged on their error header only, never as empty.
+//
 // It logs in to nothing and needs no credentials.
 const GLANCE = "https://start.matrix.elysium";
+const DRAWN_IN_BROWSER = ["clock", "calendar"];
 
 export default async ({ page }) => {
   await page.goto(`${GLANCE}/`);
@@ -25,7 +30,7 @@ export default async ({ page }) => {
 
   const problems = [];
   for (const slug of slugs) {
-    const found = await page.evaluate(async (s) => {
+    const found = await page.evaluate(async ([s, drawn]) => {
       const res = await fetch(`/api/pages/${s}/content/`, { cache: "no-store" });
       if (!res.ok) return [`answered ${res.status}`];
       const doc = new DOMParser().parseFromString(await res.text(), "text/html");
@@ -37,13 +42,14 @@ export default async ({ page }) => {
           out.push(`${title} is in error`);
           continue;
         }
+        if (drawn.some((t) => w.classList.contains(`widget-type-${t}`))) continue;
         const body = w.querySelector(".widget-content");
         if (body && !body.textContent.trim() && !body.querySelector("img, svg, canvas, iframe, input")) {
           out.push(`${title} is empty`);
         }
       }
       return out;
-    }, slug);
+    }, [slug, DRAWN_IN_BROWSER]);
     problems.push(...found.map((f) => `${slug}: ${f}`));
   }
   if (problems.length) throw new Error(problems.join("; "));

@@ -27,17 +27,21 @@ export default async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto(WALL);
 
-  // The alerts answer sets the verdict; the rest of the first round lands
-  // within a second or two of it.
-  await page.waitForFunction(() => document.getElementById("verdict")?.dataset.state !== "unknown", null, {
-    timeout: 30_000,
-  });
-  await page.waitForTimeout(5_000);
-
-  const behind = await page.$$eval("#status .src.stale, #status .src.dead", (els) =>
-    els.map((e) => e.textContent.trim()),
-  );
-  if (behind.length) throw new Error(`the status bar names sources behind: ${behind.join("; ")}`);
+  // The page draws once before any answer, so the status bar starts by naming
+  // every source "no answer yet". Wait for it to clear, up to 40 s: the wall
+  // gives a request 20 s, and the first round asks every source at once. Past
+  // that, whatever it still names is what is behind.
+  const behind = () =>
+    page.$$eval("#status .src.stale, #status .src.dead", (els) => els.map((e) => e.textContent.trim()));
+  try {
+    await page.waitForFunction(
+      () => document.querySelector("#status .src") && !document.querySelector("#status .src.stale, #status .src.dead"),
+      null,
+      { timeout: 40_000 },
+    );
+  } catch {
+    throw new Error(`the status bar names sources behind: ${(await behind()).join("; ")}`);
+  }
 
   // The page and this process share the container's time zone, and the
   // minute can turn between the two reads.
