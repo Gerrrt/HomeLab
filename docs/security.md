@@ -1565,6 +1565,17 @@ behind a proxy that permits only the handful of GETs cAdvisor and the log
 discovery actually use is tracked separately; the privilege reduction above is
 defence in depth, not a closed door.
 
+### Image signatures
+
+Every image is pinned by digest, which proves the bytes have not changed and
+not who built them. For the five publishers that sign keylessly with
+Sigstore, CI verifies the pinned digest against the release workflow that
+`stacks/image-signers.yaml` names, inside *Validate configs*. A digest its
+publisher did not sign cannot merge, so `converge` never deploys it
+([ADR-0161](adr/0161-verify-the-signer-of-every-signed-image-in-ci.md)). The
+other 50 image repositories are not signed by their publishers, and
+Stirling-PDF's key signature is not verified.
+
 ### OpenSSF Scorecard
 
 `.github/workflows/scorecard.yml` scores the repository against the OpenSSF

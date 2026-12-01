@@ -1,0 +1,38 @@
+---
+# Who signs each pinned image whose publisher signs it (ADR-0161).
+#
+# scripts/verify_image_signatures.py runs `cosign verify` on the pinned digest
+# of every image named here, wherever a compose.yaml under stacks/ uses it,
+# and fails unless the signature was made by exactly this identity:
+#
+#   identity  an RE2 regular expression for the certificate's subject, the
+#             workflow that built the image. Anchored at both ends, and narrow
+#             enough that a fork or another workflow in the same organisation
+#             does not match.
+#   issuer    the OIDC issuer that vouched for it.
+#
+# A digest is the hash of the image's content, so a signature verified for
+# the digest in CI is a signature on what `make up` later pulls. converge
+# deploys only a main tip that passed CI, so this runs in CI and on no host.
+#
+# Only publishers that sign keylessly are here. Of the 55 pinned image
+# repositories, on 2026-12-01 these five did; Stirling-PDF signs with a key it
+# does not publish beside the image, and the rest do not sign. An image that
+# starts to be signed is added here by hand.
+signers:
+  ghcr.io/opentofu/opentofu:
+    identity: '^https://github\.com/opentofu/opentofu/\.github/workflows/release\.yml@refs/heads/v[0-9]+\.[0-9]+$'
+    issuer: https://token.actions.githubusercontent.com
+  smallstep/step-ca:
+    identity: '^https://github\.com/smallstep/workflows/\.github/workflows/docker-buildx-push\.yml@refs/heads/main$'
+    issuer: https://token.actions.githubusercontent.com
+  vaultwarden/server:
+    identity: '^https://github\.com/dani-garcia/vaultwarden/\.github/workflows/release\.yml@refs/tags/[0-9][0-9.]*$'
+    issuer: https://token.actions.githubusercontent.com
+  aquasec/trivy:
+    identity: '^https://github\.com/aquasecurity/trivy/\.github/workflows/reusable-release\.yaml@refs/tags/v[0-9][0-9.]*$'
+    issuer: https://token.actions.githubusercontent.com
+  specterops/bloodhound:
+    identity: >-
+      ^https://github\.com/SpecterOps/BloodHound/\.github/workflows/reusable\.cosign-image-signing\.yml@refs/tags/v[0-9][0-9.]*$
+    issuer: https://token.actions.githubusercontent.com

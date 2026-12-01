@@ -173,6 +173,14 @@ controls:
     cis: ["7.4"]
     csf: [ID.RA-01]
 
+  - id: SUP-04
+    claim: >-
+      Every pinned image whose publisher signs it with Sigstore was signed by
+      the publisher's own release workflow.
+    evidence: [{ci: Validate configs}]
+    cis: []
+    csf: []
+
   - id: DOC-01
     claim: The documentation is audited against the code every week.
     evidence: [{workflow: weekly-audit.yml}]

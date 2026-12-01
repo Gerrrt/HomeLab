@@ -17,6 +17,23 @@ roadmap as it read that day, and the *Done* entries keep the shape they had
 there. `check_docs.py` does not check this file, for the reason its module
 docstring gives: it is a record, not a claim about now.
 
+## 2026-12-01
+
+- **Every keylessly signed image is verified on its pinned digest in CI.**
+  [ADR-0161](adr/0161-verify-the-signer-of-every-signed-image-in-ci.md).
+  Of the 55 image repositories pinned in `stacks/`, six are signed; five of
+  them keylessly: OpenTofu, step-ca, Vaultwarden, Trivy and BloodHound.
+  `stacks/image-signers.yaml` names the release workflow that signs each, and
+  `scripts/verify_image_signatures.py` runs `cosign verify` on every pinned
+  digest in *Validate configs*, then once against a signer that did not sign
+  the image, which must fail. Tried in a cloud session against the live
+  registries with Sigstore's trusted root read from `sigstore/root-signing`:
+  all five verified, and the wrong signer was refused. Not in `converge`:
+  the digest is content-addressed and `main` takes nothing that failed CI,
+  so the pull request is where the check belongs. Stirling-PDF signs with a
+  key it does not publish beside the image, and stays unverified. Controls
+  catalogue row `SUP-04`.
+
 ## 2026-11-30
 
 - **Skids is closed to the firewall itself, to the WireGuard peers and to the

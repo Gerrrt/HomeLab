@@ -34,6 +34,7 @@ A proof metric is a person's proof, timed per thing proved.
 | SUP-02 | The repository's supply-chain practice is scored against OpenSSF Scorecard every week. | workflow `scorecard.yml` | — | ID.IM-01 |
 | INV-03 | Every documented OS and firmware release line that has a public lifecycle is read against its end of life every week. | workflow `eol-watch.yml` | 2.2 | ID.AM-02, PR.PS-02 |
 | SUP-03 | The household wiki's pinned release is checked against upstream advisories every week. | workflow `wiki-watch.yml` | 7.4 | ID.RA-01 |
+| SUP-04 | Every pinned image whose publisher signs it with Sigstore was signed by the publisher's own release workflow. | required check *Validate configs* | — | — |
 | DOC-01 | The documentation is audited against the code every week. | workflow `weekly-audit.yml` | — | ID.IM-01 |
 | DET-01 | Every Loki alert rule fires on its fixture lines and stays quiet on a near-miss, and Zeek writes the JA4 a replayed capture should produce. | required check *Validate configs* | — | DE.CM-01 |
 | HW-01 | SMART health of the monitoring host's, the firewall's and trinity's disks is read every day. | timer `smart-state`, timer `smart-state-remote`, timer `smart-state-sensitive` | — | DE.CM-09 |
@@ -51,4 +52,4 @@ Jobs and scheduled workflows that back no control, and why.
 - `recipient-state`: Carries a person's key-recipient proofs forward and sets none (ADR-0120). It proves nothing itself.
 - `verify-ca-key-backup`: A person's deadline row, not a timer. Its job time outlives a key rotation, so KEY-01 reads the per-key proof it writes instead.
 
-29 controls.
+30 controls.

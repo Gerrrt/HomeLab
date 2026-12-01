@@ -526,6 +526,15 @@ jobs:
       - name: Replay packets through Zeek
         run: ./scripts/require-no-skip.sh python3 scripts/test_zeek_replay.py
 
+      # Every pinned image whose publisher signs it with Sigstore is verified
+      # on its exact digest against the workflow stacks/image-signers.yaml
+      # names, then once against a signer that did not sign it, which must
+      # fail (ADR-0161). A digest is content-addressed, so this is a check on
+      # what converge later deploys.
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - name: Verify image signatures
+        run: ./scripts/require-no-skip.sh python3 scripts/verify_image_signatures.py
+
       # The vendored ja4 and Sysmon config match the upstream commit VENDORED
       # names. Both re-fetch upstream, so this needs the network (#1426).
       - name: Vendored detection content matches upstream
