@@ -402,7 +402,7 @@
 <rect x="450" y="1164" width="322" height="50" rx="8" class="card"/>
 <rect x="450" y="1170" width="4" height="38" rx="2" fill="#db6d28"/>
 <text x="464" y="1186" class="hn">mobile-02</text>
-<text x="760" y="1186" class="ip" text-anchor="end" fill="#db6d28">.101</text>
+<text x="760" y="1186" class="ip" text-anchor="end" fill="#db6d28">pool</text>
 <text x="464" y="1204" class="sub">Google Pixel</text>
 </g>
 <g class="host" data-host="wearable-01">
