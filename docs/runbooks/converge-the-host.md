@@ -406,7 +406,7 @@ What differs from the other two hosts, and why:
 
 ## What it records
 
-Twelve gauges in `/var/lib/node_exporter/textfile_collector/homelab-deploy.prom`,
+Thirteen gauges in `/var/lib/node_exporter/textfile_collector/homelab-deploy.prom`,
 written on every exit path including the refusals, so a run that declined to
 move still reports what the host is on.
 
@@ -424,6 +424,7 @@ move still reports what the host is on.
 | `homelab_deploy_services_revived` | How many stopped stack services this run started again; `-1` means docker could not be asked |
 | `homelab_deploy_services_stopped` | How many stack services meant to run this run left stopped, and why is in the journal; `-1` as above |
 | `homelab_deploy_deferred` | `1` when this run had something to apply and left it for after `HOMELAB_CONVERGE_QUIET`'s window. `DeployBehind` stands down while it is `1` |
+| `homelab_deploy_frozen` | `1` while a failed `make up` has frozen the stack (§"When a deploy fails"). `DeployBehind` and `DeployUnapplied` stand down while it is `1`, and `DeployFrozen` fires |
 
 **Where the checkout is and what is running are two facts, and the first
 version recorded only one.** On 2026-10-01 the checkout reached #781's merge by
@@ -572,6 +573,43 @@ It is outside the tree, so it is not drift. Anything it holds is still counted
 in `homelab_deploy_services_stopped`, and `DeployServicesStopped` fires after
 two hours, so a hold nobody came back to is not silent. A report-only host
 counts what it would have started the same way.
+
+## When a deploy fails
+
+A `make up` that fails under converge freezes the stack
+([ADR-0164](../adr/0164-freeze-a-stack-after-a-failed-deploy.md)). The run
+writes a record beside the hold file and exits non-zero, so
+`ScheduledJobFailed` fires once. From then on every run is report-only. It
+fetches, verifies and records, honours the hold file and starts stopped
+services, and applies nothing. `DeployFrozen` fires and stays until the
+freeze is cleared. Without the freeze, every hourly run and every CI kick
+would restart the stack into the same failure.
+
+1. **Read what froze it.** In the deployment checkout:
+
+   ```bash
+   make converge ARGS=--dry-run
+   journalctl -u 'homelab-converge*' -n 100 --no-pager
+   ```
+
+   The dry run prints the record: the revision, the time and the exit status.
+   The journal has `make up`'s own output. On `trinity`, add
+   `STACK=sensitive`.
+2. **Fix it forward on `main`.** A pull request like any other. Merging it
+   deploys nothing while the stack is frozen.
+3. **Unfreeze.** Once the fix is on `main`:
+
+   ```bash
+   make converge-unfreeze STACK=observability
+   ```
+
+   `STACK=sensitive` on `trinity`. It prints the record, clears it and
+   converges once. If that deploy fails too, the stack freezes again with a
+   new record.
+
+There is no automatic rollback. An image bump can run a one-way migration, so
+going back to the revision that ran before is a decision, not a default. To
+go back on purpose, revert the change on `main` and unfreeze.
 
 ## When it refuses
 
@@ -799,7 +837,8 @@ names `robo`'s checkout, which is not the one serving the tier.
 | `DeployDrifted` | A file was edited on the deployment host | §"The tree is dirty". The edit is still there — this alert exists because it used to not be |
 | `DeployBehind` **with** `DeployApplyDisabled` | Report-only mode — the host is fetching and recording but not applying | Working as intended. §Letting it act when you want it to deploy |
 | `DeployBehind` **without** `DeployApplyDisabled` | Convergence is genuinely refusing | `journalctl -u homelab-converge.service -n 50` names the refusal; every case is in §When it refuses |
-| `DeployUnapplied` **with** `ScheduledJobFailed` | The checkout moved and `make up` is failing on it every hour | `journalctl -u homelab-converge.service -n 50`; the failure is `make up`'s own, so [`deploy-stack.md`](deploy-stack.md) §Troubleshooting |
+| `DeployFrozen` | A `make up` under converge failed, and the stack is frozen: nothing applies until a person clears it | §"When a deploy fails" |
+| `DeployUnapplied` **with** `ScheduledJobFailed` | The checkout moved and `make up` is failing on it. Since ADR-0164 the first failure freezes the stack, so this pair means a `make up` by hand is failing | `journalctl -u homelab-converge.service -n 50`; the failure is `make up`'s own, so [`deploy-stack.md`](deploy-stack.md) §Troubleshooting |
 | `DeployUnapplied` **with** `DeployApplyDisabled` | Report-only, and something moved the checkout by hand | `make up` from the checkout, or let it act |
 | `DeployApplyDisabled` you did not expect | Somebody set `HOMELAB_CONVERGE_APPLY=0` and it was forgotten | That is what this alert is for. `grep CONVERGE /etc/default/homelab-timers` |
 | A merged change is on disk but the stack does not have it | Report-only mode applies nothing, and Prometheus re-reads rule files only on reload | `make reload`, or `make up` if compose or a rendered file changed. Expected in this mode — §Start in report-only mode |

@@ -219,6 +219,14 @@ converge: ## Fetch main, verify it, fast-forward and deploy (ARGS=--dry-run)
 	@# rather than deploying the wrong stack. ARGS=--dry-run says what it would do.
 	./scripts/converge.sh --stack $(STACK) $(ARGS)
 
+.PHONY: converge-unfreeze
+converge-unfreeze: ## Clear a failed deploy's freeze, then converge once (STACK=)
+	@# A failed `make up` under converge freezes the stack: every run after it
+	@# is report-only (ADR-0164). Run this once the cause is fixed on main.
+	@# converge.sh prints the record, clears it and converges; a second failure
+	@# freezes it again. On trinity, STACK=sensitive, as for `make converge`.
+	./scripts/converge.sh --stack $(STACK) --unfreeze $(ARGS)
+
 .PHONY: pull
 pull: ## Pull the pinned images
 	$(COMPOSE) pull

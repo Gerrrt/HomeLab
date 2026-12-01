@@ -223,6 +223,20 @@ docstring gives: it is a record, not a claim about now.
   take only rows whose price is a number. Nine cases cover the three fund
   cards on Markets, with made-up figures and placeholders for every key and
   sheet id.
+- **A failed deploy freezes its stack
+  ([ADR-0164](adr/0164-freeze-a-stack-after-a-failed-deploy.md)).** When
+  `make up` failed under converge, every later run, hourly and on every CI
+  kick, applied the same revision again and restarted the household's
+  services into the same failure. Now the failing run writes a freeze record
+  beside the hold file and exits non-zero. Every run after it is report-only:
+  it fetches, records, honours holds and starts stopped services, and deploys
+  nothing. `homelab_deploy_frozen` and a new warning, `DeployFrozen`, say so,
+  and `DeployBehind` and `DeployUnapplied` stand down meanwhile.
+  `make converge-unfreeze STACK=<stack>` (`converge.sh --unfreeze`) prints the
+  record, clears it and converges once. The cost is that a fix merged to
+  main waits for a person. There is no automatic rollback, because image
+  bumps can migrate one way. Converge fixtures cover the freeze, the thaw and
+  a second failure, and a promtool case covers the alerts.
 
 ## 2026-11-30
 

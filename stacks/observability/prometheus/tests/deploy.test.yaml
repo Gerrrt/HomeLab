@@ -142,6 +142,86 @@ tests:
                 is neither: the host is in report-only mode and this alert is
                 that mode's report. docs/runbooks/converge-the-host.md.
 
+  # --- DeployFrozen, and the two it stands in for (ADR-0164) --------------
+  #
+  # `trinity` froze after a failed make up: behind, unapplied and frozen for
+  # five hours. DeployFrozen fires at once; DeployBehind (3h) and
+  # DeployUnapplied (2h) stay quiet, as one cause is one alert. `oracle` is
+  # behind and unapplied with no freeze, a checkout moved by hand: both fire.
+  - interval: 1m
+    input_series:
+      - series: 'homelab_deploy_frozen{instance="trinity"}'
+        values: "1+0x300"
+      - series: 'homelab_deploy_behind_commits{instance="trinity"}'
+        values: "1+0x300"
+      - series: 'homelab_deploy_unapplied{instance="trinity"}'
+        values: "1+0x300"
+      - series: 'homelab_deploy_frozen{instance="oracle"}'
+        values: "0+0x300"
+      - series: 'homelab_deploy_behind_commits{instance="oracle"}'
+        values: "1+0x300"
+      - series: 'homelab_deploy_unapplied{instance="oracle"}'
+        values: "1+0x300"
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: DeployFrozen
+        exp_alerts:
+          - exp_labels:
+              alertname: DeployFrozen
+              instance: trinity
+              component: deploy
+              severity: warning
+              category: correctness
+            exp_annotations:
+              summary: "Deploys to trinity are frozen after a failed make up"
+              description: >-
+                A deploy failed and converge stopped applying: it still fetches,
+                records and starts stopped services, and deploys nothing. In the
+                deployment checkout on trinity, `make converge
+                ARGS=--dry-run` prints the freeze record, which names the
+                revision, and `journalctl -u 'homelab-converge*' -n 100` the
+                failure. Fix it forward on main, then `make converge-unfreeze
+                STACK=<stack>` (sensitive on trinity). docs/runbooks/converge-the-host.md.
+      - eval_time: 4h
+        alertname: DeployBehind
+        exp_alerts:
+          - exp_labels:
+              alertname: DeployBehind
+              instance: oracle
+              component: deploy
+              severity: warning
+              category: correctness
+            exp_annotations:
+              summary: "The host is 1 commit(s) behind main"
+              description: >-
+                Convergence has run and has not applied what it fetched. Either
+                it is refusing — check `journalctl -u 'homelab-converge*' -n 50`
+                on oracle for a dirty tree, a signature that did not verify, or
+                a non-fast-forward — or nothing newer than what it runs has
+                passed CI in that time. If DeployApplyDisabled is firing too, it
+                is neither: the host is in report-only mode and this alert is
+                that mode's report. docs/runbooks/converge-the-host.md.
+      - eval_time: 4h
+        alertname: DeployUnapplied
+        exp_alerts:
+          - exp_labels:
+              alertname: DeployUnapplied
+              instance: oracle
+              component: deploy
+              severity: warning
+              category: correctness
+            exp_annotations:
+              summary: "The deployment checkout has moved past what is running"
+              description: >-
+                HEAD is not the revision `make up` last applied, so the stack is
+                serving older config than the checkout holds. Either `make up` is
+                failing — `journalctl -u 'homelab-converge*' -n 50` on
+                oracle says why — or the host is report-only and
+                something moved the checkout by hand. `make up` from the deployment
+                checkout deploys it (STACK=sensitive on trinity); prefer `make
+                converge` to a bare `git pull` there.
+                docs/runbooks/converge-the-host.md.
+
   # --- DeployBehind and the CI fallback (#1026) ----------------------------
   #
   # `trinity` is behind all day on a busy main, but every run deploys the
