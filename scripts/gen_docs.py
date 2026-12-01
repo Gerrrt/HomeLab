@@ -41,6 +41,12 @@ It refuses, rather than guesses:
   - a version or digest in the output, which check_docs.py bans from prose.
 
 Rows are sorted and carry no dates, so the output depends on the files alone.
+
+COVERAGE, FOR THE TABLES THAT ARE PROSE
+
+Some inventories cannot be written: scripts/README.md's rows and
+.github/OVERVIEW.md's say why a thing exists. For those this asserts only that
+every source has a row, in COVERAGE below, and the fix is a row by hand.
 """
 
 from __future__ import annotations
@@ -137,6 +143,49 @@ GENERATORS = {
     "timers:sensitive": lambda root: timers(root, "sensitive"),
 }
 
+# Inventories whose rows are curated prose, so they are not written, only
+# required to be complete: every source matched here must be named, in
+# backticks, somewhere in its README. scripts/README.md's "Does" column and
+# .github/OVERVIEW.md's "Jobs" column say why a thing exists, which no header
+# can generate; what drifts is a new file with no row at all. When this was
+# written, four had none: cloud-setup.sh, collect-workflow-state.py, the
+# homelab-wazuh-posture-state agent timer, and scorecard.yml.
+#
+#   (README, glob relative to the repository, how a match is named)
+COVERAGE = (
+    ("scripts/README.md", "scripts/*.sh", "name"),
+    ("scripts/README.md", "scripts/*.py", "name"),
+    ("systemd/README.md", "systemd/**/*.timer", "stem"),
+    (".github/OVERVIEW.md", ".github/workflows/*.yml", "name"),
+    (".github/OVERVIEW.md", ".github/workflows/*.yaml", "name"),
+)
+
+
+def tracked(root: pathlib.Path, pattern: str) -> list[pathlib.Path]:
+    """Files matching the glob that git tracks (every match, outside a repo)."""
+    found = sorted(p for p in root.glob(pattern) if p.is_file())
+    try:
+        out = subprocess.run(
+            ["git", "-C", str(root), "ls-files", "-z"], check=True, capture_output=True, text=True
+        ).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return found
+    names = set(out.split("\0"))
+    if not names - {""}:
+        return found
+    return [p for p in found if str(p.relative_to(root)) in names]
+
+
+def coverage(root: pathlib.Path) -> list[str]:
+    problems = []
+    for readme, pattern, how in COVERAGE:
+        text = (root / readme).read_text()
+        for path in tracked(root, pattern):
+            name = path.stem if how == "stem" else path.name
+            if f"`{name}`" not in text:
+                problems.append(f"{readme} has no row naming `{name}` ({path.relative_to(root)})")
+    return problems
+
 
 def markdown_files(root: pathlib.Path) -> list[pathlib.Path]:
     try:
@@ -214,10 +263,15 @@ def run(root: pathlib.Path, write: bool) -> int:
             print(f"wrote {rel}")
         else:
             sys.stdout.writelines(difflib.unified_diff(text.splitlines(True), new.splitlines(True), rel, rel))
+    missing = coverage(root)
+    for line in missing:
+        print(f"gen_docs: {line}", file=sys.stderr)
+    if missing:
+        print("add a row for each, by hand: these tables are prose, not generated", file=sys.stderr)
     if stale and not write:
         print(f"\n{stale} file(s) have stale GENERATED blocks: run `make docs`", file=sys.stderr)
         return 1
-    return 0
+    return 1 if missing else 0
 
 
 def self_test() -> int:
@@ -310,6 +364,32 @@ def self_test() -> int:
         tree(root, {"x": ("*-*-* 04:00:00", "x")})
         (root / "systemd" / "x.service").write_text("[Unit]\n")
         cases.append(("a service with no Description= fails", raises(lambda: timers(root, ""))))
+
+    with tempfile.TemporaryDirectory() as d:
+        root = pathlib.Path(d)
+        (root / "scripts").mkdir()
+        (root / "systemd" / "agent").mkdir(parents=True)
+        (root / ".github" / "workflows").mkdir(parents=True)
+        for f in ("scripts/a.sh", "scripts/b.py", "systemd/agent/homelab-x.timer", ".github/workflows/ci.yml"):
+            (root / f).write_text("")
+        (root / "scripts" / "README.md").write_text("| `a.sh`, `b.py` | x |\n")
+        (root / "systemd" / "README.md").write_text("| `homelab-x` | x |\n")
+        (root / ".github" / "OVERVIEW.md").write_text("| [`ci.yml`](workflows/ci.yml) |\n")
+        cases.append(("every source named passes coverage", coverage(root) == []))
+        (root / "scripts" / "c.sh").write_text("")
+        (root / "systemd" / "agent" / "homelab-y.timer").write_text("")
+        (root / ".github" / "workflows" / "new.yml").write_text("")
+        (root / ".github" / "workflows" / "other.yaml").write_text("")
+        got = " ".join(coverage(root))
+        cases += [
+            ("a script with no row fails", "`c.sh`" in got),
+            ("an agent timer with no row fails", "`homelab-y`" in got),
+            ("a workflow with no row fails", "`new.yml`" in got),
+            ("a .yaml workflow with no row fails too", "`other.yaml`" in got),
+            ("a name inside a longer one does not count", "`a.sh`" not in got),
+        ]
+        (root / "scripts" / "README.md").write_text("| `a.sh`, `b.py` | uses a.sh.bak and c.sh in prose |\n")
+        cases.append(("an unquoted mention is not a row", "`c.sh`" in " ".join(coverage(root))))
 
     failed = [label for label, ok in cases if not ok]
     for label, ok in cases:

@@ -28,8 +28,8 @@ Two conventions hold across all of them:
 
 ## Validate: what CI runs
 
-`validate.sh` runs every row here except the last six. CI runs the first five
-of those as a job and workflows of their own. The sixth runs on `phoenix`,
+`validate.sh` runs every row here except the last seven. CI runs the first six
+of those as a job and workflows of their own. The seventh runs on `phoenix`,
 and only its fixtures run in CI, through `self-tests.sh`.
 
 | Script | `make` | Checks |
@@ -37,7 +37,9 @@ and only its fixtures run in CI, through `self-tests.sh`.
 | `validate.sh` | `validate` | Everything in this table that does not need a live host, in CI's order |
 | `lint.sh` | `lint` | yamllint, markdownlint, shellcheck, ruff, actionlint, zizmor, editorconfig-checker, ansible-lint, `tofu fmt` and `packer fmt`, and checks for merge-conflict markers, a tracked image that carries metadata and a checker with no fixture suite — the one list all three callers share; `pipx` pins for yamllint and ruff are in `requirements-lint.txt` |
 | `check_docs.py` | `check-docs` | The prose against the configs: counted claims, inventories, ports, ADR numbering, the buy list ([ADR-0026](../docs/adr/0026-check-the-documents-where-the-truth-is.md)) |
-| `gen_docs.py` | `docs`, `docs-check` | Writes the inventory tables between `GENERATED` markers from the files they describe (the systemd units' schedules and descriptions), or with `--check` fails when one is stale; prose outside the markers stays hand-written |
+| `gen_docs.py` | `docs`, `docs-check` | Writes the inventory tables between `GENERATED` markers from the files they describe (the systemd units' schedules and descriptions), or with `--check` fails when one is stale; prose outside the markers stays hand-written. `--check` also fails a script, timer or workflow that its README's hand-written table never names |
+| `check_controls.py` | via `up` | `controls/controls.yaml` against the repository: every control's evidence exists (a timer job, a scheduled workflow, a required check or a metric), and every job and scheduled workflow backs a control or says why not; writes `docs/controls.md`, and on `make up` the evidence metric ([ADR-0154](../docs/adr/0154-keep-a-controls-catalogue-joined-to-existing-evidence.md)) |
+| `test_zeek_replay.py` | `test-zeek-replay` | Replays a built capture through the pinned Zeek with the production policy, and checks `ssl.log`'s JA4 against one computed independently here ([ADR-0155](../docs/adr/0155-prove-detections-by-replay.md)) |
 | `check_dashboards.py` | `check-dashboards` | Dashboard JSON, datasource references, every panel's PromQL |
 | `check_rule_tests.py` | `check-rules` | Every Prometheus alert has a promtool test that names it |
 | `check_loki_rules.sh` | `check-loki-rules` | The LogQL rules and dashboard queries, against a real Loki boot |
@@ -69,6 +71,7 @@ and only its fixtures run in CI, through `self-tests.sh`.
 | `check_tool_versions.py` | — | The Packer plugin, Galaxy collection and Alpine and Gentoo cloud image pins, against upstream's newest release — weekly in the *Digest drift* workflow |
 | `scan-images.sh`, `cve_report.py` | `scan-images` | Every pinned image for fixable HIGH and CRITICAL CVEs, and the job summary and one issue per image repository from the reports — weekly in the *CVE scan* workflow (#852) |
 | `wiki_watch.py` | — | ADR-0089's three triggers for leaving Wiki.js 2.x, read off the project's advisories and releases — weekly in the *Wiki.js watch* workflow |
+| `eol_watch.py` | — | Every release line in `docs/network.md`'s OS column against its end of life on endoflife.date, keeping one issue open while a line is past or near it — weekly in the *End-of-life watch* workflow ([ADR-0158](../docs/adr/0158-read-every-documented-release-line-against-its-end-of-life.md)) |
 | `check-tofu-state-encryption.sh` | — | `tofu/`'s state is encrypted, proved rather than assumed — run on `phoenix`; its fixtures run in `self-tests.sh` |
 
 ## Deploy and converge
@@ -148,6 +151,7 @@ they describe. The rest are installed on the host they describe by
 | `collect-wazuh-manager-state.sh` | The Wazuh manager's agent counts, analysisd queues and dropped events, for the lab's Prometheus ([#1038](https://github.com/Gerrrt/HomeLab/issues/1038)) |
 | `collect-wazuh-posture-state.sh` | Each Wazuh agent's SCA score and open vulnerabilities by severity, for the lab's Prometheus; counts only, the findings stay in the SOC |
 | `collect-guest-service-state.sh` | Whether the lab Prometheus, Zeek, the Wazuh manager and Velociraptor are healthy, and whether a lab alert has fired for six hours ([ADR-0151](../docs/adr/0151-let-whether-a-lab-alert-has-gone-unattended-cross.md)), read through the guest agent ([ADR-0088](../docs/adr/0088-let-a-named-lab-services-health-cross-read-through-the-guest-agent.md)) |
+| `collect-workflow-state.py` | Whether GitHub still fires each scheduled workflow, from the newest completed scheduled run whatever its conclusion, and how long the weekly audit's Claude token has left; run on the monitoring host by `homelab-workflow-state` |
 | `collect-port-state.py` | Whether each running container holds the ports and networks it was created with, so a container Docker started without them stops reading healthy ([ADR-0105](../docs/adr/0105-hold-docker-until-the-monitoring-hosts-address-exists.md)); `make port-state` |
 | `collect-pve-version.sh`, `collect-pve-firewall-state.sh` | The Proxmox version, and whether its firewall is on |
 | `collect-range-state.sh` | `gandalf`'s own range controls: the `vmbr1_host_in` ingress barrier, `vmbr0` and `sshd` forwarding, and the `ragnarok` stop timer and its deadline ([ADR-0126](../docs/adr/0126-monitor-gandalf-now-that-it-stays-on.md)) |
@@ -166,6 +170,7 @@ They need the running estate, so CI cannot run them. Timers do.
 | --- | --- | --- |
 | `install-jobs-key.sh` | `jobs-key` | Gives `prometheus`'s jobs a key of their own, on no account and authorised only on their five logins; `ARGS=--check` proves each ([ADR-0152](../docs/adr/0152-give-prometheuss-jobs-a-key-of-their-own.md)) |
 | `firewall-gate.sh`, `install-firewall-gate.sh` | `firewall-gate` | The forced command `prometheus`'s job key runs on `morpheus`: a fixed list of read verbs, nothing typed. Installed from a Hicks workstation; `ARGS=--check` compares it from `prometheus` ([ADR-0150](../docs/adr/0150-hold-the-job-key-to-a-forced-command-on-the-firewall-and-off-trinity.md)) |
+| `check_network_inventory.py` | `check-network-inventory` | `docs/network.md`'s hosts against `morpheus`'s ARP table and DHCP pools, read through the job key's gate; daily as `homelab-network-inventory` ([ADR-0157](../docs/adr/0157-diff-the-firewalls-neighbours-against-network-md.md)) |
 | `check_firewall_claims.py` | `check-firewall` | [`docs/firewall-claims.yaml`](../docs/firewall-claims.yaml) against the live pfSense ruleset: what each segment's catch-all reaches, and which of the firewall's own addresses it reaches on ssh, http and https and on any other port |
 | `check_loki_coverage.py` | `check-loki-coverage` | No Loki rule is blind to a host whose logs it would match |
 | `check_versions.py` | `check-versions` | The OS versions the documents claim against what the hosts report |
@@ -180,6 +185,7 @@ They need the running estate, so CI cannot run them. Timers do.
 | --- | --- | --- |
 | `export-dashboards.sh`, `export_dashboards.py` | `dashboards-export` | Folds UI edits in the running Grafana back over the committed JSON |
 | `capture-screenshots.sh` | `screenshots` | Renders the dashboards into [`docs/images/`](../docs/images/README.md) |
+| `phoenix-drill.sh` | — | The Phoenix drill's stopwatch: start, mark each phase, finish, and print the As-run row; it changes nothing in the lab ([ADR-0156](../docs/adr/0156-time-a-repository-only-rebuild-of-the-lab-domain-each-quarter.md), [`run-the-phoenix-drill.md`](../docs/runbooks/run-the-phoenix-drill.md)) |
 | `packer-smoke.sh` | — | Clones a Packer template, boots it, checks it and destroys it ([`packer/`](../packer/README.md)) |
 | `finish-attack-vm.sh` | — | Finishes the range's attack VM, `ragnarok`, after `tofu/` makes it on `gandalf` from 902 ([ADR-0116](../docs/adr/0116-build-the-range-attack-vm-with-opentofu-and-prove-it-with-a-script.md)): writes `99-no-forward.conf` and ADR-0014's outbound scope as an nftables policy, at the IP stack and at `eth0`'s egress for raw Ethernet, and proves it neither forwards, NATs nor reaches past `10.0.30.0/24` and the range, over SSH checked against a host key read through the guest agent ([`build-the-playground.md`](../docs/runbooks/build-the-playground.md) §5) |
 | `ragnarok-stop.sh` | — | Stops the attack VM `ragnarok` on `gandalf` at a deadline, six hours after it started or what the last `range-extend` set for that run (1 to 12 hours ahead), checked every minute under one lock, warning every shell on the host and in the VM at 30 and 5 minutes, and never while `dpkg` holds its lock inside the VM ([ADR-0125](../docs/adr/0125-keep-gandalf-on-and-stop-ragnarok-on-a-timer.md)). Installed with [`systemd/range/`](../systemd/range) by [`build-the-playground.md`](../docs/runbooks/build-the-playground.md) §7. Its `--self-test` is the only test of the deadline logic: a real run stops the attack VM |
@@ -191,6 +197,12 @@ They need the running estate, so CI cannot run them. Timers do.
 | `wazuh-certs-mint.sh` | — | The `certs` profile's entrypoint: mints the SOC's mTLS CA with the vendored tool, offline, and refuses a tool VENDORED doesn't pin; its fixtures run in `self-tests.sh` |
 | `vendor-ja4.sh` | — | Vendors the JA4+ Zeek scripts at one commit ([ADR-0069](../docs/adr/0069-vendor-the-ja4-scripts-into-the-sensor-stack-rather-than-build-an-image.md)) |
 | `vendor-sysmon-config.sh` | — | Vendors sysmon-modular's Sysmon config from one release, or `--check`s it ([ADR-0080](../docs/adr/0080-record-the-lab-domain-with-sysmon-and-capture-on-demand-with-pktmon.md)) |
+
+## Cloud sessions
+
+| Script | `make` | Does |
+| --- | --- | --- |
+| `cloud-setup.sh` | — | Provisions a Claude Code cloud VM for this repository, as root, from the cloud environment's setup script: the pinned tools and the `lint` profile's images. `--self-test` checks its parsers ([`verify-the-cloud-environment.md`](../docs/runbooks/verify-the-cloud-environment.md)) |
 
 ## Adding a script
 
