@@ -128,9 +128,10 @@ main() {
   AC=$(need_pin ansible-core ansible/requirements.txt)
   run mkdir -p "$STATE"
 
-  # apt (signed) in the background: pipx, the diagram renderer and its fonts
+  # apt (signed) in the background: pipx, the diagram renderer and its fonts,
+  # and the ssh client that backup-volumes.sh's self-test needs
   ( if ! { run apt-get update -qq && run env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq \
-      pipx librsvg2-bin fonts-inter fonts-jetbrains-mono; }; then
+      pipx librsvg2-bin fonts-inter fonts-jetbrains-mono openssh-client; }; then
       log "DEGRADED: apt install failed"; fi ) &
   local apt_pid=$!
 
