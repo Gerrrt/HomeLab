@@ -103,12 +103,11 @@ banner() {
        && pl=$(mktemp "$state/pull-missing.XXXXXX" 2>/dev/null) \
        && printf '%s' "$missing" >"$pl" 2>/dev/null; then
       local log=${HOMELAB_PULL_LOG:-/var/log/homelab-pull.log}
+      # The worker, on one quoted line like the setup pull below; its images
+      # are lint_images', read from compose.yaml. $1 is its own list.
       # shellcheck disable=SC2016  # $1 and $(date) expand in the child sh
-      setsid nohup flock -w 1800 "$state/pull.lock" sh -c '
-        echo "$(date -u +%FT%TZ) pulling:"; cat "$1"
-        while read -r i; do docker image inspect "$i" >/dev/null 2>&1 || echo "$i"; done <"$1" \
-          | xargs -r -P 4 -n1 docker pull -q
-        rm -f "$1"' sh "$pl" </dev/null >>"$log" 2>&1 &
+      local job='echo "$(date -u +%FT%TZ) pulling:"; cat "$1"; while read -r i; do docker image inspect "$i" >/dev/null 2>&1 || echo "$i"; done <"$1" | xargs -r -P 4 -n1 docker pull -q; rm -f "$1"'
+      setsid nohup flock -w 1800 "$state/pull.lock" sh -c "$job" sh "$pl" </dev/null >>"$log" 2>&1 &
       imgs+=" (pulling $((total-have)) missing, log $log)"
     fi
   fi
