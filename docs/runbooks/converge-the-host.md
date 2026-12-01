@@ -406,7 +406,7 @@ What differs from the other two hosts, and why:
 
 ## What it records
 
-Eleven gauges in `/var/lib/node_exporter/textfile_collector/homelab-deploy.prom`,
+Twelve gauges in `/var/lib/node_exporter/textfile_collector/homelab-deploy.prom`,
 written on every exit path including the refusals, so a run that declined to
 move still reports what the host is on.
 
@@ -423,6 +423,7 @@ move still reports what the host is on.
 | `homelab_deploy_ci_fallback` | `1` when this run deployed the newest commit below a tip still in CI, because that commit passed ([#1026](https://github.com/Gerrrt/HomeLab/issues/1026)). The host moved, and `behind_commits` is how far it still is from the tip. `0` on every other run, including a dry run that would have |
 | `homelab_deploy_services_revived` | How many stopped stack services this run started again; `-1` means docker could not be asked |
 | `homelab_deploy_services_stopped` | How many stack services meant to run this run left stopped, and why is in the journal; `-1` as above |
+| `homelab_deploy_deferred` | `1` when this run had something to apply and left it for after `HOMELAB_CONVERGE_QUIET`'s window. `DeployBehind` stands down while it is `1` |
 
 **Where the checkout is and what is running are two facts, and the first
 version recorded only one.** On 2026-10-01 the checkout reached #781's merge by
@@ -461,6 +462,45 @@ journalctl -u 'homelab-converge*' -n 20 --no-pager | grep homelab-deploy
 `SENSITIVE_JOBS` on `trinity`), so `ScheduledJobStale`,
 `ScheduledJobFailed` and `ScheduledJobNeverRan` cover it exactly as they cover
 the backups.
+
+## What it skips, and when it waits
+
+**A change `make up` never reads is recorded, not deployed.** When every file
+changed since the last applied revision is under `docs/`, `.github/`,
+`.claude/`, `ansible/`, `packer/` or `tofu/`, or is Markdown, convergence
+fast-forwards, records the revision applied, and runs no `make up`. The journal
+says `nothing make up reads changed`. Every `make up` of the sensitive stack
+restarts Home Assistant ([#1573](https://github.com/Gerrrt/HomeLab/issues/1573)),
+and a merge that only edits a runbook should not. The list is a deny-list, so a
+path nobody thought of still deploys. Another stack's directory is not on it,
+because a stack can mount another stack's config. A change set it cannot read
+also deploys: no record, a dirty-tree record, or an empty diff. The skip is
+only taken when the host is on what it last applied. After a `make up` that
+failed part way, the containers may be half the new revision, so every run
+deploys until one finishes, whatever the diff says. Renames count as a
+deletion and an addition, so a file moved out of `stacks/` into `docs/`
+deploys.
+
+**A quiet window holds deploys that would restart something.** Set
+`HOMELAB_CONVERGE_QUIET=21:30-06:30` (local time, wrapping midnight is fine) in
+`/etc/default/homelab-timers`. A run inside the window that would run `make up`
+stays where it is, exits 0, says `inside the quiet window`, and records
+`homelab_deploy_deferred 1`, so `DeployBehind` does not page for a night of
+waiting. The first run after the window applies. A docs-only change still
+moves inside the window, because it restarts nothing. A malformed value fails
+every run, rather than silently never deferring. On `trinity` this is what
+keeps an overnight merge from restarting Home Assistant and Vaultwarden while
+the house is asleep. On `prometheus` it is optional.
+
+**A token lifts the API limit.** The CI ask is anonymous by default, 60 an hour
+per address, shared by both converging hosts and Glance (#1796). Set
+`CONVERGE_GITHUB_TOKEN` in `/etc/default/homelab-timers` (mode `0600`, root's)
+to a fine-grained token with **no permissions**, like `GLANCE_GITHUB_TOKEN`, and
+the limit is the token's 5,000. It reads public data only and cannot push, so
+the host gains no authority over the repository
+([ADR-0021](../adr/0021-converge-on-a-timer-instead-of-deploying-over-ssh.md)
+still holds). Convergence passes it to `curl` on stdin, never on a command line
+`ps` can show.
 
 ## When another deploy is running
 

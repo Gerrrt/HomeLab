@@ -1061,6 +1061,20 @@ docstring gives: it is a record, not a claim about now.
   generator for and a version in its output. It is the first of the README
   inventories to move: it covers inventories only, and prose stays
   hand-written.
+- **Convergence skips a deploy that would change nothing, and can wait for
+  morning.** `converge.sh` now records a revision applied without `make up` when
+  every changed file is one `make up` never reads: docs, Markdown, `.github/`,
+  `.claude/`, `ansible/`, `packer/` and `tofu/`. A docs-only merge no longer
+  restarts Home Assistant on `trinity` (#1573). `HOMELAB_CONVERGE_QUIET`
+  (`HH:MM-HH:MM`) holds any other deploy until its window ends. Such a run
+  records the new `homelab_deploy_deferred 1`, and `DeployBehind` gains a
+  second `unless` on that gauge, so a night of waiting does not page. An
+  optional `CONVERGE_GITHUB_TOKEN` (no permissions) raises the CI ask from the
+  shared anonymous 60 an hour to 5,000, and reaches `curl` on stdin only. This
+  is the first half of the brief's deploy-on-merge answer; the CI-green ping
+  that starts converge early follows separately. Nothing changes on a host
+  until the window or the token is set in `/etc/default/homelab-timers`. The
+  path skip applies on the next converge.
 
 ## 2026-11-29
 

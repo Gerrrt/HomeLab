@@ -103,6 +103,45 @@ tests:
                 is neither: the host is in report-only mode and this alert is
                 that mode's report. docs/runbooks/converge-the-host.md.
 
+  # --- DeployBehind and the quiet window ----------------------------------
+  #
+  # `trinity` is inside HOMELAB_CONVERGE_QUIET all night: behind, deferred,
+  # silent. `oracle` deferred for the first hour, then stopped deferring and
+  # stayed behind: 3h after that, it fires.
+  - interval: 1m
+    input_series:
+      - series: 'homelab_deploy_behind_commits{instance="trinity"}'
+        values: "1+0x600"
+      - series: 'homelab_deploy_deferred{instance="trinity"}'
+        values: "1+0x600"
+      - series: 'homelab_deploy_behind_commits{instance="oracle"}'
+        values: "1+0x600"
+      - series: 'homelab_deploy_deferred{instance="oracle"}'
+        values: "1x60 0x540"
+    alert_rule_test:
+      - eval_time: 3h55m
+        alertname: DeployBehind
+        exp_alerts: []
+      - eval_time: 4h5m
+        alertname: DeployBehind
+        exp_alerts:
+          - exp_labels:
+              alertname: DeployBehind
+              instance: oracle
+              component: deploy
+              severity: warning
+              category: correctness
+            exp_annotations:
+              summary: "The host is 1 commit(s) behind main"
+              description: >-
+                Convergence has run and has not applied what it fetched. Either
+                it is refusing — check `journalctl -u 'homelab-converge*' -n 50`
+                on oracle for a dirty tree, a signature that did not verify, or
+                a non-fast-forward — or nothing newer than what it runs has
+                passed CI in that time. If DeployApplyDisabled is firing too, it
+                is neither: the host is in report-only mode and this alert is
+                that mode's report. docs/runbooks/converge-the-host.md.
+
   # --- DeployBehind and the CI fallback (#1026) ----------------------------
   #
   # `trinity` is behind all day on a busy main, but every run deploys the
