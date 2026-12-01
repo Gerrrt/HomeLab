@@ -31,6 +31,27 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-11-30
 
+- **`prometheus` and `trinity` no longer put container addresses on
+  Winterfell.** `morpheus` was blocking packets on `igc0.99` that had a
+  `172.16/12` source, 70 in the last 24 hours before the fix. They were
+  traced (Gerrrt/Lemmiwinks#404) to `speedtest-tracker`'s RSTs to Ookla on
+  `8080` at each run, and to Home Assistant's RST+ACKs to AWS on `443`, with
+  a few from `glance` and `linkding`. A container's late RST or FIN, sent
+  after the host's conntrack entry is gone, is ctstate INVALID. It skips
+  Docker's `MASQUERADE` and is still accepted by `FORWARD`. Nothing was
+  exposed, because `morpheus` dropped every one.
+  [ADR-0153](adr/0153-drop-conntrack-invalid-packets-in-docker-user.md)
+  drops INVALID at the head of `DOCKER-USER` through
+  `homelab-docker-drop-invalid.service`, which Docker starts after every
+  start (#1927). It declines `nf_conntrack_tcp_be_liberal`, which does not
+  cover a packet with no entry. Installed at 20:31 PST (04:31 UTC) on
+  `prometheus` and 20:32 on `trinity`. From 20:33 to 21:37 PST, Loki held
+  no such block across two speedtest runs, at 21:00:04 and 21:30:03 by its
+  own log, while taking 32 other `igc0.99` lines. Before the install,
+  `install-host-units.sh --check` on `prometheus` failed only the
+  installed-copy and enabled checks. Rerun at 01:52 PST on 1 December, it
+  passed on both hosts with no failures, `trinity` with `--profile
+  sensitive`, and the unit was `active` and `enabled` on each.
 - **Skids is closed to the firewall itself, to the WireGuard peers and to the
   switch LAN over IPv6, and its blocked probes now log.** The same
   derivation as Degens' entry below found the IoT segment with the same
@@ -1087,6 +1108,31 @@ docstring gives: it is a record, not a claim about now.
   that starts converge early follows separately. Nothing changes on a host
   until the window or the token is set in `/etc/default/homelab-timers`. The
   path skip applies on the next converge.
+- **Every script, timer and workflow has a row in its README, and CI checks
+  it.** `gen_docs.py --check` now also fails a file under `scripts/`, a timer
+  under `systemd/` or a workflow under `.github/workflows/` that its README never
+  names in backticks. Those tables stay hand-written, because their rows are
+  prose, but a new file with no row now fails a PR. The first run found five
+  that had none: `cloud-setup.sh`, `collect-workflow-state.py`, the
+  `homelab-wazuh-posture-state` agent timer, `homelab-ragnarok-stop` and
+  `scorecard.yml`. Rebased onto the controls catalogue's merge, it found five
+  more, all new that day: `check_controls.py`, `test_zeek_replay.py`,
+  `eol_watch.py`, `check_network_inventory.py` and `phoenix-drill.sh`. Each now
+  has its row.
+- **The systemd README's unit tables are written from the units.**
+  `scripts/gen_docs.py` (`make docs`) rewrites each table between
+  `<!-- BEGIN GENERATED … -->` markers from the timers' `OnCalendar=` and
+  their services' `Description=`. `make docs-check` runs in `validate.sh` and
+  CI, and fails when a source changed and the table did not. Writing the
+  tables the first time added `homelab-workflow-state`, which was installed
+  and alerting but missing from the table that claims to be the schedule.
+  The rows now use the units' own wording. The two notes the old rows carried,
+  converge installing report-only and trinity's SMART read needing root, are
+  hand-written prose under the tables. The generator refuses a schedule it
+  cannot put into words, a unit with no description, a marker it has no
+  generator for and a version in its output. It is the first of the README
+  inventories to move: it covers inventories only, and prose stays
+  hand-written.
 
 ## 2026-11-29
 
