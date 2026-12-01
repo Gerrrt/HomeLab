@@ -19,6 +19,18 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-12-01
 
+- **`heimdall`'s desktop waited for the network, through
+  `nvmf-autoconnect`.** `nvme-cli`, from `prometheus-node-exporter-collectors`,
+  enables `nvmf-autoconnect.service`, which is ordered after
+  `network-online.target` and before `remote-fs-pre.target`. LightDM waits on
+  `systemd-user-sessions.service`, which is ordered after `remote-fs.target`,
+  so after the morning's mains cut the kiosk could not start until the online
+  wait gave up at 67 seconds. With the 180-second wait set the same day, it
+  would have waited up to three minutes. The unit is masked; the Pi has no
+  NVMe-over-fabrics target. The same cut showed that the television stays in
+  standby when power returns, until its power button is pressed
+  ([`build-heimdall.md`](runbooks/build-heimdall.md) §2 and §8).
+
 - **Correction: `heimdall`'s restart was a mains cut, from about 08:32:40
   PST.** This corrects the 2026-12-01 entry "`heimdall`'s
   `DisplayUnitFailed` was a lost DHCP exchange", which put the restart at
