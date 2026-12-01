@@ -1,0 +1,280 @@
+---
+# The sensitive tier's readiness ledger: one row per service in compose.yaml.
+#
+# It holds only what nothing else in the repository can say. What can be
+# derived is checked rather than written down: scripts/check_services.py fails
+# a row whose `state` disagrees with compose.yaml's volumes and
+# scripts/backup-volumes.sh's DISPOSABLE table, a service with no healthcheck
+# and no stated reason, a control id the catalogue does not have, a runbook
+# that does not exist, or a service with no row. The table in README.md is
+# written from this file by `make docs`.
+#
+# Fields:
+#   role            what it is for, by role. Never a person's name: names and
+#                   devices stay in the private repository (docs/security.md,
+#                   "What this repository deliberately does not publish").
+#   part_of         the service this one exists for, when it is a sidecar.
+#   data            the most sensitive thing it holds:
+#                     secret     credentials or private keys
+#                     personal   a family member's own records
+#                     household  the house's shared state
+#                     operator   the operator's own tooling
+#                     none       nothing worth protecting
+#   state           where its data lives, checked against compose.yaml:
+#                     volumes    named volumes, archived every night
+#                     library    a host path backed up by its own job
+#                     disposable named volumes deliberately not archived
+#                     none       nothing it keeps
+#   controls        catalogue ids (controls/controls.yaml) that prove its
+#                   backup. Empty when there is nothing to back up.
+#   runbook         where to go when it breaks.
+#   healthcheck_exempt  why compose.yaml gives it no healthcheck, if so.
+#   restore_proven  the date a restore of it was last proven, or null. Only
+#                   a recorded rehearsal counts.
+#   review          the date its readiness was last reviewed by hand (MFA,
+#                   sign-up closed, default credentials gone), or null.
+#   open            readiness items still to do, by role. Empty means none
+#                   known, which is not the same as reviewed: see `review`.
+
+services:
+  caddy:
+    role: TLS front door for every service in the tier
+    data: secret
+    state: volumes
+    controls: [BKP-05, BKP-06]
+    runbook: docs/runbooks/restore-the-sensitive-tier.md
+    restore_proven: null
+    review: null
+    open: []
+
+  step-ca:
+    role: The tier's own certificate authority, issuing over ACME
+    data: secret
+    state: volumes
+    controls: [BKP-05, BKP-06]
+    runbook: docs/runbooks/restore-the-sensitive-tier.md
+    restore_proven: null
+    review: null
+    open: []
+
+  home-assistant:
+    role: Home automation and the house's sensors
+    data: household
+    state: volumes
+    controls: [BKP-05, BKP-06]
+    runbook: docs/runbooks/restore-the-sensitive-tier.md
+    restore_proven: null
+    review: null
+    open: []
+
+  mosquitto:
+    role: MQTT broker between the alarm bridge and Home Assistant
+    data: household
+    state: none
+    controls: []
+    runbook: docs/runbooks/connect-the-ring-alarm.md
+    restore_proven: null
+    review: null
+    open: []
+
+  ring-mqtt:
+    role: Bridge from the alarm system's cloud to MQTT
+    part_of: mosquitto
+    data: secret
+    state: disposable
+    controls: []
+    runbook: docs/runbooks/connect-the-ring-alarm.md
+    healthcheck_exempt: >-
+      One Node process under docker-init: when it dies the container stops
+      and restarts, and nothing depends on it. Whether it reached the alarm's
+      cloud shows in Home Assistant, where the alarm's entities go
+      unavailable (compose.yaml says so beside the service).
+    restore_proven: null
+    review: null
+    open: []
+
+  adguard:
+    role: The house's DNS filter and forwarder
+    data: household
+    state: disposable
+    controls: []
+    runbook: docs/runbooks/forward-dns-to-adguard.md
+    restore_proven: null
+    review: null
+    open: []
+
+  vaultwarden:
+    role: The family's password manager
+    data: secret
+    state: volumes
+    controls: [BKP-05, BKP-06]
+    runbook: docs/runbooks/restore-the-sensitive-tier.md
+    restore_proven: null
+    review: null
+    open: []
+
+  memos:
+    role: Notes
+    data: personal
+    state: volumes
+    controls: [BKP-05, BKP-06]
+    runbook: docs/runbooks/restore-the-sensitive-tier.md
+    restore_proven: null
+    review: null
+    open: []
+
+  ntfy:
+    role: Push notifications to the family's phones
+    data: household
+    state: disposable
+    controls: []
+    runbook: docs/runbooks/restore-the-sensitive-tier.md
+    restore_proven: null
+    review: null
+    open: []
+
+  immich-server:
+    role: The family's photo library
+    data: personal
+    state: library
+    controls: [BKP-05, BKP-06]
+    runbook: docs/runbooks/restore-the-sensitive-tier.md
+    restore_proven: 2026-09-28
+    review: null
+    open: []
+
+  immich-machine-learning:
+    role: Face and object recognition for the photo library
+    part_of: immich-server
+    data: none
+    state: disposable
+    controls: []
+    runbook: docs/runbooks/restore-the-sensitive-tier.md
+    restore_proven: null
+    review: null
+    open: []
+
+  immich-db:
+    role: The photo library's database
+    part_of: immich-server
+    data: personal
+    state: volumes
+    controls: [BKP-05, BKP-06]
+    runbook: docs/runbooks/restore-the-sensitive-tier.md
+    restore_proven: 2026-09-28
+    review: null
+    open: []
+
+  immich-valkey:
+    role: The photo library's job queue
+    part_of: immich-server
+    data: none
+    state: none
+    controls: []
+    runbook: docs/runbooks/restore-the-sensitive-tier.md
+    restore_proven: null
+    review: null
+    open: []
+
+  paperless:
+    role: The household's scanned documents
+    data: personal
+    state: volumes
+    controls: [BKP-05, BKP-06]
+    runbook: docs/runbooks/restore-the-sensitive-tier.md
+    restore_proven: null
+    review: null
+    open: []
+
+  paperless-db:
+    role: The document archive's database
+    part_of: paperless
+    data: personal
+    state: volumes
+    controls: [BKP-05, BKP-06]
+    runbook: docs/runbooks/restore-the-sensitive-tier.md
+    restore_proven: null
+    review: null
+    open: []
+
+  paperless-broker:
+    role: The document archive's task queue
+    part_of: paperless
+    data: none
+    state: volumes
+    controls: [BKP-05, BKP-06]
+    runbook: docs/runbooks/restore-the-sensitive-tier.md
+    restore_proven: null
+    review: null
+    open: []
+
+  stirling-pdf:
+    role: PDF tools; documents pass through and are never stored
+    data: none
+    state: disposable
+    controls: []
+    runbook: docs/runbooks/restore-the-sensitive-tier.md
+    restore_proven: null
+    review: null
+    open: []
+
+  glance:
+    role: The operator's start page
+    data: operator
+    state: none
+    controls: []
+    runbook: docs/runbooks/restore-the-sensitive-tier.md
+    restore_proven: null
+    review: null
+    open: []
+
+  miniflux:
+    role: Feed reader
+    data: personal
+    state: none
+    controls: []
+    runbook: docs/runbooks/restore-the-sensitive-tier.md
+    restore_proven: null
+    review: null
+    open: []
+
+  miniflux-db:
+    role: The feed reader's database
+    part_of: miniflux
+    data: personal
+    state: volumes
+    controls: [BKP-05, BKP-06]
+    runbook: docs/runbooks/restore-the-sensitive-tier.md
+    restore_proven: null
+    review: null
+    open: []
+
+  mealie:
+    role: Recipes and meal plans
+    data: household
+    state: volumes
+    controls: [BKP-05, BKP-06]
+    runbook: docs/runbooks/restore-the-sensitive-tier.md
+    restore_proven: null
+    review: null
+    open: []
+
+  linkding:
+    role: Bookmarks
+    data: personal
+    state: volumes
+    controls: [BKP-05, BKP-06]
+    runbook: docs/runbooks/restore-the-sensitive-tier.md
+    restore_proven: null
+    review: null
+    open: []
+
+  actual:
+    role: Household budget
+    data: personal
+    state: volumes
+    controls: [BKP-05, BKP-06]
+    runbook: docs/runbooks/restore-the-sensitive-tier.md
+    restore_proven: null
+    review: null
+    open: []

@@ -11,14 +11,22 @@ Run it after anything that rebuilds the snapshot:
 
 - the environment's setup script or allowed hosts changed (bumping its `rev`
   line counts);
-- a PR that changes `scripts/cloud-setup.sh` merged and the `rev` was bumped
-  (CLAUDE.md, *Cloud sessions*);
+- a PR that changes `scripts/cloud-setup.sh` or a pin file it reads merged
+  and the `rev` was bumped (CLAUDE.md, *Cloud sessions*);
 - about a week has passed, so the cache expired and rebuilt itself.
+
+A weekly scheduled task, *Weekly cloud environment verification*, runs this
+prompt every Saturday at 13:23 Pacific in a fresh session on the `HomeLab`
+environment and sends a one-line result to the phone. When every row is PASS
+and `provisioned-at` equals the *Last verified* row it opens no PR, which
+overrides the prompt's recording step for that case only; otherwise it records
+the run through a PR as below, and it never merges.
 
 ## Last verified
 
 Updated each time this runbook is run, by the session that runs it, in the
-same PR as that run's `docs/changelog.md` entry.
+same PR as that run's `docs/changelog.md` entry. The one exception is a
+scheduled run that changes nothing, described above: it records nothing.
 
 | Date | Setup script `rev` | `provisioned-at` | Result |
 | --- | --- | --- | --- |
@@ -67,8 +75,9 @@ wholesale (no env, printenv or set). Never print a credential's value. Don't rea
    the environment's stored setup script (get_environment, if you have it), and whether
    this session came from a fresh setup run or a cached snapshot. Report the SessionStart
    banner lines exactly as shown. Compare /var/lib/homelab-cloud/setup-sha256 with
-   git show origin/main:scripts/cloud-setup.sh | sha256sum: equal is PASS; different
-   (banner "Snapshot stale") or missing (banner "predates") is FAIL.
+   ./scripts/cloud-setup.sh --setup-sum origin/main (cloud-setup.sh plus the pin files it
+   reads): equal is PASS; different (banner "Snapshot stale") or missing (banner
+   "predates") is FAIL.
 1. check-tools: Python, Node, Go and Docker versions listed.
 2. docker info --format '{{.ServerVersion}} {{.Driver}}': a version and overlayfs or overlay2.
    If it fails, show the last 20 lines of /var/log/homelab-dockerd.log.
@@ -76,7 +85,8 @@ wholesale (no env, printenv or set). Never print a credential's value. Don't rea
 4. ./scripts/cloud-setup.sh --list-lint-images | xargs -n1 docker image inspect --format '{{index .RepoDigests 0}}'
    — expect 7 lines, each digest equal to the one its image line pins (the list is read
    from the current stacks/observability/compose.yaml), and say whether all 7 were present
-   before any pull (the banner's "lint images N/7").
+   before any pull (the banner's "lint images N/7"; "pulling N missing" means the banner
+   started the rest in the background, logged in /var/log/homelab-pull.log).
 5. ./scripts/lint.sh --require-all: exit 0; every linter PASS, tofu included; no SKIP;
    no "NOT the pinned version".
 6. ./scripts/cloud-setup.sh --self-test: "cloud-setup: self-test OK".
@@ -165,10 +175,10 @@ exit 0
 
 | Row | Failure | Usual cause and fix |
 | --- | --- | --- |
-| 0 | `setup-sha256` differs from `main`'s `cloud-setup.sh`, or is missing | The snapshot did not rebuild since `cloud-setup.sh` changed, or predates the check. Bump the `rev` line in the environment's setup script, then start a new session. |
+| 0 | `setup-sha256` differs from `--setup-sum origin/main`, or is missing | The snapshot did not rebuild since `cloud-setup.sh` or a pin file it reads changed, or predates the check. Bump the `rev` line in the environment's setup script, then start a new session. |
 | 2 | Docker errors | dockerd did not start. Read `/var/log/homelab-dockerd.log`; an invalid `/etc/docker/daemon.json` stops it, and the SessionStart banner says so. |
 | 3 | No mirror | Docker Hub pulls will hit its anonymous rate limit (429). The banner carries a `DEGRADED: registry mirror not set` line with the reason. |
-| 4 | Fewer than 7 images | A pull failed during setup, or a pin moved on `main` since the snapshot (same fix as row 0). `lint.sh` pulls the rest on demand; the setup log names the image. |
+| 4 | Fewer than 7 images | A pull failed during setup, or a pin moved on `main` since the snapshot (same fix as row 0). The banner starts pulling the rest in the background; `/var/log/homelab-pull.log` names each image. |
 | 5 | tofu `x509: certificate signed by unknown authority` | The tofu container is not getting the proxy's CA bundle. `lint.sh` mounts `SSL_CERT_FILE` into it when `CLAUDE_CODE_REMOTE=true`. |
 | 7 | `missing dependency: ssh` in `backup-volumes.sh` | The snapshot predates `openssh-client` in `cloud-setup.sh`. Same fix as row 0. |
 | 8, 9 | A real token, or any sops or age material | Something was added to the environment's variables or network secrets. Remove it there; nothing secret belongs in this VM. |

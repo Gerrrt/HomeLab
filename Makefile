@@ -156,6 +156,8 @@ _up: render
 	@if [ "$(STACK)" = observability ]; then \
 		$(PYTHON) scripts/check_controls.py --write-prom \
 			|| echo "warning: homelab-controls.prom not written (scripts/check_controls.py)" >&2; \
+		$(PYTHON) scripts/check_slos.py --write-prom \
+			|| echo "warning: homelab-slos.prom not written (scripts/check_slos.py)" >&2; \
 	fi
 	@# Then remove the images this deploy superseded (#1027). Only now, after
 	@# every check above passed: if the new images were unhealthy, make stopped
@@ -339,6 +341,10 @@ lint: ## Lint YAML, Markdown, shell, workflows and EditorConfig
 .PHONY: check-docs
 check-docs: ## Verify the documents agree with the configs
 	$(PYTHON) scripts/check_docs.py
+
+.PHONY: check-services
+check-services: ## Verify stacks/sensitive/services.yaml agrees with the stack
+	$(PYTHON) scripts/check_services.py
 
 .PHONY: docs
 docs: ## Rewrite every GENERATED block in the READMEs from its sources

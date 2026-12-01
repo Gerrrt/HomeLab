@@ -19,6 +19,19 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-12-01
 
+- **The SessionStart banner moved into `cloud-setup.sh --banner`, under test.**
+  The hook now only starts dockerd and calls it. `--self-test` covers the
+  stale, predates, fresh and no-`origin/main` cases and the lint image count.
+  - When lint images are missing in a cloud session, the banner starts pulling
+    them in the background, logged in `/var/log/homelab-pull.log`, and says
+    "pulling N missing". Tried here: one image removed, back in about 6 s.
+  - The recorded `setup-sha256` now covers `cloud-setup.sh` and every pin file
+    it reads, so a pin change on `main` marks the snapshot stale too.
+    `--setup-sum origin/main` prints the value to compare against. Every
+    snapshot from before this change reads "Snapshot stale" until the setup
+    script's `rev` is bumped to 5.
+  - `.claude/settings.json` denies bare `env`, `printenv` and `set`.
+
 - **The cloud session's Stop hook now also holds it to `gen_docs.py
   --check`, and `.claude/` carries eight skills.** A stale GENERATED block
   used to surface only in CI's `make docs-check`; the hook now sends the
@@ -55,6 +68,21 @@ docstring gives: it is a record, not a claim about now.
   - Every kernel update can leave one of these again, so §6's purge is part
     of updating `Saruman`, not a one-off.
 
+- **Household services are held to objectives measured from their probes.**
+  [ADR-0162](adr/0162-hold-household-services-to-objectives-from-their-probes.md).
+  `slo/slos.yaml` gives each of the 13 `tier: household` services an
+  availability objective over 28 days: 99.5% for passwords, home
+  automation, photos, documents and the budget, and 99% for the rest. Each
+  also has an RTO, an RPO and the backup jobs that hold its data.
+  `scripts/check_slos.py` fails a household probe with no SLO, a window past
+  Prometheus's retention, and an RPO shorter than its backup's period. It
+  writes [`slos.md`](slos.md). `slo.rules.yaml` records each service's error
+  ratio over 30 m, 6 h, 3 d and 28 d and its budget left. One alert,
+  `SloErrorBudgetBurning`, warns on the slow pair of the multi-window burn
+  rate and never pages, because `SiteDown` pages on the outages the fast pair
+  would catch. The objectives are starting values. Login journeys wait for
+  the Playwright probe container another session has taken on.
+
 - **Every keylessly signed image is verified on its pinned digest in CI.**
   [ADR-0161](adr/0161-verify-the-signer-of-every-signed-image-in-ci.md).
   Of the 55 image repositories pinned in `stacks/`, six are signed; five of
@@ -71,6 +99,22 @@ docstring gives: it is a record, not a claim about now.
   so the pull request is where the check belongs. Stirling-PDF signs with a
   key it does not publish beside the image, and stays unverified. Controls
   catalogue row `SUP-04`.
+
+- **A browser probe for household logins, shipped off.**
+  [ADR-0163](adr/0163-prove-household-logins-with-a-browser-probe.md). A
+  `probe` service, built from `stacks/observability/probe/` and behind the
+  `journeys` profile, runs one journey per app every 15 minutes in Chromium:
+  log in to Immich, Paperless and Home Assistant and reach the page a
+  logged-in person sees. It writes `homelab_journey_success`, `_duration_seconds`
+  and `_last_run_timestamp_seconds` per journey to the textfile collector.
+  Trust is the tier CA, loaded into Chromium's NSS database at start, and
+  certificate errors are not ignored. `scripts/test_probe_trust.sh` proves it
+  in CI: a throwaway CA's leaf is accepted and another CA's is refused with
+  `ERR_CERT_AUTHORITY_INVALID`, under the service's own hardening. Its accounts do not exist yet,
+  so it runs nothing until
+  [`enable-the-login-journeys.md`](runbooks/enable-the-login-journeys.md) is
+  followed; render writes its credentials only when the `PROBE_*` keys are
+  in SOPS.
 
 - **The switch LAN's way back into the firewall is signed off as complete.**
   The 2026-11-30 entry below, *The switch LAN is closed to the firewall
@@ -1218,6 +1262,26 @@ docstring gives: it is a record, not a claim about now.
   `SecurityUpdatesPending` and `RebootRequired` are unchanged. The ring table
   and what stays manual are in `patch-the-hosts.md`. Nothing changes on a host
   until someone runs `--install` there.
+- **The sensitive tier has a readiness ledger, held to the stack.**
+  `stacks/sensitive/services.yaml` gives each of the 23 services a row:
+  - what it is for, by role;
+  - the most sensitive data it holds;
+  - where that data lives;
+  - which catalogue controls prove its backup (`BKP-05`, `BKP-06`);
+  - its runbook;
+  - when a restore of it was last proven;
+  - when its readiness was last reviewed by hand, and what is still open.
+
+  The new `scripts/check_services.py` (`make check-services`, in `validate.sh`
+  and CI) fails a missing or orphan row, and a `state` that disagrees with
+  `compose.yaml`'s named volumes or `backup-volumes.sh`'s `DISPOSABLE` table.
+  It also fails an unknown control id, a service with no healthcheck and no
+  stated reason, a runbook that does not exist, and a date in the future.
+
+  A `gen_docs.py` generator writes the readiness table into the stack's
+  README. Only Immich's restore is on record (the 2026-09-28 rehearsal).
+  Every `review` starts empty and shows as "not yet", because MFA, sign-up
+  and default credentials can only be checked by a person.
 
 ## 2026-11-29
 

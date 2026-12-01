@@ -28,6 +28,9 @@
       "Bash(./scripts/validate.sh *)"
     ],
     "deny": [
+      "Bash(env)",
+      "Bash(printenv)",
+      "Bash(set)",
       "Bash(sops -d *)",
       "Bash(sops --decrypt *)",
       "Bash(sops decrypt *)",

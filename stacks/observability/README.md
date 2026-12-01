@@ -39,6 +39,13 @@ it; `scripts/capture-screenshots.sh` runs it for one `make screenshots` capture
 and removes it ([`docs/images/README.md`](../../docs/images/README.md)). It is
 not one of the eleven.
 
+A thirteenth, `probe`, is built from `probe/` and sits behind the `journeys`
+profile ([ADR-0163](../../docs/adr/0163-prove-household-logins-with-a-browser-probe.md)).
+Once started, it logs in to Immich, Paperless and Home Assistant every 15
+minutes in a real Chromium and writes `homelab_journey_*` for each. It stays
+off until [`enable-the-login-journeys.md`](../../docs/runbooks/enable-the-login-journeys.md)
+has been followed, and is not one of the eleven either.
+
 Ten more are in `compose.yaml` only to hold a pinned image, so Dependabot and
 `make pin-digests` see it, and none runs in the stack: `archiver` (profile
 `backup`, the throwaway container `scripts/backup-volumes.sh` tars volumes
@@ -68,7 +75,7 @@ prometheus/
   targets/snmp.yaml        SNMP targets — hot-reloaded, no restart needed
   targets/node.yaml        node_exporter scrapes, for the host that runs no Alloy (smaug)
   targets/blackbox*.yaml   probe targets, http, dns and latency — hot-reloaded, no restart
-  rules/*.rules.yaml       194 alert rules: host, network, ups, containers, blackbox,
+  rules/*.rules.yaml       195 alert rules: host, network, ups, containers, blackbox,
                            dns, backup, ids, deploy, stack, internet, watchdog and range
   tests/*.test.yaml        promtool unit tests — assert the rules can fire
 blackbox/blackbox.yaml     probe modules — reachability, and what a resolver said

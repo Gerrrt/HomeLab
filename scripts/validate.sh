@@ -237,6 +237,43 @@ else
   fail "the controls catalogue disagrees with the repository (scripts/check_controls.py)"
 fi
 
+# The household SLOs against their probes and backup jobs, and docs/slos.md
+# against slo/slos.yaml (ADR-0162).
+if python3 scripts/check_slos.py >/dev/null 2>&1; then
+  pass "every household probe has an SLO, and every SLO a probe and a backup"
+else
+  python3 scripts/check_slos.py
+  fail "the household SLOs disagree with the repository (scripts/check_slos.py)"
+fi
+
+# The sensitive tier's readiness ledger against compose.yaml, the backup
+# script's DISPOSABLE table and the catalogue's control ids.
+if python3 scripts/check_services.py >/dev/null 2>&1; then
+  pass "every sensitive service has a ledger row that agrees with the stack"
+else
+  python3 scripts/check_services.py
+  fail "stacks/sensitive/services.yaml disagrees with the stack (scripts/check_services.py)"
+fi
+
+# The login probe's runner fixtures (ADR-0163). Needs node, which CI has; a
+# host without it records a skip.
+if command -v node >/dev/null 2>&1; then
+  if node stacks/observability/probe/runner.mjs --self-test >/dev/null 2>&1; then
+    pass "the probe runner's textfile and credential rule"
+  else
+    node stacks/observability/probe/runner.mjs --self-test
+    fail "the probe runner's fixtures failed, listed above"
+  fi
+else
+  skip "no node: the probe runner's fixtures not run"
+fi
+# And its trust: a leaf from the mounted tier CA accepted, another refused.
+PROBE_SKIPS="$(mktemp)"
+if ! ./scripts/test_probe_trust.sh --skips-file "${PROBE_SKIPS}"; then
+  FAILED=1
+fi
+SKIPPED=$((SKIPPED + $(wc -l < "${PROBE_SKIPS}")))
+
 # ---------------------------------------------------------------------------
 head_ "Alertmanager"
 # ---------------------------------------------------------------------------
