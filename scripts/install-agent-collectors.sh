@@ -579,9 +579,13 @@ if ((FAILED)); then
   exit 1
 fi
 printf 'collectors running on %d host(s).\n' "${#TARGETS[@]}"
-if ((${#SERIES[@]})); then
+# NEEDS_TEXTFILE, not an empty SERIES, says whether these collectors write a
+# .prom: a file can hold no homelab_ sample, and the read of it can fail.
+if ((!NEEDS_TEXTFILE)); then
+  printf 'None of them writes a .prom; each is checked by its last run.\n'
+elif ((${#SERIES[@]})); then
   printf 'Their series reach Prometheus within one scrape of the host:\n'
   printf '%s\n' "${SERIES[@]}" | sort -u | sed 's/^/  /'
 else
-  printf 'None of them writes a .prom; each is checked by its last run.\n'
+  warn "no homelab_ series could be read from the .prom files checked above."
 fi
