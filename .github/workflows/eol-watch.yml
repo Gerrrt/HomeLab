@@ -1,0 +1,47 @@
+---
+name: End-of-life watch
+
+# docs/network.md records every host's OS or firmware release line, and
+# check_versions.py proves on the monitoring host that the line is what the
+# host runs. Nothing asked whether the line is still supported. This reads
+# each one against endoflife.date once a week (ADR-0158).
+#
+# wiki-watch.yml's shape for its reasons: off-host, no secret beyond the run's
+# own token, and the issue is the notification. A line past or near its end
+# of life does not fail the run; failing to read endoflife.date does. The
+# logic is scripts/eol_watch.py, runnable locally, so this file only wires it.
+#
+# The same 60-day inactivity rule as digests.yml applies:
+#
+#   gh workflow view eol-watch.yml     # "disabled_inactivity" means exactly this
+#   gh workflow enable eol-watch.yml
+on:
+  schedule:
+    # Mondays, after wiki-watch.yml.
+    - cron: "45 8 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    name: Every documented release line is read against its end of life
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Read endoflife.date, and sync the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/eol_watch.py --sync-issue >> "$GITHUB_STEP_SUMMARY"

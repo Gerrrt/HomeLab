@@ -156,6 +156,14 @@ controls:
     cis: []
     csf: [ID.IM-01]
 
+  - id: INV-03
+    claim: >-
+      Every documented OS and firmware release line that has a public
+      lifecycle is read against its end of life every week.
+    evidence: [{workflow: eol-watch.yml}]
+    cis: ["2.2"]
+    csf: [ID.AM-02, PR.PS-02]
+
   - id: SUP-03
     claim: The household wiki's pinned release is checked against upstream advisories every week.
     evidence: [{workflow: wiki-watch.yml}]

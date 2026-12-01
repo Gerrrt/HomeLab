@@ -19,6 +19,18 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-11-30
 
+- **Every documented release line is read against its end of life, weekly.**
+  [ADR-0158](adr/0158-read-every-documented-release-line-against-its-end-of-life.md).
+  The new `eol-watch.yml` runs `scripts/eol_watch.py` on Mondays. It reads the
+  OS column of `network.md`'s host tables and checks each mappable value
+  against endoflife.date. One issue (`security`, `infra`) lists anything past
+  its end of life or within 180 days of it, and closes when nothing is due.
+  Not tracked, and listed as such: pfSense's FreeBSD, the iLO, eero, RouterOS
+  (the table records only `7`), rolling distributions, and Windows 11 rows
+  with no feature release. Controls catalogue row `INV-03`;
+  `collect-workflow-state.py` watches the schedule. Nothing has run yet: the
+  first Monday run, or a `workflow_dispatch`, is the first reading.
+
 - **The firewall's neighbours are diffed against `network.md` daily.**
   [ADR-0157](adr/0157-diff-the-firewalls-neighbours-against-network-md.md).
   The gate gains one read-only verb, `arp-table`. The new `network-inventory`

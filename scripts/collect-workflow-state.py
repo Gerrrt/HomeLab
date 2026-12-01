@@ -98,6 +98,7 @@ WEEKLY = 9 * DAY
 WORKFLOWS: dict[str, int] = {
     "cve-scan.yml": WEEKLY,
     "digests.yml": WEEKLY,
+    "eol-watch.yml": WEEKLY,
     "scorecard.yml": WEEKLY,
     "weekly-audit.yml": WEEKLY,
     "wiki-watch.yml": WEEKLY,
