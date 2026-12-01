@@ -35,6 +35,58 @@ docstring gives: it is a record, not a claim about now.
     mark. `titan`'s build fit under it in 47 minutes and `ramuh`'s does not.
     No setting was changed on `ramuh`.
 
+- **The lab is closed to the firewall itself, and its switch-LAN block and
+  tripwire cover IPv6.** What was done for Degens the same day, applied to
+  ImaginationLAN as far as ADR-0014 allows. Applied on `morpheus` at 19:01
+  PST (03:01 UTC) with `config.xml`'s own API over SSH, three minutes after
+  an encrypted export to `atropos`.
+  - **The firewall's own addresses.** Lab hosts reached every port of the
+    gateway and the WAN address but ssh, http and https.
+    The lab now passes DNS, NTP and ping to `10.0.30.1`, below the existing
+    `Saruman` NUT pair, and then a logged *Block everything else to pfSense*
+    drops anything else to *This Firewall (self)*, IPv4+IPv6. Its source is
+    any, so it also covers the peers, which had no pass to the gateway and
+    fell to the default deny. That set is what was measured in use: Kea hands
+    the segment `10.0.30.1` as its resolver, the domain controllers forward
+    to it and take time from it, `Saruman` is the one NUT client, and a
+    ten-minute capture of everything sent to the firewall's addresses on
+    `igc0.30` held DNS and `Saruman`'s NUT and nothing else. A week of Loki
+    cannot say more: the lab's passes do not log, and its logged lines were
+    multicast to the default deny and the iLO's block.
+  - **IPv6.** The segment's block to the switch LAN is IPv4+IPv6, so
+    ImaginationLAN's `inet6` row in `firewall-claims.yaml` is empty.
+  - **The tripwire.** The lab's rule points at a new alias, `Lab_Tripwire`,
+    which nests `House_Segments` unchanged and adds `fc00::/7`, and is
+    IPv4+IPv6. `LabSegmentReachedInternalNetwork` gained the IPv6 arm
+    `TerminalSegmentReachedInternalNetwork` has. The peers' tripwire stays
+    IPv4 toward `House_Segments`: the tunnel carries no IPv6.
+  - **The lab reaches the peers through the firewall, and that is left as it
+    is.** `alexander` routes `172.31.0.0/24` by its default gateway, so its
+    packet to a peer arrives on `igc0.30`, passes *Allow internet* and goes
+    back out to `phoenix`. So `Lab_Tripwire` does not name the peers, where
+    `Degens_Tripwire` does. A week of Loki holds no line from or to
+    `172.31.0.0/24`, and the one peer has not handshaken since `phoenix`
+    last started.
+  - **The segment blocks log.** Until now only the lab's block to the switch
+    LAN and the peers' blocks logged, so a probe of the house from the
+    segment that holds attack tooling left no line. At the owner's request
+    the five blocks toward Degens, Skids, CasaBonita, Hicks and Winterfell
+    log too, both families, applied at 20:13 PST (04:13 UTC) after another
+    verified export. The attack VM scopes its scans to the lab and the range
+    on the VM itself, so a line here is a scan or a guest that was not
+    scoped. The new `LabAttemptedLateralMovement` warns on more than 10 in ten
+    minutes from the lab or the peers toward any house prefix, the guest
+    rule's shape and number, with `MediaAttemptedLateralMovement`'s two
+    filters: TCP counts only as a bare SYN, so a late reply to a Hicks session
+    is not a probe, and the firewall's own `.1` addresses do not count. Seven
+    days of lines, the peers' included, held
+    only one test probe, so the threshold has no baseline yet and is to be
+    re-read against the first weeks.
+  - `make check-firewall` against the live ruleset with this branch's
+    claims file: 42 assertions, all pass. Until this merges, the daily
+    `firewall-claims` run fails on ImaginationLAN's `inet6` and `other`
+    rows, because `main`'s claims file still has the old ones.
+
 - **The switch LAN is closed to the firewall itself, and its IPv6 catch-all
   is disabled.**
   The firewall-self part of the Degens work below, applied to `igc0`, where
