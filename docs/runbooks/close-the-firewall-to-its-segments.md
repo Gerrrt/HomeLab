@@ -137,7 +137,7 @@ dig +short @10.0.99.1 example.com                   # an address
 ping -c 2 10.0.99.1                                 # two replies
 ssh root@10.0.99.1 version && echo prometheus-ok    # the gate, unchanged
 curl -s localhost:9090/api/v1/query \
-  --data-urlencode 'query=up{job="snmp",instance="10.0.99.1"} == 1 and snmp_scrape_pdus_returned{instance="10.0.99.1"} > 0' \
+  --data-urlencode 'query=up{job="snmp",instance="10.0.99.1"} == 1 and on (instance) snmp_scrape_pdus_returned{instance="10.0.99.1"} > 0' \
   | jq -r '.data.result | length'                   # 1, not 0
 ```
 
