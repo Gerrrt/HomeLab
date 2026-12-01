@@ -66,6 +66,9 @@ render() {
   while read -r dev link level; do
     [[ -n "${dev}" ]] && printf 'homelab_wifi_link_quality{device="%s"} %d\n' "${dev}" "${link}"
   done <<<"${rows}"
+  # Explicitly: the loop's last test is the here-string's trailing empty line,
+  # which would otherwise be this function's status.
+  return 0
 }
 
 self_test() {
@@ -78,6 +81,11 @@ self_test() {
   check "a connected interface gives its signal" "${out}" 'homelab_wifi_signal_dbm{device="wlan0"} -45'
   check "  and its link quality" "${out}" 'homelab_wifi_link_quality{device="wlan0"} 65'
   check "  and says it was read" "${out}" 'homelab_wifi_read 1'
+  if printf '%s wlan0: 0000   65.  -45.  -256 0 0 0 0 0 0\n' "${header}" | render >/dev/null; then
+    printf '  PASS   and returns zero\n'
+  else
+    printf '  FAIL   and returns zero\n'; fail=1
+  fi
   out="$(printf '%s wlan0: 0000   20.  -82.  -256 0 0 0 0 0 0\n wlan1: 0000   70.  -40.  -256 0 0 0 0 0 0\n' "${header}" | render)"
   check "two interfaces give two signals" "${out}" 'homelab_wifi_signal_dbm{device="wlan1"} -40'
   check "  the weak one included" "${out}" 'homelab_wifi_signal_dbm{device="wlan0"} -82'
