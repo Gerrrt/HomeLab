@@ -280,6 +280,14 @@ docstring gives: it is a record, not a claim about now.
   question needs no edit there. Its self-test removes the method gate and
   shows why it matters: without it, a POST reaches HA's
   `/api/states/<entity>`, which sets that entity's state.
+- **heimdall's clock is under the estate's clock alerts, and a test keeps
+  it there.** `HostClockSkew` and `HostClockUnsynchronised` have no `role`
+  filter, so they already covered the wall Pi; nothing said so, and nothing
+  stopped a later `role!="display"`, copied from `InstanceDown`, from
+  quietly dropping it. Two promtool cases now fire both for heimdall's own
+  labels. Adding that exclusion to `HostClockUnsynchronised` was tried, and
+  the test fails. `build-heimdall.md` names both. Not done here: checking
+  that `node_timex_sync_status{instance="heimdall"}` exists in Prometheus.
 
 ## 2026-11-30
 
