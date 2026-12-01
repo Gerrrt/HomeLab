@@ -1125,7 +1125,7 @@ tests:
       - {interface: igc0.10}
 
   - alert: GuestAttemptedLateralMovement
-    name: 10 is not over the threshold, and blocks to the gateway itself do not count
+    name: 10 is not over the threshold, and blocks to any firewall address do not count
     streams:
       - labels: {app: filterlog, action: block, direction: in, reason: match,
                  interface: igc0.10, host: morpheus}
@@ -1140,6 +1140,16 @@ tests:
             every: 10s
             line: "5,,,1760732481,igc0.10,match,block,in,4,0x0,,64,51235,0,DF,6,tcp,60,\
               10.0.10.57,10.0.10.1,50123,5351,0,S,3520011235,,64240,,mss;sackOK;TS;nop;wscale"
+          - before: 8m
+            count: 30
+            every: 10s
+            line: "7,,,1796079137,igc0.10,match,block,in,4,0x0,,64,51236,0,DF,6,tcp,60,\
+              10.0.10.57,10.0.99.1,50124,8080,0,S,3520011236,,64240,,mss;sackOK;TS;nop;wscale"
+          - before: 8m
+            count: 30
+            every: 10s
+            line: "7,,,1796079137,igc0.10,match,block,in,4,0x0,,64,51237,0,none,17,udp,40,\
+              10.0.10.57,10.7.7.1,50000,514,20"
     expect: []
 
   # --- MediaAttemptedLateralMovement: more than 10 new attempts out of 40 -----

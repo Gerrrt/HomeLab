@@ -51,6 +51,10 @@ docstring gives: it is a record, not a claim about now.
     closed. The rule counts only a TCP SYN without ACK, UDP and ICMP, so a
     straggler is not an attempt. More than 10 in ten minutes, warning; the
     threshold has no baseline and is to be re-read against the first weeks.
+    Neither it nor `GuestAttemptedLateralMovement` counts a block to any of
+    the firewall's own addresses (`10.0.x.1`, `10.7.7.1`). The guest rule,
+    from the entry below, left out only its own gateway, so a guest probing
+    `10.0.99.1` counted as probing the house.
   - **The tripwire missed Degens, Skids, the peers and IPv6.** It pointed at
     `Internal_Segments`. It now points at a new alias, `CasaBonita_Tripwire`,
     every internal prefix but `10.0.40.0/24` plus `fc00::/7`, and is
