@@ -19,6 +19,25 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-11-30
 
+- **Hicks' gateway answers DNS-over-TLS probes with a reset.** This follows
+  the entry below, "Hicks is closed to the firewall itself past its
+  gateway's services and the management passes". In the new block's first
+  hour, an Android phone on Hicks tried `853/tcp` on `10.0.50.1` six times.
+  That is the pattern of Private DNS in *Automatic* mode. Nothing serves `853`
+  there, so before that change the phone was refused at once. Afterwards the
+  SYN was dropped, which makes the fallback to `53` wait for a timeout.
+  - *Reject DNS over TLS to the gateway* (TCP, Hicks net to Hicks address,
+    `853`, not logged) now sits between *Allow ping to the gateway* and
+    *Block everything else to pfSense*. It was applied on `morpheus` at
+    04:06 UTC on 2026-12-01, the same way as the entry below. `make
+    backup-firewall` came first, then one PHP run touched only `opt2` rules
+    and wrote one file to `/cf/conf/backup`.
+  - From a Hicks workstation, `853` on `10.0.50.1` is now refused at once,
+    and `854` still times out. `ssh admin@10.0.99.1 true` succeeds, the UI
+    answers `200`, and DNS answers. Every Hicks assertion of
+    `check_firewall_claims.py` passes live. A reject is a block, so
+    `firewall-claims.yaml` is unchanged.
+
 - **Claude Code cloud sessions have their own environment, and it verifies
   clean.** The `HomeLab` cloud environment's setup script runs
   `scripts/cloud-setup.sh`, which pre-pulls the seven `lint`-profile images

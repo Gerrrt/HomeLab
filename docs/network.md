@@ -503,7 +503,12 @@ though not the only one — ImaginationLAN has two host-scoped passes to
   the gateway's third service, as it is on Degens. Hicks reached nothing on
   the lab's gateway or the WAN address, so neither has a pass. Until then
   Hicks reached its gateway, the lab's gateway and the WAN address on every
-  other port.
+  other port. One port gets a reset rather than silence: *Reject DNS over TLS
+  to the gateway* answers `853/tcp` on `10.0.50.1` with a reset, just above
+  the block, and does not log. Android's automatic Private DNS tries `853` on
+  the resolver it is given. Nothing serves `853` on `morpheus`, so the reset
+  makes the phone fall back to plain DNS at once, where a dropped SYN would
+  make it wait for a timeout first.
 
   **The source is the segment, not named hosts, with two exceptions.** Every
   pass but the UPS card's is `vlan50 → …`, so any device on Hicks may use it,
