@@ -248,6 +248,17 @@ docstring gives: it is a record, not a claim about now.
   main waits for a person. There is no automatic rollback, because image
   bumps can migrate one way. Converge fixtures cover the freeze, the thaw and
   a second failure, and a promtool case covers the alerts.
+- **The probe renders the office wall and every Glance page.** Two journeys
+  join the login journeys in `probe/journeys/`, and need no account.
+  `wall-render` loads `wall.matrix.elysium` at the kiosk's 1920x1080. It
+  fails on a console error, on any source the status bar names as stale,
+  dead or unanswered, and on a clock that is not the current minute.
+  `glance-render` reads every page in Glance's navigation as Glance's own
+  front end does, and fails on a card in error or an empty one, naming the
+  page and the card. Neither takes a screenshot, since both pages show
+  household data. Each was run in Chromium against stand-ins with healthy and
+  broken answers before this landed. They run once the `journeys` profile
+  starts; no alert reads them yet.
 
 ## 2026-11-30
 

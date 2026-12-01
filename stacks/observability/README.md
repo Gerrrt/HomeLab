@@ -42,7 +42,9 @@ not one of the eleven.
 A thirteenth, `probe`, is built from `probe/` and sits behind the `journeys`
 profile ([ADR-0163](../../docs/adr/0163-prove-household-logins-with-a-browser-probe.md)).
 Once started, it logs in to Immich, Paperless and Home Assistant every 15
-minutes in a real Chromium and writes `homelab_journey_*` for each. It stays
+minutes in a real Chromium, renders the office wall and every Glance page and
+reads them back (`wall-render`, `glance-render`, which need no login), and
+writes `homelab_journey_*` for each. It stays
 off until [`enable-the-login-journeys.md`](../../docs/runbooks/enable-the-login-journeys.md)
 has been followed, and is not one of the eleven either.
 

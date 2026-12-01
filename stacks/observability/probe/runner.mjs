@@ -52,6 +52,10 @@ export const NEEDS = {
   immich: ["PROBE_IMMICH_USER", "PROBE_IMMICH_PASSWORD"],
   paperless: ["PROBE_PAPERLESS_USER", "PROBE_PAPERLESS_PASSWORD"],
   "home-assistant": ["PROBE_HA_USER", "PROBE_HA_PASSWORD"],
+  // Render checks that log in to nothing: the office wall and every Glance
+  // page, read as a person would see them.
+  "wall-render": [],
+  "glance-render": [],
 };
 
 export function renderProm(results) {
