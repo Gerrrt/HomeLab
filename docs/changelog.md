@@ -19,6 +19,15 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-12-01
 
+- **`Saruman`'s hardening is now watched.** The `rc` kernel in the entry
+  below had failed §6's check with nothing alerting, and so would the next
+  one. `scripts/collect-hardening-state.sh` now re-runs every section's check
+  of `harden-saruman.md` hourly, with ADR-0107's `down=90`, `SHUTDOWNEXIT no`
+  and `nut-monitor` ordering and a check for snapshots older than seven days
+  (`clean` exempt). `HardeningCheckFailed` fires after two failed runs. Run
+  read-only on `Saruman` after the purge, all eleven checks read 1. It is not
+  installed yet.
+
 - **`Saruman`: a kernel package left behind again, and `/root`'s last CA
   scraps, are gone.** A re-check of the 2026-11-13 audit found
   [`harden-saruman.md`](runbooks/harden-saruman.md) §6's check failing again:

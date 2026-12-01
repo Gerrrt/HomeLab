@@ -203,7 +203,7 @@ runs Alloy but has no checkout of this repository — `oracle` — gets the
 collectors and their own timers installed directly, by `make
 install-agent-collectors AGENT=user@host`. It ships every collector the script's
 `COLLECTORS` table names — `patch-state`, `smart-state`, `pve-version`, `cert-expiry`,
-`guest-state`, `thin-pool-state`, `guest-disk-state`, `guest-service-state`, `pve-firewall-state`, `iso-store-state`, `zeek-mirror-state`, `pbs-task-state`, `drift-check`, `appliance-state` and `container-state`, plus the two
+`guest-state`, `thin-pool-state`, `guest-disk-state`, `guest-service-state`, `pve-firewall-state`, `iso-store-state`, `zeek-mirror-state`, `pbs-task-state`, `drift-check`, `appliance-state`, `hardening-state` and `container-state`, plus the two
 rows that collect nothing, `zeek-mirror` and `prune-images`, and one scheduled job, `zeek-archive-prune` — and checks each host's requirements **per
 collector**, so a host without apt still gets SMART and the one it cannot have
 is reported rather than skipped silently. `ARGS='--only smart-state'` narrows
@@ -365,6 +365,53 @@ rather than waiting to be found
 when its command fails, and each has a `…StateStale` rule on the file's mtime
 rather than on presence, for `SmartStateStale`'s reason: the `.prom` is
 re-served on every scrape, so only its age says the timer stopped.
+
+**`hardening-state` re-runs `harden-saruman.md`'s checks every hour.** A
+read-only audit of `Saruman` on 2026-11-13 found eleven things, and
+[`harden-saruman.md`](harden-saruman.md) closed them by 2026-11-30. Each of
+its sections ends with a check a person ran once. On 2026-12-01 a re-check
+found §6's failing again: the 2026-11-29 upgrade's `autoremove` had left an `rc`
+kernel package, and nothing had said so. This collector runs each check on a
+timer and writes `homelab_hardening_check{check="…"}`, 1 when the fact is as
+the runbook leaves it and 0 when it is not or cannot be read:
+
+| check | source | passes when |
+| --- | --- | --- |
+| `sshd` | §1 | `sshd -T` reads `permitrootlogin without-password`, and no to passwords, keyboard-interactive and X11 |
+| `root_tfa` | §2 | `/etc/pve/priv/tfa.cfg` exists and `root@pam` has an enabled TOTP factor |
+| `api_tokens` | §3 | the API tokens are exactly `phoenix@pve!builder` |
+| `apt_sources` | §4 | `sources.list.d` holds exactly §4's four files, and every URI in them, continuation lines included, is one §4's table names |
+| `rpcbind` | §5 | both `rpcbind` units are masked and nothing listens on `111` |
+| `rc_kernels` | §6 | no kernel package is left in `rc` |
+| `boot_kernels` | §6 | every kernel in `/boot` is one `proxmox-boot-tool kernel list` selects |
+| `guest_stop_cap` | [ADR-0107](../adr/0107-subscribe-trinity-to-the-ups-and-bound-saruman-s-guest-stop.md) | VMs 150–153 carry `down=90` |
+| `upsmon_exit` | ADR-0107 | `upsmon.conf` has one active `SHUTDOWNEXIT`, and it is `no` |
+| `nut_order` | ADR-0107 | `nut-monitor` is ordered `Before=pve-guests.service` |
+| `snapshots` | housekeeping | no guest holds a snapshot older than seven days, except one named `clean` |
+
+`clean` is exempt because it is the deliberate baseline that
+[`test-the-dotfiles-layers.md`](test-the-dotfiles-layers.md) §3 and
+[`build-the-playground.md`](build-the-playground.md) take, and is meant to
+be old. No token, package, URI or snapshot name leaves the host: the label
+names the check, and the script's header maps each to its section. The
+allowlists are the runbook's outcomes written into the script, so a changed
+runbook is a changed script in the same PR.
+
+`HardeningCheckFailed` (warning) fires when a check reads 0 across two hourly
+runs, which lets a kernel update finish between its install and its `refresh`.
+`HardeningStateStale` fires when the series is absent from `Saruman` or the
+file is three hours old. The installer's requirement for this row is
+`/etc/systemd/system/nut-monitor.service.d`, the drop-in directory ADR-0107
+adds on `Saruman` and no other host: `pveversion` would put it on `gandalf`
+too. Install it alone with `ARGS='--only hardening-state'`.
+
+**When `rc_kernels` fires after a kernel update**, which is what it was built
+for, purge the leftovers as §6 does:
+
+```bash
+dpkg -l | awk '/^rc/ && /proxmox-kernel/ {print $2}' | xargs -r apt-get purge -y
+proxmox-boot-tool refresh
+```
 
 **`iso-store-state` runs daily, not every ten minutes, and only where the ISO
 store is mounted.** It hashes every file on `smaug-iso` against the list in

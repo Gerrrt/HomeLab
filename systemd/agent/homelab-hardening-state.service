@@ -1,0 +1,41 @@
+# Whether Saruman is still the host harden-saruman.md and ADR-0107 leave.
+#
+# Saruman only: the installer's requirement for this row is the nut-monitor
+# drop-in directory ADR-0107 adds, which no other host has. gandalf is a
+# Proxmox host too, so pveversion would not do. Like appliance-state's unit,
+# it calls the collector directly, so there are no homelab_job_* metrics for
+# it; HardeningStateStale reads the file's age and the series' absence instead.
+#
+# HARDENING AS LIGHT AS homelab-pve-firewall-state.service, FOR THE SAME
+# REASON. Four checks read /etc/pve, which is pmxcfs, a FUSE mount that a
+# private mount namespace can hide, and pvesh talks to pmxcfs over its IPC
+# socket. Hidden, those checks would fail rather than pass, but every run would
+# then be a false alarm. So no directive that builds a mount namespace.
+#
+# RUNS AS ROOT, and needs it: `sshd -T` reads the host keys, and the TFA and
+# token checks read the API as root@pam. Everything it does is a read; the one
+# write is the textfile directory.
+#
+# The collector is installed at /usr/local/bin/homelab-collect-hardening-state
+# by scripts/install-agent-collectors.sh, which is also what installs this file.
+[Unit]
+Description=HomeLab: check Saruman against harden-saruman.md and ADR-0107
+Documentation=file:///home/robo/code/Gerrrt/HomeLab/docs/runbooks/harden-saruman.md
+ConditionPathIsDirectory=/var/lib/node_exporter/textfile_collector
+ConditionPathExists=/usr/sbin/qm
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+ExecStart=/usr/local/bin/homelab-collect-hardening-state
+TimeoutStartSec=120
+Restart=no
+Nice=10
+NoNewPrivileges=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictRealtime=true
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=homelab-hardening-state

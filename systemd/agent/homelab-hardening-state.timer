@@ -1,0 +1,18 @@
+[Unit]
+Description=HomeLab: hourly hardening check on Saruman
+Documentation=file:///home/robo/code/Gerrrt/HomeLab/docs/runbooks/harden-saruman.md
+
+[Timer]
+Unit=homelab-hardening-state.service
+# Hourly, as appliance-state is. The regression that prompted this was a kernel
+# update's leftover, found six days later by hand; an hour is the most a
+# change made at the console should go unremarked. One run takes about three
+# seconds, most of it two pvesh calls.
+OnCalendar=hourly
+OnBootSec=5min
+RandomizedDelaySec=300
+Persistent=true
+AccuracySec=1m
+
+[Install]
+WantedBy=timers.target
