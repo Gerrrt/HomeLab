@@ -386,7 +386,7 @@ separates a quiet stream from a stopped one.
 
 ## Alerting
 
-230 rules in total: 195 metric-based in `prometheus/rules/`, and 35 log-based in
+231 rules in total: 195 metric-based in `prometheus/rules/`, and 36 log-based in
 `loki/rules/`.
 
 ### Log-based (Loki ruler)
@@ -449,6 +449,18 @@ that is not running logs nothing. That case, and `upsd` itself down, is
 `NutUpsUnreadable`'s in `prometheus/rules/ups.rules.yaml`, which asks `upsc`
 on the firewall every 15 minutes (`scripts/collect-nut-state.sh`) and needs no
 log line.
+
+`loki/rules/display.rules.yaml` watches the office wall's page, not its Pi.
+`WallKioskSilent` (warning) fires when trinity's Caddy has logged no
+`/api/q/` request from `heimdall` for 15 minutes. `wall.js` asks every 30
+seconds. The rule sees only that the polling stopped, which has three causes:
+
+- the Pi is off;
+- trinity's Caddy logs stopped reaching Loki;
+- the browser froze, crashed or is on an error page.
+
+`DisplayDown` waits two hours, so a Pi that is off fires this one first. The
+alert's description puts the three checks in that order.
 
 **OOM kills have four owners** ([#903](https://github.com/Gerrrt/HomeLab/issues/903), [#1095](https://github.com/Gerrrt/HomeLab/issues/1095)):
 

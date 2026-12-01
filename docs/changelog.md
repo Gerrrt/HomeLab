@@ -31,6 +31,18 @@ docstring gives: it is a record, not a claim about now.
     snapshot from before this change reads "Snapshot stale" until the setup
     script's `rev` is bumped to 5.
   - `.claude/settings.json` denies bare `env`, `printenv` and `set`.
+
+- **The cloud session's Stop hook now also holds it to `gen_docs.py
+  --check`, and `.claude/` carries eight skills.** A stale GENERATED block
+  used to surface only in CI's `make docs-check`; the hook now sends the
+  session back with "run make docs, then commit the result", and never
+  rewrites a file itself. `make docs`, `make docs-check` and `gen_docs.py`
+  no longer prompt. The four new skills are `/verify-cloud` (the runbook's
+  prompt, not a copy), `/sync` (rebase on `main`, resolving only generated
+  blocks, counts and changelog entries), `/host-handoff` (a paste-ready block
+  for an SSH session on a lab host) and `/correct` (a correcting changelog
+  entry plus the current-state fixes).
+
 - **`Saruman`'s hardening is now watched.** The `rc` kernel in the entry
   below had failed §6's check with nothing alerting, and so would the next
   one. `scripts/collect-hardening-state.sh` now re-runs every section's check
@@ -135,6 +147,17 @@ docstring gives: it is a record, not a claim about now.
   pinned digests before any pull. `lint.sh --require-all` and
   `self-tests.sh --require-all` (88 suites, 1654 fixtures) passed with nothing
   skipped. No row failed and none was left unrun.
+- **The wall's page has a heartbeat (`WallKioskSilent`).** `DisplayDown`
+  watches `heimdall`'s exporter, which stays up when the kiosk's Chromium
+  freezes, crashes to a sad tab or sits on an error page. A new Loki rule,
+  `loki/rules/display.rules.yaml`, fires when trinity's Caddy has logged no
+  `/api/q/` request from `heimdall`'s address for 15 minutes. That is 30 of
+  `wall.js`'s polls, and longer than the nightly reboot, the six-hourly reload
+  or the longest Wi-Fi gap measured. The lines were already in Loki: Caddy logs
+  the wall's requests and trinity's Alloy ships them. Three fixture cases:
+  polling keeps it quiet; another client's requests do not; a page that loads
+  but never asks fires. It is a warning and never pages: the first of at most
+  two new alerts this heimdall work adds.
 
 - **One report for energy, cost and capacity.** `make capacity-report` runs
   `scripts/capacity_report.py` on `prometheus`. It reads what is already

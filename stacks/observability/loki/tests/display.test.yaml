@@ -1,0 +1,48 @@
+---
+# Behaviour tests for loki/rules/display.rules.yaml, run by
+# scripts/test_loki_rules.py. The format is security.test.yaml's.
+#
+# The lines are Caddy's JSON access log as trinity's Caddy writes it, trimmed
+# to the fields the rule reads. Addresses are documentation addresses except
+# heimdall's own, which the rule names: 10.0.50.15, from docs/network.md.
+tests:
+  - alert: WallKioskSilent
+    name: the kiosk polling every 30 seconds does not fire
+    window: 15m
+    streams:
+      - labels: {host: trinity, service_name: sensitive-caddy, log_type: docker}
+        entries:
+          - before: 15m
+            count: 30
+            every: 30s
+            line: >-
+              {"level":"info","logger":"http.log.access","request":{"remote_ip":"10.0.50.15","client_ip":"10.0.50.15","method":"GET","host":"wall.matrix.elysium","uri":"/api/q/alerts"},"status":200}
+    expect: []
+
+  - alert: WallKioskSilent
+    name: someone else reading the wall while heimdall is silent fires
+    window: 15m
+    streams:
+      - labels: {host: trinity, service_name: sensitive-caddy, log_type: docker}
+        entries:
+          - before: 10m
+            count: 20
+            every: 30s
+            line: >-
+              {"level":"info","logger":"http.log.access","request":{"remote_ip":"192.0.2.7","client_ip":"192.0.2.7","method":"GET","host":"wall.matrix.elysium","uri":"/api/q/alerts"},"status":200}
+    expect:
+      - {host: trinity, service_name: sensitive-caddy}
+
+  - alert: WallKioskSilent
+    name: heimdall loading the page but never asking a question fires
+    window: 15m
+    streams:
+      - labels: {host: trinity, service_name: sensitive-caddy, log_type: docker}
+        entries:
+          - before: 12m
+            count: 3
+            every: 1m
+            line: >-
+              {"level":"info","logger":"http.log.access","request":{"remote_ip":"10.0.50.15","client_ip":"10.0.50.15","method":"GET","host":"wall.matrix.elysium","uri":"/wall.js"},"status":200}
+    expect:
+      - {host: trinity, service_name: sensitive-caddy}
