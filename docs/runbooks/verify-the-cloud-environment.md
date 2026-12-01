@@ -22,11 +22,7 @@ same PR as that run's `docs/changelog.md` entry.
 
 | Date | Setup script `rev` | `provisioned-at` | Result |
 | --- | --- | --- | --- |
-| 2026-11-30 | 3 | `2026-12-01T03:06:53Z` (cached snapshot) | 12 PASS, 0 FAIL, 0 NOT RUN |
-
-That run used the prompt as it stood before the snapshot-staleness check was
-added, so row 0 compared dates by hand; the snapshot carries no
-`setup-sha256` yet and the banner now says it predates the check.
+| 2026-12-01 | 4 | `2026-12-01T10:18:36Z` (fresh setup run) | 12 PASS, 0 FAIL, 0 NOT RUN |
 
 ## How
 

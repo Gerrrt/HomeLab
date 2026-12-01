@@ -17,6 +17,18 @@ roadmap as it read that day, and the *Done* entries keep the shape they had
 there. `check_docs.py` does not check this file, for the reason its module
 docstring gives: it is a record, not a claim about now.
 
+## 2026-12-01
+
+- **The cloud environment verified: 12 PASS, 0 FAIL, 0 NOT RUN.** The first
+  run on setup script rev 4, and a fresh setup run: `provisioned-at`
+  `2026-12-01T10:18:36Z`, three minutes after the VM booted. The
+  `setup-sha256` it recorded equals `main`'s `cloud-setup.sh`, so the banner
+  reported no stale snapshot. That clears the "predates" banner named in the
+  2026-11-30 verification entry. All seven lint images were present at their
+  pinned digests before any pull. `lint.sh --require-all` and
+  `self-tests.sh --require-all` (88 suites, 1654 fixtures) passed with nothing
+  skipped. No row failed and none was left unrun.
+
 ## 2026-11-30
 
 - **`prometheus` and `trinity` no longer put container addresses on
