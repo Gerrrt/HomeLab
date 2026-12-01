@@ -19,6 +19,22 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-11-30
 
+- **Correction to today's "Defender's cache build on `ramuh` still cannot
+  finish" entry: the 60-minute cut is Defender's own, not the scheduled
+  task's.** That entry said the cut lined up with the Cache Maintenance
+  task's limit. The task allows 72 hours (`ExecutionTimeLimit` `PT72H`), and
+  its definition is the same on `titan`.
+  - Run once outside Task Scheduler, as `MpCmdRun -IdleTask -TaskName
+    WdCacheMaintenance` from 19:10 PST, the build logged
+    `rsignal failed with 0x80508018` at 20:10, 60 minutes after it started.
+    `MpCmdRun` still exited 0 at 20:14, so its exit code says nothing about
+    the build.
+  - Task Scheduler's "exceeding the time allocated" event (329) on the
+    scheduled runs only coincides with Defender's own cut.
+  - CPU factor 100, 4 cores and a run outside the task all end at the same
+    mark. `titan`'s build fit under it in 47 minutes and `ramuh`'s does not.
+    No setting was changed on `ramuh`.
+
 - **Claude Code cloud sessions have their own environment, and it verifies
   clean.** The `HomeLab` cloud environment's setup script runs
   `scripts/cloud-setup.sh`, which pre-pulls the seven `lint`-profile images
