@@ -73,3 +73,26 @@ Two kinds of document, edited differently:
   repository deliberately does not publish*. Read that section before writing
   anything about the network or the house; it is the authority, and this
   file does not restate it.
+
+## Cloud sessions
+
+`CLAUDE_CODE_REMOTE=true` means a Claude Code cloud VM: no LAN, no secrets, about 30 GB disk.
+
+- Cannot be done here: anything that reaches a lab host or the house; sops/age decryption (no key
+  exists, and never ask for one); `make validate` (it pulls about 38 GB). Hand host work to an SSH
+  session on the lab host. Leave image-booting checks to CI.
+- Docker: the SessionStart hook starts dockerd. The seven `lint`-profile images are pre-pulled.
+  Containers have no internet except through the proxy, so a container that needs network is
+  expected to fail here.
+- PRs: `gh pr`/`gh issue` fail (GraphQL blocked). Use the GitHub tool or `gh api repos/Gerrrt/HomeLab/...`.
+- Never print environment variables wholesale (`env`, `printenv`, `set`). Name the one you need.
+- Checks by path (run the matching rows; `/ship` does this):
+  - any change: `python3 scripts/check_docs.py`, `./scripts/lint.sh`
+  - scripts/*.py: `python3 <file> --self-test` for each touched checker, `./scripts/self-tests.sh`,
+    `./scripts/check_negative_fixtures.sh`
+  - *.sh: covered by lint.sh (shellcheck); plus `./scripts/self-tests.sh` if a checker changed
+  - stacks/**/compose.yaml: `./scripts/seed-validation-env.sh`, then `docker compose -f <file> config -q`,
+    `python3 scripts/check_image_pins.py`; service boots: CI
+  - ansible/**, tofu/**, packer/**, .github/workflows/**: covered by lint.sh (ansible-lint, tofu, packer,
+    actionlint, zizmor)
+  - systemd/**: check_docs.py; behaviour on hosts only
