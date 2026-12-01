@@ -19,6 +19,18 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-12-01
 
+- **`heimdall`'s `DisplayUnitFailed` was a lost DHCP exchange, not the Pi's
+  Wi-Fi.** The Pi restarted uncleanly at about 08:30 PST (the previous boot's
+  journal ends at 08:30:10 with no shutdown, and `get_throttled` shows no
+  under-voltage; the cause is unknown). On the boot after it, it associated 11
+  seconds in, but its first DHCP transaction never reached Kea on `morpheus`,
+  which logged nothing until the retry at 08:35:06. The lease came at 95
+  seconds, `nm-online` had given up at 60, and
+  `NetworkManager-wait-online.service` stayed failed. After a
+  `reset-failed` the alert cleared. A drop-in now gives the unit 180 seconds
+  ([`build-heimdall.md`](runbooks/build-heimdall.md), *Three minutes to come
+  online*).
+
 - **A snapshot rebuild lags a `rev` bump by about an hour.** The setup
   script was bumped to rev 6 at about 16:52Z; a verification run at 17:22Z
   still got the `2026-12-01T11:42:20Z` snapshot and failed row 0, and the
