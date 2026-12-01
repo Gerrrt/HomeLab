@@ -19,6 +19,60 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-11-30
 
+- **Skids is closed to the firewall itself, to the WireGuard peers and to the
+  switch LAN over IPv6, and its blocked probes now log.** The same
+  derivation as Degens' entry below found the IoT segment with the same
+  gaps. Applied on `morpheus` at 02:50 UTC on 1 December (18:50 PST) with
+  `config.xml`'s own API over SSH, a minute after an encrypted export to
+  `atropos`. 143 filter rules became 148.
+  - **The firewall's own addresses.** Skids' claims row read
+    `other: [Skids, WAN, link-local]`. It now passes DNS, NTP and ping to
+    `10.0.20.1`, then blocks everything else to *This Firewall (self)*,
+    IPv4+IPv6, logged. Nothing else was passed: the state table showed the
+    segment using its gateway for DNS and ping only, Kea hands out
+    `10.0.20.1` for DNS and no NTP server, and the firewall serves the
+    segment no NUT, mDNS relay or UPnP. Skids had no host-scoped pass of its
+    own to keep above the block; `trinity`'s rows into Skids sit on
+    Winterfell's interface.
+  - **The WireGuard peer subnet.** A logged *Block access to the tunnel
+    peers* now stops a packet toward `172.31.0.0/24`, which the catch-all
+    passed on toward `phoenix`.
+  - **Blocked probes left no line.** None of Skids' six segment blocks
+    logged, so `IoTAttemptedLateralMovement` had nothing to count: a week of
+    Loki held no block from a `10.0.20.x` source to an internal prefix. They
+    log now, and the rule counts every internal prefix but Skids' own and
+    the peers, where it counted 30, 50 and 99. The dashboard panel follows
+    it, and the rule's threshold changed after the first hour (below).
+  - **The tripwire** points at a new alias, `Skids_Tripwire`: every internal
+    prefix but `10.0.20.0/24`, and `fc00::/7`, IPv4+IPv6. It pointed at
+    `Internal_Segments`, so a pass to Degens, CasaBonita or the peers was
+    not logged. `TerminalSegmentReachedInternalNetwork` already read every
+    destination from a `10.0.20.x` source.
+  - **IPv6.** The switch-LAN block is IPv4+IPv6, so Skids' `inet6` row is
+    empty.
+  - Derived live, Skids reads `other: []` and `inet6: []`.
+    `make check-firewall` with this branch's claims file passes against the
+    live ruleset. Until this merges, the daily `firewall-claims` run fails on
+    Skids' `inet6` and `other` rows, because `main`'s claims file still
+    states the old ones.
+  - **The first hour of the new lines**, 02:50 to 03:51 UTC, showed Skids
+    is not quiet. Apple devices retry AirPlay toward a Hicks host on 7000,
+    and they, and a Tuya plug, retry Home Assistant on `trinity`. All of it
+    is blocked, now with a line. The peak was 73 lines in ten minutes, and
+    the old threshold of 20 would have fired on it. It never touched more
+    than 3 distinct destination:port pairs. So `IoTAttemptedLateralMovement`
+    now fires on more than 10 distinct pairs in ten minutes, which is a
+    scan, or on more than 200 lines, which is one port hammered. Both are to
+    be re-read against the first weeks.
+  - **The gateway block is loud.** Three Ring cameras took turns sending
+    UDP to one port on `10.0.20.1`, about 5,000 packets in ten minutes each,
+    14,017 *Block everything else to pfSense* lines in the hour. Nothing on
+    the firewall serves that port, so these packets got nothing before the
+    block either, and the alert does not count them. Left logged for now.
+    At that rate it would be several times the firewall's present volume of
+    about 98,000 lines a day. Whether to drop that one flow unlogged is the
+    owner's call, once a day of it has been read.
+
 - **Defender's cache build on `ramuh` still cannot finish, and `ramuh` is
   back on 2 cores.** The system-file cache build (MPLog
   `CCacheGenerator::Build`, trigger 4) has been cut off at exactly 60 minutes

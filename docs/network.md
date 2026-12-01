@@ -42,11 +42,11 @@ above CasaBonita, which the spectrum does not. Reasoning in
     logged block from `10.0.99.0/24`, leaving SNMP as the one pass above that.
     One residual, in both directions: the stock *Default allow LAN IPv6 to any*
     rule is still there with no IPv6 blocks above it, so on paper this interface
-    reaches every VLAN over v6. Going the other way, CasaBonita, ImaginationLAN
-    and Skids each carry paired `inet`/`inet6` blocks toward the six VLAN
+    reaches every VLAN over v6. Going the other way, CasaBonita and
+    ImaginationLAN each carry paired `inet`/`inet6` blocks toward the six VLAN
     macros and neither toward this one, so their IPv6 catch-all reaches it.
-    Degens carried the same gap until 2026-11-30, when its block toward this
-    interface became IPv4+IPv6. Both
+    Degens and Skids carried the same gap until 2026-11-30, when each one's
+    block toward this interface became IPv4+IPv6. Both
     halves are latent rather than live — `igc0` has only a link-local address,
     which does not route — and the second half went unrecorded until
     `make check-firewall` derived it
@@ -308,10 +308,11 @@ listed under [Hicks](#hicks--vlan-50--trusted), and nothing else.
   [ADR-0129](adr/0129-close-the-firewalls-own-addresses-and-take-passwords-off-its-ssh.md)
   records the decision, and `docs/firewall-claims.yaml`'s `firewall` entries
   are what `make check-firewall` holds the ruleset to. Since 2026-11-30 those
-  entries also cover every other TCP and UDP port (`other`): Degens reaches
-  DHCP, DNS, NTP and ping on `10.0.10.1` and nothing else of the firewall, by
-  passes above a logged *Block everything else to pfSense*. The other
-  segments' `other` rows still name the gateway and the WAN address.
+  entries also cover every other TCP and UDP port (`other`): Degens and Skids
+  each reach DHCP, DNS, NTP and ping on their own gateway, `10.0.10.1` and
+  `10.0.20.1`, and nothing else of the firewall, by passes above a logged
+  *Block everything else to pfSense*. The other segments' `other` rows still
+  name the gateway and the WAN address.
 - **One pass into Skids, in force since 2026-09-28:**
   `10.0.99.40 → 10.0.20.20` on `80,443/tcp` — `trinity`'s Home Assistant to
   `bifrost`, the Hue bridge, and nothing else on 20 — **above** *Block access
@@ -1060,6 +1061,16 @@ the least trusted.
 - Internet only. No device here can initiate a connection to any other segment,
   which is the entire reason this VLAN exists. A camera or a $20 Tuya device
   with a hardcoded credential is a foothold, not a light switch.
+- On `morpheus` since 2026-11-30, the shape Degens took the same day: the six
+  segment blocks log, a seventh blocks the WireGuard peer subnet
+  (`Tunnel_Peers`), which the catch-all passed toward `phoenix` until then,
+  and the block to the switch LAN is IPv4+IPv6. Above them the segment reaches
+  DNS, NTP and ping on `10.0.20.1` and a logged block takes everything else to
+  the firewall's own addresses, the WAN address included. Kea hands out
+  `10.0.20.1` as the segment's DNS server and no NTP server. The #223 tripwire
+  points at `Skids_Tripwire`, every internal prefix but this one plus
+  `fc00::/7`, in both families. A blocked probe of the house raises
+  `IoTAttemptedLateralMovement`.
 - **Inbound, one exception, in force since 2026-09-28.** `trinity`'s Home
   Assistant reaches `bifrost` on `80,443/tcp` — the Hue bridge's local API,
   the only one on this segment; everything else here is reached through its

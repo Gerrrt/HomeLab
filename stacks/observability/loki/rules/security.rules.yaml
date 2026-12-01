@@ -796,13 +796,42 @@ groups:
         # The control worked. The point is that a camera or a $20 Tuya device
         # repeatedly probing other segments is behaving like something that has
         # been compromised, and nothing else in this stack would show it.
+        #
+        # It could not fire before 2026-11-30: none of the segment blocks on
+        # igc0.20 logged, and a week of Loki held no block from a 10.0.20.x
+        # source to an internal prefix. They log now, and the destinations are
+        # every internal prefix but Skids' own and the WireGuard peers, as
+        # GuestAttemptedLateralMovement reads them; until then they were 30,
+        # 50 and 99. Probes of the segment's own gateway, 10.0.20.1, are left
+        # out: they log under Block everything else to pfSense, and they are
+        # the box, not the house.
+        #
+        # TWO ARMS, set from the first hour of the new lines (02:50 to 03:51
+        # UTC on 1 December). Skids is not quiet: Apple devices and a Tuya
+        # plug retry Home Assistant and AirPlay hosts they learn of, and are
+        # blocked doing it. That hour peaked at 73 lines in ten minutes, over
+        # the old threshold of 20, but never at more than 3 distinct
+        # destination:port pairs. So the rule fires on breadth, more than 10
+        # pairs in ten minutes, which is what a scan looks like, or on
+        # volume, more than 200 lines, which is one port being hammered.
+        # Re-read both against the first weeks.
         expr: |
+          count by (interface) (
+            sum by (interface, dst, dport) (
+              count_over_time(
+                {host="morpheus", app="filterlog", action="block"}
+                |~ `,10\.0\.20\.[0-9]+,(10\.0\.(10|30|40|50|99)|10\.7\.7|172\.31\.0)\.[0-9]+,`
+                | regexp `,10\.0\.20\.[0-9]+,(?P<dst>[0-9.]+),[0-9]+,(?P<dport>[0-9]+),` [10m]
+              )
+            )
+          ) > 10
+          or
           sum by (interface) (
             count_over_time(
               {host="morpheus", app="filterlog", action="block"}
-              |~ `,10\.0\.20\.[0-9]+,10\.0\.(30|50|99)\.[0-9]+,` [10m]
+              |~ `,10\.0\.20\.[0-9]+,(10\.0\.(10|30|40|50|99)|10\.7\.7|172\.31\.0)\.[0-9]+,` [10m]
             )
-          ) > 20
+          ) > 200
         for: 5m
         labels:
           component: logs

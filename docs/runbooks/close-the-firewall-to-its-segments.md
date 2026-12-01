@@ -148,21 +148,41 @@ On ImaginationLAN, source **Any** rather than *ImaginationLAN net* also
 covers the WireGuard peers (`Tunnel_Peers`), which arrive on that interface from
 another network. **Apply Changes** once, after the last tab.
 
-Degens goes further than the other three since 2026-11-30: below the three
-blocks it has passes from *Degens net* to *Degens address* for DNS
+Degens and Skids go further than the other two since 2026-11-30: below the
+three blocks each has passes from its own *net* to its own *address* for DNS
 (TCP/UDP 53), NTP (UDP 123) and ICMP echo, then a logged block of everything
-else to **This Firewall (self)**, IPv4+IPv6. A rebuild of that tab adds those
-four rows in that order. `make check-firewall` fails on Degens' `other` row
-until the block is there, but it proves only the closure: it does not count
-the gateway's DNS and NTP as other ports and does not evaluate ICMP, so the
-block without the three passes still reads `other: []` while guests lose DNS,
-NTP and ping. Check those from a device on the guest Wi-Fi:
+else to **This Firewall (self)**, IPv4+IPv6. A rebuild of either tab adds those
+four rows in that order. On both, every segment block has **Log** ticked, the
+block toward the untagged LAN is IPv4+IPv6, and below the segment blocks sits a
+logged *Block access to the tunnel peers* (IPv4, destination `Tunnel_Peers`).
+Each tripwire is IPv4+IPv6 and points at an alias of its own,
+`Degens_Tripwire` or `Skids_Tripwire`: every internal prefix but the
+segment's own, and `fc00::/7`.
+Skids passes nothing else to its gateway: on 2026-11-30 nothing on it used
+the gateway for more than DHCP, DNS and ping, and the firewall serves the
+segment no NUT, mDNS relay or UPnP for a device to need.
+
+`make check-firewall` fails on the `other` row until the block is there, but it
+proves only the closure: it does not count the gateway's DNS and NTP as other
+ports and does not evaluate ICMP, so the block without the three passes still
+reads `other: []` while the segment loses DNS, NTP and ping. Check those from a
+device on the segment, the guest Wi-Fi for Degens:
 
 ```bash
 dig +short @10.0.10.1 example.com     # an address
 sntp 10.0.10.1                        # an offset, not a timeout
 ping -c 2 10.0.10.1                   # two replies
 ```
+
+Skids has no device you can type on. Read its use of the gateway off the state
+table instead, from a Hicks workstation:
+
+```bash
+ssh admin@10.0.99.1 'pfctl -ss | grep "^igc0.20 " | grep -oE "(tcp|udp|icmp) 10\.0\.20\.1:[0-9]+ <-" | sort | uniq -c'
+```
+
+**You should see** states to `:53`, and to `:8` when an eero pings its gateway,
+and no new *Block everything else to pfSense* lines from `10.0.20.x` in Loki.
 
 ## 5. The switch LAN
 

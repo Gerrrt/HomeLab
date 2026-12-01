@@ -9,7 +9,7 @@ What this network is actually built to survive:
 
 | Threat | Control |
 | --- | --- |
-| A compromised IoT device pivoting to a workstation | VLAN 20 is terminal — no route to any other segment |
+| A compromised IoT device pivoting to a workstation | VLAN 20 is terminal — no route to any other segment — and, since 2026-11-30, closed to the firewall past DHCP, DNS, NTP and ping on its own gateway. Its blocked probes of the house log, and `IoTAttemptedLateralMovement` warns on them ([`network.md`](network.md#skids--vlan-20--iot)) |
 | A guest on the Wi-Fi enumerating the LAN | VLAN 10 is terminal and closed to the firewall past DHCP, DNS, NTP and ping; its blocked probes log and `GuestAttemptedLateralMovement` warns on them. Between guests there is no tested control: wireless client isolation is an eero setting nobody has tested from two guests, and the wired guests share an unmanaged switch that cannot isolate them. A guest claiming the gateway's address raises `FirewallAddressClaimed` when `morpheus` hears it ([`network.md`](network.md#degens--vlan-10--guest)) |
 | A smart TV's firmware phoning somewhere unexpected | VLAN 40 is terminal **outward** — egress only, and nothing on it initiates into another segment. Since 2026-09-16 two more-trusted segments reach one host on it on named ports ([ADR-0016](adr/0016-open-casabonita-inward-and-keep-it-terminal-outward.md)), which changes what reaches *in* and not what gets *out*; the `igc0.40` tripwire still reads zero packets |
 | A corporate laptop carrying something in from outside | Sits on VLAN 50 but has no management access, **enforced on `morpheus` since 2026-11-30.** Both corporate laptops are in the `WORK_PC` alias, and logged blocks above every Hicks pass stop it from reaching Winterfell, the switch LAN and ImaginationLAN. The firewall's own admin ports were already closed to all of Hicks. Until then this row stated a policy that no rule enforced ([`network.md`](network.md#hicks--vlan-50--trusted)) |
@@ -299,11 +299,11 @@ the same alert that fired for a working link.
 worth naming because the documents recorded only one of them for a while. The
 switch LAN interface still carries pfSense's stock *Default allow LAN IPv6 to
 any* with no IPv6 blocks above it, so on paper it reaches every VLAN. Going the
-other way, CasaBonita, ImaginationLAN and Skids each carry paired
+other way, CasaBonita and ImaginationLAN each carry paired
 `inet`/`inet6` blocks toward the six VLAN macros and neither toward the switch
-LAN, so their IPv6 catch-all reaches it. Degens did too until 2026-11-30, when
-its switch-LAN block became IPv4+IPv6 and its IPv6 row in the claims file went
-to nothing. Both are latent rather than live for
+LAN, so their IPv6 catch-all reaches it. Degens and Skids did too until
+2026-11-30, when each one's switch-LAN block became IPv4+IPv6 and its IPv6 row
+in the claims file went to nothing. Both are latent rather than live for
 the same reason — `igc0` has only a link-local address, which does not route —
 and on the far side `neo` has IPv6 disabled since 2026-11-23, so the switch
 LAN holds no v6 address of the switch's to reach. Both are divergences from the pattern rather than paths anything can use
@@ -347,7 +347,11 @@ reached them on the lab's gateway as well. The question above could not see
 it, because the WAN address is in no segment, so the claims file now asks a
 second one: per interface, which of the firewall's addresses a host there
 reaches on each of the three ports. `sshd` accepts keys only, and the console
-at the rack is the one place a password still opens it.
+at the rack is the one place a password still opens it. Since 2026-11-30 the
+claims file asks a third question, `other`, of every other TCP and UDP port.
+Degens and Skids reach nothing of the firewall but their own gateway's DHCP,
+DNS and NTP, behind a logged block of everything else to (self); the other
+segments still reach their gateway and the WAN address on some port.
 
 **Winterfell is the half that has since been narrowed.** On 2026-09-02 the Hicks
 interface gained ten host- and port-scoped passes into 99 and a logged *Block
@@ -593,10 +597,12 @@ sit below the block rules that stop each cross-segment path and above the
 ([#223](https://github.com/Gerrrt/HomeLab/issues/223)), `pass` + `log` for
 `<terminal net> → Internal_Segments`, and a fourth on ImaginationLAN
 ([#234](https://github.com/Gerrrt/HomeLab/issues/234), decided by ADR-0014),
-`pass` + `log` for `<lab net> → House_Segments`. Degens' rule has pointed
-at its own alias since 2026-11-30, `Degens_Tripwire`: every internal prefix
-but its own, which adds Skids, CasaBonita and the WireGuard peers to what
-`Internal_Segments` names, and `fc00::/7`, with the rule IPv4+IPv6. The lab's rule points at a
+`pass` + `log` for `<lab net> → House_Segments`. Degens' and Skids' rules
+have each pointed at an alias of their own since 2026-11-30,
+`Degens_Tripwire` and `Skids_Tripwire`: every internal prefix but the
+segment's own, which adds the other terminal segments and the WireGuard peers
+to what `Internal_Segments` names, and `fc00::/7`, with the rule IPv4+IPv6.
+CasaBonita's still points at `Internal_Segments`. The lab's rule points at a
 different alias on purpose: `Internal_Segments` names the lab itself, so
 against it every DNS query from the lab to its own gateway logs as a crossing
 — 1,239 such lines in the rule's first three days after 2026-09-06, none of
