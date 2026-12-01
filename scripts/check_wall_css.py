@@ -17,14 +17,17 @@ the 4.5:1 WCAG AA sets for text that size. Nothing had measured it.
 
 WHAT IT CHECKS
 
-  - every font size, in `font:` or `font-size:`, is in px and at least
-    MIN_PX. The stage is a fixed 1920x1080 scaled as a whole, so px is the
-    unit the screen is designed in, and em or rem would hide a size from
-    this check;
+  - every font size, in `font:` or `font-size:`, :root's included, is in px
+    and at least MIN_PX. The stage is a fixed 1920x1080 scaled as a whole,
+    so px is the unit the screen is designed in, and em or rem would hide a
+    size from this check. A size it cannot read (calc(), var(), `small`)
+    fails rather than passing unread;
   - every `color:` resolves, through :root's custom properties, to a hex
     colour, or is transparent, inherit or currentColor;
   - every such colour has at least MIN_CONTRAST against every surface in
-    SURFACES, the backgrounds text is drawn on. Checking each colour against
+    SURFACES, the backgrounds text is drawn on. A custom property set again
+    on a class counts with every value it takes, for a text colour and for
+    a surface alike. Checking each colour against
     every surface, not the one each rule happens to sit on, is deliberately
     stricter: a class moved from the stage to a tile stays legible.
 
@@ -52,7 +55,12 @@ PASSTHROUGH = {"transparent", "inherit", "currentcolor", "initial", "unset"}
 HEX = re.compile(r"^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
 VAR = re.compile(r"^var\(\s*(--[\w-]+)\s*\)$")
 BLOCK = re.compile(r"([^{}]+)\{([^{}]*)\}")
-SIZE = re.compile(r"(?:^|\s)(\d+(?:\.\d+)?)(px|em|rem|%|pt|vh|vw|ch|ex)?(?=/|\s|$)")
+UNITS = "px|em|rem|%|pt|vh|vw|vmin|vmax|ch|ex|cm|mm|in|pc|q"
+# A size alone (font-size), and a size inside the shorthand: a number with a
+# unit, before the optional /line-height. A weight (500) has no unit.
+PLAIN_SIZE = re.compile(rf"^(\d*\.?\d+)({UNITS})?$", re.IGNORECASE)
+SHORT_SIZE = re.compile(rf"(?:^|\s)(\d*\.?\d+)({UNITS})(?=/|\s|$)", re.IGNORECASE)
+KEYWORDS = {"inherit", "initial", "unset", "revert"}
 
 
 def strip_comments(text: str) -> str:
@@ -72,8 +80,15 @@ def declarations(text: str) -> list[tuple[str, str, str]]:
     return out
 
 
-def custom_properties(decls: list[tuple[str, str, str]]) -> dict[str, str]:
-    return {p: v for s, p, v in decls if s == ":root" and p.startswith("--")}
+def custom_properties(decls: list[tuple[str, str, str]]) -> dict[str, list[str]]:
+    """Every value each custom property takes, :root's first. A property set
+    again on a class applies to everything under it, so a colour is checked
+    against every value it can resolve to, not only :root's."""
+    props: dict[str, list[str]] = {}
+    for selector, prop, value in sorted(decls, key=lambda d: d[0] != ":root"):
+        if prop.startswith("--"):
+            props.setdefault(prop, []).append(value)
+    return props
 
 
 def expand(hexcode: str) -> str:
@@ -93,32 +108,39 @@ def contrast(a: str, b: str) -> float:
     return (hi + 0.05) / (lo + 0.05)
 
 
-def resolve(value: str, props: dict[str, str], depth: int = 0) -> str | None:
-    """A hex colour, the lower-cased passthrough keyword, or None."""
+def resolve(value: str, props: dict[str, list[str]], depth: int = 0) -> set[str | None]:
+    """Every colour a value can be: hex colours, lower-cased passthrough
+    keywords, and None for any branch that does not resolve."""
     v = value.strip()
     if v.lower() in PASSTHROUGH:
-        return v.lower()
+        return {v.lower()}
     if HEX.match(v):
-        return expand(v)
+        return {expand(v)}
     m = VAR.match(v)
     if m and depth < 8 and m.group(1) in props:
-        return resolve(props[m.group(1)], props, depth + 1)
-    return None
+        out: set[str | None] = set()
+        for each in props[m.group(1)]:
+            out |= resolve(each, props, depth + 1)
+        return out
+    return {None}
 
 
-def font_size(prop: str, value: str) -> tuple[float, str] | None:
-    """The size in a `font` shorthand or a `font-size`, as (number, unit)."""
+def font_size(prop: str, value: str) -> tuple[float, str] | str | None:
+    """The size in a `font` shorthand or a `font-size`, as (number, unit); a
+    reason string when there is a size this check cannot read (calc(), var(),
+    a keyword such as `small`); None when the declaration sets no size."""
+    v = value.strip().lower()
+    if prop not in ("font", "font-size") or v in KEYWORDS:
+        return None
     if prop == "font-size":
-        m = SIZE.match(" " + value)
-    elif prop == "font":
-        # The size is the token before the optional /line-height and the
-        # family; weights (500, 700) carry no unit and are skipped.
-        m = next((s for s in SIZE.finditer(value) if s.group(2)), None)
-    else:
-        return None
+        m = PLAIN_SIZE.match(v)
+        if not m:
+            return f"font-size {value!r} is not a plain px size this check can read"
+        return float(m.group(1)), m.group(2) or ""
+    m = SHORT_SIZE.search(v)
     if not m:
-        return None
-    return float(m.group(1)), m.group(2) or ""
+        return f"font {value!r} has no size this check can read; write it in px"
+    return float(m.group(1)), m.group(2)
 
 
 def check(css_text: str) -> list[str]:
@@ -128,17 +150,22 @@ def check(css_text: str) -> list[str]:
 
     surfaces: dict[str, str] = {}
     for name in SURFACES:
-        hexcode = resolve(f"var({name})", props)
-        if hexcode is None or hexcode in PASSTHROUGH:
+        if name not in props:
             problems.append(f"surface {name} is not a hex colour in :root")
-        else:
-            surfaces[name] = hexcode
+            continue
+        for i, hexcode in enumerate(sorted(resolve(f"var({name})", props), key=str)):
+            if hexcode is None or hexcode in PASSTHROUGH:
+                problems.append(f"surface {name} is not always a hex colour")
+            else:
+                surfaces[name if i == 0 else f"{name} ({hexcode})"] = hexcode
 
     for selector, prop, value in decls:
-        if selector == ":root":
+        if prop.startswith("--"):
             continue
         size = font_size(prop, value)
-        if size is not None:
+        if isinstance(size, str):
+            problems.append(f"{selector}: {size}")
+        elif size is not None:
             number, unit = size
             if unit != "px":
                 problems.append(f"{selector}: {prop} {value!r} is not in px (the stage is a fixed 1920x1080)")
@@ -146,16 +173,17 @@ def check(css_text: str) -> list[str]:
                 problems.append(f"{selector}: {number:g}px is under {MIN_PX:g}px")
         if prop != "color":
             continue
-        colour = resolve(value, props)
-        if colour is None:
+        colours = resolve(value, props)
+        if None in colours:
             problems.append(f"{selector}: color {value!r} does not resolve to a hex colour")
             continue
-        if colour in PASSTHROUGH:
-            continue
-        for name, surface in surfaces.items():
-            ratio = contrast(colour, surface)
-            if ratio < MIN_CONTRAST:
-                problems.append(f"{selector}: color {value} is {ratio:.2f}:1 on {name}, under {MIN_CONTRAST:g}:1")
+        for colour in sorted(c for c in colours if c not in PASSTHROUGH):
+            for name, surface in surfaces.items():
+                ratio = contrast(colour, surface)
+                if ratio < MIN_CONTRAST:
+                    problems.append(
+                        f"{selector}: color {value} ({colour}) is {ratio:.2f}:1 on {name}, under {MIN_CONTRAST:g}:1"
+                    )
     return problems
 
 
@@ -185,6 +213,23 @@ def self_test() -> int:
             False,
         ),
         ("a small size inside a comment is ignored", "/* .a { font-size: 9px; } */ .b { font-size: 22px; }", True),
+        ("a dim color on :root itself fails", ":root { color: #555; }", False),
+        ("a small font-size on :root itself fails", ":root { font-size: 10px; }", False),
+        ("a leading-dot size in em fails", ".a { font-size: .5em; }", False),
+        ("a calc() size cannot be read and fails", ".a { font-size: calc(10px); }", False),
+        ("a var() size cannot be read and fails", ".a { font: 400 var(--big)/1 var(--sans); }", False),
+        ("a keyword size cannot be read and fails", ".a { font-size: small; }", False),
+        ("font: inherit sets no size and passes", ".a { font: inherit; }", True),
+        (
+            "a custom property dimmed on a class fails where it is used",
+            ".tile { --fg: #444; } .a { color: var(--fg); }",
+            False,
+        ),
+        (
+            "a surface lightened on a class fails the colours on it",
+            ".tile { --panel-2: #8a8fa8; } .a { color: var(--mute); }",
+            False,
+        ),
     ]
     results: list[tuple[str, bool]] = []
     for label, body, want_ok in cases:
