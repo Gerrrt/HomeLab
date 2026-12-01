@@ -396,6 +396,10 @@ check-loki-rules: ## Validate Loki (LogQL) rules and panel queries, and behaviou
 	./scripts/check_loki_rules.sh
 	$(PYTHON) scripts/test_loki_rules.py
 
+.PHONY: verify-image-signatures
+verify-image-signatures: ## Verify the Sigstore signer of every pinned image whose publisher signs (needs cosign)
+	$(PYTHON) scripts/verify_image_signatures.py
+
 .PHONY: test-zeek-replay
 test-zeek-replay: ## Replay a built capture through the pinned Zeek and check ssl.log's ja4 and conn.log
 	$(PYTHON) scripts/test_zeek_replay.py

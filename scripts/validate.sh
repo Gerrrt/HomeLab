@@ -472,6 +472,13 @@ done
 if ! python3 scripts/test_zeek_replay.py --skips-file "${LOKI_SKIPS}"; then
   FAILED=1
 fi
+# The signer of every pinned image whose publisher signs (ADR-0161). Needs
+# cosign and the network; without cosign it is a recorded skip.
+if ! python3 scripts/verify_image_signatures.py --check; then
+  FAILED=1
+elif ! python3 scripts/verify_image_signatures.py --skips-file "${LOKI_SKIPS}"; then
+  FAILED=1
+fi
 SKIPPED=$((SKIPPED + $(wc -l < "${LOKI_SKIPS}")))
 
 # ---------------------------------------------------------------------------
