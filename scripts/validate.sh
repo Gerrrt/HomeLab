@@ -237,6 +237,15 @@ else
   fail "the controls catalogue disagrees with the repository (scripts/check_controls.py)"
 fi
 
+# The household SLOs against their probes and backup jobs, and docs/slos.md
+# against slo/slos.yaml (ADR-0162).
+if python3 scripts/check_slos.py >/dev/null 2>&1; then
+  pass "every household probe has an SLO, and every SLO a probe and a backup"
+else
+  python3 scripts/check_slos.py
+  fail "the household SLOs disagree with the repository (scripts/check_slos.py)"
+fi
+
 # ---------------------------------------------------------------------------
 head_ "Alertmanager"
 # ---------------------------------------------------------------------------
