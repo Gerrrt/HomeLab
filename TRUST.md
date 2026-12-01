@@ -1,0 +1,93 @@
+# Trust
+
+What this estate claims about itself, and where you can watch each claim
+being proven. The repository is public; the house is not. So this page says
+plainly which proofs anyone can see and which only the house can.
+
+[![CI](https://github.com/Gerrrt/HomeLab/actions/workflows/ci.yml/badge.svg)](https://github.com/Gerrrt/HomeLab/actions/workflows/ci.yml)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/Gerrrt/HomeLab/badge)](https://scorecard.dev/viewer/?uri=github.com/Gerrrt/HomeLab)
+
+## How to read it
+
+Every control is a row of [`controls/controls.yaml`](controls/controls.yaml)
+([ADR-0154](docs/adr/0154-keep-a-controls-catalogue-joined-to-existing-evidence.md)),
+which names the evidence that proves it. CI fails if a control names evidence
+that does not exist, or if a scheduled job or workflow backs no control.
+Where a control is proven decides what you can see:
+
+- **Public, every merge.** A required check, run on every pull request by
+  the workflow the table links. `main` takes nothing that failed it, and
+  each workflow's runs are public. The CI badge above shows `ci.yml` alone.
+- **Public, weekly.** A scheduled GitHub workflow. Its badge in the table is
+  live, and its runs are public.
+- **Inside the house.** A timer on a host, or a proof a person makes there.
+  It reports `homelab_control_last_proven_timestamp_seconds` and
+  `homelab_control_proven` to a Prometheus that is not reachable from
+  outside, so this page cannot show its freshness, and does not pretend to.
+  What it can show is that the job, its window and its alert are all in this
+  repository.
+
+A control is as public as its least public piece of evidence.
+
+## The controls
+
+<!-- BEGIN controls table: written by scripts/check_controls.py --write; edit controls/controls.yaml -->
+
+| Control | Claim | Where it is proven |
+| --- | --- | --- |
+| CHG-02 | Nothing merges to main without passing lint, config validation, hardened boots, the secret scan and the close-keyword check. | Public, every merge: [ci.yml](https://github.com/Gerrrt/HomeLab/actions/workflows/ci.yml), [close-keywords.yml](https://github.com/Gerrrt/HomeLab/actions/workflows/close-keywords.yml) |
+| DET-01 | Every Loki alert rule fires on its fixture lines and stays quiet on a near-miss, and Zeek writes the JA4 a replayed capture should produce. | Public, every merge: [ci.yml](https://github.com/Gerrrt/HomeLab/actions/workflows/ci.yml) |
+| SUP-04 | Every pinned image whose publisher signs it with Sigstore was signed by the publisher's own release workflow. | Public, every merge: [ci.yml](https://github.com/Gerrrt/HomeLab/actions/workflows/ci.yml) |
+| DOC-01 | The documentation is audited against the code every week. | Public, weekly: [![weekly-audit.yml](https://github.com/Gerrrt/HomeLab/actions/workflows/weekly-audit.yml/badge.svg)](https://github.com/Gerrrt/HomeLab/actions/workflows/weekly-audit.yml) |
+| INV-03 | Every documented OS and firmware release line that has a public lifecycle is read against its end of life every week. | Public, weekly: [![eol-watch.yml](https://github.com/Gerrrt/HomeLab/actions/workflows/eol-watch.yml/badge.svg)](https://github.com/Gerrrt/HomeLab/actions/workflows/eol-watch.yml) |
+| SUP-01 | Pinned image digests and the live ruleset on main are checked for drift every week. | Public, weekly: [![digests.yml](https://github.com/Gerrrt/HomeLab/actions/workflows/digests.yml/badge.svg)](https://github.com/Gerrrt/HomeLab/actions/workflows/digests.yml) |
+| SUP-02 | The repository's supply-chain practice is scored against OpenSSF Scorecard every week. | Public, weekly: [![scorecard.yml](https://github.com/Gerrrt/HomeLab/actions/workflows/scorecard.yml/badge.svg)](https://github.com/Gerrrt/HomeLab/actions/workflows/scorecard.yml) |
+| SUP-03 | The household wiki's pinned release is checked against upstream advisories every week. | Public, weekly: [![wiki-watch.yml](https://github.com/Gerrrt/HomeLab/actions/workflows/wiki-watch.yml/badge.svg)](https://github.com/Gerrrt/HomeLab/actions/workflows/wiki-watch.yml) |
+| VUL-03 | Every pinned image is scanned for known vulnerabilities every week. | Public, weekly: [![cve-scan.yml](https://github.com/Gerrrt/HomeLab/actions/workflows/cve-scan.yml/badge.svg)](https://github.com/Gerrrt/HomeLab/actions/workflows/cve-scan.yml) |
+| AUD-01 | Every scheduled workflow is watched, so an audit that stopped running is noticed. | Inside the house: its freshness in Prometheus |
+| BKP-01 | The estate's Docker volumes are archived every week. | Inside the house: its freshness in Prometheus |
+| BKP-02 | The media tier's state on the NAS is archived and verified every week. | Inside the house: its freshness in Prometheus |
+| BKP-03 | The household wiki is backed up every day. | Inside the house: its freshness in Prometheus |
+| BKP-04 | The firewall's and the switch's configurations are exported, encrypted and copied off-host every day. | Inside the house: its freshness in Prometheus |
+| BKP-05 | The sensitive tier's volumes and the photo library are backed up every night. | Inside the house: its freshness in Prometheus |
+| BKP-06 | Every backup set is re-read and verified after it is written. | Inside the house: its freshness in Prometheus |
+| BKP-07 | An offsite copy of the backups is made at least every 90 days. | Inside the house: its freshness in Prometheus |
+| CFG-01 | Grafana's dashboards are the ones in the repository. | Inside the house: its freshness in Prometheus |
+| CFG-02 | Every firewall claim in docs/firewall-claims.yaml holds on the live firewall. | Inside the house: its freshness in Prometheus |
+| CFG-03 | Every running container holds the ports and networks it was created with. | Inside the house: its freshness in Prometheus |
+| CHG-01 | Each host runs main as signed by GitHub and passed by CI, within hours of the merge. | Inside the house: its freshness in Prometheus |
+| HW-01 | SMART health of the monitoring host's, the firewall's and trinity's disks is read every day. | Inside the house: its freshness in Prometheus |
+| INV-01 | The documented OS versions are checked against what the hosts report every week. | Inside the house: its freshness in Prometheus |
+| INV-02 | Every device the firewall sees outside a DHCP pool is in network.md, on the hardware network.md names. | Inside the house: its freshness in Prometheus |
+| KEY-01 | The certificate authority's key backup is proven restorable at least every 90 days. | Inside the house: its freshness in Prometheus |
+| LOG-01 | No log alert rule is blind to a host whose logs it should match. | Inside the house: its freshness in Prometheus |
+| MON-01 | Every SNMP device answers to its community every week. | Inside the house: its freshness in Prometheus |
+| MON-02 | The firewall's uplinks, the DDNS record, the UPS and certificate expiry are read every 15 minutes. | Inside the house: its freshness in Prometheus |
+| MON-03 | Every Alertmanager silence is visible with its start and end. | Inside the house: its freshness in Prometheus |
+| VUL-01 | Pending package updates and required reboots are measured every day on the monitoring host and the firewall. | Inside the house: its freshness in Prometheus |
+
+30 controls: 3 proven on every merge, 6 by a public weekly workflow, 21 inside the house.
+
+<!-- END controls table -->
+
+## What is not claimed
+
+- **Known exposure and accepted residuals** are in
+  [`SECURITY.md`](SECURITY.md#known-exposure), each with its status.
+- **Jobs that prove nothing**, and why, are at the foot of
+  [`docs/controls.md`](docs/controls.md#not-controls).
+- **What this repository withholds** on purpose, such as full MAC addresses
+  and the WAN address, is set by
+  [`docs/security.md`](docs/security.md#what-this-repository-deliberately-does-not-publish).
+  A control's evidence may live on a host for that reason.
+
+## Check it yourself
+
+From a clone, with nothing but Python and PyYAML:
+
+```bash
+python3 scripts/check_controls.py
+```
+
+That run fails if any control here names evidence that does not exist, and
+if this page's table no longer matches the catalogue.

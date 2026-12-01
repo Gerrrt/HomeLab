@@ -116,6 +116,19 @@ docstring gives: it is a record, not a claim about now.
   followed; render writes its credentials only when the `PROBE_*` keys are
   in SOPS.
 
+- **A public trust page.** [`TRUST.md`](../TRUST.md) lists every control in
+  the catalogue (ADR-0154) with where anyone can see it proven:
+  - on every merge, through a required CI check;
+  - weekly, through a scheduled workflow, each with its live badge;
+  - inside the house, through a timer whose freshness is in a Prometheus
+    nobody outside can reach.
+
+  The page says so instead of showing a freshness it does not have. A
+  control is as public as its least public evidence. The table is written by
+  `scripts/check_controls.py --write`, and CI fails when it drifts from the
+  catalogue. Linked from the README. From the outside gap analysis of
+  2026-11-30; its quarterly "State of Elysian" report is not built.
+
 - **The switch LAN's way back into the firewall is signed off as complete.**
   The 2026-11-30 entry below, *The switch LAN is closed to the firewall
   itself*, said the anti-lockout path was not exercised with a packet. The
