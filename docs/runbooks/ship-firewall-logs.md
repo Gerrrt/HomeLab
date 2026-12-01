@@ -426,7 +426,7 @@ curl -s http://localhost:3100/loki/api/v1/rules | grep -o 'name: dhcp' || echo "
 ## 7. Prove the segmentation rules mean something
 
 `TerminalSegmentReachedInternalNetwork` fires on a PASS from VLAN 10, 20 or 40
-toward 30, 50 or 99. It should never fire. Confirm the *inverse* is being
+toward any other internal segment. It should never fire. Confirm the *inverse* is being
 logged — that blocks from those segments are visible:
 
 ```bash

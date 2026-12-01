@@ -447,8 +447,9 @@ monitor is the same category of mistake.
 
 ## 6. The second interface: Degens (VLAN 10)
 
-Guest Wi-Fi and a small unmanaged switch of wired guests. Internet only, client
-isolation on, no route to any other segment
+Guest Wi-Fi and a small unmanaged switch of wired guests. Internet only, no
+route to any other segment, and client isolation set in the eero app but not
+tested
 ([ADR-0013](../adr/0013-segment-access-as-implemented.md)). Its firewall
 interface is `igc0.10`.
 
@@ -614,10 +615,12 @@ curl -sG http://localhost:3100/loki/api/v1/query \
 Guest noise will not look like IoT noise, and three differences are worth
 expecting rather than discovering:
 
-- **No east–west.** Client isolation means guests cannot reach each other and
-  the firewall blocks everything inward, so the lateral-movement signal that
-  matters on Skids barely exists here. What Degens can show is egress: DNS,
-  plaintext HTTP, a beacon to a known-bad address.
+- **No east–west, but not because guests cannot reach each other.** Traffic
+  between guests never crosses `morpheus`, whether or not the eeros isolate
+  them, and the wired guests share an unmanaged switch that cannot. So
+  Suricata here cannot see guest-to-guest at all, and the firewall blocks
+  everything inward. What Degens can show is egress: DNS, plaintext HTTP, a
+  beacon to a known-bad address.
 - **Sources do not persist.** A Skids address is a device you can walk over to.
   A Degens address is whoever was on the couch, and next week it is someone
   else. Tune by signature, as always; do not tune by source.

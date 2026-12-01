@@ -11,4 +11,5 @@ argument-hint: "<short title>"
      | grep -oE '^docs/adr/[0-9]{4}' | grep -oE '[0-9]{4}' | sort -n | tail -1
 3. Next = highest of the two + 1, zero-padded to four digits. Say which PR held a number you skipped.
 4. Copy the structure of the newest ADR on main. File: docs/adr/NNNN-<kebab-title>.md.
-5. Update every count or index check_docs.py asserts (run it), then /ship.
+5. Update every count or index check_docs.py asserts (run it). Then read `.claude/skills/ship/SKILL.md`
+   and carry out all its steps. It is not a skill to invoke (`disable-model-invocation`), so follow the file.
