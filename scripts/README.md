@@ -161,6 +161,7 @@ they describe. The rest are installed on the host they describe by
 | `collect-pbs-task-state.py` | What `golem`'s Proxmox Backup Server last did: verify, prune and garbage-collection outcomes, its snapshots by verify state and encryption, and when a disk image was last restored ([ADR-0053](../docs/adr/0053-run-pbs-on-saruman-with-its-datastore-on-smaug-over-nfs.md)) |
 | `collect-drift-check.sh` | The wiki's drift check and what it found |
 | `collect-appliance-state.sh` | Whether `fenrir` is still the appliance its runbook leaves, one pass-or-fail per check ([#1577](https://github.com/Gerrrt/HomeLab/issues/1577)) |
+| `collect-hardening-state.sh` | Whether `Saruman` is still as `harden-saruman.md` and ADR-0107 leave it, one pass-or-fail per check |
 | `mark-clean-shutdown.sh` | Clean stops by kind, so a disk-fault page can tell a power cut from a shutdown |
 
 ## Live-host checks

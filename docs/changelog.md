@@ -19,6 +19,16 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-12-01
 
+- **`Saruman`'s hardening is now watched.** A re-check today found
+  `harden-saruman.md` §6 failing again: the 2026-11-25 kernel update had left
+  `proxmox-kernel-7.0.14-28-pve-signed` in `rc`, and nothing had alerted. By
+  the time the collector was written it had been purged.
+  `scripts/collect-hardening-state.sh` now re-runs every section's check
+  hourly, with ADR-0107's `down=90`, `SHUTDOWNEXIT no` and `nut-monitor`
+  ordering and a check for snapshots older than seven days (`clean` exempt).
+  `HardeningCheckFailed` fires after two failed runs. Run read-only on
+  `Saruman` today, all eleven checks read 1. It is not installed yet.
+
 - **The switch LAN's way back into the firewall is signed off as complete.**
   The 2026-11-30 entry below, *The switch LAN is closed to the firewall
   itself*, said the anti-lockout path was not exercised with a packet. The

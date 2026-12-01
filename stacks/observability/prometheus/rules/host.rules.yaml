@@ -1738,6 +1738,71 @@ groups:
             `journalctl -u homelab-zeek-mirror-state`; an unreadable sensor
             status writes nothing on purpose, so the journal says why.
 
+      # --- The hypervisor's hardening (harden-saruman.md, ADR-0107) ----------
+      #
+      # The 2026-11-13 audit's fixes, each runbook section's check run hourly
+      # by scripts/collect-hardening-state.sh. On 2026-12-01 a re-check found
+      # §6 failing again, an `rc` kernel the 2026-11-25 update left, with
+      # nothing having said so. homelab_hardening_check is 1 or 0 per check;
+      # the label names the check and nothing it found.
+
+      - alert: HardeningCheckFailed
+        # A check has read 0 across two hourly runs. One bad run stays
+        # exported until the next replaces it: an hour, up to 5m more from
+        # each run's RandomizedDelaySec, and a scrape, so about 67m at most.
+        # Two bad runs read 0 for at least 110m. 75m sits between, as
+        # ApplianceCheckFailed's does, so a run caught mid-change (a kernel
+        # update between install and `proxmox-boot-tool refresh`) does not
+        # fire. Warning: nothing is exposed the moment one of these drifts,
+        # the host is one step less closed than its runbook says.
+        expr: homelab_hardening_check == 0
+        for: 75m
+        labels:
+          component: host
+          severity: warning
+          category: security
+        annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/harden-saruman.md"
+          summary: "{{ $labels.host }} has drifted from its hardening runbook: {{ $labels.check }}"
+          description: >-
+            The `{{ $labels.check }}` check has failed on two hourly runs.
+            The header of scripts/collect-hardening-state.sh maps each check to
+            its section of harden-saruman.md or to ADR-0107; re-run that
+            section's check on the host and put it back. If the change was
+            meant, change the runbook and the collector's allowlist in one PR.
+
+      - alert: HardeningStateStale
+        # The checks have stopped reporting, which reads exactly like a host
+        # that passes them all. Two branches, as ApplianceStateStopped has:
+        # the series is gone from Saruman, or the file stopped being rewritten
+        # while Alloy keeps serving its last values. Three hours is two missed
+        # hourly runs and their jitter. The first names Saruman because the
+        # collector belongs there and nowhere else, so its absence is the
+        # condition for as long as it lasts; a rebuilt Saruman that never had
+        # the installer run fires it too, which is right.
+        expr: >-
+          absent_over_time(homelab_hardening_check{host="Saruman"}[3h])
+          or
+          count by (host) (
+            label_replace(
+              time() - node_textfile_mtime_seconds{file=~".*hardening-state\\.prom"} > 3 * 3600,
+              "host", "$1", "instance", "(.*)"
+            )
+          )
+        for: 30m
+        labels:
+          component: host
+          severity: warning
+          category: security
+        annotations:
+          summary: "{{ $labels.host }} has stopped reporting its hardening checks"
+          description: >-
+            Its hardening checks have gone absent, or hardening-state.prom has
+            not been rewritten in three hours, so HardeningCheckFailed is
+            reading stale or no data for it. Check
+            `systemctl status homelab-hardening-state.timer` and
+            `journalctl -u homelab-hardening-state` on the host.
+
       - alert: SmartDriveBadSectorsGrowing
         # The signal SmartDriveBadSectors cannot give you, and the one worth
         # acting on.

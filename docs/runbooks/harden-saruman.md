@@ -9,6 +9,13 @@ host does not need.**
 > check that proves it was applied. §5's passed after a reboot on
 > 2026-11-30, and §2's factor and recovery keys were added the same day.
 > `pre-421-s3/` was deleted from `/root` on 2026-11-25.
+>
+> **Watched since 2026-12-01.** `scripts/collect-hardening-state.sh` re-runs
+> each section's check every hour, with ADR-0107's three settings, and
+> `HardeningCheckFailed` names the check that drifted
+> ([`schedule-maintenance.md`](schedule-maintenance.md) has the table). A
+> change to what a section leaves is a change to that script's allowlist in
+> the same PR.
 
 `Saruman`'s Proxmox firewall admits `22`, `8006` and `8007` from Hicks and
 `8006` from `phoenix`, and drops everything else

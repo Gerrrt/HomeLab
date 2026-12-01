@@ -59,6 +59,9 @@
 # iso-store-state (#440), zeek-mirror-state (#437), pbs-task-state (#485) and
 # drift-check (#470), appliance-state (#1577, fenrir only, for the same
 # reason as zeek-archive-prune below: its requirement is /srv/sensor-data),
+# hardening-state (Saruman only: its requirement is the nut-monitor drop-in
+# directory that ADR-0107 adds there and on no other host. pveversion would put
+# it on gandalf too, whose guests and sources are not harden-saruman.md's),
 # container-state (oracle only: its requirement is the wiki's checkout,
 # /opt/wiki/HomeLab, and its unit runs it --created-only for the wiki stack's
 # deploy times; smaug runs the same script from a TrueNAS cron job), plus
@@ -161,6 +164,7 @@ COLLECTORS=(
   "prune-images scripts/prune-images.sh         -                      /usr/bin/docker"
   "zeek-archive-prune scripts/run-scheduled.sh zeek-archive-prune.prom /srv/sensor-data/zeek/archive"
   "appliance-state scripts/collect-appliance-state.sh appliance-state.prom /srv/sensor-data"
+  "hardening-state scripts/collect-hardening-state.sh hardening-state.prom /etc/systemd/system/nut-monitor.service.d"
   "container-state scripts/collect-container-state.sh homelab-containers-wiki.prom /opt/wiki/HomeLab"
 )
 

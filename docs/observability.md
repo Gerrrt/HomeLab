@@ -386,7 +386,7 @@ separates a quiet stream from a stopped one.
 
 ## Alerting
 
-227 rules in total: 192 metric-based in `prometheus/rules/`, and 35 log-based in
+229 rules in total: 194 metric-based in `prometheus/rules/`, and 35 log-based in
 `loki/rules/`.
 
 ### Log-based (Loki ruler)
@@ -602,7 +602,7 @@ argument and for what to do when it exits 1.
 
 ### Metric-based (Prometheus)
 
-192 rules across 14 files in `prometheus/rules/`:
+194 rules across 14 files in `prometheus/rules/`:
 
 | File | Covers |
 | --- | --- |
@@ -640,7 +640,7 @@ as loaded and healthy and could not fire for any input ([#63](https://github.com
 `prometheus/tests/*.test.yaml` holds `promtool test rules` unit tests, which
 feed a rule synthetic series and assert it fires — paired with a case asserting
 it stays quiet, because a test that only ever expects silence would have passed
-against the broken rule too. Coverage is 192 rules of 192 so far ([#843](https://github.com/Gerrrt/HomeLab/issues/843)) — all twelve
+against the broken rule too. Coverage is 194 rules of 194 so far ([#843](https://github.com/Gerrrt/HomeLab/issues/843)) — all twelve
 in `blackbox.rules.yaml`, all three in `dns.rules.yaml`, all seven in `range.rules.yaml`, `GatewayFilesystemCritical`, `ContainerHighMemory`,
 `ContainerNearMemoryLimit`, `ContainerRestartLoop`, `ContainerCpuThrottled`,
 the three container-state rules from
