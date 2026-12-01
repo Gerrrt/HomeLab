@@ -19,6 +19,15 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-12-01
 
+- **Cloud environment re-verified at rev 6: 12 PASS, 0 FAIL, 0 NOT RUN.**
+  This run came from a fresh setup run provisioned `2026-12-01T17:47:33Z`,
+  and row 0 now passes: `setup-sha256` equals `cloud-setup.sh --setup-sum
+  origin/main`, as the earlier run today expected once a fresh snapshot
+  was built. 7/7 lint images were present at their pinned digests before
+  any pull, `lint.sh --require-all` and `self-tests.sh --require-all` (1891
+  fixtures across 99 suites) were clean, there was no sops or age
+  material, and 51G was free.
+
 - **Cloud environment verified at rev 6: 11 PASS, 1 FAIL, 0 NOT RUN.** The
   run came from a cached snapshot provisioned `2026-12-01T11:42:20Z`, before
   #1945 changed `cloud-setup.sh` and the script was bumped to rev 6. Row 0
