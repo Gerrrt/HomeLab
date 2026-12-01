@@ -19,23 +19,6 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-12-01
 
-- **Every keylessly signed image is verified on its pinned digest in CI.**
-  [ADR-0161](adr/0161-verify-the-signer-of-every-signed-image-in-ci.md).
-  Of the 55 image repositories pinned in `stacks/`, six are signed; five of
-  them keylessly: OpenTofu, step-ca, Vaultwarden, Trivy and BloodHound.
-  `stacks/image-signers.yaml` names the release workflow that signs each, the
-  repository whose run must have called it, and the ref built from the
-  pinned tag. `scripts/verify_image_signatures.py` runs `cosign verify` on
-  every pinned digest in *Validate configs*, then once as a foreign caller,
-  which must be refused as an identity mismatch. Tried in a cloud session against the live
-  registries with Sigstore's trusted root read from `sigstore/root-signing`:
-  all five verified with their caller and release ref, and the foreign caller
-  was refused. Not in `converge`:
-  the digest is content-addressed and `main` takes nothing that failed CI,
-  so the pull request is where the check belongs. Stirling-PDF signs with a
-  key it does not publish beside the image, and stays unverified. Controls
-  catalogue row `SUP-04`.
-
 - **`Saruman`: a kernel package left behind again, and `/root`'s last CA
   scraps, are gone.** A re-check of the 2026-11-13 audit found
   [`harden-saruman.md`](runbooks/harden-saruman.md) §6's check failing again:
@@ -70,6 +53,23 @@ docstring gives: it is a record, not a claim about now.
   pinned digests before any pull. `lint.sh --require-all` and
   `self-tests.sh --require-all` (88 suites, 1654 fixtures) passed with nothing
   skipped. No row failed and none was left unrun.
+
+- **Every keylessly signed image is verified on its pinned digest in CI.**
+  [ADR-0161](adr/0161-verify-the-signer-of-every-signed-image-in-ci.md).
+  Of the 55 image repositories pinned in `stacks/`, six are signed; five of
+  them keylessly: OpenTofu, step-ca, Vaultwarden, Trivy and BloodHound.
+  `stacks/image-signers.yaml` names the release workflow that signs each, the
+  repository whose run must have called it, and the ref built from the
+  pinned tag. `scripts/verify_image_signatures.py` runs `cosign verify` on
+  every pinned digest in *Validate configs*, then once as a foreign caller,
+  which must be refused as an identity mismatch. Tried in a cloud session against the live
+  registries with Sigstore's trusted root read from `sigstore/root-signing`:
+  all five verified with their caller and release ref, and the foreign caller
+  was refused. Not in `converge`:
+  the digest is content-addressed and `main` takes nothing that failed CI,
+  so the pull request is where the check belongs. Stirling-PDF signs with a
+  key it does not publish beside the image, and stays unverified. Controls
+  catalogue row `SUP-04`.
 
 ## 2026-11-30
 
