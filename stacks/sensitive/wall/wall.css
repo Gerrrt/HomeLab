@@ -1,8 +1,13 @@
 /*
  * The Elysian Wall (ADR-0119). Tokyo Night colours, sized for a 40" 1080p
  * screen read from about seven feet: body text at least 28px, labels at
- * least 20px, hero numbers at least 64px. One pixel on that panel is about
- * 0.46mm, so 28px is a 13mm line, about 21 arcmin from the desk.
+ * least 20px. One pixel on that panel is about 0.46mm, so 28px is a 13mm
+ * line, about 21 arcmin from the desk.
+ *
+ * scripts/check_wall_css.py holds every size to 20px or more, in px, and
+ * every text colour to 4.5:1 on each of the four surfaces below. --mute was
+ * Tokyo Night's #737aa2, 3.5:1 on a node tile; #888fb6 is the least lift
+ * toward --fg-dim that clears it.
  *
  * Quiet when healthy: neutral colours, no motion. Colour and the pulse are
  * kept for a warning or worse, so a change is what catches the eye.
@@ -18,7 +23,7 @@
   --line: #2b3049;
   --fg: #c0caf5;
   --fg-dim: #a9b1d6;
-  --mute: #737aa2;
+  --mute: #888fb6;
   --blue: #7aa2f7;
   --cyan: #7dcfff;
   --purple: #bb9af7;

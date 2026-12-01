@@ -299,6 +299,11 @@ jobs:
       - name: Sensitive tier readiness ledger
         run: python3 scripts/check_services.py
 
+      # The office wall's stylesheet: sizes in px and at least 20px, and every
+      # text colour at least 4.5:1 on each surface (ADR-0119).
+      - name: Wall legibility
+        run: python3 scripts/check_wall_css.py
+
       # The login probe's runner: its textfile, its credential rule and its
       # journey files, without a browser (ADR-0163).
       - name: Probe runner fixtures

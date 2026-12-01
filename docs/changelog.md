@@ -185,6 +185,15 @@ docstring gives: it is a record, not a claim about now.
   grouped warning, `DisplayPowerShort`, fires on either under-voltage flag;
   the since-boot latch catches a sag between reads and clears at the nightly
   reboot. Not done here: the install on `heimdall`, from Hicks.
+- **The wall's legibility is checked, and its labels are lifted to pass.**
+  `wall.css` set its own floor in a comment, 20px labels read from seven
+  feet, and nothing measured it. `scripts/check_wall_css.py` now fails CI on
+  a font size under 20px or not in px, and on a text colour under WCAG AA's
+  4.5:1 against any of the four surfaces text sits on. Its first run failed
+  `--mute`, the colour of every label and the status bar: Tokyo Night's
+  `#737aa2` is 3.49:1 on a node tile. It is now `#888fb6`, the least lift
+  toward `--fg-dim` that clears 4.5:1 everywhere. The header's claim that
+  hero numbers are at least 64px was not true (`.hero` is 44px) and is gone.
 
 ## 2026-11-30
 
