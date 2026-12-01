@@ -216,6 +216,28 @@ sudo journalctl --flush    # moves this boot's entries from /run onto the card
 
 After §3's reboot, `journalctl --list-boots` lists more than one boot.
 
+### Three minutes to come online
+
+`NetworkManager-wait-online.service` gives up after 60 seconds and stays
+failed, which fires `DisplayUnitFailed`. On the boot of 2026-12-01 at about
+08:33, the Pi associated with Hicks 11 seconds in, but its first DHCP
+transaction never reached Kea on `morpheus`. Kea logged nothing from it.
+NetworkManager's 45-second DHCP timeout expired, the retry got `10.0.50.15`
+at 95 seconds, and the unit had already failed at 67 seconds. The 04:30 boot before it had its lease 11 seconds in, and
+the three nightly boots before that came online inside the 60. Only `rpc-statd-notify` waits
+for `network-online.target` here, so a longer wait delays nothing on the Pi:
+
+```bash
+sudo mkdir -p /etc/systemd/system/NetworkManager-wait-online.service.d
+printf '[Service]\nEnvironment=NM_ONLINE_TIMEOUT=180\n' \
+  | sudo tee /etc/systemd/system/NetworkManager-wait-online.service.d/50-timeout.conf
+sudo systemctl daemon-reload
+systemctl show -p Environment NetworkManager-wait-online.service    # NM_ONLINE_TIMEOUT=180
+```
+
+A unit that still fails after three minutes means the Pi went more than
+three minutes without an address, and the alert is worth having.
+
 ### Only 22 and 9100 listen
 
 The desktop brings services a kiosk does not use, and until the firewall
@@ -590,6 +612,9 @@ the roadmap's *Everything still to buy* and an ADR of its own.
   service goes back to writing critical fixes only.
 - **The journal:** delete `/etc/systemd/journald.conf.d/50-persistent.conf`
   and restart `systemd-journald`.
+- **The online wait:** delete
+  `/etc/systemd/system/NetworkManager-wait-online.service.d/50-timeout.conf`
+  and `daemon-reload`. The stock 60 seconds returns.
 - **The masked services:** `sudo systemctl unmask` the units §2 masked, then
   `enable --now` them. The purged remote-desktop packages are reinstalled with
   `apt`.
