@@ -40,11 +40,11 @@ die() { printf '\033[0;31merror:\033[0m %s\n' "$*" >&2; exit 1; }
 #    face | tus | link level noise |  nwid  crypt ...
 #    wlan0: 0000   65.  -45.  -256        0      0 ...
 render() {
-  local line dev status link level rest rows=""
+  local line dev _status link level rest rows=""
   while IFS= read -r line; do
     [[ "${line}" =~ ^[[:space:]]*([A-Za-z0-9_.-]+):[[:space:]]+(.*)$ ]] || continue
     dev="${BASH_REMATCH[1]}"
-    read -r status link level rest <<<"${BASH_REMATCH[2]}"
+    read -r _status link level rest <<<"${BASH_REMATCH[2]}"
     link="${link%.}"; level="${level%.}"
     [[ "${link}" =~ ^-?[0-9]+$ && "${level}" =~ ^-?[0-9]+$ ]] || continue
     rows+="${dev} ${link} ${level}"$'\n'
