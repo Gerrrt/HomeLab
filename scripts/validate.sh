@@ -228,6 +228,15 @@ else
   fail "an alert rule has no promtool test (scripts/check_rule_tests.py)"
 fi
 
+# The controls catalogue against the jobs, workflows and required checks it
+# names, and docs/controls.md against the catalogue (ADR-0154).
+if python3 scripts/check_controls.py >/dev/null 2>&1; then
+  pass "every control names evidence that exists, and every job backs a control"
+else
+  python3 scripts/check_controls.py
+  fail "the controls catalogue disagrees with the repository (scripts/check_controls.py)"
+fi
+
 # ---------------------------------------------------------------------------
 head_ "Alertmanager"
 # ---------------------------------------------------------------------------

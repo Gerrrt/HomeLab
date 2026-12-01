@@ -148,6 +148,15 @@ _up: render
 	@# delivery path that was broken — so this has to be a check rather than an
 	@# alert.
 	$(PYTHON) scripts/check_alert_channels.py --files --live $(STACK)
+	@# The controls catalogue's evidence series, which this stack's Prometheus
+	@# joins to the jobs and workflows that prove each control (ADR-0154).
+	@# Silent where the textfile directory is not writable, as
+	@# record-applied.sh is. A failure warns and does not fail the deploy: CI
+	@# has already checked the catalogue, and the stack is up.
+	@if [ "$(STACK)" = observability ]; then \
+		$(PYTHON) scripts/check_controls.py --write-prom \
+			|| echo "warning: homelab-controls.prom not written (scripts/check_controls.py)" >&2; \
+	fi
 	@# Then remove the images this deploy superseded (#1027). Only now, after
 	@# every check above passed: if the new images were unhealthy, make stopped
 	@# there and the old ones are still on disk to go back to. Without this

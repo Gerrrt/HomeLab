@@ -1573,6 +1573,16 @@ Code-Review, because one maintainer merges their own PRs, and
 Branch-Protection, because required reviews would block every merge. A drop
 in any other check is worth reading.
 
+### The controls catalogue
+
+[`controls.md`](controls.md) lists each control this estate claims and what
+proves it, generated from `controls/controls.yaml`
+([ADR-0154](adr/0154-keep-a-controls-catalogue-joined-to-existing-evidence.md)).
+CI fails when a control names evidence that does not exist, or when a
+scheduled job backs no control and gives no reason. Prometheus records when
+each control was last proven as
+`homelab_control_last_proven_timestamp_seconds`.
+
 ### Configuration assessment and vulnerability detection
 
 The SOC's Wazuh manager runs SCA every 12 hours on each enrolled agent, and

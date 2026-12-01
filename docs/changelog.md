@@ -19,6 +19,21 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-11-30
 
+- **A controls catalogue, joined to the evidence that already reports.**
+  [ADR-0154](adr/0154-keep-a-controls-catalogue-joined-to-existing-evidence.md).
+  `controls/controls.yaml` names 26 controls, each with the job, scheduled
+  workflow or required check that proves it, and a CIS v8 and CSF 2.0
+  mapping where one is certain. `scripts/check_controls.py` fails CI when a
+  control names evidence that does not exist, or when a job or scheduled
+  workflow backs no control and gives no reason. Three are not controls:
+  `prune-images`, `recipient-state` and `ca-key-state`. It also generates
+  [`controls.md`](controls.md). `make up` writes
+  `homelab_control_evidence_info` on `prometheus`, and four recording rules in
+  `controls.rules.yaml` give each control's last proof, window and
+  `homelab_control_proven`. No alert was added, because each piece of
+  evidence already has one. The first capstone of the outside gap analysis
+  named further down.
+
 - **The weekly audit's sandbox fails closed and proves it was on.** This
   follows the entry further down, "The weekly audit's commands no longer see
   its token". The settings never set `sandbox.enabled`: the subprocess scrub

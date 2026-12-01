@@ -1,0 +1,64 @@
+---
+# The controls catalogue, as series (ADR-0154).
+#
+# controls/controls.yaml names each control and its evidence. `make up` writes
+# one homelab_control_evidence_info series per (control, evidence) into the
+# textfile collector (scripts/check_controls.py --write-prom). These rules
+# join it to the evidence that already reports:
+#
+#   kind="job"       homelab_job_last_success_timestamp_seconds and
+#                    homelab_job_max_age_seconds, joined on homelab_job
+#   kind="workflow"  homelab_workflow_last_run_timestamp_seconds and
+#                    homelab_workflow_max_age_seconds, joined on workflow
+#
+# A control is as fresh as its oldest evidence. Evidence that has never
+# reported counts as proven at 0, so a control with a missing piece reads as
+# never proven rather than as fresh on the pieces it has.
+#
+# NO ALERT HERE. Every piece of evidence already has its own staleness alert
+# (ScheduledJobStale, ScheduledJobNeverRan, ScheduledWorkflowStale), which
+# names the job to fix. One here would fire beside it for the same cause.
+# These series are for reading: which claims hold, and since when.
+#
+# max by(...) on the evidence side collapses instances: a job name is unique
+# across hosts (install-timers.sh check 8), and a workflow is one workflow.
+groups:
+  - name: controls
+    interval: 60s
+    rules:
+      - record: homelab_control_evidence_last_proven_timestamp_seconds
+        expr: |
+          homelab_control_evidence_info{kind="job"}
+            * on(homelab_job) group_left()
+              max by (homelab_job) (homelab_job_last_success_timestamp_seconds)
+          or
+          homelab_control_evidence_info{kind="workflow"}
+            * on(workflow) group_left()
+              max by (workflow) (homelab_workflow_last_run_timestamp_seconds)
+
+      - record: homelab_control_last_proven_timestamp_seconds
+        expr: |
+          min by (control) (
+            homelab_control_evidence_last_proven_timestamp_seconds
+            or on(control, kind, homelab_job, workflow)
+            homelab_control_evidence_info * 0
+          )
+
+      - record: homelab_control_max_age_seconds
+        expr: |
+          min by (control) (
+            homelab_control_evidence_info{kind="job"}
+              * on(homelab_job) group_left()
+                max by (homelab_job) (homelab_job_max_age_seconds)
+            or
+            homelab_control_evidence_info{kind="workflow"}
+              * on(workflow) group_left()
+                max by (workflow) (homelab_workflow_max_age_seconds)
+          )
+
+      # 1 while the control's oldest evidence is inside its window, 0 once it
+      # is not. A control whose evidence has no max age has no series here.
+      - record: homelab_control_proven
+        expr: |
+          (time() - homelab_control_last_proven_timestamp_seconds)
+            <= bool on(control) homelab_control_max_age_seconds

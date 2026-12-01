@@ -283,6 +283,12 @@ jobs:
           python3 scripts/check_rule_tests.py || fail=1
           exit $fail
 
+      # Every control names evidence that exists, every job and scheduled
+      # workflow backs a control or says why not, and docs/controls.md is what
+      # the catalogue generates (ADR-0154).
+      - name: Controls catalogue
+        run: python3 scripts/check_controls.py
+
       # No secret needed: the receiver URL comes from url_file, which
       # Alertmanager reads at notify time rather than at config load time.
       # Only stacks that run one. stacks/lab has no Alertmanager by decision
