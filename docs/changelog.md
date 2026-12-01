@@ -33,10 +33,13 @@ docstring gives: it is a record, not a claim about now.
   `homelab-docker-drop-invalid.service`, which Docker starts after every
   start (#1927). It declines `nf_conntrack_tcp_be_liberal`, which does not
   cover a packet with no entry. Installed at 20:31 PST (04:31 UTC) on
-  `prometheus` and 20:32 on `trinity`; `install-host-units.sh --check`
-  passed on both. From 20:33 to 21:37 PST, Loki held no such block across
-  two speedtest runs, at 21:00:04 and 21:30:03 by its own log, while
-  taking 32 other `igc0.99` lines.
+  `prometheus` and 20:32 on `trinity`. From 20:33 to 21:37 PST, Loki held
+  no such block across two speedtest runs, at 21:00:04 and 21:30:03 by its
+  own log, while taking 32 other `igc0.99` lines. Before the install,
+  `install-host-units.sh --check` on `prometheus` failed only the
+  installed-copy and enabled checks. Rerun at 01:52 PST on 1 December, it
+  passed on both hosts with no failures, `trinity` with `--profile
+  sensitive`, and the unit was `active` and `enabled` on each.
 - **Skids is closed to the firewall itself, to the WireGuard peers and to the
   switch LAN over IPv6, and its blocked probes now log.** The same
   derivation as Degens' entry below found the IoT segment with the same
