@@ -355,6 +355,36 @@ groups:
             Check the fan and the space around the Pi, and
             `vcgencmd get_throttled` on it.
 
+      - alert: DisplayWifiPoor
+        # heimdall reaches trinity over Hicks's Wi-Fi, and the wall goes stale
+        # whenever that link does. One grouped warning for two faults:
+        # the signal under -75 dBm (the build read -45), from
+        # scripts/collect-wifi-signal.sh, or the link dropping more than twice
+        # an hour (each drop is two carrier changes, down and up), from
+        # node_exporter's default netclass collector. 30 minutes, so one
+        # passing dip or one reconnect is not a finding; the longest gap the
+        # 2026-11-23 audit found was ten minutes.
+        expr: |
+          max by (instance, role) (homelab_wifi_signal_dbm{role="display"}) < -75
+          or
+          max by (instance, role) (
+            increase(node_network_carrier_changes_total{role="display", device=~"wl.*"}[1h])
+          ) > 4
+        for: 30m
+        labels:
+          component: host
+          severity: warning
+          category: availability
+        annotations:
+          summary: "{{ $labels.instance }}'s Wi-Fi is weak or keeps dropping"
+          description: >-
+            Either the signal has stayed under -75 dBm, or the link went down
+            and up more than twice an hour, for half an hour. On the Pi,
+            `cat /proc/net/wireless` gives the level and
+            `journalctl -u NetworkManager -b` the drops. Look first at what
+            moved near the Pi or the nearest access point (build-heimdall.md
+            §0 has the reading it was built with).
+
       - alert: DisplayDown
         # InstanceDown leaves the display out, and a dead screen does show
         # itself, but only to someone in the room. Down overnight or over a

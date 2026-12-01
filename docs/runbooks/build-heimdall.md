@@ -384,11 +384,12 @@ picked up once `prometheus` has converged on `main` (ADR-0021) and reloaded
 the file, within five minutes of that. Check `up{instance="heimdall"}` reads 1.
 
 The target's `role: display` keeps `InstanceDown` from paging for the Pi. It
-also selects five warnings in `rules/host.rules.yaml`, none of which pages:
+also selects six warnings in `rules/host.rules.yaml`, none of which pages:
 `DisplayUpdatesStalled` (an origin's upgrades pending for three days),
 `DisplayUnitFailed`, `DisplayHot` (the SoC above 75 °C for 15 minutes),
-`DisplayPowerShort` (an under-voltage flag since the last boot) and
-`DisplayDown` (unscraped for two hours).
+`DisplayPowerShort` (an under-voltage flag since the last boot),
+`DisplayWifiPoor` (the signal under −75 dBm, or the link dropping more than
+twice an hour, for 30 minutes) and `DisplayDown` (unscraped for two hours).
 
 The estate's two clock warnings cover the Pi as well, since neither filters
 on `role`: `HostClockSkew` (more than half a second off for 10 minutes) and
@@ -404,7 +405,13 @@ minutes instead of once at the build. From Hicks, with a checkout:
 
 ```bash
 scripts/install-agent-collectors.sh --only pi-throttle <user>@heimdall
+scripts/install-agent-collectors.sh --only wifi-signal <user>@heimdall
 ```
+
+The second records §0's `/proc/net/wireless` reading the same way, as
+`homelab_wifi_signal_dbm`. The link's drops need no collector:
+node_exporter's netclass collector already counts them as
+`node_network_carrier_changes_total{device="wlan0"}`.
 
 It installs `homelab-collect-pi-throttle` and its timer, which write
 `pi-throttle.prom` into Debian's textfile directory,
