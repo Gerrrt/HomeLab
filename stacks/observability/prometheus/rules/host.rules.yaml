@@ -395,9 +395,16 @@ groups:
         # within the day: the last three hours, projected six ahead, under
         # 10% of the total. An hour of `for` so a page reload's dip is not
         # a trend.
+        #
+        # AND STILL FALLING. A single allocation that is then held, such as a
+        # page growing once by 300 MB, tilts the three-hour fit for hours
+        # after it, and on its own the projection fired almost two hours after
+        # a step that never moved again. The last 30 minutes must still be
+        # going down, so a leak is a leak now and not one in the fit's memory.
         expr: |
           predict_linear(node_memory_MemAvailable_bytes{role="display"}[3h], 6 * 3600)
             < 0.10 * node_memory_MemTotal_bytes{role="display"}
+          and deriv(node_memory_MemAvailable_bytes{role="display"}[30m]) < 0
         for: 1h
         labels:
           component: host

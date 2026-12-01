@@ -328,6 +328,30 @@ tests:
       - eval_time: 3h
         alertname: DisplayMemoryFalling
         exp_alerts: []
+  # One step down, then flat: three hours at 1.2 GB, then a single 300 MB
+  # allocation that is held, not grown. The three-hour fit slopes steeply for
+  # hours after the step, and without the 30-minute `deriv` the rule fired at
+  # 4h55m (review on #1975, found by scanning every minute). Nothing is
+  # falling now, so it stays quiet through and past that window.
+  - interval: 1m
+    input_series:
+      - series: 'node_memory_MemTotal_bytes{instance="heimdall",job="node",role="display",vlan="50"}'
+        values: "2000000000x360"
+      - series: 'node_memory_MemAvailable_bytes{instance="heimdall",job="node",role="display",vlan="50"}'
+        values: "1200000000x180 900000000x180"
+    alert_rule_test:
+      - eval_time: 3h40m
+        alertname: DisplayMemoryFalling
+        exp_alerts: []
+      - eval_time: 4h55m
+        alertname: DisplayMemoryFalling
+        exp_alerts: []
+      - eval_time: 5h
+        alertname: DisplayMemoryFalling
+        exp_alerts: []
+      - eval_time: 5h30m
+        alertname: DisplayMemoryFalling
+        exp_alerts: []
 
   # --- DisplayDown: the same Pi, down for two hours, does warn -------------
   # The display's own down rule, at warning. Down for 2h10m it fires, and
