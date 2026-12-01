@@ -716,7 +716,9 @@ is a file under `pages/`, an `$include` line in `glance.yml` and a mount in
   portfolio sheet itself stays private. `GLANCE_TSP_SHEET_ID` and
   `GLANCE_GOOGLE_API_KEY` are in SOPS, and the example file has the steps.
   The 529 card reads a second tab of the same price sheet, `529`, holding
-  the one portfolio's row of the plan's table and the date beside it.
+  the one portfolio's row of the plan's table and the date beside it. Each
+  card takes only rows whose price is a number, so a header row anywhere is
+  passed over rather than read as a price of zero.
 - **What is in the files is what anyone running this estate would see:** the
   consoles and addresses `docs/network.md` already lists, the weather
   (Bellevue, rounded to a city), Hacker News,
@@ -746,10 +748,15 @@ is a file under `pages/`, an `$include` line in `glance.yml` and a mount in
   not have. CI instead runs Glance's own
   `config:validate` on the whole `glance/` directory
   (`scripts/check_glance_config.sh`), with the seeded validation values,
-  which refuses a bad widget or a variable compose.yaml does not supply. It
-  does not render the custom-api templates. Those were rendered against a
-  mock Prometheus and Fever for the first version, and against the live
-  Prometheus on `trinity` for the second (2026-10-21), page by page.
+  which refuses a bad widget or a variable compose.yaml does not supply.
+  `config:validate` never runs a template, so
+  `scripts/check_glance_templates.sh` does: it boots the pinned Glance beside
+  a stand-in that answers with the recorded replies in
+  `glance/tests/templates.test.yaml`, renders each case's card and reads it
+  back. The cases cover the Markets page's three fund cards, header rows,
+  refusals and gaps included; the other cards were rendered by hand against
+  a mock Prometheus and Fever, and against the live Prometheus on `trinity`
+  (2026-10-21), page by page.
 - **Measured before it was written**, on `trinity`, from the pinned digest with
   exactly the compose options: healthy, CapEff 0, read-only root with no tmpfs
   and nothing written outside its mount points, 13–14 MiB and 9 tasks. With

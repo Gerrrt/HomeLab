@@ -1,0 +1,127 @@
+---
+# Behaviour tests for Glance's custom-api templates, run by
+# scripts/check_glance_templates.sh against the pinned Glance.
+#
+# config:validate (check_glance_config.sh) parses a template but never runs
+# it: a template is only executed against an answer. So each case below
+# takes one widget from glance.yml or pages/*.yml by its title, points its
+# url (and any subrequest's) at a recorded reply served by a stand-in, renders
+# it, and reads the card.
+#
+#   widget    the widget's title, exactly; it must be unique
+#   reply     the main request's answer: status (default 200) and body (YAML,
+#             sent as JSON)
+#   subrequests  the same, by subrequest name
+#   expect    text the rendered card must contain
+#   absent    text it must not
+#
+# A card that renders Glance's error header always fails, whatever it says.
+#
+# Every figure, date and name here is made up. No sheet id, key, balance or
+# holding of the household's is in this file: the widgets' own ${...} values
+# are replaced with placeholders before Glance sees them.
+tests:
+  # --- TSP: the price sheet, newest first --------------------------------
+  - widget: TSP L 2060
+    name: rows newest first give the latest price and the day's move
+    reply:
+      body:
+        values:
+          - ["11/30/2026", 13.2345]
+          - ["11/27/2026", 13.1]
+          - ["11/26/2026", 12.9]
+    expect: ["$13.2345", "11/30/2026", "+1.03% day", "over 3 days"]
+
+  - widget: TSP L 2060
+    name: a header row in A1 is skipped, not read as a price of zero
+    reply:
+      body:
+        values:
+          - ["Date", "L 2060"]
+          - ["11/30/2026", 13.2345]
+          - ["11/27/2026", 13.1]
+          - ["11/26/2026", 12.9]
+    expect: ["$13.2345", "11/30/2026", "+1.03% day", "over 3 days"]
+    absent: ["$0.0000", "L 2060</div>"]
+
+  - widget: TSP L 2060
+    name: a refused key says so instead of drawing nothing
+    reply:
+      status: 403
+      body: {error: {code: 403, status: PERMISSION_DENIED}}
+    expect: ["No prices: the sheet answered 403"]
+
+  - widget: TSP L 2060
+    name: one price is not enough for a move
+    reply:
+      body:
+        values:
+          - ["Date", "L 2060"]
+          - ["11/30/2026", 13.2345]
+    expect: ["No prices: the sheet answered 200 with 1 prices"]
+
+  # --- 529: the plan's scraped table, then its history tab ---------------
+  - widget: "529"
+    name: header rows are passed over to the portfolio's row
+    reply:
+      body:
+        values:
+          - ["", "Portfolio", "Unit value", "Change ($)", "Change (%)", "YTD"]
+          - ["", "", "As of 11/30/2026"]
+          - ["", " Example Portfolio 2040 ", "$21.47 ", "-$0.05", "-0.23%", "8.10%"]
+    subrequests:
+      history:
+        body:
+          values:
+            - ["Date", "Unit value"]
+            - ["11/30/2026", 21.47]
+            - ["11/27/2026", 21.52]
+            - ["11/26/2026", 21.30]
+    expect: ["$21.47", "11/30/2026", "-$0.05 (-0.23%) day", "8.10% this year",
+             "Example Portfolio 2040", "+0.80% over 3 days"]
+    absent: ["Unit value</div>"]
+
+  - widget: "529"
+    name: a missing history tab still shows today, with no line
+    reply:
+      body:
+        values:
+          - ["", "Example Portfolio 2040", "$21.47", "-$0.05", "-0.23%", "8.10%"]
+    subrequests:
+      history:
+        status: 400
+        body: {error: {code: 400, message: "Unable to parse range"}}
+    expect: ["$21.47", "8.10% this year"]
+    absent: ["<polyline"]
+
+  - widget: "529"
+    name: a sheet with no dollar figure says there is no unit value
+    reply:
+      body:
+        values:
+          - ["", "Portfolio", "Unit value"]
+    subrequests:
+      history:
+        body: {values: []}
+    expect: ["No unit value: the sheet answered 200"]
+
+  # --- 401(k): Yahoo's chart, oldest first, nulls skipped ----------------
+  - widget: 401(k) · LIZKX twin
+    name: a year of closes with a gap gives the price and the year's move
+    reply:
+      body:
+        chart:
+          result:
+            - meta: {regularMarketPrice: 16.5, regularMarketChangePercent: -0.42}
+              timestamp: [1764547200, 1764633600, 1764720000]
+              indicators:
+                quote:
+                  - close: [15.0, null, 16.5]
+    expect: ["$16.50", "-0.42% day", "+10.00% over the year"]
+
+  - widget: 401(k) · LIZKX twin
+    name: Yahoo refusing the request says so
+    reply:
+      status: 429
+      body: {chart: {result: null, error: {code: "Too Many Requests"}}}
+    expect: ["No prices: Yahoo answered 429 with 0 closes"]
