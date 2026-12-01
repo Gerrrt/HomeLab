@@ -85,7 +85,7 @@ def custom_properties(decls: list[tuple[str, str, str]]) -> dict[str, list[str]]
     again on a class applies to everything under it, so a colour is checked
     against every value it can resolve to, not only :root's."""
     props: dict[str, list[str]] = {}
-    for selector, prop, value in sorted(decls, key=lambda d: d[0] != ":root"):
+    for _selector, prop, value in sorted(decls, key=lambda d: d[0] != ":root"):
         if prop.startswith("--"):
             props.setdefault(prop, []).append(value)
     return props
