@@ -76,6 +76,32 @@ docstring gives: it is a record, not a claim about now.
     another verified export to `atropos`. Every other probe of the firewall
     from Skids still logs.
 
+- **The weekly audit's sandbox fails closed and proves it was on.** This
+  follows the entry further down, "The weekly audit's commands no longer see
+  its token". The settings never set `sandbox.enabled`: the subprocess scrub
+  ran each command sandboxed, but by default Claude Code runs commands without
+  the sandbox when it cannot start, and `failIfUnavailable` takes effect only
+  with `enabled: true`. The settings now carry `enabled`, `failIfUnavailable`
+  and `allowUnsandboxedCommands: false`, plus `autoAllowBashIfSandboxed:
+  false`, without which a sandboxed Bash command is approved whatever the
+  allow list says. Claude's first command is
+  `touch ~/sandbox-probe`, and a new step, *Prove the sandbox was on*, fails
+  the job (so no PR opens), also when the action left no transcript, unless
+  the transcript shows that call refused with
+  "Read-only file system". From the same outside gap analysis. Its AppArmor
+  point was already handled: the job sets
+  `kernel.apparmor_restrict_unprivileged_userns=0` before Claude starts.
+
+- **Scorecard re-scores only on a push that changes what it reads.** This
+  narrows the entry further down, "OpenSSF Scorecard runs weekly": the
+  workflow ran on every push to `main`, dozens a day. A push now triggers it
+  only when it touches `.github/**`, a Dockerfile, `SECURITY.md` or `LICENSE`.
+  The Monday run and `workflow_dispatch` are unchanged. No
+  `branch_protection_rule` trigger was added: `main` is guarded by a ruleset,
+  which `digests.yml` already diffs. From the outside gap analysis that entry
+  names; its README-count claim (90 ADRs, 47 runbooks) came from a stale cached
+  page, and the counts here (152 and 58) are right.
+
 - **Correction to today's "Defender's cache build on `ramuh` still cannot
   finish" entry: the 60-minute cut is Defender's own, not the scheduled
   task's.** That entry said the cut lined up with the Cache Maintenance
