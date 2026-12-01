@@ -349,6 +349,16 @@ second one: per interface, which of the firewall's addresses a host there
 reaches on each of the three ports. `sshd` accepts keys only, and the console
 at the rack is the one place a password still opens it.
 
+**On Hicks the rest of the firewall is closed too, since 2026-11-30.** The
+segment's own gateway passes DNS, NTP and ping, and a logged block of
+everything else to *This Firewall (self)*, IPv4+IPv6, sits below them and
+above the rule that opens the lab to Hicks. So the workstation segment the
+operator administers from reaches the firewall on its management address, by
+the enumerated passes [`network.md`](network.md#hicks--vlan-50--trusted)
+lists, and on its gateway's services, and nowhere else: not the lab's gateway
+and not the WAN address, on any port. `firewall-claims.yaml`'s `other` row for
+Hicks reads `[Winterfell]`.
+
 **Winterfell is the half that has since been narrowed.** On 2026-09-02 the Hicks
 interface gained ten host- and port-scoped passes into 99 and a logged *Block
 access to Winterfell* under them, so Hicks now reaches management on an

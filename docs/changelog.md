@@ -38,6 +38,43 @@ docstring gives: it is a record, not a claim about now.
   and the VM held no credential and no sops or age material. The check is
   now [`verify-the-cloud-environment.md`](runbooks/verify-the-cloud-environment.md).
 
+- **Hicks is closed to the firewall itself past its gateway's services and
+  the management passes.** This applies the firewall-self part of the Degens
+  entry below to the workstation segment. The same derivation showed Hicks'
+  `other` row as `[Hicks, ImaginationLAN, WAN, Winterfell]`: its own gateway,
+  the lab's gateway (through *Allow Hicks access to ImaginationLAN*) and the
+  WAN address all answered on every port but ssh, http and https.
+  - Measured first. A week of Loki held 24,061 `filterlog` lines from Hicks
+    and none to a firewall address, because the catch-all does not log and
+    nothing from Hicks probed `10.0.99.1` past its passes. Samples of pf's
+    state table over two minutes showed DNS and ping to `10.0.50.1`, and ssh
+    and the UI on `10.0.99.1`, and nothing on `10.0.30.1` or the WAN address.
+    Kea hands Hicks `10.0.50.1` as its resolver. No UPnP, NAT-PMP or mDNS
+    service runs on `morpheus`, and no Hicks host speaks NUT.
+  - Applied on `morpheus` at 18:57 PST (02:57 UTC on 2026-12-01), with
+    `config.xml`'s own API over SSH, minutes after `make backup-firewall`
+    wrote and verified an encrypted export on `atropos`. One PHP run read,
+    edited and wrote the config. It refused to write if `config.xml` had
+    changed since it read it, and it touched only `opt2` rules. The run wrote
+    one new file to `/cf/conf/backup` and nothing else did in between.
+  - Below *Block HTTP to pfSense* and above *Allow Hicks access to
+    ImaginationLAN*: *Allow DNS to the gateway*, *Allow NTP to the gateway*
+    and *Allow ping to the gateway*, Hicks net to Hicks address, and then a
+    logged *Block everything else to pfSense* to *This Firewall (self)*,
+    IPv4+IPv6. Every pass `network.md` enumerates to `10.0.99.1` sits above
+    it. ADR-0031's wholesale reach to ImaginationLAN's hosts is unchanged.
+  - The operator's admin path held. Before and after, from a Hicks
+    workstation: `ssh admin@10.0.99.1 true` succeeded and the UI on
+    `10.0.99.1:443` answered `200`. After, DNS and ping on `10.0.50.1`
+    answered, NTP returned an offset, and TCP to two ports on `10.0.30.1`
+    and to `10.0.50.1:22` went unanswered.
+  - Derived live, Hicks reads `other: [Winterfell]`. What remains is the
+    resolver and NTP on `10.0.99.1`, which `network.md` enumerates and the
+    `other` question counts because they are not on Hicks' own gateway.
+    `firewall-claims.yaml` carries the row and why.
+  - Until this merges, the daily `firewall-claims` run fails on Hicks'
+    `other` row, because `main`'s claims file still names four addresses.
+
 - **Defender's cache build on `ramuh` still cannot finish, and `ramuh` is
   back on 2 cores.** The system-file cache build (MPLog
   `CCacheGenerator::Build`, trigger 4) has been cut off at exactly 60 minutes
