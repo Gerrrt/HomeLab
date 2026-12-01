@@ -15,8 +15,9 @@ which names the evidence that proves it. CI fails if a control names evidence
 that does not exist, or if a scheduled job or workflow backs no control.
 Where a control is proven decides what you can see:
 
-- **Public, every merge.** A required CI check. `main` takes nothing that
-  failed it, so the CI badge above is this control's state.
+- **Public, every merge.** A required check, run on every pull request by
+  the workflow the table links. `main` takes nothing that failed it, and
+  each workflow's runs are public. The CI badge above shows `ci.yml` alone.
 - **Public, weekly.** A scheduled GitHub workflow. Its badge in the table is
   live, and its runs are public.
 - **Inside the house.** A timer on a host, or a proof a person makes there.
@@ -34,9 +35,9 @@ A control is as public as its least public piece of evidence.
 
 | Control | Claim | Where it is proven |
 | --- | --- | --- |
-| CHG-02 | Nothing merges to main without passing lint, config validation, hardened boots, the secret scan and the close-keyword check. | Public, every merge: [CI](https://github.com/Gerrrt/HomeLab/actions/workflows/ci.yml) |
-| DET-01 | Every Loki alert rule fires on its fixture lines and stays quiet on a near-miss, and Zeek writes the JA4 a replayed capture should produce. | Public, every merge: [CI](https://github.com/Gerrrt/HomeLab/actions/workflows/ci.yml) |
-| SUP-04 | Every pinned image whose publisher signs it with Sigstore was signed by the publisher's own release workflow. | Public, every merge: [CI](https://github.com/Gerrrt/HomeLab/actions/workflows/ci.yml) |
+| CHG-02 | Nothing merges to main without passing lint, config validation, hardened boots, the secret scan and the close-keyword check. | Public, every merge: [ci.yml](https://github.com/Gerrrt/HomeLab/actions/workflows/ci.yml), [close-keywords.yml](https://github.com/Gerrrt/HomeLab/actions/workflows/close-keywords.yml) |
+| DET-01 | Every Loki alert rule fires on its fixture lines and stays quiet on a near-miss, and Zeek writes the JA4 a replayed capture should produce. | Public, every merge: [ci.yml](https://github.com/Gerrrt/HomeLab/actions/workflows/ci.yml) |
+| SUP-04 | Every pinned image whose publisher signs it with Sigstore was signed by the publisher's own release workflow. | Public, every merge: [ci.yml](https://github.com/Gerrrt/HomeLab/actions/workflows/ci.yml) |
 | DOC-01 | The documentation is audited against the code every week. | Public, weekly: [![weekly-audit.yml](https://github.com/Gerrrt/HomeLab/actions/workflows/weekly-audit.yml/badge.svg)](https://github.com/Gerrrt/HomeLab/actions/workflows/weekly-audit.yml) |
 | INV-03 | Every documented OS and firmware release line that has a public lifecycle is read against its end of life every week. | Public, weekly: [![eol-watch.yml](https://github.com/Gerrrt/HomeLab/actions/workflows/eol-watch.yml/badge.svg)](https://github.com/Gerrrt/HomeLab/actions/workflows/eol-watch.yml) |
 | SUP-01 | Pinned image digests and the live ruleset on main are checked for drift every week. | Public, weekly: [![digests.yml](https://github.com/Gerrrt/HomeLab/actions/workflows/digests.yml/badge.svg)](https://github.com/Gerrrt/HomeLab/actions/workflows/digests.yml) |

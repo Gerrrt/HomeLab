@@ -57,6 +57,7 @@ REPO_URL = "https://github.com/Gerrrt/HomeLab"
 TIMERS = REPO / "scripts" / "install-timers.sh"
 WORKFLOW_STATE = REPO / "scripts" / "collect-workflow-state.py"
 RULESET = REPO / ".github" / "rulesets" / "main.json"
+WORKFLOWS = REPO / ".github" / "workflows"
 PROM_NAME = "homelab-controls.prom"
 
 ID_RE = re.compile(r"^[A-Z]{2,4}-\d{2}$")
@@ -269,14 +270,29 @@ def visibility(kind: str) -> int:
     return {"ci": 0, "workflow": 1}.get(kind, 2)
 
 
-def render_trust(cat: dict) -> str:
+def check_workflows(docs: dict[str, dict]) -> dict[str, str]:
+    """{check name: workflow file} from parsed workflows, {file: yaml}.
+
+    A required check is named by its job's `name:` (or the job id), and the
+    ruleset does not say which workflow runs it. TRUST.md links the file.
+    """
+    out: dict[str, str] = {}
+    for file, doc in sorted(docs.items()):
+        for job_id, job in ((doc or {}).get("jobs") or {}).items():
+            out.setdefault(str((job or {}).get("name") or job_id), file)
+    return out
+
+
+def render_trust(cat: dict, ci_files: dict[str, str] | None = None) -> str:
     """The TRUST.md table: each control, and where anyone can see it proven.
 
     A control is as public as its least public evidence: one timer inside the
-    house makes the whole control's freshness private.
+    house makes the whole control's freshness private. A CI-proven control
+    links every workflow that runs one of its checks.
     """
+    ci_files = ci_files or {}
     labels = {
-        0: "Public, every merge: [CI]({u}/actions/workflows/ci.yml)",
+        0: "Public, every merge: {ci}",
         1: "Public, weekly: {wf}",
         2: "Inside the house: its freshness in Prometheus",
     }
@@ -289,7 +305,9 @@ def render_trust(cat: dict) -> str:
             for k, n in ev
             if k == "workflow"
         )
-        rows.append((level, c["id"], c["claim"].strip(), labels[level].format(u=REPO_URL, wf=wfs)))
+        files = sorted({ci_files[n] for k, n in ev if k == "ci" and n in ci_files})
+        ci = ", ".join(f"[{f}]({REPO_URL}/actions/workflows/{f})" for f in files)
+        rows.append((level, c["id"], c["claim"].strip(), labels[level].format(ci=ci, wf=wfs)))
     out = [TRUST_BEGIN, "", "| Control | Claim | Where it is proven |", "| --- | --- | --- |"]
     out += [f"| {cid} | {claim} | {where} |" for _, cid, claim, where in sorted(rows)]
     counts = [sum(1 for r in rows if r[0] == lv) for lv in (0, 1, 2)]
@@ -387,7 +405,14 @@ def main(argv: list[str]) -> int:
     if TRUST_BEGIN not in trust_text or TRUST_END not in trust_text:
         print(f"controls: {TRUST.name} has no controls-table markers", file=sys.stderr)
         return 1
-    trust = with_trust_table(trust_text, render_trust(cat))
+    ci_files = check_workflows({f.name: load(f) for f in sorted(WORKFLOWS.glob("*.yml"))})
+    unrun = sorted(
+        {n for c in cat["controls"] for k, n in map(evidence_of, c["evidence"]) if k == "ci"} - set(ci_files)
+    )
+    if unrun:
+        print(f"controls: no workflow in .github/workflows runs required check(s) {', '.join(unrun)}", file=sys.stderr)
+        return 1
+    trust = with_trust_table(trust_text, render_trust(cat, ci_files))
     if "--write" in argv:
         DOC.write_text(md)
         TRUST.write_text(trust)
@@ -454,6 +479,11 @@ SENSITIVE_JOBS=(
         return any(fragment in p for p in problems(c, jobs, wfs, req))
 
     good = cat()
+    two_ci = cat(
+        controls=[
+            {"id": "CHG-02", "claim": "Gated.", "cis": [], "csf": [], "evidence": [{"ci": "Lint"}, {"ci": "Other"}]}
+        ]
+    )
     mctl = {
         "id": "KEY-09", "claim": "Proved.", "cis": [], "csf": [],
         "evidence": [{"metric": "homelab_x_last_proof_timestamp_seconds", "max_age": 600}],
@@ -537,6 +567,19 @@ SENSITIVE_JOBS=(
         (
             "trust: a workflow-backed control shows the workflow's live badge",
             "actions/workflows/cve-scan.yml/badge.svg" in render_trust(good),
+            True,
+        ),
+        (
+            "trust: a check is linked to the workflow that runs it",
+            check_workflows({"ci.yml": {"jobs": {"lint": {"name": "Lint"}}}, "ck.yml": {"jobs": {"ck": {}}}}),
+            {"Lint": "ci.yml", "ck": "ck.yml"},
+        ),
+        (
+            "trust: checks from two workflows link both",
+            all(
+                f"actions/workflows/{f})" in render_trust(two_ci, {"Lint": "ci.yml", "Other": "other.yml"})
+                for f in ("ci.yml", "other.yml")
+            ),
             True,
         ),
         (
