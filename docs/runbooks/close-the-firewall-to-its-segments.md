@@ -35,13 +35,13 @@ USB-to-RJ45 console cable ([`hardware.md`](../hardware.md)) does not need
 2. Pick a port whose device can go offline until you are done, never the
    port to `morpheus`. Note its PVID, so you can put it back:
 
-   ```
+   ```text
    /interface bridge port print where interface=etherN
    ```
 
 3. Move it to the switch LAN:
 
-   ```
+   ```text
    /interface bridge port set [find interface=etherN] pvid=7
    ```
 
