@@ -54,7 +54,7 @@ ATTEMPTS = 3
 
 
 def repository(ref: str) -> str:
-    """ghcr.io/x/y:1.2@sha256:... -> ghcr.io/x/y; postgres:18 -> postgres."""
+    """ghcr.io/x/y:1.2@sha256:... -> ghcr.io/x/y; example-db:3 -> example-db."""
     name = ref.split("@", 1)[0]
     last = name.rsplit("/", 1)[-1]
     return name[: len(name) - len(last)] + last.split(":", 1)[0]
@@ -177,15 +177,15 @@ def self_test() -> int:
         """
 services:
   a:
-    image: ghcr.io/opentofu/opentofu:1.13.10@sha256:"""
+    image: ghcr.io/example/tool:1.0@sha256:"""
         + "a" * 64
         + """
   b:
-    image: "smallstep/step-ca:0.30.2@sha256:"""
+    image: "example/ca:2@sha256:"""
         + "b" * 64
         + """"
   c:
-    image: postgres:18.7@sha256:"""
+    image: example-db:3@sha256:"""
         + "c" * 64
         + """
   d:
@@ -201,9 +201,9 @@ services:
         "identity": "^https://github\\.com/o/o/\\.github/workflows/r\\.yml@refs/tags/v[0-9.]+$",
         "issuer": "https://token.actions.githubusercontent.com",
     }
-    good = {"ghcr.io/opentofu/opentofu": ok_entry}
+    good = {"ghcr.io/example/tool": ok_entry}
 
-    def bad(entry: dict, fragment: str, repo: str = "ghcr.io/opentofu/opentofu") -> bool:
+    def bad(entry: dict, fragment: str, repo: str = "ghcr.io/example/tool") -> bool:
         return any(fragment in p for p in problems({repo: entry}, images))
 
     cases = [
@@ -216,7 +216,7 @@ services:
         (
             "compose: pinned images found, quoted or not",
             sorted(images),
-            ["ghcr.io/opentofu/opentofu", "localhost:5000/x/y", "postgres", "smallstep/step-ca"],
+            ["example-db", "example/ca", "ghcr.io/example/tool", "localhost:5000/x/y"],
         ),
         ("a good allowlist passes", problems(good, images), []),
         ("an unanchored identity fails", bad({**ok_entry, "identity": "https://github\\.com/o/"}, "anchored"), True),
