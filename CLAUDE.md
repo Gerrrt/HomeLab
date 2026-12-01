@@ -64,6 +64,10 @@ Two kinds of document, edited differently:
   version; `scripts/check_docs.py` fails it.
 - Counts in prose (alert rules, dashboards, ADRs, runbooks) are checked
   against the files. Adding one means updating the count.
+- Never hand-edit between `<!-- BEGIN GENERATED … -->` markers: the block is
+  written from its sources by `scripts/gen_docs.py`. Edit the source (a unit's
+  `Description=` or `OnCalendar=`), run `make docs`, and commit both.
+  `make docs-check` runs in CI.
 
 ## Secrets and what is never published
 
