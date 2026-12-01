@@ -218,8 +218,6 @@ truth for what a box actually does.
     stays on for `log-heartbeat`. Changing device-mode takes a press of the
     reset button within five minutes, so it is set at the rack;
     [`swap-the-switch.md`](runbooks/swap-the-switch.md) §1.3 has the command.
-  - Ports kept spare are disabled, so a cable pushed into one joins no VLAN
-    until someone enables it.
   - Neighbour discovery (LLDP, CDP, MNDP) and MAC-WinBox are limited to the
     switch-LAN interface; MAC-Telnet is off. MAC-WinBox is how you reach the
     switch by MAC after a reset, as
