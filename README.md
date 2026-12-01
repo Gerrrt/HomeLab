@@ -211,7 +211,7 @@ inbound passes may still reach it. Data flow and the maintained Mermaid topology
 │   ├── observability/        # the estate's stack on prometheus — eleven services
 │   │   ├── prometheus/       #   config, file_sd targets, 192 alert rules
 │   │   ├── alertmanager/     #   routing and inhibition
-│   │   ├── loki/             #   single-binary config + 33 LogQL rules
+│   │   ├── loki/             #   single-binary config + 34 LogQL rules
 │   │   ├── alloy/            #   the agent config directory, shipped to every host
 │   │   ├── snmp-exporter/    #   generator.yaml is the source of truth
 │   │   └── grafana/          #   provisioning + 8 dashboards
