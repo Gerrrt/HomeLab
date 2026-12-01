@@ -134,6 +134,35 @@ What matters is that the blocks sit above *Allow Hicks access to
 ImaginationLAN*, which passes TCP to the lab's gateway, `10.0.30.1`. **Apply
 Changes**, then reload the UI to prove the UI still answers.
 
+Since 2026-11-30 Hicks is closed on every other port as well. Below *Block
+HTTP to pfSense*, and still above *Allow Hicks access to ImaginationLAN*, the
+tab has four more rows. A rebuild adds them in this order:
+
+| Action | Family | Protocol | Source | Destination | Description |
+| --- | --- | --- | --- | --- | --- |
+| Pass | IPv4 | TCP/UDP | *Hicks net* | *Hicks address*, port DNS (53) | `Allow DNS to the gateway` |
+| Pass | IPv4 | UDP | *Hicks net* | *Hicks address*, port NTP (123) | `Allow NTP to the gateway` |
+| Pass | IPv4 | ICMP, echo request | *Hicks net* | *Hicks address* | `Allow ping to the gateway` |
+| Block, **Log** ticked | IPv4+IPv6 | Any | Any | **This Firewall (self)** | `Block everything else to pfSense` |
+
+The block must sit **below** every pass to `10.0.99.1` near the top of the
+tab: the admin UI, *Allow SSH to Winterfell*, *Allow DNS to the resolver*,
+*Allow NTP* and *Allow ping to Winterfell*. Above any of them, it locks the
+UI and `sshd` out from Hicks. Before **Apply Changes**, have the console or
+a laptop on `neo` ready, as above. Then, from a Hicks workstation:
+
+```bash
+ssh admin@10.0.99.1 true && echo ssh-ok
+curl -sk -m 5 -o /dev/null -w 'ui %{http_code}\n' https://10.0.99.1/
+dig +short @10.0.50.1 example.com     # an address
+ping -c 2 10.0.50.1                   # two replies
+timeout 4 bash -c '</dev/tcp/10.0.30.1/53' && echo OPEN || echo blocked
+```
+
+**You should see** `ssh-ok`, `ui 200`, an address, two replies and
+`blocked`. The last is the lab's gateway, which Hicks reached on every TCP
+port before this.
+
 ## 4. CasaBonita, ImaginationLAN, Skids and Degens
 
 On each of these four tabs, edit the three existing blocks as in §2.2: source
@@ -189,7 +218,8 @@ make check-firewall
 
 **You should see** every line `PASS`, including the three `firewall` lines per
 interface. Winterfell, CasaBonita, ImaginationLAN, Skids and Degens reach none
-of the firewall's addresses. Hicks reaches `Winterfell` on ssh and https. The
+of the firewall's addresses. Hicks reaches `Winterfell` on ssh and https, and
+on other ports only `Winterfell`, for the resolver and NTP there. The
 switch LAN reaches its own address and its link-local, through the anti-lockout
 rule. A `FAIL` names the interface, the port and the address by segment. Fix
 the rule it points at rather than the claims file.
