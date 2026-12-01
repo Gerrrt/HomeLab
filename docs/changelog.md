@@ -19,6 +19,21 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-11-30
 
+- **Defender's cache build on `ramuh` still cannot finish, and `ramuh` is
+  back on 2 cores.** The system-file cache build (MPLog
+  `CCacheGenerator::Build`, trigger 4) has been cut off at exactly 60 minutes
+  on every run since 2026-10-08, and restarts about every two hours.
+  - With `ScanAvgCPULoadFactor` at 100 for one run, the build started at
+    22:33 UTC and was terminated at 23:33. The factor is back at 50.
+  - With 4 cores (#1912, applied at 00:15 UTC on 12-01), the Cache
+    Maintenance task ran from 00:29 to 01:29 UTC and was terminated
+    (`0x41306`) again. MsMpEng used about 0.7 of a core throughout, so the
+    extra cores were not used.
+  - `ramuh` is set back to 2 cores, keeping the per-guest `cores`
+    override in `tofu/guests.tf`. The 60-minute cut lines up with the task's
+    own limit more than with the CPU; reading the task's idle and stop
+    settings is the next thing to try.
+
 - **`prometheus`'s jobs log in with a key of their own
   ([ADR-0152](adr/0152-give-prometheuss-jobs-a-key-of-their-own.md)).** Until
   today they used `robo`'s default key, which is also on the GitHub account.
