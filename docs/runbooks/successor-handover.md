@@ -442,8 +442,9 @@ The remaining runbooks are task-shaped and are best read when you have the task:
 [`replace-the-smart-storage-battery.md`](replace-the-smart-storage-battery.md),
 [`enable-suricata.md`](enable-suricata.md),
 [`build-the-lab-guest.md`](build-the-lab-guest.md),
-[`build-the-playground.md`](build-the-playground.md) and
-[`purge-git-history.md`](purge-git-history.md).
+[`build-the-playground.md`](build-the-playground.md),
+[`purge-git-history.md`](purge-git-history.md) and
+[`verify-the-cloud-environment.md`](verify-the-cloud-environment.md).
 
 ---
 

@@ -84,6 +84,11 @@ Two kinds of document, edited differently:
 - Docker: the SessionStart hook starts dockerd. The seven `lint`-profile images are pre-pulled.
   Containers have no internet except through the proxy, so a container that needs network is
   expected to fail here.
+- Setup: the `HomeLab` environment's setup script runs `scripts/cloud-setup.sh`, and new sessions
+  start from a snapshot of the result. A change to `cloud-setup.sh` on `main` does not rebuild that
+  snapshot: only an edit to the environment's setup script or allowed hosts does, or the cache
+  expiring after about seven days. When a PR changes `cloud-setup.sh`, say in it that the user must
+  bump the `rev` line in the environment's setup script once it merges.
 - PRs: `gh pr`/`gh issue` fail (GraphQL blocked). Use the GitHub tool or `gh api repos/Gerrrt/HomeLab/...`.
 - Never print environment variables wholesale (`env`, `printenv`, `set`). Name the one you need.
 - Checks by path (run the matching rows; `/ship` does this):

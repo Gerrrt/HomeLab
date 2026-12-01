@@ -349,6 +349,16 @@ second one: per interface, which of the firewall's addresses a host there
 reaches on each of the three ports. `sshd` accepts keys only, and the console
 at the rack is the one place a password still opens it.
 
+**On Hicks the rest of the firewall is closed too, since 2026-11-30.** The
+segment's own gateway passes DNS, NTP and ping, and a logged block of
+everything else to *This Firewall (self)*, IPv4+IPv6, sits below them and
+above the rule that opens the lab to Hicks. So the workstation segment the
+operator administers from reaches the firewall on its management address, by
+the enumerated passes [`network.md`](network.md#hicks--vlan-50--trusted)
+lists, and on its gateway's services, and nowhere else: not the lab's gateway
+and not the WAN address, on any port. `firewall-claims.yaml`'s `other` row for
+Hicks reads `[Winterfell]`.
+
 **On every other port, Winterfell is closed to the firewall since
 2026-11-30**, as Degens is. The segment passes DNS, NTP and ping to
 `10.0.99.1`; `prometheus` alone passes SNMP to it and `trinity` alone NUT;
@@ -356,8 +366,8 @@ then a logged block stops everything else to *This Firewall (self)*. Until
 then the segment's catch-all carried every port but the three blocked ones to
 `10.0.99.1` and to the WAN address. The
 claims file's `other` row for Winterfell is empty, and `make check-firewall`
-holds it there. The other segments' rows still name their gateway and the WAN
-address.
+holds it there. CasaBonita's, ImaginationLAN's and Skids' rows still name
+their gateway and the WAN address.
 
 **Winterfell is the half that has since been narrowed.** On 2026-09-02 the Hicks
 interface gained ten host- and port-scoped passes into 99 and a logged *Block
