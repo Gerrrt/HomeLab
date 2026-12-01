@@ -23,12 +23,14 @@ docstring gives: it is a record, not a claim about now.
   [ADR-0161](adr/0161-verify-the-signer-of-every-signed-image-in-ci.md).
   Of the 55 image repositories pinned in `stacks/`, six are signed; five of
   them keylessly: OpenTofu, step-ca, Vaultwarden, Trivy and BloodHound.
-  `stacks/image-signers.yaml` names the release workflow that signs each, and
-  `scripts/verify_image_signatures.py` runs `cosign verify` on every pinned
-  digest in *Validate configs*, then once against a signer that did not sign
-  the image, which must fail. Tried in a cloud session against the live
+  `stacks/image-signers.yaml` names the release workflow that signs each, the
+  repository whose run must have called it, and the ref built from the
+  pinned tag. `scripts/verify_image_signatures.py` runs `cosign verify` on
+  every pinned digest in *Validate configs*, then once as a foreign caller,
+  which must be refused as an identity mismatch. Tried in a cloud session against the live
   registries with Sigstore's trusted root read from `sigstore/root-signing`:
-  all five verified, and the wrong signer was refused. Not in `converge`:
+  all five verified with their caller and release ref, and the foreign caller
+  was refused. Not in `converge`:
   the digest is content-addressed and `main` takes nothing that failed CI,
   so the pull request is where the check belongs. Stirling-PDF signs with a
   key it does not publish beside the image, and stays unverified. Controls

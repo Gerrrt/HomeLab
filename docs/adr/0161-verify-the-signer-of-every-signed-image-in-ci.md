@@ -42,15 +42,25 @@ workflow identity that signs it. `scripts/verify_image_signatures.py` runs
 CI runs it inside the required *Validate configs* check, and no host runs
 it.**
 
-- **Identity, not just a signature.** Each entry is an anchored regular
-  expression for the certificate's subject: the publisher's own release
-  workflow, on a release branch or tag. A signature from a fork, from another
-  workflow, or from anyone with a GitHub account is refused. `--check` fails
-  an unanchored identity, one containing `.*`, and an entry no compose file
-  pins any more.
-- **It proves it can fail.** After the real checks, the run verifies one
-  image against an identity that did not sign it, and fails if cosign
-  accepts that.
+- **Identity, not just a signature.** Each entry names three things the
+  certificate must carry:
+  - the subject, as an anchored regular expression: the publisher's release
+    workflow;
+  - the repository whose run called it. step-ca and BloodHound sign from
+    reusable workflows, which any repository can call, so the subject alone
+    would pass an image built by a stranger who called the same workflow;
+  - the ref that run was on, built from the pinned tag (`refs/tags/v{tag}`,
+    or OpenTofu's release branch `refs/heads/v{major}.{minor}`). A signature
+    on another release does not pass for this one.
+
+  `--check` fails an unanchored subject, one containing `.*`, a repository
+  that is not `owner/name`, a ref with no placeholder, and an entry no
+  compose file pins any more. Compose files are parsed, so every way of
+  writing `image:` is read.
+- **It proves it can fail, for the right reason.** After the real checks,
+  the run verifies one image as if a foreign repository had called the
+  workflow. It fails unless cosign refuses that as an identity mismatch. A
+  rate limit or an outage proves nothing, so either one fails the run.
 - **In CI, not in `converge`.** A digest is the hash of the image's content,
   so a signature verified for the digest is a signature on the bytes `make
   up` pulls, whenever it pulls them. `converge` deploys only a `main` tip

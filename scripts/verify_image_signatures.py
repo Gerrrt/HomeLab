@@ -48,9 +48,20 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 SIGNERS = REPO / "stacks" / "image-signers.yaml"
-IMAGE_RE = re.compile(r"^\s*image:\s*['\"]?([^\s'\"]+@sha256:[0-9a-f]{64})", re.MULTILINE)
+DIGEST_RE = re.compile(r"@sha256:[0-9a-f]{64}$")
 ISSUER_RE = re.compile(r"^https://[a-z0-9.-]+(/[^\s]*)?$")
+REPO_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+REF_RE = re.compile(r"^refs/(heads|tags)/\S*\{(tag|major|minor)\}\S*$")
 ATTEMPTS = 3
+# What cosign says when the signature exists and is someone else's. Only this
+# counts as a refusal; a rate limit or an outage is a fault (review of #1936).
+MISMATCH_RE = re.compile(
+    r"none of the expected identities matched|no matching CertificateIdentity"
+    r"|expected GitHub Workflow (Repository|Ref|Trigger|SHA|Name) not found"
+    r"|expected .* to match regex|issuer .* did not match",
+    re.IGNORECASE,
+)
+KEYS = {"identity", "issuer", "repository", "ref"}
 
 
 def repository(ref: str) -> str:
@@ -60,12 +71,27 @@ def repository(ref: str) -> str:
     return name[: len(name) - len(last)] + last.split(":", 1)[0]
 
 
-def pinned(texts: list[str]) -> dict[str, set[str]]:
-    """{repository: {ref@digest, ...}} from compose files' image: lines."""
+def tag_of(ref: str) -> str:
+    last = ref.split("@", 1)[0].rsplit("/", 1)[-1]
+    return last.split(":", 1)[1] if ":" in last else ""
+
+
+def expected_ref(template: str, ref: str) -> str:
+    """refs/tags/v{tag} for step-ca:0.30.2 -> refs/tags/v0.30.2;
+    refs/heads/v{major}.{minor} for 1.13.10 -> refs/heads/v1.13."""
+    tag = tag_of(ref)
+    parts = (tag.split(".") + ["", ""])[:2]
+    return template.format(tag=tag, major=parts[0], minor=parts[1])
+
+
+def pinned(docs: list[dict]) -> dict[str, set[str]]:
+    """{repository: {ref@digest, ...}} from each compose file's services[*].image."""
     out: dict[str, set[str]] = {}
-    for text in texts:
-        for ref in IMAGE_RE.findall(text):
-            out.setdefault(repository(ref), set()).add(ref)
+    for doc in docs:
+        for svc in ((doc or {}).get("services") or {}).values():
+            image = (svc or {}).get("image") if isinstance(svc, dict) else None
+            if isinstance(image, str) and DIGEST_RE.search(image):
+                out.setdefault(repository(image), set()).add(image)
     return out
 
 
@@ -74,8 +100,8 @@ def problems(signers: dict, images: dict[str, set[str]]) -> list[str]:
     if not isinstance(signers, dict) or not signers:
         return ["stacks/image-signers.yaml has no signers"]
     for repo, entry in signers.items():
-        if not isinstance(entry, dict) or set(entry) != {"identity", "issuer"}:
-            out.append(f"{repo}: needs exactly identity and issuer")
+        if not isinstance(entry, dict) or set(entry) != KEYS:
+            out.append(f"{repo}: needs exactly {', '.join(sorted(KEYS))}")
             continue
         ident, issuer = entry["identity"], entry["issuer"]
         if not isinstance(ident, str) or not ident.startswith("^") or not ident.endswith("$"):
@@ -89,16 +115,25 @@ def problems(signers: dict, images: dict[str, set[str]]) -> list[str]:
                 out.append(f"{repo}: identity must not contain .*, which would accept a fork or any workflow")
         if not isinstance(issuer, str) or not ISSUER_RE.match(issuer):
             out.append(f"{repo}: issuer must be an https URL")
+        if not isinstance(entry["repository"], str) or not REPO_RE.match(entry["repository"]):
+            out.append(f"{repo}: repository must be the calling owner/name")
+        if not isinstance(entry["ref"], str) or not REF_RE.match(entry["ref"]):
+            out.append(
+                f"{repo}: ref must be refs/heads/... or refs/tags/... built from {{tag}}, {{major}} or {{minor}}"
+            )
         if repo not in images:
             out.append(f"{repo}: no compose.yaml pins it, so the entry is stale")
     return out
 
 
-def verify(ref: str, entry: dict) -> tuple[bool, str]:
+def verify(ref: str, entry: dict) -> tuple[bool, bool, str]:
+    """(verified, refused as someone else's, cosign's last line)."""
     cmd = [
         "cosign", "verify",
         "--certificate-identity-regexp", entry["identity"],
         "--certificate-oidc-issuer", entry["issuer"],
+        "--certificate-github-workflow-repository", entry["repository"],
+        "--certificate-github-workflow-ref", expected_ref(entry["ref"], ref),
         "--output", "text",
     ]  # fmt: skip
     if os.environ.get("COSIGN_TRUSTED_ROOT"):
@@ -107,15 +142,14 @@ def verify(ref: str, entry: dict) -> tuple[bool, str]:
     for attempt in range(1, ATTEMPTS + 1):
         proc = subprocess.run([*cmd, ref], capture_output=True, text=True, check=False, timeout=300)
         if proc.returncode == 0:
-            return True, ""
-        last = (proc.stderr or proc.stdout).strip().splitlines()[-1:] or ["cosign failed"]
-        last = last[0]
-        # A wrong signer is an answer, not a fault: do not retry it.
-        if "identit" in last.lower() or "no signatures found" in last.lower() or "no matching" in last.lower():
-            break
+            return True, False, ""
+        text = (proc.stderr or proc.stdout).strip()
+        last = (text.splitlines() or ["cosign failed"])[-1]
+        if MISMATCH_RE.search(text):
+            return False, True, last  # an answer, not a fault: no retry
         if attempt < ATTEMPTS:
             time.sleep(20 * attempt)  # registry rate limits (Docker Hub answers 429)
-    return False, last
+    return False, False, last
 
 
 def load_signers() -> dict:
@@ -124,13 +158,16 @@ def load_signers() -> dict:
     return (require_yaml().safe_load(SIGNERS.read_text()) or {}).get("signers") or {}
 
 
-def compose_texts() -> list[str]:
-    return [p.read_text() for p in sorted((REPO / "stacks").glob("*/compose.yaml"))]
+def compose_docs() -> list[dict]:
+    from _deps import require_yaml
+
+    yaml = require_yaml()
+    return [yaml.safe_load(p.read_text()) for p in sorted((REPO / "stacks").glob("*/compose.yaml"))]
 
 
 def main(argv: list[str]) -> int:
     signers = load_signers()
-    images = pinned(compose_texts())
+    images = pinned(compose_docs())
     found = problems(signers, images)
     if found:
         for p in found:
@@ -150,82 +187,113 @@ def main(argv: list[str]) -> int:
     failed = 0
     for repo in sorted(signers):
         for ref in sorted(images[repo]):
-            ok, why = verify(ref, signers[repo])
+            ok, _, why = verify(ref, signers[repo])
             name = ref.split("@", 1)[0]
             if ok:
-                print(f"  PASS {name}: signed by the expected workflow")
+                print(
+                    f"  PASS {name}: signed by {signers[repo]['repository']} at {expected_ref(signers[repo]['ref'], ref)}"
+                )
             else:
                 failed += 1
                 print(f"  FAIL {name}: {why}")
     if failed:
         return 1
-    # The check must be able to fail: the first image again, against an
-    # identity nobody has. If cosign accepts it, the identity is not being
-    # checked and every PASS above means nothing.
+    # The check must be able to fail, and fail for the right reason: the first
+    # image again, as if a foreign repository had called the same workflow.
+    # Only cosign's identity refusal counts. A rate limit or an outage proves
+    # nothing and fails the run.
     repo = min(signers)
     ref = min(images[repo])
-    ok, _ = verify(ref, {**signers[repo], "identity": "^https://github\\.com/nobody/nothing/x\\.yml@refs/heads/main$"})
+    ok, refused, why = verify(ref, {**signers[repo], "repository": "nobody/foreign-caller"})
     if ok:
-        print(f"  FAIL {ref.split('@', 1)[0]} verified against an identity that did not sign it")
+        print(f"  FAIL {ref.split('@', 1)[0]} verified as built by a repository that did not build it")
         return 1
-    print("  PASS a signer that did not sign the image is refused, as it must be")
+    if not refused:
+        print(f"  FAIL the foreign-caller check did not get an identity refusal: {why}")
+        return 1
+    print("  PASS a foreign caller of the same workflow is refused, as it must be")
     return 0
 
 
 def self_test() -> int:
-    compose = (
-        """
+    from _deps import require_yaml
+
+    a, b, c, d, e = ("@sha256:" + ch * 64 for ch in "abcde")
+    # Every way compose lets an image be written: plain, quoted, a flow
+    # mapping, a quoted key, a folded scalar; and a service that builds.
+    compose = f"""
 services:
   a:
-    image: ghcr.io/example/tool:1.0@sha256:"""
-        + "a" * 64
-        + """
+    image: ghcr.io/example/tool:1.0{a}
   b:
-    image: "example/ca:2@sha256:"""
-        + "b" * 64
-        + """"
-  c:
-    image: example-db:3@sha256:"""
-        + "c" * 64
-        + """
-  d:
-    image: localhost:5000/x/y:1@sha256:"""
-        + "d" * 64
-        + """
+    image: "example/ca:2{b}"
+  c: {{image: "example-db:3{c}"}}
+  "d":
+    image: localhost:5000/x/y:1{d}
   e:
+    image: >-
+      example/folded:4{e}
+  f:
     build: .
+  g:
+    image: example/unpinned:5
 """
-    )
-    images = pinned([compose])
+    images = pinned([require_yaml().safe_load(compose)])
     ok_entry = {
         "identity": "^https://github\\.com/o/o/\\.github/workflows/r\\.yml@refs/tags/v[0-9.]+$",
         "issuer": "https://token.actions.githubusercontent.com",
+        "repository": "o/o",
+        "ref": "refs/tags/v{tag}",
     }
     good = {"ghcr.io/example/tool": ok_entry}
 
     def bad(entry: dict, fragment: str, repo: str = "ghcr.io/example/tool") -> bool:
         return any(fragment in p for p in problems({repo: entry}, images))
 
+    refusal = (
+        "error during command execution: no matching signatures: "
+        "expected GitHub Workflow Repository not found in certificate"
+    )
     cases = [
-        ("repository strips tag and digest", repository("ghcr.io/x/y:1.2@sha256:" + "a" * 64), "ghcr.io/x/y"),
+        ("repository strips tag and digest", repository("ghcr.io/x/y:1.2" + a), "ghcr.io/x/y"),
+        ("repository keeps a registry port", repository("localhost:5000/x/y:1" + d), "localhost:5000/x/y"),
         (
-            "repository keeps a registry port",
-            repository("localhost:5000/x/y:1@sha256:" + "d" * 64),
-            "localhost:5000/x/y",
-        ),
-        (
-            "compose: pinned images found, quoted or not",
+            "compose: every pinned image found, in every style, and no unpinned one",
             sorted(images),
-            ["example-db", "example/ca", "ghcr.io/example/tool", "localhost:5000/x/y"],
+            ["example-db", "example/ca", "example/folded", "ghcr.io/example/tool", "localhost:5000/x/y"],
+        ),
+        ("ref: a tag", expected_ref("refs/tags/v{tag}", "ca:0.30.2" + b), "refs/tags/v0.30.2"),
+        (
+            "ref: a release branch",
+            expected_ref("refs/heads/v{major}.{minor}", "t:1.13.10" + a),
+            "refs/heads/v1.13",
         ),
         ("a good allowlist passes", problems(good, images), []),
         ("an unanchored identity fails", bad({**ok_entry, "identity": "https://github\\.com/o/"}, "anchored"), True),
         ("an identity with .* fails", bad({**ok_entry, "identity": "^https://github\\.com/.*$"}, ".*"), True),
         ("an identity that does not compile fails", bad({**ok_entry, "identity": "^(unclosed$"}, "compile"), True),
         ("a non-https issuer fails", bad({**ok_entry, "issuer": "token.actions"}, "https"), True),
-        ("a missing key fails", bad({"identity": ok_entry["identity"]}, "exactly"), True),
+        ("no calling repository fails", bad({k: v for k, v in ok_entry.items() if k != "repository"}, "exactly"), True),
+        ("a calling repository that is not owner/name fails", bad({**ok_entry, "repository": "o"}, "owner/name"), True),
+        ("a ref with no placeholder fails", bad({**ok_entry, "ref": "refs/heads/main"}, "ref must"), True),
         ("an image no compose pins is stale", bad(ok_entry, "stale", "ghcr.io/nobody/nothing"), True),
         ("an empty allowlist fails", problems({}, images), ["stacks/image-signers.yaml has no signers"]),
+        ("cosign's foreign-caller error is a refusal", bool(MISMATCH_RE.search(refusal)), True),
+        (
+            "an identity mismatch is a refusal",
+            bool(MISMATCH_RE.search("none of the expected identities matched")),
+            True,
+        ),
+        (
+            "a rate limit is not a refusal",
+            bool(MISMATCH_RE.search("GET https://index.docker.io/v2/: 429 TOOMANYREQUESTS")),
+            False,
+        ),
+        (
+            "an outage is not a refusal",
+            bool(MISMATCH_RE.search("Get https://rekor.sigstore.dev: connection refused")),
+            False,
+        ),
     ]
     failed = 0
     for name, got, want in cases:

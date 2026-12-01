@@ -3,13 +3,19 @@
 #
 # scripts/verify_image_signatures.py runs `cosign verify` on the pinned digest
 # of every image named here, wherever a compose.yaml under stacks/ uses it,
-# and fails unless the signature was made by exactly this identity:
+# and fails unless the certificate carries all four of:
 #
 #   identity  an RE2 regular expression for the certificate's subject, the
 #             workflow that built the image. Anchored at both ends, and narrow
 #             enough that a fork or another workflow in the same organisation
 #             does not match.
 #   issuer    the OIDC issuer that vouched for it.
+#   repository  the repository whose run called the workflow. A reusable
+#             workflow (step-ca's, BloodHound's) can be called from any
+#             repository, so the subject alone does not say who built it.
+#   ref       the branch or tag that run was on, built from the pinned tag:
+#             {tag}, or its {major} and {minor}. A signature from another
+#             release of the same project does not pass for this one.
 #
 # A digest is the hash of the image's content, so a signature verified for
 # the digest in CI is a signature on what `make up` later pulls. converge
@@ -23,16 +29,26 @@ signers:
   ghcr.io/opentofu/opentofu:
     identity: '^https://github\.com/opentofu/opentofu/\.github/workflows/release\.yml@refs/heads/v[0-9]+\.[0-9]+$'
     issuer: https://token.actions.githubusercontent.com
+    repository: opentofu/opentofu
+    ref: 'refs/heads/v{major}.{minor}'
   smallstep/step-ca:
     identity: '^https://github\.com/smallstep/workflows/\.github/workflows/docker-buildx-push\.yml@refs/heads/main$'
     issuer: https://token.actions.githubusercontent.com
+    repository: smallstep/certificates
+    ref: 'refs/tags/v{tag}'
   vaultwarden/server:
     identity: '^https://github\.com/dani-garcia/vaultwarden/\.github/workflows/release\.yml@refs/tags/[0-9][0-9.]*$'
     issuer: https://token.actions.githubusercontent.com
+    repository: dani-garcia/vaultwarden
+    ref: 'refs/tags/{tag}'
   aquasec/trivy:
     identity: '^https://github\.com/aquasecurity/trivy/\.github/workflows/reusable-release\.yaml@refs/tags/v[0-9][0-9.]*$'
     issuer: https://token.actions.githubusercontent.com
+    repository: aquasecurity/trivy
+    ref: 'refs/tags/v{tag}'
   specterops/bloodhound:
     identity: >-
       ^https://github\.com/SpecterOps/BloodHound/\.github/workflows/reusable\.cosign-image-signing\.yml@refs/tags/v[0-9][0-9.]*$
     issuer: https://token.actions.githubusercontent.com
+    repository: SpecterOps/BloodHound
+    ref: 'refs/tags/v{tag}'
