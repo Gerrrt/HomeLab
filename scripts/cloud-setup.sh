@@ -4,6 +4,8 @@
 # starts, from the environment's setup script). Idempotent; ~3-4 min cold.
 #   --dry-run    print what would happen, change nothing
 #   --self-test  check the parsers on fixtures and on this checkout, then exit
+#   --docker-mirror  only add the registry mirror to /etc/docker/daemon.json
+#                (the SessionStart hook calls this before it starts dockerd)
 # Fails (non-zero) only on a repo bug, such as a pin it cannot parse. Network
 # trouble is logged as DEGRADED, because a non-zero exit stops the session.
 set -euo pipefail
@@ -28,6 +30,32 @@ for s in svcs.values():
 PY
 }
 
+# merge_mirror <daemon.json>: add the registry mirror, keeping every other key.
+# Creates the file if missing; leaves a file that is not valid JSON alone.
+MIRROR=https://mirror.gcr.io
+merge_mirror() {
+  python3 - "$1" "$MIRROR" <<'PY'
+import json, os, sys
+path, mirror = sys.argv[1], sys.argv[2]
+try:
+    with open(path) as f:
+        cfg = json.load(f)
+except FileNotFoundError:
+    cfg = {}
+except ValueError:
+    sys.exit(f"{path} is not valid JSON; left alone")
+if not isinstance(cfg, dict) or not isinstance(cfg.get("registry-mirrors", []), list):
+    sys.exit(f"{path} has an unexpected shape; left alone")
+mirrors = cfg.setdefault("registry-mirrors", [])
+if mirror not in mirrors:
+    mirrors.append(mirror)
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    with open(path, "w") as f:
+        json.dump(cfg, f, indent=2)
+        f.write("\n")
+PY
+}
+
 need_pin() {
   local v; v=$(pin_of "$1" "$2")
   [ -n "$v" ] || { log "no $1== pin in $2"; exit 1; }
@@ -48,6 +76,17 @@ self_test() {
   [ "$(pin_of ruff "$t/r.txt")" = 0.16.10 ] || { log "FAIL pin_of case"; return 1; }
   [ "$(pin_of yamllint "$t/r.txt")" = 1.38.0 ] || { log "FAIL pin_of marker"; return 1; }
   [ -z "$(pin_of absent "$t/r.txt")" ] || { log "FAIL pin_of absent"; return 1; }
+  merge_mirror "$t/d/daemon.json"
+  [ "$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["registry-mirrors"])' "$t/d/daemon.json")" \
+    = "['$MIRROR']" ] || { log "FAIL merge_mirror new file"; return 1; }
+  printf '{"debug":true,"registry-mirrors":["https://other.example"]}\n' >"$t/d/daemon.json"
+  merge_mirror "$t/d/daemon.json"; merge_mirror "$t/d/daemon.json"
+  python3 -c 'import json,sys;c=json.load(open(sys.argv[1]));assert c["debug"] is True
+assert c["registry-mirrors"]==["https://other.example",sys.argv[2]],c' "$t/d/daemon.json" "$MIRROR" \
+    || { log "FAIL merge_mirror existing file"; return 1; }
+  printf 'not json' >"$t/d/daemon.json"
+  ! merge_mirror "$t/d/daemon.json" 2>/dev/null && [ "$(cat "$t/d/daemon.json")" = "not json" ] \
+    || { log "FAIL merge_mirror invalid file"; return 1; }
   ensure_pyyaml
   local imgs; imgs=$(lint_images)
   [ "$(printf '%s\n' "$imgs" | grep -c .)" -ge 7 ] || { log "FAIL <7 lint images"; return 1; }
@@ -61,9 +100,7 @@ self_test() {
 
 start_dockerd() {
   docker info >/dev/null 2>&1 && return 0
-  mkdir -p /etc/docker
-  [ -f /etc/docker/daemon.json ] || \
-    printf '{"registry-mirrors":["https://mirror.gcr.io"]}\n' >/etc/docker/daemon.json
+  merge_mirror /etc/docker/daemon.json || log "DEGRADED: registry mirror not set"
   env HTTPS_PROXY="${HTTPS_PROXY:-}" HTTP_PROXY="${HTTP_PROXY:-${HTTPS_PROXY:-}}" \
       NO_PROXY="${NO_PROXY:-}" setsid nohup dockerd >/var/log/homelab-dockerd.log 2>&1 </dev/null &
   for _ in $(seq 1 30); do docker info >/dev/null 2>&1 && return 0; sleep 1; done
@@ -79,8 +116,9 @@ main() {
   case "${1:-}" in
     --self-test) self_test; exit $? ;;
     --dry-run) DRY=1 ;;
+    --docker-mirror) merge_mirror /etc/docker/daemon.json; exit $? ;;
     "") ;;
-    *) log "usage: $0 [--dry-run|--self-test]"; exit 2 ;;
+    *) log "usage: $0 [--dry-run|--self-test|--docker-mirror]"; exit 2 ;;
   esac
   cd "$ROOT"
   local YL RF AL AC

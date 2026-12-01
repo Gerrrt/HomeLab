@@ -9,4 +9,5 @@ disable-model-invocation: true
 3. Run `python3 scripts/check_docs.py` and `./scripts/lint.sh`.
 4. If docs/diagrams/current/*.svg changed, re-render its PNG with `rsvg-convert --zoom=1.5`
    as docs/diagrams/README.md describes.
-5. Hand off to /ship from step 3.
+5. Read `.claude/skills/ship/SKILL.md` and carry out its steps 3 to 6. It is not a skill to invoke
+   (`disable-model-invocation`), so follow the file.
