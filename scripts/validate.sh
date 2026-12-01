@@ -267,6 +267,12 @@ if command -v node >/dev/null 2>&1; then
 else
   skip "no node: the probe runner's fixtures not run"
 fi
+# And its trust: a leaf from the mounted tier CA accepted, another refused.
+PROBE_SKIPS="$(mktemp)"
+if ! ./scripts/test_probe_trust.sh --skips-file "${PROBE_SKIPS}"; then
+  FAILED=1
+fi
+SKIPPED=$((SKIPPED + $(wc -l < "${PROBE_SKIPS}")))
 
 # ---------------------------------------------------------------------------
 head_ "Alertmanager"

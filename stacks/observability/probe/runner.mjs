@@ -28,6 +28,7 @@
 // read-only). A journey whose credentials are not all there is skipped and
 // writes nothing, so a half-configured probe reports only what it can check.
 //
+// node runner.mjs --once        one round, then exit (scripts/test_probe_trust.sh)
 // node runner.mjs --self-test   the textfile renderer's fixtures, no browser
 
 import { execFileSync } from "node:child_process";
@@ -138,6 +139,10 @@ async function runOnce(chromium) {
 async function main() {
   const { chromium } = await import("playwright");
   trustTierCa();
+  if (process.argv.includes("--once")) {
+    await runOnce(chromium);
+    return;
+  }
   for (;;) {
     try {
       await runOnce(chromium);

@@ -96,9 +96,9 @@ docstring gives: it is a record, not a claim about now.
   logged-in person sees. It writes `homelab_journey_success`, `_duration_seconds`
   and `_last_run_timestamp_seconds` per journey to the textfile collector.
   Trust is the tier CA, loaded into Chromium's NSS database at start, and
-  certificate errors are not ignored. Tried in a cloud session against a
-  throwaway CA: passed with it, failed with `ERR_CERT_AUTHORITY_INVALID` with
-  another, under the service's own hardening. Its accounts do not exist yet,
+  certificate errors are not ignored. `scripts/test_probe_trust.sh` proves it
+  in CI: a throwaway CA's leaf is accepted and another CA's is refused with
+  `ERR_CERT_AUTHORITY_INVALID`, under the service's own hardening. Its accounts do not exist yet,
   so it runs nothing until
   [`enable-the-login-journeys.md`](runbooks/enable-the-login-journeys.md) is
   followed; render writes its credentials only when the `PROBE_*` keys are

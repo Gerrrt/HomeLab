@@ -35,8 +35,10 @@ once its accounts exist.**
   runner builds one in its tmpfs at start with `certutil` and adds the
   mounted `tier-ca.pem`. Certificate errors are not ignored, unlike in the
   Grafana renderer, which ignores them because it only renders Grafana. A
-  leaf that does not verify fails the journey. Tried on 2026-12-01 against a
-  throwaway CA: the journey passed with that CA mounted and failed with
+  leaf that does not verify fails the journey. CI proves it on every pull
+  request with `scripts/test_probe_trust.sh`. That script builds the service
+  as compose defines it, hardening included, and serves a page signed by a
+  throwaway CA. The journey must pass with that CA mounted, and must fail with
   `ERR_CERT_AUTHORITY_INVALID` with another.
 - **Built, not pulled**, for ADR-0147's reason. The Playwright image carries
   the browsers but neither the `playwright` library nor `certutil`.
