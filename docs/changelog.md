@@ -19,6 +19,22 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-12-01
 
+- **`Saruman`: a kernel package left behind again, and `/root`'s last CA
+  scraps, are gone.** A re-check of the 2026-11-13 audit found
+  [`harden-saruman.md`](runbooks/harden-saruman.md) §6's check failing again:
+  `proxmox-kernel-7.0.14-28-pve-signed` was in `rc`. `dpkg.log` shows how:
+  the 2026-11-29 `apt-get full-upgrade` installed 7.0.14-31, and the
+  `apt-get autoremove` after it removed 7.0.14-28 but left its config.
+  - It was purged and `proxmox-boot-tool refresh` was run. The check passes:
+    no `rc` kernel packages, and `/boot` holds only 6.8.12-43, 7.0.14-30 and
+    7.0.14-31, the kernels `proxmox-boot-tool kernel list` selects. Four
+    non-kernel `rc` packages, `systemd-boot` among them, were left as §6 says.
+  - `ca.srl`, `cert.csr`, `extfile.cnf` and `.rnd` from the 2025-09 self-made
+    CA were read and deleted. None held a key, and nothing referenced them.
+    The CSR and `extfile.cnf` still named the host's old `10.0.0.208`.
+  - Every kernel update can leave one of these again, so §6's purge is part
+    of updating `Saruman`, not a one-off.
+
 - **The switch LAN's way back into the firewall is signed off as complete.**
   The 2026-11-30 entry below, *The switch LAN is closed to the firewall
   itself*, said the anti-lockout path was not exercised with a packet. The
