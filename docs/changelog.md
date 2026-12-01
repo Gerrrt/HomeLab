@@ -45,6 +45,22 @@ docstring gives: it is a record, not a claim about now.
   names; its README-count claim (90 ADRs, 47 runbooks) came from a stale cached
   page, and the counts here (152 and 58) are right.
 
+- **Correction to today's "Defender's cache build on `ramuh` still cannot
+  finish" entry: the 60-minute cut is Defender's own, not the scheduled
+  task's.** That entry said the cut lined up with the Cache Maintenance
+  task's limit. The task allows 72 hours (`ExecutionTimeLimit` `PT72H`), and
+  its definition is the same on `titan`.
+  - Run once outside Task Scheduler, as `MpCmdRun -IdleTask -TaskName
+    WdCacheMaintenance` from 19:10 PST, the build logged
+    `rsignal failed with 0x80508018` at 20:10, 60 minutes after it started.
+    `MpCmdRun` still exited 0 at 20:14, so its exit code says nothing about
+    the build.
+  - Task Scheduler's "exceeding the time allocated" event (329) on the
+    scheduled runs only coincides with Defender's own cut.
+  - CPU factor 100, 4 cores and a run outside the task all end at the same
+    mark. `titan`'s build fit under it in 47 minutes and `ramuh`'s does not.
+    No setting was changed on `ramuh`.
+
 - **The lab is closed to the firewall itself, and its switch-LAN block and
   tripwire cover IPv6.** What was done for Degens the same day, applied to
   ImaginationLAN as far as ADR-0014 allows. Applied on `morpheus` at 19:01
