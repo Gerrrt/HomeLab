@@ -22,7 +22,9 @@ docstring gives: it is a record, not a claim about now.
 - **`Saruman`: a kernel package left behind again, and `/root`'s last CA
   scraps, are gone.** A re-check of the 2026-11-13 audit found
   [`harden-saruman.md`](runbooks/harden-saruman.md) §6's check failing again:
-  the 2026-11-25 update had left `proxmox-kernel-7.0.14-28-pve-signed` in `rc`.
+  `proxmox-kernel-7.0.14-28-pve-signed` was in `rc`. `dpkg.log` shows how:
+  the 2026-11-29 `apt-get full-upgrade` installed 7.0.14-31, and the
+  `apt-get autoremove` after it removed 7.0.14-28 but left its config.
   - It was purged and `proxmox-boot-tool refresh` was run. The check passes:
     no `rc` kernel packages, and `/boot` holds only 6.8.12-43, 7.0.14-30 and
     7.0.14-31, the kernels `proxmox-boot-tool kernel list` selects. Four
