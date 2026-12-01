@@ -95,7 +95,7 @@ and only its fixtures run in CI, through `self-tests.sh`.
 | `prune_superseded_images.py` | via `up` | Removes the images a deploy just superseded, once the new ones pass their health checks ([#1027](https://github.com/Gerrrt/HomeLab/issues/1027)) |
 | `ensure-textfile-dir.sh` | via `up` | Makes sure the node exporter's textfile directory exists on a host whose Alloy reads it, before the stack starts |
 | `render-trust-bundles.sh` | via `render` | Writes the sensitive tier's trust bundles, the estate CA appended to what Glance and Home Assistant already trust; called by `render-config.sh` (#764, [ADR-0098](../docs/adr/0098-add-glance-as-the-operators-start-page-beside-homepage.md)) |
-| `install-host-units.sh` | `install-host-units` | The monitoring host's boot ordering from [`systemd/host/`](../systemd/host): Docker waits for `10.0.99.20` ([ADR-0105](../docs/adr/0105-hold-docker-until-the-monitoring-hosts-address-exists.md)) |
+| `install-host-units.sh` | `install-host-units` | The host units in [`systemd/host/`](../systemd/host): on the monitoring host, Docker waits for `10.0.99.20` ([ADR-0105](../docs/adr/0105-hold-docker-until-the-monitoring-hosts-address-exists.md)); there and on `trinity` (`PROFILE=sensitive`), `DOCKER-USER` drops conntrack-INVALID packets ([ADR-0153](../docs/adr/0153-drop-conntrack-invalid-packets-in-docker-user.md)) |
 
 ## Secrets, keys and certificates
 
