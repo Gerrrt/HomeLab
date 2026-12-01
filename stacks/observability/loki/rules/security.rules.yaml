@@ -727,11 +727,25 @@ groups:
         # what says which. `172.30.` is gandalf's range bridge and is NOT here:
         # that source means a target escaped a bridge with no physical port,
         # which is a different incident (ADR-0017, build-the-playground.md).
+        #
+        # THE IPv6 ARM, since 2026-11-30, in the terminal rule's shape: a v6
+        # pass on igc0.30 whose destination is a ULA (fc00::/7). pfSense carries
+        # no IPv6 inside, so nothing on the lab reaches a ULA through the
+        # firewall; the lab's tripwire is IPv4+IPv6 toward Lab_Tripwire, which
+        # is House_Segments plus fc00::/7, so this arm has a rule to log it.
+        # The tunnel is IPv4 only, so the peers' tripwire has no v6 half.
+        #
+        # 172.31.0.0/24 is NOT a destination here, unlike in the terminal rule:
+        # the lab reaches the peers through the firewall by design. A lab host's
+        # route to the tunnel subnet is its default gateway, which forwards it
+        # back out igc0.30 to phoenix.
         expr: |
           sum by (interface) (
             count_over_time(
               {host="morpheus", app="filterlog", action="pass"}
-              |~ `,(10\.0\.30|172\.31\.0)\.[0-9]+,(10\.0\.(10|20|40|50|99)|10\.7\.7)\.[0-9]+,` [5m]
+              |~ `,(10\.0\.30|172\.31\.0)\.[0-9]+,(10\.0\.(10|20|40|50|99)|10\.7\.7)\.[0-9]+,`
+              or `,igc0\.30,match,pass,in,6,(0x[0-9a-f]+,){2}([^,]+,){4}[0-9a-f:]+,f[cd][0-9a-f]{2}:`
+              [5m]
             )
           ) > 0
         for: 0s
@@ -744,9 +758,9 @@ groups:
           summary: "Segmentation breach: the lab passed to the house on {{ $labels.interface }}"
           description: >-
             A packet from VLAN 30 or from the WireGuard peer subnet was
-            PASSED toward another segment. ADR-0014 puts attackers on that VLAN
-            and says this path does not exist: the segment that holds attack
-            tooling has reached the house. Either a block rule was removed or
+            PASSED toward another segment or an IPv6 ULA. ADR-0014 puts
+            attackers on that VLAN and says this path does not exist: the
+            segment that holds attack tooling has reached the house. Either a block rule was removed or
             reordered, or the tripwire's alias gained the wrong subnet. A
             10.0.30.x source is the lab itself; a 172.31.x source is a remote
             peer, which also means the ADR-0042 blocks are missing or ordered
@@ -903,6 +917,54 @@ groups:
             the destinations from the filterlog lines, match the address to a
             device in the Kea lease log, and decide whether it is a
             misconfigured guest or a scan.
+
+      - alert: LabAttemptedLateralMovement
+        # The guest rule's twin for the lab: correctly BLOCKED attempts from
+        # ImaginationLAN, or from the WireGuard peers routed onto it, toward
+        # the rest of the house. ADR-0014 scopes the attack VM's scans on the
+        # VM itself, to 10.0.30.0/24 and the range; a run of these lines is a
+        # scan that was not scoped, or a lab guest or a peer behaving like
+        # something compromised. The blocks held, so this is a warning, not
+        # LabSegmentReachedInternalNetwork.
+        #
+        # The lab's five segment blocks have logged since 2026-11-30; the
+        # peers' six and the lab's switch-LAN block logged before. Seven days
+        # before the change held no block from either source toward an
+        # internal prefix, and the first minutes after held only a test
+        # probe. So 10 in ten minutes is the guest rule's number, to be
+        # re-read against the first weeks of lines.
+        #
+        # Not counted: the lab's own prefix (its gateway, and the iLO's block
+        # inside the segment), the WireGuard peers as a destination (the lab
+        # reaches them through the firewall by design), and the internet. The
+        # two filters after the match are MediaAttemptedLateralMovement's:
+        # the firewall's own .1 on any segment is not the house, and TCP
+        # counts only as a bare SYN, so a lab host's late reply to a Hicks
+        # session that pf has already closed is not read as a probe.
+        expr: |
+          sum by (interface) (
+            count_over_time(
+              {host="morpheus", app="filterlog", action="block"}
+              |~ `,(10\.0\.30|172\.31\.0)\.[0-9]+,(10\.0\.(10|20|40|50|99)|10\.7\.7)\.[0-9]+,`
+              !~ `,(10\.0\.30|172\.31\.0)\.[0-9]+,(10\.0\.[0-9]+|10\.7\.7)\.1,`
+              !~ `,tcp,[0-9]+,[0-9.]+,[0-9.]+,[0-9]+,[0-9]+,[0-9]+,([^S,]|S[^,]*A)`
+              [10m]
+            )
+          ) > 10
+        for: 5m
+        labels:
+          component: logs
+          severity: warning
+          category: security
+        annotations:
+          summary: "{{ $value }} blocked lab→house attempts in 10 minutes on {{ $labels.interface }}"
+          description: >-
+            Segmentation held. Something on the lab segment, or a WireGuard
+            peer, is repeatedly trying to reach the rest of the house. A
+            10.0.30.x source is a lab host; if it is the attack VM, a scan was
+            not scoped. A 172.31.x source is a remote peer. Read the source and
+            the destinations from the filterlog lines, and decide whether it is
+            a mis-scoped tool, a misconfigured guest or a compromise.
 
       - alert: MediaAttemptedLateralMovement
         # The same for CasaBonita: correctly BLOCKED attempts by a television,
