@@ -55,8 +55,10 @@ wholesale (no env, printenv or set). Never print a credential's value. Don't rea
    no "NOT the pinned version".
 6. ./scripts/cloud-setup.sh --self-test: "cloud-setup: self-test OK".
 7. command -v ssh must find a binary. Then python3 scripts/check_docs.py: "docs OK".
-   Then count the suites with ./scripts/self-tests.sh --list, run ./scripts/self-tests.sh,
-   and check that every listed suite passed (backup-volumes.sh included).
+   Then count the suites with ./scripts/self-tests.sh --list, run
+   ./scripts/self-tests.sh --require-all, and check that it exits 0, every listed suite
+   passed (backup-volumes.sh included) and nothing was skipped: without --require-all a
+   suite that skips fixtures for a missing tool still reports PASS.
 8. GH_TOKEN: report only whether it is set, its length, and whether the value is the
    literal placeholder "proxy-injected" (you may print it only if it is exactly that).
 9. sops/age: test -e ~/.config/sops (report only exists or missing); for SOPS_AGE_KEY,
