@@ -22,12 +22,36 @@ rack: log in as `admin` with the web UI's password (the console menu has been
 password protected since 2026-11-23), then **15) Restore recent
 configuration**, and pick the configuration from before your edit.
 
-**There is no second way back today.** pfSense's anti-lockout rule still
-passes the UI on `10.7.7.1` to anything on the switch LAN, but no `neo` port
-carries the switch LAN except the trunk to `morpheus`, and none is free to
-give it. Making one means changing a port on `neo`, and `neo` is reached only
-through `morpheus`, so it is not there when the firewall is the thing that
-broke. Count on the console.
+**The second way back goes through `neo`'s serial console.** pfSense's
+anti-lockout rule still passes ssh, http and https on `10.7.7.1` to anything
+on the switch LAN. But no `neo` port carries the switch LAN except the trunk
+to `morpheus`, and no port is free, so a laptop needs a port borrowed for it
+first. Over the network, `neo` is reached only through `morpheus`. The
+USB-to-RJ45 console cable ([`hardware.md`](../hardware.md)) does not need
+`morpheus`:
+
+1. Plug the cable into `neo`'s console port and a laptop, open a terminal on
+   it at 115200 8N1, and log in as `gerrrt`.
+2. Pick a port whose device can go offline until you are done, never the
+   port to `morpheus`. Note its PVID, so you can put it back:
+
+   ```
+   /interface bridge port print where interface=etherN
+   ```
+
+3. Move it to the switch LAN:
+
+   ```
+   /interface bridge port set [find interface=etherN] pvid=7
+   ```
+
+   Then check that `/interface bridge vlan print` lists `etherN` as untagged
+   on VLAN 7.
+4. Unplug that port's device, cable the laptop in, and give the laptop a
+   static `10.7.7.50/24`, because the switch LAN has no DHCP. The UI is at
+   `https://10.7.7.1`.
+5. Afterwards, set the port's PVID back to what step 2 printed and plug its
+   device back in.
 
 ---
 
@@ -317,6 +341,7 @@ Last, from a Hicks workstation: the UI at `https://10.0.99.1` loads, and
 - **The UI unreachable from Hicks:** the console at the rack, logged in as
   `admin`, **15) Restore
   recent configuration**, and choose the one saved just before the change.
-  There is no laptop path through `neo`; the top of this runbook says why.
+  Or borrow a port on `neo` over its serial console and use `https://10.7.7.1`,
+  as the top of this runbook describes.
 - **A key missing after §6:** set *SSHd Key Only* back to *Password or Public
   Key* from the UI, add the key, and set it again.

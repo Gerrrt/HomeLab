@@ -68,7 +68,7 @@ interfaces:
       inet6: []
     # The anti-lockout rule pfSense generates on LAN sits above every user rule
     # and passes 22, 80 and 443 to this interface's own address, which is also
-    # its link-local. Kept by decision (ADR-0129). Every other port on
+    # its link-local. Kept as the way back in (ADR-0129). Every other port on
     # every address is closed since 2026-11-30 by a logged block to (self) under
     # the DNS, NTP and syslog passes. The syslog pass names 10.7.7.2 alone, so
     # it is a host's and not the segment's, and `other` does not list it.

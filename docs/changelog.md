@@ -54,10 +54,11 @@ docstring gives: it is a record, not a claim about now.
     stayed quiet. Home Assistant's `api-ssl` session from `10.0.99.40` kept
     moving data, about 90 KB in a minute. The anti-lockout path was read
     off the live ruleset, still above every user rule. It was not exercised
-    with a packet: no `neo` port carries the switch LAN but the trunk to
+    with a packet: no `neo` port carries the switch LAN except the trunk to
     `morpheus`, and none is free. So the runbook's "second way back", a
-    laptop cabled into `neo`, did not exist. `close-the-firewall-to-its-segments.md`
-    now says the console is the only way back.
+    laptop cabled into `neo`, was missing a step.
+    `close-the-firewall-to-its-segments.md` now has it: borrow a port over
+    `neo`'s serial console, set its PVID to 7, and put it back afterwards.
     `make check-firewall` against the live ruleset with this branch's
     claims file passes on the switch LAN. Until this merges, the daily
     `firewall-claims` run fails on the switch LAN's `inet6` and `other`

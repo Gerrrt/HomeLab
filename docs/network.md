@@ -46,8 +46,11 @@ above CasaBonita, which the spectrum does not. Reasoning in
     it, pfSense's generated anti-lockout rule still passes ssh, http and https
     to `10.7.7.1`, kept by decision
     ([ADR-0129](adr/0129-close-the-firewalls-own-addresses-and-take-passwords-off-its-ssh.md)).
-    It is not a working way back today: no `neo` port carries the switch LAN
-    but the trunk to `morpheus`, and none is free to give it.
+    No `neo` port carries the switch LAN except the trunk to `morpheus`, and
+    none is free. So using it as a way back means borrowing a port over
+    `neo`'s serial console first;
+    [`close-the-firewall-to-its-segments.md`](runbooks/close-the-firewall-to-its-segments.md)
+    has the steps.
     An hour of state samples showed `neo` using only the NTP and syslog
     passes on the firewall.
     IPv6: the stock *Default allow LAN IPv6 to any* rule is disabled since
