@@ -813,6 +813,36 @@ names `robo`'s checkout, which is not the one serving the tier.
 | Convergence succeeds but a config change did not take | The container reads its config once at startup and nothing reloaded it | `make up` runs `reload-config.sh`, so this should not happen. If it does, it is a bug in that script's service list, not in convergence |
 | `git fetch` fails every hour | No egress to github.com, or DNS | The host stays where it is, which is correct. `homelab_deploy_behind_commits` goes to `-1` rather than lying about the lag |
 
+## Converge within minutes of a merge
+
+The hourly timer is the backstop. The *Deploy ping* workflow and a listener on
+each host make a green merge converge about two minutes after CI finishes
+([ADR-0159](../adr/0159-kick-converge-from-a-ci-green-ping.md)). The ping
+carries no authority: the host's own converge unit runs, with every gate above.
+
+Once, in the repository's settings, add the Actions secret `DEPLOY_PING_TOPIC`.
+Its value is a random topic name of 20 or more characters, made of letters,
+digits, `-` and `_`:
+
+```bash
+openssl rand -hex 16
+```
+
+Then on `prometheus`, and on `trinity` with `--profile sensitive`:
+
+```bash
+sudo install -m 0600 -o root -g root /dev/null /etc/default/homelab-deploy-listen
+sudoedit /etc/default/homelab-deploy-listen      # DEPLOY_PING_TOPIC=<the same topic>
+sudo scripts/install-deploy-kick.sh --install    # --profile sensitive on trinity
+scripts/install-deploy-kick.sh --status
+```
+
+After the next merge, `journalctl -u homelab-deploy-listen -u homelab-converge-kick`
+shows the ping, and two minutes later the converge unit's journal shows a run.
+To stop it on one host, run
+`sudo systemctl disable --now homelab-deploy-listen homelab-converge-kick.path`.
+To stop every ping, delete the secret.
+
 ## Turning it off
 
 The timer is one of several installed together; removing just this one:
