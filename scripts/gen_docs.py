@@ -1,0 +1,300 @@
+#!/usr/bin/env python3
+"""Write the inventory tables in the READMEs from the files they describe.
+
+Usage:
+  scripts/gen_docs.py              rewrite every GENERATED block (make docs)
+  scripts/gen_docs.py --check      fail, with a diff, if any block is stale
+  scripts/gen_docs.py --self-test  run the fixtures below
+
+WHY THIS EXISTS
+
+check_docs.py catches a document that disagrees with a config, and a person
+then fixes the prose. For an inventory that is the wrong way round: the table
+restates what the files already say, so the fix is always the same mechanical
+edit, and until somebody makes it main is red. systemd/README.md had already
+lost `homelab-workflow-state` when this was written: the unit was installed and
+alerting, and the table that claims to be the schedule did not list it.
+
+So an inventory table is written, not checked. The source file is the only
+place to edit, `make docs` rewrites the block, and `--check` (in validate.sh
+and CI) fails when somebody edited the source and not the table, or the table
+and not the source.
+
+WHAT IT OWNS, AND WHAT IT DOES NOT
+
+Only text between markers:
+
+  <!-- BEGIN GENERATED name (make docs; edit the sources, not this block) -->
+  ...
+  <!-- END GENERATED name -->
+
+and the inline form `<!-- GEN name -->text<!-- /GEN -->`. Everything outside
+the markers is hand-written: why a job exists, what to do when it goes stale,
+the links. Prose is never generated.
+
+It refuses, rather than guesses:
+  - a marker name that is not in GENERATORS;
+  - a BEGIN with no END, an END with no BEGIN, nesting, or one block twice;
+  - a source with nothing to say (a unit with no Description=);
+  - an OnCalendar= it cannot put into words, so the table never prints a
+    schedule it did not understand;
+  - a version or digest in the output, which check_docs.py bans from prose.
+
+Rows are sorted and carry no dates, so the output depends on the files alone.
+"""
+
+from __future__ import annotations
+
+import argparse
+import difflib
+import pathlib
+import re
+import subprocess
+import sys
+import tempfile
+
+REPO = pathlib.Path(__file__).resolve().parent.parent
+
+BLOCK = re.compile(
+    r"(?P<begin><!-- BEGIN GENERATED (?P<name>[\w:.-]+)[^>]*-->\n)"
+    r"(?P<body>.*?)"
+    r"(?P<end><!-- END GENERATED (?P=name) -->)",
+    re.DOTALL,
+)
+INLINE = re.compile(r"(<!-- GEN (?P<name>[\w:.-]+) -->)(?P<body>.*?)(<!-- /GEN -->)", re.DOTALL)
+ANY_BEGIN = re.compile(r"<!-- BEGIN GENERATED ([\w:.-]+)")
+ANY_END = re.compile(r"<!-- END GENERATED ([\w:.-]+) -->")
+VERSIONISH = re.compile(r"@sha256:|\bv?\d+\.\d+\.\d+\b")
+
+DAYS = {
+    "Mon": "Monday",
+    "Tue": "Tuesday",
+    "Wed": "Wednesday",
+    "Thu": "Thursday",
+    "Fri": "Friday",
+    "Sat": "Saturday",
+    "Sun": "Sunday",
+}
+
+
+class GenError(Exception):
+    """A source or marker this script will not paper over."""
+
+
+def unit_value(path: pathlib.Path, key: str) -> list[str]:
+    return [
+        line.split("=", 1)[1].strip()
+        for line in path.read_text().splitlines()
+        if line.startswith(f"{key}=") and line.split("=", 1)[1].strip()
+    ]
+
+
+def when(spec: str) -> str:
+    """One OnCalendar= value in the words the README uses, or GenError."""
+    m = re.fullmatch(r"(?:(\w{3}) )?\*-\*-\* (\d\d):(\d\d)(?::00)?", spec)
+    if m:
+        day, hh, mm = m.groups()
+        if day and day not in DAYS:
+            raise GenError(f"unknown weekday in OnCalendar={spec}")
+        return f"{DAYS[day] if day else 'daily'} {hh}:{mm}"
+    m = re.fullmatch(r"\*-\*-\* \*:(\d\d)(?::00)?", spec)
+    if m:
+        return f"hourly, at :{m.group(1)}"
+    m = re.fullmatch(r"\*:(\d\d?)/(\d\d?)", spec)
+    if m:
+        start, step = int(m.group(1)), int(m.group(2))
+        text = f"every {step} min"
+        return text if start == 0 else f"{text}, at :{start:02d}"
+    raise GenError(f"OnCalendar={spec} has no wording here; add a rule to when()")
+
+
+def timers(root: pathlib.Path, subdir: str) -> str:
+    """The Unit | When | Does table for one directory of timer/service pairs."""
+    rows = []
+    directory = root / "systemd" / subdir if subdir else root / "systemd"
+    for timer in sorted(directory.glob("*.timer")):
+        service = timer.with_suffix(".service")
+        rel = timer.relative_to(root)
+        if not service.exists():
+            raise GenError(f"{rel} has no .service beside it")
+        cal = unit_value(timer, "OnCalendar")
+        if len(cal) != 1:
+            raise GenError(f"{rel} needs exactly one OnCalendar= (has {len(cal)})")
+        desc = unit_value(service, "Description")
+        if not desc:
+            raise GenError(f"{service.relative_to(root)} has no Description=")
+        does = re.sub(r"^HomeLab:\s*", "", desc[0])
+        does = (does[:1].upper() + does[1:]).replace("|", "\\|")
+        rows.append(f"| `{timer.stem}` | {when(cal[0])} | {does} |")
+    if not rows:
+        raise GenError(f"{directory.relative_to(root)} has no timers")
+    return "| Unit | When | Does |\n| --- | --- | --- |\n" + "\n".join(rows) + "\n"
+
+
+GENERATORS = {
+    "timers:monitoring": lambda root: timers(root, ""),
+    "timers:sensitive": lambda root: timers(root, "sensitive"),
+}
+
+
+def markdown_files(root: pathlib.Path) -> list[pathlib.Path]:
+    try:
+        out = subprocess.run(
+            ["git", "-C", str(root), "ls-files", "-z", "--", "*.md"],
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout
+        names = [n for n in out.split("\0") if n]
+    except (OSError, subprocess.CalledProcessError):
+        names = [str(p.relative_to(root)) for p in root.rglob("*.md")]
+    return [root / n for n in sorted(names) if (root / n).is_file()]
+
+
+def check_markers(text: str, rel: str) -> None:
+    begins = ANY_BEGIN.findall(text)
+    ends = ANY_END.findall(text)
+    for name in set(begins) | set(ends):
+        if begins.count(name) != ends.count(name):
+            raise GenError(f"{rel}: GENERATED {name} has unbalanced markers")
+        if begins.count(name) > 1:
+            raise GenError(f"{rel}: GENERATED {name} appears more than once")
+    matched = [m.group("name") for m in BLOCK.finditer(text)]
+    if sorted(matched) != sorted(begins):
+        raise GenError(f"{rel}: GENERATED blocks are nested or out of order")
+    for m in BLOCK.finditer(text):
+        if ANY_BEGIN.search(m.group("body")):
+            raise GenError(f"{rel}: GENERATED {m.group('name')} contains another block")
+
+
+def render(text: str, rel: str, root: pathlib.Path) -> str:
+    check_markers(text, rel)
+
+    def body(name: str) -> str:
+        if name not in GENERATORS:
+            raise GenError(f"{rel}: no generator called {name!r}")
+        out = GENERATORS[name](root)
+        if VERSIONISH.search(out):
+            raise GenError(f"{rel}: {name} would print a version or digest")
+        return out
+
+    text = BLOCK.sub(lambda m: m.group("begin") + body(m.group("name")) + m.group("end"), text)
+    return INLINE.sub(lambda m: m.group(1) + body(m.group("name")).strip() + m.group(4), text)
+
+
+def run(root: pathlib.Path, write: bool) -> int:
+    stale = 0
+    for path in markdown_files(root):
+        text = path.read_text()
+        if "GENERATED" not in text and "<!-- GEN " not in text:
+            continue
+        rel = str(path.relative_to(root))
+        new = render(text, rel, root)
+        if new == text:
+            continue
+        stale += 1
+        if write:
+            path.write_text(new)
+            print(f"wrote {rel}")
+        else:
+            sys.stdout.writelines(difflib.unified_diff(text.splitlines(True), new.splitlines(True), rel, rel))
+    if stale and not write:
+        print(f"\n{stale} file(s) have stale GENERATED blocks: run `make docs`", file=sys.stderr)
+        return 1
+    return 0
+
+
+def self_test() -> int:
+    service = "[Unit]\nDescription=HomeLab: back up the {x}\n"
+
+    def tree(d: pathlib.Path, units: dict[str, tuple[str, str | None]]) -> None:
+        (d / "systemd" / "sensitive").mkdir(parents=True)
+        for name, (cal, desc) in units.items():
+            (d / "systemd" / f"{name}.timer").write_text(f"[Timer]\nOnCalendar={cal}\n")
+            if desc is not None:
+                (d / "systemd" / f"{name}.service").write_text(service.format(x=desc))
+
+    good = {"b-job": ("Sat *-*-* 03:30:00", "vault"), "a-job": ("*:5/15", "x | y")}
+    doc = (
+        "# t\n\nHand prose.\n\n<!-- BEGIN GENERATED timers:monitoring (edit units) -->\n"
+        "| stale |\n<!-- END GENERATED timers:monitoring -->\n\nMore prose.\n"
+    )
+    cases: list[tuple[str, bool]] = []
+
+    def raises(fn) -> bool:
+        try:
+            fn()
+        except GenError:
+            return True
+        return False
+
+    with tempfile.TemporaryDirectory() as d:
+        root = pathlib.Path(d)
+        tree(root, good)
+        out = render(doc, "README.md", root)
+        cases += [
+            ("rows are sorted by unit", out.index("a-job") < out.index("b-job")),
+            ("a weekly timer is worded", "| Saturday 03:30 |" in out),
+            ("an offset quarter-hour is worded", "| every 15 min, at :05 |" in out),
+            ("the HomeLab: prefix goes, the first letter is raised", "| Back up the vault |" in out),
+            ("a pipe in a description is escaped", "x \\| y" in out),
+            ("prose outside the markers is kept", "Hand prose." in out and "More prose." in out),
+            ("the stale body is replaced", "| stale |" not in out),
+            ("a second render changes nothing", render(out, "README.md", root) == out),
+            ("an unknown block fails", raises(lambda: render(doc.replace("monitoring", "nope"), "R", root))),
+            ("a BEGIN with no END fails", raises(lambda: render(doc.split("<!-- END")[0], "R", root))),
+            ("a block twice fails", raises(lambda: render(doc + doc, "R", root))),
+            ("an empty directory fails", raises(lambda: timers(root, "sensitive"))),
+        ]
+        inline = render("We run <!-- GEN timers:monitoring -->old<!-- /GEN --> now.", "R", root)
+        cases.append(("an inline span is filled", "old" not in inline and "a-job" in inline))
+        GENERATORS["fx:versioned"] = lambda _root: "| image 1.2.3 |\n"
+        try:
+            cases.append(
+                (
+                    "a version in the output fails",
+                    raises(lambda: render(doc.replace("timers:monitoring", "fx:versioned"), "R", root)),
+                )
+            )
+        finally:
+            del GENERATORS["fx:versioned"]
+
+    for label, units in [
+        ("a timer with no service fails", {"x": ("*-*-* 04:00:00", None)}),
+        ("a schedule with no wording fails", {"x": ("Mon..Fri 04:00", "x")}),
+        ("an unknown weekday fails", {"x": ("Xyz *-*-* 04:00:00", "x")}),
+    ]:
+        with tempfile.TemporaryDirectory() as d:
+            root = pathlib.Path(d)
+            tree(root, units)
+            cases.append((label, raises(lambda root=root: timers(root, ""))))
+    with tempfile.TemporaryDirectory() as d:
+        root = pathlib.Path(d)
+        tree(root, {"x": ("*-*-* 04:00:00", "x")})
+        (root / "systemd" / "x.service").write_text("[Unit]\n")
+        cases.append(("a service with no Description= fails", raises(lambda: timers(root, ""))))
+
+    failed = [label for label, ok in cases if not ok]
+    for label, ok in cases:
+        print(f"  {'PASS' if ok else 'FAIL'} {label}")
+    print(f"{len(cases) - len(failed)}/{len(cases)} fixtures passed")
+    return 1 if failed else 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--check", action="store_true", help="fail if a block is stale")
+    mode.add_argument("--self-test", action="store_true", help="run the fixtures")
+    args = parser.parse_args()
+    if args.self_test:
+        return self_test()
+    try:
+        return run(REPO, write=not args.check)
+    except GenError as err:
+        print(f"gen_docs: {err}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

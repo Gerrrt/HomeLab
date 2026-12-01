@@ -19,6 +19,20 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-11-30
 
+- **The systemd README's unit tables are written from the units.**
+  `scripts/gen_docs.py` (`make docs`) rewrites each table between
+  `<!-- BEGIN GENERATED … -->` markers from the timers' `OnCalendar=` and
+  their services' `Description=`. `make docs-check` runs in `validate.sh` and
+  CI, and fails when a source changed and the table did not. Writing the
+  tables the first time added `homelab-workflow-state`, which was installed
+  and alerting but missing from the table that claims to be the schedule.
+  The rows now use the units' own wording. The two notes the old rows carried,
+  converge installing report-only and trinity's SMART read needing root, are
+  hand-written prose under the tables. The generator refuses a schedule it
+  cannot put into words, a unit with no description, a marker it has no
+  generator for and a version in its output. It is the first of the README
+  inventories to move: it covers inventories only, and prose stays
+  hand-written.
 - **The switch LAN is closed to the firewall itself, and its IPv6 catch-all
   is disabled.**
   The firewall-self part of the Degens work below, applied to `igc0`, where
