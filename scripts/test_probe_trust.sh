@@ -114,8 +114,12 @@ services:
         target: /etc/probe/rendered
         read_only: true
   trust-server:
+    # The probe's own image, built once above it: building ./probe a second
+    # time for the server doubled the apt and npm fetches, and a mirror that
+    # stalls on one of them failed the test (#1956's first run).
     profiles: ["journeys"]
-    build: ./probe
+    image: ${PROJECT}-probe
+    pull_policy: never
     user: "65534:65534"
     entrypoint: ["node", "/pki/server.mjs"]
     networks:
@@ -130,7 +134,7 @@ EOF
 }
 
 override right out-right
-compose build -q probe trust-server || die "the probe image did not build"
+compose build -q probe || die "the probe image did not build"
 compose up -d trust-server >/dev/null 2>&1 || die "the test server did not start"
 
 round() {  # $1 the CA, $2 the textfile directory; prints the round's log
