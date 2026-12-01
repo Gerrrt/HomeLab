@@ -123,6 +123,22 @@ docstring gives: it is a record, not a claim about now.
   `self-tests.sh --require-all` (88 suites, 1654 fixtures) passed with nothing
   skipped. No row failed and none was left unrun.
 
+- **One report for energy, cost and capacity.** `make capacity-report` runs
+  `scripts/capacity_report.py` on `prometheus`. It reads what is already
+  collected and prints markdown:
+  - the rack's energy over 28 days, estimated from `mjolnir`'s load times its
+    rating in `capacity/energy.yaml` (the card reports output power as 0);
+  - Saruman's energy, from its iLO power meter;
+  - a cost line once `usd_per_kwh` is set or `--rate` is given;
+  - the rack inlet temperature, from the DL360's ambient sensor;
+  - each filling filesystem's "full on" date, from the last 7 days of change
+    in free space.
+
+  The UPS rating, 1200 W, is APC's datasheet figure for the 1500 VA model,
+  not a polled value, and is marked there to confirm. From the outside gap
+  analysis of 2026-11-30, its energy, cost and capacity item. Per-service
+  apportioning and a dashboard are not built.
+
 ## 2026-11-30
 
 - **`prometheus` and `trinity` no longer put container addresses on
