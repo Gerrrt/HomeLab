@@ -520,6 +520,9 @@ around it is here.
   [ADR-0008] offered *in place of* SSO, and the one service in the tier where
   that substitute exists and matters most. Settings → Security → Two-step login
   in the web vault, and the recovery code goes where the admin token goes.
+- **What goes where inside it** — folders, the `Household` organization and
+  its collections, and who sees which — is
+  [`organize-the-vault.md`](../../docs/runbooks/organize-the-vault.md).
 - **Before it holds anything real, three things fall due at once**, and they
   are the same moment observed three times:
   1. A verified restore — [`restore-the-sensitive-tier.md`](../../docs/runbooks/restore-the-sensitive-tier.md),
