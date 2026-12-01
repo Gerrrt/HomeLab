@@ -50,6 +50,7 @@ REPO = pathlib.Path(__file__).resolve().parent.parent
 LEDGER = "stacks/sensitive/services.yaml"
 COMPOSE = "stacks/sensitive/compose.yaml"
 BACKUP = "scripts/backup-volumes.sh"
+LIBRARY_BACKUP = "scripts/backup-library.sh"
 CONTROLS = "controls/controls.yaml"
 
 DATA = {"secret", "personal", "household", "operator", "none"}
@@ -77,12 +78,42 @@ def yaml_load(path: pathlib.Path) -> dict:
     return require_yaml().safe_load(path.read_text()) or {}
 
 
-def disposable_volumes(backup_text: str) -> set[str]:
-    """The keys of backup-volumes.sh's `declare -A DISPOSABLE=( ... )`."""
-    m = re.search(r"declare -A DISPOSABLE=\((.*?)\n\)", backup_text, re.DOTALL)
+def table_keys(backup_text: str, table: str) -> set[str]:
+    """The keys of backup-volumes.sh's `declare -A <table>=( ... )`."""
+    m = re.search(rf"declare -A {table}=\((.*?)\n\)", backup_text, re.DOTALL)
     if not m:
-        raise ValueError(f"{BACKUP}: no DISPOSABLE table found")
+        raise ValueError(f"{BACKUP}: no {table} table found")
     return set(re.findall(r"^\s*\[([\w.-]+)\]=", m.group(1), re.MULTILINE))
+
+
+def disposable_volumes(backup_text: str) -> set[str]:
+    return table_keys(backup_text, "DISPOSABLE")
+
+
+def library_variable(library_text: str) -> str:
+    """The .env variable backup-library.sh reads the library's path from."""
+    m = re.search(r"s/\^([A-Z][A-Z0-9_]*)=//p", library_text)
+    if not m:
+        raise ValueError(f"{LIBRARY_BACKUP}: cannot find the variable it reads the library path from")
+    return m.group(1)
+
+
+def mount_sources(service: dict) -> list[str]:
+    out = []
+    for v in service.get("volumes") or []:
+        out.append(v.split(":", 1)[0] if isinstance(v, str) else str((v or {}).get("source", "")))
+    return out
+
+
+def healthcheck_enabled(service: dict) -> bool:
+    """A healthcheck compose will run: present, not disabled, not test NONE."""
+    hc = service.get("healthcheck")
+    if not isinstance(hc, dict):
+        return False
+    if hc.get("disable") is True:
+        return False
+    test = hc.get("test")
+    return test not in ("NONE", ["NONE"])
 
 
 def named_volumes(service: dict, declared: set[str]) -> set[str]:
@@ -116,7 +147,10 @@ def check(root: pathlib.Path, today: datetime.date) -> tuple[list[str], list[str
     compose = yaml_load(root / COMPOSE)
     services = compose.get("services") or {}
     declared = set((compose.get("volumes") or {}).keys())
-    disposable = disposable_volumes((root / BACKUP).read_text())
+    backup_text = (root / BACKUP).read_text()
+    disposable = disposable_volumes(backup_text)
+    sentinels = table_keys(backup_text, "SENTINEL")
+    library_var = library_variable((root / LIBRARY_BACKUP).read_text())
     control_ids = {c.get("id") for c in (yaml_load(root / CONTROLS).get("controls") or [])}
 
     problems: list[str] = []
@@ -155,6 +189,24 @@ def check(root: pathlib.Path, today: datetime.date) -> tuple[list[str], list[str
             )
         if state in {"library", "none"} and vols:
             problems.append(f"{where}: state is {state}, but it mounts named volumes {sorted(vols)}")
+        # backup-volumes.sh refuses to run when an archived volume has no
+        # sentinel, so "archived every night" holds only with one.
+        if state == "volumes":
+            for v in sorted(archived - sentinels):
+                problems.append(
+                    f"{where}: {v} is archived, but {BACKUP} has no SENTINEL for it, so the backup would stop"
+                )
+        # The library is the host path backup-library.sh reads from .env.
+        # Whoever mounts it owns it and says so, and nobody else claims it.
+        mounts_library = any("${" + library_var in s for s in mount_sources(services[name]))
+        if mounts_library and state != "library":
+            problems.append(
+                f"{where}: mounts ${{{library_var}}}, which {LIBRARY_BACKUP} archives, so its state is library"
+            )
+        if state == "library" and not mounts_library:
+            problems.append(
+                f"{where}: state is library, but it does not mount ${{{library_var}}}, the path {LIBRARY_BACKUP} archives"
+            )
 
         controls = row.get("controls") or []
         for cid in controls:
@@ -167,7 +219,7 @@ def check(root: pathlib.Path, today: datetime.date) -> tuple[list[str], list[str
         if parent is not None and parent not in ledger:
             problems.append(f"{where}: part_of {parent!r} has no row")
 
-        has_hc = "healthcheck" in services[name]
+        has_hc = healthcheck_enabled(services[name])
         exempt = row.get("healthcheck_exempt")
         if not has_hc and not exempt:
             problems.append(f"{where}: {COMPOSE} gives it no healthcheck, and healthcheck_exempt says nothing")
@@ -206,11 +258,18 @@ def self_test() -> int:
     volumes: [cache-data:/cache]
   bridge:
     volumes: []
+  photos:
+    healthcheck: {test: ["CMD", "true"]}
+    volumes:
+      - {type: bind, source: "${LIB_DIR:-/srv/lib}", target: /data}
 volumes:
   app-data:
   cache-data:
 """
-    backup = 'declare -A DISPOSABLE=(\n  [cache-data]="rebuilt on start"\n)\n'
+    backup = (
+        'declare -A SENTINEL=(\n  [app-data]="./db"\n)\ndeclare -A DISPOSABLE=(\n  [cache-data]="rebuilt on start"\n)\n'
+    )
+    library = "SRC=\"$(sed -n 's/^LIB_DIR=//p' .env)\"\n"
     controls = "controls:\n  - id: BKP-05\n"
     good = """services:
   app: {role: r, data: personal, state: volumes, controls: [BKP-05], runbook: rb.md,
@@ -219,15 +278,18 @@ volumes:
           restore_proven: null, review: null, open: []}
   bridge: {role: r, data: none, state: none, controls: [], runbook: rb.md,
            healthcheck_exempt: because, restore_proven: null, review: null, open: []}
+  photos: {role: r, data: personal, state: library, controls: [BKP-05], runbook: rb.md,
+           restore_proven: null, review: null, open: []}
 """
 
-    def run(ledger: str = good, comp: str = compose) -> tuple[list[str], list[str]]:
+    def run(ledger: str = good, comp: str = compose, bk: str = backup) -> tuple[list[str], list[str]]:
         with tempfile.TemporaryDirectory() as d:
             root = pathlib.Path(d)
             for rel, text in (
                 (LEDGER, ledger),
                 (COMPOSE, comp),
-                (BACKUP, backup),
+                (BACKUP, bk),
+                (LIBRARY_BACKUP, library),
                 (CONTROLS, controls),
                 ("rb.md", "# rb\n"),
             ):
@@ -236,8 +298,8 @@ volumes:
             shutil.copy(pathlib.Path(__file__).resolve().parent / "_deps.py", root / "scripts" / "_deps.py")
             return check(root, today)
 
-    def fails(ledger: str, needle: str, comp: str = compose) -> bool:
-        return any(needle in p for p in run(ledger, comp)[0])
+    def fails(ledger: str, needle: str, comp: str = compose, bk: str = backup) -> bool:
+        return any(needle in p for p in run(ledger, comp, bk)[0])
 
     probs, warns = run()
     cases.append(("the good ledger passes", probs == []))
@@ -278,6 +340,59 @@ volumes:
         (
             "an unknown key fails",
             fails(good.replace("role: r, data: personal", "role: r, mfa: on, data: personal"), "unknown key 'mfa'"),
+        ),
+    ]
+    cases += [
+        (
+            "an archived volume with no sentinel fails",
+            fails(good, "no SENTINEL for it", bk=backup.replace('[app-data]="./db"', '[other]="./x"')),
+        ),
+        (
+            "the library's owner calling itself none fails",
+            fails(
+                good.replace("state: library", "state: none").replace(
+                    "controls: [BKP-05], runbook: rb.md,\n           restore_proven: null",
+                    "controls: [], runbook: rb.md,\n           restore_proven: null",
+                ),
+                "so its state is library",
+            ),
+        ),
+        (
+            "library without the library mount fails",
+            fails(good, "does not mount", comp=compose.replace("${LIB_DIR:-/srv/lib}", "/srv/elsewhere")),
+        ),
+        (
+            "a disabled healthcheck needs a reason",
+            fails(
+                good,
+                "no healthcheck",
+                comp=compose.replace(
+                    'app:\n    healthcheck: {test: ["CMD", "true"]}', "app:\n    healthcheck: {disable: true}"
+                ),
+            ),
+        ),
+        (
+            "a NONE healthcheck needs a reason",
+            fails(
+                good,
+                "no healthcheck",
+                comp=compose.replace(
+                    'app:\n    healthcheck: {test: ["CMD", "true"]}', 'app:\n    healthcheck: {test: ["NONE"]}'
+                ),
+            ),
+        ),
+        (
+            "a disabled healthcheck with a reason passes",
+            run(
+                good.replace(
+                    "state: volumes, controls: [BKP-05], runbook: rb.md,",
+                    "state: volumes, controls: [BKP-05], runbook: rb.md, healthcheck_exempt: why,",
+                ),
+                compose.replace(
+                    'app:\n    healthcheck: {test: ["CMD", "true"]}', "app:\n    healthcheck: {disable: true}"
+                ),
+            )[0]
+            == [],
         ),
     ]
     _, warns = run(good.replace("2026-09-28", "2026-01-01"))
