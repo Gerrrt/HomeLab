@@ -39,6 +39,7 @@ and only its fixtures run in CI, through `self-tests.sh`.
 | `check_docs.py` | `check-docs` | The prose against the configs: counted claims, inventories, ports, ADR numbering, the buy list ([ADR-0026](../docs/adr/0026-check-the-documents-where-the-truth-is.md)) |
 | `gen_docs.py` | `docs`, `docs-check` | Writes the inventory tables between `GENERATED` markers from the files they describe (the systemd units' schedules and descriptions), or with `--check` fails when one is stale; prose outside the markers stays hand-written. `--check` also fails a script, timer or workflow that its README's hand-written table never names |
 | `check_controls.py` | via `up` | `controls/controls.yaml` against the repository: every control's evidence exists (a timer job, a scheduled workflow, a required check or a metric), and every job and scheduled workflow backs a control or says why not; writes `docs/controls.md`, and on `make up` the evidence metric ([ADR-0154](../docs/adr/0154-keep-a-controls-catalogue-joined-to-existing-evidence.md)) |
+| `check_slos.py` | via `up` | `slo/slos.yaml` against the repository: every `tier: household` probe has an SLO and every SLO a probe, the window fits retention, and each RPO is no shorter than its backup job; writes `docs/slos.md`, and on `make up` the objectives `slo.rules.yaml` reads ([ADR-0162](../docs/adr/0162-hold-household-services-to-objectives-from-their-probes.md)) |
 | `test_zeek_replay.py` | `test-zeek-replay` | Replays a built capture through the pinned Zeek with the production policy, and checks `ssl.log`'s JA4 against one computed independently here ([ADR-0155](../docs/adr/0155-prove-detections-by-replay.md)) |
 | `check_services.py` | `check-services` | `stacks/sensitive/services.yaml`, the tier's readiness ledger, against `compose.yaml`: a row per service, each `state` agreeing with its named volumes and `backup-volumes.sh`'s `DISPOSABLE`, the backup controls named and in the catalogue, a healthcheck or a reason, a runbook that exists, dates not in the future |
 | `verify_image_signatures.py` | `verify-image-signatures` | Every pinned image whose publisher signs keylessly, against the release workflow, caller repository and release ref `stacks/image-signers.yaml` names; then a foreign caller, which must be refused ([ADR-0161](../docs/adr/0161-verify-the-signer-of-every-signed-image-in-ci.md)) |
@@ -207,7 +208,7 @@ They need the running estate, so CI cannot run them. Timers do.
 
 | Script | `make` | Does |
 | --- | --- | --- |
-| `cloud-setup.sh` | — | Provisions a Claude Code cloud VM for this repository, as root, from the cloud environment's setup script: the pinned tools and the `lint` profile's images. `--self-test` checks its parsers ([`verify-the-cloud-environment.md`](../docs/runbooks/verify-the-cloud-environment.md)) |
+| `cloud-setup.sh` | — | Provisions a Claude Code cloud VM for this repository, as root, from the cloud environment's setup script: the pinned tools and the `lint` profile's images. `--banner` prints the SessionStart banner and, in a cloud session, pulls missing lint images in the background; `--setup-sum` prints the snapshot checksum; `--self-test` checks its parsers and the banner ([`verify-the-cloud-environment.md`](../docs/runbooks/verify-the-cloud-environment.md)) |
 
 ## Adding a script
 

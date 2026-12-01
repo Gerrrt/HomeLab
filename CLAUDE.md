@@ -85,15 +85,18 @@ Two kinds of document, edited differently:
 - Cannot be done here: anything that reaches a lab host or the house; sops/age decryption (no key
   exists, and never ask for one); `make validate` (it pulls about 38 GB). Hand host work to an SSH
   session on the lab host. Leave image-booting checks to CI.
-- Docker: the SessionStart hook starts dockerd. The seven `lint`-profile images are pre-pulled.
+- Docker: the SessionStart hook starts dockerd. The seven `lint`-profile images are pre-pulled;
+  any that are missing, the banner starts pulling in the background (`/var/log/homelab-pull.log`).
   Containers have no internet except through the proxy, so a container that needs network is
   expected to fail here.
 - Setup: the `HomeLab` environment's setup script runs `scripts/cloud-setup.sh`, and new sessions
   start from a snapshot of the result. A change to `cloud-setup.sh` on `main` does not rebuild that
   snapshot: only an edit to the environment's setup script or allowed hosts does, or the cache
-  expiring after about seven days. When a PR changes `cloud-setup.sh`, say in it that the user must
-  bump the `rev` line in the environment's setup script once it merges. The SessionStart banner
-  says "Snapshot stale" when `main`'s `cloud-setup.sh` differs from the copy that provisioned it.
+  expiring after about seven days. When a PR changes `cloud-setup.sh` or a pin file it reads
+  (`scripts/requirements*.txt`, `ansible/requirements*.txt`, `ansible/requirements.yml`), say in it
+  that the user must bump the `rev` line in the environment's setup script once it merges. The
+  SessionStart banner, printed by `scripts/cloud-setup.sh --banner`, says "Snapshot stale" when
+  `main`'s copies of those files differ from the ones that provisioned it.
 - Trust: the SessionStart hook runs the checked-out branch's copy of `.claude/hooks/` and
   `scripts/cloud-setup.sh` as root in the VM, so never open a session in this environment on a
   branch from an outside contributor's pull request. The VM holds no secrets; the exposure is the

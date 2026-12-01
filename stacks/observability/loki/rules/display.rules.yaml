@@ -5,11 +5,17 @@
 # answer "is the page on the wall working": a Chromium that froze, crashed to
 # a sad tab, or sits on an error page leaves the Pi up and the exporter
 # answering, while the screen shows something stale. The page itself is the
-# better witness. wall.js asks /api/q/alerts every 30 s (POLL_MS), and
-# trinity's Caddy logs every wall request as JSON to stdout, which trinity's
-# Alloy ships to Loki as service_name="sensitive-caddy". So no question from
-# heimdall's address for 15 minutes means the page stopped asking, whatever
-# the Pi's health says.
+# better witness.
+#
+# wall.js asks /api/q/alerts every 30 s (POLL_MS), and trinity's Caddy logs
+# every wall request as JSON to stdout, which trinity's Alloy ships to Loki as
+# service_name="sensitive-caddy".
+#
+# What this rule sees is only that the polling stopped arriving, and three
+# things do that: the Pi is off or off Hicks, trinity's Caddy logs stopped
+# reaching Loki, or the browser stopped asking. DisplayDown waits two hours,
+# so a Pi that is off fires this one first, and the description says to rule
+# the first two out before blaming the browser.
 #
 # 15 minutes is 30 polls missed. The nightly reboot at 04:30 and wall.js's
 # six-hourly reload each cost about a minute, and the longest Wi-Fi gap the
@@ -33,11 +39,14 @@ groups:
           severity: warning
           category: availability
         annotations:
-          summary: "The wall page on heimdall has asked trinity nothing for 15 minutes"
+          summary: "No wall poll from heimdall has reached trinity for 15 minutes"
           description: >-
-            heimdall's Chromium has stopped polling wall.matrix.elysium. If
-            DisplayDown is quiet, the Pi is up and the browser is the problem:
-            a frozen or crashed tab, or an error page. Look at the wall. Then,
-            from Hicks, `ssh` to heimdall and restart the kiosk
-            (build-heimdall.md). If DisplayDown is firing too, the Pi itself is
-            off or off Hicks, and that alert is the one to follow.
+            No /api/q/ request from heimdall has been logged in 15 minutes. In
+            order: is heimdall reachable? `up{instance="heimdall"}` in
+            Prometheus, or a ping from Hicks. DisplayDown waits two hours, so
+            its silence does not prove the Pi is up. Then, are trinity's Caddy
+            logs reaching Loki at all? Any `{service_name="sensitive-caddy"}`
+            line in the last 15 minutes. Only if both hold is it the browser: a
+            frozen or crashed tab, or an error page. Look at the wall, then
+            from Hicks `ssh` to heimdall and restart the kiosk
+            (build-heimdall.md).

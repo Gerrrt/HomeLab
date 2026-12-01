@@ -391,10 +391,18 @@ also selects four warnings in `rules/host.rules.yaml`, none of which pages:
 
 One more watches the page rather than the Pi. `WallKioskSilent`, in
 `loki/rules/display.rules.yaml`, fires when trinity's Caddy has logged no
-`/api/q/` request from `10.0.50.15` for 15 minutes. That is a frozen or
-crashed Chromium, or an error page, while the Pi itself stays up. It is a
-warning and never pages. If the Pi's address changes in `docs/network.md`,
-change it in that rule too.
+`/api/q/` request from `10.0.50.15` for 15 minutes. It is a warning and
+never pages. It means only that the polling stopped arriving. Check in this
+order:
+
+1. Is the Pi reachable? Check `up{instance="heimdall"}` in Prometheus, or
+   ping it from Hicks. `DisplayDown` waits two hours, so a Pi that is off
+   fires this alert first.
+2. Are trinity's Caddy logs reaching Loki at all? Look for any
+   `{service_name="sensitive-caddy"}` line in the last 15 minutes.
+3. Only then is it the browser: a frozen or crashed tab, or an error page.
+
+If the Pi's address changes in `docs/network.md`, change it in that rule too.
 
 ## 5. HDMI
 
