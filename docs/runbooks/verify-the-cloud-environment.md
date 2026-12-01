@@ -153,12 +153,13 @@ None is a secret.
 The logic is in `scripts/cloud-setup.sh`; the stored script only finds it.
 Bump the `rev` line to force a snapshot rebuild.
 
-Bumped to rev 4 in the UI on 2026-12-01, after the PR that added
-`setup-sha256` merged; the script below matches the stored one.
+Bumped to rev 6 in the UI on 2026-12-01, after #1945 merged (the banner in
+`cloud-setup.sh --banner` and the wider `setup-sha256`); the script below
+matches the stored one.
 
 ```bash
 #!/bin/bash
-# HomeLab cloud setup, rev 4. Logic is version-controlled in scripts/cloud-setup.sh.
+# HomeLab cloud setup, rev 6. Logic is version-controlled in scripts/cloud-setup.sh.
 set -euo pipefail
 for d in "$PWD/HomeLab" "$PWD" /home/user/HomeLab /root/HomeLab; do
   [ -x "$d/scripts/cloud-setup.sh" ] && exec "$d/scripts/cloud-setup.sh"

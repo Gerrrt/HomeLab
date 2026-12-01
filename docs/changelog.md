@@ -19,6 +19,14 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-12-01
 
+- **The cloud environment's setup script is at rev 6.** It was bumped from
+  rev 5 in the UI so new sessions rebuild their snapshot with #1945's
+  `cloud-setup.sh` and pin files; sessions started before the bump keep
+  reading "Snapshot stale". The runbook's copy of the stored script
+  ([`verify-the-cloud-environment.md`](runbooks/verify-the-cloud-environment.md),
+  *Setup script*) still read rev 4: rev 5 had been set in the UI without
+  being mirrored there. It now matches the stored script again.
+
 - **The SessionStart banner moved into `cloud-setup.sh --banner`, under test.**
   The hook now only starts dockerd and calls it. `--self-test` covers the
   stale, predates, fresh and no-`origin/main` cases and the lint image count.
