@@ -250,13 +250,14 @@ groups:
         annotations:
           summary: "Deploys to {{ $labels.instance }} are frozen after a failed make up"
           description: >-
-            A deploy failed and converge stopped applying: it still fetches,
-            records and starts stopped services, and deploys nothing. In the
-            deployment checkout on {{ $labels.instance }}, `make converge
-            ARGS=--dry-run` prints the freeze record, which names the
-            revision, and `journalctl -u 'homelab-converge*' -n 100` the
-            failure. Fix it forward on main, then `make converge-unfreeze
-            STACK=<stack>` (sensitive on trinity). docs/runbooks/converge-the-host.md.
+            A deploy failed or was killed part way, and converge stopped
+            applying: it still fetches, records and starts stopped services,
+            and deploys nothing. In the deployment checkout on
+            {{ $labels.instance }}, the freeze record names the revision and
+            the reason, and homelab-freeze-<stack>.log beside it is the
+            failed deploy's output. Fix it forward on main, then unfreeze:
+            `make converge-unfreeze STACK=<stack>`, or on smaug the command in
+            docs/runbooks/converge-the-host.md §"When a deploy fails".
 
       - alert: DeployApplyDisabled
         # The host is deliberately not deploying.

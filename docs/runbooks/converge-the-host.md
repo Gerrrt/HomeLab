@@ -577,8 +577,12 @@ counts what it would have started the same way.
 ## When a deploy fails
 
 A `make up` that fails under converge freezes the stack
-([ADR-0164](../adr/0164-freeze-a-stack-after-a-failed-deploy.md)). The run
-writes a record beside the hold file and exits non-zero, so
+([ADR-0164](../adr/0164-freeze-a-stack-after-a-failed-deploy.md)). The
+record goes beside the hold file before the deploy starts, and only a
+deploy that finishes cleanly removes it, so a run that the unit's
+30-minute timeout or a reboot kills part way leaves the stack frozen too.
+The deploy's output is kept beside the record, in
+`homelab-freeze-<stack>.log`. A failed run exits non-zero, so
 `ScheduledJobFailed` fires once. From then on every run is report-only. It
 fetches, verifies and records, honours the hold file and starts stopped
 services, and applies nothing. `DeployFrozen` fires and stays until the
@@ -589,12 +593,13 @@ would restart the stack into the same failure.
 
    ```bash
    make converge ARGS=--dry-run
-   journalctl -u 'homelab-converge*' -n 100 --no-pager
+   less "$(git rev-parse --git-path homelab-freeze-observability).log"
    ```
 
-   The dry run prints the record: the revision, the time and the exit status.
-   The journal has `make up`'s own output. On `trinity`, add
-   `STACK=sensitive`.
+   The dry run prints the record: the revision, the time and the reason,
+   which is an exit status or "did not finish". The `.log` is the failed
+   deploy's own output. On `trinity`, use `STACK=sensitive` and
+   `homelab-freeze-sensitive`.
 2. **Fix it forward on `main`.** A pull request like any other. Merging it
    deploys nothing while the stack is frozen.
 3. **Unfreeze.** Once the fix is on `main`:
@@ -605,7 +610,21 @@ would restart the stack into the same failure.
 
    `STACK=sensitive` on `trinity`. It prints the record, clears it and
    converges once. If that deploy fails too, the stack freezes again with a
-   new record.
+   new record. With `ARGS=--dry-run`, or in report-only mode, it only says
+   what it would clear, because those runs apply nothing.
+
+**On `smaug`** there is no `make` and no journal (§On smaug), and
+`last-run.log` is replaced every run. As root, in the TrueNAS shell, read
+the record and the failed deploy's output, then unfreeze with the
+environment `smaug-converge.sh` sets:
+
+```bash
+cd /mnt/erebor/apps/converge/HomeLab
+cat "$(git rev-parse --git-path homelab-freeze-media)"
+less "$(git rev-parse --git-path homelab-freeze-media).log"
+TEXTFILE_DIR=/mnt/erebor/apps/textfile GNUPGHOME=/mnt/erebor/apps/converge/gnupg \
+  /bin/bash scripts/converge.sh --stack media --unfreeze
+```
 
 There is no automatic rollback. An image bump can run a one-way migration, so
 going back to the revision that ran before is a decision, not a default. To

@@ -26,11 +26,16 @@ nothing new.
 **A failed `make up` under converge freezes that stack, and nothing applies
 to it again until a person clears the freeze.**
 
-- **The record.** The failing run writes
-  `git rev-parse --git-path homelab-freeze-<stack>`, beside the hold file.
-  It holds the revision, the time and the exit status. It sits in the
-  checkout's git directory, so it survives a reboot and never shows as a
-  dirty tree.
+- **The record.** It is written at
+  `git rev-parse --git-path homelab-freeze-<stack>`, beside the hold file,
+  *before* the deploy starts. A deploy that exits 0 removes it, and one that
+  fails rewrites its reason with the exit status. So a run killed part way,
+  by the unit's timeout or a reboot, also leaves the stack frozen. It holds
+  the revision, the time, the reason and the path of
+  `homelab-freeze-<stack>.log`, the deploy's own output. That output matters
+  on `smaug`, which has no journal and replaces `last-run.log` every run. It
+  sits in the checkout's git directory, so it survives a reboot and never
+  shows as a dirty tree.
 - **What a frozen run does.** It is report-only, the same path as
   `HOMELAB_CONVERGE_APPLY=0`. It still fetches, checks the signature and CI,
   and records how far behind the host is. It still honours the hold file and
@@ -39,8 +44,10 @@ to it again until a person clears the freeze.**
   once. `DeployBehind` and `DeployUnapplied` stand down while it does, so one
   cause raises one alert.
 - **The way out.** `make converge-unfreeze STACK=<stack>`, which runs
-  `converge.sh --unfreeze`. It prints the record, clears it and converges
-  once. A second failure freezes the stack again.
+  `converge.sh --unfreeze`. On `smaug`, which has no `make`, it is that
+  command run as root. It prints the record, clears it and converges once. A
+  second failure freezes the stack again. In a dry run or report-only mode it
+  clears nothing, because those runs apply nothing.
 - **No automatic rollback.** ADR-0021 already declined to move the host
   backwards, and a failed deploy is the worst time to start. An image bump
   can run a one-way migration, and the revision that ran before may no longer

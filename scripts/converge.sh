@@ -118,9 +118,11 @@
 #                                          scripts/smaug-converge.sh (ADR-0148)
 #
 # A FAILED DEPLOY FREEZES THE STACK (ADR-0164). When `make up` fails, the run
-# writes a freeze record beside the hold file, at
-# `git rev-parse --git-path homelab-freeze-<stack>`: the revision, the time
-# and the exit status. While it exists every run is report-only. It fetches,
+# keeps a freeze record beside the hold file, at
+# `git rev-parse --git-path homelab-freeze-<stack>`: the revision, the time,
+# the reason and the path of the deploy's output, homelab-freeze-<stack>.log.
+# It is written before the deploy and removed only when the deploy exits 0, so
+# a run killed part way leaves it too. While it exists every run is report-only. It fetches,
 # verifies and records, honours the hold file and starts stopped services, and
 # applies nothing, so an hourly timer, or a CI kick, does not restart the
 # stack into the same failure again and again. homelab_deploy_frozen says so,
@@ -510,6 +512,8 @@ set -euo pipefail
 printf '%s\n' "\$*" >> '${T}/make.log'
 # A deploy that fails, for the case that has to retry one.
 [[ -e '${T}/make-fails' ]] && { echo 'make stub: up failed' >&2; exit 1; }
+# One that never finishes, for the run a timeout kills part way.
+[[ -e '${T}/make-hangs' ]] && sleep 4
 for a in "\$@"; do [[ "\${a}" == STACK=* ]] && ./scripts/record-applied.sh "\${a#STACK=}"; done
 exit 0
 EOF
@@ -586,7 +590,7 @@ EOF
     rm -rf "${T}/work" "${T}/origin.git" "${T}/deploy" "${T}/make.log" "${T}/prom/"* \
            "${T}/containers" "${T}/docker.log" "${T}/docker-down" "${T}/services" \
            "${T}/compose-fails" "${T}/ps-fails" "${T}/inspect-fails" "${T}/ci" "${T}/curl.log" "${T}/make-fails" \
-           "${T}/curl-args.log" "${T}/curl-stdin.log"
+           "${T}/curl-args.log" "${T}/curl-stdin.log" "${T}/make-hangs"
     mkdir "${T}/ci"
     git init -q "${T}/work"
     mkdir "${T}/work/scripts"
@@ -635,7 +639,7 @@ STUB
     OUT="$(cd "${T}/deploy" && PATH="${T}/bin:${PATH}" CONVERGE_UNSAFE_SELF_TEST=1 DOCKER_FIXTURE_DIR="${T}" \
            CONVERGE_DEPLOY_ROOT="${DEPLOY_FOR_TEST:-${T}/deploy}" \
            CONVERGE_FETCH_URL="${FETCH_FOR_TEST:-${T}/origin.git}" CONVERGE_SIGNING_FPR="${PIN_FOR_TEST:-${PIN}}" \
-           TEXTFILE_DIR="${T}/prom" ./scripts/converge.sh "$@" 2>&1)"
+           TEXTFILE_DIR="${T}/prom" ${WRAP:-} ./scripts/converge.sh "$@" 2>&1)"
     RC=$?
     set -e
   }
@@ -918,6 +922,8 @@ STUB
   check "  and the record names the revision and the cause" \
     "$(grep -c "^revision=$(head_of "${T}/deploy")\$" "$(freeze_file)") $(grep -c '^reason=make up exited 1$' "$(freeze_file)")" "1 1"
   check "  and homelab_deploy_frozen is 1" "$(prom frozen)" 1
+  check "  and the failed deploy's output is kept beside it" \
+    "$(grep -c 'make stub: up failed' "$(freeze_file).log") $(grep -c "^log=$(freeze_file).log\$" "$(freeze_file)")" "1 1"
   advance pinned; converge
   expect "a fix merged while frozen is fetched but not applied" 0 "applies nothing" 0
   check "  so the checkout stays on the failed revision" "$(head_of "${T}/deploy")" "$(git -C "${T}/origin.git" rev-parse main~1)"
@@ -927,6 +933,26 @@ STUB
   check "  and records the thaw" "$(prom frozen) $(prom unapplied) $(prom behind_commits)" "0 0 0"
   converge --unfreeze
   expect "--unfreeze on a stack that is not frozen says so and converges" 0 "was not frozen" 0
+
+  # A dry run, and report-only mode, apply nothing, so --unfreeze there leaves
+  # the record: clearing it would free the next timer run to retry.
+  fresh; advance pinned; : > "${T}/make-fails"; converge; rm -f "${T}/make-fails"
+  converge --unfreeze --dry-run
+  expect "--unfreeze in a dry run keeps the record" 0 "the record stays" 0
+  check "  still frozen" "$(test -f "$(freeze_file)" && echo record)" "record"
+  HOMELAB_CONVERGE_APPLY=0 converge --unfreeze
+  expect "--unfreeze in report-only mode keeps the record" 0 "the record stays" 0
+  check "  still frozen" "$(test -f "$(freeze_file)" && echo record)" "record"
+
+  # A run killed part way through make up (the unit's TimeoutStartSec) leaves
+  # the record written before the deploy, so the next run does not retry it.
+  fresh; advance pinned; : > "${T}/make-hangs"
+  WRAP="timeout -s TERM 2" converge
+  rm -f "${T}/make-hangs"; sleep 3
+  check "a deploy killed part way leaves the stack frozen" \
+    "$(grep -c '^reason=make up did not finish' "$(freeze_file)" 2>/dev/null)" 1
+  converge
+  expect "  and the next run applies nothing" 0 "applies nothing" 0
 
   # Unfrozen onto a revision that fails again freezes it again.
   fresh; advance pinned; : > "${T}/make-fails"; converge
@@ -1117,23 +1143,46 @@ apply_stack() {
 # apply_stack, and on failure the freeze record (ADR-0164), then exit non-zero
 # so the run also shows as ScheduledJobFailed. Written to a temp and renamed,
 # as the record is, so a half-written freeze is never read.
-deploy_or_freeze() {
-  local rc=0 tmp
-  apply_stack || rc=$?
-  ((rc == 0)) && return 0
-  tmp="${FREEZE_FILE}.$$"
+#
+# THE RECORD IS WRITTEN BEFORE THE DEPLOY, NOT AFTER IT. A run killed part
+# way (the unit's TimeoutStartSec, a reboot, a person's ^C) never reaches a
+# line after `make up`, and a half-applied stack retried on the next timer or
+# kick is the very thing the freeze exists to stop. So the record goes down
+# first, saying the deploy did not finish, and only a deploy that exits 0
+# takes it away again; one that exits non-zero rewrites the reason.
+#
+# THE DEPLOY'S OUTPUT IS KEPT BESIDE IT, in homelab-freeze-<stack>.log. A
+# frozen run applies nothing, so it never shows the error again, and smaug has
+# no journal: smaug-converge.sh replaces last-run.log every run. The output
+# still reaches the journal or that log as it happens, through tee.
+write_freeze() {
+  local tmp="${FREEZE_FILE}.$$"
   {
     printf '# A deploy of %s failed, and converge.sh froze it (ADR-0164).\n' "${DEPLOY_STACK}"
-    printf '# Find the cause, fix it forward on main, then: make converge-unfreeze STACK=%s\n' "${DEPLOY_STACK}"
+    printf '# Find the cause, fix it forward on main, then unfreeze (docs/runbooks/converge-the-host.md).\n'
     printf 'revision=%s\n' "$(git rev-parse HEAD)"
     printf 'at=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-    printf 'reason=%s exited %s\n' "$([[ "${DEPLOY_STACK}" == "media" ]] && echo smaug-up.sh || echo 'make up')" "${rc}"
+    printf 'reason=%s\n' "$1"
+    printf 'log=%s\n' "${FREEZE_LOG}"
   } > "${tmp}"
   mv -f "${tmp}" "${FREEZE_FILE}"
+}
+
+deploy_or_freeze() {
+  local rc=0 what="make up"
+  [[ "${DEPLOY_STACK}" == "media" ]] && what="smaug-up.sh"
+  write_freeze "${what} did not finish: the run was interrupted or timed out"
   FROZEN=1
+  apply_stack 2>&1 | tee "${FREEZE_LOG}" || rc=$?
+  if ((rc == 0)); then
+    rm -f -- "${FREEZE_FILE}" "${FREEZE_LOG}"
+    FROZEN=0
+    return 0
+  fi
+  write_freeze "${what} exited ${rc}"
   die "applying ${REVISION} failed (exit ${rc}), and ${DEPLOY_STACK} is now frozen: every run is report-only until
   make converge-unfreeze STACK=${DEPLOY_STACK}
-The record is ${FREEZE_FILE}."
+The record is ${FREEZE_FILE}; the deploy's output is ${FREEZE_LOG}."
 }
 
 # The self-test's seams (#854). After the stack refusal, so the fixture still
@@ -1474,6 +1523,7 @@ REVIVE_GRACE="${HOMELAB_CONVERGE_REVIVE_GRACE:-1800}"
 [[ "${REVIVE_GRACE}" =~ ^[0-9]+$ ]] || die "HOMELAB_CONVERGE_REVIVE_GRACE must be seconds, not '${REVIVE_GRACE}'"
 HOLD_FILE="$(git rev-parse --path-format=absolute --git-path "homelab-hold-${DEPLOY_STACK}")"
 FREEZE_FILE="$(git rev-parse --path-format=absolute --git-path "homelab-freeze-${DEPLOY_STACK}")"
+FREEZE_LOG="${FREEZE_FILE}.log"
 BACKUP_LOCK="${DEPLOY_ROOT}/backups/volumes/.lock"
 
 held() {
@@ -1569,8 +1619,15 @@ revive_stopped
 # CI, and how far behind the host now is.
 # --unfreeze is a person saying the cause is fixed: show what was frozen, clear
 # it, and carry on as an ordinary run. A failure in that run freezes it again.
+#
+# Not in a dry run or report-only mode: those apply nothing, so clearing the
+# freeze there would leave the next ordinary run free to retry the failed
+# deploy with nobody having asked for it. They say what they would clear.
 if ((UNFREEZE)); then
-  if [[ -f "${FREEZE_FILE}" ]]; then
+  if [[ -f "${FREEZE_FILE}" ]] && ((DRY_RUN)); then
+    info "would unfreeze ${DEPLOY_STACK}, but this run applies nothing, so the record stays:"
+    grep -v '^#' "${FREEZE_FILE}" | sed 's/^/     /' >&2 || :
+  elif [[ -f "${FREEZE_FILE}" ]]; then
     info "unfreezing ${DEPLOY_STACK}:"
     grep -v '^#' "${FREEZE_FILE}" | sed 's/^/     /' >&2 || :
     rm -f -- "${FREEZE_FILE}"
