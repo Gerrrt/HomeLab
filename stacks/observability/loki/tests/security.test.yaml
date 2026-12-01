@@ -1115,6 +1115,70 @@ tests:
       - {interface: igc0.20}
 
   - alert: IoTAttemptedLateralMovement
+    name: a ping sweep of eleven hosts fires, though ICMP lines carry no ports
+    streams:
+      - labels: {app: filterlog, action: block, direction: in, reason: match,
+                 interface: igc0.20, host: morpheus}
+        entries:
+          - before: 9m50s
+            count: 2
+            every: 1s
+            line: "5,,,1760820363,igc0.20,match,block,in,4,0x0,,64,0,0,none,1,icmp,84,\
+              10.0.20.15,10.0.10.57,request,4242,1"
+          - before: 9m47s
+            count: 2
+            every: 1s
+            line: "5,,,1760820363,igc0.20,match,block,in,4,0x0,,64,0,0,none,1,icmp,84,\
+              10.0.20.15,10.0.10.58,request,4242,2"
+          - before: 9m44s
+            count: 2
+            every: 1s
+            line: "5,,,1760820363,igc0.20,match,block,in,4,0x0,,64,0,0,none,1,icmp,84,\
+              10.0.20.15,10.0.30.20,request,4242,3"
+          - before: 9m41s
+            count: 2
+            every: 1s
+            line: "5,,,1760820363,igc0.20,match,block,in,4,0x0,,64,0,0,none,1,icmp,84,\
+              10.0.20.15,10.0.40.30,request,4242,4"
+          - before: 9m38s
+            count: 2
+            every: 1s
+            line: "5,,,1760820363,igc0.20,match,block,in,4,0x0,,64,0,0,none,1,icmp,84,\
+              10.0.20.15,10.0.50.12,request,4242,5"
+          - before: 9m35s
+            count: 2
+            every: 1s
+            line: "5,,,1760820363,igc0.20,match,block,in,4,0x0,,64,0,0,none,1,icmp,84,\
+              10.0.20.15,10.0.50.20,request,4242,6"
+          - before: 9m32s
+            count: 2
+            every: 1s
+            line: "5,,,1760820363,igc0.20,match,block,in,4,0x0,,64,0,0,none,1,icmp,84,\
+              10.0.20.15,10.0.99.20,request,4242,7"
+          - before: 9m29s
+            count: 2
+            every: 1s
+            line: "5,,,1760820363,igc0.20,match,block,in,4,0x0,,64,0,0,none,1,icmp,84,\
+              10.0.20.15,10.0.99.30,request,4242,8"
+          - before: 9m26s
+            count: 2
+            every: 1s
+            line: "5,,,1760820363,igc0.20,match,block,in,4,0x0,,64,0,0,none,1,icmp,84,\
+              10.0.20.15,10.0.99.40,request,4242,9"
+          - before: 9m23s
+            count: 2
+            every: 1s
+            line: "5,,,1760820363,igc0.20,match,block,in,4,0x0,,64,0,0,none,1,icmp,84,\
+              10.0.20.15,10.7.7.2,request,4242,10"
+          - before: 9m20s
+            count: 2
+            every: 1s
+            line: "5,,,1760820363,igc0.20,match,block,in,4,0x0,,64,0,0,none,1,icmp,84,\
+              10.0.20.15,172.31.0.2,request,4242,11"
+    expect:
+      - {interface: igc0.20}
+
+  - alert: IoTAttemptedLateralMovement
     name: 201 lines at one destination fire
     streams:
       - labels: {app: filterlog, action: block, direction: in, reason: match,

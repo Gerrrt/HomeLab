@@ -815,13 +815,20 @@ groups:
         # pairs in ten minutes, which is what a scan looks like, or on
         # volume, more than 200 lines, which is one port being hammered.
         # Re-read both against the first weeks.
+        #
+        # The ports are optional in the regexp: an ICMP line carries
+        # `src,dst,request,...` rather than two ports, so a ping sweep counts
+        # one pair per host, with an empty dport, rather than none.
+        #
+        # $value is pairs from the first arm and lines from the second, and
+        # when both match `or` keeps the first. The summary names neither.
         expr: |
           count by (interface) (
             sum by (interface, dst, dport) (
               count_over_time(
                 {host="morpheus", app="filterlog", action="block"}
                 |~ `,10\.0\.20\.[0-9]+,(10\.0\.(10|30|40|50|99)|10\.7\.7|172\.31\.0)\.[0-9]+,`
-                | regexp `,10\.0\.20\.[0-9]+,(?P<dst>[0-9.]+),[0-9]+,(?P<dport>[0-9]+),` [10m]
+                | regexp `,10\.0\.20\.[0-9]+,(?P<dst>[0-9.]+),(?:[0-9]+,(?P<dport>[0-9]+),)?` [10m]
               )
             )
           ) > 10
@@ -838,11 +845,13 @@ groups:
           severity: warning
           category: security
         annotations:
-          summary: "{{ $value }} blocked IoT→internal attempts in 10 minutes on {{ $labels.interface }}"
+          summary: "IoT probing the house on {{ $labels.interface }}: over 10 destinations or over 200 blocked lines in 10 minutes"
           description: >-
-            Segmentation held. Something on VLAN 20 is repeatedly trying to
-            leave it — identify the source address from the log line and decide
-            whether it is misconfigured or compromised.
+            Segmentation held. Something on VLAN 20 is trying to leave it,
+            toward more than 10 distinct internal destinations or with more
+            than 200 blocked lines in ten minutes. Identify the source address
+            from the log lines and decide whether it is misconfigured or
+            compromised.
 
       - alert: FirewallAddressClaimed
         # Another machine answered ARP for one of the firewall's own addresses,

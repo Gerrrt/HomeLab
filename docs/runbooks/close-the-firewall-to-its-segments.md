@@ -221,7 +221,11 @@ ssh admin@10.0.99.1 'pfctl -ss | grep "^igc0.20 " | grep -oE "(tcp|udp|icmp) 10\
 ```
 
 **You should see** states to `:53`, and to `:8` when an eero pings its gateway,
-and no new *Block everything else to pfSense* lines from `10.0.20.x` in Loki.
+and no *Block everything else to pfSense* line from `10.0.20.x` to
+`10.0.20.1` for DNS (53), NTP (123) or an ICMP echo request. Other lines under
+that rule are a device probing a port nothing serves, which is what the
+block is for. The Ring cameras' bursts leave no line only while the unlogged
+row above is in place.
 
 ## 5. The switch LAN
 
