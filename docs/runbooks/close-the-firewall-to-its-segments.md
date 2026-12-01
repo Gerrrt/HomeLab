@@ -195,6 +195,25 @@ sntp 10.0.10.1                        # an offset, not a timeout
 ping -c 2 10.0.10.1                   # two replies
 ```
 
+The rest of the Degens tab, below that block, is what its monitoring needs,
+and a restore older than 2026-11-30 lacks it:
+
+1. **Firewall → Aliases → IP**, add `Degens_Tripwire`, type **Network(s)**:
+   `10.0.20.0/24`, `10.0.30.0/24`, `10.0.40.0/24`, `10.0.50.0/24`,
+   `10.0.99.0/24`, `10.7.7.0/24`, `172.31.0.0/24` and `fc00::/7`. Every
+   internal prefix but Degens' own: eight entries.
+2. Tick **Log** on the five *Block access to …* rules (Hicks, Winterfell,
+   CasaBonita, ImaginationLAN, Skids) and on *Block access to the untagged
+   LAN*, and set that last one's family to **IPv4+IPv6**.
+3. Below them, add *Block access to the tunnel peers*: block, **IPv4**,
+   source *Degens net*, destination the `Tunnel_Peers` alias, **Log**.
+4. Edit the tripwire rule (*TRIPWIRE (issue 223) …*): family **IPv4+IPv6**,
+   destination `Degens_Tripwire`, **Log** ticked. It stays below every block
+   and directly above *Allow everything else*.
+
+**Apply Changes**, then run `restore-the-firewall.md` step 5's
+`Degens_Tripwire` check: 2, then 8.
+
 CasaBonita has the same shape since 2026-11-30, with one more pair. Below the
 three blocks: the same DNS, NTP and ping passes to *CasaBonita address*, then
 the existing *Allow NUT from smaug* and *Block NUT to pfSense*, moved up from

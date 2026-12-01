@@ -55,6 +55,10 @@ docstring gives: it is a record, not a claim about now.
     the firewall's own addresses (`10.0.x.1`, `10.7.7.1`). The guest rule,
     from the entry below, left out only its own gateway, so a guest probing
     `10.0.99.1` counted as probing the house.
+  - `close-the-firewall-to-its-segments.md` §4 now says how to rebuild
+    Degens' and CasaBonita's tripwire aliases, logged blocks and tripwire
+    rules. `restore-the-firewall.md` sent an older restore there for
+    Degens' alias, and §4 had never described it.
   - **The tripwire missed Degens, Skids, the peers and IPv6.** It pointed at
     `Internal_Segments`. It now points at a new alias, `CasaBonita_Tripwire`,
     every internal prefix but `10.0.40.0/24` plus `fc00::/7`, and is

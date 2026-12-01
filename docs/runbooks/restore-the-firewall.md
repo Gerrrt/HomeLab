@@ -360,8 +360,9 @@ ssh root@10.0.99.1 'pfctl -sr \
 # fc00::/7. An empty alias makes the tripwire match nothing.
 ssh root@10.0.99.1 'pfctl -sr | grep -E "^pass in log quick on igc0\.10 " | grep -c "<Degens_Tripwire>"; \
   pfctl -t Degens_Tripwire -T show | wc -l'
-# expect 2, then 8. A restore older than 2026-11-30 has neither; re-add the
-# alias and the rule as close-the-firewall-to-its-segments.md §4 describes
+# expect 2, then 8. A restore older than 2026-11-30 has neither; the Degens
+# part of close-the-firewall-to-its-segments.md §4 lists the alias's eight
+# entries and rebuilds the rule
 
 # CasaBonita's the same way: every internal prefix but 10.0.40.0/24, and
 # fc00::/7.
