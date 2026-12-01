@@ -152,8 +152,17 @@ Degens goes further than the other three since 2026-11-30: below the three
 blocks it has passes from *Degens net* to *Degens address* for DNS
 (TCP/UDP 53), NTP (UDP 123) and ICMP echo, then a logged block of everything
 else to **This Firewall (self)**, IPv4+IPv6. A rebuild of that tab adds those
-four rows in that order, and `make check-firewall` fails on its `other` row
-until it has them.
+four rows in that order. `make check-firewall` fails on Degens' `other` row
+until the block is there, but it proves only the closure: it does not count
+the gateway's DNS and NTP as other ports and does not evaluate ICMP, so the
+block without the three passes still reads `other: []` while guests lose DNS,
+NTP and ping. Check those from a device on the guest Wi-Fi:
+
+```bash
+dig +short @10.0.10.1 example.com     # an address
+sntp 10.0.10.1                        # an offset, not a timeout
+ping -c 2 10.0.10.1                   # two replies
+```
 
 ## 5. The switch LAN
 
