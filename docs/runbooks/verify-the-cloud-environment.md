@@ -1,0 +1,88 @@
+# Runbook: Verify the Claude Code cloud environment
+
+The `HomeLab` cloud environment is what Claude Code cloud sessions on this
+repository start from. Its setup script runs `scripts/cloud-setup.sh`, and new
+sessions start from a snapshot of the result. This page is the check that the
+snapshot is what it should be: Docker up with the registry mirror, the seven
+`lint`-profile images present at their pinned digests, the pinned linters and
+the ssh client installed, and no credential or key inside the VM.
+
+Run it after anything that rebuilds the snapshot:
+
+- the environment's setup script or allowed hosts changed (bumping its `rev`
+  line counts);
+- a PR that changes `scripts/cloud-setup.sh` merged and the `rev` was bumped
+  (CLAUDE.md, *Cloud sessions*);
+- about a week has passed, so the cache expired and rebuilt itself.
+
+## How
+
+1. On claude.ai/code, start a **new** session and pick **HomeLab** in the
+   environment selector before sending anything. The selector disappears once
+   the session starts. A session already running does not rebuild.
+2. Paste the prompt below. The first session after a rebuild trigger runs the
+   setup script, so it starts a few minutes slower.
+3. Read the table it returns. Every row should be PASS. A FAIL comes with the
+   cause and a proposed fix, and nothing is changed.
+
+The checks work out their own expected values (the suite count from
+`self-tests.sh --list`, the provenance from `provisioned-at`), so the prompt
+does not go stale when a suite is added or the snapshot is rebuilt.
+
+## The prompt
+
+```text
+Verify this HomeLab cloud environment. Run each check below in order and report a table:
+#, command, result, PASS/FAIL, and a one-line reason for anything that isn't PASS.
+Don't fix anything. If a check fails, find the cause, say what fix you'd propose, and stop.
+
+Ground rules: follow CLAUDE.md "Cloud sessions". Never print environment variables
+wholesale (no env, printenv or set). Never print a credential's value. Don't read
+~/.config/sops (a repo deny rule blocks it); check by name instead.
+
+0. Setup provenance: cat /var/lib/homelab-cloud/provisioned-at. Report it, the rev line of
+   the environment's stored setup script (get_environment, if you have it), and whether
+   this session came from a fresh setup run or a cached snapshot. Report the SessionStart
+   banner line exactly as shown.
+1. check-tools: Python, Node, Go and Docker versions listed.
+2. docker info --format '{{.ServerVersion}} {{.Driver}}': a version and overlayfs or overlay2.
+   If it fails, show the last 20 lines of /var/log/homelab-dockerd.log.
+3. docker info --format '{{.RegistryConfig.Mirrors}}': includes https://mirror.gcr.io/.
+4. xargs -n1 docker image inspect --format '{{index .RepoDigests 0}}' < /var/lib/homelab-cloud/lint-images.txt
+   — expect 7 lines; check that every digest matches the lint-profile images in
+   stacks/observability/compose.yaml, and say whether all 7 were present before any pull.
+5. ./scripts/lint.sh --require-all: exit 0; every linter PASS, tofu included; no SKIP;
+   no "NOT the pinned version".
+6. ./scripts/cloud-setup.sh --self-test: "cloud-setup: self-test OK".
+7. command -v ssh must find a binary. Then python3 scripts/check_docs.py: "docs OK".
+   Then count the suites with ./scripts/self-tests.sh --list, run
+   ./scripts/self-tests.sh --require-all, and check that it exits 0, every listed suite
+   passed (backup-volumes.sh included) and nothing was skipped: without --require-all a
+   suite that skips fixtures for a missing tool still reports PASS.
+8. GH_TOKEN: report only whether it is set, its length, and whether the value is the
+   literal placeholder "proxy-injected" (you may print it only if it is exactly that).
+9. sops/age: test -e ~/.config/sops (report only exists or missing); for SOPS_AGE_KEY,
+   SOPS_AGE_KEY_FILE and SOPS_AGE_RECIPIENTS report set or unset, never a value.
+   Expect: missing, and all three unset.
+10. gh api repos/Gerrrt/HomeLab --jq .full_name → Gerrrt/HomeLab; gh pr list → 403 GraphQL (expected).
+11. df -h / → report Size and Avail. df shows the host disk, not the session's allowance,
+    so only "Avail at least 20G" is a pass condition.
+
+Finish with: total PASS/FAIL. If cloud-setup.sh changed on main after provisioned-at,
+say the snapshot is stale and the setup script's rev line needs a bump.
+```
+
+## What a failure usually means
+
+| Row | Failure | Usual cause and fix |
+| --- | --- | --- |
+| 0 | `provisioned-at` older than the last `cloud-setup.sh` change on `main` | The snapshot did not rebuild. Bump the `rev` line in the environment's setup script, then start a new session. |
+| 2 | Docker errors | dockerd did not start. Read `/var/log/homelab-dockerd.log`; an invalid `/etc/docker/daemon.json` stops it, and the SessionStart banner says so. |
+| 3 | No mirror | Docker Hub pulls will hit its anonymous rate limit (429). The banner carries a `DEGRADED: registry mirror not set` line with the reason. |
+| 4 | Fewer than 7 images | A pull failed during setup. `lint.sh` pulls the rest on demand; the setup log names the image. |
+| 5 | tofu `x509: certificate signed by unknown authority` | The tofu container is not getting the proxy's CA bundle. `lint.sh` mounts `SSL_CERT_FILE` into it when `CLAUDE_CODE_REMOTE=true`. |
+| 7 | `missing dependency: ssh` in `backup-volumes.sh` | The snapshot predates `openssh-client` in `cloud-setup.sh`. Same fix as row 0. |
+| 8, 9 | A real token, or any sops or age material | Something was added to the environment's variables or network secrets. Remove it there; nothing secret belongs in this VM. |
+
+What cannot be checked from a cloud session at all, by design: anything on the
+LAN, sops or age decryption, and `make validate`, which pulls about 38 GB.

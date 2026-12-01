@@ -113,11 +113,21 @@ interfaces:
     # above the blocks to (self). Not the lab's gateway, though *Allow Hicks
     # access to ImaginationLAN* passes TCP to 10.0.30.0/24: the blocks sit
     # above it.
+    #
+    # `other` is Winterfell alone since 2026-11-30, and by intent: the
+    # enumerated passes to 10.0.99.1 for the resolver and NTP (docs/network.md
+    # lists them) are on the management address, not Hicks' own gateway, so
+    # this question counts them. Hicks' own address passes DNS, NTP and ping,
+    # which are its gateway's services, and a logged *Block everything else to
+    # pfSense*, IPv4+IPv6, below those and above *Allow Hicks access to
+    # ImaginationLAN* closes the rest of the box: its own gateway, the lab's
+    # gateway and the WAN address. Until then all three were reachable on
+    # every port but the three above.
     firewall:
       ssh: [Winterfell]
       http: []
       https: [Winterfell]
-      other: [Hicks, ImaginationLAN, WAN, Winterfell]
+      other: [Winterfell]
 
   # Media, lab and IoT. Identical posture, and the inet6 row is identical for a
   # reason worth stating: each of these carries paired inet/inet6 blocks
