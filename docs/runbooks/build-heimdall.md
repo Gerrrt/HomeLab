@@ -219,9 +219,10 @@ After §3's reboot, `journalctl --list-boots` lists more than one boot.
 ### Three minutes to come online
 
 `NetworkManager-wait-online.service` gives up after 60 seconds and stays
-failed, which fires `DisplayUnitFailed`. On 2026-12-01 a mains cut of about
-48 seconds at 08:33:30 restarted the Pi, which is not on the UPS. All three
-Hicks eeros stopped answering at the same moment. The Pi associated with
+failed, which fires `DisplayUnitFailed`. On 2026-12-01 a mains cut from
+about 08:32:40 restarted the Pi, which is not on the UPS. It was booting
+again at 08:33:31. All three Hicks eeros stopped answering during the cut
+and took until 08:35–08:36 to come back. The Pi associated with
 Hicks 11 seconds into its boot, but its first DHCP transaction never reached
 Kea on `morpheus`, most likely because the eeros were still restarting.
 Kea logged nothing from it. NetworkManager's 45-second DHCP timeout expired,
