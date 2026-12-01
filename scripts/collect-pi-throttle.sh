@@ -47,7 +47,7 @@ FLAGS=(
 die() { printf '\033[0;31merror:\033[0m %s\n' "$*" >&2; exit 1; }
 
 # `throttled=0x50005` on stdin -> the .prom text on stdout. An unreadable
-# line gives homelab_pi_throttle_read 0 and no flag series.
+# line gives homelab_pi_throttle_read 0 and no flag series, and returns 1.
 render() {
   local line value hex bit name
   IFS= read -r line || line=""
@@ -65,6 +65,7 @@ render() {
     done
   else
     printf 'homelab_pi_throttle_read 0\n'
+    return 1
   fi
 }
 
@@ -92,18 +93,29 @@ self_test() {
   fi
   out="$(: | render)"
   check "no output at all reads as not read" "${out}" 'homelab_pi_throttle_read 0'
+  if printf 'garbage\n' | render >/dev/null; then
+    printf '  FAIL   an unreadable answer returns non-zero\n'; fail=1
+  else
+    printf '  PASS   an unreadable answer returns non-zero\n'
+  fi
   return "${fail}"
 }
 
 case "${1:-}" in
   --self-test) self_test; exit $? ;;
-  --print)     "${VCGENCMD}" get_throttled 2>/dev/null | render; exit 0 ;;
+  --print)     "${VCGENCMD}" get_throttled 2>/dev/null | render; exit $? ;;
   '') ;;
   *) die "unknown argument: $1" ;;
 esac
 
 [[ -d "${TEXTFILE_DIR}" ]] || die "no ${TEXTFILE_DIR}"
 tmp="$(mktemp "${TEXTFILE_DIR}/.pi-throttle.XXXXXX")" || die "cannot write in ${TEXTFILE_DIR}"
-"${VCGENCMD}" get_throttled 2>/dev/null | render > "${tmp}"
+# A failed or unparseable read still publishes homelab_pi_throttle_read 0,
+# then exits non-zero: the unit fails, and DisplayUnitFailed says the
+# supply is no longer being watched. With pipefail, a vcgencmd that exits
+# non-zero fails the run as well as one whose answer cannot be read.
+rc=0
+"${VCGENCMD}" get_throttled 2>/dev/null | render > "${tmp}" || rc=$?
 chmod 0644 "${tmp}"
 mv -f "${tmp}" "${PROM}"
+exit "${rc}"
