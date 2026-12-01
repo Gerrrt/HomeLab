@@ -880,7 +880,7 @@
             "uid": "loki"
           },
           "editorMode": "code",
-          "expr": "sum by (site, page) (count_over_time({host=\"trinity\", service_name=\"sensitive-caddy\"} |= `/api/pages/` != `\"remote_ip\":\"10.0.99.20\"` | regexp `\"host\":\"(?P<site>(start|home)\\.matrix\\.elysium)\".*\"uri\":\"/api/pages/(?P<page>[a-z0-9-]+)/content` [30d]))",
+          "expr": "sum by (site, page) (count_over_time({host=\"trinity\", service_name=\"sensitive-caddy\"} |= `/api/pages/` != `\"remote_ip\":\"10.0.99.20\"` | regexp `\"host\":\"(?P<site>(start|home)\\.matrix\\.elysium)\".*\"uri\":\"/api/pages/(?P<page>[a-z0-9-]+)/content` | page != `` [30d]))",
           "legendFormat": "{{site}} / {{page}}",
           "range": false,
           "instant": true,
@@ -892,7 +892,7 @@
     {
       "type": "timeseries",
       "title": "Glance page loads per day",
-      "description": "The same loads as the table, a day at a time, so a page that stopped being opened shows when it stopped.",
+      "description": "The same loads as the table, a day at a time and per site, over the last 30 days whatever the dashboard's range, so a page that stopped being opened on either site shows when it stopped.",
       "datasource": {
         "type": "loki",
         "uid": "loki"
@@ -926,6 +926,7 @@
         }
       },
       "interval": "1d",
+      "timeFrom": "30d",
       "targets": [
         {
           "datasource": {
@@ -933,8 +934,8 @@
             "uid": "loki"
           },
           "editorMode": "code",
-          "expr": "sum by (page) (count_over_time({host=\"trinity\", service_name=\"sensitive-caddy\"} |= `/api/pages/` != `\"remote_ip\":\"10.0.99.20\"` | regexp `\"host\":\"(?P<site>(start|home)\\.matrix\\.elysium)\".*\"uri\":\"/api/pages/(?P<page>[a-z0-9-]+)/content` [1d]))",
-          "legendFormat": "{{page}}",
+          "expr": "sum by (site, page) (count_over_time({host=\"trinity\", service_name=\"sensitive-caddy\"} |= `/api/pages/` != `\"remote_ip\":\"10.0.99.20\"` | regexp `\"host\":\"(?P<site>(start|home)\\.matrix\\.elysium)\".*\"uri\":\"/api/pages/(?P<page>[a-z0-9-]+)/content` | page != `` [1d]))",
+          "legendFormat": "{{site}} / {{page}}",
           "range": true,
           "instant": false,
           "refId": "A",

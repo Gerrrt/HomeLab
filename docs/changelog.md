@@ -340,12 +340,15 @@ docstring gives: it is a record, not a claim about now.
   per page and site over 30 days, which is Loki's whole retention, from
   trinity's Caddy logs; each opening of a page fetches
   `/api/pages/<slug>/content/` once. The second shows the same counts a day
-  at a time. The browser probe on `prometheus` (`10.0.99.20`), which opens
+  at a time, per site, over the last 30 days whatever the dashboard's range.
+  A request that does not match a page on either site is dropped, not
+  counted under a blank label. The browser probe on `prometheus` (`10.0.99.20`), which opens
   every page every 15 minutes, is left out, or it would outnumber every
   person. This answers the brief's keep-or-kill question for Glance pages,
   and ADR-0098's Homepage question, with numbers. The query was run against
-  the pinned Loki with sample lines. It counted 5 and 2 loads for two pages
-  and excluded the probe's 40, the page shell and the wall's own requests.
+  the pinned Loki with sample lines. It counted 5, 3 and 2 loads for three
+  page and site pairs, and left out the probe's 40, the page shell and a
+  third site's requests.
 
 ## 2026-11-30
 
