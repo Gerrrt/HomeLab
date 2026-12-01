@@ -385,6 +385,40 @@ groups:
             moved near the Pi or the nearest access point (build-heimdall.md
             §0 has the reading it was built with).
 
+      - alert: DisplayMemoryFalling
+        # The kiosk is a browser left open for a day at a time, and a page or
+        # a Chromium release that leaks shows here first: available memory
+        # falling steadily on a 2 GB Pi until the tab freezes or the OOM
+        # killer takes it. HostMemoryPressure (under 10% for 15 minutes) sees
+        # the end of that; this sees it coming. The Pi reboots at 04:30
+        # (build-heimdall.md §2), so a leak matters only if it runs out
+        # within the day: the last three hours, projected six ahead, under
+        # 10% of the total. An hour of `for` so a page reload's dip is not
+        # a trend.
+        #
+        # AND STILL FALLING. A single allocation that is then held, such as a
+        # page growing once by 300 MB, tilts the three-hour fit for hours
+        # after it, and on its own the projection fired almost two hours after
+        # a step that never moved again. The last 30 minutes must still be
+        # going down, so a leak is a leak now and not one in the fit's memory.
+        expr: |
+          predict_linear(node_memory_MemAvailable_bytes{role="display"}[3h], 6 * 3600)
+            < 0.10 * node_memory_MemTotal_bytes{role="display"}
+          and deriv(node_memory_MemAvailable_bytes{role="display"}[30m]) < 0
+        for: 1h
+        labels:
+          component: host
+          severity: warning
+          category: capacity
+        annotations:
+          summary: "{{ $labels.instance }}'s memory is falling toward empty"
+          description: >-
+            Available memory has fallen steadily for hours, and at this rate it
+            runs out within six. On a wall Pi that is almost always the kiosk
+            browser. `ps -eo rss,comm --sort=-rss | head` on the Pi says what
+            holds it; restarting the kiosk (build-heimdall.md) clears it until
+            the cause is found, and the 04:30 reboot clears it anyway.
+
       - alert: DisplayDown
         # InstanceDown leaves the display out, and a dead screen does show
         # itself, but only to someone in the room. Down overnight or over a

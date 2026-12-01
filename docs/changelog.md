@@ -317,6 +317,16 @@ docstring gives: it is a record, not a claim about now.
   more than four carrier changes an hour, which node_exporter already
   counts. A failed read exits non-zero, so `DisplayUnitFailed` covers the
   collector itself. Not done here: the install on `heimdall`, from Hicks.
+- **A leaking kiosk browser is caught before the wall freezes.** heimdall
+  is a 2 GB Pi running one browser tab for a day at a time, and
+  `HostMemoryPressure` only fires once less than 10% is left.
+  `DisplayMemoryFalling` projects the last three hours of
+  `node_memory_MemAvailable_bytes` six hours ahead. It warns after an hour of
+  that projection falling under 10%: within the day, before the 04:30
+  reboot clears it. Two promtool cases cover it. A leak of 5 MB a minute
+  fires while 600 MB is still free and `HostMemoryPressure` is quiet. A
+  steady Pi is quiet. Nothing is installed on the Pi; node_exporter
+  already exports both series.
 
 ## 2026-11-30
 

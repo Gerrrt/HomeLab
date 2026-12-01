@@ -384,12 +384,14 @@ picked up once `prometheus` has converged on `main` (ADR-0021) and reloaded
 the file, within five minutes of that. Check `up{instance="heimdall"}` reads 1.
 
 The target's `role: display` keeps `InstanceDown` from paging for the Pi. It
-also selects six warnings in `rules/host.rules.yaml`, none of which pages:
+also selects seven warnings in `rules/host.rules.yaml`, none of which pages:
 `DisplayUpdatesStalled` (an origin's upgrades pending for three days),
 `DisplayUnitFailed`, `DisplayHot` (the SoC above 75 °C for 15 minutes),
 `DisplayPowerShort` (an under-voltage flag since the last boot),
 `DisplayWifiPoor` (the signal under −75 dBm, or the link dropping more than
-twice an hour, for 30 minutes) and `DisplayDown` (unscraped for two hours).
+twice an hour, for 30 minutes), `DisplayMemoryFalling` (available memory set
+to run out within six hours, for an hour: a leaking kiosk browser) and
+`DisplayDown` (unscraped for two hours).
 
 The estate's two clock warnings cover the Pi as well, since neither filters
 on `role`: `HostClockSkew` (more than half a second off for 10 minutes) and
