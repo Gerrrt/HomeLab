@@ -384,7 +384,7 @@ separates a quiet stream from a stopped one.
 
 ## Alerting
 
-225 rules in total: 192 metric-based in `prometheus/rules/`, and 33 log-based in
+226 rules in total: 192 metric-based in `prometheus/rules/`, and 34 log-based in
 `loki/rules/`.
 
 ### Log-based (Loki ruler)
