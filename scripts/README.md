@@ -37,6 +37,7 @@ and only its fixtures run in CI, through `self-tests.sh`.
 | `validate.sh` | `validate` | Everything in this table that does not need a live host, in CI's order |
 | `lint.sh` | `lint` | yamllint, markdownlint, shellcheck, ruff, actionlint, zizmor, editorconfig-checker, ansible-lint, `tofu fmt` and `packer fmt`, and checks for merge-conflict markers, a tracked image that carries metadata and a checker with no fixture suite — the one list all three callers share; `pipx` pins for yamllint and ruff are in `requirements-lint.txt` |
 | `check_docs.py` | `check-docs` | The prose against the configs: counted claims, inventories, ports, ADR numbering, the buy list ([ADR-0026](../docs/adr/0026-check-the-documents-where-the-truth-is.md)) |
+| `gen_docs.py` | `docs`, `docs-check` | Writes the inventory tables between `GENERATED` markers from the files they describe (the systemd units' schedules and descriptions), or with `--check` fails when one is stale; prose outside the markers stays hand-written |
 | `check_dashboards.py` | `check-dashboards` | Dashboard JSON, datasource references, every panel's PromQL |
 | `check_rule_tests.py` | `check-rules` | Every Prometheus alert has a promtool test that names it |
 | `check_loki_rules.sh` | `check-loki-rules` | The LogQL rules and dashboard queries, against a real Loki boot |

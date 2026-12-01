@@ -653,6 +653,19 @@ else
   skip "python3 not installed"
 fi
 
+# The inventory tables between GENERATED markers are written by gen_docs.py
+# from the files they describe; this fails when a source changed and
+# `make docs` was not run, or a block was edited by hand.
+if have python3; then
+  if python3 scripts/gen_docs.py --check; then
+    pass "GENERATED blocks are current"
+  else
+    fail "GENERATED blocks are stale: run make docs"
+  fi
+else
+  skip "python3 not installed"
+fi
+
 # Every url_file alertmanager.yaml reads must be one render-config.sh writes,
 # and the reverse. #214 is the failure: all four receiver URLs were unreadable
 # for ten and a half hours, and the alert about it travelled the broken path.

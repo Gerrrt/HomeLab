@@ -340,6 +340,14 @@ lint: ## Lint YAML, Markdown, shell, workflows and EditorConfig
 check-docs: ## Verify the documents agree with the configs
 	$(PYTHON) scripts/check_docs.py
 
+.PHONY: docs
+docs: ## Rewrite every GENERATED block in the READMEs from its sources
+	$(PYTHON) scripts/gen_docs.py
+
+.PHONY: docs-check
+docs-check: ## Fail if a GENERATED block in a README is stale
+	$(PYTHON) scripts/gen_docs.py --check
+
 .PHONY: check-dashboards
 check-dashboards: ## Validate dashboard JSON and datasource references
 	$(PYTHON) scripts/check_dashboards.py

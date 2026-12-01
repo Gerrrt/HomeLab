@@ -40,31 +40,38 @@ editing units, not installing them.
 
 ## On the monitoring host
 
+<!-- BEGIN GENERATED timers:monitoring (make docs; edit the units, not this table) -->
 | Unit | When | Does |
 | --- | --- | --- |
-| `homelab-converge` | hourly, at :25 | Fetches `main`, checks its signature and CI, deploys it. Installs report-only; see [`converge-the-host.md`](../docs/runbooks/converge-the-host.md) |
-| `homelab-backup-firewall` | daily 04:30 | Exports and encrypts `morpheus`'s pfSense config |
-| `homelab-backup-switch` | daily 09:45 | Exports and encrypts `neo`'s RouterOS config |
-| `homelab-backup-wiki` | daily 04:45 | Pulls a dump of the wiki's database off `oracle` |
-| `homelab-verify-backups` | daily 05:30 | Proves every stored backup set still decrypts |
-| `homelab-backup-nas` | Saturday 03:30 | Pulls the media tier's state off `smaug`'s newest snapshot |
-| `homelab-backup-volumes` | Sunday 03:30 | Quiesces the observability stack and archives its volumes |
-| `homelab-prune-images` | Monday 04:00 | Removes Docker images no container uses |
-| `homelab-dashboards-drift` | daily 07:30 | Looks for Grafana edits not yet exported to the repo |
-| `homelab-loki-coverage` | daily 07:45 | Checks every Loki rule can see the hosts it is about |
-| `homelab-patch-state` | daily 08:00 | This host's apt patch state |
-| `homelab-firewall-claims` | daily 08:15 | `docs/firewall-claims.yaml` against the live ruleset |
-| `homelab-network-inventory` | daily 08:20 | `docs/network.md`'s hosts against the firewall's ARP table and DHCP pools |
-| `homelab-smart-state` | daily 08:30 | SMART health for this host's disks |
-| `homelab-smart-state-remote` | daily 08:45 | SMART health from `morpheus`, over SSH |
-| `homelab-pkg-state` | daily 09:00 | `morpheus`'s package state, over SSH |
-| `homelab-recipient-state` | daily 09:15 | Which age recipients can open the secrets, and when each was proved |
-| `homelab-ca-key-state` | daily 09:30 | The CA key's fingerprint, and when its offline copy was last proved |
-| `homelab-gateway-state` | every 15 min | The firewall's view of its uplinks, its DDNS record and its GUI certificate's expiry |
-| `homelab-silence-state` | every 15 min, at :05 | Alertmanager's silences, as metrics |
-| `homelab-port-state` | every 15 min, at :10 | Whether each container holds the ports and networks it was created with |
-| `homelab-snmp-verify` | Wednesday 06:30 | Every SNMP device answers to its current credential |
-| `homelab-check-versions` | Wednesday 06:45 | The documented OS versions against what the hosts report |
+| `homelab-backup-firewall` | daily 04:30 | Export and encrypt the pfSense configuration |
+| `homelab-backup-nas` | Saturday 03:30 | Pull the media tier's state off smaug from its newest snapshot |
+| `homelab-backup-switch` | daily 09:45 | Export and encrypt neo's RouterOS configuration |
+| `homelab-backup-volumes` | Sunday 03:30 | Quiesce the observability stack and archive its volumes |
+| `homelab-backup-wiki` | daily 04:45 | Pull a dump of the wiki's database off oracle |
+| `homelab-ca-key-state` | daily 09:30 | Record the CA key's fingerprint and last proof |
+| `homelab-check-versions` | Wednesday 06:45 | Check documented OS versions against the running hosts |
+| `homelab-converge` | hourly, at :25 | Converge this host onto the main branch |
+| `homelab-dashboards-drift` | daily 07:30 | Check for unexported Grafana dashboard edits |
+| `homelab-firewall-claims` | daily 08:15 | Check firewall claims against the running ruleset |
+| `homelab-gateway-state` | every 15 min | Collect gateway state from the firewall |
+| `homelab-loki-coverage` | daily 07:45 | Check Loki rules can see every host they are about |
+| `homelab-network-inventory` | daily 08:20 | Check network.md's hosts against the firewall's ARP table |
+| `homelab-patch-state` | daily 08:00 | Collect this host's package patch state |
+| `homelab-pkg-state` | daily 09:00 | Collect package state from morpheus over SSH |
+| `homelab-port-state` | every 15 min, at :10 | Collect whether containers hold their published ports |
+| `homelab-prune-images` | Monday 04:00 | Remove Docker images and anonymous volumes no container uses |
+| `homelab-recipient-state` | daily 09:15 | Record which age recipients can open the secrets |
+| `homelab-silence-state` | every 15 min, at :05 | Collect Alertmanager's silences as metrics |
+| `homelab-smart-state-remote` | daily 08:45 | Collect SMART health from morpheus over SSH |
+| `homelab-smart-state` | daily 08:30 | Collect SMART health for this host's disks |
+| `homelab-snmp-verify` | Wednesday 06:30 | Verify every SNMP device answers to its community |
+| `homelab-verify-backups` | daily 05:30 | Verify every stored backup set still decrypts |
+| `homelab-workflow-state` | daily 10:00 | Check GitHub is still running the scheduled workflows |
+<!-- END GENERATED timers:monitoring -->
+
+`homelab-converge` fetches `main`, checks its signature and CI, and deploys it.
+It installs report-only; see
+[`converge-the-host.md`](../docs/runbooks/converge-the-host.md).
 
 `secrets-verify-backup` and `certs-verify-backup` have no timer on purpose:
 each needs a person to mount removable media. They get a deadline and an alert
@@ -72,13 +79,19 @@ instead.
 
 ## On `trinity`
 
+<!-- BEGIN GENERATED timers:sensitive (make docs; edit the units, not this table) -->
 | Unit | When | Does |
 | --- | --- | --- |
-| `homelab-converge-sensitive` | hourly, at :25 | Converges the sensitive tier onto `main`, report-only until switched on |
-| `homelab-backup-sensitive` | daily 04:30 | Quiesces the tier and archives its volumes |
-| `homelab-backup-library` | daily 05:15 | Archives Immich's library and copies it to `oracle` |
-| `homelab-verify-backups-sensitive` | daily 06:30 | Proves every volume and library set still decrypts, and `oracle`'s copies still hash to their MANIFESTs |
-| `homelab-smart-state-sensitive` | daily 08:30 | Reads SMART from `trinity`'s NVMe, as root (the photo disk's enclosure passes none) |
+| `homelab-backup-library` | daily 05:15 | Archive Immich's library and copy it to oracle |
+| `homelab-backup-sensitive` | daily 04:30 | Quiesce the sensitive tier and archive its volumes |
+| `homelab-converge-sensitive` | hourly, at :25 | Converge trinity's sensitive tier onto the main branch |
+| `homelab-smart-state-sensitive` | daily 08:30 | Collect SMART health for trinity's disks |
+| `homelab-verify-backups-sensitive` | daily 06:30 | Verify trinity's backup sets still decrypt, and oracle's copies still match |
+<!-- END GENERATED timers:sensitive -->
+
+`homelab-converge-sensitive` is report-only until switched on, as on the
+monitoring host. `homelab-smart-state-sensitive` reads `trinity`'s NVMe as
+root, because the photo disk's enclosure passes no SMART data.
 
 ## On agent hosts
 
@@ -129,4 +142,7 @@ for it in `stacks/lab/prometheus/rules/lab.rules.yaml`.
    An estate service's `ExecStart` goes through `run-scheduled.sh`.
 3. Add its row, with a staleness threshold, to `install-timers.sh` (or a
    collector row to `install-agent-collectors.sh`).
-4. Run `make check-timers`, then install it on the host.
+4. Run `make docs`. The tables above are written from each timer's
+   `OnCalendar=` and its service's `Description=`, so that line is what the
+   README says the job does; `make docs-check` fails until they agree.
+5. Run `make check-timers`, then install it on the host.
