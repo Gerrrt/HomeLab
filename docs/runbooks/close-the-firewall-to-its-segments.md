@@ -20,8 +20,38 @@ well. This makes the blocks name `This Firewall (self)`, adds one pass for
 **The way back if the UI stops answering from Hicks** is the console at the
 rack: log in as `admin` with the web UI's password (the console menu has been
 password protected since 2026-11-23), then **15) Restore recent
-configuration**, and pick the configuration from before your edit. The second way back is a laptop cabled into an untagged port
-on `neo`, where pfSense's anti-lockout rule still passes the UI on `10.7.7.1`.
+configuration**, and pick the configuration from before your edit.
+
+**The second way back goes through `neo`'s serial console.** pfSense's
+anti-lockout rule still passes ssh, http and https on `10.7.7.1` to anything
+on the switch LAN. But no `neo` port carries the switch LAN except the trunk
+to `morpheus`, and no port is free, so a laptop needs a port borrowed for it
+first. Over the network, `neo` is reached only through `morpheus`. The
+USB-to-RJ45 console cable ([`hardware.md`](../hardware.md)) does not need
+`morpheus`:
+
+1. Plug the cable into `neo`'s console port and a laptop, open a terminal on
+   it at 115200 8N1, and log in as `gerrrt`.
+2. Pick a port whose device can go offline until you are done, never the
+   port to `morpheus`. Note its PVID, so you can put it back:
+
+   ```text
+   /interface bridge port print where interface=etherN
+   ```
+
+3. Move it to the switch LAN:
+
+   ```text
+   /interface bridge port set [find interface=etherN] pvid=7
+   ```
+
+   Then check that `/interface bridge vlan print` lists `etherN` as untagged
+   on VLAN 7.
+4. Unplug that port's device, cable the laptop in, and give the laptop a
+   static `10.7.7.50/24`, because the switch LAN has no DHCP. The UI is at
+   `https://10.7.7.1`.
+5. Afterwards, set the port's PVID back to what step 2 printed and plug its
+   device back in.
 
 ---
 
@@ -297,6 +327,19 @@ needs, and a restore older than 2026-11-30 lacks it:
 *anti-lockout rule* still sits above them and keeps `10.7.7.1` reachable; that
 is the second way back and it is meant to stay. **Apply Changes.**
 
+The switch LAN goes further since 2026-11-30, the way Degens does. Below the
+three blocks it has passes from *LAN net* to *LAN address* for DNS (TCP/UDP
+53) and NTP (UDP 123), and from `10.7.7.2` to *LAN address* for `neo`'s syslog
+(UDP 5514). Then comes a logged *Block everything else to pfSense* to **This
+Firewall (self)**, IPv4+IPv6, and then the six blocks toward the VLANs. The
+stock *Default allow LAN IPv6 to any rule* is disabled, so the only IPv6 the
+tab passes is the anti-lockout rule's ssh, http and https to the firewall's
+link-local. A rebuild of that tab adds those rows in that order. As on Degens,
+`make check-firewall` sees the block but not the passes above it, so check
+`neo` itself afterwards. From `prometheus`, `make backup-switch` still exits
+0. In Grafana, `{host="neo"}` gains a `log-heartbeat` line within five
+minutes. On the switch, `/system ntp client print` reads `synchronized`.
+
 ## 6. Turn off SSH passwords
 
 Only once every machine in §1 printed `key-ok`.
@@ -357,6 +400,7 @@ Last, from a Hicks workstation: the UI at `https://10.0.99.1` loads, and
 - **The UI unreachable from Hicks:** the console at the rack, logged in as
   `admin`, **15) Restore
   recent configuration**, and choose the one saved just before the change.
-  Or cable a laptop into an untagged port on `neo` and use `https://10.7.7.1`.
+  Or borrow a port on `neo` over its serial console and use `https://10.7.7.1`,
+  as the top of this runbook describes.
 - **A key missing after §6:** set *SSHd Key Only* back to *Password or Public
   Key* from the UI, add the key, and set it again.
