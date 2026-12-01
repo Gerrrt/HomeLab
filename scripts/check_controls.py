@@ -50,9 +50,14 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 REPO = pathlib.Path(__file__).resolve().parent.parent
 CATALOGUE = REPO / "controls" / "controls.yaml"
 DOC = REPO / "docs" / "controls.md"
+TRUST = REPO / "TRUST.md"
+TRUST_BEGIN = "<!-- BEGIN controls table: written by scripts/check_controls.py --write; edit controls/controls.yaml -->"
+TRUST_END = "<!-- END controls table -->"
+REPO_URL = "https://github.com/Gerrrt/HomeLab"
 TIMERS = REPO / "scripts" / "install-timers.sh"
 WORKFLOW_STATE = REPO / "scripts" / "collect-workflow-state.py"
 RULESET = REPO / ".github" / "rulesets" / "main.json"
+WORKFLOWS = REPO / ".github" / "workflows"
 PROM_NAME = "homelab-controls.prom"
 
 ID_RE = re.compile(r"^[A-Z]{2,4}-\d{2}$")
@@ -260,6 +265,70 @@ def render_md(cat: dict) -> str:
     return "\n".join(lines)
 
 
+def visibility(kind: str) -> int:
+    """0 proven in public on every merge, 1 in public on a schedule, 2 inside the house."""
+    return {"ci": 0, "workflow": 1}.get(kind, 2)
+
+
+def check_workflows(docs: dict[str, dict]) -> dict[str, str]:
+    """{check name: workflow file} from parsed workflows, {file: yaml}.
+
+    A required check is named by its job's `name:` (or the job id), and the
+    ruleset does not say which workflow runs it. TRUST.md links the file.
+    """
+    out: dict[str, str] = {}
+    for file, doc in sorted(docs.items()):
+        for job_id, job in ((doc or {}).get("jobs") or {}).items():
+            out.setdefault(str((job or {}).get("name") or job_id), file)
+    return out
+
+
+def render_trust(cat: dict, ci_files: dict[str, str] | None = None) -> str:
+    """The TRUST.md table: each control, and where anyone can see it proven.
+
+    A control is as public as its least public evidence: one timer inside the
+    house makes the whole control's freshness private. A CI-proven control
+    links every workflow that runs one of its checks.
+    """
+    ci_files = ci_files or {}
+    labels = {
+        0: "Public, every merge: {ci}",
+        1: "Public, weekly: {wf}",
+        2: "Inside the house: its freshness in Prometheus",
+    }
+    rows = []
+    for c in cat["controls"]:
+        ev = [evidence_of(item) for item in c["evidence"]]
+        level = max(visibility(k) for k, _ in ev)
+        wfs = ", ".join(
+            f"[![{n}]({REPO_URL}/actions/workflows/{n}/badge.svg)]({REPO_URL}/actions/workflows/{n})"
+            for k, n in ev
+            if k == "workflow"
+        )
+        files = sorted({ci_files[n] for k, n in ev if k == "ci" and n in ci_files})
+        ci = ", ".join(f"[{f}]({REPO_URL}/actions/workflows/{f})" for f in files)
+        rows.append((level, c["id"], c["claim"].strip(), labels[level].format(ci=ci, wf=wfs)))
+    out = [TRUST_BEGIN, "", "| Control | Claim | Where it is proven |", "| --- | --- | --- |"]
+    out += [f"| {cid} | {claim} | {where} |" for _, cid, claim, where in sorted(rows)]
+    counts = [sum(1 for r in rows if r[0] == lv) for lv in (0, 1, 2)]
+    out += [
+        "",
+        (
+            f"{len(rows)} controls: {counts[0]} proven on every merge, {counts[1]} by a public weekly workflow,"
+            f" {counts[2]} inside the house."
+        ),
+        "",
+        TRUST_END,
+    ]
+    return "\n".join(out)
+
+
+def with_trust_table(text: str, table: str) -> str:
+    """TRUST.md with the block between the markers replaced."""
+    a, b = text.index(TRUST_BEGIN), text.index(TRUST_END) + len(TRUST_END)
+    return text[:a] + table + text[b:]
+
+
 def render_prom(cat: dict) -> str:
     lines = [
         (
@@ -332,9 +401,22 @@ def main(argv: list[str]) -> int:
             print(f"controls: {p}", file=sys.stderr)
         return 1
     md = render_md(cat)
+    trust_text = TRUST.read_text() if TRUST.exists() else ""
+    if TRUST_BEGIN not in trust_text or TRUST_END not in trust_text:
+        print(f"controls: {TRUST.name} has no controls-table markers", file=sys.stderr)
+        return 1
+    ci_files = check_workflows({f.name: load(f) for f in sorted(WORKFLOWS.glob("*.yml"))})
+    unrun = sorted(
+        {n for c in cat["controls"] for k, n in map(evidence_of, c["evidence"]) if k == "ci"} - set(ci_files)
+    )
+    if unrun:
+        print(f"controls: no workflow in .github/workflows runs required check(s) {', '.join(unrun)}", file=sys.stderr)
+        return 1
+    trust = with_trust_table(trust_text, render_trust(cat, ci_files))
     if "--write" in argv:
         DOC.write_text(md)
-        print(f"wrote {DOC.relative_to(REPO)}")
+        TRUST.write_text(trust)
+        print(f"wrote {DOC.relative_to(REPO)} and {TRUST.name}")
         return 0
     if "--print-prom" in argv:
         sys.stdout.write(render_prom(cat))
@@ -342,12 +424,14 @@ def main(argv: list[str]) -> int:
     if "--write-prom" in argv:
         write_prom(render_prom(cat))
         return 0
-    if not DOC.exists() or DOC.read_text() != md:
-        print(
-            "controls: docs/controls.md differs from controls/controls.yaml; run scripts/check_controls.py --write",
-            file=sys.stderr,
-        )
-        return 1
+    for path, want in ((DOC, md), (TRUST, trust)):
+        if not path.exists() or path.read_text() != want:
+            print(
+                f"controls: {path.relative_to(REPO)} differs from controls/controls.yaml;"
+                " run scripts/check_controls.py --write",
+                file=sys.stderr,
+            )
+            return 1
     print(f"controls OK — {len(cat['controls'])} controls, every job and scheduled workflow accounted for")
     return 0
 
@@ -395,6 +479,11 @@ SENSITIVE_JOBS=(
         return any(fragment in p for p in problems(c, jobs, wfs, req))
 
     good = cat()
+    two_ci = cat(
+        controls=[
+            {"id": "CHG-02", "claim": "Gated.", "cis": [], "csf": [], "evidence": [{"ci": "Lint"}, {"ci": "Other"}]}
+        ]
+    )
     mctl = {
         "id": "KEY-09", "claim": "Proved.", "cis": [], "csf": [],
         "evidence": [{"metric": "homelab_x_last_proof_timestamp_seconds", "max_age": 600}],
@@ -470,6 +559,34 @@ SENSITIVE_JOBS=(
         ("prom: no series for a CI check", 'kind="ci"' in prom, False),
         ("md: one row per control", render_md(good).count("\n| BKP-01 |") + render_md(good).count("\n| VUL-01 |"), 2),
         ("md: lists the exemption", "- `prune-images`: Housekeeping." in render_md(good), True),
+        (
+            "trust: a control with a timer is inside the house, though its other evidence is public",
+            "| BKP-01 | Backed up. | Inside the house" in render_trust(good),
+            True,
+        ),
+        (
+            "trust: a workflow-backed control shows the workflow's live badge",
+            "actions/workflows/cve-scan.yml/badge.svg" in render_trust(good),
+            True,
+        ),
+        (
+            "trust: a check is linked to the workflow that runs it",
+            check_workflows({"ci.yml": {"jobs": {"lint": {"name": "Lint"}}}, "ck.yml": {"jobs": {"ck": {}}}}),
+            {"Lint": "ci.yml", "ck": "ck.yml"},
+        ),
+        (
+            "trust: checks from two workflows link both",
+            all(
+                f"actions/workflows/{f})" in render_trust(two_ci, {"Lint": "ci.yml", "Other": "other.yml"})
+                for f in ("ci.yml", "other.yml")
+            ),
+            True,
+        ),
+        (
+            "trust: the table replaces only what is between the markers",
+            with_trust_table(f"intro\n{TRUST_BEGIN}\nold\n{TRUST_END}\noutro", "NEW"),
+            "intro\nNEW\noutro",
+        ),
         (
             "metric: a proof metric with its window passes",
             problems(

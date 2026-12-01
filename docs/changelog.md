@@ -24,8 +24,7 @@ docstring gives: it is a record, not a claim about now.
   `cloud-setup.sh` and pin files; sessions started before the bump keep
   reading "Snapshot stale". The runbook's copy of the stored script
   ([`verify-the-cloud-environment.md`](runbooks/verify-the-cloud-environment.md),
-  *Setup script*) still read rev 4: rev 5 had been set in the UI without
-  being mirrored there. It now matches the stored script again.
+  *Setup script*), which #1958 had brought to rev 5, now shows rev 6.
 
 - **The SessionStart banner moved into `cloud-setup.sh --banner`, under test.**
   The hook now only starts dockerd and calls it. `--self-test` covers the
@@ -124,6 +123,19 @@ docstring gives: it is a record, not a claim about now.
   followed; render writes its credentials only when the `PROBE_*` keys are
   in SOPS.
 
+- **A public trust page.** [`TRUST.md`](../TRUST.md) lists every control in
+  the catalogue (ADR-0154) with where anyone can see it proven:
+  - on every merge, through a required CI check;
+  - weekly, through a scheduled workflow, each with its live badge;
+  - inside the house, through a timer whose freshness is in a Prometheus
+    nobody outside can reach.
+
+  The page says so instead of showing a freshness it does not have. A
+  control is as public as its least public evidence. The table is written by
+  `scripts/check_controls.py --write`, and CI fails when it drifts from the
+  catalogue. Linked from the README. From the outside gap analysis of
+  2026-11-30; its quarterly "State of Elysian" report is not built.
+
 - **The switch LAN's way back into the firewall is signed off as complete.**
   The 2026-11-30 entry below, *The switch LAN is closed to the firewall
   itself*, said the anti-lockout path was not exercised with a packet. The
@@ -169,6 +181,26 @@ docstring gives: it is a record, not a claim about now.
   not a polled value, and is marked there to confirm. From the outside gap
   analysis of 2026-11-30, its energy, cost and capacity item. Per-service
   apportioning and a dashboard are not built.
+- **heimdall's supply is watched, not checked once.** `build-heimdall.md`
+  read `vcgencmd get_throttled` by hand at the build and never again, and a
+  sagging supply throttles a cool SoC, which `DisplayHot` cannot see.
+  `scripts/collect-pi-throttle.sh` writes the eight `get_throttled` flags and
+  a `homelab_pi_throttle_read` gauge every five minutes, from
+  `homelab-pi-throttle.timer`. `install-agent-collectors.sh` now probes for
+  the textfile directory, since `heimdall` runs Debian's exporter at
+  `/var/lib/prometheus/node-exporter`, and gains a `pi-throttle` row. One
+  grouped warning, `DisplayPowerShort`, fires on either under-voltage flag;
+  the since-boot latch catches a sag between reads and clears at the nightly
+  reboot. Not done here: the install on `heimdall`, from Hicks.
+- **The wall's legibility is checked, and its labels are lifted to pass.**
+  `wall.css` set its own floor in a comment, 20px labels read from seven
+  feet, and nothing measured it. `scripts/check_wall_css.py` now fails CI on
+  a font size under 20px or not in px, and on a text colour under WCAG AA's
+  4.5:1 against any of the four surfaces text sits on. Its first run failed
+  `--mute`, the colour of every label and the status bar: Tokyo Night's
+  `#737aa2` is 3.49:1 on a node tile. It is now `#888fb6`, the least lift
+  toward `--fg-dim` that clears 4.5:1 everywhere. The header's claim that
+  hero numbers are at least 64px was not true (`.hero` is 44px) and is gone.
 
 ## 2026-11-30
 

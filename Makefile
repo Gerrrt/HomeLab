@@ -342,6 +342,10 @@ lint: ## Lint YAML, Markdown, shell, workflows and EditorConfig
 check-docs: ## Verify the documents agree with the configs
 	$(PYTHON) scripts/check_docs.py
 
+.PHONY: check-wall-css
+check-wall-css: ## Verify the wall's stylesheet: sizes in px, at least 20px, text at 4.5:1
+	$(PYTHON) scripts/check_wall_css.py
+
 .PHONY: check-services
 check-services: ## Verify stacks/sensitive/services.yaml agrees with the stack
 	$(PYTHON) scripts/check_services.py

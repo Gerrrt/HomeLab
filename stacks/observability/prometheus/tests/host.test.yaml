@@ -345,6 +345,39 @@ tests:
         alertname: DisplayHot
         exp_alerts: []
 
+  # --- DisplayPowerShort: an under-voltage flag, now or since boot ---------
+  # The sag is over by the time it is read (under_voltage_now 0) but the latch
+  # holds it, and the two flags give one alert. The frequency-cap flag, set on
+  # a hot Pi with a good supply, is left out: it alone is quiet.
+  - interval: 5m
+    input_series:
+      - series: 'homelab_pi_throttle_flag{instance="heimdall",job="node",role="display",vlan="50",flag="under_voltage_now"}'
+        values: "0x10"
+      - series: 'homelab_pi_throttle_flag{instance="heimdall",job="node",role="display",vlan="50",flag="under_voltage_since_boot"}'
+        values: "0x4 1x6"
+      - series: 'homelab_pi_throttle_flag{instance="heimdall",job="node",role="display",vlan="50",flag="freq_capped_since_boot"}'
+        values: "1x10"
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: DisplayPowerShort
+        exp_alerts:
+          - exp_labels:
+              instance: heimdall
+              role: display
+              component: host
+              severity: warning
+              category: availability
+            exp_annotations:
+              summary: "heimdall has seen under-voltage since its last boot"
+              description: >-
+                The Pi's supply sagged below what it needs, and the firmware
+                throttled it. `vcgencmd get_throttled` on the Pi gives the bits.
+                Check it is the official 27 W USB-C supply, plugged straight into
+                the Pi (build-heimdall.md §0).
+      - eval_time: 20m
+        alertname: DisplayPowerShort
+        exp_alerts: []
+
   # --- InstanceDown: fires for a SCRAPED HOST, naming it rather than its port -
   # `smaug` is the estate's first scraped host (#256, ADR-0016): CasaBonita is
   # terminal-outward, so the NAS cannot push and Prometheus reaches in over
