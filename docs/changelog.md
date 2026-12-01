@@ -19,7 +19,8 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-11-30
 
-- **The switch LAN is closed to the firewall itself, and passes no IPv6.**
+- **The switch LAN is closed to the firewall itself, and its IPv6 catch-all
+  is disabled.**
   The firewall-self part of the Degens work below, applied to `igc0`, where
   `neo` sits. Applied on `morpheus` at 20:01 PST (04:01 UTC on 2026-12-01) with
   `config.xml`'s own API over SSH, seconds after an encrypted export to

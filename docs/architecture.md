@@ -108,7 +108,9 @@ firewall itself, and the internet
 Winterfell reaches it only through named passes
 ([ADR-0025](adr/0025-close-the-switch-lan-to-winterfell.md)). Since
 2026-11-30 it reaches nothing else on the firewall itself, and its stock
-*Default allow LAN IPv6 to any* rule is disabled, so it passes no IPv6 at all.
+*Default allow LAN IPv6 to any* rule is disabled. The only IPv6 it passes is
+the anti-lockout rule's ssh, http and https to the firewall's own link-local
+address.
 
 Segment colour is the patch-cable colour in the rack, so the diagram and the
 hardware can be read against each other. A dashed border marks a terminal

@@ -207,8 +207,9 @@ three blocks it has passes from *LAN net* to *LAN address* for DNS (TCP/UDP
 53) and NTP (UDP 123), and from `10.7.7.2` to *LAN address* for `neo`'s syslog
 (UDP 5514). Then comes a logged *Block everything else to pfSense* to **This
 Firewall (self)**, IPv4+IPv6, and then the six blocks toward the VLANs. The
-stock *Default allow LAN IPv6 to any rule* is disabled, so the tab passes no
-IPv6. A rebuild of that tab adds those rows in that order. As on Degens,
+stock *Default allow LAN IPv6 to any rule* is disabled, so the only IPv6 the
+tab passes is the anti-lockout rule's ssh, http and https to the firewall's
+link-local. A rebuild of that tab adds those rows in that order. As on Degens,
 `make check-firewall` sees the block but not the passes above it, so check
 `neo` itself afterwards. From `prometheus`, `make backup-switch` still exits
 0. In Grafana, `{host="neo"}` gains a `log-heartbeat` line within five

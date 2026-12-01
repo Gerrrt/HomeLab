@@ -49,8 +49,9 @@ above CasaBonita, which the spectrum does not. Reasoning in
     An hour of state samples showed `neo` using only the NTP and syslog
     passes on the firewall.
     IPv6: the stock *Default allow LAN IPv6 to any* rule is disabled since
-    2026-11-30, so this interface passes no IPv6 to anywhere. It had passed
-    nothing either: `igc0` has only a link-local address, `neo` has IPv6
+    2026-11-30, so this interface passes no IPv6 except what the anti-lockout
+    rule above passes: ssh, http and https to the firewall's own link-local
+    address. The catch-all had passed nothing: `igc0` has only a link-local address, `neo` has IPv6
     disabled, and the rule's counter read zero packets. Going the other way,
     CasaBonita, ImaginationLAN and Skids each carry paired `inet`/`inet6`
     blocks toward the six VLAN macros and neither toward this one, so their
