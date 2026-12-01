@@ -58,7 +58,11 @@ docstring gives: it is a record, not a claim about now.
     log too, both families, applied at 20:13 PST (04:13 UTC) after another
     verified export. The attack VM scopes its scans to the lab and the range
     on the VM itself, so a line here is a scan or a guest that was not
-    scoped. No alert reads them yet, and their volume has no baseline.
+    scoped. The new `LabAttemptedLateralMovement` warns on more than 10 in ten
+    minutes from the lab or the peers toward any house prefix, the guest
+    rule's shape and number. Seven days of lines, the peers' included, held
+    only one test probe, so the threshold has no baseline yet and is to be
+    re-read against the first weeks.
   - `make check-firewall` against the live ruleset with this branch's
     claims file: 42 assertions, all pass. Until this merges, the daily
     `firewall-claims` run fails on ImaginationLAN's `inet6` and `other`
