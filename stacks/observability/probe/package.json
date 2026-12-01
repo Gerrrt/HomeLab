@@ -1,0 +1,9 @@
+{
+  "name": "homelab-probe",
+  "private": true,
+  "description": "Login journeys for the household services (ADR-0163)",
+  "type": "module",
+  "dependencies": {
+    "playwright": "1.65.1"
+  }
+}

@@ -255,6 +255,25 @@ else
   fail "stacks/sensitive/services.yaml disagrees with the stack (scripts/check_services.py)"
 fi
 
+# The login probe's runner fixtures (ADR-0163). Needs node, which CI has; a
+# host without it records a skip.
+if command -v node >/dev/null 2>&1; then
+  if node stacks/observability/probe/runner.mjs --self-test >/dev/null 2>&1; then
+    pass "the probe runner's textfile and credential rule"
+  else
+    node stacks/observability/probe/runner.mjs --self-test
+    fail "the probe runner's fixtures failed, listed above"
+  fi
+else
+  skip "no node: the probe runner's fixtures not run"
+fi
+# And its trust: a leaf from the mounted tier CA accepted, another refused.
+PROBE_SKIPS="$(mktemp)"
+if ! ./scripts/test_probe_trust.sh --skips-file "${PROBE_SKIPS}"; then
+  FAILED=1
+fi
+SKIPPED=$((SKIPPED + $(wc -l < "${PROBE_SKIPS}")))
+
 # ---------------------------------------------------------------------------
 head_ "Alertmanager"
 # ---------------------------------------------------------------------------

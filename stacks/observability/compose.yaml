@@ -1546,6 +1546,69 @@ services:
       - /tmp:size=256m
 
   # ---------------------------------------------------------------------------
+  # probe: login journeys for the household services (ADR-0163).
+  #
+  # A blackbox probe proves a site answers; this proves a person can log in.
+  # Every 15 minutes probe/runner.mjs runs each journey in probe/journeys/ in
+  # a real Chromium, and writes homelab_journey_success, _duration_seconds and
+  # _last_run_timestamp_seconds per journey to homelab-journeys.prom in the
+  # host's textfile directory, which Alloy reads.
+  #
+  # OFF UNTIL ITS ACCOUNTS EXIST. The `journeys` profile keeps `make up` from
+  # starting it. docs/runbooks/enable-the-login-journeys.md is the switch:
+  # make one non-admin account per app, put its login in
+  # secrets/observability.sops.yaml, render, then start the profile.
+  # render-config.sh writes probe/.rendered/credentials.json from those keys,
+  # and only when they exist; a journey whose credentials are not there is
+  # skipped, never failed.
+  #
+  # BUILT, NOT PULLED (ADR-0147's reason): the Playwright image has the
+  # browsers but not the library or certutil. probe/Dockerfile adds both, the
+  # library at the image's own version from package-lock.json.
+  #
+  # TRUST is the tier CA, which signs trinity's ACME leaves. Chromium reads an
+  # NSS database, not a PEM, so the runner builds one in $HOME on the tmpfs
+  # at start and adds tier-ca.pem to it. Certificate errors are not ignored,
+  # unlike renderer's: a leaf that does not verify fails the journey.
+  #
+  # RUNS AS THE OPERATOR (RENDER_UID), because the textfile directory is the
+  # operator's, 0755 (install-timers.sh), and the file must be 0644 for
+  # Alloy. The rest is renderer's hardening: no capabilities, a read-only
+  # root, /tmp on a tmpfs for Chromium's profile, 1 GB of shared memory.
+  # It shares no network with the stack: `probe` is a bridge of its own,
+  # and it reaches trinity's Caddy by name through the host, as blackbox does.
+  #
+  # NO HEALTHCHECK: a built service has no image: for check_compose_health to
+  # run one in, as with cdrip. Liveness is the data instead:
+  # homelab_journey_last_run_timestamp_seconds moves every round, and a runner
+  # that hangs stops moving it.
+  # ---------------------------------------------------------------------------
+  probe:
+    <<: *service-defaults
+    profiles: ["journeys"]
+    build: ./probe
+    container_name: probe
+    user: "${RENDER_UID:?run make render}:${RENDER_GID:?run make render}"
+    environment:
+      HOME: /tmp/home
+      PROBE_INTERVAL_SECONDS: "900"
+      PROBE_JOURNEY_TIMEOUT_SECONDS: "60"
+    networks: [probe]
+    volumes:
+      - ./probe/journeys:/opt/probe/journeys:ro
+      - ./probe/.rendered:/etc/probe/rendered:ro
+      - ../../certificates/tier-ca.pem:/etc/probe/tier-ca.pem:ro
+      - /var/lib/node_exporter/textfile_collector:/textfile
+    shm_size: "1gb"
+    pids_limit: 4096
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m
+
+  # ---------------------------------------------------------------------------
   # tar and gzip for scripts/backup-volumes.sh. NOT part of the running stack:
   # it sits behind the `backup` profile, so `make up` neither starts it nor
   # pulls it, and `docker compose ps` shows eleven services, the running stack.
@@ -1716,7 +1779,7 @@ services:
     image: ghcr.io/opentofu/opentofu:1.13.10@sha256:f89e790760542e8ca6c168301e7ab7fb0885ea9a4856fb810e75ee02b40ae727
     command: ["version"]
 
-# Four bridges, so that the two apps published to Hicks (Grafana and
+# Five bridges, so that the two apps published to Hicks (Grafana and
 # speedtest-tracker) share no network with Alertmanager or the socket proxy.
 # Until 2026-11-30 every service shared `observability`; now each service
 # joins only the networks of the peers it talks to.
@@ -1725,6 +1788,7 @@ services:
 #                  snmp-exporter, blackbox-exporter, alloy
 #   grafana        grafana, prometheus, loki, renderer
 #   speedtest      speedtest-tracker, prometheus
+#   probe          probe alone: it talks to nothing in the stack
 #   socket-proxy   docker-socket-proxy, alloy   (internal: no route out)
 #
 # Each member is there for a measured peer. Prometheus scrapes everything.
@@ -1744,6 +1808,8 @@ networks:
   grafana:
     driver: bridge
   speedtest:
+    driver: bridge
+  probe:
     driver: bridge
   socket-proxy:
     driver: bridge
