@@ -6,6 +6,9 @@
 #   --self-test  check the parsers on fixtures and on this checkout, then exit
 #   --docker-mirror  only add the registry mirror to /etc/docker/daemon.json
 #                (the SessionStart hook calls this before it starts dockerd)
+#   --list-lint-images  print the lint-profile images of the checked-out
+#                stacks/observability/compose.yaml, one per line (the hook
+#                counts the pulled images against this)
 # Fails (non-zero) only on a repo bug, such as a pin it cannot parse. Network
 # trouble is logged as DEGRADED, because a non-zero exit stops the session.
 set -euo pipefail
@@ -19,15 +22,25 @@ run() { if [ "$DRY" = 1 ]; then log "would run: $*"; else "$@"; fi; }
 # pin_of <package> <requirements file>: the version after "==", case-insensitive
 pin_of() { sed -nE "s/^$1==([^ ;\\\\]+).*/\\1/Ip" "$2" | head -n1; }
 
-# lint_images: every image in the observability stack's `lint` profile
+# lint_images [compose.yaml]: every image in the observability stack's `lint`
+# profile. Fails if the file does not parse or names no lint image.
 lint_images() {
-  python3 - "$ROOT/stacks/observability/compose.yaml" <<'PY'
+  python3 - "${1:-$ROOT/stacks/observability/compose.yaml}" <<'PY'
 import sys, yaml
 svcs = (yaml.safe_load(open(sys.argv[1])) or {}).get("services") or {}
-for s in svcs.values():
-    if "lint" in (s.get("profiles") or []) and s.get("image"):
-        print(s["image"])
+imgs = [s["image"] for s in svcs.values()
+        if "lint" in (s.get("profiles") or []) and s.get("image")]
+if not imgs:
+    sys.exit(f"no lint-profile image in {sys.argv[1]}")
+print("\n".join(imgs))
 PY
+}
+
+# write_setup_sha <state dir>: record the sha256 of this script, so the
+# SessionStart hook can tell when the snapshot was built from an older copy
+write_setup_sha() {
+  local sum; sum=$(sha256sum "$ROOT/scripts/cloud-setup.sh") || return 1
+  printf '%s\n' "${sum%% *}" >"$1/setup-sha256"
 }
 
 # merge_mirror <daemon.json>: add the registry mirror, keeping every other key.
@@ -87,8 +100,25 @@ assert c["registry-mirrors"]==["https://other.example",sys.argv[2]],c' "$t/d/dae
   printf 'not json' >"$t/d/daemon.json"
   ! merge_mirror "$t/d/daemon.json" 2>/dev/null && [ "$(cat "$t/d/daemon.json")" = "not json" ] \
     || { log "FAIL merge_mirror invalid file"; return 1; }
+  # write_setup_sha: the recorded sum is this script's; an unwritable dir fails
+  mkdir -p "$t/s"
+  if ! { write_setup_sha "$t/s" \
+         && [ "$(cat "$t/s/setup-sha256")" = "$(sha256sum "$ROOT/scripts/cloud-setup.sh" | cut -d' ' -f1)" ] \
+         && grep -qxE '[0-9a-f]{64}' "$t/s/setup-sha256"; }; then
+    log "FAIL write_setup_sha"; return 1
+  fi
+  : >"$t/notadir"
+  ! write_setup_sha "$t/notadir" 2>/dev/null || { log "FAIL write_setup_sha unwritable"; return 1; }
   ensure_pyyaml
-  local imgs; imgs=$(lint_images)
+  # --list-lint-images: only lint-profile images; no lint image or bad YAML fails
+  printf 'services:\n  a: {image: "x@sha256:1", profiles: [lint]}\n  b: {image: y, profiles: [core]}\n  c: {image: "z@sha256:2", profiles: [core, lint]}\n  d: {profiles: [lint]}\n' >"$t/c.yaml"
+  [ "$(main --list-lint-images "$t/c.yaml" | tr '\n' ' ')" = "x@sha256:1 z@sha256:2 " ] \
+    || { log "FAIL --list-lint-images fixture"; return 1; }
+  printf 'services:\n  b: {image: y, profiles: [core]}\n' >"$t/none.yaml"
+  ! (main --list-lint-images "$t/none.yaml") >/dev/null 2>&1 || { log "FAIL --list-lint-images no lint image"; return 1; }
+  printf 'services: [unclosed\n' >"$t/bad.yaml"
+  ! (main --list-lint-images "$t/bad.yaml") >/dev/null 2>&1 || { log "FAIL --list-lint-images bad YAML"; return 1; }
+  local imgs; imgs=$(main --list-lint-images)
   [ "$(printf '%s\n' "$imgs" | grep -c .)" -ge 7 ] || { log "FAIL <7 lint images"; return 1; }
   printf '%s\n' "$imgs" | grep -qv '@sha256:' && { log "FAIL undigested lint image"; return 1; }
   for p in "yamllint scripts/requirements-lint.txt" "ruff scripts/requirements-lint.txt" \
@@ -117,8 +147,9 @@ main() {
     --self-test) self_test; exit $? ;;
     --dry-run) DRY=1 ;;
     --docker-mirror) merge_mirror /etc/docker/daemon.json; exit $? ;;
+    --list-lint-images) lint_images "${2:-}"; return $? ;;
     "") ;;
-    *) log "usage: $0 [--dry-run|--self-test|--docker-mirror]"; exit 2 ;;
+    *) log "usage: $0 [--dry-run|--self-test|--docker-mirror|--list-lint-images [compose.yaml]]"; exit 2 ;;
   esac
   cd "$ROOT"
   local YL RF AL AC
@@ -156,7 +187,10 @@ main() {
   else
     log "DEGRADED: no pipx"
   fi
-  [ "$DRY" = 1 ] || date -u +%FT%TZ >"$STATE/provisioned-at"
+  if [ "$DRY" = 0 ]; then
+    date -u +%FT%TZ >"$STATE/provisioned-at"
+    write_setup_sha "$STATE"
+  fi
   log "done"
 }
 main "$@"
