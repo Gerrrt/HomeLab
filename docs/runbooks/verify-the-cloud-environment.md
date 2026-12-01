@@ -15,6 +15,12 @@ Run it after anything that rebuilds the snapshot:
   (CLAUDE.md, *Cloud sessions*);
 - about a week has passed, so the cache expired and rebuilt itself.
 
+A weekly scheduled task, *Weekly cloud environment verification*, runs this
+prompt every Saturday at 13:23 Pacific in a fresh session on the `HomeLab`
+environment and sends a one-line result to the phone. When every row is PASS
+and `provisioned-at` equals the *Last verified* row it opens no PR; otherwise
+it records the run through a PR as below, and it never merges.
+
 ## Last verified
 
 Updated each time this runbook is run, by the session that runs it, in the
