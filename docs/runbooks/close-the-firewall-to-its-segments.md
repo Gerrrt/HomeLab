@@ -202,16 +202,19 @@ Changes**, then reload the UI to prove the UI still answers.
 
 Since 2026-11-30 Hicks is closed on every other port as well. Below *Block
 HTTP to pfSense*, and still above *Allow Hicks access to ImaginationLAN*, the
-tab has four more rows. A rebuild adds them in this order:
+tab has five more rows. A rebuild adds them in this order:
 
 | Action | Family | Protocol | Source | Destination | Description |
 | --- | --- | --- | --- | --- | --- |
 | Pass | IPv4 | TCP/UDP | *Hicks net* | *Hicks address*, port DNS (53) | `Allow DNS to the gateway` |
 | Pass | IPv4 | UDP | *Hicks net* | *Hicks address*, port NTP (123) | `Allow NTP to the gateway` |
 | Pass | IPv4 | ICMP, echo request | *Hicks net* | *Hicks address* | `Allow ping to the gateway` |
+| Reject | IPv4 | TCP | *Hicks net* | *Hicks address*, port 853 | `Reject DNS over TLS to the gateway` |
 | Block, **Log** ticked | IPv4+IPv6 | Any | Any | **This Firewall (self)** | `Block everything else to pfSense` |
 
-The block must sit **below** every pass to `10.0.99.1` near the top of the
+The reject answers Android's DNS-over-TLS probe with a reset, so the phone
+falls back to port 53 at once instead of waiting out a timeout. Leave **Log**
+unticked on it. The block must sit **below** every pass to `10.0.99.1` near the top of the
 tab: the admin UI, *Allow SSH to Winterfell*, *Allow DNS to the resolver*,
 *Allow NTP* and *Allow ping to Winterfell*. Above any of them, it locks the
 UI and `sshd` out from Hicks. Before **Apply Changes**, have the console or
