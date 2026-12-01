@@ -37,8 +37,10 @@ scheduled run that changes nothing, described above: it records nothing.
 1. On claude.ai/code, start a **new** session and pick **HomeLab** in the
    environment selector before sending anything. The selector disappears once
    the session starts. A session already running does not rebuild.
-2. Paste the prompt below. The first session after a rebuild trigger runs the
-   setup script, so it starts a few minutes slower.
+2. Paste the prompt below. The first session after the rebuild has finished
+   runs the setup script, so it starts a few minutes slower. A rebuild is not
+   immediate: after a `rev` bump it can take about an hour, and a session
+   started before then still gets the old snapshot.
 3. Read the table it returns. Every row should be PASS. A FAIL comes with the
    cause and a proposed fix, and the run goes on to the next check. A row
    that could not run is NOT RUN, counted apart from PASS and FAIL. Nothing in
@@ -105,7 +107,7 @@ wholesale (no env, printenv or set). Never print a credential's value. Don't rea
     so only "Avail at least 20G" is a pass condition.
 
 Finish with: totals of PASS, FAIL and NOT RUN out of 12. If row 0 found the snapshot stale, say the setup script's
-rev line needs a bump.
+rev line needs a bump, unless it was bumped within the last hour: then say to wait and re-check in a new session.
 
 Last, record the run through a PR (CLAUDE.md, /ship), changing nothing else: replace the
 row in the "Last verified" section of docs/runbooks/verify-the-cloud-environment.md with
@@ -151,7 +153,11 @@ None is a secret.
 ### Setup script
 
 The logic is in `scripts/cloud-setup.sh`; the stored script only finds it.
-Bump the `rev` line to force a snapshot rebuild.
+Bump the `rev` line to force a snapshot rebuild. The rebuild is not
+immediate: on 2026-12-01 the first rev 6 snapshot was provisioned about 55
+minutes after the bump, and a session started in between still got the old
+one. If row 0 fails within an hour of a bump, wait, then start a brand-new
+session and re-check before bumping again. Never bump twice to chase it.
 
 Bumped to rev 6 in the UI on 2026-12-01, after #1945 merged (the banner in
 `cloud-setup.sh --banner` and the wider `setup-sha256`); the script below
@@ -176,7 +182,7 @@ exit 0
 
 | Row | Failure | Usual cause and fix |
 | --- | --- | --- |
-| 0 | `setup-sha256` differs from `--setup-sum origin/main`, or is missing | The snapshot did not rebuild since `cloud-setup.sh` or a pin file it reads changed, or predates the check. Bump the `rev` line in the environment's setup script, then start a new session. |
+| 0 | `setup-sha256` differs from `--setup-sum origin/main`, or is missing | The snapshot did not rebuild since `cloud-setup.sh` or a pin file it reads changed, or predates the check. Bump the `rev` line in the environment's setup script, then start a new session. The rebuild can take about an hour: if row 0 still fails within an hour of a bump, wait, then start a brand-new session and re-check. Never bump twice to chase it. |
 | 2 | Docker errors | dockerd did not start. Read `/var/log/homelab-dockerd.log`; an invalid `/etc/docker/daemon.json` stops it, and the SessionStart banner says so. |
 | 3 | No mirror | Docker Hub pulls will hit its anonymous rate limit (429). The banner carries a `DEGRADED: registry mirror not set` line with the reason. |
 | 4 | Fewer than 7 images | A pull failed during setup, or a pin moved on `main` since the snapshot (same fix as row 0). The banner starts pulling the rest in the background; `/var/log/homelab-pull.log` names each image. |

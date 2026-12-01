@@ -10,7 +10,9 @@
  * toward --fg-dim that clears it.
  *
  * Quiet when healthy: neutral colours, no motion. Colour and the pulse are
- * kept for a warning or worse, so a change is what catches the eye.
+ * kept for a warning or worse, so a change is what catches the eye. The one
+ * other movement is wall.js nudging the whole stage by up to 4 px every ten
+ * minutes, against image retention, too slow and small to read as motion.
  *
  * No web fonts. The CSP allows nothing but this site, and the Pi has DejaVu,
  * so the stacks below fall back to it.

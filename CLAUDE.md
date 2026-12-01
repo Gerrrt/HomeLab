@@ -94,7 +94,9 @@ Two kinds of document, edited differently:
   snapshot: only an edit to the environment's setup script or allowed hosts does, or the cache
   expiring after about seven days. When a PR changes `cloud-setup.sh` or a pin file it reads
   (`scripts/requirements*.txt`, `ansible/requirements*.txt`, `ansible/requirements.yml`), say in it
-  that the user must bump the `rev` line in the environment's setup script once it merges. The
+  that the user must bump the `rev` line in the environment's setup script once it merges. A
+  rebuild after a bump can take about an hour, so a session started sooner can still read
+  "Snapshot stale": wait, re-check in a brand-new session, and never bump again to chase it. The
   SessionStart banner, printed by `scripts/cloud-setup.sh --banner`, says "Snapshot stale" when
   `main`'s copies of those files differ from the ones that provisioned it.
 - Trust: the SessionStart hook runs the checked-out branch's copy of `.claude/hooks/` and
