@@ -464,8 +464,8 @@ though not the only one — ImaginationLAN has two host-scoped passes to
 | laptop-02 | `10.0.50.80` | `4c:ea:41:xx:xx:xx` | Apple MacBook Pro[^MacBook] | macOS 26 | Roaming | Laptop |
 | workstation-01 | `10.0.50.69` | `e8:f6:73:xx:xx:xx` | Microsoft Surface Laptop 6[^Surface] | Windows 11 | Roaming | Corporate |
 | workstation-02 | `10.0.50.70` | `4c:ea:41:xx:xx:xx` | Microsoft Surface Laptop 6[^Surface] | Windows 11 | Roaming | Corporate |
-| mobile-01 | pool | `fe:ee:aa:xx:xx:xx` | Apple iPhone[^iPhone16] | iOS 26 | Roaming | Phone |
-| mobile-02 | `10.0.50.101` | `fa:cc:aa:xx:xx:xx` | Google Pixel[^Pixel] | Android 13 | Roaming | Phone |
+| mobile-01 | pool | `ce:2a:e8:xx:xx:xx` | Apple iPhone[^iPhone16] | iOS 26 | Roaming | Phone |
+| mobile-02 | pool | `fa:cc:aa:xx:xx:xx` | Google Pixel[^Pixel] | Android 13 | Roaming | Phone |
 | wearable-01 | `10.0.50.14` | `f6:b8:72:xx:xx:xx` | Apple Watch[^Watch10] | watchOS 26 | Roaming | Watch |
 | heimdall | `10.0.50.15` | `88:a2:9e:xx:xx:xx` | Raspberry Pi 5 | Raspberry Pi OS 13 | Basement | Wall dashboard |
 
@@ -485,15 +485,20 @@ though not the only one — ImaginationLAN has two host-scoped passes to
   reservation is on the watch's private Wi-Fi address, so it holds only while
   the watch keeps that address *Fixed* rather than *Rotating* for this network.
 - **Three pool leases the audit of 2026-11-13 could not name were identified on
-  2026-11-24.** `.101` is `mobile-02`, which held `.109` when its row was
-  written. `.100` is `laptop-02` on Wi-Fi, under a private address, so it
+  2026-11-24.** `.101` was `mobile-02`, which held `.109` when its row was
+  written; on 2026-12-01 Kea had it at `.102`, under the hostname `pixel-7`,
+  so its row says pool, as `mobile-01`'s does. `.100` is `laptop-02` on Wi-Fi, under a private address, so it
   takes a pool lease while its reservation at `.80` is on the wired MAC.
   `.105` was `desktop-01` on its board's second Ethernet port, whose MAC is one
   above the one its reservation at `.20` named, so it took a pool lease. The
   operator re-pointed the reservation to that port's MAC the same day, and
   `morpheus`'s static ARP entry for `.20` ([LAN](#lan)'s notes) followed; the
   desktop moves to `.20` when its lease renews. `mobile-01` held `.105` when its row was
-  written; it was not on the network on 2026-11-24.
+  written; it was not on the network on 2026-11-24. On 2026-12-01 it held
+  `.101`, on a private Wi-Fi address its row now gives; the row had
+  `fe:ee:aa`. The owner confirmed it by turning the phone's Wi-Fi off and on
+  while `.101` was pinged. iOS can rotate a private address, so the row holds
+  only while the phone keeps it *Fixed* for this network.
 - **What this segment reaches on Winterfell is a list of destinations, not the
   segment.** Twelve passes sit above a logged *Block access to Winterfell*, and
   everything else from 50 to 99 is dropped. Two of them, to the UPS card, are
@@ -528,7 +533,12 @@ though not the only one — ImaginationLAN has two host-scoped passes to
   the gateway's third service, as it is on Degens. Hicks reached nothing on
   the lab's gateway or the WAN address, so neither has a pass. Until then
   Hicks reached its gateway, the lab's gateway and the WAN address on every
-  other port.
+  other port. One port gets a reset rather than silence: *Reject DNS over TLS
+  to the gateway* answers `853/tcp` on `10.0.50.1` with a reset, just above
+  the block, and does not log. Android's automatic Private DNS tries `853` on
+  the resolver it is given. Nothing serves `853` on `morpheus`, so the reset
+  makes the phone fall back to plain DNS at once, where a dropped SYN would
+  make it wait for a timeout first.
 
   **The source is the segment, not named hosts, with two exceptions.** Every
   pass but the UPS card's is `vlan50 → …`, so any device on Hicks may use it,

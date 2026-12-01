@@ -72,6 +72,59 @@ Finish with: total PASS/FAIL. If cloud-setup.sh changed on main after provisione
 say the snapshot is stale and the setup script's rev line needs a bump.
 ```
 
+## The environment's settings
+
+The `HomeLab` environment's settings live in the Claude UI (claude.ai/code,
+environment settings). The UI is the live copy; this section is the record, so
+the environment can be recreated from this repository alone. A change made in
+the UI is mirrored here in the same sitting.
+
+Recorded on 2026-11-30 from `get_environment`. That tool returns variable
+names but not values, so the values below were read one by name inside a
+session on this environment.
+
+**Scope:** personal. **Repositories:** `Gerrrt/HomeLab`. **Network secrets:**
+none.
+
+### Network access
+
+Limited, with package registries and MCP servers allowed. Allowed hosts:
+
+- `galaxy.ansible.com`
+- `registry.opentofu.org`
+- `pkg-containers.githubusercontent.com`
+
+### Environment variables
+
+None is a secret.
+
+| Name | Value |
+| --- | --- |
+| `BASH_DEFAULT_TIMEOUT_MS` | `300000` |
+| `BASH_MAX_TIMEOUT_MS` | `1200000` |
+| `DOCKER_CLI_HINTS` | `false` |
+| `TZ` | `America/Los_Angeles` |
+
+### Setup script
+
+The logic is in `scripts/cloud-setup.sh`; the stored script only finds it.
+Bump the `rev` line to force a snapshot rebuild.
+
+```bash
+#!/bin/bash
+# HomeLab cloud setup, rev 3. Logic is version-controlled in scripts/cloud-setup.sh.
+set -euo pipefail
+for d in "$PWD/HomeLab" "$PWD" /home/user/HomeLab /root/HomeLab; do
+  [ -x "$d/scripts/cloud-setup.sh" ] && exec "$d/scripts/cloud-setup.sh"
+done
+tmp=$(mktemp -d)
+if git clone --quiet --depth 1 https://github.com/Gerrrt/HomeLab.git "$tmp/HomeLab"; then
+  exec "$tmp/HomeLab/scripts/cloud-setup.sh"
+fi
+echo "homelab setup: DEGRADED: no checkout found and the clone failed; skipped" >&2
+exit 0
+```
+
 ## What a failure usually means
 
 | Row | Failure | Usual cause and fix |
