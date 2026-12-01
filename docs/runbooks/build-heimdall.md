@@ -390,6 +390,15 @@ also selects five warnings in `rules/host.rules.yaml`, none of which pages:
 `DisplayPowerShort` (an under-voltage flag since the last boot) and
 `DisplayDown` (unscraped for two hours).
 
+The estate's two clock warnings cover the Pi as well, since neither filters
+on `role`: `HostClockSkew` (more than half a second off for 10 minutes) and
+`HostClockUnsynchronised` (no time source for 5 minutes). A Pi has no RTC
+battery, so it boots on the last saved time until NTP answers, and the wall's
+clock shows that time. Both read the exporter's `timex` collector, which
+Debian's `prometheus-node-exporter` enables. Check
+`node_timex_sync_status{instance="heimdall"}` reads 1 in Prometheus. If the
+series is missing, the collector is off on the Pi.
+
 The under-voltage flag is §0's `vcgencmd get_throttled`, read every five
 minutes instead of once at the build. From Hicks, with a checkout:
 
