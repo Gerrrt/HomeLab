@@ -207,7 +207,7 @@ They need the running estate, so CI cannot run them. Timers do.
 
 | Script | `make` | Does |
 | --- | --- | --- |
-| `cloud-setup.sh` | — | Provisions a Claude Code cloud VM for this repository, as root, from the cloud environment's setup script: the pinned tools and the `lint` profile's images. `--self-test` checks its parsers ([`verify-the-cloud-environment.md`](../docs/runbooks/verify-the-cloud-environment.md)) |
+| `cloud-setup.sh` | — | Provisions a Claude Code cloud VM for this repository, as root, from the cloud environment's setup script: the pinned tools and the `lint` profile's images. `--banner` prints the SessionStart banner and, in a cloud session, pulls missing lint images in the background; `--setup-sum` prints the snapshot checksum; `--self-test` checks its parsers and the banner ([`verify-the-cloud-environment.md`](../docs/runbooks/verify-the-cloud-environment.md)) |
 
 ## Adding a script
 
