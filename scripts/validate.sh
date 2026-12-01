@@ -262,7 +262,7 @@ if command -v node >/dev/null 2>&1; then
     pass "the probe runner's textfile and credential rule"
   else
     node stacks/observability/probe/runner.mjs --self-test
-    fail "the probe runner's fixtures (stacks/observability/probe/runner.mjs --self-test)"
+    fail "the probe runner's fixtures failed, listed above"
   fi
 else
   skip "no node: the probe runner's fixtures not run"
