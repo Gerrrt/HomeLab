@@ -20,8 +20,14 @@ well. This makes the blocks name `This Firewall (self)`, adds one pass for
 **The way back if the UI stops answering from Hicks** is the console at the
 rack: log in as `admin` with the web UI's password (the console menu has been
 password protected since 2026-11-23), then **15) Restore recent
-configuration**, and pick the configuration from before your edit. The second way back is a laptop cabled into an untagged port
-on `neo`, where pfSense's anti-lockout rule still passes the UI on `10.7.7.1`.
+configuration**, and pick the configuration from before your edit.
+
+**There is no second way back today.** pfSense's anti-lockout rule still
+passes the UI on `10.7.7.1` to anything on the switch LAN, but no `neo` port
+carries the switch LAN except the trunk to `morpheus`, and none is free to
+give it. Making one means changing a port on `neo`, and `neo` is reached only
+through `morpheus`, so it is not there when the firewall is the thing that
+broke. Count on the console.
 
 ---
 
@@ -311,6 +317,6 @@ Last, from a Hicks workstation: the UI at `https://10.0.99.1` loads, and
 - **The UI unreachable from Hicks:** the console at the rack, logged in as
   `admin`, **15) Restore
   recent configuration**, and choose the one saved just before the change.
-  Or cable a laptop into an untagged port on `neo` and use `https://10.7.7.1`.
+  There is no laptop path through `neo`; the top of this runbook says why.
 - **A key missing after §6:** set *SSHd Key Only* back to *Password or Public
   Key* from the UI, add the key, and set it again.

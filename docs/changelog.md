@@ -35,8 +35,8 @@ docstring gives: it is a record, not a claim about now.
   - **The block.** A logged *Block everything else to pfSense* to *This
     Firewall (self)*, IPv4+IPv6, now sits under those three passes and above
     the six blocks toward the VLANs. pfSense's anti-lockout rule stays above
-    every user rule and still passes ssh, http and https to `10.7.7.1`, the
-    way back in from a laptop on an untagged `neo` port (ADR-0129). The
+    every user rule and still passes ssh, http and https to `10.7.7.1`, kept
+    by decision (ADR-0129). The
     switch LAN's `other` row went from the switch LAN's own address, the WAN
     address and the link-local to none. Its ssh, http and https rows are
     unchanged.
@@ -54,7 +54,10 @@ docstring gives: it is a record, not a claim about now.
     stayed quiet. Home Assistant's `api-ssl` session from `10.0.99.40` kept
     moving data, about 90 KB in a minute. The anti-lockout path was read
     off the live ruleset, still above every user rule. It was not exercised
-    with a packet, because that takes a laptop on an untagged `neo` port.
+    with a packet: no `neo` port carries the switch LAN but the trunk to
+    `morpheus`, and none is free. So the runbook's "second way back", a
+    laptop cabled into `neo`, did not exist. `close-the-firewall-to-its-segments.md`
+    now says the console is the only way back.
     `make check-firewall` against the live ruleset with this branch's
     claims file passes on the switch LAN. Until this merges, the daily
     `firewall-claims` run fails on the switch LAN's `inet6` and `other`

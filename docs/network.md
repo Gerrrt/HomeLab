@@ -44,8 +44,10 @@ above CasaBonita, which the spectrum does not. Reasoning in
     and syslog passes, a logged *Block everything else to pfSense* covers
     every other port on every address the firewall holds, IPv4+IPv6. Above
     it, pfSense's generated anti-lockout rule still passes ssh, http and https
-    to `10.7.7.1`, kept as the way back in from a laptop on an untagged `neo`
-    port ([ADR-0129](adr/0129-close-the-firewalls-own-addresses-and-take-passwords-off-its-ssh.md)).
+    to `10.7.7.1`, kept by decision
+    ([ADR-0129](adr/0129-close-the-firewalls-own-addresses-and-take-passwords-off-its-ssh.md)).
+    It is not a working way back today: no `neo` port carries the switch LAN
+    but the trunk to `morpheus`, and none is free to give it.
     An hour of state samples showed `neo` using only the NTP and syslog
     passes on the firewall.
     IPv6: the stock *Default allow LAN IPv6 to any* rule is disabled since
