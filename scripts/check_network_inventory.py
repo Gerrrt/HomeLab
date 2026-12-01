@@ -59,6 +59,39 @@ ARP_RE = re.compile(
     r"^\S+ \((?P<ip>\d+\.\d+\.\d+\.\d+)\) at (?P<mac>[0-9a-f:]{17}|\(incomplete\)) on (?P<iface>\S+)(?P<rest>.*)$"
 )
 IPV4_RE = re.compile(r"\b(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})\b")
+# A full address, or the last octet alone (`.23`), as network.md abbreviates
+# within a segment: `10.0.20.21`–`.23`, and `.103`, `.107` in a pool row.
+ADDR_TOKEN_RE = re.compile(r"(?<![\d.])(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}|\.\d{1,3})(?![\d.])")
+RANGE_SEP_RE = re.compile(r"^[`\s]*[–-][`\s]*$")
+
+
+def addresses(cell: str, prefix: str | None) -> list[str]:
+    """Every address an IP cell names, with abbreviations and ranges expanded.
+
+    `.N` takes the first three octets of the full address before it in the
+    cell, or of `prefix`, the segment's. Two tokens joined by an en dash or a
+    hyphen and nothing else are a range of last octets.
+    """
+    out: list[str] = []
+    tokens = list(ADDR_TOKEN_RE.finditer(cell))
+    for n, m in enumerate(tokens):
+        tok = m.group(1)
+        if tok.startswith("."):
+            if prefix is None:
+                continue
+            ip = prefix + tok
+        else:
+            ip = tok
+            prefix = tok.rsplit(".", 1)[0]
+        if n and out and RANGE_SEP_RE.match(cell[tokens[n - 1].end() : m.start()]):
+            lo, hi = int(out[-1].rsplit(".", 1)[1]), int(ip.rsplit(".", 1)[1])
+            base = ip.rsplit(".", 1)[0]
+            out += [f"{base}.{o}" for o in range(lo + 1, hi + 1)]
+        else:
+            out.append(ip)
+    return out
+
+
 OUI_RE = re.compile(r"\b([0-9a-f]{2}:[0-9a-f]{2}:[0-9a-f]{2}):xx:xx:xx\b")
 
 
@@ -94,7 +127,12 @@ def documented(text: str) -> dict[str, dict[str, set[str]]]:
             continue
         end = headings[i + 1].start() if i + 1 < len(headings) else len(text)
         body = text[h.end() : end]
-        rows = [line for line in body.splitlines() if line.startswith("|")]
+        rows: list[str] = []
+        for line in body.splitlines():
+            if line.startswith("|"):
+                rows.append(line)
+            elif rows:
+                break  # the first table only: a later one is notes, not hosts
         if len(rows) < 3:
             continue
         header = [c.strip() for c in rows[0].strip("|").split("|")]
@@ -103,6 +141,8 @@ def documented(text: str) -> dict[str, dict[str, set[str]]]:
         ip_col = header.index("IP")
         mac_col = next((n for n, c in enumerate(header) if c.startswith("MAC")), None)
         hosts = out.setdefault(seg, {})
+        full = IPV4_RE.search("\n".join(r.strip("|").split("|")[ip_col] for r in rows[2:] if r.count("|") > ip_col))
+        prefix = full.group(1).rsplit(".", 1)[0] if full else None
         for row in rows[2:]:
             cells = [c.strip() for c in row.strip("|").split("|")]
             if len(cells) <= ip_col:
@@ -110,7 +150,7 @@ def documented(text: str) -> dict[str, dict[str, set[str]]]:
             ouis = (
                 set(OUI_RE.findall(cells[mac_col].lower())) if mac_col is not None and len(cells) > mac_col else set()
             )
-            for ip in IPV4_RE.findall(cells[ip_col]):
+            for ip in addresses(cells[ip_col], prefix):
                 hosts.setdefault(ip, set()).update(ouis)
     return out
 
@@ -245,6 +285,12 @@ def self_test() -> int:
 | Saruman | `10.0.30.20` | `14:02:ec:xx:xx:xx` | Hypervisor |
 | phone | pool | `ce:2a:e8:xx:xx:xx` | Phone |
 | quiet | `10.0.30.90` | `bc:24:11:xx:xx:xx` | Sensor |
+| speaker-01…03 | `10.0.30.21`–`.23` | `d4:90:9c:xx:xx:xx`, `94:ea:32:xx:xx:xx` | Speaker |
+| assistant-01…02 | `.103`, `.107` | `74:d4:23:xx:xx:xx` | Echo |
+
+| Notes | IP |
+| --- | --- |
+| a later table | `10.0.30.250` |
 
 ## Rack and hardware
 
@@ -283,7 +329,20 @@ def self_test() -> int:
     unknown_oui = diff({**docs, "30": {**docs["30"], "10.0.30.20": set()}}, neighbours(arp_swapped), pool)
     cases = [
         ("network.md: LAN and VLAN tables, other headings ignored", sorted(docs), ["30", "lan"]),
-        ("network.md: a pool row adds no address", sorted(docs["30"]), ["10.0.30.20", "10.0.30.90"]),
+        (
+            "network.md: ranges and abbreviations expand, a pool row and a later table add nothing",
+            sorted(docs["30"], key=ipaddress.IPv4Address),
+            ["10.0.30.20", "10.0.30.21", "10.0.30.22", "10.0.30.23", "10.0.30.90", "10.0.30.103", "10.0.30.107"],
+        ),
+        ("network.md: a range's rows carry the row's OUIs", docs["30"]["10.0.30.22"], {"d4:90:9c", "94:ea:32"}),
+        ("addresses: a list of last octets", addresses("`.103`, `.107`", "10.0.20"), ["10.0.20.103", "10.0.20.107"]),
+        (
+            "addresses: an en-dash range",
+            addresses("`10.0.20.21`–`.23`", None),
+            ["10.0.20.21", "10.0.20.22", "10.0.20.23"],
+        ),
+        ("addresses: a comma is not a range", addresses("`10.0.20.21`, `.23`", None), ["10.0.20.21", "10.0.20.23"]),
+        ("addresses: an abbreviation with no prefix is skipped", addresses("`.5`", None), []),
         ("network.md: the OUI is read", docs["30"]["10.0.30.20"], {"14:02:ec"}),
         (
             "arp: own, incomplete and WAN entries are dropped",
@@ -301,7 +360,7 @@ def self_test() -> int:
         ("matching hardware is not different", found["different"], []),
         (
             "a documented host with no entry is absent",
-            found["absent"],
+            [f for f in found["absent"] if "10.0.30.90" in f],
             ["segment 30: 10.0.30.90 is documented and has no neighbour entry"],
         ),
         ("a disabled pool does not excuse the LAN", any("lan" in f for f in found["undocumented"]), False),

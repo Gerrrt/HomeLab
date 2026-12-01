@@ -1,18 +1,25 @@
 ---
 # Unit tests for controls.rules.yaml: the controls catalogue joined to its
-# evidence. Three cases guard the mistakes these rules exist to avoid:
+# evidence. Each case guards one mistake these rules exist to avoid:
 #
-#   1. THE OLDEST WINS. CTL-01 has two jobs proven at 400 and 500; it is
-#      proven at 400, with the smaller of their windows.
+#   CTL-01  THE OLDEST WINS for last_proven: two jobs proven at 400 and 500.
+#   CTL-05  EACH PIECE AGAINST ITS OWN WINDOW. Job d is 500s old in a 1000s
+#           window and job e 10s old in a 50s window. Both hold, so the
+#           control holds. Comparing the oldest (500) with the smallest
+#           window (50) would have failed it (review of #1932).
+#   CTL-02  a workflow that has run is proven by its run.
+#   CTL-06  A CREATION TIME IS NOT A RUN. A workflow with no finished
+#           scheduled run reports its creation as last_run, with has_run 0.
+#           It must read as never proven.
+#   CTL-03  MISSING EVIDENCE IS NOT FRESH: a job that never succeeded beside
+#           one that did reads as proven at 0.
+#   CTL-04  a job past its window is unproven.
+#   CTL-07  a person's proof metric, held to the catalogue's declared window.
+#   CTL-08  A ROTATED KEY STARTS UNPROVED: the proof metric reads 0 for the
+#           new key, so the control is unproven whatever the job did.
 #
-#   2. MISSING EVIDENCE IS NOT FRESH. CTL-03 names a job that has never
-#      succeeded beside one that has. It reads as proven at 0, not at the time
-#      of the job it does have.
-#
-#   3. THE WINDOW IS THE EVIDENCE'S. CTL-04's job is 500s old against a 300s
-#      window and is unproven; CTL-01 is 200s old against 300s and proven.
-#
-# time() here is seconds since the start of the test; every check is at 10m.
+# time() here is seconds since the start of the test; every check is at 10m
+# (600s). Labels are trimmed to what the joins read, plus instance.
 rule_files:
   - ../rules/controls.rules.yaml
 
@@ -21,39 +28,84 @@ evaluation_interval: 1m
 tests:
   - interval: 1m
     input_series:
-      - series: 'homelab_control_evidence_info{control="CTL-01", kind="job", homelab_job="a", instance="prometheus"}'
+      # The catalogue, as `make up` writes it.
+      - series: 'homelab_control_evidence_info{control="CTL-01", kind="job", homelab_job="a", instance="p"}'
         values: "1+0x20"
-      - series: 'homelab_control_evidence_info{control="CTL-01", kind="job", homelab_job="b", instance="prometheus"}'
+      - series: 'homelab_control_evidence_info{control="CTL-01", kind="job", homelab_job="b", instance="p"}'
+        values: "1+0x20"
+      - series: 'homelab_control_evidence_info{control="CTL-05", kind="job", homelab_job="d", instance="p"}'
+        values: "1+0x20"
+      - series: 'homelab_control_evidence_info{control="CTL-05", kind="job", homelab_job="e", instance="p"}'
         values: "1+0x20"
       - series: 'homelab_control_evidence_info{control="CTL-02", kind="workflow", workflow="w.yml", instance="p"}'
         values: "1+0x20"
-      - series: 'homelab_control_evidence_info{control="CTL-03", kind="job", homelab_job="a", instance="prometheus"}'
+      - series: 'homelab_control_evidence_info{control="CTL-06", kind="workflow", workflow="new.yml", instance="p"}'
+        values: "1+0x20"
+      - series: 'homelab_control_evidence_info{control="CTL-03", kind="job", homelab_job="a", instance="p"}'
         values: "1+0x20"
       - series: 'homelab_control_evidence_info{control="CTL-03", kind="job", homelab_job="never", instance="p"}'
         values: "1+0x20"
-      - series: 'homelab_control_evidence_info{control="CTL-04", kind="job", homelab_job="c", instance="prometheus"}'
+      - series: 'homelab_control_evidence_info{control="CTL-04", kind="job", homelab_job="c", instance="p"}'
         values: "1+0x20"
-      # The evidence. Job a reports from two hosts; the newest counts.
-      - series: 'homelab_job_last_success_timestamp_seconds{homelab_job="a", instance="prometheus"}'
+      - series: >-
+          homelab_control_evidence_info{control="CTL-07", kind="metric",
+          metric="homelab_x_last_proof_timestamp_seconds", instance="p"}
+        values: "1+0x20"
+      - series: >-
+          homelab_control_evidence_declared_max_age_seconds{control="CTL-07", kind="metric",
+          metric="homelab_x_last_proof_timestamp_seconds", instance="p"}
+        values: "200+0x20"
+      - series: >-
+          homelab_control_evidence_info{control="CTL-08", kind="metric",
+          metric="homelab_y_last_proof_timestamp_seconds", instance="p"}
+        values: "1+0x20"
+      - series: >-
+          homelab_control_evidence_declared_max_age_seconds{control="CTL-08", kind="metric",
+          metric="homelab_y_last_proof_timestamp_seconds", instance="p"}
+        values: "200+0x20"
+      # Jobs. a reports from two hosts; the newest counts.
+      - series: 'homelab_job_last_success_timestamp_seconds{homelab_job="a", instance="p"}'
         values: "500+0x20"
-      - series: 'homelab_job_last_success_timestamp_seconds{homelab_job="a", instance="trinity"}'
+      - series: 'homelab_job_last_success_timestamp_seconds{homelab_job="a", instance="t"}'
         values: "450+0x20"
-      - series: 'homelab_job_last_success_timestamp_seconds{homelab_job="b", instance="trinity"}'
+      - series: 'homelab_job_last_success_timestamp_seconds{homelab_job="b", instance="t"}'
         values: "400+0x20"
-      - series: 'homelab_job_last_success_timestamp_seconds{homelab_job="c", instance="prometheus"}'
+      - series: 'homelab_job_last_success_timestamp_seconds{homelab_job="c", instance="p"}'
         values: "100+0x20"
-      - series: 'homelab_job_max_age_seconds{homelab_job="a", instance="prometheus"}'
+      - series: 'homelab_job_last_success_timestamp_seconds{homelab_job="d", instance="p"}'
+        values: "100+0x20"
+      - series: 'homelab_job_last_success_timestamp_seconds{homelab_job="e", instance="p"}'
+        values: "590+0x20"
+      - series: 'homelab_job_max_age_seconds{homelab_job="a", instance="p"}'
         values: "1000+0x20"
-      - series: 'homelab_job_max_age_seconds{homelab_job="b", instance="trinity"}'
+      - series: 'homelab_job_max_age_seconds{homelab_job="b", instance="t"}'
         values: "300+0x20"
-      - series: 'homelab_job_max_age_seconds{homelab_job="c", instance="prometheus"}'
+      - series: 'homelab_job_max_age_seconds{homelab_job="c", instance="p"}'
         values: "300+0x20"
-      - series: 'homelab_job_max_age_seconds{homelab_job="never", instance="prometheus"}'
+      - series: 'homelab_job_max_age_seconds{homelab_job="d", instance="p"}'
+        values: "1000+0x20"
+      - series: 'homelab_job_max_age_seconds{homelab_job="e", instance="p"}'
+        values: "50+0x20"
+      - series: 'homelab_job_max_age_seconds{homelab_job="never", instance="p"}'
         values: "300+0x20"
-      - series: 'homelab_workflow_last_run_timestamp_seconds{workflow="w.yml", instance="prometheus"}'
+      # Workflows. new.yml's last_run is its creation time, 10s ago.
+      - series: 'homelab_workflow_last_run_timestamp_seconds{workflow="w.yml", instance="p"}'
         values: "550+0x20"
-      - series: 'homelab_workflow_max_age_seconds{workflow="w.yml", instance="prometheus"}'
+      - series: 'homelab_workflow_has_run{workflow="w.yml", instance="p"}'
+        values: "1+0x20"
+      - series: 'homelab_workflow_max_age_seconds{workflow="w.yml", instance="p"}'
         values: "100+0x20"
+      - series: 'homelab_workflow_last_run_timestamp_seconds{workflow="new.yml", instance="p"}'
+        values: "590+0x20"
+      - series: 'homelab_workflow_has_run{workflow="new.yml", instance="p"}'
+        values: "0+0x20"
+      - series: 'homelab_workflow_max_age_seconds{workflow="new.yml", instance="p"}'
+        values: "100+0x20"
+      # Proof metrics. y is a key rotated a moment ago: its proof is 0.
+      - series: 'homelab_x_last_proof_timestamp_seconds{ca="estate", instance="p"}'
+        values: "500+0x20"
+      - series: 'homelab_y_last_proof_timestamp_seconds{ca="estate", instance="p"}'
+        values: "0+0x20"
     promql_expr_test:
       - expr: homelab_control_last_proven_timestamp_seconds
         eval_time: 10m
@@ -66,17 +118,14 @@ tests:
             value: 0
           - labels: 'homelab_control_last_proven_timestamp_seconds{control="CTL-04"}'
             value: 100
-      - expr: homelab_control_max_age_seconds
-        eval_time: 10m
-        exp_samples:
-          - labels: 'homelab_control_max_age_seconds{control="CTL-01"}'
-            value: 300
-          - labels: 'homelab_control_max_age_seconds{control="CTL-02"}'
+          - labels: 'homelab_control_last_proven_timestamp_seconds{control="CTL-05"}'
             value: 100
-          - labels: 'homelab_control_max_age_seconds{control="CTL-03"}'
-            value: 300
-          - labels: 'homelab_control_max_age_seconds{control="CTL-04"}'
-            value: 300
+          - labels: 'homelab_control_last_proven_timestamp_seconds{control="CTL-06"}'
+            value: 0
+          - labels: 'homelab_control_last_proven_timestamp_seconds{control="CTL-07"}'
+            value: 500
+          - labels: 'homelab_control_last_proven_timestamp_seconds{control="CTL-08"}'
+            value: 0
       - expr: homelab_control_proven
         eval_time: 10m
         exp_samples:
@@ -87,4 +136,12 @@ tests:
           - labels: 'homelab_control_proven{control="CTL-03"}'
             value: 0
           - labels: 'homelab_control_proven{control="CTL-04"}'
+            value: 0
+          - labels: 'homelab_control_proven{control="CTL-05"}'
+            value: 1
+          - labels: 'homelab_control_proven{control="CTL-06"}'
+            value: 0
+          - labels: 'homelab_control_proven{control="CTL-07"}'
+            value: 1
+          - labels: 'homelab_control_proven{control="CTL-08"}'
             value: 0

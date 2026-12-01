@@ -8,6 +8,7 @@ A timer or a workflow proves its control each time it succeeds, and
 Prometheus records when it last did as
 `homelab_control_last_proven_timestamp_seconds`. A required check proves
 its control on every merge, because `main` takes nothing that failed it.
+A proof metric is a person's proof, timed per thing proved.
 
 | Control | Claim | Proven by | CIS v8 | CSF 2.0 |
 | --- | --- | --- | --- | --- |
@@ -18,7 +19,7 @@ its control on every merge, because `main` takes nothing that failed it.
 | BKP-05 | The sensitive tier's volumes and the photo library are backed up every night. | timer `backup-sensitive`, timer `backup-library` | 11.2 | PR.DS-11 |
 | BKP-06 | Every backup set is re-read and verified after it is written. | timer `verify-backups`, timer `verify-backups-sensitive` | 11.3 | PR.DS-11, RC.RP-03 |
 | BKP-07 | An offsite copy of the backups is made at least every 90 days. | timer `offsite-copy` | 11.4 | PR.DS-11 |
-| KEY-01 | The certificate authority's key backup is proven restorable at least every 90 days. | timer `verify-ca-key-backup` | 11.3 | PR.DS-11 |
+| KEY-01 | The certificate authority's key backup is proven restorable at least every 90 days. | proof `homelab_ca_key_backup_last_proof_timestamp_seconds` | 11.3 | PR.DS-11 |
 | CHG-01 | Each host runs main as signed by GitHub and passed by CI, within hours of the merge. | timer `converge`, timer `converge-sensitive` | 4.1 | PR.PS-01 |
 | CHG-02 | Nothing merges to main without passing lint, config validation, hardened boots, the secret scan and the close-keyword check. | required check *Lint*, required check *Validate configs*, required check *Boot hardened services*, required check *Secret scan*, required check *No close keyword in prose* | 16.1 | PR.PS-06 |
 | CFG-01 | Grafana's dashboards are the ones in the repository. | timer `dashboards-drift` | 4.1 | PR.PS-01 |
@@ -45,8 +46,9 @@ its control on every merge, because `main` takes nothing that failed it.
 
 Jobs and scheduled workflows that back no control, and why.
 
-- `ca-key-state`: Carries the CA key proof forward. The proof is verify-ca-key-backup, which KEY-01 names.
+- `ca-key-state`: Carries the CA key proof forward, per key. KEY-01 reads that proof directly.
 - `prune-images`: Housekeeping. It frees disk; nothing is claimed of it.
 - `recipient-state`: Carries a person's key-recipient proofs forward and sets none (ADR-0120). It proves nothing itself.
+- `verify-ca-key-backup`: A person's deadline row, not a timer. Its job time outlives a key rotation, so KEY-01 reads the per-key proof it writes instead.
 
 29 controls.

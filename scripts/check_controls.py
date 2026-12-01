@@ -58,7 +58,10 @@ PROM_NAME = "homelab-controls.prom"
 ID_RE = re.compile(r"^[A-Z]{2,4}-\d{2}$")
 CIS_RE = re.compile(r"^\d{1,2}\.\d{1,2}$")
 CSF_RE = re.compile(r"^(GV|ID|PR|DE|RS|RC)\.[A-Z]{2}-\d{2}$")
-KINDS = ("job", "workflow", "ci")
+KINDS = ("job", "workflow", "ci", "metric")
+# A proof a person makes, written per key or per thing proved, whose job
+# timestamp would outlive what it proved (KEY-01 and gen-certs.sh's rotation).
+METRIC_RE = re.compile(r"^homelab_[a-z0-9_]+_last_proof_timestamp_seconds$")
 # A label value goes into the textfile between double quotes.
 LABEL_RE = re.compile(r'^[^"\\\n]+$')
 
@@ -114,8 +117,20 @@ def load(path: pathlib.Path) -> dict:
 
 
 def evidence_of(item: object) -> tuple[str, str] | None:
-    """(kind, name) for one evidence entry, or None when malformed."""
-    if not isinstance(item, dict) or len(item) != 1:
+    """(kind, name) for one evidence entry, or None when malformed.
+
+    job, workflow and ci entries are one key. A metric entry is the metric's
+    name and its max_age in seconds, which no other source declares.
+    """
+    if not isinstance(item, dict):
+        return None
+    if "metric" in item:
+        age = item.get("max_age")
+        if set(item) != {"metric", "max_age"} or not isinstance(age, int) or isinstance(age, bool) or age <= 0:
+            return None
+        name = item["metric"]
+        return ("metric", name) if isinstance(name, str) and METRIC_RE.match(name) else None
+    if len(item) != 1:
         return None
     kind, name = next(iter(item.items()))
     if kind not in KINDS or not isinstance(name, str) or not LABEL_RE.match(name):
@@ -123,7 +138,9 @@ def evidence_of(item: object) -> tuple[str, str] | None:
     return kind, name
 
 
-def problems(cat: dict, jobs: set[str], workflows: set[str], required: set[str]) -> list[str]:
+def problems(
+    cat: dict, jobs: set[str], workflows: set[str], required: set[str], metrics: set[str] | None = None
+) -> list[str]:
     out: list[str] = []
     controls = cat.get("controls") or []
     exempt = cat.get("not_a_control") or {}
@@ -167,7 +184,10 @@ def problems(cat: dict, jobs: set[str], workflows: set[str], required: set[str])
         for item in ev:
             parsed = evidence_of(item)
             if parsed is None:
-                out.append(f"{where}: evidence {item!r} must be one of {{job|workflow|ci: name}}")
+                out.append(
+                    f"{where}: evidence {item!r} must be one of {{job|workflow|ci: name}}"
+                    " or {metric: homelab_..._last_proof_timestamp_seconds, max_age: seconds}"
+                )
                 continue
             kind, name = parsed
             used[kind].add(name)
@@ -177,6 +197,8 @@ def problems(cat: dict, jobs: set[str], workflows: set[str], required: set[str])
                 out.append(f"{where}: workflow {name!r} is not in WORKFLOWS (collect-workflow-state.py)")
             elif kind == "ci" and name not in required:
                 out.append(f"{where}: {name!r} is not a required status check in .github/rulesets/main.json")
+            elif kind == "metric" and metrics is not None and name not in metrics:
+                out.append(f"{where}: metric {name!r} is written by no script under scripts/")
 
     for name, reason in exempt.items():
         if not isinstance(reason, str) or not reason.strip():
@@ -200,6 +222,7 @@ PROVEN_BY = {
     "job": "timer `{}`",
     "workflow": "workflow `{}`",
     "ci": "required check *{}*",
+    "metric": "proof `{}`",
 }
 
 
@@ -215,6 +238,7 @@ def render_md(cat: dict) -> str:
         "Prometheus records when it last did as",
         "`homelab_control_last_proven_timestamp_seconds`. A required check proves",
         "its control on every merge, because `main` takes nothing that failed it.",
+        "A proof metric is a person's proof, timed per thing proved.",
         "",
         "| Control | Claim | Proven by | CIS v8 | CSF 2.0 |",
         "| --- | --- | --- | --- | --- |",
@@ -244,12 +268,25 @@ def render_prom(cat: dict) -> str:
         ),
         "# TYPE homelab_control_evidence_info gauge",
     ]
+    ages = []
     for c in cat["controls"]:
-        for kind, name in map(evidence_of, c["evidence"]):
+        for item in c["evidence"]:
+            kind, name = evidence_of(item)
             if kind == "ci":
                 continue
-            key = "homelab_job" if kind == "job" else "workflow"
-            lines.append(f'homelab_control_evidence_info{{control="{c["id"]}",kind="{kind}",{key}="{name}"}} 1')
+            key = {"job": "homelab_job", "workflow": "workflow", "metric": "metric"}[kind]
+            labels = f'control="{c["id"]}",kind="{kind}",{key}="{name}"'
+            lines.append(f"homelab_control_evidence_info{{{labels}}} 1")
+            if kind == "metric":
+                ages.append(f"homelab_control_evidence_declared_max_age_seconds{{{labels}}} {item['max_age']}")
+    lines += [
+        (
+            "# HELP homelab_control_evidence_declared_max_age_seconds The window controls/controls.yaml"
+            " declares for a proof metric, which has no max age of its own."
+        ),
+        "# TYPE homelab_control_evidence_declared_max_age_seconds gauge",
+        *ages,
+    ]
     return "\n".join(lines) + "\n"
 
 
@@ -267,11 +304,23 @@ def write_prom(text: str) -> None:
 # --------------------------------------------------------------------------
 
 
-def repo_facts() -> tuple[set[str], set[str], set[str]]:
+def proof_metrics() -> set[str]:
+    """Every *_last_proof_timestamp_seconds name a script under scripts/ writes."""
+    found: set[str] = set()
+    for path in (REPO / "scripts").iterdir():
+        if path.is_file() and path.suffix in ("", ".sh", ".py") and path.name != "check_controls.py":
+            found |= set(
+                re.findall(r"homelab_[a-z0-9_]+_last_proof_timestamp_seconds", path.read_text(errors="ignore"))
+            )
+    return found
+
+
+def repo_facts() -> tuple[set[str], set[str], set[str], set[str]]:
     return (
         parse_jobs(TIMERS.read_text()),
         parse_workflows(WORKFLOW_STATE.read_text()),
         parse_required(RULESET.read_text()),
+        proof_metrics(),
     )
 
 
@@ -346,6 +395,15 @@ SENSITIVE_JOBS=(
         return any(fragment in p for p in problems(c, jobs, wfs, req))
 
     good = cat()
+    mctl = {
+        "id": "KEY-09", "claim": "Proved.", "cis": [], "csf": [],
+        "evidence": [{"metric": "homelab_x_last_proof_timestamp_seconds", "max_age": 600}],
+    }  # fmt: skip
+    mprom = render_prom(cat(controls=[cat()["controls"][1], mctl]))
+
+    def bad_m(c: dict, metrics: set[str], fragment: str) -> bool:
+        return any(fragment in p for p in problems(c, jobs, wfs, req, metrics))
+
     one = cat()["controls"][0]
     prom = render_prom(good)
     cases = [
@@ -412,6 +470,48 @@ SENSITIVE_JOBS=(
         ("prom: no series for a CI check", 'kind="ci"' in prom, False),
         ("md: one row per control", render_md(good).count("\n| BKP-01 |") + render_md(good).count("\n| VUL-01 |"), 2),
         ("md: lists the exemption", "- `prune-images`: Housekeeping." in render_md(good), True),
+        (
+            "metric: a proof metric with its window passes",
+            problems(
+                cat(controls=[one, cat()["controls"][1], mctl]),
+                jobs,
+                wfs,
+                req,
+                {"homelab_x_last_proof_timestamp_seconds"},
+            ),
+            [],
+        ),
+        (
+            "metric: one no script writes fails",
+            bad_m(cat(controls=[one, mctl]), set(), "written by no script"),
+            True,
+        ),
+        (
+            "metric: no max_age fails",
+            bad(
+                cat(controls=[one, {**mctl, "evidence": [{"metric": "homelab_x_last_proof_timestamp_seconds"}]}]),
+                "must be one of",
+            ),
+            True,
+        ),
+        (
+            "metric: a name that is not a proof fails",
+            bad(
+                cat(controls=[one, {**mctl, "evidence": [{"metric": "homelab_x_seconds", "max_age": 5}]}]),
+                "must be one of",
+            ),
+            True,
+        ),
+        (
+            "metric: info and declared window in the textfile",
+            [
+                'homelab_control_evidence_info{control="KEY-09",kind="metric",metric="homelab_x_last_proof_timestamp_seconds"} 1'
+                in mprom,
+                'homelab_control_evidence_declared_max_age_seconds{control="KEY-09",kind="metric",'
+                'metric="homelab_x_last_proof_timestamp_seconds"} 600' in mprom,
+            ],
+            [True, True],
+        ),
     ]
     failed = 0
     for name, got, want in cases:

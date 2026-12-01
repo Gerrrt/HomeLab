@@ -75,12 +75,16 @@ docstring gives: it is a record, not a claim about now.
   workflow or required check that proves it, and a CIS v8 and CSF 2.0
   mapping where one is certain. `scripts/check_controls.py` fails CI when a
   control names evidence that does not exist, or when a job or scheduled
-  workflow backs no control and gives no reason. Three are not controls:
-  `prune-images`, `recipient-state` and `ca-key-state`. It also generates
+  workflow backs no control and gives no reason. Four are not controls:
+  `prune-images`, `recipient-state`, `ca-key-state` and
+  `verify-ca-key-backup`, whose job time outlives a key rotation, so `KEY-01`
+  reads the per-key proof metric instead. It also generates
   [`controls.md`](controls.md). `make up` writes
-  `homelab_control_evidence_info` on `prometheus`, and four recording rules in
-  `controls.rules.yaml` give each control's last proof, window and
-  `homelab_control_proven`. No alert was added, because each piece of
+  `homelab_control_evidence_info` on `prometheus`, and five recording rules in
+  `controls.rules.yaml` hold each piece of evidence to its own window and give
+  each control's last proof and `homelab_control_proven`. A workflow counts
+  only after its first finished scheduled run: `collect-workflow-state.py`
+  now writes `homelab_workflow_has_run`. No alert was added, because each piece of
   evidence already has one. The first capstone of the outside gap analysis
   named further down.
 

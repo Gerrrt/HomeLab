@@ -71,7 +71,10 @@ controls:
 
   - id: KEY-01
     claim: The certificate authority's key backup is proven restorable at least every 90 days.
-    evidence: [{job: verify-ca-key-backup}]
+    # The proof per key, not verify-ca-key-backup's job time: a new key from
+    # gen-certs.sh starts unproved at 0, and the job time would outlive the
+    # key it proved. The window is that job's JOBS max age, 90 days.
+    evidence: [{metric: homelab_ca_key_backup_last_proof_timestamp_seconds, max_age: 7776000}]
     cis: ["11.3"]
     csf: [PR.DS-11]
 
@@ -219,4 +222,7 @@ controls:
 not_a_control:
   prune-images: Housekeeping. It frees disk; nothing is claimed of it.
   recipient-state: Carries a person's key-recipient proofs forward and sets none (ADR-0120). It proves nothing itself.
-  ca-key-state: Carries the CA key proof forward. The proof is verify-ca-key-backup, which KEY-01 names.
+  ca-key-state: Carries the CA key proof forward, per key. KEY-01 reads that proof directly.
+  verify-ca-key-backup: >-
+    A person's deadline row, not a timer. Its job time outlives a key
+    rotation, so KEY-01 reads the per-key proof it writes instead.

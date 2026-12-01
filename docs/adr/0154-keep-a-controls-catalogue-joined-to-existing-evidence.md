@@ -39,22 +39,34 @@ as Prometheus series by joining it to the evidence's own metrics.**
   `scripts/validate.sh`:
   - every job, workflow or check a control names must exist in
     `install-timers.sh`, `collect-workflow-state.py` or
-    `.github/rulesets/main.json`;
+    `.github/rulesets/main.json`, and every proof metric must be written by
+    a script under `scripts/`;
   - every job and every scheduled workflow must back a control, or sit under
     `not_a_control` with its reason. A new timer cannot land without someone
     saying what it proves.
 - **The readable table, `docs/controls.md`**, is generated from the catalogue
   with `--write`. CI fails when the committed copy differs.
+- **A fourth kind of evidence, a proof metric.** Some proofs are a person's
+  and are per thing proved. The CA key's is per key: `gen-certs.sh` writes a
+  new key's proof at 0, while `verify-ca-key-backup`'s job time would outlive
+  the key it proved. Such a control names the
+  `homelab_*_last_proof_timestamp_seconds` metric and declares its window,
+  because the metric has no max age of its own. `KEY-01` is one.
 - **The series.** `make up` on the observability stack writes one
-  `homelab_control_evidence_info{control, kind, homelab_job|workflow}` per
-  piece of evidence into the textfile collector. `controls.rules.yaml` joins
-  them to the evidence and records:
-  - `homelab_control_last_proven_timestamp_seconds`;
-  - `homelab_control_max_age_seconds`;
-  - `homelab_control_proven`.
+  `homelab_control_evidence_info{control, kind, homelab_job|workflow|metric}`
+  per piece of evidence into the textfile collector, and a declared window
+  for each proof metric. `controls.rules.yaml` joins them to the evidence and
+  records, per piece of evidence, its last proof, its window and whether it
+  is inside it, and per control:
+  - `homelab_control_last_proven_timestamp_seconds`, its oldest proof;
+  - `homelab_control_proven`, 1 while every piece is inside its own window.
 
-  A control is as fresh as its oldest evidence. Evidence that has never
-  reported counts as proven at 0.
+  Each piece is held to its own window. Comparing the oldest proof with the
+  smallest window would fail a control whose evidence is all fresh when the
+  two belong to different pieces. Evidence that has never reported counts as
+  unproven and as proven at 0. A workflow counts only once it has a finished
+  scheduled run (`homelab_workflow_has_run`): before that, its last-run time
+  is its creation time, which starts a grace period and proves nothing.
 - **Required checks** are evidence with no series. A merge proves them,
   because `main` takes nothing that failed one, and a merge has no
   timestamp to record.
@@ -72,7 +84,7 @@ as Prometheus series by joining it to the evidence's own metrics.**
 - **One recording rule per control, carrying the mapping in its labels.**
   Declined. It needs no textfile, but every new control would change the
   recording-rule counts that `check_docs.py` holds the prose to, and the
-  rules page would grow with the catalogue. The info series keeps it at four
+  rules page would grow with the catalogue. The info series keeps it at five
   rules.
 - **OSCAL.** Declined for now. It is verbose for one operator, and it can be
   exported from the YAML later if a reader wants it.
