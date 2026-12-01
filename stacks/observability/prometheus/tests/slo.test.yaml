@@ -1,0 +1,102 @@
+---
+# Unit tests for slo.rules.yaml. Three household services over seven hours,
+# all with a 99% objective. Each probe series is the service's success rate
+# as a constant (0.8 is one probe in five failing): avg_over_time reads the
+# same either way, and it keeps the lines readable.
+#
+#   fast   fails 20%: over 6 x the budget rate on both 6 h
+#          and 30 m, so the fast pair fires.
+#   slow   fails 2%: under 6 x, over 1 x on both 3 d and 6 h,
+#          so only the slow pair fires.
+#   quiet  fails 0.5%: inside its budget. Quiet.
+#
+# And a probe that is not tier: household failing every time, and a household
+# probe with no objective: neither may appear in any series here.
+#
+# The 3 d and 28 d windows hold only the seven hours there are, which is what
+# avg_over_time does with a short series. That is why `slow` fires on the
+# 3 d pair here; in production the 3 d window is full.
+rule_files:
+  - ../rules/slo.rules.yaml
+
+evaluation_interval: 1m
+
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'homelab_slo_objective_ratio{name="fast", instance="p"}'
+        values: "0.99x420"
+      - series: 'homelab_slo_objective_ratio{name="slow", instance="p"}'
+        values: "0.99x420"
+      - series: 'homelab_slo_objective_ratio{name="quiet", instance="p"}'
+        values: "0.99x420"
+      - series: 'probe_success{job="blackbox", tier="household", name="fast"}'
+        values: "0.8x420"
+      - series: 'probe_success{job="blackbox", tier="household", name="slow"}'
+        values: "0.98x420"
+      - series: 'probe_success{job="blackbox", tier="household", name="quiet"}'
+        values: "0.995x420"
+      - series: 'probe_success{job="blackbox", name="grafana"}'
+        values: "0x420"
+      - series: 'probe_success{job="blackbox", tier="household", name="uncovered"}'
+        values: "0x420"
+    alert_rule_test:
+      - eval_time: 7h
+        alertname: SloErrorBudgetBurning
+        exp_alerts:
+          - exp_labels: {name: fast, component: slo, severity: warning, category: availability}
+            exp_annotations:
+              summary: "fast is spending its error budget faster than its SLO allows"
+              description: >-
+                fast has failed 20% of its probes over the window that
+                tripped this, against the objective in slo/slos.yaml. Nothing
+                may be down now; SiteDown says when it is. This is the pattern
+                that never holds long enough to page: a probe failing now and
+                then. homelab_slo_error_ratio shows which window, and
+                homelab_slo_error_budget_remaining_ratio what is left of the 28
+                days. docs/slos.md lists each service's objective.
+          - exp_labels: {name: slow, component: slo, severity: warning, category: availability}
+            exp_annotations:
+              summary: "slow is spending its error budget faster than its SLO allows"
+              description: >-
+                slow has failed 2% of its probes over the window that
+                tripped this, against the objective in slo/slos.yaml. Nothing
+                may be down now; SiteDown says when it is. This is the pattern
+                that never holds long enough to page: a probe failing now and
+                then. homelab_slo_error_ratio shows which window, and
+                homelab_slo_error_budget_remaining_ratio what is left of the 28
+                days. docs/slos.md lists each service's objective.
+    promql_expr_test:
+      - expr: count by (name) (homelab_slo_error_ratio)
+        eval_time: 7h
+        exp_samples:
+          - labels: '{name="fast"}'
+            value: 4
+          - labels: '{name="slow"}'
+            value: 4
+          - labels: '{name="quiet"}'
+            value: 4
+      - expr: homelab_slo_error_ratio{window="6h", name="quiet"} < 0.01
+        eval_time: 7h
+        exp_samples:
+          - labels: 'homelab_slo_error_ratio{name="quiet", window="6h"}'
+            value: 5.0000000000000044E-03
+      - expr: homelab_slo_error_budget_remaining_ratio{name="quiet"} > 0
+        eval_time: 7h
+        exp_samples:
+          - labels: 'homelab_slo_error_budget_remaining_ratio{name="quiet"}'
+            value: 0.5
+
+  # Recovery clears it: the same fast service, healthy for the 6 h 20 m after
+  # its seven bad hours. Both short windows are clean, so neither pair holds,
+  # although the 3 d window still carries the bad hours.
+  - interval: 1m
+    input_series:
+      - series: 'homelab_slo_objective_ratio{name="fast", instance="p"}'
+        values: "0.99x800"
+      - series: 'probe_success{job="blackbox", tier="household", name="fast"}'
+        values: "0.8x420 1x380"
+    alert_rule_test:
+      - eval_time: 13h20m
+        alertname: SloErrorBudgetBurning
+        exp_alerts: []

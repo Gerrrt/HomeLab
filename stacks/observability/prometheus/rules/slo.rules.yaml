@@ -1,0 +1,95 @@
+---
+# Household service levels (ADR-0162).
+#
+# slo/slos.yaml gives each household service an objective: the share of its
+# blackbox probes that must succeed over 28 days. `make up` writes those as
+# homelab_slo_objective_ratio{name} into the textfile collector
+# (scripts/check_slos.py --write-prom). These rules turn each service's probe
+# into error ratios over four windows, and the share of its 28-day error
+# budget still unspent.
+#
+# Only services with an objective are recorded (`and on(name)`), so a probe
+# this file does not cover never reaches the alert.
+#
+# ONE ALERT, AND IT DOES NOT PAGE. SiteDown already pages within ten minutes
+# of a household site going down, so the fast-burn pair of the usual
+# multi-window scheme would page beside it for the same outage. What SiteDown
+# cannot see is a service that fails a little, often: a probe that fails one
+# time in fifteen never holds for ten minutes, and still spends a 99% budget
+# in under two weeks. SloErrorBudgetBurning is that, at warning:
+#
+#   6 x the budget rate over 6 h, still true over the last 30 m
+#     (at that rate a 28-day budget lasts under 5 days), or
+#   1 x the budget rate over 3 days, still true over the last 6 h
+#     (the budget runs out about when the window does).
+#
+# The short window of each pair is what stops the alert outliving the
+# problem: once the service recovers, it clears within the short window of
+# whichever pair tripped it, 30 minutes or 6 hours.
+groups:
+  - name: slo
+    interval: 60s
+    rules:
+      - record: homelab_slo_error_ratio
+        labels: {window: 30m}
+        expr: |
+          1 - avg by (name) (avg_over_time(probe_success{job="blackbox", tier="household"}[30m]))
+            and on(name) homelab_slo_objective_ratio
+      - record: homelab_slo_error_ratio
+        labels: {window: 6h}
+        expr: |
+          1 - avg by (name) (avg_over_time(probe_success{job="blackbox", tier="household"}[6h]))
+            and on(name) homelab_slo_objective_ratio
+      - record: homelab_slo_error_ratio
+        labels: {window: 3d}
+        expr: |
+          1 - avg by (name) (avg_over_time(probe_success{job="blackbox", tier="household"}[3d]))
+            and on(name) homelab_slo_objective_ratio
+      - record: homelab_slo_error_ratio
+        labels: {window: 28d}
+        expr: |
+          1 - avg by (name) (avg_over_time(probe_success{job="blackbox", tier="household"}[28d]))
+            and on(name) homelab_slo_objective_ratio
+
+      # 1 is untouched, 0 is spent, below 0 is overspent.
+      - record: homelab_slo_error_budget_remaining_ratio
+        expr: |
+          1 - (
+            max by (name) (homelab_slo_error_ratio{window="28d"})
+              / on(name) (1 - max by (name) (homelab_slo_objective_ratio))
+          )
+
+      - alert: SloErrorBudgetBurning
+        expr: |
+          max by (name) (
+            (
+              homelab_slo_error_ratio{window="6h"}
+                > on(name) group_left() (6 * (1 - max by (name) (homelab_slo_objective_ratio)))
+              and on(name)
+              homelab_slo_error_ratio{window="30m"}
+                > on(name) group_left() (6 * (1 - max by (name) (homelab_slo_objective_ratio)))
+            )
+            or
+            (
+              homelab_slo_error_ratio{window="3d"}
+                > on(name) group_left() (1 - max by (name) (homelab_slo_objective_ratio))
+              and on(name)
+              homelab_slo_error_ratio{window="6h"}
+                > on(name) group_left() (1 - max by (name) (homelab_slo_objective_ratio))
+            )
+          )
+        for: 15m
+        labels:
+          component: slo
+          severity: warning
+          category: availability
+        annotations:
+          summary: "{{ $labels.name }} is spending its error budget faster than its SLO allows"
+          description: >-
+            {{ $labels.name }} has failed {{ $value | humanizePercentage }} of its
+            probes over the window that tripped this, against the objective in
+            slo/slos.yaml. Nothing may be down now; SiteDown says when it is.
+            This is the pattern that never holds long enough to page: a probe
+            failing now and then. homelab_slo_error_ratio shows which window,
+            and homelab_slo_error_budget_remaining_ratio what is left of the
+            28 days. docs/slos.md lists each service's objective.

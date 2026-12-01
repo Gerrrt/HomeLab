@@ -56,6 +56,21 @@ docstring gives: it is a record, not a claim about now.
   - Every kernel update can leave one of these again, so §6's purge is part
     of updating `Saruman`, not a one-off.
 
+- **Household services are held to objectives measured from their probes.**
+  [ADR-0162](adr/0162-hold-household-services-to-objectives-from-their-probes.md).
+  `slo/slos.yaml` gives each of the 13 `tier: household` services an
+  availability objective over 28 days: 99.5% for passwords, home
+  automation, photos, documents and the budget, and 99% for the rest. Each
+  also has an RTO, an RPO and the backup jobs that hold its data.
+  `scripts/check_slos.py` fails a household probe with no SLO, a window past
+  Prometheus's retention, and an RPO shorter than its backup's period. It
+  writes [`slos.md`](slos.md). `slo.rules.yaml` records each service's error
+  ratio over 30 m, 6 h, 3 d and 28 d and its budget left. One alert,
+  `SloErrorBudgetBurning`, warns on the slow pair of the multi-window burn
+  rate and never pages, because `SiteDown` pages on the outages the fast pair
+  would catch. The objectives are starting values. Login journeys wait for
+  the Playwright probe container another session has taken on.
+
 - **Every keylessly signed image is verified on its pinned digest in CI.**
   [ADR-0161](adr/0161-verify-the-signer-of-every-signed-image-in-ci.md).
   Of the 55 image repositories pinned in `stacks/`, six are signed; five of

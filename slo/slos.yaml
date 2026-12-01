@@ -1,0 +1,40 @@
+---
+# Household service level objectives (ADR-0162).
+#
+# One row per household service: how available it should be, and how fast
+# and how fresh it comes back after a loss. The SLI is the service's own
+# blackbox probe (stacks/observability/prometheus/targets/blackbox.yaml,
+# `tier: household`): the share of probes in the window that succeeded.
+#
+#   objective   the share of probes that must succeed over WINDOW. 0.995 is
+#               about 3.4 hours of failed probes in 28 days; 0.99 about 6.7.
+#   rto         how long a restore of the service may take once its host is
+#               back, in minutes. restore-the-sensitive-tier.md: half an hour
+#               for the set on a rebuilt host.
+#   rpo         how much data a restore may lose, in hours: the period of the
+#               backup jobs that hold it, which must exist in SENSITIVE_JOBS.
+#   backup      those jobs. Immich needs two: its database and its library.
+#
+# The objectives were set on 2026-12-01 as starting values: 99.5% for what
+# the household would miss within the hour, 99% for the rest. They are a
+# household decision, and changing one is an edit here.
+#
+# scripts/check_slos.py holds this file to the probes and the jobs, writes
+# docs/slos.md from it, and on `make up` writes the objectives into the
+# textfile collector for slo.rules.yaml.
+window_days: 28
+
+slos:
+  vaultwarden: {objective: 0.995, rto: 30, rpo: 24, backup: [backup-sensitive]}
+  home-assistant: {objective: 0.995, rto: 30, rpo: 24, backup: [backup-sensitive]}
+  immich: {objective: 0.995, rto: 30, rpo: 24, backup: [backup-sensitive, backup-library]}
+  paperless: {objective: 0.995, rto: 30, rpo: 24, backup: [backup-sensitive]}
+  actual: {objective: 0.995, rto: 30, rpo: 24, backup: [backup-sensitive]}
+  mealie: {objective: 0.99, rto: 30, rpo: 24, backup: [backup-sensitive]}
+  household-page: {objective: 0.99, rto: 30, rpo: 24, backup: [backup-sensitive]}
+  glance: {objective: 0.99, rto: 30, rpo: 24, backup: [backup-sensitive]}
+  wall: {objective: 0.99, rto: 30, rpo: 24, backup: [backup-sensitive]}
+  miniflux: {objective: 0.99, rto: 30, rpo: 24, backup: [backup-sensitive]}
+  memos: {objective: 0.99, rto: 30, rpo: 24, backup: [backup-sensitive]}
+  linkding: {objective: 0.99, rto: 30, rpo: 24, backup: [backup-sensitive]}
+  stirling-pdf: {objective: 0.99, rto: 30, rpo: 24, backup: [backup-sensitive]}
