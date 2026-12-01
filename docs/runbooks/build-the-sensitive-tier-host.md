@@ -329,6 +329,7 @@ Deploy from this checkout: `make render` writes into the tree it runs from.
 Then the one host unit `trinity` takes from `systemd/host/`:
 
 ```bash
+cd ~/code/Gerrrt/HomeLab
 make install-host-units PROFILE=sensitive
 ```
 

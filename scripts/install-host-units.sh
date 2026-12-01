@@ -175,16 +175,25 @@ check() {
     if cmp -s "${SRC}/${INVALID_UNIT}" "${SYSTEMD_DIR}/${INVALID_UNIT}"; then
       pass "the installed ${INVALID_UNIT} matches systemd/host/"
     else
-      fail "the sensitive stack runs here and ${INVALID_UNIT} is not installed as committed — run 'make install-host-units PROFILE=sensitive'"
+      fail "the sensitive stack runs here and ${INVALID_UNIT} is not installed as committed â€” run 'make install-host-units PROFILE=sensitive'"
     fi
   else
     skip "neither the observability nor the sensitive stack runs here; installed copies not compared"
   fi
-  if stack_here || sensitive_here; then
+  # The fix names the profile for the host it runs on: without it, trinity
+  # would get the monitoring host's waiter, and docker would wait for an
+  # address trinity never holds.
+  local fix=''
+  if stack_here; then
+    fix="make install-host-units"
+  elif sensitive_here; then
+    fix="make install-host-units PROFILE=sensitive"
+  fi
+  if [[ -n "${fix}" ]]; then
     if [[ "$(systemctl is-enabled "${INVALID_UNIT}" 2>/dev/null)" == enabled ]]; then
       pass "${INVALID_UNIT} is enabled, so docker starts it"
     else
-      fail "${INVALID_UNIT} is not enabled — run 'make install-host-units'"
+      fail "${INVALID_UNIT} is not enabled â€” run '${fix}'"
     fi
   fi
 }
