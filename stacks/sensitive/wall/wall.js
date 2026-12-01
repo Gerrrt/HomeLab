@@ -14,6 +14,9 @@
   // A source with no good answer for this long is shown as stale, and three
   // times this as dead, so a frozen number is never mistaken for a live one.
   const STALE_MS = 150_000;
+  // A request with no answer by then is given up, so one hung fetch cannot
+  // hold the whole poll, and the answer it would have replaced ages instead.
+  const FETCH_MS = 20_000;
   // Reload the page now and then, so a change merged to main reaches the wall
   // without anyone touching the Pi.
   const RELOAD_MS = 6 * 60 * 60 * 1000;
@@ -140,7 +143,7 @@
   // ---------- fetching ----------
   async function ask(name) {
     try {
-      const res = await fetch(`/api/q/${name}`, { cache: "no-store" });
+      const res = await fetch(`/api/q/${name}`, { cache: "no-store", signal: AbortSignal.timeout(FETCH_MS) });
       if (!res.ok) return;
       const body = await res.json();
       if (body.status !== "success") return;
@@ -156,7 +159,7 @@
   // ("ha:NAME") so the status bar can age the house apart from the lab.
   async function askHa(name) {
     try {
-      const res = await fetch(`/api/ha/${name}`, { cache: "no-store" });
+      const res = await fetch(`/api/ha/${name}`, { cache: "no-store", signal: AbortSignal.timeout(FETCH_MS) });
       if (!res.ok) return;
       const body = await res.json();
       if (typeof body.state !== "string") return;
@@ -278,11 +281,15 @@
       const t = sinceOf(a.metric);
       return Number.isFinite(t) ? t : Infinity;
     };
-    const first = crit.slice().sort((a, b) => key(a) - key(b))[0];
+    // "Oldest" only when every critical has an age; otherwise the order is
+    // Prometheus's and claims nothing.
+    const allAged = crit.every((a) => Number.isFinite(key(a)));
+    const first = allAged ? crit.slice().sort((a, b) => key(a) - key(b))[0] : crit[0];
     const m = first.metric;
     const where = m.instance || m.host || m.device || m.name || m.job || "";
 
-    box.append(el("div", "lbl", crit.length > 1 ? `Critical · oldest of ${crit.length}` : "Critical"));
+    const which = allAged ? "oldest" : "one";
+    box.append(el("div", "lbl", crit.length > 1 ? `Critical · ${which} of ${crit.length}` : "Critical"));
     box.append(el("div", "to-name", m.alertname));
     if (where) box.append(el("div", "to-where", where));
     const facts = el("div", "to-facts");
@@ -1030,6 +1037,13 @@
   render();
   poll();
   setInterval(poll, POLL_MS);
-  setInterval(renderStatus, 5_000);
+  // Between polls, staleness is judged again on its own clock: an alerts
+  // answer that has aged past STALE_MS takes the takeover down and turns the
+  // verdict to "No answer" even if a poll is still waiting.
+  setInterval(() => {
+    renderAlerts();
+    renderTakeover();
+    renderStatus();
+  }, 5_000);
   setTimeout(() => location.reload(), RELOAD_MS);
 })();
