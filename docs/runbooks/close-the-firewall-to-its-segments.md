@@ -137,12 +137,14 @@ dig +short @10.0.99.1 example.com                   # an address
 ping -c 2 10.0.99.1                                 # two replies
 ssh root@10.0.99.1 version && echo prometheus-ok    # the gate, unchanged
 curl -s localhost:9090/api/v1/query \
-  --data-urlencode 'query=snmp_scrape_pdus_returned{instance="10.0.99.1"}' \
-  | jq -r '.data.result[0].value[1]'                # thousands, not 0 or empty
+  --data-urlencode 'query=up{job="snmp",instance="10.0.99.1"} == 1 and snmp_scrape_pdus_returned{instance="10.0.99.1"} > 0' \
+  | jq -r '.data.result | length'                   # 1, not 0
 ```
 
-Read the scrape a minute after **Apply Changes**, since the job scrapes once a
-minute.
+Read the scrape at least two minutes after **Apply Changes**. The job scrapes
+every 60 seconds with a 45-second timeout, so a failed scrape can take about
+105 seconds to replace the last good one. The query returns a series only when
+`up` is 1 and the scrape returned PDUs.
 
 and from `trinity`, `upsc mjolnir@10.0.99.1 ups.status`, which reads `OL`.
 

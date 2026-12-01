@@ -31,9 +31,9 @@ docstring gives: it is a record, not a claim about now.
     address, and no host takes its time from the gateway. Loki held no
     blocked line toward a firewall address from the segment in 30 days,
     because none of those blocks logged.
-  - **Applied on `morpheus` at 04:01 UTC on 2026-12-01**, with `config.xml`'s
-    own API over `admin` SSH, after an encrypted export verified on
-    `atropos`. Below *Block NUT to pfSense*: passes from *Winterfell net* to
+  - **Applied on `morpheus` at 20:01 PST (04:01 UTC on 2026-12-01)**, with
+    `config.xml`'s own API over `admin` SSH, after an encrypted export
+    verified on `atropos`. Below *Block NUT to pfSense*: passes from *Winterfell net* to
     `10.0.99.1` for DNS, NTP and ping, one host-scoped pass for
     `prometheus`'s SNMP scrape, which had been riding the catch-all, and a
     logged *Block everything else to pfSense* to (self), IPv4+IPv6.
