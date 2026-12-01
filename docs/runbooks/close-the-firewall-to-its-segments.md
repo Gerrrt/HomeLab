@@ -112,6 +112,42 @@ ssh -o BatchMode=yes root@10.0.99.1 version && echo prometheus-ok
 If that fails, the pass is wrong or below the block. Fix it from the UI on
 Hicks, which nothing on Winterfell's tab has touched.
 
+### 2.4 Close every other port
+
+Since 2026-11-30 Winterfell is closed to the firewall on every port, as
+Degens is (§4). Below *Block NUT to pfSense*, the last of the pair
+[`shut-down-on-the-ups.md`](shut-down-on-the-ups.md) §4b.1 adds, add these
+five rows in this order:
+
+| Action | Family | Protocol | Source | Destination | Description |
+| --- | --- | --- | --- | --- | --- |
+| Pass | IPv4 | TCP/UDP | *Winterfell net* | *Winterfell address*, port 53 | `Allow DNS to the gateway` |
+| Pass | IPv4 | UDP | *Winterfell net* | *Winterfell address*, port 123 | `Allow NTP to the gateway` |
+| Pass | IPv4 | ICMP, echo request | *Winterfell net* | *Winterfell address* | `Allow ping to the gateway` |
+| Pass | IPv4 | UDP | `10.0.99.20` | `10.0.99.1`, port 161 | `Allow SNMP to pfSense from prometheus` |
+| Block, logged | IPv4+IPv6 | Any | Any | **This Firewall (self)** | `Block everything else to pfSense` |
+
+`make check-firewall` fails on Winterfell's `other` row until the block is
+there. It does not count DNS and NTP on the gateway, ICMP, or a host-scoped
+pass, so a missing pass reads `PASS` while something breaks. Prove the four
+from `prometheus`:
+
+```bash
+dig +short @10.0.99.1 example.com                   # an address
+ping -c 2 10.0.99.1                                 # two replies
+ssh root@10.0.99.1 version && echo prometheus-ok    # the gate, unchanged
+curl -s localhost:9090/api/v1/query \
+  --data-urlencode 'query=up{job="snmp",instance="10.0.99.1"} == 1 and on (instance) snmp_scrape_pdus_returned{instance="10.0.99.1"} > 0' \
+  | jq -r '.data.result | length'                   # 1, not 0
+```
+
+Read the scrape at least two minutes after **Apply Changes**. The job scrapes
+every 60 seconds with a 45-second timeout, so a failed scrape can take about
+105 seconds to replace the last good one. The query returns a series only when
+`up` is 1 and the scrape returned PDUs.
+
+and from `trinity`, `upsc mjolnir@10.0.99.1 ups.status`, which reads `OL`.
+
 ## 3. Hicks (OPT2)
 
 **Firewall → Rules → Hicks.** This tab is the one that can lock you out. The
