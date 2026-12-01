@@ -40,15 +40,30 @@ above CasaBonita, which the spectrum does not. Reasoning in
     ([ADR-0127](adr/0127-relay-neos-log-through-morpheus.md)). Inbound, nothing on
     Winterfell can reach it since 2026-09-06: `Gerrrt/Lemmiwinks#177` added a
     logged block from `10.0.99.0/24`, leaving SNMP as the one pass above that.
-    One residual, in both directions: the stock *Default allow LAN IPv6 to any*
-    rule is still there with no IPv6 blocks above it, so on paper this interface
-    reaches every VLAN over v6. Going the other way, ImaginationLAN and Skids
-    each carry paired `inet`/`inet6` blocks toward the six VLAN macros and
-    neither toward this one, so their IPv6 catch-all reaches it. Degens and
-    CasaBonita carried the same gap until 2026-11-30, when each one's block
-    toward this interface became IPv4+IPv6. Both
-    halves are latent rather than live — `igc0` has only a link-local address,
-    which does not route — and the second half went unrecorded until
+    The firewall itself is closed to it since 2026-11-30: below the DNS, NTP
+    and syslog passes, a logged *Block everything else to pfSense* covers
+    every other port on every address the firewall holds, IPv4+IPv6. Above
+    it, pfSense's generated anti-lockout rule still passes ssh, http and https
+    to `10.7.7.1`, kept by decision
+    ([ADR-0129](adr/0129-close-the-firewalls-own-addresses-and-take-passwords-off-its-ssh.md)).
+    No `neo` port carries the switch LAN except the trunk to `morpheus`, and
+    none is free. So using it as a way back means borrowing a port over
+    `neo`'s serial console first;
+    [`close-the-firewall-to-its-segments.md`](runbooks/close-the-firewall-to-its-segments.md)
+    has the steps.
+    An hour of state samples showed `neo` using only the NTP and syslog
+    passes on the firewall.
+    IPv6: the stock *Default allow LAN IPv6 to any* rule is disabled since
+    2026-11-30, so this interface passes no IPv6 except what the anti-lockout
+    rule above passes: ssh, http and https to the firewall's own link-local
+    address. The catch-all had passed nothing: `igc0` has only a link-local address, `neo` has IPv6
+    disabled, and the rule's counter read zero packets. Going the other way,
+    ImaginationLAN and Skids each carry paired `inet`/`inet6` blocks toward
+    the six VLAN macros and neither toward this one, so their IPv6 catch-all
+    reaches it. Degens and CasaBonita carried the same gap until 2026-11-30,
+    when each one's block toward this interface became IPv4+IPv6. That half is
+    latent rather than live, because `igc0` has only a link-local address,
+    which does not route, and it went unrecorded until
     `make check-firewall` derived it
     ([#363](https://github.com/Gerrrt/HomeLab/issues/363)).
     [ADR-0013](adr/0013-segment-access-as-implemented.md) read the ruleset while
@@ -203,8 +218,6 @@ truth for what a box actually does.
     stays on for `log-heartbeat`. Changing device-mode takes a press of the
     reset button within five minutes, so it is set at the rack;
     [`swap-the-switch.md`](runbooks/swap-the-switch.md) §1.3 has the command.
-  - Ports kept spare are disabled, so a cable pushed into one joins no VLAN
-    until someone enables it.
   - Neighbour discovery (LLDP, CDP, MNDP) and MAC-WinBox are limited to the
     switch-LAN interface; MAC-Telnet is off. MAC-WinBox is how you reach the
     switch by MAC after a reset, as
