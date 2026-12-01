@@ -94,6 +94,12 @@ It installs `homelab-wait-address.service` and a drop-in for
 `docker.service`, reloads systemd and enables the waiter. It does **not**
 restart docker. The ordering applies from the next boot.
 
+The same command installs `homelab-docker-drop-invalid.service`, which puts
+`-m conntrack --ctstate INVALID -j DROP` at the head of `DOCKER-USER`
+([ADR-0153](../adr/0153-drop-conntrack-invalid-packets-in-docker-user.md)).
+Docker starts it, so it starts now and after every Docker start. The install
+ends by printing `DOCKER-USER` with the rule in it.
+
 Then prove it:
 
 ```bash

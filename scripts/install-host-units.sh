@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 #
-# The monitoring host's boot ordering: units that are not on a timer (ADR-0105).
+# Host units that are not on a timer: the monitoring host's boot ordering
+# (ADR-0105), and the DOCKER-USER rule on both Docker hosts (ADR-0153).
 #
 #   scripts/install-host-units.sh --check     assert the units are coherent (offline, no privilege)
 #   scripts/install-host-units.sh --install   install them and reload systemd (needs root)
+#   scripts/install-host-units.sh --install --profile sensitive   on trinity: the DOCKER-USER rule alone
 #   scripts/install-host-units.sh --status    show what systemd has loaded, and prove the ordering
 #
 # WHY A SEPARATE INSTALLER
@@ -27,11 +29,19 @@
 #   5. On the host that runs the stack: the installed copies match these, and
 #      docker.service as systemd has loaded it carries the ordering. A unit
 #      edited here and never installed is the drift #339 found in the timers.
+#   6. The DOCKER-USER unit starts after docker, with docker and again when
+#      docker restarts, and its check, insert and delete name one rule. On
+#      `trinity`, where the sensitive stack runs, the installed copy matches.
 #
 # --install does not restart docker. The drop-in takes effect at the next
 # start of docker.service, which is the next boot; restarting docker to prove
 # it would stop the stack for nothing. --status proves the ordering from what
-# systemd has loaded instead.
+# systemd has loaded instead. The DOCKER-USER unit is started at once, because
+# docker is already up and the rule needs nothing else.
+#
+# --profile sensitive is `trinity`. It has no address waiter, because the
+# sensitive stack does not publish on an address the host may not yet hold, so
+# it gets the DOCKER-USER unit alone.
 
 set -uo pipefail
 
@@ -42,6 +52,9 @@ COMPOSE="${REPO_ROOT}/stacks/observability/compose.yaml"
 UNIT=homelab-wait-address.service
 DROPIN_DIR=docker.service.d
 DROPIN=10-homelab-wait-address.conf
+INVALID_UNIT=homelab-docker-drop-invalid.service
+INVALID_RULE='-m conntrack --ctstate INVALID -j DROP'
+PROFILE=estate
 
 FAILED=0
 pass() { printf '\033[0;32m  PASS\033[0m %s\n' "$*"; }
@@ -62,6 +75,53 @@ compose_address() {
 stack_here() {
   command -v docker >/dev/null 2>&1 \
     && docker ps --filter name='^ingest-proxy$' --format '{{.Names}}' 2>/dev/null | grep -q .
+}
+
+# The sensitive tier runs here: trinity, which gets the DOCKER-USER unit alone.
+sensitive_here() {
+  command -v docker >/dev/null 2>&1 \
+    && docker ps --filter name='^sensitive-home-assistant$' --format '{{.Names}}' 2>/dev/null | grep -q .
+}
+
+verify_unit() {
+  local unit="$1" out
+  if command -v systemd-analyze >/dev/null 2>&1; then
+    # Only lines about this unit: verify also reports unrelated units it
+    # loads on the way, which are the host's business, not this check's.
+    out="$(systemd-analyze verify "${SRC}/${unit}" 2>&1 | grep -F "${unit}" || true)"
+    if [[ -z "${out}" ]]; then
+      pass "systemd-analyze verify accepts ${unit}"
+    else
+      fail "systemd-analyze verify rejects ${unit}: ${out}"
+    fi
+  else
+    skip "systemd-analyze not installed; ${unit} not verified"
+  fi
+}
+
+check_invalid_unit() {
+  local f="${SRC}/${INVALID_UNIT}" want missing=()
+  for want in After=docker.service PartOf=docker.service WantedBy=docker.service RemainAfterExit=yes; do
+    grep -qx "${want}" "${f}" || missing+=("${want}")
+  done
+  if ((${#missing[@]} == 0)); then
+    pass "${INVALID_UNIT} starts after docker, with docker, and restarts with it"
+  else
+    fail "${INVALID_UNIT} lacks ${missing[*]}"
+  fi
+  # The rule it checks for (-C), inserts (-I) and deletes (-D) must be one
+  # rule. If they drift apart, a start stacks a second copy or a stop leaves
+  # one behind.
+  local op ok=1
+  for op in "-C DOCKER-USER ${INVALID_RULE}" "-I DOCKER-USER 1 ${INVALID_RULE}" "-D DOCKER-USER ${INVALID_RULE}"; do
+    grep -qF -- "/usr/sbin/iptables -w ${op}" "${f}" || ok=0
+  done
+  if ((ok)) && [[ "$(grep -oE 'iptables -w -[A-Z]' "${f}" | wc -l)" -eq 3 ]]; then
+    pass "${INVALID_UNIT} checks, inserts and deletes the one rule '${INVALID_RULE}'"
+  else
+    fail "${INVALID_UNIT} must -C, -I and -D exactly the rule '${INVALID_RULE}' in DOCKER-USER"
+  fi
+  verify_unit "${INVALID_UNIT}"
 }
 
 check() {
@@ -85,19 +145,8 @@ check() {
     fail "${DROPIN_DIR}/${DROPIN} must carry both After=${UNIT} and Wants=${UNIT}"
   fi
 
-  if command -v systemd-analyze >/dev/null 2>&1; then
-    local out
-    # Only lines about this unit: verify also reports unrelated units it
-    # loads on the way, which are the host's business, not this check's.
-    out="$(systemd-analyze verify "${SRC}/${UNIT}" 2>&1 | grep -F "${UNIT}" || true)"
-    if [[ -z "${out}" ]]; then
-      pass "systemd-analyze verify accepts ${UNIT}"
-    else
-      fail "systemd-analyze verify rejects ${UNIT}: ${out}"
-    fi
-  else
-    skip "systemd-analyze not installed; ${UNIT} not verified"
-  fi
+  verify_unit "${UNIT}"
+  check_invalid_unit
 
   # That CI runs this check, so the waiter's address and the drop-in are
   # guarded on a pull request and not only by a local make validate. Same
@@ -111,7 +160,8 @@ check() {
 
   if stack_here; then
     if cmp -s "${SRC}/${UNIT}" "${SYSTEMD_DIR}/${UNIT}" \
-       && cmp -s "${SRC}/${DROPIN_DIR}/${DROPIN}" "${SYSTEMD_DIR}/${DROPIN_DIR}/${DROPIN}"; then
+       && cmp -s "${SRC}/${DROPIN_DIR}/${DROPIN}" "${SYSTEMD_DIR}/${DROPIN_DIR}/${DROPIN}" \
+       && cmp -s "${SRC}/${INVALID_UNIT}" "${SYSTEMD_DIR}/${INVALID_UNIT}"; then
       pass "the installed copies match systemd/host/"
     else
       fail "the stack runs here and systemd/host/ is not installed as committed — run 'make install-host-units'"
@@ -121,8 +171,30 @@ check() {
     else
       fail "docker.service as loaded is not ordered after ${UNIT} — 'sudo systemctl daemon-reload'?"
     fi
+  elif sensitive_here; then
+    if cmp -s "${SRC}/${INVALID_UNIT}" "${SYSTEMD_DIR}/${INVALID_UNIT}"; then
+      pass "the installed ${INVALID_UNIT} matches systemd/host/"
+    else
+      fail "the sensitive stack runs here and ${INVALID_UNIT} is not installed as committed — run 'make install-host-units PROFILE=sensitive'"
+    fi
   else
-    skip "the observability stack does not run here; installed copies not compared"
+    skip "neither the observability nor the sensitive stack runs here; installed copies not compared"
+  fi
+  # The fix names the profile for the host it runs on: without it, trinity
+  # would get the monitoring host's waiter, and docker would wait for an
+  # address trinity never holds.
+  local fix=''
+  if stack_here; then
+    fix="make install-host-units"
+  elif sensitive_here; then
+    fix="make install-host-units PROFILE=sensitive"
+  fi
+  if [[ -n "${fix}" ]]; then
+    if [[ "$(systemctl is-enabled "${INVALID_UNIT}" 2>/dev/null)" == enabled ]]; then
+      pass "${INVALID_UNIT} is enabled, so docker starts it"
+    else
+      fail "${INVALID_UNIT} is not enabled — run '${fix}'"
+    fi
   fi
 }
 
@@ -130,6 +202,13 @@ install_units() {
   ((EUID == 0)) || die "--install needs root: sudo $0 --install"
   # Each step is checked: the script runs without -e, and a success line after
   # a failed copy or reload would claim a boot guard that is not there.
+  install -D -m 0644 "${SRC}/${INVALID_UNIT}" "${SYSTEMD_DIR}/${INVALID_UNIT}" \
+    || die "could not install ${SYSTEMD_DIR}/${INVALID_UNIT}"
+  if [[ "${PROFILE}" == sensitive ]]; then
+    systemctl daemon-reload || die "systemctl daemon-reload failed"
+    install_invalid_rule
+    return
+  fi
   install -D -m 0644 "${SRC}/${UNIT}" "${SYSTEMD_DIR}/${UNIT}" \
     || die "could not install ${SYSTEMD_DIR}/${UNIT}"
   install -D -m 0644 "${SRC}/${DROPIN_DIR}/${DROPIN}" "${SYSTEMD_DIR}/${DROPIN_DIR}/${DROPIN}" \
@@ -142,9 +221,29 @@ install_units() {
   systemctl start --no-block "${UNIT}" || die "systemctl start ${UNIT} failed"
   printf 'installed %s and %s/%s; docker picks the ordering up at its next start\n' \
     "${UNIT}" "${DROPIN_DIR}" "${DROPIN}"
+  install_invalid_rule
+}
+
+# Enable the DOCKER-USER unit, start it now, and show the rule in place. Docker
+# is already running, so unlike the waiter this takes effect at once.
+install_invalid_rule() {
+  systemctl enable "${INVALID_UNIT}" || die "systemctl enable ${INVALID_UNIT} failed"
+  systemctl restart "${INVALID_UNIT}" || die "systemctl restart ${INVALID_UNIT} failed"
+  # shellcheck disable=SC2086  # INVALID_RULE is several arguments on purpose
+  iptables -w -C DOCKER-USER ${INVALID_RULE} \
+    || die "${INVALID_UNIT} ran, but DOCKER-USER does not hold the INVALID rule"
+  printf 'installed %s; DOCKER-USER now reads:\n' "${INVALID_UNIT}"
+  iptables -w -S DOCKER-USER | sed 's/^/    /'
 }
 
 status() {
+  systemctl --no-pager status "${INVALID_UNIT}" | head -5
+  if ((EUID == 0)); then
+    printf '\nDOCKER-USER, with packet counts:\n'
+    iptables -w -L DOCKER-USER -v -n | sed 's/^/    /'
+  fi
+  [[ "${PROFILE}" == sensitive ]] && return
+  printf '\n'
   systemctl --no-pager status "${UNIT}" | head -5
   printf '\ndocker.service, as loaded:\n'
   systemctl show docker.service -p DropInPaths -p After -p Wants \
@@ -222,7 +321,17 @@ prove_ordering() {
   return "${rc}"
 }
 
+ACTION="${1:-}"
+shift || true
 case "${1:-}" in
+  --profile)
+    [[ "${2:-}" == sensitive ]] || die "--profile takes one value: sensitive"
+    PROFILE=sensitive ;;
+  '') ;;
+  *) die "unknown argument: $1" ;;
+esac
+
+case "${ACTION}" in
   --check)   check; exit "${FAILED}" ;;
   --prove-ordering) prove_ordering; exit $? ;;
   --install) install_units ;;

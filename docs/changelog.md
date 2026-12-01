@@ -35,6 +35,51 @@ docstring gives: it is a record, not a claim about now.
     mark. `titan`'s build fit under it in 47 minutes and `ramuh`'s does not.
     No setting was changed on `ramuh`.
 
+- **The switch LAN is closed to the firewall itself, and its IPv6 catch-all
+  is disabled.**
+  The firewall-self part of the Degens work below, applied to `igc0`, where
+  `neo` sits. Applied on `morpheus` at 20:01 PST (04:01 UTC on 2026-12-01) with
+  `config.xml`'s own API over SSH, seconds after an encrypted export to
+  `atropos`.
+  - **What `neo` uses on the firewall, measured first.** An hour of pf state
+    samples (every 20 s) held `neo`'s syslog to `10.7.7.1:5514/udp`, NTP to
+    `10.7.7.1`, and its MNDP broadcast, which is not addressed to the
+    firewall. Nothing else from `10.7.7.0/24` reached the firewall, and
+    seven days of Loki held no block from a `10.7.7.x` source. The DNS,
+    NTP and syslog passes already on the tab cover all of it, so no pass was
+    added.
+  - **The block.** A logged *Block everything else to pfSense* to *This
+    Firewall (self)*, IPv4+IPv6, now sits under those three passes and above
+    the six blocks toward the VLANs. pfSense's anti-lockout rule stays above
+    every user rule and still passes ssh, http and https to `10.7.7.1`, kept
+    by decision (ADR-0129). The
+    switch LAN's `other` row went from the switch LAN's own address, the WAN
+    address and the link-local to none. Its ssh, http and https rows are
+    unchanged.
+  - **IPv6.** The stock *Default allow LAN IPv6 to any rule* is disabled
+    rather than replaced with paired blocks. `igc0` has only a link-local
+    address, `neo` has IPv6 disabled, pfSense carries no IPv6 inside (#353),
+    and the rule's counter read zero packets. Paired blocks would have kept
+    an IPv6 path to the internet that nothing on the segment can use. The
+    switch LAN's `inet6` row is now empty. The other half of that residual,
+    the other segments' IPv6 catch-all reaching the switch LAN, is not this
+    interface's rule and is left to those segments.
+  - **Proven afterwards.** `make backup-switch` exited 0 through `swjump`.
+    `neo`'s lines kept reaching Loki as `host="neo"`, starting with the
+    export's login 17 seconds after the change, and `SwitchLogsStopped`
+    stayed quiet. Home Assistant's `api-ssl` session from `10.0.99.40` kept
+    moving data, about 90 KB in a minute. The anti-lockout path was read
+    off the live ruleset, still above every user rule. It was not exercised
+    with a packet: no `neo` port carries the switch LAN except the trunk to
+    `morpheus`, and none is free. So the runbook's "second way back", a
+    laptop cabled into `neo`, was missing a step.
+    `close-the-firewall-to-its-segments.md` now has it: borrow a port over
+    `neo`'s serial console, set its PVID to 7, and put it back afterwards.
+    `make check-firewall` against the live ruleset with this branch's
+    claims file passes on the switch LAN. Until this merges, the daily
+    `firewall-claims` run fails on the switch LAN's `inet6` and `other`
+    rows, because `main` still declares the old ones.
+
 - **Hicks' gateway answers DNS-over-TLS probes with a reset.** This follows
   the entry further down, "Hicks is closed to the firewall itself past its
   gateway's services and the management passes". In the new block's first
