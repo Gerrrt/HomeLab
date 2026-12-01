@@ -22,7 +22,7 @@ same PR as that run's `docs/changelog.md` entry.
 
 | Date | Setup script `rev` | `provisioned-at` | Result |
 | --- | --- | --- | --- |
-| 2026-11-30 | 3 | `2026-12-01T03:06:53Z` (cached snapshot) | 12 PASS, 0 FAIL |
+| 2026-11-30 | 3 | `2026-12-01T03:06:53Z` (cached snapshot) | 12 PASS, 0 FAIL, 0 NOT RUN |
 
 That run used the prompt as it stood before the snapshot-staleness check was
 added, so row 0 compared dates by hand; the snapshot carries no
@@ -36,7 +36,9 @@ added, so row 0 compared dates by hand; the snapshot carries no
 2. Paste the prompt below. The first session after a rebuild trigger runs the
    setup script, so it starts a few minutes slower.
 3. Read the table it returns. Every row should be PASS. A FAIL comes with the
-   cause and a proposed fix, and nothing is changed.
+   cause and a proposed fix, and the run goes on to the next check. A row
+   that could not run is NOT RUN, counted apart from PASS and FAIL. Nothing in
+   the environment is changed.
 4. Review and merge the PR it opens. That PR only records the run: the
    *Last verified* row above and a dated `docs/changelog.md` entry.
 
@@ -54,8 +56,12 @@ does not go stale when a suite is added or the snapshot is rebuilt.
 
 ```text
 Verify this HomeLab cloud environment. Run each check below in order and report a table:
-#, command, result, PASS/FAIL, and a one-line reason for anything that isn't PASS.
-Don't fix anything. If a check fails, find the cause, say what fix you'd propose, and stop.
+#, command, result, PASS/FAIL/NOT RUN, and a one-line reason for anything that isn't PASS.
+Don't fix anything: change nothing in the environment or the repository, except the
+recording PR in the last step. If a check fails, find the cause, say what fix you'd
+propose, and go on to the next check. A check you could not run (it depends on one that
+failed, or a tool or access was missing) is NOT RUN with the reason; never count it as
+PASS or FAIL. A FAIL never skips the last step.
 
 Ground rules: follow CLAUDE.md "Cloud sessions". Never print environment variables
 wholesale (no env, printenv or set). Never print a credential's value. Don't read
@@ -92,14 +98,15 @@ wholesale (no env, printenv or set). Never print a credential's value. Don't rea
 11. df -h / → report Size and Avail. df shows the host disk, not the session's allowance,
     so only "Avail at least 20G" is a pass condition.
 
-Finish with: total PASS/FAIL. If row 0 found the snapshot stale, say the setup script's
+Finish with: totals of PASS, FAIL and NOT RUN out of 12. If row 0 found the snapshot stale, say the setup script's
 rev line needs a bump.
 
 Last, record the run through a PR (CLAUDE.md, /ship), changing nothing else: replace the
 row in the "Last verified" section of docs/runbooks/verify-the-cloud-environment.md with
 today's date, the setup script's rev, provisioned-at (and fresh or cached), and the
-PASS/FAIL total; and add a dated docs/changelog.md entry with the total and each FAIL
-row's cause.
+PASS, FAIL and NOT RUN totals; and add a dated docs/changelog.md entry with the totals,
+each FAIL row's cause and each NOT RUN row's reason. Record a run with any FAIL or NOT
+RUN too: the record is what the run found, not a pass.
 ```
 
 ## The environment's settings
