@@ -554,6 +554,9 @@ jobs:
       - name: Verify the documents agree with the configs
         run: python3 scripts/check_docs.py
 
+      - name: Verify the GENERATED README blocks are current
+        run: python3 scripts/gen_docs.py --check
+
       # Every url_file alertmanager.yaml reads must be one render-config.sh
       # writes. #214 lost every notification for ten and a half hours because
       # the files were unreadable, and the alert about it travelled the same

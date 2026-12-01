@@ -76,6 +76,19 @@ docstring gives: it is a record, not a claim about now.
     another verified export to `atropos`. Every other probe of the firewall
     from Skids still logs.
 
+
+- **The cloud environment verified: 12 PASS, 0 FAIL.** The first run recorded
+  under the runbook's new *Last verified* section. A cached snapshot of setup
+  script rev 3, `provisioned-at` `2026-12-01T03:06:53Z`, which is after the
+  last `cloud-setup.sh` change on `main`. All seven lint images were present at
+  their pinned digests before any pull, and `lint.sh --require-all` and
+  `self-tests.sh --require-all` (82 suites) passed with nothing skipped.
+  - The same PR has `cloud-setup.sh` record its own sha256 in
+    `/var/lib/homelab-cloud/setup-sha256`, and the SessionStart banner compare
+    it with `main`'s copy and say "Snapshot stale" when they differ. The banner
+    now counts lint images against the current `compose.yaml` rather than the
+    list written at provision time. This snapshot predates the checksum, so
+    the banner says so until the setup script's `rev` is bumped to 4.
 - **The weekly audit's sandbox fails closed and proves it was on.** This
   follows the entry further down, "The weekly audit's commands no longer see
   its token". The settings never set `sandbox.enabled`: the subprocess scrub
@@ -966,6 +979,20 @@ docstring gives: it is a record, not a claim about now.
   `/ready` every 30 seconds as an active health check on its Loki routes, and
   the comments in `compose.yaml` and `prometheus.yaml` and the row in
   `deploy-stack.md` say why. This corrects the audit's finding 4.
+- **The systemd README's unit tables are written from the units.**
+  `scripts/gen_docs.py` (`make docs`) rewrites each table between
+  `<!-- BEGIN GENERATED … -->` markers from the timers' `OnCalendar=` and
+  their services' `Description=`. `make docs-check` runs in `validate.sh` and
+  CI, and fails when a source changed and the table did not. Writing the
+  tables the first time added `homelab-workflow-state`, which was installed
+  and alerting but missing from the table that claims to be the schedule.
+  The rows now use the units' own wording. The two notes the old rows carried,
+  converge installing report-only and trinity's SMART read needing root, are
+  hand-written prose under the tables. The generator refuses a schedule it
+  cannot put into words, a unit with no description, a marker it has no
+  generator for and a version in its output. It is the first of the README
+  inventories to move: it covers inventories only, and prose stays
+  hand-written.
 
 ## 2026-11-29
 
