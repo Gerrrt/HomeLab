@@ -1,0 +1,15 @@
+---
+# Inputs to the energy and capacity report (scripts/capacity_report.py).
+#
+# ups_rated_watts  The real-power rating of `mjolnir`, an APC Smart-UPS X 1500.
+#                  The card reports load as a share of it (upsOutputPercentLoad)
+#                  and reports upsOutputPower as 0 whatever the draw
+#                  (ups-power.json says so), so rack watts are load x rating.
+#                  1200 W is APC's datasheet figure for the 1500 VA model; it is
+#                  not polled. Confirm it on the card's About page, and correct
+#                  it here if it differs.
+# usd_per_kwh      The household's electricity rate, for the cost line. Empty
+#                  until someone sets it, and the report then gives kWh only.
+#                  --rate on the command line overrides it for one run.
+ups_rated_watts: 1200
+usd_per_kwh: null

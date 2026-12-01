@@ -373,6 +373,35 @@ groups:
             The wall Pi is off, off Hicks, or its exporter stopped. Look at the
             wall first, then `ssh` to it from Hicks (build-heimdall.md).
 
+      - alert: DisplayPowerShort
+        # The Pi's firmware sets an under-voltage flag when its supply sags
+        # below about 4.63 V, and throttles the cores while it lasts. A tired
+        # USB-C supply, or a cable that cannot carry the current, shows up here long before it shows up as
+        # random resets, and DisplayHot cannot see it: under-voltage throttles
+        # a cool SoC. scripts/collect-pi-throttle.sh writes the flags every
+        # five minutes.
+        #
+        # The _since_boot flag latches until the next reboot, so a sag between
+        # two reads is still caught, and the alert clears at the 04:30 reboot.
+        # A supply still short fires again the next day. `max by` gives one
+        # alert for both flags.
+        expr: |
+          max by (instance, role) (
+            homelab_pi_throttle_flag{role="display", flag=~"under_voltage_now|under_voltage_since_boot"}
+          ) == 1
+        for: 10m
+        labels:
+          component: host
+          severity: warning
+          category: availability
+        annotations:
+          summary: "{{ $labels.instance }} has seen under-voltage since its last boot"
+          description: >-
+            The Pi's supply sagged below what it needs, and the firmware
+            throttled it. `vcgencmd get_throttled` on the Pi gives the bits.
+            Check it is the official 27 W USB-C supply, plugged straight into
+            the Pi (build-heimdall.md §0).
+
       - alert: PatchStateStopped
         # A host that WAS reporting patch state and no longer is.
         #
