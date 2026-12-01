@@ -17,6 +17,18 @@ roadmap as it read that day, and the *Done* entries keep the shape they had
 there. `check_docs.py` does not check this file, for the reason its module
 docstring gives: it is a record, not a claim about now.
 
+## 2026-12-01
+
+- **The switch LAN's way back into the firewall is signed off as complete.**
+  The 2026-11-30 entry below, *The switch LAN is closed to the firewall
+  itself*, said the anti-lockout path was not exercised with a packet. The
+  operator has accepted it as working without a rack test: the serial cable's
+  driver is installed, the console password is on hand, RouterOS 7 makes a
+  port with `pvid=7` an untagged member of VLAN 7 on its own, and the
+  anti-lockout is pfSense's stock rule, read off the live ruleset above every
+  user rule. No test is outstanding, and none is to be proposed. The steps
+  stay in `close-the-firewall-to-its-segments.md`.
+
 ## 2026-11-30
 
 - **Skids is closed to the firewall itself, to the WireGuard peers and to the
