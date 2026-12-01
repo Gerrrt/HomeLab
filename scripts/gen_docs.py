@@ -157,6 +157,7 @@ COVERAGE = (
     ("scripts/README.md", "scripts/*.py", "name"),
     ("systemd/README.md", "systemd/**/*.timer", "stem"),
     (".github/OVERVIEW.md", ".github/workflows/*.yml", "name"),
+    (".github/OVERVIEW.md", ".github/workflows/*.yaml", "name"),
 )
 
 
@@ -378,11 +379,13 @@ def self_test() -> int:
         (root / "scripts" / "c.sh").write_text("")
         (root / "systemd" / "agent" / "homelab-y.timer").write_text("")
         (root / ".github" / "workflows" / "new.yml").write_text("")
+        (root / ".github" / "workflows" / "other.yaml").write_text("")
         got = " ".join(coverage(root))
         cases += [
             ("a script with no row fails", "`c.sh`" in got),
             ("an agent timer with no row fails", "`homelab-y`" in got),
             ("a workflow with no row fails", "`new.yml`" in got),
+            ("a .yaml workflow with no row fails too", "`other.yaml`" in got),
             ("a name inside a longer one does not count", "`a.sh`" not in got),
         ]
         (root / "scripts" / "README.md").write_text("| `a.sh`, `b.py` | uses a.sh.bak and c.sh in prose |\n")
