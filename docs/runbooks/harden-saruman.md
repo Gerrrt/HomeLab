@@ -209,6 +209,10 @@ proxmox-boot-tool refresh
 **Check:** `dpkg -l | grep -c '^rc'` counts no kernels, and `ls /boot` holds
 only kernels in `proxmox-boot-tool kernel list`.
 
+This is not a one-off. A kernel update can leave another `rc` kernel: the
+2026-11-29 `autoremove` after the 7.0.14-31 upgrade left
+`proxmox-kernel-7.0.14-28-pve-signed`, purged on 2026-12-01. Run the purge and its check after each kernel update.
+
 ## 7. Write down what is now true
 
 Record each applied section in [`changelog.md`](../changelog.md) on the day,

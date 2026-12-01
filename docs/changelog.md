@@ -19,15 +19,30 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-12-01
 
-- **`Saruman`'s hardening is now watched.** A re-check today found
-  `harden-saruman.md` §6 failing again: the 2026-11-25 kernel update had left
-  `proxmox-kernel-7.0.14-28-pve-signed` in `rc`, and nothing had alerted. By
-  the time the collector was written it had been purged.
-  `scripts/collect-hardening-state.sh` now re-runs every section's check
-  hourly, with ADR-0107's `down=90`, `SHUTDOWNEXIT no` and `nut-monitor`
-  ordering and a check for snapshots older than seven days (`clean` exempt).
-  `HardeningCheckFailed` fires after two failed runs. Run read-only on
-  `Saruman` today, all eleven checks read 1. It is not installed yet.
+- **`Saruman`'s hardening is now watched.** The `rc` kernel in the entry
+  below had failed §6's check with nothing alerting, and so would the next
+  one. `scripts/collect-hardening-state.sh` now re-runs every section's check
+  of `harden-saruman.md` hourly, with ADR-0107's `down=90`, `SHUTDOWNEXIT no`
+  and `nut-monitor` ordering and a check for snapshots older than seven days
+  (`clean` exempt). `HardeningCheckFailed` fires after two failed runs. Run
+  read-only on `Saruman` after the purge, all eleven checks read 1. It is not
+  installed yet.
+
+- **`Saruman`: a kernel package left behind again, and `/root`'s last CA
+  scraps, are gone.** A re-check of the 2026-11-13 audit found
+  [`harden-saruman.md`](runbooks/harden-saruman.md) §6's check failing again:
+  `proxmox-kernel-7.0.14-28-pve-signed` was in `rc`. `dpkg.log` shows how:
+  the 2026-11-29 `apt-get full-upgrade` installed 7.0.14-31, and the
+  `apt-get autoremove` after it removed 7.0.14-28 but left its config.
+  - It was purged and `proxmox-boot-tool refresh` was run. The check passes:
+    no `rc` kernel packages, and `/boot` holds only 6.8.12-43, 7.0.14-30 and
+    7.0.14-31, the kernels `proxmox-boot-tool kernel list` selects. Four
+    non-kernel `rc` packages, `systemd-boot` among them, were left as §6 says.
+  - `ca.srl`, `cert.csr`, `extfile.cnf` and `.rnd` from the 2025-09 self-made
+    CA were read and deleted. None held a key, and nothing referenced them.
+    The CSR and `extfile.cnf` still named the host's old `10.0.0.208`.
+  - Every kernel update can leave one of these again, so §6's purge is part
+    of updating `Saruman`, not a one-off.
 
 - **The switch LAN's way back into the firewall is signed off as complete.**
   The 2026-11-30 entry below, *The switch LAN is closed to the firewall
@@ -38,6 +53,15 @@ docstring gives: it is a record, not a claim about now.
   anti-lockout is pfSense's stock rule, read off the live ruleset above every
   user rule. No test is outstanding, and none is to be proposed. The steps
   stay in `close-the-firewall-to-its-segments.md`.
+- **The cloud environment verified: 12 PASS, 0 FAIL, 0 NOT RUN.** The first
+  run on setup script rev 4, and a fresh setup run: `provisioned-at`
+  `2026-12-01T10:18:36Z`, three minutes after the VM booted. The
+  `setup-sha256` it recorded equals `main`'s `cloud-setup.sh`, so the banner
+  reported no stale snapshot. That clears the "predates" banner named in the
+  2026-11-30 verification entry. All seven lint images were present at their
+  pinned digests before any pull. `lint.sh --require-all` and
+  `self-tests.sh --require-all` (88 suites, 1654 fixtures) passed with nothing
+  skipped. No row failed and none was left unrun.
 
 ## 2026-11-30
 
@@ -1153,6 +1177,19 @@ docstring gives: it is a record, not a claim about now.
   backstop. It is installed by `scripts/install-deploy-kick.sh`, and nothing
   happens until the secret is set and a host runs the installer
   (`converge-the-host.md`, *Converge within minutes of a merge*).
+- **Each Linux host has a written patch ring (ADR-0160).**
+  `scripts/configure-patching.sh`, run on the host, writes its
+  unattended-upgrades schedule and reboot policy:
+  - ring 0 (`odin`, `phoenix`): daily, rebooting itself;
+  - ring 1 (the other Linux hosts): Thursdays, rebooting itself;
+  - ring 2 (`trinity`): Sundays, and never rebooting itself.
+
+  Security origins only. Docker Engine, containerd and the compose plugin are
+  kept out of unattended runs and taken by hand in the monthly window. The
+  script refuses a Proxmox host, and a host with no ring.
+  `SecurityUpdatesPending` and `RebootRequired` are unchanged. The ring table
+  and what stays manual are in `patch-the-hosts.md`. Nothing changes on a host
+  until someone runs `--install` there.
 
 ## 2026-11-29
 
