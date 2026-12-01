@@ -342,6 +342,10 @@ lint: ## Lint YAML, Markdown, shell, workflows and EditorConfig
 check-docs: ## Verify the documents agree with the configs
 	$(PYTHON) scripts/check_docs.py
 
+.PHONY: check-services
+check-services: ## Verify stacks/sensitive/services.yaml agrees with the stack
+	$(PYTHON) scripts/check_services.py
+
 .PHONY: docs
 docs: ## Rewrite every GENERATED block in the READMEs from its sources
 	$(PYTHON) scripts/gen_docs.py

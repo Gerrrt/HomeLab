@@ -1222,6 +1222,26 @@ docstring gives: it is a record, not a claim about now.
   `SecurityUpdatesPending` and `RebootRequired` are unchanged. The ring table
   and what stays manual are in `patch-the-hosts.md`. Nothing changes on a host
   until someone runs `--install` there.
+- **The sensitive tier has a readiness ledger, held to the stack.**
+  `stacks/sensitive/services.yaml` gives each of the 23 services a row:
+  - what it is for, by role;
+  - the most sensitive data it holds;
+  - where that data lives;
+  - which catalogue controls prove its backup (`BKP-05`, `BKP-06`);
+  - its runbook;
+  - when a restore of it was last proven;
+  - when its readiness was last reviewed by hand, and what is still open.
+
+  The new `scripts/check_services.py` (`make check-services`, in `validate.sh`
+  and CI) fails a missing or orphan row, and a `state` that disagrees with
+  `compose.yaml`'s named volumes or `backup-volumes.sh`'s `DISPOSABLE` table.
+  It also fails an unknown control id, a service with no healthcheck and no
+  stated reason, a runbook that does not exist, and a date in the future.
+
+  A `gen_docs.py` generator writes the readiness table into the stack's
+  README. Only Immich's restore is on record (the 2026-09-28 rehearsal).
+  Every `review` starts empty and shows as "not yet", because MFA, sign-up
+  and default credentials can only be checked by a person.
 
 ## 2026-11-29
 

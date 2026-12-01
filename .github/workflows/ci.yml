@@ -294,6 +294,11 @@ jobs:
       - name: Household SLOs
         run: python3 scripts/check_slos.py
 
+      # Every sensitive service has a readiness row, and its storage, backup
+      # controls, healthcheck and runbook agree with the stack.
+      - name: Sensitive tier readiness ledger
+        run: python3 scripts/check_services.py
+
       # No secret needed: the receiver URL comes from url_file, which
       # Alertmanager reads at notify time rather than at config load time.
       # Only stacks that run one. stacks/lab has no Alertmanager by decision

@@ -246,6 +246,15 @@ else
   fail "the household SLOs disagree with the repository (scripts/check_slos.py)"
 fi
 
+# The sensitive tier's readiness ledger against compose.yaml, the backup
+# script's DISPOSABLE table and the catalogue's control ids.
+if python3 scripts/check_services.py >/dev/null 2>&1; then
+  pass "every sensitive service has a ledger row that agrees with the stack"
+else
+  python3 scripts/check_services.py
+  fail "stacks/sensitive/services.yaml disagrees with the stack (scripts/check_services.py)"
+fi
+
 # ---------------------------------------------------------------------------
 head_ "Alertmanager"
 # ---------------------------------------------------------------------------

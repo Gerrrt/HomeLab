@@ -138,9 +138,43 @@ def timers(root: pathlib.Path, subdir: str) -> str:
     return "| Unit | When | Does |\n| --- | --- | --- |\n" + "\n".join(rows) + "\n"
 
 
+def services(root: pathlib.Path, stack: str) -> str:
+    """The readiness table for one stack, from stacks/<stack>/services.yaml.
+
+    check_services.py holds the ledger to compose.yaml; this only prints it.
+    A null review prints as "not yet", so an unreviewed service is visible
+    rather than blank.
+    """
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+    from _deps import require_yaml
+
+    path = root / "stacks" / stack / "services.yaml"
+    if not path.is_file():
+        raise GenError(f"{path.relative_to(root)} does not exist")
+    rows = (require_yaml().safe_load(path.read_text()) or {}).get("services") or {}
+    if not rows:
+        raise GenError(f"{path.relative_to(root)} has no services")
+    out = [
+        "| Service | Holds | Data lives | Restore proven | Reviewed | Open |",
+        "| --- | --- | --- | --- | --- | --- |",
+    ]
+    for name in sorted(rows):
+        row = rows[name] or {}
+        if not row.get("role"):
+            raise GenError(f"{path.relative_to(root)}: {name} has no role")
+        open_items = row.get("open") or []
+        out.append(
+            f"| `{name}` | {row.get('data', '?')} | {row.get('state', '?')} | "
+            f"{row.get('restore_proven') or 'never'} | {row.get('review') or 'not yet'} | "
+            f"{len(open_items) if open_items else '—'} |"
+        )
+    return "\n".join(out) + "\n"
+
+
 GENERATORS = {
     "timers:monitoring": lambda root: timers(root, ""),
     "timers:sensitive": lambda root: timers(root, "sensitive"),
+    "services:sensitive": lambda root: services(root, "sensitive"),
 }
 
 # Inventories whose rows are curated prose, so they are not written, only
@@ -390,6 +424,23 @@ def self_test() -> int:
         ]
         (root / "scripts" / "README.md").write_text("| `a.sh`, `b.py` | uses a.sh.bak and c.sh in prose |\n")
         cases.append(("an unquoted mention is not a row", "`c.sh`" in " ".join(coverage(root))))
+
+    with tempfile.TemporaryDirectory() as d:
+        root = pathlib.Path(d)
+        (root / "stacks" / "x").mkdir(parents=True)
+        cases.append(("a stack with no services.yaml fails", raises(lambda: services(root, "x"))))
+        (root / "stacks" / "x" / "services.yaml").write_text(
+            "services:\n  b: {role: r, data: none, state: none, review: 2026-11-30, open: [one]}\n"
+            "  a: {role: r, data: secret, state: volumes, restore_proven: null, review: null, open: []}\n"
+        )
+        table = services(root, "x")
+        cases += [
+            ("ledger rows are sorted", table.index("`a`") < table.index("`b`")),
+            ("an unreviewed service says not yet", "| never | not yet | — |" in table),
+            ("a reviewed one shows its date and open count", "| 2026-11-30 | 1 |" in table),
+        ]
+        (root / "stacks" / "x" / "services.yaml").write_text("services:\n  a: {data: none}\n")
+        cases.append(("a row with no role fails", raises(lambda: services(root, "x"))))
 
     failed = [label for label, ok in cases if not ok]
     for label, ok in cases:

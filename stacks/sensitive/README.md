@@ -1354,6 +1354,47 @@ configuration and is waiting for a token. On `trinity`, after a deploy:
 docker logs --since 10m sensitive-ring-mqtt 2>&1 | grep -E 'Device Discovery Complete|MQTT.*(connected|Error)'
 ```
 
+## Readiness
+
+[`services.yaml`](services.yaml) is the tier's readiness ledger: for each
+service, what it holds, where that data lives, which controls prove its backup,
+the runbook to use when it breaks, and whether anyone has reviewed it by hand.
+`scripts/check_services.py` fails CI when a row disagrees with `compose.yaml`
+or the backup script, or a service has no row. Edit the ledger, not this
+table, then run `make docs`.
+
+"Reviewed" is a person checking what no file can show: MFA on the admin
+account, sign-up closed, default credentials gone. Write the date into the
+row's `review` when it is done, and any gap into its `open`, by role.
+
+<!-- BEGIN GENERATED services:sensitive (make docs; edit services.yaml, not this table) -->
+| Service | Holds | Data lives | Restore proven | Reviewed | Open |
+| --- | --- | --- | --- | --- | --- |
+| `actual` | personal | volumes | never | not yet | — |
+| `adguard` | household | disposable | never | not yet | — |
+| `caddy` | secret | volumes | never | not yet | — |
+| `glance` | operator | none | never | not yet | — |
+| `home-assistant` | household | volumes | never | not yet | — |
+| `immich-db` | personal | volumes | 2026-09-28 | not yet | — |
+| `immich-machine-learning` | none | disposable | never | not yet | — |
+| `immich-server` | personal | library | 2026-09-28 | not yet | — |
+| `immich-valkey` | none | none | never | not yet | — |
+| `linkding` | personal | volumes | never | not yet | — |
+| `mealie` | household | volumes | never | not yet | — |
+| `memos` | personal | volumes | never | not yet | — |
+| `miniflux` | personal | none | never | not yet | — |
+| `miniflux-db` | personal | volumes | never | not yet | — |
+| `mosquitto` | household | none | never | not yet | — |
+| `ntfy` | household | disposable | never | not yet | — |
+| `paperless` | personal | volumes | never | not yet | — |
+| `paperless-broker` | none | volumes | never | not yet | — |
+| `paperless-db` | personal | volumes | never | not yet | — |
+| `ring-mqtt` | secret | disposable | never | not yet | — |
+| `step-ca` | secret | volumes | never | not yet | — |
+| `stirling-pdf` | none | disposable | never | not yet | — |
+| `vaultwarden` | secret | volumes | never | not yet | — |
+<!-- END GENERATED services:sensitive -->
+
 ## Backup and restore
 
 ```bash
