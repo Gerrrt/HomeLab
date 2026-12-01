@@ -862,12 +862,33 @@ STUB
   fresh; advance_files scripts/x.sh; converge
   expect "a change to scripts/ deploys" 0 "converged to" 1
 
-  # Moved by hand past a docs-only commit, never deployed: recorded, not made.
-  fresh; advance_files docs/x.md; git -C "${T}/deploy" pull -q --ff-only origin main 2>/dev/null \
-    || git -C "${T}/deploy" fetch -q "${T}/origin.git" main && git -C "${T}/deploy" merge -q --ff-only FETCH_HEAD
+  # Moved by hand past a docs-only commit, never deployed: HEAD is not what is
+  # running, so it deploys rather than trusting the diff.
+  fresh; advance_files docs/x.md
+  git -C "${T}/deploy" fetch -q "${T}/origin.git" main && git -C "${T}/deploy" merge -q --ff-only FETCH_HEAD
   converge
-  expect "an unapplied HEAD whose change is docs only is recorded, not made" 0 "without a deploy" 0
-  check "  and records it applied" "$(prom unapplied)" "0"
+  expect "an unapplied HEAD deploys even when its change is docs only" 0 "now deployed" 1
+
+  # A runtime file moved into docs/ is a deletion from the live config.
+  fresh; advance_files stacks/observability/old.yaml; converge
+  mkdir -p "${T}/work/docs"
+  git -C "${T}/work" mv stacks/observability/old.yaml docs/old.yaml
+  git -C "${T}/work" commit -q -S"${PIN}" -m "move a runtime file to docs"
+  git -C "${T}/work" push -q "${T}/origin.git" HEAD:main
+  converge
+  expect "a file renamed out of stacks/ into docs/ deploys" 0 "converged to" 1
+
+  # A deploy that failed part way, then a commit that reverts it and adds docs:
+  # the diff from the record is docs only, but the host is half the failed
+  # revision and must be deployed back.
+  fresh; advance_files stacks/observability/compose.yaml
+  : > "${T}/make-fails"; converge; rm -f "${T}/make-fails"
+  git -C "${T}/work" revert --no-edit HEAD >/dev/null
+  git -C "${T}/work" commit -q --amend --no-edit -S"${PIN}"
+  git -C "${T}/work" push -q "${T}/origin.git" HEAD:main
+  advance_files docs/after-revert.md
+  converge
+  expect "after a failed deploy, a revert plus docs still deploys" 0 "converged to" 1
 
   fresh; advance_files stacks/observability/compose.yaml
   HOMELAB_CONVERGE_QUIET=21:30-06:30 CONVERGE_NOW=23:10 converge
@@ -1089,11 +1110,22 @@ SKIP_PATHS_RE='^(docs/|\.github/|\.claude/|ansible/|packer/|tofu/)|\.md$'
 # Anything it cannot answer deploys: no record of what was applied, a record
 # that is not an ancestor (a dirty-tree record never is), or an empty change
 # set, which proves nothing about what is running.
+#
+# Only ever asked when HEAD is the applied revision (UNAPPLIED 0), so <from>
+# describes what is running. After a make up that failed part way, HEAD is
+# ahead of the record and the containers may be half the new revision's: a
+# later commit that reverts it and adds docs diffs as docs-only from the
+# record, yet the host still needs a deploy to undo the half. So any unapplied
+# state deploys, and the skip waits for a deploy that finished.
+#
+# --no-renames: with rename detection a file moved from stacks/ to docs/ is
+# listed by its new path only, and its removal from the live config would
+# read as a docs change.
 nothing_to_apply() {
   local from="$1" to="$2" changed
   [[ -n "${from}" ]] || return 1
   git merge-base --is-ancestor "${from}" "${to}" 2>/dev/null || return 1
-  changed="$(git diff --name-only "${from}" "${to}")" || return 1
+  changed="$(git diff --no-renames --name-only "${from}" "${to}")" || return 1
   [[ -n "${changed}" ]] || return 1
   ! grep -qvE "${SKIP_PATHS_RE}" <<<"${changed}"
 }
@@ -1645,13 +1677,6 @@ if [[ "${TARGET}" == "$(git rev-parse HEAD)" ]]; then
     warn "dry run — not applying"
     exit 0
   fi
-  if nothing_to_apply "${APPLIED}" HEAD; then
-    ./scripts/record-applied.sh "${DEPLOY_STACK}"
-    UNAPPLIED=0
-    CI_FALLBACK="${fell_back}"
-    green "converged — ${REVISION} changed nothing make up reads since ${APPLIED:0:12}; recorded it applied without a deploy"
-    exit 0
-  fi
   if in_quiet; then
     DEFERRED=1
     warn "inside the quiet window ${QUIET} — leaving ${REVISION} unapplied until it ends"
@@ -1694,7 +1719,7 @@ fi
 # Decided before the merge, so a deferred run leaves the checkout where it is
 # and every gauge still describes what is running.
 skip_deploy=0
-if nothing_to_apply "${APPLIED}" "${TARGET}"; then
+if ((UNAPPLIED == 0)) && nothing_to_apply "${APPLIED}" "${TARGET}"; then
   skip_deploy=1
 elif in_quiet; then
   DEFERRED=1

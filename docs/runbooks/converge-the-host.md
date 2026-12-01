@@ -474,7 +474,12 @@ restarts Home Assistant ([#1573](https://github.com/Gerrrt/HomeLab/issues/1573))
 and a merge that only edits a runbook should not. The list is a deny-list, so a
 path nobody thought of still deploys. Another stack's directory is not on it,
 because a stack can mount another stack's config. A change set it cannot read
-also deploys: no record, a dirty-tree record, or an empty diff.
+also deploys: no record, a dirty-tree record, or an empty diff. The skip is
+only taken when the host is on what it last applied. After a `make up` that
+failed part way, the containers may be half the new revision, so every run
+deploys until one finishes, whatever the diff says. Renames count as a
+deletion and an addition, so a file moved out of `stacks/` into `docs/`
+deploys.
 
 **A quiet window holds deploys that would restart something.** Set
 `HOMELAB_CONVERGE_QUIET=21:30-06:30` (local time, wrapping midnight is fine) in
