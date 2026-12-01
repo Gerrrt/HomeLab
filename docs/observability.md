@@ -404,8 +404,9 @@ the path is broken.
 hosts. That traffic never crosses morpheus and runs past no Wazuh agent.
 `SshLoginFromUnexpectedSubnet` passes it too, because it accepts any source
 on VLAN 99. The first rule fires on an accepted SSH login to `morpheus`,
-`prometheus`, `trinity` or `oracle` whose host, user and source together are
-not in an expected set. The set is written once in the rule, one line per
+`prometheus`, `trinity`, `oracle` or `Saruman` whose host, user and source
+together are not in an expected set. `Saruman` is read from its journal's
+`ssh.service`, since it ships nothing else. The set is written once in the rule, one line per
 login, and each line names the job or workstation behind it. The second
 fires when a root session on the firewall stays open for twenty minutes. The
 unattended jobs all finish within a minute, and robo's SSH multiplexing holds
