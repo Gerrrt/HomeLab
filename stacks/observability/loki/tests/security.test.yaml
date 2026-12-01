@@ -1142,6 +1142,58 @@ tests:
               10.0.10.57,10.0.10.1,50123,5351,0,S,3520011235,,64240,,mss;sackOK;TS;nop;wscale"
     expect: []
 
+  # --- MediaAttemptedLateralMovement: more than 10 new attempts out of 40 -----
+  - alert: MediaAttemptedLateralMovement
+    name: 11 blocked SYNs from a television toward Hicks fire
+    streams:
+      - labels: {app: filterlog, action: block, direction: in, reason: match,
+                 interface: igc0.40, host: morpheus}
+        entries:
+          - before: 8m
+            count: 11
+            every: 10s
+            line: "8,,,1760894870,igc0.40,match,block,in,4,0x0,,64,51235,0,DF,6,tcp,60,\
+              10.0.40.40,10.0.50.12,50123,445,0,S,3520011235,,64240,,mss;sackOK;TS;nop;wscale"
+    expect:
+      - {interface: igc0.40}
+
+  - alert: MediaAttemptedLateralMovement
+    name: 11 blocked UDP probes toward the WireGuard peers fire
+    streams:
+      - labels: {app: filterlog, action: block, direction: in, reason: match,
+                 interface: igc0.40, host: morpheus}
+        entries:
+          - before: 8m
+            count: 11
+            every: 10s
+            line: "9,,,1796093895,igc0.40,match,block,in,4,0x0,,64,40011,0,none,17,udp,40,\
+              10.0.40.10,172.31.0.2,50000,1900,20"
+    expect:
+      - {interface: igc0.40}
+
+  - alert: MediaAttemptedLateralMovement
+    name: out-of-state replies, a SYN-ACK and blocks to the gateway do not count
+    streams:
+      - labels: {app: filterlog, action: block, direction: in, reason: match,
+                 interface: igc0.40, host: morpheus}
+        entries:
+          - before: 8m
+            count: 30
+            every: 10s
+            line: "6,,,1760894850,igc0.40,match,block,in,4,0x0,,64,4669,0,DF,6,tcp,330,\
+              10.0.40.40,10.0.99.40,3001,39582,278,PA,2116352314:2116352592,181608168,531,,nop;nop;TS"
+          - before: 8m
+            count: 30
+            every: 10s
+            line: "6,,,1760894850,igc0.40,match,block,in,4,0x0,,64,4670,0,DF,6,tcp,60,\
+              10.0.40.30,10.0.99.20,9100,40200,0,SA,1200040001,1200040000,64240,,mss;sackOK;TS;nop;wscale"
+          - before: 8m
+            count: 30
+            every: 10s
+            line: "7,,,1796093894,igc0.40,match,block,in,4,0x0,,64,51235,0,DF,6,tcp,60,\
+              10.0.40.10,10.0.40.1,50123,5351,0,S,3520011235,,64240,,mss;sackOK;TS;nop;wscale"
+    expect: []
+
   # --- FirewallLogsStopped: no filterlog line for 30 minutes -----------------
   - alert: FirewallLogsStopped
     name: thirty minutes without a filterlog line fires

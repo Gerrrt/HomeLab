@@ -19,6 +19,52 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-11-30
 
+- **The media segment is closed to the firewall itself, to the WireGuard
+  peers and to the switch LAN over IPv6, and its blocked probes now log.**
+  What the guest segment got earlier the same day (the entry below, "The
+  guest segment is closed to the firewall itself…"), applied to CasaBonita,
+  where the 2026-11 review's derivation found the same gaps. Applied on
+  `morpheus` at 18:58 local (02:58 UTC on 2026-12-01) with `config.xml`'s own
+  API over SSH, in one read-modify-write, a minute after an encrypted export
+  to `atropos`. Changes to Skids and Hicks landed on the same firewall
+  minutes before; config history showed both, and both survived.
+  - **What was measured first.** The live rules, the firewall's listeners,
+    Kea's CasaBonita subnet, the NUT server's clients, a four-minute capture
+    of traffic to `10.0.40.1`, and a week of Loki. The segment uses DNS and
+    ping on its gateway, and `smaug` holds NUT there; Kea hands out DNS and
+    the router and no NTP server, and `smaug` is the one NUT client on this
+    segment. A week of Loki held no block from a `10.0.40.x` source to an
+    internal prefix, because none of the segment's blocks logged.
+  - **The firewall's own addresses.** Every port but ssh, http and https
+    reached every address the firewall holds, the WAN address among them
+    (`other: [CasaBonita, WAN, link-local]`). CasaBonita now passes DNS, NTP
+    and ping to `10.0.40.1`, keeps *Allow NUT from smaug* and *Block NUT to
+    pfSense*, moved up above the new block, and then blocks everything else
+    to *This Firewall (self)*, IPv4+IPv6, logged. No other gateway service
+    was in real use, so none was added. Derived live, the row reads
+    `other: []`.
+  - **The WireGuard peer subnet was passed.** A logged *Block access to the
+    tunnel peers* now stops `172.31.0.0/24` on `igc0.40`.
+  - **The segment blocks log, and `MediaAttemptedLateralMovement` warns.**
+    Its first minutes held one benign source: `mediatv`'s late replies from
+    its port 3001 to `trinity`'s Home Assistant, arriving after the state
+    closed. The rule counts only a TCP SYN without ACK, UDP and ICMP, so a
+    straggler is not an attempt. More than 10 in ten minutes, warning; the
+    threshold has no baseline and is to be re-read against the first weeks.
+  - **The tripwire missed Degens, Skids, the peers and IPv6.** It pointed at
+    `Internal_Segments`. It now points at a new alias, `CasaBonita_Tripwire`,
+    every internal prefix but `10.0.40.0/24` plus `fc00::/7`, and is
+    IPv4+IPv6.
+  - **IPv6.** The switch-LAN block is IPv4+IPv6, so the `inet6` row is empty.
+  - ADR-0016's inbound passes are on the other segments' interfaces and were
+    not touched. From `smaug` after the change, DNS on `10.0.40.1` answered,
+    the gateway answered ping, and `upsc` read the UPS as on line.
+  - `check_firewall_claims.py` against the live ruleset with this branch's
+    claims file: every CasaBonita assertion passes. Until this merges, the
+    daily `firewall-claims` run fails on CasaBonita's `inet6` and `other`
+    rows, because `main`'s claims file still says `[LAN]` and
+    `[CasaBonita, WAN, link-local]`.
+
 - **Defender's cache build on `ramuh` still cannot finish, and `ramuh` is
   back on 2 cores.** The system-file cache build (MPLog
   `CCacheGenerator::Build`, trigger 4) has been cut off at exactly 60 minutes

@@ -164,6 +164,24 @@ sntp 10.0.10.1                        # an offset, not a timeout
 ping -c 2 10.0.10.1                   # two replies
 ```
 
+CasaBonita has the same shape since 2026-11-30, with one more pair. Below the
+three blocks: the same DNS, NTP and ping passes to *CasaBonita address*, then
+the existing *Allow NUT from smaug* and *Block NUT to pfSense*, moved up from
+below the segment blocks, then the logged block of everything else to
+**This Firewall (self)**, IPv4+IPv6. The NUT pass has to stay above that
+block, or `smaug` loses the UPS and would not shut down on a power cut
+([ADR-0049](../adr/0049-shut-down-on-the-ups-from-a-nut-server-on-the-firewall.md)).
+A rebuild of that tab adds the rows in that order. Check from `smaug`, the one
+host there with a shell:
+
+```bash
+dig +short @10.0.40.1 example.com     # an address
+ping -c 2 10.0.40.1                   # two replies
+upsc mjolnir@10.0.40.1 ups.status     # OL, or OB on battery
+```
+
+and on `morpheus`, `upsc -c mjolnir@localhost` must list `10.0.40.30`.
+
 ## 5. The switch LAN
 
 **Firewall → Rules → LAN.** Add the three blocks from §2.2 with interface
