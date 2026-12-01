@@ -637,6 +637,35 @@ tests:
               60,10.0.30.40,10.0.50.12,40115,445,0,S,1200034003,,64240,,mss;sackOK;TS;nop;wscale"
     expect: []
 
+  - alert: LabSegmentReachedInternalNetwork
+    name: an IPv6 pass from the lab to a ULA fires
+    streams:
+      - labels: {app: filterlog, action: pass, direction: in, reason: match,
+                 interface: igc0.30, host: morpheus}
+        entries:
+          - before: 2m
+            line: "82,,,1788730111,igc0.30,match,pass,in,6,0x00,0x5694a,64,TCP,6,40,\
+              fe80::be24:11ff:fe00:28,fd3e:f438:f0e8:1::5,50122,443,40,S,3520011234,,64240,,mss"
+    expect:
+      - {interface: igc0.30}
+
+  - alert: LabSegmentReachedInternalNetwork
+    name: the lab to the tunnel peers, its own gateway, and IPv6 to the internet do not
+    streams:
+      - labels: {app: filterlog, action: pass, direction: in, reason: match,
+                 interface: igc0.30, host: morpheus}
+        entries:
+          - before: 2m
+            line: "60,,,1000102300,igc0.30,match,pass,in,4,0x0,,64,40116,0,DF,6,tcp,\
+              60,10.0.30.40,172.31.0.2,40116,22,0,S,1200034004,,64240,,mss;sackOK;TS;nop;wscale"
+          - before: 2m
+            line: "60,,,1000102300,igc0.30,match,pass,in,4,0x0,,64,40117,0,DF,17,udp,\
+              60,10.0.30.40,10.0.30.1,40117,53,40"
+          - before: 2m
+            line: "82,,,1000102300,igc0.30,match,pass,in,6,0x00,0x5694a,64,TCP,6,40,\
+              2001:db8:30::40,2606:4700:4700::1111,50122,443,40,S,3520011234,,64240,,mss"
+    expect: []
+
   # --- RangeSubnetLeaked: a 172.30.30.x source logged on the firewall --------
   - alert: RangeSubnetLeaked
     name: a range source blocked on igc0.30 fires, and so does one passed
@@ -1355,6 +1384,64 @@ tests:
             every: 10s
             line: "7,,,1796093892,igc0.40,match,block,in,4,0x0,,64,51237,0,none,17,udp,40,\
               10.0.40.10,10.7.7.1,50000,514,20"
+    expect: []
+
+  # --- LabAttemptedLateralMovement: more than 10 blocked lab->house --------
+  - alert: LabAttemptedLateralMovement
+    name: 11 blocked attempts from the lab toward Hicks fire, and so do a peer's
+    streams:
+      - labels: {app: filterlog, action: block, direction: in, reason: match,
+                 interface: igc0.30, host: morpheus}
+        entries:
+          - before: 8m
+            count: 11
+            every: 10s
+            line: "5,,,1760895238,igc0.30,match,block,in,4,0x0,,64,51235,0,DF,6,tcp,60,\
+              10.0.30.130,10.0.50.12,50123,445,0,S,3520011235,,64240,,mss;sackOK;TS;nop;wscale"
+          - before: 8m
+            count: 11
+            every: 10s
+            line: "5,,,1790051759,igc0.30,match,block,in,4,0x0,,64,51236,0,DF,6,tcp,60,\
+              172.31.0.2,10.0.99.20,50124,22,0,S,3520011236,,64240,,mss;sackOK;TS;nop;wscale"
+    expect:
+      - {interface: igc0.30}
+
+  - alert: LabAttemptedLateralMovement
+    name: 10 is not over the threshold, and late replies, gateways, the peers and the internet do not count
+    streams:
+      - labels: {app: filterlog, action: block, direction: in, reason: match,
+                 interface: igc0.30, host: morpheus}
+        entries:
+          - before: 8m
+            count: 10
+            every: 10s
+            line: "5,,,1760895238,igc0.30,match,block,in,4,0x0,,64,51235,0,DF,6,tcp,60,\
+              10.0.30.130,10.0.50.12,50123,445,0,S,3520011235,,64240,,mss;sackOK;TS;nop;wscale"
+          - before: 8m
+            count: 30
+            every: 10s
+            line: "5,,,1796094095,igc0.30,match,block,in,4,0x0,,64,51237,0,DF,17,udp,60,\
+              10.0.30.130,10.0.30.1,50125,5351,40"
+          - before: 8m
+            count: 30
+            every: 10s
+            line: "5,,,1000000103,igc0.30,match,block,in,4,0x0,,64,51238,0,DF,6,tcp,60,\
+              10.0.30.130,172.31.0.2,50126,22,0,S,3520011238,,64240,,mss;sackOK;TS;nop;wscale"
+          - before: 8m
+            count: 30
+            every: 10s
+            line: "5,,,1796017473,igc0.30,match,block,in,4,0x0,,64,51239,0,DF,6,tcp,60,\
+              10.0.30.10,1.1.1.1,50127,80,0,S,3520011239,,64240,,mss;sackOK;TS;nop;wscale"
+          - before: 8m
+            count: 30
+            every: 10s
+            line: "5,,,1760895238,igc0.30,match,block,in,4,0x0,,64,51240,0,DF,6,tcp,52,\
+              10.0.30.20,10.0.50.80,8006,62952,0,FA,3520011240,1,501,,nop;nop;TS"
+          - before: 8m
+            count: 30
+            every: 10s
+            line: "5,,,1760895238,igc0.30,match,block,in,4,0x0,,64,51241,0,DF,17,udp,60,\
+              10.0.30.130,10.0.50.1,50128,5353,40"
     expect: []
 
   # --- FirewallLogsStopped: no filterlog line for 30 minutes -----------------

@@ -333,8 +333,12 @@ a logged crossing (#234). Degens', Skids' and CasaBonita's rules have aliases
 of their own since 2026-11-30, `Degens_Tripwire`, `Skids_Tripwire` and
 `CasaBonita_Tripwire`, for the same reason in reverse: `Internal_Segments`
 leaves out the other terminal segments and the WireGuard peers, and each of
-those three tripwires names them and `fc00::/7`, in both families. Each is
-placed *below* the block rules that already
+those three tripwires names them and `fc00::/7`, in both families. The lab's
+rule moved the same day to `Lab_Tripwire`, which nests `House_Segments` and
+adds `fc00::/7`, in both families; `LabSegmentReachedInternalNetwork` gained
+the matching IPv6 arm. It does not name the WireGuard peers, because the lab
+reaches them through the firewall by design. Each is placed *below* the block
+rules that already
 stop that path and *above* the `→ any` egress rule. While segmentation holds,
 the blocks match first and the tripwire logs nothing, so it adds no volume. It
 can only match if those blocks are removed or reordered — the exact failure the
@@ -382,7 +386,7 @@ separates a quiet stream from a stopped one.
 
 ## Alerting
 
-226 rules in total: 192 metric-based in `prometheus/rules/`, and 34 log-based in
+227 rules in total: 192 metric-based in `prometheus/rules/`, and 35 log-based in
 `loki/rules/`.
 
 ### Log-based (Loki ruler)

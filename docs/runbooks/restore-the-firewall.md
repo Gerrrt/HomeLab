@@ -344,14 +344,14 @@ make firewall-gate ARGS=--check     # on prometheus: the installed gate matches 
 #    legitimately log one day, and a count alone would then pass while a
 #    tripwire was missing.
 ssh root@10.0.99.1 'pfctl -sr | grep -cE \
-  "^pass in log quick on igc0\.(10|20|30|40) inet6? from <OPT[0-9]+__NETWORK> to <(Internal_Segments|House_Segments|Degens_Tripwire|Skids_Tripwire|CasaBonita_Tripwire)>"'
-# expect exactly 7 — one per terminal interface, plus the lab's (#234), plus
-# the IPv6 halves of Degens', Skids' and CasaBonita's, which are IPv4+IPv6
-# since 2026-11-30
+  "^pass in log quick on igc0\.(10|20|30|40) inet6? from <OPT[0-9]+__NETWORK> to <(Internal_Segments|House_Segments|Degens_Tripwire|Skids_Tripwire|CasaBonita_Tripwire|Lab_Tripwire)>"'
+# expect exactly 8 — one per segment interface, in both families since
+# 2026-11-30: Degens', Skids', CasaBonita's and the lab's tripwires are all
+# IPv4+IPv6
 
 # And that all four interfaces are represented, not one of them four times:
 ssh root@10.0.99.1 'pfctl -sr \
-  | sed -nE "s/^pass in log quick on (igc0\.(10|20|30|40)) .* to <(Internal_Segments|House_Segments|Degens_Tripwire|Skids_Tripwire|CasaBonita_Tripwire)>.*/\1/p" \
+  | sed -nE "s/^pass in log quick on (igc0\.(10|20|30|40)) .* to <(Internal_Segments|House_Segments|Degens_Tripwire|Skids_Tripwire|CasaBonita_Tripwire|Lab_Tripwire)>.*/\1/p" \
   | sort -u'
 # expect igc0.10, igc0.20, igc0.30, igc0.40
 
@@ -370,12 +370,18 @@ ssh root@10.0.99.1 'pfctl -sr | grep -E "^pass in log quick on igc0\.40 " | grep
 # close-the-firewall-to-its-segments.md §4 list each alias's eight entries and
 # rebuild the rules
 
-# The lab's rule must point at House_Segments, not Internal_Segments: the
-# latter names 10.0.30.0/24 itself, and against it every DNS query from the lab
-# to its own gateway logs as a crossing.
-ssh root@10.0.99.1 'pfctl -sr | grep -E "^pass in log quick on igc0\.30 " | grep -c "<House_Segments>"'
-# expect 2 since 2026-09-22 (#442): the lab's own tripwire and the WireGuard
-# peers'. 1 means the tunnel's tripwire did not survive the restore.
+# The lab's rule must point at Lab_Tripwire, which nests House_Segments and
+# adds fc00::/7, and never at Internal_Segments: the latter names 10.0.30.0/24
+# itself, and against it every DNS query from the lab to its own gateway logs
+# as a crossing. The WireGuard peers' tripwire still points at House_Segments.
+ssh root@10.0.99.1 'pfctl -sr | grep -E "^pass in log quick on igc0\.30 " | grep -c "<Lab_Tripwire>"; \
+  pfctl -sr | grep -E "^pass in log quick on igc0\.30 " | grep -c "<House_Segments>"; \
+  pfctl -t Lab_Tripwire -T show | wc -l'
+# expect 2, 1, then 7 since 2026-11-30: the lab's own tripwire in both
+# families, the peers' (#442), and House_Segments' six prefixes plus fc00::/7.
+# A restore older than 2026-11-30 reads 0, 2 and an error: the lab's rule on
+# House_Segments, IPv4 only. Re-add the alias and the rule as
+# close-the-firewall-to-its-segments.md §4 describes.
 
 # 6. ADR-0042's rules, built 2026-09-22 (#442). The check above counts
 #    tripwires by their shape and the four in step 5 are sourced from an
@@ -391,6 +397,15 @@ ssh root@10.0.99.1 'pfctl -sr | grep -c "<Tunnel_Peers>"'
 # `pfctl -t Tunnel_Peers -T show` must print the peer
 # subnet rather than an empty table — an alias that survived with no contents
 # makes every rule using it match nothing, which reads as "no leaks".
+
+# The peers reach the firewall itself through no rule of their own: the lab's
+# *Block everything else to pfSense* has source any, so it stops them too.
+ssh root@10.0.99.1 'pfctl -sr | grep -E "^block drop in log quick on igc0\.30 inet6? from any to \(self\) label" | wc -l'
+# expect 2 since 2026-11-30, the IPv4 and IPv6 halves. 0 means the block is
+# missing. The peers still fall to the default deny, since no rule passes them
+# to the gateway, but the lab's own *Allow internet* then carries it to every
+# port of the gateway and the WAN address but ssh, http and https. Re-add the
+# four rows as close-the-firewall-to-its-segments.md §4 says
 ```
 
 ```bash
@@ -429,7 +444,7 @@ And once the denials are verified, verify the thing that watches them.
 > `<guest net> → Degens_Tripwire` (IPv4+IPv6) on `igc0.10`,
 > `<IoT net> → Skids_Tripwire` (IPv4+IPv6) on `igc0.20`,
 > `<media net> → CasaBonita_Tripwire` (IPv4+IPv6) on `igc0.40`,
-> and `<lab net> → House_Segments` on `igc0.30`, sitting below the block rules
+> and `<lab net> → Lab_Tripwire` (IPv4+IPv6) on `igc0.30`, sitting below the block rules
 > and above the `→ any` egress rule. They log nothing while segmentation holds,
 > so a restore that drops them looks exactly like a restore that kept them — and
 > the alerts go quietly back to being unable to fire for any input. Re-add them

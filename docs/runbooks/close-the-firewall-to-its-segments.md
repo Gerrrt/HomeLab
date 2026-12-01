@@ -248,8 +248,8 @@ On ImaginationLAN, source **Any** rather than *ImaginationLAN net* also
 covers the WireGuard peers (`Tunnel_Peers`), which arrive on that interface from
 another network. **Apply Changes** once, after the last tab.
 
-Degens and Skids go further than ImaginationLAN since 2026-11-30, and so
-does CasaBonita, as its part below describes: below the
+All four tabs go further since 2026-11-30. CasaBonita and ImaginationLAN
+have their own parts below. On Degens and Skids, below the
 three blocks each has passes from its own *net* to its own *address* for DNS
 (TCP/UDP 53), NTP (UDP 123) and ICMP echo, then a logged block of everything
 else to **This Firewall (self)**, IPv4+IPv6. A rebuild of either tab adds those
@@ -300,6 +300,25 @@ and no *Block everything else to pfSense* line from `10.0.20.x` to
 that rule are a device probing a port nothing serves, which is what the
 block is for. The Ring cameras' bursts leave no line only while the unlogged
 row above is in place.
+
+ImaginationLAN has the same four rows since 2026-11-30, from *ImaginationLAN
+net* to *ImaginationLAN address*, placed directly under *Block NUT to pfSense*
+and above *Allow internet*, so `Saruman`'s *Allow NUT from Saruman* still sits
+above the block. Its block's source is **Any**, which covers the tunnel peers
+as the three above do. Two more rows on that tab changed the same day: *Block
+access to the untagged LAN* (the segment's, not the peers') is IPv4+IPv6, and
+the tripwire is IPv4+IPv6 toward the `Lab_Tripwire` alias, `House_Segments`
+plus `fc00::/7`. And **Log** is ticked on the segment's five *Block access to
+…* rules (Degens, Skids, CasaBonita, Hicks, Winterfell). Check from a lab guest that resolves at the gateway, such as
+`alexander`:
+
+```bash
+dig +short @10.0.30.1 example.com     # an address
+sntp 10.0.30.1                        # an offset, not a timeout
+ping -c 2 10.0.30.1                   # two replies
+```
+
+and from `Saruman`, that `upsc mjolnir@10.0.30.1 ups.status` still answers.
 
 The rest of the Degens tab, below that block, is what its monitoring needs,
 and a restore older than 2026-11-30 lacks it:

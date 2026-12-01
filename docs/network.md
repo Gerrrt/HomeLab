@@ -58,12 +58,13 @@ above CasaBonita, which the spectrum does not. Reasoning in
     rule above passes: ssh, http and https to the firewall's own link-local
     address. The catch-all had passed nothing: `igc0` has only a link-local address, `neo` has IPv6
     disabled, and the rule's counter read zero packets. Going the other way,
-    ImaginationLAN carries paired `inet`/`inet6` blocks toward the six VLAN
-    macros and neither toward this one, so its IPv6 catch-all reaches it.
-    Degens, Skids and CasaBonita carried the same gap until 2026-11-30, when
-    each one's block toward this interface became IPv4+IPv6. That half is
-    latent rather than live, because `igc0` has only a link-local address,
-    which does not route, and it went unrecorded until
+    CasaBonita, ImaginationLAN, Skids and Degens each carried paired
+    `inet`/`inet6` blocks toward the six VLAN macros and neither toward this
+    one, so their IPv6 catch-all reached it. By the evening of 2026-11-30 each
+    of the four blocked this interface in both families, and their `inet6`
+    rows in the claims file are empty. That half was latent rather than live,
+    because `igc0` has only a link-local address, which does not route, and it
+    went unrecorded until
     `make check-firewall` derived it
     ([#363](https://github.com/Gerrrt/HomeLab/issues/363)).
     [ADR-0013](adr/0013-segment-access-as-implemented.md) read the ruleset while
@@ -327,10 +328,13 @@ listed under [Hicks](#hicks--vlan-50--trusted), and nothing else.
   *Block everything else to pfSense*. Hicks has the same shape on
   `10.0.50.1`, below its passes to `10.0.99.1`, so its `other` row
   names only the management address, for the resolver and NTP there.
+  ImaginationLAN has it too since the same day, with `Saruman`'s NUT pass kept
+  above it; its block's source is any, so it covers the WireGuard peers.
   CasaBonita has the same shape since the same evening, with `smaug`'s NUT
-  pass above the block. The other segments' `other` rows still name the
-  gateway and the WAN address, apart from Winterfell's, described in the next
-  note.
+  pass above the block. By that evening Skids and Winterfell read `other: []`
+  as well; Winterfell's is described in the next note. One row still names
+  more: the switch LAN's names its own gateway, the WAN address and the
+  link-local.
 - **Winterfell reaches the firewall on named passes only, since
   2026-11-30.** Below the three ssh, http and https blocks and the NUT pair,
   the segment has *Allow DNS to the gateway* (TCP/UDP 53), *Allow NTP to the
@@ -842,7 +846,10 @@ Where things get broken on purpose.
 - **The block that stops it reaching CasaBonita is *Block access to
   CasaBonita*** on `igc0.30`, one of a run of per-segment blocks (Degens,
   Skids, CasaBonita, Hicks, Winterfell, the untagged LAN) that sit above the
-  #223 tripwire and *Allow internet*. A pass from this segment to `smaug`
+  #223 tripwire and *Allow internet*. All six log, both families, since
+  2026-11-30; before that only the untagged LAN's did, so a probe of the
+  house from the lab left no line. More than 10 in ten minutes, from the lab
+  or the peers, raises `LabAttemptedLateralMovement`. A pass from this segment to `smaug`
   goes directly above it. `Allow NFS from Saruman to smaug` does, since
   2026-10-01 ([ADR-0072](adr/0072-put-the-iso-store-on-smaug-over-nfs-to-saruman-alone.md)),
   and `Allow NFS from golem to smaug` does, since 2026-10-03
@@ -858,6 +865,19 @@ Where things get broken on purpose.
   with `.110` as the source, and replaced by a `.20` copy when the hypervisor
   moved on 2026-11-07. The block is what covers the lab's guests, the attack
   VM included.
+- **The rest of the firewall is closed to the lab, since 2026-11-30.** Below
+  the NUT pair, *ImaginationLAN net* passes to *ImaginationLAN address* for
+  DNS (TCP/UDP 53), NTP (UDP 123) and ICMP echo, and then *Block everything
+  else to pfSense* drops anything else to **This Firewall (self)**, IPv4+IPv6,
+  logged. Its source is **any**, so it also covers the WireGuard peers, which
+  arrive on this interface from another network and have no pass to the
+  gateway at all. Those three and `Saruman`'s NUT are what the lab was
+  measured using on the day: Kea hands the segment `10.0.30.1` as its
+  resolver, the domain controllers forward to it and take time from it, and
+  `Saruman` is the one NUT client. Until then the segment reached every port
+  of the gateway and of the WAN address but ssh, http and https. The block
+  to the untagged LAN is IPv4+IPv6 since the same change, so nothing on this
+  interface falls through the IPv6 catch-all to the switch LAN.
 - `shiva` and `Saruman` are the same physical box: `shiva` is the iLO BMC on its
   dedicated port, `Saruman` is the Proxmox install. They are separate addresses
   and separate names, and conflating them is a mistake this document previously
@@ -1090,7 +1110,13 @@ Where things get broken on purpose.
   carries — which is what lets a rule name a peer and an alert say which one.
   The blocks and the tripwire on this interface are therefore doubled: one set
   sourced from the segment, one from the peers. It is the fourth private block
-  in the house and the second that is not a VLAN. **`172.30.` is `gandalf`'s
+  in the house and the second that is not a VLAN. **The lab reaches the peers
+  through the firewall, not past it.** `alexander`, checked that day, has no
+  route for `172.31.0.0/24` but its default gateway, so its packet to a peer
+  arrives on `igc0.30`, passes *Allow internet* and goes back out the same
+  interface to `phoenix`: a hairpin, recorded 2026-11-30 and left as it is.
+  That is why `Lab_Tripwire` and `LabSegmentReachedInternalNetwork` leave the
+  peer subnet out as a destination, where Degens' tripwire names it. **`172.30.` is `gandalf`'s
   range bridge; `172.31.` is the tunnel** — they mean opposite things in a log
   line, and the second octet is the only thing that distinguishes them.
 
