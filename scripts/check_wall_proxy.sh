@@ -39,10 +39,11 @@
 # Usage: scripts/check_wall_proxy.sh [--skips-file PATH]
 #        scripts/check_wall_proxy.sh --self-test
 #
-# --self-test runs the real files, then four copies each broken one way: a
-# rewrite that no longer matches its comment, the method gate removed, a
-# catch-all /api/ha/* handle, and a question wall.js asks with no handle. The
-# real run must pass and each copy must fail.
+# --self-test runs the real files, then copies each broken one way: a rewrite
+# that no longer matches its comment, the method gate removed, a catch-all
+# /api/ha/* handle, a handle on a named matcher, a question wall.js asks with
+# no handle, and handles wall.js no longer polls. The real run must pass and
+# each copy must fail.
 
 set -euo pipefail
 
@@ -148,8 +149,15 @@ echo = 'respond "{http.request.method} {http.request.uri} auth={http.request.hea
 questions, entities, others = {}, {}, []
 lines = site.splitlines()
 for i, line in enumerate(lines):
+    if not re.match(r"\s*handle\b", line):
+        continue
     m = re.match(r"\s*handle (/api/\S*) \{", line)
     if not m:
+        # Only two other shapes are understood: the page's own `handle {`.
+        # Anything else (a named matcher, a path outside /api/) could reach
+        # an upstream with a token and never be asked about, so it fails.
+        if not re.fullmatch(r"\s*handle \{", line):
+            problems.append(f"`{line.strip()}`: a handle this check cannot inventory; name its path")
         continue
     path = m.group(1)
     body = "\n".join(lines[i : i + 6])
@@ -173,23 +181,65 @@ for i, line in enumerate(lines):
         others.append(path)
 for path in others:
     problems.append(f"{path}: a handle under /api/ that is neither /api/q/NAME nor /api/ha/NAME")
+# Every way to an upstream is one of the inventoried handles: as many imports
+# of each snippet as there are handles of its kind, and no reverse_proxy of the
+# site's own.
+for snippet, count in (("wall_prometheus", len(questions)), ("wall_ha", len(entities))):
+    seen = len(re.findall(rf"^\s*import {snippet}\s*$", site, re.M))
+    if seen != count:
+        problems.append(f"{seen} imports of ({snippet}), but {count} handles that should hold one each")
+if re.search(r"^\s*reverse_proxy\b", site, re.M):
+    problems.append("the wall's site block has a reverse_proxy of its own, outside the two snippets")
 
-# What wall.js asks. Its lists are plain literals; a shape this cannot read
-# fails rather than passing unread.
+# What wall.js asks: the names in QUESTIONS and HA, the two lists poll() maps
+# over, resolved through the lists they spread. Only the shapes wall.js uses
+# are understood: a string, `...LIST`, and `...PAIRS.map((x) => x[0])`. Any
+# other element fails rather than being read past.
 js = wall_js.read_text(encoding="utf-8")
-def array(name):
+if not re.search(r"QUESTIONS\.map\(ask\)", js) or not re.search(r"HA\.map\(askHa\)", js):
+    problems.append("wall.js: poll() no longer maps QUESTIONS and HA; this check cannot tell what it asks")
+def elements(name):
     m = re.search(rf"const {name} = \[(.*?)\];", js, re.S)
     if not m:
         problems.append(f"wall.js: no `const {name} = [...]` this check can read")
-        return ""
-    return m.group(1)
-asked_q = set(re.findall(r'"([a-z0-9_]+)"', array("QUESTIONS")))
-pairs = lambda name: set(re.findall(r'\["([a-z0-9_]+)",', array(name)))
-house = set(re.findall(r'"([a-z0-9_]+)"', re.sub(r"\.\.\.[A-Z]+\.map\([^)]*\)", "", array("HOUSE"))))
-asked_ha = house | pairs("DOORS") | pairs("WINDOWS") | set(re.findall(r'"([a-z0-9_]+)"', array("CARDS")))
-ha_line = re.search(r"const HA = \[(.*?)\];", js, re.S)
-if ha_line:
-    asked_ha |= set(re.findall(r'"([a-z0-9_]+)"', ha_line.group(1)))
+        return []
+    body, out, depth, cur = m.group(1), [], 0, ""
+    for ch in body:
+        if ch in "[(":
+            depth += 1
+        elif ch in "])":
+            depth -= 1
+        if ch == "," and depth == 0:
+            out.append(cur.strip())
+            cur = ""
+        else:
+            cur += ch
+    if cur.strip():
+        out.append(cur.strip())
+    return out
+def resolve(name, seen=()):
+    names = set()
+    if name in seen:
+        problems.append(f"wall.js: {name} refers to itself")
+        return names
+    for el in elements(name):
+        if m := re.fullmatch(r'"([a-z0-9_]+)"', el):
+            names.add(m.group(1))
+        elif m := re.fullmatch(r"\.\.\.([A-Z_]+)", el):
+            names |= resolve(m.group(1), seen + (name,))
+        elif m := re.fullmatch(r"\.\.\.([A-Z_]+)\.map\(\((\w+)\) => \2\[0\]\)", el):
+            pairs = elements(m.group(1))
+            for pair in pairs:
+                p = re.fullmatch(r'\["([a-z0-9_]+)",.*\]', pair, re.S)
+                if p:
+                    names.add(p.group(1))
+                else:
+                    problems.append(f"wall.js: {m.group(1)} holds {pair[:40]!r}, not a [name, label] pair")
+        else:
+            problems.append(f"wall.js: {name} holds {el[:40]!r}, which this check cannot read")
+    return names
+asked_q = resolve("QUESTIONS")
+asked_ha = resolve("HA")
 for n in sorted(asked_q - questions.keys()):
     problems.append(f"wall.js asks /api/q/{n}, which has no handle")
 for n in sorted(questions.keys() - asked_q):
@@ -375,6 +425,10 @@ if ((SELF_TEST)); then
     's|^\t\thandle /api/\* \{$|\t\thandle /api/ha/* {\n\t\t\trewrite * /api/states/lock.front_door?\n\t\t\timport wall_ha\n\t\t}\n\n\t\thandle /api/* {|'
   broken "a question wall.js asks with no handle is caught" wall.js \
     's/const QUESTIONS = \["alerts",/const QUESTIONS = ["alerts", "ghost",/'
+  broken "a handle on a named matcher is caught" Caddyfile \
+    's|^\t\thandle /api/\* \{$|\t\t@extra path /api/ha/debug\n\t\thandle @extra {\n\t\t\trewrite * /api/config?\n\t\t\timport wall_ha\n\t\t}\n\n\t\thandle /api/* {|'
+  broken "handles wall.js no longer polls are caught" wall.js \
+    's/const HA = \[\.\.\.HOUSE, "today", \.\.\.CARDS\];/const HA = [...HOUSE, "today"];/'
   exit "${failed}"
 fi
 
