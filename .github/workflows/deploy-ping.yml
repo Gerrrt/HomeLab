@@ -1,0 +1,58 @@
+---
+name: Deploy ping
+
+# Tell the converging hosts that main has a commit CI passed, so they converge
+# now instead of at the next hourly run (ADR in docs/adr, "kick converge from a
+# CI-green ping").
+#
+# THE PING CARRIES NO AUTHORITY. It is one HTTPS POST of the commit's SHA to an
+# ntfy.sh topic whose name is the DEPLOY_PING_TOPIC secret. Each host's
+# listener (systemd/kick/) only touches a file on a message, and a root path
+# unit then waits two minutes and starts the host's own converge service. That
+# service fetches main itself, checks GitHub's signature and asks CI, exactly
+# as the hourly timer does. A forged or replayed ping makes converge run early
+# and find nothing new: one fetch, no API call, no deploy. So the topic is kept
+# unpublished to keep the noise down, not because knowing it grants anything.
+#
+# WHY workflow_run. It fires once CI has FINISHED, so the ping means "green",
+# and converge's own CI ask on arrival is one call that succeeds rather than a
+# walk below a tip still in CI. It only fires for CI runs on main's own pushes
+# (`branches` and the `event` check below), never for a pull request, and this
+# job checks nothing out and runs no code from the repository, so a
+# workflow_run's usual risk (running untrusted code with the base's
+# privileges) does not apply. It has no permissions at all.
+#
+# WITHOUT THE SECRET it says so in the summary and succeeds, so the workflow
+# can merge before the hosts are set up (docs/runbooks/converge-the-host.md).
+on:
+  workflow_run:  # zizmor: ignore[dangerous-triggers] no checkout, no permissions, posts a SHA
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  ping:
+    name: Ping the converging hosts
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Post the green SHA to the deploy topic
+        env:
+          TOPIC: ${{ secrets.DEPLOY_PING_TOPIC }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          if [ -z "${TOPIC}" ]; then
+            echo "DEPLOY_PING_TOPIC is not set: no ping sent; hourly converge still runs" \
+              >> "${GITHUB_STEP_SUMMARY}"
+            exit 0
+          fi
+          case "${SHA}" in
+            *[!0-9a-f]*|"") echo "unexpected head_sha" >&2; exit 1 ;;
+          esac
+          curl -fsS --max-time 10 --retry 3 --retry-all-errors -d "${SHA}" "https://ntfy.sh/${TOPIC}" > /dev/null
+          echo "Pinged the converging hosts about ${SHA}" >> "${GITHUB_STEP_SUMMARY}"

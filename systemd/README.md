@@ -23,7 +23,7 @@ Times are the host's local time. The full procedure, and what to do when a
 job goes stale, is
 [`docs/runbooks/schedule-maintenance.md`](../docs/runbooks/schedule-maintenance.md).
 
-## The five directories
+## The six directories
 
 | Directory | Host | Installed by | Runs through |
 | --- | --- | --- | --- |
@@ -31,6 +31,7 @@ job goes stale, is
 | [`sensitive/`](sensitive) | `trinity` | `make install-timers ARGS="--profile sensitive"` | the same, with `@DEPLOY_ROOT@` and `@RUN_USER@` filled in at install |
 | [`agent/`](agent) | each agent host, by what it can run | `make install-agent-collectors AGENT=user@host` | a collector copied to `/usr/local/bin`; an agent host has no checkout |
 | [`host/`](host) | `prometheus`, and `trinity` for one unit | `make install-host-units` (`PROFILE=sensitive` on `trinity`) | nothing: not a schedule. On `prometheus`, Docker waits for `10.0.99.20` ([ADR-0105](../docs/adr/0105-hold-docker-until-the-monitoring-hosts-address-exists.md)). On both, `DOCKER-USER` drops conntrack-INVALID packets after every Docker start ([ADR-0153](../docs/adr/0153-drop-conntrack-invalid-packets-in-docker-user.md)) |
+| [`kick/`](kick) | `prometheus`, and `trinity` | `scripts/install-deploy-kick.sh --install` (`--profile sensitive` on `trinity`) | nothing: not a schedule. A listener holds the deploy-ping subscription and touches a file; a path unit then starts the host's own converge unit two minutes later ([ADR-0159](../docs/adr/0159-kick-converge-from-a-ci-green-ping.md)) |
 | [`range/`](range) | `gandalf` | by hand, [`build-the-playground.md`](../docs/runbooks/build-the-playground.md) §7 | `scripts/ragnarok-stop.sh`, copied to `/usr/local/sbin` and run by `homelab-ragnarok-stop`. Stops the attack VM `ragnarok` at its deadline, checked every minute ([ADR-0125](../docs/adr/0125-keep-gandalf-on-and-stop-ragnarok-on-a-timer.md)); it reports nothing until [#1651](https://github.com/Gerrrt/HomeLab/issues/1651) |
 
 The estate's units name the deployment checkout's absolute path, because the
