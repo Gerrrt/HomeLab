@@ -104,6 +104,13 @@ Two kinds of document, edited differently:
 - The environment's setup script, allowed hosts and variables are recorded in
   `docs/runbooks/verify-the-cloud-environment.md`, *The environment's settings*. The UI is the
   live copy; mirror a change there into that section in the same sitting.
+- Stop hook (`.claude/hooks/stop-checks.sh`): once the branch changes anything, Claude cannot
+  finish until `check_docs.py` and then `gen_docs.py --check` pass. It never rewrites a file; for
+  a stale GENERATED block, run `make docs` and commit the result.
+- Skills in `.claude/skills/`, invoked by name only: `/ship`, `/docs-only`, `/new-adr`,
+  `/fixture`, `/verify-cloud` (the runbook's prompt), `/sync` (rebase on main), `/host-handoff`
+  (a paste-ready block for an SSH session on a lab host) and `/correct` (a correcting changelog
+  entry plus the current-state fixes).
 - PRs: `gh pr`/`gh issue` fail (GraphQL blocked). Use the GitHub tool or `gh api repos/Gerrrt/HomeLab/...`.
 - Never print environment variables wholesale (`env`, `printenv`, `set`). Name the one you need.
 - Checks by path (run the matching rows; `/ship` does this):
