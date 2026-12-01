@@ -19,20 +19,22 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-11-30
 
-- **The systemd README's unit tables are written from the units.**
-  `scripts/gen_docs.py` (`make docs`) rewrites each table between
-  `<!-- BEGIN GENERATED … -->` markers from the timers' `OnCalendar=` and
-  their services' `Description=`. `make docs-check` runs in `validate.sh` and
-  CI, and fails when a source changed and the table did not. Writing the
-  tables the first time added `homelab-workflow-state`, which was installed
-  and alerting but missing from the table that claims to be the schedule.
-  The rows now use the units' own wording. The two notes the old rows carried,
-  converge installing report-only and trinity's SMART read needing root, are
-  hand-written prose under the tables. The generator refuses a schedule it
-  cannot put into words, a unit with no description, a marker it has no
-  generator for and a version in its output. It is the first of the README
-  inventories to move: it covers inventories only, and prose stays
-  hand-written.
+- **Correction to today's "Defender's cache build on `ramuh` still cannot
+  finish" entry: the 60-minute cut is Defender's own, not the scheduled
+  task's.** That entry said the cut lined up with the Cache Maintenance
+  task's limit. The task allows 72 hours (`ExecutionTimeLimit` `PT72H`), and
+  its definition is the same on `titan`.
+  - Run once outside Task Scheduler, as `MpCmdRun -IdleTask -TaskName
+    WdCacheMaintenance` from 19:10 PST, the build logged
+    `rsignal failed with 0x80508018` at 20:10, 60 minutes after it started.
+    `MpCmdRun` still exited 0 at 20:14, so its exit code says nothing about
+    the build.
+  - Task Scheduler's "exceeding the time allocated" event (329) on the
+    scheduled runs only coincides with Defender's own cut.
+  - CPU factor 100, 4 cores and a run outside the task all end at the same
+    mark. `titan`'s build fit under it in 47 minutes and `ramuh`'s does not.
+    No setting was changed on `ramuh`.
+
 - **The lab is closed to the firewall itself, and its switch-LAN block and
   tripwire cover IPv6.** What was done for Degens the same day, applied to
   ImaginationLAN as far as ADR-0014 allows. Applied on `morpheus` at 19:01
@@ -881,6 +883,20 @@ docstring gives: it is a record, not a claim about now.
   `/ready` every 30 seconds as an active health check on its Loki routes, and
   the comments in `compose.yaml` and `prometheus.yaml` and the row in
   `deploy-stack.md` say why. This corrects the audit's finding 4.
+- **The systemd README's unit tables are written from the units.**
+  `scripts/gen_docs.py` (`make docs`) rewrites each table between
+  `<!-- BEGIN GENERATED … -->` markers from the timers' `OnCalendar=` and
+  their services' `Description=`. `make docs-check` runs in `validate.sh` and
+  CI, and fails when a source changed and the table did not. Writing the
+  tables the first time added `homelab-workflow-state`, which was installed
+  and alerting but missing from the table that claims to be the schedule.
+  The rows now use the units' own wording. The two notes the old rows carried,
+  converge installing report-only and trinity's SMART read needing root, are
+  hand-written prose under the tables. The generator refuses a schedule it
+  cannot put into words, a unit with no description, a marker it has no
+  generator for and a version in its output. It is the first of the README
+  inventories to move: it covers inventories only, and prose stays
+  hand-written.
 
 ## 2026-11-29
 
