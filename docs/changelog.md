@@ -194,6 +194,17 @@ docstring gives: it is a record, not a claim about now.
   `#737aa2` is 3.49:1 on a node tile. It is now `#888fb6`, the least lift
   toward `--fg-dim` that clears 4.5:1 everywhere. The header's claim that
   hero numbers are at least 64px was not true (`.hero` is 44px) and is gone.
+- **A critical alert takes over the wall.** While one fires, a red panel
+  covers every card but the header and the status bar, and names the oldest
+  critical, where it is, and how long it has been active. The age is
+  `ALERTS_FOR_STATE`, a thirteenth fixed question (`/api/q/critical_since`).
+  The runbook title the idea asked for is not on it: the annotations are
+  Prometheus's alerts API, which the reader token cannot reach, and widening
+  that is a decision for a new ADR, not a page change. The verdict now counts
+  what wants a person ("2 things need you"). `docs/wall/ideas.md` records the
+  fifteen ideas and what became of each, with no household detail, and
+  `/wall-critique` scores the page and appends to it. Rendered at 1920x1080
+  in Chromium against stand-in answers, with no console errors.
 
 ## 2026-11-30
 
