@@ -95,14 +95,20 @@ banner() {
     done <<<"$list"
     imgs="$have/$total"
     # Pull what is missing in the background, detached, so the session never
-    # waits on it; the lock keeps a resume from starting a second batch.
+    # waits on it. Each run gets its own list; a worker waits for the lock
+    # (one batch at a time) and rechecks each image, so a second SessionStart
+    # neither overwrites a running batch's list nor pulls twice.
+    local pl=''
     if [ "$cloud" = 1 ] && [ -n "$missing" ] && mkdir -p "$state" 2>/dev/null \
-       && printf '%s' "$missing" >"$state/pull-missing.txt" 2>/dev/null; then
+       && pl=$(mktemp "$state/pull-missing.XXXXXX" 2>/dev/null) \
+       && printf '%s' "$missing" >"$pl" 2>/dev/null; then
       local log=${HOMELAB_PULL_LOG:-/var/log/homelab-pull.log}
       # shellcheck disable=SC2016  # $1 and $(date) expand in the child sh
-      setsid nohup flock -n "$state/pull.lock" sh -c \
-        'echo "$(date -u +%FT%TZ) pulling:"; cat "$1"; xargs -P 4 -n1 docker pull -q <"$1"' \
-        sh "$state/pull-missing.txt" </dev/null >>"$log" 2>&1 &
+      setsid nohup flock -w 1800 "$state/pull.lock" sh -c '
+        echo "$(date -u +%FT%TZ) pulling:"; cat "$1"
+        while read -r i; do docker image inspect "$i" >/dev/null 2>&1 || echo "$i"; done <"$1" \
+          | xargs -r -P 4 -n1 docker pull -q
+        rm -f "$1"' sh "$pl" </dev/null >>"$log" 2>&1 &
       imgs+=" (pulling $((total-have)) missing, log $log)"
     fi
   fi
@@ -262,6 +268,20 @@ banner_fixtures() {
     out=$(cat "$t/pull.log" 2>&1); bad "background pull"; return 1
   fi
   ok "image count 1/2 and background pull"
+
+  # Overlap: a second run while the lock is held waits, then pulls only what
+  # is still missing; its list is its own, and is removed after
+  : >"$t/pull.log"; printf 'x@sha256:1\n' >"$t/have"
+  flock "$t/st/pull.lock" sleep 1 & local holder=$!
+  sleep 0.2; out=$(b)
+  case $out in *"pulling 1 missing"*) ;; *) bad "overlap banner"; return 1 ;; esac
+  printf 'z@sha256:2\n' >>"$t/have"   # the first batch "finished" z meanwhile
+  wait "$holder"
+  for _ in $(seq 1 50); do ls "$t"/st/pull-missing.* >/dev/null 2>&1 || break; sleep 0.1; done
+  if grep -q 'pulled' "$t/pull.log" || ls "$t"/st/pull-missing.* >/dev/null 2>&1; then
+    out=$(cat "$t/pull.log" 2>&1); bad "overlap: pulled an image already present, or left its list"; return 1
+  fi
+  ok "overlapping runs"
 
   # setup_sum: tree and ref agree; a changed pin file changes the tree's sum
   [ "$(rsum)" = "$(rsum origin/main)" ] \
