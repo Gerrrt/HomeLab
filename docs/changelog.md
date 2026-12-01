@@ -50,8 +50,10 @@ docstring gives: it is a record, not a claim about now.
   - **Proven afterwards.** `make backup-switch` exited 0 through `swjump`.
     `neo`'s lines kept reaching Loki as `host="neo"`, starting with the
     export's login 17 seconds after the change, and `SwitchLogsStopped`
-    stayed quiet. Home Assistant's `api-ssl` reads from `10.0.99.40` cross
-    `morpheus` toward the switch and do not touch this tab.
+    stayed quiet. Home Assistant's `api-ssl` session from `10.0.99.40` kept
+    moving data, about 90 KB in a minute. The anti-lockout path was read
+    off the live ruleset, still above every user rule. It was not exercised
+    with a packet, because that takes a laptop on an untagged `neo` port.
     `make check-firewall` against the live ruleset with this branch's
     claims file passes on the switch LAN. Until this merges, the daily
     `firewall-claims` run fails on the switch LAN's `inet6` and `other`
