@@ -24,9 +24,9 @@ docstring gives: it is a record, not a claim about now.
   `CCacheGenerator::Build`, trigger 4) has been cut off at exactly 60 minutes
   on every run since 2026-10-08, and restarts about every two hours.
   - With `ScanAvgCPULoadFactor` at 100 for one run, the build started at
-    22:33 UTC and was terminated at 23:33. The factor is back at 50.
-  - With 4 cores (#1912, applied at 00:15 UTC on 12-01), the Cache
-    Maintenance task ran from 00:29 to 01:29 UTC and was terminated
+    14:33 PST and was terminated at 15:33. The factor is back at 50.
+  - With 4 cores (#1912, applied at 16:15 PST), the Cache Maintenance
+    task ran from 16:29 to 17:29 PST and was terminated
     (`0x41306`) again. MsMpEng used about 0.7 of a core throughout, so the
     extra cores were not used.
   - `ramuh` is set back to 2 cores, keeping the per-guest `cores`
