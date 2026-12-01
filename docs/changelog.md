@@ -19,6 +19,22 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-12-01
 
+- **Correction: `heimdall`'s restart was a mains cut, at 08:33:30 PST.**
+  This corrects the 2026-12-01 entry "`heimdall`'s `DisplayUnitFailed` was a
+  lost DHCP exchange", which put the restart at about 08:30 and called its
+  cause unknown. 08:30:10 is only where the card's copy of the journal ends,
+  since journald syncs it every few minutes. Prometheus scraped the Pi,
+  healthy and idle, until about 08:32:50. At 08:33:30 the APC went to
+  battery for about 48 seconds (`upsOutputSource` 3 to 5,
+  `upsSecondsOnBattery` 48). The Pi is not on the UPS
+  ([`hardware.md`](hardware.md)), and it was booting again by 08:33:33; its
+  firmware reads `get_rsts=1000` after that boot. All three Hicks eeros
+  stopped answering ping at 08:33:30–08:34:00 and came back between 08:35:00 and 08:36:00. That
+  is the likeliest reason the Pi's first DHCP transaction never reached Kea:
+  it associated 11 seconds into its boot, while the eeros were still
+  restarting, and the retry that got its lease at 08:35:06 came as they
+  returned. The 180-second wait covers a restart of that length.
+
 - **`heimdall`'s `DisplayUnitFailed` was a lost DHCP exchange, not the Pi's
   Wi-Fi.** The Pi restarted uncleanly at about 08:30 PST (the previous boot's
   journal ends at 08:30:10 with no shutdown, and `get_throttled` shows no
