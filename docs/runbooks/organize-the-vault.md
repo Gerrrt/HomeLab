@@ -11,9 +11,10 @@ was the thing in the way.
 the import is big, and can be done in sittings
 **Needs:** the operator's account and its second factor, and the second
 member's account for step 4
-**Reversible:** the encrypted export from step 0 restores every item. A folder
-or collection can be deleted at any time, but moving an item into the
-organization cannot be undone in place (step 5)
+**Reversible:** the encrypted export from step 0 restores every item's
+fields, but not file attachments; those come back only from a
+`vaultwarden-data` set. A folder or collection can be deleted at any time,
+but moving an item into the organization cannot be undone in place (step 5)
 
 ---
 
@@ -70,11 +71,19 @@ The second member makes their own folders.
 ## 0. Back up first
 
 1. Web vault → *Tools* → *Export vault* → `.json (Encrypted)`, *Password
-   protected*. Keep the file offline. It is the undo for everything below.
-2. **Delete the plaintext export the import was made from** (a CSV from
-   another password manager or the browser), then empty Downloads and the
-   Trash. It holds every password in the clear.
-3. Leave the source password manager as it is. See
+   protected*. Keep the file offline. It is the undo for everything below
+   except **attachments**, which no export includes.
+2. If any item has an attachment, make sure a `vaultwarden-data` set newer
+   than the import exists before deleting anything in step 2: the nightly
+   sensitive-tier backup on `trinity` takes one, and
+   [`restore-the-sensitive-tier.md`](restore-the-sensitive-tier.md) brings it
+   back. Otherwise save the attachment to offline storage first.
+3. **Delete the plaintext export the import was made from** (a CSV from
+   another password manager or the browser), and every copy of it, then
+   remove those files from the Trash for good. Delete only those files: the
+   rest of Downloads and the Trash is not this runbook's business. The
+   export holds every password in the clear.
+4. Leave the source password manager as it is. See
    [What this vault is not](#what-this-vault-is-not).
 
 ## 1. Create the folders
@@ -130,6 +139,9 @@ collection.
 
 - Web vault → *Tools* → *Reports*: reused passwords, weak passwords and
   inactive two-step login. Fix the email and finance accounts first.
+- The two servers never sync. When a household account's password or second
+  factor changes, change it in hosted Bitwarden in the same sitting, or the
+  household's recovery copy goes stale while this vault looks right.
 - A TOTP seed can go in an item's *Authenticator key* field, but not the
   second factor of the mail account that resets everything else. That one
   stays off this vault, so losing the vault does not also lose the way back
