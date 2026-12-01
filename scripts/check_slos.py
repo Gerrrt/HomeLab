@@ -11,10 +11,13 @@ This fails when the file and the repository disagree:
   - every SLO names a `tier: household` probe in targets/blackbox.yaml, and
     every such probe has an SLO: a new household service cannot arrive
     without someone saying how available it must be;
-  - every objective is between 0.9 and 0.9999, and the window fits inside
-    Prometheus's 30-day retention, or the SLI would read a window it does
-    not hold;
-  - every backup job named exists in SENSITIVE_JOBS, and the RPO is no
+  - every objective is between 0.9 and 0.9999, and the window is 28 days:
+    slo.rules.yaml hard-codes that range, and it must fit inside the
+    retention Prometheus is actually run with (.env.example's
+    PROMETHEUS_RETENTION, or compose's fallback when that is unset), or the
+    SLI would read a window it does not hold;
+  - every backup job named is a backup job (a backup-* row of JOBS or
+    SENSITIVE_JOBS, never converge or another non-backup job), and the RPO is no
     shorter than the job's period, so the file cannot promise fresher data
     than the backups keep.
 
@@ -51,6 +54,8 @@ DOC = REPO / "docs" / "slos.md"
 TARGETS = REPO / "stacks" / "observability" / "prometheus" / "targets" / "blackbox.yaml"
 TIMERS = REPO / "scripts" / "install-timers.sh"
 COMPOSE = REPO / "stacks" / "observability" / "compose.yaml"
+ENV_EXAMPLE = REPO / "stacks" / "observability" / ".env.example"
+RULES_WINDOW_DAYS = 28  # the 28d range slo.rules.yaml hard-codes
 PROM_NAME = "homelab-slos.prom"
 KEYS = {"objective", "rto", "rpo", "backup"}
 
@@ -62,9 +67,21 @@ def household(targets: list) -> set[str]:
     } - {None}
 
 
-def retention_days(compose_text: str) -> int:
+def retention_days(compose_text: str, env_text: str = "") -> int:
+    """Prometheus's retention in days: the env file's value when it sets one,
+    else compose's fallback. 0 when neither can be read, or the value is not
+    in whole days (then nothing is assumed)."""
+    env = re.search(r"^PROMETHEUS_RETENTION=(\S*)\s*$", env_text, re.MULTILINE)
+    if env and env.group(1):
+        m = re.fullmatch(r"(\d+)d", env.group(1))
+        return int(m.group(1)) if m else 0
     m = re.search(r"retention\.time=\$\{PROMETHEUS_RETENTION:-(\d+)d\}", compose_text)
     return int(m.group(1)) if m else 0
+
+
+def backup_jobs(jobs: set[str]) -> set[str]:
+    """The jobs that hold household data: the backup-* rows."""
+    return {j for j in jobs if j.startswith("backup")}
 
 
 def job_periods(timers_text: str) -> dict[str, int]:
@@ -81,10 +98,12 @@ def job_periods(timers_text: str) -> dict[str, int]:
 def problems(doc: dict, probes: set[str], jobs: set[str], periods: dict[str, int], retention: int) -> list[str]:
     out: list[str] = []
     window = doc.get("window_days")
-    if not isinstance(window, int) or window <= 0:
-        out.append("window_days must be a positive whole number of days")
-    elif retention and window > retention:
-        out.append(f"window_days {window} is longer than Prometheus's retention of {retention} days")
+    if window != RULES_WINDOW_DAYS or isinstance(window, bool):
+        out.append(f"window_days must be {RULES_WINDOW_DAYS}: slo.rules.yaml hard-codes that window")
+    if not retention:
+        out.append("cannot read Prometheus's retention from .env.example or compose.yaml")
+    elif retention < RULES_WINDOW_DAYS:
+        out.append(f"the {RULES_WINDOW_DAYS}-day window is longer than Prometheus's retention of {retention} days")
     slos = doc.get("slos") or {}
     if not isinstance(slos, dict) or not slos:
         return [*out, "no slos"]
@@ -103,8 +122,8 @@ def problems(doc: dict, probes: set[str], jobs: set[str], periods: dict[str, int
             out.append(f"{name}: backup must list the jobs that hold its data")
             continue
         for job in backups:
-            if job not in jobs:
-                out.append(f"{name}: backup job {job!r} is not in JOBS or SENSITIVE_JOBS")
+            if job not in backup_jobs(jobs):
+                out.append(f"{name}: {job!r} is not a backup job in JOBS or SENSITIVE_JOBS")
             elif isinstance(s["rpo"], int) and s["rpo"] * 3600 < periods.get(job, 0):
                 out.append(f"{name}: rpo {s['rpo']}h is shorter than {job}'s period of {periods[job] // 3600}h")
         if name not in probes:
@@ -178,7 +197,7 @@ def main(argv: list[str]) -> int:
         household(yaml.safe_load(TARGETS.read_text())),
         parse_jobs(timers),
         job_periods(timers),
-        retention_days(COMPOSE.read_text()),
+        retention_days(COMPOSE.read_text(), ENV_EXAMPLE.read_text() if ENV_EXAMPLE.exists() else ""),
     )
     if found:
         for p in found:
@@ -213,6 +232,9 @@ SENSITIVE_JOBS=(
   "backup-sensitive  homelab-backup-sensitive    172800  backup"
   "backup-library    homelab-backup-library      172800  backup-library"
 )
+JOBS=(
+  "converge          homelab-converge            3600    converge"
+)
 """
     probes, jobs, periods = household(targets), parse_jobs(timers), job_periods(timers)
     row = {"objective": 0.995, "rto": 30, "rpo": 24, "backup": ["backup-sensitive"]}
@@ -234,6 +256,27 @@ SENSITIVE_JOBS=(
             retention_days("--storage.tsdb.retention.time=${PROMETHEUS_RETENTION:-30d}"),
             30,
         ),
+        (
+            "the env file's retention wins over compose's fallback",
+            retention_days("retention.time=${PROMETHEUS_RETENTION:-30d}", "PROMETHEUS_RETENTION=14d\n"),
+            14,
+        ),
+        (
+            "an empty env value falls back to compose",
+            retention_days("retention.time=${PROMETHEUS_RETENTION:-30d}", "PROMETHEUS_RETENTION=\n"),
+            30,
+        ),
+        ("a retention not in days is not guessed", retention_days("", "PROMETHEUS_RETENTION=4w\n"), 0),
+        (
+            "a retention shorter than the window fails",
+            any("longer than" in p for p in problems(doc(), probes, jobs, periods, 14)),
+            True,
+        ),
+        (
+            "an unreadable retention fails",
+            any("retention" in p for p in problems(doc(), probes, jobs, periods, 0)),
+            True,
+        ),
         ("a good file passes", problems(good, probes, jobs, periods, 30), []),
         ("a household probe with no SLO fails", bad(doc(slos={"photos": dict(row)}), "notes is tier: household"), True),
         (
@@ -251,10 +294,16 @@ SENSITIVE_JOBS=(
             bad(doc(slos={**good["slos"], "notes": {**row, "objective": 99.5}}), "between"),
             True,
         ),
-        ("a window past retention fails", bad(doc(window_days=31), "longer than"), True),
+        ("a window the rules do not implement fails", bad(doc(window_days=7), "must be 28"), True),
+        ("a window past retention fails", bad(doc(window_days=31), "must be 28"), True),
+        (
+            "a non-backup job fails",
+            bad(doc(slos={**good["slos"], "notes": {**row, "backup": ["converge"]}}), "not a backup job"),
+            True,
+        ),
         (
             "an unknown backup job fails",
-            bad(doc(slos={**good["slos"], "notes": {**row, "backup": ["nope"]}}), "not in JOBS"),
+            bad(doc(slos={**good["slos"], "notes": {**row, "backup": ["nope"]}}), "not a backup job"),
             True,
         ),
         (

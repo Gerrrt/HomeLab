@@ -93,7 +93,7 @@ tests:
   - interval: 1m
     input_series:
       - series: 'homelab_slo_objective_ratio{name="fast", instance="p"}'
-        values: "0.99x420"
+        values: "0.99x800"
       - series: 'probe_success{job="blackbox", tier="household", name="fast"}'
         values: "0.8x420 1x380"
     alert_rule_test:
