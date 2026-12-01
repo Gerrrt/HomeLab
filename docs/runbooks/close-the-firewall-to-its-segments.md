@@ -156,12 +156,14 @@ ssh admin@10.0.99.1 true && echo ssh-ok
 curl -sk -m 5 -o /dev/null -w 'ui %{http_code}\n' https://10.0.99.1/
 dig +short @10.0.50.1 example.com     # an address
 ping -c 2 10.0.50.1                   # two replies
-timeout 4 bash -c '</dev/tcp/10.0.30.1/53' && echo OPEN || echo blocked
+nc -z -G 4 10.0.30.1 53; case $? in 0) echo OPEN ;; 1) echo blocked ;; *) echo 'NOT RUN' ;; esac
 ```
 
 **You should see** `ssh-ok`, `ui 200`, an address, two replies and
 `blocked`. The last is the lab's gateway, which Hicks reached on every TCP
-port before this.
+port before this. `-G` bounds the connect on macOS's `nc`; on Linux, use
+`-w 4` in its place. `NOT RUN` means `nc` is missing (exit 127), so the check
+did not happen. It is not a pass.
 
 ## 4. CasaBonita, ImaginationLAN, Skids and Degens
 
