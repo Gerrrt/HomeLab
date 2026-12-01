@@ -47,7 +47,7 @@ const JOURNEY_RE = /^[a-z0-9][a-z0-9-]*\.mjs$/;
 // Which environment variables each journey needs. A journey whose variables
 // are not all set is skipped.
 export const NEEDS = {
-  immich: ["PROBE_IMMICH_EMAIL", "PROBE_IMMICH_PASSWORD"],
+  immich: ["PROBE_IMMICH_USER", "PROBE_IMMICH_PASSWORD"],
   paperless: ["PROBE_PAPERLESS_USER", "PROBE_PAPERLESS_PASSWORD"],
   "home-assistant": ["PROBE_HA_USER", "PROBE_HA_PASSWORD"],
 };
@@ -162,8 +162,8 @@ function selfTest() {
     ["the label is journey, never job", /\bjob=/.test(text), false],
     ["a journey file name is lower-case and .mjs", ["immich.mjs", "home-assistant.mjs"].every((f) => JOURNEY_RE.test(f)) && !JOURNEY_RE.test("x.js"), true],
     ["a journey with no credentials file is skipped", missing("immich", credentials("/nonexistent")).length, 2],
-    ["a journey with half its credentials is skipped", missing("immich", { PROBE_IMMICH_EMAIL: "a" }).join(), "PROBE_IMMICH_PASSWORD"],
-    ["a journey with all its credentials runs", missing("immich", { PROBE_IMMICH_EMAIL: "a", PROBE_IMMICH_PASSWORD: "b" }).length, 0],
+    ["a journey with half its credentials is skipped", missing("immich", { PROBE_IMMICH_USER: "a" }).join(), "PROBE_IMMICH_PASSWORD"],
+    ["a journey with all its credentials runs", missing("immich", { PROBE_IMMICH_USER: "a", PROBE_IMMICH_PASSWORD: "b" }).length, 0],
     ["every journey has its credentials declared", readdirSync(join(HERE, "journeys")).filter((f) => JOURNEY_RE.test(f)).every((f) => f.slice(0, -4) in NEEDS), true],
   ];
   let failed = 0;
