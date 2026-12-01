@@ -1742,7 +1742,7 @@ groups:
       #
       # The 2026-11-13 audit's fixes, each runbook section's check run hourly
       # by scripts/collect-hardening-state.sh. On 2026-12-01 a re-check found
-      # §6 failing again, an `rc` kernel the 2026-11-25 update left, with
+      # §6 failing again, an `rc` kernel the 2026-11-29 upgrade left, with
       # nothing having said so. homelab_hardening_check is 1 or 0 per check;
       # the label names the check and nothing it found.
 

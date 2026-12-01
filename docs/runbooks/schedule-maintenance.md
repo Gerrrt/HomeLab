@@ -370,7 +370,7 @@ re-served on every scrape, so only its age says the timer stopped.
 read-only audit of `Saruman` on 2026-11-13 found eleven things, and
 [`harden-saruman.md`](harden-saruman.md) closed them by 2026-11-30. Each of
 its sections ends with a check a person ran once. On 2026-12-01 a re-check
-found §6's failing again: the 2026-11-25 kernel update had left an `rc`
+found §6's failing again: the 2026-11-29 upgrade's `autoremove` had left an `rc`
 kernel package, and nothing had said so. This collector runs each check on a
 timer and writes `homelab_hardening_check{check="…"}`, 1 when the fact is as
 the runbook leaves it and 0 when it is not or cannot be read:
@@ -380,7 +380,7 @@ the runbook leaves it and 0 when it is not or cannot be read:
 | `sshd` | §1 | `sshd -T` reads `permitrootlogin without-password`, and no to passwords, keyboard-interactive and X11 |
 | `root_tfa` | §2 | `/etc/pve/priv/tfa.cfg` exists and `root@pam` has an enabled TOTP factor |
 | `api_tokens` | §3 | the API tokens are exactly `phoenix@pve!builder` |
-| `apt_sources` | §4 | `sources.list.d` holds only §4's four files, and every URI in them is one §4's table names |
+| `apt_sources` | §4 | `sources.list.d` holds exactly §4's four files, and every URI in them, continuation lines included, is one §4's table names |
 | `rpcbind` | §5 | both `rpcbind` units are masked and nothing listens on `111` |
 | `rc_kernels` | §6 | no kernel package is left in `rc` |
 | `boot_kernels` | §6 | every kernel in `/boot` is one `proxmox-boot-tool kernel list` selects |

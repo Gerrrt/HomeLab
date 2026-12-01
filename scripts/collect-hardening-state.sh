@@ -6,7 +6,7 @@
 # and docs/runbooks/harden-saruman.md closed them; the audit closed 2026-11-30.
 # Every section of that runbook ends with a check, and a person ran each one
 # once. On 2026-12-01 a re-check found §6's already failing again: the
-# 2026-11-25 kernel update had left an `rc` kernel package
+# 2026-11-29 upgrade's `autoremove` had left an `rc` kernel package
 # (proxmox-kernel-7.0.14-28-pve-signed) behind, and nothing had said so. The
 # existing collectors watch patches, certificates, SMART, the firewall switch,
 # thin pools, guests and the Zeek mirror, and none of them the hardening. This
@@ -21,7 +21,7 @@
 #   sshd              harden-saruman.md §1  keys only, no X11, as `sshd -T` reads it
 #   root_tfa          §2                    root@pam has an enabled TOTP factor
 #   api_tokens        §3                    the API tokens are exactly the ones the repo declares
-#   apt_sources       §4                    only the four source files, each URI an allowed one
+#   apt_sources       §4                    exactly the four source files, each URI an allowed one
 #   rpcbind           §5                    both units masked, nothing listening on 111
 #   rc_kernels        §6                    no kernel package left in `rc`
 #   boot_kernels      §6                    /boot holds only kernels `proxmox-boot-tool` selects
@@ -126,20 +126,40 @@ subset_ok() {
   '
 }
 
+# Words on stdin are exactly the list $1: every one allowed, and every allowed
+# one present. For sources.list.d, where §4 leaves all four files: a missing
+# debian.sources passes a subset check and loses the security updates (review
+# on #1942).
+set_eq_ok() {
+  local want="$1"
+  awk -v want="${want}" '
+    BEGIN { n = split(want, a, " "); for (i = 1; i <= n; i++) ok[a[i]] = 1 }
+    { for (i = 1; i <= NF; i++) { if (!($i in ok)) bad = 1; else if (!seen[$i]++) found++ } }
+    END { exit (!bad && found == n) ? 0 : 1 }
+  '
+}
+
 # Active apt source lines on stdin, .list and deb822 alike: every URI is one
-# ALLOWED_APT_URIS names. Copied from collect-appliance-state.sh, which has the
-# reasoning. No URI at all fails.
+# ALLOWED_APT_URIS names. From collect-appliance-state.sh, which has the
+# reasoning, with one addition: a deb822 field continues on indented lines
+# until the next field or a blank line, and apt reads URIs from those too, so
+# an unlisted mirror on a continuation line is checked like any other (review
+# on #1942). No URI at all fails.
 apt_uris_ok() {
   awk -v allowed="${ALLOWED_APT_URIS}" '
     BEGIN { n = split(allowed, a, " "); for (i = 1; i <= n; i++) ok[a[i]] = 1 }
     function check(u) { sub(/\/+$/, "", u); seen++; if (!(u in ok)) bad = 1 }
+    /^[[:space:]]*$/ { inuris = 0; next }
+    /^#/ { next }
+    /^[[:space:]]/ && inuris { for (i = 1; i <= NF; i++) if ($i != ".") check($i); next }
     /^[[:space:]]*#/ { next }
+    { inuris = 0 }
     $1 == "deb" || $1 == "deb-src" {
       i = 2
       if ($i ~ /^\[/) { while ($i !~ /\]$/ && i < NF) i++; i++ }
       check($i)
     }
-    tolower($1) == "uris:" { for (i = 2; i <= NF; i++) check($i) }
+    tolower($1) == "uris:" { inuris = 1; for (i = 2; i <= NF; i++) check($i) }
     END { exit (seen && !bad) ? 0 : 1 }
   '
 }
@@ -277,13 +297,17 @@ x11forwarding no"
   expect "apt files: §4's four pass" 0 feed "ceph.sources
 debian.sources
 hpe-mcp.list
-proxmox.sources" subset_ok "${ALLOWED_APT_SOURCES}"
+proxmox.sources" set_eq_ok "${ALLOWED_APT_SOURCES}"
+  # The case a subset check missed (review on #1942).
+  expect "apt files: debian.sources gone fails" 1 feed "ceph.sources
+hpe-mcp.list
+proxmox.sources" set_eq_ok "${ALLOWED_APT_SOURCES}"
   expect "apt files: 1password.list back fails" 1 feed "1password.list
 ceph.sources
 debian.sources
 hpe-mcp.list
-proxmox.sources" subset_ok "${ALLOWED_APT_SOURCES}"
-  expect "apt files: none listed fails" 1 feed "" subset_ok "${ALLOWED_APT_SOURCES}"
+proxmox.sources" set_eq_ok "${ALLOWED_APT_SOURCES}"
+  expect "apt files: none listed fails" 1 feed "" set_eq_ok "${ALLOWED_APT_SOURCES}"
 
   # What Saruman's four files held on 2026-12-01, concatenated as c_apt does.
   APT_GOOD="Types: deb
@@ -315,6 +339,22 @@ Suites: trixie" apt_uris_ok
 Types: deb
 URIs: http://download.proxmox.com/debian/pve-dbgsym
 Suites: trixie" apt_uris_ok
+  # deb822 continuation lines (review on #1942).
+  expect "apt: an unlisted mirror on a URIs: continuation line fails" 1 feed "Types: deb
+URIs: http://deb.debian.org/debian/
+ http://ftp.us.debian.org/debian/
+Suites: trixie" apt_uris_ok
+  expect "apt: an allowed URI on a continuation line passes" 0 feed "Types: deb
+URIs:
+ http://deb.debian.org/debian/
+Suites: trixie" apt_uris_ok
+  expect "apt: an indented line under another field is not a URI" 0 feed "Types: deb
+URIs: http://deb.debian.org/debian/
+Signed-By:
+ -----BEGIN PGP PUBLIC KEY BLOCK-----
+ .
+ mQINBF
+Suites: trixie" apt_uris_ok
   expect "apt: no source at all fails" 1 feed "" apt_uris_ok
 
   expect "rpcbind: both masked pass" 0 feed "masked
@@ -342,7 +382,7 @@ rc  libmagic1:amd64
 rc  systemd-boot"
   expect "rc kernels: rc libraries but no kernel pass" 0 feed "${DPKG_GOOD}" rc_kernels_ok
   # The one the 2026-12-01 re-check found.
-  expect "rc kernels: the 2026-11-25 leftover fails" 1 feed "${DPKG_GOOD}
+  expect "rc kernels: the 2026-11-29 leftover fails" 1 feed "${DPKG_GOOD}
 rc  proxmox-kernel-7.0.14-28-pve-signed" rc_kernels_ok
   expect "rc kernels: an old pve-kernel name fails" 1 feed "${DPKG_GOOD}
 rc  pve-kernel-6.2.16-20-pve" rc_kernels_ok
@@ -451,7 +491,8 @@ c_sshd()      { sshd -T 2>/dev/null | sshd_ok; }
 c_root_tfa()  { [[ -s /etc/pve/priv/tfa.cfg ]] \
                   && pvesh get /access/tfa/root@pam --output-format json 2>/dev/null | tfa_ok; }
 c_tokens()    { pvesh get /access/users --full 1 --output-format json 2>/dev/null | tokens_ok; }
-# sources.list carries no active line, the directory holds §4's four files,
+# sources.list carries no active line, the directory holds §4's four files and
+# no other,
 # and every URI apt would read from them is an allowed one.
 c_apt() {
   if [[ -e /etc/apt/sources.list ]]; then
@@ -461,7 +502,7 @@ c_apt() {
     ((rc == 1)) || return 1
   fi
   find /etc/apt/sources.list.d -mindepth 1 -printf '%f\n' 2>/dev/null \
-    | subset_ok "${ALLOWED_APT_SOURCES}" || return 1
+    | set_eq_ok "${ALLOWED_APT_SOURCES}" || return 1
   local f files=()
   for f in /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
     [[ -e "${f}" ]] || continue
@@ -476,7 +517,8 @@ c_rpcbind()   { { systemctl is-enabled rpcbind.socket rpcbind.service 2>/dev/nul
                   && ss -H -lntu 2>/dev/null | no_port_111_ok; }
 c_rc_kernels() { dpkg-query -W -f '${db:Status-Abbrev} ${Package}\n' 2>/dev/null | rc_kernels_ok; }
 c_boot()      { local sel; sel="$(proxmox-boot-tool kernel list 2>/dev/null)" \
-                  && ls -1 /boot 2>/dev/null | boot_kernels_ok "${sel}"; }
+                  && find /boot -mindepth 1 -maxdepth 1 -printf '%f\n' 2>/dev/null \
+                     | boot_kernels_ok "${sel}"; }
 c_down90()    { local id; for id in ${ORDERED_GUESTS}; do
                   [[ -r "/etc/pve/qemu-server/${id}.conf" ]] || return 1
                   down90_ok < "/etc/pve/qemu-server/${id}.conf" || return 1
