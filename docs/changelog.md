@@ -28,6 +28,15 @@ docstring gives: it is a record, not a claim about now.
   anti-lockout is pfSense's stock rule, read off the live ruleset above every
   user rule. No test is outstanding, and none is to be proposed. The steps
   stay in `close-the-firewall-to-its-segments.md`.
+- **The cloud environment verified: 12 PASS, 0 FAIL, 0 NOT RUN.** The first
+  run on setup script rev 4, and a fresh setup run: `provisioned-at`
+  `2026-12-01T10:18:36Z`, three minutes after the VM booted. The
+  `setup-sha256` it recorded equals `main`'s `cloud-setup.sh`, so the banner
+  reported no stale snapshot. That clears the "predates" banner named in the
+  2026-11-30 verification entry. All seven lint images were present at their
+  pinned digests before any pull. `lint.sh --require-all` and
+  `self-tests.sh --require-all` (88 suites, 1654 fixtures) passed with nothing
+  skipped. No row failed and none was left unrun.
 
 ## 2026-11-30
 
