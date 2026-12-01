@@ -1168,6 +1168,19 @@ docstring gives: it is a record, not a claim about now.
   backstop. It is installed by `scripts/install-deploy-kick.sh`, and nothing
   happens until the secret is set and a host runs the installer
   (`converge-the-host.md`, *Converge within minutes of a merge*).
+- **Each Linux host has a written patch ring (ADR-0160).**
+  `scripts/configure-patching.sh`, run on the host, writes its
+  unattended-upgrades schedule and reboot policy:
+  - ring 0 (`odin`, `phoenix`): daily, rebooting itself;
+  - ring 1 (the other Linux hosts): Thursdays, rebooting itself;
+  - ring 2 (`trinity`): Sundays, and never rebooting itself.
+
+  Security origins only. Docker Engine, containerd and the compose plugin are
+  kept out of unattended runs and taken by hand in the monthly window. The
+  script refuses a Proxmox host, and a host with no ring.
+  `SecurityUpdatesPending` and `RebootRequired` are unchanged. The ring table
+  and what stays manual are in `patch-the-hosts.md`. Nothing changes on a host
+  until someone runs `--install` there.
 
 ## 2026-11-29
 
