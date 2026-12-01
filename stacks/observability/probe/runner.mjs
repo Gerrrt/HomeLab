@@ -60,9 +60,9 @@ export const NEEDS = {
 
 export function renderProm(results) {
   const series = [
-    ["homelab_journey_success", "1 when the login journey last worked, 0 when it did not (ADR-0163).", (r) => (r.ok ? 1 : 0)],
-    ["homelab_journey_duration_seconds", "How long the login journey's last run took.", (r) => r.seconds.toFixed(3)],
-    ["homelab_journey_last_run_timestamp_seconds", "When the login journey last ran.", (r) => r.at],
+    ["homelab_journey_success", "1 when the journey last worked, 0 when it did not (ADR-0163).", (r) => (r.ok ? 1 : 0)],
+    ["homelab_journey_duration_seconds", "How long the journey's last run took.", (r) => r.seconds.toFixed(3)],
+    ["homelab_journey_last_run_timestamp_seconds", "When the journey last ran.", (r) => r.at],
   ];
   const lines = [];
   for (const [name, help, value] of series) {
