@@ -147,8 +147,8 @@ None is a secret.
 The logic is in `scripts/cloud-setup.sh`; the stored script only finds it.
 Bump the `rev` line to force a snapshot rebuild.
 
-Recorded at rev 4, the bump asked for by the PR that added `setup-sha256`;
-until that bump is made in the UI, the live script still reads rev 3.
+Bumped to rev 4 in the UI on 2026-12-01, after the PR that added
+`setup-sha256` merged; the script below matches the stored one.
 
 ```bash
 #!/bin/bash
