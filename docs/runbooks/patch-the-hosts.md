@@ -1,0 +1,110 @@
+# Runbook: Put a host on its patch ring
+
+Each Debian-family host in the estate takes its security updates
+unattended, on a schedule set by its **ring**
+([ADR-0160](../adr/0160-patch-the-estates-linux-hosts-on-three-rings.md)). `scripts/configure-patching.sh`
+writes that schedule. This page says which host is on which ring, how to put
+one there, and what stays manual.
+
+## Read this part first
+
+- **This page sets how a host keeps up. The alerts say when it has not.**
+  `SecurityUpdatesPending` fires after a week of pending security updates.
+  `RebootRequired` fires after three days of a needed reboot. Both already
+  existed, and neither changes here.
+- **Security updates only.** The origins are `-security` (Ubuntu and Debian),
+  plus Ubuntu Pro's ESM pockets where a host has Pro attached. The packaged
+  origin lists are cleared first (`#clear`), because apt appends to them and
+  Debian's default allows point releases too. Everything else waits for a
+  person.
+- **Docker is never upgraded unattended.** An engine upgrade restarts every
+  container on the host. `docker-ce`, `docker-ce-cli`, `containerd.io` and
+  `docker-compose-plugin` are on unattended-upgrades' blacklist, not held, so
+  `sudo apt upgrade` in the monthly window still takes them.
+- **`needrestart` restarts services without asking, but never `dockerd` or
+  `containerd`.**
+
+## The rings
+
+| Ring | Hosts | Updates | Reboots itself |
+| --- | --- | --- | --- |
+| 0, canaries | `odin`, `phoenix` | daily 03:30 | yes, at 04:00 if one is needed |
+| 1 | `prometheus`, `oracle`, `fenrir`, `eden`, `golem`, `alexander` | Thursday 03:30 | yes, at 04:15 if one is needed |
+| 2, family-critical | `trinity` | Sunday 04:00 | **no**: `RebootRequired` says when, and a person picks the window |
+
+These are staggered windows, not a gate: the canaries usually meet an update
+first, but nothing holds ring 1 until they have run it for a set time. An
+update published on a Wednesday night reaches both on Thursday morning. The table
+lives in `HOST_RING` in the script, and a host that is not in it is refused
+until it is added (or `--ring` is passed).
+
+**Left out, on purpose:**
+
+- **`Saruman` (Proxmox VE).** The script refuses a Proxmox host. A bad
+  hypervisor update takes every guest down with it, so it is updated by hand
+  after a backup, in [`schedule-maintenance.md`](schedule-maintenance.md)'s
+  window.
+- **`morpheus` (pfSense), `neo` (RouterOS), `smaug` (TrueNAS), the iLO and the
+  UPS card.** Each one has its own vendor update path, and none of them runs
+  apt.
+- **`heimdall`.** [`build-heimdall.md`](build-heimdall.md) §2 sets its own
+  daily schedule and 04:30 reboot, and `DisplayUpdatesStalled` watches it.
+- **`gandalf`** (Kali rolling). Upgraded by hand before an exercise.
+- **The lab domain's Windows guests.** Never patched in place
+  ([ADR-0137](../adr/0137-leave-the-lab-domain-unpatched-and-refresh-it-by-rebuild.md)).
+
+## Put a host on its ring
+
+On the host, from its checkout (or a copy of the script):
+
+```bash
+sudo scripts/configure-patching.sh --install
+```
+
+It installs `unattended-upgrades` and `needrestart` if they are missing, and
+writes three files:
+
+- `/etc/apt/apt.conf.d/52homelab-unattended`
+- `/etc/systemd/system/apt-daily-upgrade.timer.d/homelab-ring.conf`
+- `/etc/needrestart/conf.d/50-homelab.conf`
+
+It then reloads systemd and shows the timer's next run. To see the files
+without writing them, run `--print`. To compare a host against its ring, run:
+
+```bash
+scripts/configure-patching.sh --check
+```
+
+Its output is one `OK`, `MISSING` or `DIFFERS` line per file.
+
+**On `prometheus`,** check `dkms status` after the first kernel update. If the
+MacBook's Wi-Fi uses an out-of-tree driver, a kernel upgrade can leave it
+unbuilt. The host is wired, so this costs Wi-Fi only.
+
+## The monthly window
+
+These are done by hand, on each Docker host, after the week's backups:
+
+```bash
+sudo apt update && sudo apt upgrade
+```
+
+This also takes the Docker packages the blacklist keeps out of unattended
+runs. On `trinity`, run it after the nightly backup and before morning.
+
+## Prove it
+
+The next scheduled run writes to
+`/var/log/unattended-upgrades/unattended-upgrades.log`. One day after a ring's
+run, `homelab_apt_security_upgrades_pending` for that host should read 0.
+Check this in Prometheus or with:
+
+```bash
+apt-config dump | grep -A6 Origins-Pattern
+systemctl list-timers apt-daily-upgrade.timer
+```
+
+## As run
+
+| Date | Host | Ring | Result |
+| --- | --- | --- | --- |
