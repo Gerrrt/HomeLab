@@ -845,7 +845,7 @@ groups:
           severity: warning
           category: security
         annotations:
-          summary: "IoT probing the house on {{ $labels.interface }}: over 10 destinations or over 200 blocked lines in 10 minutes"
+          summary: "IoT probing the house on {{ $labels.interface }}: >10 destinations or >200 blocks in 10m"
           description: >-
             Segmentation held. Something on VLAN 20 is trying to leave it,
             toward more than 10 distinct internal destinations or with more
