@@ -20,9 +20,13 @@
 #   ring 0  canaries (odin, phoenix): security updates daily at 03:30, reboot
 #           at 04:00 if one asked. They take a bad update first.
 #   ring 1  the rest of the estate's Linux hosts: Thursday 03:30, reboot at
-#           04:15, three days after the canaries have soaked it.
+#           04:15.
 #   ring 2  family-critical (trinity): Sunday 04:00, and NO automatic reboot.
 #           RebootRequired says when one is due; a person picks the window.
+#
+# These are staggered windows, not a gate. The canaries usually meet an update
+# first, but nothing holds ring 1 until they have run it for a set time: an
+# update published on a Wednesday night reaches both on Thursday morning.
 #
 # WHY NOT ANSIBLE
 #
@@ -82,6 +86,11 @@ render_uu() {
 // Written by scripts/configure-patching.sh for ring $1. Edit the script, not this.
 APT::Periodic::Update-Package-Lists "1";
 APT::Periodic::Unattended-Upgrade "1";
+// apt appends to a list set in an earlier file, so the packaged origins are
+// cleared first. Without this, Debian's default "Debian" origin (point
+// releases, not security fixes) would still be installed unattended.
+#clear Unattended-Upgrade::Allowed-Origins;
+#clear Unattended-Upgrade::Origins-Pattern;
 Unattended-Upgrade::Origins-Pattern {
   "origin=\${distro_id},archive=\${distro_codename}-security";
   "origin=\${distro_id}ESMApps,archive=\${distro_codename}-apps-security";
@@ -144,6 +153,7 @@ files_for() {  # <ring> -> "path<TAB>renderer" lines
 
 check() {
   local ring="$1" path fn bad=0
+  ring_calendar "${ring}" >/dev/null || die "no ring '${ring}'"
   while IFS=$'\t' read -r path fn; do
     if [[ ! -f "${ROOT}${path}" ]]; then
       printf '  MISSING %s\n' "${path}"; bad=1
@@ -158,6 +168,7 @@ check() {
 
 install_ring() {
   local ring="$1" path fn
+  ring_calendar "${ring}" >/dev/null || die "no ring '${ring}': nothing written"
   [[ -n "${ROOT}" ]] || ((EUID == 0)) || die "--install needs root"
   refuse_hypervisor
   while IFS=$'\t' read -r path fn; do
@@ -167,7 +178,9 @@ install_ring() {
     mv -f "${ROOT}${path}.tmp" "${ROOT}${path}"
   done < <(files_for "${ring}")
   [[ -n "${ROOT}" ]] && return 0
-  command -v unattended-upgrade >/dev/null 2>&1 || apt-get install -y unattended-upgrades needrestart
+  if ! command -v unattended-upgrade >/dev/null 2>&1 || ! command -v needrestart >/dev/null 2>&1; then
+    apt-get install -y unattended-upgrades needrestart
+  fi
   systemctl daemon-reload
   apt-config dump | grep -q 'Unattended-Upgrade::Origins-Pattern' \
     || die "apt-config does not show the origins; check ${UU_CONF}"
@@ -203,8 +216,13 @@ self_test() {
     bad "an unknown host with no --ring is refused"; else ok "an unknown host with no --ring is refused"; fi
   if [[ "$(FAKE_HOST=trinity resolve_ring "")" == 2 ]]; then ok "trinity is ring 2"; else bad "trinity is ring 2"; fi
   if [[ "$(FAKE_HOST=trinity resolve_ring 0)" == 0 ]]; then ok "--ring overrides the table"; else bad "--ring overrides the table"; fi
+  out="$(render_uu 1)"
+  if [[ "${out}" == *'#clear Unattended-Upgrade::Allowed-Origins;'* && "${out}" == *'#clear Unattended-Upgrade::Origins-Pattern;'* ]]; then
+    ok "the packaged origins are cleared, so only security ones remain"; else bad "the packaged origins are cleared"; fi
 
   ROOT="${T}"
+  if (install_ring "") 2>/dev/null; then bad "an empty ring writes nothing"; else ok "an empty ring writes nothing"; fi
+  if [[ ! -e "${T}${UU_CONF}" ]]; then ok "  and no file appeared"; else bad "  and no file appeared"; fi
   if check 1 >/dev/null; then bad "check fails before install"; else ok "check fails before install"; fi
   install_ring 1
   if [[ -f "${T}${UU_CONF}" && -f "${T}${TIMER_DROPIN}" && -f "${T}${NEEDRESTART_CONF}" ]]; then
@@ -226,8 +244,12 @@ RING_ARG=""
 if [[ "${1:-}" == --ring ]]; then RING_ARG="${2:-}"; fi
 case "${ACTION}" in
   --self-test) self_test ;;
-  --print)     r="$(resolve_ring "${RING_ARG}")"; while IFS=$'\t' read -r p f; do printf '==> %s\n' "${p}"; "${f}" "${r}"; done < <(files_for "${r}") ;;
-  --check)     check "$(resolve_ring "${RING_ARG}")" ;;
-  --install)   install_ring "$(resolve_ring "${RING_ARG}")" ;;
+  # The ring is resolved in an assignment of its own: a failure inside "$(…)"
+  # passed as an argument does not stop the call, and an empty ring would
+  # write empty settings.
+  --print)     r="$(resolve_ring "${RING_ARG}")" || exit 1
+               while IFS=$'\t' read -r p f; do printf '==> %s\n' "${p}"; "${f}" "${r}"; done < <(files_for "${r}") ;;
+  --check)     r="$(resolve_ring "${RING_ARG}")" || exit 1; check "${r}" ;;
+  --install)   r="$(resolve_ring "${RING_ARG}")" || exit 1; install_ring "${r}" ;;
   *)           sed -n '6,9p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

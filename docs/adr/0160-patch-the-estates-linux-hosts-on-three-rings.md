@@ -32,7 +32,8 @@ rings, written by `scripts/configure-patching.sh` run on the host itself.**
 | 2 | `trinity` | Sunday 04:00 | never; `RebootRequired` says when, and a person picks the window |
 
 - **Security origins only:** `-security`, plus Ubuntu Pro's ESM pockets where
-  Pro is attached.
+  Pro is attached. The packaged origin lists are cleared first, because apt
+  appends to them and Debian's default also allows point releases.
 - **Docker is left out of the unattended runs.** Docker Engine, containerd and
   the compose plugin are on unattended-upgrades' blacklist, because an engine
   upgrade restarts every container. They are upgraded by hand in the monthly
@@ -47,8 +48,13 @@ rings, written by `scripts/configure-patching.sh` run on the host itself.**
 
 ## Consequences
 
-- A bad update reaches the canaries three days before ring 1, and ring 1 three
-  days before `trinity`.
+- The rings are staggered windows, not a gate. A bad update usually reaches
+  the canaries before ring 1 and ring 1 before `trinity`, but nothing holds a
+  later ring until an earlier one has run it for a set time. An update
+  published on a Wednesday night reaches the canaries and ring 1 the same
+  Thursday morning. Gating on tested package versions was not built: for a
+  household estate, `trinity` never rebooting itself is the protection that
+  matters.
 - `trinity` never restarts itself. It can sit on a pending reboot until
   `RebootRequired` fires and someone acts.
 - The schedule is in the repository. Each host only gets it when someone runs

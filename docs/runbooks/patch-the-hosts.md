@@ -13,8 +13,10 @@ one there, and what stays manual.
   `RebootRequired` fires after three days of a needed reboot. Both already
   existed, and neither changes here.
 - **Security updates only.** The origins are `-security` (Ubuntu and Debian),
-  plus Ubuntu Pro's ESM pockets where a host has Pro attached. Everything else
-  waits for a person.
+  plus Ubuntu Pro's ESM pockets where a host has Pro attached. The packaged
+  origin lists are cleared first (`#clear`), because apt appends to them and
+  Debian's default allows point releases too. Everything else waits for a
+  person.
 - **Docker is never upgraded unattended.** An engine upgrade restarts every
   container on the host. `docker-ce`, `docker-ce-cli`, `containerd.io` and
   `docker-compose-plugin` are on unattended-upgrades' blacklist, not held, so
@@ -30,7 +32,9 @@ one there, and what stays manual.
 | 1 | `prometheus`, `oracle`, `fenrir`, `eden`, `golem`, `alexander` | Thursday 03:30 | yes, at 04:15 if one is needed |
 | 2, family-critical | `trinity` | Sunday 04:00 | **no**: `RebootRequired` says when, and a person picks the window |
 
-Ring 1 runs three days after the canaries have soaked an update. The table
+These are staggered windows, not a gate: the canaries usually meet an update
+first, but nothing holds ring 1 until they have run it for a set time. An
+update published on a Wednesday night reaches both on Thursday morning. The table
 lives in `HOST_RING` in the script, and a host that is not in it is refused
 until it is added (or `--ring` is passed).
 
