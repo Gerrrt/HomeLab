@@ -664,6 +664,61 @@ tests:
         alertname: HostClockSkew
         exp_alerts: []
 
+  # --- The wall display's clock is watched too (role="display") -----------
+  # InstanceDown leaves heimdall out on purpose; the clock rules must not. A
+  # Pi with no RTC battery boots on the last saved time until NTP answers, and
+  # the wall's clock and every sample it stamps follow it. This pins both
+  # rules to heimdall's own labels, so a future `role!="display"` copied from
+  # InstanceDown fails here instead of silently dropping the Pi's clock.
+  - interval: 1m
+    input_series:
+      - series: 'node_timex_offset_seconds{instance="heimdall",job="node",role="display",vlan="50"}'
+        values: "0.9x30"
+      - series: 'node_timex_sync_status{instance="heimdall",job="node",role="display",vlan="50"}'
+        values: "0x30"
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: HostClockSkew
+        exp_alerts:
+          - exp_labels:
+              alertname: HostClockSkew
+              instance: heimdall
+              job: node
+              role: display
+              vlan: "50"
+              component: host
+              severity: warning
+              category: correctness
+            exp_annotations:
+              summary: "heimdall clock is 900ms off"
+              description: >-
+                Clock skew breaks log correlation across hosts and can
+                invalidate rate() calculations.
+      - eval_time: 20m
+        alertname: HostClockUnsynchronised
+        exp_alerts:
+          - exp_labels:
+              alertname: HostClockUnsynchronised
+              instance: heimdall
+              job: node
+              role: display
+              vlan: "50"
+              component: host
+              severity: warning
+              category: correctness
+            exp_annotations:
+              summary: "heimdall clock has no time source"
+              description: >-
+                The kernel reports its clock unsynchronised: no NTP source has
+                confirmed the time. HostClockSkew stays quiet here because a clock
+                that is wrong but stable has nothing to correct. Every sample and
+                log line this host stamps while this fires is on an unconfirmed
+                clock — after a battery or RTC loss it is backdated into the outage
+                it follows. Check `timedatectl timesync-status` and
+                `journalctl -b -u systemd-timesyncd`;
+                docs/runbooks/replace-the-laptop-cell.md step 6 says how to read
+                the TSDB afterwards.
+
   # --- HostClockSkew: quiet on ordinary sub-threshold drift, both signs -----
   - interval: 1m
     input_series:
