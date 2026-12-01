@@ -295,22 +295,23 @@ next collection read status 1, 14 ms, and forwarding 1. The monitor now
 measures the uplink, so a real v6 outage shows as `GatewayDown` and not as
 the same alert that fired for a working link.
 
-**IPv6 is where the segmentation pattern is not finished**, and both halves of the gap are
+**IPv6 is where the segmentation pattern was finished last**, and both halves of the gap are
 worth naming because the documents recorded only one of them for a while. The
-switch LAN interface still carries pfSense's stock *Default allow LAN IPv6 to
-any* with no IPv6 blocks above it, so on paper it reaches every VLAN. Going the
-other way, CasaBonita, ImaginationLAN, Skids and Degens each carried paired
-`inet`/`inet6` blocks toward the six VLAN macros and neither toward the switch
+first half is closed: the switch LAN interface carried pfSense's stock *Default
+allow LAN IPv6 to any* with no IPv6 blocks above it, so on paper it reached
+every VLAN, until the rule was disabled on 2026-11-30. Its counter read zero
+packets when it went. The other half is closed too. CasaBonita,
+ImaginationLAN, Skids and Degens each carried paired `inet`/`inet6` blocks toward the six VLAN macros and neither toward the switch
 LAN, so their IPv6 catch-all reached it. Degens' and ImaginationLAN's
 switch-LAN blocks became IPv4+IPv6 on 2026-11-30, and by that evening the
-claims file reads all four segments' IPv6 rows empty. Both halves were latent, and the first still is, for
-the same reason — `igc0` has only a link-local address, which does not route —
-and on the far side `neo` has IPv6 disabled since 2026-11-23, so the switch
-LAN holds no v6 address of the switch's to reach. Both are divergences from the pattern rather than paths anything can use
-today. Whether IPv6 is carried inside at all was settled when
+claims file reads all four segments' IPv6 rows empty. Both halves were latent
+rather than live, because `igc0` has only a link-local address, which does not
+route, and on the far side `neo` has IPv6 disabled since 2026-11-23, so the
+switch LAN holds no v6 address of the switch's to reach. Whether IPv6 is
+carried inside at all was settled when
 [#353](https://github.com/Gerrrt/HomeLab/issues/353) closed: pfSense does not
 carry it, as the paragraph headed *pfSense terminates IPv6 at the WAN*
-records, so neither half has anything to route. A third v6 path is not a
+records, so neither half had anything to route. A third v6 path is not a
 firewall rule at all. It is the
 eeros' Thread mesh on Hicks and Degens, described above, which pfSense does
 not mediate.

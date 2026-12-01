@@ -1078,13 +1078,14 @@ install-timers: ## Install and enable the systemd timers on this host (needs sud
 	sudo ./scripts/install-timers.sh --install $(if $(PROFILE),--profile $(PROFILE))
 
 .PHONY: install-host-units
-install-host-units: ## Install the monitoring host's boot ordering: docker waits for 10.0.99.20 (needs sudo)
+install-host-units: ## Install the host units: docker waits for 10.0.99.20, and drops INVALID in DOCKER-USER (PROFILE=sensitive on trinity; needs sudo)
 	@# Under Maintenance beside install-timers: it changes the host, and
 	@# `make validate` reaches only the --check half. The units are
 	@# self-contained (no path into the checkout), so unlike install-timers this
 	@# may run from any checkout. It does not restart docker; the ordering
-	@# applies from the next boot. ADR-0105.
-	sudo ./scripts/install-host-units.sh --install
+	@# applies from the next boot (ADR-0105). The DOCKER-USER rule applies at
+	@# once, because docker is already up (ADR-0153).
+	sudo ./scripts/install-host-units.sh --install $(if $(PROFILE),--profile $(PROFILE))
 
 .PHONY: deploy-agent
 deploy-agent: ## Deploy or redeploy the Alloy agent on a host (ARGS="[--runtime native] user@host")
