@@ -137,6 +137,7 @@ for it in `stacks/lab/prometheus/rules/lab.rules.yaml`.
 | `homelab-hardening-state` | 5 min after boot, then hourly | `Saruman` | Whether the hypervisor is still as `harden-saruman.md` and ADR-0107 leave it: one 0-or-1 per check, to the estate |
 | `homelab-wazuh-posture-state` | hourly | `odin` | Each Wazuh agent's SCA score and open vulnerabilities by severity, to the lab; counts only, the findings stay in the SOC |
 | `homelab-pbs-task-state` | hourly at :17 | `golem` | What PBS last did: each verify, prune and garbage-collection job's outcome, and the snapshots by verify state ([#485](https://github.com/Gerrrt/HomeLab/issues/485)) |
+| `homelab-pi-throttle` | every 5 min | `heimdall` | The Raspberry Pi's under-voltage and throttle flags, from `vcgencmd get_throttled`, into Debian's textfile directory |
 
 ## Adding a timer
 

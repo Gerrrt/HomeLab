@@ -1,0 +1,29 @@
+# The Raspberry Pi's throttle and under-voltage flags, from vcgencmd, into
+# the textfile collector (scripts/collect-pi-throttle.sh). On heimdall, whose
+# exporter is Debian's prometheus-node-exporter: its textfile directory is
+# /var/lib/prometheus/node-exporter, which TEXTFILE_DIR names here.
+# Installed by scripts/install-agent-collectors.sh, which runs it once and
+# checks the .prom it writes. DisplayPowerShort in rules/host.rules.yaml
+# reads it.
+[Unit]
+Description=HomeLab: record the Pi's throttle and under-voltage flags
+Documentation=file:///home/robo/code/Gerrrt/HomeLab/docs/runbooks/build-heimdall.md
+ConditionPathIsDirectory=/var/lib/prometheus/node-exporter
+ConditionPathExists=/usr/bin/vcgencmd
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+Environment=TEXTFILE_DIR=/var/lib/prometheus/node-exporter
+ExecStart=/usr/local/bin/homelab-collect-pi-throttle
+TimeoutStartSec=60
+Restart=no
+Nice=10
+NoNewPrivileges=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictRealtime=true
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=homelab-pi-throttle
