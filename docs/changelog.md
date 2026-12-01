@@ -19,6 +19,15 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-12-01
 
+- **The switch LAN's way back into the firewall is signed off as complete.**
+  The 2026-11-30 entry below, *The switch LAN is closed to the firewall
+  itself*, said the anti-lockout path was not exercised with a packet. The
+  operator has accepted it as working without a rack test: the serial cable's
+  driver is installed, the console password is on hand, RouterOS 7 makes a
+  port with `pvid=7` an untagged member of VLAN 7 on its own, and the
+  anti-lockout is pfSense's stock rule, read off the live ruleset above every
+  user rule. No test is outstanding, and none is to be proposed. The steps
+  stay in `close-the-firewall-to-its-segments.md`.
 - **The cloud environment verified: 12 PASS, 0 FAIL, 0 NOT RUN.** The first
   run on setup script rev 4, and a fresh setup run: `provisioned-at`
   `2026-12-01T10:18:36Z`, three minutes after the VM booted. The
@@ -1133,6 +1142,16 @@ docstring gives: it is a record, not a claim about now.
   generator for and a version in its output. It is the first of the README
   inventories to move: it covers inventories only, and prose stays
   hand-written.
+- **A green merge can converge within minutes (ADR-0159).** The new
+  *Deploy ping* workflow posts each SHA that CI passed on `main` to an ntfy.sh
+  topic named by the `DEPLOY_PING_TOPIC` secret. On `prometheus` and
+  `trinity`, `homelab-deploy-listen` holds that subscription as a dynamic user
+  and touches a file. A path unit then starts the host's own converge unit two
+  minutes later, with every signature and CI gate unchanged. The ping carries
+  no authority, so a forged one costs one fetch. The hourly timer stays as the
+  backstop. It is installed by `scripts/install-deploy-kick.sh`, and nothing
+  happens until the secret is set and a host runs the installer
+  (`converge-the-host.md`, *Converge within minutes of a merge*).
 
 ## 2026-11-29
 
