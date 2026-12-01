@@ -139,7 +139,12 @@ REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 UNIT_DIR="${REPO}/systemd/agent"
 
 REMOTE_UNITS=/etc/systemd/system
-TEXTFILE_DIR=/var/lib/node_exporter/textfile_collector
+# The textfile directory, found per host: the Alloy agents' (deploy-agent.sh
+# creates it), or Debian's prometheus-node-exporter's on a host that runs that
+# package and no Alloy, which is heimdall. Set for each target below; a row's
+# unit says which one its collector writes to.
+TEXTFILE_DIRS=(/var/lib/node_exporter/textfile_collector /var/lib/prometheus/node-exporter)
+TEXTFILE_DIR="${TEXTFILE_DIRS[0]}"
 
 # name         local script                     .prom it writes        requirement
 COLLECTORS=(
@@ -166,6 +171,7 @@ COLLECTORS=(
   "appliance-state scripts/collect-appliance-state.sh appliance-state.prom /srv/sensor-data"
   "hardening-state scripts/collect-hardening-state.sh hardening-state.prom /etc/systemd/system/nut-monitor.service.d"
   "container-state scripts/collect-container-state.sh homelab-containers-wiki.prom /opt/wiki/HomeLab"
+  "pi-throttle scripts/collect-pi-throttle.sh pi-throttle.prom /usr/bin/vcgencmd"
 )
 
 GREEN=$'\033[0;32m'; RED=$'\033[0;31m'; YELLOW=$'\033[0;33m'
@@ -441,12 +447,17 @@ for target in "${TARGETS[@]}"; do
   fi
 
   if ((NEEDS_TEXTFILE)); then
-    if ! ssh_q "$target" "test -d ${TEXTFILE_DIR}"; then
-      fail "${target}: no ${TEXTFILE_DIR} — deploy Alloy to this host first
-       (scripts/deploy-agent.sh), which is what creates it"
+    TEXTFILE_DIR=""
+    for d in "${TEXTFILE_DIRS[@]}"; do
+      if ssh_q "$target" "test -d ${d}"; then TEXTFILE_DIR="$d"; break; fi
+    done
+    if [[ -z "$TEXTFILE_DIR" ]]; then
+      fail "${target}: no textfile directory (${TEXTFILE_DIRS[*]}) — deploy Alloy to
+       this host first (scripts/deploy-agent.sh), which creates the first, or
+       install prometheus-node-exporter, which creates the second"
       continue
     fi
-    pass "${target}: textfile directory present, hostname ${remote_hostname}"
+    pass "${target}: textfile directory ${TEXTFILE_DIR}, hostname ${remote_hostname}"
   else
     pass "${target}: hostname ${remote_hostname}; no selected row writes a .prom, so no textfile directory needed"
   fi

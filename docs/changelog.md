@@ -149,6 +149,17 @@ docstring gives: it is a record, not a claim about now.
   not a polled value, and is marked there to confirm. From the outside gap
   analysis of 2026-11-30, its energy, cost and capacity item. Per-service
   apportioning and a dashboard are not built.
+- **heimdall's supply is watched, not checked once.** `build-heimdall.md`
+  read `vcgencmd get_throttled` by hand at the build and never again, and a
+  sagging supply throttles a cool SoC, which `DisplayHot` cannot see.
+  `scripts/collect-pi-throttle.sh` writes the eight `get_throttled` flags and
+  a `homelab_pi_throttle_read` gauge every five minutes, from
+  `homelab-pi-throttle.timer`. `install-agent-collectors.sh` now probes for
+  the textfile directory, since `heimdall` runs Debian's exporter at
+  `/var/lib/prometheus/node-exporter`, and gains a `pi-throttle` row. One
+  grouped warning, `DisplayPowerShort`, fires on either under-voltage flag;
+  the since-boot latch catches a sag between reads and clears at the nightly
+  reboot. Not done here: the install on `heimdall`, from Hicks.
 
 ## 2026-11-30
 

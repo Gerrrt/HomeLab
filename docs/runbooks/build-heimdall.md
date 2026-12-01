@@ -384,10 +384,23 @@ picked up once `prometheus` has converged on `main` (ADR-0021) and reloaded
 the file, within five minutes of that. Check `up{instance="heimdall"}` reads 1.
 
 The target's `role: display` keeps `InstanceDown` from paging for the Pi. It
-also selects four warnings in `rules/host.rules.yaml`, none of which pages:
+also selects five warnings in `rules/host.rules.yaml`, none of which pages:
 `DisplayUpdatesStalled` (an origin's upgrades pending for three days),
-`DisplayUnitFailed`, `DisplayHot` (the SoC above 75 °C for 15 minutes) and
+`DisplayUnitFailed`, `DisplayHot` (the SoC above 75 °C for 15 minutes),
+`DisplayPowerShort` (an under-voltage flag since the last boot) and
 `DisplayDown` (unscraped for two hours).
+
+The under-voltage flag is §0's `vcgencmd get_throttled`, read every five
+minutes instead of once at the build. From Hicks, with a checkout:
+
+```bash
+scripts/install-agent-collectors.sh --only pi-throttle <user>@heimdall
+```
+
+It installs `homelab-collect-pi-throttle` and its timer, which write
+`pi-throttle.prom` into Debian's textfile directory,
+`/var/lib/prometheus/node-exporter`. Check
+`homelab_pi_throttle_read{instance="heimdall"}` reads 1 within five minutes.
 
 One more watches the page rather than the Pi. `WallKioskSilent`, in
 `loki/rules/display.rules.yaml`, fires when trinity's Caddy has logged no

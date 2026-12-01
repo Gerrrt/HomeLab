@@ -152,6 +152,7 @@ they describe. The rest are installed on the host they describe by
 | `collect-nut-state.sh` | Whether NUT on the firewall can read the UPS, asked with `upsc` the way a secondary does |
 | `collect-cert-expiry.sh` | When the management consoles' certificates expire, read off a handshake inside each console's segment ([ADR-0084](../docs/adr/0084-read-management-certificate-expiry-from-inside-each-segment.md)); and the syslog TLS leaves, the client one from its pinned file with `--file`; and, as `homelab-collect-lab-cert-expiry` on `alexander`, the lab's leaf |
 | `collect_silences.py` | Alertmanager's silences, one series each, so a silence is watched rather than remembered |
+| `collect-pi-throttle.sh` | The Raspberry Pi's under-voltage and throttle flags from `vcgencmd get_throttled`, on `heimdall` |
 | `collect-container-state.sh` | Whether each container of a compose project is running |
 | `collect-guest-state.sh`, `collect-guest-disk-state.sh`, `collect-thin-pool-state.sh` | `Saruman`'s guests: running, how full, and how full its thin pools are |
 | `collect-wazuh-manager-state.sh` | The Wazuh manager's agent counts, analysisd queues and dropped events, for the lab's Prometheus ([#1038](https://github.com/Gerrrt/HomeLab/issues/1038)) |
