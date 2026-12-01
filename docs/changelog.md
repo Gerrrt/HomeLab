@@ -35,6 +35,23 @@ docstring gives: it is a record, not a claim about now.
   - Every kernel update can leave one of these again, so §6's purge is part
     of updating `Saruman`, not a one-off.
 
+- **Every keylessly signed image is verified on its pinned digest in CI.**
+  [ADR-0161](adr/0161-verify-the-signer-of-every-signed-image-in-ci.md).
+  Of the 55 image repositories pinned in `stacks/`, six are signed; five of
+  them keylessly: OpenTofu, step-ca, Vaultwarden, Trivy and BloodHound.
+  `stacks/image-signers.yaml` names the release workflow that signs each, the
+  repository whose run must have called it, and the ref built from the
+  pinned tag. `scripts/verify_image_signatures.py` runs `cosign verify` on
+  every pinned digest in *Validate configs*, then once as a foreign caller,
+  which must be refused as an identity mismatch. Tried in a cloud session against the live
+  registries with Sigstore's trusted root read from `sigstore/root-signing`:
+  all five verified with their caller and release ref, and the foreign caller
+  was refused. Not in `converge`:
+  the digest is content-addressed and `main` takes nothing that failed CI,
+  so the pull request is where the check belongs. Stirling-PDF signs with a
+  key it does not publish beside the image, and stays unverified. Controls
+  catalogue row `SUP-04`.
+
 - **The switch LAN's way back into the firewall is signed off as complete.**
   The 2026-11-30 entry below, *The switch LAN is closed to the firewall
   itself*, said the anti-lockout path was not exercised with a packet. The
