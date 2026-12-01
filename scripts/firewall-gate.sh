@@ -25,6 +25,7 @@
 #   smart TYPE /dev/NODE       smartctl --json -x -d TYPE /dev/NODE        make smart-state-remote
 #   pf-rules                   pfctl -a '*' -sr, a marker, ifconfig        make check-firewall
 #   pf-tables NAME...          each table's entries, under @@T NAME        make check-firewall
+#   arp-table                  arp -an                                     make check-network-inventory
 #   version                    this file's sha256                          scripts/install-firewall-gate.sh
 #
 # Every verb only reads. The key can no longer write a file, change a rule,
@@ -219,6 +220,9 @@ gate_main() {
         echo "@@T $t"
         pfctl -t "$t" -T show 2>/dev/null || :
       done ;;
+    arp-table)
+      want 0
+      exec arp -an ;;
     version)
       want 0
       exec sha256 -q "$0" ;;

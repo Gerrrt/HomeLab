@@ -19,6 +19,75 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-11-30
 
+- **Every documented release line is read against its end of life, weekly.**
+  [ADR-0158](adr/0158-read-every-documented-release-line-against-its-end-of-life.md).
+  The new `eol-watch.yml` runs `scripts/eol_watch.py` on Mondays. It reads the
+  OS column of `network.md`'s host tables and checks each mappable value
+  against endoflife.date. One issue (`security`, `infra`) lists anything past
+  its end of life or within 180 days of it, and closes when nothing is due.
+  Not tracked, and listed as such: pfSense's FreeBSD, the iLO, eero, RouterOS
+  (the table records only `7`), rolling distributions, and Windows 11 rows
+  with no feature release. Controls catalogue row `INV-03`;
+  `collect-workflow-state.py` watches the schedule. Nothing has run yet: the
+  first Monday run, or a `workflow_dispatch`, is the first reading.
+
+- **The firewall's neighbours are diffed against `network.md` daily.**
+  [ADR-0157](adr/0157-diff-the-firewalls-neighbours-against-network-md.md).
+  The gate gains one read-only verb, `arp-table`. The new `network-inventory`
+  job (08:20) compares each segment's ARP neighbours with its table in
+  `network.md` and with the DHCP pools in `config.xml`. It exits 1 on an
+  address outside every pool that no row holds, or on a documented address
+  answered by another vendor's hardware. A documented host with no entry is
+  reported and does not fail. The output names OUIs, never full MACs.
+  Controls catalogue row `INV-02`. **Not live yet:** it needs
+  `make firewall-gate` from a Hicks workstation, then `make install-timers`
+  on `prometheus`. The asset-discovery item of the outside gap analysis; its
+  firmware and end-of-life half is not started.
+
+- **The Phoenix drill: a timed, repository-only rebuild of the lab domain.**
+  [ADR-0156](adr/0156-time-a-repository-only-rebuild-of-the-lab-domain-each-quarter.md).
+  Quarterly, and after any change the rebuild depends on, the six guests are
+  rebuilt by following *Rebuild from the pipeline* as it stands on `main`.
+  `scripts/phoenix-drill.sh` times each phase on `phoenix` and prints the
+  record for the new runbook
+  [`run-the-phoenix-drill.md`](runbooks/run-the-phoenix-drill.md). The first
+  run's total sets the RTO; no number is stated before one is measured. A step
+  done by hand makes the run *missed* and opens an issue. Nothing has been run
+  yet. The controls-catalogue row and the deadline metric follow the first
+  run, so that `ScheduledJobNeverRan` does not fire on a drill that has not
+  had its first date. The third piece of the outside gap analysis.
+
+- **Zeek is proven by replay.** [ADR-0155](adr/0155-prove-detections-by-replay.md).
+  `scripts/test_zeek_replay.py` builds a TLS client connection from a lab
+  address and replays it through the pinned Zeek with `local.zeek` and the
+  vendored JA4 package. `ssl.log`'s `ja4` must equal a JA4 the test computes
+  independently from the same ClientHello. On the first run both gave
+  `t13d1111h2_47af8f603342_9ced094328c9`. A second replay with an empty JA4
+  package must fail the check. CI runs it in *Validate configs*. This is the
+  second piece of the outside gap analysis's proof-of-detection loop; the
+  Loki half already existed as `test_loki_rules.py`. Sigma was declined, and
+  deception and live canaries are left to their own decisions. Controls
+  catalogue row `DET-01`.
+
+- **A controls catalogue, joined to the evidence that already reports.**
+  [ADR-0154](adr/0154-keep-a-controls-catalogue-joined-to-existing-evidence.md).
+  `controls/controls.yaml` names 26 controls, each with the job, scheduled
+  workflow or required check that proves it, and a CIS v8 and CSF 2.0
+  mapping where one is certain. `scripts/check_controls.py` fails CI when a
+  control names evidence that does not exist, or when a job or scheduled
+  workflow backs no control and gives no reason. Four are not controls:
+  `prune-images`, `recipient-state`, `ca-key-state` and
+  `verify-ca-key-backup`, whose job time outlives a key rotation, so `KEY-01`
+  reads the per-key proof metric instead. It also generates
+  [`controls.md`](controls.md). `make up` writes
+  `homelab_control_evidence_info` on `prometheus`, and five recording rules in
+  `controls.rules.yaml` hold each piece of evidence to its own window and give
+  each control's last proof and `homelab_control_proven`. A workflow counts
+  only after its first finished scheduled run: `collect-workflow-state.py`
+  now writes `homelab_workflow_has_run`. No alert was added, because each piece of
+  evidence already has one. The first capstone of the outside gap analysis
+  named further down.
+
 - **The cloud environment verified: 12 PASS, 0 FAIL.** The first run recorded
   under the runbook's new *Last verified* section. A cached snapshot of setup
   script rev 3, `provisioned-at` `2026-12-01T03:06:53Z`, which is after the

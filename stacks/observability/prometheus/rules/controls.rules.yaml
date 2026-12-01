@@ -1,0 +1,98 @@
+---
+# The controls catalogue, as series (ADR-0154).
+#
+# controls/controls.yaml names each control and its evidence. `make up` writes
+# one homelab_control_evidence_info series per (control, evidence) into the
+# textfile collector (scripts/check_controls.py --write-prom). These rules
+# join it to the evidence that already reports:
+#
+#   kind="job"       homelab_job_last_success_timestamp_seconds and
+#                    homelab_job_max_age_seconds, joined on homelab_job
+#   kind="workflow"  homelab_workflow_last_run_timestamp_seconds and
+#                    homelab_workflow_max_age_seconds, joined on workflow, and
+#                    only while homelab_workflow_has_run is 1: before a first
+#                    scheduled run, last_run is the workflow's creation time,
+#                    which is a grace period and not a proof
+#   kind="metric"    a person's proof, homelab_*_last_proof_timestamp_seconds,
+#                    joined on its name, against the window the catalogue
+#                    declares (homelab_control_evidence_declared_max_age_seconds).
+#                    The proof is per key: a CA key from gen-certs.sh starts at
+#                    0, where its job's timestamp would outlive the old key.
+#
+# Each piece of evidence is held to its own window, and a control is proven
+# only while all of its evidence is. Comparing the oldest proof with the
+# smallest window would fail a control whose evidence is all fresh, when the
+# two belong to different pieces. Evidence that has never reported counts as
+# unproven, and as proven at 0, so a control with a missing piece never reads
+# as fresh on the pieces it has.
+#
+# NO ALERT HERE. Every piece of evidence already has its own staleness alert
+# (ScheduledJobStale, ScheduledJobNeverRan, ScheduledWorkflowStale,
+# CaKeyBackupUnproven), which names what to fix. One here would fire beside it
+# for the same cause. These series are for reading: which claims hold, and
+# since when.
+#
+# max by(...) on the evidence side collapses instances: a job name is unique
+# across hosts (install-timers.sh check 8), a workflow is one workflow, and a
+# proof metric carries the current key only.
+groups:
+  - name: controls
+    interval: 60s
+    rules:
+      - record: homelab_control_evidence_last_proven_timestamp_seconds
+        expr: |
+          homelab_control_evidence_info{kind="job"}
+            * on(homelab_job) group_left()
+              max by (homelab_job) (homelab_job_last_success_timestamp_seconds)
+          or
+          homelab_control_evidence_info{kind="workflow"}
+            * on(workflow) group_left()
+              max by (workflow) (
+                homelab_workflow_last_run_timestamp_seconds
+                and on(workflow, instance) homelab_workflow_has_run == 1
+              )
+          or
+          homelab_control_evidence_info{kind="metric"}
+            * on(metric) group_left()
+              max by (metric) (
+                label_replace(
+                  {__name__=~"homelab_.+_last_proof_timestamp_seconds"},
+                  "metric", "$1", "__name__", "(.+)"
+                )
+              )
+
+      - record: homelab_control_evidence_max_age_seconds
+        expr: |
+          homelab_control_evidence_info{kind="job"}
+            * on(homelab_job) group_left()
+              max by (homelab_job) (homelab_job_max_age_seconds)
+          or
+          homelab_control_evidence_info{kind="workflow"}
+            * on(workflow) group_left()
+              max by (workflow) (homelab_workflow_max_age_seconds)
+          or
+          homelab_control_evidence_declared_max_age_seconds{kind="metric"}
+
+      # 1 while this piece of evidence is inside its own window, 0 once not.
+      - record: homelab_control_evidence_proven
+        expr: |
+          (time() - homelab_control_evidence_last_proven_timestamp_seconds)
+            <= bool on(control, kind, homelab_job, workflow, metric)
+          homelab_control_evidence_max_age_seconds
+
+      - record: homelab_control_last_proven_timestamp_seconds
+        expr: |
+          min by (control) (
+            homelab_control_evidence_last_proven_timestamp_seconds
+            or on(control, kind, homelab_job, workflow, metric)
+            homelab_control_evidence_info * 0
+          )
+
+      # 1 while every piece of the control's evidence is proven, 0 otherwise.
+      - record: homelab_control_proven
+        expr: |
+          min by (control) (
+            homelab_control_evidence_proven
+            or on(control, kind, homelab_job, workflow, metric)
+            homelab_control_evidence_info * 0
+          )

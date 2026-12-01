@@ -1,0 +1,16 @@
+[Unit]
+Description=HomeLab: daily network inventory check
+Documentation=file:///home/robo/code/Gerrrt/HomeLab/docs/runbooks/schedule-maintenance.md
+
+[Timer]
+Unit=homelab-network-inventory.service
+# 08:20 daily, beside firewall-claims at 08:15: both read the firewall, so a
+# morning it cannot be reached is one run of adjacent failures. Midmorning,
+# when the house's devices are awake and in the ARP table.
+OnCalendar=*-*-* 08:20:00
+RandomizedDelaySec=900
+Persistent=true
+AccuracySec=1m
+
+[Install]
+WantedBy=timers.target

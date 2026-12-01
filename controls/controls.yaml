@@ -1,0 +1,228 @@
+---
+# The controls catalogue (ADR-0154).
+#
+# One row per control this estate claims, and the evidence that proves it is
+# still true. Evidence is something that already runs and already reports:
+#
+#   job: <name>        a row of JOBS or SENSITIVE_JOBS in scripts/install-timers.sh.
+#                      Proven at homelab_job_last_success_timestamp_seconds,
+#                      stale after that job's homelab_job_max_age_seconds.
+#   workflow: <file>   a scheduled workflow in WORKFLOWS of
+#                      scripts/collect-workflow-state.py. Proven at its newest
+#                      completed scheduled run, stale after its max age.
+#   ci: <check>        a required status check in .github/rulesets/main.json.
+#                      Proven by every merge, since main takes nothing that
+#                      failed it; it has no timestamp.
+#
+# A control with several pieces of evidence is as fresh as the oldest.
+#
+# scripts/check_controls.py holds this file to the repository: every piece of
+# evidence must exist, and every job and scheduled workflow must back a
+# control or be listed under `not_a_control` with the reason. It also writes
+# docs/controls.md from this file (--write) and, on `make up`,
+# homelab_control_evidence_info into the textfile collector, which
+# controls.rules.yaml joins to the evidence.
+#
+# cis is a CIS Controls v8 safeguard, csf a NIST CSF 2.0 subcategory. Either
+# may be empty: a mapping that is not certain is left out, not guessed.
+
+controls:
+  - id: BKP-01
+    claim: The estate's Docker volumes are archived every week.
+    evidence: [{job: backup-volumes}]
+    cis: ["11.2"]
+    csf: [PR.DS-11]
+
+  - id: BKP-02
+    claim: The media tier's state on the NAS is archived and verified every week.
+    evidence: [{job: backup-nas}]
+    cis: ["11.2"]
+    csf: [PR.DS-11]
+
+  - id: BKP-03
+    claim: The household wiki is backed up every day.
+    evidence: [{job: backup-wiki}]
+    cis: ["11.2"]
+    csf: [PR.DS-11]
+
+  - id: BKP-04
+    claim: The firewall's and the switch's configurations are exported, encrypted and copied off-host every day.
+    evidence: [{job: backup-firewall}, {job: backup-switch}]
+    cis: ["11.2"]
+    csf: [PR.DS-11]
+
+  - id: BKP-05
+    claim: The sensitive tier's volumes and the photo library are backed up every night.
+    evidence: [{job: backup-sensitive}, {job: backup-library}]
+    cis: ["11.2"]
+    csf: [PR.DS-11]
+
+  - id: BKP-06
+    claim: Every backup set is re-read and verified after it is written.
+    evidence: [{job: verify-backups}, {job: verify-backups-sensitive}]
+    cis: ["11.3"]
+    csf: [PR.DS-11, RC.RP-03]
+
+  - id: BKP-07
+    claim: An offsite copy of the backups is made at least every 90 days.
+    evidence: [{job: offsite-copy}]
+    cis: ["11.4"]
+    csf: [PR.DS-11]
+
+  - id: KEY-01
+    claim: The certificate authority's key backup is proven restorable at least every 90 days.
+    # The proof per key, not verify-ca-key-backup's job time: a new key from
+    # gen-certs.sh starts unproved at 0, and the job time would outlive the
+    # key it proved. The window is that job's JOBS max age, 90 days.
+    evidence: [{metric: homelab_ca_key_backup_last_proof_timestamp_seconds, max_age: 7776000}]
+    cis: ["11.3"]
+    csf: [PR.DS-11]
+
+  - id: CHG-01
+    claim: Each host runs main as signed by GitHub and passed by CI, within hours of the merge.
+    evidence: [{job: converge}, {job: converge-sensitive}]
+    cis: ["4.1"]
+    csf: [PR.PS-01]
+
+  - id: CHG-02
+    claim: >-
+      Nothing merges to main without passing lint, config validation, hardened
+      boots, the secret scan and the close-keyword check.
+    evidence:
+      - {ci: Lint}
+      - {ci: Validate configs}
+      - {ci: Boot hardened services}
+      - {ci: Secret scan}
+      - {ci: No close keyword in prose}
+    cis: ["16.1"]
+    csf: [PR.PS-06]
+
+  - id: CFG-01
+    claim: Grafana's dashboards are the ones in the repository.
+    evidence: [{job: dashboards-drift}]
+    cis: ["4.1"]
+    csf: [PR.PS-01]
+
+  - id: CFG-02
+    claim: Every firewall claim in docs/firewall-claims.yaml holds on the live firewall.
+    evidence: [{job: firewall-claims}]
+    cis: ["4.2"]
+    csf: [PR.IR-01]
+
+  - id: CFG-03
+    claim: Every running container holds the ports and networks it was created with.
+    evidence: [{job: port-state}]
+    cis: ["4.1"]
+    csf: [PR.PS-01]
+
+  - id: LOG-01
+    claim: No log alert rule is blind to a host whose logs it should match.
+    evidence: [{job: loki-coverage}]
+    cis: ["8.2"]
+    csf: [PR.PS-04]
+
+  - id: VUL-01
+    claim: Pending package updates and required reboots are measured every day on the monitoring host and the firewall.
+    evidence: [{job: patch-state}, {job: pkg-state}]
+    cis: ["7.3"]
+    csf: [ID.RA-01, PR.PS-02]
+
+  - id: INV-01
+    claim: The documented OS versions are checked against what the hosts report every week.
+    evidence: [{job: check-versions}]
+    cis: ["2.1"]
+    csf: [ID.AM-02]
+
+  - id: INV-02
+    claim: >-
+      Every device the firewall sees outside a DHCP pool is in network.md, on
+      the hardware network.md names.
+    evidence: [{job: network-inventory}]
+    cis: ["1.1"]
+    csf: [ID.AM-01]
+
+  - id: VUL-03
+    claim: Every pinned image is scanned for known vulnerabilities every week.
+    evidence: [{workflow: cve-scan.yml}]
+    cis: ["7.5"]
+    csf: [ID.RA-01]
+
+  - id: SUP-01
+    claim: Pinned image digests and the live ruleset on main are checked for drift every week.
+    evidence: [{workflow: digests.yml}]
+    cis: []
+    csf: [PR.PS-01]
+
+  - id: SUP-02
+    claim: The repository's supply-chain practice is scored against OpenSSF Scorecard every week.
+    evidence: [{workflow: scorecard.yml}]
+    cis: []
+    csf: [ID.IM-01]
+
+  - id: INV-03
+    claim: >-
+      Every documented OS and firmware release line that has a public
+      lifecycle is read against its end of life every week.
+    evidence: [{workflow: eol-watch.yml}]
+    cis: ["2.2"]
+    csf: [ID.AM-02, PR.PS-02]
+
+  - id: SUP-03
+    claim: The household wiki's pinned release is checked against upstream advisories every week.
+    evidence: [{workflow: wiki-watch.yml}]
+    cis: ["7.4"]
+    csf: [ID.RA-01]
+
+  - id: DOC-01
+    claim: The documentation is audited against the code every week.
+    evidence: [{workflow: weekly-audit.yml}]
+    cis: []
+    csf: [ID.IM-01]
+
+  - id: DET-01
+    claim: >-
+      Every Loki alert rule fires on its fixture lines and stays quiet on a
+      near-miss, and Zeek writes the JA4 a replayed capture should produce.
+    evidence: [{ci: Validate configs}]
+    cis: []
+    csf: [DE.CM-01]
+
+  - id: HW-01
+    claim: SMART health of the monitoring host's, the firewall's and trinity's disks is read every day.
+    evidence: [{job: smart-state}, {job: smart-state-remote}, {job: smart-state-sensitive}]
+    cis: []
+    csf: [DE.CM-09]
+
+  - id: MON-01
+    claim: Every SNMP device answers to its community every week.
+    evidence: [{job: snmp-verify}]
+    cis: []
+    csf: [DE.CM-01]
+
+  - id: MON-02
+    claim: The firewall's uplinks, the DDNS record, the UPS and certificate expiry are read every 15 minutes.
+    evidence: [{job: gateway-state}]
+    cis: []
+    csf: [DE.CM-01, DE.CM-09]
+
+  - id: MON-03
+    claim: Every Alertmanager silence is visible with its start and end.
+    evidence: [{job: silence-state}]
+    cis: []
+    csf: []
+
+  - id: AUD-01
+    claim: Every scheduled workflow is watched, so an audit that stopped running is noticed.
+    evidence: [{job: workflow-state}]
+    cis: []
+    csf: []
+
+# Jobs and scheduled workflows that back no control, and why. An entry here
+# that a control also names, or that no longer exists, fails the check.
+not_a_control:
+  prune-images: Housekeeping. It frees disk; nothing is claimed of it.
+  recipient-state: Carries a person's key-recipient proofs forward and sets none (ADR-0120). It proves nothing itself.
+  ca-key-state: Carries the CA key proof forward, per key. KEY-01 reads that proof directly.
+  verify-ca-key-backup: >-
+    A person's deadline row, not a timer. Its job time outlives a key
+    rotation, so KEY-01 reads the per-key proof it writes instead.
