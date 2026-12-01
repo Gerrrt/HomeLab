@@ -349,6 +349,16 @@ second one: per interface, which of the firewall's addresses a host there
 reaches on each of the three ports. `sshd` accepts keys only, and the console
 at the rack is the one place a password still opens it.
 
+**On every other port, Winterfell is closed to the firewall since
+2026-11-30**, as Degens is. The segment passes DNS, NTP and ping to
+`10.0.99.1`; `prometheus` alone passes SNMP to it and `trinity` alone NUT;
+then a logged block stops everything else to *This Firewall (self)*. Until
+then the segment's catch-all carried every port but the three blocked ones to
+`10.0.99.1` and to the WAN address. The
+claims file's `other` row for Winterfell is empty, and `make check-firewall`
+holds it there. The other segments' rows still name their gateway and the WAN
+address.
+
 **Winterfell is the half that has since been narrowed.** On 2026-09-02 the Hicks
 interface gained ten host- and port-scoped passes into 99 and a logged *Block
 access to Winterfell* under them, so Hicks now reaches management on an

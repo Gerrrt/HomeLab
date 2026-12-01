@@ -85,13 +85,18 @@ interfaces:
       inet6: []
     # `prometheus` alone reaches 10.0.99.1:22, by a host-scoped pass above the
     # blocks; the segment reaches nothing.
+    #
+    # Closed on every other port since 2026-11-30, the shape Degens took the
+    # same day: passes for DNS, NTP and ping to 10.0.99.1, then a logged block
+    # of everything else to (self), IPv4+IPv6. Two host-scoped passes stay
+    # above that block and are not the segment's, so they are not listed:
+    # `prometheus`'s SNMP scrape and `trinity`'s NUT subscription, both to
+    # 10.0.99.1 only. docs/network.md names them.
     firewall:
       ssh: []
       http: []
       https: []
-      # The segment's own passes to its gateway beyond DHCP, DNS and NTP, and
-      # the catch-all's reach to the WAN address.
-      other: [WAN, Winterfell]
+      other: []
 
   # Trusted workstations, and the one IPv4 exception in the estate: nothing
   # blocks Hicks from ImaginationLAN, so the catch-all grants that segment
