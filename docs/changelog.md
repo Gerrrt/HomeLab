@@ -17,6 +17,22 @@ roadmap as it read that day, and the *Done* entries keep the shape they had
 there. `check_docs.py` does not check this file, for the reason its module
 docstring gives: it is a record, not a claim about now.
 
+## 2026-12-01
+
+- **`Saruman`: a kernel package left behind again, and `/root`'s last CA
+  scraps, are gone.** A re-check of the 2026-11-13 audit found
+  [`harden-saruman.md`](runbooks/harden-saruman.md) §6's check failing again:
+  the 2026-11-25 update had left `proxmox-kernel-7.0.14-28-pve-signed` in `rc`.
+  - It was purged and `proxmox-boot-tool refresh` was run. The check passes:
+    no `rc` kernel packages, and `/boot` holds only 6.8.12-43, 7.0.14-30 and
+    7.0.14-31, the kernels `proxmox-boot-tool kernel list` selects. Four
+    non-kernel `rc` packages, `systemd-boot` among them, were left as §6 says.
+  - `ca.srl`, `cert.csr`, `extfile.cnf` and `.rnd` from the 2025-09 self-made
+    CA were read and deleted. None held a key, and nothing referenced them.
+    The CSR and `extfile.cnf` still named the host's old `10.0.0.208`.
+  - Every kernel update can leave one of these again, so §6's purge is part
+    of updating `Saruman`, not a one-off.
+
 ## 2026-11-30
 
 - **`prometheus` and `trinity` no longer put container addresses on
