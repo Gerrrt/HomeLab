@@ -252,9 +252,17 @@ pinned_runner_for() {
       # `init` writes under tofu/.terraform/ (gitignored) is not root-owned on a
       # workstation. That cache outlives the run, so the linters that walk the
       # tree exclude it (.markdownlint-cli2.yaml, .yamllint.yaml).
+      # In a Claude Code cloud VM, outbound HTTPS goes through a proxy whose CA
+      # the image does not trust (x509: unknown authority on the registry), so
+      # hand the container the host's bundle. Only there: a workstation's
+      # SSL_CERT_FILE could be a partial bundle, and nothing there needs this.
       if have_docker; then
         img="$(./scripts/image-for.sh tofu)"
-        RUNNER=(docker run --network bridge --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e TF_IN_AUTOMATION=1 -v "${REPO_ROOT}:/repo" -w /repo "${img}")
+        local ca=()
+        if [[ "${CLAUDE_CODE_REMOTE:-}" == true && -r "${SSL_CERT_FILE:-}" ]]; then
+          ca=(-e SSL_CERT_FILE=/etc/ssl/host-ca.crt -v "${SSL_CERT_FILE}:/etc/ssl/host-ca.crt:ro")
+        fi
+        RUNNER=(docker run --network bridge --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e TF_IN_AUTOMATION=1 ${ca[@]+"${ca[@]}"} -v "${REPO_ROOT}:/repo" -w /repo "${img}")
         return 0
       fi ;;
   esac
