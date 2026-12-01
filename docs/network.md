@@ -227,7 +227,9 @@ truth for what a box actually does.
     [`swap-the-switch.md`](runbooks/swap-the-switch.md) has the restore.
 - DHCP disabled.
 - **`morpheus` pins fourteen reservations in its ARP table, on every
-  segment but Skids and Degens.** Each is a Kea reservation with *Create a
+  segment but Skids and Degens.** An ARP packet that tries to change one of
+  them, or that claims one of the firewall's own addresses, is logged by the
+  kernel and raises `FirewallAddressClaimed`. Each is a Kea reservation with *Create a
   static ARP table entry* set: `mjolnir`, `prometheus`, `oracle` and
   `trinity` on Winterfell; `laptop-01`, `desktop-01`, `workstation-01`, `workstation-02`,
   `laptop-02` and `desktop-02` on Hicks; `nibelheim`, `hyrule` and `mediatv`
@@ -1147,7 +1149,9 @@ the least trusted.
 ### Notes
 
 - Wired and wireless. A small unmanaged switch on the main floor serves wired
-  guests.
+  guests. Where it attaches, an eero's LAN port or a port on `neo`, is not
+  recorded here, and it has to be: it is the one part of this segment that
+  can be moved behind isolated ports.
 - `eero-guest-1`, in the kitchen, is wired as backhaul on the switch's
   `ether23`; `eero-guest-2` meshes.
 - On `morpheus` since 2026-11-30: the six segment blocks log, a seventh
@@ -1156,7 +1160,15 @@ the least trusted.
   IPv4+IPv6. The #223 tripwire points at `Degens_Tripwire`, every internal
   prefix but this one plus `fc00::/7`, in both families. A blocked probe of
   the house raises `GuestAttemptedLateralMovement`.
-- Internet only, client isolation on, no access to any other segment.
+- Internet only, no access to any other segment. **Guests are not shown to
+  be isolated from each other.** Wireless client isolation is a setting in
+  the eero app, and nobody has tested it from two guest devices. The wired
+  guests share the unmanaged switch, which forwards between its ports
+  whatever the eeros do, so a wired guest can reach every other wired guest
+  and can answer ARP for `10.0.10.1`. Nothing on `morpheus` pins an entry
+  here, because the clients change every week; a device claiming one of the
+  firewall's addresses on any segment raises `FirewallAddressClaimed`, when
+  the claim is broadcast where `morpheus` hears it.
 
 ---
 

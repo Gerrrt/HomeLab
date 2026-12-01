@@ -1082,6 +1082,33 @@ tests:
               10.0.20.15,1.1.1.1,50124,853,0,S,3520011236,,64240,,mss;sackOK;TS;nop;wscale"
     expect: []
 
+  # --- FirewallAddressClaimed: ARP for the firewall's own or a pinned address --
+  - alert: FirewallAddressClaimed
+    name: a guest claiming the gateway, and a pinned entry answered from another MAC, fire
+    streams:
+      - labels: {app: kernel, host: morpheus}
+        entries:
+          - before: 2m
+            line: "arp: 3a:1f:00:00:00:01 is using my IP address 10.0.10.1 on igc0.10!"
+          - before: 2m
+            line: "arp: 3a:1f:00:00:00:02 attempts to modify permanent entry for 10.0.99.20 on igc0.99"
+    expect:
+      - {arp_ip: 10.0.10.1, arp_if: igc0.10}
+      - {arp_ip: 10.0.99.20, arp_if: igc0.99}
+
+  - alert: FirewallAddressClaimed
+    name: an address moving between two MACs, and the same line from another host, do not
+    streams:
+      - labels: {app: kernel, host: morpheus}
+        entries:
+          - before: 2m
+            line: "arp: 10.0.10.57 moved from 3a:1f:00:00:00:03 to 3a:1f:00:00:00:04 on igc0.10"
+      - labels: {app: kernel, host: neo}
+        entries:
+          - before: 2m
+            line: "arp: 3a:1f:00:00:00:01 is using my IP address 10.0.10.1 on igc0.10!"
+    expect: []
+
   # --- GuestAttemptedLateralMovement: more than 10 blocked guest->internal --
   - alert: GuestAttemptedLateralMovement
     name: 11 blocked attempts from a guest toward Skids fire

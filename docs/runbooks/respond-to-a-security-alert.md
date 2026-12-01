@@ -184,6 +184,32 @@ The alert's labels name the user, the source address and the service.
   being wider than the firewall. `network.md`'s LAN notes name every pass
   that should exist. Anything else on the switch LAN interface is the fault.
 
+## FirewallAddressClaimed
+
+A machine sent ARP for one of `morpheus`'s own addresses, or for one of the
+fourteen reservations pinned in its ARP table. The alert's labels name the
+address and the interface; the kernel line names the MAC.
+
+```logql
+{host="morpheus", app="kernel"} |~ "arp: "
+```
+
+- **The firewall's own address (`10.0.N.1`) is the serious case.** Something
+  on that segment is telling its neighbours it is the gateway. On Degens,
+  find the device by MAC in the Kea lease log
+  (`{host="morpheus", app="kea-dhcp4"} |= "<mac>"`) and in the eero app, and
+  remove it from the network: block the device in the eero app, or unplug it
+  from the wired guest switch. Assume the guests on that segment at the time
+  had their unencrypted traffic read.
+- **A pinned reservation.** If the host's network card or board was replaced,
+  the reservation is stale: correct its MAC in Kea and the alert stops. If
+  not, another device is claiming that host's address; find it by MAC as
+  above, on the segment the alert names.
+- **Then read `arp -an -i <interface>` on `morpheus`** from Hicks. The
+  firewall's own entries are permanent and the kernel refused the change, so
+  the table should be unchanged; the attack is on the other hosts' tables,
+  which `morpheus` cannot see.
+
 ## TerminalSegmentReachedInternalNetwork
 
 pfSense **passed** a packet from VLAN 10, 20 or 40 toward another internal

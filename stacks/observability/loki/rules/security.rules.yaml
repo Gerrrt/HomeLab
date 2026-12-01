@@ -815,6 +815,51 @@ groups:
             leave it — identify the source address from the log line and decide
             whether it is misconfigured or compromised.
 
+      - alert: FirewallAddressClaimed
+        # Another machine answered ARP for one of the firewall's own addresses,
+        # or tried to rewrite a pinned entry. FreeBSD's ARP code logs both from
+        # the kernel through ARP_LOG in sys/netinet/if_ether.c:
+        #   "arp: <mac> is using my IP address <ip> on <if>!"
+        #   "arp: <mac> attempts to modify permanent entry for <ip> on <if>"
+        # The first is a device on that segment claiming to be the gateway:
+        # the start of a man-in-the-middle of every host there. It matters
+        # most on Degens, where guests share one layer 2, the wired ones on
+        # an unmanaged switch that cannot isolate them, and where no entry is
+        # pinned. The second is one of the fourteen reservations network.md
+        # says are pinned, answered from another MAC.
+        #
+        # What it cannot see. A spoofer that sends its forged replies only to
+        # the victim's MAC never reaches morpheus, so this catches the loud
+        # version, the gratuitous broadcast most tools send, and not every
+        # version. There is no benign case on this estate but one: a pinned
+        # host whose network card was replaced, which the description names.
+        # The kernel's lines have reached Loki as app="kernel" since the
+        # firewall's syslog was shipped; the 30 days to 2026-11-30 held none.
+        expr: |
+          sum by (arp_ip, arp_if) (
+            count_over_time(
+              {host="morpheus", app="kernel"}
+              |~ `arp: .* (is using my IP address|attempts to modify permanent entry for) `
+              | regexp `(?P<arp_ip>[0-9]+(\.[0-9]+){3}) on (?P<arp_if>[a-z]+[0-9][0-9.]*)`
+              [15m]
+            )
+          ) > 0
+        for: 0s
+        labels:
+          component: logs
+          severity: critical
+          category: security
+        annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/respond-to-a-security-alert.md#firewalladdressclaimed"
+          summary: "morpheus: another device answered for {{ $labels.arp_ip }} on {{ $labels.arp_if }}"
+          description: >-
+            A machine on {{ $labels.arp_if }} sent ARP for {{ $labels.arp_ip }},
+            which is either the firewall's own address there or a pinned
+            reservation. For the firewall's address, something on that segment
+            is claiming to be its gateway. For a pinned host, either its
+            network card was replaced and the reservation is stale, or another
+            device is claiming it. The MAC is in the kernel line.
+
       - alert: GuestAttemptedLateralMovement
         # IoTAttemptedLateralMovement's twin for the guest segment: correctly
         # BLOCKED attempts out of Degens toward the rest of the house. The
