@@ -55,6 +55,7 @@ editing units, not installing them.
 | `homelab-firewall-claims` | daily 08:15 | Check firewall claims against the running ruleset |
 | `homelab-gateway-state` | every 15 min | Collect gateway state from the firewall |
 | `homelab-loki-coverage` | daily 07:45 | Check Loki rules can see every host they are about |
+| `homelab-network-inventory` | daily 08:20 | Check network.md's hosts against the firewall's ARP table |
 | `homelab-patch-state` | daily 08:00 | Collect this host's package patch state |
 | `homelab-pkg-state` | daily 09:00 | Collect package state from morpheus over SSH |
 | `homelab-port-state` | every 15 min, at :10 | Collect whether containers hold their published ports |

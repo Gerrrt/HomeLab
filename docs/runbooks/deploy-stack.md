@@ -151,11 +151,12 @@ Then in the UI:
 1. **Prometheus → Status → Targets.** Every job `UP`. The four `snmp` targets
    take up to 45 seconds on their first scrape.
 2. **Prometheus → Status → Rules.** Every rule loaded, none in error. The
-   page lists 198: the 192 alert rules this repository counts everywhere
-   else, plus the six recording rules:
+   page lists 203: the 192 alert rules this repository counts everywhere
+   else, plus the eleven recording rules:
    `homelab_suricata_expected_interface`,
-   `homelab_battery_runtime_seconds`, and the two directions each of
-   `homelab_wan_bits_per_second` and `homelab_wan_capacity_bits_per_second`. The page's number is always the
+   `homelab_battery_runtime_seconds`, the two directions each of
+   `homelab_wan_bits_per_second` and `homelab_wan_capacity_bits_per_second`,
+   and the controls catalogue's five (`controls.rules.yaml`, ADR-0154). The page's number is always the
    alert-rule count plus the recording rules.
 3. **Grafana → Dashboards → HomeLab.** Eight dashboards, populated.
 4. **Grafana → Explore → Loki**, run `{host=~".+"}`. Logs should be arriving.

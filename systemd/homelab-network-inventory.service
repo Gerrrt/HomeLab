@@ -1,0 +1,51 @@
+# Daily check that docs/network.md's host tables match what the firewall sees
+# (ADR-0157).
+#
+# WHAT IT ASKS. The firewall's ARP table, per VLAN and the switch LAN, against
+# each segment's table in docs/network.md and the DHCP pools in config.xml.
+# An address outside the pool that no row holds is undocumented, and a
+# documented address answered by another vendor's hardware is different.
+# Either exits 1. A documented address with no ARP entry is reported and does
+# not fail: an entry expires after twenty minutes of silence.
+#
+# WHY A TIMER. Like firewall-claims, it watches something this repository
+# does not change. A device is plugged in, or a static is set, on a day when
+# nothing here is deployed.
+#
+# NEEDS SSH TO THE FIREWALL, through the job key's gate (scripts/firewall-gate.sh,
+# ADR-0150), which must be new enough to answer `arp-table`. An older gate
+# refuses it and the job exits 2; scripts/install-firewall-gate.sh installs
+# the current one. The config is parsed in memory and never written. The
+# output goes to the journal and names segments, addresses and OUIs, never a
+# full MAC.
+#
+# Failure here is a documentation finding, not an outage. The fix is a row in
+# docs/network.md, or the device leaves.
+#
+# See homelab-backup-volumes.service for why each directive below is set.
+[Unit]
+Description=HomeLab: check network.md's hosts against the firewall's ARP table
+Documentation=file:///home/robo/code/Gerrrt/HomeLab/docs/runbooks/schedule-maintenance.md
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=robo
+Group=robo
+WorkingDirectory=/home/robo/code/Gerrrt/HomeLab
+EnvironmentFile=-/etc/default/homelab-timers
+ExecStart=/home/robo/code/Gerrrt/HomeLab/scripts/run-scheduled.sh --job network-inventory -- /usr/bin/make -C /home/robo/code/Gerrrt/HomeLab check-network-inventory
+TimeoutStartSec=300
+Restart=no
+Nice=10
+ProtectHome=false
+ProtectSystem=false
+PrivateTmp=true
+NoNewPrivileges=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictRealtime=true
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=homelab-network-inventory
