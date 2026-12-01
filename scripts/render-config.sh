@@ -586,9 +586,14 @@ if [[ -d "${PROBE_DIR}" ]]; then
     (
       for var in "${present[@]}"; do export "${var?}"; done
       umask 077
+      # Written to a temporary file beside it and renamed over it, so the
+      # running probe, which re-reads it every round, never reads half a file.
       python3 -c 'import json, os, sys
-keys = sys.argv[2:]
-json.dump({k: os.environ[k] for k in keys}, open(sys.argv[1], "w"))' \
+path, keys = sys.argv[1], sys.argv[2:]
+tmp = f"{path}.{os.getpid()}.tmp"
+with open(tmp, "w") as f:
+    json.dump({k: os.environ[k] for k in keys}, f)
+os.replace(tmp, path)' \
         "${PROBE_DIR}/.rendered/credentials.json" "${present[@]}"
     )
   else

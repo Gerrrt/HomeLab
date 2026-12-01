@@ -43,7 +43,10 @@ once its accounts exist.**
 - **Built, not pulled**, for ADR-0147's reason. The Playwright image carries
   the browsers but neither the `playwright` library nor `certutil`.
   `probe/Dockerfile` adds `libnss3-tools`, and the library at the image's own
-  version from `package-lock.json`.
+  version from `package-lock.json`. Dependabot watches both, the base as
+  `docker` and the library as `npm`, as ADR-0147 asks of a built image. They
+  must be the same Playwright release, and `runner.mjs --self-test` fails
+  when they are not.
 - **Credentials are optional, per journey.** `render-config.sh` writes
   `probe/.rendered/credentials.json` from the `PROBE_*` keys in
   `secrets/observability.sops.yaml` when they exist, and writes nothing when

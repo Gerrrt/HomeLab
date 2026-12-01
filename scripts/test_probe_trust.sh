@@ -22,8 +22,9 @@
 #      nothing about trust.
 #
 # Only the mounts change, through a compose override as check_hardened_boot.sh
-# does it: the CA, the journeys (one test journey) and the textfile directory
-# (a scratch one). Everything else is the service as compose.yaml defines it.
+# does it: the CA, the journeys (one test journey), the textfile directory and
+# the rendered credentials (empty scratch ones, so the checkout's
+# probe/.rendered is neither read nor created). Everything else is the service as compose.yaml defines it.
 #
 # Needs docker, and the network to build the image (npm ci). Without docker it
 # records a skip, the contract validate.sh and require-no-skip.sh use.
@@ -59,7 +60,7 @@ trap cleanup EXIT
 "${REPO_ROOT}/scripts/seed-validation-env.sh" "${WORK}/env" observability >/dev/null
 
 # Two CAs, and a leaf for the test name signed by the first.
-mkdir -p "${WORK}/pki" "${WORK}/journeys" "${WORK}/out-right" "${WORK}/out-wrong"
+mkdir -p "${WORK}/pki" "${WORK}/journeys" "${WORK}/rendered" "${WORK}/out-right" "${WORK}/out-wrong"
 cd "${WORK}/pki"
 ca() {
   openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 1 \
@@ -108,6 +109,10 @@ services:
       - type: bind
         source: ${WORK}/$2
         target: /textfile
+      - type: bind
+        source: ${WORK}/rendered
+        target: /etc/probe/rendered
+        read_only: true
   trust-server:
     profiles: ["journeys"]
     build: ./probe

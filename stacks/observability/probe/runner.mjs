@@ -26,7 +26,8 @@
 // CREDENTIALS come from PROBE_CREDENTIALS_FILE, a JSON object that
 // render-config.sh writes from SOPS (probe/.rendered/credentials.json, mounted
 // read-only). A journey whose credentials are not all there is skipped and
-// writes nothing, so a half-configured probe reports only what it can check.
+// has no series, so a half-configured probe reports only what it can check,
+// and a journey whose credentials are removed drops out of the file.
 //
 // node runner.mjs --once        one round, then exit (scripts/test_probe_trust.sh)
 // node runner.mjs --self-test   the textfile renderer's fixtures, no browser
@@ -115,15 +116,19 @@ async function runOnce(chromium) {
       page.setDefaultTimeout(TIMEOUT * 1000);
       const started = performance.now();
       let ok = false;
+      let timer;
       try {
         await Promise.race([
           run({ page, env: creds }),
-          new Promise((_, reject) => setTimeout(() => reject(new Error(`timed out after ${TIMEOUT}s`)), TIMEOUT * 1000)),
+          new Promise((_, reject) => {
+            timer = setTimeout(() => reject(new Error(`timed out after ${TIMEOUT}s`)), TIMEOUT * 1000);
+          }),
         ]);
         ok = true;
       } catch (err) {
         console.log(`FAIL ${journey}: ${String(err?.message ?? err).split("\n")[0]}`);
       } finally {
+        clearTimeout(timer); // or --once waits out the full timeout
         await context.close();
       }
       const seconds = (performance.now() - started) / 1000;
@@ -133,7 +138,9 @@ async function runOnce(chromium) {
   } finally {
     await browser.close();
   }
-  if (results.length) writeAtomically(TEXTFILE_DIR, renderProm(results));
+  // Written even when every journey was skipped: a journey whose credentials
+  // were removed must drop out, not keep publishing its last result.
+  writeAtomically(TEXTFILE_DIR, renderProm(results));
 }
 
 async function main() {
@@ -153,6 +160,15 @@ async function main() {
   }
 }
 
+// The browser in the base image and the library in package.json must be the
+// same Playwright release, or the library will not drive the browser. Each is
+// bumped by its own Dependabot entry, so a bump of one alone fails here.
+function playwrightVersions() {
+  const image = /playwright:v([0-9.]+)-/.exec(readFileSync(join(HERE, "Dockerfile"), "utf8"))?.[1];
+  const library = JSON.parse(readFileSync(join(HERE, "package.json"), "utf8")).dependencies?.playwright;
+  return { image, library };
+}
+
 function selfTest() {
   const text = renderProm([
     { journey: "paperless", ok: false, seconds: 60, at: 200 },
@@ -169,6 +185,8 @@ function selfTest() {
     ["a journey with no credentials file is skipped", missing("immich", credentials("/nonexistent")).length, 2],
     ["a journey with half its credentials is skipped", missing("immich", { PROBE_IMMICH_USER: "a" }).join(), "PROBE_IMMICH_PASSWORD"],
     ["a journey with all its credentials runs", missing("immich", { PROBE_IMMICH_USER: "a", PROBE_IMMICH_PASSWORD: "b" }).length, 0],
+    ["no journeys run: the file is rewritten with no samples", /^homelab_/m.test(renderProm([])), false],
+    ["the image's Playwright is the library's", playwrightVersions().image === playwrightVersions().library, true],
     ["every journey has its credentials declared", readdirSync(join(HERE, "journeys")).filter((f) => JOURNEY_RE.test(f)).every((f) => f.slice(0, -4) in NEEDS), true],
   ];
   let failed = 0;

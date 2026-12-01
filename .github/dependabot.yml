@@ -144,6 +144,31 @@ updates:
       prefix: "chore(deps)"
     labels: ["dependencies", "media"]
 
+  # stacks/observability/probe: the login probe's base and its playwright
+  # library (ADR-0163), built like cdrip above (ADR-0147). The base image
+  # carries the browser and the library drives it, so the two must be the
+  # same Playwright release: runner.mjs --self-test fails when they differ.
+  # Dependabot cannot bump across ecosystems in one PR, so a Playwright
+  # release arrives as two; merge one into the other before either lands.
+  - package-ecosystem: docker
+    directory: /stacks/observability/probe
+    schedule:
+      interval: weekly
+      day: sunday
+    open-pull-requests-limit: 2
+    commit-message:
+      prefix: "chore(deps)"
+    labels: ["dependencies"]
+  - package-ecosystem: npm
+    directory: /stacks/observability/probe
+    schedule:
+      interval: weekly
+      day: sunday
+    open-pull-requests-limit: 2
+    commit-message:
+      prefix: "chore(deps)"
+    labels: ["dependencies"]
+
   # stacks/wiki (#251): Wiki.js and its Postgres on oracle, deployed by hand
   # from main the way stacks/media is, so a bump merged here reaches the host
   # only when README.md's fetch is run there. Postgres is held to 17 by
