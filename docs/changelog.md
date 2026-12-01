@@ -19,6 +19,17 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-12-01
 
+- **The cloud session's Stop hook now also holds it to `gen_docs.py
+  --check`, and `.claude/` carries eight skills.** A stale GENERATED block
+  used to surface only in CI's `make docs-check`; the hook now sends the
+  session back with "run make docs, then commit the result", and never
+  rewrites a file itself. `make docs`, `make docs-check` and `gen_docs.py`
+  no longer prompt. The four new skills are `/verify-cloud` (the runbook's
+  prompt, not a copy), `/sync` (rebase on `main`, resolving only generated
+  blocks, counts and changelog entries), `/host-handoff` (a paste-ready block
+  for an SSH session on a lab host) and `/correct` (a correcting changelog
+  entry plus the current-state fixes).
+
 - **`Saruman`'s hardening is now watched.** The `rc` kernel in the entry
   below had failed §6's check with nothing alerting, and so would the next
   one. `scripts/collect-hardening-state.sh` now re-runs every section's check
