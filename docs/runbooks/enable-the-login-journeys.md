@@ -70,7 +70,11 @@ cat /var/lib/node_exporter/textfile_collector/homelab-journeys.prom
 ```
 
 The first round runs at start. Each journey should read
-`homelab_journey_success{journey="…"} 1`. In Prometheus,
+`homelab_journey_success{journey="…"} 1`. Two need no account and run as soon
+as the profile starts: `wall-render` (the office wall at 1920x1080: no
+console error, no source behind on its status bar, a live clock) and
+`glance-render` (every page in Glance's navigation: no card in error and none
+empty). Their FAIL line names the source, or the page and card. In Prometheus,
 `homelab_journey_success` has one series per journey within a minute of that.
 
 **If a journey FAILs on its first run**, read the line `docker logs probe`

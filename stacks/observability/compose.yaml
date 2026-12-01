@@ -1549,6 +1549,9 @@ services:
   # probe: login journeys for the household services (ADR-0163).
   #
   # A blackbox probe proves a site answers; this proves a person can log in.
+  # Two journeys log in to nothing: wall-render loads the office wall as the
+  # kiosk does and glance-render reads every Glance page, each failing on what
+  # a person would see wrong there.
   # Every 15 minutes probe/runner.mjs runs each journey in probe/journeys/ in
   # a real Chromium, and writes homelab_journey_success, _duration_seconds and
   # _last_run_timestamp_seconds per journey to homelab-journeys.prom in the
