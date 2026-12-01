@@ -48,6 +48,7 @@
 [Network](docs/network.md) ·
 [Observability](docs/observability.md) ·
 [Security](SECURITY.md) ·
+[Trust](TRUST.md) ·
 [Runbooks](docs/runbooks) ·
 [Decisions](docs/adr) ·
 [Roadmap](docs/roadmap.md)
@@ -233,6 +234,7 @@ inbound passes may still reach it. Data flow and the maintained Mermaid topology
 ├── systemd/                  # the timers that back up, verify and converge — see its README
 ├── .github/                  # CI, Dependabot, the ruleset on main — see OVERVIEW.md
 ├── SECURITY.md               # disclosure policy and known exposure
+├── TRUST.md                  # each claimed control, and where it is seen proven
 ├── CLAUDE.md                 # working rules for an AI session in this repo
 ├── docs/
 │   ├── architecture.md  network.md  hardware.md
