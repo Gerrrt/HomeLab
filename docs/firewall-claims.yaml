@@ -171,9 +171,13 @@ interfaces:
       https: []
       other: []
 
-  # IoT. Re-derived 2026-11-30 from the live ruleset: closed in both families
-  # and to the firewall itself. The change that closed it is its own PR's to
-  # describe.
+  # IoT and guest. Closed in both families and to the firewall itself since
+  # 2026-11-30, Degens first and Skids the same evening: the switch-LAN block
+  # is paired for IPv6, so nothing falls through either catch-all to another
+  # segment, and a block to (self) under passes for DNS, NTP and ping on the
+  # segment's own gateway leaves a device the gateway's services and nothing
+  # else of the box. The segment blocks log, and each tripwire points at every
+  # internal prefix but its own, in both families.
   igc0.20:
     segment: Skids
     wholesale:
@@ -185,12 +189,6 @@ interfaces:
       https: []
       other: []
 
-  # Guest. Closed in both families and to the firewall itself since
-  # 2026-11-30: the switch-LAN block is paired for IPv6, so nothing falls
-  # through either catch-all to another segment, and a block to (self) under
-  # passes for DNS, NTP and ping on 10.0.10.1 leaves a guest the gateway's
-  # services and nothing else of the box. The segment blocks log, and the
-  # tripwire points at every internal prefix in both families.
   igc0.10:
     segment: Degens
     wholesale:

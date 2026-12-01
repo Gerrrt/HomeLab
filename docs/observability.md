@@ -329,16 +329,16 @@ Instead there are four **tripwire** rules: one per terminal interface
 `<terminal net> → Internal_Segments`, and one on the lab interface (`igc0.30`),
 a `pass` + `log` for `<lab net> → House_Segments` — every segment but its own,
 because `Internal_Segments` includes the lab and would turn its gateway DNS into
-a logged crossing (#234). Degens' rule has its own alias since 2026-11-30,
-`Degens_Tripwire`, for the same reason in reverse: `Internal_Segments` leaves
-out Skids, CasaBonita and the WireGuard peers, and the guest segment's
-tripwire now names them and `fc00::/7`, in both families. The lab's rule moved
-the same day to `Lab_Tripwire`, which nests `House_Segments` and adds
-`fc00::/7`, in both families; `LabSegmentReachedInternalNetwork` gained the
-matching IPv6 arm. It does not name the WireGuard peers, because the lab
-reaches them through the firewall by design. CasaBonita's rule
-followed the same evening, toward `CasaBonita_Tripwire`: every internal prefix
-but 10.0.40.0/24, and `fc00::/7`, in both families. Each is placed *below* the block rules that already
+a logged crossing (#234). Degens', Skids' and CasaBonita's rules have aliases
+of their own since 2026-11-30, `Degens_Tripwire`, `Skids_Tripwire` and
+`CasaBonita_Tripwire`, for the same reason in reverse: `Internal_Segments`
+leaves out the other terminal segments and the WireGuard peers, and each of
+those three tripwires names them and `fc00::/7`, in both families. The lab's
+rule moved the same day to `Lab_Tripwire`, which nests `House_Segments` and
+adds `fc00::/7`, in both families; `LabSegmentReachedInternalNetwork` gained
+the matching IPv6 arm. It does not name the WireGuard peers, because the lab
+reaches them through the firewall by design. Each is placed *below* the block
+rules that already
 stop that path and *above* the `→ any` egress rule. While segmentation holds,
 the blocks match first and the tripwire logs nothing, so it adds no volume. It
 can only match if those blocks are removed or reordered — the exact failure the
