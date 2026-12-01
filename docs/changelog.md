@@ -36,6 +36,22 @@ docstring gives: it is a record, not a claim about now.
   key it does not publish beside the image, and stays unverified. Controls
   catalogue row `SUP-04`.
 
+- **`Saruman`: a kernel package left behind again, and `/root`'s last CA
+  scraps, are gone.** A re-check of the 2026-11-13 audit found
+  [`harden-saruman.md`](runbooks/harden-saruman.md) §6's check failing again:
+  `proxmox-kernel-7.0.14-28-pve-signed` was in `rc`. `dpkg.log` shows how:
+  the 2026-11-29 `apt-get full-upgrade` installed 7.0.14-31, and the
+  `apt-get autoremove` after it removed 7.0.14-28 but left its config.
+  - It was purged and `proxmox-boot-tool refresh` was run. The check passes:
+    no `rc` kernel packages, and `/boot` holds only 6.8.12-43, 7.0.14-30 and
+    7.0.14-31, the kernels `proxmox-boot-tool kernel list` selects. Four
+    non-kernel `rc` packages, `systemd-boot` among them, were left as §6 says.
+  - `ca.srl`, `cert.csr`, `extfile.cnf` and `.rnd` from the 2025-09 self-made
+    CA were read and deleted. None held a key, and nothing referenced them.
+    The CSR and `extfile.cnf` still named the host's old `10.0.0.208`.
+  - Every kernel update can leave one of these again, so §6's purge is part
+    of updating `Saruman`, not a one-off.
+
 - **The switch LAN's way back into the firewall is signed off as complete.**
   The 2026-11-30 entry below, *The switch LAN is closed to the firewall
   itself*, said the anti-lockout path was not exercised with a packet. The
@@ -45,6 +61,15 @@ docstring gives: it is a record, not a claim about now.
   anti-lockout is pfSense's stock rule, read off the live ruleset above every
   user rule. No test is outstanding, and none is to be proposed. The steps
   stay in `close-the-firewall-to-its-segments.md`.
+- **The cloud environment verified: 12 PASS, 0 FAIL, 0 NOT RUN.** The first
+  run on setup script rev 4, and a fresh setup run: `provisioned-at`
+  `2026-12-01T10:18:36Z`, three minutes after the VM booted. The
+  `setup-sha256` it recorded equals `main`'s `cloud-setup.sh`, so the banner
+  reported no stale snapshot. That clears the "predates" banner named in the
+  2026-11-30 verification entry. All seven lint images were present at their
+  pinned digests before any pull. `lint.sh --require-all` and
+  `self-tests.sh --require-all` (88 suites, 1654 fixtures) passed with nothing
+  skipped. No row failed and none was left unrun.
 
 ## 2026-11-30
 
