@@ -332,7 +332,11 @@ because `Internal_Segments` includes the lab and would turn its gateway DNS into
 a logged crossing (#234). Degens' rule has its own alias since 2026-11-30,
 `Degens_Tripwire`, for the same reason in reverse: `Internal_Segments` leaves
 out Skids, CasaBonita and the WireGuard peers, and the guest segment's
-tripwire now names them and `fc00::/7`, in both families. Each is placed *below* the block rules that already
+tripwire now names them and `fc00::/7`, in both families. The lab's rule moved
+the same day to `Lab_Tripwire`, which nests `House_Segments` and adds
+`fc00::/7`, in both families; `LabSegmentReachedInternalNetwork` gained the
+matching IPv6 arm. It does not name the WireGuard peers, because the lab
+reaches them through the firewall by design. Each is placed *below* the block rules that already
 stop that path and *above* the `→ any` egress rule. While segmentation holds,
 the blocks match first and the tripwire logs nothing, so it adds no volume. It
 can only match if those blocks are removed or reordered — the exact failure the

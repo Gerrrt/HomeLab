@@ -13,7 +13,7 @@ What this network is actually built to survive:
 | A guest on the Wi-Fi enumerating the LAN | VLAN 10 is terminal and closed to the firewall past DHCP, DNS, NTP and ping; its blocked probes log and `GuestAttemptedLateralMovement` warns on them. Between guests there is no tested control: wireless client isolation is an eero setting nobody has tested from two guests, and the wired guests share an unmanaged switch that cannot isolate them. A guest claiming the gateway's address raises `FirewallAddressClaimed` when `morpheus` hears it ([`network.md`](network.md#degens--vlan-10--guest)) |
 | A smart TV's firmware phoning somewhere unexpected | VLAN 40 is terminal **outward** — egress only, and nothing on it initiates into another segment. Since 2026-09-16 two more-trusted segments reach one host on it on named ports ([ADR-0016](adr/0016-open-casabonita-inward-and-keep-it-terminal-outward.md)), which changes what reaches *in* and not what gets *out*; the `igc0.40` tripwire still reads zero packets |
 | A corporate laptop carrying something in from outside | Sits on VLAN 50 but has no management access, **enforced on `morpheus` since 2026-11-30.** Both corporate laptops are in the `WORK_PC` alias, and logged blocks above every Hicks pass stop it from reaching Winterfell, the switch LAN and ImaginationLAN. The firewall's own admin ports were already closed to all of Hicks. Until then this row stated a policy that no rule enforced ([`network.md`](network.md#hicks--vlan-50--trusted)) |
-| A lab VM escaping into the house | VLAN 30 reachable only *from* trusted, never *to* it; the lab tripwire logs anything that gets past the blocks ([#234](https://github.com/Gerrrt/HomeLab/issues/234)) |
+| A lab VM escaping into the house | VLAN 30 reachable only *from* trusted, never *to* it; the lab tripwire logs anything that gets past the blocks, IPv6 to a ULA included ([#234](https://github.com/Gerrrt/HomeLab/issues/234)). Since 2026-11-30 the lab and the tunnel peers are closed to the firewall itself past DHCP, DNS, NTP, ping and `Saruman`'s NUT, by a logged block ([`network.md`](network.md#imaginationlan--vlan-30--lab)) |
 | A lost or stolen tunnel peer | **Accepted.** A WireGuard peer is a device with a key and no second factor ([ADR-0042](adr/0042-terminate-the-remote-path-on-the-lab-and-route-it.md)); the firewall, not the key, bounds what it reaches — the lab and nothing else — with a `/32` pin on the server and a preshared key per peer. Revocation is a `wg0.conf` edit on `phoenix` ([runbook](runbooks/open-the-remote-path.md#rollback)), proportionate at two or three devices and recorded as the thing that stops being so |
 | An attacker on the lab segment reaching the hypervisor's BMC | **Accepted.** `shiva` stays on VLAN 30 by decision ([ADR-0033](adr/0033-keep-the-ilo-on-the-lab-segment.md)), hardened on 2026-09-09 — IPMI-over-LAN, SSH and Federation off, and its rule to the monitoring host deleted — and again on 2026-11-13, when a re-read found what that missed: a second administrator account, now deleted, the unauthenticated XML reply and SSDP, now off, and the lab's outbound internet through its DHCP gateway, blocked on `morpheus` since 2026-11-29 and tested by traffic, so it reaches nothing off the segment ([`hardware.md`](hardware.md#management)); a BMC compromise in the lab costs the lab, and the tripwire watches what it initiates |
 | An attacker on the lab segment reaching the hypervisor's management plane | **Closed at the host, and watched.** `Saruman`'s Proxmox firewall admits `8006`, `8007` and `22` from Hicks and `8006` from the deployment host only. Nothing on `Saruman` listens on `8007`: ADR-0014 wrote one rule for two hypervisors ([ADR-0014](adr/0014-put-ifrit-on-imaginationlan-and-give-the-targets-no-route.md), [ADR-0043](adr/0043-keep-the-ca-on-prometheus-and-build-phoenix-as-the-deployment-host.md)). It was found disabled and turned on on 2026-09-20 ([#566](https://github.com/Gerrrt/HomeLab/issues/566)); since [#576](https://github.com/Gerrrt/HomeLab/issues/576) `homelab_pve_firewall_enabled` is read every five minutes and `PveFirewallDisabled` pages after ten, so a `pve-firewall stop` left in place is noticed rather than found. `PveFirewallPolicyAccept` does the same for `policy_in` left at `ACCEPT`, which reads as enabled and admits the whole segment. Behind the firewall, an audit on 2026-11-13 found `sshd` taking root's password and `root@pam` with no second factor on `8006`. Since 2026-11-25 `sshd` takes keys only and refuses X11 forwarding ([`harden-saruman.md`](runbooks/harden-saruman.md) §1). The second factor is §2, and it is not set yet |
@@ -299,11 +299,11 @@ the same alert that fired for a working link.
 worth naming because the documents recorded only one of them for a while. The
 switch LAN interface still carries pfSense's stock *Default allow LAN IPv6 to
 any* with no IPv6 blocks above it, so on paper it reaches every VLAN. Going the
-other way, CasaBonita, ImaginationLAN and Skids each carry paired
+other way, CasaBonita, ImaginationLAN, Skids and Degens each carried paired
 `inet`/`inet6` blocks toward the six VLAN macros and neither toward the switch
-LAN, so their IPv6 catch-all reaches it. Degens did too until 2026-11-30, when
-its switch-LAN block became IPv4+IPv6 and its IPv6 row in the claims file went
-to nothing. Both are latent rather than live for
+LAN, so their IPv6 catch-all reached it. Degens' and ImaginationLAN's
+switch-LAN blocks became IPv4+IPv6 on 2026-11-30, and by that evening the
+claims file reads all four segments' IPv6 rows empty. Both halves were latent, and the first still is, for
 the same reason — `igc0` has only a link-local address, which does not route —
 and on the far side `neo` has IPv6 disabled since 2026-11-23, so the switch
 LAN holds no v6 address of the switch's to reach. Both are divergences from the pattern rather than paths anything can use
@@ -600,8 +600,11 @@ but its own, which adds Skids, CasaBonita and the WireGuard peers to what
 different alias on purpose: `Internal_Segments` names the lab itself, so
 against it every DNS query from the lab to its own gateway logs as a crossing
 — 1,239 such lines in the rule's first three days after 2026-09-06, none of
-them real, which is why #234 is not closed by the rule existing. They log
-nothing while
+them real, which is why #234 is not closed by the rule existing. Since
+2026-11-30 that alias is `Lab_Tripwire`, which nests `House_Segments` unchanged
+and adds `fc00::/7`, with the rule IPv4+IPv6. It leaves the WireGuard peers out
+on purpose: the lab reaches them through the firewall, by a hairpin on
+`igc0.30` that [`network.md`](network.md) records. They log nothing while
 the design holds, and cost nothing; if one ever logs a line,
 `TerminalSegmentReachedInternalNetwork` or `LabSegmentReachedInternalNetwork`
 fires on it. Before them the first of those alerts matched `action="pass"`
