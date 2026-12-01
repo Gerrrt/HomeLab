@@ -1,0 +1,313 @@
+#!/usr/bin/env python3
+"""Hold the sensitive tier's readiness ledger to the stack it describes.
+
+Usage:
+  scripts/check_services.py              check stacks/sensitive/services.yaml
+  scripts/check_services.py --self-test  run the fixtures below
+
+WHY THIS EXISTS
+
+stacks/sensitive/services.yaml says, for each service the family depends on,
+what it holds, where that lives, what proves it is backed up, where to go when
+it breaks, and whether anyone has checked its readiness by hand. A ledger like
+that rots the day a service is added and nobody writes its row, or a volume
+moves and the row still says "backed up". So this fails CI on the facts the
+repository can check, and leaves to people only what it cannot:
+
+  - every service in compose.yaml has a row, and every row is a service;
+  - `data` and `state` are values the ledger's header defines;
+  - `state` agrees with compose.yaml and scripts/backup-volumes.sh:
+      volumes     at least one named volume that the nightly backup archives
+      disposable  named volumes, every one in backup-volumes.sh's DISPOSABLE
+      library     no named volume (its data is a host path with its own job)
+      none        no named volume
+  - a service with archived volumes names the backup controls, and every
+    control id exists in controls/controls.yaml;
+  - `part_of` names a service in the ledger;
+  - a service with no healthcheck in compose.yaml says why
+    (`healthcheck_exempt`), and one with a healthcheck does not;
+  - `runbook` exists;
+  - `restore_proven` and `review` are dates or null, and never in the future.
+    A restore proven more than 180 days ago is a warning, not a failure: it is
+    a reminder to rehearse, not a broken repository.
+
+WHAT IT DOES NOT CHECK
+
+Whether MFA is on, sign-up is closed or a default password is gone. Those
+live in each app's database and are the `review` field's job: a person looks,
+and writes the date.
+"""
+
+from __future__ import annotations
+
+import datetime
+import pathlib
+import re
+import sys
+import tempfile
+
+REPO = pathlib.Path(__file__).resolve().parent.parent
+LEDGER = "stacks/sensitive/services.yaml"
+COMPOSE = "stacks/sensitive/compose.yaml"
+BACKUP = "scripts/backup-volumes.sh"
+CONTROLS = "controls/controls.yaml"
+
+DATA = {"secret", "personal", "household", "operator", "none"}
+STATES = {"volumes", "library", "disposable", "none"}
+KEYS = {
+    "role",
+    "part_of",
+    "data",
+    "state",
+    "controls",
+    "runbook",
+    "healthcheck_exempt",
+    "restore_proven",
+    "review",
+    "open",
+}
+REQUIRED = {"role", "data", "state", "controls", "runbook", "restore_proven", "review", "open"}
+STALE_RESTORE_DAYS = 180
+
+
+def yaml_load(path: pathlib.Path) -> dict:
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+    from _deps import require_yaml
+
+    return require_yaml().safe_load(path.read_text()) or {}
+
+
+def disposable_volumes(backup_text: str) -> set[str]:
+    """The keys of backup-volumes.sh's `declare -A DISPOSABLE=( ... )`."""
+    m = re.search(r"declare -A DISPOSABLE=\((.*?)\n\)", backup_text, re.DOTALL)
+    if not m:
+        raise ValueError(f"{BACKUP}: no DISPOSABLE table found")
+    return set(re.findall(r"^\s*\[([\w.-]+)\]=", m.group(1), re.MULTILINE))
+
+
+def named_volumes(service: dict, declared: set[str]) -> set[str]:
+    found = set()
+    for v in service.get("volumes") or []:
+        source = v.split(":", 1)[0] if isinstance(v, str) else (v or {}).get("source", "")
+        if source in declared:
+            found.add(source)
+    return found
+
+
+def as_date(value: object) -> datetime.date | None | str:
+    """A date, None, or the string 'bad'."""
+    if value is None:
+        return None
+    if isinstance(value, datetime.datetime):
+        return value.date()
+    if isinstance(value, datetime.date):
+        return value
+    if isinstance(value, str):
+        try:
+            return datetime.date.fromisoformat(value)
+        except ValueError:
+            return "bad"
+    return "bad"
+
+
+def check(root: pathlib.Path, today: datetime.date) -> tuple[list[str], list[str]]:
+    """(problems, warnings) for the ledger under root."""
+    ledger = (yaml_load(root / LEDGER).get("services")) or {}
+    compose = yaml_load(root / COMPOSE)
+    services = compose.get("services") or {}
+    declared = set((compose.get("volumes") or {}).keys())
+    disposable = disposable_volumes((root / BACKUP).read_text())
+    control_ids = {c.get("id") for c in (yaml_load(root / CONTROLS).get("controls") or [])}
+
+    problems: list[str] = []
+    warnings: list[str] = []
+    for name in sorted(set(services) - set(ledger)):
+        problems.append(f"{name} is in {COMPOSE} and has no row in {LEDGER}")
+    for name in sorted(set(ledger) - set(services)):
+        problems.append(f"{LEDGER} has a row for {name}, which {COMPOSE} does not run")
+
+    for name in sorted(set(ledger) & set(services)):
+        row = ledger[name] or {}
+        where = f"{LEDGER}: {name}"
+        for key in sorted(set(row) - KEYS):
+            problems.append(f"{where}: unknown key {key!r}")
+        for key in sorted(REQUIRED - set(row)):
+            problems.append(f"{where}: missing {key!r}")
+        if row.get("data") not in DATA:
+            problems.append(f"{where}: data {row.get('data')!r} is not one of {sorted(DATA)}")
+        state = row.get("state")
+        if state not in STATES:
+            problems.append(f"{where}: state {state!r} is not one of {sorted(STATES)}")
+
+        vols = named_volumes(services[name], declared)
+        archived = vols - disposable
+        if state == "volumes" and not archived:
+            problems.append(
+                f"{where}: state is volumes, but none of its named volumes is archived "
+                f"({sorted(vols) or 'it has none'})"
+            )
+        if state == "disposable" and (not vols or archived):
+            problems.append(
+                f"{where}: state is disposable, but {sorted(archived) or 'it has no named volume'} "
+                f"{'is' if len(archived) == 1 else 'are'} not in {BACKUP}'s DISPOSABLE"
+                if archived
+                else f"{where}: state is disposable, but it has no named volume"
+            )
+        if state in {"library", "none"} and vols:
+            problems.append(f"{where}: state is {state}, but it mounts named volumes {sorted(vols)}")
+
+        controls = row.get("controls") or []
+        for cid in controls:
+            if cid not in control_ids:
+                problems.append(f"{where}: control {cid} is not in {CONTROLS}")
+        if state in {"volumes", "library"} and not controls:
+            problems.append(f"{where}: its data is backed up, so it names the controls that prove it")
+
+        parent = row.get("part_of")
+        if parent is not None and parent not in ledger:
+            problems.append(f"{where}: part_of {parent!r} has no row")
+
+        has_hc = "healthcheck" in services[name]
+        exempt = row.get("healthcheck_exempt")
+        if not has_hc and not exempt:
+            problems.append(f"{where}: {COMPOSE} gives it no healthcheck, and healthcheck_exempt says nothing")
+        if has_hc and exempt:
+            problems.append(f"{where}: has a healthcheck, so healthcheck_exempt should go")
+
+        runbook = row.get("runbook")
+        if not runbook or not (root / str(runbook)).is_file():
+            problems.append(f"{where}: runbook {runbook!r} does not exist")
+
+        for key in ("restore_proven", "review"):
+            d = as_date(row.get(key))
+            if d == "bad":
+                problems.append(f"{where}: {key} {row.get(key)!r} is not a date or null")
+            elif d is not None and d > today:
+                problems.append(f"{where}: {key} {d} is in the future")
+            elif key == "restore_proven" and d is not None and (today - d).days > STALE_RESTORE_DAYS:
+                warnings.append(f"{where}: restore last proven {d}, over {STALE_RESTORE_DAYS} days ago")
+
+        if not isinstance(row.get("open", []), list):
+            problems.append(f"{where}: open must be a list")
+    return problems, warnings
+
+
+def self_test() -> int:
+    import shutil
+
+    cases: list[tuple[str, bool]] = []
+    today = datetime.date(2026, 12, 1)
+    compose = """services:
+  app:
+    healthcheck: {test: ["CMD", "true"]}
+    volumes: [app-data:/data]
+  cache:
+    healthcheck: {test: ["CMD", "true"]}
+    volumes: [cache-data:/cache]
+  bridge:
+    volumes: []
+volumes:
+  app-data:
+  cache-data:
+"""
+    backup = 'declare -A DISPOSABLE=(\n  [cache-data]="rebuilt on start"\n)\n'
+    controls = "controls:\n  - id: BKP-05\n"
+    good = """services:
+  app: {role: r, data: personal, state: volumes, controls: [BKP-05], runbook: rb.md,
+        restore_proven: 2026-09-28, review: null, open: []}
+  cache: {role: r, part_of: app, data: none, state: disposable, controls: [], runbook: rb.md,
+          restore_proven: null, review: null, open: []}
+  bridge: {role: r, data: none, state: none, controls: [], runbook: rb.md,
+           healthcheck_exempt: because, restore_proven: null, review: null, open: []}
+"""
+
+    def run(ledger: str = good, comp: str = compose) -> tuple[list[str], list[str]]:
+        with tempfile.TemporaryDirectory() as d:
+            root = pathlib.Path(d)
+            for rel, text in (
+                (LEDGER, ledger),
+                (COMPOSE, comp),
+                (BACKUP, backup),
+                (CONTROLS, controls),
+                ("rb.md", "# rb\n"),
+            ):
+                (root / rel).parent.mkdir(parents=True, exist_ok=True)
+                (root / rel).write_text(text)
+            shutil.copy(pathlib.Path(__file__).resolve().parent / "_deps.py", root / "scripts" / "_deps.py")
+            return check(root, today)
+
+    def fails(ledger: str, needle: str, comp: str = compose) -> bool:
+        return any(needle in p for p in run(ledger, comp)[0])
+
+    probs, warns = run()
+    cases.append(("the good ledger passes", probs == []))
+    cases.append(("a restore under 180 days old warns of nothing", warns == []))
+    cases += [
+        ("a service with no row fails", fails(good.replace("  bridge:", "  gone:"), "bridge is in")),
+        ("a row for no service fails", fails(good.replace("  bridge:", "  gone:"), "row for gone")),
+        ("a false `volumes` fails", fails(good.replace("state: disposable", "state: volumes"), "none of its")),
+        ("a false `disposable` fails", fails(good.replace("state: volumes", "state: disposable"), "not in")),
+        ("a false `none` fails", fails(good.replace("state: volumes", "state: none"), "mounts named volumes")),
+        ("an unknown control fails", fails(good.replace("[BKP-05]", "[BKP-99]"), "BKP-99 is not")),
+        ("backed-up data with no control fails", fails(good.replace("[BKP-05]", "[]"), "names the controls")),
+        (
+            "no healthcheck and no reason fails",
+            fails(good.replace("healthcheck_exempt: because, ", ""), "no healthcheck"),
+        ),
+        (
+            "a reason beside a healthcheck fails",
+            fails(
+                good.replace(
+                    "controls: [], runbook: rb.md,\n          ",
+                    "controls: [], runbook: rb.md, healthcheck_exempt: x,\n          ",
+                ),
+                "should go",
+            ),
+        ),
+        (
+            "a missing runbook fails",
+            fails(good.replace("runbook: rb.md,\n        restore", "runbook: nope.md,\n        restore"), "nope.md"),
+        ),
+        ("an unknown data class fails", fails(good.replace("data: personal", "data: private"), "data 'private'")),
+        ("a part_of with no row fails", fails(good.replace("part_of: app", "part_of: ghost"), "part_of 'ghost'")),
+        ("a date in the future fails", fails(good.replace("2026-09-28", "2027-01-01"), "in the future")),
+        (
+            "a date that is not one fails",
+            fails(good.replace("review: null, open: []}\n  cache", "review: soon, open: []}\n  cache"), "not a date"),
+        ),
+        (
+            "an unknown key fails",
+            fails(good.replace("role: r, data: personal", "role: r, mfa: on, data: personal"), "unknown key 'mfa'"),
+        ),
+    ]
+    _, warns = run(good.replace("2026-09-28", "2026-01-01"))
+    cases.append(("a restore older than 180 days warns", any("over 180 days" in w for w in warns)))
+    try:
+        disposable_volumes("nothing here")
+        cases.append(("a backup script with no DISPOSABLE table fails", False))
+    except ValueError:
+        cases.append(("a backup script with no DISPOSABLE table fails", True))
+
+    failed = [label for label, ok in cases if not ok]
+    for label, ok in cases:
+        print(f"  {'PASS' if ok else 'FAIL'} {label}")
+    print(f"{len(cases) - len(failed)}/{len(cases)} fixtures passed")
+    return 1 if failed else 0
+
+
+def main() -> int:
+    if "--self-test" in sys.argv[1:]:
+        return self_test()
+    problems, warnings = check(REPO, datetime.datetime.now(tz=datetime.UTC).date())
+    for w in warnings:
+        print(f"warning: {w}", file=sys.stderr)
+    for p in problems:
+        print(f"check_services: {p}", file=sys.stderr)
+    if problems:
+        return 1
+    print(f"services OK — {LEDGER} agrees with {COMPOSE}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
