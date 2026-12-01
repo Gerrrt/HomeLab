@@ -384,6 +384,10 @@ check-loki-rules: ## Validate Loki (LogQL) rules and panel queries, and behaviou
 	./scripts/check_loki_rules.sh
 	$(PYTHON) scripts/test_loki_rules.py
 
+.PHONY: test-zeek-replay
+test-zeek-replay: ## Replay a built capture through the pinned Zeek and check ssl.log's ja4 and conn.log
+	$(PYTHON) scripts/test_zeek_replay.py
+
 .PHONY: check-syslog-senders
 check-syslog-senders: ## Send spoofed and real syslog through a scratch Alloy and Loki; only named senders are stored
 	./scripts/check_syslog_senders.sh

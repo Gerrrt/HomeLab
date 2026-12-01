@@ -160,6 +160,14 @@ controls:
     cis: []
     csf: [ID.IM-01]
 
+  - id: DET-01
+    claim: >-
+      Every Loki alert rule fires on its fixture lines and stays quiet on a
+      near-miss, and Zeek writes the JA4 a replayed capture should produce.
+    evidence: [{ci: Validate configs}]
+    cis: []
+    csf: [DE.CM-01]
+
   - id: HW-01
     claim: SMART health of the monitoring host's, the firewall's and trinity's disks is read every day.
     evidence: [{job: smart-state}, {job: smart-state-remote}, {job: smart-state-sensitive}]

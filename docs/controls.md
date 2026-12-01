@@ -32,6 +32,7 @@ its control on every merge, because `main` takes nothing that failed it.
 | SUP-02 | The repository's supply-chain practice is scored against OpenSSF Scorecard every week. | workflow `scorecard.yml` | — | ID.IM-01 |
 | SUP-03 | The household wiki's pinned release is checked against upstream advisories every week. | workflow `wiki-watch.yml` | 7.4 | ID.RA-01 |
 | DOC-01 | The documentation is audited against the code every week. | workflow `weekly-audit.yml` | — | ID.IM-01 |
+| DET-01 | Every Loki alert rule fires on its fixture lines and stays quiet on a near-miss, and Zeek writes the JA4 a replayed capture should produce. | required check *Validate configs* | — | DE.CM-01 |
 | HW-01 | SMART health of the monitoring host's, the firewall's and trinity's disks is read every day. | timer `smart-state`, timer `smart-state-remote`, timer `smart-state-sensitive` | — | DE.CM-09 |
 | MON-01 | Every SNMP device answers to its community every week. | timer `snmp-verify` | — | DE.CM-01 |
 | MON-02 | The firewall's uplinks, the DDNS record, the UPS and certificate expiry are read every 15 minutes. | timer `gateway-state` | — | DE.CM-01, DE.CM-09 |
@@ -46,4 +47,4 @@ Jobs and scheduled workflows that back no control, and why.
 - `prune-images`: Housekeeping. It frees disk; nothing is claimed of it.
 - `recipient-state`: Carries a person's key-recipient proofs forward and sets none (ADR-0120). It proves nothing itself.
 
-26 controls.
+27 controls.

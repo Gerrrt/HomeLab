@@ -75,6 +75,20 @@ scripts/vendor-ja4.sh --check    # is what's vendored still that commit, byte fo
 Do not edit those files by hand. The EditorConfig checker excludes the
 directory so that they can stay byte-identical to upstream.
 
+**What proves it still works.** `--parse-only` proves the scripts load, not
+that they write anything. `scripts/test_zeek_replay.py` builds a TLS client
+connection from a lab address, replays it through the pinned image with
+`local.zeek` and this package, and checks that `ssl.log`'s `ja4` equals the
+JA4 the script computes from the same ClientHello, independently of Zeek. It
+also checks that `conn.log` marks the client `local_orig`. A second replay
+with an empty package must fail that check. CI runs it on every pull request,
+so a Zeek bump or a re-vendor that changes the output fails before it reaches
+`fenrir` ([ADR-0155](../../docs/adr/0155-prove-detections-by-replay.md)):
+
+```bash
+make test-zeek-replay
+```
+
 ## What says it stopped
 
 Not anything in this stack. The lab's Loki has no ruler (ADR-0020). Instead,

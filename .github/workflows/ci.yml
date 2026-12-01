@@ -519,6 +519,13 @@ jobs:
       - name: Validate the detection and sensor configs
         run: ./scripts/require-no-skip.sh ./scripts/check_detection_config.sh
 
+      # Parsing is not output. A capture replayed through the pinned Zeek with
+      # local.zeek and the vendored ja4, and ssl.log's ja4 checked against a
+      # JA4 computed independently of Zeek; then the same replay without ja4,
+      # which must fail the check (ADR-0155).
+      - name: Replay packets through Zeek
+        run: ./scripts/require-no-skip.sh python3 scripts/test_zeek_replay.py
+
       # The vendored ja4 and Sysmon config match the upstream commit VENDORED
       # names. Both re-fetch upstream, so this needs the network (#1426).
       - name: Vendored detection content matches upstream

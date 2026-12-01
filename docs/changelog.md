@@ -19,6 +19,18 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-11-30
 
+- **Zeek is proven by replay.** [ADR-0155](adr/0155-prove-detections-by-replay.md).
+  `scripts/test_zeek_replay.py` builds a TLS client connection from a lab
+  address and replays it through the pinned Zeek with `local.zeek` and the
+  vendored JA4 package. `ssl.log`'s `ja4` must equal a JA4 the test computes
+  independently from the same ClientHello. On the first run both gave
+  `t13d1111h2_47af8f603342_9ced094328c9`. A second replay with an empty JA4
+  package must fail the check. CI runs it in *Validate configs*. This is the
+  second piece of the outside gap analysis's proof-of-detection loop; the
+  Loki half already existed as `test_loki_rules.py`. Sigma was declined, and
+  deception and live canaries are left to their own decisions. Controls
+  catalogue row `DET-01`.
+
 - **A controls catalogue, joined to the evidence that already reports.**
   [ADR-0154](adr/0154-keep-a-controls-catalogue-joined-to-existing-evidence.md).
   `controls/controls.yaml` names 26 controls, each with the job, scheduled
