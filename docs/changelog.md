@@ -19,6 +19,17 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-12-01
 
+- **A snapshot rebuild lags a `rev` bump by about an hour.** The setup
+  script was bumped to rev 6 at about 16:52Z; a verification run at 17:22Z
+  still got the `2026-12-01T11:42:20Z` snapshot and failed row 0, and the
+  first rev 6 snapshot was provisioned `2026-12-01T17:46:55Z`, about 55
+  minutes after the bump, where the next run passed 12/12 (#1966). So a bump
+  alone does not make the very next session fresh. The runbook
+  ([`verify-the-cloud-environment.md`](runbooks/verify-the-cloud-environment.md),
+  *Setup script* and the row 0 remedy) and CLAUDE.md *Cloud sessions* now
+  say to wait, re-check in a brand-new session, and never bump twice to chase
+  it.
+
 - **Cloud environment verified at rev 6: 12 PASS, 0 FAIL, 0 NOT RUN.** The
   scheduled run came from a fresh setup run provisioned
   `2026-12-01T17:46:55Z`, the first snapshot built at rev 6, so row 0 now
