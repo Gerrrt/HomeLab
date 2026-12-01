@@ -327,6 +327,14 @@ docstring gives: it is a record, not a claim about now.
   fires while 600 MB is still free and `HostMemoryPressure` is quiet. A
   steady Pi is quiet. Nothing is installed on the Pi; node_exporter
   already exports both series.
+- **Each Glance page is held to a 2-second budget.** `glance-render` now
+  times every page's content load. That is the request in which Glance runs
+  each widget's upstream fetch, so a slow Sheets, Yahoo or ESPN answer shows
+  as one named page over budget. A slow page still has its cards checked,
+  and the journey reports everything together. Run against the pinned
+  Glance with a card whose upstream answers in 3 seconds, it fails as
+  "alpha: took 3.0 s, over the 2 s budget". With an upstream that answers at
+  once, it passes.
 
 ## 2026-11-30
 

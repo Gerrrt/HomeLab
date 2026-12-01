@@ -17,9 +17,15 @@
 // own script in the browser: the clock and the calendar (checked against the
 // pinned Glance). They are judged on their error header only, never as empty.
 //
+// Each page's content load is timed against BUDGET_MS, 2 s: that request is
+// where Glance runs every widget's upstream fetch, so a slow Sheets, Yahoo or
+// ESPN answer shows as one named page over budget. A slow page still has its
+// cards checked, and every problem is reported together.
+//
 // It logs in to nothing and needs no credentials.
 const GLANCE = "https://start.matrix.elysium";
 const DRAWN_IN_BROWSER = ["clock", "calendar"];
+const BUDGET_MS = 2000;
 
 export default async ({ page }) => {
   await page.goto(`${GLANCE}/`);
@@ -30,11 +36,15 @@ export default async ({ page }) => {
 
   const problems = [];
   for (const slug of slugs) {
-    const found = await page.evaluate(async ([s, drawn]) => {
+    const found = await page.evaluate(async ([s, drawn, budget]) => {
+      const started = performance.now();
       const res = await fetch(`/api/pages/${s}/content/`, { cache: "no-store" });
-      if (!res.ok) return [`answered ${res.status}`];
-      const doc = new DOMParser().parseFromString(await res.text(), "text/html");
+      const html = await res.text();
+      const ms = performance.now() - started;
       const out = [];
+      if (ms > budget) out.push(`took ${(ms / 1000).toFixed(1)} s, over the ${budget / 1000} s budget`);
+      if (!res.ok) return [...out, `answered ${res.status}`];
+      const doc = new DOMParser().parseFromString(html, "text/html");
       for (const w of doc.querySelectorAll(".widget")) {
         if (w.querySelector(".widget")) continue;
         const title = w.querySelector(".widget-header h2")?.textContent.trim() || w.className;
@@ -49,7 +59,7 @@ export default async ({ page }) => {
         }
       }
       return out;
-    }, [slug, DRAWN_IN_BROWSER]);
+    }, [slug, DRAWN_IN_BROWSER, BUDGET_MS]);
     problems.push(...found.map((f) => `${slug}: ${f}`));
   }
   if (problems.length) throw new Error(problems.join("; "));
