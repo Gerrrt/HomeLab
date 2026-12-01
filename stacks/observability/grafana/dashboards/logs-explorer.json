@@ -819,6 +819,129 @@
           "refId": "A"
         }
       ]
+    },
+    {
+      "type": "row",
+      "title": "Glance usage",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 56
+      },
+      "panels": []
+    },
+    {
+      "type": "table",
+      "title": "Glance page loads, last 30 days",
+      "description": "Each time a browser opens a Glance page, it fetches /api/pages/<slug>/content/ once, and trinity's Caddy logs it. Counted per page and per site (start, home) over 30 days, Loki's whole retention. The browser probe on prometheus (10.0.99.20), which loads every page every 15 minutes, is left out. A page with almost no loads is a candidate to fold or remove.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 12,
+        "x": 0,
+        "y": 57
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": [
+          {
+            "displayName": "Value",
+            "desc": true
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "reduce",
+          "options": {
+            "reducers": [
+              "lastNotNull"
+            ],
+            "mode": "seriesToRows"
+          }
+        }
+      ],
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "editorMode": "code",
+          "expr": "sum by (site, page) (count_over_time({host=\"trinity\", service_name=\"sensitive-caddy\"} |= `/api/pages/` != `\"remote_ip\":\"10.0.99.20\"` | regexp `\"host\":\"(?P<site>(start|home)\\.matrix\\.elysium)\".*\"uri\":\"/api/pages/(?P<page>[a-z0-9-]+)/content` | page != `` [30d]))",
+          "legendFormat": "{{site}} / {{page}}",
+          "range": false,
+          "instant": true,
+          "refId": "A",
+          "queryType": "instant"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Glance page loads per day",
+      "description": "The same loads as the table, a day at a time and per site, over the last 30 days whatever the dashboard's range, so a page that stopped being opened on either site shows when it stopped.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 12,
+        "x": 12,
+        "y": 57
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60,
+            "stacking": {
+              "mode": "normal"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "interval": "1d",
+      "timeFrom": "30d",
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "editorMode": "code",
+          "expr": "sum by (site, page) (count_over_time({host=\"trinity\", service_name=\"sensitive-caddy\"} |= `/api/pages/` != `\"remote_ip\":\"10.0.99.20\"` | regexp `\"host\":\"(?P<site>(start|home)\\.matrix\\.elysium)\".*\"uri\":\"/api/pages/(?P<page>[a-z0-9-]+)/content` | page != `` [1d]))",
+          "legendFormat": "{{site}} / {{page}}",
+          "range": true,
+          "instant": false,
+          "refId": "A",
+          "queryType": "range"
+        }
+      ]
     }
   ],
   "links": [

@@ -335,6 +335,20 @@ docstring gives: it is a record, not a claim about now.
   Glance with a card whose upstream answers in 3 seconds, it fails as
   "alpha: took 3.0 s, over the 2 s budget". With an upstream that answers at
   once, it passes.
+- **How often each Glance page is opened is on the Logs dashboard.** A
+  new row, "Glance usage", holds two panels. The first counts content loads
+  per page and site over 30 days, which is Loki's whole retention, from
+  trinity's Caddy logs; each opening of a page fetches
+  `/api/pages/<slug>/content/` once. The second shows the same counts a day
+  at a time, per site, over the last 30 days whatever the dashboard's range.
+  A request that does not match a page on either site is dropped, not
+  counted under a blank label. The browser probe on `prometheus` (`10.0.99.20`), which opens
+  every page every 15 minutes, is left out, or it would outnumber every
+  person. This answers the brief's keep-or-kill question for Glance pages,
+  and ADR-0098's Homepage question, with numbers. The query was run against
+  the pinned Loki with sample lines. It counted 5, 3 and 2 loads for three
+  page and site pairs, and left out the probe's 40, the page shell and a
+  third site's requests.
 
 ## 2026-11-30
 

@@ -175,7 +175,7 @@ folder:
 | Docker Containers | `homelab-docker` | Per-container resources, restarts, OOM kills |
 | Network & Firewall | `homelab-network` | pf state table, switch interfaces, iLO health |
 | UPS & Power | `homelab-ups` | Battery, runtime, load, input voltage |
-| Logs | `homelab-logs` | Volume by level and source, error and auth streams |
+| Logs | `homelab-logs` | Volume by level and source, error and auth streams, and how often each Glance page is opened (30 days, from trinity's Caddy logs, the browser probe left out) |
 | Observability Stack | `homelab-stack` | Scrape health for every target, and Prometheus, Loki, Alertmanager and Alloy watching themselves |
 | Internet | `homelab-internet` | Speed tests beside WAN utilisation, WAN receive errors, round-trip time, latency under load and the firewall's uplink loss — what to read when the internet is slow ([#914](https://github.com/Gerrrt/HomeLab/issues/914)) |
 | Security | `homelab-security` | Firewall blocks by interface and direction, top blocked sources, Suricata classification and priority, terminal-segment violations |
