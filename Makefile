@@ -625,6 +625,12 @@ check-firewall: ## Diff docs/firewall-claims.yaml against the LIVE pfSense rules
 	@# Prose about pfctl was wrong three times on 2026-09-06 alone (#363).
 	$(PYTHON) scripts/check_firewall_claims.py
 
+.PHONY: check-network-inventory
+check-network-inventory: ## Diff docs/network.md's hosts against the LIVE firewall's ARP table and DHCP pools (deploy-time)
+	@# Not in `make validate` and not in CI, for check-firewall's reason: it
+	@# reads the firewall, through the job key's gate (ADR-0150, ADR-0157).
+	$(PYTHON) scripts/check_network_inventory.py
+
 .PHONY: jobs-key
 jobs-key: ## Point prometheus's jobs at their own SSH key, made if missing (ARGS=--check proves every login)
 	@# ADR-0152. The jobs log in with ~/.ssh/id_ed25519_jobs, never robo's

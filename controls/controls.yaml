@@ -130,6 +130,14 @@ controls:
     cis: ["2.1"]
     csf: [ID.AM-02]
 
+  - id: INV-02
+    claim: >-
+      Every device the firewall sees outside a DHCP pool is in network.md, on
+      the hardware network.md names.
+    evidence: [{job: network-inventory}]
+    cis: ["1.1"]
+    csf: [ID.AM-01]
+
   - id: VUL-03
     claim: Every pinned image is scanned for known vulnerabilities every week.
     evidence: [{workflow: cve-scan.yml}]

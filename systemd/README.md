@@ -54,6 +54,7 @@ editing units, not installing them.
 | `homelab-loki-coverage` | daily 07:45 | Checks every Loki rule can see the hosts it is about |
 | `homelab-patch-state` | daily 08:00 | This host's apt patch state |
 | `homelab-firewall-claims` | daily 08:15 | `docs/firewall-claims.yaml` against the live ruleset |
+| `homelab-network-inventory` | daily 08:20 | `docs/network.md`'s hosts against the firewall's ARP table and DHCP pools |
 | `homelab-smart-state` | daily 08:30 | SMART health for this host's disks |
 | `homelab-smart-state-remote` | daily 08:45 | SMART health from `morpheus`, over SSH |
 | `homelab-pkg-state` | daily 09:00 | `morpheus`'s package state, over SSH |

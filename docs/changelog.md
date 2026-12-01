@@ -19,6 +19,19 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-11-30
 
+- **The firewall's neighbours are diffed against `network.md` daily.**
+  [ADR-0157](adr/0157-diff-the-firewalls-neighbours-against-network-md.md).
+  The gate gains one read-only verb, `arp-table`. The new `network-inventory`
+  job (08:20) compares each segment's ARP neighbours with its table in
+  `network.md` and with the DHCP pools in `config.xml`. It exits 1 on an
+  address outside every pool that no row holds, or on a documented address
+  answered by another vendor's hardware. A documented host with no entry is
+  reported and does not fail. The output names OUIs, never full MACs.
+  Controls catalogue row `INV-02`. **Not live yet:** it needs
+  `make firewall-gate` from a Hicks workstation, then `make install-timers`
+  on `prometheus`. The asset-discovery item of the outside gap analysis; its
+  firmware and end-of-life half is not started.
+
 - **The Phoenix drill: a timed, repository-only rebuild of the lab domain.**
   [ADR-0156](adr/0156-time-a-repository-only-rebuild-of-the-lab-domain-each-quarter.md).
   Quarterly, and after any change the rebuild depends on, the six guests are

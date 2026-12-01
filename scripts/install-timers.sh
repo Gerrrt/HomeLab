@@ -145,6 +145,7 @@ JOBS=(
   "loki-coverage     homelab-loki-coverage       172800  check-loki-coverage"
   "patch-state       homelab-patch-state         172800  patch-state"
   "firewall-claims   homelab-firewall-claims     172800  check-firewall"
+  "network-inventory homelab-network-inventory   172800  check-network-inventory"
   "smart-state       homelab-smart-state         172800  smart-state"
   "smart-state-remote homelab-smart-state-remote 172800  smart-state-remote"
   "pkg-state         homelab-pkg-state           172800  pkg-state"

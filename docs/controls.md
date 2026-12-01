@@ -27,6 +27,7 @@ its control on every merge, because `main` takes nothing that failed it.
 | LOG-01 | No log alert rule is blind to a host whose logs it should match. | timer `loki-coverage` | 8.2 | PR.PS-04 |
 | VUL-01 | Pending package updates and required reboots are measured every day on the monitoring host and the firewall. | timer `patch-state`, timer `pkg-state` | 7.3 | ID.RA-01, PR.PS-02 |
 | INV-01 | The documented OS versions are checked against what the hosts report every week. | timer `check-versions` | 2.1 | ID.AM-02 |
+| INV-02 | Every device the firewall sees outside a DHCP pool is in network.md, on the hardware network.md names. | timer `network-inventory` | 1.1 | ID.AM-01 |
 | VUL-03 | Every pinned image is scanned for known vulnerabilities every week. | workflow `cve-scan.yml` | 7.5 | ID.RA-01 |
 | SUP-01 | Pinned image digests and the live ruleset on main are checked for drift every week. | workflow `digests.yml` | — | PR.PS-01 |
 | SUP-02 | The repository's supply-chain practice is scored against OpenSSF Scorecard every week. | workflow `scorecard.yml` | — | ID.IM-01 |
@@ -47,4 +48,4 @@ Jobs and scheduled workflows that back no control, and why.
 - `prune-images`: Housekeeping. It frees disk; nothing is claimed of it.
 - `recipient-state`: Carries a person's key-recipient proofs forward and sets none (ADR-0120). It proves nothing itself.
 
-27 controls.
+28 controls.
