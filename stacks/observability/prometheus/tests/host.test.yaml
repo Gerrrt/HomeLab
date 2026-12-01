@@ -281,6 +281,52 @@ tests:
     alert_rule_test:
       - eval_time: 120m
         alertname: DisplayWifiPoor
+
+  # --- DisplayMemoryFalling: a leak, and a steady Pi ----------------------
+  # 2 GB, 1.2 GB available, falling by 5 MB a minute: at two hours 600 MB is
+  # still free, far above HostMemoryPressure's 10%, but six more hours at this
+  # rate is none, so it warns. The same Pi holding steady is quiet.
+  - interval: 1m
+    input_series:
+      - series: 'node_memory_MemTotal_bytes{instance="heimdall",job="node",role="display",vlan="50"}'
+        values: "2000000000x240"
+      - series: 'node_memory_MemAvailable_bytes{instance="heimdall",job="node",role="display",vlan="50"}'
+        values: "1200000000-5000000x240"
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: DisplayMemoryFalling
+        exp_alerts: []
+      - eval_time: 2h
+        alertname: DisplayMemoryFalling
+        exp_alerts:
+          - exp_labels:
+              instance: heimdall
+              job: node
+              role: display
+              vlan: "50"
+              component: host
+              severity: warning
+              category: capacity
+            exp_annotations:
+              summary: "heimdall's memory is falling toward empty"
+              description: >-
+                Available memory has fallen steadily for hours, and at this rate it
+                runs out within six. On a wall Pi that is almost always the kiosk
+                browser. `ps -eo rss,comm --sort=-rss | head` on the Pi says what
+                holds it; restarting the kiosk (build-heimdall.md) clears it until
+                the cause is found, and the 04:30 reboot clears it anyway.
+      - eval_time: 2h
+        alertname: HostMemoryPressure
+        exp_alerts: []
+  - interval: 1m
+    input_series:
+      - series: 'node_memory_MemTotal_bytes{instance="heimdall",job="node",role="display",vlan="50"}'
+        values: "2000000000x240"
+      - series: 'node_memory_MemAvailable_bytes{instance="heimdall",job="node",role="display",vlan="50"}'
+        values: "900000000x240"
+    alert_rule_test:
+      - eval_time: 3h
+        alertname: DisplayMemoryFalling
         exp_alerts: []
 
   # --- DisplayDown: the same Pi, down for two hours, does warn -------------
