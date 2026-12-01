@@ -316,9 +316,26 @@ listed under [Hicks](#hicks--vlan-50--trusted), and nothing else.
   names only the management address, for the resolver and NTP there.
   ImaginationLAN has it too since the same day, with `Saruman`'s NUT pass kept
   above it; its block's source is any, so it covers the WireGuard peers. By
-  that evening Skids and CasaBonita read `other: []` as well. Two rows still
-  name more: Winterfell's names its own gateway and the WAN address, and the
+  that evening Skids, CasaBonita and Winterfell read `other: []` as well;
+  Winterfell's is described in the next note. One row still names more: the
   switch LAN's names its own gateway, the WAN address and the link-local.
+- **Winterfell reaches the firewall on named passes only, since
+  2026-11-30.** Below the three ssh, http and https blocks and the NUT pair,
+  the segment has *Allow DNS to the gateway* (TCP/UDP 53), *Allow NTP to the
+  gateway* (UDP 123) and *Allow ping to the gateway* (ICMP echo), all to
+  `10.0.99.1`. Next comes one host-scoped pass, *Allow SNMP to pfSense from
+  prometheus*, `10.0.99.20 → 10.0.99.1:161/udp`, for the `snmp` job's scrape
+  of bsnmpd
+  ([ADR-0036](adr/0036-poll-the-ilo-and-the-ups-card-over-snmpv3-and-keep-the-firewall-on-bsnmpd.md)).
+  Under those sits a logged *Block everything else to pfSense* to *This
+  Firewall (self)*, IPv4+IPv6. Until then the scrape and every other port
+  rode *Allow internet*, which also carried the segment to the WAN address.
+  pf states sampled every five minutes for an hour before the change showed
+  the segment using the firewall for DNS, `prometheus`'s ssh and SNMP,
+  `trinity`'s NUT and a ping from the UPS card, and nothing else. No host on
+  the segment takes its time from `10.0.99.1`, so the NTP pass is kept for a
+  host that does. Winterfell's `other` row in `docs/firewall-claims.yaml` is
+  empty.
 - **One pass into Skids, in force since 2026-09-28:**
   `10.0.99.40 → 10.0.20.20` on `80,443/tcp` — `trinity`'s Home Assistant to
   `bifrost`, the Hue bridge, and nothing else on 20 — **above** *Block access
@@ -416,7 +433,8 @@ listed under [Hicks](#hicks--vlan-50--trusted), and nothing else.
   ([ADR-0107](adr/0107-subscribe-trinity-to-the-ups-and-bound-saruman-s-guest-stop.md)).
   The destination is the firewall's address on this segment, so the
   *Reaches* column is unchanged. The block is what keeps `prometheus`,
-  `oracle` and the UPS card off the listener.
+  `oracle` and the UPS card off the listener. Since 2026-11-30 *Block
+  everything else to pfSense* below it would do the same.
 
 [^UPS]: [APC Smart-UPS](https://www.apc.com/us/en/product-range/61913-smart-ups/)
 [^MacBookPro]: [Apple MacBook Pro (2012)](https://support.apple.com/en-us/111958)

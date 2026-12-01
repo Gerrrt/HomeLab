@@ -68,6 +68,32 @@ docstring gives: it is a record, not a claim about now.
     `firewall-claims` run fails on ImaginationLAN's `inet6` and `other`
     rows, because `main`'s claims file still has the old ones.
 
+- **Winterfell is closed to the firewall itself past the services it uses.**
+  This is the firewall-self part of the Degens work below, applied to the
+  management segment. Winterfell's `other` row read `[WAN, Winterfell]`: the
+  catch-all *Allow internet* carried every port but ssh, http and https to
+  `10.0.99.1` and to the WAN address.
+  - **Measured first.** pf states on `igc0.99` toward the firewall's own
+    addresses, sampled every five minutes from 03:00 to 04:00 UTC: DNS from
+    `prometheus`, `oracle` and `trinity`, `prometheus`'s ssh and SNMP,
+    `trinity`'s NUT, and a ping from the UPS card. Nothing reached the WAN
+    address, and no host takes its time from the gateway. Loki held no
+    blocked line toward a firewall address from the segment in 30 days,
+    because none of those blocks logged.
+  - **Applied on `morpheus` at 20:01 PST (04:01 UTC on 2026-12-01)**, with
+    `config.xml`'s own API over `admin` SSH, after an encrypted export
+    verified on `atropos`. Below *Block NUT to pfSense*: passes from *Winterfell net* to
+    `10.0.99.1` for DNS, NTP and ping, one host-scoped pass for
+    `prometheus`'s SNMP scrape, which had been riding the catch-all, and a
+    logged *Block everything else to pfSense* to (self), IPv4+IPv6.
+  - **Afterwards, from `prometheus`:** `make gateway-state` and
+    `make backup-firewall` exited 0. The gate answered `version`. `dig` and
+    `ping` against `10.0.99.1` answered. The `snmp` job kept scraping
+    `morpheus`, and `upsc` on `trinity` read `OL`. `firewall-claims.yaml` is
+    re-derived, and Winterfell reads `other: []`. Until this merges, the
+    daily `firewall-claims` run fails on that row, because `main` still says
+    `[WAN, Winterfell]`.
+
 - **Claude Code cloud sessions have their own environment, and it verifies
   clean.** The `HomeLab` cloud environment's setup script runs
   `scripts/cloud-setup.sh`, which pre-pulls the seven `lint`-profile images
