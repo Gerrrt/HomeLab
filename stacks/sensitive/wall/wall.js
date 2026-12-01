@@ -42,7 +42,7 @@
   // "speedtest" and "speedtest_at" are speedtest-tracker's last result and
   // when it landed; "wan" and "wan_hour" are the traffic on the WAN port.
   const QUESTIONS = ["alerts", "cpu", "snmp", "eero", "wan", "wan_hour", "speedtest", "speedtest_at",
-    "ups", "pi_temp", "backups", "patches"];
+    "ups", "pi_temp", "backups", "patches", "critical_since"];
   // Home Assistant entities, by the names the Caddyfile gives them.
   const DOORS = [
     ["front_door", "Front"], ["garage_door", "Garage"],
@@ -227,7 +227,9 @@
 
     const worst = faults[0].metric.severity === "critical" ? "critical" : "warning";
     verdict.dataset.state = worst;
-    text.textContent = `${faults.length} alert${faults.length === 1 ? "" : "s"} firing`;
+    // The header's one line, read from the doorway: how many things want a
+    // person, not how many rules fired.
+    text.textContent = faults.length === 1 ? "1 thing needs you" : `${faults.length} things need you`;
 
     // At most four, worst first, so a bad day cannot push the calendar off
     // the wall. The rest are counted, and so is any row the box cannot fit.
@@ -243,6 +245,56 @@
       body.append(row);
     }
     fitList(body, "al", Math.max(0, faults.length - SHOWN));
+  }
+
+  // ---------- incident takeover: a critical alert fills the middle ----------
+  // A critical alert is the one thing on the wall that wants a person now,
+  // so it covers every card but the header and the status bar: the clock and
+  // each source's age stay in view. It names the oldest critical, since
+  // several at once usually share a cause and the first to fire is nearest it
+  // (triage-a-critical-alert.md), and says how long it has been active.
+  //
+  // Nothing takes over when the alerts answer is stale or Watchdog is silent:
+  // the verdict already says so, and an old critical is not a current one.
+  // The age is from ALERTS_FOR_STATE ("critical_since"), matched on every
+  // label the two series share; a critical with no `for:` has none.
+  function sinceOf(m) {
+    if (!fresh("critical_since")) return NaN;
+    const same = (s) => Object.keys(m).every((k) => k === "__name__" || k === "alertstate" || s.metric[k] === m[k]);
+    const hit = (answers.critical_since || []).find(same);
+    return hit ? num(hit) * 1000 : NaN;
+  }
+  function renderTakeover() {
+    const box = $("takeover");
+    const all = fresh("alerts") ? answers.alerts || [] : [];
+    const watchdog = all.some((a) => a.metric.alertname === "Watchdog");
+    const crit = watchdog ? all.filter((a) => a.metric.severity === "critical") : [];
+    box.replaceChildren();
+    box.hidden = crit.length === 0;
+    stage.classList.toggle("incident", crit.length > 0);
+    if (!crit.length) return;
+
+    const key = (a) => {
+      const t = sinceOf(a.metric);
+      return Number.isFinite(t) ? t : Infinity;
+    };
+    const first = crit.slice().sort((a, b) => key(a) - key(b))[0];
+    const m = first.metric;
+    const where = m.instance || m.host || m.device || m.name || m.job || "";
+
+    box.append(el("div", "lbl", crit.length > 1 ? `Critical · oldest of ${crit.length}` : "Critical"));
+    box.append(el("div", "to-name", m.alertname));
+    if (where) box.append(el("div", "to-where", where));
+    const facts = el("div", "to-facts");
+    const t = sinceOf(m);
+    if (Number.isFinite(t)) {
+      const at = new Date(t);
+      const h = at.getHours();
+      const clock = `${h % 12 || 12}:${String(at.getMinutes()).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
+      facts.append(el("div", null, `active ${ago(Math.max(0, (Date.now() - t) / 1000))}, since ${clock}`));
+    }
+    facts.append(el("div", null, "Its runbook is linked from the notification and in Alertmanager."));
+    box.append(facts);
   }
 
   // ---------- lab depth: backups and patches, under "All quiet" ----------
@@ -469,7 +521,7 @@
     const bar = $("status");
     bar.replaceChildren();
     const groups = [
-      ["alerts", ["alerts"]],
+      ["alerts", ["alerts", "critical_since"]],
       ["hosts", ["cpu", "snmp", "eero"]],
       ["internet", ["speedtest", "speedtest_at", "wan", "wan_hour"]],
       ["power", ["ups"]],
@@ -966,6 +1018,7 @@
     renderNodes();
     renderWan();
     renderContext();
+    renderTakeover();
     renderStatus();
   }
 

@@ -839,6 +839,19 @@ static files.
   and a half minutes and red from seven and a half or when it has never
   answered; with none behind it reads "all sources live". `heimdall`'s own
   temperature sits at its right end.
+- **A critical alert takes over.** While one fires, a red panel covers
+  every card but the header and the status bar, so the clock and each
+  source's age stay in view. It names the oldest critical, since several at
+  once usually share a cause and the first to fire is nearest it
+  ([`triage-a-critical-alert.md`](../../docs/runbooks/triage-a-critical-alert.md)),
+  where it is, and how long it has been active, from
+  `ALERTS_FOR_STATE` (`/api/q/critical_since`); a rule with no `for:` writes
+  none, so its age is left out. A stale answer or a silent Watchdog never
+  takes over: the verdict already says the wall cannot be trusted. The
+  header's verdict reads as a count of what wants a person ("2 things need
+  you"), not of rules firing. The runbook link stays in the notification:
+  the alert's annotations are Prometheus's alerts API, which the reader token
+  cannot reach (ADR-0067).
 - **The tiles.** Ten, five to a row: `morpheus`, `neo` and `mjolnir` by
   whether they answer SNMP (`/api/q/snmp`); `Saruman`, `gandalf`,
   `trinity`, `prometheus`, `oracle` and `smaug` by CPU (`/api/q/cpu`);

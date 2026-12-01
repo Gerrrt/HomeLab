@@ -272,6 +272,28 @@ html, body {
 .wx-desc { font: 600 26px/1.2 var(--sans); }
 .wx-sub { font: 400 22px/1.3 var(--mono); color: var(--mute); margin-top: 4px; }
 
+/* ---------- incident takeover: over every card, under the header ---------- */
+.takeover {
+  grid-row: 2 / 5;
+  grid-column: 1 / 4;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 18px;
+  padding: 40px 64px;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--panel);
+  border: 2px solid var(--red);
+  border-radius: 18px;
+}
+.takeover[hidden] { display: none; }
+.takeover .lbl { font-size: 28px; color: var(--red); }
+.to-name { font: 700 96px/1.05 var(--sans); color: var(--red); overflow-wrap: anywhere; }
+.to-where { font: 500 48px/1.1 var(--mono); color: var(--fg); }
+.to-facts { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; font: 400 32px/1.3 var(--mono); color: var(--fg-dim); }
+
 /* ---------- status bar ---------- */
 .status {
   grid-area: status;
