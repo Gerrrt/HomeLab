@@ -7,8 +7,12 @@
 #   --docker-mirror  only add the registry mirror to /etc/docker/daemon.json
 #                (the SessionStart hook calls this before it starts dockerd)
 #   --list-lint-images  print the lint-profile images of the checked-out
-#                stacks/observability/compose.yaml, one per line (the hook
-#                counts the pulled images against this)
+#                stacks/observability/compose.yaml, one per line
+#   --setup-sum [ref]  print the checksum of this script and the pin files it
+#                reads, from the working tree or from a git ref (origin/main)
+#   --banner     print the SessionStart banner (the hook calls this). In a
+#                cloud session it also starts pulling missing lint images in
+#                the background. Never exits non-zero.
 # Fails (non-zero) only on a repo bug, such as a pin it cannot parse. Network
 # trouble is logged as DEGRADED, because a non-zero exit stops the session.
 set -euo pipefail
@@ -36,11 +40,92 @@ print("\n".join(imgs))
 PY
 }
 
-# write_setup_sha <state dir>: record the sha256 of this script, so the
-# SessionStart hook can tell when the snapshot was built from an older copy
+# The files a snapshot is built from: this script and every pin file it reads.
+# A change to any of them on main makes the snapshot stale.
+SUM_FILES=(scripts/cloud-setup.sh scripts/requirements.txt scripts/requirements-lint.txt
+           ansible/requirements.txt ansible/requirements-lint.txt ansible/requirements.yml)
+
+# setup_sum [ref]: sha256 of a "path<TAB>sha256" manifest of SUM_FILES, read
+# from the working tree, or from <ref> when given. Fails if any file is missing.
+setup_sum() {
+  local ref=${1:-} f s manifest=''
+  for f in "${SUM_FILES[@]}"; do
+    if [ -n "$ref" ]; then
+      s=$(set -o pipefail; git -C "$ROOT" show "$ref:$f" 2>/dev/null | sha256sum) || return 1
+    else
+      s=$(sha256sum <"$ROOT/$f") || return 1
+    fi
+    manifest+="$f"$'\t'"${s%% *}"$'\n'
+  done
+  s=$(printf '%s' "$manifest" | sha256sum)
+  printf '%s\n' "${s%% *}"
+}
+
+# write_setup_sha <state dir>: record setup_sum, so the SessionStart banner can
+# tell when the snapshot was built from older copies of SUM_FILES
 write_setup_sha() {
-  local sum; sum=$(sha256sum "$ROOT/scripts/cloud-setup.sh") || return 1
-  printf '%s\n' "${sum%% *}" >"$1/setup-sha256"
+  local sum; sum=$(setup_sum) || return 1
+  printf '%s\n' "$sum" >"$1/setup-sha256"
+}
+
+# banner: the SessionStart banner; SessionStart stdout becomes context for
+# Claude. Never fails. Cloud only: the snapshot staleness check, and a
+# background pull of any lint image that is missing.
+banner() {
+  set +eu
+  local cloud=0 state=${HOMELAB_CLOUD_STATE:-/var/lib/homelab-cloud}
+  [ "${CLAUDE_CODE_REMOTE:-}" = true ] && cloud=1
+  cd "$ROOT" 2>/dev/null || return 0
+  git fetch --quiet origin main 2>/dev/null
+  local branch behind dk imgs list img have=0 total=0 missing='' stale='' px disk
+  branch=$(git rev-parse --abbrev-ref HEAD 2>/dev/null) || branch='?'
+  behind=$(git rev-list --count HEAD..origin/main 2>/dev/null) || behind='?'
+  # Count against the lint images the checked-out compose.yaml pins now, not the
+  # list written at provision time: after Dependabot moves a pin, that list still
+  # reads 7/7 while the new digest is missing.
+  if ! docker info >/dev/null 2>&1; then dk=down; imgs=n/a
+  elif ! list=$(lint_images 2>/dev/null) || [ -z "$list" ]; then
+    dk=up; imgs="unknown (could not read the lint images from stacks/observability/compose.yaml)"
+  else
+    dk=up
+    while read -r img; do
+      [ -n "$img" ] || continue; total=$((total+1))
+      if docker image inspect "$img" >/dev/null 2>&1; then have=$((have+1))
+      else missing+="$img"$'\n'; fi
+    done <<<"$list"
+    imgs="$have/$total"
+    # Pull what is missing in the background, detached, so the session never
+    # waits on it; the lock keeps a resume from starting a second batch.
+    if [ "$cloud" = 1 ] && [ -n "$missing" ] && mkdir -p "$state" 2>/dev/null \
+       && printf '%s' "$missing" >"$state/pull-missing.txt" 2>/dev/null; then
+      local log=${HOMELAB_PULL_LOG:-/var/log/homelab-pull.log}
+      # shellcheck disable=SC2016  # $1 and $(date) expand in the child sh
+      setsid nohup flock -n "$state/pull.lock" sh -c \
+        'echo "$(date -u +%FT%TZ) pulling:"; cat "$1"; xargs -P 4 -n1 docker pull -q <"$1"' \
+        sh "$state/pull-missing.txt" </dev/null >>"$log" 2>&1 &
+      imgs+=" (pulling $((total-have)) missing, log $log)"
+    fi
+  fi
+  # Snapshot staleness: cloud-setup.sh records setup_sum when it provisions.
+  # Compare with origin/main's copies, not the working tree: the snapshot is
+  # rebuilt from main once the rev is bumped, so a branch that is editing these
+  # files would otherwise call every session on it stale, and bumping rev for it
+  # would not help until it merges. With no origin/main, say nothing.
+  if [ "$cloud" = 1 ]; then
+    local rec=$state/setup-sha256 main_sum
+    if [ ! -r "$rec" ]; then
+      stale="Snapshot predates the staleness check (no $rec): bump the rev line in the environment's setup script to rebuild it."
+    elif main_sum=$(setup_sum origin/main) && [ "$(tr -d '[:space:]' <"$rec")" != "$main_sum" ]; then
+      stale="Snapshot stale: cloud-setup.sh or a pin file it reads changed since it was provisioned. Bump the rev line in the environment's setup script."
+    fi
+  fi
+  command -v pipx >/dev/null && px=yes || px=no
+  disk=$(df -h / 2>/dev/null | awk 'NR==2{print $4}')
+  echo "HomeLab: branch $branch, $behind behind origin/main; docker $dk; lint images $imgs; pipx $px; disk free $disk."
+  [ "$behind" != 0 ] && [ "$behind" != '?' ] && echo "Branch is behind main: rebase or start from fresh main (CLAUDE.md)."
+  [ -n "$stale" ] && echo "$stale"
+  [ "$cloud" = 1 ] && echo "Cloud session: follow CLAUDE.md 'Cloud sessions' (no LAN, no secrets, no make validate)."
+  return 0
 }
 
 # merge_mirror <daemon.json>: add the registry mirror, keeping every other key.
@@ -100,10 +185,10 @@ assert c["registry-mirrors"]==["https://other.example",sys.argv[2]],c' "$t/d/dae
   printf 'not json' >"$t/d/daemon.json"
   ! merge_mirror "$t/d/daemon.json" 2>/dev/null && [ "$(cat "$t/d/daemon.json")" = "not json" ] \
     || { log "FAIL merge_mirror invalid file"; return 1; }
-  # write_setup_sha: the recorded sum is this script's; an unwritable dir fails
+  # write_setup_sha: the recorded sum is setup_sum's; an unwritable dir fails
   mkdir -p "$t/s"
   if ! { write_setup_sha "$t/s" \
-         && [ "$(cat "$t/s/setup-sha256")" = "$(sha256sum "$ROOT/scripts/cloud-setup.sh" | cut -d' ' -f1)" ] \
+         && [ "$(cat "$t/s/setup-sha256")" = "$(setup_sum)" ] \
          && grep -qxE '[0-9a-f]{64}' "$t/s/setup-sha256"; }; then
     log "FAIL write_setup_sha"; return 1
   fi
@@ -121,11 +206,70 @@ assert c["registry-mirrors"]==["https://other.example",sys.argv[2]],c' "$t/d/dae
   local imgs; imgs=$(main --list-lint-images)
   [ "$(printf '%s\n' "$imgs" | grep -c .)" -ge 7 ] || { log "FAIL <7 lint images"; return 1; }
   printf '%s\n' "$imgs" | grep -qv '@sha256:' && { log "FAIL undigested lint image"; return 1; }
+  banner_fixtures "$t" || return 1
   for p in "yamllint scripts/requirements-lint.txt" "ruff scripts/requirements-lint.txt" \
            "ansible-lint ansible/requirements-lint.txt" "ansible-core ansible/requirements.txt"; do
     read -r pkg file <<<"$p"; need_pin "$pkg" "$ROOT/$file" >/dev/null
   done
   log "self-test OK"
+}
+
+# banner_fixtures <tmp>: run banner against a throwaway repo with a stub docker
+banner_fixtures() {
+  local t=$1 r=$1/repo f out
+  for f in "${SUM_FILES[@]}"; do mkdir -p "$r/$(dirname "$f")"; cp "$ROOT/$f" "$r/$f"; done
+  mkdir -p "$r/stacks/observability" "$t/bin" "$t/st"
+  printf 'services:\n  a: {image: "x@sha256:1", profiles: [lint]}\n  c: {image: "z@sha256:2", profiles: [lint]}\n' \
+    >"$r/stacks/observability/compose.yaml"
+  if ! { git -C "$r" init -q && git -C "$r" add -A \
+         && git -C "$r" -c user.name=t -c user.email=t@t -c commit.gpgsign=false commit -qm t \
+         && git -C "$r" update-ref refs/remotes/origin/main HEAD; }; then
+    log "FAIL banner fixture repo"; return 1
+  fi
+  # shellcheck disable=SC2016  # the stub's own $1 and $3
+  # stub docker: up; has the images listed in $STUB_HAVE; a pull logs its image
+  printf '#!/bin/sh\ncase "$1" in\n  info) exit 0 ;;\n  image) grep -qxF "$3" "$STUB_HAVE" ;;\n  pull) echo "pulled $3" ;;\n  *) exit 1 ;;\nesac\n' >"$t/bin/docker"
+  chmod +x "$t/bin/docker"
+  printf 'x@sha256:1\nz@sha256:2\n' >"$t/have"
+  b() { local ROOT=$r CLAUDE_CODE_REMOTE=true HOMELAB_CLOUD_STATE=$t/st HOMELAB_PULL_LOG=$t/pull.log
+        (PATH="$t/bin:$PATH" STUB_HAVE="$t/have" banner) 2>&1; }
+  rsum() { local ROOT=$r; setup_sum "$@"; }
+  ok() { log "PASS banner $1"; }
+  bad() { log "FAIL banner $1"; printf '%s\n' "$out" >&2; return 1; }
+
+  out=$(b)
+  case $out in *"Snapshot predates"*"lint images 2/2;"*|*"lint images 2/2;"*"Snapshot predates"*) ;; *) bad predates; return 1 ;; esac
+  case $out in *pulling*) bad "predates: pulled with nothing missing"; return 1 ;; esac; ok predates
+
+  rsum origin/main >"$t/st/setup-sha256"
+  out=$(b)
+  case $out in *Snapshot*) bad fresh; return 1 ;; *"HomeLab: branch"*) ok fresh ;; *) bad fresh; return 1 ;; esac
+
+  echo 0000 >"$t/st/setup-sha256"
+  out=$(b)
+  case $out in *"Snapshot stale"*) ok stale ;; *) bad stale; return 1 ;; esac
+
+  git -C "$r" update-ref -d refs/remotes/origin/main
+  out=$(b) || { bad "no origin/main: non-zero"; return 1; }
+  case $out in *Snapshot*) bad "no origin/main"; return 1 ;; *"HomeLab: branch"*) ok "no origin/main" ;; *) bad "no origin/main"; return 1 ;; esac
+  git -C "$r" update-ref refs/remotes/origin/main HEAD
+
+  printf 'x@sha256:1\n' >"$t/have"
+  out=$(b)
+  case $out in *"lint images 1/2 (pulling 1 missing"*) ;; *) bad "image count 1/2"; return 1 ;; esac
+  for _ in $(seq 1 50); do grep -q 'pulled z@sha256:2' "$t/pull.log" 2>/dev/null && break; sleep 0.1; done
+  if ! { grep -q 'pulled z@sha256:2' "$t/pull.log" && ! grep -q 'pulled x@' "$t/pull.log"; }; then
+    out=$(cat "$t/pull.log" 2>&1); bad "background pull"; return 1
+  fi
+  ok "image count 1/2 and background pull"
+
+  # setup_sum: tree and ref agree; a changed pin file changes the tree's sum
+  [ "$(rsum)" = "$(rsum origin/main)" ] \
+    || { log "FAIL setup_sum tree vs ref"; return 1; }
+  echo '# changed' >>"$r/ansible/requirements.yml"
+  [ "$(rsum)" != "$(rsum origin/main)" ] \
+    || { log "FAIL setup_sum pin file change"; return 1; }
+  log "PASS setup_sum"
 }
 
 start_dockerd() {
@@ -148,8 +292,10 @@ main() {
     --dry-run) DRY=1 ;;
     --docker-mirror) merge_mirror /etc/docker/daemon.json; exit $? ;;
     --list-lint-images) lint_images "${2:-}"; return $? ;;
+    --setup-sum) setup_sum "${2:-}"; exit $? ;;
+    --banner) banner; exit 0 ;;
     "") ;;
-    *) log "usage: $0 [--dry-run|--self-test|--docker-mirror|--list-lint-images [compose.yaml]]"; exit 2 ;;
+    *) log "usage: $0 [--dry-run|--self-test|--docker-mirror|--list-lint-images [compose.yaml]|--setup-sum [ref]|--banner]"; exit 2 ;;
   esac
   cd "$ROOT"
   local YL RF AL AC

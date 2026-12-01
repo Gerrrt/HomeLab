@@ -19,6 +19,18 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-12-01
 
+- **The SessionStart banner moved into `cloud-setup.sh --banner`, under test.**
+  The hook now only starts dockerd and calls it. `--self-test` covers the
+  stale, predates, fresh and no-`origin/main` cases and the lint image count.
+  - When lint images are missing in a cloud session, the banner starts pulling
+    them in the background, logged in `/var/log/homelab-pull.log`, and says
+    "pulling N missing". Tried here: one image removed, back in about 6 s.
+  - The recorded `setup-sha256` now covers `cloud-setup.sh` and every pin file
+    it reads, so a pin change on `main` marks the snapshot stale too.
+    `--setup-sum origin/main` prints the value to compare against. Every
+    snapshot from before this change reads "Snapshot stale" until the setup
+    script's `rev` is bumped to 5.
+  - `.claude/settings.json` denies bare `env`, `printenv` and `set`.
 - **`Saruman`'s hardening is now watched.** The `rc` kernel in the entry
   below had failed §6's check with nothing alerting, and so would the next
   one. `scripts/collect-hardening-state.sh` now re-runs every section's check
