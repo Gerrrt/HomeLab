@@ -40,15 +40,24 @@ above CasaBonita, which the spectrum does not. Reasoning in
     ([ADR-0127](adr/0127-relay-neos-log-through-morpheus.md)). Inbound, nothing on
     Winterfell can reach it since 2026-09-06: `Gerrrt/Lemmiwinks#177` added a
     logged block from `10.0.99.0/24`, leaving SNMP as the one pass above that.
-    One residual, in both directions: the stock *Default allow LAN IPv6 to any*
-    rule is still there with no IPv6 blocks above it, so on paper this interface
-    reaches every VLAN over v6. Going the other way, CasaBonita, ImaginationLAN
-    and Skids each carry paired `inet`/`inet6` blocks toward the six VLAN
-    macros and neither toward this one, so their IPv6 catch-all reaches it.
-    Degens carried the same gap until 2026-11-30, when its block toward this
-    interface became IPv4+IPv6. Both
-    halves are latent rather than live — `igc0` has only a link-local address,
-    which does not route — and the second half went unrecorded until
+    The firewall itself is closed to it since 2026-11-30: below the DNS, NTP
+    and syslog passes, a logged *Block everything else to pfSense* covers
+    every other port on every address the firewall holds, IPv4+IPv6. Above
+    it, pfSense's generated anti-lockout rule still passes ssh, http and https
+    to `10.7.7.1`, kept as the way back in from a laptop on an untagged `neo`
+    port ([ADR-0129](adr/0129-close-the-firewalls-own-addresses-and-take-passwords-off-its-ssh.md)).
+    An hour of state samples showed `neo` using nothing on the firewall but
+    those three passes.
+    IPv6: the stock *Default allow LAN IPv6 to any* rule is disabled since
+    2026-11-30, so this interface passes no IPv6 to anywhere. It had passed
+    nothing either: `igc0` has only a link-local address, `neo` has IPv6
+    disabled, and the rule's counter read zero packets. Going the other way,
+    CasaBonita, ImaginationLAN and Skids each carry paired `inet`/`inet6`
+    blocks toward the six VLAN macros and neither toward this one, so their
+    IPv6 catch-all reaches it. Degens carried the same gap until 2026-11-30,
+    when its block toward this interface became IPv4+IPv6. That half is
+    latent rather than live, because `igc0` has only a link-local address,
+    which does not route, and it went unrecorded until
     `make check-firewall` derived it
     ([#363](https://github.com/Gerrrt/HomeLab/issues/363)).
     [ADR-0013](adr/0013-segment-access-as-implemented.md) read the ruleset while

@@ -171,6 +171,18 @@ ping -c 2 10.0.10.1                   # two replies
 *anti-lockout rule* still sits above them and keeps `10.7.7.1` reachable; that
 is the second way back and it is meant to stay. **Apply Changes.**
 
+The switch LAN goes further since 2026-11-30, the way Degens does. Below the
+three blocks it has passes from *LAN net* to *LAN address* for DNS (TCP/UDP
+53) and NTP (UDP 123), and from `10.7.7.2` to *LAN address* for `neo`'s syslog
+(UDP 5514). Then comes a logged *Block everything else to pfSense* to **This
+Firewall (self)**, IPv4+IPv6, and then the six blocks toward the VLANs. The
+stock *Default allow LAN IPv6 to any rule* is disabled, so the tab passes no
+IPv6. A rebuild of that tab adds those rows in that order. As on Degens,
+`make check-firewall` sees the block but not the passes above it, so check
+`neo` itself afterwards. From `prometheus`, `make backup-switch` still exits
+0. In Grafana, `{host="neo"}` gains a `log-heartbeat` line within five
+minutes. On the switch, `/system ntp client print` reads `synchronized`.
+
 ## 6. Turn off SSH passwords
 
 Only once every machine in §1 printed `key-ok`.
