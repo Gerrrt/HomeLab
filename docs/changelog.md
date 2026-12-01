@@ -122,6 +122,17 @@ docstring gives: it is a record, not a claim about now.
   pinned digests before any pull. `lint.sh --require-all` and
   `self-tests.sh --require-all` (88 suites, 1654 fixtures) passed with nothing
   skipped. No row failed and none was left unrun.
+- **The wall's page has a heartbeat (`WallKioskSilent`).** `DisplayDown`
+  watches `heimdall`'s exporter, which stays up when the kiosk's Chromium
+  freezes, crashes to a sad tab or sits on an error page. A new Loki rule,
+  `loki/rules/display.rules.yaml`, fires when trinity's Caddy has logged no
+  `/api/q/` request from `heimdall`'s address for 15 minutes. That is 30 of
+  `wall.js`'s polls, and longer than the nightly reboot, the six-hourly reload
+  or the longest Wi-Fi gap measured. The lines were already in Loki: Caddy logs
+  the wall's requests and trinity's Alloy ships them. Three fixture cases:
+  polling keeps it quiet; another client's requests do not; a page that loads
+  but never asks fires. It is a warning and never pages: the first of at most
+  two new alerts this heimdall work adds.
 
 - **One report for energy, cost and capacity.** `make capacity-report` runs
   `scripts/capacity_report.py` on `prometheus`. It reads what is already
