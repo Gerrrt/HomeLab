@@ -91,8 +91,11 @@ if [[ "${1:-}" == "--check" ]]; then
   login() { ssh -o BatchMode=yes -o ConnectTimeout=10 -o ControlPath=none "$@" </dev/null >/dev/null 2>&1; }
   check "root@10.0.99.1 logs in (the gate answers)" "root@10.0.99.1 refused the jobs' key" \
     login root@10.0.99.1 version
+  # Not -J: that starts a second ssh for swjump, which would not inherit
+  # ControlPath=none and could ride a master opened with another key.
   check "swjump@10.0.99.1 -> backup@10.7.7.2 logs in" "the switch export's jump or login refused the jobs' key" \
-    login -J swjump@10.0.99.1 backup@10.7.7.2 '/system identity print'
+    login -o 'ProxyCommand=ssh -o BatchMode=yes -o ConnectTimeout=10 -o ControlPath=none -W %h:%p swjump@10.0.99.1' \
+    backup@10.7.7.2 '/system identity print'
   check "atropos@10.0.99.30 logs in" "atropos@10.0.99.30 refused the jobs' key" \
     login atropos@10.0.99.30 true
   check "frodo@10.0.40.30 logs in" "frodo@10.0.40.30 refused the jobs' key" \
@@ -116,3 +119,11 @@ mkdir -p "$(dirname "$DROPIN")" && chmod 700 "$(dirname "$DROPIN")"
 render > "${DROPIN}.new" && chmod 600 "${DROPIN}.new" && mv -f "${DROPIN}.new" "$DROPIN"
 printf 'wrote %s\n' "$DROPIN"
 ssh-keygen -lf "${KEY}.pub"
+# ssh reads config.d/ only if ~/.ssh/config includes it. A rebuilt host may not,
+# and then the drop-in is inert: the jobs offer the default key, which their
+# logins refuse. So prove it took effect rather than report that it was written.
+if ! grep -qx "identityfile ${KEY_IN_CONFIG}" <<<"$(ssh -G root@10.0.99.1 2>/dev/null)"; then
+  die "ssh does not read ${DROPIN}. Put this line at the TOP of ~/.ssh/config, before any Host or Match block, and run this again:
+  Include ~/.ssh/config.d/*.conf"
+fi
+printf 'ssh reads it: root@10.0.99.1 now offers %s\n' "$KEY_IN_CONFIG"
