@@ -31,7 +31,7 @@ job goes stale, is
 | [`sensitive/`](sensitive) | `trinity` | `make install-timers ARGS="--profile sensitive"` | the same, with `@DEPLOY_ROOT@` and `@RUN_USER@` filled in at install |
 | [`agent/`](agent) | each agent host, by what it can run | `make install-agent-collectors AGENT=user@host` | a collector copied to `/usr/local/bin`; an agent host has no checkout |
 | [`host/`](host) | `prometheus`, and `trinity` for one unit | `make install-host-units` (`PROFILE=sensitive` on `trinity`) | nothing: not a schedule. On `prometheus`, Docker waits for `10.0.99.20` ([ADR-0105](../docs/adr/0105-hold-docker-until-the-monitoring-hosts-address-exists.md)). On both, `DOCKER-USER` drops conntrack-INVALID packets after every Docker start ([ADR-0153](../docs/adr/0153-drop-conntrack-invalid-packets-in-docker-user.md)) |
-| [`range/`](range) | `gandalf` | by hand, [`build-the-playground.md`](../docs/runbooks/build-the-playground.md) §7 | `scripts/ragnarok-stop.sh`, copied to `/usr/local/sbin`. Stops the attack VM `ragnarok` at its deadline, checked every minute ([ADR-0125](../docs/adr/0125-keep-gandalf-on-and-stop-ragnarok-on-a-timer.md)); it reports nothing until [#1651](https://github.com/Gerrrt/HomeLab/issues/1651) |
+| [`range/`](range) | `gandalf` | by hand, [`build-the-playground.md`](../docs/runbooks/build-the-playground.md) §7 | `scripts/ragnarok-stop.sh`, copied to `/usr/local/sbin` and run by `homelab-ragnarok-stop`. Stops the attack VM `ragnarok` at its deadline, checked every minute ([ADR-0125](../docs/adr/0125-keep-gandalf-on-and-stop-ragnarok-on-a-timer.md)); it reports nothing until [#1651](https://github.com/Gerrrt/HomeLab/issues/1651) |
 
 The estate's units name the deployment checkout's absolute path, because the
 live stack runs from that checkout and nowhere else, and `install-timers.sh
@@ -133,6 +133,7 @@ for it in `stacks/lab/prometheus/rules/lab.rules.yaml`.
 | `homelab-zeek-mirror-state` | every 5 min | `Saruman` | Whether that mirror carries packets |
 | `homelab-zeek-archive-prune` | daily 03:17 | `fenrir` | Deletes Zeek archive files past their retention; `homelab_job_*` to the lab |
 | `homelab-appliance-state` | 5 min after boot, then hourly | `fenrir` | Whether the guest is still the appliance its runbook leaves: one 0-or-1 per check, to the lab ([#1577](https://github.com/Gerrrt/HomeLab/issues/1577)) |
+| `homelab-wazuh-posture-state` | hourly | `odin` | Each Wazuh agent's SCA score and open vulnerabilities by severity, to the lab; counts only, the findings stay in the SOC |
 | `homelab-pbs-task-state` | hourly at :17 | `golem` | What PBS last did: each verify, prune and garbage-collection job's outcome, and the snapshots by verify state ([#485](https://github.com/Gerrrt/HomeLab/issues/485)) |
 
 ## Adding a timer
