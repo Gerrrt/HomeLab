@@ -19,6 +19,17 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-12-01
 
+- **Cloud environment verified at rev 6: 11 PASS, 1 FAIL, 0 NOT RUN.** The
+  run came from a cached snapshot provisioned `2026-12-01T11:42:20Z`, before
+  #1945 changed `cloud-setup.sh` and the script was bumped to rev 6. Row 0
+  failed: `setup-sha256` differs from `cloud-setup.sh --setup-sum
+  origin/main` and the banner reads "Snapshot stale". The stored script is
+  already at rev 6, so no further bump is needed; a session started on a
+  fresh snapshot should pass it. The other eleven rows passed: 7/7 lint
+  images present and pinned, `lint.sh --require-all` and `self-tests.sh
+  --require-all` (1887 fixtures across 98 suites) clean, no sops or age
+  material, 51G free.
+
 - **The cloud environment's setup script is at rev 6.** It was bumped from
   rev 5 in the UI so new sessions rebuild their snapshot with #1945's
   `cloud-setup.sh` and pin files; sessions started before the bump keep
