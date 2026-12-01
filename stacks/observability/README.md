@@ -98,7 +98,7 @@ snmp-exporter/
   snmp.yaml                generated, never hand-edited; ${PLACEHOLDER} communities
 grafana/
   provisioning/            datasources + dashboard provider
-  dashboards/*.json        8 dashboards, 156 panels
+  dashboards/*.json        8 dashboards, 159 panels
   dashboards/README.md     conventions that hold across all of them
 ```
 
