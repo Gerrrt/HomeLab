@@ -90,7 +90,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "max by (alertname, alertstate, severity, category, where, subject) (label_replace(label_replace(label_replace(label_join(label_replace(label_replace(label_join(label_replace(label_replace(label_join(label_replace(label_join(ALERTS{alertname=~\"TerminalSegmentReachedInternalNetwork|LabSegmentReachedInternalNetwork|IoTAttemptedLateralMovement|FirewallLogsStopped|SuricataHighPriorityAlert|SuricataAlertStorm|SuricataStopped|SuricataLogsStopped\",alertstate=~\"firing|pending\"}, \"fold_tmp\", \"|\", \"where\", \"device\"), \"where\", \"$1\", \"fold_tmp\", \"\\\\|(.+)\"), \"fold_tmp\", \"|\", \"where\", \"instance\"), \"where\", \"$1\", \"fold_tmp\", \"\\\\|(.+)\"), \"where\", \"—\", \"where\", \"\"), \"fold_tmp\", \"|\", \"subject\", \"classification\"), \"subject\", \"classification $1\", \"fold_tmp\", \"\\\\|(.+)\"), \"subject\", \"$1, classification $2\", \"fold_tmp\", \"(.+)\\\\|(.+)\"), \"fold_tmp\", \"|\", \"subject\", \"interface\"), \"subject\", \"interface $1\", \"fold_tmp\", \"\\\\|(.+)\"), \"subject\", \"$1, interface $2\", \"fold_tmp\", \"(.+)\\\\|(.+)\"), \"subject\", \"—\", \"subject\", \"\"))",
+          "expr": "max by (alertname, alertstate, severity, category, where, subject) (label_replace(label_replace(label_replace(label_join(label_replace(label_replace(label_join(label_replace(label_replace(label_join(label_replace(label_join(ALERTS{alertname=~\"TerminalSegmentReachedInternalNetwork|LabSegmentReachedInternalNetwork|IoTAttemptedLateralMovement|GuestAttemptedLateralMovement|FirewallLogsStopped|SuricataHighPriorityAlert|SuricataAlertStorm|SuricataStopped|SuricataLogsStopped\",alertstate=~\"firing|pending\"}, \"fold_tmp\", \"|\", \"where\", \"device\"), \"where\", \"$1\", \"fold_tmp\", \"\\\\|(.+)\"), \"fold_tmp\", \"|\", \"where\", \"instance\"), \"where\", \"$1\", \"fold_tmp\", \"\\\\|(.+)\"), \"where\", \"—\", \"where\", \"\"), \"fold_tmp\", \"|\", \"subject\", \"classification\"), \"subject\", \"classification $1\", \"fold_tmp\", \"\\\\|(.+)\"), \"subject\", \"$1, classification $2\", \"fold_tmp\", \"(.+)\\\\|(.+)\"), \"fold_tmp\", \"|\", \"subject\", \"interface\"), \"subject\", \"interface $1\", \"fold_tmp\", \"\\\\|(.+)\"), \"subject\", \"$1, interface $2\", \"fold_tmp\", \"(.+)\\\\|(.+)\"), \"subject\", \"—\", \"subject\", \"\"))",
           "legendFormat": "",
           "format": "table",
           "range": false,
@@ -610,7 +610,7 @@
             "uid": "loki"
           },
           "editorMode": "code",
-          "expr": "sum(count_over_time({app=\"filterlog\", action=\"pass\"} |~ `,10\\.0\\.(10|20|40)\\.[0-9]+,(10\\.0\\.(30|50|99)|10\\.7\\.7)\\.[0-9]+,` [24h]))",
+          "expr": "sum(count_over_time({app=\"filterlog\", action=\"pass\"} |~ `,(10\\.0\\.10\\.[0-9]+,(10\\.0\\.(20|30|40|50|99)|10\\.7\\.7|172\\.31\\.0)|10\\.0\\.20\\.[0-9]+,(10\\.0\\.(10|30|40|50|99)|10\\.7\\.7|172\\.31\\.0)|10\\.0\\.40\\.[0-9]+,(10\\.0\\.(10|20|30|50|99)|10\\.7\\.7|172\\.31\\.0))\\.[0-9]+,|,igc0\\.(10|20|40),match,pass,in,6,(0x[0-9a-f]+,){2}([^,]+,){4}[0-9a-f:]+,f[cd][0-9a-f]{2}:` [24h]))",
           "legendFormat": "__auto",
           "range": false,
           "instant": true,
@@ -1350,7 +1350,7 @@
             "uid": "loki"
           },
           "editorMode": "code",
-          "expr": "sum by (interface) (count_over_time({app=\"filterlog\", action=\"pass\"} |~ `,10\\.0\\.(10|20|40)\\.[0-9]+,(10\\.0\\.(30|50|99)|10\\.7\\.7)\\.[0-9]+,` [5m]))",
+          "expr": "sum by (interface) (count_over_time({app=\"filterlog\", action=\"pass\"} |~ `,(10\\.0\\.10\\.[0-9]+,(10\\.0\\.(20|30|40|50|99)|10\\.7\\.7|172\\.31\\.0)|10\\.0\\.20\\.[0-9]+,(10\\.0\\.(10|30|40|50|99)|10\\.7\\.7|172\\.31\\.0)|10\\.0\\.40\\.[0-9]+,(10\\.0\\.(10|20|30|50|99)|10\\.7\\.7|172\\.31\\.0))\\.[0-9]+,|,igc0\\.(10|20|40),match,pass,in,6,(0x[0-9a-f]+,){2}([^,]+,){4}[0-9a-f:]+,f[cd][0-9a-f]{2}:` [5m]))",
           "legendFormat": "passed — {{interface}}",
           "range": true,
           "instant": false,
@@ -1362,7 +1362,7 @@
             "uid": "loki"
           },
           "editorMode": "code",
-          "expr": "sum by (interface) (count_over_time({app=\"filterlog\", action=\"block\"} |~ `,10\\.0\\.(10|20|40)\\.[0-9]+,(10\\.0\\.(30|50|99)|10\\.7\\.7)\\.[0-9]+,` [5m]))",
+          "expr": "sum by (interface) (count_over_time({app=\"filterlog\", action=\"block\"} |~ `,(10\\.0\\.10\\.[0-9]+,(10\\.0\\.(20|30|40|50|99)|10\\.7\\.7|172\\.31\\.0)|10\\.0\\.20\\.[0-9]+,(10\\.0\\.(10|30|40|50|99)|10\\.7\\.7|172\\.31\\.0)|10\\.0\\.40\\.[0-9]+,(10\\.0\\.(10|20|30|50|99)|10\\.7\\.7|172\\.31\\.0))\\.[0-9]+,` [5m]))",
           "legendFormat": "blocked — {{interface}}",
           "range": true,
           "instant": false,
@@ -1605,7 +1605,7 @@
             "uid": "loki"
           },
           "editorMode": "code",
-          "expr": "{app=\"filterlog\", action=\"pass\"} |~ `,10\\.0\\.(10|20|40)\\.[0-9]+,(10\\.0\\.(30|50|99)|10\\.7\\.7)\\.[0-9]+,|,10\\.0\\.30\\.[0-9]+,(10\\.0\\.(10|20|40|50|99)|10\\.7\\.7)\\.[0-9]+,`",
+          "expr": "{app=\"filterlog\", action=\"pass\"} |~ `,(10\\.0\\.10\\.[0-9]+,(10\\.0\\.(20|30|40|50|99)|10\\.7\\.7|172\\.31\\.0)|10\\.0\\.20\\.[0-9]+,(10\\.0\\.(10|30|40|50|99)|10\\.7\\.7|172\\.31\\.0)|10\\.0\\.40\\.[0-9]+,(10\\.0\\.(10|20|30|50|99)|10\\.7\\.7|172\\.31\\.0))\\.[0-9]+,|,igc0\\.(10|20|40),match,pass,in,6,(0x[0-9a-f]+,){2}([^,]+,){4}[0-9a-f:]+,f[cd][0-9a-f]{2}:|,10\\.0\\.30\\.[0-9]+,(10\\.0\\.(10|20|40|50|99)|10\\.7\\.7)\\.[0-9]+,`",
           "queryType": "range",
           "refId": "A"
         }

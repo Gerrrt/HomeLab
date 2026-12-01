@@ -42,9 +42,11 @@ above CasaBonita, which the spectrum does not. Reasoning in
     logged block from `10.0.99.0/24`, leaving SNMP as the one pass above that.
     One residual, in both directions: the stock *Default allow LAN IPv6 to any*
     rule is still there with no IPv6 blocks above it, so on paper this interface
-    reaches every VLAN over v6. Going the other way, CasaBonita, ImaginationLAN,
-    Skids and Degens each carry paired `inet`/`inet6` blocks toward the six VLAN
-    macros and neither toward this one, so their IPv6 catch-all reaches it. Both
+    reaches every VLAN over v6. Going the other way, CasaBonita, ImaginationLAN
+    and Skids each carry paired `inet`/`inet6` blocks toward the six VLAN
+    macros and neither toward this one, so their IPv6 catch-all reaches it.
+    Degens carried the same gap until 2026-11-30, when its block toward this
+    interface became IPv4+IPv6. Both
     halves are latent rather than live — `igc0` has only a link-local address,
     which does not route — and the second half went unrecorded until
     `make check-firewall` derived it
@@ -225,7 +227,9 @@ truth for what a box actually does.
     [`swap-the-switch.md`](runbooks/swap-the-switch.md) has the restore.
 - DHCP disabled.
 - **`morpheus` pins fourteen reservations in its ARP table, on every
-  segment but Skids and Degens.** Each is a Kea reservation with *Create a
+  segment but Skids and Degens.** An ARP packet that tries to change one of
+  them, or that claims one of the firewall's own addresses, is logged by the
+  kernel and raises `FirewallAddressClaimed`. Each is a Kea reservation with *Create a
   static ARP table entry* set: `mjolnir`, `prometheus`, `oracle` and
   `trinity` on Winterfell; `laptop-01`, `desktop-01`, `workstation-01`, `workstation-02`,
   `laptop-02` and `desktop-02` on Hicks; `nibelheim`, `hyrule` and `mediatv`
@@ -303,7 +307,11 @@ listed under [Hicks](#hicks--vlan-50--trusted), and nothing else.
   `prometheus`. `sshd` takes keys only.
   [ADR-0129](adr/0129-close-the-firewalls-own-addresses-and-take-passwords-off-its-ssh.md)
   records the decision, and `docs/firewall-claims.yaml`'s `firewall` entries
-  are what `make check-firewall` holds the ruleset to.
+  are what `make check-firewall` holds the ruleset to. Since 2026-11-30 those
+  entries also cover every other TCP and UDP port (`other`): Degens reaches
+  DHCP, DNS, NTP and ping on `10.0.10.1` and nothing else of the firewall, by
+  passes above a logged *Block everything else to pfSense*. The other
+  segments' `other` rows still name the gateway and the WAN address.
 - **One pass into Skids, in force since 2026-09-28:**
   `10.0.99.40 → 10.0.20.20` on `80,443/tcp` — `trinity`'s Home Assistant to
   `bifrost`, the Hue bridge, and nothing else on 20 — **above** *Block access
@@ -1141,10 +1149,26 @@ the least trusted.
 ### Notes
 
 - Wired and wireless. A small unmanaged switch on the main floor serves wired
-  guests.
+  guests. Where it attaches, an eero's LAN port or a port on `neo`, is not
+  recorded here, and it has to be: it is the one part of this segment that
+  can be moved behind isolated ports.
 - `eero-guest-1`, in the kitchen, is wired as backhaul on the switch's
   `ether23`; `eero-guest-2` meshes.
-- Internet only, client isolation on, no access to any other segment.
+- On `morpheus` since 2026-11-30: the six segment blocks log, a seventh
+  blocks the WireGuard peer subnet (`Tunnel_Peers`), which the catch-all
+  passed toward `phoenix` until then, and the block to the switch LAN is
+  IPv4+IPv6. The #223 tripwire points at `Degens_Tripwire`, every internal
+  prefix but this one plus `fc00::/7`, in both families. A blocked probe of
+  the house raises `GuestAttemptedLateralMovement`.
+- Internet only, no access to any other segment. **Guests are not shown to
+  be isolated from each other.** Wireless client isolation is a setting in
+  the eero app, and nobody has tested it from two guest devices. The wired
+  guests share the unmanaged switch, which forwards between its ports
+  whatever the eeros do, so a wired guest can reach every other wired guest
+  and can answer ARP for `10.0.10.1`. Nothing on `morpheus` pins an entry
+  here, because the clients change every week; a device claiming one of the
+  firewall's addresses on any segment raises `FirewallAddressClaimed`, when
+  the claim is broadcast where `morpheus` hears it.
 
 ---
 

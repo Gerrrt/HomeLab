@@ -659,14 +659,32 @@ groups:
     rules:
       - alert: TerminalSegmentReachedInternalNetwork
         # VLANs 10, 20 and 40 are terminal by design — egress only, no path to
-        # anything internal. A PASS from one of them to the lab, trusted or
-        # management segment means the rule set is not what this repository
-        # says it is. There is no benign version of this.
+        # anything internal. A PASS from one of them to any other internal
+        # prefix means the rule set is not what this repository says it is.
+        # There is no benign version of this.
+        #
+        # EVERY INTERNAL PREFIX BUT THE SOURCE'S OWN. Until 2026-11-30 the
+        # destinations were 30, 50, 99 and the switch LAN, so a pass from the
+        # guest segment to Skids, CasaBonita or the WireGuard peers matched
+        # nothing. Each source now has its own arm, because a segment's own
+        # prefix as a destination is its gateway (DNS, NTP), not a crossing.
+        #
+        # THE IPv6 ARM. pfSense carries no IPv6 inside, so the only internal v6
+        # destinations are ULA (fc00::/7): an eero's on-link prefix or Thread
+        # mesh, which a terminal segment never reaches through the firewall.
+        # It matches the v6 filterlog layout by position (ip version 6, class,
+        # flow label, hop limit, proto, proto id, length, src, dst) on the
+        # three terminal interfaces. Degens' tripwire rule is inet46 toward an
+        # alias holding fc00::/7, so this arm has a rule to log it.
         expr: |
           sum by (interface) (
             count_over_time(
               {host="morpheus", app="filterlog", action="pass"}
-              |~ `,10\.0\.(10|20|40)\.[0-9]+,(10\.0\.(30|50|99)|10\.7\.7)\.[0-9]+,` [5m]
+              |~ `,10\.0\.10\.[0-9]+,(10\.0\.(20|30|40|50|99)|10\.7\.7|172\.31\.0)\.[0-9]+,`
+              or `,10\.0\.20\.[0-9]+,(10\.0\.(10|30|40|50|99)|10\.7\.7|172\.31\.0)\.[0-9]+,`
+              or `,10\.0\.40\.[0-9]+,(10\.0\.(10|20|30|50|99)|10\.7\.7|172\.31\.0)\.[0-9]+,`
+              or `,igc0\.(10|20|40),match,pass,in,6,(0x[0-9a-f]+,){2}([^,]+,){4}[0-9a-f:]+,f[cd][0-9a-f]{2}:`
+              [5m]
             )
           ) > 0
         for: 0s
@@ -678,8 +696,9 @@ groups:
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/respond-to-a-security-alert.md#terminalsegmentreachedinternalnetwork"
           summary: "Segmentation breach: terminal VLAN passed to an internal segment on {{ $labels.interface }}"
           description: >-
-            A packet from VLAN 10, 20 or 40 was PASSED toward VLAN 30, 50 or 99,
-            or the untagged switch LAN. ADR-0002 says that path does not exist.
+            A packet from VLAN 10, 20 or 40 was PASSED toward another internal
+            segment, the untagged switch LAN, the WireGuard peers or an IPv6
+            ULA. ADR-0002 says that path does not exist.
             Either a rule was changed or an interface was reassigned. Treat as a
             live segmentation failure.
 
@@ -795,6 +814,89 @@ groups:
             Segmentation held. Something on VLAN 20 is repeatedly trying to
             leave it — identify the source address from the log line and decide
             whether it is misconfigured or compromised.
+
+      - alert: FirewallAddressClaimed
+        # Another machine answered ARP for one of the firewall's own addresses,
+        # or tried to rewrite a pinned entry. FreeBSD's ARP code logs both from
+        # the kernel through ARP_LOG in sys/netinet/if_ether.c:
+        #   "arp: <mac> is using my IP address <ip> on <if>!"
+        #   "arp: <mac> attempts to modify permanent entry for <ip> on <if>"
+        # The first is a device on that segment claiming to be the gateway:
+        # the start of a man-in-the-middle of every host there. It matters
+        # most on Degens, where guests share one layer 2, the wired ones on
+        # an unmanaged switch that cannot isolate them, and where no entry is
+        # pinned. The second is one of the fourteen reservations network.md
+        # says are pinned, answered from another MAC.
+        #
+        # What it cannot see. A spoofer that sends its forged replies only to
+        # the victim's MAC never reaches morpheus, so this catches the loud
+        # version, the gratuitous broadcast most tools send, and not every
+        # version. There is no benign case on this estate but one: a pinned
+        # host whose network card was replaced, which the description names.
+        # The kernel's lines have reached Loki as app="kernel" since the
+        # firewall's syslog was shipped; the 30 days to 2026-11-30 held none.
+        expr: |
+          sum by (arp_ip, arp_if) (
+            count_over_time(
+              {host="morpheus", app="kernel"}
+              |~ `arp: .* (is using my IP address|attempts to modify permanent entry for) `
+              | regexp `(?P<arp_ip>[0-9]+(\.[0-9]+){3}) on (?P<arp_if>[a-z]+[0-9][0-9.]*)`
+              [15m]
+            )
+          ) > 0
+        for: 0s
+        labels:
+          component: logs
+          severity: critical
+          category: security
+        annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/respond-to-a-security-alert.md#firewalladdressclaimed"
+          summary: "morpheus: another device answered for {{ $labels.arp_ip }} on {{ $labels.arp_if }}"
+          description: >-
+            A machine on {{ $labels.arp_if }} sent ARP for {{ $labels.arp_ip }},
+            which is either the firewall's own address there or a pinned
+            reservation. For the firewall's address, something on that segment
+            is claiming to be its gateway. For a pinned host, either its
+            network card was replaced and the reservation is stale, or another
+            device is claiming it. The MAC is in the kernel line.
+
+      - alert: GuestAttemptedLateralMovement
+        # IoTAttemptedLateralMovement's twin for the guest segment: correctly
+        # BLOCKED attempts out of Degens toward the rest of the house. The
+        # control worked; a guest device repeatedly probing other segments is
+        # scanning the house, and nothing else here would say so. Suricata on
+        # igc0.10 sees no signature in a port scan.
+        #
+        # The segment blocks on igc0.10 have logged since 2026-11-30. Before
+        # that a blocked probe left no line at all, so there is no baseline:
+        # the week before the change holds no block from a 10.0.10.x source
+        # to an internal prefix. 10 in ten minutes is lower than the IoT
+        # rule's 20 because a guest has no reason to send even one, and it is
+        # to be re-read against the first weeks of the new lines.
+        #
+        # Probes of the firewall itself (Block everything else to pfSense)
+        # log too and are left out: a phone asks its gateway for NAT-PMP and
+        # UPnP on its own, and those are not the house.
+        expr: |
+          sum by (interface) (
+            count_over_time(
+              {host="morpheus", app="filterlog", action="block"}
+              |~ `,10\.0\.10\.[0-9]+,(10\.0\.(20|30|40|50|99)|10\.7\.7|172\.31\.0)\.[0-9]+,` [10m]
+            )
+          ) > 10
+        for: 5m
+        labels:
+          component: logs
+          severity: warning
+          category: security
+        annotations:
+          summary: "{{ $value }} blocked guest→internal attempts in 10 minutes on {{ $labels.interface }}"
+          description: >-
+            Segmentation held. Something on the guest segment is repeatedly
+            trying to reach the rest of the house. Read the source address and
+            the destinations from the filterlog lines, match the address to a
+            device in the Kea lease log, and decide whether it is a
+            misconfigured guest or a scan.
 
       - alert: FirewallLogsStopped
         # The pipeline breaking is indistinguishable from a quiet network, and
