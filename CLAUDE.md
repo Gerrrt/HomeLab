@@ -89,6 +89,9 @@ Two kinds of document, edited differently:
   snapshot: only an edit to the environment's setup script or allowed hosts does, or the cache
   expiring after about seven days. When a PR changes `cloud-setup.sh`, say in it that the user must
   bump the `rev` line in the environment's setup script once it merges.
+- The environment's setup script, allowed hosts and variables are recorded in
+  `docs/runbooks/verify-the-cloud-environment.md`, *The environment's settings*. The UI is the
+  live copy; mirror a change there into that section in the same sitting.
 - PRs: `gh pr`/`gh issue` fail (GraphQL blocked). Use the GitHub tool or `gh api repos/Gerrrt/HomeLab/...`.
 - Never print environment variables wholesale (`env`, `printenv`, `set`). Name the one you need.
 - Checks by path (run the matching rows; `/ship` does this):
