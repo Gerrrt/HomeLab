@@ -19,6 +19,15 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-12-01
 
+- **A reboot of `heimdall` with `nvmf-autoconnect` masked started the kiosk
+  before the network.** Rebooted by hand at 16:23 PST: LightDM and the
+  desktop session started at 7 seconds, Chromium at 10, the DHCP lease came
+  at 10.6, and `NetworkManager-wait-online.service` succeeded at 13. Nothing
+  was failed, and the wall was polling trinity again within the minute.
+  After that software reboot, `vcgencmd get_rsts` read `1020`, where the boot
+  after the morning's mains cut read `1000`: the extra 0x20 bit is the
+  software or watchdog reset, so the `1000` fits a loss of power.
+
 - **`heimdall`'s desktop waited for the network, through
   `nvmf-autoconnect`.** `nvme-cli`, from `prometheus-node-exporter-collectors`,
   enables `nvmf-autoconnect.service`, which is ordered after
