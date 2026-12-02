@@ -19,6 +19,19 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-12-01
 
+- **Private audit findings now have a tracked home, and CI refuses one
+  without.** The two `private` rows in
+  [`docs/audit/FINDINGS.md`](audit/FINDINGS.md), `6ce6eec68d` and
+  `1a7bc73c1d`, had `—` in the issue column, so nothing tracked them. Each
+  now names an issue labelled `audit-private` in the private repository,
+  Lemmiwinks#419 and Lemmiwinks#420, which holds the detail
+  ([ADR-0165](adr/0165-track-private-audit-findings-in-lemmiwinks.md)). The
+  new `scripts/check_private_findings.py`, run by `validate.sh`, CI and the
+  audit's own PR job, fails a private row with no `Lemmiwinks#N` or with any
+  summary but the placeholder. The audit's tokens cannot write to Lemmiwinks,
+  so a new private row says `Lemmiwinks#pending`, which only warns, until the
+  operator opens the issue.
+
 - **Media: `cdrip` refuses a CD-R until told otherwise.** A burned copy of
   Reel Big Fish's *Greatest Hit... and More* stopped after the MusicBrainz
   match with `inserted disc seems to be a CD-R, --cdr not passed`: whipper

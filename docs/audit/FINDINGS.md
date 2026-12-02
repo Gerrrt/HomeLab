@@ -16,7 +16,7 @@
 | 965778131d | fixed | low | scripts-systemd-github | 2026-11-28 | 2026-11-28 | #1807 | .github/OVERVIEW.md Dependabot section says one entry per stack and one Alloy PR per stack; dependabot.yml shares one entry across eight stacks and groups Alloy |
 | bc4669b371 | fixed | medium | secrets tofu packer | 2026-11-28 | 2026-11-28 | #1810 | secrets/observability.example.yaml lacks INGEST_TOKEN_GANDALF, which render-config.sh and compose require |
 | 539596a23f | fixed | low | secrets tofu packer | 2026-11-28 | 2026-11-28 | #1809 | secrets/README.md says tofu.example.yaml documents one key; it documents two |
-| 6ce6eec68d | private | high | cross-repo wiki contract | 2026-11-28 | 2026-11-28 | — | security finding in cross-repo wiki contract; operator review |
+| 6ce6eec68d | private | high | cross-repo wiki contract | 2026-11-28 | 2026-11-28 | Lemmiwinks#419 | security finding in cross-repo wiki contract; operator review |
 | b64e73144b | fixed | low | stacks observability | 2026-11-28 | 2026-11-28 | #1805 | observability compose.yaml comment says docker compose ps shows nine services; the stack runs ten |
 | 830b648391 | fixed | low | stacks media | 2026-11-28 | 2026-11-28 | — | media README said stacks/sensitive puts seventeen services behind Caddy; compose has twenty-three |
 | 4fd953fdfd | fixed | low | stacks observability | 2026-11-28 | 2026-11-28 | — | renderer service (capture profile) in compose.yaml not named in the observability README |
@@ -25,7 +25,7 @@
 | e3f55c9e3e | fixed | low | scripts-systemd-github | 2026-11-27 | 2026-11-28 | #1795 | .github/OVERVIEW.md has no rows for cve-scan.yml and wiki-watch.yml |
 | 77fd409354 | fixed | low | scripts-systemd-github | 2026-11-27 | 2026-11-27 | — | 14 scripts had no row or mention in scripts/README.md |
 | fb041b8be3 | fixed | low | scripts-systemd-github | 2026-11-27 | 2026-11-27 | — | agent/homelab-range-state had no row in systemd/README.md |
-| 1a7bc73c1d | private | high | cross-repo wiki contract | 2026-11-26 | 2026-11-26 | — | security finding in cross-repo wiki contract; operator review |
+| 1a7bc73c1d | private | high | cross-repo wiki contract | 2026-11-26 | 2026-11-26 | Lemmiwinks#420 | security finding in cross-repo wiki contract; operator review |
 | 969fb57d63 | fixed | low | ansible readme | 2026-11-27 | 2026-11-27 | — | endpoint_admin role, tag and LAB_ENDPOINT_ADMIN_PASSWORD missing from ansible/README.md |
 | a6ad0e024f | fixed | low | stacks observability | 2026-11-27 | 2026-11-27 | — | observability.md said all eight deploy rules tested; there are ten |
 | 0eb8a2c9e0 | fixed | low | stacks observability | 2026-11-27 | 2026-11-27 | — | observability.md said all sixty-one host rules tested; there are sixty-seven |
