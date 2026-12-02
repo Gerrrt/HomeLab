@@ -397,7 +397,9 @@ case "${MODE}" in
       # restarts, so pg_isready alone can answer too early. Its closing line
       # is the signal that the real server is next.
       for _ in $(seq 60); do
-        if docker logs "${scratch}" 2>&1 | grep -q 'PostgreSQL init process complete' \
+        # Not `docker logs | grep -q`: grep -q exits at the first match, docker
+        # logs takes SIGPIPE, and pipefail turns a found pattern into exit 141.
+        if grep -q 'PostgreSQL init process complete' <<<"$(docker logs "${scratch}" 2>&1)" \
            && docker exec "${scratch}" pg_isready -q -U wiki -d wiki; then
           break
         fi

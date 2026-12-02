@@ -80,8 +80,9 @@ unit_deploy_root() {
 stack_running() {
   local stack
   for stack in "${STACKS[@]}"; do
-    if docker compose -f "stacks/${stack}/compose.yaml" ps --status running -q 2>/dev/null \
-       | grep -q .; then
+    # Not `docker compose ps -q | grep -q`: grep -q exits at the first match,
+    # compose takes SIGPIPE, and pipefail turns a found pattern into exit 141.
+    if grep -q . <<<"$(docker compose -f "stacks/${stack}/compose.yaml" ps --status running -q 2>/dev/null)"; then
       return 0
     fi
   done
@@ -171,8 +172,9 @@ if ((${#PROMTOOL[@]})); then
       continue
     fi
 
-    if "${PROMTOOL[@]}" check config "${sd}/prometheus/prometheus.yaml" 2>&1 \
-        | grep -qE '^\s*SUCCESS'; then
+    # Not `promtool | grep -q`: grep -q exits at the first match, promtool
+    # takes SIGPIPE, and pipefail turns a found pattern into exit 141.
+    if grep -qE '^\s*SUCCESS' <<<"$("${PROMTOOL[@]}" check config "${sd}/prometheus/prometheus.yaml" 2>&1)"; then
       pass "${stack}: promtool check config"
     else
       "${PROMTOOL[@]}" check config "${sd}/prometheus/prometheus.yaml"
@@ -904,7 +906,9 @@ elif [[ "${REPO_ROOT}" != "$(unit_deploy_root)" ]]; then
   skip "the homelab-* units name $(unit_deploy_root), not this checkout — their jobs are not this host's"
 elif ! stack_running; then
   skip "no stack is running here — this is not a deployment host"
-elif systemctl list-unit-files 'homelab-*' --no-legend 2>/dev/null | grep -q .; then
+# Not `systemctl list-unit-files | grep -q`: grep -q exits at the first match,
+# systemctl takes SIGPIPE, and pipefail turns a found pattern into exit 141.
+elif grep -q . <<<"$(systemctl list-unit-files 'homelab-*' --no-legend 2>/dev/null)"; then
   pass "the schedule is installed on this host"
 else
   fail "the stack runs here but no homelab-* units are installed — run 'make install-timers' (#215)"

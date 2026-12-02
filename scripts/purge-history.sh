@@ -101,7 +101,9 @@ run_filter() {
 report() {
   local target="$1"
   printf '\n\033[1mVerification\033[0m\n'
-  if git -C "${target}" log --all --oneline -- certificates/ 2>/dev/null | grep -q .; then
+  # Not `git log | grep -q`: grep -q exits at the first match, git log takes
+  # SIGPIPE, and pipefail turns a found commit into exit 141 and a false PASS.
+  if grep -q . <<<"$(git -C "${target}" log --all --oneline -- certificates/ 2>/dev/null)"; then
     printf '\033[0;31m  FAIL\033[0m certificates/ still referenced in history\n'
   else
     printf '\033[0;32m  PASS\033[0m no commit touches certificates/\n'
