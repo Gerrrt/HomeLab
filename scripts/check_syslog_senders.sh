@@ -205,8 +205,11 @@ wait_for "http://${LOKI_IP}:3100/ready" 90 || {
 # is lost without an error, so this is a hard wait, not a sleep.
 alloy_up=0
 for ((i = 0; i < 120; i++)); do
-  if curl -fsS -m 2 "http://${ALLOY_IP}:12345/metrics" 2>/dev/null \
-       | grep -q '^loki_source_syslog'; then
+  # Not `curl | grep -q`: grep -q exits at the first match, curl takes a
+  # write error, and pipefail turns a found pattern into a failure. curl's own
+  # status still counts: a timed-out transfer can stop after the match.
+  if metrics="$(curl -fsS -m 2 "http://${ALLOY_IP}:12345/metrics" 2>/dev/null)" \
+       && grep -q '^loki_source_syslog' <<<"${metrics}"; then
     alloy_up=1
     break
   fi
@@ -220,7 +223,9 @@ done
 tls_up=0
 if ((alloy_up)); then
   for ((i = 0; i < 30; i++)); do
-    if docker logs "${TAG}-alloy" 2>&1 | grep -qE 'address=[^ ]*:6514 protocol=tcp tls=true'; then
+    # Not `docker logs | grep -q`: grep -q exits at the first match, docker logs
+    # takes SIGPIPE, and pipefail turns a found pattern into exit 141.
+    if grep -qE 'address=[^ ]*:6514 protocol=tcp tls=true' <<<"$(docker logs "${TAG}-alloy" 2>&1)"; then
       tls_up=1
       break
     fi

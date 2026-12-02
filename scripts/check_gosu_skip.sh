@@ -229,7 +229,9 @@ boot() { # image user markdir name mode data...
       state="exited"
       break
     fi
-    if docker logs "${name}" 2>&1 | grep -q "${want}" \
+    # Not `docker logs | grep -q`: grep -q exits at the first match, docker logs
+    # takes SIGPIPE, and pipefail turns a found pattern into exit 141.
+    if grep -q "${want}" <<<"$(docker logs "${name}" 2>&1)" \
        && docker logs "${name}" 2>&1 | tail -n 3 | grep -q 'ready to accept connections'; then
       state="ready"
       break
