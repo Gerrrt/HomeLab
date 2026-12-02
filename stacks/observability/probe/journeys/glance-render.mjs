@@ -57,10 +57,17 @@ export default async ({ page }) => {
       for (const w of doc.querySelectorAll(".widget")) {
         if (w.querySelector(".widget")) continue;
         const title = w.querySelector(".widget-header h2")?.textContent.trim() || w.className;
+        // Glance passes Go's error through as it is: `Get "<url>": <cause>`.
+        // The URL goes first and can be long, and a Sheets URL carries the
+        // sheet's id, which is kept in SOPS. So each URL is cut to its host,
+        // and a reason still too long keeps its end, where the cause is.
         const why = (text) => {
-          const t = (text || "").replace(/\s+/g, " ").trim();
+          const t = (text || "")
+            .replace(/\s+/g, " ")
+            .replace(/"(https?:\/\/[^/"]+)[^"]*"/g, '"$1/…"')
+            .trim();
           if (!t) return "";
-          return `: ${t.length > chars ? `${t.slice(0, chars)}…` : t}`;
+          return `: ${t.length > chars ? `…${t.slice(-chars)}` : t}`;
         };
         if (w.querySelector(".widget-error-header")) {
           out.push(`${title} is in error${why(w.querySelector(".widget-content p.break-all")?.textContent)}`);

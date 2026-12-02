@@ -367,7 +367,9 @@ docstring gives: it is a record, not a claim about now.
   logs no fetch error or timeout, so the card itself is the only record. Its
   source also explains the 5.0 s exactly: every custom-api request has a fixed
   5-second timeout, and a page load waits for any widget due a refetch. Each
-  FAIL line now carries Glance's own reason. The journey also had a gap: a card
+  FAIL line now carries Glance's own reason, with each URL in it cut to its
+  host, since a Sheets URL carries the sheet's id, which is kept in SOPS. The
+  journey also had a gap: a card
   that fetched once and then fails keeps its old content and shows only a red
   notice in its header, which is how an expired key or a renamed sheet first
   looks. It passed unnoticed; it is now reported as showing old data. Run
