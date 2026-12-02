@@ -19,6 +19,14 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-12-01
 
+- **Media: `cdrip` refuses a CD-R until told otherwise.** A burned copy of
+  Reel Big Fish's *Greatest Hit... and More* stopped after the MusicBrainz
+  match with `inserted disc seems to be a CD-R, --cdr not passed`: whipper
+  checks every disc with cdrdao and stops on a CD-R unless `cd rip --cdr` is
+  passed. The default command keeps that check, so a copy is still flagged.
+  [`rip-a-disc.md`](runbooks/rip-a-disc.md) now gives the command with
+  `--cdr`.
+
 - **A reboot of `heimdall` with `nvmf-autoconnect` masked started the kiosk
   before the network.** Rebooted by hand at 16:23 PST: LightDM and the
   desktop session started at 7 seconds, Chromium at 10, the DHCP lease came
