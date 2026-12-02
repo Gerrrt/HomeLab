@@ -160,14 +160,25 @@ first, then each track read until two reads agree.
 - **`checksums do not match`** on every try, then **`giving up on track N
   after 5 times`**, means the drive cannot read that track the same way
   twice: a scratch, a smudge, or a fading CD-R. The rip stops there, and the
-  disc stays in the drive. The tracks before it are already in
-  `rips/music/`, and whipper does not rip a track again if its file is
-  there. Eject the disc, wipe it from the center straight out to the edge,
-  and run the block again with `--max-retries 20 --keep-going` added after
-  `rip`. `--keep-going` skips a track that still fails, and finishes the
-  album without it. The rip's `.log` names the skipped tracks. A burned copy
-  of a Reel Big Fish compilation finished this way on 2026-12-01, without
-  one or two of its 19 tracks.
+  disc stays in the drive. The tracks before it are in `rips/music/`, but a
+  new run does not keep them: whipper checks a file it finds against the
+  checksum it saved, the checksum was in the container's cache, which is
+  gone, so it deletes the file and rips the track again. Copy those files
+  out of `rips/music/` first if the disc might not read them a second time.
+  Eject the disc, wipe it from the center straight out to the edge, and run
+  the block again with its `docker compose` line replaced by this one, with
+  `--cdr` after `rip` as well for a burned copy:
+
+  ```bash
+  docker compose --profile cd run --rm cdrip --eject success cd rip \
+    --max-retries 20 --keep-going --unknown --cover-art file -O /output/music \
+    --disc-template "%A/%d (%y)/%A - %d" --track-template "%A/%d (%y)/%t - %n"
+  ```
+
+  `--keep-going` skips a track that still fails, and finishes the album
+  without it. The rip's `.log` names the skipped tracks. A burned copy of a
+  Reel Big Fish compilation finished this way on 2026-12-01, without one or
+  two of its 19 tracks.
 - **Several *Matching releases*** means MusicBrainz knows more than one
   pressing with this track list. whipper takes the first. The name is what
   tells them apart in Navidrome, so check it in step 2.

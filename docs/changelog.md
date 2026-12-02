@@ -24,7 +24,11 @@ docstring gives: it is a record, not a claim about now.
   then gave up on track 10 after five reads that never agreed, which stopped
   the rip. Cleaned, and run again with `cd rip --max-retries 20
   --keep-going`, it finished the album without one or two of its 19 tracks.
-  [`rip-a-disc.md`](runbooks/rip-a-disc.md) now gives both options.
+  That run ripped tracks 1 to 9 again: whipper checks an existing file
+  against the checksum saved in its cache, which `cdrip` keeps on a tmpfs, so
+  on a new run the check fails and the file is deleted.
+  [`rip-a-disc.md`](runbooks/rip-a-disc.md) now gives both options, and says
+  to copy finished tracks aside before a second run.
 
 - **Private audit findings now have a tracked home, and CI refuses one
   without.** The two `private` rows in
