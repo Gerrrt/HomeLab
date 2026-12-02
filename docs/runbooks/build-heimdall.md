@@ -230,10 +230,20 @@ the retry got `10.0.50.15` at 95 seconds, as the eeros came back, and the
 unit had already failed at 67 seconds. The 04:30 boot before it had its lease
 11 seconds in, and the three nightly boots before that came online inside
 the 60. So after any cut that takes the eeros down too, the Pi waits on them.
-Only `rpc-statd-notify` waits for `network-online.target` here, so a longer
-wait delays nothing on the Pi:
+
+The kiosk must not wait with it. `nvme-cli`, which
+`prometheus-node-exporter-collectors` brings in, enables
+`nvmf-autoconnect.service`. That unit is ordered after `network-online.target`
+and before `remote-fs-pre.target`, and `systemd-user-sessions.service`, which
+LightDM waits for, is ordered after `remote-fs.target`. So the whole desktop,
+and Chromium with it, waited for the online wait. On 2026-12-01 the session
+started at 67 seconds, the moment the online wait failed. The Pi has no
+NVMe-over-fabrics target, and `/etc/nvme/discovery.conf` holds only comments,
+so mask the unit first, then lengthen the wait:
 
 ```bash
+sudo systemctl mask nvmf-autoconnect.service
+systemctl is-enabled nvmf-autoconnect.service    # masked
 sudo mkdir -p /etc/systemd/system/NetworkManager-wait-online.service.d
 printf '[Service]\nEnvironment=NM_ONLINE_TIMEOUT=180\n' \
   | sudo tee /etc/systemd/system/NetworkManager-wait-online.service.d/50-timeout.conf
@@ -242,7 +252,19 @@ systemctl show -p Environment NetworkManager-wait-online.service    # NM_ONLINE_
 ```
 
 A unit that still fails after three minutes means the Pi went more than
-three minutes without an address, and the alert is worth having.
+three minutes without an address, and the alert is worth having. Once the
+unit is masked, nothing the desktop waits for is ordered after
+`network-online.target`: only `rpc-statd-notify` is, and nothing waits for it.
+Check that with:
+
+```bash
+for t in remote-fs.target systemd-user-sessions.service lightdm.service; do
+  systemctl list-dependencies --after --plain --no-pager "$t" | sed 1d
+done | sort -u | while read -r u; do
+  systemctl show -p After --value -- "$u" | tr ' ' '\n' \
+    | grep -qx network-online.target && echo "waits: $u"
+done    # prints nothing
+```
 
 ### Only 22 and 9100 listen
 
@@ -589,11 +611,15 @@ What the manual does say, and what follows from it:
 when nothing is wrong, and an LED-backlit LCD does not burn in the way OLED
 or plasma does. A layout held for days can still leave a faint, temporary
 image behind, so `wall.js` moves the whole page by up to 4 px every ten
-minutes, too little and too slowly to notice. Turning it off on a
-schedule would take a smart plug (only if the set comes back on by itself
-when power returns, which is untested) or an infrared LED on the Pi
-replaying the remote's power code. Either is a purchase, so it goes through
-the roadmap's *Everything still to buy* and an ADR of its own.
+minutes, too little and too slowly to notice.
+
+**The set stays off when power returns.** After the mains cut of 2026-12-01
+the Pi booted and the page was back in about two minutes, but the television
+stayed in standby until its power button was pressed. So after a cut, press
+the set's power button; the Pi needs nothing. For the same reason a smart
+plug cannot switch it on a schedule. Only an infrared LED on the Pi
+replaying the remote's power code could, which is a purchase, so it would go
+through the roadmap's *Everything still to buy* and an ADR of its own.
 
 ## 9. Undo
 
