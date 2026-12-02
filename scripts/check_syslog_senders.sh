@@ -206,9 +206,10 @@ wait_for "http://${LOKI_IP}:3100/ready" 90 || {
 alloy_up=0
 for ((i = 0; i < 120; i++)); do
   # Not `curl | grep -q`: grep -q exits at the first match, curl takes a
-  # write error, and pipefail turns a found pattern into a failure.
-  if grep -q '^loki_source_syslog' \
-       <<<"$(curl -fsS -m 2 "http://${ALLOY_IP}:12345/metrics" 2>/dev/null)"; then
+  # write error, and pipefail turns a found pattern into a failure. curl's own
+  # status still counts: a timed-out transfer can stop after the match.
+  if metrics="$(curl -fsS -m 2 "http://${ALLOY_IP}:12345/metrics" 2>/dev/null)" \
+       && grep -q '^loki_source_syslog' <<<"${metrics}"; then
     alloy_up=1
     break
   fi

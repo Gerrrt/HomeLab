@@ -173,8 +173,10 @@ if ((${#PROMTOOL[@]})); then
     fi
 
     # Not `promtool | grep -q`: grep -q exits at the first match, promtool
-    # takes SIGPIPE, and pipefail turns a found pattern into exit 141.
-    if grep -qE '^\s*SUCCESS' <<<"$("${PROMTOOL[@]}" check config "${sd}/prometheus/prometheus.yaml" 2>&1)"; then
+    # takes SIGPIPE, and pipefail turns a found pattern into exit 141. Its own
+    # status still counts: it prints SUCCESS for the config, then fails on a rule file.
+    if prom_out="$("${PROMTOOL[@]}" check config "${sd}/prometheus/prometheus.yaml" 2>&1)" \
+       && grep -qE '^\s*SUCCESS' <<<"${prom_out}"; then
       pass "${stack}: promtool check config"
     else
       "${PROMTOOL[@]}" check config "${sd}/prometheus/prometheus.yaml"
