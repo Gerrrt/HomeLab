@@ -24,8 +24,8 @@ docstring gives: it is a record, not a claim about now.
   only the four security origins and the four Docker packages blacklisted.
   The sensor's three containers kept running through it, and no reboot was
   pending. The first ring run is Thursday 2026-12-03 at 03:30 UTC, and has
-  not happened yet. Six ring hosts are still to do: `odin`, `phoenix`,
-  `oracle`, `eden`, `golem` and `alexander`.
+  not happened yet. With `phoenix` done too, five ring hosts are still to do:
+  `odin`, `oracle`, `eden`, `golem` and `alexander`.
 
 - **The ledger token moves to a repository nothing else writes.** Any workflow
   in a repository can read its Actions secrets, and a deploy key with write
