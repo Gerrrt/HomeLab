@@ -119,3 +119,7 @@ systemctl list-timers apt-daily-upgrade.timer
 | 2026-12-02 | `alexander` | 1 | `--check`: three OK. First run Thursday 2026-12-03 03:30 UTC, with a reboot at 04:15 UTC if one is needed |
 | 2026-12-02 | `fenrir` | 1 | `--check`: three OK. First run Thursday 2026-12-03 03:30 UTC, with a reboot at 04:15 UTC if one is needed |
 | 2026-12-02 | `phoenix` | 0 | `--install` wrote all three files, then exited on a false `apt-config` error that #1993 removed. `--check`: three OK. The timer reloaded at 03:33 UTC, past its 03:30 slot, and ran at once: nine library packages, no reboot needed. Next run daily 03:30 UTC |
+| 2026-12-02 | `eden` | 1 | `--check`: three OK, installed this session. First run Thursday 2026-12-03 03:30 UTC, with a reboot at 04:15 UTC if one is needed |
+| 2026-12-02 | `odin` | 0 | On ring 0: daily 03:30, with a reboot at 04:00 if one is needed |
+| 2026-12-02 | `oracle` | 1 | On ring 1: Thursday 03:30, with a reboot at 04:15 if one is needed |
+| 2026-12-02 | `golem` | 1 | On ring 1: Thursday 03:30, with a reboot at 04:15 if one is needed |
