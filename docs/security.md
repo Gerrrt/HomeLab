@@ -1675,8 +1675,12 @@ The job cannot write to that repository, deliberately, so a new row says
 `audit-private-sync.yml`, opens the issue every day and proposes its number
 here in a pull request that a person merges
 ([ADR-0166](adr/0166-open-pending-private-findings-from-lemmiwinks.md)). Its
-token, `HOMELAB_LEDGER_TOKEN`, is held by that repository, reaches only this
-one, and cannot write to `main`.
+token, `HOMELAB_LEDGER_TOKEN`, is held by that repository and reaches only
+this one. It cannot push to `main`, which the ruleset admits only through a
+pull request with green required checks, but it could merge such a pull
+request: the ruleset asks for no approving review, so nothing in GitHub keeps
+the merge to a person. The workflow never merges. A leaked token is as strong
+as a collaborator who can merge a green pull request, so revoke it at once.
 `scripts/check_private_findings.py` fails CI on a private row with no
 reference or with any summary but the placeholder, and warns on `pending`.
 

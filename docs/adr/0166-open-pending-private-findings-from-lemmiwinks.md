@@ -27,16 +27,18 @@ the number back to this repository in a pull request.**
   it takes only rows matching `| <10 hex> | private | … | Lemmiwinks#pending |`,
   and from those only the id.
 - **The issue.** Titled `audit <id>`, labelled `audit-private`, with a fixed
-  body. An issue with that title, open or closed, is reused, so a re-run never
-  opens a second one. It uses that repository's own `github.token`.
+  body. An issue with that title, open or closed and whatever its labels, is
+  reused and gets the label back, so a re-run never opens a second one. It uses that repository's own `github.token`.
 - **The pull request.** With `HOMELAB_LEDGER_TOKEN`, a fine-grained token for
   this repository only (Contents and Pull requests, read and write), it
   rewrites only those rows' issue cells. It stops unless exactly that file and
   one line per id changed, and no row other than a private one moved. It
   pushes the branch `audit/private-sync` and opens, or updates, one pull
-  request. That PR passes this repository's CI and is merged by a person; the
-  token cannot reach `main`. Without the secret, the job lists the edits in
-  its step summary instead.
+  request. That PR passes this repository's CI and is merged by a person. The
+  token cannot push to `main`, but the ruleset asks for no approving review,
+  so it could merge a green pull request; the workflow never does, and that
+  boundary is the workflow's, not GitHub's. Without the secret, the job lists
+  the edits in its step summary instead.
 - **Unchanged.** The audit still writes `Lemmiwinks#pending`, and
   `check_private_findings.py` still warns on it until the bot's PR merges.
 
@@ -46,8 +48,10 @@ the number back to this repository in a pull request.**
   edits in two repositories.
 - **A token that writes to this public repository lives in the private one.**
   It is used by a job with no model in it, whose inputs are an id that must be
-  ten hex characters and an issue number that must be an integer. It is
-  rotated with the other tokens
+  ten hex characters and an issue number that must be an integer. Leaked, it
+  could merge a pull request whose required checks pass, because the ruleset
+  asks for no approving review; it would be revoked at once. It is rotated
+  with the other tokens
   ([schedule-maintenance](../runbooks/schedule-maintenance.md#the-workflows-github-runs-and-the-audits-token)).
 - **The issue still holds no detail.** The audit records none, by design, so
   the job's issue says "detail to be added", as Lemmiwinks#419 and #420 do.
