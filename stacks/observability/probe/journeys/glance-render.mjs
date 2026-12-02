@@ -30,13 +30,36 @@
 // ESPN answer shows as one named page over budget. A slow page still has its
 // cards checked, and every problem is reported together.
 //
+// TWO ROUNDS IN A ROW. A problem fails the journey only when the round before
+// saw the same one: the same page over budget, the same card failing (in
+// error or showing old data), the same card empty. Glance fetches a card only
+// when a page is loaded, so one slow answer from Google or Yahoo after hours
+// with no reader is one bad round, and Glance retries it on the next load
+// after a minute. A problem that outlasts a probe interval is real. One seen
+// for the first time is still logged, with Glance's reason, as "once, not yet
+// a failure", because that line is the only record of it. The runner imports
+// this module once and keeps it, so `previous` lives from round to round. A
+// fresh process (a restart, or `--once`) starts with nothing seen, so its
+// first round cannot fail on a card.
+//
 // It logs in to nothing and needs no credentials.
 const GLANCE = "https://start.matrix.elysium";
 const DRAWN_IN_BROWSER = ["clock", "calendar"];
 const BUDGET_MS = 2000;
 const REASON_CHARS = 160;
 
+// Each problem's key in the round it was seen: the page, and the card and
+// kind of trouble, without the text that changes from round to round (a
+// time, an error message).
+let previous = new Set();
+
 export default async ({ page }) => {
+  // Take the last round's problems and clear them before the first await. A
+  // round that throws partway (Glance's navigation missing, the runner's
+  // timeout) then leaves nothing behind, so two sightings with an aborted
+  // round between them are not counted as consecutive.
+  const before = previous;
+  previous = new Set();
   await page.goto(`${GLANCE}/`);
   const slugs = await page.$$eval("a.nav-item", (links) => [
     ...new Set(links.map((a) => new URL(a.href).pathname.replace(/^\/|\/$/g, "")).filter(Boolean)),
@@ -51,8 +74,8 @@ export default async ({ page }) => {
       const html = await res.text();
       const ms = performance.now() - started;
       const out = [];
-      if (ms > budget) out.push(`took ${(ms / 1000).toFixed(1)} s, over the ${budget / 1000} s budget`);
-      if (!res.ok) return [...out, `answered ${res.status}`];
+      if (ms > budget) out.push({ key: "budget", text: `took ${(ms / 1000).toFixed(1)} s, over the ${budget / 1000} s budget` });
+      if (!res.ok) return [...out, { key: "status", text: `answered ${res.status}` }];
       const doc = new DOMParser().parseFromString(html, "text/html");
       for (const w of doc.querySelectorAll(".widget")) {
         if (w.querySelector(".widget")) continue;
@@ -70,23 +93,28 @@ export default async ({ page }) => {
           return `: ${t.length > chars ? `…${t.slice(-chars)}` : t}`;
         };
         if (w.querySelector(".widget-error-header")) {
-          out.push(`${title} is in error${why(w.querySelector(".widget-content p.break-all")?.textContent)}`);
+          out.push({ key: `${title}|failing`, text: `${title} is in error${why(w.querySelector(".widget-content p.break-all")?.textContent)}` });
           continue;
         }
         const stale = w.querySelector(".widget-header .notice-icon-major");
         if (stale) {
-          out.push(`${title} shows old data${why(stale.getAttribute("title"))}`);
+          out.push({ key: `${title}|failing`, text: `${title} shows old data${why(stale.getAttribute("title"))}` });
           continue;
         }
         if (drawn.some((t) => w.classList.contains(`widget-type-${t}`))) continue;
         const body = w.querySelector(".widget-content");
         if (body && !body.textContent.trim() && !body.querySelector("img, svg, canvas, iframe, input")) {
-          out.push(`${title} is empty`);
+          out.push({ key: `${title}|empty`, text: `${title} is empty` });
         }
       }
       return out;
     }, [slug, DRAWN_IN_BROWSER, BUDGET_MS, REASON_CHARS]);
-    problems.push(...found.map((f) => `${slug}: ${f}`));
+    problems.push(...found.map((f) => ({ key: `${slug}|${f.key}`, text: `${slug}: ${f.text}` })));
   }
-  if (problems.length) throw new Error(problems.join("; "));
+  const seen = new Set(problems.map((p) => p.key));
+  const again = problems.filter((p) => before.has(p.key));
+  const once = problems.filter((p) => !before.has(p.key));
+  previous = seen;
+  if (once.length) console.log(`glance-render: once, not yet a failure: ${once.map((p) => p.text).join("; ")}`);
+  if (again.length) throw new Error(again.map((p) => p.text).join("; "));
 };
