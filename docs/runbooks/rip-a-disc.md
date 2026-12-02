@@ -163,9 +163,12 @@ first, then each track read until two reads agree.
   disc stays in the drive. The tracks before it are in `rips/music/`, but a
   new run does not keep them: whipper checks a file it finds against the
   checksum it saved, the checksum was in the container's cache, which is
-  gone, so it deletes the file and rips the track again. Copy those files
-  out of `rips/music/` first if the disc might not read them a second time.
-  Eject the disc, wipe it from the center straight out to the edge, and run
+  gone, so it deletes the file and rips the track again. So **move the
+  album's artist folder out of `rips/music/`** before running again, for
+  example to `rips/<Artist>.old`, and delete it once the new rip is good.
+  Left in place, the files are lost if the disc does not read them a second
+  time, and on 2026-12-01 checking them filled `cdrip`'s scratch space and
+  stopped the rip. Eject the disc, wipe it from the center straight out to the edge, and run
   the block again with its `docker compose` line replaced by this one, with
   `--cdr` after `rip` as well for a burned copy:
 

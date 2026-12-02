@@ -657,8 +657,18 @@ services:
     security_opt:
       - no-new-privileges:true
     read_only: true
+    # cdparanoia writes each track to /tmp as a WAV, about 10.1 MiB a minute,
+    # before it is encoded. Checking a FLAC already in the album folder
+    # decodes it into /tmp as well, and whipper holds that copy open after
+    # deleting it, so the space stays taken while the track is ripped again.
+    # MEASURED 2026-12-01: at 64m, re-running into a Def Leppard album folder
+    # pinned 51,626,444 bytes for track 1 and the rip of it stopped at
+    # 15,478,784, 3.6 KB short of 64 MiB, and no retry wrote a byte. 64m
+    # also refused any track over about 6 min 20 s. 256m holds a 25-minute
+    # track, or a 12-minute one beside its pinned copy. The tmpfs counts
+    # against mem_limit, and 256 MiB with the 106.5 MiB peak above fits 512m.
     tmpfs:
-      - /tmp:size=64m
+      - /tmp:size=256m
     working_dir: /output
     volumes:
       # whipper.conf, with the drive's offset and cache result. A directory on
