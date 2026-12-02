@@ -19,6 +19,14 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-12-01
 
+- **Media: `cdrip` refuses a CD-R until told otherwise.** A burned copy of
+  Reel Big Fish's *Greatest Hit... and More* stopped after the MusicBrainz
+  match with `inserted disc seems to be a CD-R, --cdr not passed`: whipper
+  checks every disc with cdrdao and stops on a CD-R unless `cd rip --cdr` is
+  passed. The default command keeps that check, so a copy is still flagged.
+  [`rip-a-disc.md`](runbooks/rip-a-disc.md) now gives the command with
+  `--cdr`.
+
 - **`heimdall`'s `DisplayUnitFailed` was a lost DHCP exchange, not the Pi's
   Wi-Fi.** The Pi restarted uncleanly at about 08:30 PST (the previous boot's
   journal ends at 08:30:10 with no shutdown, and `get_throttled` shows no

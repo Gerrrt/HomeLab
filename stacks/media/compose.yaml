@@ -675,7 +675,9 @@ services:
     # look it up in MusicBrainz, rip it even if MusicBrainz does not know it,
     # save the release's front cover from the Cover Art Archive as cover.jpg,
     # which Navidrome reads, and eject it if the rip succeeds. Paths are
-    # Navidrome's layout, Artist/Album (Year)/NN - Title.flac.
+    # Navidrome's layout, Artist/Album (Year)/NN - Title.flac. A CD-R is
+    # refused unless `cd rip --cdr` is passed; rip-a-disc.md repeats this
+    # command with it.
     command:
       - --eject
       - success

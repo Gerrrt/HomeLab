@@ -141,6 +141,22 @@ first, then each track read until two reads agree.
   audio.
 - **`eject -t` failed** at the start is the drive refusing to close its tray
   by software. It is harmless.
+- **`inserted disc seems to be a CD-R, --cdr not passed`** means the disc
+  is a burned copy, and whipper stops before ripping. A first run of this
+  block on 2026-12-01 hit it. To rip it anyway, run the same block with the
+  `docker compose` line replaced by the default command plus `--cdr`. An
+  argument after `cdrip` replaces the whole command, so all of it is
+  repeated:
+
+  ```bash
+  docker compose --profile cd run --rm cdrip --eject success cd rip --cdr \
+    --unknown --cover-art file -O /output/music \
+    --disc-template "%A/%d (%y)/%A - %d" --track-template "%A/%d (%y)/%t - %n"
+  ```
+
+  A copy whose burn moved the track gaps or the offset can come back
+  `not present in AccurateRip database` or `rip NOT accurate` on every
+  track. That is the copy, not this drive.
 - **Several *Matching releases*** means MusicBrainz knows more than one
   pressing with this track list. whipper takes the first. The name is what
   tells them apart in Navidrome, so check it in step 2.
