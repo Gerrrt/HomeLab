@@ -19,6 +19,13 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-12-01
 
+- **Media: a track `cdrip` cannot read is skipped with `--keep-going`.** The
+  burned Reel Big Fish copy from the `--cdr` entry below ripped nine tracks,
+  then gave up on track 10 after five reads that never agreed, which stopped
+  the rip. Cleaned, and run again with `cd rip --max-retries 20
+  --keep-going`, it finished the album without one or two of its 19 tracks.
+  [`rip-a-disc.md`](runbooks/rip-a-disc.md) now gives both options.
+
 - **Private audit findings now have a tracked home, and CI refuses one
   without.** The two `private` rows in
   [`docs/audit/FINDINGS.md`](audit/FINDINGS.md), `6ce6eec68d` and
