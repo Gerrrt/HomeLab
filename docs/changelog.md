@@ -19,6 +19,21 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-12-02
 
+- **`golem` is on patch ring 1.** `configure-patching.sh --check` read three
+  MISSING before the install and three OK after it. `golem` is ring 1
+  ([ADR-0160](adr/0160-patch-the-estates-linux-hosts-on-three-rings.md),
+  [`patch-the-hosts.md`](runbooks/patch-the-hosts.md)): `--install` wrote the
+  three files and pulled in `needrestart`. `apt-daily-upgrade.timer` next runs
+  Thursday 2026-12-03 03:30 PST, with a reboot at 04:15 PST if a Debian
+  security update needs one — `golem`'s clock is `America/Los_Angeles`. This
+  supersedes the stock daily `unattended-upgrades` that
+  [`build-the-backup-guest.md`](runbooks/build-the-backup-guest.md) §2 set up,
+  which never rebooted; §2 now points at the ring. PBS's own packages and the
+  Proxmox kernel are not in the `-security` origins, so they stay with §13's
+  monthly window and its by-hand kernel reboot. With `fenrir` and `phoenix`
+  already done, four ring hosts are still to do: `odin`, `oracle`, `eden` and
+  `alexander`.
+
 - **`fenrir` is on patch ring 1.** `configure-patching.sh --check` read three
   MISSING before the install and three OK after it. `apt-config dump` shows
   only the four security origins and the four Docker packages blacklisted.

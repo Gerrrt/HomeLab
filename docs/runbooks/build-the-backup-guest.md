@@ -181,13 +181,17 @@ Authentication → Add → TOTP*: that login is root over the datastore.
 
 **Then Debian's updates, on their own.** Nothing on `golem` installs an
 update unless someone runs `apt`, and two security fixes waited five days
-for that in November. `unattended-upgrades` does it daily, as it does on
-`gandalf` ([`build-the-playground.md`](build-the-playground.md) §4). Its
-default origins are Debian and Debian-Security only, so PBS's own packages
-and the kernel stay with §13, and it never reboots:
+for that in November. `golem` is on **patch ring 1**
+([`patch-the-hosts.md`](patch-the-hosts.md),
+[ADR-0160](../adr/0160-patch-the-estates-linux-hosts-on-three-rings.md)):
+`configure-patching.sh` sets `unattended-upgrades` to take the `-security`
+origins on Thursday at 03:30 and reboot at 04:15 if one needs it. PBS's own
+packages and the Proxmox kernel are not in those origins, so they stay with
+§13's monthly window and its by-hand reboot. It also installs `needrestart`,
+set never to restart `dockerd` or `containerd`:
 
 ```bash
-apt install -y unattended-upgrades && systemctl is-enabled apt-daily-upgrade.timer
+sudo scripts/configure-patching.sh --install
 ```
 
 **Then quiet the boot.** systemd's SSH generator asks for a VM socket
