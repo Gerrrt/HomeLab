@@ -4,7 +4,8 @@
 # homelab-converge-kick.path sees that and starts the kick. Runs as a dynamic
 # user with the filesystem read-only, no home and no new privileges; the topic
 # comes from /etc/default/homelab-deploy-listen (root's, mode 0600), which
-# systemd reads before it drops privilege. Installed by
+# systemd reads before it drops privilege. The script hands curl the URL on
+# stdin, so the topic is never in argv for ps or this unit's status. Installed by
 # scripts/install-deploy-kick.sh, which copies the script to /usr/local/lib.
 [Unit]
 Description=HomeLab: listen for CI-green deploy pings and mark converge due

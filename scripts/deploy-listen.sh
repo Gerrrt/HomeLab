@@ -53,6 +53,16 @@ kick_on_sha() {
   done
 }
 
+# One subscription: stream the topic into kick_on_sha until curl exits. The
+# URL holds the topic, the only secret here, so it reaches curl as a config
+# line on stdin (-K -) and not as an argument: argv is readable by every local
+# user through ps, and systemctl status prints it in the unit's CGroup list.
+# printf is a shell builtin, so the line is never on a command line either.
+subscribe_once() {
+  printf 'url = "https://ntfy.sh/%s/raw"\n' "${DEPLOY_PING_TOPIC}" \
+    | curl -K - -fsSN --max-time 3600 | kick_on_sha || :
+}
+
 self_test() {
   T="$(mktemp -d)"
   trap 'rm -rf "${T}"' EXIT
@@ -76,6 +86,21 @@ self_test() {
   check "  and says why" "$(grep -c 'not kicking again' "${T}/out")" 1
   printf '%s\n' "${sha}" | KICK_NOW=1300 kick_on_sha > /dev/null
   check "a ping once the gap has passed kicks" "$(cat "${T}/kick")" 1300
+  # A stand-in curl that records its argv and stdin, and streams one SHA.
+  mkdir "${T}/bin"
+  cat > "${T}/bin/curl" <<'STUB'
+#!/bin/sh
+printf '%s\n' "$@" > "${STUB_DIR}/argv"
+cat > "${STUB_DIR}/stdin"
+echo 89abcdef0123456789abcdef0123456789abcdef
+STUB
+  chmod +x "${T}/bin/curl"
+  rm -f "${T}/kick"
+  topic=selftest-topic-0123456789
+  DEPLOY_PING_TOPIC="${topic}" STUB_DIR="${T}" PATH="${T}/bin:${PATH}" subscribe_once > /dev/null
+  check "the topic is not in curl's argv" "$(grep -c "${topic}" "${T}/argv")" 0
+  check "  it reaches curl as a config line on stdin" "$(cat "${T}/stdin")" "url = \"https://ntfy.sh/${topic}/raw\""
+  check "  and the stream still kicks" "$([ -s "${T}/kick" ] && echo yes)" yes
   return "${fail}"
 }
 
@@ -95,6 +120,6 @@ esac
 # and a new subscription. The hourly timer is the backstop for any ping missed
 # in between.
 while :; do
-  curl -fsSN --max-time 3600 "https://ntfy.sh/${DEPLOY_PING_TOPIC}/raw" | kick_on_sha || :
+  subscribe_once
   sleep 5
 done

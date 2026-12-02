@@ -895,6 +895,11 @@ sudo scripts/install-deploy-kick.sh --install    # --profile sensitive on trinit
 scripts/install-deploy-kick.sh --status
 ```
 
+`--status` lists the listener's processes. The topic is in none of them: the
+listener hands curl the URL on stdin, so `ps` cannot show it to a local user.
+If a `curl` line there shows `ntfy.sh/<topic>`, the installed copy predates
+that change; re-run `--install`.
+
 After the next merge, `journalctl -u homelab-deploy-listen -u homelab-converge-kick`
 shows the ping, and two minutes later the converge unit's journal shows a run.
 To stop it on one host, run
