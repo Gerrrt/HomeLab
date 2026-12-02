@@ -27,6 +27,15 @@ docstring gives: it is a record, not a claim about now.
   [`rip-a-disc.md`](runbooks/rip-a-disc.md) now gives the command with
   `--cdr`.
 
+- **A reboot of `heimdall` with `nvmf-autoconnect` masked started the kiosk
+  before the network.** Rebooted by hand at 16:23 PST: LightDM and the
+  desktop session started at 7 seconds, Chromium at 10, the DHCP lease came
+  at 10.6, and `NetworkManager-wait-online.service` succeeded at 13. Nothing
+  was failed, and the wall was polling trinity again within the minute.
+  After that software reboot, `vcgencmd get_rsts` read `1020`, where the boot
+  after the morning's mains cut read `1000`: the extra 0x20 bit is the
+  software or watchdog reset, so the `1000` fits a loss of power.
+
 - **`heimdall`'s desktop waited for the network, through
   `nvmf-autoconnect`.** `nvme-cli`, from `prometheus-node-exporter-collectors`,
   enables `nvmf-autoconnect.service`, which is ordered after
@@ -398,6 +407,22 @@ docstring gives: it is a record, not a claim about now.
   the pinned Loki with sample lines. It counted 5, 3 and 2 loads for three
   page and site pairs, and left out the probe's 40, the page shell and a
   third site's requests.
+- **`glance-render` names why a card failed, and catches a card showing old
+  data.** The first probe rounds failed on `markets` with its two Google
+  Sheets cards "in error", and nothing said why. The pinned Glance
+  logs no fetch error or timeout, so the card itself is the only record. Its
+  source also explains the 5.0 s exactly: every custom-api request has a fixed
+  5-second timeout, and a page load waits for any widget due a refetch. Each
+  FAIL line now carries Glance's own reason, with each URL in it cut to its
+  host, since a Sheets URL carries the sheet's id, which is kept in SOPS. The
+  journey also had a gap: a card
+  that fetched once and then fails keeps its old content and shows only a red
+  notice in its header, which is how an expired key or a renamed sheet first
+  looks. It passed unnoticed; it is now reported as showing old data. Run
+  against the pinned Glance with a stand-in upstream, the new journey reported
+  "connect: connection refused" for one card and "context deadline exceeded"
+  for a card that had answered once. The old journey named neither reason and
+  missed the second card.
 
 ## 2026-11-30
 
