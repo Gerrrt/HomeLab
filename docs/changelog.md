@@ -406,6 +406,26 @@ docstring gives: it is a record, not a claim about now.
   "connect: connection refused" for one card and "context deadline exceeded"
   for a card that had answered once. The old journey named neither reason and
   missed the second card.
+- **`glance-render` fails only on a problem seen two rounds in a row.** The
+  `markets` failures were read on `trinity` the same night. Glance had been up
+  for four hours with no restart, and the deploy at 22:30 left it alone.
+  AdGuard answered the only two Sheets lookups since then, at 22:29:36 and
+  22:44:45, in under 30 ms. Nobody had opened Markets in those four hours, so
+  the probe's round was Glance's first fetch, and its next round was Glance's
+  retry. Both stalled past Glance's 5-second timeout after DNS had answered,
+  on the way to Google or in its reply, which nothing in the house records.
+  The same fetch takes 0.2 s now. One slow answer after hours with no reader
+  is not an outage, so a problem now fails the journey only when the round
+  before saw the same one: the same page over budget, the same card failing,
+  the same card empty. A problem seen once is still logged, with Glance's
+  reason, since that line is its only record. Run three rounds against the
+  pinned Glance with a stand-in upstream: a refused card was logged in round
+  1 and failed in round 2, and a card that went bad in round 2 failed in
+  round 3. The 22:29 and 22:44 rounds would still have failed at 22:44: the
+  stall outlasted one interval. The 00:00 round would not have. Home, sports
+  and household went over budget there, with Open-Meteo, ESPN and Yahoo all
+  slow within 15 seconds while everything inside the house answered at once,
+  and the 00:15 round passed.
 
 ## 2026-11-30
 

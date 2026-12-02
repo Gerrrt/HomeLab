@@ -79,7 +79,11 @@ under 2 seconds). Their FAIL line names the source, or the page and card, or
 the page and how long it took. For a card in error or showing old data, it
 also carries Glance's own reason, such as `context deadline exceeded` for
 Glance's 5-second fetch timeout. Glance logs none of these, so that line is
-the only record of why a card failed. In Prometheus,
+the only record of why a card failed. `glance-render` fails only on a problem
+that two rounds in a row saw, 15 minutes apart, so one slow upstream answer
+does not count as an outage. A problem seen once is logged as
+`glance-render: once, not yet a failure: …`, with the same reason. So the
+first round after the probe starts cannot fail on a card. In Prometheus,
 `homelab_journey_success` has one series per journey within a minute of that.
 
 **If a journey FAILs on its first run**, read the line `docker logs probe`
