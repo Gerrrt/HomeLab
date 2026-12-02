@@ -8,6 +8,10 @@ argument-hint: "<host name>"
    goes in the block. No secrets, no decrypted values.
 2. Find the runbook in docs/runbooks/ that covers this work on that host and read it first. If none
    does, say so and stop. Take host facts from docs/network.md, never from memory.
+   A query to Prometheus or Loki runs on `prometheus` against `localhost:9090` and
+   `localhost:3100`. The host's address on those ports, `10.0.99.20`, is the ingest proxy: TLS
+   with a token per client (ADR-0067, ADR-0086). A plain `curl` to it gets nothing, and a
+   query that greps the reply then reads as MISSING.
 3. Write one fenced block to paste into an SSH session on the host, containing:
    - the branch, or the merged commit on main, the work is at;
    - the exact commands in order, each with the output it should print;

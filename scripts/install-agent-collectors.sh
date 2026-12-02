@@ -223,6 +223,8 @@ done
   for row in "${COLLECTORS[@]}"; do read -r n _ _ _ <<<"$row"; printf '%s ' "$n"; done)"
 
 FAILED=0
+# Every homelab_ metric name verify_one found in a .prom, for the closing message.
+SERIES=()
 
 # -t for the sudo prompt. Two of them, because the outer ssh needs a TTY to
 # forward the password prompt and ssh only allocates one for a command when
@@ -361,6 +363,11 @@ verify_one() {
     local samples
     samples="$(ssh_q "$target" "grep -c '^homelab_' ${prom}" | tr -d '\r')"
     pass "${target}/${name}: ${prom##*/} written, mode 644, ${samples} sample(s)"
+    # The closing message names these, read from the file rather than written
+    # into it: a fixed list named apt and SMART after every run, --only
+    # wifi-signal included.
+    while IFS= read -r line; do SERIES+=("$line"); done \
+      < <(ssh_q "$target" "grep -o '^homelab_[A-Za-z0-9_]*' ${prom} | sort -u" | tr -d '\r')
   fi
 }
 
@@ -571,6 +578,14 @@ if ((FAILED)); then
   printf '%sone or more collectors are not running on one or more hosts%s\n' "$RED" "$RESET" >&2
   exit 1
 fi
-printf 'collectors running on %d host(s). The series appear as\n' "${#TARGETS[@]}"
-printf 'homelab_apt_upgrades_pending{host="..."} and homelab_smart_healthy{host="..."}\n'
-printf 'within one Alloy scrape.\n'
+printf 'collectors running on %d host(s).\n' "${#TARGETS[@]}"
+# NEEDS_TEXTFILE, not an empty SERIES, says whether these collectors write a
+# .prom: a file can hold no homelab_ sample, and the read of it can fail.
+if ((!NEEDS_TEXTFILE)); then
+  printf 'None of them writes a .prom; each is checked by its last run.\n'
+elif ((${#SERIES[@]})); then
+  printf 'Their series reach Prometheus within one scrape of the host:\n'
+  printf '%s\n' "${SERIES[@]}" | sort -u | sed 's/^/  /'
+else
+  warn "no homelab_ series could be read from the .prom files checked above."
+fi
