@@ -64,6 +64,30 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-12-01
 
+- **Media: `cdrip` writes no name Windows refuses.** The Def Leppard
+  *Vault: Greatest Hits 1980–1995* folder reached `music/` intact, but over
+  the share Explorer showed it as `VUOTJ5~2` and would not open it: Windows
+  allows no `:` in a name, so Samba offers a stand-in. whipper's
+  `path_filter_vfat`, off by default, writes `_` for `: " * < > ? \ |`.
+  [`build-the-nas.md`](runbooks/build-the-nas.md) §6.14 step 4 now sets it in
+  `whipper.conf`, and [`rip-a-disc.md`](runbooks/rip-a-disc.md) says how to
+  rename a folder ripped before it. The re-run advice there now moves only
+  the album's own folder, not the artist's, and keeps the old copy until
+  every track in it is accounted for.
+
+- **Media: `cdrip`'s `/tmp` is 256m, and a re-run starts from an empty
+  folder.** This corrects the entry "a track `cdrip` cannot read is skipped
+  with `--keep-going`", which said to copy finished tracks aside before a
+  second run. A rip of Def Leppard's *Vault* ran into an album folder left
+  by an earlier attempt. whipper found no saved checksum for track 1,
+  deleted it, and kept the 51,626,444-byte decoded copy it had checked
+  open in `/tmp`, a 64 MiB tmpfs. The new rip of track 1 stopped at
+  15,478,784 bytes, 3.6 KB short of full. All 20 retries wrote nothing, and
+  the check of track 2 crashed. 64m also left no room for a track over
+  about 6 min 20 s. `stacks/media/compose.yaml` gives `cdrip` 256m, and
+  [`rip-a-disc.md`](runbooks/rip-a-disc.md) now says to move the album
+  folder out of `rips/music/` before running again.
+
 - **Media: a track `cdrip` cannot read is skipped with `--keep-going`.** The
   burned Reel Big Fish copy from the `--cdr` entry below ripped nine tracks,
   then gave up on track 10 after five reads that never agreed, which stopped
