@@ -19,6 +19,14 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-12-02
 
+- **`fenrir` is on patch ring 1.** `configure-patching.sh --check` read three
+  MISSING before the install and three OK after it. `apt-config dump` shows
+  only the four security origins and the four Docker packages blacklisted.
+  The sensor's three containers kept running through it, and no reboot was
+  pending. The first ring run is Thursday 2026-12-03 at 03:30 UTC, and has
+  not happened yet. With `phoenix` done too, five ring hosts are still to do:
+  `odin`, `oracle`, `eden`, `golem` and `alexander`.
+
 - **The ledger token moves to a repository nothing else writes.** Any workflow
   in a repository can read its Actions secrets, and a deploy key with write
   access can push a workflow file; a test against a throwaway repository on
