@@ -19,6 +19,13 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-12-02
 
+- **`fenrir` is on patch ring 1.** `configure-patching.sh --check` read three
+  MISSING before the install and three OK after it. `apt-config dump` shows
+  only the four security origins and the four Docker packages blacklisted.
+  The sensor's three containers kept running through it, and no reboot was
+  pending. The first ring run is Thursday 2026-12-03 at 03:30 UTC, and has
+  not happened yet. Six ring hosts are still to do: `odin`, `phoenix`,
+  `oracle`, `eden`, `golem` and `alexander`.
 - **Pending private findings get their Lemmiwinks issue without a person.**
   ADR-0165 left two manual steps per new private ledger row: open the issue in
   Lemmiwinks and edit the row's `Lemmiwinks#pending`. A workflow in Lemmiwinks

@@ -116,3 +116,4 @@ systemctl list-timers apt-daily-upgrade.timer
 | --- | --- | --- | --- |
 | 2026-12-02 | `trinity` | 2 | `--check`: three OK. `apt-daily-upgrade.timer` next Sunday 04:00 house time, since the host's clock moved to `America/Los_Angeles` the same night. No reboot of its own |
 | 2026-12-02 | `prometheus` | 1 | `--check`: three OK. First run Thursday 2026-12-03 03:30 UTC, with a reboot at 04:15 UTC if one is needed |
+| 2026-12-02 | `fenrir` | 1 | `--check`: three OK. First run Thursday 2026-12-03 03:30 UTC, with a reboot at 04:15 UTC if one is needed |
