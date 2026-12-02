@@ -6,8 +6,11 @@ Documentation=file://@DEPLOY_ROOT@/docs/runbooks/restore-the-sensitive-tier.md
 Unit=homelab-backup-sensitive.service
 # Daily, not weekly like the estate's: this is the password vault, and a week
 # of lost vault edits is the wrong default. KEEP=7 is then a week of sets here
-# and on oracle. 04:30 is an hour clear of the monitoring host's Sunday 03:30
-# backup, so the two copies to oracle never share its link.
+# and on oracle. 04:30 is trinity's local time, which is the house's
+# (America/Los_Angeles, ADR-0167), not UTC like the other hosts: 12:30 UTC in
+# winter, 11:30 in summer. That keeps it eight hours or more clear of the
+# monitoring host's Sunday 03:30 UTC backup and its 04:45 UTC wiki pull, so no
+# two copies share oracle's link.
 OnCalendar=*-*-* 04:30:00
 # No jitter, so the nightly outage has a stateable time.
 RandomizedDelaySec=0

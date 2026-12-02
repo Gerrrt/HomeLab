@@ -493,6 +493,24 @@ every run, rather than silently never deferring. On `trinity` this is what
 keeps an overnight merge from restarting Home Assistant and Vaultwarden while
 the house is asleep. On `prometheus` it is optional.
 
+"Local time" is the host's zone. `trinity` keeps the house's,
+`America/Los_Angeles`, set on 2026-12-01 so that `21:30-06:30` means the
+household's night all year
+([ADR-0167](../adr/0167-keep-trinity-on-house-time.md)). Every other host is
+UTC, where the same value would be 13:30 to 22:30 in the house in winter. So
+on `prometheus`, write a window in UTC.
+
+> **Changing a host's zone fires every calendar timer at once.** When
+> `trinity` went from `Etc/UTC` to `America/Los_Angeles` with `timedatectl`
+> at about 19:08 PST, every `OnCalendar=` timer on it fired at 19:08:46: both backups, their verification, the image prune, and
+> the SMART and patch-state collectors. All exited 0, but `backup-sensitive`
+> stopped the tier, Home Assistant and Vaultwarden with it, for the length of
+> its copy in the middle of the evening, and the backups and the verify all
+> started together, so only the shared `backups` lock kept them apart. Change a
+> host's zone only at a time when a backup outage is acceptable, as if you
+> were running `make backup` by hand, and check
+> `systemctl list-timers 'homelab-*'` afterwards for the next run of each.
+
 **A token lifts the API limit.** The CI ask is anonymous by default, 60 an hour
 per address, shared by both converging hosts and Glance (#1796). Set
 `CONVERGE_GITHUB_TOKEN` in `/etc/default/homelab-timers` (mode `0600`, root's)

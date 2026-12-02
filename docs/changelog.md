@@ -19,6 +19,32 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-12-01
 
+- **`trinity` moved to house time, and the change fired every timer it has.**
+  The evening's work on `trinity` set three things. The quiet window,
+  `HOMELAB_CONVERGE_QUIET=21:30-06:30` in `/etc/default/homelab-timers`. The
+  deploy kick, `scripts/install-deploy-kick.sh --install --profile sensitive`
+  ([ADR-0159](adr/0159-kick-converge-from-a-ci-green-ping.md)), so a green
+  `main` reaches it in minutes rather than at the next :25. And patch ring 2,
+  `scripts/configure-patching.sh --install`: security updates on Sunday at
+  04:00 and no automatic reboot. The window is read in the host's local time,
+  and `trinity` was on `Etc/UTC` like the rest of the estate, where
+  `21:30-06:30` is the household's afternoon. Rather than write it in UTC, an
+  hour wrong for half the year, the host's zone went to `America/Los_Angeles`
+  with `timedatectl` at about 19:08 PST
+  ([ADR-0167](adr/0167-keep-trinity-on-house-time.md)). Every `OnCalendar=`
+  time on `trinity` is now house time, the quiet window and ring 2's Sunday
+  04:00 among them; every other host stays UTC. **The zone change fired every
+  calendar timer on the host at 19:08:46 PST:** `backup-library`,
+  `backup-sensitive`, which stopped the sensitive tier for its copy in the
+  middle of the evening, `verify-backups`, `prune-images`, `smart-state` and
+  `patch-state`. All of them exited 0. The unit comments, `systemd/README.md`,
+  [`schedule-maintenance.md`](runbooks/schedule-maintenance.md) and
+  [`patch-the-hosts.md`](runbooks/patch-the-hosts.md) now say `trinity`'s
+  times are Pacific, and
+  [`converge-the-host.md`](runbooks/converge-the-host.md) warns, beside the
+  quiet window, that changing a host's zone fires every calendar timer at
+  once.
+
 - **Media: a track `cdrip` cannot read is skipped with `--keep-going`.** The
   burned Reel Big Fish copy from the `--cdr` entry below ripped nine tracks,
   then gave up on track 10 after five reads that never agreed, which stopped
