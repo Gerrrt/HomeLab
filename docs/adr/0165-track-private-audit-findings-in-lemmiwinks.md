@@ -2,6 +2,13 @@
 
 **Status:** Accepted · 2026-12
 
+> [!NOTE]
+> **Who opens the issue is amended. The text below is left as written, per
+> ADR-0001.** Since [ADR-0166](0166-open-pending-private-findings-from-lemmiwinks.md),
+> a workflow in Lemmiwinks with no AI in it opens the issue for each
+> `Lemmiwinks#pending` row and proposes its number here in a pull request;
+> the operator merges it.
+
 ## Context
 
 The weekly audit (`.github/workflows/weekly-audit.yml`, prompt in
