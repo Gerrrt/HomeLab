@@ -417,11 +417,14 @@ docstring gives: it is a record, not a claim about now.
   The same fetch takes 0.2 s now. One slow answer after hours with no reader
   is not an outage, so a problem now fails the journey only when the round
   before saw the same one: the same page over budget, the same card failing,
-  the same card empty. A problem seen once is still logged, with Glance's
-  reason, since that line is its only record. Run three rounds against the
+  the same card empty. A round that aborts partway, with Glance down or the
+  runner's timeout hit, clears the count, so two sightings with an aborted
+  round between them are not consecutive. A problem seen once is still
+  logged, with Glance's reason, since that line is its only record. Run three rounds against the
   pinned Glance with a stand-in upstream: a refused card was logged in round
   1 and failed in round 2, and a card that went bad in round 2 failed in
-  round 3. The 22:29 and 22:44 rounds would still have failed at 22:44: the
+  round 3. With Glance stopped for round 2, a card refused in rounds 1 and 3
+  was only logged in round 3 and failed in round 4. The 22:29 and 22:44 rounds would still have failed at 22:44: the
   stall outlasted one interval. The 00:00 round would not have. Home, sports
   and household went over budget there, with Open-Meteo, ESPN and Yahoo all
   slow within 15 seconds while everything inside the house answered at once,

@@ -54,6 +54,12 @@ const REASON_CHARS = 160;
 let previous = new Set();
 
 export default async ({ page }) => {
+  // Take the last round's problems and clear them before the first await. A
+  // round that throws partway (Glance's navigation missing, the runner's
+  // timeout) then leaves nothing behind, so two sightings with an aborted
+  // round between them are not counted as consecutive.
+  const before = previous;
+  previous = new Set();
   await page.goto(`${GLANCE}/`);
   const slugs = await page.$$eval("a.nav-item", (links) => [
     ...new Set(links.map((a) => new URL(a.href).pathname.replace(/^\/|\/$/g, "")).filter(Boolean)),
@@ -106,8 +112,8 @@ export default async ({ page }) => {
     problems.push(...found.map((f) => ({ key: `${slug}|${f.key}`, text: `${slug}: ${f.text}` })));
   }
   const seen = new Set(problems.map((p) => p.key));
-  const again = problems.filter((p) => previous.has(p.key));
-  const once = problems.filter((p) => !previous.has(p.key));
+  const again = problems.filter((p) => before.has(p.key));
+  const once = problems.filter((p) => !before.has(p.key));
   previous = seen;
   if (once.length) console.log(`glance-render: once, not yet a failure: ${once.map((p) => p.text).join("; ")}`);
   if (again.length) throw new Error(again.map((p) => p.text).join("; "));
