@@ -19,6 +19,17 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-12-02
 
+- **The ledger token moves to a repository nothing else writes.** Any workflow
+  in a repository can read its Actions secrets, and a deploy key with write
+  access can push a workflow file; a test against a throwaway repository on
+  this date confirmed the second. Lemmiwinks also takes pushes from the wiki's
+  sync key, so `audit-private-sync.yml` and `HOMELAB_LEDGER_TOKEN`, which went
+  there earlier today under ADR-0166, move to the new private repository
+  Gerrrt/audit-sync. It opens Lemmiwinks issues with an Issues-only token
+  ([ADR-0168](adr/0168-hold-the-ledger-token-in-a-repository-nothing-else-writes.md),
+  amending ADR-0166). This corrects the entry below on where the workflow
+  runs.
+
 - **Pending private findings get their Lemmiwinks issue without a person.**
   ADR-0165 left two manual steps per new private ledger row: open the issue in
   Lemmiwinks and edit the row's `Lemmiwinks#pending`. A workflow in Lemmiwinks

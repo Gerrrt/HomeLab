@@ -3,6 +3,13 @@
 **Status:** Accepted · 2026-12 · amends the "who opens the issue" clause of
 [ADR-0165](0165-track-private-audit-findings-in-lemmiwinks.md)
 
+> [!NOTE]
+> **Where it runs is amended. The text below is left as written, per
+> ADR-0001.** Since [ADR-0168](0168-hold-the-ledger-token-in-a-repository-nothing-else-writes.md),
+> the workflow and `HOMELAB_LEDGER_TOKEN` live in Gerrrt/audit-sync, a
+> repository nothing else writes to, and it opens the Lemmiwinks issue with an
+> Issues-only token.
+
 ## Context
 
 ADR-0165 gives every `private` row of `docs/audit/FINDINGS.md` an issue in
