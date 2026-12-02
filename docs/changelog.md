@@ -19,6 +19,15 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-12-02
 
+- **All nine ring hosts are on their patch rings.** `configure-patching.sh
+  --check` read three OK on `oracle`, `odin`, `eden`, `golem` and `alexander`,
+  and on `phoenix` and `fenrir` again. This closes out the five hosts the
+  entry on `fenrir` below left to do. On `oracle`, `--check` read three
+  MISSING before the install, the timer's next run is Thursday 2026-12-03 at
+  03:30 UTC, and the five containers kept running. `odin`'s timer next runs
+  2026-12-03 at 03:30 UTC. The timers on `eden` and `golem` were not read.
+  No ring 1 host has had a ring run yet.
+
 - **`fenrir` is on patch ring 1.** `configure-patching.sh --check` read three
   MISSING before the install and three OK after it. `apt-config dump` shows
   only the four security origins and the four Docker packages blacklisted.
