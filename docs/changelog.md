@@ -361,6 +361,20 @@ docstring gives: it is a record, not a claim about now.
   the pinned Loki with sample lines. It counted 5, 3 and 2 loads for three
   page and site pairs, and left out the probe's 40, the page shell and a
   third site's requests.
+- **`glance-render` names why a card failed, and catches a card showing old
+  data.** The first probe rounds failed on `markets` with its two Google
+  Sheets cards "in error", and nothing said why. The pinned Glance
+  logs no fetch error or timeout, so the card itself is the only record. Its
+  source also explains the 5.0 s exactly: every custom-api request has a fixed
+  5-second timeout, and a page load waits for any widget due a refetch. Each
+  FAIL line now carries Glance's own reason. The journey also had a gap: a card
+  that fetched once and then fails keeps its old content and shows only a red
+  notice in its header, which is how an expired key or a renamed sheet first
+  looks. It passed unnoticed; it is now reported as showing old data. Run
+  against the pinned Glance with a stand-in upstream, the new journey reported
+  "connect: connection refused" for one card and "context deadline exceeded"
+  for a card that had answered once. The old journey named neither reason and
+  missed the second card.
 
 ## 2026-11-30
 
