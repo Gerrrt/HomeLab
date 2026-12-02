@@ -258,10 +258,12 @@ fi
 # Every private row of the audit ledger names its Lemmiwinks issue and shows
 # nothing more than the placeholder summary (ADR-0165). Lemmiwinks#pending
 # only warns.
-if python3 scripts/check_private_findings.py >/dev/null 2>&1; then
+if private_out=$(python3 scripts/check_private_findings.py 2>&1); then
   pass "every private audit finding has a tracked home in Lemmiwinks"
+  # A pending row passes but still needs the operator: keep its reminder.
+  grep '^warning: ' <<<"$private_out" || true
 else
-  python3 scripts/check_private_findings.py
+  printf '%s\n' "$private_out"
   fail "a private row in docs/audit/FINDINGS.md has no Lemmiwinks issue (scripts/check_private_findings.py)"
 fi
 

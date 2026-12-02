@@ -42,8 +42,17 @@ TRACKED = re.compile(r"Lemmiwinks#[1-9][0-9]*")
 PENDING = "Lemmiwinks#pending"
 
 
+UNESCAPED_PIPE = re.compile(r"(?<!\\)\|")
+
+
 def _cells(line: str) -> list[str]:
-    return [c.strip() for c in line.strip().strip("|").split("|")]
+    """Split a table row on its unescaped pipes; `\\|` stays inside a cell."""
+    parts = UNESCAPED_PIPE.split(line.strip())
+    if parts and parts[0] == "":
+        parts = parts[1:]
+    if parts and parts[-1] == "":
+        parts = parts[:-1]
+    return [c.strip() for c in parts]
 
 
 def check(text: str) -> tuple[list[str], list[str], int]:
@@ -104,6 +113,11 @@ def self_test() -> int:
         (
             "open and fixed rows with an em dash are ignored",
             outcome(HEAD + _row("open", "—", "x") + _row("fixed", "—", "y")),
+            (0, 0),
+        ),
+        (
+            "an escaped pipe stays inside its cell",
+            outcome(HEAD + _row("open", "—", r"regex foo\|bar was wrong") + _row("private", "Lemmiwinks#3")),
             (0, 0),
         ),
         # Negative fixtures: each must fail.
