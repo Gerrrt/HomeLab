@@ -19,6 +19,17 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-12-01
 
+- **Media: `cdrip` writes no name Windows refuses.** The Def Leppard
+  *Vault: Greatest Hits 1980–1995* folder reached `music/` intact, but over
+  the share Explorer showed it as `VUOTJ5~2` and would not open it: Windows
+  allows no `:` in a name, so Samba offers a stand-in. whipper's
+  `path_filter_vfat`, off by default, writes `_` for `: " * < > ? \ |`.
+  [`build-the-nas.md`](runbooks/build-the-nas.md) §6.14 step 4 now sets it in
+  `whipper.conf`, and [`rip-a-disc.md`](runbooks/rip-a-disc.md) says how to
+  rename a folder ripped before it. The re-run advice there now moves only
+  the album's own folder, not the artist's, and keeps the old copy until
+  every track in it is accounted for.
+
 - **Media: `cdrip`'s `/tmp` is 256m, and a re-run starts from an empty
   folder.** This corrects the entry "a track `cdrip` cannot read is skipped
   with `--keep-going`", which said to copy finished tracks aside before a

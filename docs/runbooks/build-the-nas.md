@@ -2560,8 +2560,23 @@ done first: it read the drive's nodes and made `rips/`.
    ```
 
    The first says the cache can be defeated, and the second finds `+6`.
+   Then make whipper write `_` for the characters Windows refuses in a
+   name (`: " * < > ? \ |`). Without it, an album such as *Vault: Greatest
+   Hits* gets a folder the share shows Explorer as `VUOTJ5~2`, which will
+   not open. The setting goes in a `[main]` section, which `drive analyze`
+   and `offset find` do not write. Appending keeps the file's owner, which
+   `sed -i` would not:
+
+   ```bash
+   f=/mnt/erebor/apps/cdrip/config/whipper/whipper.conf
+   if grep -q '^path_filter_vfat' "$f"; then echo "already set"
+   elif grep -q '^\[main\]' "$f"; then echo "STOP: add path_filter_vfat = True under [main] by hand"
+   else cp -p "$f" "$f.bak" && printf '\n[main]\npath_filter_vfat = True\n' >> "$f"; fi
+   ```
+
    Either way, `cat /mnt/erebor/apps/cdrip/config/whipper/whipper.conf`
-   shows `defeats_cache = True` and `read_offset = 6`.
+   shows `defeats_cache = True`, `read_offset = 6` and
+   `path_filter_vfat = True`.
 5. **Rip one CD** by [`rip-a-disc.md`](rip-a-disc.md)'s *An audio CD*,
    guard included. The run ends `rip accurate` on every track that
    AccurateRip knows, the files in `rips/music/` are owned `65534:65534`, and
