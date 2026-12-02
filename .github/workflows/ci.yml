@@ -299,6 +299,12 @@ jobs:
       - name: Sensitive tier readiness ledger
         run: python3 scripts/check_services.py
 
+      # Every private row of the audit ledger names its issue in the private
+      # repository, Lemmiwinks#N, and shows only the placeholder summary
+      # (ADR-0165). Lemmiwinks#pending warns and passes.
+      - name: Private audit findings are tracked in Lemmiwinks
+        run: python3 scripts/check_private_findings.py
+
       # The office wall's stylesheet: sizes in px and at least 20px, and every
       # text colour at least 4.5:1 on each surface (ADR-0119).
       - name: Wall legibility

@@ -55,10 +55,18 @@ exposed port, secret, credential, SOPS rule, backup or recovery path is
 weaker than the docs claim, or if describing it would publish something
 `docs/security.md` withholds. For these:
 
-- Open no issue. Write no evidence quotes, paths or line numbers anywhere.
-- Add a ledger row with status `private`, severity `high`, and summary
-  `security finding in <area>; operator review`. Nothing more.
-- Put the same one line in the PR body under *Findings not fixed here*.
+- Open no issue in this repository. Write no evidence quotes, paths or line
+  numbers anywhere.
+- Add a ledger row with status `private`, severity `high`, issue
+  `Lemmiwinks#pending`, and summary
+  `security finding in <area>; operator review`. Nothing more. A private
+  row's tracked home is an issue in the private repository Gerrrt/Lemmiwinks
+  (ADR-0165), but this job's tokens cannot write there, so it writes
+  `pending` and the operator opens the issue. `scripts/check_private_findings.py`
+  warns on `pending` and fails a private row with no `Lemmiwinks#N` at all.
+- Put the same one line in the PR body under *Findings not fixed here*,
+  followed by: `open an audit-private issue titled "audit <id>" in
+  Lemmiwinks and replace pending with its number`.
 - Do not edit the doc either: the operator decides privately.
 
 ## Close keywords

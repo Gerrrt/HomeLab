@@ -386,6 +386,11 @@ jobs:
       - name: Verify the documents agree with the configs
         run: python3 scripts/check_docs.py
 
+      # A new private row carries Lemmiwinks#pending, which only warns
+      # (ADR-0165); a private row with no reference at all fails here.
+      - name: Private findings point to Lemmiwinks
+        run: python3 scripts/check_private_findings.py
+
       - name: No close keyword in the PR body
         run: |
           set -euo pipefail

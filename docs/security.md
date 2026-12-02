@@ -1665,6 +1665,16 @@ same values on disk. The pinned Claude Code release also refuses to read
 and the job grants it `issues: write` on this repository and nothing more.
 That is accepted.
 
+A finding that would publish a weakness never reaches an issue here. The
+audit writes it to `docs/audit/FINDINGS.md` as a `private` row: the ledger id,
+the word `private`, the placeholder summary and, in the issue column,
+`Lemmiwinks#N`, an issue labelled `audit-private` in the private repository
+that holds the detail ([ADR-0165](adr/0165-track-private-audit-findings-in-lemmiwinks.md)).
+The job cannot write to that repository, deliberately, so a new row says
+`Lemmiwinks#pending` until the operator opens the issue.
+`scripts/check_private_findings.py` fails CI on a private row with no
+reference or with any summary but the placeholder, and warns on `pending`.
+
 ## What this repository deliberately does not publish
 
 Being able to describe a network precisely is useful; publishing a complete

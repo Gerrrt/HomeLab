@@ -255,6 +255,18 @@ else
   fail "stacks/sensitive/services.yaml disagrees with the stack (scripts/check_services.py)"
 fi
 
+# Every private row of the audit ledger names its Lemmiwinks issue and shows
+# nothing more than the placeholder summary (ADR-0165). Lemmiwinks#pending
+# only warns.
+if private_out=$(python3 scripts/check_private_findings.py 2>&1); then
+  pass "every private audit finding has a tracked home in Lemmiwinks"
+  # A pending row passes but still needs the operator: keep its reminder.
+  grep '^warning: ' <<<"$private_out" || true
+else
+  printf '%s\n' "$private_out"
+  fail "a private row in docs/audit/FINDINGS.md has no Lemmiwinks issue (scripts/check_private_findings.py)"
+fi
+
 # The office wall's stylesheet: every size at least 20px, every text colour
 # at least 4.5:1 on each surface it can sit on (ADR-0119).
 if python3 scripts/check_wall_css.py >/dev/null 2>&1; then
