@@ -62,7 +62,7 @@ weaker than the docs claim, or if describing it would publish something
   `security finding in <area>; operator review`. Nothing more. A private
   row's tracked home is an issue in the private repository Gerrrt/Lemmiwinks
   (ADR-0165), but this job's tokens cannot write there, so it writes
-  `pending`, and a workflow in Lemmiwinks opens the issue and proposes the
+  `pending`, and audit-private-sync in Gerrrt/audit-sync opens the issue and proposes the
   number within a day (ADR-0166). `scripts/check_private_findings.py`
   warns on `pending` and fails a private row with no `Lemmiwinks#N` at all.
 - Put the same one line in the PR body under *Findings not fixed here*,

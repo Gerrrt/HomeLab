@@ -19,9 +19,9 @@ nobody tracks. So for every row whose status is `private` this fails when:
   - the table has no `id`, `status`, `area`, `issue` or `summary` column.
 
 `Lemmiwinks#pending` is a warning, not a failure: the audit's tokens cannot
-write to Lemmiwinks, so it writes `pending`. Lemmiwinks' audit-private-sync
-workflow opens the issue daily and proposes the number in a pull request here
-(ADR-0166); the warning stands until that PR merges.
+write to Lemmiwinks, so it writes `pending`. The audit-private-sync workflow
+in Gerrrt/audit-sync opens the issue daily and proposes the number in a pull
+request here (ADR-0166, ADR-0168); the warning stands until that PR merges.
 
 WHAT IT DOES NOT CHECK
 
@@ -83,7 +83,7 @@ def check(text: str) -> tuple[list[str], list[str], int]:
         if issue == PENDING:
             warnings.append(
                 f"private row {rid} is {PENDING}: merge audit-private-sync's PR, "
-                "or run that Lemmiwinks workflow by hand (ADR-0166)"
+                "or run it by hand in Gerrrt/audit-sync (ADR-0168)"
             )
         elif not TRACKED.fullmatch(issue):
             problems.append(
