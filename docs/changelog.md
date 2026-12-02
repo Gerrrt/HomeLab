@@ -31,6 +31,21 @@ docstring gives: it is a record, not a claim about now.
   [schedule-maintenance](runbooks/schedule-maintenance.md#the-workflows-github-runs-and-the-audits-token).
   The audit still records no detail for a private finding, so the issue still
   says "detail to be added"; handing the detail over encrypted is deferred.
+- **The deploy kick, `trinity`'s quiet window and the first two patch rings
+  are in place.** None had been set up since #1938, #1933 and #1941
+  merged: `install-deploy-kick.sh --status` found no units on either
+  converging host, `HOMELAB_CONVERGE_QUIET` was unset, and
+  `configure-patching.sh --check` reported three files missing on `trinity`.
+  The `DEPLOY_PING_TOPIC` Actions secret is set. The listener and the kick
+  path are active on `prometheus` and on `trinity` (`--profile sensitive`),
+  each reading the topic from a root-only `/etc/default/homelab-deploy-listen`.
+  The first green merge after this one should start converge about two
+  minutes after CI. `trinity` holds deploys that would restart something from
+  21:30 to 06:30. Its clock moved from UTC to house time the same night;
+  that change and the docs that still call its hours UTC are their own
+  follow-up. `trinity` is on ring 2 and `prometheus` on ring 1, both checked
+  OK, with the rows in `patch-the-hosts.md`. The other seven ring hosts are
+  still to do.
 
 ## 2026-12-01
 
