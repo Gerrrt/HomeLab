@@ -4,9 +4,11 @@ Documentation=file://@DEPLOY_ROOT@/docs/runbooks/schedule-maintenance.md
 
 [Timer]
 Unit=homelab-smart-state-sensitive.service
-# 08:30, the estate's SMART time, so "every host's SMART is from this morning"
-# stays true. Clear of the night's backups and their verification, which are
-# done by 06:30 and hold the `backups` lock this does not take.
+# 08:30, the estate's SMART time, but in trinity's own zone, the house's
+# (ADR-0167): 16:30 UTC in winter and 15:30 in summer, seven or eight hours
+# after the UTC hosts' readings rather than beside them. Clear of the night's
+# backups and their verification, which are done by 06:30 local and hold the
+# `backups` lock this does not take.
 OnCalendar=*-*-* 08:30:00
 RandomizedDelaySec=900
 # True: a missed morning is collected at the next boot, so a gap in the series

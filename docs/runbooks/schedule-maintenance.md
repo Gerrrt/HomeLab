@@ -842,7 +842,10 @@ systemctl list-timers 'homelab-*'
 
 `trinity` has jobs of its own, in their own table and their own directory
 (`SENSITIVE_JOBS`, `systemd/sensitive/`), because it is a second host with a
-checkout ([#404](https://github.com/Gerrrt/HomeLab/issues/404) step 9):
+checkout ([#404](https://github.com/Gerrrt/HomeLab/issues/404) step 9).
+Its times are its own zone, the house's (`America/Los_Angeles`), not UTC like
+the monitoring host's table above
+([ADR-0167](../adr/0167-keep-trinity-on-house-time.md)):
 
 | Job | Command | When | Alerts if not seen in |
 | --- | --- | --- | --- |

@@ -5,7 +5,10 @@ Documentation=file://@DEPLOY_ROOT@/docs/adr/0064-copy-immichs-library-to-oracle-
 [Timer]
 Unit=homelab-backup-library.service
 # After Immich's own dump (02:00) so the set carries a finished one, and after
-# the tier's volume backup (04:30) so the two do not share oracle's link.
+# the tier's volume backup (04:30) so the two do not share oracle's link. All
+# three are trinity's local time, the house's (ADR-0167): immich-server mounts
+# the host's /etc/localtime, so its dump moves with the host's zone and the
+# order holds.
 OnCalendar=*-*-* 05:15:00
 RandomizedDelaySec=0
 # True, unlike backup-sensitive's: this stops nothing, so a replay at boot

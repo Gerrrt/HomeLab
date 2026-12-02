@@ -19,7 +19,11 @@ what stop backups, proofs and deployment being things someone has to remember
   exists without a row, a row without a unit, or a threshold is less than
   twice its timer's period, so one late run never pages.
 
-Times are the host's local time. The full procedure, and what to do when a
+Times are the host's local time. That is UTC on the monitoring host and
+the Packer-built guests, and Pacific on `Saruman`, whose agent units below
+run in its zone. `trinity` keeps the house's zone, `America/Los_Angeles`, so
+that its quiet window and its night-time jobs follow the household through
+daylight saving ([ADR-0167](../docs/adr/0167-keep-trinity-on-house-time.md)). The full procedure, and what to do when a
 job goes stale, is
 [`docs/runbooks/schedule-maintenance.md`](../docs/runbooks/schedule-maintenance.md).
 
@@ -79,6 +83,9 @@ each needs a person to mount removable media. They get a deadline and an alert
 instead.
 
 ## On `trinity`
+
+These times are Pacific, the house's: 04:30 here is 12:30 UTC in winter and
+11:30 in summer.
 
 <!-- BEGIN GENERATED timers:sensitive (make docs; edit the units, not this table) -->
 | Unit | When | Does |

@@ -32,6 +32,12 @@ one there, and what stays manual.
 | 1 | `prometheus`, `oracle`, `fenrir`, `eden`, `golem`, `alexander` | Thursday 03:30 | yes, at 04:15 if one is needed |
 | 2, family-critical | `trinity` | Sunday 04:00 | **no**: `RebootRequired` says when, and a person picks the window |
 
+Each time is the host's own zone. `trinity` keeps the house's
+(`America/Los_Angeles`,
+[ADR-0167](../adr/0167-keep-trinity-on-house-time.md)), so ring 2 runs at
+04:00 house time on Sunday, while the household sleeps: 12:00 UTC in winter.
+On a UTC host, ring 0 and ring 1's 03:30 is the evening before in the house.
+
 These are staggered windows, not a gate: the canaries usually meet an update
 first, but nothing holds ring 1 until they have run it for a set time. An
 update published on a Wednesday night reaches both on Thursday morning. The table
