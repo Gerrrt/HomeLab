@@ -80,8 +80,10 @@ vm_start() {
 }
 guest_dpkg_busy() {
   # True only if the agent answers and fuser finds a holder (exit 0).
-  qm guest exec "${VMID}" --timeout 15 -- fuser -s /var/lib/dpkg/lock-frontend /var/lib/dpkg/lock 2>/dev/null \
-    | grep -qE '"exitcode"[[:space:]]*:[[:space:]]*0[^0-9]'
+  # Not `qm guest exec | grep -q`: grep -q exits at the first match, qm takes
+  # SIGPIPE, and pipefail turns a found pattern into exit 141.
+  grep -qE '"exitcode"[[:space:]]*:[[:space:]]*0[^0-9]' \
+    <<<"$(qm guest exec "${VMID}" --timeout 15 -- fuser -s /var/lib/dpkg/lock-frontend /var/lib/dpkg/lock 2>/dev/null)"
 }
 take_lock() { flock -w 30 9; }
 say() {

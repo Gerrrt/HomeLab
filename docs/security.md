@@ -1671,12 +1671,14 @@ the word `private`, the placeholder summary and, in the issue column,
 `Lemmiwinks#N`, an issue labelled `audit-private` in the private repository
 that holds the detail ([ADR-0165](adr/0165-track-private-audit-findings-in-lemmiwinks.md)).
 The job cannot write to that repository, deliberately, so a new row says
-`Lemmiwinks#pending`. A workflow in Lemmiwinks with no AI in it,
-`audit-private-sync.yml`, opens the issue every day and proposes its number
-here in a pull request that a person merges
+`Lemmiwinks#pending`. A workflow with no AI in it, `audit-private-sync.yml`
+in the private repository Gerrrt/audit-sync, opens the issue every day and
+proposes its number here in a pull request that a person merges
 ([ADR-0166](adr/0166-open-pending-private-findings-from-lemmiwinks.md)). Its
-token, `HOMELAB_LEDGER_TOKEN`, is held by that repository and reaches only
-this one. It cannot push to `main`, which the ruleset admits only through a
+token, `HOMELAB_LEDGER_TOKEN`, reaches only this repository. It is held in a
+repository that nothing but its owner writes to, because any workflow pushed
+to a repository can read that repository's secrets, and a deploy key can push
+one ([ADR-0168](adr/0168-hold-the-ledger-token-in-a-repository-nothing-else-writes.md)). It cannot push to `main`, which the ruleset admits only through a
 pull request with green required checks, but it could merge such a pull
 request: the ruleset asks for no approving review, so nothing in GitHub keeps
 the merge to a person. The workflow never merges. A leaked token is as strong

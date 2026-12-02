@@ -803,15 +803,21 @@ audit uses. `claude setup-token` issues it for one year, and
    day after converge brings that commit here.
 4. `gh workflow run weekly-audit.yml` proves the new token.
 
-`HOMELAB_LEDGER_TOKEN` is held by the private repository, not this one: the
-fine-grained token Lemmiwinks' `audit-private-sync.yml` uses to propose
-private ledger numbers here
-([ADR-0166](../adr/0166-open-pending-private-findings-from-lemmiwinks.md)).
-It covers Gerrrt/HomeLab only, with Contents and Pull requests read and
-write. Rotate it when GitHub says it is about to expire: issue a new token
-with the same scope, run `gh secret set HOMELAB_LEDGER_TOKEN -R
-Gerrrt/Lemmiwinks`, then `gh workflow run audit-private-sync.yml -R
-Gerrrt/Lemmiwinks` and check the run is green.
+Two fine-grained tokens are held by the private repository Gerrrt/audit-sync,
+not this one, for its `audit-private-sync.yml`
+([ADR-0166](../adr/0166-open-pending-private-findings-from-lemmiwinks.md),
+[ADR-0168](../adr/0168-hold-the-ledger-token-in-a-repository-nothing-else-writes.md)):
+
+- `HOMELAB_LEDGER_TOKEN` covers Gerrrt/HomeLab only, with Contents and Pull
+  requests read and write. It proposes private ledger numbers here.
+- `LEMMIWINKS_ISSUES_TOKEN` covers Gerrrt/Lemmiwinks only, with Issues read
+  and write. It opens the `audit <id>` issues there.
+
+Rotate each when GitHub says it is about to expire: issue a new token with the
+same scope, run `gh secret set <NAME> -R Gerrrt/audit-sync`, then
+`gh workflow run audit-private-sync.yml -R Gerrrt/audit-sync` and check the run
+is green. Neither belongs in any repository that a deploy key or a sync can
+write to (ADR-0168).
 
 ## Install
 

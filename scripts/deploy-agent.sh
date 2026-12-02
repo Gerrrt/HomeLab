@@ -695,11 +695,14 @@ if ((VERIFY)); then
       jobs="$(mon_curl "${MON_URL}:${PROM_PORT}/api/v1/query" --data-urlencode "query=${fresh_promql}" 2>/dev/null \
               | grep -o '"job":"[^"]*"' | sort -u | wc -l | tr -d ' ' || true)"
       jobs="${jobs:-0}"
-      if ((!METRICS_ONLY)) && mon_curl -G "${MON_URL}:${LOKI_PORT}/loki/api/v1/query_range" \
+      # Not `mon_curl | grep -q`: grep -q exits at the first match, curl takes a
+      # write error, and pipefail turns a found pattern into a failure. curl's own
+      # status still counts: a timed-out transfer can stop after the match.
+      if ((!METRICS_ONLY)) && loki_body="$(mon_curl -G "${MON_URL}:${LOKI_PORT}/loki/api/v1/query_range" \
            --data-urlencode "query=${loki_query}" --data-urlencode "start=${loki_since}000000000" \
            --data-urlencode "end=${loki_until}000000000" \
-           --data-urlencode "limit=1" --data-urlencode "direction=forward" 2>/dev/null \
-           | grep -q '"values":\[\['; then
+           --data-urlencode "limit=1" --data-urlencode "direction=forward" 2>/dev/null)" \
+         && grep -q '"values":\[\[' <<<"${loki_body}"; then
         in_loki=1
       fi
       ((jobs >= expected && in_loki)) && break
