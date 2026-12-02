@@ -107,7 +107,11 @@ then run this again (docs/runbooks/converge-the-host.md)."
   render_kick "${PROFILE}" > "${SYSTEMD_DIR}/${KICK}"
   chmod 0644 "${SYSTEMD_DIR}/${KICK}"
   systemctl daemon-reload
-  systemctl enable --now "${KPATH}" "${LISTEN}"
+  systemctl enable --now "${KPATH}"
+  # restart, not enable --now: a listener already running keeps the old script
+  # and unit until it is restarted, and a re-install is how a change lands.
+  systemctl enable "${LISTEN}"
+  systemctl restart "${LISTEN}"
   printf 'installed; a green merge now starts %s about two minutes after CI finishes\n' "$(converge_unit "${PROFILE}")"
 }
 
