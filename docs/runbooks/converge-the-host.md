@@ -897,6 +897,13 @@ scripts/install-deploy-kick.sh --status
 
 After the next merge, `journalctl -u homelab-deploy-listen -u homelab-converge-kick`
 shows the ping, and two minutes later the converge unit's journal shows a run.
+
+The topic stays out of every command line. The listener hands it to `curl` on
+stdin, and `--status` prints each unit's state, not `systemctl status`, whose
+process lines are full command lines. Converge does not update the listener:
+it runs a copy in `/usr/local/lib/homelab`. After a change to
+`scripts/deploy-listen.sh`, run `--install` again on each host. It restarts
+the listener on the new copy.
 To stop it on one host, run
 `sudo systemctl disable --now homelab-deploy-listen homelab-converge-kick.path`.
 To stop every ping, delete the secret.

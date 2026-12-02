@@ -47,6 +47,21 @@ docstring gives: it is a record, not a claim about now.
   OK, with the rows in `patch-the-hosts.md`. The other seven ring hosts are
   still to do.
 
+- **`prometheus` has the deploy kick and patch ring 1.** The listener and the
+  path unit from `install-deploy-kick.sh` are running. `configure-patching.sh
+  --check` reads OK for all three files, and the first ring run is Thursday
+  2026-12-03 at 03:30.
+
+- **The deploy-ping topic is off every command line.** Run on `prometheus`,
+  `install-deploy-kick.sh --status` printed the topic: `systemctl status`
+  shows each process's full command line, and the listener passed the topic
+  to `curl` inside the URL. The same line was in `ps` for every local user.
+  The listener now hands `curl` its URL on stdin (`-K -`), and `--status`
+  prints one state line per unit. `--check` and the listener's self-test
+  each fail a topic on `curl`'s arguments. `--install` now restarts the
+  listener, so running it again puts a host on the new copy. The topic was
+  not rotated.
+
 ## 2026-12-01
 
 - **Media: a track `cdrip` cannot read is skipped with `--keep-going`.** The

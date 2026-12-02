@@ -89,6 +89,10 @@ check() {
     grep -qx 'NoNewPrivileges=yes' "${SRC}/${LISTEN}"
   verdict "the listener runs the copy in ${LIB_DIR}" "${LISTEN}'s ExecStart must be ${LIB_DIR}/deploy-listen.sh" \
     grep -qx "ExecStart=${LIB_DIR}/deploy-listen.sh" "${SRC}/${LISTEN}"
+  # The topic is a secret; a command line is not (ps, systemctl status).
+  verdict "the listener keeps the topic off curl's command line" \
+    "deploy-listen.sh must hand curl the topic on stdin (-K -), not as an argument" \
+    bash -c "! grep -E '^[^#]*curl .*DEPLOY_PING_TOPIC' '${REPO_ROOT}/scripts/deploy-listen.sh'"
   return "${FAILED}"
 }
 
@@ -108,11 +112,21 @@ then run this again (docs/runbooks/converge-the-host.md)."
   chmod 0644 "${SYSTEMD_DIR}/${KICK}"
   systemctl daemon-reload
   systemctl enable --now "${KPATH}" "${LISTEN}"
+  # enable --now leaves a listener that is already running on the old copy.
+  systemctl restart "${LISTEN}"
   printf 'installed; a green merge now starts %s about two minutes after CI finishes\n' "$(converge_unit "${PROFILE}")"
 }
 
+# Each unit's state, one line each, and the journal. Not `systemctl status`:
+# its CGroup lines print every process's full command line, and a listener
+# installed before the topic moved off curl's arguments had the topic in its.
 status() {
-  systemctl --no-pager status "${LISTEN}" "${KPATH}" 2>&1 | sed -n '1,20p'
+  local u
+  for u in "${LISTEN}" "${KPATH}"; do
+    p() { systemctl show --value -p "$1" "${u}" 2>/dev/null; }
+    printf '%s: %s (%s), %s, since %s\n' "${u}" "$(p ActiveState)" "$(p SubState)" \
+      "$(p UnitFileState)" "$(p ActiveEnterTimestamp)"
+  done
   journalctl -u "${LISTEN}" -u "${KICK}" -n 10 --no-pager 2>/dev/null || :
 }
 

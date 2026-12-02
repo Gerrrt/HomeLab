@@ -53,6 +53,15 @@ kick_on_sha() {
   done
 }
 
+# One long-lived GET; ntfy streams each message as a line, on stdout. The URL
+# goes to curl as a config file on stdin (-K -), not as an argument: an
+# argument is in the process's command line, which `ps` shows every local user
+# and `systemctl status` prints in its CGroup lines. printf is a shell builtin,
+# so the topic is in no command line at all.
+subscribe() {
+  printf 'url = "https://ntfy.sh/%s/raw"\n' "${DEPLOY_PING_TOPIC}" | curl -fsSN --max-time 3600 -K -
+}
+
 self_test() {
   T="$(mktemp -d)"
   trap 'rm -rf "${T}"' EXIT
@@ -76,6 +85,14 @@ self_test() {
   check "  and says why" "$(grep -c 'not kicking again' "${T}/out")" 1
   printf '%s\n' "${sha}" | KICK_NOW=1300 kick_on_sha > /dev/null
   check "a ping once the gap has passed kicks" "$(cat "${T}/kick")" 1300
+  # A stand-in curl that records its arguments and the config it was handed.
+  mkdir "${T}/bin"
+  printf '#!/bin/sh\nprintf "%%s\\n" "$*" > "%s/argv"\ncat > "%s/config"\n' "${T}" "${T}" > "${T}/bin/curl"
+  chmod +x "${T}/bin/curl"
+  topic=selftest_topic_0123456789abcdef
+  PATH="${T}/bin:${PATH}" DEPLOY_PING_TOPIC="${topic}" subscribe
+  check "the topic is not in curl's arguments" "$(grep -c "${topic}" "${T}/argv")" 0
+  check "  it reaches curl in the config on stdin" "$(cat "${T}/config")" "url = \"https://ntfy.sh/${topic}/raw\""
   return "${fail}"
 }
 
@@ -90,11 +107,10 @@ case "${DEPLOY_PING_TOPIC}" in
   *[!A-Za-z0-9_-]*) echo "deploy-listen: DEPLOY_PING_TOPIC has characters a topic cannot" >&2; exit 1 ;;
 esac
 
-# One long-lived GET per loop; ntfy streams each message as a line. A dropped
-# connection, an ntfy.sh outage or an hour's --max-time all end in the sleep
-# and a new subscription. The hourly timer is the backstop for any ping missed
-# in between.
+# A dropped connection, an ntfy.sh outage or an hour's --max-time all end in
+# the sleep and a new subscription. The hourly timer is the backstop for any
+# ping missed in between.
 while :; do
-  curl -fsSN --max-time 3600 "https://ntfy.sh/${DEPLOY_PING_TOPIC}/raw" | kick_on_sha || :
+  subscribe | kick_on_sha || :
   sleep 5
 done
