@@ -17,6 +17,21 @@ roadmap as it read that day, and the *Done* entries keep the shape they had
 there. `check_docs.py` does not check this file, for the reason its module
 docstring gives: it is a record, not a claim about now.
 
+## 2026-12-02
+
+- **Pending private findings get their Lemmiwinks issue without a person.**
+  ADR-0165 left two manual steps per new private ledger row: open the issue in
+  Lemmiwinks and edit the row's `Lemmiwinks#pending`. A workflow in Lemmiwinks
+  with no AI in it, `audit-private-sync.yml`, now runs daily, opens the issue
+  for each pending row on `main` and proposes the number here in one pull
+  request that a person merges
+  ([ADR-0166](adr/0166-open-pending-private-findings-from-lemmiwinks.md), which
+  amends ADR-0165). Its token, `HOMELAB_LEDGER_TOKEN`, is held by Lemmiwinks and
+  reaches only this repository; its rotation is in
+  [schedule-maintenance](runbooks/schedule-maintenance.md#the-workflows-github-runs-and-the-audits-token).
+  The audit still records no detail for a private finding, so the issue still
+  says "detail to be added"; handing the detail over encrypted is deferred.
+
 ## 2026-12-01
 
 - **Private audit findings now have a tracked home, and CI refuses one

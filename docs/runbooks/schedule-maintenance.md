@@ -803,6 +803,16 @@ audit uses. `claude setup-token` issues it for one year, and
    day after converge brings that commit here.
 4. `gh workflow run weekly-audit.yml` proves the new token.
 
+`HOMELAB_LEDGER_TOKEN` is held by the private repository, not this one: the
+fine-grained token Lemmiwinks' `audit-private-sync.yml` uses to propose
+private ledger numbers here
+([ADR-0166](../adr/0166-open-pending-private-findings-from-lemmiwinks.md)).
+It covers Gerrrt/HomeLab only, with Contents and Pull requests read and
+write. Rotate it when GitHub says it is about to expire: issue a new token
+with the same scope, run `gh secret set HOMELAB_LEDGER_TOKEN -R
+Gerrrt/Lemmiwinks`, then `gh workflow run audit-private-sync.yml -R
+Gerrrt/Lemmiwinks` and check the run is green.
+
 ## Install
 
 ```bash

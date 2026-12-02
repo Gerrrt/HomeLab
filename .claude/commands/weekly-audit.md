@@ -62,11 +62,12 @@ weaker than the docs claim, or if describing it would publish something
   `security finding in <area>; operator review`. Nothing more. A private
   row's tracked home is an issue in the private repository Gerrrt/Lemmiwinks
   (ADR-0165), but this job's tokens cannot write there, so it writes
-  `pending` and the operator opens the issue. `scripts/check_private_findings.py`
+  `pending`, and a workflow in Lemmiwinks opens the issue and proposes the
+  number within a day (ADR-0166). `scripts/check_private_findings.py`
   warns on `pending` and fails a private row with no `Lemmiwinks#N` at all.
 - Put the same one line in the PR body under *Findings not fixed here*,
-  followed by: `open an audit-private issue titled "audit <id>" in
-  Lemmiwinks and replace pending with its number`.
+  followed by: `Lemmiwinks issue pending: audit-private-sync opens it and
+  proposes the number`.
 - Do not edit the doc either: the operator decides privately.
 
 ## Close keywords

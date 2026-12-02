@@ -1671,7 +1671,12 @@ the word `private`, the placeholder summary and, in the issue column,
 `Lemmiwinks#N`, an issue labelled `audit-private` in the private repository
 that holds the detail ([ADR-0165](adr/0165-track-private-audit-findings-in-lemmiwinks.md)).
 The job cannot write to that repository, deliberately, so a new row says
-`Lemmiwinks#pending` until the operator opens the issue.
+`Lemmiwinks#pending`. A workflow in Lemmiwinks with no AI in it,
+`audit-private-sync.yml`, opens the issue every day and proposes its number
+here in a pull request that a person merges
+([ADR-0166](adr/0166-open-pending-private-findings-from-lemmiwinks.md)). Its
+token, `HOMELAB_LEDGER_TOKEN`, is held by that repository, reaches only this
+one, and cannot write to `main`.
 `scripts/check_private_findings.py` fails CI on a private row with no
 reference or with any summary but the placeholder, and warns on `pending`.
 
