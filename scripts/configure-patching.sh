@@ -182,7 +182,9 @@ install_ring() {
     apt-get install -y unattended-upgrades needrestart
   fi
   systemctl daemon-reload
-  apt-config dump | grep -q 'Unattended-Upgrade::Origins-Pattern' \
+  # Not `apt-config dump | grep -q`: grep -q exits at the first match, apt-config
+  # takes SIGPIPE, and pipefail turns a found pattern into exit 141.
+  grep -q 'Unattended-Upgrade::Origins-Pattern' <<<"$(apt-config dump)" \
     || die "apt-config does not show the origins; check ${UU_CONF}"
   printf 'ring %s: security updates %s; reboot: %s\n' "${ring}" "$(ring_calendar "${ring}")" "$(ring_reboot "${ring}")"
   systemctl list-timers apt-daily-upgrade.timer --no-pager | sed -n '1,2p'
