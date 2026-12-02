@@ -33,7 +33,8 @@ docstring gives: it is a record, not a claim about now.
   with `timedatectl` at about 19:08 PST
   ([ADR-0167](adr/0167-keep-trinity-on-house-time.md)). Every `OnCalendar=`
   time on `trinity` is now house time, the quiet window and ring 2's Sunday
-  04:00 among them; every other host stays UTC. **The zone change fired every
+  04:00 among them. Every other host keeps its zone: UTC on the monitoring
+  host, `oracle` and the Packer-built guests, Pacific on `Saruman`. **The zone change fired every
   calendar timer on the host at 19:08:46 PST:** `backup-library`,
   `backup-sensitive`, which stopped the sensitive tier for its copy in the
   middle of the evening, `verify-backups`, `prune-images`, `smart-state` and

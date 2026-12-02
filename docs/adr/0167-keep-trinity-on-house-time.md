@@ -4,14 +4,16 @@
 
 ## Context
 
-The estate's Linux hosts run on UTC. Every Packer template sets `Etc/UTC`, and
+Most of the estate's Linux hosts run on UTC. Every Packer template sets `Etc/UTC`, and
 the lab's `base` role keeps it there, so that event times line up across hosts
 and logs. The schedule in `systemd/` was written against that: an
 `OnCalendar=` time is the host's local time, so on a UTC host it is a UTC time,
 and the timers that depend on each other across hosts were ordered in UTC.
 Backups come first, then their verification, then the wiki's drift check.
-Not every box is UTC: `Saruman`, `smaug` and `morpheus` keep Pacific, each for
-a reason of its own, and none of them runs the estate's timers.
+Not every box is UTC. `Saruman` keeps Pacific, and the agent timers it runs
+(`systemd/README.md`, *On agent hosts*) are Pacific times. `smaug` and
+`morpheus` keep Pacific too, each for a reason of its own. Those zones stay
+as they are; this decision is about `trinity` alone.
 
 `trinity` runs the sensitive tier: Home Assistant, Vaultwarden, Immich and the
 rest of what the household uses. Its schedule is about the house, not about
@@ -29,12 +31,14 @@ happen while the house sleeps.
 
 **`trinity`'s system zone is `America/Los_Angeles`, the house's. Every
 `OnCalendar=` time on it, and its quiet window, is house time. Every other
-host that runs the estate's timers stays on UTC.**
+host keeps the zone it has: UTC on `prometheus`, `oracle` and the
+Packer-built guests, Pacific on `Saruman`, `smaug` and `morpheus`.**
 
 - Set on 2026-12-01 with `timedatectl set-timezone America/Los_Angeles`.
 - The units in `systemd/sensitive/` and the agent units on `trinity` keep their
   written times. They now mean Pacific, and the docs that list them say so.
-- No other host changes zone. A new host is UTC unless an ADR says otherwise.
+- No other host changes zone. A new Linux host is UTC unless an ADR says
+  otherwise.
 
 ## Consequences
 
@@ -44,11 +48,16 @@ host that runs the estate's timers stays on UTC.**
   volume backup at 04:30, the library copy at 05:15 and the verification at
   06:30 move together. Immich's own 02:00 dump moves with them, because
   `immich-server` mounts the host's `/etc/localtime`.
-- **Its one cross-host link moves, and gets further from trouble.** Both
-  copies to `oracle` now leave at 11:30 or 12:30 UTC, eight hours or more
-  after the monitoring host's Sunday backup and wiki pull share that link.
+- **Its one cross-host link moves, and gets further from trouble.** The
+  volume backup's copy to `oracle` now leaves at 04:30 house time, 12:30 UTC
+  in winter and 11:30 in summer, and the library copy at 05:15, 13:15 or 12:15
+  UTC. The monitoring host's traffic on that link is its Sunday backup at
+  03:30 UTC and its wiki pull at 04:45 UTC, so the nearest pair, the volume
+  copy after the wiki pull, is 7 h 45 min apart in winter and 6 h 45 min in
+  summer, before either timer's jitter. Before the change it was 15 minutes.
 - **Its morning readings no longer sit beside the other hosts'.** SMART at
-  08:30 and patch state at 08:00 are seven or eight hours after the UTC hosts'.
+  08:30 and patch state at 08:00 are seven or eight hours after the UTC
+  hosts' readings.
   The collectors' staleness thresholds are durations, so no alert changes.
 - **Daylight saving touches only the hourly converge.** None of `trinity`'s
   daily or weekly timers falls between 01:00 and 03:00. At the spring change
@@ -56,7 +65,8 @@ host that runs the estate's timers stays on UTC.**
   run twice. Both are harmless, and the converge job's three-hour threshold
   covers the gap.
 - **`trinity`'s own logs read in Pacific.** `journalctl` and `date` on it
-  print house time, while every other host prints UTC. Prometheus and Loki
+  print house time, as `Saruman`'s already do, while `prometheus`, `oracle`
+  and the Packer-built guests print UTC. Prometheus and Loki
   store instants, so dashboards and alerts are unaffected. Name the zone when
   quoting a time from `trinity`.
 - **Changing a host's zone fires every calendar timer at once.** It did on

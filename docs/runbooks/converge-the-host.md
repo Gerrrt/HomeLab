@@ -496,9 +496,9 @@ the house is asleep. On `prometheus` it is optional.
 "Local time" is the host's zone. `trinity` keeps the house's,
 `America/Los_Angeles`, set on 2026-12-01 so that `21:30-06:30` means the
 household's night all year
-([ADR-0167](../adr/0167-keep-trinity-on-house-time.md)). Every other host is
-UTC, where the same value would be 13:30 to 22:30 in the house in winter. So
-on `prometheus`, write a window in UTC.
+([ADR-0167](../adr/0167-keep-trinity-on-house-time.md)). `prometheus`, the
+other converging host, is UTC, where the same value would be 13:30 to 22:30
+in the house in winter. So on `prometheus`, write a window in UTC.
 
 > **Changing a host's zone fires every calendar timer at once.** When
 > `trinity` went from `Etc/UTC` to `America/Los_Angeles` with `timedatectl`
