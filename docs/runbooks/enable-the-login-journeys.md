@@ -74,8 +74,12 @@ The first round runs at start. Each journey should read
 as the profile starts: `wall-render` (the office wall at 1920x1080: no
 console error, no source behind on its status bar, a live clock) and
 `glance-render` (every page in Glance's navigation: no card in error, none
-empty, and each page's content in under 2 seconds). Their FAIL line names
-the source, or the page and card, or the page and how long it took. In Prometheus,
+showing old data after a failed fetch, none empty, and each page's content in
+under 2 seconds). Their FAIL line names the source, or the page and card, or
+the page and how long it took. For a card in error or showing old data, it
+also carries Glance's own reason, such as `context deadline exceeded` for
+Glance's 5-second fetch timeout. Glance logs none of these, so that line is
+the only record of why a card failed. In Prometheus,
 `homelab_journey_success` has one series per journey within a minute of that.
 
 **If a journey FAILs on its first run**, read the line `docker logs probe`

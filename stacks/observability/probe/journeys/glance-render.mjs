@@ -6,6 +6,14 @@
 // any of those as a card with its error header, or as a card with nothing in
 // it, and nothing else notices.
 //
+// A card fails in one of two ways. One that has never fetched since Glance
+// started shows Glance's error box in place of its content. One that fetched
+// before and fails now keeps its old content and shows only a red notice in
+// its header. That is how an expired key or a renamed sheet first looks, and
+// it is a problem too. Glance logs neither: its fetch errors and timeouts go
+// nowhere but the card. So each FAIL line carries Glance's own reason, which
+// is the only record of why a card failed.
+//
 // The pages are read from Glance's own navigation, so a page added to
 // glance.yml is checked without touching this file. Each page's widgets are
 // fetched as Glance's own front end fetches them, from
@@ -26,6 +34,7 @@
 const GLANCE = "https://start.matrix.elysium";
 const DRAWN_IN_BROWSER = ["clock", "calendar"];
 const BUDGET_MS = 2000;
+const REASON_CHARS = 160;
 
 export default async ({ page }) => {
   await page.goto(`${GLANCE}/`);
@@ -36,7 +45,7 @@ export default async ({ page }) => {
 
   const problems = [];
   for (const slug of slugs) {
-    const found = await page.evaluate(async ([s, drawn, budget]) => {
+    const found = await page.evaluate(async ([s, drawn, budget, chars]) => {
       const started = performance.now();
       const res = await fetch(`/api/pages/${s}/content/`, { cache: "no-store" });
       const html = await res.text();
@@ -48,8 +57,25 @@ export default async ({ page }) => {
       for (const w of doc.querySelectorAll(".widget")) {
         if (w.querySelector(".widget")) continue;
         const title = w.querySelector(".widget-header h2")?.textContent.trim() || w.className;
+        // Glance passes Go's error through as it is: `Get "<url>": <cause>`.
+        // The URL goes first and can be long, and a Sheets URL carries the
+        // sheet's id, which is kept in SOPS. So each URL is cut to its host,
+        // and a reason still too long keeps its end, where the cause is.
+        const why = (text) => {
+          const t = (text || "")
+            .replace(/\s+/g, " ")
+            .replace(/"(https?:\/\/[^/"]+)[^"]*"/g, '"$1/…"')
+            .trim();
+          if (!t) return "";
+          return `: ${t.length > chars ? `…${t.slice(-chars)}` : t}`;
+        };
         if (w.querySelector(".widget-error-header")) {
-          out.push(`${title} is in error`);
+          out.push(`${title} is in error${why(w.querySelector(".widget-content p.break-all")?.textContent)}`);
+          continue;
+        }
+        const stale = w.querySelector(".widget-header .notice-icon-major");
+        if (stale) {
+          out.push(`${title} shows old data${why(stale.getAttribute("title"))}`);
           continue;
         }
         if (drawn.some((t) => w.classList.contains(`widget-type-${t}`))) continue;
@@ -59,7 +85,7 @@ export default async ({ page }) => {
         }
       }
       return out;
-    }, [slug, DRAWN_IN_BROWSER, BUDGET_MS]);
+    }, [slug, DRAWN_IN_BROWSER, BUDGET_MS, REASON_CHARS]);
     problems.push(...found.map((f) => `${slug}: ${f}`));
   }
   if (problems.length) throw new Error(problems.join("; "));
