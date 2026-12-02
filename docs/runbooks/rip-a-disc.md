@@ -163,9 +163,14 @@ first, then each track read until two reads agree.
   disc stays in the drive. The tracks before it are in `rips/music/`, but a
   new run does not keep them: whipper checks a file it finds against the
   checksum it saved, the checksum was in the container's cache, which is
-  gone, so it deletes the file and rips the track again. Copy those files
-  out of `rips/music/` first if the disc might not read them a second time.
-  Eject the disc, wipe it from the center straight out to the edge, and run
+  gone, so it deletes the file and rips the track again. So **move the
+  album's own folder, `Album (Year)`, out of `rips/music/`** before running
+  again, for example to `rips/<Album>.old`. Move only that folder: other
+  albums by the same artist may be waiting beside it. Keep the old copy
+  until every track in it is in the new rip or not wanted, since
+  `--keep-going` can skip a track the old copy has. Left in place, the files are lost if the disc does not read them a second
+  time, and on 2026-12-01 checking them filled `cdrip`'s scratch space and
+  stopped the rip. Eject the disc, wipe it from the center straight out to the edge, and run
   the block again with its `docker compose` line replaced by this one, with
   `--cdr` after `rip` as well for a burned copy:
 
@@ -204,6 +209,26 @@ deletes them from it, and a delete over SMB skips the Recycle Bin. An album
 was lost that way on 2026-11-29. If an album goes missing, restore it from
 the root shell by [`build-the-nas.md`](build-the-nas.md) §4.2, which has the
 command, or rip the CD again.
+
+**A folder Explorer shows as a short name like `VUOTJ5~2`**, and will not
+open, has a character in its name that Windows does not allow, most often
+the `:` of a subtitle. The share shows Windows a stand-in instead. Navidrome
+is not affected: it goes by the tags. Since 2026-12-01, `whipper.conf` sets
+`path_filter_vfat` ([`build-the-nas.md`](build-the-nas.md) §6.14 step 4),
+which writes `_` for those characters, so only an album ripped before that,
+or by a `cdrip` without the setting, has the problem. Rename it from the
+root shell, in the artist's folder, with the album's folder name filled in.
+This renames the files with `:` in it first, then the folder, turning each
+colon into a dash: `Vault: Greatest Hits` becomes `Vault - Greatest Hits`.
+
+```bash
+d="<Album: Subtitle (Year)>"
+for f in "$d"/*:*; do mv -n "$f" "$(dirname "$f")/$(basename "$f" | sed 's/: / - /g; s/:/-/g')"; done
+mv -n "$d" "$(printf '%s' "$d" | sed 's/: / - /g; s/:/-/g')"
+```
+
+The `.cue` and `.m3u` files name the tracks, whose names keep no `:`, so
+they still work.
 
 **A CD MusicBrainz does not know** is ripped anyway, under placeholder
 names. Rename the folders before you move them, and tag the files with a

@@ -17,6 +17,51 @@ roadmap as it read that day, and the *Done* entries keep the shape they had
 there. `check_docs.py` does not check this file, for the reason its module
 docstring gives: it is a record, not a claim about now.
 
+## 2026-12-02
+
+- **Pending private findings get their Lemmiwinks issue without a person.**
+  ADR-0165 left two manual steps per new private ledger row: open the issue in
+  Lemmiwinks and edit the row's `Lemmiwinks#pending`. A workflow in Lemmiwinks
+  with no AI in it, `audit-private-sync.yml`, now runs daily, opens the issue
+  for each pending row on `main` and proposes the number here in one pull
+  request that a person merges
+  ([ADR-0166](adr/0166-open-pending-private-findings-from-lemmiwinks.md), which
+  amends ADR-0165). Its token, `HOMELAB_LEDGER_TOKEN`, is held by Lemmiwinks and
+  reaches only this repository; its rotation is in
+  [schedule-maintenance](runbooks/schedule-maintenance.md#the-workflows-github-runs-and-the-audits-token).
+  The audit still records no detail for a private finding, so the issue still
+  says "detail to be added"; handing the detail over encrypted is deferred.
+- **The deploy kick, `trinity`'s quiet window and the first two patch rings
+  are in place.** None had been set up since #1938, #1933 and #1941
+  merged: `install-deploy-kick.sh --status` found no units on either
+  converging host, `HOMELAB_CONVERGE_QUIET` was unset, and
+  `configure-patching.sh --check` reported three files missing on `trinity`.
+  The `DEPLOY_PING_TOPIC` Actions secret is set. The listener and the kick
+  path are active on `prometheus` and on `trinity` (`--profile sensitive`),
+  each reading the topic from a root-only `/etc/default/homelab-deploy-listen`.
+  The first green merge after this one should start converge about two
+  minutes after CI. `trinity` holds deploys that would restart something from
+  21:30 to 06:30. Its clock moved from UTC to house time the same night;
+  that change and the docs that still call its hours UTC are their own
+  follow-up. `trinity` is on ring 2 and `prometheus` on ring 1, both checked
+  OK, with the rows in `patch-the-hosts.md`. The other seven ring hosts are
+  still to do.
+
+- **`prometheus` has the deploy kick and patch ring 1.** The listener and the
+  path unit from `install-deploy-kick.sh` are running. `configure-patching.sh
+  --check` reads OK for all three files, and the first ring run is Thursday
+  2026-12-03 at 03:30.
+
+- **The deploy-ping topic is off every command line.** Run on `prometheus`,
+  `install-deploy-kick.sh --status` printed the topic: `systemctl status`
+  shows each process's full command line, and the listener passed the topic
+  to `curl` inside the URL. The same line was in `ps` for every local user.
+  The listener now hands `curl` its URL on stdin (`-K -`), and `--status`
+  prints one state line per unit. `--check` and the listener's self-test
+  each fail a topic on `curl`'s arguments. `--install` now restarts the
+  listener, so running it again puts a host on the new copy. The topic was
+  not rotated.
+
 ## 2026-12-01
 
 - **`trinity` moved to house time, and the change fired every timer it has.**
@@ -34,8 +79,8 @@ docstring gives: it is a record, not a claim about now.
   ([ADR-0167](adr/0167-keep-trinity-on-house-time.md)). Every `OnCalendar=`
   time on `trinity` is now house time, the quiet window and ring 2's Sunday
   04:00 among them. Every other host keeps its zone: UTC on the monitoring
-  host, `oracle` and the Packer-built guests, Pacific on `Saruman`. **The zone change fired every
-  calendar timer on the host at 19:08:46 PST:** `backup-library`,
+  host, `oracle` and the Packer-built guests, Pacific on `Saruman`. **The
+  zone change fired every calendar timer on the host at 19:08:46 PST:** `backup-library`,
   `backup-sensitive`, which stopped the sensitive tier for its copy in the
   middle of the evening, `verify-backups`, `prune-images`, `smart-state` and
   `patch-state`. All of them exited 0. The unit comments, `systemd/README.md`,
@@ -45,6 +90,30 @@ docstring gives: it is a record, not a claim about now.
   [`converge-the-host.md`](runbooks/converge-the-host.md) warns, beside the
   quiet window, that changing a host's zone fires every calendar timer at
   once.
+
+- **Media: `cdrip` writes no name Windows refuses.** The Def Leppard
+  *Vault: Greatest Hits 1980–1995* folder reached `music/` intact, but over
+  the share Explorer showed it as `VUOTJ5~2` and would not open it: Windows
+  allows no `:` in a name, so Samba offers a stand-in. whipper's
+  `path_filter_vfat`, off by default, writes `_` for `: " * < > ? \ |`.
+  [`build-the-nas.md`](runbooks/build-the-nas.md) §6.14 step 4 now sets it in
+  `whipper.conf`, and [`rip-a-disc.md`](runbooks/rip-a-disc.md) says how to
+  rename a folder ripped before it. The re-run advice there now moves only
+  the album's own folder, not the artist's, and keeps the old copy until
+  every track in it is accounted for.
+
+- **Media: `cdrip`'s `/tmp` is 256m, and a re-run starts from an empty
+  folder.** This corrects the entry "a track `cdrip` cannot read is skipped
+  with `--keep-going`", which said to copy finished tracks aside before a
+  second run. A rip of Def Leppard's *Vault* ran into an album folder left
+  by an earlier attempt. whipper found no saved checksum for track 1,
+  deleted it, and kept the 51,626,444-byte decoded copy it had checked
+  open in `/tmp`, a 64 MiB tmpfs. The new rip of track 1 stopped at
+  15,478,784 bytes, 3.6 KB short of full. All 20 retries wrote nothing, and
+  the check of track 2 crashed. 64m also left no room for a track over
+  about 6 min 20 s. `stacks/media/compose.yaml` gives `cdrip` 256m, and
+  [`rip-a-disc.md`](runbooks/rip-a-disc.md) now says to move the album
+  folder out of `rips/music/` before running again.
 
 - **Media: a track `cdrip` cannot read is skipped with `--keep-going`.** The
   burned Reel Big Fish copy from the `--cdr` entry below ripped nine tracks,
