@@ -48,6 +48,7 @@ A proof metric is a person's proof, timed per thing proved.
 Jobs and scheduled workflows that back no control, and why.
 
 - `ca-key-state`: Carries the CA key proof forward, per key. KEY-01 reads that proof directly.
+- `changelog-fold.yml`: Housekeeping. It moves changelog entry files into docs/changelog.md through a pull request a person merges (ADR-0169); nothing is claimed of it.
 - `prune-images`: Housekeeping. It frees disk; nothing is claimed of it.
 - `recipient-state`: Carries a person's key-recipient proofs forward and sets none (ADR-0120). It proves nothing itself.
 - `verify-ca-key-backup`: A person's deadline row, not a timer. Its job time outlives a key rotation, so KEY-01 reads the per-key proof it writes instead.

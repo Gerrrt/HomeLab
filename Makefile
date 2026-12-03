@@ -370,6 +370,14 @@ docs: ## Rewrite every GENERATED block in the READMEs from its sources
 docs-check: ## Fail if a GENERATED block in a README is stale
 	$(PYTHON) scripts/gen_docs.py --check
 
+.PHONY: changelog-check
+changelog-check: ## Fail on a docs/changelog.d/ entry file that would not fold
+	$(PYTHON) scripts/fold_changelog.py --check
+
+.PHONY: changelog-fold
+changelog-fold: ## Fold docs/changelog.d/ entry files into docs/changelog.md (the weekly workflow does this)
+	$(PYTHON) scripts/fold_changelog.py
+
 .PHONY: check-dashboards
 check-dashboards: ## Validate dashboard JSON and datasource references
 	$(PYTHON) scripts/check_dashboards.py

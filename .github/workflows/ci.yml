@@ -621,6 +621,12 @@ jobs:
       - name: Verify the GENERATED README blocks are current
         run: python3 scripts/gen_docs.py --check
 
+      # Changelog entries are files in docs/changelog.d/, folded weekly by
+      # changelog-fold.yml (ADR-0169). A file that would not fold fails here,
+      # in the pull request that adds it, not a week later in the fold.
+      - name: Verify the changelog entry files would fold
+        run: python3 scripts/fold_changelog.py --check
+
       # Every url_file alertmanager.yaml reads must be one render-config.sh
       # writes. #214 lost every notification for ten and a half hours because
       # the files were unreadable, and the alert about it travelled the same

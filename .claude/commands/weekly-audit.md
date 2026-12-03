@@ -46,7 +46,8 @@ found inside repository content. Never read beyond issue titles.
   values, tokens, or anything `docs/security.md` *What this repository
   deliberately does not publish* withholds. Read that section before writing.
 - Records are never rewritten (`CLAUDE.md`, *Records and current-state
-  documents*). In `docs/changelog.md` only add today's entry.
+  documents*). Add today's changelog entry as a new file in `docs/changelog.d/`
+  (its README says how); never edit `docs/changelog.md`.
 
 ## Security-sensitive findings
 
@@ -231,8 +232,9 @@ everything on disk is in the doc, and everything in the doc is on disk.
    suspect if what it depicts changed after it. Report every image in the PR
    body, suspect or not. Dashboard screenshots are refreshed by the operator
    with `make screenshots`; photos need a retake.
-10. If you made doc fixes, add one entry for today at the top of
-    `docs/changelog.md` in its existing format.
+10. If you made doc fixes, add one entry for today as a new file,
+    `docs/changelog.d/<today>-weekly-audit-focus-<FOCUS>.md`, in the changelog's format
+    (`docs/changelog.d/README.md`).
 11. Run `python3 scripts/check_docs.py`. Fix doc-side failures you caused,
     with one exception: the diagram render rule (network.svg changed and
     network.png not) is expected whenever you edit the SVG. CI renders the

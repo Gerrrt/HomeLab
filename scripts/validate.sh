@@ -746,6 +746,18 @@ else
   skip "python3 not installed"
 fi
 
+# Changelog entries are files in docs/changelog.d/, folded weekly (ADR-0169).
+# One that would not fold fails here, in its own pull request.
+if have python3; then
+  if python3 scripts/fold_changelog.py --check; then
+    pass "changelog entry files would fold"
+  else
+    fail "a changelog entry file would not fold: see docs/changelog.d/README.md"
+  fi
+else
+  skip "python3 not installed"
+fi
+
 # Every url_file alertmanager.yaml reads must be one render-config.sh writes,
 # and the reverse. #214 is the failure: all four receiver URLs were unreadable
 # for ten and a half hours, and the alert about it travelled the broken path.

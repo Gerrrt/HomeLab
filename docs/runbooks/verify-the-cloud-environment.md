@@ -25,7 +25,7 @@ the run through a PR as below, and it never merges.
 ## Last verified
 
 Updated each time this runbook is run, by the session that runs it, in the
-same PR as that run's `docs/changelog.md` entry. The one exception is a
+same PR as that run's changelog entry (a file in `docs/changelog.d/`). The one exception is a
 scheduled run that changes nothing, described above: it records nothing.
 
 | Date | Setup script `rev` | `provisioned-at` | Result |
@@ -46,7 +46,7 @@ scheduled run that changes nothing, described above: it records nothing.
    that could not run is NOT RUN, counted apart from PASS and FAIL. Nothing in
    the environment is changed.
 4. Review and merge the PR it opens. That PR only records the run: the
-   *Last verified* row above and a dated `docs/changelog.md` entry.
+   *Last verified* row above and a dated changelog entry file in `docs/changelog.d/`.
 
 Open the session on `main` or on a branch of this repository, never on a
 branch from an outside contributor's pull request. The SessionStart hook runs
@@ -112,7 +112,8 @@ rev line needs a bump, unless it was bumped within the last hour: then say to wa
 Last, record the run through a PR (CLAUDE.md, /ship), changing nothing else: replace the
 row in the "Last verified" section of docs/runbooks/verify-the-cloud-environment.md with
 today's date, the setup script's rev, provisioned-at (and fresh or cached), and the
-PASS, FAIL and NOT RUN totals; and add a dated docs/changelog.md entry with the totals,
+PASS, FAIL and NOT RUN totals; and add a changelog entry file in docs/changelog.d/ (its README
+says how) with the totals,
 each FAIL row's cause and each NOT RUN row's reason. Record a run with any FAIL or NOT
 RUN too: the record is what the run found, not a pass.
 ```
