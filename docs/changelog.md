@@ -90,6 +90,14 @@ docstring gives: it is a record, not a claim about now.
   listener, so running it again puts a host on the new copy. The topic was
   not rotated.
 
+- **`golem`'s build runbook says it is on patch ring 1.**
+  `build-the-backup-guest.md` §2 still described the setup from before the
+  rings: plain `unattended-upgrades`, daily, never rebooting. Since
+  `configure-patching.sh --install` ran on `golem` (the *As run* row above),
+  it takes the `-security` origins on Thursday at 03:30 and reboots at 04:15
+  if one is needed. §2 now says so and runs that script. PBS's own packages
+  and the Proxmox kernel stay with §13's monthly window, as before.
+
 ## 2026-12-01
 
 - **`trinity` moved to house time, and the change fired every timer it has.**
