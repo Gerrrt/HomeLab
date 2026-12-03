@@ -105,7 +105,8 @@ def disks(r: dict[str, list[dict]]) -> list[tuple[str, str, float, float, float 
       - every ZFS dataset reports its pool's free space, so TrueNAS's thirty
         datasets were one number thirty times. Datasets that share the pool's
         free space are one row, named for the pool: size is their used plus
-        that free. The used is what the mounted datasets hold, so it leaves
+        that free. The used is what all its mounted datasets hold, quota-
+        limited ones included, so it leaves
         out space only snapshots keep, and the row says "live data";
       - a dataset with a quota (`erebor/pbs`, 4 TiB, build-the-backup-guest.md)
         reports its own, smaller free space and can fill while the pool does
@@ -147,7 +148,10 @@ def disks(r: dict[str, list[dict]]) -> list[tuple[str, str, float, float, float 
             # The largest sharing dataset's trend is the pool's, and the least
             # likely to be new.
             biggest = max(shared, key=lambda x: x[1])
-            used = sum(t - f for _, t, f, _ in shared)
+            # Every dataset's used comes out of the pool, a quota-limited one's
+            # too: erebor/pbs held most of erebor's data on 2026-12-03, and
+            # the pool row read 0% without it.
+            used = sum(t - f for _, t, f, _ in members)
             out.append((host, f"{key[4:]} (ZFS pool, live data)", used + pool_free, pool_free, biggest[3]))
         else:
             mount, total, free, rate = min(members, key=lambda x: (len(x[0]), x[0]))
@@ -381,8 +385,8 @@ def self_test() -> int:
         ),
         ("a ZFS pool's datasets are one row", sum("erebor (ZFS pool, live data)" in ln for ln in real_rows), 1),
         (
-            "the pool row is datasets' used plus its free",
-            any("erebor (ZFS pool, live data) | 7% of 15,000.0 GiB | 14,000.0 GiB" in ln for ln in real_rows),
+            "the pool row is all its datasets' used, a quota one's too, plus its free",
+            any("erebor (ZFS pool, live data) | 13% of 16,096.0 GiB | 14,000.0 GiB" in ln for ln in real_rows),
             True,
         ),
         (
