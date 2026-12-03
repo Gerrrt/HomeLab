@@ -28,6 +28,12 @@ docstring gives: it is a record, not a claim about now.
   its updates and any reboot after the backups it receives. The rows are in
   `patch-the-hosts.md` *As run*, and `golem`'s zone is now stated there, in
   `build-the-backup-guest.md` §2 and in `configure-patching.sh`'s header.
+- **The probe runs the two-round `glance-render`.** It was recreated on
+  `prometheus` at 05:54 UTC, after running the one-round check since
+  2026-12-01. Its first two rounds passed. A Google Sheets timeout on
+  `markets` and an open-meteo timeout on `home` and `household` were each
+  logged once and not failed. The row is in `enable-the-login-journeys.md`
+  *As run*.
 
 ## 2026-12-02
 
