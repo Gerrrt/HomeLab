@@ -19,6 +19,21 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-12-03
 
+- **Ring 1's first patch run.** At 03:30 UTC `apt-daily-upgrade` ran on
+  `prometheus` (nothing to upgrade), `oracle` (28 packages), `fenrir` (33),
+  `eden` (12) and `alexander` (git and jq). Every run finished within six
+  minutes, and none took a kernel. `golem` had not run, because its clock is
+  `America/Los_Angeles` and the ring's times are each host's own: its 03:30
+  is 11:30 UTC in winter. It stays on house time on purpose, since that puts
+  its updates and any reboot after the backups it receives. The rows are in
+  `patch-the-hosts.md` *As run*, and `golem`'s zone is now stated there, in
+  `build-the-backup-guest.md` §2 and in `configure-patching.sh`'s header.
+- **The probe runs the two-round `glance-render`.** It was recreated on
+  `prometheus` at 05:54 UTC, after running the one-round check since
+  2026-12-01. Its first two rounds passed. A Google Sheets timeout on
+  `markets` and an open-meteo timeout on `home` and `household` were each
+  logged once and not failed. The row is in `enable-the-login-journeys.md`
+  *As run*.
 - **The capacity report's first real run, and its disk table cut to the
   disks.** `make capacity-report` on `prometheus`: the rack averaged 291 W
   (300 W now), 195.8 kWh over the window, of which Saruman's iLO read 121 W

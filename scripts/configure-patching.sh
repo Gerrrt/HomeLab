@@ -25,7 +25,8 @@
 #           RebootRequired says when one is due; a person picks the window.
 #
 # Each time is the host's own zone. trinity keeps America/Los_Angeles
-# (ADR-0167), so ring 2's 04:00 is house time.
+# (ADR-0167), so ring 2's 04:00 is house time. golem is on house time too, so
+# its ring 1 03:30 is Pacific.
 #
 # These are staggered windows, not a gate. The canaries usually meet an update
 # first, but nothing holds ring 1 until they have run it for a set time: an
