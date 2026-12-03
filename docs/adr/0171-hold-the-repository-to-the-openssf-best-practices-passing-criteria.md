@@ -66,6 +66,12 @@ once the project is registered.**
   code, while third-party images carry fixable CVEs that `cve-scan.yml` keeps
   an issue open for until their publishers ship a fix. Both justifications
   say so.
+- **Four answers are Unmet, none of them required for passing.**
+  `version_semver` and `version_tags` (suggested; no releases),
+  `build_floss_tools` (Packer, which builds the lab templates, is under the
+  Business Source License) and `crypto_weaknesses` (SNMPv3 authenticates with
+  HMAC-SHA-1). Each is a SHOULD or a SUGGESTED, and each justification names
+  the exception rather than claiming it away.
 - **One more file to keep true**, and nothing checks it automatically: the
   site re-reads it only when the owner saves a section with its re-assess
   button.
