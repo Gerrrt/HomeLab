@@ -4,8 +4,9 @@ description: Correct a wrong fact with a new changelog entry and fix it in every
 disable-model-invocation: true
 argument-hint: "<what was wrong>"
 ---
-1. Find the docs/changelog.md entry that states the wrong fact. Never edit it: it is a record.
-2. Under today's date heading (create it at the top if missing), add a new entry that names the
+1. Find the changelog entry that states the wrong fact, in docs/changelog.md or as a file in
+   docs/changelog.d/. Never edit it: it is a record.
+2. Add a new entry file, docs/changelog.d/<today>-<slug>.md (its README says how), that names the
    one it corrects by date and its first words, says what was wrong and what is true.
 3. Grep the current-state documents CLAUDE.md lists (README.md, docs/hardware.md, docs/network.md,
    docs/architecture.md, docs/security.md, docs/roadmap.md, docs/runbooks/, docs/diagrams/) for

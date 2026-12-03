@@ -96,6 +96,7 @@ WEEKLY = 9 * DAY
 # so a new scheduled workflow cannot go unwatched. An entry whose file does
 # not exist yet (GitHub answers 404) is skipped with a warning.
 WORKFLOWS: dict[str, int] = {
+    "changelog-fold.yml": WEEKLY,
     "cve-scan.yml": WEEKLY,
     "digests.yml": WEEKLY,
     "eol-watch.yml": WEEKLY,

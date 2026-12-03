@@ -333,7 +333,7 @@ groups:
 
       - alert: ScheduledWorkflowStale
         # The GitHub half of ScheduledJobStale. cve-scan, digests, the weekly
-        # docs audit, wiki-watch and Scorecard run only on a schedule, on
+        # docs audit, wiki-watch, Scorecard and the changelog fold run only on a schedule, on
         # GitHub's runners, and a schedule that stops firing sends nothing:
         # no failed run, so no email. scripts/collect-workflow-state.py
         # records each one's newest FINISHED scheduled run, whatever its

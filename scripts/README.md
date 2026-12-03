@@ -218,6 +218,12 @@ They need the running estate, so CI cannot run them. Timers do.
 | --- | --- | --- |
 | `cloud-setup.sh` | — | Provisions a Claude Code cloud VM for this repository, as root, from the cloud environment's setup script: the pinned tools and the `lint` profile's images. `--banner` prints the SessionStart banner and, in a cloud session, pulls missing lint images in the background; `--setup-sum` prints the snapshot checksum; `--self-test` checks its parsers and the banner ([`verify-the-cloud-environment.md`](../docs/runbooks/verify-the-cloud-environment.md)) |
 
+## The changelog
+
+| Script | `make` | Does |
+| --- | --- | --- |
+| `fold_changelog.py` | `changelog-fold`, `changelog-check` | Folds the entry files in `docs/changelog.d/` into `docs/changelog.md`, verbatim and newest first, rewriting only their relative links; `--check`, which CI and `validate.sh` run, fails a file that would not fold. The weekly `changelog-fold.yml` runs it and opens the pull request ([ADR-0169](../docs/adr/0169-write-each-changelog-entry-as-its-own-file.md)) |
+
 ## Adding a script
 
 - **Give it a `make` target** with a `##` comment, so `make help` lists it.

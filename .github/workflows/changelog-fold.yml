@@ -1,0 +1,91 @@
+---
+name: Changelog fold
+
+# Folds docs/changelog.d/ entry files into docs/changelog.md once a week and
+# opens one pull request that a person merges (ADR-0169). Nothing here writes
+# to main: the ruleset admits main only through a pull request with green
+# required checks, and this job only pushes changelog/fold and opens or
+# updates that pull request. No AI runs in it, and it reads nothing but the
+# repository's own docs/changelog.d/.
+#
+# The token is the weekly audit's (AUDIT_PR_TOKEN, falling back to the job's
+# own) for the same reason: a pull request a person's token opens runs the
+# required checks, so it can merge like any other.
+#
+# With no entry files it does nothing, and says so in the summary.
+
+on:
+  schedule:
+    - cron: "17 15 * * 0"   # Sundays 15:17 UTC, 07:17 Pacific
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: changelog-fold
+  cancel-in-progress: false
+
+jobs:
+  fold:
+    name: Fold changelog entries
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      BRANCH: changelog/fold
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0            # fold orders a day's entries by when git added them
+          persist-credentials: false
+
+      - name: Fold
+        id: fold
+        run: |
+          set -euo pipefail
+          python3 scripts/fold_changelog.py --check
+          out="$(python3 scripts/fold_changelog.py)"
+          echo "$out" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$out" = "nothing to fold" ]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Verify the documents agree with the configs
+        if: steps.fold.outputs.changed == 'true'
+        run: python3 scripts/check_docs.py
+
+      - name: Commit, push branch, open PR
+        if: steps.fold.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.AUDIT_PR_TOKEN || github.token }}
+        run: |
+          set -euo pipefail
+          day="$(date -u +%F)"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$BRANCH"
+          git add -A docs/changelog.md docs/changelog.d
+          git commit -q -m "docs(changelog): fold this week's entries, $day"
+          git push --force \
+            "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
+            "HEAD:refs/heads/${BRANCH}"
+          body="$RUNNER_TEMP/pr-body.md"
+          {
+            echo "Folds the entry files in \`docs/changelog.d/\` into \`docs/changelog.md\` (ADR-0169)."
+            echo
+            echo "Each entry's text moves verbatim under its date; only relative links are"
+            echo "rewritten from \`changelog.d/\` to \`docs/\`. Nothing already in the changelog changes."
+          } > "$body"
+          python3 scripts/check_close_keywords.py --text "$body"
+          open_pr="$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // empty')"
+          if [ -n "$open_pr" ]; then
+            gh pr edit "$open_pr" --body-file "$body"
+          else
+            gh pr create --base main --head "$BRANCH" \
+              --title "docs(changelog): fold this week's entries, $day" \
+              --body-file "$body"
+          fi

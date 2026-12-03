@@ -33,7 +33,11 @@ went wrong.
 Two kinds of document, edited differently:
 
 - **Records** are never rewritten. `docs/changelog.md` is dated and newest
-  first, and a correction is a new entry that names the one it corrects. An
+  first, and a correction is a new entry that names the one it corrects. A
+  new entry is never typed into `changelog.md`: it is a file,
+  `docs/changelog.d/YYYY-MM-DD-<slug>.md`, folded in weekly by a pull request
+  a workflow opens (ADR-0169, and that directory's README). An older runbook
+  that says "add a `docs/changelog.md` entry" means such a file. An
   accepted ADR in `docs/adr/` is immutable: a changed decision is a new ADR
   that supersedes it. An old ADR that says something has not happened yet
   stays as written. An exercise in `docs/exercises/` is a record too: a re-run
@@ -135,6 +139,7 @@ not room for `make validate`.
 - Never print environment variables wholesale (`env`, `printenv`, `set`). Name the one you need.
 - Checks by path (run the matching rows; `verify` does this):
   - any change: `python3 scripts/check_docs.py`, `./scripts/lint.sh`
+  - docs/changelog.d/**: `python3 scripts/fold_changelog.py --check`
   - scripts/*.py: `python3 <file> --self-test` for each touched checker, `./scripts/self-tests.sh`,
     `./scripts/check_negative_fixtures.sh`
   - *.sh: covered by lint.sh (shellcheck); plus `./scripts/self-tests.sh` if a checker changed

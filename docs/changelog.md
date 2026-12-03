@@ -17,6 +17,11 @@ roadmap as it read that day, and the *Done* entries keep the shape they had
 there. `check_docs.py` does not check this file, for the reason its module
 docstring gives: it is a record, not a claim about now.
 
+Since 2026-12-03 an entry is written as its own file in
+[`changelog.d/`](changelog.d/README.md) and folded in here every Sunday
+([ADR-0169](adr/0169-write-each-changelog-entry-as-its-own-file.md)), so the
+newest entries may still be there.
+
 ## 2026-12-03
 
 - **Ring 1's first patch run.** At 03:30 UTC `apt-daily-upgrade` ran on

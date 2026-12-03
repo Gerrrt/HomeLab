@@ -6,7 +6,9 @@ disable-model-invocation: true
 1. `git fetch origin main`, then `git rebase origin/main`.
 2. For each conflict:
    - inside a `<!-- BEGIN GENERATED … -->` block, or a README count: take main's side;
-   - docs/changelog.md: keep both entries, each under its own date heading, each text unchanged;
+   - docs/changelog.md (only a branch older than ADR-0169 edits it): keep both entries, each
+     under its own date heading, each text unchanged. Better, move the branch's entry into a
+     docs/changelog.d/ file and take main's changelog.md;
    - anything else: stop. Report the files and the conflicting hunks, and leave the rebase as it is.
 3. Before each `git rebase --continue`, run `make docs`, then `python3 scripts/check_docs.py`,
    and fix every count it names. Stage the result.

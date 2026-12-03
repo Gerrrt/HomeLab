@@ -228,6 +228,10 @@ controls:
 # Jobs and scheduled workflows that back no control, and why. An entry here
 # that a control also names, or that no longer exists, fails the check.
 not_a_control:
+  changelog-fold.yml: >-
+    Housekeeping. It moves changelog entry files into docs/changelog.md
+    through a pull request a person merges (ADR-0169); nothing is claimed of
+    it.
   prune-images: Housekeeping. It frees disk; nothing is claimed of it.
   recipient-state: Carries a person's key-recipient proofs forward and sets none (ADR-0120). It proves nothing itself.
   ca-key-state: Carries the CA key proof forward, per key. KEY-01 reads that proof directly.
