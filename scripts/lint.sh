@@ -38,6 +38,17 @@
 #   scripts/lint.sh                       every linter; an unreachable one SKIPs
 #   scripts/lint.sh --require-all         an unreachable linter FAILs (CI)
 #   scripts/lint.sh --skips-file <path>   append one line per skip
+#   scripts/lint.sh --only a,b            only the named linters (the
+#                                         run_linter names below)
+#   scripts/lint.sh --also <path>         add one untracked file to the file
+#                                         lists the shell and editorconfig
+#                                         linters get (both list tracked files)
+#
+# --only is for fast feedback on one edited file
+# (.claude/hooks/lint-edited.sh), never a gate: it also leaves out the
+# whole-tree checks at the end (conflict markers, image metadata, fixture
+# suites, callers), so a clean --only run says nothing about the tree. CI
+# never passes it.
 #
 # --require-all is the asymmetry that matters: a local run may honestly skip a
 # linter it cannot reach, CI may not, because a linter skipped there is one
@@ -92,10 +103,14 @@ cd "${REPO_ROOT}" || exit 1
 
 REQUIRE_ALL=0
 SKIPS_FILE=""
+ONLY=""
+ALSO=""
 while (($#)); do
   case "$1" in
     --require-all) REQUIRE_ALL=1 ;;
     --skips-file)  SKIPS_FILE="${2:?--skips-file needs a path}"; shift ;;
+    --only)        ONLY=",${2:?--only needs a comma-separated list of linters},"; shift ;;
+    --also)        ALSO="${2:?--also needs a path}"; shift ;;
     *) printf 'unknown argument: %s\n' "$1" >&2; exit 2 ;;
   esac
   shift
@@ -280,6 +295,7 @@ hint_for() {
 
 run_linter() {
   local tool="$1"; shift
+  [[ -z "${ONLY}" || "${ONLY}" == *",${tool},"* ]] || return 0
   if ! runner_for "${tool}"; then
     if ((REQUIRE_ALL)); then
       fail "${tool} is unreachable, and this run requires every linter"
@@ -328,6 +344,17 @@ run_linter markdownlint-cli2
 # edit. Only a tracked marker counts: an untracked VENDORED file in a working
 # copy would otherwise drop a tracked script here and not in CI. An empty list
 # is a failure, not a pass.
+#
+# --also: a file a session has just written and not yet added to git. The two
+# linters that are handed `git ls-files` lists would otherwise never see it
+# (.claude/hooks/lint-edited.sh). Only an existing file inside the repository
+# that git does not track is added; anything else is ignored.
+also_untracked=0
+if [[ -n "${ALSO}" && -f "${ALSO}" && "${ALSO}" != /* && "${ALSO}" != ../* ]] \
+   && have git && ! git ls-files --error-unmatch -- "${ALSO}" >/dev/null 2>&1; then
+  also_untracked=1
+fi
+
 sh_files=()
 if have git; then
   declare -A vendored=()
@@ -340,6 +367,7 @@ if have git; then
     sh_files+=("${f}")
   done < <(git ls-files -z -- '*.sh')
 fi
+((also_untracked)) && [[ "${ALSO}" == *.sh ]] && sh_files+=("${ALSO}")
 if ((${#sh_files[@]})); then
   run_linter shellcheck "${sh_files[@]}"
 else
@@ -405,6 +433,7 @@ if have git; then
     [[ -e "${f}" ]] && ec_files+=("${f}")
   done < <(git ls-files -z)
 fi
+((also_untracked)) && ec_files+=("${ALSO}")
 if ((${#ec_files[@]})); then
   run_linter editorconfig-checker "${ec_files[@]}"
 else
@@ -433,6 +462,9 @@ fi
 # git can merge. The only binaries tracked are PNGs; one matching would fail
 # loudly, where -I fails silently. git grep exits 1 for no match and above 1 for
 # an error, which must not read as a pass.
+# A --only run stops before the whole-tree checks (see Usage); the matching fi
+# is after the callers' self-check.
+if [[ -z "${ONLY}" ]]; then
 if have git; then
   grep_rc=0
   markers="$(git grep -n --text -E '^(<<<<<<<|\|\|\|\|\|\|\||>>>>>>>)( |$)')" || grep_rc=$?
@@ -532,6 +564,7 @@ if ! grep -q 'scripts/lint\.sh' scripts/validate.sh; then
 fi
 
 ((callers_ok)) && pass "ci.yml, the Makefile and validate.sh all delegate here"
+fi
 
 # ---------------------------------------------------------------------------
 # When a caller passed --skips-file it owns the summary: validate.sh folds these
