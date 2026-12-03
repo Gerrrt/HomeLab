@@ -7,6 +7,7 @@
 [![CI](https://img.shields.io/github/actions/workflow/status/Gerrrt/HomeLab/ci.yml?branch=main&style=plastic&logo=githubactions&logoColor=white&label=CI)](https://github.com/Gerrrt/HomeLab/actions/workflows/ci.yml)
 [![Digest drift](https://img.shields.io/github/actions/workflow/status/Gerrrt/HomeLab/digests.yml?branch=main&style=plastic&logo=githubactions&logoColor=white&label=Digest%20drift)](https://github.com/Gerrrt/HomeLab/actions/workflows/digests.yml)
 [![CVE scan](https://img.shields.io/github/actions/workflow/status/Gerrrt/HomeLab/cve-scan.yml?branch=main&style=plastic&logo=githubactions&logoColor=white&label=CVE%20scan)](https://github.com/Gerrrt/HomeLab/actions/workflows/cve-scan.yml)
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/17454/badge)](https://www.bestpractices.dev/projects/17454)
 [![Last commit](https://img.shields.io/github/last-commit/Gerrrt/HomeLab/main?style=plastic&logo=git&logoColor=white&label=last%20commit)](https://github.com/Gerrrt/HomeLab/commits/main)
 [![Open issues](https://img.shields.io/github/issues/Gerrrt/HomeLab?style=plastic&logo=github&logoColor=white&label=open%20issues)](https://github.com/Gerrrt/HomeLab/issues)
 [![Dependabot](https://img.shields.io/badge/Dependabot-enabled-025E8C?style=plastic&logo=dependabot&logoColor=white)](.github/dependabot.yml)
