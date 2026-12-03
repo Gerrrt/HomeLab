@@ -59,6 +59,20 @@ export const NEEDS = {
   "glance-render": [],
 };
 
+// One line for a failure: Playwright's first line, then the call log's
+// "waiting for" and "navigating to" lines, which name the locator or URL a
+// step was stuck on. Nothing else from the call log: its other lines can echo
+// what a step typed, and a password must never reach the log.
+export function failureLine(err) {
+  const lines = String(err?.message ?? err).split("\n");
+  const where = lines
+    .slice(1)
+    .map((l) => l.trim().replace(/^- /, ""))
+    .filter((l) => /^(waiting for|navigating to) /.test(l) && !/fill\(|type\(|press\(/.test(l))
+    .slice(0, 2);
+  return [lines[0].trim(), ...where].join("; ");
+}
+
 // A step gets three quarters of the journey's time, at least 5 s.
 export function stepTimeoutMs(journeySeconds) {
   return Math.max(5, Math.floor(journeySeconds * 0.75)) * 1000;
@@ -111,7 +125,7 @@ async function runOnce(chromium) {
   const files = readdirSync(dir).filter((f) => JOURNEY_RE.test(f)).sort();
   const results = [];
   const creds = credentials();
-  const browser = await chromium.launch();
+  let browser = null;
   try {
     for (const file of files) {
       const journey = file.slice(0, -".mjs".length);
@@ -120,17 +134,21 @@ async function runOnce(chromium) {
         console.log(`skip ${journey}: ${absent.join(", ")} not in the credentials file`);
         continue;
       }
-      const run = (await import(pathToFileURL(join(dir, file)).href)).default;
-      const context = await browser.newContext();
-      const page = await context.newPage();
-      // Each step's own limit is shorter than the journey's, so a stuck step
-      // fails with Playwright's message, which names the locator or URL it
-      // waited for, and not with the bare "timed out after 60s" of the race.
-      page.setDefaultTimeout(stepTimeoutMs(TIMEOUT));
       const started = performance.now();
       let ok = false;
+      let context = null;
       let timer;
       try {
+        // A browser lost mid-round (killed, crashed) is launched again, so
+        // the journeys after it still run instead of all failing on it.
+        if (!browser?.isConnected()) browser = await chromium.launch();
+        const run = (await import(pathToFileURL(join(dir, file)).href)).default;
+        context = await browser.newContext();
+        const page = await context.newPage();
+        // Each step's own limit is shorter than the journey's, so a stuck step
+        // fails with Playwright's message, which names the locator or URL it
+        // waited for, and not with the bare "timed out after 60s" of the race.
+        page.setDefaultTimeout(stepTimeoutMs(TIMEOUT));
         await Promise.race([
           run({ page, env: creds }),
           new Promise((_, reject) => {
@@ -139,23 +157,24 @@ async function runOnce(chromium) {
         ]);
         ok = true;
       } catch (err) {
-        console.log(`FAIL ${journey}: ${String(err?.message ?? err).split("\n")[0]}`);
+        console.log(`FAIL ${journey}: ${failureLine(err)}`);
       } finally {
         clearTimeout(timer); // or --once waits out the full timeout
         // A context the browser already lost must not abort the round: the
         // journeys after it would not run and nothing would be written.
-        await context.close().catch((err) => console.log(`runner: closing ${journey}: ${err?.message ?? err}`));
+        await context?.close().catch((err) => console.log(`runner: closing ${journey}: ${err?.message ?? err}`));
       }
       const seconds = (performance.now() - started) / 1000;
       if (ok) console.log(`PASS ${journey} in ${seconds.toFixed(1)}s`);
       results.push({ journey, ok, seconds, at: Math.floor(Date.now() / 1000) });
     }
   } finally {
-    await browser.close();
+    await browser?.close().catch(() => {});
+    // Written even when every journey was skipped, or the round ended early:
+    // a journey whose credentials were removed must drop out, not keep
+    // publishing its last result.
+    writeAtomically(TEXTFILE_DIR, renderProm(results));
   }
-  // Written even when every journey was skipped: a journey whose credentials
-  // were removed must drop out, not keep publishing its last result.
-  writeAtomically(TEXTFILE_DIR, renderProm(results));
 }
 
 async function main() {
@@ -227,6 +246,17 @@ async function selfTest() {
     ["glance-render: sports has its own budget, other pages 2 s", [budgetFor("sports"), budgetFor("markets"), budgetFor("constructor")].join(), "6000,2000,2000"],
     ["a step's limit is shorter than the journey's, so its own error names the step", stepTimeoutMs(60), 45000],
     ["a short journey still gives a step 5 s", stepTimeoutMs(4), 5000],
+    [
+      "a timeout names the locator from Playwright's call log",
+      failureLine(new Error("locator.fill: Timeout 45000ms exceeded.\nCall log:\n  - waiting for getByLabel(/username/i)\n")),
+      "locator.fill: Timeout 45000ms exceeded.; waiting for getByLabel(/username/i)",
+    ],
+    [
+      "a failure never logs what a step typed",
+      failureLine(new Error('locator.fill: Error\nCall log:\n  - waiting for #password\n  - fill("hunter2")\n  - waiting for fill("x")')).includes("hunter2"),
+      false,
+    ],
+    ["a plain error is its first line", failureLine(new Error("timed out after 60s")), "timed out after 60s"],
     ["every journey has its credentials declared", readdirSync(join(HERE, "journeys")).filter((f) => JOURNEY_RE.test(f)).every((f) => f.slice(0, -4) in NEEDS), true],
   ];
   let failed = 0;

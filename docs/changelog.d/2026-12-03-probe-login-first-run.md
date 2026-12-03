@@ -5,8 +5,11 @@
   hung was never named. A round that `docker restart` cut short also lost
   every journey after the one running, because an error closing its browser
   context escaped the round and nothing was written. Each step now gets three
-  quarters of the journey's time, so its message names the locator or URL; a
-  failed context close is logged and the round goes on. The Home Assistant
+  quarters of the journey's time, and a FAIL line carries the call log's
+  "waiting for" or "navigating to" line, which names the locator or URL,
+  never a line that could echo a typed password. A lost browser is launched
+  again for the next journey, a failed context close is logged, and the
+  round's textfile is written however the round ends. The Home Assistant
   journey finds its fields by label, as its web components' inner inputs do
   not reliably carry `name="username"`, and counts any page outside `/auth/`
   as logged in. `immich` and `paperless` had not finished a round when this
