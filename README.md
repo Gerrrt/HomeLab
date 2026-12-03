@@ -139,7 +139,7 @@ documents for different readers.
   at all. Every pinned digest is also scanned weekly for fixable HIGH and
   CRITICAL CVEs, and each image with findings has an open issue until a scan
   finds it clean.
-- **Documented decisions and runbooks.** 170 ADRs covering what was chosen
+- **Documented decisions and runbooks.** 171 ADRs covering what was chosen
   and what was rejected — including the costs accepted knowingly; 62
   runbooks for the operations that are easy to get wrong at 1am, one of which
   is the handover page a successor reads first. Every critical alert links to
@@ -234,13 +234,15 @@ inbound passes may still reach it. Data flow and the maintained Mermaid topology
 ├── systemd/                  # the timers that back up, verify and converge — see its README
 ├── .github/                  # CI, Dependabot, the ruleset on main — see OVERVIEW.md
 ├── SECURITY.md               # disclosure policy and known exposure
+├── CONTRIBUTING.md           # how a change is made and what it must carry
+├── .bestpractices.json       # answers to the OpenSSF Best Practices criteria (ADR-0171)
 ├── TRUST.md                  # each claimed control, and where it is seen proven
 ├── CLAUDE.md                 # working rules for an AI session in this repo
 ├── docs/
 │   ├── architecture.md  network.md  hardware.md
 │   ├── observability.md  security.md  roadmap.md  changelog.md
 │   ├── diagrams/             # the network diagram (SVG) and its predecessors
-│   ├── adr/                  # 170 ADRs — architecture decision records
+│   ├── adr/                  # 171 ADRs — architecture decision records
 │   ├── exercises/            # purple-team exercise records — see its README
 │   └── runbooks/             # 62 runbooks; successor-handover.md is the front door
 └── Makefile                  # make help

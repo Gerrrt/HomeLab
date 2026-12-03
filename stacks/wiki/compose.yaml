@@ -115,7 +115,7 @@ services:
   #      which the postgres image below ships.
   app:
     <<: *service-defaults
-    image: ghcr.io/requarks/wiki:3.7.0@sha256:471bfce0dad2d0826616c75d54c33c53dbddae4a38a3608aa3655b596bb3fdd5
+    image: ghcr.io/requarks/wiki:3.8.0@sha256:22066e485b68062e06765380d874c6d61a45874fe3a438b8723b476af4546221
     container_name: wiki-app
     user: "1000:1000"
     mem_limit: 1g

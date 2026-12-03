@@ -1,10 +1,17 @@
-// Home Assistant: log in and reach the default dashboard (ADR-0163).
-// The account is a non-admin user made for this probe. The login form is in
-// open shadow DOM, which Playwright's CSS locators pierce.
+// Home Assistant: log in and reach a dashboard (ADR-0163).
+// The account is a non-admin user made for this probe.
+//
+// The login form is web components in open shadow DOM. Their inner inputs do
+// not reliably carry name="username" across versions, and the first run on
+// 2026-12-03 timed out on exactly those locators, so the fields are found by
+// their labels, which Playwright resolves through the shadow roots. Logged in
+// means the page has left /auth/: the dashboard it lands on (/lovelace/0,
+// /home, or one the user picked) varies by version and by user.
 export default async ({ page, env }) => {
   await page.goto("https://homeassistant.matrix.elysium/");
-  await page.locator('input[name="username"]').fill(env.PROBE_HA_USER);
-  await page.locator('input[name="password"]').fill(env.PROBE_HA_PASSWORD);
+  await page.getByLabel(/username/i).fill(env.PROBE_HA_USER);
+  await page.getByLabel(/password/i).fill(env.PROBE_HA_PASSWORD);
   await page.getByRole("button", { name: /log in/i }).click();
-  await page.waitForURL(/\/lovelace/);
+  await page.waitForURL((url) => !url.pathname.startsWith("/auth/"));
+  await page.locator("home-assistant").waitFor();
 };
