@@ -19,6 +19,9 @@ docstring gives: it is a record, not a claim about now.
 
 ## 2026-12-03
 
+- **`golem`'s first ring 1 run.** It ran at 03:30 PST, 11:30 UTC, on its
+  house-time clock as the earlier entry today expected. It found nothing to
+  upgrade and did not reboot. All six ring 1 hosts have now run once.
 - **Ring 1's first patch run.** At 03:30 UTC `apt-daily-upgrade` ran on
   `prometheus` (nothing to upgrade), `oracle` (28 packages), `fenrir` (33),
   `eden` (12) and `alexander` (git and jq). Every run finished within six
