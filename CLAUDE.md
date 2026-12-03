@@ -147,4 +147,8 @@ not room for `make validate`.
     `python3 scripts/check_image_pins.py`; service boots: CI
   - ansible/**, tofu/**, packer/**, .github/workflows/**: covered by lint.sh (ansible-lint, tofu, packer,
     actionlint, zizmor)
+  - a `uses:` line added or changed in .github/workflows/**: `.github/workflows/actions.lock` must be
+    regenerated with `gh actions-lock` (ADR-0170), or CI's lockfile step fails. It needs GraphQL, which a
+    cloud session cannot reach, so hand that step to a workstation; never edit the lockfile by hand.
+    Dependabot's own action bumps regenerate it themselves
   - systemd/**: check_docs.py; behaviour on hosts only
