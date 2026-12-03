@@ -93,13 +93,24 @@ the first round after the probe starts cannot fail on a page or a card. In Prome
 **If a journey FAILs on its first run**, read the line `docker logs probe`
 gives:
 
-- a timeout waiting for a URL means the selector or the landing page in
-  `probe/journeys/<app>.mjs` is not what this version of the app serves. The
-  journeys were written against the apps' current login pages and had not
-  run against these instances when this runbook was written. Fix the journey
-  in a pull request;
+- a timeout names the step it was stuck on, such as
+  `locator.fill: Timeout 45000ms exceeded … waiting for getByLabel(/username/i)`
+  or `page.waitForURL: Timeout …`: each step gets three quarters of the
+  journey's 60 seconds, so its own message arrives first. It means the
+  selector or the landing page in `probe/journeys/<app>.mjs` is not what this
+  version of the app serves. The journeys were written against the apps'
+  current login pages and had not run against these instances when this
+  runbook was written. Fix the journey in a pull request. A bare
+  `timed out after 60s` means the steps each finished but the whole journey
+  did not;
 - `ERR_CERT_AUTHORITY_INVALID` means the tier CA mounted is not the one that
   signed the site's leaf: `make tier-ca ARGS=--check`.
+
+Run the journeys from a fresh round rather than reading a round that a
+`docker restart` cut short: a SIGTERM closes the browser mid-journey, and the
+journey running then fails with `Target page, context or browser has been
+closed`. After a restart, wait for the next round's whole output:
+`sleep 300; docker logs --since 5m probe | grep -E '^(PASS|FAIL|skip)'`.
 
 ## 5. As run
 

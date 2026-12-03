@@ -59,6 +59,11 @@ export const NEEDS = {
   "glance-render": [],
 };
 
+// A step gets three quarters of the journey's time, at least 5 s.
+export function stepTimeoutMs(journeySeconds) {
+  return Math.max(5, Math.floor(journeySeconds * 0.75)) * 1000;
+}
+
 export function renderProm(results) {
   const series = [
     ["homelab_journey_success", "1 when the journey last worked, 0 when it did not (ADR-0163).", (r) => (r.ok ? 1 : 0)],
@@ -118,7 +123,10 @@ async function runOnce(chromium) {
       const run = (await import(pathToFileURL(join(dir, file)).href)).default;
       const context = await browser.newContext();
       const page = await context.newPage();
-      page.setDefaultTimeout(TIMEOUT * 1000);
+      // Each step's own limit is shorter than the journey's, so a stuck step
+      // fails with Playwright's message, which names the locator or URL it
+      // waited for, and not with the bare "timed out after 60s" of the race.
+      page.setDefaultTimeout(stepTimeoutMs(TIMEOUT));
       const started = performance.now();
       let ok = false;
       let timer;
@@ -134,7 +142,9 @@ async function runOnce(chromium) {
         console.log(`FAIL ${journey}: ${String(err?.message ?? err).split("\n")[0]}`);
       } finally {
         clearTimeout(timer); // or --once waits out the full timeout
-        await context.close();
+        // A context the browser already lost must not abort the round: the
+        // journeys after it would not run and nothing would be written.
+        await context.close().catch((err) => console.log(`runner: closing ${journey}: ${err?.message ?? err}`));
       }
       const seconds = (performance.now() - started) / 1000;
       if (ok) console.log(`PASS ${journey} in ${seconds.toFixed(1)}s`);
@@ -215,6 +225,8 @@ async function selfTest() {
     ["glance-render: an empty card fails in its second round", failedRounds(judge, [["a|b|empty"], ["a|b|empty"]]), "01"],
     ["glance-render: two different problems are not a streak", failedRounds(judge, [[slow], ["markets|budget"]]), "00"],
     ["glance-render: sports has its own budget, other pages 2 s", [budgetFor("sports"), budgetFor("markets"), budgetFor("constructor")].join(), "6000,2000,2000"],
+    ["a step's limit is shorter than the journey's, so its own error names the step", stepTimeoutMs(60), 45000],
+    ["a short journey still gives a step 5 s", stepTimeoutMs(4), 5000],
     ["every journey has its credentials declared", readdirSync(join(HERE, "journeys")).filter((f) => JOURNEY_RE.test(f)).every((f) => f.slice(0, -4) in NEEDS), true],
   ];
   let failed = 0;
