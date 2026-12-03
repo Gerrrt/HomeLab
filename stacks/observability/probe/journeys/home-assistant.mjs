@@ -19,6 +19,9 @@ export default async ({ page, env }) => {
   try {
     await page.waitForURL((url) => !url.pathname.startsWith("/auth/"));
   } catch (err) {
+    // Only a timeout means login went elsewhere; a closed page or browser
+    // keeps its own message.
+    if (err?.name !== "TimeoutError") throw err;
     throw new Error(`login did not leave /auth/; the page is at ${new URL(page.url()).pathname}`, { cause: err });
   }
   await page.locator("home-assistant").waitFor();

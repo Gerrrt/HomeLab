@@ -16,6 +16,9 @@ export default async ({ page, env }) => {
   try {
     await page.waitForURL(/\/photos/);
   } catch (err) {
+    // Only a timeout means login went elsewhere; a closed page or browser
+    // keeps its own message.
+    if (err?.name !== "TimeoutError") throw err;
     throw new Error(`login did not reach /photos; the page is at ${new URL(page.url()).pathname}`, { cause: err });
   }
 };
