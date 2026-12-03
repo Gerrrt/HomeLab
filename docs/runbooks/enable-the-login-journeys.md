@@ -20,7 +20,9 @@ Each account is the least the journey needs: it logs in, and nothing more.
 
 - **Immich**, as an administrator: *Administration → Users → Create user*. An
   email such as `probe@…` on the household's own domain. Not an admin. Share
-  no album with it.
+  no album with it. Clear *Require user to change password on first login*,
+  then log in as it once in a browser and finish any first-login screens: the
+  journey cannot get past either, and fails naming the page it stopped on.
 - **Paperless**: *Settings → Users & Groups → Create*. Not staff, not
   superuser. No permissions and no documents beyond what login itself needs.
   The journey only reaches the dashboard.
@@ -100,7 +102,13 @@ gives:
   selector or the landing page in `probe/journeys/<app>.mjs` is not what this
   version of the app serves. The journeys were written against the apps'
   current login pages and had not run against these instances when this
-  runbook was written. Fix the journey in a pull request. A bare
+  runbook was written. Fix the journey in a pull request;
+- `login did not reach /photos; the page is at /auth/change-password` (or
+  any path other than the one expected) means login worked and the app sent
+  the account somewhere first. Log in as it in a browser and finish that
+  page, keeping the same password, or the SOPS value no longer matches.
+  A path of `/auth/login` means the login itself was refused: check the
+  SOPS value against the account. A bare
   `timed out after 60s` means the steps each finished but the whole journey
   did not;
 - `ERR_CERT_AUTHORITY_INVALID` means the tier CA mounted is not the one that
