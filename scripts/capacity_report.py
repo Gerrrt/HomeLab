@@ -103,9 +103,14 @@ def disks(r: dict[str, list[dict]]) -> list[tuple[str, str, float, float, float 
         Alloy) are the host's own disk again. Rows that share a device are
         one disk, shown once at its shortest mountpoint;
       - every ZFS dataset reports its pool's free space, so TrueNAS's thirty
-        datasets were one number thirty times. Datasets are summed per pool:
-        size is the datasets' used plus the pool's free, in one row named
-        for the pool;
+        datasets were one number thirty times. Datasets that share the pool's
+        free space are one row, named for the pool: size is their used plus
+        that free. The used is what the mounted datasets hold, so it leaves
+        out space only snapshots keep, and the row says "live data";
+      - a dataset with a quota (`erebor/pbs`, 4 TiB, build-the-backup-guest.md)
+        reports its own, smaller free space and can fill while the pool does
+        not. A dataset whose free space is not the pool's keeps its own row,
+        with its own trend and date;
       - a mounted snapshot (/.zfs/snapshot/) is read-only and never fills,
         but its free space moves with the pool, so its trend read as a fill
         date. It is dropped.
@@ -132,12 +137,18 @@ def disks(r: dict[str, list[dict]]) -> list[tuple[str, str, float, float, float 
     for (inst, key), members in groups.items():
         host = inst.split(":")[0]
         if key.startswith("zfs:"):
-            # Free space is the pool's, the same on every dataset; the largest
-            # dataset's trend is the pool's too, and the least likely to be new.
-            biggest = max(members, key=lambda x: x[1])
-            free = biggest[2]
-            used = sum(t - f for _, t, f, _ in members)
-            out.append((host, f"{key[4:]} (ZFS pool)", used + free, free, biggest[3]))
+            # The pool's free space is the largest any dataset reports. A
+            # dataset reporting less (within 1%, for reads a moment apart) is
+            # held back by a quota, and is its own row.
+            pool_free = max(f for _, _, f, _ in members)
+            shared = [x for x in members if x[2] >= pool_free * 0.99]
+            for mount, total, free, rate in sorted(x for x in members if x[2] < pool_free * 0.99):
+                out.append((host, f"`{mount}` (ZFS quota)", total, free, rate))
+            # The largest sharing dataset's trend is the pool's, and the least
+            # likely to be new.
+            biggest = max(shared, key=lambda x: x[1])
+            used = sum(t - f for _, t, f, _ in shared)
+            out.append((host, f"{key[4:]} (ZFS pool, live data)", used + pool_free, pool_free, biggest[3]))
         else:
             mount, total, free, rate = min(members, key=lambda x: (len(x[0]), x[0]))
             out.append((host, f"`{mount}`", total, free, rate))
@@ -235,8 +246,9 @@ def render(r: dict[str, list[dict]], rated: float, rate: float | None, today: dt
         "",
         (
             "Filling rate: the change in free space over the last 7 days. A date is today plus free space over"
-            " that rate. Bind mounts of one device are one row; a ZFS pool is one row, its datasets' used"
-            " plus its free; mounted snapshots are left out."
+            " that rate. Bind mounts of one device are one row. A ZFS pool is one row: its mounted datasets'"
+            " used plus its free, so space held only by snapshots is not counted. A dataset with a quota is"
+            " its own row. Mounted snapshots are left out."
         ),
         "",
     ]
@@ -311,7 +323,7 @@ def self_test() -> int:
         fs("oracle", "/etc/hosts", "/dev/sda2", "ext4", 245, 175, 0.1),
         fs("oracle", "/var/log", "/dev/sda2", "ext4", 245, 175, 0.1),
         fs("smaug", "/mnt/erebor/media", "erebor/media", "zfs", 15000, 14000, -1),
-        fs("smaug", "/mnt/erebor/pbs", "erebor/pbs", "zfs", 14600, 14000, -1),
+        fs("smaug", "/mnt/erebor/pbs", "erebor/pbs", "zfs", 4096, 3000, 10),
         fs("smaug", "/mnt/erebor", "erebor", "zfs", 14000, 14000, -1),
         fs("smaug", "/mnt/erebor/media/.zfs/snapshot/auto-1", "erebor/media@auto-1", "zfs", 15000, 14000, 22),
         fs("smaug", "/", "boot-pool/ROOT/25", "zfs", 212, 211, 0),
@@ -367,10 +379,10 @@ def self_test() -> int:
             [ln.split(" | ")[1] for ln in real_rows if ln.startswith("| oracle")],
             ["`/`"],
         ),
-        ("a ZFS pool's datasets are one row", sum("erebor (ZFS pool)" in ln for ln in real_rows), 1),
+        ("a ZFS pool's datasets are one row", sum("erebor (ZFS pool, live data)" in ln for ln in real_rows), 1),
         (
             "the pool row is datasets' used plus its free",
-            any("erebor (ZFS pool) | 10% of 15,600.0 GiB | 14,000.0 GiB" in ln for ln in real_rows),
+            any("erebor (ZFS pool, live data) | 7% of 15,000.0 GiB | 14,000.0 GiB" in ln for ln in real_rows),
             True,
         ),
         (
@@ -381,7 +393,17 @@ def self_test() -> int:
         (
             "each pool is its own row",
             sorted(ln.split(" | ")[1] for ln in real_rows if ln.startswith("| smaug")),
-            ["boot-pool (ZFS pool)", "erebor (ZFS pool)"],
+            ["`/mnt/erebor/pbs` (ZFS quota)", "boot-pool (ZFS pool, live data)", "erebor (ZFS pool, live data)"],
+        ),
+        (
+            "a dataset under a quota keeps its own free space and date while the pool is not filling",
+            next(ln for ln in real_rows if "(ZFS quota)" in ln).split(" | ")[3:6],
+            ["3,000.0 GiB", "10.0 GiB", "2027-09-29 |"],
+        ),
+        (
+            "the quota row comes first: it fills first",
+            real_rows[0].startswith("| smaug | `/mnt/erebor/pbs` (ZFS quota)"),
+            True,
         ),
         ("every query reads at most the 28-day window", all("[30d]" not in q for q in QUERIES.values()), True),
     ]

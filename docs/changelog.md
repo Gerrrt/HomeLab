@@ -30,8 +30,10 @@ docstring gives: it is a record, not a claim about now.
   disk: rows on one device (Alloy's bind mounts of `/etc/hosts`,
   `/etc/hostname` and `/var/log`) at their shortest mountpoint, one row per
   ZFS pool (its datasets' used plus its free, where `smaug`'s thirty
-  datasets were two pools), and no snapshot mounts. Five self-test cases use
-  that run's shapes.
+  datasets were two pools, labelled live data because space only snapshots
+  hold is not counted), a row of its own for a dataset with a quota
+  (`erebor/pbs`'s 4 TiB, which can fill while the pool does not), and no
+  snapshot mounts. Seven self-test cases use that run's shapes.
 
 ## 2026-12-02
 
