@@ -188,11 +188,20 @@ for that in November. `golem` is on **patch ring 1**
 origins on Thursday at 03:30 and reboot at 04:15 if one needs it. PBS's own
 packages and the Proxmox kernel are not in those origins, so they stay with
 §13's monthly window and its by-hand reboot. It also installs `needrestart`,
-set never to restart `dockerd` or `containerd`:
+set never to restart `dockerd` or `containerd`. `golem` has no checkout, so
+copy the script in from a Hicks checkout at `main`:
 
 ```bash
-sudo scripts/configure-patching.sh --install
+scp scripts/configure-patching.sh root@10.0.30.80:
 ```
+
+Then, in `golem`'s root shell, run it. It picks ring 1 from the host's name:
+
+```bash
+./configure-patching.sh --install && ./configure-patching.sh --check
+```
+
+`--check` prints three `OK` lines.
 
 **Then quiet the boot.** systemd's SSH generator asks for a VM socket
 (`AF_VSOCK`) that `golem`'s VM does not have, and logs *Failed to query local
