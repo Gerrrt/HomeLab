@@ -132,3 +132,4 @@ systemctl list-timers apt-daily-upgrade.timer
 | 2026-12-03 | `eden` | 1 | First ring 1 run at 03:30 UTC: 12 packages, all installed by 03:32. No reboot. Next run Thursday 2026-12-10 03:30 UTC |
 | 2026-12-03 | `alexander` | 1 | First ring 1 run at 03:30 UTC: git and jq, installed by 03:31 |
 | 2026-12-03 | `golem` | 1 | Had not run at 06:06 UTC: its clock is `America/Los_Angeles`, so the timer reads Thursday 03:30 PST, 11:30 UTC. Kept on house time on purpose |
+| 2026-12-03 | `golem` | 1 | First ring 1 run at 03:30 PST (11:30 UTC): no packages to upgrade. No reboot (up since 2026-11-30) |
