@@ -42,7 +42,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
 
@@ -76,7 +76,7 @@ jobs:
       # Full history, for check_docs.py's diagram assertion: it compares the
       # last commit to touch network.svg with the last to touch network.png,
       # and a shallow clone has only the one commit, so it proved nothing.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
@@ -88,7 +88,7 @@ jobs:
       # lint.sh holds to one step. A stale lockfile is fixed by running
       # `gh actions-lock` and committing what it writes.
       - name: Workflow lockfile is current
-        uses: github/gh-actions-lock@5fa07d19c267d19e29f4341f10fdf7f516375038 # verify/v0.5.1
+        uses: github/gh-actions-lock@verify/v0.5.1
 
       # ghcr.io rate-limits by the identity asking, and an anonymous pull from
       # a runner is identified by an egress IP shared with everything else on
@@ -136,7 +136,7 @@ jobs:
       # The module proxy and checksum database verify the source, so the
       # version is the only pin: the one the hosts' apt (26.04) installs.
       # No cache: a restored module cache is input this job did not verify.
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      - uses: actions/setup-go@v7.1.0
         with:
           go-version: '1.24'
           cache: false
@@ -455,7 +455,7 @@ jobs:
       # key misses, the prefix key restores the previous proofs, and only the
       # digest that actually moved is pulled.
       - name: Restore the probe proofs
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache@v6.1.0
         with:
           path: .probe-proofs
           key: probe-proofs-${{ hashFiles('stacks/*/compose.yaml', 'scripts/check_compose_health.py') }}
@@ -582,7 +582,7 @@ jobs:
       # names, then once against a signer that did not sign it, which must
       # fail (ADR-0161). A digest is content-addressed, so this is a check on
       # what converge later deploys.
-      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - uses: sigstore/cosign-installer@v4.1.4
       - name: Verify image signatures
         run: ./scripts/require-no-skip.sh python3 scripts/verify_image_signatures.py
 
@@ -736,7 +736,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
 
@@ -754,7 +754,7 @@ jobs:
           fi
 
       - name: Restore the boot proofs
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache@v6.1.0
         with:
           path: .boot-proofs
           key: >-
@@ -867,7 +867,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
