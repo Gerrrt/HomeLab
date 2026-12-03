@@ -92,10 +92,67 @@ def scalar(result: list[dict]) -> float | None:
     return float(result[0]["value"][1]) if result else None
 
 
-def by_fs(result: list[dict]) -> dict[tuple[str, str], float]:
-    return {
-        (r["metric"].get("instance", "?"), r["metric"].get("mountpoint", "?")): float(r["value"][1]) for r in result
-    }
+def disks(r: dict[str, list[dict]]) -> list[tuple[str, str, float, float, float | None]]:
+    """One (host, label, size, free, filling per day) per disk, not per mountpoint.
+
+    node_exporter reports a mountpoint, and on this estate most mountpoints are
+    not a disk of their own. Read raw, the first run on 2026-12-03 listed 60
+    rows for about 15 disks:
+
+      - a container's bind mounts (/etc/hosts, /etc/hostname, /var/log under
+        Alloy) are the host's own disk again. Rows that share a device are
+        one disk, shown once at its shortest mountpoint;
+      - every ZFS dataset reports its pool's free space, so TrueNAS's thirty
+        datasets were one number thirty times. Datasets that share the pool's
+        free space are one row, named for the pool: size is their used plus
+        that free. The used is what the mounted datasets hold, so it leaves
+        out space only snapshots keep, and the row says "live data";
+      - a dataset with a quota (`erebor/pbs`, 4 TiB, build-the-backup-guest.md)
+        reports its own, smaller free space and can fill while the pool does
+        not. A dataset whose free space is not the pool's keeps its own row,
+        with its own trend and date;
+      - a mounted snapshot (/.zfs/snapshot/) is read-only and never fills,
+        but its free space moves with the pool, so its trend read as a fill
+        date. It is dropped.
+    """
+
+    def labelled(result: list[dict]) -> dict[tuple[str, str], tuple[float, dict]]:
+        out = {}
+        for item in result:
+            m = item["metric"]
+            out[(m.get("instance", "?"), m.get("mountpoint", "?"))] = (float(item["value"][1]), m)
+        return out
+
+    avail, size = labelled(r["fs_avail"]), labelled(r["fs_size"])
+    shrink = {k: v for k, (v, _) in labelled(r["fs_shrink_per_day"]).items()}
+    groups: dict[tuple[str, str], list[tuple[str, float, float, float | None]]] = {}
+    for (inst, mount), (free, m) in avail.items():
+        total = size.get((inst, mount), (0.0, {}))[0]
+        if total <= 0 or "/.zfs/snapshot/" in mount:
+            continue
+        device = m.get("device") or f"mount:{mount}"
+        key = (inst, "zfs:" + device.split("/")[0]) if m.get("fstype") == "zfs" else (inst, device)
+        groups.setdefault(key, []).append((mount, total, free, shrink.get((inst, mount))))
+    out = []
+    for (inst, key), members in groups.items():
+        host = inst.split(":")[0]
+        if key.startswith("zfs:"):
+            # The pool's free space is the largest any dataset reports. A
+            # dataset reporting less (within 1%, for reads a moment apart) is
+            # held back by a quota, and is its own row.
+            pool_free = max(f for _, _, f, _ in members)
+            shared = [x for x in members if x[2] >= pool_free * 0.99]
+            for mount, total, free, rate in sorted(x for x in members if x[2] < pool_free * 0.99):
+                out.append((host, f"`{mount}` (ZFS quota)", total, free, rate))
+            # The largest sharing dataset's trend is the pool's, and the least
+            # likely to be new.
+            biggest = max(shared, key=lambda x: x[1])
+            used = sum(t - f for _, t, f, _ in shared)
+            out.append((host, f"{key[4:]} (ZFS pool, live data)", used + pool_free, pool_free, biggest[3]))
+        else:
+            mount, total, free, rate = min(members, key=lambda x: (len(x[0]), x[0]))
+            out.append((host, f"`{mount}`", total, free, rate))
+    return out
 
 
 def kwh(watts: float | None, days: int = WINDOW_DAYS) -> float | None:
@@ -158,7 +215,7 @@ def render(r: dict[str, list[dict]], rated: float, rate: float | None, today: dt
         if inlet is None
         else f"{inlet:.0f} °C now, {inlet_max:.0f} °C at its highest in {WINDOW_DAYS} days (Saruman's ambient sensor).",
         "",
-        "## Filesystems, fullest first",
+        "## Disks, soonest full first",
         "",
         "| Host | Mount | Used | Free | Filling per day | Full on |",
         "| --- | --- | --- | --- | --- | --- |",
@@ -169,29 +226,30 @@ def render(r: dict[str, list[dict]], rated: float, rate: float | None, today: dt
             return "no data"
         return gib(rate_day) if rate_day > 0 else "not filling"
 
-    avail, size, shrink = by_fs(r["fs_avail"]), by_fs(r["fs_size"]), by_fs(r["fs_shrink_per_day"])
     rows = []
-    for key, free in avail.items():
-        total = size.get(key) or 0
-        if total <= 0:
-            continue
-        rate_day = shrink.get(key)  # None: no trend yet, which is not "not filling"
+    for host, label, total, free, rate_day in disks(r):
+        # rate_day None: no trend yet, which is not "not filling"
         full = ""
         days_left = None
         if rate_day is not None and rate_day > 0:
             days_left = free / rate_day
             full = (today + dt.timedelta(days=int(days_left))).isoformat() if days_left < 3650 else "over 10 years"
         order = days_left if days_left is not None else float("inf")
-        rows.append((order, key, total, free, rate_day, full))
-    for _, (host, mount), total, free, rate_day, full in sorted(rows, key=lambda x: (x[0], -(x[2] - x[3]) / x[2])):
+        rows.append((order, (host, label), total, free, rate_day, full))
+    for _, (host, label), total, free, rate_day, full in sorted(rows, key=lambda x: (x[0], -(x[2] - x[3]) / x[2])):
         used = (total - free) / total * 100
         out.append(
-            f"| {host.split(':')[0]} | `{mount}` | {used:.0f}% of {gib(total)} | {gib(free)} | "
+            f"| {host} | {label} | {used:.0f}% of {gib(total)} | {gib(free)} | "
             f"{fill(rate_day)} | {full or ('no data' if rate_day is None else '—')} |"
         )
     out += [
         "",
-        "Filling rate: the change in free space over the last 7 days. A date is today plus free space over that rate.",
+        (
+            "Filling rate: the change in free space over the last 7 days. A date is today plus free space over"
+            " that rate. Bind mounts of one device are one row. A ZFS pool is one row: its mounted datasets'"
+            " used plus its free, so space held only by snapshots is not counted. A dataset with a quota is"
+            " its own row. Mounted snapshots are left out."
+        ),
         "",
     ]
     return "\n".join(out)
@@ -253,6 +311,34 @@ def self_test() -> int:
             v(0.5 * g, instance="oracle:9100", mountpoint="/"),
         ],
     }
+
+    # The shapes of 2026-12-03's first real run: a container's bind mounts of
+    # the host's own disk, a ZFS pool's datasets, and a mounted snapshot.
+    def fs(inst: str, mount: str, device: str, fstype: str, size_g: float, free_g: float, rate_g: float) -> dict:
+        labels = {"instance": inst, "mountpoint": mount, "device": device, "fstype": fstype}
+        return {"avail": v(free_g * g, **labels), "size": v(size_g * g, **labels), "rate": v(rate_g * g, **labels)}
+
+    real = [
+        fs("oracle", "/", "/dev/sda2", "ext4", 245, 175, 0.1),
+        fs("oracle", "/etc/hosts", "/dev/sda2", "ext4", 245, 175, 0.1),
+        fs("oracle", "/var/log", "/dev/sda2", "ext4", 245, 175, 0.1),
+        fs("smaug", "/mnt/erebor/media", "erebor/media", "zfs", 15000, 14000, -1),
+        fs("smaug", "/mnt/erebor/pbs", "erebor/pbs", "zfs", 4096, 3000, 10),
+        fs("smaug", "/mnt/erebor", "erebor", "zfs", 14000, 14000, -1),
+        fs("smaug", "/mnt/erebor/media/.zfs/snapshot/auto-1", "erebor/media@auto-1", "zfs", 15000, 14000, 22),
+        fs("smaug", "/", "boot-pool/ROOT/25", "zfs", 212, 211, 0),
+        fs("smaug", "/usr", "boot-pool/ROOT/25/usr", "zfs", 215, 211, 0),
+    ]
+    rr = {
+        **r,
+        "fs_avail": [x["avail"] for x in real],
+        "fs_size": [x["size"] for x in real],
+        "fs_shrink_per_day": [x["rate"] for x in real],
+    }
+    real_rows = [ln for ln in render(rr, 1200, None, dt.date(2026, 12, 3)).splitlines() if ln.startswith("| ")][
+        1 + 2 + 1 :
+    ]
+    real_rows = [ln for ln in real_rows if ln.startswith(("| oracle", "| smaug"))]
     today = dt.date(2026, 12, 1)
     report = render(r, 1200, None, today)
     priced = render(r, 1200, 0.20, today)
@@ -288,6 +374,37 @@ def self_test() -> int:
             (False, 2),
         ),
         ("no data says so rather than failing", empty.count("no data") >= 4, True),
+        (
+            "bind mounts of one device are one row, at its shortest mountpoint",
+            [ln.split(" | ")[1] for ln in real_rows if ln.startswith("| oracle")],
+            ["`/`"],
+        ),
+        ("a ZFS pool's datasets are one row", sum("erebor (ZFS pool, live data)" in ln for ln in real_rows), 1),
+        (
+            "the pool row is datasets' used plus its free",
+            any("erebor (ZFS pool, live data) | 7% of 15,000.0 GiB | 14,000.0 GiB" in ln for ln in real_rows),
+            True,
+        ),
+        (
+            "a mounted snapshot is left out, so its trend is no fill date",
+            any(".zfs/snapshot" in ln or "22.0 GiB" in ln for ln in real_rows),
+            False,
+        ),
+        (
+            "each pool is its own row",
+            sorted(ln.split(" | ")[1] for ln in real_rows if ln.startswith("| smaug")),
+            ["`/mnt/erebor/pbs` (ZFS quota)", "boot-pool (ZFS pool, live data)", "erebor (ZFS pool, live data)"],
+        ),
+        (
+            "a dataset under a quota keeps its own free space and date while the pool is not filling",
+            next(ln for ln in real_rows if "(ZFS quota)" in ln).split(" | ")[3:6],
+            ["3,000.0 GiB", "10.0 GiB", "2027-09-29 |"],
+        ),
+        (
+            "the quota row comes first: it fills first",
+            real_rows[0].startswith("| smaug | `/mnt/erebor/pbs` (ZFS quota)"),
+            True,
+        ),
         ("every query reads at most the 28-day window", all("[30d]" not in q for q in QUERIES.values()), True),
     ]
     failed = 0
