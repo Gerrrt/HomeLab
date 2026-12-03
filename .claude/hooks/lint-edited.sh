@@ -42,7 +42,10 @@ case "$rel" in
   packer/*) tools+=,packer ;;
 esac
 
-out=$(flock -w 300 /tmp/homelab-lint-edited.lock ./scripts/lint.sh --only "$tools" 2>&1) && exit 0
+# --also: a file Write just created is untracked, and shellcheck and
+# editorconfig-checker are handed tracked files only.
+out=$(flock -w 300 /tmp/homelab-lint-edited.lock \
+      ./scripts/lint.sh --only "$tools" --also "$rel" 2>&1) && exit 0
 # Strip colour codes and keep the tail: the failing linter prints its own
 # output just before its FAIL line.
 msg=$(printf '%s\n' "$out" | sed 's/\x1b\[[0-9;]*m//g' | tail -n 40)

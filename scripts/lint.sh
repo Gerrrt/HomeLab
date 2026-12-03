@@ -40,6 +40,9 @@
 #   scripts/lint.sh --skips-file <path>   append one line per skip
 #   scripts/lint.sh --only a,b            only the named linters (the
 #                                         run_linter names below)
+#   scripts/lint.sh --also <path>         add one untracked file to the file
+#                                         lists the shell and editorconfig
+#                                         linters get (both list tracked files)
 #
 # --only is for fast feedback on one edited file
 # (.claude/hooks/lint-edited.sh), never a gate: it also leaves out the
@@ -101,11 +104,13 @@ cd "${REPO_ROOT}" || exit 1
 REQUIRE_ALL=0
 SKIPS_FILE=""
 ONLY=""
+ALSO=""
 while (($#)); do
   case "$1" in
     --require-all) REQUIRE_ALL=1 ;;
     --skips-file)  SKIPS_FILE="${2:?--skips-file needs a path}"; shift ;;
     --only)        ONLY=",${2:?--only needs a comma-separated list of linters},"; shift ;;
+    --also)        ALSO="${2:?--also needs a path}"; shift ;;
     *) printf 'unknown argument: %s\n' "$1" >&2; exit 2 ;;
   esac
   shift
@@ -339,6 +344,17 @@ run_linter markdownlint-cli2
 # edit. Only a tracked marker counts: an untracked VENDORED file in a working
 # copy would otherwise drop a tracked script here and not in CI. An empty list
 # is a failure, not a pass.
+#
+# --also: a file a session has just written and not yet added to git. The two
+# linters that are handed `git ls-files` lists would otherwise never see it
+# (.claude/hooks/lint-edited.sh). Only an existing file inside the repository
+# that git does not track is added; anything else is ignored.
+also_untracked=0
+if [[ -n "${ALSO}" && -f "${ALSO}" && "${ALSO}" != /* && "${ALSO}" != ../* ]] \
+   && have git && ! git ls-files --error-unmatch -- "${ALSO}" >/dev/null 2>&1; then
+  also_untracked=1
+fi
+
 sh_files=()
 if have git; then
   declare -A vendored=()
@@ -351,6 +367,7 @@ if have git; then
     sh_files+=("${f}")
   done < <(git ls-files -z -- '*.sh')
 fi
+((also_untracked)) && [[ "${ALSO}" == *.sh ]] && sh_files+=("${ALSO}")
 if ((${#sh_files[@]})); then
   run_linter shellcheck "${sh_files[@]}"
 else
@@ -416,6 +433,7 @@ if have git; then
     [[ -e "${f}" ]] && ec_files+=("${f}")
   done < <(git ls-files -z)
 fi
+((also_untracked)) && ec_files+=("${ALSO}")
 if ((${#ec_files[@]})); then
   run_linter editorconfig-checker "${ec_files[@]}"
 else

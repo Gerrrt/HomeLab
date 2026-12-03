@@ -10,9 +10,17 @@
       "Bash(./scripts/cloud-setup.sh --self-test)",
       "Bash(python3 scripts/check_*.py *)",
       "Bash(python3 scripts/check_*.py)",
-      "Bash(make lint *)",
-      "Bash(make check-docs *)",
-      "Bash(make check-*)",
+      "Bash(make lint)",
+      "Bash(make check-docs)",
+      "Bash(make check-wall-css)",
+      "Bash(make check-services)",
+      "Bash(make check-private-findings)",
+      "Bash(make check-dashboards)",
+      "Bash(make check-rules)",
+      "Bash(make check-loki-rules)",
+      "Bash(make check-image-pins)",
+      "Bash(make check-compose-vars)",
+      "Bash(make check-timers)",
       "Bash(make docs)",
       "Bash(make docs-check)",
       "Bash(python3 scripts/gen_docs.py)",
@@ -38,7 +46,15 @@
       "Bash(make up *)",
       "Bash(make up)",
       "Bash(make down *)",
-      "Bash(make down)"
+      "Bash(make down)",
+      "Bash(tofu -chdir=* apply)",
+      "Bash(tofu -chdir=* destroy)",
+      "Bash(make * up *)",
+      "Bash(make * up)",
+      "Bash(make * down *)",
+      "Bash(make * down)",
+      "Bash(make * converge *)",
+      "Bash(make * converge)"
     ],
     "deny": [
       "Bash(env)",
@@ -61,7 +77,9 @@
       "Read(~/.config/sops/**)",
       "Read(./**/keys.txt)",
       "Bash(make nuke *)",
-      "Bash(make nuke)"
+      "Bash(make nuke)",
+      "Bash(make * nuke *)",
+      "Bash(make * nuke)"
     ]
   },
   "hooks": {
