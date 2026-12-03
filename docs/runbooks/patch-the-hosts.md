@@ -36,6 +36,9 @@ Each time is the host's own zone. `trinity` keeps the house's
 (`America/Los_Angeles`,
 [ADR-0167](../adr/0167-keep-trinity-on-house-time.md)), so ring 2 runs at
 04:00 house time on Sunday, while the household sleeps: 12:00 UTC in winter.
+`golem` is on house time too, so its ring 1 run is Thursday 03:30 Pacific,
+11:30 UTC in winter, with its reboot at 04:15 Pacific. That lands after the
+backup window it receives, and it is left that way on purpose.
 On a UTC host, ring 0 and ring 1's 03:30 is the evening before in the house.
 
 These are staggered windows, not a gate: the canaries usually meet an update
@@ -123,3 +126,9 @@ systemctl list-timers apt-daily-upgrade.timer
 | 2026-12-02 | `odin` | 0 | `--check`: three OK. The timer last ran 2026-12-02 03:32 UTC. Next run daily 03:30 UTC, with a reboot at 04:00 UTC if one is needed |
 | 2026-12-02 | `eden` | 1 | `--check`: three OK. The timer's next run was not read |
 | 2026-12-02 | `golem` | 1 | `--check`: three OK. The timer's next run was not read |
+| 2026-12-03 | `prometheus` | 1 | First ring 1 run at 03:30 UTC: no packages to upgrade. No reboot. Next run Thursday 2026-12-10 03:30 UTC |
+| 2026-12-03 | `oracle` | 1 | First ring 1 run at 03:30 UTC: 28 packages (imagemagick, git, expat, sqlite, rsyslog and others), all installed by 03:36. No kernel among them |
+| 2026-12-03 | `fenrir` | 1 | First ring 1 run at 03:30 UTC: 33 packages (openssl, util-linux, login, git and others), all installed by 03:33. No kernel among them |
+| 2026-12-03 | `eden` | 1 | First ring 1 run at 03:30 UTC: 12 packages, all installed by 03:32. No reboot. Next run Thursday 2026-12-10 03:30 UTC |
+| 2026-12-03 | `alexander` | 1 | First ring 1 run at 03:30 UTC: git and jq, installed by 03:31 |
+| 2026-12-03 | `golem` | 1 | Had not run at 06:06 UTC: its clock is `America/Los_Angeles`, so the timer reads Thursday 03:30 PST, 11:30 UTC. Kept on house time on purpose |
