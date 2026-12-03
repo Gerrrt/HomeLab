@@ -1506,10 +1506,11 @@ from Home Assistant with *not enough permissions*.
 - All images are pinned to explicit versions, so an upstream compromise cannot
   arrive silently via `:latest`. Dependabot proposes the bumps; CI validates
   them.
-- Every GitHub Actions `uses:` is pinned to a commit SHA, and every workflow
-  is onboarded to `.github/workflows/actions.lock`, which also pins the
-  actions those actions call and checks the source repository's id at each
-  job start ([ADR-0170](adr/0170-lock-every-workflows-actions-in-actions-lock.md)).
+- Every GitHub Actions `uses:` names an exact release tag, and every workflow
+  is onboarded to `.github/workflows/actions.lock`, which pins each action,
+  and the actions those actions call, to a commit and checks the source
+  repository's id at each job start; the runner refuses a moved tag
+  ([ADR-0170](adr/0170-lock-every-workflows-actions-in-actions-lock.md)).
   CI fails a pull request whose lockfile is stale.
   One image is built rather than pulled: the media stack's `cdrip`, whipper
   for audio CDs, built on `smaug` from Debian's package
