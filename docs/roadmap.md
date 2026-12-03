@@ -79,12 +79,6 @@ Closes when it is empty.
   [`move-the-wan-onto-neo.md`](runbooks/move-the-wan-onto-neo.md). Gate: the
   two S+RJ10s, bought and tracked on the issue until they arrive. Until it is built, the remedy for
   `WanReceiveErrors` is rebooting `morpheus`.
-- **[#2027](https://github.com/Gerrrt/HomeLab/issues/2027) Earn the OpenSSF
-  Best Practices passing badge.** Decided by
-  [ADR-0171](adr/0171-hold-the-repository-to-the-openssf-best-practices-passing-criteria.md).
-  Gate: the owner's own sign-in to bestpractices.dev, which a cloud session
-  does not have. The answers are in `.bestpractices.json`; left is
-  registering the project, reviewing them there, and showing the badge.
 
 The milestone has no order between its issues.
 

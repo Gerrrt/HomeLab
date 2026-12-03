@@ -6,6 +6,7 @@ plainly which proofs anyone can see and which only the house can.
 
 [![CI](https://github.com/Gerrrt/HomeLab/actions/workflows/ci.yml/badge.svg)](https://github.com/Gerrrt/HomeLab/actions/workflows/ci.yml)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/Gerrrt/HomeLab/badge)](https://scorecard.dev/viewer/?uri=github.com/Gerrrt/HomeLab)
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/17454/badge)](https://www.bestpractices.dev/projects/17454)
 
 ## How to read it
 

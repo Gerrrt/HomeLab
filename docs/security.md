@@ -1600,8 +1600,10 @@ The repository holds itself to the OpenSSF Best Practices passing criteria
 [`.bestpractices.json`](../.bestpractices.json) answers each of the 67, with
 the evidence, and bestpractices.dev reads it when the project is assessed.
 A change that makes an answer untrue changes the answer in the same pull
-request. The project is not registered there yet: that needs the owner's own
-sign-in ([#2027](https://github.com/Gerrrt/HomeLab/issues/2027)). Silver is
+request. The project is
+[project 17454](https://www.bestpractices.dev/projects/17454) there, registered
+by the owner, and has held the passing badge since 2026-12-03. The site
+re-reads the file only when a section is saved with its re-assess button. Silver is
 out of reach on purpose, because it asks for two-person review and a bus
 factor above one.
 
