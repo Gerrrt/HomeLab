@@ -17,6 +17,22 @@ roadmap as it read that day, and the *Done* entries keep the shape they had
 there. `check_docs.py` does not check this file, for the reason its module
 docstring gives: it is a record, not a claim about now.
 
+## 2026-12-03
+
+- **The capacity report's first real run, and its disk table cut to the
+  disks.** `make capacity-report` on `prometheus`: the rack averaged 291 W
+  (300 W now), 195.8 kWh over the window, of which Saruman's iLO read 121 W
+  (81.0 kWh); both extrapolated from 26.3 days, all Prometheus held. Rack
+  inlet 22 °C, 27 °C at most. Nothing is filling soon: `Saruman`'s `/` at
+  0.1 GiB a day is the nearest, in 2029. The table listed 60 rows for about
+  15 disks, and its first, a fill date of 2028-10-19, was a mounted ZFS
+  snapshot whose free space moves with the pool. It now shows one row per
+  disk: rows on one device (Alloy's bind mounts of `/etc/hosts`,
+  `/etc/hostname` and `/var/log`) at their shortest mountpoint, one row per
+  ZFS pool (its datasets' used plus its free, where `smaug`'s thirty
+  datasets were two pools), and no snapshot mounts. Five self-test cases use
+  that run's shapes.
+
 ## 2026-12-02
 
 - **All nine ring hosts are on their patch rings.** `configure-patching.sh
