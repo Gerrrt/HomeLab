@@ -30,7 +30,8 @@
 // and a journey whose credentials are removed drops out of the file.
 //
 // node runner.mjs --once        one round, then exit (scripts/test_probe_trust.sh)
-// node runner.mjs --self-test   the textfile renderer's fixtures, no browser
+// node runner.mjs --self-test   fixtures for the textfile and glance-render's
+//                              verdicts, no browser
 
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync, renameSync, chmodSync } from "node:fs";
@@ -173,7 +174,24 @@ function playwrightVersions() {
   return { image, library };
 }
 
-function selfTest() {
+// The rounds glance-render fails on, given the problem keys each round saw.
+function failedRounds(judge, rounds) {
+  let streaks = new Map();
+  return rounds
+    .map((keys) => {
+      const v = judge(keys.map((key) => ({ key, text: key })), streaks);
+      streaks = v.streaks;
+      return v.failing.length ? 1 : 0;
+    })
+    .join("");
+}
+
+async function selfTest() {
+  // Imported here, not at the top: a round loads each journey itself, and the
+  // probe must start with whatever journeys directory is mounted.
+  const { judge, budgetFor } = await import(pathToFileURL(join(HERE, "journeys", "glance-render.mjs")).href);
+  const card = "markets|529|failing";
+  const slow = "sports|budget";
   const text = renderProm([
     { journey: "paperless", ok: false, seconds: 60, at: 200 },
     { journey: "immich", ok: true, seconds: 3.2, at: 100 },
@@ -191,6 +209,12 @@ function selfTest() {
     ["a journey with all its credentials runs", missing("immich", { PROBE_IMMICH_USER: "a", PROBE_IMMICH_PASSWORD: "b" }).length, 0],
     ["no journeys run: the file is rewritten with no samples", /^homelab_/m.test(renderProm([])), false],
     ["the image's Playwright is the library's", playwrightVersions().image === playwrightVersions().library, true],
+    ["glance-render: a failing card fails in its third round, not its second", failedRounds(judge, [[card], [card], [card], [card]]), "0011"],
+    ["glance-render: a clean round starts a card's count again", failedRounds(judge, [[card], [card], [], [card], [card]]), "00000"],
+    ["glance-render: a slow page fails in its second round", failedRounds(judge, [[slow], [slow], [], [slow]]), "0100"],
+    ["glance-render: an empty card fails in its second round", failedRounds(judge, [["a|b|empty"], ["a|b|empty"]]), "01"],
+    ["glance-render: two different problems are not a streak", failedRounds(judge, [[slow], ["markets|budget"]]), "00"],
+    ["glance-render: sports has its own budget, other pages 2 s", [budgetFor("sports"), budgetFor("markets"), budgetFor("constructor")].join(), "6000,2000,2000"],
     ["every journey has its credentials declared", readdirSync(join(HERE, "journeys")).filter((f) => JOURNEY_RE.test(f)).every((f) => f.slice(0, -4) in NEEDS), true],
   ];
   let failed = 0;
@@ -204,5 +228,5 @@ function selfTest() {
   return failed ? 1 : 0;
 }
 
-if (process.argv.includes("--self-test")) process.exit(selfTest());
+if (process.argv.includes("--self-test")) process.exit(await selfTest());
 else if (import.meta.url === pathToFileURL(process.argv[1]).href) await main();

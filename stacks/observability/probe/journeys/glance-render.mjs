@@ -25,41 +25,80 @@
 // own script in the browser: the clock and the calendar (checked against the
 // pinned Glance). They are judged on their error header only, never as empty.
 //
-// Each page's content load is timed against BUDGET_MS, 2 s: that request is
-// where Glance runs every widget's upstream fetch, so a slow Sheets, Yahoo or
-// ESPN answer shows as one named page over budget. A slow page still has its
-// cards checked, and every problem is reported together.
+// Each page's content load is timed against BUDGET_MS, 2 s, or the page's own
+// figure in SLOW_PAGES: that request is where Glance runs every widget's
+// upstream fetch, so a slow Sheets, Yahoo or ESPN answer shows as one named
+// page over budget. A slow page still has its cards checked, and every problem
+// is reported together.
 //
-// TWO ROUNDS IN A ROW. A problem fails the journey only when the round before
-// saw the same one: the same page over budget, the same card failing (in
-// error or showing old data), the same card empty. Glance fetches a card only
-// when a page is loaded, so one slow answer from Google or Yahoo after hours
-// with no reader is one bad round, and Glance retries it on the next load
-// after a minute. A problem that outlasts a probe interval is real. One seen
-// for the first time is still logged, with Glance's reason, as "once, not yet
-// a failure", because that line is the only record of it. The runner imports
-// this module once and keeps it, so `previous` lives from round to round. A
-// fresh process (a restart, or `--once`) starts with nothing seen, so its
-// first round cannot fail on a card.
+// SPORTS gets 6 s. Its "My teams" template asks ESPN about each team one after
+// another (two calls for a soccer club), because a Glance template cannot make
+// a list's requests in parallel. Its cache is 5
+// minutes and a round is 15, so nearly every round loads it cold: 2 to 5.3 s
+// in most slow rounds of 2026-12-03, and 6.6 s in one. Two rounds running over
+// 6 s is slower than that day ever was.
+//
+// SEVERAL ROUNDS IN A ROW. One slow answer from Google or Yahoo, after hours
+// with no reader, is not an outage. So a problem fails the journey only when
+// it is seen in consecutive rounds: the same page over budget or the same card
+// empty in two, the same card failing (in error or showing old data) in three.
+//
+// A failing card needs three because Glance re-fetches it on a page load only
+// when its retry is due, and retries back off: 1, 4, 9, 16, then 25 minutes
+// after the last failure (scheduleEarlyUpdate in Glance's widget.go, read at
+// v0.8.8). A round inside that wait reads the same failed fetch again, so two
+// sightings can be one failure. Three span at least two probe intervals, 30
+// minutes, which is longer than the longest wait, so at least two fetches
+// failed. A page over budget has no such gap: every sighting was timed.
+//
+// A problem short of its count is still logged, with Glance's reason, as "not
+// yet a failure", because that line is the only record of it. The runner
+// imports this module once and keeps it, so `streaks` lives from round to
+// round. A fresh process (a restart, or `--once`) starts with nothing seen, so
+// its first round cannot fail on a page or a card, nor its second on a failing
+// card.
 //
 // It logs in to nothing and needs no credentials.
 const GLANCE = "https://start.matrix.elysium";
 const DRAWN_IN_BROWSER = ["clock", "calendar"];
 const BUDGET_MS = 2000;
+const SLOW_PAGES = { sports: 6000 };
+const ROUNDS = 2;
+const ROUNDS_FAILING_CARD = 3;
 const REASON_CHARS = 160;
 
-// Each problem's key in the round it was seen: the page, and the card and
-// kind of trouble, without the text that changes from round to round (a
-// time, an error message).
-let previous = new Set();
+// How many rounds in a row each problem has been seen, by its key: the page,
+// and the card and kind of trouble, without the text that changes from round
+// to round (a time, an error message).
+let streaks = new Map();
+
+export function budgetFor(slug) {
+  return Object.hasOwn(SLOW_PAGES, slug) ? SLOW_PAGES[slug] : BUDGET_MS;
+}
+
+// One round's problems against the rounds before it: the new streaks, the
+// problems that now fail the journey, and those that do not yet.
+export function judge(problems, before) {
+  const after = new Map();
+  const failing = [];
+  const pending = [];
+  for (const p of problems) {
+    const need = p.key.endsWith("|failing") ? ROUNDS_FAILING_CARD : ROUNDS;
+    const n = (before.get(p.key) ?? 0) + 1;
+    after.set(p.key, n);
+    if (n >= need) failing.push(p.text);
+    else pending.push(`${p.text} (round ${n} of ${need})`);
+  }
+  return { streaks: after, failing, pending };
+}
 
 export default async ({ page }) => {
-  // Take the last round's problems and clear them before the first await. A
+  // Take the last round's streaks and clear them before the first await. A
   // round that throws partway (Glance's navigation missing, the runner's
-  // timeout) then leaves nothing behind, so two sightings with an aborted
+  // timeout) then leaves nothing behind, so sightings with an aborted
   // round between them are not counted as consecutive.
-  const before = previous;
-  previous = new Set();
+  const before = streaks;
+  streaks = new Map();
   await page.goto(`${GLANCE}/`);
   const slugs = await page.$$eval("a.nav-item", (links) => [
     ...new Set(links.map((a) => new URL(a.href).pathname.replace(/^\/|\/$/g, "")).filter(Boolean)),
@@ -108,13 +147,11 @@ export default async ({ page }) => {
         }
       }
       return out;
-    }, [slug, DRAWN_IN_BROWSER, BUDGET_MS, REASON_CHARS]);
+    }, [slug, DRAWN_IN_BROWSER, budgetFor(slug), REASON_CHARS]);
     problems.push(...found.map((f) => ({ key: `${slug}|${f.key}`, text: `${slug}: ${f.text}` })));
   }
-  const seen = new Set(problems.map((p) => p.key));
-  const again = problems.filter((p) => before.has(p.key));
-  const once = problems.filter((p) => !before.has(p.key));
-  previous = seen;
-  if (once.length) console.log(`glance-render: once, not yet a failure: ${once.map((p) => p.text).join("; ")}`);
-  if (again.length) throw new Error(again.map((p) => p.text).join("; "));
+  const verdict = judge(problems, before);
+  streaks = verdict.streaks;
+  if (verdict.pending.length) console.log(`glance-render: not yet a failure: ${verdict.pending.join("; ")}`);
+  if (verdict.failing.length) throw new Error(verdict.failing.join("; "));
 };
