@@ -8,12 +8,20 @@
 // password is asked for as a text field, because the "Show password" button
 // beside it answers to the same label. Logged in means the page has left
 // /auth/: the dashboard it lands on (/lovelace/0, /home, or one the user
-// picked) varies by version and by user.
+// picked) varies by version and by user. If it never leaves, the failure
+// names the path, never the query, which carries the login flow's state.
 export default async ({ page, env }) => {
   await page.goto("https://homeassistant.matrix.elysium/");
   await page.getByLabel(/username/i).fill(env.PROBE_HA_USER);
   await page.getByRole("textbox", { name: /password/i }).fill(env.PROBE_HA_PASSWORD);
   await page.getByRole("button", { name: /log in/i }).click();
-  await page.waitForURL((url) => !url.pathname.startsWith("/auth/"));
+  try {
+    await page.waitForURL((url) => !url.pathname.startsWith("/auth/"));
+  } catch (err) {
+    // Only a timeout means login went elsewhere; a closed page or browser
+    // keeps its own message.
+    if (err?.name !== "TimeoutError") throw err;
+    throw new Error(`login did not leave /auth/; the page is at ${new URL(page.url()).pathname}`, { cause: err });
+  }
   await page.locator("home-assistant").waitFor();
 };
