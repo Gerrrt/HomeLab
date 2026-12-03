@@ -17,6 +17,18 @@ roadmap as it read that day, and the *Done* entries keep the shape they had
 there. `check_docs.py` does not check this file, for the reason its module
 docstring gives: it is a record, not a claim about now.
 
+## 2026-12-03
+
+- **Ring 1's first patch run.** At 03:30 UTC `apt-daily-upgrade` ran on
+  `prometheus` (nothing to upgrade), `oracle` (28 packages), `fenrir` (33),
+  `eden` (12) and `alexander` (git and jq). Every run finished within six
+  minutes, and none took a kernel. `golem` had not run, because its clock is
+  `America/Los_Angeles` and the ring's times are each host's own: its 03:30
+  is 11:30 UTC in winter. It stays on house time on purpose, since that puts
+  its updates and any reboot after the backups it receives. The rows are in
+  `patch-the-hosts.md` *As run*, and `golem`'s zone is now stated there, in
+  `build-the-backup-guest.md` §2 and in `configure-patching.sh`'s header.
+
 ## 2026-12-02
 
 - **All nine ring hosts are on their patch rings.** `configure-patching.sh
