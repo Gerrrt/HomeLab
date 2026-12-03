@@ -1593,6 +1593,18 @@ Code-Review, because one maintainer merges their own PRs, and
 Branch-Protection, because required reviews would block every merge. A drop
 in any other check is worth reading.
 
+### OpenSSF Best Practices badge
+
+The repository holds itself to the OpenSSF Best Practices passing criteria
+([ADR-0171](adr/0171-hold-the-repository-to-the-openssf-best-practices-passing-criteria.md)).
+[`.bestpractices.json`](../.bestpractices.json) answers each of the 67, with
+the evidence, and bestpractices.dev reads it when the project is assessed.
+A change that makes an answer untrue changes the answer in the same pull
+request. The project is not registered there yet: that needs the owner's own
+sign-in ([#2027](https://github.com/Gerrrt/HomeLab/issues/2027)). Silver is
+out of reach on purpose, because it asks for two-person review and a bus
+factor above one.
+
 ### The controls catalogue
 
 [`controls.md`](controls.md) lists each control this estate claims and what
