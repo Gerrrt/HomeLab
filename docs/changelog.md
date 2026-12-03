@@ -17,6 +17,24 @@ roadmap as it read that day, and the *Done* entries keep the shape they had
 there. `check_docs.py` does not check this file, for the reason its module
 docstring gives: it is a record, not a claim about now.
 
+## 2026-12-03
+
+- **Project threads were running without the repository's hooks and
+  rules.** The Claude Code docs say a thread in a claude.ai project loads
+  `CLAUDE.md` and skills but not `.claude/settings.json`'s hooks, permission
+  rules or `env`, and a thread checked on 2026-12-02 bore it out: Docker
+  installed, dockerd not running, and no `/var/lib/homelab-cloud`, so it was
+  not on the `HomeLab` environment either. CLAUDE.md now says what a thread
+  does instead, and a new model-invocable `verify` skill carries the checks
+  Claude Code runs before each commit; `/ship` now calls it. Lint had been
+  the most common CI failure (13 of 25 failed CI runs from 2026-11-22 to
+  2026-12-01, every one something `lint.sh` finds locally), so an async
+  PostToolUse hook, `.claude/hooks/lint-edited.sh`, lints each edited file
+  through the new `lint.sh --only`. The SessionStart banner now also returns
+  after a compaction. On lab hosts, where the settings do apply, they ask
+  before `ansible-playbook`, `tofu apply`/`destroy` and `make up`/`down`/
+  `converge`, and deny `make nuke`.
+
 ## 2026-12-02
 
 - **All nine ring hosts are on their patch rings.** `configure-patching.sh

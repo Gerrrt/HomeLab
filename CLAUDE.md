@@ -77,17 +77,31 @@ Two kinds of document, edited differently:
   repository deliberately does not publish*. Read that section before writing
   anything about the network or the house; it is the authority, and this
   file does not restate it.
+- In a session on a lab host, where `.claude/settings.json` applies, it asks before
+  `ansible-playbook`, `tofu apply` or `destroy`, and `make up`, `down` or `converge`, and denies
+  `make nuke`. Say what the command will change before asking.
 
 ## Cloud sessions
 
-`CLAUDE_CODE_REMOTE=true` means a Claude Code cloud VM: no LAN, no secrets, about 30 GB disk.
+`CLAUDE_CODE_REMOTE=true` means a Claude Code cloud VM: no LAN, no secrets. The docs give about
+30 GB of disk; the verification runs on 2026-12-01 measured 51 to 52 GB free. Either way it is
+not room for `make validate`.
 
 - Cannot be done here: anything that reaches a lab host or the house; sops/age decryption (no key
   exists, and never ask for one); `make validate` (it pulls about 38 GB). Hand host work to an SSH
   session on the lab host. Leave image-booting checks to CI.
-- Docker: the SessionStart hook starts dockerd. The seven `lint`-profile images are pre-pulled;
-  any that are missing, the banner starts pulling in the background (`/var/log/homelab-pull.log`).
-  Containers have no internet except through the proxy, so a container that needs network is
+- Project threads: a thread in a claude.ai project loads this file, `.claude/rules/` and the
+  skills, but runs none of `.claude/settings.json`: no SessionStart hook (dockerd not started, no
+  banner), no Stop or lint hooks, no permission rules, no `env`
+  ([docs](https://code.claude.com/docs/en/claude-projects)). So in a thread: if `docker info`
+  fails, run `bash .claude/hooks/session-start.sh` first; run the `verify` skill before every
+  commit, docs-only ones included; and keep the deny rules yourself (no decrypting, no printing
+  the environment, no force-push). A thread VM without `/var/lib/homelab-cloud` is not on the
+  `HomeLab` environment: say so, because its linters will skip. The project's threads use the
+  environment chosen in its settings, under Environment.
+- Docker: the SessionStart hook starts dockerd (outside threads; see above). The seven
+  `lint`-profile images are pre-pulled; any that are missing, the banner starts pulling in the
+  background (`/var/log/homelab-pull.log`). Containers have no internet except through the proxy, so a container that needs network is
   expected to fail here.
 - Setup: the `HomeLab` environment's setup script runs `scripts/cloud-setup.sh`, and new sessions
   start from a snapshot of the result. A change to `cloud-setup.sh` on `main` does not rebuild that
@@ -109,13 +123,17 @@ Two kinds of document, edited differently:
 - Stop hook (`.claude/hooks/stop-checks.sh`): once the branch changes anything, Claude cannot
   finish until `check_docs.py` and then `gen_docs.py --check` pass. It never rewrites a file; for
   a stale GENERATED block, run `make docs` and commit the result.
-- Skills in `.claude/skills/`, invoked by name only: `/ship`, `/docs-only`, `/new-adr`,
+- Lint hook (`.claude/hooks/lint-edited.sh`, PostToolUse, async): after each edit it runs
+  `lint.sh --only` with the linters for that file, and a failure arrives as context on the next
+  turn. Fix it then; CI's `lint.sh --require-all` is still the gate.
+- Skills in `.claude/skills/`. `verify` is the one Claude runs itself, before each commit (the
+  checks below). The rest are invoked by name only: `/ship`, `/docs-only`, `/new-adr`,
   `/fixture`, `/verify-cloud` (the runbook's prompt), `/sync` (rebase on main), `/host-handoff`
   (a paste-ready block for an SSH session on a lab host) and `/correct` (a correcting changelog
   entry plus the current-state fixes).
 - PRs: `gh pr`/`gh issue` fail (GraphQL blocked). Use the GitHub tool or `gh api repos/Gerrrt/HomeLab/...`.
 - Never print environment variables wholesale (`env`, `printenv`, `set`). Name the one you need.
-- Checks by path (run the matching rows; `/ship` does this):
+- Checks by path (run the matching rows; `verify` does this):
   - any change: `python3 scripts/check_docs.py`, `./scripts/lint.sh`
   - scripts/*.py: `python3 <file> --self-test` for each touched checker, `./scripts/self-tests.sh`,
     `./scripts/check_negative_fixtures.sh`

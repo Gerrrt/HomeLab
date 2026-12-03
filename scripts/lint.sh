@@ -38,6 +38,14 @@
 #   scripts/lint.sh                       every linter; an unreachable one SKIPs
 #   scripts/lint.sh --require-all         an unreachable linter FAILs (CI)
 #   scripts/lint.sh --skips-file <path>   append one line per skip
+#   scripts/lint.sh --only a,b            only the named linters (the
+#                                         run_linter names below)
+#
+# --only is for fast feedback on one edited file
+# (.claude/hooks/lint-edited.sh), never a gate: it also leaves out the
+# whole-tree checks at the end (conflict markers, image metadata, fixture
+# suites, callers), so a clean --only run says nothing about the tree. CI
+# never passes it.
 #
 # --require-all is the asymmetry that matters: a local run may honestly skip a
 # linter it cannot reach, CI may not, because a linter skipped there is one
@@ -92,10 +100,12 @@ cd "${REPO_ROOT}" || exit 1
 
 REQUIRE_ALL=0
 SKIPS_FILE=""
+ONLY=""
 while (($#)); do
   case "$1" in
     --require-all) REQUIRE_ALL=1 ;;
     --skips-file)  SKIPS_FILE="${2:?--skips-file needs a path}"; shift ;;
+    --only)        ONLY=",${2:?--only needs a comma-separated list of linters},"; shift ;;
     *) printf 'unknown argument: %s\n' "$1" >&2; exit 2 ;;
   esac
   shift
@@ -280,6 +290,7 @@ hint_for() {
 
 run_linter() {
   local tool="$1"; shift
+  [[ -z "${ONLY}" || "${ONLY}" == *",${tool},"* ]] || return 0
   if ! runner_for "${tool}"; then
     if ((REQUIRE_ALL)); then
       fail "${tool} is unreachable, and this run requires every linter"
@@ -433,6 +444,9 @@ fi
 # git can merge. The only binaries tracked are PNGs; one matching would fail
 # loudly, where -I fails silently. git grep exits 1 for no match and above 1 for
 # an error, which must not read as a pass.
+# A --only run stops before the whole-tree checks (see Usage); the matching fi
+# is after the callers' self-check.
+if [[ -z "${ONLY}" ]]; then
 if have git; then
   grep_rc=0
   markers="$(git grep -n --text -E '^(<<<<<<<|\|\|\|\|\|\|\||>>>>>>>)( |$)')" || grep_rc=$?
@@ -532,6 +546,7 @@ if ! grep -q 'scripts/lint\.sh' scripts/validate.sh; then
 fi
 
 ((callers_ok)) && pass "ci.yml, the Makefile and validate.sh all delegate here"
+fi
 
 # ---------------------------------------------------------------------------
 # When a caller passed --skips-file it owns the summary: validate.sh folds these
