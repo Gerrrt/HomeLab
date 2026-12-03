@@ -185,7 +185,9 @@ for that in November. `golem` is on **patch ring 1**
 ([`patch-the-hosts.md`](patch-the-hosts.md),
 [ADR-0160](../adr/0160-patch-the-estates-linux-hosts-on-three-rings.md)):
 `configure-patching.sh` sets `unattended-upgrades` to take the `-security`
-origins on Thursday at 03:30 and reboot at 04:15 if one needs it. PBS's own
+origins on Thursday at 03:30 and reboot at 04:15 if one needs it. Those are
+`golem`'s own clock, which is on house time (`America/Los_Angeles`), so in
+winter it patches at 11:30 UTC, after the night's backups have landed. PBS's own
 packages and the Proxmox kernel are not in those origins, so they stay with
 §13's monthly window and its by-hand reboot. It also installs `needrestart`,
 set never to restart `dockerd` or `containerd`. `golem` has no checkout, so
