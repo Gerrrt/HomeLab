@@ -233,9 +233,10 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      # Weekly since #839. The actions are pinned to commit SHAs now, so a
-      # security fix in one reaches CI only through this PR; a month is too
-      # long to wait for that.
+      # Weekly since #839. The actions are pinned to commits in
+      # .github/workflows/actions.lock (ADR-0170), so a security fix in one
+      # reaches CI only through this PR; a month is too long to wait for
+      # that. Dependabot regenerates the lockfile entries in the same PR.
       interval: weekly
     commit-message:
       prefix: "chore(ci)"

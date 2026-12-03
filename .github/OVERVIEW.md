@@ -28,8 +28,9 @@ standard as the rest, and linted by `actionlint` and `zizmor` in
 | [`changelog-fold.yml`](workflows/changelog-fold.yml) — **Changelog fold** | Sundays 15:17 UTC, by hand | **Fold changelog entries**: no AI. Runs [`fold_changelog.py`](../scripts/fold_changelog.py), which moves the entry files in `docs/changelog.d/` into `docs/changelog.md` verbatim, runs `check_docs.py` and the close-keyword check, then opens or updates `changelog/fold` for a person to merge. With no entry files it does nothing. It never writes to `main` ([ADR-0169](../docs/adr/0169-write-each-changelog-entry-as-its-own-file.md)) |
 | [`weekly-audit.yml`](workflows/weekly-audit.yml) — **Weekly docs audit** | Mondays 06:37 UTC, by hand | **Audit**: Claude checks one focus area of the docs against the code and recorded state ([`.claude/commands/weekly-audit.md`](../.claude/commands/weekly-audit.md)), may edit only `docs/**` and `README.md` files, and files `audit` issues for the rest. A security-sensitive finding gets only a `private` ledger row marked `Lemmiwinks#pending`; `audit-private-sync` in the private repository Gerrrt/audit-sync opens its issue and proposes the number here (ADR-0165, ADR-0166, ADR-0168). It has no push access. **Open PR**: no AI. It applies that patch, fails on any path outside the docs, re-renders a changed diagram PNG, runs `check_docs.py`, `check_private_findings.py` and the close-keyword check, then opens `audit/docs-<week>-focus<N>` for review, one branch per focus area so a by-hand run never overwrites another |
 
-Every workflow pins its actions by commit SHA, with the version in a comment
-for Dependabot. Each starts from `contents: read` and checks out with
+Every workflow names its actions by exact release tag, and
+[`workflows/actions.lock`](workflows/actions.lock) pins each one, and the
+actions they call, to a commit (ADR-0170). CI fails a stale lockfile. Each starts from `contents: read` and checks out with
 `persist-credentials: false`. Images come from the stacks' `compose.yaml`
 through [`scripts/image-for.sh`](../scripts/image-for.sh), never from a tag
 written in the workflow.
