@@ -182,7 +182,24 @@ def container_copy(container: str, target: str) -> bytes | None:
     path in ITS mount namespace and so reads the inode the bind mount is pinned
     to. `docker cp` does not: see READ THROUGH THE CONTAINER'S MOUNT NAMESPACE
     in the module docstring.
+
+    A target that is a symlink in the image is followed by hand, inside
+    /proc/1/root. The kernel resolves an ABSOLUTE link met under /proc/1/root
+    against the reader's root, not the container's, so `cat` alone read the
+    helper's own file. The case is /etc/localtime: most images have it as a
+    link to /usr/share/zoneinfo/Etc/UTC, and a bind mount over it lands on the
+    link's target. While the hosts were on UTC the helper's copy happened to
+    match. When trinity moved to America/Los_Angeles (ADR-0167), immich-server
+    was reported stale after every recreate, and that froze the sensitive
+    stack on 2026-12-02. Only the last component is followed, which covers
+    every mount here; a link in a parent directory would still resolve on the
+    helper's side.
     """
+    follow = (
+        'p=$1; n=0; while [ "$n" -lt 8 ] && l=$(readlink "/proc/1/root$p"); do '
+        "case $l in /*) p=$l ;; *) p=${p%/*}/$l ;; esac; n=$((n+1)); done; "
+        'exec cat "/proc/1/root$p"'
+    )
     result = subprocess.run(
         [
             "docker",
@@ -201,9 +218,12 @@ def container_copy(container: str, target: str) -> bytes | None:
             "--label",
             "homelab.logs=off",
             "--entrypoint",
-            "cat",
+            "sh",
             helper_image(),
-            f"/proc/1/root{target}",
+            "-c",
+            follow,
+            "follow",
+            target,
         ],
         capture_output=True,
         check=False,
@@ -376,6 +396,49 @@ def self_test() -> int:
         inside = container_copy(container, "/etc/selftest/config.yml")
         check(
             "an in-place write to the mounted inode is seen, and matches", inside == b"after\n" == config.read_bytes()
+        )
+    finally:
+        subprocess.run(["docker", "rm", "-f", container], capture_output=True, check=False)
+        shutil.rmtree(work, ignore_errors=True)
+
+    # A mount over a path that is a symlink in the image, as immich-server's
+    # /etc/localtime is. The helper image has the same link, to Etc/UTC, so a
+    # reader that let the kernel follow it would read the helper's own UTC
+    # file and call a correct mount stale (trinity, 2026-12-02).
+    work = pathlib.Path(tempfile.mkdtemp(prefix="mounted-config-selftest."))
+    zone = work / "Los_Angeles"
+    zone.write_bytes(b"a zone that is not UTC\n")
+    try:
+        subprocess.run(
+            [
+                "docker",
+                "run",
+                "-d",
+                "--rm",
+                "--name",
+                container,
+                "--user",
+                "10001:10001",
+                "--cap-drop",
+                "ALL",
+                "--read-only",
+                "--network",
+                "none",
+                "--label",
+                "homelab.logs=off",
+                "-v",
+                f"{zone}:/etc/localtime:ro",
+                "--entrypoint",
+                "sleep",
+                helper_image(),
+                "300",
+            ],
+            capture_output=True,
+            check=True,
+        )
+        check(
+            "a mount over a symlinked path reads what the container sees, not the helper's file",
+            container_copy(container, "/etc/localtime") == zone.read_bytes(),
         )
     finally:
         subprocess.run(["docker", "rm", "-f", container], capture_output=True, check=False)
