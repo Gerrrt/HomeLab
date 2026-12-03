@@ -9,11 +9,16 @@
 #                  "Real Power Rating 1200 W" (1440 VA). It is not polled, so a
 #                  replacement UPS means reading it again and changing it here.
 # usd_per_kwh      The household's electricity rate, for the cost line: the
-#                  all-in average (total electric charges / kWh, so supply,
-#                  delivery, fees and taxes together), since the rack draws
-#                  around the clock. 0.2212 is the 2025-26 bill's average daily
-#                  cost over average daily kWh, read on 2026-12-03. Re-read it
-#                  from a newer bill when rates change. --rate on the command
-#                  line overrides it for one run.
+#                  marginal rate, what one more kWh adds to the bill, since the
+#                  house is always past the bill's first tier and the rack only
+#                  moves its usage charges. 0.2200 is the tier-2 energy rate
+#                  plus every per-kWh rider and credit, then the city tax on
+#                  top (the state utility tax is already inside the rates),
+#                  from the line items of the bill issued 2026-11 at the rates
+#                  in force from 2026-10-01, read on 2026-12-03. Fixed monthly
+#                  charges are left out: the rack does not change them. The
+#                  last three bills' all-in averages (0.2197, 0.2199, 0.2211)
+#                  agree to within a cent. Re-read it when the rates change.
+#                  --rate on the command line overrides it for one run.
 ups_rated_watts: 1200
-usd_per_kwh: 0.2212
+usd_per_kwh: 0.2200
