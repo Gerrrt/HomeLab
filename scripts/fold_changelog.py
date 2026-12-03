@@ -52,7 +52,12 @@ ENTRY_DIR = REPO / "docs" / "changelog.d"
 
 NAME_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})-[a-z0-9]+(?:-[a-z0-9]+)*\.md$")
 HEADING_RE = re.compile(r"^## (\d{4}-\d{2}-\d{2})\s*$")
-LINK_RE = re.compile(r"(\]\()([^)\s]+)(\))")
+# An inline link or image destination, bare or <angled>, with an optional title.
+LINK_RE = re.compile(r"(\]\(\s*)(<[^>\n]*>|[^)\s]+)((?:\s+(?:\"[^\"\n]*\"|'[^'\n]*'|\([^)\n]*\)))?\s*\))")
+# A reference definition: `[label]: destination`, at most three spaces in.
+REF_RE = re.compile(r"^( {0,3}\[[^\]\n]+\]:[ \t]*)(<[^>\n]*>|\S+)()", re.MULTILINE)
+FENCE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
+CODE_SPAN_RE = re.compile(r"(`+)(?:(?!\1).)+?\1", re.DOTALL)
 
 
 def entry_files(entry_dir: Path) -> list[Path]:
@@ -85,18 +90,62 @@ def problems_for(path: Path, today: dt.date) -> list[str]:
     return out
 
 
-def rebase_links(text: str, from_dir: str) -> str:
-    """Rewrite relative link targets from `from_dir` (relative to docs/) to docs/."""
+def _rebase_target(target: str, from_dir: str) -> str:
+    angled = target.startswith("<") and target.endswith(">")
+    inner = target[1:-1] if angled else target
+    if re.match(r"^[a-z][a-z0-9+.-]*:", inner, re.IGNORECASE) or inner.startswith(("#", "/")):
+        return target
+    path, sep, anchor = inner.partition("#")
+    new = posixpath.normpath(posixpath.join(from_dir, path)) if path else path
+    new = f"{new}{sep}{anchor}"
+    return f"<{new}>" if angled else new
+
+
+def _rebase_prose(text: str, from_dir: str) -> str:
+    """Rebase links in text that holds no fenced block, leaving code spans alone."""
 
     def fix(m: re.Match[str]) -> str:
-        target = m.group(2)
-        if re.match(r"^[a-z][a-z0-9+.-]*:", target, re.IGNORECASE) or target.startswith(("#", "/")):
-            return m.group(0)
-        path, sep, anchor = target.partition("#")
-        new = posixpath.normpath(posixpath.join(from_dir, path)) if path else path
-        return f"{m.group(1)}{new}{sep}{anchor}{m.group(3)}"
+        return f"{m.group(1)}{_rebase_target(m.group(2), from_dir)}{m.group(3)}"
 
-    return LINK_RE.sub(fix, text)
+    out, last = [], 0
+    for span in CODE_SPAN_RE.finditer(text):
+        out.append(REF_RE.sub(fix, LINK_RE.sub(fix, text[last : span.start()])))
+        out.append(span.group(0))
+        last = span.end()
+    out.append(REF_RE.sub(fix, LINK_RE.sub(fix, text[last:])))
+    return "".join(out)
+
+
+def rebase_links(text: str, from_dir: str) -> str:
+    """Rewrite relative link targets from `from_dir` (relative to docs/) to docs/.
+
+    Inline links and images (with or without a title), and reference
+    definitions, are rebased. Fenced blocks and code spans are left as written.
+    """
+    out: list[str] = []
+    prose: list[str] = []
+    fence: str | None = None
+    for line in text.splitlines(keepends=True):
+        m = FENCE_RE.match(line)
+        if fence is None:
+            if m:
+                out.append(_rebase_prose("".join(prose), from_dir))
+                prose = []
+                fence = m.group(1)
+                out.append(line)
+            else:
+                prose.append(line)
+        else:
+            out.append(line)
+            if (
+                m
+                and m.group(1)[0] == fence[0]
+                and len(m.group(1)) >= len(fence)
+                and not line.strip()[len(m.group(1)) :].strip()
+            ):
+                fence = None
+    out.append(_rebase_prose("".join(prose), from_dir))
+    return "".join(out)
 
 
 def added_at(path: Path) -> int:
@@ -256,6 +305,20 @@ def self_test() -> int:
         "links are rebased from changelog.d/ to docs/",
         rebase_links("[a](../adr/0001-x.md#why) [b](https://x.y/z) [c](#here) [d](other.md)", "changelog.d")
         == "[a](adr/0001-x.md#why) [b](https://x.y/z) [c](#here) [d](changelog.d/other.md)",
+    )
+    case(
+        "a titled link, an angled one and an image are rebased",
+        rebase_links('[a](../adr/x.md "Decision") [b](<../a b.md>) ![c](../images/c.png)', "changelog.d")
+        == '[a](adr/x.md "Decision") [b](<a b.md>) ![c](images/c.png)',
+    )
+    case(
+        "a reference definition is rebased",
+        rebase_links("See [ADR][x].\n\n[x]: ../adr/x.md\n", "changelog.d") == "See [ADR][x].\n\n[x]: adr/x.md\n",
+    )
+    case(
+        "code spans and fenced blocks are left as written",
+        rebase_links("`[a](../x.md)` [b](../y.md)\n```\n[c](../z.md)\n```\n[d](../w.md)\n", "changelog.d")
+        == "`[a](../x.md)` [b](y.md)\n```\n[c](../z.md)\n```\n[d](w.md)\n",
     )
 
     got = fold(

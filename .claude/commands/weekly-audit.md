@@ -233,7 +233,7 @@ everything on disk is in the doc, and everything in the doc is on disk.
    body, suspect or not. Dashboard screenshots are refreshed by the operator
    with `make screenshots`; photos need a retake.
 10. If you made doc fixes, add one entry for today as a new file,
-    `docs/changelog.d/<today>-weekly-audit.md`, in the changelog's format
+    `docs/changelog.d/<today>-weekly-audit-focus-<FOCUS>.md`, in the changelog's format
     (`docs/changelog.d/README.md`).
 11. Run `python3 scripts/check_docs.py`. Fix doc-side failures you caused,
     with one exception: the diagram render rule (network.svg changed and
