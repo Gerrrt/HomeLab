@@ -1693,8 +1693,10 @@ Nothing the audit publishes leaves the job until gitleaks has read it
 ([ADR-0174](adr/0174-scan-the-audits-transcript-before-it-publishes.md)).
 After Claude finishes, `scripts/prepare-audit-scan.sh` decodes the execution
 transcript, every result Claude saw, into plain text beside the patch and
-`pr-body.md`, and gitleaks scans all three with `.gitleaks.toml`, from the
-same pinned image as CI's secret scan. A finding fails the job before the
+`pr-body.md`, and gitleaks scans all three with `.gitleaks-audit.toml` (the
+repository's rules plus a content-only SNMP rule), from the same pinned image
+as CI's secret scan. The tools-and-denials report is scanned before it reaches
+the summary, and the log names only each finding's file, line and rule. A finding fails the job before the
 artifact is uploaded or the job summary shows `pr-body.md`, so no pull
 request opens. The scan first has to report a token planted for it, or the
 job fails: a gitleaks that reads nothing would pass everything. It cannot

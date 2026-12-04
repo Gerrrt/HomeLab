@@ -17,9 +17,11 @@
 #                         token in two
 #   <dir>/<name>          a copy of each other file named, when it exists
 #
-# and replaces every SOPS value, ENC[...], with ENC[...] emptied. Ciphertext
-# is public in this repository and trips the entropy rules; the audit may
-# read the encrypted files.
+# and empties every SOPS value, ENC[AES256_GCM,data:...,iv:...,tag:...,type:...],
+# to ENC[]. Ciphertext is public in this repository and trips the entropy
+# rules; the audit may read the encrypted files. Only that exact shape is
+# emptied: anything else in ENC[...] is left for gitleaks to read, so a token
+# cannot hide in the scan by being wrapped in ENC[ ].
 #
 # Usage:
 #   scripts/prepare-audit-scan.sh <dir> <execution-file> [file...]
@@ -64,8 +66,9 @@ prepare() {
   for f in "$@"; do
     [[ -f "${f}" ]] && cp -- "${f}" "${dir}/$(basename -- "${f}")"
   done
+  local b64='[A-Za-z0-9+/=]'
   for f in "${dir}"/*; do
-    sed -E -i 's/ENC\[[^]]*\]/ENC[]/g' "${f}"
+    sed -E -i "s#ENC\\[AES256_GCM,data:${b64}*,iv:${b64}+,tag:${b64}+,type:[a-z]+\\]#ENC[]#g" "${f}"
   done
 }
 
@@ -79,7 +82,9 @@ if [[ "${1:-}" == "--self-test" ]]; then
 
   printf '%s\n' '[{"type":"user","message":{"content":[{"type":"tool_result","content":"line one\nTOKEN: ENC[AES256_GCM,data:abc,iv:x,tag:y,type:str]"}]}}]' > "${T}/array.json"
   printf '%s\n%s\n' '{"type":"system","note":"a \"quoted\" word"}' '{"type":"result","result":"done"}' > "${T}/lines.json"
-  printf 'patch with ENC[AES256_GCM,data:zzz]\n' > "${T}/audit.patch"
+  printf 'patch with ENC[AES256_GCM,data:zz+/=,iv:i0=,tag:t0==,type:str]\n' > "${T}/audit.patch"
+  printf 'TOKEN: ENC[not-sops-at-all]\nX: ENC[AES256_GCM,data:abc]\n' > "${T}/fake.json.txt"
+  jq -Rs '[.]' "${T}/fake.json.txt" > "${T}/fake.json"
   : > "${T}/empty.json"
   printf 'not json\n' > "${T}/bad.json"
 
@@ -105,6 +110,12 @@ if [[ "${1:-}" == "--self-test" ]]; then
     ok "the canary is one token in the github-pat shape"
   else
     bad "the canary is one token in the github-pat shape"
+  fi
+  if run "${T}/g" "${T}/fake.json" && grep -qx 'TOKEN: ENC\[not-sops-at-all\]' "${T}/g/transcript.txt" \
+    && grep -qx 'X: ENC\[AES256_GCM,data:abc\]' "${T}/g/transcript.txt"; then
+    ok "text in ENC[...] that is not a SOPS value is kept for the scan"
+  else
+    bad "text in ENC[...] that is not a SOPS value is kept for the scan"
   fi
   # Negative fixtures: each must fail.
   if run "${T}/d" "${T}/empty.json"; then bad "an empty transcript passed"; else ok "an empty transcript fails"; fi
