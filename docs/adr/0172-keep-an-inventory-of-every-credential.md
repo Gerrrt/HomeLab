@@ -35,9 +35,14 @@ disagree.**
 - **Every key is accounted for.** A key that grants nothing (a user name, a
   MAC kept private, Glance's lists) goes under `not_credentials` with the
   reason, as `controls.yaml` does with `not_a_control`. A new key in a
-  template, or a new `secrets.*` in a workflow, fails CI until it has a row.
+  template or in a committed `*.sops.yaml`, or a new `secrets.*` in a
+  workflow, fails CI until it has a row. The encrypted files count as well as
+  the templates because they can differ: on 2026-12-04 the login probe's six
+  keys (ADR-0163) were in `observability.sops.yaml` and only commented out in
+  its template.
 - **It names credentials and holds none.** Key names are already public in
-  the templates. The checker never opens a `*.sops.yaml`.
+  the templates and in plaintext in the encrypted files. The checker reads
+  those names and never a value.
 - **`reviewed` dates the last access review**, and the checker warns, without
   failing, once it is more than 92 days old.
   [`review-the-credentials.md`](../runbooks/review-the-credentials.md) is the

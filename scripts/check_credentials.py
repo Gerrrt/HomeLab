@@ -6,9 +6,12 @@ kept, what it grants and how it is meant to change. An inventory nobody checks
 drifts the day a key is added, so this fails when it and the repository
 disagree:
 
-  - every key in every secrets/*.example.yaml is named by exactly one row of
-    `credentials` or `not_credentials`, and every key a row names exists in
-    that stack's template;
+  - every key of every stack is named by exactly one row of `credentials` or
+    `not_credentials`, and every key a row names exists. A stack's keys are
+    those of secrets/<stack>.example.yaml together with the top-level key
+    names of the committed secrets/<stack>.sops.yaml, which SOPS leaves in
+    plaintext: a key can be in the encrypted file while its template shows it
+    only as a comment (the login probe's accounts, ADR-0163);
   - every `secrets.<NAME>` a workflow under .github/workflows reads, apart
     from GITHUB_TOKEN, is named by exactly one row whose `in` is
     `{actions: Gerrrt/HomeLab, ...}`, and every such row's keys are read by a
@@ -23,7 +26,7 @@ an overdue review is a job for the owner, not a reason to block a merge.
 
 WHAT IT DOES NOT CHECK
 
-Any value. It never opens a *.sops.yaml, and cannot tell whether a credential
+Any value. It reads only the plaintext key names of a *.sops.yaml, and cannot tell whether a credential
 is really held only where its row says. That is what the review is for
 (docs/runbooks/review-the-credentials.md). Actions secrets of another
 repository are taken on the row's word: CI cannot list them.
@@ -55,6 +58,15 @@ IGNORED_SECRETS = {"GITHUB_TOKEN"}
 def template_keys(text: str) -> list[str]:
     """Top-level keys of an example template. Commented-out keys do not count."""
     return [m.group(1) for line in text.splitlines() if (m := TEMPLATE_KEY.match(line))]
+
+
+def stack_keys(template: str, encrypted: str | None) -> list[str]:
+    """A stack's keys: its template's, then any only the encrypted file has."""
+    keys = template_keys(template)
+    for key in template_keys(encrypted or ""):
+        if key not in keys:
+            keys.append(key)
+    return keys
 
 
 def workflow_secrets(texts: list[str]) -> set[str]:
@@ -131,11 +143,11 @@ def check(
             if kind == "sops":
                 stack = place["sops"]
                 if stack not in templates:
-                    problems.append(f"{owner}: no secrets/{stack}.example.yaml")
+                    problems.append(f"{owner}: no stack {stack} under secrets/")
                     continue
                 for key in keys:
                     if key not in templates[stack]:
-                        problems.append(f"{owner}: {key} is not a key of secrets/{stack}.example.yaml")
+                        problems.append(f"{owner}: {key} is not a key of stack {stack} under secrets/")
                     elif (stack, key) in named:
                         problems.append(f"{owner}: {stack}/{key} is already named by {named[(stack, key)]}")
                     else:
@@ -207,7 +219,7 @@ def check(
         for key in keys:
             if (stack, key) not in named:
                 problems.append(
-                    f"secrets/{stack}.example.yaml's {key} is in no row: add it to "
+                    f"stack {stack}'s {key} is in no row: add it to "
                     f"`credentials`, or to `not_credentials` with the reason"
                 )
     for key in sorted(used_secrets - set(actions_named)):
@@ -286,6 +298,11 @@ def self_test() -> int:
         ),
         ("a commented-out key in a template is not a key", (template_keys("A: 1\n# B: 2\n  C: 3\n"), 0), (["A"], 0)),
         (
+            "a key only the encrypted file has is a key",
+            (stack_keys("A: 1\n# B: 2\n", "A: ENC[x]\nB: ENC[y]\nsops:\n  mac: z\n"), 0),
+            (["A", "B"], 0),
+        ),
+        (
             "GITHUB_TOKEN is not inventoried",
             (sorted(workflow_secrets(["${{ secrets.GITHUB_TOKEN }} ${{ secrets.X }}"])), 0),
             (["X"], 0),
@@ -343,10 +360,14 @@ def main() -> int:
         print(f"check_credentials: {INVENTORY} is missing", file=sys.stderr)
         return 1
     doc = yaml.safe_load(path.read_text(encoding="utf-8"))
-    templates = {
-        p.name.removesuffix(".example.yaml"): template_keys(p.read_text(encoding="utf-8"))
-        for p in sorted((REPO / "secrets").glob("*.example.yaml"))
-    }
+    templates = {}
+    for p in sorted((REPO / "secrets").glob("*.example.yaml")):
+        stack = p.name.removesuffix(".example.yaml")
+        encrypted = REPO / "secrets" / f"{stack}.sops.yaml"
+        templates[stack] = stack_keys(
+            p.read_text(encoding="utf-8"),
+            encrypted.read_text(encoding="utf-8") if encrypted.exists() else None,
+        )
     used = workflow_secrets(
         [p.read_text(encoding="utf-8") for p in sorted((REPO / ".github" / "workflows").glob("*.y*ml"))]
     )
@@ -359,7 +380,7 @@ def main() -> int:
         return 1
     keys = sum(len(v) for v in templates.values())
     print(
-        f"credential inventory OK — {count} credentials; all {keys} template keys "
+        f"credential inventory OK — {count} credentials; all {keys} secrets keys "
         f"and {len(used)} workflow secrets accounted for"
     )
     return 0

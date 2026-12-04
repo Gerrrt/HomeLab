@@ -32,8 +32,9 @@ must still grant nothing.
 
 ## 2. Look for what is missing
 
-The checker proves every SOPS key and every Actions secret this repository's
-workflows read has a row. It cannot see:
+The checker proves that every SOPS key, in the templates and in the encrypted
+files, and every Actions secret this repository's workflows read has a row.
+It cannot see:
 
 - credentials held outside SOPS and Actions, which are `held:` rows;
 - Actions secrets in Gerrrt/audit-sync, which are listed by hand;
