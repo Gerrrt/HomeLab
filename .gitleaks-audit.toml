@@ -1,0 +1,25 @@
+title = "HomeLab gitleaks configuration — the weekly audit's transcript and outputs"
+
+# Read only by weekly-audit.yml's scan of what the audit saw and is about to
+# publish (ADR-0174). Everything in .gitleaks.toml, plus one rule.
+#
+# .gitleaks.toml limits snmp-community-plaintext to *.yaml/*.yml paths, and
+# gitleaks needs the path and the content to match. The scan's files are
+# transcript.txt, pr-body.md and audit.patch, so that rule never fires there.
+# This one keys on content alone, but only on a whole line shaped like YAML,
+# `community: <value>` with nothing after the value, so prose and the docs'
+# inline `community: public` examples do not trip it. Placeholders are allowed.
+[extend]
+path = ".gitleaks.toml"
+
+[[rules]]
+id = "snmp-community-plaintext-audit"
+description = "SNMP community string in plaintext, in any file the audit publishes"
+regex = '''(?im)^[ \t+-]*community[ \t]*:[ \t]*["']?([^\s"'#$][^\s"'#]{3,})["']?[ \t]*$'''
+secretGroup = 1
+keywords = ["community"]
+tags = ["snmp", "credential"]
+
+[[rules.allowlists]]
+regexTarget = "secret"
+regexes = ['''^(?i:public|private|REDACTED.*)$''']

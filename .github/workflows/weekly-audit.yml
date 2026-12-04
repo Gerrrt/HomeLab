@@ -287,9 +287,16 @@ jobs:
             *) echo "::error::The sandbox probe did not fail as expected"; exit 1 ;;
           esac
 
+      # The image CI's secret scan pins, for the scans below (ADR-0174).
+      - name: Resolve the pinned gitleaks image
+        if: always()
+        run: echo "GITLEAKS_IMAGE=$(./scripts/image-for.sh gitleaks)" >> "$GITHUB_ENV"
+
       # Which tools the session had, and the shape of each denied call: the
       # command's first words and whether it held a shell operator. Never the
-      # whole command, since the job summary is public.
+      # whole command, since the job summary is public. Even the first words
+      # can hold a token (a denied `echo <token>`), so the report is scanned
+      # before it reaches the summary, and withheld on a finding.
       - name: Report tools and denials
         if: always() && steps.audit.outputs.execution_file != ''
         env:
@@ -297,6 +304,7 @@ jobs:
         run: |
           set -euo pipefail
           [ -f "$EXEC_FILE" ] || exit 0
+          d="$(mktemp -d "$RUNNER_TEMP/denials.XXXXXX")"
           jq -rs '
             (if (.[0] | type) == "array" then .[0] else . end) as $m
             | ($m | map(select(.type == "system" and .subtype == "init"))
@@ -314,7 +322,21 @@ jobs:
                     + (if $c != "" then ": `\($head)`" else "" end)
                     + (if ($c | test("[|;&<>]")) then " (shell operator)" else "" end)
                 ) | join("\n"))
-          ' "$EXEC_FILE" >> "$GITHUB_STEP_SUMMARY"
+          ' "$EXEC_FILE" > "$d/denials.md"
+          rc=0
+          docker run --rm --network none --user "$(id -u):$(id -g)" -e HOME=/tmp \
+            -v "$PWD:/repo:ro" -v "$d:/scan:ro" -w /repo "$GITLEAKS_IMAGE" \
+            detect --no-git --no-banner --redact -c .gitleaks-audit.toml --source /scan \
+            > /dev/null 2>&1 || rc=$?
+          if [ "$rc" -eq 0 ]; then
+            cat "$d/denials.md" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          rm -rf -- "$d"
+          if [ "$rc" -ne 0 ]; then
+            echo "### Tools and denials: withheld (gitleaks exit $rc)" >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::The tools-and-denials report held a secret, or could not be scanned"
+            exit 1
+          fi
 
       - name: Package doc changes
         id: patch
@@ -323,9 +345,6 @@ jobs:
           out="$RUNNER_TEMP/out"; mkdir -p "$out"
           if [ -f docs/audit/pr-body.md ]; then
             mv docs/audit/pr-body.md "$out/pr-body.md"
-            # The same text the PR shows, so a clean run still says what it
-            # checked.
-            cat "$out/pr-body.md" >> "$GITHUB_STEP_SUMMARY"
           fi
           git add -A
           git diff --cached --binary > "$out/audit.patch"
@@ -333,6 +352,75 @@ jobs:
             echo "changed=true" >> "$GITHUB_OUTPUT"
           else
             echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Nothing leaves this job until gitleaks has read what the audit saw and
+      # what it is about to publish (ADR-0174): the transcript, decoded by
+      # prepare-audit-scan.sh, and the patch and pr-body.md. A finding fails
+      # the job here, so the artifact is not uploaded, the summary does not
+      # show pr-body.md, and Open PR does not run. Issues and comments Claude
+      # filed during the run are already public; the error says to check
+      # them. The scan first proves it can see a planted token, because a
+      # gitleaks that reads nothing passes everything. The image is the one
+      # CI's secret scan pins, run the same way: no network, the runner's
+      # user, the repository read-only. The log names only each finding's
+      # file, line and rule, from the JSON report: gitleaks's own -v output
+      # prints the rest of the line, where a second secret could sit.
+      # The runner's bash starts with -e, so each expected nonzero exit is
+      # caught with `|| rc=$?`.
+      - name: The secret scan can see a secret
+        run: |
+          set -euo pipefail
+          c="$RUNNER_TEMP/canary"
+          ./scripts/prepare-audit-scan.sh --canary "$c"
+          rc=0
+          out="$(docker run --rm --network none --user "$(id -u):$(id -g)" -e HOME=/tmp \
+            -v "$PWD:/repo:ro" -v "$c:/scan:ro" -w /repo "$GITLEAKS_IMAGE" \
+            detect --no-git --no-banner --redact -c .gitleaks-audit.toml --source /scan 2>&1)" || rc=$?
+          rm -rf -- "$c"
+          if [ "$rc" -ne 1 ] || ! grep -q 'leaks found: 1' <<<"$out"; then
+            printf '%s\n' "$out"
+            echo "::error::gitleaks did not report the planted token (exit $rc), so a clean scan would prove nothing"
+            exit 1
+          fi
+
+      - name: Nothing the audit publishes holds a secret
+        env:
+          EXEC_FILE: ${{ steps.audit.outputs.execution_file }}
+        run: |
+          set -euo pipefail
+          s="$RUNNER_TEMP/scan"
+          r="$(mktemp -d "$RUNNER_TEMP/scan-report.XXXXXX")"
+          ./scripts/prepare-audit-scan.sh "$s" "$EXEC_FILE" \
+            "$RUNNER_TEMP/out/pr-body.md" "$RUNNER_TEMP/out/audit.patch"
+          rc=0
+          docker run --rm --network none --user "$(id -u):$(id -g)" -e HOME=/tmp \
+            -v "$PWD:/repo:ro" -v "$s:/scan:ro" -v "$r:/report" -w /repo "$GITLEAKS_IMAGE" \
+            detect --no-git --no-banner --redact -c .gitleaks-audit.toml --source /scan \
+            --report-format json --report-path /report/findings.json || rc=$?
+          # File, line and rule only: never the matched text or its line.
+          jq -r '.[] | "\(.File | sub("^/scan/"; "")):\(.StartLine) \(.RuleID)"' \
+            "$r/findings.json" 2>/dev/null || true
+          rm -rf -- "$s" "$r"
+          if [ "$rc" -ne 0 ]; then
+            {
+              echo "### Secret scan: failed (gitleaks exit $rc)"
+              echo
+              echo "Nothing was uploaded and no PR opens. The log names each finding's"
+              echo "file, line and rule. If it is real, rotate the credential, and"
+              echo "check the issues and comments this run filed."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::gitleaks found a secret in the audit's transcript or outputs, or could not run"
+            exit 1
+          fi
+          echo "### Secret scan: clean" >> "$GITHUB_STEP_SUMMARY"
+
+      # The same text the PR shows, so a clean run still says what it checked.
+      # Only now, after the scan.
+      - name: Show what the audit checked
+        run: |
+          if [ -f "$RUNNER_TEMP/out/pr-body.md" ]; then
+            cat "$RUNNER_TEMP/out/pr-body.md" >> "$GITHUB_STEP_SUMMARY"
           fi
 
       - uses: actions/upload-artifact@v7.0.2
