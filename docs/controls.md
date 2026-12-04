@@ -18,6 +18,7 @@ A proof metric is a person's proof, timed per thing proved.
 | BKP-04 | The firewall's and the switch's configurations are exported, encrypted and copied off-host every day. | timer `backup-firewall`, timer `backup-switch` | 11.2 | PR.DS-11 |
 | BKP-05 | The sensitive tier's volumes and the photo library are backed up every night. | timer `backup-sensitive`, timer `backup-library` | 11.2 | PR.DS-11 |
 | BKP-06 | Every backup set is re-read and verified after it is written. | timer `verify-backups`, timer `verify-backups-sensitive` | 11.3 | PR.DS-11, RC.RP-03 |
+| BKP-08 | Every month the newest volume set is restored into scratch volumes and proved to hold data from before it was taken. | timer `restore-drill` | 11.5 | RC.RP-03 |
 | BKP-07 | An offsite copy of the backups is made at least every 90 days. | timer `offsite-copy` | 11.4 | PR.DS-11 |
 | ACC-01 | Every credential the estate holds is in one inventory that says where it is kept, what it grants and how it changes, and nothing is merged that adds a secret it does not name. | required check *Validate configs* | 5.1 | PR.AA-01 |
 | KEY-01 | The certificate authority's key backup is proven restorable at least every 90 days. | proof `homelab_ca_key_backup_last_proof_timestamp_seconds` | 11.3 | PR.DS-11 |
@@ -55,4 +56,4 @@ Jobs and scheduled workflows that back no control, and why.
 - `recipient-state`: Carries a person's key-recipient proofs forward and sets none (ADR-0120). It proves nothing itself.
 - `verify-ca-key-backup`: A person's deadline row, not a timer. Its job time outlives a key rotation, so KEY-01 reads the per-key proof it writes instead.
 
-32 controls.
+33 controls.

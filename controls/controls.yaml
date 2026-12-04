@@ -63,6 +63,14 @@ controls:
     cis: ["11.3"]
     csf: [PR.DS-11, RC.RP-03]
 
+  - id: BKP-08
+    claim: >-
+      Every month the newest volume set is restored into scratch volumes and
+      proved to hold data from before it was taken.
+    evidence: [{job: restore-drill}]
+    cis: ["11.5"]
+    csf: [RC.RP-03]
+
   - id: BKP-07
     claim: An offsite copy of the backups is made at least every 90 days.
     evidence: [{job: offsite-copy}]

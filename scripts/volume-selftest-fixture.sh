@@ -115,6 +115,12 @@ vf_docker() {
     -v "$1:/data" "${VF_IMAGE}" sh -c "$2"
 }
 
+# vf_docker_in <volume> <script>: vf_docker, with this shell's stdin passed in.
+vf_docker_in() {
+  docker run --rm -i --network none --log-driver none --label homelab.logs=off \
+    -v "$1:/data" "${VF_IMAGE}" sh -c "$2"
+}
+
 # vf_volume <project> <shape>: create <project>_grafana-data and fill it.
 #   grafana    what a grafana-data looks like to verify(): the sentinel, the
 #              companions, a binary file, a symlink, an empty directory, and

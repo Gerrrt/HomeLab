@@ -130,6 +130,11 @@ DEPLOY_ROOT="/home/robo/code/Gerrrt/HomeLab"
 # spend its whole 900s lock wait and then be an hour late; twice the period
 # would alert on that, and being late for a reason is not the finding.
 #
+# restore-drill is monthly, on the first Sunday, so its period is 28 or 35
+# days; seventy is twice the longer. RestoreDrillMissed (backup.rules.yaml)
+# reads the drill's own textfile and fires at 36 days, which is the monthly
+# promise ADR-0176 makes; this row is the same rule every job gets.
+#
 #     job                unit prefix                max_age  make target
 JOBS=(
   "converge          homelab-converge             10800  converge"
@@ -156,6 +161,7 @@ JOBS=(
   "port-state        homelab-port-state            5400  port-state"
   "prune-images      homelab-prune-images       1209600  prune-images"
   "workflow-state    homelab-workflow-state      172800  workflow-state"
+  "restore-drill     homelab-restore-drill      6048000  restore-drill"
   "verify-ca-key-backup -                       7776000  certs-verify-backup"
   "offsite-copy      -                          7776000  backup-offsite"
 )

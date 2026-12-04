@@ -1127,6 +1127,13 @@ backup-offsite: ## Copy the newest set of each kind to the offline medium and pr
 			-- ./scripts/backup-offsite.sh "$(DEST)"; \
 	fi
 
+.PHONY: restore-drill
+restore-drill: ## Restore the newest volume set into scratch volumes, check it predates its stamp, remove them (ARGS="--set <stamp>")
+	@# What homelab-restore-drill.timer runs on the first Sunday of each month
+	@# (ADR-0176). It never touches the live stack or its volumes: everything
+	@# it restores goes into restore-drill_* volumes it creates and removes.
+	STACK=$(STACK) ./scripts/restore-drill.sh $(ARGS)
+
 .PHONY: restore
 restore: ## Restore the stack's volumes from a backup set (ARGS="--from <stamp>")
 	@# Deliberately a separate script from `backup`. One script that both writes

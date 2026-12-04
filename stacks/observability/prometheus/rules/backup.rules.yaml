@@ -438,3 +438,48 @@ groups:
             source says, commit the new ciphertext and let converge deploy it.
             `scripts/check_secret_age.py --report` lists every key's age:
             docs/runbooks/review-the-credentials.md.
+
+      - alert: RestoreDrillFailed
+        # A check of the monthly restore drill failed (ADR-0176).
+        # scripts/restore-drill.sh writes one homelab_restore_drill_check per
+        # check to restore-drill-checks.prom, and the file stands until the
+        # next drill, so this fires until a drill passes. The run also fails,
+        # which the scheduled-job alerts only see weeks later; this says which
+        # check, the morning it happens.
+        expr: homelab_restore_drill_check == 0
+        for: 5m
+        labels:
+          component: backup
+          severity: warning
+          category: correctness
+        annotations:
+          summary: "The restore drill failed {{ $labels.check }} on {{ $labels.stack }}"
+          description: >-
+            The newest backup set did not come back as it should. The scratch
+            volumes are already removed, and the live stack was never touched.
+            `journalctl -u homelab-restore-drill.service` has every check;
+            docs/runbooks/restore-the-stack.md, The monthly restore drill, says
+            what each failure means and how to re-run it.
+
+      - alert: RestoreDrillMissed
+        # No restore drill has passed in 36 days: a missed month, whether the
+        # timer did not run, the run failed, or a check failed. The drill is
+        # monthly on the first Sunday, so a pass is never more than 35 days
+        # apart, and a day's margin covers the timer's jitter. The generic
+        # ScheduledJobStale for restore-drill is held to twice the period,
+        # seventy days, like every job; this is the month ADR-0176 promises.
+        # Before the first run there is no series, and ScheduledJobNeverRan
+        # reports that instead.
+        expr: (time() - homelab_restore_drill_last_success_timestamp_seconds) > 36 * 86400
+        for: 1h
+        labels:
+          component: backup
+          severity: warning
+          category: correctness
+        annotations:
+          summary: "No restore drill has passed on {{ $labels.stack }} in {{ $value | humanizeDuration }}"
+          description: >-
+            Nothing has proved in over a month that the newest backup set
+            restores. Run `make restore-drill` on the host and read what it
+            prints: docs/runbooks/restore-the-stack.md, The monthly restore
+            drill.

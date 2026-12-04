@@ -104,6 +104,13 @@ def when(spec: str) -> str:
         if day and day not in DAYS:
             raise GenError(f"unknown weekday in OnCalendar={spec}")
         return f"{DAYS[day] if day else 'daily'} {hh}:{mm}"
+    # The first <weekday> of each month: days 1 to 7 hold exactly one.
+    m = re.fullmatch(r"(\w{3}) \*-\*-01\.\.07 (\d\d):(\d\d)(?::00)?", spec)
+    if m:
+        day, hh, mm = m.groups()
+        if day not in DAYS:
+            raise GenError(f"unknown weekday in OnCalendar={spec}")
+        return f"first {DAYS[day]} of the month {hh}:{mm}"
     m = re.fullmatch(r"\*-\*-\* \*:(\d\d)(?::00)?", spec)
     if m:
         return f"hourly, at :{m.group(1)}"
@@ -340,6 +347,11 @@ def self_test() -> int:
             ("rows are sorted by unit", out.index("a-job") < out.index("b-job")),
             ("a weekly timer is worded", "| Saturday 03:30 |" in out),
             ("an offset quarter-hour is worded", "| every 15 min, at :05 |" in out),
+            (
+                "a first-weekday-of-the-month timer is worded",
+                when("Sun *-*-01..07 07:15:00") == "first Sunday of the month 07:15",
+            ),
+            ("an unknown weekday in a monthly timer is refused", raises(lambda: when("Xyz *-*-01..07 07:15:00"))),
             ("the HomeLab: prefix goes, the first letter is raised", "| Back up the vault |" in out),
             ("a pipe in a description is escaped", "x \\| y" in out),
             ("prose outside the markers is kept", "Hand prose." in out and "More prose." in out),
