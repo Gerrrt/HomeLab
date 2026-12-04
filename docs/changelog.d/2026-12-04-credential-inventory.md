@@ -1,5 +1,5 @@
 - **Every credential is in one inventory.**
-  [`controls/credentials.yaml`](../../controls/credentials.yaml) lists 46
+  [`controls/credentials.yaml`](../../controls/credentials.yaml) lists 53
   credentials: where each is kept, what it grants and its policy (rotate on
   exposure, expires, bootstrap-only, or never with the reason). Keys that
   grant nothing are listed with the reason.

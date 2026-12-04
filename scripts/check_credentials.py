@@ -49,15 +49,23 @@ REPO = pathlib.Path(__file__).resolve().parent.parent
 INVENTORY = "controls/credentials.yaml"
 THIS_REPO = "Gerrrt/HomeLab"
 POLICIES = ("rotate-on-exposure", "expires", "bootstrap-only", "never")
-TEMPLATE_KEY = re.compile(r"^([A-Z][A-Z0-9_]*):")
+# A top-level key, as scripts/secrets-env.sh accepts one: any shell
+# identifier. `sops` is the encrypted file's own metadata block, not a key.
+TEMPLATE_KEY = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*):")
+NOT_A_KEY = {"sops"}
 EXPRESSION = re.compile(r"\$\{\{(.*?)\}\}", re.DOTALL)
-WORKFLOW_SECRET = re.compile(r"\bsecrets\.([A-Za-z_][A-Za-z0-9_]*)")
+# Both ways an expression can read a secret: secrets.NAME and secrets['NAME']
+# (or "NAME"). Actions secret names are case-insensitive, so they are compared
+# upper-cased.
+WORKFLOW_SECRET = re.compile(
+    r"\bsecrets\s*(?:\.\s*([A-Za-z_][A-Za-z0-9_]*)|\[\s*(['\"])([A-Za-z_][A-Za-z0-9_]*)\2\s*\])"
+)
 IGNORED_SECRETS = {"GITHUB_TOKEN"}
 
 
 def template_keys(text: str) -> list[str]:
     """Top-level keys of an example template. Commented-out keys do not count."""
-    return [m.group(1) for line in text.splitlines() if (m := TEMPLATE_KEY.match(line))]
+    return [m.group(1) for line in text.splitlines() if (m := TEMPLATE_KEY.match(line)) and m.group(1) not in NOT_A_KEY]
 
 
 def stack_keys(template: str, encrypted: str | None) -> list[str]:
@@ -73,7 +81,8 @@ def workflow_secrets(texts: list[str]) -> set[str]:
     found: set[str] = set()
     for text in texts:
         for expr in EXPRESSION.findall(text):  # only inside ${{ }}, not prose
-            found.update(WORKFLOW_SECRET.findall(expr))
+            for dotted, _, indexed in WORKFLOW_SECRET.findall(expr):
+                found.add((dotted or indexed).upper())
     return found - IGNORED_SECRETS
 
 
@@ -301,6 +310,23 @@ def self_test() -> int:
             "a key only the encrypted file has is a key",
             (stack_keys("A: 1\n# B: 2\n", "A: ENC[x]\nB: ENC[y]\nsops:\n  mac: z\n"), 0),
             (["A", "B"], 0),
+        ),
+        (
+            "a lower-case or underscore key is a key; sops: is not",
+            (template_keys("api_token: x\n_PRIVATE: y\nsops:\n  mac: z\n"), 0),
+            (["api_token", "_PRIVATE"], 0),
+        ),
+        (
+            "an indexed secret is read, and names compare upper-cased",
+            (
+                sorted(
+                    workflow_secrets(
+                        ["${{ secrets['NEW_TOKEN'] }} ${{ secrets[\"b\"] }} ${{ secrets.audit_pr_token }}"]
+                    )
+                ),
+                0,
+            ),
+            (["AUDIT_PR_TOKEN", "B", "NEW_TOKEN"], 0),
         ),
         (
             "GITHUB_TOKEN is not inventoried",
