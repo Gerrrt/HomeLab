@@ -26,10 +26,10 @@ a date passing is the owner's job, and the alert says so.
 
 WHAT IT CANNOT SEE
 
-A value changed on a host and never committed. The date is when the change
-reached git, which is the copy a rebuild would use. In a shallow clone, blame
-dates every line to the boundary commit, so ages read too young; --report and
---write-prom refuse one.
+A value changed on a host, or edited here and not yet committed. Keys are
+blamed at HEAD, so the date is when the change reached git, which is the copy
+a rebuild would use. In a shallow clone, blame dates every line to the
+boundary commit, so ages read too young; --report and --write-prom refuse one.
 
 Usage:
   scripts/check_secret_age.py               check the limits, warn on keys past them
@@ -56,7 +56,6 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 INVENTORY = REPO / "controls" / "credentials.yaml"
-SECRETS = REPO / "secrets"
 PROM_NAME = "homelab-secret-age.prom"
 NO_CLOCK = ("never", "bootstrap-only")
 # Any shell identifier, as scripts/secrets-env.sh accepts; `sops:` is the
@@ -76,9 +75,12 @@ def limits(doc: object) -> tuple[dict[tuple[str, str], tuple[str, int | None]], 
         if not isinstance(row, dict):
             continue
         rid = str(row.get("id", "?"))
+        # A key present with no value (`max_age_days:`) is a mistake, not "no
+        # limit": it would silently drop the alert for the row.
+        has_limit = "max_age_days" in row
         limit = row.get("max_age_days")
         places = [p for p in row.get("in") or [] if isinstance(p, dict) and "sops" in p]
-        if limit is not None:
+        if has_limit:
             if not isinstance(limit, int) or isinstance(limit, bool) or limit < 1:
                 problems.append(f"credential {rid}: `max_age_days` must be a whole number of days")
                 limit = None
@@ -175,12 +177,19 @@ def _git(*args: str) -> str:
 
 
 def collect() -> dict[str, dict[str, int]]:
+    """Blame each SOPS file as committed at HEAD.
+
+    Not the working tree: an uncommitted `make secrets-edit` would blame as
+    "Not Committed Yet", dated now, and read as a rotation that a rebuild
+    would not bring back. Untracked files, like scratch.sops.yaml, are not
+    in HEAD and have nothing to date.
+    """
     out: dict[str, dict[str, int]] = {}
-    for path in sorted(SECRETS.glob("*.sops.yaml")):
-        rel = str(path.relative_to(REPO))
-        if not _git("ls-files", rel).strip():
-            continue  # untracked, like scratch.sops.yaml: nothing to date
-        out[path.name.removesuffix(".sops.yaml")] = blame_times(_git("blame", "--line-porcelain", "--", rel))
+    for rel in sorted(_git("ls-tree", "--name-only", "HEAD", "secrets/").split()):
+        if not rel.endswith(".sops.yaml"):
+            continue
+        name = pathlib.PurePosixPath(rel).name.removesuffix(".sops.yaml")
+        out[name] = blame_times(_git("blame", "--line-porcelain", "HEAD", "--", rel))
     return out
 
 
@@ -234,6 +243,7 @@ def self_test() -> int:
         # Negative fixtures: each must fail.
         ("a limit of zero fails", problems(_inv(max_age_days=0)), 1),
         ("a limit that is not a number fails", problems(_inv(max_age_days="a year")), 1),
+        ("a blank limit fails", problems(_inv(max_age_days=None)), 1),
         ("a limit on a never row fails", problems(_inv(max_age_days=30, policy="never")), 1),
         ("a limit on a bootstrap-only row fails", problems(_inv(max_age_days=30, policy="bootstrap-only")), 1),
         ("a limit on a row with no SOPS key fails", problems(_inv(max_age_days=30, **{"in": [{"held": "x"}]})), 1),
