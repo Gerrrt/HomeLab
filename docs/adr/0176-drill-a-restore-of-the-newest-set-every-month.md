@@ -29,16 +29,22 @@ set, removes the volumes, and writes the result for Prometheus.**
   overwrites volumes behind a typed confirmation that stays a person's. It
   extracts each archive into a volume it creates, under a project name that
   must start with `restore-drill`, and refuses to start if one already exists,
-  so it only ever writes to a volume it made in that run. A trap removes them.
+  so it only ever writes to a volume it made in that run. A lock of its own
+  keeps two drills, by timer or by hand, from sharing those names.
 - **It does not boot the stack.** Booting would need the rehearsal's overlay,
   an internal network and loopback binds to keep a second Alertmanager and
   exporter off the real channels and devices. Each volume is read offline
   instead, with the services' own pinned images: files came back and none is
   newer than the stamp; `promtool tsdb list` reads Prometheus's TSDB and its
-  newest block ends within three days before the stamp; `grafana.db` is an
-  SQLite database; Alertmanager's `nflog` and `silences` are there. The
-  nightly decrypt check runs first, and a space check refuses to restore
-  without four times the archives' size free.
+  newest block ends within three days before the stamp; `grafana.db`, opened
+  read-only by the host's Python, passes `quick_check` and its oldest user
+  predates the stamp; Alertmanager's `nflog` and `silences` are there. First,
+  every archive must match its manifest's sha256 and pass the nightly decrypt
+  check, and the filesystem must hold the archives' measured decompressed
+  size plus a reserve for the live stack (10 GB by default).
+- **Only the newest set counts.** A drill of an older set, for diagnosis,
+  prints its checks and records nothing. Removing the scratch volumes is
+  itself a check, made before the result is recorded.
 - **It reports per check.** `restore-drill-checks.prom` carries a 0 or 1 for
   each check and the time of the last full pass. `RestoreDrillFailed` names a
   failed check the same morning. `RestoreDrillMissed` fires when nothing has
@@ -57,8 +63,9 @@ set, removes the volumes, and writes the result for Prometheus.**
   `docs/exercises/`. Until then nothing has run on real data: the checks are
   proven against the throwaway sets of `restore-drill.sh --self-test`, and the
   `promtool` parse against a generated TSDB.
-- A drill needs free disk of about four times the set's archives for an hour
-  each month. If the host lacks it, the drill fails `host/space` and says so.
+- A drill needs free disk for the decompressed set plus the reserve for an
+  hour each month, and decompresses the set twice. If the host lacks the room,
+  the drill fails `host/space` and says so.
 - It does not prove the stack boots and serves on the restored data, which
   only the rehearsal did. It does not cover `oracle`'s copy or the sensitive
   tier's sets on `trinity`; a second drill there is a separate decision.

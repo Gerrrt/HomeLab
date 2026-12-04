@@ -486,14 +486,16 @@ What it checks, each written to `restore-drill-checks.prom` as
 
 | Check | Passes when |
 | --- | --- |
+| `set/manifest` | every archive's sha256 matches the set's `MANIFEST`, as `restore-volumes.sh` demands |
 | `set/decrypts` | `backup-volumes.sh --verify-only` passes on the set, as the nightly job's does |
-| `host/space` | the docker volumes' filesystem has four times the archives' size free |
+| `host/space` | the docker volumes' filesystem has room for the archives' measured, decompressed size plus `RESTORE_DRILL_RESERVE_GB` (default 10) left free for the live stack |
 | `<volume>/restored` | the archive decrypted and extracted into its scratch volume |
 | `<volume>/nonempty` | files came back |
 | `<volume>/predates` | no file is newer than the stamp plus an hour, so the data is the set's |
 | `prometheus-data/blocks` | `promtool tsdb list` reads the TSDB and its newest block ends within three days before the stamp |
-| `grafana-data/sqlite` | `grafana.db` is an SQLite database |
+| `grafana-data/sqlite` | `grafana.db`, opened read-only by the host's Python, passes `PRAGMA quick_check`, and its oldest user was created before the stamp |
 | `alertmanager-data/state` | `nflog` and `silences` are there |
+| `host/cleanup` | every scratch volume was removed, checked before the result is recorded |
 
 `RestoreDrillFailed` names a failed check the morning it happens.
 `RestoreDrillMissed` fires when no drill has passed in 36 days.
@@ -505,6 +507,10 @@ check. The scratch volumes are already gone. Then:
   archive, and §0 says what to do about a set that will not decrypt.
 - `host/space`: free room on the host, or the drill cannot run; nothing else
   is wrong.
+- `set/manifest`: an archive is not the one the set was written with. Treat
+  the set as tampered with or damaged, as `make verify-backups` would.
+- `host/cleanup`: a scratch volume would not go. `docker volume ls --filter
+  label=homelab.restore-drill=1` lists them; find what holds it and remove it.
 - `prometheus-data/blocks` or `grafana-data/sqlite`: the backup is taking a
   volume that does not hold what the service needs. Restore the set into a
   scratch project by the rehearsal below and look at it before the next
@@ -512,9 +518,12 @@ check. The scratch volumes are already gone. Then:
 - *already exists*: a `restore-drill_*` volume was left by a drill that was
   killed. Look at it, `docker volume rm` it, and re-run.
 
-Re-run by hand with `make restore-drill`, or `make restore-drill ARGS="--set
-<stamp>"` for an older set. It takes the `backups` lock only under the timer,
-so do not run it by hand during the Sunday backup.
+Re-run by hand with `make restore-drill`. `make restore-drill ARGS="--set
+<stamp>"` drills an older set as a diagnostic: it prints every check and
+records nothing, so it cannot clear an alert the newest set raised. A drill
+lock (`backups/volumes/.restore-drill.lock`) keeps two drills apart; the
+`backups` lock is taken only under the timer, so do not run it by hand during
+the Sunday backup.
 
 **What it does not prove.** That the stack boots and serves on what came back:
 the rehearsal below proved that once, on 2026-08-29, and the drill proves each
