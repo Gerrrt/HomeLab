@@ -1356,6 +1356,9 @@ verify() {
 # compare as strings because is_stamp() fixes their shape.
 declare -A VOLUME_SINCE=(
   [speedtest-data]="20261006T000000Z"   # #915, deployed 2026-10-06 02:13Z
+  # #2059. Not deployed yet: the first nightly set after its first `make up`.
+  # If it lands later than this, move the stamp to that night's set.
+  [wealthfolio-data]="20261205T000000Z"
 )
 
 # Without --only, a set is held to what its own MANIFEST says it archived, as

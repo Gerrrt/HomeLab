@@ -290,8 +290,9 @@ docker exec sensitive-actual ls -l /data/user-files
 #    encrypted one the archive held, and the key in SOPS opens it.
 docker exec sensitive-wealthfolio ls -l /data/profiles.json /data/profiles
 #    One directory per profile, its app.db dated no later than the stamp.
-docker exec sensitive-wealthfolio head -c 15 /data/profiles/*/app.db; echo
-#    Must NOT print "SQLite format 3": the restored database is encrypted.
+docker exec sensitive-wealthfolio sh -c 'head -c 15 /data/profiles/*/app.db' && echo
+#    Must print something, and NOT "SQLite format 3": the restored database
+#    is encrypted. An error is no database at all.
 #    Then sign in from a client. A refused password with the right hash in
 #    SOPS, or an empty portfolio, is the wrong key or an empty volume.
 ```

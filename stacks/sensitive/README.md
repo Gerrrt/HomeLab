@@ -1317,13 +1317,42 @@ service and what was measured. What has to be true around it is here.
   To change the password, put a new hash in SOPS and run
   `make up STACK=sensitive`. To sign every device out, which a lost phone
   needs, the key has to change, and with it the database:
-  1. Export everything in the app (*Settings › Export & Backup*) to a device
-     you hold, and delete that file once step 4 is done.
-  2. `make secrets-edit STACK=sensitive`, and a new `WEALTHFOLIO_SECRET_KEY`
-     from `openssl rand -base64 32`. Update the password manager's copy.
-  3. Stop the service, remove `sensitive_wealthfolio-data`, and
-     `make up STACK=sensitive`. It starts on an empty, newly encrypted volume.
-  4. Sign in and import the export.
+  1. In the app, *Settings › Backup & Export › Backup & Restore*, select
+     *Back up now*, then *Export* on that snapshot, password protected. Save
+     the `.wfbackup` to a directory on `trinity` that only you can read, and
+     keep its password in the password manager.
+  2. Stop converge from applying (`HOMELAB_CONVERGE_APPLY=0` in
+     `/etc/default/homelab-timers`), so nothing restarts the service, and
+     add the new key: `make secrets-edit STACK=sensitive`, a new
+     `WEALTHFOLIO_SECRET_KEY` from `openssl rand -base64 32`. Keep the old
+     key in the password manager, beside the new one, until step 5: last
+     night's archive opens only with it.
+  3. Remove the container, then its volume, and start it once so the empty
+     volume is created and encrypted under the new key:
+     `docker compose -f stacks/sensitive/compose.yaml rm -sf wealthfolio`,
+     `docker volume rm sensitive_wealthfolio-data`,
+     `make up STACK=sensitive`, then
+     `docker compose -f stacks/sensitive/compose.yaml stop wealthfolio`.
+  4. Restore offline. The web UI cannot restore, and the service's own
+     command writes the key file, so the one-shot run repeats it:
+
+     ```bash
+     IFS= read -r -s -p 'Backup password: ' pw; printf '\n'
+     printf '%s' "$pw" | docker compose -f stacks/sensitive/compose.yaml \
+       run --rm -T --no-deps -v /path/to/dir:/restore:ro wealthfolio \
+       /bin/sh -c 'umask 077 && printf "%s" "$WEALTHFOLIO_SECRET_KEY" \
+         > /run/wealthfolio/secret_key && unset WEALTHFOLIO_SECRET_KEY \
+         && exec /usr/local/bin/wealthfolio-server db restore \
+           /restore/portfolio.wfbackup --password-stdin --yes' \
+       && make up STACK=sensitive
+     unset pw
+     ```
+
+     Run it once without `--yes` first: it checks the file and prints a
+     summary without replacing anything.
+  5. Sign in and check the portfolio. Then turn converge back on, delete the
+     `.wfbackup`, and drop the old key from the password manager once the
+     next nightly archive has run under the new one.
 - **The login limit is shared.** Five attempts a minute per peer, and behind
   Caddy every peer is Caddy. Six bad attempts from anywhere on Hicks lock
   everyone out for that minute.
