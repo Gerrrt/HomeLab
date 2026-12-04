@@ -410,3 +410,31 @@ groups:
             `gh secret set CLAUDE_CODE_OAUTH_TOKEN`, then change
             CLAUDE_OAUTH_TOKEN_ISSUED in scripts/collect-workflow-state.py to
             today — docs/runbooks/schedule-maintenance.md.
+
+      - alert: SecretPastMaxAge
+        # A SOPS key unchanged for longer than its credential's max_age_days
+        # in controls/credentials.yaml (ADR-0173). scripts/check_secret_age.py
+        # --write-prom dates each key by the last commit that changed its
+        # ciphertext line, which SOPS rewrites only when the value changes,
+        # and writes the limit beside it. A key with no limit has no
+        # homelab_secret_max_age_seconds series and never fires.
+        #
+        # The textfile is written on `make up`, which converge runs on every
+        # merge, so a rotation clears this within the hour of its merge. A
+        # warning and not a page: nothing breaks when a date passes.
+        expr: |
+          (time() - homelab_secret_last_changed_timestamp_seconds)
+            > on(stack, key, credential) group_left() homelab_secret_max_age_seconds
+        for: 1h
+        labels:
+          component: backup
+          severity: warning
+          category: correctness
+        annotations:
+          summary: "{{ $labels.stack }}/{{ $labels.key }} has not changed in {{ $value | humanizeDuration }}"
+          description: >-
+            The {{ $labels.credential }} credential is past the age
+            controls/credentials.yaml gives it. Rotate it the way its row's
+            source says, commit the new ciphertext and let converge deploy it.
+            `scripts/check_secret_age.py --report` lists every key's age:
+            docs/runbooks/review-the-credentials.md.

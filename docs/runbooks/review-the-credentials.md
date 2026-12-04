@@ -27,6 +27,20 @@ under Settings, Developer settings, Personal access tokens, and
 audit's token. Reissue any that lapse within the next quarter now, following
 the row's `source`.
 
+Then read the ages. In a full clone (not a shallow one):
+
+```bash
+make secret-age
+```
+
+It lists every key in a committed `*.sops.yaml`, oldest first, with the date
+its ciphertext last changed and its credential's `max_age_days`
+([ADR-0173](../adr/0173-hold-sops-keys-to-an-age-from-their-own-history.md)).
+A key marked `OVER` is already firing `SecretPastMaxAge`: rotate it the way
+its row's `source` or its template says. Rotate any that will pass its limit
+before the next review now. A new row for a machine secret gets
+`max_age_days: 365`; a personal login gets none.
+
 Read `not_credentials` as well. A key listed there because it grants nothing
 must still grant nothing.
 

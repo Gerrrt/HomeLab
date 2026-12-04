@@ -269,6 +269,16 @@ else
   fail "controls/credentials.yaml disagrees with the repository (scripts/check_credentials.py)"
 fi
 
+# The inventory's max_age_days, and any SOPS key already past one (ADR-0173).
+# A key past its limit only warns: the alert is what chases it.
+if age_out=$(python3 scripts/check_secret_age.py 2>&1); then
+  pass "every secret age limit is well formed"
+  grep '^warning: ' <<<"$age_out" || true
+else
+  printf '%s\n' "$age_out"
+  fail "a max_age_days in controls/credentials.yaml is wrong (scripts/check_secret_age.py)"
+fi
+
 # Every private row of the audit ledger names its Lemmiwinks issue and shows
 # nothing more than the placeholder summary (ADR-0165). Lemmiwinks#pending
 # only warns.
