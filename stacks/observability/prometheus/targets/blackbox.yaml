@@ -317,6 +317,17 @@
     renewal: acme
     tier: household
 
+# `/api/v1/healthz` answers 200 without a session (ADR-0177).
+- targets: ["https://wealthfolio.matrix.elysium/api/v1/healthz"]
+  labels:
+    module: http_2xx_tier_ca
+    name: wealthfolio
+    role: investments
+    host: trinity
+    via: dns
+    renewal: acme
+    tier: household
+
 # `/api/app/about` answers the version without a session; Mealie has no
 # dedicated health path over HTTP.
 - targets: ["https://recipes.matrix.elysium/api/app/about"]

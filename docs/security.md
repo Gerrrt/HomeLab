@@ -86,6 +86,9 @@ which offers OIDC or a trusted proxy header and nothing of its own. Actual is
 another ([ADR-0062](adr/0062-add-actual-to-the-sensitive-tier.md)): its only factor beyond the one household
 password is OpenID, and in password mode every signed-in device shares one
 session that a password change does not end.
+Wealthfolio will be another once it is deployed ([ADR-0177](adr/0177-add-wealthfolio-to-the-sensitive-tier-for-investments.md)): one
+household password, OIDC as the only route to more, and sessions that a
+password change does not end either.
 **Grafana is the only one of the six deployed
 today**, which makes "no MFA" a standing property of the estate rather than a
 pending piece of work — it closes when an identity provider exists and not
@@ -1259,6 +1262,16 @@ from Home Assistant with *not enough permissions*.
   to reach each other. It is written out in `compose.yaml` rather than
   defaulted for that reason. Its REST API, which takes the admin's password
   without the login page, is off.
+- **Wealthfolio will fetch prices from `trinity`, and its custom providers
+  are not used** ([#2059](https://github.com/Gerrrt/HomeLab/issues/2059), [ADR-0177](adr/0177-add-wealthfolio-to-the-sensitive-tier-for-investments.md)). Not yet deployed.
+  Four keyless price providers are on by default and reach out on its own
+  schedule, by Winterfell's egress rule, as Miniflux does. Its custom
+  scraper is the problem: it accepts any http(s) URL, private addresses
+  included, on purpose, and no setting turns that off. So no custom
+  provider is created, and the stack README says so where a reviewer of
+  the service reads it. Only a signed-in client could create one, so the
+  exposure is the one household password. Wealthfolio Connect, the AI
+  assistant, the MCP server and addons stay off.
 - **Mealie fetches the page a user pastes, from `trinity`**
   ([#146](https://github.com/Gerrrt/HomeLab/issues/146), [ADR-0060](adr/0060-add-mealie-to-the-sensitive-tier-as-recipes.md)).
   It fetches on request, not on a timer. It does not fetch inward: its

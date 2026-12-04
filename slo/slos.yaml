@@ -30,6 +30,7 @@ slos:
   immich: {objective: 0.995, rto: 30, rpo: 24, backup: [backup-sensitive, backup-library]}
   paperless: {objective: 0.995, rto: 30, rpo: 24, backup: [backup-sensitive]}
   actual: {objective: 0.995, rto: 30, rpo: 24, backup: [backup-sensitive]}
+  wealthfolio: {objective: 0.99, rto: 30, rpo: 24, backup: [backup-sensitive]}
   mealie: {objective: 0.99, rto: 30, rpo: 24, backup: [backup-sensitive]}
   household-page: {objective: 0.99, rto: 30, rpo: 24, backup: [backup-sensitive]}
   glance: {objective: 0.99, rto: 30, rpo: 24, backup: [backup-sensitive]}

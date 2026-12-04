@@ -16,6 +16,7 @@
 [![Mealie](https://img.shields.io/badge/Mealie-E58325?style=plastic&logo=mealie&logoColor=white)](https://mealie.io)
 [![linkding](https://img.shields.io/badge/linkding-5856e0?style=plastic)](https://github.com/sissbruecker/linkding)
 [![Actual](https://img.shields.io/badge/Actual-6B46C1?style=plastic&logo=actualbudget&logoColor=white)](https://actualbudget.org)
+[![Wealthfolio](https://img.shields.io/badge/Wealthfolio-111827?style=plastic)](https://wealthfolio.app)
 [![Stirling-PDF](https://img.shields.io/badge/Stirling--PDF-b91c1c?style=plastic)](https://github.com/Stirling-Tools/Stirling-PDF)
 [![Glance](https://img.shields.io/badge/Glance-4b5563?style=plastic)](https://github.com/glanceapp/glance)
 [![Mosquitto](https://img.shields.io/badge/Mosquitto-3C5280?style=plastic&logo=eclipsemosquitto&logoColor=white)](https://mosquitto.org)
@@ -59,12 +60,13 @@ make up STACK=sensitive
 | mealie | `ghcr.io/mealie-recipes/mealie` | *internal* (9000) | The household's recipes, meal plans and shopping list at `https://recipes.matrix.elysium`. Beyond ADR-0008's nine, decided by its own ADR, and deployed 2026-09-29 ([#146], [ADR-0060]) |
 | linkding | `sissbruecker/linkding` | *internal* (9090) | The household's bookmarks, at `https://links.matrix.elysium`. One SQLite file, one account, no second factor. The fourth service beyond ADR-0008's nine ([ADR-0061], [#144]) |
 | actual | `actualbudget/actual-server` | *internal* (5006) | The household's budget at `https://actual.matrix.elysium`: the sync server for Actual's local-first clients, password login only, no bank sync. The fifth service beyond ADR-0008's nine, after Miniflux, Memos, Mealie and linkding, by [ADR-0062] ([#142]) |
+| wealthfolio | `wealthfolio/wealthfolio` | *internal* (8088) | The household's investments and net worth at `https://wealthfolio.matrix.elysium`: holdings, buy and sell activity, dividends and performance. One password, its database encrypted under a key kept with the backups, and Connect, the AI assistant, MCP, addons and custom price providers off. The seventh service beyond ADR-0008's nine, by [ADR-0177] ([#2059]) |
 | stirling-pdf | `stirlingtools/stirling-pdf` | *internal* (8080) | The household's PDF editor at `https://pdf.matrix.elysium`: merge, split, sign, OCR, convert, so that none of it goes through a website. Keeps nothing, and its documents live only in memory ([#143], [ADR-0063]) |
 | glance | `glanceapp/glance` | *internal* (8080) | Two front pages. The operator's start page at `https://start.matrix.elysium`, a page per subject: the estate's state as Prometheus sees it, maintenance, feeds, video, scores and markets. And the household's page at `https://home.matrix.elysium`: what exists in the house and where, with no status, which Homepage was until [ADR-0103]. Keeps nothing ([ADR-0098], [ADR-0100]) |
 | mosquitto | `eclipse-mosquitto` | *`mqtt` network only* (1883) | The MQTT broker the Ring Alarm reaches Home Assistant through. On an internal network of its own that only Home Assistant and ring-mqtt join, two users, an ACL, nothing on disk ([ADR-0104]) |
 | ring-mqtt | `tsightler/ring-mqtt` | *none* | The bridge from Ring's alarm websocket to that broker: the base station, its sensors, keypads and arming, with Home Assistant discovery. Alarm devices only; the cameras stay the core Ring integration's. Signed in once by [`connect-the-ring-alarm.md`](../../docs/runbooks/connect-the-ring-alarm.md) ([ADR-0104]) |
 
-Twenty-three services. Two are plumbing; Home Assistant and Vaultwarden are the first
+Twenty-four services. Two are plumbing; Home Assistant and Vaultwarden are the first
 household services and the shape every later one takes; AdGuard is the one the
 household uses without ever knowing it; four are Immich, the service [ADR-0008]
 names as the price of putting the tier on Winterfell at all; three are
@@ -74,7 +76,7 @@ Miniflux, the first of the tier extras, decided by an ADR of its own before it
 was written here; Memos is the second; Mealie is the third, the one the
 household is meant to open for its own sake; linkding is the fourth; Actual
 is the household's budget, the fifth; and Stirling-PDF, the sixth, is the one
-that keeps nothing; Glance is two front pages, the operator's start page,
+that keeps nothing; Wealthfolio, the seventh, is the household's investments; Glance is two front pages, the operator's start page,
 the one place here that shows up and down ([ADR-0098]), and the household's
 page that tells them the rest exist ([ADR-0103]); and Mosquitto and ring-mqtt
 are the Ring Alarm's way into Home Assistant ([ADR-0104]), the first service
@@ -89,9 +91,10 @@ absent is as deliberate as what is here:
   not in the lab's: it is the estate's, deployed identically everywhere.
 - **No other services planned.** The next one, whenever it comes, arrives as
   Home Assistant, Immich, Paperless-ngx, Vaultwarden, ntfy,
-  Miniflux, Memos, Mealie, linkding, Actual and Stirling-PDF did — and, beyond
-  ADR-0008's nine, after an ADR of its own, as [ADR-0057], [ADR-0059],
-  [ADR-0060], [ADR-0061], [ADR-0062] and [ADR-0063] were for the last six: a
+  Miniflux, Memos, Mealie, linkding, Actual, Stirling-PDF and Wealthfolio
+  did — and, beyond ADR-0008's nine, after an ADR of its own, as [ADR-0057],
+  [ADR-0059], [ADR-0060], [ADR-0061], [ADR-0062], [ADR-0063] and [ADR-0177]
+  were for the last seven: a
   service with
   `expose:`, a block in the `Caddyfile`, a name on the leaf and in the resolver,
   its credential in SOPS where it takes one from outside, and a sentinel for its
@@ -131,7 +134,7 @@ absent is as deliberate as what is here:
 ## Layout
 
 ```text
-compose.yaml               twenty-three services, seven networks, health-gated ordering;
+compose.yaml               twenty-four services, seven networks, health-gated ordering;
                            Immich's machine learning sits behind the `ml` profile
 Caddyfile                  every route the tier serves; validated in CI
 home-assistant/            configuration.yaml, packages/ and custom_components/,
@@ -152,6 +155,8 @@ stirling-pdf/smoke.sh      proves the PDF engine works, not just its status endp
 mosquitto/                 the broker's config and ACL, mounted read-only, and a
                            smoke.sh that signs in as both users (ADR-0104)
 ring-mqtt/smoke.sh         proves ring-mqtt reads its config under its hardening
+wealthfolio/smoke.sh       proves the password hash signs in, the database is
+                           encrypted, and the key is out of the server's environment
 consume/                   untracked: drop a scan here and Paperless-ngx imports
                            and deletes it. Created by render-config.sh
 export/                    untracked: where document_exporter writes. Likewise
@@ -1287,6 +1292,71 @@ What has to be true around it is here.
   override on `morpheus` is
   [`add-a-host-override.md`](../../docs/runbooks/add-a-host-override.md)'s.
 
+## Wealthfolio
+
+The household's investments and net worth since [#2059]: accounts, holdings,
+buy and sell activity, dividends and performance. [ADR-0177] is the decision,
+and why it sits beside Actual rather than replacing it. `compose.yaml` has the
+service and what was measured. What has to be true around it is here.
+
+- **It is never unclaimed.** It will not start without
+  `WEALTHFOLIO_SECRET_KEY` and `WEALTHFOLIO_PASSWORD_HASH`, both from SOPS, so
+  there is no first-run page for anyone on Hicks to reach first.
+  `wealthfolio/smoke.sh` signs in with the seeded hash on every CI boot, which
+  is what catches a hash that compose's `$` handling mangled.
+- **The key is part of the data.** The database is created encrypted under a
+  key derived from `WEALTHFOLIO_SECRET_KEY` (`WF_DB_REQUIRE_ENCRYPTION`). An
+  archive of `wealthfolio-data` without that key is unreadable, so the key is
+  in the password manager as well as in SOPS, and a restore brings both back
+  together. Never change it in place: a new key opens nothing the old one
+  wrote.
+- **One password, and changing it signs nobody out.** Sessions are signed
+  cookies, 60 minutes, renewed while in use, and nothing is kept on the
+  server. Logging out clears the cookie on that device only. Measured on
+  3.13.1: a cookie issued before a password change was accepted after it.
+  To change the password, put a new hash in SOPS and run
+  `make up STACK=sensitive`. To sign every device out, which a lost phone
+  needs, the key has to change, and with it the database:
+  1. Export everything in the app (*Settings › Export & Backup*) to a device
+     you hold, and delete that file once step 4 is done.
+  2. `make secrets-edit STACK=sensitive`, and a new `WEALTHFOLIO_SECRET_KEY`
+     from `openssl rand -base64 32`. Update the password manager's copy.
+  3. Stop the service, remove `sensitive_wealthfolio-data`, and
+     `make up STACK=sensitive`. It starts on an empty, newly encrypted volume.
+  4. Sign in and import the export.
+- **The login limit is shared.** Five attempts a minute per peer, and behind
+  Caddy every peer is Caddy. Six bad attempts from anywhere on Hicks lock
+  everyone out for that minute.
+- **Prices come from outside.** Yahoo Finance, OpenFIGI, Börse Frankfurt and
+  the US Treasury calculator are on by default and need no key, so the
+  container reaches out from VLAN 99 on its own schedule, as Miniflux does.
+  Providers that need a key stay off, so no third party's key is stored.
+- **No custom price providers.** The custom scraper accepts any URL,
+  private addresses included, on purpose, and no setting turns that off. A
+  signed-in client could point it at the firewall, step-ca or `prometheus`.
+  So none is created ([ADR-0177] §6). A security no built-in provider prices
+  gets manual quotes. Wanting a custom provider is a new ADR.
+- **The cloud features stay off** ([ADR-0177] §7). Wealthfolio Connect is
+  never signed in, so neither broker sync nor device sync runs: activity
+  comes in as CSV from the brokers' statements. No AI provider key is
+  entered. `WF_MCP_ENABLED` is `false`. No addon is installed.
+- **First start: turn the update check off.** *Settings › General ›
+  Automatic updates*. It is stored in the database, not the environment, so
+  nothing in `compose.yaml` can set it. Left on, the server asks
+  `wealthfolio.app` for releases.
+- **Backed up as a record, with the service stopped.** The nightly set
+  archives `wealthfolio-data`. The sentinel is `./profiles.json`, there from
+  the first start, and the databases are under `./profiles`. They are in WAL
+  mode, so a copy taken while it runs could miss recent writes.
+- **Durable, and no second factor.** [ADR-0023] classes it with Actual,
+  Immich and Paperless-ngx. [ADR-0022]'s table has it among the services with
+  no second factor. Wealthfolio supports OIDC, which waits on the identity
+  provider ADR-0022 defers.
+- **The name needs a host override.** `wealthfolio.matrix.elysium` is a site
+  block in the `Caddyfile` and an alias on Caddy, so step-ca issues it a leaf.
+  The override on `morpheus` is
+  [`add-a-host-override.md`](../../docs/runbooks/add-a-host-override.md)'s.
+
 ## Stirling-PDF
 
 The household's PDF editor since [#143]. It does the jobs that otherwise go to
@@ -1430,6 +1500,7 @@ row's `review` when it is done, and any gap into its `open`, by role.
 | `step-ca` | secret | volumes | never | not yet | — |
 | `stirling-pdf` | none | disposable | never | not yet | — |
 | `vaultwarden` | secret | volumes | never | not yet | — |
+| `wealthfolio` | personal | volumes | never | not yet | — |
 <!-- END GENERATED services:sensitive -->
 
 ## Backup and restore
@@ -1606,6 +1677,7 @@ it matters:
 [ADR-0146]: ../../docs/adr/0146-let-glance-read-mealies-meal-plan-with-a-user-of-its-own.md
 [ADR-0062]: ../../docs/adr/0062-add-actual-to-the-sensitive-tier.md
 [ADR-0063]: ../../docs/adr/0063-add-stirling-pdf-to-the-sensitive-tier-and-keep-its-documents-in-memory.md
+[ADR-0177]: ../../docs/adr/0177-add-wealthfolio-to-the-sensitive-tier-for-investments.md
 [ADR-0098]: ../../docs/adr/0098-add-glance-as-the-operators-start-page-beside-homepage.md
 [ADR-0100]: ../../docs/adr/0100-grow-glance-into-a-homelab-page-and-keep-the-operators-lists-in-sops.md
 [ADR-0103]: ../../docs/adr/0103-retire-homepage-and-serve-the-household-page-from-glance.md
@@ -1635,5 +1707,6 @@ it matters:
 [#533]: https://github.com/Gerrrt/HomeLab/issues/533
 [#535]: https://github.com/Gerrrt/HomeLab/issues/535
 [#970]: https://github.com/Gerrrt/HomeLab/issues/970
+[#2059]: https://github.com/Gerrrt/HomeLab/issues/2059
 [#978]: https://github.com/Gerrrt/HomeLab/issues/978
 [#1377]: https://github.com/Gerrrt/HomeLab/issues/1377

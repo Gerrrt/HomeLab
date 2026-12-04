@@ -27,6 +27,7 @@ most are rebuildable or re-fetched from somewhere else and nine are not:
 | `paperless-broker-data` | Valkey's task queue | Nothing. Archived because it exists, worth nothing back |
 | `miniflux-db-data` | Miniflux's database: every subscription and category, read and starred state, and the entries not yet archived ([#147](https://github.com/Gerrrt/HomeLab/issues/147)) | **Lost**, unless an OPML export is at hand — the stack README's Miniflux section has it — and then the subscriptions come back and the read state and stars do not. Nothing else on the tier depends on it |
 | `actual-data` | Actual's server: `account.sqlite` (the password hash and the one session) and every budget's file and sync messages | **Lost** as a server copy. Each client holds the whole budget and can upload it again, which covers losing the server and not a bad sync. A lost `account.sqlite` alone costs a re-claim: `make up` seeds the SOPS password into an empty volume |
+| `wealthfolio-data` | Wealthfolio's `profiles.json` and each profile's database, every account, activity and quote, encrypted under `WEALTHFOLIO_SECRET_KEY` | **Lost**, unless an export from its *Export & Backup* settings is at hand, or the brokers' statements are re-imported by hand. **An archive restores only with the key it was written under**: if SOPS no longer holds that key, take it from the password manager before step 1 ([ADR-0177](../adr/0177-add-wealthfolio-to-the-sensitive-tier-for-investments.md) §4) |
 | `step-ca-data` | The intermediate CA's tree | Re-minted on the monitoring host from the lab CA's key — [#404](https://github.com/Gerrrt/HomeLab/issues/404)'s procedure. Costs a runbook step, not data |
 | `caddy-data` | Caddy's storage: `instance.uuid`, the lock directory, later the ACME state | Recreated on the next start. Nothing here is worth a restore until step-ca issues leaves into it |
 | `caddy-config` | `autosave.json`, Caddy's copy of its last loaded config | Recreated on the next start from the `Caddyfile` |
@@ -114,6 +115,7 @@ make restore STACK=sensitive ARGS="--dry-run --from latest"
 | step-ca will not start, log says `config/ca.json` | `step-ca-data` empty or replaced | §2, or re-mint from the monitoring host |
 | linkding's list is empty, or its login refuses the password from SOPS | `linkding-data` empty or replaced. On an empty volume linkding creates a fresh superuser from SOPS and an empty list | §2, `linkding-data` |
 | Home Assistant offers onboarding instead of a login | `home-assistant-config` empty or replaced — `.storage/auth` is gone | §2, `home-assistant-config` |
+| Wealthfolio refuses the password, or starts with no accounts, or logs that it cannot open its database | `wealthfolio-data` empty or replaced, or `WEALTHFOLIO_SECRET_KEY` is not the key the volume was written under | §2, `wealthfolio-data`, with the key that wrote it |
 | Memos offers to create the first account, or its notes are gone | `memos-data` empty or replaced | §2, `memos-data` |
 | The host's disk is gone | Hardware | §3, after rebuilding the host |
 | Files under `/var/lib/docker/volumes` deleted or encrypted | Ransomware, or a mis-aimed `rm -rf` | §3 — and **not** from a set on this host |
@@ -283,6 +285,15 @@ docker exec sensitive-mealie test -s /app/data/.secret && echo secret present
 #    Must say "already claimed, and the SOPS password logs in".
 docker exec sensitive-actual ls -l /data/user-files
 #    One file-<id>.blob per budget, dated no later than the stamp.
+
+# 10. wealthfolio-data — the profiles are there, the database is the
+#    encrypted one the archive held, and the key in SOPS opens it.
+docker exec sensitive-wealthfolio ls -l /data/profiles.json /data/profiles
+#    One directory per profile, its app.db dated no later than the stamp.
+docker exec sensitive-wealthfolio head -c 15 /data/profiles/*/app.db; echo
+#    Must NOT print "SQLite format 3": the restored database is encrypted.
+#    Then sign in from a client. A refused password with the right hash in
+#    SOPS, or an empty portfolio, is the wrong key or an empty volume.
 ```
 
 Then from a client on Hicks — the checks a shell cannot do:

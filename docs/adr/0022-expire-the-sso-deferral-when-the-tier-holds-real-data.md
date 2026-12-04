@@ -48,6 +48,11 @@
 > ([ADR-0062](0062-add-actual-to-the-sensitive-tier.md)). The table is not
 > edited.
 >
+> **And Wealthfolio, 2026-12-04, with no second factor.** One household
+> password, and OIDC as its only route to more, so its route is the identity
+> provider too. A password change does not end its sessions
+> ([ADR-0177](0177-add-wealthfolio-to-the-sensitive-tier-for-investments.md)). The table is not edited.
+>
 > **Glance is left out of the table, as Homepage is.** It has no login, and
 > it authenticates no household identity. Adding it fires none of the
 > triggers below

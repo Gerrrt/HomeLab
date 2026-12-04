@@ -474,6 +474,14 @@ human() { numfmt --to=iec --suffix=B "$1" 2>/dev/null || printf '%sB' "$1"; }
 # file is only how to reach them, and seed-actual-password.sh re-creates it
 # on an empty volume.
 #
+# Wealthfolio's (wealthfolio-data, #2059) was read off a boot of the pinned
+# image on 2026-12-04, read-only as 1000: ./profiles.json and ./profiles.lock
+# exist before the listener answers, and ./profiles/<id>/app.db, with its -wal
+# and -shm, appears on the first signed-in request. profiles.json names the
+# profiles and is the sentinel because it is there from the first start. The
+# databases are encrypted under WEALTHFOLIO_SECRET_KEY (ADR-0177 §4), so an
+# archive of them is checked here by its files, and opened only with that key.
+#
 # Jellyfin's (jellyfin-config) is the one entry here that no compose file on
 # this host declares: it is an ARCHIVE name, consumed by scripts/backup-nas.sh,
 # which sources this file for the tables and verify() and pulls the directory
@@ -591,6 +599,7 @@ declare -A SENTINEL=(
   [mealie-data]="./mealie.db"
   [linkding-data]="./secretkey.txt"
   [actual-data]="./server-files/account.sqlite"
+  [wealthfolio-data]="./profiles.json"
   [immich-library]="./library/.immich"
   [wiki-db]="toc.dat"
   [speedtest-data]="./database.sqlite"
@@ -638,6 +647,7 @@ declare -A COMPANIONS=(
   [mealie-data]="./.secret ./.session_secret ./recipes ./users"
   [linkding-data]="./db.sqlite3 ./db.sqlite3-wal"
   [actual-data]="./user-files ./.migrate"
+  [wealthfolio-data]="./profiles"
   [immich-library]="./upload/.immich ./profile/.immich ./backups/.immich ./thumbs/.immich ./encoded-video/.immich"
   [wiki-db]="restore.sql"
   [speedtest-data]="./.migrations ./nginx ./php"

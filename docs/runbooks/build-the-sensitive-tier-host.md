@@ -441,6 +441,8 @@ what each key is for. The values:
 | `MINIFLUX_ADMIN_PASSWORD` | `make gen-secret` | **Yes**, it is a login |
 | `LINKDING_SUPERUSER_PASSWORD` | `make gen-secret` | **Yes**, it is a login, and the only thing guarding the list ([ADR-0061](../adr/0061-add-linkding-to-the-sensitive-tier-behind-one-factor.md)) |
 | `ACTUAL_SERVER_PASSWORD` | `make gen-secret` | **Yes**, it is what each Actual client logs in with. §9's `make up` claims the server with it before Actual first starts |
+| `WEALTHFOLIO_SECRET_KEY` | `openssl rand -base64 32` | **Yes**, and not because anyone types it: the database is encrypted under it, so a backup of Wealthfolio is unreadable without it ([ADR-0177](../adr/0177-add-wealthfolio-to-the-sensitive-tier-for-investments.md) §4) |
+| `WEALTHFOLIO_PASSWORD_HASH` | The Vaultwarden hash command beside the key in the example file | **The password**, which the household signs in with; the hash is all SOPS holds |
 
 ```bash
 make secrets-edit STACK=sensitive
@@ -500,10 +502,10 @@ make backup-firewall
 
 **Host overrides**, as [`add-a-host-override.md`](add-a-host-override.md)
 describes. One entry, host `trinity`, domain `matrix.elysium`, address
-`10.0.99.40`. The other twelve names go under *Additional Names for this Host*:
+`10.0.99.40`. The other names go under *Additional Names for this Host*:
 
 `homeassistant`, `immich`, `paperless`, `vaultwarden`, `adguard`, `home`, `ntfy`,
-`miniflux`, `memos`, `recipes`, `links`, `actual`, `pdf`
+`miniflux`, `memos`, `recipes`, `links`, `actual`, `pdf`, `wealthfolio`
 
 These are exactly the `Caddyfile`'s site names and the `caddy` service's
 aliases in `compose.yaml`. A later service adds its name in all three places.
@@ -628,6 +630,7 @@ floor, and recovery codes go in the password manager.
 | `https://adguard.matrix.elysium` | The password behind §6's hash | None — likewise |
 | `https://recipes.matrix.elysium` | `changeme@example.com` / `MyPassword`, Mealie's default admin: change both at once under *Profile*, then create the other account under *Admin → Users* | None. ADR-0060 records Mealie as unable |
 | `https://links.matrix.elysium` | `admin` and the password from §6 | None. linkding has none, and ADR-0061 accepts that |
+| `https://wealthfolio.matrix.elysium` | The password behind §6's hash. Then *Settings › General › Automatic updates* off, and no Connect sign-in, AI key, addon or custom price provider, per the stack README's Wealthfolio section | None. Wealthfolio has none short of OIDC, which waits on ADR-0022 |
 | `https://actual.matrix.elysium` | *Use server* with that URL on each device, then the password from §6. No bank sync: import files | None. Actual has none short of OpenID, which ADR-0022 would have to decide |
 | `https://ntfy.matrix.elysium` | User `phone` in the ntfy app on each phone, per the stack README's ntfy section; then the cutover in [`verify-the-alert-path.md`](verify-the-alert-path.md) | None. ntfy has none, and `phone` can only read alert text |
 | `https://miniflux.matrix.elysium` | `admin` and the password from §6 | None. Miniflux has no TOTP, and its passkeys are not a second step ([ADR-0057](../adr/0057-add-miniflux-to-the-sensitive-tier-with-its-fetcher-kept-off-winterfell.md)) |
