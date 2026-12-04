@@ -11,9 +11,3 @@
   written to a tmpfs file at start, as ADR-0177's new note records.
   ADR-0022 and ADR-0023 gain their pointer notes. Deploying it needs the two
   keys added to `secrets/sensitive.sops.yaml` on `trinity` first.
-- **The Wealthfolio decision is ADR-0177, not ADR-0176.** The monthly
-  restore drill's record took 0176 first, minutes before the Wealthfolio
-  record merged under the same number, which left `main` with two. The
-  Wealthfolio record is renumbered, as `check_docs.py` asks of the one that
-  landed second, and every reference to it follows. Its text is unchanged
-  apart from the number and the note on how the key reaches its file.

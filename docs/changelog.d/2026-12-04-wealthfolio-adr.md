@@ -1,5 +1,5 @@
 - **Wealthfolio is decided for the sensitive tier, and not yet built.**
-  [ADR-0177](../adr/0177-add-wealthfolio-to-the-sensitive-tier-for-investments.md)
+  [ADR-0176](../adr/0177-add-wealthfolio-to-the-sensitive-tier-for-investments.md)
   adds it as the household's investment and net-worth tracker beside Actual,
   which stays the budget ([#2059](https://github.com/Gerrrt/HomeLab/issues/2059)).
   The pinned image was measured under the tier's hardening. It never runs
