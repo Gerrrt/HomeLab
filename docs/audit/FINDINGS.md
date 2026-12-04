@@ -1,5 +1,6 @@
 | id | status | severity | area | first-seen | last-seen | issue | summary |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| 674fa6fee9 | fixed | low | stacks observability | 2026-12-04 | 2026-12-04 | — | observability.md said thirty-seven rules carry category: security; the rule files carry forty-seven |
 | 592e7b0dd7 | open | low | secrets tofu packer | 2026-12-04 | 2026-12-04 | #2047 | secrets/README.md "How they reach the containers" lists the Grafana pair for .env and four alertmanager files; render-config.sh writes more compose values, seven files and the probe's credentials.json |
 | ebef7121fa | fixed | low | secrets tofu packer | 2026-12-04 | 2026-12-04 | — | build-the-sensitive-tier-host.md key table omitted HA_PROMETHEUS_AUTHORIZATION, WALL_HA_TOKEN and HA_MEDIATV_MAC, which sensitive.example.yaml and compose require |
 | 2daf47029f | fixed | low | adr | 2026-11-30 | 2026-11-30 | — | deploy-merged-changes.md said a merge deploys itself on two hosts only; smaug converges hourly since ADR-0148, and architecture.md still said oracle's deploy was "like smaug's" |
