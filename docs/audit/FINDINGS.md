@@ -1,5 +1,6 @@
 | id | status | severity | area | first-seen | last-seen | issue | summary |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| 674fa6fee9 | fixed | low | stacks observability | 2026-12-04 | 2026-12-04 | — | observability.md said thirty-seven rules carry category: security; the rule files carry forty-seven |
 | 2daf47029f | fixed | low | adr | 2026-11-30 | 2026-11-30 | — | deploy-merged-changes.md said a merge deploys itself on two hosts only; smaug converges hourly since ADR-0148, and architecture.md still said oracle's deploy was "like smaug's" |
 | 006c93b921 | open | low | adr | 2026-11-30 | 2026-11-30 | #1882 | ADR-0100 decision 1 says two Glance pages; stacks/sensitive/glance/pages has ten |
 | db03eeecf1 | open | low | adr | 2026-11-30 | 2026-11-30 | #1883 | ADR-0098 decision 1 says a 64 MiB ceiling for Glance; compose.yaml sets 256m |
