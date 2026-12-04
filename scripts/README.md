@@ -28,8 +28,9 @@ Two conventions hold across all of them:
 
 ## Validate: what CI runs
 
-`validate.sh` runs every row here except the last seven. CI runs the first six
-of those as a job and workflows of their own. The seventh runs on `phoenix`,
+`validate.sh` runs every row here except `check_close_keywords.py`, which CI
+runs as its own workflow, and the last seven. CI runs the first six of those
+as a job and workflows of their own. The seventh runs on `phoenix`,
 and only its fixtures run in CI, through `self-tests.sh`.
 
 | Script | `make` | Checks |
