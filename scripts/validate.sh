@@ -259,6 +259,16 @@ else
   fail "stacks/sensitive/services.yaml disagrees with the stack (scripts/check_services.py)"
 fi
 
+# Every secrets template key and workflow secret has one row in the credential
+# inventory (ADR-0172). An overdue review only warns.
+if cred_out=$(python3 scripts/check_credentials.py 2>&1); then
+  pass "every credential is in the inventory, with its policy"
+  grep '^warning: ' <<<"$cred_out" || true
+else
+  printf '%s\n' "$cred_out"
+  fail "controls/credentials.yaml disagrees with the repository (scripts/check_credentials.py)"
+fi
+
 # Every private row of the audit ledger names its Lemmiwinks issue and shows
 # nothing more than the placeholder summary (ADR-0165). Lemmiwinks#pending
 # only warns.

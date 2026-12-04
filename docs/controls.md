@@ -19,6 +19,7 @@ A proof metric is a person's proof, timed per thing proved.
 | BKP-05 | The sensitive tier's volumes and the photo library are backed up every night. | timer `backup-sensitive`, timer `backup-library` | 11.2 | PR.DS-11 |
 | BKP-06 | Every backup set is re-read and verified after it is written. | timer `verify-backups`, timer `verify-backups-sensitive` | 11.3 | PR.DS-11, RC.RP-03 |
 | BKP-07 | An offsite copy of the backups is made at least every 90 days. | timer `offsite-copy` | 11.4 | PR.DS-11 |
+| ACC-01 | Every credential the estate holds is in one inventory that says where it is kept, what it grants and how it changes, and nothing is merged that adds a secret it does not name. | required check *Validate configs* | 5.1 | PR.AA-01 |
 | KEY-01 | The certificate authority's key backup is proven restorable at least every 90 days. | proof `homelab_ca_key_backup_last_proof_timestamp_seconds` | 11.3 | PR.DS-11 |
 | CHG-01 | Each host runs main as signed by GitHub and passed by CI, within hours of the merge. | timer `converge`, timer `converge-sensitive` | 4.1 | PR.PS-01 |
 | CHG-02 | Nothing merges to main without passing lint, config validation, hardened boots, the secret scan and the close-keyword check. | required check *Lint*, required check *Validate configs*, required check *Boot hardened services*, required check *Secret scan*, required check *No close keyword in prose* | 16.1 | PR.PS-06 |
@@ -53,4 +54,4 @@ Jobs and scheduled workflows that back no control, and why.
 - `recipient-state`: Carries a person's key-recipient proofs forward and sets none (ADR-0120). It proves nothing itself.
 - `verify-ca-key-backup`: A person's deadline row, not a timer. Its job time outlives a key rotation, so KEY-01 reads the per-key proof it writes instead.
 
-30 controls.
+31 controls.

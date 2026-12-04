@@ -358,6 +358,10 @@ check-wall-css: ## Verify the wall's stylesheet: sizes in px, at least 20px, tex
 check-services: ## Verify stacks/sensitive/services.yaml agrees with the stack
 	$(PYTHON) scripts/check_services.py
 
+.PHONY: check-credentials
+check-credentials: ## Verify controls/credentials.yaml names every secret key and workflow secret
+	$(PYTHON) scripts/check_credentials.py
+
 .PHONY: check-private-findings
 check-private-findings: ## Verify every private audit finding names its Lemmiwinks issue
 	$(PYTHON) scripts/check_private_findings.py
