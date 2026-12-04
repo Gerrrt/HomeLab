@@ -220,6 +220,7 @@ write_prom() {
 }
 
 CREATED=()
+# shellcheck disable=SC2317,SC2329  # reached through the EXIT trap
 cleanup() {
   local rc=$? v
   for v in "${CREATED[@]}"; do docker volume rm -f "${v}" >/dev/null 2>&1 || :; done
@@ -271,6 +272,7 @@ NEED_KB=$(( $(awk -F'\t' '$1 !~ /^#/ && $4 ~ /^[0-9]+$/ { s += $4 } END { print 
 probe="${PROJECT}_space-probe"
 docker volume create --label homelab.restore-drill=1 "${probe}" >/dev/null
 CREATED+=("${probe}")
+# shellcheck disable=SC2016  # expanded by the container's sh and awk, not here
 FREE_KB="$(in_volume "${probe}" 'df -Pk /data | awk "NR == 2 { print \$4 }"')"
 if ((FREE_KB < NEED_KB)); then
   record host/space 0 "room for the restore: ${NEED_KB} KiB needed, ${FREE_KB} KiB free"
@@ -299,6 +301,7 @@ LATEST_OK=$((STAMP_EPOCH + 3600))
 for v in "${VOLUMES[@]}"; do
   vol="${PROJECT}_${v}"
   [[ ${RESULT[${v}/restored]} == 1 ]] || continue
+  # shellcheck disable=SC2016  # expanded by the container's sh and awk, not here
   read -r count newest < <(in_volume "${vol}" \
     'find /data -type f -printf "%T@\n" | awk "{ n++; t = int(\$1); if (t > m) m = t } END { print n + 0, m + 0 }"')
   if ((count > 0)); then
