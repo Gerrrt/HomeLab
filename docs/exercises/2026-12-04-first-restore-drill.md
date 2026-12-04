@@ -45,8 +45,8 @@ scratch volumes are gone at the end.
 | --- | --- | --- |
 | 1 | `set/manifest`, `set/decrypts` | Every archive matches its manifest's sha256 and decrypts |
 | 2 | `host/space` | Room for the decompressed set plus the 10 GiB reserve |
-| 3 | `<volume>/restored`, `nonempty`, `predates` | Each of the six volumes restores, holds files, and holds nothing newer than the set |
-| 4 | `prometheus-data/blocks` | `promtool` reads the TSDB, with its newest block within three days before the stamp |
+| 3 | `<volume>/restored`, `nonempty`, `predates` | Each of the six volumes restores, holds files, and holds no file modified later than the stamp plus one hour, the tolerance the check allows for the backup's own run |
+| 4 | `prometheus-data/blocks` | `promtool` reads the TSDB, with its newest block ending no more than three days before the stamp and no later than the stamp plus one hour |
 | 5 | `grafana-data/sqlite` | `grafana.db` passes `quick_check`, and its oldest user predates the set |
 | 6 | `alertmanager-data/state` | `nflog` and `silences` are present |
 | 7 | `host/cleanup` | No scratch volume is left |
@@ -57,7 +57,7 @@ scratch volumes are gone at the end.
 | --- | --- | --- |
 | 1 | Pass | Both set checks passed |
 | 2 | Pass | 5,314,166 KiB to restore plus 10,485,760 KiB reserve, against 144,192,740 KiB free |
-| 3 | Pass | Files back per volume: Prometheus 84, Alertmanager 2, Loki 45,425, Grafana 646, Alloy 14, speedtest 37. None newer than the set |
+| 3 | Pass | Files back per volume: Prometheus 84, Alertmanager 2, Loki 45,425, Grafana 646, Alloy 14, speedtest 37. No file in any volume was modified later than the stamp plus one hour. The run printed no finer timestamps |
 | 4 | Pass | The newest block ends 2026-11-29T02:00:00Z, 1.5 hours before the stamp |
 | 5 | Pass | `quick_check` passed, and the oldest user predates the set |
 | 6 | Pass | Both files came back |
