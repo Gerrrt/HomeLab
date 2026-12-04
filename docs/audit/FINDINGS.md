@@ -1,6 +1,6 @@
 | id | status | severity | area | first-seen | last-seen | issue | summary |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 6df00c06c5 | fixed | low | scripts-systemd-github | 2026-12-04 | 2026-12-04 | — | scripts/README.md said validate.sh runs every row of its validate table but the last seven; it never runs check_close_keywords.py, which CI runs as its own workflow |
+| 6df00c06c5 | fixed | low | scripts-systemd-github | 2026-12-04 | 2026-12-04 | — | scripts/README.md said validate.sh runs every row of its validate table but the last seven; it also skips check_close_keywords.py, check_hardened_boot.sh and require-no-skip.sh, and runs two of the seven through lint.sh |
 | bf313bf382 | open | low | scripts-systemd-github | 2026-12-04 | 2026-12-04 | #2044 | .github/OVERVIEW.md Dependabot section omits the Dockerfile entries for stacks/media/cdrip and stacks/observability/probe and the npm entry for the probe |
 | f8172a7b90 | open | low | scripts-systemd-github | 2026-12-04 | 2026-12-04 | #2045 | .github/OVERVIEW.md says each workflow starts from contents: read; deploy-ping.yml and scorecard.yml start from permissions: {} |
 | 2daf47029f | fixed | low | adr | 2026-11-30 | 2026-11-30 | — | deploy-merged-changes.md said a merge deploys itself on two hosts only; smaug converges hourly since ADR-0148, and architecture.md still said oracle's deploy was "like smaug's" |

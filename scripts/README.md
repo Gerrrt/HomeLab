@@ -28,10 +28,14 @@ Two conventions hold across all of them:
 
 ## Validate: what CI runs
 
-`validate.sh` runs every row here except `check_close_keywords.py`, which CI
-runs as its own workflow, and the last seven. CI runs the first six of those
-as a job and workflows of their own. The seventh runs on `phoenix`,
-and only its fixtures run in CI, through `self-tests.sh`.
+`validate.sh` runs every row here but eight. `require-no-skip.sh` is CI's
+wrapper for the docker-backed checks in its *Validate configs* job, and
+`check_hardened_boot.sh` is CI's *Boot hardened services* job.
+`check_close_keywords.py`, `check_tool_versions.py`, `scan-images.sh`,
+`wiki_watch.py` and `eol_watch.py` run in workflows of their own.
+`check-tofu-state-encryption.sh` runs on `phoenix`, and only its fixtures run
+in CI, through `self-tests.sh`. The two rows marked *via `lint`* run inside
+`lint.sh`, which `validate.sh` runs.
 
 | Script | `make` | Checks |
 | --- | --- | --- |
