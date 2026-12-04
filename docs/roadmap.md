@@ -42,7 +42,7 @@ Closes when it is empty.
 
 - **[#2059](https://github.com/Gerrrt/HomeLab/issues/2059) Wealthfolio on
   the sensitive tier.** Decided by
-  [ADR-0176](adr/0176-add-wealthfolio-to-the-sensitive-tier-for-investments.md).
+  [ADR-0177](adr/0177-add-wealthfolio-to-the-sensitive-tier-for-investments.md).
   Left: the service, its Caddy block and name, the two SOPS keys, the backup
   sentinel, the pointer notes in ADR-0022 and ADR-0023, and the current-state
   documents.
