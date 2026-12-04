@@ -5,4 +5,4 @@
   unknown), the first round after a restart passed every journey:
   `home-assistant`, `immich` and `paperless` in 1.4 to 2.2 s. Glance's
   weather and Google Sheets cards timed out in the same round, logged as not
-  yet failures ([runbook](../runbooks/enable-the-login-journeys.md), §4).
+  yet failures ([runbook](../runbooks/enable-the-login-journeys.md), §5).
