@@ -304,8 +304,8 @@ listed under [Hicks](#hicks--vlan-50--trusted), and nothing else.
   from `10.0.99.40` on the WAN graphs is that and not something to chase. It
   leaves by Winterfell's existing egress rule, and its fetcher refuses every
   private address, this segment's included ([ADR-0057](adr/0057-add-miniflux-to-the-sensitive-tier-with-its-fetcher-kept-off-winterfell.md)).
-  Wealthfolio ([#2059](https://github.com/Gerrrt/HomeLab/issues/2059)) will add a second source once it is
-  deployed: price and exchange-rate requests to Yahoo Finance, OpenFIGI,
+  Wealthfolio ([#2059](https://github.com/Gerrrt/HomeLab/issues/2059)) is a second source since
+  2026-12-04: price and exchange-rate requests to Yahoo Finance, OpenFIGI,
   Börse Frankfurt and the US Treasury, on its own schedule, by the same
   egress rule. Its custom price providers would reach private addresses,
   so none is created ([ADR-0177](adr/0177-add-wealthfolio-to-the-sensitive-tier-for-investments.md)).
