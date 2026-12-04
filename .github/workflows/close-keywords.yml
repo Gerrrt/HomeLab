@@ -40,14 +40,15 @@ permissions:
   # The titles of the issues the merge will close, for the summary.
   issues: read
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
-
 jobs:
   close-keywords:
     name: No close keyword in prose
     runs-on: ubuntu-latest
+    # On this job alone, not the workflow: a cancelled Human read run could
+    # skip the label removal its push needed.
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7.0.1
@@ -67,21 +68,28 @@ jobs:
   # script) waits until the owner reads it and adds the `human-read` label.
   # CLAUDE.md bars Claude from that label, so it is the owner's mark alone.
   #
-  # A push removes the label first, so it always covers the commits read.
-  # The removal is made with this run's token, and an event caused by that
-  # token starts no new run, so there is no loop.
+  # A push removes the label first, and the checker also refuses a label
+  # added before the head commit was pushed, so a label never covers commits
+  # pushed after it, even if two runs race. No concurrency group: a cancelled
+  # run would skip its removal. The removal uses this run's token, and an
+  # event caused by that token starts no new run, so there is no loop.
   #
   # The checker is fetched from the BASE commit through the API, not checked
   # out from the head, so a pull request cannot loosen the rules it is judged
-  # by. A pull request can still edit this job: pull_request runs the head's
-  # copy of a workflow. That is why .github/** is itself on the risky list, and
-  # ADR-0175 says what is left. No checkout, so no new `uses:` line.
+  # by. A pull request can still edit this job, or add a workflow that reports
+  # its own "Human read": pull_request runs the head's workflows. ADR-0175
+  # states that residual. No checkout, so no new `uses:` line.
+  #
+  # Every API failure fails the job, except the one case it is built for: a
+  # 404 for the checker at a base commit that predates it.
   human-read:
     name: Human read
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: read
+      # When the head commit was pushed: its first check suite's time.
+      checks: read
       # Removing the label on a push; labels on a PR are issue labels.
       issues: write
       pull-requests: write
@@ -94,9 +102,13 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          gh api -X DELETE "repos/$REPO/issues/$PR_NUMBER/labels/human-read" >/dev/null 2>&1 \
-            && echo "removed human-read: new commits since it was added" \
-            || echo "human-read was not on the PR"
+          labels="$(gh api "repos/$REPO/issues/$PR_NUMBER/labels?per_page=100" --jq '.[].name')"
+          if grep -qx 'human-read' <<<"$labels"; then
+            gh api -X DELETE "repos/$REPO/issues/$PR_NUMBER/labels/human-read" >/dev/null
+            echo "removed human-read: new commits since it was added"
+          else
+            echo "human-read was not on the PR"
+          fi
 
       - name: Check risky paths against the label
         env:
@@ -107,12 +119,18 @@ jobs:
         run: |
           set -euo pipefail
           checker="$RUNNER_TEMP/check_human_read.py"
+          err="$RUNNER_TEMP/fetch.err"
           rc=0
           gh api -H "Accept: application/vnd.github.raw" \
-            "repos/$REPO/contents/scripts/check_human_read.py?ref=$BASE_SHA" >"$checker" 2>/dev/null || rc=$?
+            "repos/$REPO/contents/scripts/check_human_read.py?ref=$BASE_SHA" >"$checker" 2>"$err" || rc=$?
           if [ "$rc" -ne 0 ]; then
-            # Only while the pull request that adds the checker is open.
-            echo "::notice::no check_human_read.py at the base commit yet; nothing to check against"
-            exit 0
+            if grep -q 'HTTP 404' "$err"; then
+              # Only while the pull request that adds the checker is open.
+              echo "::notice::no check_human_read.py at the base commit yet; nothing to check against"
+              exit 0
+            fi
+            cat "$err" >&2
+            echo "::error::could not fetch the checker from the base commit"
+            exit 1
           fi
           python3 "$checker" --pr "$PR_NUMBER" --repo "$REPO"

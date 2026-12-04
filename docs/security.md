@@ -1732,7 +1732,10 @@ Claude's rules, a secret or `ansible/` or `tofu/` fails the required check
 *Human read* until the owner adds the `human-read` label, and a push takes the
 label off again ([ADR-0175](adr/0175-hold-risky-pull-requests-for-the-owners-human-read-label.md)).
 The checker is read from the base commit, so a pull request cannot shorten
-its own list. Claude is barred from the label by `CLAUDE.md`, with deny rules
+its own list, and a label older than the latest push does not count. A pull
+request can still edit the job, or add a workflow that reports *Human read*
+itself, as it could for any required check here; only a check from outside
+Actions, or a separate account for Claude, would close that. Claude is barred from the label by `CLAUDE.md`, with deny rules
 in `.claude/settings.json` behind it. That is a rule, not a permission: a
 session that broke it would be stopped by nothing in GitHub, and the label's
 event, which the job summary prints, is the trail.
