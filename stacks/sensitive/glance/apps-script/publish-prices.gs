@@ -77,7 +77,7 @@ function readSettled(job) {
     const shown = range.getDisplayValues();
     const bad = shown.flat().find((v) => /^(Loading|#(N\/A|REF!|ERROR!|VALUE!|NAME\?|NUM!|DIV\/0!))/i.test(v));
     if (!bad) {
-      const values = job.text ? shown : range.getValues().map((r) => r.map(asData));
+      const values = (job.text ? shown : range.getValues()).map((r) => r.map(asData));
       if (!job.ok(shown, values)) throw new Error('no usable prices, so nothing was written');
       const formats = job.text ? shown.map((r) => r.map(() => '@')) : range.getNumberFormats();
       return { values: padded(values, job, ''), formats: padded(formats, job, job.text ? '@' : 'General') };
@@ -99,8 +99,9 @@ function padded(grid, job, fill) {
   return out;
 }
 
-// An imported string that starts with = would be written as a formula. A
-// leading apostrophe makes it text.
+// An imported string that starts with = would be written as a formula, even
+// in a cell formatted as text. A leading apostrophe makes it text. Both read
+// paths go through it.
 function asData(v) {
   return typeof v === 'string' && v.startsWith('=') ? "'" + v : v;
 }
