@@ -17,6 +17,12 @@
 > ([ADR-0062](0062-add-actual-to-the-sensitive-tier.md)). The table below is
 > not edited.
 >
+> **Wealthfolio is Durable, 2026-12-04.** The household's investments join
+> the class of Actual. Its database is encrypted under
+> `WEALTHFOLIO_SECRET_KEY`, so an archive of it is recoverable only with that
+> key, which is kept in the password manager as well as SOPS
+> ([ADR-0177](0177-add-wealthfolio-to-the-sensitive-tier-for-investments.md)). The table below is not edited.
+>
 > **An interim copy of Immich's library, 2026-09-29, and it does not satisfy
 > this ADR.** The first real photographs arrived on 2026-09-28, before the
 > copy this ADR requires. Since 2026-09-29 the library has been copied nightly,

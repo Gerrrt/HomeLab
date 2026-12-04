@@ -6,6 +6,16 @@
 the table [ADR-0022](0022-expire-the-sso-deferral-when-the-tier-holds-real-data.md)
 keeps; decides [#2059](https://github.com/Gerrrt/HomeLab/issues/2059)
 
+> [!NOTE]
+> **How the key reaches the file, measured 2026-12-04.** Compose refuses a
+> secret sourced from the environment for a read-only service, so §3's file is
+> written at start: the key arrives in the container's environment, the
+> entrypoint writes it to a 0600 file on a tmpfs, unsets it and execs the
+> server with `WF_SECRET_KEY_FILE`. The server process never holds it in its
+> environment, and CI's smoke test checks that. The container's configuration
+> and its init process still do, as step-ca's password does on this tier. The
+> decision is unchanged.
+
 ## Context
 
 [#2059](https://github.com/Gerrrt/HomeLab/issues/2059) proposed

@@ -43,9 +43,9 @@ Closes when it is empty.
 - **[#2059](https://github.com/Gerrrt/HomeLab/issues/2059) Wealthfolio on
   the sensitive tier.** Decided by
   [ADR-0177](adr/0177-add-wealthfolio-to-the-sensitive-tier-for-investments.md).
-  Left: the service, its Caddy block and name, the two SOPS keys, the backup
-  sentinel, the pointer notes in ADR-0022 and ADR-0023, and the current-state
-  documents.
+  Written into `stacks/sensitive`, not yet deployed. Left: the two SOPS keys
+  on `trinity`, the first `make up`, the host override, the update check
+  turned off on first start, and the lines that say it is not yet deployed.
 - **[#1226](https://github.com/Gerrrt/HomeLab/issues/1226) The HomePods in
   Home Assistant, for control.** Decided by
   [ADR-0099](adr/0099-control-the-homepods-from-home-assistant-and-leave-their-audio-out.md).

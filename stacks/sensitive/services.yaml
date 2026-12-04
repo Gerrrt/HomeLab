@@ -278,3 +278,13 @@ services:
     restore_proven: null
     review: null
     open: []
+
+  wealthfolio:
+    role: Household investments and net worth
+    data: personal
+    state: volumes
+    controls: [BKP-05, BKP-06]
+    runbook: docs/runbooks/restore-the-sensitive-tier.md
+    restore_proven: null
+    review: null
+    open: []

@@ -199,6 +199,10 @@
                 - title: Actual
                   url: https://actual.matrix.elysium
                   icon: /assets/icons/actual-budget.svg
+                # No icon: dashboard-icons has none for Wealthfolio, and an
+                # icon from a CDN is what assets-path exists to avoid.
+                - title: Wealthfolio
+                  url: https://wealthfolio.matrix.elysium
                 - title: Mealie
                   url: https://recipes.matrix.elysium
                   icon: /assets/icons/mealie.svg
@@ -482,6 +486,9 @@
             - title: Actual
               url: https://actual.matrix.elysium
               check-url: https://actual.matrix.elysium/health
+            - title: Wealthfolio
+              url: https://wealthfolio.matrix.elysium
+              check-url: https://wealthfolio.matrix.elysium/api/v1/healthz
             - title: Mealie
               url: https://recipes.matrix.elysium
               check-url: https://recipes.matrix.elysium/api/app/about

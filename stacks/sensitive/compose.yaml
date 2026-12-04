@@ -141,6 +141,7 @@ services:
           - recipes.matrix.elysium
           - links.matrix.elysium
           - actual.matrix.elysium
+          - wealthfolio.matrix.elysium
           - pdf.matrix.elysium
           - start.matrix.elysium
           - wall.matrix.elysium
@@ -2220,6 +2221,92 @@ services:
       retries: 3
       start_period: 20s
 
+  # Wealthfolio (#2059, ADR-0177): the household's investments and net worth,
+  # at wealthfolio.matrix.elysium. Actual stays the budget, and Wealthfolio's
+  # own spending and budget pages are not used.
+  #
+  # As the image's own user, 1000:1000, which the image declares and which
+  # owns /data. Read off 3.13.1 on 2026-12-04 with exactly these options:
+  #   - read-only root, no capabilities, `--network none`: it came up and
+  #     served, and `docker diff` showed nothing written outside /data after a
+  #     login and API reads. So the only tmpfs beyond /tmp is the key's below.
+  #   - /data holds profiles.json, a lock file and one SQLite database per
+  #     profile under profiles/<id>/, in WAL mode.
+  #   - /api/v1/healthz answers 200 without a session. The image has busybox
+  #     wget and no curl, and declares no HEALTHCHECK.
+  #
+  # It is never unclaimed. It refuses to start without a secret key, and,
+  # listening on anything but loopback, without WF_AUTH_PASSWORD_HASH, an
+  # Argon2id PHC string. render-config.sh doubles each `$` in it for compose.
+  #
+  # The secret key signs sessions, encrypts any stored provider key and, with
+  # WF_DB_REQUIRE_ENCRYPTION, keys the database itself (ADR-0177 §4): an
+  # archive of wealthfolio-data is unreadable without it. ADR-0177 §3 asked for
+  # it as a file and not in the environment. A compose secret sourced from the
+  # environment is refused on a read-only service (measured on compose v5.7.1:
+  # "`file` is the sole supported option"), and a rendered key file has no
+  # secret-free producer for CI's hardened boot. So it arrives the way
+  # STEPCA_PASSWORD does: written to a 0600 tmpfs file before the server
+  # starts, and unset before exec, so the server reads it from
+  # WF_SECRET_KEY_FILE and never holds it in its own environment. It is still
+  # in the container's configuration, like every other secret in this file.
+  #
+  # Off, and set rather than left to a default (ADR-0177 §7): the MCP server.
+  # Off by being absent: Wealthfolio Connect (never signed in), the AI
+  # assistant (no provider key), addons (none installed) and custom price
+  # providers (a rule in README.md, because they reach private addresses on
+  # purpose and no setting stops it, §6). The update check is a setting in the
+  # database, turned off in the app on the first start (§5).
+  #
+  # Sessions are stateless JWTs. Logging out clears only the cookie, and a new
+  # password revokes nothing: a cookie from before a change was accepted after
+  # it (measured). README.md has what signing every device out takes.
+  #
+  # 512m: 15 MiB with an empty profile, which is not a load figure. A ceiling
+  # for a leak, set again from a measurement with the household's data
+  # (ADR-0177 §1). No depends_on, for Vaultwarden's reason.
+  wealthfolio:
+    <<: *service-defaults
+    image: wealthfolio/wealthfolio:3.13.1@sha256:a51bf08440ec3c517b728e4d5a7d9134cc564e1749eec45bd4f0b7f39573336e
+    container_name: sensitive-wealthfolio
+    user: "1000:1000"
+    mem_limit: 512m
+    memswap_limit: 512m
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /run/wealthfolio:size=1m,uid=1000,gid=1000,mode=0700
+      - /tmp:size=16m
+    environment:
+      WEALTHFOLIO_SECRET_KEY: ${WEALTHFOLIO_SECRET_KEY:?set in secrets/sensitive.sops.yaml}
+      WF_SECRET_KEY_FILE: /run/wealthfolio/secret_key
+      WF_AUTH_PASSWORD_HASH: ${WEALTHFOLIO_PASSWORD_HASH:?set in secrets/sensitive.sops.yaml}
+      WF_LISTEN_ADDR: 0.0.0.0:8088
+      WF_DB_PATH: /data/wealthfolio.db
+      WF_DB_REQUIRE_ENCRYPTION: "true"
+      WF_CORS_ALLOW_ORIGINS: https://wealthfolio.matrix.elysium
+      WF_COOKIE_SECURE: "true"
+      WF_MCP_ENABLED: "false"
+    command:
+      - /bin/sh
+      - -c
+      - >-
+        umask 077 && printf '%s' "$${WEALTHFOLIO_SECRET_KEY}" > /run/wealthfolio/secret_key
+        && unset WEALTHFOLIO_SECRET_KEY
+        && exec /usr/local/bin/wealthfolio-server
+    volumes:
+      - wealthfolio-data:/data
+    expose:
+      - "8088"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8088/api/v1/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
 # DIFFERENCE 4: one network, and it is the point. Every later service joins
 # `sensitive` with `expose:` only. Two members have `ports:` — Caddy, and
 # AdGuard for the reason DIFFERENCE 7 gives — and a third is undoing
@@ -2323,6 +2410,11 @@ volumes:
   # which survives losing this volume but not a bad sync, and so is not a
   # backup of it (ADR-0062).
   actual-data:
+  # Wealthfolio's profiles.json and each profile's database, encrypted under
+  # a key derived from WEALTHFOLIO_SECRET_KEY. An archive of this volume is
+  # restorable only with that key, which is why it is kept in the password
+  # manager as well as in SOPS (ADR-0177 §4).
+  wealthfolio-data:
   # Stirling-PDF's accounts (an H2 database, TOTP enrolments with it), its
   # generated settings.yml and keys, and the nightly SQL dump it takes of its
   # own database. No document ever lands here — those are DIFFERENCE 13's

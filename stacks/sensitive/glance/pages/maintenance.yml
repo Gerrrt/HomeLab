@@ -348,6 +348,7 @@
             - SpecterOps/BloodHound
             - Stirling-Tools/Stirling-PDF
             - tsightler/ring-mqtt
+            - wealthfolio/wealthfolio
             - usememos/memos
             - valkey-io/valkey
             - Velocidex/velociraptor

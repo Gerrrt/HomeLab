@@ -23,5 +23,6 @@ warns when it is being spent fast enough to run out before the window ends.
 | stirling-pdf | 99% | 6.7 h in 28 days | 30 min | 24 h | `backup-sensitive` |
 | vaultwarden | 99.5% | 3.4 h in 28 days | 30 min | 24 h | `backup-sensitive` |
 | wall | 99% | 6.7 h in 28 days | 30 min | 24 h | `backup-sensitive` |
+| wealthfolio | 99% | 6.7 h in 28 days | 30 min | 24 h | `backup-sensitive` |
 
-13 services.
+14 services.

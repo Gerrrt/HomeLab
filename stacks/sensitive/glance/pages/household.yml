@@ -109,6 +109,9 @@
                   description: Actual — the household budget
                   url: https://actual.matrix.elysium
                   icon: /assets/icons/actual-budget.svg
+                - title: Investments
+                  description: Wealthfolio — accounts, holdings and net worth
+                  url: https://wealthfolio.matrix.elysium
                 - title: Notes
                   description: Memos — quick notes, kept in the house
                   url: https://memos.matrix.elysium

@@ -232,6 +232,9 @@ declare -A EXPECT_UID=(
   # Actual runs as the image's own `actual` user, which owns /data in the
   # image (#142). Back as root, it cannot open account.sqlite to log anyone in.
   [actual-data]=1001
+  # Wealthfolio runs as the image's own user, 1000, which owns /data in the
+  # image (#2059). Back as root, SQLite cannot write its databases.
+  [wealthfolio-data]=1000
 )
 
 FROM=""

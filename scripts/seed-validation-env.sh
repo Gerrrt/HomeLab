@@ -75,6 +75,14 @@ STACK="${REPO_ROOT}/stacks/${2:-observability}"
   echo "STIRLING_ADMIN_PASSWORD=validation-only"
   echo "VAULTWARDEN_ADMIN_TOKEN=validation-only"
   echo "LINKDING_SUPERUSER_PASSWORD=validation-only"
+  # Wealthfolio refuses to start on a key that is not base64 of 32 bytes or a
+  # hash that is not an Argon2id PHC string, so a boot of it
+  # (check_hardened_boot.sh) needs both well-formed: 32 zero bytes, and the
+  # hash of "validation-only" with every `$` doubled, as render-config.sh
+  # writes it.
+  echo "WEALTHFOLIO_SECRET_KEY=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+  # shellcheck disable=SC2016  # the $$ are for compose, not the shell
+  echo 'WEALTHFOLIO_PASSWORD_HASH=$$argon2id$$v=19$$m=19456,t=2,p=1$$Y7fD2AwxyEEvMw3fXBprOw$$RkbJCHvnjXmRAbqPZA+BEOfjBJ9ucIYJw9s/HO5h6sA'
   echo "GLANCE_IMMICH_API_KEY=validation-only"
   echo "GLANCE_PAPERLESS_TOKEN=validation-only"
   echo "GLANCE_MEALIE_TOKEN=validation-only"
