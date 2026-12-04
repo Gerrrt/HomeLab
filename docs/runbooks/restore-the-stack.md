@@ -471,6 +471,56 @@ done. That is a smaller gap than the one this closed, but it is not zero: it is
 the difference between "the data restores and a stack runs on it" and "this
 stack, on this host, comes back".
 
+## The monthly restore drill
+
+`homelab-restore-drill.timer` runs `make restore-drill` on the first Sunday
+of each month at 07:15, after that morning's backup and verify
+([ADR-0176](../adr/0176-drill-a-restore-of-the-newest-set-every-month.md)).
+It is the part of the rehearsal below that can run unattended: the newest
+volume set is restored into scratch volumes named `restore-drill_*`, read
+offline with the stack's own images, and removed. It never boots the stack,
+stops it, or writes to a live volume.
+
+What it checks, each written to `restore-drill-checks.prom` as
+`homelab_restore_drill_check{check=…}`:
+
+| Check | Passes when |
+| --- | --- |
+| `set/decrypts` | `backup-volumes.sh --verify-only` passes on the set, as the nightly job's does |
+| `host/space` | the docker volumes' filesystem has four times the archives' size free |
+| `<volume>/restored` | the archive decrypted and extracted into its scratch volume |
+| `<volume>/nonempty` | files came back |
+| `<volume>/predates` | no file is newer than the stamp plus an hour, so the data is the set's |
+| `prometheus-data/blocks` | `promtool tsdb list` reads the TSDB and its newest block ends within three days before the stamp |
+| `grafana-data/sqlite` | `grafana.db` is an SQLite database |
+| `alertmanager-data/state` | `nflog` and `silences` are there |
+
+`RestoreDrillFailed` names a failed check the morning it happens.
+`RestoreDrillMissed` fires when no drill has passed in 36 days.
+
+**When it fails.** `journalctl -u homelab-restore-drill.service` prints every
+check. The scratch volumes are already gone. Then:
+
+- `set/decrypts`: the set itself is bad. `make verify-backups` says which
+  archive, and §0 says what to do about a set that will not decrypt.
+- `host/space`: free room on the host, or the drill cannot run; nothing else
+  is wrong.
+- `prometheus-data/blocks` or `grafana-data/sqlite`: the backup is taking a
+  volume that does not hold what the service needs. Restore the set into a
+  scratch project by the rehearsal below and look at it before the next
+  weekly backup rotates a good set away.
+- *already exists*: a `restore-drill_*` volume was left by a drill that was
+  killed. Look at it, `docker volume rm` it, and re-run.
+
+Re-run by hand with `make restore-drill`, or `make restore-drill ARGS="--set
+<stamp>"` for an older set. It takes the `backups` lock only under the timer,
+so do not run it by hand during the Sunday backup.
+
+**What it does not prove.** That the stack boots and serves on what came back:
+the rehearsal below proved that once, on 2026-08-29, and the drill proves each
+month that the data comes back and predates its set. Nor the copy on `oracle`,
+or the sensitive tier's sets on `trinity`.
+
 ## Rehearsing a restore without touching the live stack
 
 Both scripts honour `COMPOSE_PROJECT_NAME` the way compose itself does, so a set

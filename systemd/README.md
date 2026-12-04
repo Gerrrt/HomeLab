@@ -66,6 +66,7 @@ editing units, not installing them.
 | `homelab-port-state` | every 15 min, at :10 | Collect whether containers hold their published ports |
 | `homelab-prune-images` | Monday 04:00 | Remove Docker images and anonymous volumes no container uses |
 | `homelab-recipient-state` | daily 09:15 | Record which age recipients can open the secrets |
+| `homelab-restore-drill` | first Sunday of the month 07:15 | Restore the newest volume set into scratch volumes and check it |
 | `homelab-silence-state` | every 15 min, at :05 | Collect Alertmanager's silences as metrics |
 | `homelab-smart-state-remote` | daily 08:45 | Collect SMART health from morpheus over SSH |
 | `homelab-smart-state` | daily 08:30 | Collect SMART health for this host's disks |

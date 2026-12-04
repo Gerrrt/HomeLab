@@ -55,6 +55,7 @@ A control is as public as its least public piece of evidence.
 | BKP-05 | The sensitive tier's volumes and the photo library are backed up every night. | Inside the house: its freshness in Prometheus |
 | BKP-06 | Every backup set is re-read and verified after it is written. | Inside the house: its freshness in Prometheus |
 | BKP-07 | An offsite copy of the backups is made at least every 90 days. | Inside the house: its freshness in Prometheus |
+| BKP-08 | Every month the newest volume set is restored into scratch volumes and proved to hold data from before it was taken. | Inside the house: its freshness in Prometheus |
 | CFG-01 | Grafana's dashboards are the ones in the repository. | Inside the house: its freshness in Prometheus |
 | CFG-02 | Every firewall claim in docs/firewall-claims.yaml holds on the live firewall. | Inside the house: its freshness in Prometheus |
 | CFG-03 | Every running container holds the ports and networks it was created with. | Inside the house: its freshness in Prometheus |
@@ -69,7 +70,7 @@ A control is as public as its least public piece of evidence.
 | MON-03 | Every Alertmanager silence is visible with its start and end. | Inside the house: its freshness in Prometheus |
 | VUL-01 | Pending package updates and required reboots are measured every day on the monitoring host and the firewall. | Inside the house: its freshness in Prometheus |
 
-32 controls: 5 proven on every merge, 6 by a public weekly workflow, 21 inside the house.
+33 controls: 5 proven on every merge, 6 by a public weekly workflow, 22 inside the house.
 
 <!-- END controls table -->
 

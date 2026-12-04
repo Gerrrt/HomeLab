@@ -1,0 +1,104 @@
+---
+# Unit tests for RestoreDrillFailed and RestoreDrillMissed in
+# backup.rules.yaml, fed the series scripts/restore-drill.sh writes
+# (ADR-0176). time() here is seconds since the start of the test.
+#
+#   checks   one passing check and one failing: only the failing one fires.
+#   recent   a pass at day 10: quiet at day 45, firing by day 47.
+#   never    a stack whose drill has never passed writes 0, so it is a
+#            missed month from the start.
+rule_files:
+  - ../rules/backup.rules.yaml
+
+evaluation_interval: 1h
+
+tests:
+  - interval: 1h
+    input_series:
+      - series: >-
+          homelab_restore_drill_check{stack="observability",
+          check="grafana-data/sqlite", instance="prometheus"}
+        values: "1+0x10"
+      - series: >-
+          homelab_restore_drill_check{stack="observability",
+          check="prometheus-data/blocks", instance="prometheus"}
+        values: "0+0x10"
+    alert_rule_test:
+      - eval_time: 2h
+        alertname: RestoreDrillFailed
+        exp_alerts:
+          - exp_labels:
+              alertname: RestoreDrillFailed
+              stack: observability
+              check: prometheus-data/blocks
+              instance: prometheus
+              component: backup
+              severity: warning
+              category: correctness
+            exp_annotations:
+              summary: "The restore drill failed prometheus-data/blocks on observability"
+              description: >-
+                The newest backup set did not come back as it should. The scratch
+                volumes are already removed, and the live stack was never touched.
+                `journalctl -u homelab-restore-drill.service` has every check;
+                docs/runbooks/restore-the-stack.md, The monthly restore drill, says
+                what each failure means and how to re-run it.
+
+  - interval: 1h
+    input_series:
+      # Passed at day 10 (864000 s), and not since.
+      - series: 'homelab_restore_drill_last_success_timestamp_seconds{stack="observability", instance="prometheus"}'
+        values: "864000+0x1200"
+      - series: 'homelab_restore_drill_last_success_timestamp_seconds{stack="never", instance="prometheus"}'
+        values: "0+0x1200"
+    alert_rule_test:
+      # Day 45: 35 days since the pass, inside the month. Only "never" fires.
+      - eval_time: 45d
+        alertname: RestoreDrillMissed
+        exp_alerts:
+          - exp_labels:
+              alertname: RestoreDrillMissed
+              stack: never
+              instance: prometheus
+              component: backup
+              severity: warning
+              category: correctness
+            exp_annotations:
+              summary: "No restore drill has passed on never in 45d 0h 0m 0s"
+              description: >-
+                Nothing has proved in over a month that the newest backup set
+                restores. Run `make restore-drill` on the host and read what it
+                prints: docs/runbooks/restore-the-stack.md, The monthly restore
+                drill.
+      # Day 48: 38 days since the pass, so both fire.
+      - eval_time: 48d
+        alertname: RestoreDrillMissed
+        exp_alerts:
+          - exp_labels:
+              alertname: RestoreDrillMissed
+              stack: never
+              instance: prometheus
+              component: backup
+              severity: warning
+              category: correctness
+            exp_annotations:
+              summary: "No restore drill has passed on never in 48d 0h 0m 0s"
+              description: >-
+                Nothing has proved in over a month that the newest backup set
+                restores. Run `make restore-drill` on the host and read what it
+                prints: docs/runbooks/restore-the-stack.md, The monthly restore
+                drill.
+          - exp_labels:
+              alertname: RestoreDrillMissed
+              stack: observability
+              instance: prometheus
+              component: backup
+              severity: warning
+              category: correctness
+            exp_annotations:
+              summary: "No restore drill has passed on observability in 38d 0h 0m 0s"
+              description: >-
+                Nothing has proved in over a month that the newest backup set
+                restores. Run `make restore-drill` on the host and read what it
+                prints: docs/runbooks/restore-the-stack.md, The monthly restore
+                drill.
