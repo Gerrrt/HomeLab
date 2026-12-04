@@ -1,5 +1,8 @@
 | id | status | severity | area | first-seen | last-seen | issue | summary |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| 6df00c06c5 | fixed | low | scripts-systemd-github | 2026-12-04 | 2026-12-04 | — | scripts/README.md said validate.sh runs every row of its validate table but the last seven; it also skips check_close_keywords.py, check_hardened_boot.sh and require-no-skip.sh, and runs two of the seven through lint.sh |
+| bf313bf382 | open | low | scripts-systemd-github | 2026-12-04 | 2026-12-04 | #2044 | .github/OVERVIEW.md Dependabot section omits the Dockerfile entries for stacks/media/cdrip and stacks/observability/probe and the npm entry for the probe |
+| f8172a7b90 | open | low | scripts-systemd-github | 2026-12-04 | 2026-12-04 | #2045 | .github/OVERVIEW.md says each workflow starts from contents: read; deploy-ping.yml and scorecard.yml start from permissions: {} |
 | 674fa6fee9 | fixed | low | stacks observability | 2026-12-04 | 2026-12-04 | — | observability.md said thirty-seven rules carry category: security; the rule files carry forty-seven |
 | 592e7b0dd7 | open | low | secrets tofu packer | 2026-12-04 | 2026-12-04 | #2047 | secrets/README.md "How they reach the containers" lists the Grafana pair for .env and four alertmanager files; render-config.sh writes more compose values, seven files and the probe's credentials.json |
 | ebef7121fa | fixed | low | secrets tofu packer | 2026-12-04 | 2026-12-04 | — | build-the-sensitive-tier-host.md key table omitted HA_PROMETHEUS_AUTHORIZATION, WALL_HA_TOKEN and HA_MEDIATV_MAC, which sensitive.example.yaml and compose require |
