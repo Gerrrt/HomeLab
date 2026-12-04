@@ -1724,6 +1724,19 @@ as a collaborator who can merge a green pull request, so revoke it at once.
 `scripts/check_private_findings.py` fails CI on a private row with no
 reference or with any summary but the placeholder, and warns on `pending`.
 
+### A risky pull request waits for the owner to read it
+
+Claude acts through the owner's token, so GitHub cannot tell a review or a
+label of Claude's from the owner's. A pull request that changes a merge gate,
+Claude's rules, a secret or `ansible/` or `tofu/` fails the required check
+*Human read* until the owner adds the `human-read` label, and a push takes the
+label off again ([ADR-0175](adr/0175-hold-risky-pull-requests-for-the-owners-human-read-label.md)).
+The checker is read from the base commit, so a pull request cannot shorten
+its own list. Claude is barred from the label by `CLAUDE.md`, with deny rules
+in `.claude/settings.json` behind it. That is a rule, not a permission: a
+session that broke it would be stopped by nothing in GitHub, and the label's
+event, which the job summary prints, is the trail.
+
 ## What this repository deliberately does not publish
 
 Being able to describe a network precisely is useful; publishing a complete

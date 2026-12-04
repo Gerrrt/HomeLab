@@ -28,6 +28,17 @@ close, fix or resolve in front of an issue number in prose.
 `scripts/check_close_keywords.py` enforces this and lists the phrases that
 went wrong.
 
+## The `human-read` label
+
+A pull request that changes a risky path (the list is in
+`scripts/check_human_read.py`: workflows, the ruleset, `.claude/`, this file,
+`secrets/`, `ansible/`, `tofu/` and the gates' own scripts) fails the
+required check *Human read* until it carries `human-read`. That label is the
+owner's mark of having read the diff. Never add or remove it, ask a tool or
+another session to, or suggest a way round the check: GitHub cannot tell your
+actions from the owner's, so this rule is the whole of the control (ADR-0175). When a
+pull request of yours waits on it, say so and name the paths.
+
 ## Records and current-state documents
 
 Two kinds of document, edited differently:

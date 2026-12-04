@@ -106,6 +106,16 @@ controls:
     cis: ["16.1"]
     csf: [PR.PS-06]
 
+  - id: CHG-03
+    claim: >-
+      A pull request that changes a merge gate, Claude's rules, a secret or
+      infrastructure that converges onto hosts merges only after the owner
+      reads it and labels it human-read, and a later push takes the label off.
+    evidence:
+      - {ci: Human read}
+    cis: ["16.1"]
+    csf: [PR.PS-06]
+
   - id: CFG-01
     claim: Grafana's dashboards are the ones in the repository.
     evidence: [{job: dashboards-drift}]

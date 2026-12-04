@@ -29,7 +29,9 @@ name: Close keywords
 # rather than closed: re-run this job before merging if the sidebar changed.
 on:
   pull_request:
-    types: [opened, edited, reopened, synchronize]
+    # labeled and unlabeled are for the Human read job below; the close-keyword
+    # check re-runs on them too, which costs a few seconds.
+    types: [opened, edited, reopened, synchronize, labeled, unlabeled]
 
 permissions:
   contents: read
@@ -60,3 +62,57 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: python3 scripts/check_close_keywords.py --pr "$PR_NUMBER"
+
+  # ADR-0175. A pull request that changes a risky path (the list is in the
+  # script) waits until the owner reads it and adds the `human-read` label.
+  # CLAUDE.md bars Claude from that label, so it is the owner's mark alone.
+  #
+  # A push removes the label first, so it always covers the commits read.
+  # The removal is made with this run's token, and an event caused by that
+  # token starts no new run, so there is no loop.
+  #
+  # The checker is fetched from the BASE commit through the API, not checked
+  # out from the head, so a pull request cannot loosen the rules it is judged
+  # by. A pull request can still edit this job: pull_request runs the head's
+  # copy of a workflow. That is why .github/** is itself on the risky list, and
+  # ADR-0175 says what is left. No checkout, so no new `uses:` line.
+  human-read:
+    name: Human read
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      # Removing the label on a push; labels on a PR are issue labels.
+      issues: write
+      pull-requests: write
+    steps:
+      - name: Remove the label on a new push
+        if: github.event.action == 'synchronize'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh api -X DELETE "repos/$REPO/issues/$PR_NUMBER/labels/human-read" >/dev/null 2>&1 \
+            && echo "removed human-read: new commits since it was added" \
+            || echo "human-read was not on the PR"
+
+      - name: Check risky paths against the label
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          checker="$RUNNER_TEMP/check_human_read.py"
+          rc=0
+          gh api -H "Accept: application/vnd.github.raw" \
+            "repos/$REPO/contents/scripts/check_human_read.py?ref=$BASE_SHA" >"$checker" 2>/dev/null || rc=$?
+          if [ "$rc" -ne 0 ]; then
+            # Only while the pull request that adds the checker is open.
+            echo "::notice::no check_human_read.py at the base commit yet; nothing to check against"
+            exit 0
+          fi
+          python3 "$checker" --pr "$PR_NUMBER" --repo "$REPO"
