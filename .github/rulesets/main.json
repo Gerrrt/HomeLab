@@ -35,7 +35,8 @@
           { "context": "Validate configs", "integration_id": 15368 },
           { "context": "Boot hardened services", "integration_id": 15368 },
           { "context": "Secret scan", "integration_id": 15368 },
-          { "context": "No close keyword in prose", "integration_id": 15368 }
+          { "context": "No close keyword in prose", "integration_id": 15368 },
+          { "context": "Human read", "integration_id": 15368 }
         ]
       }
     }

@@ -79,7 +79,10 @@
       "Bash(make nuke *)",
       "Bash(make nuke)",
       "Bash(make * nuke *)",
-      "Bash(make * nuke)"
+      "Bash(make * nuke)",
+      "Bash(gh api *human-read*)",
+      "Bash(gh * --add-label *human-read*)",
+      "Bash(gh * --label *human-read*)"
     ]
   },
   "hooks": {
