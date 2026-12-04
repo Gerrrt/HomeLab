@@ -75,8 +75,7 @@ con.execute("INSERT INTO user (login, created) VALUES ('admin', '2020-01-01 00:0
 con.commit()
 PY
   vf_volume "${VF_P}a" grafana
-  docker run --rm -i --network none --log-driver none --label homelab.logs=off \
-    -v "${VF_P}a_grafana-data:/data" "${VF_IMAGE}" sh -c 'cat > /data/grafana.db && chown 472:472 /data/grafana.db' <"${realdb}"
+  vf_docker_in "${VF_P}a_grafana-data" 'cat > /data/grafana.db && chown 472:472 /data/grafana.db' <"${realdb}"
   vf_run "${ENV[@]}" COMPOSE_PROJECT_NAME="${VF_P}a" -- backup-volumes.sh --local-only
   expect "a set to drill" 0 "wrote backups/volumes/"
   GOOD="$(vf_newest_set)"
@@ -133,8 +132,7 @@ PY
   expect "an older set can still be drilled by hand" 0 "a diagnostic run, so nothing is recorded"
   check "  and its pass does not clear the newest set's failure" "$(grep -c 'check="grafana-data/sqlite"} 0' "${PROM}")" 1
 
-  docker run --rm -i --network none --log-driver none --label homelab.logs=off \
-    -v "${VF_P}a_grafana-data:/data" "${VF_IMAGE}" sh -c 'cat > /data/grafana.db' <"${realdb}"
+  vf_docker_in "${VF_P}a_grafana-data" 'cat > /data/grafana.db' <"${realdb}"
   vf_docker "${VF_P}a_grafana-data" 'touch -d "2099-01-01" /data/png/render.png'
   vf_new_second
   vf_run "${ENV[@]}" COMPOSE_PROJECT_NAME="${VF_P}a" -- backup-volumes.sh --local-only
