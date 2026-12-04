@@ -648,7 +648,7 @@ everything:
   (the TSP L 2060 fund with a year's sparkline; the 401(k) fund's
   mutual-fund twin, LIZKX, likewise; and the 529 portfolio's unit value, day
   and year, with a sparkline from the history that
-  `glance/apps-script/record-529.gs` keeps in the price sheet); the full
+  `glance/apps-script/record-529.gs` keeps); the full
   ticker list with charts and the day's market news; and Yahoo's most
   active, gainers and losers.
 - **Homelab** (`homelab.yml`): a headline strip, the Estate panel, what
@@ -713,15 +713,21 @@ is a file under `pages/`, an `$include` line in `glance.yml` and a mount in
 - **The TSP fund comes from a Google Sheet.** Yahoo has no TSP fund, the
   TSP's own price download refused a script with a 403, and Glance reads
   JSON, not a web page. So the operator's sheet, which already imports a year
-  of daily prices from TSP Talk, feeds a second sheet holding only the date
-  and the L 2060 price. That one is shared by link, and Glance reads it from
-  `trinity` through the Sheets API with a key restricted to that API. The
-  portfolio sheet itself stays private. `GLANCE_TSP_SHEET_ID` and
+  of daily prices from TSP Talk, feeds an import sheet holding only the date
+  and the L 2060 price, and `glance/apps-script/publish-prices.gs` there
+  copies that, as plain values, to a published sheet. Only the published
+  sheet needs sharing by link. It holds no formula, so no import is computed
+  inside Glance's 5-second fetch. Glance reads it from `trinity` through the
+  Sheets API with a key restricted to that API. The portfolio sheet itself stays private. `GLANCE_TSP_SHEET_ID` and
   `GLANCE_GOOGLE_API_KEY` are in SOPS, and the example file has the steps.
-  The 529 card reads a second tab of the same price sheet, `529`, holding
+  The 529 card reads a second tab of the same published sheet, `529`, holding
   the one portfolio's row of the plan's table and the date beside it. Each
   card takes only rows whose price is a number, so a header row anywhere is
-  passed over rather than read as a price of zero.
+  passed over rather than read as a price of zero. Until
+  `GLANCE_TSP_SHEET_ID` names a published sheet it may still name the import
+  sheet, which has the same tabs and the old timeouts. If the copy's trigger
+  stops, the cards keep the last prices and show no error, so their dates
+  are the check.
 - **What is in the files is what anyone running this estate would see:** the
   consoles and addresses `docs/network.md` already lists, the weather
   (Bellevue, rounded to a city), Hacker News,

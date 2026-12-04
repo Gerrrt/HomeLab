@@ -3,18 +3,20 @@
  * the sparkline on Glance's Markets page (pages/markets.yml, the 529 card).
  *
  * The plan's table, as the "529" tab imports it, holds only today. This runs
- * in the same link-shared price sheet as that tab, once a day on a trigger,
+ * in the same import sheet as that tab, once a day on a trigger,
  * and writes today's date and unit value to the top of a "529 history" tab,
  * newest first as the TSP prices are. A date already at the top is updated,
  * not added again, so weekends and holidays (when the plan's date does not
  * move) add nothing. Rows older than KEEP_DAYS are deleted, so the tab never
  * holds more than a year.
  *
+ * publish-prices.gs then copies the history to the sheet Glance reads.
+ *
  * It reads the "529" tab the way the Glance card does: the first row whose
  * column C is a dollar figure is the portfolio's, and the first date above it
  * in column C is the date of its unit value.
  *
- * To install, in the price sheet: Extensions › Apps Script, paste this file
+ * To install, in the import sheet: Extensions › Apps Script, paste this file
  * over the empty Code.gs and save. Run recordUnitValue once from the editor
  * and allow it to edit the spreadsheet; that run creates "529 history" and
  * writes today. Then Triggers (the clock icon) › Add Trigger: recordUnitValue,

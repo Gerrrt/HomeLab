@@ -16,9 +16,12 @@
       widgets:
         # TSP L 2060: Yahoo has no TSP fund, and the TSP's own price download
         # refuses a script (403, 2026-11-25). The operator's sheet already
-        # imports a year of daily prices from TSP Talk; a second sheet, shared
-        # by link and holding only the date and this fund's price, is read
-        # through the Sheets API with a key that can read nothing else. Both
+        # imports a year of daily prices from TSP Talk; an import sheet holds
+        # only the date and this fund's price, and a script there
+        # (glance/apps-script/publish-prices.gs) copies them as plain values
+        # to a published sheet, shared by link, so no import is computed
+        # inside Glance's 5-second fetch. It is read through the Sheets API
+        # with a key that can read nothing else. Key and sheet id
         # are in SOPS: secrets/sensitive.example.yaml has the steps. Rows come
         # newest first. The sparkline is drawn here as inline SVG, so the
         # browser fetches nothing for it. TSP prices once a day: 6h is plenty.
@@ -153,8 +156,8 @@
 
         # 529: a plan portfolio, not a fund, so not on Yahoo. The operator's
         # sheet already scrapes the plan's daily table; a "529" tab of the
-        # same link-shared price sheet that TSP reads imports this
-        # portfolio's part of it: header rows, then the portfolio's row with
+        # import sheet takes this portfolio's part of it, and the published
+        # sheet that TSP reads holds the copy: header rows, then the portfolio's row with
         # name, unit value, day's change in dollars and in per cent, and year
         # to date in B to F. The card takes the first row whose column C is a
         # dollar figure, and the first date above it in C as the unit value's
@@ -167,8 +170,9 @@
         #
         # The scrape keeps only today, so the line comes from a second tab,
         # "529 history": the date and the unit value, newest first like the
-        # TSP sheet, which glance/apps-script/record-529.gs, an Apps Script
-        # in that sheet, writes once a day and trims to a year. Until it has
+        # TSP prices, which glance/apps-script/record-529.gs, an Apps Script
+        # in the import sheet, writes once a day and trims to a year, and
+        # publish-prices.gs copies. Until it has
         # two days the card shows no line; if the tab is missing the card
         # still shows today.
         - type: custom-api
