@@ -1,4 +1,4 @@
-# ADR-0176: Add Wealthfolio to the sensitive tier for investments, with its database encrypted and its cloud features off
+# ADR-0177: Add Wealthfolio to the sensitive tier for investments, with its database encrypted and its cloud features off
 
 **Status:** Accepted · 2026-12 · adds a service to the tier
 [ADR-0008](0008-place-services-by-data-trust.md) created, a row to the classes
