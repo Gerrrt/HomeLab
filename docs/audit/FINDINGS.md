@@ -3,9 +3,12 @@
 | 6df00c06c5 | fixed | low | scripts-systemd-github | 2026-12-04 | 2026-12-04 | — | scripts/README.md said validate.sh runs every row of its validate table but the last seven; it also skips check_close_keywords.py, check_hardened_boot.sh and require-no-skip.sh, and runs two of the seven through lint.sh |
 | bf313bf382 | open | low | scripts-systemd-github | 2026-12-04 | 2026-12-04 | #2044 | .github/OVERVIEW.md Dependabot section omits the Dockerfile entries for stacks/media/cdrip and stacks/observability/probe and the npm entry for the probe |
 | f8172a7b90 | open | low | scripts-systemd-github | 2026-12-04 | 2026-12-04 | #2045 | .github/OVERVIEW.md says each workflow starts from contents: read; deploy-ping.yml and scorecard.yml start from permissions: {} |
+| 674fa6fee9 | fixed | low | stacks observability | 2026-12-04 | 2026-12-04 | — | observability.md said thirty-seven rules carry category: security; the rule files carry forty-seven |
+| 592e7b0dd7 | open | low | secrets tofu packer | 2026-12-04 | 2026-12-04 | #2047 | secrets/README.md "How they reach the containers" lists the Grafana pair for .env and four alertmanager files; render-config.sh writes more compose values, seven files and the probe's credentials.json |
+| ebef7121fa | fixed | low | secrets tofu packer | 2026-12-04 | 2026-12-04 | — | build-the-sensitive-tier-host.md key table omitted HA_PROMETHEUS_AUTHORIZATION, WALL_HA_TOKEN and HA_MEDIATV_MAC, which sensitive.example.yaml and compose require |
 | 2daf47029f | fixed | low | adr | 2026-11-30 | 2026-11-30 | — | deploy-merged-changes.md said a merge deploys itself on two hosts only; smaug converges hourly since ADR-0148, and architecture.md still said oracle's deploy was "like smaug's" |
-| 006c93b921 | open | low | adr | 2026-11-30 | 2026-11-30 | #1882 | ADR-0100 decision 1 says two Glance pages; stacks/sensitive/glance/pages has ten |
-| db03eeecf1 | open | low | adr | 2026-11-30 | 2026-11-30 | #1883 | ADR-0098 decision 1 says a 64 MiB ceiling for Glance; compose.yaml sets 256m |
+| 006c93b921 | open | low | adr | 2026-11-30 | 2026-12-04 | #1882 | ADR-0100 decision 1 says two Glance pages; stacks/sensitive/glance/pages has ten |
+| db03eeecf1 | open | low | adr | 2026-11-30 | 2026-12-04 | #1883 | ADR-0098 decision 1 says a 64 MiB ceiling for Glance; compose.yaml sets 256m |
 | 1c073c1d6d | fixed | low | ansible readme | 2026-11-29 | 2026-11-29 | — | ansible/README.md roles list omitted weakness_unsigned_ldap, weakness_maq and weakness_spooler, which lab-domain.yml runs |
 | b488a8bd4a | fixed | low | ansible readme | 2026-11-29 | 2026-11-29 | — | ansible/README.md groups list omitted lab_domain, the parent of all six hosts in hosts.yaml |
 | 1d32bf19cb | fixed | low | ansible runbook | 2026-11-29 | 2026-11-29 | — | build-the-lab-domain.md tag table omitted the unsigned_ldap, maq, spooler and sysmon tags, and called six of the weakness tags the last; there are nine |
