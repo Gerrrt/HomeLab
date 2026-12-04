@@ -40,6 +40,12 @@ What an entry here may contain:
 
 Closes when it is empty.
 
+- **[#2059](https://github.com/Gerrrt/HomeLab/issues/2059) Wealthfolio on
+  the sensitive tier.** Decided by
+  [ADR-0176](adr/0176-add-wealthfolio-to-the-sensitive-tier-for-investments.md).
+  Left: the service, its Caddy block and name, the two SOPS keys, the backup
+  sentinel, the pointer notes in ADR-0022 and ADR-0023, and the current-state
+  documents.
 - **[#1226](https://github.com/Gerrrt/HomeLab/issues/1226) The HomePods in
   Home Assistant, for control.** Decided by
   [ADR-0099](adr/0099-control-the-homepods-from-home-assistant-and-leave-their-audio-out.md).
