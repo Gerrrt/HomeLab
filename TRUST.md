@@ -36,6 +36,7 @@ A control is as public as its least public piece of evidence.
 
 | Control | Claim | Where it is proven |
 | --- | --- | --- |
+| ACC-01 | Every credential the estate holds is in one inventory that says where it is kept, what it grants and how it changes, and nothing is merged that adds a secret it does not name. | Public, every merge: [ci.yml](https://github.com/Gerrrt/HomeLab/actions/workflows/ci.yml) |
 | CHG-02 | Nothing merges to main without passing lint, config validation, hardened boots, the secret scan and the close-keyword check. | Public, every merge: [ci.yml](https://github.com/Gerrrt/HomeLab/actions/workflows/ci.yml), [close-keywords.yml](https://github.com/Gerrrt/HomeLab/actions/workflows/close-keywords.yml) |
 | DET-01 | Every Loki alert rule fires on its fixture lines and stays quiet on a near-miss, and Zeek writes the JA4 a replayed capture should produce. | Public, every merge: [ci.yml](https://github.com/Gerrrt/HomeLab/actions/workflows/ci.yml) |
 | SUP-04 | Every pinned image whose publisher signs it with Sigstore was signed by the publisher's own release workflow. | Public, every merge: [ci.yml](https://github.com/Gerrrt/HomeLab/actions/workflows/ci.yml) |
@@ -67,7 +68,7 @@ A control is as public as its least public piece of evidence.
 | MON-03 | Every Alertmanager silence is visible with its start and end. | Inside the house: its freshness in Prometheus |
 | VUL-01 | Pending package updates and required reboots are measured every day on the monitoring host and the firewall. | Inside the house: its freshness in Prometheus |
 
-30 controls: 3 proven on every merge, 6 by a public weekly workflow, 21 inside the house.
+31 controls: 4 proven on every merge, 6 by a public weekly workflow, 21 inside the house.
 
 <!-- END controls table -->
 

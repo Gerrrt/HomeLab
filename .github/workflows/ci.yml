@@ -308,6 +308,12 @@ jobs:
       - name: Sensitive tier readiness ledger
         run: python3 scripts/check_services.py
 
+      # Every key in every secrets template and every Actions secret a workflow
+      # reads has one row in the credential inventory, with its policy
+      # (ADR-0172). An overdue review only warns.
+      - name: Credential inventory
+        run: python3 scripts/check_credentials.py
+
       # Every private row of the audit ledger names its issue in the private
       # repository, Lemmiwinks#N, and shows only the placeholder summary
       # (ADR-0165). Lemmiwinks#pending warns and passes.

@@ -69,6 +69,15 @@ controls:
     cis: ["11.4"]
     csf: [PR.DS-11]
 
+  - id: ACC-01
+    claim: >-
+      Every credential the estate holds is in one inventory that says where it
+      is kept, what it grants and how it changes, and nothing is merged that
+      adds a secret it does not name.
+    evidence: [{ci: Validate configs}]
+    cis: ["5.1"]
+    csf: [PR.AA-01]
+
   - id: KEY-01
     claim: The certificate authority's key backup is proven restorable at least every 90 days.
     # The proof per key, not verify-ca-key-backup's job time: a new key from
