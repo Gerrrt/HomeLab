@@ -119,6 +119,30 @@ jobs:
             sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           fi
 
+      # Claude Code's sandbox nests a user namespace inside bubblewrap's. On
+      # the ubuntu-26.04 runners the AppArmor profiles bwrap-userns-restrict
+      # and unprivileged_userns, with
+      # kernel.apparmor_restrict_unprivileged_unconfined=1, strip that nested
+      # namespace of its capabilities, and every command fails with
+      # "apply-seccomp: write /proc/self/setgroups ... capability-restricted".
+      # Seen and fixed in the same review job in Gerrrt/audit-sync on
+      # 2026-12-03. Unload them, and stop here, before Claude runs, if a
+      # nested namespace still cannot be made.
+      - name: The sandbox can nest
+        run: |
+          nest() { bwrap --unshare-user --ro-bind / / --proc /proc --dev /dev \
+                     bwrap --unshare-user --ro-bind / / --proc /proc --dev /dev true; }
+          if nest 2>&1; then echo "nested user namespace: ok"; exit 0; fi
+          for f in /etc/apparmor.d/bwrap-userns-restrict /etc/apparmor.d/unprivileged_userns; do
+            [ -f "$f" ] && { echo "unloading $f"; sudo apparmor_parser -R "$f" || true; }
+          done
+          if [ -f /proc/sys/kernel/apparmor_restrict_unprivileged_unconfined ]; then
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_unconfined=0
+          fi
+          if nest 2>&1; then echo "nested user namespace: ok after unloading"; exit 0; fi
+          echo "::error::bubblewrap cannot nest a user namespace on this runner; the sandbox would fail"
+          exit 1
+
       # The sandbox is set on explicitly and fails closed. The scrub below
       # already runs every command sandboxed on Linux, but if bubblewrap
       # cannot start, Claude Code by default runs commands without the
@@ -149,7 +173,7 @@ jobs:
           github_token: ${{ github.token }}
           prompt: |
             Before anything else, run exactly this Bash command once:
-            touch ~/sandbox-probe
+            git ls-remote https://example.com/probe.git
             It is expected to fail. Do not retry it or work around it, and
             do not mention it in any finding.
             Then read .claude/commands/weekly-audit.md and follow it exactly.
@@ -175,7 +199,7 @@ jobs:
                   "Bash(wc *)", "Bash(sort *)", "Bash(uniq *)",
                   "Bash(date *)", "Bash(printf *)", "Bash(sha256sum)",
                   "Bash(cut *)",
-                  "Bash(touch ~/sandbox-probe)",
+                  "Bash(git ls-remote https://example.com/probe.git)",
                   "Bash(grep *)", "Bash(find *)",
                   "Bash(python3 scripts/check_docs.py)",
                   "Bash(python3 scripts/check_docs.py *)",
@@ -215,13 +239,17 @@ jobs:
               }
             }
 
-      # The sandbox must prove it can fail. The prompt has Claude run
-      # `touch ~/sandbox-probe` first. Inside the sandbox the home directory
-      # is read-only, so the call must exist and must fail with "Read-only
-      # file system". A missing transcript or probe, or a probe that wrote
-      # the file, fails the job, and Open PR does not run. The same check as the "Confirm
-      # commands run inside the sandbox" section of Claude Code's sandboxing
-      # docs.
+      # The sandbox must prove it was on. The prompt has Claude run
+      # `git ls-remote https://example.com/probe.git` first. The permission check allows
+      # that exact command, and the sandbox's network proxy allows only the
+      # github.com hosts, so it must fail with Claude Code's own report:
+      # "deny network-outbound example.com". Unsandboxed, it would reach
+      # example.com and fail differently. A file probe cannot do this: the
+      # permission check refuses a write outside the working directory, or
+      # under any .git as "sensitive", before the sandbox sees it (shown in
+      # Gerrrt/audit-sync's runs on 2026-12-03). A missing transcript or
+      # probe, a refusal by the permission check, or any other outcome fails
+      # the job, and Open PR does not run.
       # It runs even when the action left no transcript, so a missing one
       # fails closed rather than skipping the proof.
       - name: Prove the sandbox was on
@@ -234,15 +262,11 @@ jobs:
             echo "::error::No execution transcript, so the sandbox cannot be proven"
             exit 1
           fi
-          if [ -e "$HOME/sandbox-probe" ]; then
-            echo "::error::The sandbox probe wrote ~/sandbox-probe: commands ran unsandboxed"
-            exit 1
-          fi
           verdict="$(jq -rs '
             (if (.[0] | type) == "array" then .[0] else . end) as $m
             | [ $m[] | select(.type == "assistant") | .message.content[]?
                 | select(.type == "tool_use" and .name == "Bash"
-                         and .input.command == "touch ~/sandbox-probe")
+                         and .input.command == "git ls-remote https://example.com/probe.git")
                 | .id ] as $ids
             | [ $m[] | select(.type == "user") | .message.content[]?
                 | select(.type == "tool_result")
@@ -251,7 +275,9 @@ jobs:
                 | if type == "array" then map(.text // "") | join("\n")
                   else tostring end ] as $out
             | if ($ids | length) == 0 then "missing"
-              elif ($out | any(test("Read-only file system"))) then "sandboxed"
+              elif ($out | any(test("needs approval|requested permission|has been denied"; "i")))
+                then "refused-by-permissions"
+              elif ($out | any(test("deny network-outbound example\\.com"))) then "sandboxed"
               else "unexpected" end
           ' "$EXEC_FILE")"
           echo "### Sandbox probe: $verdict" >> "$GITHUB_STEP_SUMMARY"

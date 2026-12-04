@@ -1674,9 +1674,13 @@ sandbox's two packages itself. The sandbox fails closed: the settings turn it
 on with `failIfUnavailable` and `allowUnsandboxedCommands: false`, and
 `autoAllowBashIfSandboxed: false` keeps the Bash allow list in force, so a
 sandbox that cannot start stops Claude Code rather than letting commands run
-without it. The job then proves it was on. Claude's first command is
-`touch ~/sandbox-probe`, and a step with no AI in it fails the run unless
-the transcript shows that call refused with "Read-only file system". Deny rules refuse reads of `/proc`, `/sys`, the
+without it. Before Claude starts, a step unloads the runner's AppArmor
+profiles that stop bubblewrap nesting a user namespace, and fails the job if
+one still cannot be made. The job then proves the sandbox was on. Claude's
+first command is `git ls-remote https://example.com/probe.git`, which the
+permission rules allow and the sandbox's network proxy does not, and a step
+with no AI in it fails the run unless the transcript shows Claude Code's own
+report of that block, "deny network-outbound example.com". Deny rules refuse reads of `/proc`, `/sys`, the
 runner's `_temp` directory and the home config directories, which hold the
 same values on disk. The pinned Claude Code release also refuses to read
 `/proc` by itself (Microsoft Threat Intelligence's report of June 2026).
