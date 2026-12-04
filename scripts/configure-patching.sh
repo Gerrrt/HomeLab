@@ -5,7 +5,7 @@
 #
 #   sudo scripts/configure-patching.sh --install [--ring N]   write the config on this host
 #   scripts/configure-patching.sh --check [--ring N]          does this host match its ring?
-#   scripts/configure-patching.sh --print [--ring N]          the three files, on stdout
+#   scripts/configure-patching.sh --print [--ring N]          the four files, on stdout
 #   scripts/configure-patching.sh --self-test                 the fixtures below
 #
 # WHY THIS EXISTS
@@ -32,6 +32,18 @@
 # first, but nothing holds ring 1 until they have run it for a set time: an
 # update published on a Wednesday night reaches both on Thursday morning.
 #
+# WHY THE RUN REFRESHES THE LISTS ITSELF
+#
+# unattended-upgrade installs from whatever package lists the host already has.
+# apt-daily.timer refreshes those at 06:00 and 18:00 plus up to twelve random
+# hours, and only when a day has passed, so on a weekly ring the lists can be a
+# day old at the slot and the week's updates wait for the next one. prometheus
+# did that on 2026-12-03: refreshed 2026-12-02 03:19, ran 03:30 the next day and
+# found nothing, refreshed again at 05:39. So the service runs `apt-get update`
+# first. A failed or slow refresh is ignored (the "-", and the timeout) and the
+# run goes ahead on the old lists: a broken third-party repository must not stop
+# security updates. Error-Mode=any makes a failed fetch show in the journal.
+#
 # WHY NOT ANSIBLE
 #
 # ansible/ configures the lab domain from phoenix, on VLAN 30, and VLAN 30
@@ -55,6 +67,7 @@ set -euo pipefail
 ROOT="${PATCH_ROOT:-}"   # the self-test's stand-in for /
 UU_CONF=/etc/apt/apt.conf.d/52homelab-unattended
 TIMER_DROPIN=/etc/systemd/system/apt-daily-upgrade.timer.d/homelab-ring.conf
+SERVICE_DROPIN=/etc/systemd/system/apt-daily-upgrade.service.d/homelab-ring.conf
 NEEDRESTART_CONF=/etc/needrestart/conf.d/50-homelab.conf
 
 # hostname -> ring. A host not here needs --ring, said out loud.
@@ -122,6 +135,15 @@ render_timer() {
     "$1" "$(ring_calendar "$1")"
 }
 
+render_service() {
+  cat <<EOF
+# Written by scripts/configure-patching.sh for ring $1. Refresh the package
+# lists before the run, and carry on with the old ones if that fails.
+[Service]
+ExecStartPre=-/usr/bin/timeout 10m /usr/bin/apt-get -qq -o APT::Update::Error-Mode=any update
+EOF
+}
+
 render_needrestart() {
   cat <<'EOF'
 # Written by scripts/configure-patching.sh. Restart services without asking,
@@ -152,7 +174,8 @@ refuse_hypervisor() {
 }
 
 files_for() {  # <ring> -> "path<TAB>renderer" lines
-  printf '%s\trender_uu\n%s\trender_timer\n%s\trender_needrestart\n' "${UU_CONF}" "${TIMER_DROPIN}" "${NEEDRESTART_CONF}"
+  printf '%s\trender_uu\n%s\trender_timer\n%s\trender_service\n%s\trender_needrestart\n' \
+    "${UU_CONF}" "${TIMER_DROPIN}" "${SERVICE_DROPIN}" "${NEEDRESTART_CONF}"
 }
 
 check() {
@@ -217,6 +240,11 @@ self_test() {
   out="$(render_timer 1)"
   if [[ "${out}" == *$'OnCalendar=\nOnCalendar=Thu *-*-* 03:30'* ]]; then
     ok "ring 1 runs Thursdays, and clears the packaged schedule first"; else bad "ring 1 runs Thursdays"; fi
+  out="$(render_service 1)"
+  if [[ "${out}" == *$'[Service]\nExecStartPre=-/usr/bin/timeout 10m /usr/bin/apt-get '*' update' ]]; then
+    ok "the run refreshes the lists first, and a failed refresh does not stop it"
+  else bad "the run refreshes the lists first"; fi
+  if [[ "${out}" != *$'\nExecStart='* ]]; then ok "  and keeps the packaged ExecStart"; else bad "  and keeps the packaged ExecStart"; fi
   if ring_calendar 3 >/dev/null; then bad "ring 3 does not exist"; else ok "ring 3 does not exist"; fi
   if (FAKE_HOST=kitchen-pi resolve_ring "") >/dev/null 2>&1; then
     bad "an unknown host with no --ring is refused"; else ok "an unknown host with no --ring is refused"; fi
@@ -231,9 +259,13 @@ self_test() {
   if [[ ! -e "${T}${UU_CONF}" ]]; then ok "  and no file appeared"; else bad "  and no file appeared"; fi
   if check 1 >/dev/null; then bad "check fails before install"; else ok "check fails before install"; fi
   install_ring 1
-  if [[ -f "${T}${UU_CONF}" && -f "${T}${TIMER_DROPIN}" && -f "${T}${NEEDRESTART_CONF}" ]]; then
-    ok "install writes all three"; else bad "install writes all three"; fi
+  if [[ -f "${T}${UU_CONF}" && -f "${T}${TIMER_DROPIN}" && -f "${T}${SERVICE_DROPIN}" && -f "${T}${NEEDRESTART_CONF}" ]]; then
+    ok "install writes all four"; else bad "install writes all four"; fi
   if check 1 >/dev/null; then ok "check passes after it"; else bad "check passes after it"; fi
+  rm "${T}${SERVICE_DROPIN}"
+  if check 1 >/dev/null; then bad "check fails on a host installed before the refresh"
+  else ok "check fails on a host installed before the refresh"; fi
+  install_ring 1
   if check 2 >/dev/null; then bad "check fails for another ring"; else ok "check fails for another ring"; fi
   mkdir -p "${T}/usr/bin"
   : > "${T}/usr/bin/pveversion"

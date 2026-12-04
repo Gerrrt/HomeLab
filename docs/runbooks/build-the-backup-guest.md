@@ -203,7 +203,7 @@ Then, in `golem`'s root shell, run it. It picks ring 1 from the host's name:
 ./configure-patching.sh --install && ./configure-patching.sh --check
 ```
 
-`--check` prints three `OK` lines.
+`--check` prints four `OK` lines.
 
 **Then quiet the boot.** systemd's SSH generator asks for a VM socket
 (`AF_VSOCK`) that `golem`'s VM does not have, and logs *Failed to query local

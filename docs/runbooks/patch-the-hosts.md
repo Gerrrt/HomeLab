@@ -21,6 +21,11 @@ one there, and what stays manual.
   container on the host. `docker-ce`, `docker-ce-cli`, `containerd.io` and
   `docker-compose-plugin` are on unattended-upgrades' blacklist, not held, so
   `sudo apt upgrade` in the monthly window still takes them.
+- **Each run refreshes the package lists first** (`apt-get update`). The
+  packaged refresh runs at a random time, and a ring run on old lists finds
+  nothing and waits for its next slot. A failed or slow refresh (ten minutes)
+  does not stop the run: it goes ahead on the old lists, and the journal of
+  `apt-daily-upgrade.service` says so.
 - **`needrestart` restarts services without asking, but never `dockerd` or
   `containerd`.**
 
@@ -71,10 +76,11 @@ sudo scripts/configure-patching.sh --install
 ```
 
 It installs `unattended-upgrades` and `needrestart` if they are missing, and
-writes three files:
+writes four files:
 
 - `/etc/apt/apt.conf.d/52homelab-unattended`
 - `/etc/systemd/system/apt-daily-upgrade.timer.d/homelab-ring.conf`
+- `/etc/systemd/system/apt-daily-upgrade.service.d/homelab-ring.conf`
 - `/etc/needrestart/conf.d/50-homelab.conf`
 
 It then reloads systemd and shows the timer's next run. To see the files
@@ -84,7 +90,9 @@ without writing them, run `--print`. To compare a host against its ring, run:
 scripts/configure-patching.sh --check
 ```
 
-Its output is one `OK`, `MISSING` or `DIFFERS` line per file.
+Its output is one `OK`, `MISSING` or `DIFFERS` line per file. A host installed
+before 2026-12-04 has no `apt-daily-upgrade.service.d` file and reads
+`MISSING` for it until `--install` is run again there.
 
 **On `prometheus`,** check `dkms status` after the first kernel update. If the
 MacBook's Wi-Fi uses an out-of-tree driver, a kernel upgrade can leave it
@@ -133,3 +141,4 @@ systemctl list-timers apt-daily-upgrade.timer
 | 2026-12-03 | `alexander` | 1 | First ring 1 run at 03:30 UTC: git and jq, installed by 03:31 |
 | 2026-12-03 | `golem` | 1 | Had not run at 06:06 UTC: its clock is `America/Los_Angeles`, so the timer reads Thursday 03:30 PST, 11:30 UTC. Kept on house time on purpose |
 | 2026-12-03 | `golem` | 1 | First ring 1 run at 03:30 PST (11:30 UTC): no packages to upgrade. No reboot (up since 2026-11-30) |
+| 2026-12-04 | `prometheus` | 1 | The 2026-12-03 run missed 25 security updates. Its lists were from 2026-12-02 03:19 UTC and refreshed at 05:39 UTC, after the 03:30 run. `robo` ran `apt-get full-upgrade` at 14:07 UTC the same day, and no security update was left on 2026-12-04 at 03:03 UTC |
