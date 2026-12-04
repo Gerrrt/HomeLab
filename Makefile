@@ -158,6 +158,8 @@ _up: render
 			|| echo "warning: homelab-controls.prom not written (scripts/check_controls.py)" >&2; \
 		$(PYTHON) scripts/check_slos.py --write-prom \
 			|| echo "warning: homelab-slos.prom not written (scripts/check_slos.py)" >&2; \
+		$(PYTHON) scripts/check_secret_age.py --write-prom \
+			|| echo "warning: homelab-secret-age.prom not written (scripts/check_secret_age.py)" >&2; \
 	fi
 	@# Then remove the images this deploy superseded (#1027). Only now, after
 	@# every check above passed: if the new images were unhealthy, make stopped
@@ -361,6 +363,10 @@ check-services: ## Verify stacks/sensitive/services.yaml agrees with the stack
 .PHONY: check-credentials
 check-credentials: ## Verify controls/credentials.yaml names every secret key and workflow secret
 	$(PYTHON) scripts/check_credentials.py
+
+.PHONY: secret-age
+secret-age: ## Print when each SOPS key last changed, against its credential's limit
+	$(PYTHON) scripts/check_secret_age.py --report
 
 .PHONY: check-private-findings
 check-private-findings: ## Verify every private audit finding names its Lemmiwinks issue

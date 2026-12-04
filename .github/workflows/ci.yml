@@ -314,6 +314,12 @@ jobs:
       - name: Credential inventory
         run: python3 scripts/check_credentials.py
 
+      # Each max_age_days in the inventory sits on a credential with a SOPS
+      # key and a policy that changes on a clock (ADR-0173). Ages themselves
+      # are the alert's job, not CI's.
+      - name: Secret age limits
+        run: python3 scripts/check_secret_age.py
+
       # Every private row of the audit ledger names its issue in the private
       # repository, Lemmiwinks#N, and shows only the placeholder summary
       # (ADR-0165). Lemmiwinks#pending warns and passes.
