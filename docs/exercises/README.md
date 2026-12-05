@@ -29,6 +29,13 @@ detection works on a date.
 - **A missed or weak detection opens an issue.** The issue is the follow-up;
   the exercise file links it.
 
+## Recovery drills
+
+A restore drill is an exercise too, and it follows the same rules with two
+differences. It runs where the data lives, not on the lab domain, and touches
+only scratch copies. Its techniques are the impacts it rehearses recovery from
+(T1485, T1486, T1490), and the checks it runs are its expected detections.
+
 ## Where the evidence comes from
 
 | Source | Lives on | What it sees |
@@ -45,3 +52,4 @@ Newest first. Add a row with each new file.
 
 | Date | Exercise | Techniques | Result |
 | --- | --- | --- | --- |
+| 2026-12-04 | [First restore drill of the observability volume set](2026-12-04-first-restore-drill.md) | T1485, T1486, T1490 (recovery) | All checks passed |
