@@ -18,6 +18,10 @@
 #   CTL-08  A ROTATED KEY STARTS UNPROVED: the proof metric reads 0 for the
 #           new key, so the control is unproven whatever the job did.
 #
+# homelab_control_window_used_ratio, for the wall's heat-map, reads the same
+# cases: the largest share of a window any piece has used, and +Inf for a
+# piece that never reported (CTL-03, CTL-06).
+#
 # time() here is seconds since the start of the test; every check is at 10m
 # (600s). Labels are trimmed to what the joins read, plus instance.
 rule_files:
@@ -145,3 +149,24 @@ tests:
             value: 1
           - labels: 'homelab_control_proven{control="CTL-08"}'
             value: 0
+      - expr: homelab_control_window_used_ratio
+        eval_time: 10m
+        exp_samples:
+          # b: 200s into 300s.
+          - labels: 'homelab_control_window_used_ratio{control="CTL-01"}'
+            value: 0.6666666666666666
+          - labels: 'homelab_control_window_used_ratio{control="CTL-02"}'
+            value: 0.5
+          - labels: 'homelab_control_window_used_ratio{control="CTL-03"}'
+            value: .inf
+          - labels: 'homelab_control_window_used_ratio{control="CTL-04"}'
+            value: 1.6666666666666667
+          # d at 500/1000 outweighs e at 10/50.
+          - labels: 'homelab_control_window_used_ratio{control="CTL-05"}'
+            value: 0.5
+          - labels: 'homelab_control_window_used_ratio{control="CTL-06"}'
+            value: .inf
+          - labels: 'homelab_control_window_used_ratio{control="CTL-07"}'
+            value: 0.5
+          - labels: 'homelab_control_window_used_ratio{control="CTL-08"}'
+            value: 3

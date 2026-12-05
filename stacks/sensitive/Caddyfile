@@ -290,7 +290,7 @@ start.matrix.elysium {
 #               rewrite, so /api/q/cpu?query=anything still asks the CPU
 #               question. Nothing else under /api/ answers. The reader token
 #               can query and nothing more (ADR-0067); this narrows it again,
-#               to twelve answers. The page holds no credential, and neither
+#               to fourteen answers. The page holds no credential, and neither
 #               does the Pi.
 #   /api/ha/NAME one Home Assistant entity's state, the same way: each handle
 #               rewrites to /api/states/<one entity> and ends in `?`, which
@@ -452,6 +452,14 @@ wall.matrix.elysium {
 		#   {__name__=~"homelab_apt_security_upgrades_pending|homelab_reboot_required"}
 		handle /api/q/patches {
 			rewrite * /api/v1/query?query=%7B__name__%3D~%22homelab_apt_security_upgrades_pending%7Chomelab_reboot_required%22%7D
+			import wall_prometheus
+		}
+
+		# The controls heat-map (ADR-0180): whether each control in the catalogue
+		# holds, and how much of its window it has used (rules/controls.rules.yaml).
+		#   {__name__=~"homelab_control_proven|homelab_control_window_used_ratio"}
+		handle /api/q/controls {
+			rewrite * /api/v1/query?query=%7B__name__%3D~%22homelab_control_proven%7Chomelab_control_window_used_ratio%22%7D
 			import wall_prometheus
 		}
 

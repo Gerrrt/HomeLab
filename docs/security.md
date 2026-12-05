@@ -1304,18 +1304,19 @@ from Home Assistant with *not enough permissions*.
   recipes and plans, and
   [ADR-0146](adr/0146-let-glance-read-mealies-meal-plan-with-a-user-of-its-own.md)
   accepts that.
-- **The wall page answers thirteen fixed questions**
+- **The wall page answers fourteen fixed questions**
   ([ADR-0119](adr/0119-put-the-office-wall-dashboard-on-a-pi-5-on-hicks.md)):
   `wall.matrix.elysium` on `trinity`'s Caddy. Each `/api/q/NAME` is one PromQL
   query written in the Caddyfile, sent with the reader token, which Caddy
   adds. The caller picks a name, never a query, and its own query string is
   discarded. Only GET and HEAD are served, because Prometheus would take a
   POST body's `query=` over the URL's. Like Glance it has no login, so
-  anything that reaches `trinity:443` can read those thirteen answers: the
+  anything that reaches `trinity:443` can read those fourteen answers: the
   firing alerts and when each critical one became active, per-host CPU, SNMP reachability, which eero units answer
   their ping, WAN traffic, the last speed test and when it ran, the UPS, `heimdall`'s temperature, when each backup, restore test and
-  off-site copy last succeeded, and how many security updates and reboots
-  each host is waiting for. That is less than Glance's Homelab and
+  off-site copy last succeeded, how many security updates and reboots
+  each host is waiting for, and which controls in the catalogue hold and how
+  much of each one's window has gone. That is less than Glance's Homelab and
   Maintenance pages already show, and the page and the Pi hold no credential.
   **Its household half reads nineteen Home Assistant entities the same way.**
   Each `/api/ha/NAME` is one `GET /api/states/<entity>` written in the

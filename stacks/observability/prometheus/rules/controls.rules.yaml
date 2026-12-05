@@ -96,3 +96,18 @@ groups:
             or on(control, kind, homelab_job, workflow, metric)
             homelab_control_evidence_info * 0
           )
+
+      # How much of its window each control has used: the largest share over
+      # its pieces of evidence, so 0.5 is halfway to stale and anything over 1
+      # is unproven. Evidence that has never reported, or has no window, reads
+      # as +Inf, the same rule as above: a missing piece is never fresh. The
+      # office wall colours its controls heat-map by this (ADR-0180).
+      - record: homelab_control_window_used_ratio
+        expr: |
+          max by (control) (
+            (time() - homelab_control_evidence_last_proven_timestamp_seconds)
+              / on(control, kind, homelab_job, workflow, metric)
+            homelab_control_evidence_max_age_seconds
+            or on(control, kind, homelab_job, workflow, metric)
+            homelab_control_evidence_info * 0 + Inf
+          )

@@ -42,10 +42,11 @@
 
   // "backups" and "patches" are the quiet Alerts card's two lines: the
   // backups' proofs, and security updates and reboots waiting (renderLab).
+  // "controls" is the controls catalogue, as its heat-map and a third line.
   // "speedtest" and "speedtest_at" are speedtest-tracker's last result and
   // when it landed; "wan" and "wan_hour" are the traffic on the WAN port.
   const QUESTIONS = ["alerts", "cpu", "snmp", "eero", "wan", "wan_hour", "speedtest", "speedtest_at",
-    "ups", "pi_temp", "backups", "patches", "critical_since"];
+    "ups", "pi_temp", "backups", "patches", "critical_since", "controls"];
   // Home Assistant entities, by the names the Caddyfile gives them.
   const DOORS = [
     ["front_door", "Front"], ["garage_door", "Garage"],
@@ -163,6 +164,9 @@
       const body = await res.json();
       if (body.status !== "success") return;
       answers[name] = body.data.result;
+      // The catalogue always has controls, so an empty answer means its
+      // series are gone: that is no answer, and the status bar ages it.
+      if (name === "controls" && !body.data.result.length) return;
       lastOk[name] = Date.now();
     } catch (_) {
       // Network or parse failure: keep the last answer, and let the status
@@ -395,7 +399,63 @@
       }
       if (line.childElementCount) lines.push(line);
     }
+    if (fresh("controls")) {
+      const rows = controlRows();
+      const bad = rows.filter((c) => heatOf(c) === 3).length;
+      if (rows.length) {
+        const line = el("small", "lab");
+        part(line, bad ? `Controls: ${bad} of ${rows.length} unproven` : `Controls: all ${rows.length} proven`, bad > 0);
+        lines.push(line);
+      }
+    }
     return lines;
+  }
+
+  // ---------- controls heat-map (ADR-0180) ----------
+  // One square per control that Prometheus can prove: a timer job, a
+  // scheduled workflow or a person's proof (controls/controls.yaml). A
+  // control proven by a required check has no series, since every merge
+  // proves it, and so no square. The shade is the share of its window the
+  // control has used: homelab_control_window_used_ratio, +Inf for evidence
+  // that never reported. Grouped by family, the prefix of the id.
+  function controlRows() {
+    const by = new Map();
+    for (const r of answers.controls || []) {
+      const id = String(r.metric.control || "");
+      if (!id) continue;
+      const c = by.get(id) || { id, proven: false, used: NaN };
+      if (r.metric.__name__ === "homelab_control_proven") c.proven = num(r) === 1;
+      else c.used = num(r);
+      by.set(id, c);
+    }
+    return [...by.values()].sort((a, b) => a.id.localeCompare(b.id));
+  }
+  // 0 well inside its window, 1 past half, 2 past 90%, 3 unproven. A ratio
+  // that is missing or not a number counts as unproven, never as fresh.
+  const heatOf = (c) => (!c.proven || !(c.used <= 1) ? 3 : c.used > 0.9 ? 2 : c.used > 0.5 ? 1 : 0);
+
+  function controlsLive() {
+    return fresh("controls") && controlRows().some((c) => heatOf(c) >= 2);
+  }
+  function renderControls(box) {
+    const rows = controlRows();
+    const bad = rows.filter((c) => heatOf(c) === 3);
+    const near = rows.filter((c) => heatOf(c) === 2);
+    hero(box, bad.length ? `${bad.length} of ${rows.length} unproven` : `${near.length} near the end of their window`,
+      bad.length ? "alert" : "warn");
+    const grid = el("div", "heat");
+    grid.setAttribute("aria-hidden", "true");
+    let family = "";
+    for (const c of rows) {
+      const f = c.id.split("-")[0];
+      if (family && f !== family) grid.append(el("i", "gap"));
+      family = f;
+      grid.append(el("i", `h${heatOf(c)}`));
+    }
+    box.append(grid);
+    // One line, so the card never ends on half of a second: the unproven
+    // first, then those past 90%.
+    sub(box, [...bad.map((c) => c.id), ...near.map((c) => `${c.id} near`)].join(" · "));
   }
 
   // ---------- nodes ----------
@@ -550,7 +610,7 @@
       ["house", HOUSE.map((n) => `ha:${n}`)],
       ["calendar", ["ha:today"]],
       ["cards", CARDS.map((n) => `ha:${n}`)],
-      ["lab", ["backups", "patches"]],
+      ["lab", ["backups", "patches", "controls"]],
     ];
     for (const [label, names] of groups) {
       const oldest = Math.min(...names.map((n) => lastOk[n] ?? 0));
@@ -967,6 +1027,7 @@
     { title: () => (attrs("shabbat").holiday ? String(attrs("shabbat").holiday) : "Shabbat"),
       short: "shabbat", when: shabbatLive, render: renderShabbat },
     { title: "Trash", short: "trash", when: trashLive, render: renderTrash },
+    { title: "Controls", short: "controls", when: controlsLive, render: renderControls },
     { title: "Packages", short: "packages", when: deliveriesLive, render: renderDeliveries },
     { title: "To-do", short: "to-do", when: todoLive, render: renderTodo },
     { title: "Now playing", short: "playing", when: mediaLive, render: renderMedia },

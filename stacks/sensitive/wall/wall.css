@@ -252,6 +252,18 @@ html, body {
 .next-when { font: 400 24px/1.3 var(--mono); color: var(--fg-dim); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .next[data-state="none"] .next-what { color: var(--mute); font-weight: 400; }
 
+/* ---------- controls heat-map (ADR-0180) ----------
+ * One square per control. Quiet shades while a control is well inside its
+ * window, yellow past 90% of it, and an empty red square once unproven, so
+ * the worst state changes shape as well as colour. */
+.heat { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.heat i { width: 24px; height: 24px; border-radius: 4px; box-sizing: border-box; flex: none; }
+.heat i.h0 { background: var(--line); }
+.heat i.h1 { background: var(--mute); }
+.heat i.h2 { background: var(--yellow); }
+.heat i.h3 { background: transparent; border: 4px solid var(--red); }
+.heat i.gap { width: 10px; background: none; }
+
 /* ---------- context: one card, whichever matters now ---------- */
 .context-body { flex: 1; display: flex; flex-direction: column; justify-content: center; min-height: 0; overflow: hidden; }
 .context-also { font: 400 22px/1.3 var(--mono); color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
