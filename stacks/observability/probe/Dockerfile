@@ -4,9 +4,21 @@
 # The library is the image's own version, from package-lock.json, so the
 # browsers it drives are the ones it was built for.
 FROM mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
-RUN apt-get update \
- && apt-get install -y --no-install-recommends libnss3-tools \
- && rm -rf /var/lib/apt/lists/*
+# certutil comes from Ubuntu's archive as it stood when this base was built,
+# not as it stands on the day of the build (ADR-0184): the snapshot is named
+# by the base's own dpkg status time, so one base digest always installs the
+# same libnss3-tools, and a Dependabot bump of the base moves both together.
+# Only the Ubuntu archive is read; the base's nodesource list is left out.
+RUN snap="$(date -u -r /var/lib/dpkg/status +%Y%m%dT%H%M%SZ)" \
+ && mkdir /tmp/apt-sources \
+ && sed -E "s#^URIs: .*#URIs: https://snapshot.ubuntu.com/ubuntu/${snap}/#" \
+      /etc/apt/sources.list.d/ubuntu.sources >/tmp/apt-sources/ubuntu.sources \
+ && grep -q "^URIs: https://snapshot.ubuntu.com/ubuntu/${snap}/" /tmp/apt-sources/ubuntu.sources \
+ && apt_snap="-o Dir::Etc::SourceList=/dev/null -o Dir::Etc::SourceParts=/tmp/apt-sources -o Acquire::Check-Valid-Until=false" \
+ && echo "apt snapshot ${snap}" \
+ && apt-get ${apt_snap} update \
+ && apt-get ${apt_snap} install -y --no-install-recommends libnss3-tools \
+ && rm -rf /var/lib/apt/lists/* /tmp/apt-sources
 WORKDIR /opt/probe
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund

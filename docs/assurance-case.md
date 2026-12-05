@@ -66,7 +66,7 @@ a more trusted one. These are the estate's, and the control at each.
 | **A change to `main`** | A contributor's pull request, an automation's, or an AI session's | Pull requests only, five required checks, and the owner's `human-read` label for risky paths | [`.github/OVERVIEW.md`](../.github/OVERVIEW.md), [ADR-0175](adr/0175-hold-risky-pull-requests-for-the-owners-human-read-label.md) |
 | **`main` to the hosts** | Whatever a fetch of `main` returns | `converge` deploys only a tip signed by GitHub's pinned key, and only once CI passed it | [`scripts/converge.sh`](../scripts/converge.sh) |
 | **Secrets to the repository** | Anything committed | Secrets exist only SOPS-encrypted to named age recipients; gitleaks scans every pull request and the whole history | [Secrets](security.md#secrets), [ADR-0005](adr/0005-secrets-with-sops-and-age.md) |
-| **Upstream software to the estate** | Container images, GitHub Actions, Python and Ansible packages | Each pinned by digest or exact version, locked, and watched for drift, CVEs and end of life. The exception is what a local Dockerfile installs on top of its pinned base | [`.github/OVERVIEW.md`](../.github/OVERVIEW.md), [ADR-0170](adr/0170-lock-every-workflows-actions-in-actions-lock.md) |
+| **Upstream software to the estate** | Container images, GitHub Actions, Python and Ansible packages | Each pinned by digest or exact version, locked, and watched for drift, CVEs and end of life. A local Dockerfile installs its packages from the archive snapshot its pinned base names ([ADR-0184](adr/0184-install-built-images-packages-from-the-snapshot-their-base-names.md)) | [`.github/OVERVIEW.md`](../.github/OVERVIEW.md), [ADR-0170](adr/0170-lock-every-workflows-actions-in-actions-lock.md) |
 
 ## 3. Secure design principles
 
@@ -120,8 +120,8 @@ infrastructure code, by CWE, and what counters each.
 | Default credentials (CWE-1392) | Service credentials rendered from SOPS rather than left at the image's default; second-hand hardware checked for factory credentials before it carries anything | [`SECURITY.md`](../SECURITY.md#known-exposure) |
 | Execution with unnecessary privileges (CWE-250) | Non-root services, dropped capabilities, `no-new-privileges`, each root exception listed and checked | [Hardening](security.md#hardening-applied-to-the-stack) |
 | Improper certificate validation (CWE-295) | The estate's clients verify against its own CA, with the exceptions listed below | [ADR-0086](adr/0086-serve-the-ingest-ports-over-tls-under-the-estate-ca.md) |
-| Download of code without an integrity check (CWE-494) | Images pinned by digest; actions locked by commit in `actions.lock`; Python and Ansible dependencies pinned. Packages a local Dockerfile installs on its base are not pinned (see below) | [ADR-0170](adr/0170-lock-every-workflows-actions-in-actions-lock.md), `scripts/check_image_pins.py` |
-| Use of unmaintained or vulnerable components (CWE-1104) | Dependabot; `cve-scan.yml`, `digests.yml` and `eol-watch.yml` every week, except for packages a local Dockerfile installs (see below) | [`.github/OVERVIEW.md`](../.github/OVERVIEW.md) |
+| Download of code without an integrity check (CWE-494) | Images pinned by digest; actions locked by commit in `actions.lock`; Python and Ansible dependencies pinned; packages a local Dockerfile installs come from the snapshot its base names ([ADR-0184](adr/0184-install-built-images-packages-from-the-snapshot-their-base-names.md)) | [ADR-0170](adr/0170-lock-every-workflows-actions-in-actions-lock.md), `scripts/check_image_pins.py` |
+| Use of unmaintained or vulnerable components (CWE-1104) | Dependabot; `cve-scan.yml`, `digests.yml` and `eol-watch.yml` every week; `cve-scan.yml` builds each local Dockerfile and scans the result | [`.github/OVERVIEW.md`](../.github/OVERVIEW.md) |
 
 ## Where the case is weak
 
@@ -140,12 +140,10 @@ known gaps, each written down where it is owned:
   ([Home Assistant reads the switch without verifying it](security.md#home-assistant-reads-the-switch-without-verifying-it)),
   and its LG webOS integration, which also follows any URL the TV returns
   ([ADR-0097](adr/0097-reach-the-lg-tv-from-home-assistant-and-wake-it-across-the-vlan.md)).
-- **Locally built images are not fully watched.** The packages that the
-  `cdrip` and `probe` Dockerfiles install on top of their pinned bases are
-  resolved at build time, so they are neither scanned for CVEs nor
-  reproducible bit for bit
-  ([ADR-0147](adr/0147-build-the-cd-ripper-on-smaug-from-debians-whipper.md),
-  `scripts/scan-images.sh`).
+- **A locally built image's packages wait for a base bump.** `cdrip` and
+  `probe` install from the archive snapshot their pinned base names, so a
+  fix released after the base was built is reported by the weekly scan but
+  lands only when Dependabot moves the base ([ADR-0184](adr/0184-install-built-images-packages-from-the-snapshot-their-base-names.md)).
 - **One maintainer.** A compromised GitHub account can open and merge a pull
   request, and `converge` will deploy it; the record of every deployment is
   the compensating control ([`scripts/converge.sh`](../scripts/converge.sh)).
