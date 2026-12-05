@@ -182,6 +182,15 @@ jobs:
       - name: Run every embedded fixture suite
         run: ./scripts/self-tests.sh --require-all
 
+      # The same Python suites again, with coverage.py watching, held to the
+      # per-file floors in scripts/coverage-floors.json (ADR-0179). After the
+      # step above so a broken fixture is reported as itself first, and the
+      # images the suites boot are already pulled. --require-all because a
+      # skipped fixture measures less than it should. coverage.py is installed
+      # from scripts/requirements-coverage.txt with --require-hashes.
+      - name: Python coverage holds its floor
+        run: python3 scripts/check_coverage.py --require-all
+
       # The ${VAR:?} guards in compose.yaml exist so a missing secret fails
       # loudly at deploy time. CI supplies throwaway values so validation never
       # needs a decryption key. The list of variables lives in the script, which

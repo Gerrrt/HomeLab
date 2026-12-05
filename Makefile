@@ -368,6 +368,14 @@ check-credentials: ## Verify controls/credentials.yaml names every secret key an
 secret-age: ## Print when each SOPS key last changed, against its credential's limit
 	$(PYTHON) scripts/check_secret_age.py --report
 
+.PHONY: coverage
+coverage: ## Measure the Python self-tests' line coverage against scripts/coverage-floors.json
+	$(PYTHON) scripts/check_coverage.py
+
+.PHONY: coverage-floor
+coverage-floor: ## Rewrite scripts/coverage-floors.json from a fresh measure (raises, or records a file added or removed)
+	$(PYTHON) scripts/check_coverage.py --update
+
 .PHONY: check-private-findings
 check-private-findings: ## Verify every private audit finding names its Lemmiwinks issue
 	$(PYTHON) scripts/check_private_findings.py

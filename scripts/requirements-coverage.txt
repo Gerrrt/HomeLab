@@ -1,0 +1,29 @@
+# coverage.py, for scripts/check_coverage.py (ADR-0179) and nothing else. Kept
+# out of requirements.txt so the PyYAML install every checker makes does not
+# carry it, and so a bump here does not touch the files that provision the
+# cloud environment's snapshot.
+#
+# check_coverage.py installs it with --require-hashes into a scratch directory,
+# on a CI runner only; anywhere else it says how. Hashes for the sdist, the
+# pure-Python wheel and the macOS arm64, x86_64 and aarch64 Linux wheels of
+# CPython 3.11 to 3.14. A platform not listed fails closed rather than
+# installing unchecked. Dependabot's pip entry for /scripts bumps the version
+# and the hashes together.
+coverage==7.18.0 \
+    --hash=sha256:8369e55eaf84968595bf12257bfe577a10ddc52749d4ce885da14a0b0c70dfaa \
+    --hash=sha256:14574d625824113d0447912fe0b67ac98f89c2fbd53e4216d00f832b76b05bd6 \
+    --hash=sha256:5fe7960d3b39675efea1272b10cc3988a7b307c5bf75367bf5d9ff9637a5f28a \
+    --hash=sha256:511edacf9589f9df6dfe82bafa270bca89380da897bf4d431e27007b29b4c0dc \
+    --hash=sha256:d1a1a25e4b1090df14e09d75f6d9d72540533861ddc1c42e496aa00a92a49155 \
+    --hash=sha256:9a63d93b51d8c9b39c202a6a6efe783cbc44264191471e02a50f1a978fbe9cc4 \
+    --hash=sha256:3b2ebbcaa57828ae51d08d3b07541a1eaee6b3538405dfd6e00566ba5fd305be \
+    --hash=sha256:c81ae6c62807cca4aa5df15912f77c2c35584ed5f2b0273953f99789a98d6247 \
+    --hash=sha256:7a90f20668cc0a1aedef26d366a0116fed09cb60efcfd4c48effb0f80637cff6 \
+    --hash=sha256:7bb6963bdbe18d8d2786dac131c83a704b7c6a1768ff520d25b0bb5d3189918c \
+    --hash=sha256:425f0b8fa746ecaf110ed3f831295feaf67d6ee539b9887d17c07504d0d464e8 \
+    --hash=sha256:57b9a3dbaf80c7d55ee42f56020bec896b2c7ce320bca5a27f339956bf2564a6 \
+    --hash=sha256:e9cf9e831e7d7245a6788889baa36b3480fd254adb434bb7ce1c40a419237c58 \
+    --hash=sha256:cb93ebd8505845ff3dccfc8f4224e92494bd66e4cb6630c49c29a0c4753d1a65 \
+    --hash=sha256:61a01578d43e3bc88b9686cf736ea9127430db5a6060b3b45858c1eef3455128 \
+    --hash=sha256:b4f867fe47373534b6caed43cbe3882a0f14766aa272e448a1cfc78595538185 \
+    --hash=sha256:dd7258fab7dbc3bedcc94d6e9d4431408e390f080687b3463dbee3147715867f
