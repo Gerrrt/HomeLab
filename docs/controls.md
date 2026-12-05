@@ -25,6 +25,7 @@ A proof metric is a person's proof, timed per thing proved.
 | CHG-01 | Each host runs main as signed by GitHub and passed by CI, within hours of the merge. | timer `converge`, timer `converge-sensitive` | 4.1 | PR.PS-01 |
 | CHG-02 | Nothing merges to main without passing lint, config validation, hardened boots, the secret scan and the close-keyword check. | required check *Lint*, required check *Validate configs*, required check *Boot hardened services*, required check *Secret scan*, required check *No close keyword in prose* | 16.1 | PR.PS-06 |
 | CHG-03 | A pull request that changes a merge gate, Claude's rules, a secret or infrastructure that converges onto hosts merges only after the owner reads it and labels it human-read, and a later push takes the label off. | required check *Human read* | 16.1 | PR.PS-06 |
+| CHG-04 | No pull request lowers the line coverage the Python self-tests reach under scripts/ below its recorded floor, file by file. | required check *Validate configs* | — | PR.PS-06 |
 | CFG-01 | Grafana's dashboards are the ones in the repository. | timer `dashboards-drift` | 4.1 | PR.PS-01 |
 | CFG-02 | Every firewall claim in docs/firewall-claims.yaml holds on the live firewall. | timer `firewall-claims` | 4.2 | PR.IR-01 |
 | CFG-03 | Every running container holds the ports and networks it was created with. | timer `port-state` | 4.1 | PR.PS-01 |
@@ -56,4 +57,4 @@ Jobs and scheduled workflows that back no control, and why.
 - `recipient-state`: Carries a person's key-recipient proofs forward and sets none (ADR-0120). It proves nothing itself.
 - `verify-ca-key-backup`: A person's deadline row, not a timer. Its job time outlives a key rotation, so KEY-01 reads the per-key proof it writes instead.
 
-33 controls.
+34 controls.

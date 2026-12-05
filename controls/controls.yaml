@@ -124,6 +124,15 @@ controls:
     cis: ["16.1"]
     csf: [PR.PS-06]
 
+  - id: CHG-04
+    claim: >-
+      No pull request lowers the line coverage the Python self-tests reach
+      under scripts/ below its recorded floor, file by file.
+    evidence:
+      - {ci: Validate configs}
+    cis: []
+    csf: [PR.PS-06]
+
   - id: CFG-01
     claim: Grafana's dashboards are the ones in the repository.
     evidence: [{job: dashboards-drift}]

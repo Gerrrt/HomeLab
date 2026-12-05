@@ -34,7 +34,9 @@ too, and are held to the same rules as the maintainer's own.
 
 - **Tests with new behaviour.** A new checker under `scripts/` ships with a
   `--self-test` and fixtures that fail it, and `scripts/self-tests.sh` must
-  find it. A new alert rule ships with a `promtool` test. A fix for something
+  find it. Python line coverage under `scripts/` may not fall below its
+  floor in `scripts/coverage-floors.json`, and a gain of two points or more
+  must be kept with `make coverage-floor` (ADR-0179). A new alert rule ships with a `promtool` test. A fix for something
   a check missed adds the case that would have caught it.
 - **Clean lint.** [`scripts/lint.sh`](scripts/lint.sh) runs shellcheck, ruff,
   yamllint, markdownlint, ansible-lint, actionlint, zizmor and the rest; CI
