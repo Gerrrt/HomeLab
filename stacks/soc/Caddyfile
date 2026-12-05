@@ -38,10 +38,10 @@
 #    :8889 one it already had to click through, since Velociraptor's is
 #    self-signed too. The lab-CA leaves are still ADR-0030's follow-up (#267).
 #    Behind Caddy, the dashboard is verified against the generator's root, by
-#    the name its leaf carries. Velociraptor's GUI certificate is signed by
-#    the CA inside its gitignored server.config.yaml, which exists only on
-#    odin, so that one hop — container to container on the soc bridge — skips
-#    verification. That is the residual, and docs/security.md records it.
+#    the name its leaf carries. Velociraptor's GUI certificate is verified
+#    against the CA in its gitignored server.config.yaml, which the one-shot
+#    velociraptor-ca service copies out, certificate only, on each up
+#    (ADR-0183).
 {
 	admin off
 	auto_https off
@@ -96,8 +96,14 @@
 			# request whose Origin and Host disagree, and the browser's Origin is
 			# 10.0.30.60:8889, the public_url init.vql gives the GUI.
 			header_up Host {hostport}
+			# Verified against Velociraptor's own CA, which signed the
+			# certificate the GUI serves (ADR-0183). velociraptor-ca in
+			# compose.yaml copies that one certificate out of the server's
+			# config, so Caddy never sees the CA's key. VelociraptorServer is
+			# the only name the certificate carries.
 			transport http {
-				tls_insecure_skip_verify
+				tls_trust_pool file /etc/caddy/tls/velociraptor-ca.pem
+				tls_server_name VelociraptorServer
 			}
 		}
 	}
