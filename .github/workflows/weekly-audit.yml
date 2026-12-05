@@ -164,7 +164,7 @@ jobs:
       # values from disk.
       - name: Run audit
         id: audit
-        uses: anthropics/claude-code-action@v1.0.290
+        uses: anthropics/claude-code-action@v1.0.292
         env:
           GH_TOKEN: ${{ github.token }}   # gh issue list/create only
           CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: "1"
