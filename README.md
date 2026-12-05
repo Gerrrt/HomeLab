@@ -140,7 +140,7 @@ documents for different readers.
   at all. Every pinned digest is also scanned weekly for fixable HIGH and
   CRITICAL CVEs, and each image with findings has an open issue until a scan
   finds it clean.
-- **Documented decisions and runbooks.** 177 ADRs covering what was chosen
+- **Documented decisions and runbooks.** 178 ADRs covering what was chosen
   and what was rejected — including the costs accepted knowingly; 63
   runbooks for the operations that are easy to get wrong at 1am, one of which
   is the handover page a successor reads first. Every critical alert links to
@@ -234,16 +234,19 @@ inbound passes may still reach it. Data flow and the maintained Mermaid topology
 ├── scripts/                  # bootstrap, render, validate, check_docs… — see its README
 ├── systemd/                  # the timers that back up, verify and converge — see its README
 ├── .github/                  # CI, Dependabot, the ruleset on main — see OVERVIEW.md
-├── SECURITY.md               # disclosure policy and known exposure
+├── SECURITY.md               # disclosure policy, response process and known exposure
 ├── CONTRIBUTING.md           # how a change is made and what it must carry
+├── GOVERNANCE.md             # who decides, how, and each role's duties
+├── CODE_OF_CONDUCT.md        # Contributor Covenant 2.1
 ├── .bestpractices.json       # answers to the OpenSSF Best Practices criteria (ADR-0171)
 ├── TRUST.md                  # each claimed control, and where it is seen proven
 ├── CLAUDE.md                 # working rules for an AI session in this repo
 ├── docs/
 │   ├── architecture.md  network.md  hardware.md
 │   ├── observability.md  security.md  roadmap.md  changelog.md
+│   ├── assurance-case.md     # why the security requirements are met (OpenSSF Silver)
 │   ├── diagrams/             # the network diagram (SVG) and its predecessors
-│   ├── adr/                  # 177 ADRs — architecture decision records
+│   ├── adr/                  # 178 ADRs — architecture decision records
 │   ├── exercises/            # purple-team exercise records — see its README
 │   └── runbooks/             # 63 runbooks; successor-handover.md is the front door
 └── Makefile                  # make help
