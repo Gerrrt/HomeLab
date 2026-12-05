@@ -157,6 +157,7 @@ JOBS=(
   "recipient-state   homelab-recipient-state     172800  recipient-state"
   "ca-key-state      homelab-ca-key-state        172800  ca-key-state"
   "gateway-state     homelab-gateway-state         5400  gateway-state"
+  "pf-hygiene        homelab-pf-hygiene            5400  pf-hygiene-state"
   "silence-state     homelab-silence-state         5400  silence-state"
   "port-state        homelab-port-state            5400  port-state"
   "prune-images      homelab-prune-images       1209600  prune-images"

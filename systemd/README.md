@@ -62,6 +62,7 @@ editing units, not installing them.
 | `homelab-loki-coverage` | daily 07:45 | Check Loki rules can see every host they are about |
 | `homelab-network-inventory` | daily 08:20 | Check network.md's hosts against the firewall's ARP table |
 | `homelab-patch-state` | daily 08:00 | Collect this host's package patch state |
+| `homelab-pf-hygiene` | every 15 min, at :07 | Count each firewall rule's packets and find shadowed rules |
 | `homelab-pkg-state` | daily 09:00 | Collect package state from morpheus over SSH |
 | `homelab-port-state` | every 15 min, at :10 | Collect whether containers hold their published ports |
 | `homelab-prune-images` | Monday 04:00 | Remove Docker images and anonymous volumes no container uses |

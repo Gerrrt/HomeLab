@@ -145,6 +145,14 @@ controls:
     cis: ["4.2"]
     csf: [PR.IR-01]
 
+  - id: CFG-04
+    claim: >-
+      No firewall rule written in pfSense's UI is shadowed by a rule above it,
+      and every rule's matches are counted, so one unused for a month is seen.
+    evidence: [{job: pf-hygiene}]
+    cis: ["4.4"]
+    csf: [PR.PS-01]
+
   - id: CFG-03
     claim: Every running container holds the ports and networks it was created with.
     evidence: [{job: port-state}]

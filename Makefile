@@ -685,6 +685,15 @@ check-firewall: ## Diff docs/firewall-claims.yaml against the LIVE pfSense rules
 	@# Prose about pfctl was wrong three times on 2026-09-06 alone (#363).
 	$(PYTHON) scripts/check_firewall_claims.py
 
+.PHONY: pf-hygiene
+pf-hygiene: ## List shadowed firewall rules and rules with no packets since the filter loaded; fails on a shadowed one (LIVE)
+	@# Reads the firewall through the job key's gate, verb pf-counters (ADR-0181).
+	$(PYTHON) scripts/check_pf_hygiene.py
+
+.PHONY: pf-hygiene-state
+pf-hygiene-state: ## Write each user rule's packet count and the shadowed rules for PfRuleShadowed and PfRuleUnused (timer)
+	$(PYTHON) scripts/check_pf_hygiene.py --write-prom
+
 .PHONY: check-network-inventory
 check-network-inventory: ## Diff docs/network.md's hosts against the LIVE firewall's ARP table and DHCP pools (deploy-time)
 	@# Not in `make validate` and not in CI, for check-firewall's reason: it

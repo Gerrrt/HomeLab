@@ -1,0 +1,83 @@
+---
+# Unit tests for PfRuleShadowed and PfRuleUnused in network.rules.yaml
+# (ADR-0181). Series in the shape scripts/check_pf_hygiene.py writes.
+#
+#   shadowed  a shadowed rule fires after its `for`, and a count of 0 with no
+#             series fires nothing.
+#   unused    a rule with no packets for 31 days fires; one that matched once
+#             in the month does not; a rule only ten days old does not, even
+#             at zero; and a counter that fell to 0 on a filter reload but
+#             counted before does not.
+#
+# One sample an hour for 31 days, which is what the rule's windows read at
+# any resolution.
+rule_files:
+  - ../rules/network.rules.yaml
+
+evaluation_interval: 1h
+
+tests:
+  - interval: 1h
+    input_series:
+      - series: >-
+          homelab_pf_rule_shadowed{iface="igc0.50", rule="Block Hicks to the NAS",
+          by="Allow Hicks to the NAS", instance="p"}
+        values: "1x3"
+      - series: 'homelab_pf_hygiene_shadowed_rules{instance="p"}'
+        values: "1x3"
+    alert_rule_test:
+      - eval_time: 0m
+        alertname: PfRuleShadowed
+        exp_alerts: []
+      - eval_time: 1h
+        alertname: PfRuleShadowed
+        exp_alerts:
+          - exp_labels:
+              alertname: PfRuleShadowed
+              component: network
+              severity: warning
+              category: config
+              iface: igc0.50
+              rule: Block Hicks to the NAS
+              by: Allow Hicks to the NAS
+              instance: p
+            exp_annotations:
+              summary: "igc0.50: firewall rule 'Block Hicks to the NAS' can never match"
+              description: >-
+                'Allow Hicks to the NAS', above it on the same interface, is a quick rule
+                that matches every packet 'Block Hicks to the NAS' would, so pf
+                decides before reaching it. Editing the shadowed rule changes
+                nothing. Move it above, narrow the rule above, or delete it in
+                Firewall → Rules on morpheus, and record the change in Lemmiwinks.
+                `make pf-hygiene` lists every one, and says whether the rule above
+                does the opposite.
+
+  - interval: 1h
+    input_series:
+      - series: 'homelab_pf_rule_packets{iface="igc0.50", rule="Old and idle", instance="p"}'
+        values: "0x750"
+      - series: 'homelab_pf_rule_packets{iface="igc0.50", rule="Used once", instance="p"}'
+        values: "0x400 3 0x349"
+      - series: 'homelab_pf_rule_packets{iface="igc0.50", rule="Reset by a reload", instance="p"}'
+        values: "0x100 40 0x649"
+      - series: 'homelab_pf_rule_packets{iface="igc0.50", rule="New", instance="p"}'
+        values: "_x510 0x240"
+    alert_rule_test:
+      - eval_time: 750h
+        alertname: PfRuleUnused
+        exp_alerts:
+          - exp_labels:
+              alertname: PfRuleUnused
+              component: network
+              severity: info
+              category: config
+              iface: igc0.50
+              rule: Old and idle
+              instance: p
+            exp_annotations:
+              summary: "igc0.50: firewall rule 'Old and idle' has matched nothing in 30 days"
+              description: >-
+                Either the path it opens is no longer used, and the rule is surface
+                for nothing, or it closes something nobody tries. Decide which in
+                Firewall → Rules on morpheus. Disable it rather than delete it for
+                a month if unsure.

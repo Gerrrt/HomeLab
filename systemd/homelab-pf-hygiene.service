@@ -1,0 +1,49 @@
+# Every 15 minutes: which firewall rules are shadowed, and how many packets
+# each user rule has matched (ADR-0181).
+#
+# Two findings from one read of `pfctl -a '*' -vsr` through the firewall's
+# gate (scripts/firewall-gate.sh, verb pf-counters). A shadowed rule is a fact
+# about the ruleset and needs one read. An unused one needs a month of history,
+# and pf's counters reset whenever pfSense reloads the filter, so this writes
+# the counts now into homelab-pf-hygiene.prom and Prometheus keeps the month:
+# PfRuleUnused reads 30 days of it. Every 15 minutes, as gateway-state, so a
+# reload loses at most a quarter-hour of counts.
+#
+# Like firewall-claims it names rules by interface and description, never by
+# body, and prints no address. NEEDS SSH TO THE FIREWALL and nothing else; FW_HOST
+# and FW_USER as for firewall-claims.
+#
+# Exits 0 when it read the ruleset, shadowed rules or not: PfRuleShadowed is
+# the finding, and a failed job means the read failed. `make pf-hygiene` is the
+# same read for a person, and fails on a shadowed rule.
+#
+# See homelab-backup-volumes.service for why each directive below is set.
+[Unit]
+Description=HomeLab: count each firewall rule's packets and find shadowed rules
+Documentation=file:///home/robo/code/Gerrrt/HomeLab/docs/runbooks/schedule-maintenance.md
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=robo
+Group=robo
+WorkingDirectory=/home/robo/code/Gerrrt/HomeLab
+EnvironmentFile=-/etc/default/homelab-timers
+ExecStart=/home/robo/code/Gerrrt/HomeLab/scripts/run-scheduled.sh --job pf-hygiene -- /usr/bin/make -C /home/robo/code/Gerrrt/HomeLab pf-hygiene-state
+TimeoutStartSec=300
+Restart=no
+Nice=10
+NoNewPrivileges=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictRealtime=true
+PrivateTmp=true
+ProtectHome=false
+ProtectSystem=false
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=homelab-pf-hygiene

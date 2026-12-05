@@ -25,6 +25,7 @@
 #   smart TYPE /dev/NODE       smartctl --json -x -d TYPE /dev/NODE        make smart-state-remote
 #   pf-rules                   pfctl -a '*' -sr, a marker, ifconfig        make check-firewall
 #   pf-tables NAME...          each table's entries, under @@T NAME        make check-firewall
+#   pf-counters                pfctl -a '*' -vsr, each rule's counters     make pf-hygiene
 #   arp-table                  arp -an                                     make check-network-inventory
 #   version                    this file's sha256                          scripts/install-firewall-gate.sh
 #
@@ -213,6 +214,9 @@ gate_main() {
       pfctl -a '*' -sr
       echo "$GATE_IFCONFIG_MARKER"
       ifconfig ;;
+    pf-counters)
+      want 0
+      exec pfctl -a '*' -vsr ;;
     pf-tables)
       [ "$nargs" -ge 1 ] && [ "$nargs" -le 128 ] || gate_refuse "pf-tables takes 1 to 128 table names"
       for t in "$@"; do gate_is_table "$t" || gate_refuse "pf-tables takes table names"; done

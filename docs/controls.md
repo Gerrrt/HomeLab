@@ -28,6 +28,7 @@ A proof metric is a person's proof, timed per thing proved.
 | CHG-04 | No pull request lowers the line coverage the Python self-tests reach under scripts/ below its recorded floor, file by file. | required check *Validate configs* | — | PR.PS-06 |
 | CFG-01 | Grafana's dashboards are the ones in the repository. | timer `dashboards-drift` | 4.1 | PR.PS-01 |
 | CFG-02 | Every firewall claim in docs/firewall-claims.yaml holds on the live firewall. | timer `firewall-claims` | 4.2 | PR.IR-01 |
+| CFG-04 | No firewall rule written in pfSense's UI is shadowed by a rule above it, and every rule's matches are counted, so one unused for a month is seen. | timer `pf-hygiene` | 4.4 | PR.PS-01 |
 | CFG-03 | Every running container holds the ports and networks it was created with. | timer `port-state` | 4.1 | PR.PS-01 |
 | LOG-01 | No log alert rule is blind to a host whose logs it should match. | timer `loki-coverage` | 8.2 | PR.PS-04 |
 | VUL-01 | Pending package updates and required reboots are measured every day on the monitoring host and the firewall. | timer `patch-state`, timer `pkg-state` | 7.3 | ID.RA-01, PR.PS-02 |
@@ -57,4 +58,4 @@ Jobs and scheduled workflows that back no control, and why.
 - `recipient-state`: Carries a person's key-recipient proofs forward and sets none (ADR-0120). It proves nothing itself.
 - `verify-ca-key-backup`: A person's deadline row, not a timer. Its job time outlives a key rotation, so KEY-01 reads the per-key proof it writes instead.
 
-34 controls.
+35 controls.
