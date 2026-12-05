@@ -146,7 +146,8 @@ froms_of() {
 
 # Every directory under DIR holding a Dockerfile, one per line, sorted.
 build_dirs_of() {
-  find "$1" -name Dockerfile -type f -printf '%h\n' | sort
+  # dirname, not GNU find's -printf, so this runs on a Mac's BSD find too.
+  find "$1" -name Dockerfile -type f -exec dirname {} \; | sort
 }
 
 self_test() {
@@ -321,7 +322,7 @@ for entry in "${builds[@]}"; do
   n="$(printf '%03d' "${i}")"
   name="built/${stack}/$(basename "${bd}")"
   info "[build ${i}] ${name}"
-  if ! id="$(docker build --quiet "${bd}" 2>"${OUT}/${n}.err")"; then
+  if ! id="$(docker build --quiet --platform linux/amd64 "${bd}" 2>"${OUT}/${n}.err")"; then
     printf '%s\t%s\t%s\n' "${n}" "${name}@unbuilt" "${stack}" >>"${OUT}/images.tsv"
     printf '  \033[0;31mbuild failed\033[0m: %s\n' "$(tail -n 1 "${OUT}/${n}.err")" >&2
     failed=$((failed + 1))

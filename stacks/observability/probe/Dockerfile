@@ -16,7 +16,7 @@ RUN snap="$(date -u -r /var/lib/dpkg/status +%Y%m%dT%H%M%SZ)" \
  && grep -q "^URIs: https://snapshot.ubuntu.com/ubuntu/${snap}/" /tmp/apt-sources/ubuntu.sources \
  && apt_snap="-o Dir::Etc::SourceList=/dev/null -o Dir::Etc::SourceParts=/tmp/apt-sources -o Acquire::Check-Valid-Until=false" \
  && echo "apt snapshot ${snap}" \
- && apt-get ${apt_snap} update \
+ && apt-get ${apt_snap} update --error-on=any \
  && apt-get ${apt_snap} install -y --no-install-recommends libnss3-tools \
  && rm -rf /var/lib/apt/lists/* /tmp/apt-sources
 WORKDIR /opt/probe

@@ -10,8 +10,7 @@
 > the Dockerfile installs from the Debian snapshot its pinned base names, so
 > builds of one commit match, and the weekly CVE scan builds the image and
 > scans it. The text here is left as written, per ADR-0001.
-
-> [!NOTE]
+>
 > **whipper chmods in two places, not one, 2026-11-29.** *One patch*, below,
 > says whipper calls `chmod` only when it copies its `.toc`. Fetching cover
 > art, which `cdrip` turned on the same day, moves `cover.jpg` from `/tmp`

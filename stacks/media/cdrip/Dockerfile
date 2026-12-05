@@ -15,7 +15,7 @@ RUN mkdir /tmp/apt-sources \
  && test "$(grep -c '^URIs: http://snapshot.debian.org/' /tmp/apt-sources/debian.sources)" -ge 2 \
  && apt_snap="-o Dir::Etc::SourceList=/dev/null -o Dir::Etc::SourceParts=/tmp/apt-sources -o Acquire::Check-Valid-Until=false" \
  && grep '^URIs: ' /tmp/apt-sources/debian.sources \
- && apt-get ${apt_snap} update \
+ && apt-get ${apt_snap} update --error-on=any \
  && apt-get ${apt_snap} install -y --no-install-recommends whipper flac eject ca-certificates \
  && rm -rf /var/lib/apt/lists/* /tmp/apt-sources
 # A .pth line runs at interpreter start-up; cdrip_copymode.py says why.
