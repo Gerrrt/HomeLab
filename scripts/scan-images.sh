@@ -21,11 +21,14 @@
 # reported against all three. A reference without a digest is refused: the scan
 # is a statement about what is deployed, and a tag is not that.
 #
-# Also every `FROM` in a Dockerfile under a stack's directory, under that stack
-# (ADR-0147). A service built on its host has no `image:` to read; its base is
-# what Dependabot pins, so its base is what is scanned. The packages the
-# Dockerfile layers on top are not: they exist only on the host that built
-# them, and trivy --image-src remote reads registries, not hosts.
+# Also every Dockerfile under a stack's directory, built here and scanned as
+# built, under that stack (ADR-0147, ADR-0184). A service built on its host has
+# no `image:` to read. Its base is digest-pinned and its apt packages come from
+# the archive snapshot that base names, so this build installs what the host's
+# build installs, and scanning it covers the packages layered on the base as
+# well as the base. The built image is reported as `built/<stack>/<dir>` at its
+# image id. Each base must still be pinned by digest, or nothing is scanned.
+# A build that fails is recorded like a scan that fails.
 #
 # An image whose service is profiled `lint` or `scan` only is reported under
 # the pseudo-stack `tooling`, not the stack whose compose.yaml pins it. Those
@@ -141,6 +144,12 @@ froms_of() {
   done < <(find "$1" -name Dockerfile -type f -print0 | sort -z)
 }
 
+# Every directory under DIR holding a Dockerfile, one per line, sorted.
+build_dirs_of() {
+  # dirname, not GNU find's -printf, so this runs on a Mac's BSD find too.
+  find "$1" -name Dockerfile -type f -exec dirname {} \; | sort
+}
+
 self_test() {
   local dir failed=0 got want
   dir="$(mktemp -d)" || die "mktemp failed"
@@ -199,6 +208,10 @@ DOCKERFILE
   check "a Dockerfile's FROM images are read, flags skipped" "$(sed -n 1p <<<"${got}")" "debian:13-slim@sha256:aa"
   check "a lowercase from is read" "$(sed -n 2p <<<"${got}")" "alpine:3@sha256:bb"
   check "a FROM an earlier stage is not an image" "$(wc -l <<<"${got}" | tr -d ' ')" "2"
+  mkdir -p "${dir}/stack/other"
+  printf 'FROM alpine:3@sha256:cc\n' >"${dir}/stack/other/Dockerfile"
+  got="$(build_dirs_of "${dir}/stack")"
+  check "every Dockerfile's directory is built" "${got}" "$(printf '%s\n' "${dir}/stack/other" "${dir}/stack/tool")"
   return "${failed}"
 }
 
@@ -254,6 +267,7 @@ add() {
 stack_paths="$("${REPO_ROOT}/scripts/stacks.sh" --paths)" || die "scripts/stacks.sh failed; not scanning a partial list"
 
 unpinned=()
+builds=()
 while read -r sd; do
   stack="${sd#stacks/}"
   while IFS=$'\t' read -r ref tool; do
@@ -261,9 +275,11 @@ while read -r sd; do
     if ((tool)); then add "${ref}" "tooling"; else add "${ref}" "${stack}"; fi
   done < <(images_of "${REPO_ROOT}/${sd}/compose.yaml")
   while read -r ref; do
-    [[ "${ref}" == *@sha256:* ]] || { unpinned+=("${stack}: ${ref}"); continue; }
-    add "${ref}" "${stack}"
+    [[ "${ref}" == *@sha256:* ]] || unpinned+=("${stack}: ${ref}")
   done < <(froms_of "${REPO_ROOT}/${sd}")
+  while read -r bd; do
+    [[ -n "${bd}" ]] && builds+=("${stack}"$'\t'"${bd}")
+  done < <(build_dirs_of "${REPO_ROOT}/${sd}")
 done <<<"${stack_paths}"
 
 ((${#unpinned[@]} == 0)) || die "refusing to scan unpinned references: ${unpinned[*]}"
@@ -276,9 +292,13 @@ fi
 
 # --user keeps the cache and reports owned by whoever ran this, not root.
 # --network bridge: Trivy downloads its vulnerability databases below.
+# /in holds the saved tarballs of the images built here, read-only.
+BUILT="$(mktemp -d)"
+trap 'rm -rf "${BUILT}"' EXIT
+chmod 755 "${BUILT}"
 trivy() {
   docker run --network bridge --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
-    -v "${CACHE}:/cache" "${TRIVY_IMAGE}" "$@" --cache-dir /cache
+    -v "${CACHE}:/cache" -v "${BUILT}:/in:ro" "${TRIVY_IMAGE}" "$@" --cache-dir /cache
 }
 
 info "trivy: ${TRIVY_IMAGE}"
@@ -292,6 +312,37 @@ GOSU_SKIP="$(grep -vE '^[[:space:]]*(#|$)' "${REPO_ROOT}/scripts/gosu-skip.txt")
 
 failed=0
 i=0
+
+# The locally built images first: build, save, scan the tarball. trivy reads a
+# tarball with --input, so nothing here needs the daemon's socket.
+for entry in "${builds[@]}"; do
+  stack="${entry%%$'\t'*}"
+  bd="${entry#*$'\t'}"
+  i=$((i + 1))
+  n="$(printf '%03d' "${i}")"
+  name="built/${stack}/$(basename "${bd}")"
+  info "[build ${i}] ${name}"
+  if ! id="$(docker build --quiet --platform linux/amd64 "${bd}" 2>"${OUT}/${n}.err")"; then
+    printf '%s\t%s\t%s\n' "${n}" "${name}@unbuilt" "${stack}" >>"${OUT}/images.tsv"
+    printf '  \033[0;31mbuild failed\033[0m: %s\n' "$(tail -n 1 "${OUT}/${n}.err")" >&2
+    failed=$((failed + 1))
+    continue
+  fi
+  printf '%s\t%s\t%s\n' "${n}" "${name}@${id}" "${stack}" >>"${OUT}/images.tsv"
+  if ! docker save -o "${BUILT}/${n}.tar" "${id}" 2>"${OUT}/${n}.err" \
+    || ! chmod 644 "${BUILT}/${n}.tar" \
+    || ! trivy image --quiet --input "/in/${n}.tar" \
+      --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed \
+      --skip-db-update --skip-java-db-update --format json \
+      >"${OUT}/${n}.json" 2>"${OUT}/${n}.err"; then
+    rm -f "${OUT}/${n}.json"
+    printf '  \033[0;31mscan failed\033[0m: %s\n' "$(tail -n 1 "${OUT}/${n}.err")" >&2
+    failed=$((failed + 1))
+    continue
+  fi
+  rm -f "${OUT}/${n}.err" "${BUILT}/${n}.tar"
+done
+
 for ref in "${order[@]}"; do
   i=$((i + 1))
   n="$(printf '%03d' "${i}")"

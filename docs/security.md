@@ -1629,13 +1629,12 @@ The file also answers the 55 Silver criteria
 ([ADR-0178](adr/0178-work-toward-the-openssf-best-practices-silver-criteria.md)).
 One maintainer does not rule Silver out: two-person review is a Gold
 criterion, and a bus factor of two is a SHOULD at Silver, answered Unmet with
-its reason. Silver is not held yet. Six MUSTs are answered Unmet until
+its reason. Silver is not held yet. Four MUSTs are answered Unmet until
 they are done: a second person able to run the GitHub project
 (`access_continuity`), SNMPv3 authentication stronger than HMAC-SHA-1
 (`crypto_weaknesses`), 80% statement coverage
-(`test_statement_coverage80`), regression tests for half of fixed bugs
-(`regression_tests_added50`), and reproducible and scanned packages in the
-two locally built images (`build_repeatable`, `dependency_monitoring`). The argument that the security requirements
+(`test_statement_coverage80`), and regression tests for half of fixed bugs
+(`regression_tests_added50`). The argument that the security requirements
 are met is [`assurance-case.md`](assurance-case.md).
 
 ### The controls catalogue

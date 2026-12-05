@@ -4,6 +4,13 @@
 [ADR-0069](0069-vendor-the-ja4-scripts-into-the-sensor-stack-rather-than-build-an-image.md)
 
 > [!NOTE]
+> **The packages are pinned and scanned, 2026-12-05.**
+> [ADR-0184](0184-install-built-images-packages-from-the-snapshot-their-base-names.md)
+> amends *The packages on top of the base are not scanned, and not bumped*:
+> the Dockerfile installs from the Debian snapshot its pinned base names, so
+> builds of one commit match, and the weekly CVE scan builds the image and
+> scans it. The text here is left as written, per ADR-0001.
+>
 > **whipper chmods in two places, not one, 2026-11-29.** *One patch*, below,
 > says whipper calls `chmod` only when it copies its `.toc`. Fetching cover
 > art, which `cdrip` turned on the same day, moves `cover.jpg` from `/tmp`
