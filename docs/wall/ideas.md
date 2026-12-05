@@ -28,7 +28,7 @@ show exceptions only, and put an age on every value.
 | 8 | **Power card.** The UPS's state, charge and runtime | snmp_exporter | S | built: in the UPS's node tile |
 | 9 | **Network map.** The estate diagram with its links coloured live | `docs/diagrams/`, link metrics | L | proposed |
 | 10 | **Defence of the day.** One count of what the sensors blocked | the SOC and sensor stacks | M | proposed |
-| 11 | **Controls heat-map** tile | `controls/controls.yaml` | M | proposed |
+| 11 | **Controls heat-map** tile | `controls/controls.yaml` | M | built ([ADR-0180](../adr/0180-show-the-controls-heat-map-on-the-wall.md)): a square per control Prometheus can prove, shaded by how much of its window it has used, on the context card while one is unproven or past 90% of its window; a line under "All quiet" otherwise. Controls proven by a required check have no series, so no square |
 | 12 | **Countdown** to one date the household chooses, set in HA | an HA `input_datetime` | S | proposed |
 | 13 | **Kid corner.** The day's name, the weather as a large icon, sleeps until a chosen day | HA weather and calendar | S | proposed |
 | 14 | **Seasonal accent.** One accent colour by month, inside Tokyo Night | CSS custom properties | S | proposed. Any accent used for text has to pass `check_wall_css.py` |
