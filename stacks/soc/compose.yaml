@@ -497,6 +497,69 @@ services:
       start_period: 120s
 
   # ---------------------------------------------------------------------------
+  # The one certificate Caddy needs to verify the Velociraptor GUI (ADR-0183).
+  # The GUI serves the frontend certificate, which Velociraptor's internal CA
+  # signed for the name VelociraptorServer; until ADR-0183 Caddy proxied to it
+  # with tls_insecure_skip_verify. The CA's certificate sits in
+  # server.config.yaml beside the CA's private key, so Caddy is not given that
+  # file: this copies Client.ca_certificate, and nothing else, to
+  # ./velociraptor/etc/gui-ca.pem, which Caddy mounts. It runs on every `up`,
+  # so a regenerated config is picked up with no step to
+  # remember. On a first start it waits for the server to write the config.
+  #
+  # Root, with every capability dropped: the config is root's, and the owner
+  # needs no capability to read its own file. No network at all. The image is
+  # caddy's, at caddy's digest, for its busybox awk, so there is no new pin.
+  # A failed copy leaves gui-ca.pem.tmp behind and the old gui-ca.pem alone.
+  # ---------------------------------------------------------------------------
+  velociraptor-ca:
+    image: caddy:2.11.9@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b
+    container_name: soc-velociraptor-ca
+    restart: "no"
+    logging: *default-logging
+    network_mode: none
+    init: true
+    pids_limit: 16
+    user: "0:0"
+    mem_limit: 32m
+    memswap_limit: 32m
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    volumes:
+      - ./velociraptor/etc:/velociraptor
+    depends_on:
+      velociraptor:
+        condition: service_started
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -eu
+        conf=/velociraptor/server.config.yaml
+        out=/velociraptor/gui-ca.pem
+        i=0
+        until grep -q '^  ca_certificate: |' "$$conf" 2>/dev/null; do
+          i=$$((i + 1))
+          if [ "$$i" -gt 60 ]; then
+            echo "no Client.ca_certificate in $$conf after 180s" >&2
+            exit 1
+          fi
+          sleep 3
+        done
+        awk '/^  ca_certificate: \|/ { f = 1; next }
+             f && /^    / { sub(/^    /, ""); print; next }
+             f { exit }' "$$conf" > "$$out.tmp"
+        if ! head -n 1 "$$out.tmp" | grep -qx -- '-----BEGIN CERTIFICATE-----' ||
+           ! tail -n 1 "$$out.tmp" | grep -qx -- '-----END CERTIFICATE-----'; then
+          echo "Client.ca_certificate in $$conf is not one PEM certificate" >&2
+          exit 1
+        fi
+        chmod 0644 "$$out.tmp"
+        mv "$$out.tmp" "$$out"
+        echo "wrote $$out"
+
+  # ---------------------------------------------------------------------------
   # The agent installers (#1068, ADR-0092). roles/soc_agents installs the Wazuh
   # agent and the Velociraptor client on the six directly, and needs both MSIs
   # at a URL they can reach; garuda installs the same two as Debian packages by
@@ -556,6 +619,8 @@ services:
       - ./wazuh/certs/wazuh.dashboard.pem:/etc/caddy/tls/cert.pem:ro
       - ./wazuh/certs/wazuh.dashboard-key.pem:/etc/caddy/tls/key.pem:ro
       - ./wazuh/certs/root-ca.pem:/etc/caddy/tls/ca.pem:ro
+      # Velociraptor's CA certificate, copied out by velociraptor-ca above.
+      - ./velociraptor/etc/gui-ca.pem:/etc/caddy/tls/velociraptor-ca.pem:ro
     ports:
       # The six domain guests fetch from here during `--tags soc`. Fixed, not
       # a tunable: ansible/inventory/group_vars/all.yaml names this port in
@@ -567,13 +632,18 @@ services:
       - "${BIND_ADDR:-0.0.0.0}:${WAZUH_DASHBOARD_PORT:-443}:8443"
       - "${BIND_ADDR:-0.0.0.0}:${VELOCIRAPTOR_GUI_PORT:-8889}:8889"
     # No depends_on on either UI: Caddy resolves an upstream per request, and
-    # the MSIs must not wait on the indexer's two-minute start.
+    # the MSIs must not wait on the indexer's two-minute start. The one wait is
+    # on velociraptor-ca, which finishes in a second once the config exists:
+    # Caddy refuses to start without the file its trust pool names (ADR-0183).
     healthcheck:
       test: ["CMD", "wget", "--spider", "-q", "http://localhost:8448/healthz"]
       interval: 30s
       timeout: 5s
       retries: 3
       start_period: 10s
+    depends_on:
+      velociraptor-ca:
+        condition: service_completed_successfully
 
   # ---------------------------------------------------------------------------
   # Docker socket proxy (#836). The estate's docker-socket-proxy (#193); its
