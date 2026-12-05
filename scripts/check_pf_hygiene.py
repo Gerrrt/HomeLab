@@ -17,7 +17,8 @@ reports each rule's packet count now, and Prometheus keeps the month.
 The ruleset is read from the firewall's gate (scripts/firewall-gate.sh,
 ADR-0150) with the verb `pf-counters`, `pfctl -a '*' -vsr`. It is parsed with
 check_firewall_claims.py's reader, so the two checks agree on what a rule
-says. Only user rules (pfSense labels them `USER_RULE: <descr>`) are reported:
+says. Only user rules (pfSense marks them `label "type=user_rule"`, or
+`USER_RULE: <descr>` on older releases) are reported:
 pfSense's own rules are not the operator's to fix. Output names a rule by its
 interface and description, never by its body, and no address is printed:
 docs/security.md does not publish rule bodies (ADR-0026).
@@ -66,7 +67,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import check_firewall_claims as fc
 
 PROM_NAME = "homelab-pf-hygiene.prom"
-LABEL = re.compile(r'label\s+"([^"]*)"')
+LABELS = re.compile(r'label\s+"([^"]*)"')
 TRACKER = re.compile(r"ridentifier\s+(\d+)")
 COUNTERS = re.compile(r"Evaluations:\s*(\d+)\s+Packets:\s*(\d+)\s+Bytes:\s*(\d+)\s+States:\s*(\d+)")
 FLAGS = re.compile(r"\bflags\s+(\S+)")
@@ -83,10 +84,20 @@ class Entry:
 
 
 def name_of(raw: str) -> tuple[str, bool]:
-    label = LABEL.search(raw)
-    text = label.group(1) if label else ""
-    user = text == USER or text.startswith(USER + ":")
-    descr = text.split(":", 1)[1].strip() if ":" in text else ""
+    """A rule's UI description, and whether it is a user rule. pfSense marks
+    a user rule one of two ways: current releases add `label "type=user_rule"`
+    with the description in `label "descr=..."` (beside `label "id=<tracker>"`),
+    older ones a single `label "USER_RULE: <descr>"`. The first live read
+    (2026-12-05) found only the first form."""
+    labels = LABELS.findall(raw)
+    keyed = dict(lab.split("=", 1) for lab in labels if re.match(r"^(id|type|descr)=", lab))
+    if keyed.get("type") == "user_rule":
+        user, descr = True, keyed.get("descr", "").strip()
+        text = descr
+    else:
+        text = next((lab for lab in labels if not re.match(r"^(id|type|descr)=", lab)), "")
+        user = text == USER or text.startswith(USER + ":")
+        descr = text.split(":", 1)[1].strip() if ":" in text else ""
     if user and not descr:
         tracker = TRACKER.search(raw)
         descr = f"tracker {tracker.group(1)}" if tracker else "a user rule with no description"
@@ -374,11 +385,36 @@ FIXTURE = "\n".join(
             4,
             17,
         ),
+        # The current pfSense form: id, type and descr labels, no USER_RULE.
+        (
+            "pass in quick on igc0.60 inet proto tcp from any to 10.0.60.2 port = https flags S/SA keep state"
+            ' ridentifier 1733000001 label "id=1733000001" label "type=user_rule" label "descr=Allow web: new form"'
+        ),
+        C.format(e=3, p=21, b=1),
+        (
+            "block drop in quick on igc0.60 inet proto tcp from any to 10.0.60.2 port = https flags S/SA"
+            ' ridentifier 1733000002 label "id=1733000002" label "type=user_rule" label "descr=Block web: new form"'
+        ),
+        C.format(e=0, p=0, b=0),
+        # A system rule in the same form is not the operator's.
+        'block drop in quick on igc0.60 inet from any to 10.0.60.9 ridentifier 1000000105 label "Block snort2c hosts"',
+        C.format(e=1, p=1, b=1),
         # An outbound rule the parser does not read; its counters stay its own.
         'pass out on em0 route-to (em0 192.0.2.1) inet from 192.0.2.10 to ! 192.0.2.0/23 keep state label "let out anything"',
         C.format(e=1, p=99999, b=1),
     ]
 )
+
+
+def refusal(entries: list[Entry]) -> str | None:
+    """Why a read cannot be trusted, or None. A ruleset with no user rule in
+    it is one this parser has misread (every pfSense estate has some), and
+    reporting it would read as a clean bill (first run, 2026-12-05)."""
+    if not entries:
+        return "the firewall answered with no rules"
+    if not any(e.user for e in entries):
+        return f"read {len(entries)} rules and none of them is a user rule, so the parse is wrong"
+    return None
 
 
 def self_test() -> int:
@@ -424,11 +460,25 @@ def self_test() -> int:
             'homelab_pf_rule_packets{iface="igc0.50",tracker="5",rule="Allow Hicks ssh"} 0' in prom,
             True,
         ),
-        ("the textfile counts the shadowed rules", "homelab_pf_hygiene_shadowed_rules 3" in prom, True),
+        ("the textfile counts the shadowed rules", "homelab_pf_hygiene_shadowed_rules 4" in prom, True),
         ("the report says when a shadowed rule does the opposite", "the opposite: pass" in text, True),
         ("the report prints no address", re.search(r"\d+\.\d+\.\d+\.\d+", text) is None, True),
-        ("a shadowed rule makes the default run fail", n, 3),
+        ("a shadowed rule makes the default run fail", n, 4),
         ("a quoted description stays one label", _esc('a "b"'), 'a \\"b\\"'),
+        ("the current label form is a user rule", count.get(("igc0.60", "1733000001", "Allow web: new form")), 21),
+        (
+            "a current-form rule is shadowed like any other",
+            ("Block web: new form", "Allow web: new form") in dead,
+            True,
+        ),
+        ("a system rule is not a user rule", any("snort2c" in k[2] for k in count), False),
+        ("a read with user rules is trusted", refusal(entries), None),
+        ("a read with no rules is refused", refusal([]) is not None, True),
+        (
+            "a read with only pfSense's own rules is refused",
+            refusal([e for e in entries if not e.user]) is not None,
+            True,
+        ),
     ]
     failed = 0
     for name, got, want in cases:
@@ -453,8 +503,9 @@ def main(argv: list[str]) -> int:
             file=sys.stderr,
         )
         return 1
-    if not entries:
-        print("check_pf_hygiene: the firewall answered with no rules; stopping rather than passing", file=sys.stderr)
+    why = refusal(entries)
+    if why:
+        print(f"check_pf_hygiene: {why}; stopping rather than passing", file=sys.stderr)
         return 1
     if "--write-prom" in argv:
         write_prom(render_prom(entries))
