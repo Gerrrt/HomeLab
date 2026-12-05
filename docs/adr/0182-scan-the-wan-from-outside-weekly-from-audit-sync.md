@@ -36,9 +36,12 @@ for any open port not on its expected list.** Chosen by the owner on
   and nmap writes only to the runner's temporary directory. The issue carries
   ports and the run's link, never the address. Nothing about it is written
   here.
-- **When it fails.** On any unexpected open port, and on a scan that reached
-  no host or a name that resolves to a private or CGNAT address: a broken
-  scan never passes for a quiet WAN. A clean run comments on an open issue
+- **When it fails.** On any unexpected open port; on a name that does not
+  resolve, or resolves to a private or CGNAT address; and on nmap output with
+  no scanned host in it, which is how a broken nmap run shows. Those checks
+  are about the scan, not the house: with `-Pn`, nmap counts the address as
+  up whether anything answers or not, so a green run proves the name pointed
+  at a public address and every port was probed, not that the house replied. A clean run comments on an open issue
   and leaves closing it to the owner. No AI runs in the job.
 
 ## Consequences
