@@ -23,6 +23,33 @@ anything that would let someone else reach the network before it can be fixed.
 This is a personal project, so there is no SLA. Realistically: acknowledgement
 within a few days, and credential exposure treated as urgent.
 
+### What happens after a report
+
+The maintainer ([`GOVERNANCE.md`](GOVERNANCE.md)) handles every report, in
+this order:
+
+1. **Acknowledge** on the advisory, within a few days.
+2. **Triage.** Reproduce it against `main` from the repository, never by
+   probing the house. Decide whether it is real, how far it reaches, and
+   whether a credential is exposed. If it is not a vulnerability, say why on
+   the advisory and close it.
+3. **Contain first when a credential is out.** Rotate the credential on the
+   device or service before anything else, because a value that was public
+   stays public. If it is in git history, follow
+   [`purge-git-history.md`](docs/runbooks/purge-git-history.md) after the
+   rotation, not instead of it.
+4. **Fix in private.** Work on the advisory's temporary private fork, never
+   on a branch of this public repository, whose commits would show the
+   weakness before it is fixed. The fix goes through the same required
+   checks as any change.
+5. **Publish.** Publish the advisory once the fix is live on the hosts it
+   affects, and request a CVE through it if one applies.
+6. **Credit** the reporter in the advisory and in the *Known exposure* row,
+   unless they asked not to be named.
+7. **Record it.** Add or update a row in *Known exposure* below, and a
+   changelog entry in [`docs/changelog.d/`](docs/changelog.d/README.md). If
+   the weakness is accepted rather than fixed, the row says so and why.
+
 ### Please don't
 
 The lab is a home network, not a bug bounty target. Scanning, probing or

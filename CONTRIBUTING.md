@@ -54,5 +54,27 @@ too, and are held to the same rules as the maintainer's own.
   `compose.yaml`, by digest, or in a digest-pinned `FROM`; prose never pins
   one.
 
+## Coding standards
+
+Each language follows a published style guide, and a tool enforces it. A
+contribution must pass the tool; [`scripts/lint.sh`](scripts/lint.sh) runs
+them all, and CI fails on any finding.
+
+| Language | Style guide | Enforced by |
+| --- | --- | --- |
+| Python | [PEP 8](https://peps.python.org/pep-0008/), at 120 columns, with bugbear and pyupgrade rules | `ruff check` and `ruff format --check`, configured in [`ruff.toml`](ruff.toml) |
+| Shell (bash) | [ShellCheck's rules](https://www.shellcheck.net/wiki/), every one on | `shellcheck`, configured in [`.shellcheckrc`](.shellcheckrc) |
+| YAML | yamllint's default rules, at 120 columns | `yamllint --strict`, configured in [`.yamllint.yaml`](.yamllint.yaml) |
+| Ansible | ansible-lint's `production` profile | `ansible-lint`, configured in `ansible/.ansible-lint` |
+| HCL (OpenTofu, Packer) | the canonical format of each tool | `tofu fmt -check` and `packer fmt -check` |
+| GitHub Actions | actionlint's checks, and zizmor's security rules | `actionlint`, `zizmor` |
+| Markdown | markdownlint's rules, line length excepted | `markdownlint-cli2`, configured in [`.markdownlint-cli2.yaml`](.markdownlint-cli2.yaml) |
+| Every file | indentation, line endings and final newline | `editorconfig-checker`, configured in [`.editorconfig`](.editorconfig) |
+
+**An exception is rare and made where it applies.** A `# noqa` or
+`# shellcheck disable=` names the rule's code beside what it excuses, so a
+reviewer can judge it and a later tool can find it. A new one also says why
+the rule does not apply there.
+
 [`CLAUDE.md`](CLAUDE.md) holds the same rules at more length, written for an
 AI session but true for anyone.

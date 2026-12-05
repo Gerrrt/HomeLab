@@ -2,6 +2,13 @@
 
 **Status:** Accepted · 2026-12
 
+> [!NOTE]
+> **Silver is reachable, 2026-12-04.**
+> [ADR-0178](0178-work-toward-the-openssf-best-practices-silver-criteria.md)
+> amends *Passing level only*: two-person review is a Gold criterion, and a
+> bus factor of two is a SHOULD at Silver, so one maintainer does not rule
+> Silver out. The rest of this ADR is unchanged.
+
 ## Context
 
 OpenSSF Scorecard already scores this repository every week

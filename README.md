@@ -234,14 +234,17 @@ inbound passes may still reach it. Data flow and the maintained Mermaid topology
 ├── scripts/                  # bootstrap, render, validate, check_docs… — see its README
 ├── systemd/                  # the timers that back up, verify and converge — see its README
 ├── .github/                  # CI, Dependabot, the ruleset on main — see OVERVIEW.md
-├── SECURITY.md               # disclosure policy and known exposure
+├── SECURITY.md               # disclosure policy, response process and known exposure
 ├── CONTRIBUTING.md           # how a change is made and what it must carry
+├── GOVERNANCE.md             # who decides, how, and each role's duties
+├── CODE_OF_CONDUCT.md        # Contributor Covenant 2.1
 ├── .bestpractices.json       # answers to the OpenSSF Best Practices criteria (ADR-0171)
 ├── TRUST.md                  # each claimed control, and where it is seen proven
 ├── CLAUDE.md                 # working rules for an AI session in this repo
 ├── docs/
 │   ├── architecture.md  network.md  hardware.md
 │   ├── observability.md  security.md  roadmap.md  changelog.md
+│   ├── assurance-case.md     # why the security requirements are met (OpenSSF Silver)
 │   ├── diagrams/             # the network diagram (SVG) and its predecessors
 │   ├── adr/                  # 178 ADRs — architecture decision records
 │   ├── exercises/            # purple-team exercise records — see its README

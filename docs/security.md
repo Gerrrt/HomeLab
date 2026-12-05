@@ -1616,9 +1616,22 @@ A change that makes an answer untrue changes the answer in the same pull
 request. The project is
 [project 17454](https://www.bestpractices.dev/projects/17454) there, registered
 by the owner, and has held the passing badge since 2026-12-03. The site
-re-reads the file only when a section is saved with its re-assess button. Silver is
-out of reach on purpose, because it asks for two-person review and a bus
-factor above one.
+re-reads the file only when a section is saved with its re-assess button.
+
+The file also answers the 55 Silver criteria
+([ADR-0178](adr/0178-work-toward-the-openssf-best-practices-silver-criteria.md)).
+One maintainer does not rule Silver out: two-person review is a Gold
+criterion, and a bus factor of two is a SHOULD at Silver, answered Unmet with
+its reason. Silver is not held yet. Eight MUSTs are answered Unmet until
+they are done: a second person able to run the GitHub project
+(`access_continuity`), SNMPv3 authentication stronger than HMAC-SHA-1
+(`crypto_weaknesses`), 80% statement coverage
+(`test_statement_coverage80`), regression tests for half of fixed bugs
+(`regression_tests_added50`), reproducible and scanned packages in the two
+locally built images (`build_repeatable`, `dependency_monitoring`), and a
+verified certificate behind Caddy's proxies to Velociraptor
+(`crypto_certificate_verification`, `crypto_verification_private`). The argument that the security requirements
+are met is [`assurance-case.md`](assurance-case.md).
 
 ### The controls catalogue
 
