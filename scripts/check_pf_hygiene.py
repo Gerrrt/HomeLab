@@ -17,7 +17,7 @@ reports each rule's packet count now, and Prometheus keeps the month.
 The ruleset is read from the firewall's gate (scripts/firewall-gate.sh,
 ADR-0150) with the verb `pf-counters`, `pfctl -a '*' -vsr`. It is parsed with
 check_firewall_claims.py's reader, so the two checks agree on what a rule
-says. Only user rules (pfSense marks them `label "type=user_rule"`, or
+says. Only user rules (pfSense marks them `label "tags=user_rule"`, or
 `USER_RULE: <descr>` on older releases) are reported:
 pfSense's own rules are not the operator's to fix. Output names a rule by its
 interface and description, never by its body, and no address is printed:
@@ -85,17 +85,18 @@ class Entry:
 
 def name_of(raw: str) -> tuple[str, bool]:
     """A rule's UI description, and whether it is a user rule. pfSense marks
-    a user rule one of two ways: current releases add `label "type=user_rule"`
-    with the description in `label "descr=..."` (beside `label "id=<tracker>"`),
-    older ones a single `label "USER_RULE: <descr>"`. The first live read
-    (2026-12-05) found only the first form."""
+    a user rule one of two ways: current releases add `label "tags=user_rule"`
+    (a comma-separated list that holds `user_rule`) with the description in
+    `label "descr=..."`, beside `label "id=<tracker>"`; older ones a single
+    `label "USER_RULE: <descr>"`. The live ruleset (2026-12-05) uses only the
+    first form: 249 rules carry exactly id=, tags=user_rule and descr=."""
     labels = LABELS.findall(raw)
-    keyed = dict(lab.split("=", 1) for lab in labels if re.match(r"^(id|type|descr)=", lab))
-    if keyed.get("type") == "user_rule":
+    keyed = dict(lab.split("=", 1) for lab in labels if re.match(r"^(id|tags|descr)=", lab))
+    if "user_rule" in keyed.get("tags", "").split(","):
         user, descr = True, keyed.get("descr", "").strip()
         text = descr
     else:
-        text = next((lab for lab in labels if not re.match(r"^(id|type|descr)=", lab)), "")
+        text = next((lab for lab in labels if not re.match(r"^(id|tags|descr)=", lab)), "")
         user = text == USER or text.startswith(USER + ":")
         descr = text.split(":", 1)[1].strip() if ":" in text else ""
     if user and not descr:
@@ -388,12 +389,12 @@ FIXTURE = "\n".join(
         # The current pfSense form: id, type and descr labels, no USER_RULE.
         (
             "pass in quick on igc0.60 inet proto tcp from any to 10.0.60.2 port = https flags S/SA keep state"
-            ' ridentifier 1733000001 label "id=1733000001" label "type=user_rule" label "descr=Allow web: new form"'
+            ' ridentifier 1733000001 label "id=1733000001" label "tags=user_rule" label "descr=Allow web: new form"'
         ),
         C.format(e=3, p=21, b=1),
         (
             "block drop in quick on igc0.60 inet proto tcp from any to 10.0.60.2 port = https flags S/SA"
-            ' ridentifier 1733000002 label "id=1733000002" label "type=user_rule" label "descr=Block web: new form"'
+            ' ridentifier 1733000002 label "id=1733000002" label "tags=user_rule" label "descr=Block web: new form"'
         ),
         C.format(e=0, p=0, b=0),
         # A system rule in the same form is not the operator's.
