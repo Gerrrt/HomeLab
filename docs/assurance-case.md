@@ -131,11 +131,11 @@ known gaps, each written down where it is owned:
 - **SNMPv3 authenticates with HMAC-SHA-1** on the devices that support no
   stronger option yet, and pfSense still answers SNMPv2c on its own segment
   ([Why SNMPv2c is still a weak point](security.md#why-snmpv2c-is-still-a-weak-point)).
-- **Some TLS connections skip certificate verification.** Caddy's proxies
-  to Velociraptor's GUI accept its self-signed certificate unverified while
-  forwarding authenticated requests, inside the compose network
-  (`stacks/soc/Caddyfile`, `stacks/scratch/Caddyfile`). Three third-party
-  components do too: the blackbox exporter's module for self-signed expiry
+- **Some third-party TLS connections skip certificate verification.** The
+  estate's own clients all verify; since
+  [ADR-0183](adr/0183-verify-the-velociraptor-gui-against-its-own-ca.md) that
+  includes Caddy's proxies to Velociraptor's GUI. Three third-party
+  components do not: the blackbox exporter's module for self-signed expiry
   probes, Home Assistant's MikroTik integration
   ([Home Assistant reads the switch without verifying it](security.md#home-assistant-reads-the-switch-without-verifying-it)),
   and its LG webOS integration, which also follows any URL the TV returns

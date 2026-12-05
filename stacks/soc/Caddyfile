@@ -96,8 +96,14 @@
 			# request whose Origin and Host disagree, and the browser's Origin is
 			# 10.0.30.60:8889, the public_url init.vql gives the GUI.
 			header_up Host {hostport}
+			# Verified against Velociraptor's own CA, which signed the
+			# certificate the GUI serves (ADR-0183). velociraptor-ca in
+			# compose.yaml copies that one certificate out of the server's
+			# config, so Caddy never sees the CA's key. VelociraptorServer is
+			# the only name the certificate carries.
 			transport http {
-				tls_insecure_skip_verify
+				tls_trust_pool file /etc/caddy/tls/velociraptor-ca.pem
+				tls_server_name VelociraptorServer
 			}
 		}
 	}

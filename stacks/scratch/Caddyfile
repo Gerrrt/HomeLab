@@ -34,7 +34,8 @@
 		reverse_proxy https://velociraptor:8889 {
 			header_up Host {hostport}
 			transport http {
-				tls_insecure_skip_verify
+				tls_trust_pool file /etc/caddy/tls/velociraptor-ca.pem
+				tls_server_name VelociraptorServer
 			}
 		}
 	}
