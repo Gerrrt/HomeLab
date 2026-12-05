@@ -166,7 +166,13 @@ MD
     expect "a post-quantum recipient seals, and its key opens it" "a post-quantum recipient did not round-trip" \
       test "$(age -d -i "${d}/pqkey" "${d}/out/0123456789.md.age" 2>/dev/null)" = "the secret detail"
   else
-    printf '\033[0;33m  SKIP\033[0m %s\n' "post-quantum recipient: this age predates 1.3"
+    # This age predates 1.3 and cannot make a post-quantum key (ci.yml's is
+    # 1.2.1; the audit's seal step builds 1.3.1): check only that such a
+    # recipient line is the one read.
+    printf '# comment\nage1pq1%s\n' "$(printf 'q%.0s' {1..1950})" >"${d}/pqrecipient"
+    expect "a post-quantum recipient line is read (no round trip: age < 1.3)" \
+      "a post-quantum recipient line was not read" \
+      test "$(recipient_of "${d}/pqrecipient")" = "$(sed -n 2p "${d}/pqrecipient")"
   fi
 
   rm -rf "${d}/src" "${d}/out"
