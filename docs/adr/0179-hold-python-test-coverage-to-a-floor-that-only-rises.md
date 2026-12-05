@@ -1,7 +1,6 @@
 # ADR-0179: Hold Python test coverage under scripts/ to a per-file floor that only rises
 
-**Status:** Accepted · 2026-12 · numbered after ADR-0178, which an open pull
-request claims
+**Status:** Accepted · 2026-12
 
 ## Context
 
