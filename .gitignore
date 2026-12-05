@@ -144,3 +144,6 @@ docs/hardware/*.pdf
 # cannot change while D does not (#602). Never committed: it is an optimisation
 # of an immutable fact, and losing it costs a slow run, not a missed defect.
 .probe-proofs/
+
+# Private audit evidence before it is sealed (ADR-0185)
+/.audit-private/

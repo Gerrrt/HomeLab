@@ -4,6 +4,12 @@
 [ADR-0165](0165-track-private-audit-findings-in-lemmiwinks.md)
 
 > [!NOTE]
+> **The detail is handed over, 2026-12-05. The text below is left as written,
+> per ADR-0001.** Since
+> [ADR-0185](0185-seal-private-audit-evidence-with-age.md), the audit seals
+> each private finding's evidence with age, and the sync makes it the body of
+> the issue it opens. The key is held in Gerrrt/audit-sync, not Lemmiwinks.
+>
 > **Where it runs is amended. The text below is left as written, per
 > ADR-0001.** Since [ADR-0168](0168-hold-the-ledger-token-in-a-repository-nothing-else-writes.md),
 > the workflow and `HOMELAB_LEDGER_TOKEN` live in Gerrrt/audit-sync, a

@@ -97,6 +97,12 @@ jobs:
         if: steps.focus.outputs.focus == '5'
         run: echo ".lemmiwinks/" >> .git/info/exclude
 
+      # Where the audit writes a private finding's evidence (ADR-0185). The
+      # seal step below encrypts and deletes it before anything is packaged;
+      # this keeps it out of `git add -A` even if that step never ran.
+      - name: Keep private evidence out of the diff
+        run: echo ".audit-private/" >> .git/info/exclude
+
       # The subprocess scrub below runs every Bash command in Claude Code's
       # sandbox on Linux, and the sandbox needs bubblewrap and socat. The
       # action installs them only when allowed_non_write_users is set, which
@@ -191,6 +197,7 @@ jobs:
                   "Read", "Glob", "Grep",
                   "Edit(docs/**)",
                   "Edit(**/README.md)",
+                  "Edit(.audit-private/*.md)",
                   "Bash(git log *)", "Bash(git diff *)", "Bash(git show *)",
                   "Bash(git ls-files *)", "Bash(git status)", "Bash(git status *)",
                   "Bash(git -C .lemmiwinks log *)", "Bash(git -C .lemmiwinks show *)",
@@ -338,6 +345,25 @@ jobs:
             exit 1
           fi
 
+      # Each private finding's evidence, written by the audit to
+      # .audit-private/<id>.md, is encrypted to the age recipient in
+      # .github/audit-evidence-recipient and the plain text deleted, before
+      # the patch is made (ADR-0185). Only Gerrrt/audit-sync holds the key; it
+      # puts the evidence in the finding's Lemmiwinks issue. A file that is
+      # not a private ledger row's is refused and deleted, and fails the job.
+      # Always, so the plain text never outlives a failed step.
+      - name: Seal private evidence
+        if: always()
+        run: |
+          set -euo pipefail
+          if [ -d .audit-private ] && ! command -v age >/dev/null; then
+            for _ in 1 2 3; do
+              sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends age && break
+              sleep 5
+            done
+          fi
+          ./scripts/seal-audit-evidence.sh .audit-private "$RUNNER_TEMP/out/private-evidence"
+
       - name: Package doc changes
         id: patch
         run: |
@@ -429,7 +455,9 @@ jobs:
         with:
           name: audit-patch
           path: ${{ runner.temp }}/out/
-          retention-days: 7
+          # 30 days, not 7: audit-private-sync reads private-evidence/ from
+          # here once the row reaches main, which waits on the PR's review.
+          retention-days: 30
 
   open-pr:
     name: Open PR
