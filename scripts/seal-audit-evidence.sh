@@ -87,15 +87,21 @@ seal() {
 }
 
 self_test() {
-  command -v age >/dev/null && command -v age-keygen >/dev/null || {
+  if ! command -v age >/dev/null || ! command -v age-keygen >/dev/null; then
     printf '\033[0;33m  SKIP\033[0m %s\n' "seal-audit-evidence.sh --self-test: age is not installed"
     return 0
-  }
+  fi
   local d failed=0 rcpt got
   d="$(mktemp -d)"
   trap 'rm -rf "${d}"' RETURN
   ok() { printf '\033[0;32m  PASS\033[0m %s\n' "$*"; }
   bad() { printf '\033[0;31m  FAIL\033[0m %s\n' "$*"; failed=1; }
+  # expect OK_MESSAGE BAD_MESSAGE COMMAND...: ok when COMMAND succeeds.
+  expect() {
+    local good="$1" poor="$2"
+    shift 2
+    if "$@"; then ok "${good}"; else bad "${poor}"; fi
+  }
   age-keygen -o "${d}/key" 2>/dev/null
   rcpt="$(age-keygen -y "${d}/key")"
   printf '# the audit evidence recipient\n%s\n' "${rcpt}" >"${d}/recipient"
@@ -114,12 +120,12 @@ MD
   printf 'the secret detail\n' >"${d}/src/0123456789.md"
   if seal "${d}/src" "${d}/out" "${d}/recipient" "${d}/ledger.md" >/dev/null 2>&1; then
     got="$(age -d -i "${d}/key" "${d}/out/0123456789.md.age")"
-    [[ "${got}" == "the secret detail" ]] && ok "a private row's evidence is sealed and opens with the key" \
-      || bad "the sealed evidence did not decrypt to the original"
+    expect "a private row's evidence is sealed and opens with the key" \
+      "the sealed evidence did not decrypt to the original" test "${got}" = "the secret detail"
   else
     bad "sealing a private row's evidence failed"
   fi
-  [[ ! -e "${d}/src" ]] && ok "the plain text and its directory are gone" || bad "plain text left behind"
+  expect "the plain text and its directory are gone" "plain text left behind" test ! -e "${d}/src"
   if grep -rq "the secret detail" "${d}/out"; then bad "plain text reached the output"; else ok "no plain text in the output"; fi
 
   fresh
@@ -129,8 +135,8 @@ MD
   else
     ok "evidence for a row that is not private is refused"
   fi
-  [[ ! -e "${d}/src" && ! -e "${d}/out/abcdefabcd.md.age" ]] && ok "the refused file is deleted, not sealed" \
-    || bad "a refused file was kept or sealed"
+  expect "the refused file is deleted, not sealed" "a refused file was kept or sealed" \
+    test ! -e "${d}/src" -a ! -e "${d}/out/abcdefabcd.md.age"
 
   fresh
   printf 'x\n' >"${d}/src/notes.txt"
@@ -140,20 +146,23 @@ MD
   else
     ok "a file not named <id>.md is refused"
   fi
-  [[ ! -e "${d}/src" ]] && ok "a nested directory is removed too" || bad "a nested directory survived"
+  expect "a nested directory is removed too" "a nested directory survived" test ! -e "${d}/src"
 
   fresh
   printf 'the secret detail\n' >"${d}/src/0123456789.md"
   if seal "${d}/src" "${d}/out" "${d}/none" "${d}/ledger.md" >/dev/null 2>&1; then
-    [[ ! -e "${d}/src" && -z "$(ls -A "${d}/out")" ]] && ok "with no recipient the evidence is dropped, nothing written" \
-      || bad "with no recipient something was kept"
+    expect "with no recipient the evidence is dropped, nothing written" "with no recipient something was kept" \
+      test ! -e "${d}/src" -a -z "$(ls -A "${d}/out")"
   else
     bad "no recipient should warn, not fail"
   fi
 
   rm -rf "${d}/src" "${d}/out"
-  seal "${d}/src" "${d}/out" "${d}/recipient" "${d}/ledger.md" >/dev/null 2>&1 \
-    && ok "no evidence directory is a clean no-op" || bad "a missing directory failed"
+  if seal "${d}/src" "${d}/out" "${d}/recipient" "${d}/ledger.md" >/dev/null 2>&1; then
+    ok "no evidence directory is a clean no-op"
+  else
+    bad "a missing directory failed"
+  fi
 
   return "${failed}"
 }
