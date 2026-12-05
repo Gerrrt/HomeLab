@@ -78,6 +78,56 @@ groups:
         annotations:
           summary: "pf is dropping packets for lack of memory on {{ $labels.device }}"
 
+      # Rule hygiene (ADR-0181), from homelab-pf-hygiene.prom, which
+      # scripts/check_pf_hygiene.py writes every 15 minutes from the
+      # firewall's own `pfctl -vsr`. Both name a rule by its interface and
+      # description in pfSense's UI, never by its body.
+      - alert: PfRuleShadowed
+        # A fact about the ruleset, so `for` only rides out the quarter-hour
+        # between an edit and the next read.
+        expr: homelab_pf_rule_shadowed == 1
+        for: 30m
+        labels:
+          component: network
+          severity: warning
+          category: config
+        annotations:
+          summary: "{{ $labels.iface }}: firewall rule '{{ $labels.rule }}' can never match"
+          description: >-
+            '{{ $labels.by }}', above it on the same interface, is a quick rule
+            that matches every packet '{{ $labels.rule }}' would, so pf
+            decides before reaching it. Editing the shadowed rule changes
+            nothing. Move it above, narrow the rule above, or delete it in
+            Firewall → Rules on morpheus, and record the change in Lemmiwinks.
+            `make pf-hygiene` lists every one, and says whether the rule above
+            does the opposite.
+
+      - alert: PfRuleUnused
+        # The counter did not rise in 30 days (increase() reads a filter
+        # reload's reset as a reset, so a count held at 1 since last month is
+        # still idle), for a rule that is in the ruleset now and was already
+        # there 30 days ago, so a new rule is given its month and a deleted
+        # one drops out. A rule used for a few minutes between a read and a
+        # reload can still read as unused: info, a prompt for the quarterly
+        # review, never a notification.
+        expr: |
+          increase(homelab_pf_rule_packets[30d]) == 0
+            and on(iface, tracker, rule)
+          homelab_pf_rule_packets
+            and on(iface, tracker, rule)
+          present_over_time(homelab_pf_rule_packets[1h] offset 30d)
+        labels:
+          component: network
+          severity: info
+          category: config
+        annotations:
+          summary: "{{ $labels.iface }}: firewall rule '{{ $labels.rule }}' has matched nothing in 30 days"
+          description: >-
+            Either the path it opens is no longer used, and the rule is surface
+            for nothing, or it closes something nobody tries. Decide which in
+            Firewall → Rules on morpheus. Disable it rather than delete it for
+            a month if unsure.
+
       # --- Switch (CRS326 / IF-MIB) ----------------------------------------
       - alert: SwitchInterfaceDown
         # ifOperStatus: 1=up 2=down 3=testing. Only alerts on ports that were

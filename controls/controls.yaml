@@ -145,6 +145,15 @@ controls:
     cis: ["4.2"]
     csf: [PR.IR-01]
 
+  - id: CFG-04
+    claim: >-
+      The live ruleset is read every 15 minutes for rules written in pfSense's
+      UI that a rule above makes unreachable, which PfRuleShadowed names, and
+      every rule's matches are counted, so one unused for a month is seen.
+    evidence: [{job: pf-hygiene}]
+    cis: ["4.4"]
+    csf: [PR.PS-01]
+
   - id: CFG-03
     claim: Every running container holds the ports and networks it was created with.
     evidence: [{job: port-state}]
