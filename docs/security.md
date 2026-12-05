@@ -1773,6 +1773,18 @@ in `.claude/settings.json` behind it. That is a rule, not a permission: a
 session that broke it would be stopped by nothing in GitHub, and the label's
 event, which the job summary prints, is the trail.
 
+### The WAN is scanned from outside every week
+
+Every other perimeter check here looks from inside. Once a week a workflow in
+the private Gerrrt/audit-sync scans every TCP port of the address the dynamic
+DNS name answers with, from a GitHub-hosted runner, and files an issue in
+Lemmiwinks for any open port not on its expected list
+([ADR-0182](adr/0182-scan-the-wan-from-outside-weekly-from-audit-sync.md)).
+The name, the address and the result stay there, for the reasons below. It
+sees TCP over IPv4 only, so an inbound UDP forward would pass it, and a WAN
+that drops everything reads the same as a house that is off. The first run,
+on 2026-12-05, swept all 65,535 TCP ports and found none open.
+
 ## What this repository deliberately does not publish
 
 Being able to describe a network precisely is useful; publishing a complete
