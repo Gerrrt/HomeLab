@@ -32,12 +32,15 @@ fixture suites, with `--require-all`.**
 - **The floor only rises.** A file under its floor fails. A file two or more
   points over the floor `make coverage-floor` would write also fails, as a
   stale floor, so a gain is recorded rather than left as room to slip back
-  into. Lowering a floor is a hand edit that the diff shows.
+  into. `make coverage-floor` raises floors and never lowers one, so
+  lowering a floor is a hand edit that the diff shows.
 - **One point of slack.** Each floor is written one point under the measure,
   rounded down, so a line that runs on one machine and not another does not
   fail an unrelated pull request.
 - **Every .py file under scripts/ has a floor, even at zero.** A new file
-  fails until it has one, and a removed file until its floor goes.
+  fails until it has one, and a removed file until its floor goes. That
+  includes a file in a subdirectory with no `__init__.py`, which coverage.py
+  leaves out of its report unless `include_namespace_packages` is set.
 - **Children are measured** through a `sitecustomize` hook on the suites'
   `PYTHONPATH`. coverage.py's own subprocess patch needs its `.pth` file in a
   site directory, and the CI install is a `--target` directory.

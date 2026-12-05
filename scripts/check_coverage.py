@@ -17,7 +17,8 @@ each file's line coverage with its floor in scripts/coverage-floors.json:
 
 `--update` writes each floor one point under the measure, rounded down, so a
 line that runs on one machine and not another does not fail a pull request.
-Lowering a floor is a hand edit to the JSON, which the diff shows.
+It only raises: a file under its floor keeps it, so lowering a floor is a hand
+edit to the JSON, which the diff shows.
 
 A suite that fails fails this check, since its coverage means nothing. A
 suite that prints SKIP measures less than it should; under --require-all,
@@ -156,7 +157,11 @@ def measure(require_all: bool) -> tuple[dict[str, float], list[str]]:
         work = pathlib.Path(tmp)
         rc = work / "coveragerc"
         rc.write_text(
-            f"[run]\nparallel = true\nsource = {SCRIPTS}\ndata_file = {work / '.coverage'}\n",
+            # include_namespace_packages: a file in a subdirectory with no
+            # __init__.py that no suite runs is otherwise left out of the
+            # report, and so escapes both its floor and the total.
+            f"[run]\nparallel = true\nsource = {SCRIPTS}\ndata_file = {work / '.coverage'}\n"
+            "[report]\ninclude_namespace_packages = true\n",
             encoding="utf-8",
         )
         # sitecustomize starts coverage in every Python process that inherits
@@ -190,8 +195,18 @@ def measure(require_all: bool) -> tuple[dict[str, float], list[str]]:
         return percents(json.loads(out.read_text(encoding="utf-8"))), problems
 
 
-def write_floors(measured: dict[str, float]) -> None:
-    floors = {name: floor_for(pct) for name, pct in sorted(measured.items(), key=lambda kv: (kv[0] == TOTAL, kv[0]))}
+def new_floors(measured: dict[str, float], old: dict[str, int]) -> dict[str, int]:
+    """The floors --update writes: raised where the measure allows, never lowered.
+
+    A file under its floor keeps it, so the check still fails; lowering one is a
+    hand edit to the JSON. A file with no floor gets one, and a floor whose file
+    is gone is dropped.
+    """
+    order = sorted(measured, key=lambda n: (n == TOTAL, n))
+    return {name: max(old.get(name, 0), floor_for(measured[name])) for name in order}
+
+
+def write_floors(floors: dict[str, int]) -> None:
     FLOORS.write_text(json.dumps(floors, indent=2) + "\n", encoding="utf-8")
 
 
@@ -226,6 +241,9 @@ def self_test() -> int:
             sorted(percents(report)),
             ["TOTAL", "scripts/a.py", "scripts/empty.py"],
         ),
+        ("--update raises a floor the measure has passed", new_floors({"x": 90.0}, {"x": 70})["x"], 89),
+        ("--update adds a floor for a new file and drops a gone one", new_floors({"y": 50.0}, {"x": 70}), {"y": 49}),
+        ("--update never lowers a floor", new_floors({"x": 60.0}, {"x": 79})["x"], 79),
         ("a file with no statements counts as covered", percents(report)["scripts/empty.py"], 100.0),
         ("the total is read from the report", percents(report)[TOTAL], 75.0),
         # Negative fixtures: each must fail.
@@ -255,8 +273,15 @@ def main(argv: list[str]) -> int:
             print("\n".join(f"check_coverage: {p}" for p in problems), file=sys.stderr)
             print("check_coverage: floors not written from a run that went wrong", file=sys.stderr)
             return 1
-        write_floors(measured)
-        print(f"wrote {FLOORS.relative_to(REPO)}: total {measured[TOTAL]:.1f}%, floor {floor_for(measured[TOTAL])}%")
+        old = json.loads(FLOORS.read_text(encoding="utf-8")) if FLOORS.is_file() else {}
+        floors = new_floors(measured, old)
+        write_floors(floors)
+        for name in sorted(n for n in floors if n in old and measured[n] < old[n]):
+            print(
+                f"warning: {name}: {measured[name]:.1f}% is under its floor of {old[name]}%, which stays",
+                file=sys.stderr,
+            )
+        print(f"wrote {FLOORS.relative_to(REPO)}: total {measured[TOTAL]:.1f}%, floor {floors[TOTAL]}%")
         return 0
     floors = json.loads(FLOORS.read_text(encoding="utf-8"))
     problems += compare(measured, floors)
