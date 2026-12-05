@@ -39,22 +39,32 @@ the job `pf-hygiene`, and two rules read what it writes.**
   destination and ports that are each the later rule's or unrestricted. Only
   single-rule cover with identical or unrestricted fields counts. A rule
   covered by two rules together, or by a table that happens to contain its
-  addresses, is missed. That is the safe direction: a false report would send
-  someone to delete a live rule. `PfRuleShadowed` is a warning.
+  addresses, is missed, and so is any rule inside an anchor: it carries the
+  anchor's own conditions, which the parser does not, so it is never reported
+  and never taken to shadow a rule outside. That is the safe direction: a
+  false report would send someone to delete a live rule. `PfRuleShadowed` is
+  a warning.
 - **Unused rules are read from a month of counts.** Each run writes every user
   rule's packets since the last reload. Prometheus keeps the history, so a
-  reset does not hide earlier use. `PfRuleUnused` fires for a rule with no
-  packets in any read for 30 days, if the rule already existed 30 days ago.
+  reset does not hide earlier use. `PfRuleUnused` fires for a rule whose
+  count did not rise in 30 days (a reset-aware `increase()`, so a count held
+  at 1 since last month is still idle), if the rule is in the ruleset now and
+  already existed 30 days ago.
   It is `info`, a prompt for review: a rule used for a few minutes between a
   read and a reload can read as unused.
 - **The parser is check_firewall_claims.py's**, so the two checks agree on
   what a rule says, and a rule it cannot read stops the run.
 - **User rules only.** pfSense labels them `USER_RULE: <descr>`. Its own rules
   are not the operator's to fix. One UI rule that pfSense expands into several
-  pf rules (per family, per alias entry) is counted as one.
-- **Rules are named by interface and description**, never by body, and no
-  address is written: docs/security.md does not publish rule bodies.
-- **A control, CFG-04**, with the job as its evidence.
+  pf rules (per family, per alias entry) is counted as one, and is shadowed
+  only when every one of its pf rules is: an IPv4-only block above a
+  dual-stack pass leaves the IPv6 half live.
+- **Rules are named by interface, tracker and description**, never by body,
+  and no address is written: docs/security.md does not publish rule bodies.
+  The tracker keeps two UI rules with one description apart.
+- **A control, CFG-04**, with the job as its evidence. Its claim is that the
+  ruleset is checked, not that it is clean: the job succeeds when it finds a
+  shadowed rule, and `PfRuleShadowed` is what says so.
 
 ## Consequences
 

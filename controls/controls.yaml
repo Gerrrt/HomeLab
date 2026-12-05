@@ -147,8 +147,9 @@ controls:
 
   - id: CFG-04
     claim: >-
-      No firewall rule written in pfSense's UI is shadowed by a rule above it,
-      and every rule's matches are counted, so one unused for a month is seen.
+      The live ruleset is read every 15 minutes for rules written in pfSense's
+      UI that a rule above makes unreachable, which PfRuleShadowed names, and
+      every rule's matches are counted, so one unused for a month is seen.
     evidence: [{job: pf-hygiene}]
     cis: ["4.4"]
     csf: [PR.PS-01]

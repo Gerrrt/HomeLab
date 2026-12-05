@@ -31,8 +31,17 @@ table that happens to hold the later rule's addresses, is not reported. A
 miss is a dead rule left alone; a false report would send someone to delete a
 live one.
 
-WHAT IT CANNOT SEE. Rules inside an anchor are read in the order pfctl prints
-them, which is where pf evaluates the anchor. Traffic that matched a rule
+A UI RULE, NOT A PF RULE. pfSense turns one rule in its UI into several pf
+rules (one per address family, one per alias entry), all with the UI rule's
+tracker (`ridentifier`). A UI rule is reported as shadowed only when every
+one of its pf rules is: an IPv4-only block above a dual-stack pass leaves the
+IPv6 half live. Counts and findings are keyed by interface and tracker, so
+two UI rules that share a description stay two.
+
+WHAT IT CANNOT SEE. Rules inside an anchor (`anchor "x" ... { }`) take the
+anchor's own conditions, which this parser does not carry, so they are left
+out both ways: never reported, and never taken to shadow a rule outside.
+That can miss a dead rule, never invent one. Traffic that matched a rule
 between the last collection and a filter reload is never counted, so a rule
 used for a few minutes a month can read as unused. PfRuleUnused is `info` for
 that reason: a prompt to look, not a finding.
@@ -69,6 +78,7 @@ class Entry:
     rule: fc.Rule
     name: str  # the descr, or "tracker N" for a user rule without one
     user: bool
+    tracker: str = ""
     packets: int = 0
 
 
@@ -84,29 +94,43 @@ def name_of(raw: str) -> tuple[str, bool]:
 
 
 def parse(text: str) -> tuple[list[Entry], list[str]]:
-    """Every pass and block rule, in order, with its packet count."""
-    entries: list[Entry] = []
+    """Every top-level pass and block rule, in order, with its packet count.
+
+    Every other line pfctl prints (an anchor, a match or nat rule, a closing
+    brace) gets a placeholder, so that the counter lines under it are never
+    added to the rule above it."""
+    entries: list[Entry | None] = []
     unreadable: list[str] = []
+    depth = 0
     for raw in text.splitlines():
         line = raw.strip()
+        if not line:
+            continue
         if line.startswith("["):
             m = COUNTERS.search(line)
             if m and entries and entries[-1] is not None:
                 entries[-1].packets += int(m.group(2))
             continue
-        if not re.match(r"^(pass|block)\b", line):
+        if line == "}":
+            depth = max(0, depth - 1)
+            entries.append(None)
+            continue
+        opens = line.endswith("{")
+        if opens or depth or not re.match(r"^(pass|block)\b", line):
+            entries.append(None)
+            depth += opens
             continue
         rules, bad = fc.parse_rules(fc.clean([line]))
         if bad:
             unreadable.append(line)
         if not rules:
-            # An outbound rule the parser tolerates without reading. Its
-            # counters must not land on the rule above it.
-            entries.append(Entry(rule=None, name="", user=False))  # type: ignore[arg-type]
+            # An outbound rule the parser tolerates without reading.
+            entries.append(None)
             continue
         name, user = name_of(line)
-        entries.append(Entry(rule=rules[0], name=name, user=user))
-    return [e for e in entries if e.rule is not None], unreadable
+        tracker = TRACKER.search(line)
+        entries.append(Entry(rule=rules[0], name=name, user=user, tracker=tracker.group(1) if tracker else ""))
+    return [e for e in entries if e is not None], unreadable
 
 
 def _flags(rule: fc.Rule) -> str:
@@ -142,32 +166,35 @@ def covers(a: fc.Rule, b: fc.Rule) -> bool:
     return _flags(a) == _flags(b) or _flags(a) == "any"
 
 
-def shadowed(entries: list[Entry]) -> list[tuple[Entry, Entry]]:
-    """Every user rule with the first earlier rule that covers it."""
-    found = []
-    for j, later in enumerate(entries):
-        if not later.user:
-            continue
-        for earlier in entries[:j]:
-            if covers(earlier.rule, later.rule):
-                found.append((later, earlier))
-                break
-    return found
-
-
 def iface_of(e: Entry) -> str:
     return e.rule.iface or "any"
 
 
-def totals(entries: list[Entry]) -> dict[tuple[str, str], int]:
-    """Packets per user rule, by (interface, name). pfSense makes several pf
-    rules of one UI rule (one per family, one per alias entry), and the UI rule
-    is the thing a person keeps or deletes."""
-    out: dict[tuple[str, str], int] = {}
+def key_of(e: Entry) -> tuple[str, str, str]:
+    """One UI rule: its interface, its tracker, and its name for display."""
+    return (iface_of(e), e.tracker, e.name)
+
+
+def shadowed(entries: list[Entry]) -> list[tuple[Entry, Entry]]:
+    """Every user UI rule all of whose pf rules an earlier rule covers, with
+    the rule that covers its first one."""
+    per: dict[tuple[str, str, str], list[tuple[Entry, Entry | None]]] = {}
+    for j, later in enumerate(entries):
+        if not later.user:
+            continue
+        by = next((earlier for earlier in entries[:j] if covers(earlier.rule, later.rule)), None)
+        per.setdefault(key_of(later), []).append((later, by))
+    return [(rows[0][0], rows[0][1]) for rows in per.values() if all(b is not None for _, b in rows)]  # type: ignore[misc]
+
+
+def totals(entries: list[Entry]) -> dict[tuple[str, str, str], int]:
+    """Packets per user UI rule, by (interface, tracker, name). pfSense makes
+    several pf rules of one UI rule, and the UI rule is the thing a person
+    keeps or deletes."""
+    out: dict[tuple[str, str, str], int] = {}
     for e in entries:
         if e.user:
-            key = (iface_of(e), e.name)
-            out[key] = out.get(key, 0) + e.packets
+            out[key_of(e)] = out.get(key_of(e), 0) + e.packets
     return out
 
 
@@ -180,24 +207,24 @@ def render_prom(entries: list[Entry]) -> str:
         "# HELP homelab_pf_rule_packets Packets each user rule has matched since pfSense last loaded the filter.",
         "# TYPE homelab_pf_rule_packets counter",
     ]
-    for (iface, name), packets in sorted(totals(entries).items()):
-        lines.append(f'homelab_pf_rule_packets{{iface="{_esc(iface)}",rule="{_esc(name)}"}} {packets}')
+    for (iface, tracker, name), packets in sorted(totals(entries).items()):
+        labels = f'iface="{_esc(iface)}",tracker="{_esc(tracker)}",rule="{_esc(name)}"'
+        lines.append(f"homelab_pf_rule_packets{{{labels}}} {packets}")
     lines += [
         "# HELP homelab_pf_rule_shadowed 1 for each user rule an earlier quick rule makes unreachable.",
         "# TYPE homelab_pf_rule_shadowed gauge",
     ]
-    seen = set()
-    for later, earlier in shadowed(entries):
-        key = (iface_of(later), later.name)
-        if key in seen:
-            continue
-        seen.add(key)
-        labels = f'iface="{_esc(key[0])}",rule="{_esc(later.name)}",by="{_esc(earlier.name)}"'
+    dead = shadowed(entries)
+    for later, earlier in dead:
+        labels = (
+            f'iface="{_esc(iface_of(later))}",tracker="{_esc(later.tracker)}",'
+            f'rule="{_esc(later.name)}",by="{_esc(earlier.name)}"'
+        )
         lines.append(f"homelab_pf_rule_shadowed{{{labels}}} 1")
     lines += [
         "# HELP homelab_pf_hygiene_shadowed_rules How many user rules are shadowed, so that none reads as 0, not absent.",
         "# TYPE homelab_pf_hygiene_shadowed_rules gauge",
-        f"homelab_pf_hygiene_shadowed_rules {len(seen)}",
+        f"homelab_pf_hygiene_shadowed_rules {len(dead)}",
     ]
     return "\n".join(lines) + "\n"
 
@@ -224,7 +251,7 @@ def report(entries: list[Entry]) -> tuple[str, int]:
             f"'{earlier.name}' above it takes every packet it would, with {verdict}"
         )
     quiet = sorted(k for k, v in totals(entries).items() if v == 0)
-    for iface, name in quiet:
+    for iface, _tracker, name in quiet:
         lines.append(f"no packets since the filter last loaded: {iface} '{name}'")
     users = len(totals(entries))
     lines.append(
@@ -315,6 +342,38 @@ FIXTURE = "\n".join(
             11,
         ),
         _rule("pass in quick on igc0.30 inet from <OPT4__NETWORK> to any flags S/SA keep state", "USER_RULE", 0, 12),
+        # pfSense's IPv4-only block above a dual-stack UI rule: the IPv6 half
+        # is live, so the UI rule is not shadowed.
+        _rule("block drop in quick on igc0.40 inet from any to any", "USER_RULE: Block CasaBonita v4", 2, 13),
+        _rule("pass in quick on igc0.40 inet6 from any to any keep state", "USER_RULE: Allow CasaBonita", 0, 14),
+        _rule("pass in quick on igc0.40 inet from any to any keep state", "USER_RULE: Allow CasaBonita", 0, 14),
+        # Two UI rules with one description are two rules.
+        _rule(
+            "pass in quick on igc0.20 inet proto udp from any to 10.0.20.1 port = ntp keep state",
+            "USER_RULE: NTP",
+            9,
+            15,
+        ),
+        _rule(
+            "pass in quick on igc0.20 inet proto udp from any to 10.0.20.2 port = ntp keep state",
+            "USER_RULE: NTP",
+            0,
+            16,
+        ),
+        # A quick rule inside an anchor carries the anchor's conditions, which
+        # this parser does not: it shadows nothing, and the anchor's counters
+        # are not the rule's above it.
+        'anchor "scoped/*" in on igc0.30 all {',
+        C.format(e=1, p=55555, b=1),
+        "  pass in quick inet proto udp from any to 10.0.20.9 port = snmp keep state",
+        C.format(e=1, p=1, b=1),
+        "}",
+        _rule(
+            "pass in quick on igc0.20 inet proto udp from any to 10.0.20.9 port = snmp keep state",
+            "USER_RULE: SNMP",
+            4,
+            17,
+        ),
         # An outbound rule the parser does not read; its counters stay its own.
         'pass out on em0 route-to (em0 192.0.2.1) inet from 192.0.2.10 to ! 192.0.2.0/23 keep state label "let out anything"',
         C.format(e=1, p=99999, b=1),
@@ -348,13 +407,21 @@ def self_test() -> int:
         ),
         ("a conditional rule shadows nothing", any(d[0] == "Untagged DNS" for d in dead), False),
         ("a non-quick default rule shadows nothing", any(d[1] == "Default deny rule IPv4" for d in dead), False),
-        ("one UI rule's pf rules are counted together", count[("igc0.30", "Default allow Imagination")], 10),
-        ("an unnamed user rule is named by its tracker", ("igc0.30", "tracker 12") in count, True),
-        ("pfSense's own rules are not counted", any(k[1].startswith("Default deny") for k in count), False),
-        ("an unread rule's counters do not land on the rule above it", count[("igc0.30", "tracker 12")], 0),
+        ("one UI rule's pf rules are counted together", count[("igc0.30", "11", "Default allow Imagination")], 10),
+        ("an unnamed user rule is named by its tracker", ("igc0.30", "12", "tracker 12") in count, True),
+        ("pfSense's own rules are not counted", any(k[2].startswith("Default deny") for k in count), False),
+        ("an unread rule's counters do not land on the rule above it", count[("igc0.30", "12", "tracker 12")], 0),
+        ("a UI rule with one live pf rule is not shadowed", any(d[0] == "Allow CasaBonita" for d in dead), False),
+        (
+            "two UI rules with one name are counted apart",
+            (count[("igc0.20", "15", "NTP")], count[("igc0.20", "16", "NTP")]),
+            (9, 0),
+        ),
+        ("a rule in an anchor shadows nothing outside it", any(d[0] == "SNMP" for d in dead), False),
+        ("an anchor's counters do not land on the rule above it", count[("igc0.20", "16", "NTP")], 0),
         (
             "the textfile carries a zero count, not absence",
-            'homelab_pf_rule_packets{iface="igc0.50",rule="Allow Hicks ssh"} 0' in prom,
+            'homelab_pf_rule_packets{iface="igc0.50",tracker="5",rule="Allow Hicks ssh"} 0' in prom,
             True,
         ),
         ("the textfile counts the shadowed rules", "homelab_pf_hygiene_shadowed_rules 3" in prom, True),

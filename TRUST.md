@@ -60,7 +60,7 @@ A control is as public as its least public piece of evidence.
 | CFG-01 | Grafana's dashboards are the ones in the repository. | Inside the house: its freshness in Prometheus |
 | CFG-02 | Every firewall claim in docs/firewall-claims.yaml holds on the live firewall. | Inside the house: its freshness in Prometheus |
 | CFG-03 | Every running container holds the ports and networks it was created with. | Inside the house: its freshness in Prometheus |
-| CFG-04 | No firewall rule written in pfSense's UI is shadowed by a rule above it, and every rule's matches are counted, so one unused for a month is seen. | Inside the house: its freshness in Prometheus |
+| CFG-04 | The live ruleset is read every 15 minutes for rules written in pfSense's UI that a rule above makes unreachable, which PfRuleShadowed names, and every rule's matches are counted, so one unused for a month is seen. | Inside the house: its freshness in Prometheus |
 | CHG-01 | Each host runs main as signed by GitHub and passed by CI, within hours of the merge. | Inside the house: its freshness in Prometheus |
 | HW-01 | SMART health of the monitoring host's, the firewall's and trinity's disks is read every day. | Inside the house: its freshness in Prometheus |
 | INV-01 | The documented OS versions are checked against what the hosts report every week. | Inside the house: its freshness in Prometheus |
