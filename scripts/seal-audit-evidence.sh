@@ -38,10 +38,11 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 warn() { printf '::warning::%s\n' "$*" >&2; }
 err() { printf '::error::%s\n' "$*" >&2; }
 
-# The one recipient: the first line that is an age X25519 public key.
+# The one recipient: the first line that is an age public key, X25519
+# (age1 and 58 characters) or post-quantum (age1pq1, about 1,950; age 1.3).
 recipient_of() {
   [[ -f "$1" ]] || return 0
-  grep -m1 -E '^age1[02-9ac-hj-np-z]{58}$' "$1" || true
+  grep -m1 -E '^age1([02-9ac-hj-np-z]{58}|pq1[02-9ac-hj-np-z]{1000,})$' "$1" || true
 }
 
 # True when LEDGER has a row `| ID | private |`.
@@ -155,6 +156,17 @@ MD
       test ! -e "${d}/src" -a -z "$(ls -A "${d}/out")"
   else
     bad "no recipient should warn, not fail"
+  fi
+
+  if age-keygen -pq -o "${d}/pqkey" 2>/dev/null; then
+    printf '%s\n' "$(age-keygen -y "${d}/pqkey")" >"${d}/pqrecipient"
+    fresh
+    printf 'the secret detail\n' >"${d}/src/0123456789.md"
+    seal "${d}/src" "${d}/out" "${d}/pqrecipient" "${d}/ledger.md" >/dev/null 2>&1 || true
+    expect "a post-quantum recipient seals, and its key opens it" "a post-quantum recipient did not round-trip" \
+      test "$(age -d -i "${d}/pqkey" "${d}/out/0123456789.md.age" 2>/dev/null)" = "the secret detail"
+  else
+    printf '\033[0;33m  SKIP\033[0m %s\n' "post-quantum recipient: this age predates 1.3"
   fi
 
   rm -rf "${d}/src" "${d}/out"

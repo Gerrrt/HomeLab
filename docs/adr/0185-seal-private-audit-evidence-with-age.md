@@ -34,6 +34,12 @@ it opens.**
   because nothing else writes to it. "A key only Lemmiwinks holds" became a
   key only audit-sync holds, for ADR-0168's reason: Lemmiwinks has a write
   deploy key, so its secrets are only as safe as that key.
+- **The key is post-quantum.** He made it with `age-keygen -pq`: a hybrid
+  ML-KEM-768 and X25519 recipient (`age1pq1…`, about 1,950 characters), so
+  evidence sealed today stays sealed against a later quantum computer. It
+  needs age 1.3 or later wherever it is used, and the runners' apt has 1.1,
+  so both workflows build age v1.3.1 with `go install`, which the module
+  proxy and checksum database verify, as `ci.yml` builds its own.
 - **The audit can write only there.** Its Edit rules allow
   `.audit-private/*.md` and nothing else outside the docs, and deny
   `.github/**`, so it cannot change the recipient.

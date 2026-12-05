@@ -7,3 +7,5 @@
   ([ADR-0185](../adr/0185-seal-private-audit-evidence-with-age.md), amending
   [ADR-0166](../adr/0166-open-pending-private-findings-from-lemmiwinks.md)).
   The `audit-patch` artifact is now kept 30 days.
+  The recipient is the owner's post-quantum `age1pq1…` key, so both
+  workflows build age v1.3.1 with `go install` instead of apt's 1.1.

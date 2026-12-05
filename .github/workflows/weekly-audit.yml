@@ -356,11 +356,14 @@ jobs:
         if: always()
         run: |
           set -euo pipefail
-          if [ -d .audit-private ] && ! command -v age >/dev/null; then
-            for _ in 1 2 3; do
-              sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends age && break
-              sleep 5
-            done
+          # age 1.3 or later: the recipient is a post-quantum age1pq1 key,
+          # which apt's age (1.1 on the runner) cannot read. Built from the
+          # module proxy, which the checksum database verifies, as ci.yml
+          # builds its own (ADR-0185).
+          if [ -d .audit-private ]; then
+            go install filippo.io/age/cmd/age@v1.3.1
+            PATH="$(go env GOPATH)/bin:$PATH"
+            age --version
           fi
           ./scripts/seal-audit-evidence.sh .audit-private "$RUNNER_TEMP/out/private-evidence"
 
