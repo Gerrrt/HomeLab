@@ -164,6 +164,9 @@
       const body = await res.json();
       if (body.status !== "success") return;
       answers[name] = body.data.result;
+      // The catalogue always has controls, so an empty answer means its
+      // series are gone: that is no answer, and the status bar ages it.
+      if (name === "controls" && !body.data.result.length) return;
       lastOk[name] = Date.now();
     } catch (_) {
       // Network or parse failure: keep the last answer, and let the status
