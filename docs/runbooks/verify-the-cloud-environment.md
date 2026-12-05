@@ -30,7 +30,7 @@ scheduled run that changes nothing, described above: it records nothing.
 
 | Date | Setup script `rev` | `provisioned-at` | Result |
 | --- | --- | --- | --- |
-| 2026-12-01 | 6 | `2026-12-01T17:46:55Z` (fresh setup run) | 12 PASS, 0 FAIL, 0 NOT RUN |
+| 2026-12-05 | 7 | `2026-12-05T21:24:05Z` (fresh setup run) | 12 PASS, 0 FAIL, 0 NOT RUN |
 
 ## How
 
