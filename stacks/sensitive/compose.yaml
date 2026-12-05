@@ -2195,7 +2195,7 @@ services:
   # depends_on, for Vaultwarden's reason.
   actual:
     <<: *service-defaults
-    image: actualbudget/actual-server:26.11.0-alpine@sha256:01ac24a51c6f585aba287c1bf1e96fcda46ab16a05952817c637415213251aa3
+    image: actualbudget/actual-server:26.12.0-alpine@sha256:a846c0e2696fb80ef7778def4997bdc906a85356148d4a38f62293b16d01b8bd
     container_name: sensitive-actual
     user: "1001:1001"
     mem_limit: 1g
