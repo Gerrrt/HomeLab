@@ -1616,7 +1616,11 @@ A change that makes an answer untrue changes the answer in the same pull
 request. The project is
 [project 17454](https://www.bestpractices.dev/projects/17454) there, registered
 by the owner, and has held the passing badge since 2026-12-03. The site
-re-reads the file only when a section is saved with its re-assess button.
+reads the file when a level's edit page is first opened, filling only the
+answers still unknown. To pull a changed answer in later, open that level's
+edit page with `?reanalyze=1&overrides=*` added to its URL (for Silver,
+`https://www.bestpractices.dev/en/projects/17454/silver/edit?reanalyze=1&overrides=*`),
+review the highlighted rows and save. There is no re-assess button.
 
 The file also answers the 55 Silver criteria
 ([ADR-0178](adr/0178-work-toward-the-openssf-best-practices-silver-criteria.md)).
