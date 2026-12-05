@@ -65,6 +65,13 @@ answers every one of the 55 alongside the passing ones.**
 - **The four open MUSTs are answered Unmet** with what is missing, until each
   is done. The badge is not Silver until they are, and no answer says
   otherwise.
+- **Four more MUSTs are Unmet on a closer reading.** `build_repeatable` and
+  `dependency_monitoring`: the packages the `cdrip` and `probe` Dockerfiles
+  install on their pinned bases are neither reproducible nor scanned.
+  `crypto_certificate_verification` and `crypto_verification_private`:
+  Caddy's proxies to Velociraptor's GUI forward authenticated requests over
+  TLS they do not verify. Each is smaller than the first four, and each is
+  answered with what is missing.
 - **`bus_factor` is answered Unmet**, with the justification: one maintainer.
 - **`dco` is answered Unmet** for now. Every commit is the maintainer's or an
   automation's; adopting a sign-off would need an enforcing app that only
@@ -82,7 +89,9 @@ unchanged.
   `docs/assurance-case.md` and the new section of `SECURITY.md`. The
   assurance case is a current-state document and points to the threat model
   in `docs/security.md` instead of restating it, so it drifts less.
-- **Silver then waits on four pieces of work**: a GitHub role for the
-  technical second, SHA-2 SNMPv3 or another route for the iLO, statement
-  coverage to 80%, and evidence that half of fixed bugs add a regression
-  test. Each is tracked on its own and none is decided here.
+- **Silver then waits on eight MUSTs.** Four are real work: a GitHub role
+  for the technical second, SHA-2 SNMPv3 or another route for the iLO,
+  statement coverage to 80%, and evidence that half of fixed bugs add a
+  regression test. Four are smaller: pin and scan what the two local
+  Dockerfiles install, and verify Velociraptor's certificate at the proxy.
+  Each is tracked on its own and none is decided here.

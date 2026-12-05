@@ -9,7 +9,8 @@
   Covenant 2.1), [`GOVERNANCE.md`](../../GOVERNANCE.md) with the roles and
   their duties, the coding standards in `CONTRIBUTING.md`, the steps after a
   vulnerability report in `SECURITY.md`, and an
-  [assurance case](../assurance-case.md). Silver is not held yet. Four MUSTs
+  [assurance case](../assurance-case.md). Silver is not held yet. Eight MUSTs
   are answered Unmet until they are done: `access_continuity`,
-  `crypto_weaknesses`, `test_statement_coverage80` and
-  `regression_tests_added50`.
+  `crypto_weaknesses`, `test_statement_coverage80`,
+  `regression_tests_added50`, `build_repeatable`, `dependency_monitoring`,
+  `crypto_certificate_verification` and `crypto_verification_private`.

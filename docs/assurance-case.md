@@ -66,7 +66,7 @@ a more trusted one. These are the estate's, and the control at each.
 | **A change to `main`** | A contributor's pull request, an automation's, or an AI session's | Pull requests only, five required checks, and the owner's `human-read` label for risky paths | [`.github/OVERVIEW.md`](../.github/OVERVIEW.md), [ADR-0175](adr/0175-hold-risky-pull-requests-for-the-owners-human-read-label.md) |
 | **`main` to the hosts** | Whatever a fetch of `main` returns | `converge` deploys only a tip signed by GitHub's pinned key, and only once CI passed it | [`scripts/converge.sh`](../scripts/converge.sh) |
 | **Secrets to the repository** | Anything committed | Secrets exist only SOPS-encrypted to named age recipients; gitleaks scans every pull request and the whole history | [Secrets](security.md#secrets), [ADR-0005](adr/0005-secrets-with-sops-and-age.md) |
-| **Upstream software to the estate** | Container images, GitHub Actions, Python and Ansible packages | Each pinned by digest or exact version, locked, and watched for drift, CVEs and end of life | [`.github/OVERVIEW.md`](../.github/OVERVIEW.md), [ADR-0170](adr/0170-lock-every-workflows-actions-in-actions-lock.md) |
+| **Upstream software to the estate** | Container images, GitHub Actions, Python and Ansible packages | Each pinned by digest or exact version, locked, and watched for drift, CVEs and end of life. The exception is what a local Dockerfile installs on top of its pinned base | [`.github/OVERVIEW.md`](../.github/OVERVIEW.md), [ADR-0170](adr/0170-lock-every-workflows-actions-in-actions-lock.md) |
 
 ## 3. Secure design principles
 
@@ -115,13 +115,13 @@ infrastructure code, by CWE, and what counters each.
 | Hard-coded credentials (CWE-798) and secrets in history | SOPS-only secrets; gitleaks on every pull request, on the whole history and on the weekly audit's transcript | [Secrets](security.md#secrets), [ADR-0174](adr/0174-scan-the-audits-transcript-before-it-publishes.md) |
 | OS command injection (CWE-78), in scripts and workflows | shellcheck on every shell file; zizmor for template injection in workflows; CodeQL | [`CONTRIBUTING.md`](../CONTRIBUTING.md#coding-standards), [OpenSSF Scorecard](security.md#openssf-scorecard) |
 | Improper input validation (CWE-20) | Data from a less trusted side is parsed without a shell and checked against an allowlist, with fixtures that fail the check | [ADR-0070](adr/0070-let-guest-disk-capacity-cross-read-through-the-hypervisor.md), `scripts/*.py --self-test` |
-| Server-side request forgery (CWE-918) | Services that fetch URLs refuse private addresses | [ADR-0057](adr/0057-add-miniflux-to-the-sensitive-tier-with-its-fetcher-kept-off-winterfell.md) |
+| Server-side request forgery (CWE-918) | Miniflux's fetcher and Mealie's URL import refuse private addresses. Home Assistant's LG webOS integration does not, and is an accepted residual (see below) | [ADR-0057](adr/0057-add-miniflux-to-the-sensitive-tier-with-its-fetcher-kept-off-winterfell.md), [ADR-0060](adr/0060-add-mealie-to-the-sensitive-tier-as-recipes.md), [ADR-0097](adr/0097-reach-the-lg-tv-from-home-assistant-and-wake-it-across-the-vlan.md) |
 | Missing authentication for a critical function (CWE-306) | Ingest and admin APIs behind a token proxy; Alertmanager on loopback | [ADR-0067](adr/0067-authenticate-the-ingest-ports-with-a-token-per-client.md), [ADR-0012](adr/0012-publish-only-ports-with-an-off-host-consumer.md) |
 | Default credentials (CWE-1392) | Service credentials rendered from SOPS rather than left at the image's default; second-hand hardware checked for factory credentials before it carries anything | [`SECURITY.md`](../SECURITY.md#known-exposure) |
 | Execution with unnecessary privileges (CWE-250) | Non-root services, dropped capabilities, `no-new-privileges`, each root exception listed and checked | [Hardening](security.md#hardening-applied-to-the-stack) |
-| Improper certificate validation (CWE-295) | The estate's clients verify against its own CA | [ADR-0086](adr/0086-serve-the-ingest-ports-over-tls-under-the-estate-ca.md) |
-| Download of code without an integrity check (CWE-494) | Images pinned by digest; actions locked by commit in `actions.lock`; Python and Ansible dependencies pinned | [ADR-0170](adr/0170-lock-every-workflows-actions-in-actions-lock.md), `scripts/check_image_pins.py` |
-| Use of unmaintained or vulnerable components (CWE-1104) | Dependabot; `cve-scan.yml`, `digests.yml` and `eol-watch.yml` every week | [`.github/OVERVIEW.md`](../.github/OVERVIEW.md) |
+| Improper certificate validation (CWE-295) | The estate's clients verify against its own CA, with the exceptions listed below | [ADR-0086](adr/0086-serve-the-ingest-ports-over-tls-under-the-estate-ca.md) |
+| Download of code without an integrity check (CWE-494) | Images pinned by digest; actions locked by commit in `actions.lock`; Python and Ansible dependencies pinned. Packages a local Dockerfile installs on its base are not pinned (see below) | [ADR-0170](adr/0170-lock-every-workflows-actions-in-actions-lock.md), `scripts/check_image_pins.py` |
+| Use of unmaintained or vulnerable components (CWE-1104) | Dependabot; `cve-scan.yml`, `digests.yml` and `eol-watch.yml` every week, except for packages a local Dockerfile installs (see below) | [`.github/OVERVIEW.md`](../.github/OVERVIEW.md) |
 
 ## Where the case is weak
 
@@ -131,10 +131,21 @@ known gaps, each written down where it is owned:
 - **SNMPv3 authenticates with HMAC-SHA-1** on the devices that support no
   stronger option yet, and pfSense still answers SNMPv2c on its own segment
   ([Why SNMPv2c is still a weak point](security.md#why-snmpv2c-is-still-a-weak-point)).
-- **Two third-party components skip certificate verification**: the
-  blackbox exporter's module for self-signed expiry probes, and Home
-  Assistant's MikroTik integration
-  ([Home Assistant reads the switch without verifying it](security.md#home-assistant-reads-the-switch-without-verifying-it)).
+- **Some TLS connections skip certificate verification.** Caddy's proxies
+  to Velociraptor's GUI accept its self-signed certificate unverified while
+  forwarding authenticated requests, inside the compose network
+  (`stacks/soc/Caddyfile`, `stacks/scratch/Caddyfile`). Three third-party
+  components do too: the blackbox exporter's module for self-signed expiry
+  probes, Home Assistant's MikroTik integration
+  ([Home Assistant reads the switch without verifying it](security.md#home-assistant-reads-the-switch-without-verifying-it)),
+  and its LG webOS integration, which also follows any URL the TV returns
+  ([ADR-0097](adr/0097-reach-the-lg-tv-from-home-assistant-and-wake-it-across-the-vlan.md)).
+- **Locally built images are not fully watched.** The packages that the
+  `cdrip` and `probe` Dockerfiles install on top of their pinned bases are
+  resolved at build time, so they are neither scanned for CVEs nor
+  reproducible bit for bit
+  ([ADR-0147](adr/0147-build-the-cd-ripper-on-smaug-from-debians-whipper.md),
+  `scripts/scan-images.sh`).
 - **One maintainer.** A compromised GitHub account can open and merge a pull
   request, and `converge` will deploy it; the record of every deployment is
   the compensating control ([`scripts/converge.sh`](../scripts/converge.sh)).

@@ -38,9 +38,10 @@ this order:
    stays public. If it is in git history, follow
    [`purge-git-history.md`](docs/runbooks/purge-git-history.md) after the
    rotation, not instead of it.
-4. **Fix in private.** Work on the advisory's temporary private fork, or on a
-   branch whose pull request does not describe the weakness until the fix
-   has merged. The fix goes through the same required checks as any change.
+4. **Fix in private.** Work on the advisory's temporary private fork, never
+   on a branch of this public repository, whose commits would show the
+   weakness before it is fixed. The fix goes through the same required
+   checks as any change.
 5. **Publish.** Publish the advisory once the fix is live on the hosts it
    affects, and request a CVE through it if one applies.
 6. **Credit** the reporter in the advisory and in the *Known exposure* row,
