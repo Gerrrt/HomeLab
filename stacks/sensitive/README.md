@@ -54,7 +54,7 @@ make up STACK=sensitive
 | paperless-broker | `valkey/valkey` | *internal* (6379) | Paperless-ngx's task queue and cache — the one volume in this stack whose loss costs nothing |
 | vaultwarden | `vaultwarden/server` | *internal* (8080) | The household's password manager, at `https://vaultwarden.matrix.elysium` — Bitwarden's own clients and extensions, pointed at that URL ([#131]) |
 | memos | `neosmemo/memos` | *internal* (5230) | The household's quick notes, at `https://memos.matrix.elysium`. Notes, not documentation — the second service beyond [ADR-0008]'s nine, by [ADR-0059] ([#145]) |
-| ntfy | `binwiederhier/ntfy` | *internal* (8080) | Where the estate's alerts arrive: Alertmanager on `prometheus` publishes to `https://ntfy.matrix.elysium` and the phones subscribe there. Deny-all, two declared users ([#136]) |
+| ntfy | `binwiederhier/ntfy` | *internal* (8080) | Where the estate's alerts arrive: Alertmanager on `prometheus` publishes to `https://ntfy.matrix.elysium` and the phones subscribe there. Deny-all, three declared users ([#136]) |
 | miniflux | `miniflux/miniflux` | *internal* (8080) | The household's feed reader at `https://miniflux.matrix.elysium`, and the tier's first service beyond ADR-0008's nine ([ADR-0057], [#147]). It polls every subscription on a timer, so it is a steady source of outbound traffic from VLAN 99 |
 | miniflux-db | `postgres` | *internal* (5432) | Miniflux's own database: subscriptions, read state, stars and entries |
 | mealie | `ghcr.io/mealie-recipes/mealie` | *internal* (9000) | The household's recipes, meal plans and shopping list at `https://recipes.matrix.elysium`. Beyond ADR-0008's nine, decided by its own ADR, and deployed 2026-09-29 ([#146], [ADR-0060]) |
@@ -990,9 +990,12 @@ DIFFERENCE 12. [`verify-the-alert-path.md`](../../docs/runbooks/verify-the-alert
 has the routing it serves and the cutover. What has to be true around it is
 here.
 
-- **Deny-all, and two users who can each do one thing.** `alertmanager`
+- **Deny-all, and three users who can each do one thing.** `alertmanager`
   publishes to the three topics by bearer token and cannot read them. `phone`
-  reads them by password and cannot publish. Nobody else can do either,
+  reads them by password and cannot publish. `reader` reads them by bearer
+  token and cannot publish: it is the operator's MacBook, so a Claude Code
+  session there can poll what was sent (`/<topic>/json?poll=1&since=12h`)
+  with the token kept in `~/.config/ntfy/client.yml` and never printed. Nobody else can do either,
   anonymous or not, and nobody can sign up. The list lives in SOPS and is
   applied on every start, so a rotation is `make secrets-edit STACK=sensitive`
   and `make up`. Rotating the token means the monitoring host's copy too,
