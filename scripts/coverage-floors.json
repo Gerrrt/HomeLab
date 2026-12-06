@@ -47,6 +47,7 @@
   "scripts/test_loki_rules.py": 44,
   "scripts/test_zeek_replay.py": 63,
   "scripts/verify_image_signatures.py": 56,
+  "scripts/wazuh_rule_cases.py": 56,
   "scripts/wiki_watch.py": 72,
   "TOTAL": 68
 }

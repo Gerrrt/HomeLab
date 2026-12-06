@@ -1,0 +1,7 @@
+---
+# On by default: the honey account is a tripwire, not a weakness, so a plain
+# run makes it. Remove it with
+#   ansible-playbook lab-domain.yml --tags honey -e honey_credentials_state=absent
+# The identifiers are in inventory/group_vars/all.yaml, shared with verify.yml
+# and with the Wazuh rules that watch the account (ADR-0188).
+honey_credentials_state: present

@@ -197,6 +197,15 @@
     - role: authgen
       tags: [authgen]
 
+# ADR-0188: the honey account. Present by default, unlike the weaknesses below:
+# it is a tripwire, and a plain run should leave it set.
+- name: The honey account, which only an attacker touches
+  hosts: dc_primary
+  gather_facts: false
+  roles:
+    - role: honey_credentials
+      tags: [honey]
+
 # #449's deliberate weaknesses, each its own tag, each off until asked for
 # (weakness_<name>_state, default absent in the role). A plain run leaves every
 # one absent — the negative test, that the path to Domain Admin is not there.

@@ -160,6 +160,20 @@ lab_weakness_unsigned_ldap_value: LdapServerEnforceIntegrity
 lab_weakness_maq_present: 10
 lab_weakness_maq_absent: 0
 
+# --- Honey credentials (ADR-0188) ------------------------------------------
+# A Tier 1 service account nothing uses, made by roles/honey_credentials and
+# watched by Wazuh rules 100120 and 100121 in
+# stacks/soc/wazuh/manager/rules/local_rules.xml, which name it too:
+# scripts/check_detection_config.sh fails if the two disagree. The SPN names a
+# host that does not exist, so no client ever asks for its ticket by accident.
+# The description's "password" is a lure, not the password: trying it is a
+# logged pre-authentication failure. This file is public, so the name is no
+# secret from anyone who reads it; the lab's attacker is the owner, and what
+# is exercised is whether the SOC sees the touch.
+lab_honey_account: svc-veeam
+lab_honey_spn: "MSSQLSvc/veeam-db.{{ lab_domain }}:1433"
+lab_honey_description: "Veeam B&R service. Temp pw Veeam!Backup2026, rotate after install"
+
 # --- Sysmon (#450, ADR-0080) -------------------------------------------------
 # Microsoft publishes Sysmon at one unversioned URL, so this pin goes stale the
 # day a new release ships. roles/sysmon then fails at the checksum, before

@@ -1,0 +1,49 @@
+---
+# ADR-0188: a honey account in the lab domain. Nothing legitimate uses it, so
+# any Kerberos ticket for its SPN, and any sign-in attempt as it, is someone
+# working through the directory: Wazuh rules 100120 and 100121 raise those.
+#
+# It is built to be found. It carries an SPN, so a Kerberoast enumeration lists
+# it and requests its ticket; adminCount is 1, so tools that rank accounts by
+# privilege put it near the top; its description holds a "password" that is
+# not its password, so trying it fails as a logged pre-authentication failure.
+#
+# It is built to be useless once found. Its real password is 48 random
+# characters, set when the account is created and never stored anywhere, so a
+# roasted ticket does not crack and nothing can sign in as it. It is in no
+# group but Domain Users: adminCount is an attribute, not a privilege, and
+# verify.yml fails if the account ever gains a membership.
+#
+# Runs on the PDC emulator, like the population and the weaknesses.
+
+- name: The toggle is a state this role understands
+  ansible.builtin.assert:
+    that: honey_credentials_state in ['present', 'absent']
+    fail_msg: >-
+      honey_credentials_state is '{{ honey_credentials_state }}', not 'present'
+      or 'absent'. A typo must fail here, not take the teardown branch and
+      silently remove the tripwire.
+    quiet: true
+
+# update_password on_create: the password is generated on every run but set
+# only when the account is made, so a rerun does not rotate it and the account
+# never authenticates, which is what makes every 4768 for it an alert.
+- name: The honey account, with its SPN and its lure
+  microsoft.ad.user:
+    identity: "{{ lab_honey_account }}"
+    name: "{{ lab_honey_account }}"
+    sam_account_name: "{{ lab_honey_account }}"
+    upn: "{{ lab_honey_account }}@{{ lab_domain }}"
+    description: "{{ lab_honey_description }}"
+    path: "{{ lab_weakness_ou }}"
+    password: "{{ lookup('ansible.builtin.password', '/dev/null', length=48, chars=['ascii_letters', 'digits']) }}"
+    update_password: on_create
+    password_never_expires: true
+    enabled: true
+    spn:
+      set: ["{{ lab_honey_spn }}"]
+    attributes:
+      set:
+        adminCount: 1
+    state: "{{ honey_credentials_state }}"
+  no_log: true

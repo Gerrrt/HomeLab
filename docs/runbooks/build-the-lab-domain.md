@@ -270,8 +270,9 @@ build, preview one stage at a time and apply it before previewing the next:
 | `licence` | §7 | The weekly gauge on the four servers, and the rearm count printed in the play output |
 | `population` | §5 | The people in [`population.yaml`](../../ansible/population/population.yaml): an OU per department under `OU=People`, their groups under `OU=Groups`, and the users, `authgen` among them, with passwords derived from `LAB_POPULATION_SEED` |
 | `authgen` | §6 | The batch-logon right and the `Lab-AuthGenerator` task on both endpoints, as `authgen` |
+| `honey` | §5a | `svc-veeam`, the honey account: an SPN, `adminCount` 1, a lure in its description, a random password nobody holds. Present by default ([ADR-0188](../adr/0188-plant-a-honey-account-in-the-lab-domain.md)) |
 | `tiers` | §5 | The five tier OUs, the three tier admins, the `Tier 0 Admins` group, and the members placed in `Servers`/`Workstations` |
-| `gpos` | §5 | *Deny Tier 0 Logon on Members* (with Domain and Enterprise Admins refused the console and RDP, ADR-0136), and the two audit policies: the member servers' (Windows defaults plus File Share) and the DCs' (their 17 subcategories plus Directory Service Changes), #1077 |
+| `gpos` | §5 | *Deny Tier 0 Logon on Members* (with Domain and Enterprise Admins refused the console and RDP, ADR-0136), and the two audit policies: the member servers' (Windows defaults plus File Share) and the DCs' (their 17 subcategories plus Directory Service Changes, and failures of Kerberos authentication and credential validation), #1077 and ADR-0188 |
 | `audit` | §5 | Inherited audit entries on the domain head, so SPN and delegation writes on users and computers log a 5136 (#1077) |
 | `shares` | §5 | `titan`'s `Public` and `Finance` shares, with the decoy |
 | `soc` | §11 | Wazuh and Velociraptor installed on all six, in place of the deploy GPOs |
@@ -954,6 +955,29 @@ The fixed identifiers — account names, SPNs, the delegation target and resourc
 — are in [`ansible/inventory/group_vars/all.yaml`](../../ansible/inventory/group_vars/all.yaml),
 one source of truth the roles set and `verify.yml` proves. `cd` ships
 Kerberos-only; the protocol-transition variant is an ADR-0083 note away.
+
+### The honey account, which is not a weakness
+
+`honey` makes `svc-veeam` ([ADR-0188](../adr/0188-plant-a-honey-account-in-the-lab-domain.md)). It
+is the opposite of the nine above: present by default, and worthless to whoever
+finds it. It has an SPN, so a Kerberoast lists it and asks for its ticket;
+`adminCount` 1, so a ranking of accounts by privilege puts it near the top; and
+a "password" in its description that is not its password. Its real password is
+48 random characters, set when the account is made and never stored, and it is
+in no group. Wazuh raises **100120** for a service ticket for it and **100121**
+for any TGT request, pre-authentication failure, NTLM validation or sign-in as
+it, each at level 12. Nothing legitimate does any of those.
+
+To see it work, from `ragnarok` with any domain user's password:
+
+```bash
+impacket-GetUserSPNs -request ad.matrix.elysium/<user>    # 100120, and svc-sql's if kerberoast is on
+nxc smb 10.0.30.51 -u svc-veeam -p '<the lure>'           # 100121, from the 4771 or 4776
+```
+
+Each should show in the Wazuh dashboard within a minute. `verify.yml` fails if
+the account loses its SPN or `adminCount`, joins a group, or has ever signed in.
+To remove it: `--tags honey -e honey_credentials_state=absent`.
 
 ## 6. The authentication generator
 
