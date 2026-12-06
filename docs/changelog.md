@@ -22,7 +22,556 @@ Since 2026-12-03 an entry is written as its own file in
 ([ADR-0169](adr/0169-write-each-changelog-entry-as-its-own-file.md)), so the
 newest entries may still be there.
 
+## 2026-12-06
+
+- **A decoy answers on the management segment.** OpenCanary runs on
+  `prometheus` as part of the observability stack, with fake FTP, telnet, web,
+  MSSQL, SSH (on 2222), MySQL, RDP, VNC and Redis services on its management
+  address. Nothing legitimate connects to them, so any connection raises the
+  critical alert `DecoyTouched`, naming the source and the port. Typed
+  passwords are blanked before the events reach Loki. The image is built from
+  a digest-pinned slim Python base with OpenCanary pinned by hash, and runs
+  as `nobody` with no capabilities (#2113,
+  [ADR-0187](adr/0187-put-an-opencanary-decoy-on-the-management-segment.md)).
+
+- **A CVE finding that does not apply can be answered with VEX.** An OpenVEX
+  statement in `vex/` marks one image digest not affected by one finding in
+  one package, with the reason. `scripts/check_vex.py` refuses anything but
+  `not_affected` with a justification and an impact statement, and stops
+  applying a statement after 180 days or once its digest is unpinned. The
+  weekly scan lists covered findings as *Not affected (VEX)*, with the reason,
+  and closes an issue whose every finding is covered. No statements yet
+  (#2110, [ADR-0186](adr/0186-answer-cve-findings-that-do-not-apply-with-vex.md)).
+
+## 2026-12-05
+
+- **The in-house ntfy has a third user, `reader`.** It reads the three alert
+  topics by bearer token and cannot publish, so a Claude Code session on the
+  operator's MacBook can see what was sent without SSH to `trinity`. Its token
+  is `NTFY_READER_TOKEN` in `secrets/sensitive.sops.yaml`, with its one other
+  copy in `~/.config/ntfy/client.yml` on the Mac; the inventory row is
+  `ntfy-reader` ([`stacks/sensitive/README.md`](../stacks/sensitive/README.md)).
+
+- **A private audit finding now keeps its evidence, sealed.** The weekly
+  audit writes the evidence to `.audit-private/<id>.md`;
+  `scripts/seal-audit-evidence.sh` encrypts it with age to the recipient in
+  `.github/audit-evidence-recipient` and deletes the plain text before
+  anything is packaged, and audit-private-sync in Gerrrt/audit-sync decrypts
+  it into the finding's Lemmiwinks issue in place of "detail to be added"
+  ([ADR-0185](adr/0185-seal-private-audit-evidence-with-age.md), amending
+  [ADR-0166](adr/0166-open-pending-private-findings-from-lemmiwinks.md)).
+  The `audit-patch` artifact is now kept 30 days.
+  The recipient is the owner's post-quantum `age1pq1…` key, so both
+  workflows build age v1.3.1 with `go install` instead of apt's 1.1.
+
+- **The two locally built images are now repeatable, and their packages are
+  scanned.** `cdrip` and `probe` install their apt packages from the Debian or
+  Ubuntu archive snapshot of the moment their pinned base was built, so one
+  commit always installs the same versions, and a Dependabot bump of the base
+  moves them together. `scripts/scan-images.sh` now builds every stack
+  Dockerfile and scans the built image instead of the bare base
+  ([ADR-0184](adr/0184-install-built-images-packages-from-the-snapshot-their-base-names.md),
+  amending [ADR-0147](adr/0147-build-the-cd-ripper-on-smaug-from-debians-whipper.md)).
+  The Silver criteria `build_repeatable` and `dependency_monitoring` now read
+  Met in `.bestpractices.json`.
+
+- **Caddy now verifies Velociraptor's GUI instead of skipping the check.**
+  The `soc` and `scratch` proxies to the GUI dropped `tls_insecure_skip_verify`
+  for a trust pool holding Velociraptor's own CA certificate and the name
+  `VelociraptorServer`. A new one-shot, `velociraptor-ca`, copies that one
+  certificate out of `server.config.yaml` on each `up`, so Caddy never sees
+  the CA's key ([ADR-0183](adr/0183-verify-the-velociraptor-gui-against-its-own-ca.md)).
+  The Silver criteria `crypto_certificate_verification` and
+  `crypto_verification_private` now read Met in `.bestpractices.json`.
+
+- **Cloud environment verified at rev 7: 12 PASS, 0 FAIL, 0 NOT RUN.** The
+  scheduled run came from a fresh setup run provisioned
+  `2026-12-05T21:24:05Z`, the first verification of a rev 7 snapshot. Row 0
+  passed: `setup-sha256` equals `cloud-setup.sh --setup-sum origin/main`. All
+  7 lint images were present at their pinned digests before any pull, `lint.sh
+  --require-all` and `self-tests.sh --require-all` (2121 fixtures across 110
+  suites) were clean, there was no sops or age material, and 52G was free. The
+  rev is the one the runbook records; `get_environment` was not available to
+  the session.
+
+- **Correction to the entry on pf hygiene's user-rule labels
+  (2026-12-05).** That entry says current pfSense marks a user rule with
+  `label "type=user_rule"`. It is `label "tags=user_rule"`: a read of the
+  live ruleset found all 249 user rules labelled `id=`, `tags=user_rule` and
+  `descr=`, and the job kept refusing every read until
+  `scripts/check_pf_hygiene.py` matched it. It now reads `tags`, as a
+  comma-separated list that holds `user_rule`.
+
+- **Correction to the entry on shadowed and unused firewall rules
+  (2026-12-05).** The `pf-hygiene` job's first live run read none of the
+  firewall's user rules and reported "0 shadowed": current pfSense marks a
+  user rule with `label "type=user_rule"` and `label "descr=..."`, not the
+  `USER_RULE: <descr>` label ADR-0181 describes. `scripts/check_pf_hygiene.py`
+  now reads both forms, and stops with an error when it reads no user rule,
+  so a misread can no longer pass for a clean ruleset
+  ([ADR-0181](adr/0181-find-shadowed-and-unused-firewall-rules.md)).
+
+- **The WAN is scanned from outside once a week.** A workflow in the private
+  Gerrrt/audit-sync scans every TCP port of the address the dynamic DNS name
+  resolves to and files any open port not on its expected list as a
+  `wan-scan` issue in Lemmiwinks. The name, the address and the result stay
+  in those private repositories
+  ([ADR-0182](adr/0182-scan-the-wan-from-outside-weekly-from-audit-sync.md)).
+
+- **Shadowed and unused firewall rules are now found.** A new gate verb,
+  `pf-counters`, returns `pfctl -a '*' -vsr`, and `scripts/check_pf_hygiene.py`
+  reads it every 15 minutes as the `pf-hygiene` job. `PfRuleShadowed` (warning)
+  names a user rule that an earlier `quick` rule makes unreachable.
+  `PfRuleUnused` (info) names one with no packets for 30 days. Rules are named
+  by interface, tracker and description only. Control CFG-04. Needs `make
+  firewall-gate` from a Hicks workstation and `make install-timers` on
+  `prometheus`
+  ([ADR-0181](adr/0181-find-shadowed-and-unused-firewall-rules.md)).
+
+- **The office wall shows the controls catalogue as a heat-map.** A new
+  recording rule, `homelab_control_window_used_ratio`, gives each control the
+  share of its window its evidence has used, and the wall reads it through a
+  fourteenth fixed question, `/api/q/controls`. One square per control,
+  shaded by that share, takes the context card while a control is unproven
+  or past 90% of its window; otherwise one line under "All quiet" says how
+  many hold. Wall idea #11 is built
+  ([ADR-0180](adr/0180-show-the-controls-heat-map-on-the-wall.md)).
+
+- **Python test coverage under `scripts/` has a floor that only rises.**
+  `scripts/check_coverage.py` runs every Python `--self-test` suite with
+  coverage.py watching, child processes included, and holds each file and
+  the total to `scripts/coverage-floors.json`: below the floor fails, and two
+  points or more above it fails until `make coverage-floor` records the gain.
+  CI runs it in *Validate configs*. The first measure was 68.5% over 47
+  files. Control CHG-04
+  ([ADR-0179](adr/0179-hold-python-test-coverage-to-a-floor-that-only-rises.md)).
+
+## 2026-12-04
+
+- **The badge site has no re-assess button.** This corrects the
+  2026-12-04 entry on the Silver quick wins, and ADR-0171 and ADR-0178, which
+  say the owner saves a section "with its re-assess button". The site reads
+  `.bestpractices.json` when a level's edit page is first opened, and only
+  fills answers that are still unknown. An answer already given is never
+  replaced from the file: `?reanalyze=1` on the edit page's URL marks each
+  one that differs with ≠, and it is changed by hand. Read from the badge
+  project's `projects_controller.rb`, `chief.rb` and `repo_json_detective.rb`:
+  file answers carry confidence 3.5, below the override threshold of 4. [`security.md`](security.md)
+  now says so.
+
+- **The repository works toward the OpenSSF Best Practices Silver criteria.**
+  ADR-0171 and `security.md` said a one-maintainer repository could not reach
+  Silver because it needs two-person review and a bus factor above one. That
+  was wrong: two-person review is a Gold criterion, and a bus factor of two is
+  a SHOULD at Silver.
+  [ADR-0178](adr/0178-work-toward-the-openssf-best-practices-silver-criteria.md)
+  amends ADR-0171, and `.bestpractices.json` now answers all 55 Silver
+  criteria. The written ones are done: a code of conduct (Contributor
+  Covenant 2.1), [`GOVERNANCE.md`](../GOVERNANCE.md) with the roles and
+  their duties, the coding standards in `CONTRIBUTING.md`, the steps after a
+  vulnerability report in `SECURITY.md`, and an
+  [assurance case](assurance-case.md). Silver is not held yet. Eight MUSTs
+  are answered Unmet until they are done: `access_continuity`,
+  `crypto_weaknesses`, `test_statement_coverage80`,
+  `regression_tests_added50`, `build_repeatable`, `dependency_monitoring`,
+  `crypto_certificate_verification` and `crypto_verification_private`.
+
+- **The first restore drill passed on the host.** `make restore-drill`
+  restored set `20261129T033026Z` into six scratch volumes, and every check
+  passed: the manifest and decryption checks, about 5 GiB restored, the
+  Prometheus TSDB read by `promtool`, `grafana.db` sound, and Alertmanager's
+  state present. The scratch volumes were then removed. The timer is
+  installed. Recorded in
+  [the exercise file](exercises/2026-12-04-first-restore-drill.md)
+  ([ADR-0176](adr/0176-drill-a-restore-of-the-newest-set-every-month.md)).
+
+- **Wealthfolio is deployed on `trinity`.** It came up on 2026-12-04 after
+  [#2063](https://github.com/Gerrrt/HomeLab/pull/2063) merged with its two
+  SOPS keys, behind Caddy at `wealthfolio.matrix.elysium`
+  ([ADR-0177](adr/0177-add-wealthfolio-to-the-sensitive-tier-for-investments.md),
+  [#2059](https://github.com/Gerrrt/HomeLab/issues/2059)). Its roadmap entry
+  leaves, and the lines in `architecture.md`, `network.md` and `security.md`
+  that said it was not yet deployed now say it is. Its restore is not yet
+  proven; the readiness table still says so.
+
+- **Wealthfolio is written into the sensitive tier, and not yet deployed.**
+  The service, its Caddy block at `wealthfolio.matrix.elysium`, its two SOPS
+  keys in the example file and the render step, its backup sentinel and
+  restore owner, a blackbox probe, an SLO, the Glance links and the
+  hardened boot in CI follow
+  [ADR-0177](adr/0177-add-wealthfolio-to-the-sensitive-tier-for-investments.md)
+  ([#2059](https://github.com/Gerrrt/HomeLab/issues/2059)). The CI boot signs
+  in, checks that the database on disk is encrypted, and checks that the
+  server process does not hold the key in its environment. Compose refuses
+  an environment-sourced secret on a read-only service, so the key is
+  written to a tmpfs file at start, as ADR-0177's new note records.
+  ADR-0022 and ADR-0023 gain their pointer notes. Deploying it needs the two
+  keys added to `secrets/sensitive.sops.yaml` on `trinity` first.
+
+- **Correction to the entry "Wealthfolio is decided for the sensitive tier,
+  and not yet built" (ADR-0176).** That decision is
+  [ADR-0177](adr/0177-add-wealthfolio-to-the-sensitive-tier-for-investments.md).
+  #2062 merged minutes earlier with its own ADR-0176, the monthly restore
+  drill, so two ADRs held the number and `check_docs.py` failed on `main`;
+  the one that landed second was renumbered.
+
+- **Wealthfolio is decided for the sensitive tier, and not yet built.**
+  [ADR-0176](adr/0177-add-wealthfolio-to-the-sensitive-tier-for-investments.md)
+  adds it as the household's investment and net-worth tracker beside Actual,
+  which stays the budget ([#2059](https://github.com/Gerrrt/HomeLab/issues/2059)).
+  The pinned image was measured under the tier's hardening. It never runs
+  unclaimed, its database is encrypted under a key that therefore has to be
+  kept with the backups, and its Connect sync, AI assistant, MCP server,
+  addons and custom price providers stay off. Custom providers can reach
+  private addresses on purpose, so no setting can make them safe on VLAN 99.
+
+- **A restore of the newest volume set is drilled every month.**
+  `homelab-restore-drill.timer`, on the first Sunday at 07:15, runs
+  `scripts/restore-drill.sh`: the newest observability set is restored into
+  scratch `restore-drill_*` volumes, read offline for data that predates its
+  stamp (`promtool` lists the TSDB's blocks, `grafana.db` is a database,
+  Alertmanager's state is there), and removed. The live stack is never
+  touched. `RestoreDrillFailed` and `RestoreDrillMissed` (36 days) read its
+  textfile; control BKP-08. Not yet installed or run on the host
+  ([ADR-0176](adr/0176-drill-a-restore-of-the-newest-set-every-month.md),
+  [restore-the-stack.md](runbooks/restore-the-stack.md)).
+
+- **A risky pull request now waits for the owner to read it.** A pull request
+  that changes a workflow, the ruleset, `CLAUDE.md`, `.claude/`, `secrets/`,
+  `.sops.yaml`, `ansible/`, `tofu/` or a gate's own script fails the new
+  required check *Human read* until it carries the `human-read` label, and a
+  push takes the label off. Claude is barred from the label by `CLAUDE.md`,
+  because GitHub cannot tell Claude's actions from the owner's on the same
+  token. The checker is read from the base commit. New control CHG-03. The
+  ruleset change needs `make apply-ruleset` by an administrator
+  ([ADR-0175](adr/0175-hold-risky-pull-requests-for-the-owners-human-read-label.md)).
+
+- **The weekly audit is scanned for secrets before it publishes.** After
+  Claude finishes, `scripts/prepare-audit-scan.sh` decodes the execution
+  transcript, and gitleaks scans it with the patch and `pr-body.md`, using the
+  same image and rules as CI's secret scan. A finding fails the job before
+  the artifact is uploaded or the summary shows `pr-body.md`, so no pull
+  request opens. Each run first proves gitleaks catches a planted token.
+  Nothing has run it yet: the next Monday audit is the first
+  ([ADR-0174](adr/0174-scan-the-audits-transcript-before-it-publishes.md)).
+
+- **SOPS keys are dated one by one, and machine secrets alert after a year.**
+  `scripts/check_secret_age.py` reads when each key of each committed
+  `secrets/*.sops.yaml` last changed from `git blame` on its ciphertext line,
+  since SOPS rewrites a value only when it changes. Machine secrets in
+  [`controls/credentials.yaml`](../controls/credentials.yaml) now carry
+  `max_age_days: 365`, and `SecretPastMaxAge` warns once a key is past its
+  limit. Personal logins have no limit, following NIST SP 800-63B. `make
+  secret-age` lists every key's age for the quarterly review. Today the
+  oldest key changed in August 2026, so nothing is near the limit
+  ([ADR-0173](adr/0173-hold-sops-keys-to-an-age-from-their-own-history.md)).
+  The Miniflux row is split in two, so its database password has a limit and
+  its admin login does not.
+
+- **Every credential is in one inventory.**
+  [`controls/credentials.yaml`](../controls/credentials.yaml) lists 53
+  credentials: where each is kept, what it grants and its policy (rotate on
+  exposure, expires, bootstrap-only, or never with the reason). Keys that
+  grant nothing are listed with the reason.
+  `scripts/check_credentials.py` fails CI when a key in a
+  `secrets/*.example.yaml` or a committed `*.sops.yaml`, or an Actions secret
+  a workflow reads, has no row,
+  and warns when the quarterly access review is overdue
+  ([ADR-0172](adr/0172-keep-an-inventory-of-every-credential.md),
+  [`review-the-credentials.md`](runbooks/review-the-credentials.md)). The
+  first review is dated today. New control ACC-01.
+  ([#2051](https://github.com/Gerrrt/HomeLab/issues/2051))
+
+- **`scripts/README.md` says which validate rows `validate.sh` skips.** It
+  said `validate.sh` runs every row of its validate table but the last seven.
+  The weekly audit's focus 3 found that it never calls
+  `check_close_keywords.py`, which CI runs as its own workflow, and a review of
+  that fix found two more it skips, `check_hardened_boot.sh` and
+  `require-no-skip.sh`, both CI-only, and two of the seven,
+  `check_image_metadata.py` and `check_negative_fixtures.sh`, that it does run
+  through `lint.sh`. The paragraph now names all eight skipped rows and where
+  each runs. Two drifts in `.github/OVERVIEW.md` are open for the owner, since
+  the audit may not edit `.github/`: the Dependabot section omits the
+  Dockerfile and npm entries, and it says every workflow starts from
+  `contents: read` where two start from none (Refs #2044, Refs #2045). The
+  timer schedules, the workflow triggers, the script rows and the flags the
+  runbooks use all matched.
+
+- **Weekly docs audit 2026-49, focus 2 (stacks).** One drift corrected. [`observability.md`](observability.md) said thirty-seven rules carry `category: security`; the Prometheus and Loki rule files carry forty-seven (fifteen in `host.rules.yaml`, seven in `range.rules.yaml`, one each in `blackbox`, `ids`, `network` and `stack`, twenty-one in Loki's `security.rules.yaml`), so it says forty-seven. This is a new entry, not an edit: it corrects the count the 2026-11-29 audit wrote. Every other check in the area was clean: ten stacks, each with a README and a line in the root README and `architecture.md`; every compose service named in its stack's README; the 199 Prometheus and 36 Loki rule counts, the 31 and 17 in `stacks/lab`, fifteen scrape jobs, eight dashboards and 159 panels; every `stacks/` path a runbook cites. No image is older than what it shows.
+
+- **The TSP and 529 cards get a values-only sheet to read.** `glance-render`
+  kept failing on both cards because the Sheets API took over Glance's 5
+  seconds. Opened in a browser on 2026-12-04, every tab loaded quickly, and
+  the operator found the only formula in A1. The likeliest cause, unproven,
+  is that Google computes the import when the API reads a sheet nobody has
+  open. `glance/apps-script/publish-prices.gs` copies the three tabs as plain
+  values to a separate published sheet, and refuses to overwrite a tab from an
+  import that is loading, in error or empty. The tabs and ranges are the same,
+  so the cards do not change. When this was written the published sheet did
+  not exist and `GLANCE_TSP_SHEET_ID` still named the import sheet; the steps
+  are in `secrets/sensitive.example.yaml`.
+
+- **The sensitive-tier host runbook's key table names every key the example
+  file requires.** `build-the-sensitive-tier-host.md` listed the values to put
+  in `secrets/sensitive.sops.yaml` and left out three that
+  `sensitive.example.yaml` and `compose.yaml` both require:
+  `HA_PROMETHEUS_AUTHORIZATION`, `WALL_HA_TOKEN` and `HA_MEDIATV_MAC`. Found by
+  the weekly audit's pass over `secrets/` and the stack `.env.example` files
+  (week 2026-49, focus 4). The pass found no other drift in the SOPS rules, the
+  example files, `tofu/` or `packer/`.
+
+- **A patch ring run now refreshes the package lists first.** This corrects
+  the 2026-12-03 entry that read `prometheus`'s first ring 1 run as "nothing
+  to upgrade": it ran at 03:30 UTC on lists from 2026-12-02 03:19 UTC, because
+  `apt-daily.timer` refreshes at a random time, at 05:39 UTC that day. The
+  metric then read 25 pending security updates. `robo` ran
+  `apt-get full-upgrade` at 14:07 UTC, and none was left when read on
+  2026-12-04 at 03:03 UTC. Any ring host could miss a slot this way; whether
+  `golem` and `odin`, which also found nothing on 2026-12-03, did so was not
+  checked. `configure-patching.sh` now writes a fourth file, a drop-in that
+  runs `apt-get update` before the upgrade and carries on if it fails. It has
+  not been installed on any host: every ring host reads one `MISSING` from
+  `--check` until `--install` is run there again. The same entry's 33 packages
+  on `fenrir` were 34, counted from its log.
+
+- **The weekly audit's sandbox starts, and its proof can pass.** This corrects
+  the 2026-12-01 entry on the audit sandbox failing closed: as written, it
+  could not have run. The audit has not run since that change. The same job,
+  moved into the private review repository, failed closed on its first run on
+  2026-12-03 for two reasons.
+  - On the ubuntu-26.04 runners, the AppArmor profiles
+    `bwrap-userns-restrict` and `unprivileged_userns` strip the nested user
+    namespace that Claude Code's sandbox makes, so every command failed. A new
+    step, *The sandbox can nest*, unloads them and stops the job before
+    Claude runs if a nested namespace still cannot be made.
+  - The probe, `touch ~/sandbox-probe`, was refused by Claude Code's
+    permission check ("outside the working directories") before it reached
+    the sandbox. A file probe under `.git` is refused as "sensitive" too. The
+    probe is now `git ls-remote https://example.com/probe.git`: the
+    permission rules allow it, the sandbox's network proxy blocks it, and
+    *Prove the sandbox was on* passes only on Claude Code's report of that
+    block. [`security.md`](security.md) says so.
+
+- **`network.md`'s Skids pool rows say pool, and the fourth HomePod is in the
+  table.** With the gate on `morpheus` updated, `network-inventory` read the
+  firewall for the first time on 2026-12-04 and failed on six addresses on
+  VLAN 20. Five, `.101`, `.103`, `.104`, `.107` and `.108`, are pool
+  addresses answering with a prefix another row already lists: leases that
+  moved. The sixth, `10.0.20.24`, is the HomePod reservation the 2026-11-13
+  audit found, in the notes and in no row. The seven pool rows now give no
+  address, as `mobile-01`'s does, so a moved lease is not a finding and a new
+  device in the pool is left to the unknown-device rules
+  ([ADR-0157](adr/0157-diff-the-firewalls-neighbours-against-network-md.md)).
+  A prefix names a vendor, not a device, so which unit holds which lease was
+  not confirmed.
+  The diagram follows: four speakers, and no address on `alarm-hub`.
+
 ## 2026-12-03
+
+- **The cloud environment's setup script is at rev 7.** Its snapshot predated
+  the `setup-sha256` staleness check, so every session's banner asked for a
+  rebuild. Only the `rev` line changed (6 to 7), and
+  `docs/runbooks/verify-the-cloud-environment.md` mirrors the stored script.
+  A session started within about an hour of the bump can still get the old
+  snapshot.
+
+- **All five probe journeys pass on `prometheus`.** With the accounts'
+  logins rendered, #2032's Home Assistant password locator and #2033's
+  failure paths in, and the Immich probe account's password reset by an admin
+  and set back to its SOPS value (the old one had stopped logging in, cause
+  unknown), the first round after a restart passed every journey:
+  `home-assistant`, `immich` and `paperless` in 1.4 to 2.2 s. Glance's
+  weather and Google Sheets cards timed out in the same round, logged as not
+  yet failures ([runbook](runbooks/enable-the-login-journeys.md), §5).
+
+- **`heimdall`'s throttle reading parses, and its supply has not sagged
+  since boot.** This completes the 2026-12-03 entry on `heimdall`'s two
+  collectors, which counted the series but did not read their values. On
+  `prometheus`, `homelab_pi_throttle_read{instance="heimdall"}` reads 1, and
+  all eight `homelab_pi_throttle_flag` series exist and read 0, including
+  `under_voltage_now` and `under_voltage_since_boot`. So `DisplayPowerShort`
+  has its input and nothing for it to fire on
+  ([`build-heimdall.md`](runbooks/build-heimdall.md) §4).
+
+- **`heimdall`'s two collectors are installed and scraped.** Prometheus on
+  `prometheus` holds a `homelab_pi_throttle_read` series and a
+  `homelab_wifi_signal_dbm` series for `instance="heimdall"`, so both
+  collectors' timers are writing and the exporter is serving them
+  ([`build-heimdall.md`](runbooks/build-heimdall.md) §4). That check
+  counted the series and did not read their values. So it does not yet
+  show that the throttle read parsed (`homelab_pi_throttle_read` 1), nor
+  that the `homelab_pi_throttle_flag` series `DisplayPowerShort` reads
+  exist. The wall's `wall-render` journey had already been passing on the
+  probe.
+
+- **The login journeys say where a login went.** After the Home Assistant
+  password fix, `immich` still timed out waiting for `/photos` without saying
+  where it was. It and `home-assistant` now fail with the path the page
+  stopped on (never the query, which can carry a token), so a forced
+  password change or a first-login page reads as `/auth/change-password`
+  rather than a 45 s timeout. Only a timeout is reworded: a closed page or
+  browser keeps its own message. The runbook says to clear Immich's
+  *Require user to change password on first login* and log in once by hand
+  ([runbook](runbooks/enable-the-login-journeys.md), §1 and §4).
+
+- **`trinity`'s sensitive stack is unfrozen and deploying again.** This
+  follows the 2026-12-03 entry on the false stale mount. Once converge on
+  `trinity` had pulled the fix, `make converge-unfreeze STACK=sensitive` at
+  about 21:05 UTC removed the freeze record
+  ([ADR-0164](adr/0164-freeze-a-stack-after-a-failed-deploy.md)). Its
+  one run then applied nothing: CI on `main`'s tip had failed "Validate
+  configs", only because `check_gosu_skip.sh` hit the container registry's
+  rate limit pulling Immich's Postgres image. One re-run of the failed job
+  passed. The converge run at 21:40 UTC applied the tip with `unapplied=0`
+  and `frozen=0`, and the mounted-config check raised nothing. So
+  `DeployFrozen` has cleared, and the day's Home Assistant, Mealie and
+  Miniflux updates are live
+  ([`converge-the-host.md`](runbooks/converge-the-host.md)).
+
+- **The Home Assistant login journey no longer mistakes the "Show password"
+  button for the password field.** With the probe rebuilt on `prometheus` at
+  21:12 UTC, `home-assistant` failed at once with a strict mode violation:
+  `getByLabel(/password/i)` matched two elements, the field and the button
+  beside it, whose label is "Show password". The journey now asks for the
+  field as a text box. One round of it alone, in a throwaway container with
+  the probe's own account, passed in 2.5 s. `immich` still fails, waiting
+  45 s for a page it never reaches, and its cause is not known.
+
+- **The capacity report prices its energy.** `capacity/energy.yaml` now holds
+  `usd_per_kwh: 0.2200`, the marginal rate worked out from the current
+  electric bill's line items: the second-tier energy rate plus every per-kWh
+  rider and credit, with the city tax on top. The house is always past the
+  first tier, so that is what the rack's kWh cost; the fixed monthly charges
+  do not move with it. The last three bills' all-in averages, 0.2197 to
+  0.2211, agree. The file also records that the UPS card's About page
+  confirms `ups_rated_watts` at 1200 W, the figure it had assumed from APC's
+  datasheet. At the 291 W the report read today, the rack uses about 7 kWh a
+  day, roughly 16% of the house's 42.6, or about $560 a year.
+
+- **Playwright 1.65.2 for the probe, image and library together.**
+  Dependabot's #2019 moved the probe's base image to `v1.65.2-noble` alone,
+  and its CI failed on the runner's self-test "the image's Playwright is the
+  library's", as ADR-0163's note on Dependabot means it to: a library older
+  than the browser it drives cannot be trusted to drive it. This bumps the
+  image's digest-pinned `FROM` and the `playwright` library in
+  `package.json` and its lockfile in one change, and supersedes #2019.
+
+- **The OpenSSF Best Practices passing badge, earned.** The owner registered
+  the repository on bestpractices.dev as
+  [project 17454](https://www.bestpractices.dev/projects/17454), which read the
+  answers from `.bestpractices.json` and reached passing on 2026-12-03
+  ([ADR-0171](adr/0171-hold-the-repository-to-the-openssf-best-practices-passing-criteria.md)).
+  The badge is in the README and `TRUST.md`, beside Scorecard's.
+
+- **The OpenSSF Best Practices criteria are answered in the repository.**
+  `.bestpractices.json` gives a status and evidence for each of the 67
+  passing criteria, for bestpractices.dev to read when the project is added
+  ([ADR-0171](adr/0171-hold-the-repository-to-the-openssf-best-practices-passing-criteria.md)).
+  The criteria that were not met are closed by a new `CONTRIBUTING.md`, which
+  states how a change is made and that new behaviour ships with a test.
+  Registering the project and showing the badge need the owner's sign-in
+  and are left on [#2027](https://github.com/Gerrrt/HomeLab/issues/2027).
+
+- **Correction to ADR-0170's consequences.** It says cloud sessions install
+  the `gh actions-lock` extension before changing a workflow's `uses:` lines.
+  They cannot run it: the extension resolves references over GitHub's
+  GraphQL API, which cloud sessions are refused. The lockfile for #2016 was
+  generated on a workstation, and `CLAUDE.md` now says a `uses:` change
+  hands that step to one
+  ([ADR-0170](adr/0170-lock-every-workflows-actions-in-actions-lock.md)).
+
+- **The login journeys' first run with accounts, and a runner that says where
+  a journey stuck.** With the six `PROBE_*` keys rendered on `prometheus`,
+  `home-assistant` failed twice with only `timed out after 60s`: Playwright's
+  own step timeout equalled the journey's, so the race won and the step that
+  hung was never named. A round that `docker restart` cut short also lost
+  every journey after the one running, because an error closing its browser
+  context escaped the round and nothing was written. Each step now gets three
+  quarters of the journey's time, and a FAIL line carries the call log's
+  "waiting for" or "navigating to" line, which names the locator or URL,
+  never a line that could echo a typed password. A lost browser is launched
+  again for the next journey, a failed context close is logged, and the
+  round's textfile is written however the round ends. The Home Assistant
+  journey finds its fields by label, as its web components' inner inputs do
+  not reliably carry `name="username"`, and counts any page outside `/auth/`
+  as logged in. `immich` and `paperless` had not finished a round when this
+  was written ([runbook](runbooks/enable-the-login-journeys.md), §4).
+
+- **A false stale mount froze `trinity`'s sensitive stack, and the check
+  that raised it is fixed.** At 03:42 UTC on 2026-12-02, just after
+  `trinity` moved to `America/Los_Angeles`
+  ([ADR-0167](adr/0167-keep-trinity-on-house-time.md)), a converge
+  `make up` recreated `immich-server` and then failed:
+  `check_mounted_config.py` reported its `/etc/localtime` mount still stale
+  after the recreate, so converge froze the stack
+  ([ADR-0164](adr/0164-freeze-a-stack-after-a-failed-deploy.md)) and
+  applied nothing for about 37 hours. The mount was correct. In the image
+  `/etc/localtime` is an absolute symlink to `Etc/UTC`, and the checker read
+  it through `/proc/1/root`, where the kernel resolves an absolute link
+  against the reader's root. So it compared the host's Los Angeles zone with
+  the helper image's own UTC file. While the host was on UTC the two
+  happened to match. The checker now follows the link inside the
+  container's root, and its self-test mounts over a symlinked
+  `/etc/localtime` to prove it. `DeployFrozen` stays until a person runs
+  `make converge-unfreeze STACK=sensitive` on `trinity` with this fix on
+  `main`.
+
+- **Workflow actions are locked in `.github/workflows/actions.lock`.** Every
+  workflow is onboarded to GitHub's workflow dependency lockfile, which pins
+  the actions each one runs, transitive ones included, by commit and by the
+  source repository's id
+  ([ADR-0170](adr/0170-lock-every-workflows-actions-in-actions-lock.md)).
+  `gh actions-lock` rewrote the `uses:` lines from commit SHAs to exact
+  release tags; the commit pin now lives in the lockfile. The Validate
+  configs job runs GitHub's verify action, so a pull request with a stale
+  lockfile fails.
+
+- **`glance-render` counts failed fetches, and `sports` gets 6 s.** From 06:49
+  to 13:52 UTC on 2026-12-03 the journey FAILed 17 of 29 rounds, the first
+  FAILs seen live since #1987. Two causes were in the check. `sports` asks
+  ESPN about each team one after another, and its 5-minute cache is cold at
+  nearly every 15-minute round: FAILs named it at 2.1 to 5.3 s against 2 s.
+  One round after 14:00 took 6.6 s. It now has 6 s, which two rounds running
+  must pass to fail. And Glance backs off a failed card by 1, 4, 9, 16, then 25
+  minutes, so a round can read the same failed fetch again: the 13:22 and
+  13:52 rounds failed on `markets` cards that had not been fetched since the
+  round before. A card in error or showing old data now needs three rounds
+  in a row, which is longer than any wait; a slow page or an empty card still
+  needs two. The `markets` timeouts themselves were real, and why Google
+  Sheets took over 5 s is not known: from `prometheus`, its host answered in
+  under 0.2 s. `home` and `household` were each slow at 12:06 and 13:07 on
+  open-meteo, which `prometheus` could not reach at 13:57 or 14:06.
+
+- **The deploy kick works end to end on `prometheus`.** After #2011 merged,
+  the kick finished at 14:48:55 UTC and the converge unit started in the same
+  second, finishing at 14:49:43. After #2012, the listener logged the ping
+  for `abecd8ea` at 15:30:00, and converge ran two minutes later. That run
+  had nothing to do, because the hourly run at 15:29:58 had already pulled
+  the commit. Earlier, at 14:08, an interactive login on the host ran three
+  `systemctl daemon-reload` and a `daemon-reexec`, which restarted the
+  listener. Its first two connections failed (ntfy.sh did not resolve, then
+  the connection was reset), and its retry loop reconnected within seconds.
+  The listener on `trinity` has not yet been seen to take a ping
+  ([`converge-the-host.md`](runbooks/converge-the-host.md),
+  [ADR-0159](adr/0159-kick-converge-from-a-ci-green-ping.md)).
+
+- **The capacity report's pool row counts the quota datasets too.** Its
+  second run on `prometheus`, after the disk table went to one row per disk,
+  read `erebor` as 0% used of 15,558 GiB: the pool row summed only the
+  datasets that share the pool's free space, and left out the two with a
+  quota, though their data is the pool's. `erebor/pbs` alone held about
+  620 GiB. The row now sums every mounted dataset's used, and the quota
+  datasets keep their own rows and dates as before.
+
+- **Changelog entries are now files, folded weekly.** A new entry is written
+  as `docs/changelog.d/YYYY-MM-DD-<slug>.md`, and
+  `.github/workflows/changelog-fold.yml` folds the files into this changelog
+  every Sunday through one pull request that a person merges
+  ([ADR-0169](adr/0169-write-each-changelog-entry-as-its-own-file.md)).
+  In the 14 days to 2026-12-02, 267 commits touched `changelog.md` and 10 of
+  the last 38 merged pull requests needed a "merge main" commit, most over
+  this file. CI now runs `scripts/fold_changelog.py --check` on the entry
+  files.
 
 - **`golem`'s first ring 1 run.** It ran at 03:30 PST, 11:30 UTC, on its
   house-time clock as the earlier entry today expected. It found nothing to
