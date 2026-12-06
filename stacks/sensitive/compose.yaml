@@ -676,7 +676,7 @@ services:
   # filter again. Nothing else is writable.
   adguard:
     <<: *service-defaults
-    image: adguard/adguardhome:v1.0.0@sha256:f00a586f0d1caa74f149340bfb225014960310488ffa838406b89256900a96c2
+    image: adguard/adguardhome:v1.0.1@sha256:53ab56791bd418ba6675f8a57ff48e4c24333cfe01dd522af9373d33527ce54d
     container_name: sensitive-adguard
     # Was 512m: 5x the measured 95 MiB RSS with two blocklists (433k rules,
     # 2026-09-09). The threat-intelligence list adds 1.56M rules. Measured on
