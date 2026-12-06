@@ -961,7 +961,7 @@ hash-password: ## Bcrypt a password for AdGuard's admin or ntfy's users (prompte
 	@# AdGuard Home keeps its admin password as a bcrypt hash, and the hash is
 	@# what secrets/sensitive.sops.yaml holds as ADGUARD_ADMIN_PASSWORD_HASH —
 	@# so the plaintext is typed once, here, and lives in the password manager.
-	@# ntfy's two NTFY_*_PASSWORD_HASH keys are made the same way: ntfy accepts
+	@# ntfy's three NTFY_*_PASSWORD_HASH keys are made the same way: ntfy accepts
 	@# this cost-14 hash as it is (checked against the pinned image, #136).
 	@# `caddy hash-password` prompts without echo on a terminal and reads one
 	@# line from stdin without one, so `-t` is passed only when there is a tty
