@@ -1,0 +1,66 @@
+{
+  "about": "ADR-0191. The questions scripts/bloodhound_paths.py asks BloodHound CE after a collection, and what each of the lab domain's weakness tags must change in the answers. Names are BloodHound's node labels: users NAME@DOMAIN, computers NAME.DOMAIN, the domain itself DOMAIN, all upper case; {domain} is the lab domain. A query's results are compared by label, never by object ID, so a snapshot of a rebuilt domain diffs cleanly against one from before.",
+  "queries": {
+    "kerberoastable": {
+      "about": "Enabled users with an SPN: what a Kerberoast asks for. The honey account is always here.",
+      "cypher": "MATCH (u:User) WHERE u.hasspn = true AND u.enabled = true RETURN u"
+    },
+    "asreproastable": {
+      "about": "Enabled users with Kerberos pre-authentication off.",
+      "cypher": "MATCH (u:User) WHERE u.dontreqpreauth = true AND u.enabled = true RETURN u"
+    },
+    "unconstrained-delegation": {
+      "about": "Computers trusted for unconstrained delegation. The DCs always are.",
+      "cypher": "MATCH (c:Computer) WHERE c.unconstraineddelegation = true RETURN c"
+    },
+    "dcsync": {
+      "about": "Principals BloodHound gives a DCSync edge to the domain: both replication rights.",
+      "cypher": "MATCH p=(n:Base)-[:DCSync]->(:Domain) RETURN p"
+    },
+    "delegation-to-computers": {
+      "about": "Constrained and resource-based constrained delegation to a computer.",
+      "cypher": "MATCH p=(n:Base)-[:AllowedToDelegate|AllowedToAct]->(:Computer) RETURN p"
+    },
+    "domain-users-to-domain-admins": {
+      "about": "Any path from Domain Users to Domain Admins. Every weakness here needs a cracked password or a coerced ticket, which BloodHound does not draw, so this stays empty in every state. A path here is either a real one, which is a finding, or an edge that is not an attack step, which is a reason to narrow the query.",
+      "cypher": "MATCH p=shortestPath((s:Group)-[*1..]->(t:Group)) WHERE s.objectid ENDS WITH '-513' AND t.objectid ENDS WITH '-512' RETURN p",
+      "expect_empty": true
+    }
+  },
+  "weaknesses": {
+    "honey": {
+      "default": "present",
+      "query": "kerberoastable",
+      "adds": ["User SVC-VEEAM@{domain}"]
+    },
+    "kerberoast": {
+      "query": "kerberoastable",
+      "adds": ["User SVC-SQL@{domain}"]
+    },
+    "asreproast": {
+      "query": "asreproastable",
+      "adds": ["User SVC-BACKUP@{domain}"]
+    },
+    "ucd": {
+      "query": "unconstrained-delegation",
+      "adds": ["Computer RAMUH.{domain}"]
+    },
+    "dcsync": {
+      "query": "dcsync",
+      "adds": ["SVC-SYNC@{domain} -[DCSync]-> {domain}"]
+    },
+    "cd": {
+      "query": "delegation-to-computers",
+      "adds": ["SVC-WEB@{domain} -[AllowedToDelegate]-> TITAN.{domain}"]
+    },
+    "rbcd": {
+      "query": "delegation-to-computers",
+      "adds": ["SVC-RBCD@{domain} -[AllowedToAct]-> TITAN.{domain}"]
+    }
+  },
+  "not_in_the_graph": {
+    "unsigned_ldap": "A registry value on the DCs. SharpHound does not collect it.",
+    "maq": "The machine account quota. Its effect is an attacker adding a computer, which no collection before the attack can show.",
+    "spooler": "A service's state on the DCs. Coercion through it is a technique, not an edge."
+  }
+}
