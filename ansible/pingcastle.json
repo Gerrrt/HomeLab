@@ -1,0 +1,33 @@
+{
+  "_comment": [
+    "What PingCastle's health check should say about the lab domain (ADR-0193).",
+    "release: the one build ansible/pingcastle.yml downloads, by sha256.",
+    "tags: for each weakness tag (ADR-0083) and the honey account (ADR-0188),",
+    "the PingCastle rules it raises when on. A tag PingCastle's free rules do",
+    "not see is listed under not_rated, with the reason, rather than left out.",
+    "accepted: rules present with every tag off that are kept, each with why.",
+    "It starts empty: the first run with the tags off lists every rule, and",
+    "each is fixed in the role that owns it or accepted here in a pull request.",
+    "scripts/pingcastle_report.py --check holds the tag names to ansible/roles."
+  ],
+  "release": {
+    "version": "4.1.2.0",
+    "url": "https://github.com/netwrix/pingcastle/releases/download/4.1.2.0/PingCastle_4.1.2.0.zip",
+    "sha256": "2bac3ef6fcb8f9eac2c578962b5b7be155c05c4a179e8cce49fd00d26b7e114c"
+  },
+  "tags": {
+    "asreproast": {"raises": ["S-NoPreAuth"]},
+    "ucd": {"raises": ["P-UnconstrainedDelegation"]},
+    "spooler": {"raises": ["A-DC-Spooler"]},
+    "maq": {"raises": ["S-ADRegistration"]},
+    "unsigned_ldap": {"raises": ["A-DCLdapSign"]},
+    "honey": {"raises": ["S-PwdNeverExpires"], "default": "present"}
+  },
+  "not_rated": {
+    "kerberoast": "P-Kerberoasting rates admin accounts, and svc-sql is Tier 1",
+    "dcsync": "no rule in the published list names replication rights held by a non-admin",
+    "cd": "the P-DelegationDC rules rate delegation to domain controllers, and svc-web delegates to titan",
+    "rbcd": "P-DelegationDCsourcedeleg rates domain controllers, and the resource is titan"
+  },
+  "accepted": {}
+}
