@@ -1,5 +1,6 @@
 {
   "scripts/_deps.py": 49,
+  "scripts/attack_layer.py": 90,
   "scripts/capacity_report.py": 85,
   "scripts/check_alert_channels.py": 85,
   "scripts/check_close_keywords.py": 79,
@@ -49,5 +50,5 @@
   "scripts/verify_image_signatures.py": 56,
   "scripts/wazuh_rule_cases.py": 56,
   "scripts/wiki_watch.py": 72,
-  "TOTAL": 68
+  "TOTAL": 69
 }

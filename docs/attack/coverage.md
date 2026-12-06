@@ -1,0 +1,27 @@
+# ATT&CK coverage
+
+<!-- Written by scripts/attack_layer.py from the rules. Do not edit: change a rule's
+     <mitre><id> or `attack` annotation, then run the script (ADR-0190). -->
+
+Against Enterprise ATT&CK 20.1. What a score means, and how to open
+[`layer.json`](layer.json) in the Navigator, is in [README.md](README.md).
+
+15 techniques: 5 configured, 10 proved in CI, 0 seen on the lab.
+
+| Technique | Name | Tactics | Score | Evidence |
+| --- | --- | --- | --- | --- |
+| T1003.006 | DCSync | credential-access | 1 | Wazuh 100105, configured<br>Wazuh 100106, configured |
+| T1021.004 | SSH | lateral-movement | 2 | Loki SshLoginFromUnexpectedSubnet, proved in CI<br>Loki SshLoginOutsideExpectedSet, proved in CI |
+| T1046 | Network Service Discovery | discovery | 2 | Loki IoTAttemptedLateralMovement, proved in CI<br>Loki GuestAttemptedLateralMovement, proved in CI<br>Loki LabAttemptedLateralMovement, proved in CI<br>Loki MediaAttemptedLateralMovement, proved in CI<br>Loki DecoyTouched, proved in CI |
+| T1078 | Valid Accounts | stealth, persistence, privilege-escalation, initial-access | 2 | Loki SshLoginOutsideExpectedSet, proved in CI<br>Loki SwitchLoginFromUnexpectedSource, proved in CI |
+| T1078.002 | Domain Accounts | stealth, persistence, privilege-escalation, initial-access | 2 | Wazuh 100121, proved in CI |
+| T1110 | Brute Force | credential-access | 2 | Wazuh 100121, proved in CI<br>Loki SshBruteForce, proved in CI<br>Loki SshBruteForceSevere, proved in CI |
+| T1134 | Access Token Manipulation | stealth, privilege-escalation | 1 | Wazuh 100104, configured |
+| T1136.001 | Local Account | persistence | 2 | Loki NewUserOrGroupCreated, proved in CI |
+| T1200 | Hardware Additions | initial-access | 2 | Loki UnknownDeviceOnTrustedSegment, proved in CI<br>Loki UnknownDeviceOnManagementSegment, proved in CI |
+| T1222 | File and Directory Permissions Modification | defense-impairment | 1 | Wazuh 100105, configured |
+| T1548.003 | Sudo and Sudo Caching | privilege-escalation | 2 | Loki SudoFailure, proved in CI |
+| T1557.002 | ARP Cache Poisoning | credential-access, collection | 2 | Loki FirewallAddressClaimed, proved in CI |
+| T1558 | Steal or Forge Kerberos Tickets | credential-access | 1 | Wazuh 100101, configured<br>Wazuh 100102, configured |
+| T1558.003 | Kerberoasting | credential-access | 2 | Wazuh 100103, configured<br>Wazuh 100120, proved in CI |
+| T1558.004 | AS-REP Roasting | credential-access | 1 | Wazuh 100100, configured |

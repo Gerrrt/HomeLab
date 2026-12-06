@@ -1647,6 +1647,17 @@ scheduled job backs no control and gives no reason. Prometheus records when
 each control was last proven as
 `homelab_control_last_proven_timestamp_seconds`.
 
+### ATT&CK coverage
+
+[`attack/coverage.md`](attack/coverage.md) lists the ATT&CK techniques the
+detections are for, and [`attack/layer.json`](attack/layer.json) draws them in
+the ATT&CK Navigator. Both are written from the rules: the Wazuh rules'
+`<mitre>` tags and the Loki rules' `attack` annotations. Each technique is
+scored by its best evidence: configured, proved in CI on a replayed or fixture
+event, or seen on the lab in a recorded exercise
+([ADR-0190](adr/0190-write-the-attack-coverage-map-from-the-rules.md)). CI
+fails when the map is stale or names a technique ATT&CK no longer has.
+
 ### Configuration assessment and vulnerability detection
 
 The SOC's Wazuh manager runs SCA every 12 hours on each enrolled agent, and

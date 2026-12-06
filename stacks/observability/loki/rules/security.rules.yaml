@@ -8,6 +8,10 @@
 #
 # Loki rule files use the Prometheus alerting schema with LogQL expressions, so
 # `severity` and `category` route through exactly the same Alertmanager tree.
+#
+# `attack`, where a rule has one, names the ATT&CK techniques it detects,
+# comma-separated. scripts/attack_layer.py reads it into docs/attack/, and
+# fails on an ID that is not a current technique (ADR-0190).
 groups:
   - name: authentication
     interval: 1m
@@ -95,6 +99,7 @@ groups:
           severity: warning
           category: security
         annotations:
+          attack: "T1110"
           summary: "{{ $labels.host }}: {{ $value }} failed SSH auths in 5 minutes"
           description: >-
             Sustained authentication failure. On a management-VLAN host this
@@ -121,6 +126,7 @@ groups:
           severity: critical
           category: security
         annotations:
+          attack: "T1110"
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/respond-to-a-security-alert.md#sshbruteforcesevere"
           summary: "{{ $labels.host }}: {{ $value }} failed SSH auths in 5 minutes"
 
@@ -173,6 +179,7 @@ groups:
           severity: critical
           category: security
         annotations:
+          attack: "T1021.004"
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/respond-to-a-security-alert.md#sshloginfromunexpectedsubnet"
           summary: "{{ $labels.host }}: SSH login accepted from outside VLAN 50/99"
           description: >-
@@ -204,6 +211,7 @@ groups:
           severity: warning
           category: security
         annotations:
+          attack: "T1548.003"
           summary: "{{ $labels.host }}: repeated sudo authentication failures"
 
       - alert: NewUserOrGroupCreated
@@ -252,6 +260,7 @@ groups:
           severity: warning
           category: security
         annotations:
+          attack: "T1136.001"
           summary: "{{ $labels.host }}: a user or group was created"
           description: >-
             Expected during provisioning, worth a second look otherwise.
@@ -354,6 +363,7 @@ groups:
           severity: critical
           category: security
         annotations:
+          attack: "T1078, T1021.004"
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/respond-to-a-security-alert.md#sshloginoutsideexpectedset"
           summary: "{{ $labels.host }}: unexpected login, {{ $labels.login_user }} from {{ $labels.login_from }}"
           description: >-
@@ -860,6 +870,7 @@ groups:
           severity: warning
           category: security
         annotations:
+          attack: "T1046"
           summary: "IoT probing the house on {{ $labels.interface }}: >10 destinations or >200 blocks in 10m"
           description: >-
             Segmentation held. Something on VLAN 20 is trying to leave it,
@@ -903,6 +914,7 @@ groups:
           severity: critical
           category: security
         annotations:
+          attack: "T1557.002"
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/respond-to-a-security-alert.md#firewalladdressclaimed"
           summary: "morpheus: another device answered for {{ $labels.arp_ip }} on {{ $labels.arp_if }}"
           description: >-
@@ -949,6 +961,7 @@ groups:
           severity: warning
           category: security
         annotations:
+          attack: "T1046"
           summary: "{{ $value }} blocked guest→internal attempts in 10 minutes on {{ $labels.interface }}"
           description: >-
             Segmentation held. Something on the guest segment is repeatedly
@@ -996,6 +1009,7 @@ groups:
           severity: warning
           category: security
         annotations:
+          attack: "T1046"
           summary: "{{ $value }} blocked lab→house attempts in 10 minutes on {{ $labels.interface }}"
           description: >-
             Segmentation held. Something on the lab segment, or a WireGuard
@@ -1043,6 +1057,7 @@ groups:
           severity: warning
           category: security
         annotations:
+          attack: "T1046"
           summary: "{{ $value }} blocked media→internal attempts in 10 minutes on {{ $labels.interface }}"
           description: >-
             Segmentation held. Something on the media segment, a television, a
@@ -1164,6 +1179,7 @@ groups:
           severity: critical
           category: security
         annotations:
+          attack: "T1046"
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/respond-to-a-security-alert.md#decoytouched"
           summary: "{{ $labels.src_host }} connected to the decoy on port {{ $labels.dst_port }}"
           description: >-
@@ -1204,6 +1220,7 @@ groups:
           severity: warning
           category: security
         annotations:
+          attack: "T1200"
           summary: "{{ $labels.mac }} took a lease on Hicks (VLAN 50) for the first time in 7 days"
           description: >-
             Hicks is the only segment with a path into management, and its
@@ -1244,6 +1261,7 @@ groups:
           severity: critical
           category: security
         annotations:
+          attack: "T1200"
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/respond-to-a-security-alert.md#unknowndeviceonmanagementsegment"
           summary: "{{ $labels.mac }} took a lease on Winterfell (VLAN 99) for the first time in 7 days"
           description: >-
@@ -1491,6 +1509,7 @@ groups:
           severity: critical
           category: security
         annotations:
+          attack: "T1078"
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/respond-to-a-security-alert.md#switchloginfromunexpectedsource"
           summary: "neo: {{ $labels.user }} logged in from {{ $labels.login_from }} via {{ $labels.via }}"
           description: >-
