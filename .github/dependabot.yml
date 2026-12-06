@@ -188,6 +188,12 @@ updates:
       interval: weekly
       day: sunday
     open-pull-requests-limit: 2
+    # OpenCanary pins Twisted exactly (0.9.10 wants twisted==26.4.0), so a
+    # Twisted bump on its own can never install: #2120 moved it to a release
+    # candidate, the image build failed with ResolutionImpossible, and
+    # prometheus froze. Twisted moves when an OpenCanary release moves it.
+    ignore:
+      - dependency-name: twisted
     commit-message:
       prefix: "chore(deps)"
     labels: ["dependencies"]
