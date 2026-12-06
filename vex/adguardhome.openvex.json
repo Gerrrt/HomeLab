@@ -1,0 +1,26 @@
+{
+  "@context": "https://openvex.dev/ns/v0.2.0",
+  "@id": "https://github.com/Gerrrt/HomeLab/tree/main/vex/adguardhome",
+  "author": "Gerrrt",
+  "timestamp": "2026-12-06T00:00:00Z",
+  "version": 1,
+  "statements": [
+    {
+      "vulnerability": {"name": "CVE-2026-140044"},
+      "timestamp": "2026-12-06T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/adguardhome@sha256%3A53ab56791bd418ba6675f8a57ff48e4c24333cfe01dd522af9373d33527ce54d",
+          "subcomponents": [
+            {"@id": "pkg:apk/alpine/busybox"},
+            {"@id": "pkg:apk/alpine/busybox-binsh"},
+            {"@id": "pkg:apk/alpine/ssl_client"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-140044 is in the BusyBox httpd OpenRC init script. This image ships no OpenRC (no /etc/init.d, no openrc-run or rc-service) and AdGuard Home runs as its own process from the image entrypoint, so the vulnerable script is absent and never executed. Confirmed on v1.0.1, busybox 1.37.0-r30, 2026-12-06."
+    }
+  ]
+}
