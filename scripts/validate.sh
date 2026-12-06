@@ -279,6 +279,16 @@ else
   fail "a max_age_days in controls/credentials.yaml is wrong (scripts/check_secret_age.py)"
 fi
 
+# The VEX statements in vex/ (ADR-0186). An expired or stale one only warns:
+# the scan stops applying it.
+if vex_out=$(python3 scripts/check_vex.py 2>&1); then
+  pass "every VEX statement is well formed"
+  grep '^warning: ' <<<"$vex_out" || true
+else
+  printf '%s\n' "$vex_out"
+  fail "a VEX statement in vex/ is malformed (scripts/check_vex.py)"
+fi
+
 # Every private row of the audit ledger names its Lemmiwinks issue and shows
 # nothing more than the placeholder summary (ADR-0165). Lemmiwinks#pending
 # only warns.

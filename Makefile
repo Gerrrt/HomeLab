@@ -376,6 +376,10 @@ coverage: ## Measure the Python self-tests' line coverage against scripts/covera
 coverage-floor: ## Rewrite scripts/coverage-floors.json from a fresh measure (raises, or records a file added or removed)
 	$(PYTHON) scripts/check_coverage.py --update
 
+.PHONY: check-vex
+check-vex: ## Verify the VEX statements in vex/ (not_affected, one digest, a reason, 180 days)
+	$(PYTHON) scripts/check_vex.py
+
 .PHONY: check-private-findings
 check-private-findings: ## Verify every private audit finding names its Lemmiwinks issue
 	$(PYTHON) scripts/check_private_findings.py

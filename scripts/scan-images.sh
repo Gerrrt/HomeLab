@@ -50,7 +50,14 @@
 #
 # --ignore-unfixed is the filter, and it is the point: a finding with a fixed
 # version is one a bump closes. There is deliberately no ignore file —
-# see the .gitleaksignore argument in scripts/check_docs.py. The one thing
+# see the .gitleaksignore argument in scripts/check_docs.py. What there is
+# instead is vex/ (ADR-0186): an OpenVEX statement that one image DIGEST is not
+# affected by one finding in one PACKAGE, with the reason, for 180 days at
+# most. scripts/check_vex.py --emit writes the statements still in force into
+# one document, and trivy is given it with --show-suppressed, so a covered
+# finding is reported as not affected, never dropped. A bump changes the
+# digest and the statement stops applying. Built images are not covered: a
+# finding in one is fixed in its Dockerfile. The one thing
 # cve_report.py drops is a shape of version, not a list of IDs: a Go main
 # module's `+dirty` VCS stamp, which trivy cannot order against a release
 # (#985). Its docstring says why that cannot grow into one. The one file
@@ -70,8 +77,9 @@
 #                 is how a known-vulnerable image proves the issue path works.
 #   --self-test   run the compose-reading fixtures, then exit (no docker)
 #
-# Writes DIR/images.tsv (index, reference, comma-separated stacks) and, per
-# image, DIR/<index>.json or DIR/<index>.err.
+# Writes DIR/images.tsv (index, reference, comma-separated stacks), per
+# image DIR/<index>.json or DIR/<index>.err, and DIR/vex.openvex.json when a
+# VEX statement is in force.
 
 set -euo pipefail
 
@@ -221,7 +229,7 @@ while (($#)); do
     --cache) CACHE="${2:?--cache needs a directory}"; shift 2 ;;
     --extra) EXTRA="${2:-}"; shift 2 ;;
     --self-test) self_test; exit $? ;;
-    -h | --help) sed -n '61,71p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h | --help) sed -n '71,82p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) die "unknown argument: $1" ;;
   esac
 done
@@ -242,9 +250,10 @@ if [[ -d "${OUT}" && ! -e "${OUT}/${MARKER}" ]] && [[ -n "$(ls -A "${OUT}")" ]];
 fi
 mkdir -p "${OUT}" "${CACHE}"
 touch "${OUT}/${MARKER}"
-# Only the names this script writes: images.tsv and NNN.json / NNN.err.
+# Only the names this script writes: images.tsv, vex.openvex.json and
+# NNN.json / NNN.err.
 for f in "${OUT}"/*; do
-  [[ "${f##*/}" =~ ^(images\.tsv|[0-9]{3,}\.(json|err))$ ]] && rm -f -- "${f}"
+  [[ "${f##*/}" =~ ^(images\.tsv|vex\.openvex\.json|[0-9]{3,}\.(json|err))$ ]] && rm -f -- "${f}"
 done
 
 # reference -> comma-separated stacks, in first-seen order. Same awk as
@@ -300,6 +309,18 @@ trivy() {
   docker run --network bridge --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
     -v "${CACHE}:/cache" -v "${BUILT}:/in:ro" "${TRIVY_IMAGE}" "$@" --cache-dir /cache
 }
+
+# The VEX statements in force (ADR-0186), checked first: a malformed one is
+# refused here as CI refuses it. The document is kept beside the reports, so
+# cve_report.py can quote each statement's reason.
+python3 "${REPO_ROOT}/scripts/check_vex.py" --emit "${BUILT}/vex.openvex.json" >&2 \
+  || die "vex/ has errors; see scripts/check_vex.py"
+vex=()
+if [[ -f "${BUILT}/vex.openvex.json" ]]; then
+  chmod 644 "${BUILT}/vex.openvex.json"
+  cp "${BUILT}/vex.openvex.json" "${OUT}/vex.openvex.json"
+  vex=(--vex /in/vex.openvex.json --show-suppressed)
+fi
 
 info "trivy: ${TRIVY_IMAGE}"
 info "updating the vulnerability databases"
@@ -364,7 +385,7 @@ for ref in "${order[@]}"; do
     skip=(--skip-files usr/local/bin/gosu)
   fi
   if ! trivy image --quiet --image-src remote --platform linux/amd64 \
-      --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed "${skip[@]}" \
+      --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed "${skip[@]}" "${vex[@]}" \
       --skip-db-update --skip-java-db-update --format json "${ref}" \
       >"${OUT}/${n}.json" 2>"${OUT}/${n}.err"; then
     rm -f "${OUT}/${n}.json"
