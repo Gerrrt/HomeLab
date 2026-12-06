@@ -91,7 +91,8 @@ covered in the runbook's [*Run it from `phoenix`*][run] section.
     - *Lab - Audit File Share*: the member servers' audit policy, the Windows
       default set plus File Share (#1077).
     - *Lab - Audit Domain Controllers*: the DCs' 17 subcategories plus
-      Directory Service Changes (#1077).
+      Directory Service Changes (#1077), with failures of Kerberos
+      authentication and credential validation audited too ([ADR-0188]).
   - `ds_audit`: inherited audit entries on the domain head, so a write to an
     SPN or a delegation attribute on a user or computer logs a 5136 (#1077).
   - `shares`: `titan`'s `Public` and `Finance` shares, with the decoy (#448).
@@ -99,6 +100,11 @@ covered in the runbook's [*Run it from `phoenix`*][run] section.
     in place of the deploy GPOs (#448).
   - `authgen`: the authentication generator's batch right and scheduled task,
     on the two endpoints.
+  - `honey_credentials`: `svc-veeam`, a service account nothing uses, with an
+    SPN, `adminCount` 1 and a lure "password" in its description, on
+    `bahamut` ([ADR-0188]). Its real password is random and never stored.
+    Wazuh rules 100120 and 100121 alert on any ticket for it or sign-in as
+    it. Present by default: it is a tripwire, not a weakness.
   - `weakness_kerberoast`, `weakness_asreproast`, `weakness_dcsync`,
     `weakness_ucd`, `weakness_cd`, `weakness_rbcd`: #449's deliberate
     weaknesses, on `bahamut`, each behind its own tag and off by default
@@ -133,6 +139,7 @@ covered in the runbook's [*Run it from `phoenix`*][run] section.
 | `licence` | The evaluation gauge | §7 |
 | `population` | The people: OUs, groups, users | §5 |
 | `authgen` | The generator on the endpoints, as `authgen` | §6 |
+| `honey` | The honey account, `svc-veeam`, which only an attacker touches | §5a |
 | `tiers` | The tier OUs, admins, `Tier 0 Admins`, member placement | §5 |
 | `gpos` | Deny Tier 0 logon, and the audit policies of servers and DCs | §5 |
 | `audit` | The domain head's audit entries for attribute writes (`ds_audit`) | §5 |
@@ -234,6 +241,7 @@ guest.
 [ADR-0080]: ../docs/adr/0080-record-the-lab-domain-with-sysmon-and-capture-on-demand-with-pktmon.md
 [ADR-0083]: ../docs/adr/0083-give-the-lab-domain-its-deliberate-weaknesses-as-switchable-tags.md
 [ADR-0141]: ../docs/adr/0141-switch-three-of-the-dcs-shipped-defaults-and-keep-dsheuristics.md
+[ADR-0188]: ../docs/adr/0188-plant-a-honey-account-in-the-lab-domain.md
 [ADR-0085]: ../docs/adr/0085-check-the-lab-domains-host-keys-against-keys-read-through-the-guest-agent.md
 [runbook]: ../docs/runbooks/build-the-lab-domain.md
 [run]: ../docs/runbooks/build-the-lab-domain.md#run-it-from-phoenix

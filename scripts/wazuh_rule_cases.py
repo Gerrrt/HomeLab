@@ -1,0 +1,167 @@
+#!/usr/bin/env python3
+"""Replay Windows Security events through a running wazuh-analysisd.
+
+Run by scripts/check_detection_config.sh inside the pinned wazuh.manager
+image, with wazuh-db and wazuh-analysisd started and logall_json on. Not for
+the host: it needs the manager's own queue socket.
+
+wazuh-logtest cannot test these rules. It decodes any JSON with the generic
+json decoder, and the Windows rules hang off windows_eventchannel, the
+built-in decoder a Windows agent's events reach through the analysis queue.
+So each case is wrapped in the XML an agent's logcollector sends, as
+{"Message": ..., "Event": "<Event>...</Event>"}, and written to the queue
+socket as an EventChannel message. Each gets its own EventRecordID; once
+every one is in archives.json, alerts.json says which rule each raised.
+
+A case passes when its "expect" rule id is among the alerts for its event,
+or, for "expect": null, when no alert for it names a rule in this file's
+range (100100-100199). The stock rules may alert on it either way.
+
+Usage: wazuh_rule_cases.py CASES.json...   (exit 1 on any failed case)
+       wazuh_rule_cases.py --self-test     (the XML wrapping, no manager)
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import socket
+import sys
+import tempfile
+import time
+from xml.sax.saxutils import escape
+
+QUEUE = "/var/ossec/queue/sockets/queue"
+ALERTS = "/var/ossec/logs/alerts/alerts.json"
+ARCHIVES = "/var/ossec/logs/archives/archives.json"
+FIRST_RECORD = 900000
+# The audit keywords Windows sets: success 0x8020..., failure 0x8010....
+KEYWORDS = {"success": "0x8020000000000000", "failure": "0x8010000000000000"}
+
+
+def event_xml(case: dict, record: int) -> str:
+    # Single-quoted attributes, as the agent writes them: the manager's decoder
+    # reads the XML out of the JSON string without undoing its \" escapes, so a
+    # double-quoted attribute arrives as \"Name\" and the event is dropped as
+    # unreadable. Field names are identifiers, so they need no escaping.
+    data = "".join(f"<Data Name='{k}'>{escape(str(v))}</Data>" for k, v in case.get("data", {}).items())
+    return (
+        "<Event xmlns='http://schemas.microsoft.com/win/2004/08/events/event'><System>"
+        "<Provider Name='Microsoft-Windows-Security-Auditing' "
+        "Guid='{54849625-5478-4994-a5ba-3e3b0328c30d}'/>"
+        f"<EventID>{int(case['event'])}</EventID><Version>0</Version><Level>0</Level>"
+        f"<Task>0</Task><Opcode>0</Opcode><Keywords>{KEYWORDS[case['outcome']]}</Keywords>"
+        "<TimeCreated SystemTime='2026-01-01T00:00:00.000000000Z'/>"
+        f"<EventRecordID>{record}</EventRecordID><Correlation/>"
+        f"<Execution ProcessID='4' ThreadID='8'/><Channel>{escape(case.get('channel', 'Security'))}</Channel>"
+        f"<Computer>{escape(case.get('computer', 'bahamut'))}</Computer><Security/></System>"
+        f"<EventData>{data}</EventData></Event>"
+    )
+
+
+def message(case: dict, record: int) -> bytes:
+    body = json.dumps({"Message": case["name"], "Event": event_xml(case, record)})
+    return f"f:EventChannel:{body}".encode()
+
+
+def records_in(path: str) -> dict[str, list[dict]]:
+    seen: dict[str, list[dict]] = {}
+    if not os.path.exists(path):
+        return seen
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            try:
+                doc = json.loads(line)
+            except ValueError:
+                continue
+            rec = doc.get("data", {}).get("win", {}).get("system", {}).get("eventRecordID")
+            if rec:
+                seen.setdefault(rec, []).append(doc)
+    return seen
+
+
+def run(paths: list[str]) -> int:
+    cases = []
+    for p in paths:
+        with open(p, encoding="utf-8") as f:
+            cases += [(os.path.basename(p), c) for c in json.load(f)["cases"]]
+    # The socket file can be there before analysisd listens on it.
+    sock = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+    deadline = time.monotonic() + 90
+    while True:
+        try:
+            sock.connect(QUEUE)
+            break
+        except OSError:
+            if time.monotonic() > deadline:
+                print(f"FAIL wazuh-analysisd never listened on {QUEUE}")
+                return 1
+            time.sleep(1)
+    for i, (_, case) in enumerate(cases):
+        sock.send(message(case, FIRST_RECORD + i))
+    want = {str(FIRST_RECORD + i) for i in range(len(cases))}
+    deadline = time.monotonic() + 60
+    while not want <= set(records_in(ARCHIVES)) and time.monotonic() < deadline:
+        time.sleep(1)
+    archived = records_in(ARCHIVES)
+    alerts = records_in(ALERTS)
+    failed = 0
+    for i, (src, case) in enumerate(cases):
+        rec = str(FIRST_RECORD + i)
+        ids = [a["rule"]["id"] for a in alerts.get(rec, [])]
+        ours = [r for r in ids if r.isdigit() and 100100 <= int(r) <= 100199]
+        if rec not in archived:
+            ok, got = False, "the event never reached the archive"
+        elif case["expect"] is None:
+            ok, got = not ours, f"raised {ours}" if ours else "no local rule"
+        else:
+            ok, got = case["expect"] in ids, f"raised {ids or 'nothing'}"
+        print(f"{'ok  ' if ok else 'FAIL'} {src}: {case['name']} ({got})")
+        failed += not ok
+    return 1 if failed else 0
+
+
+def self_test() -> int:
+    case = {
+        "name": "n",
+        "event": 4769,
+        "outcome": "failure",
+        "computer": "a<b",
+        "data": {"ServiceName": "svc-x", "Odd": "x&y"},
+    }
+    xml = event_xml(case, 7)
+    checks = [
+        ("<EventID>4769</EventID>" in xml, "event id"),
+        ("0x8010000000000000" in xml, "failure keywords"),
+        ("<EventRecordID>7</EventRecordID>" in xml, "record id"),
+        ("<Data Name='ServiceName'>svc-x</Data>" in xml, "data field"),
+        ('"' not in xml, "no double quote anywhere in the XML"),
+        ("x&amp;y" in xml and "a&lt;b" in xml, "escaping"),
+        (message(case, 7).startswith(b"f:EventChannel:{"), "queue prefix"),
+    ]
+    with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as f:
+        f.write('{"data":{"win":{"system":{"eventRecordID":"7"}}},"rule":{"id":"100120"}}\n')
+        f.write("not json\n")
+        f.write('{"data":{"win":{"system":{"eventRecordID":"7"}}},"rule":{"id":"60106"}}\n')
+        f.write('{"rule":{"id":"5760"}}\n')
+    try:
+        seen = records_in(f.name)
+    finally:
+        os.unlink(f.name)
+    checks += [
+        ([a["rule"]["id"] for a in seen.get("7", [])] == ["100120", "60106"], "alerts grouped by record"),
+        (set(seen) == {"7"}, "lines without a record, or not JSON, ignored"),
+        (records_in(f.name) == {}, "a missing file reads as empty"),
+    ]
+    # One PASS line per check: scripts/self-tests.sh counts them.
+    for ok, n in checks:
+        print(f"{'PASS' if ok else 'FAIL'} {n}")
+    return 0 if all(ok for ok, _ in checks) else 1
+
+
+if __name__ == "__main__":
+    if "--self-test" in sys.argv[1:]:
+        sys.exit(self_test())
+    if not sys.argv[1:]:
+        sys.exit(__doc__)
+    sys.exit(run(sys.argv[1:]))

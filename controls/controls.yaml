@@ -247,6 +247,15 @@ controls:
     cis: ["13.1"]
     csf: [DE.CM-01]
 
+  - id: DET-03
+    claim: >-
+      A Kerberos ticket for the lab domain's honey account, or any sign-in or
+      password tried as it, raises a level-12 Wazuh alert, proved on replayed
+      events in the pinned manager.
+    evidence: [{ci: Validate configs}]
+    cis: []
+    csf: [DE.CM-03]
+
   - id: HW-01
     claim: SMART health of the monitoring host's, the firewall's and trinity's disks is read every day.
     evidence: [{job: smart-state}, {job: smart-state-remote}, {job: smart-state-sensitive}]

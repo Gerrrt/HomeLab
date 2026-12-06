@@ -17,9 +17,16 @@
 #   - ossec.conf keeps <sca> and <vulnerability-detection> enabled, which
 #     scripts/collect-wazuh-posture-state.sh and its alerts depend on.
 #
+#   - the honey account the Wazuh rules watch is the one
+#     ansible/inventory/group_vars/all.yaml has roles/honey_credentials make
+#     (ADR-0188): renamed in one place only, the rules would watch nothing.
+#
 # In the pinned images, when docker is reachable (SKIP otherwise):
 #   - `wazuh-analysisd -t` in compose.yaml's wazuh.manager, with the three
 #     files mounted where the manager reads them;
+#   - each case in stacks/soc/wazuh/manager/tests/*.json replayed through a
+#     running analysisd by scripts/wazuh_rule_cases.py: the rule each event
+#     must raise, or that no local rule fires on a near miss;
 #   - `zeek --parse-only` in compose.yaml's zeek, with local.zeek and the
 #     vendored ja4 mounted as stacks/sensor/compose.yaml mounts them.
 #
@@ -31,12 +38,14 @@
 #   --skips-file  append each SKIP's reason, as the other docker-backed checks
 #                 do, so validate.sh counts it and require-no-skip.sh fails it
 #   --self-test   run this script over copies of the two config trees, the
-#                 real one and six each broken one way, and expect the real
-#                 one to pass and each copy to fail the check named for it:
-#                 a duplicate rule id, an id outside the range, XML that is
-#                 not well-formed, indexer JSON that does not parse, an
-#                 ossec.conf element the manager refuses, and a Zeek script
-#                 that does not parse. It needs docker, as the check does.
+#                 real one and each broken one way, and expect the real one
+#                 to pass and each copy to fail the check named for it: a
+#                 duplicate rule id, an id outside the range, XML that is not
+#                 well-formed, indexer JSON that does not parse, an
+#                 ossec.conf element the manager refuses, a Zeek script that
+#                 does not parse, a honey rule watching another account, and
+#                 a replay case its rule no longer satisfies. It needs docker,
+#                 as the check does.
 #   --root DIR    read stacks/soc/wazuh and stacks/sensor/zeek under DIR
 #                 rather than this checkout; for --self-test, which builds
 #                 its copies there. Images still come from this checkout.
@@ -120,6 +129,10 @@ if ((SELF_TEST)); then
     "$(cd "${REPO_ROOT}" && find "${WAZUH}/indexer" -maxdepth 1 -name '*.json' | sort | head -1)" '1s/^/,/'
   fixture "an ossec.conf element the manager refuses fails analysisd" 'wazuh-analysisd -t rejects' "${OSSEC}" \
     '0,/<global>/s//<global><no_such_option>yes<\/no_such_option>/'
+  fixture "a honey rule watching another account fails" 'not the honey account' "${RULES}" \
+    '0,/\(\?i\)\^svc-veeam\$/s//(?i)^svc-other$/'
+  fixture "a replay case its rule no longer meets fails" 'replayed events' "${WAZUH}/manager/tests/honey-credentials.json" \
+    '0,/"expect": "100120"/s//"expect": "100121"/'
   # shellcheck disable=SC2016  # sed's own $a (append after the last line), not a shell expansion
   fixture "a Zeek script that does not parse fails" 'zeek --parse-only rejects' "${ZEEK_LOCAL}" \
     '$a event zeek_init( {'
@@ -141,10 +154,11 @@ if ((SELF_TEST)); then
 fi
 
 # --- static -----------------------------------------------------------------
-if out="$(python3 -I - "${RULES}" "${OSSEC}" "${AGENT}" "${WAZUH}"/indexer/*.json 2>&1 <<'PY'
+if out="$(python3 -I - "${REPO_ROOT}/ansible/inventory/group_vars/all.yaml" "${RULES}" "${OSSEC}" "${AGENT}" \
+    "${WAZUH}"/indexer/*.json 2>&1 <<'PY'
 import json, re, sys, xml.etree.ElementTree as ET
 problems = []
-rules, ossec, agent, *jsons = sys.argv[1:]
+group_vars, rules, ossec, agent, *jsons = sys.argv[1:]
 trees = {}
 for f in (rules, ossec, agent):
     text = open(f, encoding="utf-8").read()
@@ -178,6 +192,23 @@ if rules in trees:
         problems.append(f"{rules}: no <rule> at all")
     if not dupes and not bad and ids:
         print(f"ok   {rules}: {len(ids)} rule ids, unique, all in 100100-100199")
+    # ADR-0188: every rule about the honey account matches the name
+    # roles/honey_credentials gives it, in each field it reads.
+    m = re.search(r"^lab_honey_account:\s*(\S+)\s*$", open(group_vars, encoding="utf-8").read(), re.M)
+    honey = [r for r in trees[rules].iter("rule") if "honey account" in (r.findtext("description") or "")]
+    if not m:
+        problems.append(f"{group_vars}: no lab_honey_account")
+    elif not honey:
+        problems.append(f"{rules}: no rule describes the honey account")
+    else:
+        name = re.escape(m.group(1).strip("'\""))
+        before = len(problems)
+        for r in honey:
+            pats = [f.text or "" for f in r.iter("field") if f.get("name", "").endswith(("serviceName", "targetUserName"))]
+            if not pats or not all(re.search(rf"\^{name}(\$|\()", p) for p in pats):
+                problems.append(f"{rules}: rule {r.get('id')} matches {pats}, not the honey account {m.group(1)}")
+        if len(problems) == before:
+            print(f"ok   {rules}: {len(honey)} honey rules watch {m.group(1)}")
 for f in jsons:
     try:
         json.load(open(f, encoding="utf-8"))
@@ -239,6 +270,42 @@ elif out="$(docker run --rm --network none --entrypoint /bin/sh \
 else
   printf '%s\n' "${out}" | tail -20 | sed 's/^/        /'
   fail "wazuh-analysisd -t rejects the configuration (${manager%%@*})"
+fi
+
+# Behaviour, not syntax: the cases in tests/ replayed through a running
+# analysisd, which is the only way the Windows rules can be exercised
+# (scripts/wazuh_rule_cases.py says why wazuh-logtest cannot). wazuh-db is
+# started first, as the manager's init does; analysisd only waits for it, and
+# logall_json is turned on in the container's copy so the runner can tell an
+# event that raised nothing from one that never arrived.
+# shellcheck disable=SC2016  # expanded by the container's sh, not here
+wazuh_replay='
+set -e
+if [ ! -f /var/ossec/etc/internal_options.conf ]; then
+  src="$(find / -xdev -path /proc -prune -o -name internal_options.conf -print 2>/dev/null \
+    | grep -v "^/var/ossec/etc/" | head -1)"
+  cp -a "$(dirname "$src")/." /var/ossec/etc/
+fi
+sed "s|<logall_json>no</logall_json>|<logall_json>yes</logall_json>|" /hl/ossec.conf > /var/ossec/etc/ossec.conf
+cp /hl/local_rules.xml /var/ossec/etc/rules/local_rules.xml
+cd /var/ossec
+bin/wazuh-db
+bin/wazuh-analysisd 2>/dev/null
+for _ in $(seq 1 90); do [ -S queue/sockets/logtest ] && break; sleep 1; done
+exec framework/python/bin/python3 -I /hl/cases.py /hl/tests/*.json
+'
+if [[ -n "${manager:-}" ]] && compgen -G "${ROOT}/${WAZUH}/manager/tests/*.json" >/dev/null; then
+  if out="$(docker run --rm --network none --entrypoint /bin/sh \
+        -v "${ROOT}/${OSSEC}:/hl/ossec.conf:ro" \
+        -v "${ROOT}/${RULES}:/hl/local_rules.xml:ro" \
+        -v "${ROOT}/${WAZUH}/manager/tests:/hl/tests:ro" \
+        -v "${REPO_ROOT}/scripts/wazuh_rule_cases.py:/hl/cases.py:ro" \
+        "${manager}" -c "${wazuh_replay}" 2>&1)"; then
+    pass "Wazuh rules on replayed events: $(grep -c '^ok' <<<"${out}") cases"
+  else
+    printf '%s\n' "${out}" | grep -v '^ok' | tail -20 | sed 's/^/        /'
+    fail "Wazuh rules on replayed events: a case failed (${manager%%@*})"
+  fi
 fi
 
 zeek="$(COMPOSE_FILE="${REPO_ROOT}/stacks/sensor/compose.yaml" "${REPO_ROOT}/scripts/image-for.sh" zeek)"
