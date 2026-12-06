@@ -32,6 +32,11 @@
           Sams: "{{ population_users | map(attribute='sam') | list }}"
           Groups: "{{ population_groups | map(attribute='name') | list }}"
           Netbios: "{{ lab_netbios }}"
+          # ADR-0188's honey account: present by default, unlike the weaknesses.
+          Honey:
+            state: "{{ honey_credentials_state | default('present') }}"
+            account: "{{ lab_honey_account }}"
+            spn: "{{ lab_honey_spn }}"
           # #449's weaknesses (ADR-0083): each toggle, defaulting to absent so a
           # plain run is the negative test, and the identifiers from group_vars
           # so this proof reads the same facts the roles write.
@@ -65,7 +70,7 @@
           param([string]$Domain, [string]$Name, [string]$IsDc, [string]$IsPrimary,
                 [string]$IsTitan, [string]$Gateway, [string]$Scraper, [string]$Port, [string]$LabRole,
                 [string]$PrimaryDc, [string]$PeopleOu, [string[]]$Sams, [string[]]$Groups,
-                [string]$Netbios, [hashtable]$Weak,
+                [string]$Netbios, [hashtable]$Weak, [hashtable]$Honey,
                 [string]$SysmonVersion, [string]$SysmonConfig)
           $Ansible.Changed = $false
           # Not $isDc: PowerShell names are case-insensitive, so that is the [string]
@@ -308,6 +313,12 @@
           if ($onDc) {
             $r['Directory Service Changes is audited'] =
               ((& $audited '0CCE923C-69AE-11D9-BED3-505054503030') -match 'Success')
+            # ADR-0188: a wrong password is a 4771 or a failed 4776 only if these
+            # audit Failure; the honey account's lure is caught there.
+            $r['Kerberos Authentication Service audits failure'] =
+              ((& $audited '0CCE9242-69AE-11D9-BED3-505054503030') -match 'Failure')
+            $r['Credential Validation audits failure'] =
+              ((& $audited '0CCE923F-69AE-11D9-BED3-505054503030') -match 'Failure')
           }
           if ($LabRole -eq 'member') {
             $r['File Share is audited'] = ((& $audited '0CCE9224-69AE-11D9-BED3-505054503030') -match 'Success')
@@ -342,6 +353,25 @@
               ((($people | Sort-Object) -join ',') -eq (($Sams | Sort-Object) -join ','))
             $r['every population group exists'] =
               -not ($Groups | Where-Object { -not (Get-ADGroup -Filter "Name -eq '$_'") })
+          }
+
+          # --- ADR-0188: the honey account is a tripwire and nothing more -------
+          # Present with its SPN and adminCount by default, and in no group but
+          # its primary, Domain Users: a membership would make a found account
+          # worth something. It must also never have signed in, which is what
+          # makes every authentication as it an alert.
+          if ([bool]::Parse($IsPrimary)) {
+            $hu = Get-ADUser -Filter "SamAccountName -eq '$($Honey.account)'" `
+              -Properties servicePrincipalName, adminCount, memberOf, lastLogonTimestamp
+            if ($Honey.state -eq 'present') {
+              $r['the honey account exists, enabled, with its SPN'] =
+                [bool]($hu -and $hu.Enabled -and ($hu.servicePrincipalName -contains $Honey.spn))
+              $r['the honey account carries adminCount 1'] = [bool]($hu -and $hu.adminCount -eq 1)
+              $r['the honey account is in no group'] = [bool]($hu -and @($hu.memberOf).Count -eq 0)
+              $r['the honey account has never signed in'] = [bool]($hu -and -not $hu.lastLogonTimestamp)
+            } else {
+              $r['the honey account is absent'] = -not $hu
+            }
           }
 
           # --- #449: each deliberate weakness is in the state its toggle names -
