@@ -44,10 +44,11 @@
   "scripts/loki_scratch_config.py": 0,
   "scripts/prune_superseded_images.py": 52,
   "scripts/qga-resync.py": 82,
+  "scripts/segment_proof.py": 82,
   "scripts/test_loki_rules.py": 44,
   "scripts/test_zeek_replay.py": 63,
   "scripts/verify_image_signatures.py": 56,
   "scripts/wazuh_rule_cases.py": 56,
   "scripts/wiki_watch.py": 72,
-  "TOTAL": 68
+  "TOTAL": 69
 }
