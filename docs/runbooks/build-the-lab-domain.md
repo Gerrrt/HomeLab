@@ -272,7 +272,7 @@ build, preview one stage at a time and apply it before previewing the next:
 | `authgen` | §6 | The batch-logon right and the `Lab-AuthGenerator` task on both endpoints, as `authgen` |
 | `honey` | §5a | `svc-veeam`, the honey account: an SPN, `adminCount` 1, a lure in its description, a random password nobody holds. Present by default ([ADR-0188](../adr/0188-plant-a-honey-account-in-the-lab-domain.md)) |
 | `tiers` | §5 | The five tier OUs, the three tier admins, the `Tier 0 Admins` group, and the members placed in `Servers`/`Workstations` |
-| `gpos` | §5 | *Deny Tier 0 Logon on Members* (with Domain and Enterprise Admins refused the console and RDP, ADR-0136), and the two audit policies: the member servers' (Windows defaults plus File Share) and the DCs' (their 17 subcategories plus Directory Service Changes, and failures of Kerberos authentication and credential validation), #1077 and ADR-0188 |
+| `gpos` | §5 | *Deny Tier 0 Logon on Members* (with Domain and Enterprise Admins refused the console and RDP, ADR-0136), and the two audit policies: the member servers' (Windows defaults plus File Share) and the DCs' (their 17 subcategories plus Directory Service Changes, and failures of Kerberos authentication, Kerberos service ticket operations and credential validation), #1077, ADR-0188 and ADR-0191 |
 | `audit` | §5 | Inherited audit entries on the domain head, so SPN and delegation writes on users and computers log a 5136 (#1077) |
 | `shares` | §5 | `titan`'s `Public` and `Finance` shares, with the decoy |
 | `soc` | §11 | Wazuh and Velociraptor installed on all six, in place of the deploy GPOs |
@@ -974,6 +974,13 @@ To see it work, from `ragnarok` with any domain user's password:
 impacket-GetUserSPNs -request ad.matrix.elysium/<user>    # 100120, and svc-sql's if kerberoast is on
 nxc smb 10.0.30.51 -u svc-veeam -p '<the lure>'           # 100121, from the 4771 or 4776
 ```
+
+The accounts are AES-only, so `GetUserSPNs -request`, which downgrades to RC4,
+is refused by the KDC (`KDC_ERR_ETYPE_NOSUPP`) and no hash comes out. That
+refusal is a failed 4769, which fires 100120 once the DCs audit it
+([ADR-0191](../adr/0191-audit-failed-kerberos-service-tickets-on-the-dcs.md)).
+To instead see a granted ticket, request it with AES:
+`impacket-getST -spn 'MSSQLSvc/veeam-db.ad.matrix.elysium:1433' -dc-ip 10.0.30.50 ad.matrix.elysium/<user>`.
 
 Each should show in the Wazuh dashboard within a minute. `verify.yml` fails if
 the account loses its SPN or `adminCount`, joins a group, or has ever signed in.
