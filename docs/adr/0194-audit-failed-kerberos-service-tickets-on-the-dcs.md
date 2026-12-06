@@ -1,4 +1,4 @@
-# ADR-0191: Audit failed Kerberos service-ticket requests on the DCs
+# ADR-0194: Audit failed Kerberos service-ticket requests on the DCs
 
 **Status:** Accepted · 2026-12
 

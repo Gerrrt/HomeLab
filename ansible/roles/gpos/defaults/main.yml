@@ -75,7 +75,7 @@ gpos_defs:
   # Validation: a wrong password for a domain account is a 4771 or a failed
   # 4776 on the DC, and nothing else records it. The honey account's lure is
   # caught there, and so is any password spray.
-  # ADR-0191 adds Failure to Kerberos Service Ticket Operations: a Kerberoast
+  # ADR-0194 adds Failure to Kerberos Service Ticket Operations: a Kerberoast
   # tool that downgrades to RC4 against an AES-only account (the lab's default)
   # is refused by the KDC with KDC_ERR_ETYPE_NOSUPP, which is a failed 4769 and,
   # with Success only, left no event for rule 100120. With Failure on, that

@@ -319,7 +319,7 @@
               ((& $audited '0CCE9242-69AE-11D9-BED3-505054503030') -match 'Failure')
             $r['Credential Validation audits failure'] =
               ((& $audited '0CCE923F-69AE-11D9-BED3-505054503030') -match 'Failure')
-            # ADR-0191: a Kerberoast that downgrades to RC4 against an AES-only
+            # ADR-0194: a Kerberoast that downgrades to RC4 against an AES-only
             # account is refused as a failed 4769; without Failure here it is
             # unrecorded, and rule 100120 never fires.
             $r['Kerberos Service Ticket Operations audits failure'] =

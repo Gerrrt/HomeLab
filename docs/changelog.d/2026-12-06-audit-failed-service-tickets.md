@@ -8,5 +8,5 @@
   Domain Controllers* now audits that subcategory for Success and Failure, and
   `verify.yml` checks it on each DC. Found on the lab when a roast from
   `ragnarok` listed `svc-veeam` but fired nothing.
-  [ADR-0191](../adr/0191-audit-failed-kerberos-service-tickets-on-the-dcs.md).
+  [ADR-0194](../adr/0194-audit-failed-kerberos-service-tickets-on-the-dcs.md).
   Needs a `--tags gpos` run on the DCs to take effect.
