@@ -56,8 +56,13 @@ exposed port, secret, credential, SOPS rule, backup or recovery path is
 weaker than the docs claim, or if describing it would publish something
 `docs/security.md` withholds. For these:
 
-- Open no issue in this repository. Write no evidence quotes, paths or line
-  numbers anywhere.
+- Open no issue in this repository. Write the evidence (paths, line
+  numbers, the exact text, and why it is weaker than the docs claim) to
+  `.audit-private/<id>.md`, one file per finding, named by the ledger row's
+  id, and nowhere else: not the ledger, the PR body, an issue or a doc. A
+  later step encrypts that file to a key only Gerrrt/audit-sync holds and
+  deletes the plain text, and audit-private-sync puts it in the finding's
+  Lemmiwinks issue (ADR-0185). A file with any other name is refused.
 - Add a ledger row with status `private`, severity `high`, issue
   `Lemmiwinks#pending`, and summary
   `security finding in <area>; operator review`. Nothing more. A private
