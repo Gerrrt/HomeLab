@@ -19,6 +19,52 @@
 # Every critical rule needs a case that fires and one that does not; the
 # runner refuses to start otherwise.
 tests:
+  # --- DecoyTouched: any visitor event from the OpenCanary decoy ----------
+  - alert: DecoyTouched
+    name: a login attempt on the FTP decoy fires, keyed by source and port
+    streams:
+      - labels: {service_name: opencanary, log_type: docker, host: prometheus}
+        entries:
+          - before: 2m
+            line: >-
+              {"dst_host": "172.30.0.2", "dst_port": 21, "local_time":
+              "2026-12-06 05:51:32.921769", "local_time_adjusted":
+              "2026-12-06 05:51:32.921800", "logdata": {"PASSWORD":
+              "<redacted>", "USERNAME": "admin"}, "logtype": 2000, "node_id":
+              "prometheus-decoy", "src_host": "10.0.99.30", "src_port": 42880,
+              "utc_time": "2026-12-06 05:51:32.921795"}
+    expect:
+      - {src_host: 10.0.99.30, dst_port: "21"}
+
+  - alert: DecoyTouched
+    name: the decoy's own start-up messages do not fire
+    streams:
+      - labels: {service_name: opencanary, log_type: docker, host: prometheus}
+        entries:
+          - before: 2m
+            line: >-
+              {"dst_host": "", "dst_port": -1, "local_time":
+              "2026-12-06 05:51:04.497269", "local_time_adjusted":
+              "2026-12-06 05:51:04.497276", "logdata": {"msg": {"logdata":
+              "Canary running!!!"}}, "logtype": 1001, "node_id":
+              "prometheus-decoy", "src_host": "", "src_port": -1, "utc_time":
+              "2026-12-06 05:51:04.497274"}
+          - before: 2m
+            line: >-
+              2026-12-06T05:52:11+0000
+              [opencanary.modules.ssh.HoneyPotTransport#info] connection lost
+    expect: []
+
+  - alert: DecoyTouched
+    name: another container's JSON with a logtype does not fire
+    streams:
+      - labels: {service_name: loki, log_type: docker, host: prometheus}
+        entries:
+          - before: 2m
+            line: >-
+              {"logtype": 2000, "src_host": "10.0.99.30", "dst_port": 21}
+    expect: []
+
   # --- SshBruteForceSevere: more than 100 failures from one host in 5m -------
   - alert: SshBruteForceSevere
     name: 101 failures in auth.log inside five minutes fire

@@ -114,7 +114,12 @@ _up: render
 	@# and nothing else creates it on a host that runs its own Alloy: alexander,
 	@# odin and eden all came up without it (ensure-textfile-dir.sh).
 	./scripts/ensure-textfile-dir.sh $(STACK)
-	$(COMPOSE) up -d --remove-orphans
+	@# --build: a service built from a Dockerfile here (the decoy, ADR-0187)
+	@# is rebuilt when its Dockerfile or requirements change, as a pulled
+	@# image moves with its digest. Without it `up -d` builds once and never
+	@# again, and a merged base bump would never reach the host. An unchanged
+	@# build is all cache: no network, a second or two.
+	$(COMPOSE) up -d --build --remove-orphans
 	@# `up -d` recreates a container only when its *service definition* changes,
 	@# so a freshly rendered snmp.yaml or an edited prometheus.yaml is invisible
 	@# to it and the container keeps serving what it parsed at startup. Without

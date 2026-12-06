@@ -210,6 +210,30 @@ address and the interface; the kernel line names the MAC.
   the table should be unchanged; the attack is on the other hosts' tables,
   which `morpheus` cannot see.
 
+## DecoyTouched
+
+Something connected to the OpenCanary decoy on `prometheus`
+([ADR-0187](../adr/0187-put-an-opencanary-decoy-on-the-management-segment.md)).
+The alert names the source address and the port it touched. Nothing in this
+repository connects to the decoy, so treat the first one as real.
+
+```logql
+{service_name="opencanary"} |= `"logtype": ` | json | logtype >= 2000
+```
+
+- **Name the source.** A `10.0.99.x` address is in
+  [network.md](../network.md#winterfell--vlan-99--management); anything else
+  came through the firewall, and its segment says which pass let it. The Kea
+  lease log names a pooled address.
+- **Read what it tried.** A single connection to one port is a scan's
+  first step; a username on FTP, telnet, SSH or the web login is someone
+  trying credentials. The passwords are blanked before they reach Loki, so the
+  log never holds a real one typed by mistake.
+- **If you did it yourself** (a scan from a workstation, a mistyped port), say
+  so in the alert's silence comment and move on. Otherwise treat the source as
+  compromised: take it off the network, and read its own logs in Loki and its
+  Wazuh agent for the hours before.
+
 ## TerminalSegmentReachedInternalNetwork
 
 pfSense **passed** a packet from VLAN 10, 20 or 40 toward another internal

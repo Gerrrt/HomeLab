@@ -41,6 +41,7 @@ A control is as public as its least public piece of evidence.
 | CHG-03 | A pull request that changes a merge gate, Claude's rules, a secret or infrastructure that converges onto hosts merges only after the owner reads it and labels it human-read, and a later push takes the label off. | Public, every merge: [close-keywords.yml](https://github.com/Gerrrt/HomeLab/actions/workflows/close-keywords.yml) |
 | CHG-04 | No pull request lowers the line coverage the Python self-tests reach under scripts/ below its recorded floor, file by file. | Public, every merge: [ci.yml](https://github.com/Gerrrt/HomeLab/actions/workflows/ci.yml) |
 | DET-01 | Every Loki alert rule fires on its fixture lines and stays quiet on a near-miss, and Zeek writes the JA4 a replayed capture should produce. | Public, every merge: [ci.yml](https://github.com/Gerrrt/HomeLab/actions/workflows/ci.yml) |
+| DET-02 | A decoy on the management segment answers on nine service ports, and any connection to it raises a critical alert naming the source. | Public, every merge: [ci.yml](https://github.com/Gerrrt/HomeLab/actions/workflows/ci.yml) |
 | SUP-04 | Every pinned image whose publisher signs it with Sigstore was signed by the publisher's own release workflow. | Public, every merge: [ci.yml](https://github.com/Gerrrt/HomeLab/actions/workflows/ci.yml) |
 | DOC-01 | The documentation is audited against the code every week. | Public, weekly: [![weekly-audit.yml](https://github.com/Gerrrt/HomeLab/actions/workflows/weekly-audit.yml/badge.svg)](https://github.com/Gerrrt/HomeLab/actions/workflows/weekly-audit.yml) |
 | INV-03 | Every documented OS and firmware release line that has a public lifecycle is read against its end of life every week. | Public, weekly: [![eol-watch.yml](https://github.com/Gerrrt/HomeLab/actions/workflows/eol-watch.yml/badge.svg)](https://github.com/Gerrrt/HomeLab/actions/workflows/eol-watch.yml) |
@@ -72,7 +73,7 @@ A control is as public as its least public piece of evidence.
 | MON-03 | Every Alertmanager silence is visible with its start and end. | Inside the house: its freshness in Prometheus |
 | VUL-01 | Pending package updates and required reboots are measured every day on the monitoring host and the firewall. | Inside the house: its freshness in Prometheus |
 
-35 controls: 6 proven on every merge, 6 by a public weekly workflow, 23 inside the house.
+36 controls: 7 proven on every merge, 6 by a public weekly workflow, 23 inside the house.
 
 <!-- END controls table -->
 

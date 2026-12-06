@@ -795,6 +795,63 @@ services:
       start_period: 20s
 
   # ---------------------------------------------------------------------------
+  # The decoy (ADR-0187). OpenCanary answers as an FTP, telnet, SSH, web, MSSQL,
+  # MySQL, RDP, VNC and Redis server on prometheus's management address, and
+  # nothing legitimate ever connects to any of them: this host's real services
+  # are on other ports, and no runbook, probe or job names these. So one
+  # connection is the alert, DecoyTouched in loki/rules/security.rules.yaml,
+  # and it says something on Winterfell is looking around: a host on the
+  # management segment scanning it, or anything the firewall lets in.
+  #
+  # Built here, not pulled: see opencanary/Dockerfile. Its events are JSON on
+  # stdout, which Alloy tails like every container's, with any password typed
+  # into a decoy blanked before it is shipped (alloy/docker.alloy).
+  # ---------------------------------------------------------------------------
+  opencanary:
+    <<: *service-defaults
+    build: ./opencanary
+    container_name: opencanary
+    # Its own network, so the one container built to be attacked shares a
+    # bridge with nothing: it cannot reach Loki, Prometheus or the socket proxy
+    # by name or address, and has no reason to.
+    networks: [decoy]
+    user: "65534:65534"
+    # 49 MiB measured with every decoy up and a connection to each, 2026-12-06.
+    mem_limit: 256m
+    memswap_limit: 256m
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      # The SSH decoy writes its host key to /var/tmp on start. A new key on
+      # every restart is fine: nobody is meant to trust it.
+      - /var/tmp:size=1m
+      - /tmp:size=1m
+    volumes:
+      - ./opencanary/opencanary.conf:/etc/opencanaryd/opencanary.conf:ro
+    # No healthcheck, like the probe: check_compose_health.py --probe runs a
+    # healthcheck inside a pulled image, and a built one has none to run it in.
+    # A decoy that dies is ContainerNotRunning (containers.rules.yaml).
+    # Lets nobody bind 21, 23 and 80 with no capability at all. The sysctl is
+    # per network namespace, so it changes nothing on the host or any other
+    # container; it means the port on the alert is the port a visitor used.
+    sysctls:
+      net.ipv4.ip_unprivileged_port_start: 0
+    # Management address only, like the ingest ports: the decoy is for
+    # Winterfell, and 0.0.0.0 would also put it on every Docker bridge.
+    ports:
+      - "${INGEST_BIND_ADDR:-10.0.99.20}:21:21"
+      - "${INGEST_BIND_ADDR:-10.0.99.20}:23:23"
+      - "${INGEST_BIND_ADDR:-10.0.99.20}:80:80"
+      - "${INGEST_BIND_ADDR:-10.0.99.20}:1433:1433"
+      - "${INGEST_BIND_ADDR:-10.0.99.20}:2222:2222"
+      - "${INGEST_BIND_ADDR:-10.0.99.20}:3306:3306"
+      - "${INGEST_BIND_ADDR:-10.0.99.20}:3389:3389"
+      - "${INGEST_BIND_ADDR:-10.0.99.20}:5900:5900"
+      - "${INGEST_BIND_ADDR:-10.0.99.20}:6379:6379"
+
+  # ---------------------------------------------------------------------------
   # Scheduled internet speed tests (#914). Runs Ookla's CLI every 30 minutes,
   # keeps the history in its own UI, and serves the latest result at
   # /prometheus for internet.rules.yaml and the Internet dashboard. One test
@@ -1813,6 +1870,9 @@ networks:
   speedtest:
     driver: bridge
   probe:
+    driver: bridge
+  # The decoy's alone: see opencanary above.
+  decoy:
     driver: bridge
   socket-proxy:
     driver: bridge
