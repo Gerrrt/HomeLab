@@ -169,6 +169,29 @@ updates:
       prefix: "chore(deps)"
     labels: ["dependencies"]
 
+  # stacks/observability/opencanary: the decoy's slim Python base and its
+  # hash-pinned OpenCanary release (ADR-0187), built like the probe above.
+  # requirements.txt is compiled from requirements.in with hashes, and
+  # Dependabot's pip updater keeps the hashes when it bumps a pin.
+  - package-ecosystem: docker
+    directory: /stacks/observability/opencanary
+    schedule:
+      interval: weekly
+      day: sunday
+    open-pull-requests-limit: 2
+    commit-message:
+      prefix: "chore(deps)"
+    labels: ["dependencies"]
+  - package-ecosystem: pip
+    directory: /stacks/observability/opencanary
+    schedule:
+      interval: weekly
+      day: sunday
+    open-pull-requests-limit: 2
+    commit-message:
+      prefix: "chore(deps)"
+    labels: ["dependencies"]
+
   # stacks/wiki (#251): Wiki.js and its Postgres on oracle, deployed by hand
   # from main the way stacks/media is, so a bump merged here reaches the host
   # only when README.md's fetch is run there. Postgres is held to 17 by

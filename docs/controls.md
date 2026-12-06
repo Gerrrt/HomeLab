@@ -42,6 +42,7 @@ A proof metric is a person's proof, timed per thing proved.
 | SUP-04 | Every pinned image whose publisher signs it with Sigstore was signed by the publisher's own release workflow. | required check *Validate configs* | — | — |
 | DOC-01 | The documentation is audited against the code every week. | workflow `weekly-audit.yml` | — | ID.IM-01 |
 | DET-01 | Every Loki alert rule fires on its fixture lines and stays quiet on a near-miss, and Zeek writes the JA4 a replayed capture should produce. | required check *Validate configs* | — | DE.CM-01 |
+| DET-02 | A decoy on the management segment answers on nine service ports, and any connection to it raises a critical alert naming the source. | required check *Validate configs* | 13.1 | DE.CM-01 |
 | DET-03 | A Kerberos ticket for the lab domain's honey account, or any sign-in or password tried as it, raises a level-12 Wazuh alert, proved on replayed events in the pinned manager. | required check *Validate configs* | — | DE.CM-03 |
 | HW-01 | SMART health of the monitoring host's, the firewall's and trinity's disks is read every day. | timer `smart-state`, timer `smart-state-remote`, timer `smart-state-sensitive` | — | DE.CM-09 |
 | MON-01 | Every SNMP device answers to its community every week. | timer `snmp-verify` | — | DE.CM-01 |
@@ -59,4 +60,4 @@ Jobs and scheduled workflows that back no control, and why.
 - `recipient-state`: Carries a person's key-recipient proofs forward and sets none (ADR-0120). It proves nothing itself.
 - `verify-ca-key-backup`: A person's deadline row, not a timer. Its job time outlives a key rotation, so KEY-01 reads the per-key proof it writes instead.
 
-36 controls.
+37 controls.

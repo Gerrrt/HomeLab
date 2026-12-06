@@ -103,7 +103,7 @@ documents for different readers.
   can't run an agent (firewall, switch, UPS, iLO). One agent config, deployed
   identically everywhere. [How](docs/architecture.md#observability-data-flow)
 - **Dashboards and alerting as code.** 8 provisioned dashboards, 159 panels, and
-  240 alert rules — 204 metric-based in Prometheus, 36 log-based in Loki — sharing
+  241 alert rules — 204 metric-based in Prometheus, 37 log-based in Loki — sharing
   one Alertmanager routing tree. No dashboard exists only in a database.
 - **Secrets encrypted in-repo with SOPS + age.** Per-device credentials,
   decrypted at deploy time into gitignored paths, with `git log` showing which
@@ -143,7 +143,7 @@ documents for different readers.
   statement in `vex/`, bound to one digest and one package and expiring after
   180 days, and the issue quotes its reason
   ([ADR-0186](docs/adr/0186-answer-cve-findings-that-do-not-apply-with-vex.md)).
-- **Documented decisions and runbooks.** 187 ADRs covering what was chosen
+- **Documented decisions and runbooks.** 188 ADRs covering what was chosen
   and what was rejected — including the costs accepted knowingly; 63
   runbooks for the operations that are easy to get wrong at 1am, one of which
   is the handover page a successor reads first. Every critical alert links to
@@ -216,7 +216,7 @@ inbound passes may still reach it. Data flow and the maintained Mermaid topology
 │   ├── observability/        # the estate's stack on prometheus — eleven services
 │   │   ├── prometheus/       #   config, file_sd targets, 204 alert rules
 │   │   ├── alertmanager/     #   routing and inhibition
-│   │   ├── loki/             #   single-binary config + 36 LogQL rules
+│   │   ├── loki/             #   single-binary config + 37 LogQL rules
 │   │   ├── alloy/            #   the agent config directory, shipped to every host
 │   │   ├── snmp-exporter/    #   generator.yaml is the source of truth
 │   │   └── grafana/          #   provisioning + 8 dashboards
@@ -249,7 +249,7 @@ inbound passes may still reach it. Data flow and the maintained Mermaid topology
 │   ├── observability.md  security.md  roadmap.md  changelog.md
 │   ├── assurance-case.md     # why the security requirements are met (OpenSSF Silver)
 │   ├── diagrams/             # the network diagram (SVG) and its predecessors
-│   ├── adr/                  # 187 ADRs — architecture decision records
+│   ├── adr/                  # 188 ADRs — architecture decision records
 │   ├── exercises/            # purple-team exercise records — see its README
 │   └── runbooks/             # 63 runbooks; successor-handover.md is the front door
 └── Makefile                  # make help

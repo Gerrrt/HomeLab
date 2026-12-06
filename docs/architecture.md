@@ -240,12 +240,24 @@ re-shard of everything. Reasoning in
 | Alertmanager | 9093 | `127.0.0.1` | Nothing off-host uses it; silences are made on this host, with `amtool` or `curl` over loopback |
 | Alloy | 12345 | `127.0.0.1` | Debug UI, deliberately not exposed |
 | Alloy syslog (TLS) | 6514/tcp | `${INGEST_BIND_ADDR}` | The network syslog receiver, and its only port. morpheus's own client certificate is required and pinned, so no other certificate passes, and lines from any address `syslog.alloy` does not name are dropped (#844). The UDP listener on 1514, with 514 mapped to it, was removed: a UDP source can be forged from VLAN 99 (#1049) |
+| OpenCanary decoy | 21 | `${INGEST_BIND_ADDR}` | FTP decoy. Nothing uses it: any connection is the alert `DecoyTouched` ([ADR-0187](adr/0187-put-an-opencanary-decoy-on-the-management-segment.md)) |
+| OpenCanary decoy | 23 | `${INGEST_BIND_ADDR}` | Telnet decoy, as 21 |
+| OpenCanary decoy | 80 | `${INGEST_BIND_ADDR}` | Web login decoy, as 21 |
+| OpenCanary decoy | 1433 | `${INGEST_BIND_ADDR}` | MSSQL decoy, as 21 |
+| OpenCanary decoy | 2222 | `${INGEST_BIND_ADDR}` | SSH decoy, as 21; the real `sshd` is on 22 |
+| OpenCanary decoy | 3306 | `${INGEST_BIND_ADDR}` | MySQL decoy, as 21 |
+| OpenCanary decoy | 3389 | `${INGEST_BIND_ADDR}` | RDP decoy, as 21 |
+| OpenCanary decoy | 5900 | `${INGEST_BIND_ADDR}` | VNC decoy, as 21 |
+| OpenCanary decoy | 6379 | `${INGEST_BIND_ADDR}` | Redis decoy, as 21 |
 | snmp-exporter | 9116 | *compose network only* (`observability`) | Never published to a host interface |
 | blackbox-exporter | 9115 | *compose network only* (`observability`) | Never published — an open prober is an SSRF primitive |
 | docker-socket-proxy | 2375 | *compose network only* (`socket-proxy`) | Never published, and its network is internal and shared with Alloy alone — it holds the Docker socket, and an open one is root on this host |
 
 A port is published only when something off this host uses it
-([ADR-0012](adr/0012-publish-only-ports-with-an-off-host-consumer.md)). Grafana
+([ADR-0012](adr/0012-publish-only-ports-with-an-off-host-consumer.md)). The
+decoy's nine are the one kind published for no legitimate consumer at all,
+which is what makes a connection to one an alert
+([ADR-0187](adr/0187-put-an-opencanary-decoy-on-the-management-segment.md)). Grafana
 and speedtest-tracker are opened in a browser from Hicks, the syslog receiver takes pushes from
 `morpheus`, and the ingest proxy takes metrics and logs from the Alloy agents
 on `oracle`, `trinity` and `Saruman`. Alertmanager has no such client, so it

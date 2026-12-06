@@ -1130,6 +1130,48 @@ groups:
   # and three on VLAN 99 — and docs/runbooks/ship-firewall-logs.md says to
   # expect it.
   # ---------------------------------------------------------------------------
+  - name: deception
+    interval: 1m
+    rules:
+      - alert: DecoyTouched
+        # Something connected to the OpenCanary decoy on prometheus's
+        # management address (ADR-0187): FTP 21, telnet 23, HTTP 80, MSSQL
+        # 1433, SSH 2222, MySQL 3306, RDP 3389, VNC 5900 or Redis 6379. No
+        # service, probe, job or runbook in this repository connects to any
+        # of them, so there is no benign count to sit under: one event is the
+        # alert. What it means is that something on Winterfell, or something
+        # the firewall lets into it, is looking around.
+        #
+        # logtype below 2000 is OpenCanary describing itself (1001 is a
+        # message, such as "Canary running!!!" at every start); 2000 and up is
+        # a visitor. The selector names the container, never log_type="docker"
+        # alone, for the reason the authentication group gives: the ruler logs
+        # its own query text. Grouped by source and port so one scan is one
+        # alert per decoy it touched, with the address on the alert.
+        expr: |
+          sum by (src_host, dst_port) (
+            count_over_time(
+              {service_name="opencanary"}
+              |= `"logtype": `
+              | json src_host="src_host", dst_port="dst_port", logtype="logtype"
+              | logtype >= 2000
+              [15m]
+            )
+          ) > 0
+        for: 0s
+        labels:
+          component: logs
+          severity: critical
+          category: security
+        annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/respond-to-a-security-alert.md#decoytouched"
+          summary: "{{ $labels.src_host }} connected to the decoy on port {{ $labels.dst_port }}"
+          description: >-
+            {{ $labels.src_host }} reached the OpenCanary decoy on prometheus,
+            port {{ $labels.dst_port }}. Nothing legitimate connects to it.
+            Identify the source in network.md or the Kea lease log, and read
+            its events in Loki for what it tried.
+
   - name: dhcp
     # 5m rather than the 1m used elsewhere in this file. Each evaluation reads
     # a 7-day range, and a device appearing on a segment is not a 60-second

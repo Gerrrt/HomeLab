@@ -239,6 +239,13 @@ controls:
     evidence: [{ci: Validate configs}]
     cis: []
     csf: [DE.CM-01]
+  - id: DET-02
+    claim: >-
+      A decoy on the management segment answers on nine service ports, and
+      any connection to it raises a critical alert naming the source.
+    evidence: [{ci: Validate configs}]
+    cis: ["13.1"]
+    csf: [DE.CM-01]
 
   - id: DET-03
     claim: >-
