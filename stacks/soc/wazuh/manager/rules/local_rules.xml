@@ -112,6 +112,51 @@
     </mitre>
   </rule>
 
+  <!-- ADR-0188: the honey account, svc-veeam, made by
+       ansible/roles/honey_credentials. Nothing legitimate uses it, so these
+       have no threshold: one event is the signal. The name is also
+       lab_honey_account in ansible/inventory/group_vars/all.yaml, and
+       scripts/check_detection_config.sh fails if the two disagree.
+       stacks/soc/wazuh/manager/tests/ holds the events each must fire on and
+       stay quiet for.
+
+       Both hang off every rule in the `windows` group, not named parents.
+       A rule is tried only under the stock rule the event's chain stopped at,
+       and the stock chain stops in different places for one event ID: a
+       successful 4769 or 4624 with a source address ends in 92651 (level 0),
+       one without ends in 60106, a failure in 60131 or 60122. Listing parents
+       missed the first of these, and tests/ caught it. The channel and event
+       ID fields keep the wide parentage from matching anything else.
+
+       4769, a service ticket for its SPN, success or failure: a Kerberoast
+       enumeration requests one for every account with an SPN. -->
+  <rule id="100120" level="12">
+    <if_group>windows</if_group>
+    <field name="win.system.channel">^Security$</field>
+    <field name="win.system.eventID">^4769$</field>
+    <field name="win.eventdata.serviceName" type="pcre2">(?i)^svc-veeam$</field>
+    <description>Kerberos service ticket requested for the honey account svc-veeam by $(win.eventdata.targetUserName) from $(win.eventdata.ipAddress): Kerberoasting</description>
+    <mitre>
+      <id>T1558.003</id>
+    </mitre>
+  </rule>
+
+  <!-- 4768, 4771 or 4776 on a DC, or 4624 or 4625 on any guest, naming the
+       honey account: someone asked for its TGT, tried its lure password, or
+       signed in as it. 4771 and failed 4776 need the failure auditing
+       roles/gpos sets on the DCs. -->
+  <rule id="100121" level="12">
+    <if_group>windows</if_group>
+    <field name="win.system.channel">^Security$</field>
+    <field name="win.system.eventID">^4768$|^4771$|^4776$|^4624$|^4625$</field>
+    <field name="win.eventdata.targetUserName" type="pcre2">(?i)^svc-veeam(@.*)?$</field>
+    <description>Authentication as the honey account svc-veeam (event $(win.system.eventID), from $(win.eventdata.ipAddress)$(win.eventdata.workstation)): credential use or guessing</description>
+    <mitre>
+      <id>T1078.002</id>
+      <id>T1110</id>
+    </mitre>
+  </rule>
+
   <!-- Windows PowerShell writes __PSScriptPolicyTest_<random>.ps1 to the
        starting user's temp folder whenever it starts, to probe the execution
        policy, and deletes it. 92213 (level 15), 92205 and 92200 match it, so
