@@ -436,6 +436,8 @@ what each key is for. The values:
 | `NTFY_ALERTMANAGER_TOKEN` | the pinned image's `ntfy token generate` — the command is beside the key | No. The monitoring host's `ALERTMANAGER_NTFY_TOKEN` is the other copy |
 | `NTFY_ALERTMANAGER_PASSWORD_HASH` | `make gen-secret`, then `make hash-password` on it | No — the password is thrown away; this user logs in by token |
 | `NTFY_PHONE_PASSWORD_HASH` | `make hash-password` | **The password** — each phone's ntfy app logs in with it |
+| `NTFY_READER_TOKEN` | the pinned image's `ntfy token generate`, as for `NTFY_ALERTMANAGER_TOKEN` | No. The Mac's `~/.config/ntfy/client.yml` is the other copy |
+| `NTFY_READER_PASSWORD_HASH` | `make gen-secret`, then `make hash-password` on it | No — the password is thrown away; this user logs in by token |
 | `NTFY_TOPIC_ALERTS`, `_URGENT`, `_SECURITY` | The channel's word, a dash and `openssl rand -hex 6`: `alerts-…`, `urgent-…`, `security-…` — the example file says why | No. The monitoring host's receiver URLs end in the same three |
 | `MINIFLUX_DBPASS` | `make gen-secret` — never typed: it is spliced into a connection string | No |
 | `MINIFLUX_ADMIN_PASSWORD` | `make gen-secret` | **Yes**, it is a login |

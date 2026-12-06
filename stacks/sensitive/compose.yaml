@@ -952,21 +952,26 @@ services:
       - /tmp:size=16m
     # Folded scalars, one entry per line: YAML joins them with ", " and ntfy
     # trims the space after each comma (checked on the pinned image). The
-    # `alertmanager` user's hash is of a password nobody keeps — ntfy requires
-    # one per user, and that user authenticates by token alone.
+    # `alertmanager` and `reader` hashes are of passwords nobody keeps — ntfy
+    # requires one per user, and those two authenticate by token alone.
     environment:
       NTFY_AUTH_USERS: >-
         alertmanager:${NTFY_ALERTMANAGER_PASSWORD_HASH:?set in secrets/sensitive.sops.yaml}:user,
-        phone:${NTFY_PHONE_PASSWORD_HASH:?set in secrets/sensitive.sops.yaml}:user
+        phone:${NTFY_PHONE_PASSWORD_HASH:?set in secrets/sensitive.sops.yaml}:user,
+        reader:${NTFY_READER_PASSWORD_HASH:?set in secrets/sensitive.sops.yaml}:user
       NTFY_AUTH_ACCESS: >-
         alertmanager:${NTFY_TOPIC_ALERTS:?set in secrets/sensitive.sops.yaml}:wo,
         alertmanager:${NTFY_TOPIC_URGENT:?set in secrets/sensitive.sops.yaml}:wo,
         alertmanager:${NTFY_TOPIC_SECURITY:?set in secrets/sensitive.sops.yaml}:wo,
         phone:${NTFY_TOPIC_ALERTS}:ro,
         phone:${NTFY_TOPIC_URGENT}:ro,
-        phone:${NTFY_TOPIC_SECURITY}:ro
+        phone:${NTFY_TOPIC_SECURITY}:ro,
+        reader:${NTFY_TOPIC_ALERTS}:ro,
+        reader:${NTFY_TOPIC_URGENT}:ro,
+        reader:${NTFY_TOPIC_SECURITY}:ro
       NTFY_AUTH_TOKENS: >-
-        alertmanager:${NTFY_ALERTMANAGER_TOKEN:?set in secrets/sensitive.sops.yaml}:alertmanager
+        alertmanager:${NTFY_ALERTMANAGER_TOKEN:?set in secrets/sensitive.sops.yaml}:alertmanager,
+        reader:${NTFY_READER_TOKEN:?set in secrets/sensitive.sops.yaml}:macbook
     volumes:
       - ./ntfy/server.yml:/etc/ntfy/server.yml:ro
       # ntfy's default template-dir. homelab.yml there is what turns an
