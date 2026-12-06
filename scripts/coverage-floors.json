@@ -29,12 +29,13 @@
   "scripts/check_sops_rules.py": 56,
   "scripts/check_tool_versions.py": 57,
   "scripts/check_versions.py": 65,
+  "scripts/check_vex.py": 93,
   "scripts/check_wall_css.py": 93,
   "scripts/collect-pbs-task-state.py": 71,
   "scripts/collect-port-state.py": 77,
   "scripts/collect-workflow-state.py": 71,
   "scripts/collect_silences.py": 68,
-  "scripts/cve_report.py": 82,
+  "scripts/cve_report.py": 89,
   "scripts/eol_watch.py": 70,
   "scripts/export_dashboards.py": 0,
   "scripts/fold_changelog.py": 77,
@@ -47,5 +48,5 @@
   "scripts/test_zeek_replay.py": 63,
   "scripts/verify_image_signatures.py": 56,
   "scripts/wiki_watch.py": 72,
-  "TOTAL": 67
+  "TOTAL": 68
 }

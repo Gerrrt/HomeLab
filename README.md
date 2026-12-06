@@ -139,8 +139,11 @@ documents for different readers.
   from `compose.yaml` too, so an image that is not pinned there cannot be run
   at all. Every pinned digest is also scanned weekly for fixable HIGH and
   CRITICAL CVEs, and each image with findings has an open issue until a scan
-  finds it clean.
-- **Documented decisions and runbooks.** 185 ADRs covering what was chosen
+  finds it clean. A finding that does not apply is answered with a VEX
+  statement in `vex/`, bound to one digest and one package and expiring after
+  180 days, and the issue quotes its reason
+  ([ADR-0186](docs/adr/0186-answer-cve-findings-that-do-not-apply-with-vex.md)).
+- **Documented decisions and runbooks.** 186 ADRs covering what was chosen
   and what was rejected — including the costs accepted knowingly; 63
   runbooks for the operations that are easy to get wrong at 1am, one of which
   is the handover page a successor reads first. Every critical alert links to
@@ -246,7 +249,7 @@ inbound passes may still reach it. Data flow and the maintained Mermaid topology
 │   ├── observability.md  security.md  roadmap.md  changelog.md
 │   ├── assurance-case.md     # why the security requirements are met (OpenSSF Silver)
 │   ├── diagrams/             # the network diagram (SVG) and its predecessors
-│   ├── adr/                  # 185 ADRs — architecture decision records
+│   ├── adr/                  # 186 ADRs — architecture decision records
 │   ├── exercises/            # purple-team exercise records — see its README
 │   └── runbooks/             # 63 runbooks; successor-handover.md is the front door
 └── Makefile                  # make help

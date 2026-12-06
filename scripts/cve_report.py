@@ -46,6 +46,16 @@ of IDs, so it cannot grow. It trusts the version's shape, not the build's
 provenance, so it is never silent: the summary, the issue body and the
 closing comment all count what it dropped.
 
+WHAT VEX ANSWERS (ADR-0186). A finding that a statement in vex/ marks not
+affected, for this image's digest and this package, is not fixable work: it
+is listed under "Not affected (VEX)" with the statement's justification and
+reason, and does not count. An image whose every finding is covered is clean,
+and its issue closes. The covered findings are never dropped: the summary, the
+issue body and the closing comment all list them, so the reasoning is read
+where the finding would have been. scripts/check_vex.py is what keeps a
+statement narrow and makes it expire; this file only reports what trivy
+matched.
+
 LABELS. `security` plus one per stack the image is pinned in. Stack labels are
 the scanner's to manage, so an edit also removes a stack label the image no
 longer has — an image dropped from `sensitive` must not keep claiming it.
@@ -75,6 +85,7 @@ import pathlib
 import re
 import subprocess
 import sys
+import tempfile
 import time
 import zlib
 
@@ -117,6 +128,15 @@ class Finding:
     url: str
 
 
+@dataclasses.dataclass(frozen=True)
+class Waived:
+    """A finding a VEX statement in vex/ marks not affected (ADR-0186)."""
+
+    finding: Finding
+    justification: str
+    reason: str
+
+
 @dataclasses.dataclass
 class Image:
     ref: str
@@ -124,6 +144,7 @@ class Image:
     findings: list[Finding] | None  # None: the scan failed
     error: str = ""
     uncompared: int = 0  # findings dropped against an UNCOMPARABLE version
+    waived: list[Waived] = dataclasses.field(default_factory=list)
 
     @property
     def repo(self) -> str:
@@ -202,10 +223,51 @@ def parse_trivy(doc: dict) -> list[Finding]:
     return sorted(seen.values(), key=lambda f: (SEVERITIES.index(f.severity), f.package, f.id))
 
 
+def vex_reasons(doc: dict) -> dict[tuple[str, str], str]:
+    """(vulnerability, sha256:digest) -> impact statement, from the document
+    check_vex.py --emit wrote, so an issue can quote why."""
+    out: dict[tuple[str, str], str] = {}
+    for st in doc.get("statements") or []:
+        name = (st.get("vulnerability") or {}).get("name", "")
+        reason = " ".join(str(st.get("impact_statement") or "").split())
+        for p in st.get("products") or []:
+            m = re.search(r"@sha256%3A([0-9a-f]{64})", p.get("@id", ""))
+            if name and m:
+                out[(name, f"sha256:{m.group(1)}")] = reason
+    return out
+
+
+def parse_waived(doc: dict, digest: str, reasons: dict[tuple[str, str], str]) -> list[Waived]:
+    """The fixable HIGH and CRITICAL findings trivy matched to a not_affected
+    VEX statement, from --show-suppressed's ExperimentalModifiedFindings."""
+    seen: dict[tuple[str, str, str], Waived] = {}
+    for result in doc.get("Results") or []:
+        for m in result.get("ExperimentalModifiedFindings") or []:
+            v = m.get("Finding") or {}
+            if m.get("Type", "vulnerability") != "vulnerability" or m.get("Status") != "not_affected":
+                continue
+            if v.get("Severity", "") not in SEVERITIES or not v.get("FixedVersion", ""):
+                continue
+            f = Finding(
+                id=v.get("VulnerabilityID", "?"),
+                severity=v["Severity"],
+                package=v.get("PkgName", "?"),
+                installed=v.get("InstalledVersion", ""),
+                fixed=v["FixedVersion"],
+                title=" ".join((v.get("Title") or "").split()),
+                url=v.get("PrimaryURL", ""),
+            )
+            w = Waived(f, str(m.get("Statement") or ""), reasons.get((f.id, digest), ""))
+            seen.setdefault((f.id, f.package, f.installed), w)
+    return sorted(seen.values(), key=lambda w: (SEVERITIES.index(w.finding.severity), w.finding.package, w.finding.id))
+
+
 def load(directory: pathlib.Path) -> list[Image]:
     index = directory / "images.tsv"
     if not index.is_file():
         sys.exit(f"{RED}error:{OFF} no {index}; run scripts/scan-images.sh first")
+    vex = directory / "vex.openvex.json"
+    reasons = vex_reasons(json.loads(vex.read_text(encoding="utf-8"))) if vex.is_file() else {}
     images = []
     for line in index.read_text(encoding="utf-8").splitlines():
         if not line.strip():
@@ -216,6 +278,7 @@ def load(directory: pathlib.Path) -> list[Image]:
         if report.is_file():
             doc = json.loads(report.read_text(encoding="utf-8"))
             image.findings, image.uncompared = parse_trivy(doc), uncompared(doc)
+            image.waived = parse_waived(doc, image.digest, reasons)
         else:
             lines = err.read_text(encoding="utf-8").strip().splitlines() if err.is_file() else []
             image.error = lines[-1] if lines else "no report written"
@@ -244,6 +307,18 @@ def findings_table(findings: list[Finding], limit: int | None = None) -> list[st
     return rows
 
 
+def waived_table(waived: list[Waived]) -> list[str]:
+    rows = ["| Severity | ID | Package | Installed | Justification | Reason |", "|---|---|---|---|---|---|"]
+    for w in waived:
+        f = w.finding
+        ident = f"[{f.id}]({f.url})" if f.url else f.id
+        rows.append(
+            f"| {f.severity} | {ident} | {cell(f.package)} | {cell(f.installed)} | "
+            f"{cell(w.justification)} | {cell(w.reason)} |"
+        )
+    return rows
+
+
 def summary(images: list[Image]) -> str:
     ordered = sorted(images, key=lambda i: (i.repo, i.name))
     fixable = [i for i in ordered if status(i) == "fixable"]
@@ -269,6 +344,10 @@ def summary(images: list[Image]) -> str:
     if dropped:
         out += ["", "Not compared, because the installed version is a Go main module's `+dirty` VCS stamp (#985):", ""]
         out += [f"- `{i.name}`: {i.uncompared} finding(s)" for i in dropped]
+    covered = [i for i in ordered if i.waived]
+    if covered:
+        out += ["", "Not affected, by a VEX statement in `vex/` (ADR-0186), so not counted above:", ""]
+        out += [f"- `{i.name}`: {', '.join(w.finding.id for w in i.waived)}" for i in covered]
     for i in errors:
         out += ["", f"### ❌ `{i.name}`", "", "```", i.error, "```"]
     for i in fixable:
@@ -328,6 +407,24 @@ def uncompared_note(images: list[Image]) -> str:
     )
 
 
+def waived_note(images: list[Image]) -> str:
+    """Said wherever the scan's verdict reaches a person, like uncompared_note:
+    a finding a VEX statement answers is listed, never silent."""
+    ids = sorted({w.finding.id for i in images for w in i.waived})
+    if not ids:
+        return ""
+    shown = ", ".join(ids[:20]) + (f" and {len(ids) - 20} more" if len(ids) > 20 else "")
+    return f" Not affected by a VEX statement in `vex/` (ADR-0186): {shown}."
+
+
+def waived_section(images: list[Image]) -> list[str]:
+    out: list[str] = []
+    for i in sorted(images, key=lambda i: i.name):
+        if i.waived:
+            out += ["", f"#### Not affected (VEX): `{i.name}`", ""] + waived_table(i.waived)
+    return out
+
+
 def issue_body(repo: str, images: list[Image], url: str) -> str:
     ids = {f.id for i in images for f in i.findings or []}
     head = [
@@ -345,11 +442,15 @@ def issue_body(repo: str, images: list[Image], url: str) -> str:
         ),
     ]
     note = uncompared_note(images).strip()
-    foot = (["", note] if note else []) + [
-        "",
-        "---",
-        "Written by `.github/workflows/cve-scan.yml`" + (f" in [this run]({url})." if url else "."),
-    ]
+    foot = (
+        waived_section(images)
+        + (["", note] if note else [])
+        + [
+            "",
+            "---",
+            "Written by `.github/workflows/cve-scan.yml`" + (f" in [this run]({url})." if url else "."),
+        ]
+    )
     sections = []
     for i in sorted(images, key=lambda i: i.name):
         if not i.findings:
@@ -415,6 +516,7 @@ def plan(
                         repo,
                         issue["number"],
                         comment=f"Clean at {clean}: no fixable HIGH or CRITICAL findings."
+                        + waived_note(imgs)
                         + uncompared_note(imgs)
                         + (f" ([scan]({url}))" if url else ""),
                     )
@@ -757,6 +859,85 @@ def self_test() -> int:
     )
     check("a lint/scan tool is labelled ci", actions[0].labels == ("security", "ci"))
     check("and loses the stack that only pins it", actions[0].remove_labels == ("observability",))
+
+    # ADR-0186: trivy --show-suppressed, as it reported a statement in vex/
+    # against adguardhome, with a statement it ignored for being affected.
+    dig = "sha256:" + "f0" * 32
+    covered = {
+        "Results": [
+            {
+                "Vulnerabilities": None,
+                "ExperimentalModifiedFindings": [
+                    {
+                        "Type": "vulnerability",
+                        "Status": "not_affected",
+                        "Statement": "vulnerable_code_not_present",
+                        "Source": "/in/vex.openvex.json",
+                        "Finding": {
+                            "VulnerabilityID": "CVE-2026-140044",
+                            "PkgName": "busybox",
+                            "InstalledVersion": "1.37.0-r30",
+                            "FixedVersion": "1.37.0-r31",
+                            "Severity": "HIGH",
+                            "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2026-140044",
+                        },
+                    },
+                    {
+                        "Type": "vulnerability",
+                        "Status": "not_affected",
+                        "Finding": {"VulnerabilityID": "CVE-2026-0007", "Severity": "MEDIUM", "FixedVersion": "2"},
+                    },
+                    {"Type": "vulnerability", "Status": "fixed", "Finding": {"Severity": "HIGH", "FixedVersion": "2"}},
+                ],
+            }
+        ]
+    }
+    emitted = {
+        "statements": [
+            {
+                "vulnerability": {"name": "CVE-2026-140044"},
+                "products": [{"@id": "pkg:oci/adguardhome@sha256%3A" + "f0" * 32}],
+                "impact_statement": "No  httpd\ninit script in this image.",
+            }
+        ]
+    }
+    reasons = vex_reasons(emitted)
+    check(
+        "vex: reasons keyed by ID and digest",
+        reasons == {("CVE-2026-140044", dig): "No httpd init script in this image."},
+    )
+    waived = parse_waived(covered, dig, reasons)
+    check(
+        "vex: only a fixable HIGH/CRITICAL not_affected finding is listed",
+        [w.finding.id for w in waived] == ["CVE-2026-140044"],
+    )
+    check(
+        "vex: the justification and reason are kept",
+        waived[0].justification == "vulnerable_code_not_present" and waived[0].reason.startswith("No httpd"),
+    )
+    check("vex: another digest gets no reason", parse_waived(covered, "sha256:00", reasons)[0].reason == "")
+    ag = Image(f"adguard/adguardhome:v1@{dig}", ["lab"], [], waived=waived)
+    closed, _ = plan([ag], [{"number": 2100, "body": "<!-- cve-scan: adguard/adguardhome -->"}], {"lab"})
+    check("vex: an image whose every finding is covered closes", closed[0].kind == "close")
+    check("vex: and the close names what VEX covered", "CVE-2026-140044" in closed[0].comment)
+    check("vex: the summary lists a covered finding", "`adguard/adguardhome:v1`: CVE-2026-140044" in summary([ag]))
+    both = Image(ag.ref, ["lab"], vuln, waived=waived)
+    body = issue_body(both.repo, [both], "")
+    check("vex: the body quotes the reason", "Not affected (VEX)" in body and "No httpd init script" in body)
+    check("vex: a covered ID is not recorded as an open finding", "CVE-2026-140044" not in previous_ids(body))
+    check("vex: nothing covered, nothing said", waived_note([Image("caddy:2@sha256:aa", ["lab"], [])]) == "")
+
+    with tempfile.TemporaryDirectory() as tmp:
+        d = pathlib.Path(tmp)
+        (d / "images.tsv").write_text(f"001\t{ag.ref}\tlab\n002\tgone:1@sha256:bb\tlab\n", encoding="utf-8")
+        (d / "001.json").write_text(json.dumps(covered), encoding="utf-8")
+        (d / "002.err").write_text("pull\ntimeout\n", encoding="utf-8")
+        (d / "vex.openvex.json").write_text(json.dumps(emitted), encoding="utf-8")
+        loaded = load(d)
+        check("load: a covered finding arrives with its reason", loaded[0].waived[0].reason.startswith("No httpd"))
+        check(
+            "load: a failed scan keeps its last error line", loaded[1].findings is None and loaded[1].error == "timeout"
+        )
 
     text = summary(images)
     check("summary lists every image, clean ones too", all(f"`{i.name}`" in text for i in images))

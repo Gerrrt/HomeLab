@@ -329,6 +329,13 @@ jobs:
       - name: Secret age limits
         run: python3 scripts/check_secret_age.py
 
+      # Every VEX statement in vex/ is not_affected, bound to one pinned
+      # digest and one package, and says why (ADR-0186). A statement past
+      # 180 days or on a digest no longer pinned only warns: the scan stops
+      # applying it, so the finding comes back on its own.
+      - name: VEX statements
+        run: python3 scripts/check_vex.py
+
       # Every private row of the audit ledger names its issue in the private
       # repository, Lemmiwinks#N, and shows only the placeholder summary
       # (ADR-0165). Lemmiwinks#pending warns and passes.
