@@ -1,0 +1,97 @@
+---
+# Run PingCastle's health check of the lab domain from the PDC, and bring the
+# report back to phoenix for scripts/pingcastle_report.py (ADR-0193).
+#
+# Run from ansible/ on phoenix, with phoenix.env exported:
+#   ansible-playbook pingcastle.yml
+# then, still on phoenix, with the tags that were on when it ran:
+#   python3 ../scripts/pingcastle_report.py assert ~/pingcastle-runs/<file>.xml
+#
+# WHAT IT DOES TO THE DC. Copies one release of PingCastle, pinned by sha256 in
+# ansible/pingcastle.json, to a folder under ProgramData, runs one health
+# check, fetches the XML report, and removes the folder, binary and report
+# both. The check reads the directory and SYSVOL and opens a connection to
+# each DC on LDAP and RPC to test signing and the spooler; it changes nothing.
+# A Wazuh alert for those probes during the run is expected.
+#
+# The download happens on phoenix, not on the DC, so the DC never fetches from
+# the internet, and get_url refuses a file whose digest differs.
+
+- name: Health-check the lab domain with PingCastle
+  hosts: dc_primary
+  gather_facts: false
+  vars:
+    pingcastle: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/pingcastle.json') | from_json }}"
+    pingcastle_cache: "{{ lookup('ansible.builtin.env', 'HOME') }}/.cache/pingcastle"
+    pingcastle_runs: "{{ lookup('ansible.builtin.env', 'HOME') }}/pingcastle-runs"
+    pingcastle_zip: "PingCastle_{{ pingcastle.release.version }}.zip"
+    pingcastle_dir: C:\ProgramData\PingCastle-run
+  tasks:
+    - name: Make the cache and runs directories on phoenix
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0755"
+      loop:
+        - "{{ pingcastle_cache }}"
+        - "{{ pingcastle_runs }}"
+      delegate_to: localhost
+      run_once: true
+
+    - name: Download the pinned release to phoenix
+      ansible.builtin.get_url:
+        url: "{{ pingcastle.release.url }}"
+        dest: "{{ pingcastle_cache }}/{{ pingcastle_zip }}"
+        checksum: "sha256:{{ pingcastle.release.sha256 }}"
+        mode: "0644"
+      delegate_to: localhost
+      run_once: true
+
+    - name: Make the run folder on the DC
+      ansible.windows.win_file:
+        path: "{{ pingcastle_dir }}"
+        state: directory
+
+    - name: Copy the release to the DC
+      ansible.windows.win_copy:
+        src: "{{ pingcastle_cache }}/{{ pingcastle_zip }}"
+        dest: "{{ pingcastle_dir }}\\{{ pingcastle_zip }}"
+
+    - name: Run the health check, and the cleanup whatever happens
+      block:
+        - name: Unpack, check the digest again, and run
+          ansible.windows.win_shell: |
+            $ErrorActionPreference = 'Stop'
+            Set-Location -LiteralPath '{{ pingcastle_dir }}'
+            $have = (Get-FileHash -Algorithm SHA256 -LiteralPath '{{ pingcastle_zip }}').Hash.ToLower()
+            if ($have -ne '{{ pingcastle.release.sha256 }}') { throw "digest $have is not the pinned one" }
+            Expand-Archive -LiteralPath '{{ pingcastle_zip }}' -DestinationPath bin -Force
+            $exe = Get-ChildItem -Path bin -Recurse -Filter PingCastle.exe | Select-Object -First 1
+            if (-not $exe) { throw 'no PingCastle.exe in the release' }
+            & $exe.FullName --healthcheck --server '{{ lab_domain }}'
+            if ($LASTEXITCODE -ne 0) { throw "PingCastle exited $LASTEXITCODE" }
+            $xml = Get-ChildItem -Filter 'ad_hc_*.xml' | Select-Object -First 1
+            if (-not $xml) { throw 'no ad_hc_*.xml report was written' }
+            $xml.FullName
+          register: pingcastle_run
+          changed_when: false
+
+        - name: Stamp the report's name on phoenix
+          ansible.builtin.set_fact:
+            pingcastle_dest: >-
+              {{ pingcastle_runs }}/ad_hc_{{ lab_domain }}-{{ now(utc=true, fmt='%Y%m%dT%H%M%SZ') }}.xml
+
+        - name: Fetch the report to phoenix
+          ansible.builtin.fetch:
+            src: "{{ pingcastle_run.stdout_lines | last }}"
+            dest: "{{ pingcastle_dest }}"
+            flat: true
+
+        - name: Say where it is
+          ansible.builtin.debug:
+            msg: "python3 ../scripts/pingcastle_report.py assert {{ pingcastle_dest }}"
+      always:
+        - name: Remove the binary and the reports from the DC
+          ansible.windows.win_file:
+            path: "{{ pingcastle_dir }}"
+            state: absent

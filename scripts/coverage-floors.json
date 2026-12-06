@@ -42,6 +42,7 @@
   "scripts/gen_docs.py": 81,
   "scripts/gen_population.py": 87,
   "scripts/loki_scratch_config.py": 0,
+  "scripts/pingcastle_report.py": 83,
   "scripts/prune_superseded_images.py": 52,
   "scripts/qga-resync.py": 82,
   "scripts/segment_proof.py": 82,
