@@ -1,0 +1,14 @@
+# Vendored by scripts/vendor-atomics.sh. Do not edit the files beside this one
+# by hand: re-vendor instead, so the diff is upstream's (ADR-0189).
+upstream: https://github.com/redcanaryco/atomic-red-team
+commit: a0e3f9bc69fed2fd711bd1f1aa87a40c33482fe6
+vendored: 2026-12-06
+sha256:
+  LICENSE: 65af6027045d23175366eab50e460ab3ee7790e591cb84cc32c78ac63a4c90e1
+  T1018.yaml: 0a9ac620a28d511322b67a186662e2a004769623e4057472b3cea89abe919c63
+  T1053.005.yaml: 4e21312a2b23bf4b5945ef2e4b71c7e470b50b71b121bd8faddf8239c44411de
+  T1069.002.yaml: 568bce4531ac8d2e69779288a0787bda94a143bd8feee8efedb06319acf2e429
+  T1087.002.yaml: fe03e03013d59a7b9594a3ef5be261f04e9dec7f6c451d33e0478f87f77a035f
+  T1136.001.yaml: 397dee40e2822730f97e9a5e9048ce22139e2d600bb11d5eb04e4375dc258cdc
+  T1482.yaml: 143c98cfac5ec5377670aa55acc02e7acfc5de3612e2f0909f26b1fd1e25f30c
+  T1547.001.yaml: d5a38b78011ec61c7a1ded7f52b8896f67f4e3488da83291214be721d3533bd2
