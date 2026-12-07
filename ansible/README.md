@@ -66,6 +66,13 @@ covered in the runbook's [*Run it from `phoenix`*][run] section.
   brought back to `phoenix`. See [Capture on demand](#capture-on-demand).
 - `population-credentials.yml`: prints the population's passwords on
   `phoenix`, derived again rather than stored. It touches no guest.
+- `pingcastle.yml` and `pingcastle.json`: one PingCastle health check of the
+  domain, run on the PDC from a release pinned by sha256, with the XML report
+  fetched to `~/pingcastle-runs` on `phoenix` and nothing left on the DC.
+  `pingcastle.json` says which rule each weakness tag raises, and which rules
+  are accepted with the tags off; `scripts/pingcastle_report.py assert` holds a
+  report to it
+  ([ADR-0193](../docs/adr/0193-rate-the-lab-domain-with-pingcastle-against-the-weakness-tags.md)).
 - `roles/`, in order:
   - `base`: name, DC static addresses, resolvers, and the build password
     rotated.
