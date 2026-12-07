@@ -482,8 +482,10 @@ containers to come back. They have `restart: unless-stopped`.
      `SharpHound.exe`, or turning real-time protection off for the run in the
      Windows Security UI, does. `AD\acooper` is an ordinary user and cannot
      change Defender: make the change elevated as the endpoint's local
-     administrator `labadmin` (its password is `LAB_ENDPOINT_ADMIN_PASSWORD`),
-     then run SharpHound back in `acooper`'s own session. Tamper Protection
+     administrator `labadmin`, then run SharpHound back in `acooper`'s own
+     session. On the two hand-built endpoints `labadmin`'s password is the one
+     typed at Windows setup, not `LAB_ENDPOINT_ADMIN_PASSWORD`: the
+     `endpoint_admin` role sets that only when it creates the account. Tamper Protection
      means this is a UI action, not a `Set-MpPreference` one. **Leave the
      detection in place**: SharpHound caught on a workstation, logged against
      the user, is the event the SOC side of the lab exists to raise (#266),

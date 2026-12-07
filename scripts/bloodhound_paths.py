@@ -220,7 +220,7 @@ def snapshot(doc: dict, url: str, cafile: str | None, out: pathlib.Path) -> int:
     if not token_id or not key:
         raise PathsError("export BH_TOKEN_ID and BH_TOKEN_KEY, from an API token made in BloodHound's UI")
     context = ssl.create_default_context(cafile=cafile) if url.startswith("https") else None
-    snap = {"taken": dt.datetime.now(dt.UTC).strftime("%Y-%m-%dT%H:%M:%SZ"), "server": url, "queries": {}}
+    snap = {"taken": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "server": url, "queries": {}}  # noqa: UP017 -- runs on the Mac's system python3, 3.9
     for name, spec in sorted(doc["queries"].items()):
         snap["queries"][name] = lines(cypher(url, spec["cypher"], token_id, key, context))
         print(f"{name}: {len(snap['queries'][name])} line(s)")
