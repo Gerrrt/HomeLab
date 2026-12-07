@@ -22,8 +22,8 @@
       "cypher": "MATCH p=(n:Base)-[:AllowedToDelegate|AllowedToAct]->(:Computer) RETURN p"
     },
     "domain-users-to-domain-admins": {
-      "about": "Any path from Domain Users to Domain Admins. Every weakness here needs a cracked password or a coerced ticket, which BloodHound does not draw, so this stays empty in every state. A path here is either a real one, which is a finding, or an edge that is not an attack step, which is a reason to narrow the query.",
-      "cypher": "MATCH p=shortestPath((s:Group)-[*1..]->(t:Group)) WHERE s.objectid ENDS WITH '-513' AND t.objectid ENDS WITH '-512' RETURN p",
+      "about": "Any path from Domain Users to Domain Admins. Every weakness here needs a cracked password or a coerced ticket, which BloodHound does not draw, so this stays empty in every state. A path here is either a real one, which is a finding, or an edge that is not an attack step, which is a reason to narrow the query. So it follows attack edges only: the first collection, on 2026-12-07, found Domain Users -[MemberOf]-> Users -[LocalToComputer]-> a DC -[HasSession]-> Administrator, and LocalToComputer only says where a local group lives.",
+      "cypher": "MATCH p=shortestPath((s:Group)-[:MemberOf|AdminTo|HasSession|CanRDP|CanPSRemote|ExecuteDCOM|GenericAll|GenericWrite|WriteDacl|WriteOwner|Owns|ForceChangePassword|AddMember|AddSelf|AllExtendedRights|DCSync|AllowedToDelegate|AllowedToAct|AddAllowedToAct|ReadLAPSPassword|ReadGMSAPassword|HasSIDHistory|WriteSPN|AddKeyCredentialLink|WriteAccountRestrictions|SyncLAPSPassword|GPLink|Contains*1..]->(t:Group)) WHERE s.objectid ENDS WITH '-513' AND t.objectid ENDS WITH '-512' RETURN p",
       "expect_empty": true
     }
   },
