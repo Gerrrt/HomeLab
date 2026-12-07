@@ -30,23 +30,24 @@ make up        # from the repository root
 | `snmp-exporter` | `prom/snmp-exporter` | *internal* | SNMP polling proxy |
 | `blackbox-exporter` | `prom/blackbox-exporter` | *internal* | Probes from outside a service: is it reachable, and what did the resolver answer |
 | `alloy` | `grafana/alloy` | 12345 (localhost) | Metric and log collection |
+| `opencanary` | built from `opencanary/` | 21, 23, 80, 1433, 2222, 3306, 3389, 5900, 6379 (`INGEST_BIND_ADDR`) | The decoy: answers as an FTP, telnet, SSH, web, MSSQL, MySQL, RDP, VNC and Redis server on its own network, and nothing legitimate connects, so one event is the alert `DecoyTouched` ([ADR-0187](../../docs/adr/0187-put-an-opencanary-decoy-on-the-management-segment.md)) |
 | `speedtest-tracker` | `lscr.io/linuxserver/speedtest-tracker` | 8443 (https) | Ookla speed test every 30 minutes, its history UI, and the latest result for Prometheus (#914) |
 | `docker-socket-proxy` | `tecnativa/docker-socket-proxy` | *internal* | Holds the Docker socket so Alloy does not: GET-only, an allowlist of endpoints ([#836](https://github.com/Gerrrt/HomeLab/issues/836)) |
 
-A twelfth service, `renderer` (`grafana/grafana-image-renderer`), is in
+A thirteenth service, `renderer` (`grafana/grafana-image-renderer`), is in
 `compose.yaml` behind the `capture` profile. `make up` neither pulls nor starts
 it; `scripts/capture-screenshots.sh` runs it for one `make screenshots` capture
 and removes it ([`docs/images/README.md`](../../docs/images/README.md)). It is
-not one of the eleven.
+not one of the twelve.
 
-A thirteenth, `probe`, is built from `probe/` and sits behind the `journeys`
+A fourteenth, `probe`, is built from `probe/` and sits behind the `journeys`
 profile ([ADR-0163](../../docs/adr/0163-prove-household-logins-with-a-browser-probe.md)).
 Once started, it logs in to Immich, Paperless and Home Assistant every 15
 minutes in a real Chromium, renders the office wall and every Glance page and
 reads them back (`wall-render`, `glance-render`, which need no login), and
 writes `homelab_journey_*` for each. It stays
 off until [`enable-the-login-journeys.md`](../../docs/runbooks/enable-the-login-journeys.md)
-has been followed, and is not one of the eleven either.
+has been followed, and is not one of the twelve either.
 
 Ten more are in `compose.yaml` only to hold a pinned image, so Dependabot and
 `make pin-digests` see it, and none runs in the stack: `archiver` (profile
@@ -68,7 +69,7 @@ TLS-only on 6514/tcp since #1049, to `INGEST_BIND_ADDR`. Reasoning in
 ## Layout
 
 ```text
-compose.yaml               all eleven services, one network, health-gated ordering
+compose.yaml               all twelve services, one network, health-gated ordering
 Caddyfile                  the ingest proxy's policy: which token may reach which path
 .env.example               non-sensitive tunables (ports, retention, bind address)
                            edit this, not .env — .env is regenerated on `make up`
@@ -78,16 +79,18 @@ prometheus/
   targets/node.yaml        node_exporter scrapes, for the host that runs no Alloy (smaug)
   targets/blackbox*.yaml   probe targets, http, dns and latency — hot-reloaded, no restart
   rules/*.rules.yaml       204 alert rules: host, network, ups, containers, blackbox,
-                           dns, backup, ids, deploy, stack, internet, watchdog and range
+                           dns, backup, ids, deploy, stack, internet, slo, watchdog and range
   tests/*.test.yaml        promtool unit tests — assert the rules can fire
 blackbox/blackbox.yaml     probe modules — reachability, and what a resolver said
 alertmanager/
   alertmanager.yaml        severity + category routing, inhibition
 loki/
   loki-config.yaml         single-binary, filesystem, 30-day retention
-  rules/*.rules.yaml       37 LogQL rules, security, deception, watchdog and NUT, evaluated by Loki's ruler
+  rules/*.rules.yaml       37 LogQL rules, security, deception, display, watchdog and NUT, evaluated by Loki's ruler
 alloy/                     the agent config — Alloy loads the directory
-  config.alloy             every monitored host
+  config.alloy             every monitored host: the metrics pipeline
+  logs.alloy               the log pipeline, split out of config.alloy (ADR-0126);
+                           every monitored host except a metrics-only one
   docker.alloy             hosts with a Docker socket
   syslog.alloy             this host only: the listener morpheus sends to
 ingest-relay/

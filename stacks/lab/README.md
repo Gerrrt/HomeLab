@@ -30,7 +30,7 @@ make up STACK=lab        # from the repository root
 | `alloy` | `grafana/alloy` | 12345 (localhost) | Metric and log collection |
 | `docker-socket-proxy` | `tecnativa/docker-socket-proxy` | *internal* | Holds the Docker socket so Alloy does not: GET-only, the estate's allowlist ([#836](https://github.com/Gerrrt/HomeLab/issues/836)) |
 
-Seven services, where the estate has eleven. What is absent is as deliberate as
+Seven services, where the estate has twelve. What is absent is as deliberate as
 what is here:
 
 - **No Alertmanager.** Nothing in the lab pages. ADR-0020 decided it, and it is

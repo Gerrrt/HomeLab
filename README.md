@@ -213,7 +213,7 @@ inbound passes may still reach it. Data flow and the maintained Mermaid topology
 ```text
 .
 ├── stacks/
-│   ├── observability/        # the estate's stack on prometheus — eleven services
+│   ├── observability/        # the estate's stack on prometheus — twelve services
 │   │   ├── prometheus/       #   config, file_sd targets, 204 alert rules
 │   │   ├── alertmanager/     #   routing and inhibition
 │   │   ├── loki/             #   single-binary config + 37 LogQL rules
@@ -225,7 +225,7 @@ inbound passes may still reach it. Data flow and the maintained Mermaid topology
 │   ├── media/                # Jellyfin, Audiobookshelf, Navidrome and MakeMKV on
 │   │                         #   smaug, under TrueNAS's own Docker (ADR-0040)
 │   ├── wiki/                 # Wiki.js on oracle (ADR-0011, ADR-0015)
-│   ├── lab/                  # the lab's own stack on alexander — six services,
+│   ├── lab/                  # the lab's own stack on alexander — seven services,
 │   │                         #   never remote-writes to VLAN 99 (ADR-0020)
 │   ├── soc/                  # Wazuh and Velociraptor on odin (ADR-0030)
 │   ├── sensor/               # Zeek on fenrir, on a mirror of the lab bridge (ADR-0068)

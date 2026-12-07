@@ -1,5 +1,9 @@
 | id | status | severity | area | first-seen | last-seen | issue | summary |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| 4026170308 | fixed | low | stacks observability | 2026-12-07 | 2026-12-07 | — | observability README did not name the opencanary service and counted eleven services; compose.yaml runs twelve in the default profile |
+| b56a7724ab | fixed | low | stacks lab | 2026-12-07 | 2026-12-07 | — | root README said the lab stack has six services; compose.yaml and the stack README have seven |
+| 508692279c | fixed | low | stacks observability | 2026-12-07 | 2026-12-07 | — | observability README rule-file lists omitted slo and display, and the alloy layout omitted logs.alloy |
+| 6387699fb0 | open | low | stacks observability | 2026-12-07 | 2026-12-07 | #2152 | stacks/observability/compose.yaml comments say docker compose ps shows eleven services; the stack runs twelve |
 | 6df00c06c5 | fixed | low | scripts-systemd-github | 2026-12-04 | 2026-12-04 | — | scripts/README.md said validate.sh runs every row of its validate table but the last seven; it also skips check_close_keywords.py, check_hardened_boot.sh and require-no-skip.sh, and runs two of the seven through lint.sh |
 | bf313bf382 | open | low | scripts-systemd-github | 2026-12-04 | 2026-12-04 | #2044 | .github/OVERVIEW.md Dependabot section omits the Dockerfile entries for stacks/media/cdrip and stacks/observability/probe and the npm entry for the probe |
 | f8172a7b90 | open | low | scripts-systemd-github | 2026-12-04 | 2026-12-04 | #2045 | .github/OVERVIEW.md says each workflow starts from contents: read; deploy-ping.yml and scorecard.yml start from permissions: {} |
