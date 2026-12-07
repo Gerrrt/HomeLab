@@ -3,6 +3,7 @@
   "scripts/assert_atomics.py": 80,
   "scripts/atomic_plan.py": 83,
   "scripts/attack_layer.py": 90,
+  "scripts/bloodhound_paths.py": 85,
   "scripts/capacity_report.py": 85,
   "scripts/check_alert_channels.py": 85,
   "scripts/check_close_keywords.py": 79,

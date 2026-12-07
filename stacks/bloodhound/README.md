@@ -54,6 +54,36 @@ Between the two:
 A collection replaces nothing. A fresh exercise starts from *Administration →
 Database Management → Clear data*.
 
+## Snapshots and the path diff
+
+`scripts/bloodhound_paths.py` asks the same questions after every
+collection, from `paths.json`, and keeps the answers as sorted lines, by name
+([ADR-0191](../../docs/adr/0191-diff-bloodhound-snapshots-against-the-weakness-tags.md)).
+Run it on the Hicks workstation that uses the UI, with an API token made under
+*My Profile → API Key Management*:
+
+```bash
+export BH_TOKEN_ID=... BH_TOKEN_KEY=...      # this shell only; never in a file
+python3 scripts/bloodhound_paths.py snapshot --url https://10.0.30.41:8443 \
+  -o ~/bloodhound-snapshots/$(date -u +%Y%m%dT%H%MZ)-all-off.json
+python3 scripts/bloodhound_paths.py assert ~/bloodhound-snapshots/<that file>
+python3 scripts/bloodhound_paths.py diff <older snapshot> <newer snapshot>
+```
+
+- **`assert`** takes the tags that were on, `--present kerberoast,dcsync`;
+  every other tag is taken as off, and the honey account as present. Each
+  tag on must have added its lines, each off must not have, and Domain Users
+  must have no path to Domain Admins. The table it prints goes in the
+  exercise record.
+- **`diff`** shows what changed between two collections, query by query. A
+  snapshot with every tag off, then one with a tag on, shows what that tag
+  adds to the graph and nothing else.
+- **The snapshots stay on the workstation.** Like the graph, they are a map of
+  the lab's weaknesses: not in this repository, not on VLAN 99.
+
+`paths.json` names the accounts the weakness roles make, and the script's
+self-test, in CI, fails if it and `group_vars/all.yaml` disagree.
+
 ## What it keeps, and what it does not
 
 - **The graph is a map of the lab's weaknesses.** It stays on the lab segment,
