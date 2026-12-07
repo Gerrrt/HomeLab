@@ -1,0 +1,142 @@
+{
+  "about": "ADR-0189. The stock Wazuh rules atomics/catalogue.yaml expects each Atomic Red Team test to raise, against the events the test produces on carbuncle: Sysmon process creation (1) and registry value set (13), and the Security log's 4720. Each case carries the test's GUID as \"atomic\", and scripts/atomic_plan.py --check fails unless every expected rule has one. The parent command line is the one ansible/atomics.yml runs each command under, cmd.exe /c, which rule 92032 needs.",
+  "cases": [
+    {
+      "name": "T1087.002: net user /domain from cmd /c raises 92036",
+      "atomic": "6fbc9e68-5ad7-444a-bd11-8bf3136c477e",
+      "event": 1,
+      "channel": "Microsoft-Windows-Sysmon/Operational",
+      "computer": "carbuncle",
+      "data": {
+        "Image": "C:\\Windows\\System32\\net.exe",
+        "OriginalFileName": "net.exe",
+        "CommandLine": "net user /domain",
+        "CurrentDirectory": "C:\\Users\\Administrator\\",
+        "User": "CARBUNCLE\\Administrator",
+        "IntegrityLevel": "High",
+        "ParentImage": "C:\\Windows\\System32\\cmd.exe",
+        "ParentCommandLine": "\"cmd.exe\" /c net user /domain"
+      },
+      "expect": "92036"
+    },
+    {
+      "name": "T1069.002: net group \"domain admins\" /domain from cmd /c raises 92036",
+      "atomic": "dd66d77d-8998-48c0-8024-df263dc2ce5d",
+      "event": 1,
+      "channel": "Microsoft-Windows-Sysmon/Operational",
+      "computer": "carbuncle",
+      "data": {
+        "Image": "C:\\Windows\\System32\\net.exe",
+        "OriginalFileName": "net.exe",
+        "CommandLine": "net group \"domain admins\" /domain",
+        "CurrentDirectory": "C:\\Users\\Administrator\\",
+        "User": "CARBUNCLE\\Administrator",
+        "IntegrityLevel": "High",
+        "ParentImage": "C:\\Windows\\System32\\cmd.exe",
+        "ParentCommandLine": "\"cmd.exe\" /c net group \"domain admins\" /domain"
+      },
+      "expect": "92036"
+    },
+    {
+      "name": "T1018: net group /domain \"Domain controllers\" from cmd /c raises 92036",
+      "atomic": "5843529a-5056-4bc1-9c13-a311e2af4ca0",
+      "event": 1,
+      "channel": "Microsoft-Windows-Sysmon/Operational",
+      "computer": "carbuncle",
+      "data": {
+        "Image": "C:\\Windows\\System32\\net.exe",
+        "OriginalFileName": "net.exe",
+        "CommandLine": "net group /domain \"Domain controllers\"",
+        "CurrentDirectory": "C:\\Users\\Administrator\\",
+        "User": "CARBUNCLE\\Administrator",
+        "IntegrityLevel": "High",
+        "ParentImage": "C:\\Windows\\System32\\cmd.exe",
+        "ParentCommandLine": "\"cmd.exe\" /c net group /domain \"Domain controllers\""
+      },
+      "expect": "92036"
+    },
+    {
+      "name": "T1482: dsquery for trustedDomain from cmd /c raises 92032",
+      "atomic": "4700a710-c821-4e17-a3ec-9e4c81d6845f",
+      "event": 1,
+      "channel": "Microsoft-Windows-Sysmon/Operational",
+      "computer": "carbuncle",
+      "data": {
+        "Image": "C:\\Windows\\System32\\dsquery.exe",
+        "OriginalFileName": "dsquery.exe",
+        "CommandLine": "dsquery * -filter \"(objectClass=trustedDomain)\" -attr *",
+        "CurrentDirectory": "C:\\Users\\Administrator\\",
+        "User": "CARBUNCLE\\Administrator",
+        "IntegrityLevel": "High",
+        "ParentImage": "C:\\Windows\\System32\\cmd.exe",
+        "ParentCommandLine": "\"cmd.exe\" /c dsquery * -filter \"(objectClass=trustedDomain)\" -attr *"
+      },
+      "expect": "92032"
+    },
+    {
+      "name": "T1053.005: schtasks /create from cmd /c raises 92032",
+      "atomic": "42f53695-ad4a-4546-abb6-7d837f644a71",
+      "event": 1,
+      "channel": "Microsoft-Windows-Sysmon/Operational",
+      "computer": "carbuncle",
+      "data": {
+        "Image": "C:\\Windows\\System32\\schtasks.exe",
+        "OriginalFileName": "schtasks.exe",
+        "CommandLine": "SCHTASKS /Create /SC ONCE /TN spawn /TR C:\\windows\\system32\\cmd.exe /ST 20:10",
+        "CurrentDirectory": "C:\\Users\\Administrator\\",
+        "User": "CARBUNCLE\\Administrator",
+        "IntegrityLevel": "High",
+        "ParentImage": "C:\\Windows\\System32\\cmd.exe",
+        "ParentCommandLine": "\"cmd.exe\" /c SCHTASKS /Create /SC ONCE /TN spawn /TR C:\\windows\\system32\\cmd.exe /ST 20:10"
+      },
+      "expect": "92032"
+    },
+    {
+      "name": "T1547.001: reg.exe setting a Run value raises 92302",
+      "atomic": "e55be3fd-3521-4610-9d1a-e210e42dcf05",
+      "event": 13,
+      "channel": "Microsoft-Windows-Sysmon/Operational",
+      "computer": "carbuncle",
+      "data": {
+        "EventType": "SetValue",
+        "Image": "C:\\Windows\\system32\\reg.exe",
+        "TargetObject": "HKU\\S-1-5-21-1004336348-1177238915-682003330-500\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run\\Atomic Red Team",
+        "Details": "C:\\Path\\AtomicRedTeam.exe",
+        "User": "CARBUNCLE\\Administrator"
+      },
+      "expect": "92302"
+    },
+    {
+      "name": "T1136.001: the 4720 for the new local account raises 60109",
+      "atomic": "6657864e-0323-4206-9344-ac9cd7265a4f",
+      "event": 4720,
+      "outcome": "success",
+      "computer": "carbuncle",
+      "data": {
+        "TargetUserName": "T1136.001_CMD",
+        "TargetDomainName": "CARBUNCLE",
+        "SubjectUserName": "Administrator",
+        "SubjectDomainName": "CARBUNCLE"
+      },
+      "expect": "60109"
+    },
+    {
+      "name": "T1136.001: net user /add from cmd /c raises 92036",
+      "atomic": "6657864e-0323-4206-9344-ac9cd7265a4f",
+      "event": 1,
+      "channel": "Microsoft-Windows-Sysmon/Operational",
+      "computer": "carbuncle",
+      "data": {
+        "Image": "C:\\Windows\\System32\\net.exe",
+        "OriginalFileName": "net.exe",
+        "CommandLine": "net user /add \"T1136.001_CMD\" \"<random>\"",
+        "CurrentDirectory": "C:\\Users\\Administrator\\",
+        "User": "CARBUNCLE\\Administrator",
+        "IntegrityLevel": "High",
+        "ParentImage": "C:\\Windows\\System32\\cmd.exe",
+        "ParentCommandLine": "\"cmd.exe\" /c net user /add \"T1136.001_CMD\" \"<random>\""
+      },
+      "expect": "92036"
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+# The decoy is one PyPI release. Every other pin in requirements.txt follows
+# from it: compile with
+#   uv pip compile requirements.in --generate-hashes --python-version 3.15 \
+#     --python-platform x86_64-unknown-linux-gnu -o requirements.txt
+# OpenCanary pins most of its dependencies exactly, so a bump to one of those
+# alone cannot install (ADR-0187; #2120, #2140).
+opencanary==0.9.10
