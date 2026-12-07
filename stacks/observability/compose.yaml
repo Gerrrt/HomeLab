@@ -798,10 +798,13 @@ services:
   # The decoy (ADR-0187). OpenCanary answers as an FTP, telnet, SSH, web, MSSQL,
   # MySQL, RDP, VNC and Redis server on prometheus's management address, and
   # nothing legitimate ever connects to any of them: this host's real services
-  # are on other ports, and no runbook, probe or job names these. So one
-  # connection is the alert, DecoyTouched in loki/rules/security.rules.yaml,
-  # and it says something on Winterfell is looking around: a host on the
-  # management segment scanning it, or anything the firewall lets in.
+  # are on other ports, and no runbook, probe or job names these. So one event
+  # is the alert, DecoyTouched in loki/rules/security.rules.yaml, and it says
+  # something on Winterfell is looking around: a host on the management
+  # segment scanning it, or anything the firewall lets in. Not every decoy
+  # logs a bare TCP connect: telnet 23, SSH 2222 and MySQL 3306 do; FTP, the
+  # web login and the rest log only once a visitor sends a login or a request
+  # (respond-to-a-security-alert.md, DecoyTouched, has a test per decoy).
   #
   # Built here, not pulled: see opencanary/Dockerfile. Its events are JSON on
   # stdout, which Alloy tails like every container's, with any password typed
