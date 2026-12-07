@@ -18,7 +18,7 @@ set -euo pipefail
 cid="${1:?usage: smoke.sh <container id>}"
 
 for _ in $(seq 30); do
-  docker logs "${cid}" 2>&1 | grep -q 'No refresh token was found' && break
+  docker logs "${cid}" 2>&1 | grep 'No refresh token was found' >/dev/null && break
   sleep 1
 done
 log="$(docker logs "${cid}" 2>&1)"

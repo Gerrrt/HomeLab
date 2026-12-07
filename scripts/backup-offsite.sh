@@ -422,7 +422,7 @@ if [[ "${1:-}" == "--self-test" ]]; then
   # existed: --verify-only fails on it, and a copy run with a fit set replaces
   # it rather than being wedged by it.
   mkdir -p "${M3}/backups/volumes/observability"
-  cp -r "${SRC3}/volumes/20260920T033007Z" "${M3}/backups/volumes/observability/"
+  cp -R "${SRC3}/volumes/20260920T033007Z" "${M3}/backups/volumes/observability/"
   SRC_FOR_TEST="${SRC3}" run "${M3}" --verify-only
   check "--verify-only fails on an unfit newest set on the medium" 1 "on the medium, volumes: 20260920T033007Z is not encrypted to ${K2}"
   fake_set "${SRC3}/volumes" 20260923T213613Z backup-volumes.sh grafana-data

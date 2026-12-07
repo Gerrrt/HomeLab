@@ -67,7 +67,7 @@ info() { printf '\033[0;34m--\033[0m %s\n' "$*"; }
 
 # Nothing here can work against a Grafana that is not serving, and the failure
 # would otherwise be a connection error per dashboard rather than one sentence.
-"${COMPOSE[@]}" ps --status running --services 2>/dev/null | grep -qx grafana \
+"${COMPOSE[@]}" ps --status running --services 2>/dev/null | grep -x grafana >/dev/null \
   || die "grafana is not running — run 'make up' first"
 
 # The uid list is derived from the committed files rather than written down

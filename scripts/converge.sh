@@ -1528,7 +1528,7 @@ BACKUP_LOCK="${DEPLOY_ROOT}/backups/volumes/.lock"
 
 held() {
   [[ -f "${HOLD_FILE}" ]] || return 1
-  sed 's/#.*//; s/[[:space:]]//g' "${HOLD_FILE}" | grep -qxF -e '*' -e "$1"
+  sed 's/#.*//; s/[[:space:]]//g' "${HOLD_FILE}" | grep -xF -e '*' -e "$1" >/dev/null
 }
 
 revive_stopped() {

@@ -87,7 +87,7 @@ mapfile -t CURRENT < <("${REPO_ROOT}/scripts/key-recipients.sh" --list --stack "
 # instead of the real one.
 ((${#CURRENT[@]})) || die "could not read the recipients of secrets/${STACK}.sops.yaml — see above"
 
-if printf '%s\n' "${CURRENT[@]}" | grep -qxF "${PUBKEY}"; then
+if printf '%s\n' "${CURRENT[@]}" | grep -xF "${PUBKEY}" >/dev/null; then
   info "secrets/${STACK}.sops.yaml is already encrypted to ${PUBKEY}"
   info "nothing to do"
   exit 0
@@ -104,7 +104,7 @@ fi
 # ADR-0015 rejects `oracle` as a recipient on the same argument one host over:
 # the backups and the means to open them must not share a disk.
 if [[ -r "${LIVE_KEY}" ]] && command -v age-keygen >/dev/null 2>&1; then
-  if age-keygen -y "${LIVE_KEY}" 2>/dev/null | grep -qxF "${PUBKEY}"; then
+  if age-keygen -y "${LIVE_KEY}" 2>/dev/null | grep -xF "${PUBKEY}" >/dev/null; then
     die "that is this host's own key.
 
 Its private half is at ${LIVE_KEY}, on the disk these secrets already live on.
@@ -230,7 +230,7 @@ fi
 # The same rule bootstrap.sh and verify-key-backup.sh apply. `updatekeys` exits
 # 0 when the user answers no at its prompt, which leaves .sops.yaml advertising
 # a recipient the ciphertext has never heard of.
-if ! "${REPO_ROOT}/scripts/key-recipients.sh" --list --stack "${STACK}" | grep -qxF "${PUBKEY}"; then
+if ! "${REPO_ROOT}/scripts/key-recipients.sh" --list --stack "${STACK}" | grep -xF "${PUBKEY}" >/dev/null; then
   die "sops exited 0 but secrets/${STACK}.sops.yaml is still not encrypted to
 ${PUBKEY} — answering 'no' at the prompt does exactly this.
 

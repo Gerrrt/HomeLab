@@ -62,7 +62,7 @@ deploy() {
   if docker ps -a --filter "label=com.docker.compose.project=${PROJECT}" \
        --filter "label=com.docker.compose.oneoff=False" \
        --format '{{.Label "com.docker.compose.project.working_dir"}}' \
-     | grep -vxF -- "${dir}" | grep -q .; then
+     | grep -vxF -- "${dir}" | grep . >/dev/null; then
     info "containers of ${PROJECT} were created from another directory — recreating them from ${dir}"
     recreate=(--force-recreate)
   fi

@@ -96,7 +96,7 @@ if ((SELF_TEST)); then
   trap 'rm -rf "${tmp}"' EXIT
   for t in real reindented locked; do
     mkdir -p "${tmp}/${t}"
-    cp -r "${STACK}/grafana" "${tmp}/${t}/"
+    cp -R "${STACK}/grafana" "${tmp}/${t}/"
   done
   first="$(find "${tmp}/reindented/grafana/dashboards" -maxdepth 1 -name '*.json' | sort | head -1)"
   python3 -c 'import json, sys; p = sys.argv[1]; d = json.load(open(p, encoding="utf-8")); open(p, "w", encoding="utf-8").write(json.dumps(d, indent=4, ensure_ascii=False) + "\n")' "${first}"

@@ -413,7 +413,7 @@ if ((qm_rc != 0)); then
   die "qm list failed (exit ${qm_rc})${detail:+ — ${detail}}
 Guest services cannot be read, and nothing is written, so GuestServiceStateStale says so."
 fi
-printf '%s\n' "$qm_raw" | grep -qE '^\s*VMID' \
+printf '%s\n' "$qm_raw" | grep -E '^\s*VMID' >/dev/null \
   || die "qm list produced no VMID header, so its output was not understood."
 
 : > "${WORK_DIR}/manifest"

@@ -166,7 +166,7 @@ mapfile -t RECIPIENTS < <("${REPO_ROOT}/scripts/key-recipients.sh" --list --stac
 matched=""
 while IFS= read -r pub; do
   [[ -n "${pub}" ]] || continue
-  if printf '%s\n' "${RECIPIENTS[@]}" | grep -qxF "${pub}"; then
+  if printf '%s\n' "${RECIPIENTS[@]}" | grep -xF "${pub}" >/dev/null; then
     matched="${pub}"
     break
   fi

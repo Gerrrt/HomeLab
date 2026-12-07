@@ -271,7 +271,7 @@ if ((SELF_TEST)); then
   # FILE (relative to the copy), and expect the run to fail.
   broken() {
     local name="$1" file="$2" edit="$3" dir="${work}/copy-$RANDOM"
-    cp -r "${CONFIG_DIR}" "${dir}"
+    cp -R "${CONFIG_DIR}" "${dir}"
     cp "${dir}/${file}" "${dir}/before"
     sed -i -E "${edit}" "${dir}/${file}"
     if cmp -s "${dir}/before" "${dir}/${file}"; then

@@ -294,7 +294,7 @@ sensitive_served_here() {
   command -v docker >/dev/null 2>&1 || return 1
   docker ps -q \
     --filter "label=com.docker.compose.project.working_dir=${REPO_ROOT}/stacks/sensitive" 2>/dev/null \
-    | grep -q .
+    | grep . >/dev/null
 }
 
 # ---------------------------------------------------------------------------
