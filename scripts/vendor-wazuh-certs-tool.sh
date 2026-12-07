@@ -88,7 +88,7 @@ trap 'rm -rf "${WORK}"' EXIT
 # what this replaces.
 url="https://packages.wazuh.com/${version}/${TOOL}"
 curl -fsSL -D "${WORK}/headers" "${url}" -o "${WORK}/${TOOL}" || die "could not fetch ${url}"
-head -n 1 "${WORK}/${TOOL}" | grep -qx '#!/bin/bash' || die "${url} is not the shell script this expects"
+head -n 1 "${WORK}/${TOOL}" | grep -x '#!/bin/bash' >/dev/null || die "${url} is not the shell script this expects"
 grep -q 'GNU General Public' "${WORK}/${TOOL}" || die "${url} no longer states the GPL: read its terms before vendoring"
 curl -fsSL "${GPL_URL}" -o "${WORK}/LICENSE" || die "could not fetch ${GPL_URL}"
 grep -q 'GNU GENERAL PUBLIC LICENSE' "${WORK}/LICENSE" || die "${GPL_URL} is not the GPLv2 text"
