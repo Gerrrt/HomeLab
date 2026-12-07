@@ -1,0 +1,139 @@
+# Runbook: Prove the segmentation with packets
+
+**Target:** every segment but the switch LAN, one probe run from a host on each
+**Time:** about an hour, most of it moving a laptop between Wi-Fi networks and a cable
+**You will need:** the Mac on Hicks with this repository checked out, a shell
+on `oracle` and on `phoenix` from the Mac, the Degens and Skids Wi-Fi
+passwords, and Grafana open to watch the alerts
+
+[ADR-0192](../adr/0192-prove-segmentation-with-packets-from-each-segment.md)
+decides this. `scripts/check_firewall_claims.py` proves every day that the
+ruleset says what [`firewall-claims.yaml`](../firewall-claims.yaml) says. This
+proves the packets agree: a host on each segment tries one listener in every
+segment, and the firewall on each of its addresses, and `assert` judges the
+whole set against the claims. Run it once a quarter, and after any change to
+a VLAN interface, a switch port's PVID or a rule above a *Block access to …*
+row.
+
+> [!NOTE]
+> **The runs from Skids, Degens, CasaBonita and ImaginationLAN are meant to
+> raise an alert.** Each crosses more than ten destination:port pairs, so
+> `IoTAttemptedLateralMovement`, `GuestAttemptedLateralMovement`,
+> `MediaAttemptedLateralMovement` and `LabAttemptedLateralMovement` should
+> each fire once, within a few minutes of its run. Note the time of each run
+> so the alerts can be matched to it, and record any that did not fire: a
+> blocked crossing nobody saw is a finding too.
+
+The probe needs only `python3` and `docs/segment-proof.json`. Where there is
+no checkout, copy both and pass `--decl`. Never run it with a port changed in
+the JSON: `--check` keeps the canaries off the decoy's ports, and a hand edit
+would not be checked.
+
+## 1. Check the declaration
+
+On the Mac, in the checkout, on a fresh `main`:
+
+```bash
+python3 scripts/segment_proof.py --check
+mkdir -p ~/segment-proof
+```
+
+It prints nothing and exits 0, or names what in `segment-proof.json` no
+longer matches `network.md`, `firewall-claims.yaml` or the decoy. Fix that
+first, in a pull request.
+
+## 2. Hicks
+
+Still on the Mac, on Hicks:
+
+```bash
+python3 scripts/segment_proof.py probe --from Hicks -o ~/segment-proof/hicks.json
+```
+
+It refuses to run if the Mac's route to `10.0.50.1` leaves from another
+segment, so a VPN or a second interface shows up here rather than as a wrong
+result.
+
+## 3. Winterfell, from `oracle`
+
+From `oracle`, not `prometheus`: `prometheus` is the host-scoped source of
+several passes and of the decoy, so a run from it proves less.
+
+```bash
+scp scripts/segment_proof.py docs/segment-proof.json oracle:/tmp/
+ssh oracle 'python3 /tmp/segment_proof.py probe --from Winterfell --decl /tmp/segment-proof.json' \
+  > ~/segment-proof/winterfell.json
+ssh oracle 'rm /tmp/segment_proof.py /tmp/segment-proof.json'
+```
+
+## 4. ImaginationLAN, from `phoenix`
+
+The same way as `oracle`, so the run uses the Mac's checked copy:
+
+```bash
+scp scripts/segment_proof.py docs/segment-proof.json phoenix:/tmp/
+ssh phoenix 'python3 /tmp/segment_proof.py probe --from ImaginationLAN --decl /tmp/segment-proof.json' \
+  > ~/segment-proof/imaginationlan.json
+ssh phoenix 'rm /tmp/segment_proof.py /tmp/segment-proof.json'
+```
+
+Not from `Saruman` or `gandalf`: each is named by a pass to `prometheus`, and
+their runs would expect the canary on Winterfell to answer.
+`LabAttemptedLateralMovement` should fire.
+
+## 5. Degens and Skids, on their Wi-Fi
+
+Join the Mac to the guest Wi-Fi, then:
+
+```bash
+python3 scripts/segment_proof.py probe --from Degens -o ~/segment-proof/degens.json
+```
+
+Then join the IoT Wi-Fi and run it again with `--from Skids` into
+`skids.json`. `GuestAttemptedLateralMovement` and
+`IoTAttemptedLateralMovement` should fire. Turn off any VPN first, and put
+the Mac back on Hicks afterwards.
+
+## 6. CasaBonita, on a cable
+
+CasaBonita has no Wi-Fi. In the media room, unplug `streambox`'s lead, plug
+the Mac in with it, and wait for a `10.0.40.x` lease:
+
+```bash
+python3 scripts/segment_proof.py probe --from CasaBonita -o ~/segment-proof/casabonita.json
+```
+
+Plug `streambox` back in. `MediaAttemptedLateralMovement` should fire.
+
+## 7. Judge the set
+
+Back on Hicks:
+
+```bash
+python3 scripts/segment_proof.py assert ~/segment-proof/*.json --strict --skip "Switch LAN"
+```
+
+The switch LAN is skipped on purpose: no `neo` port carries it but the trunk
+([`close-the-firewall-to-its-segments.md`](close-the-firewall-to-its-segments.md)).
+It is still a destination in every other run.
+
+- **Exit 0:** every attempt did what the claims say, and every blocked result
+  has a control.
+- **A `FAIL` row** is a crossing the claims deny that happened, or a path
+  they grant that did not. Read the row's *Expected* column for the rule it
+  rests on. If the packets are right and the claims are wrong, rerun
+  `check_firewall_claims.py` first; it reads the ruleset, and a difference
+  there is the real finding. If both agree and the packets disagree, treat it
+  as [`respond-to-a-security-alert.md`](respond-to-a-security-alert.md) would
+  a `TerminalSegmentReachedInternalNetwork`.
+- **An `unproved` row** means no run reached that canary, so silence could be
+  the canary being down. Bring it up and rerun the segment it belongs to.
+
+## 8. Record it
+
+Add a changelog entry file, `docs/changelog.d/YYYY-MM-DD-segment-proof.md`,
+with the counts line `assert` printed, which segments were skipped, and which
+of the four alerts fired. Paste the table only if something failed. The JSON
+files stay on the Mac; they hold nothing that is not already in `network.md`,
+but they are not needed in the repository. On the first full run, note in the
+same entry that [#2134](https://github.com/Gerrrt/HomeLab/issues/2134) can close.

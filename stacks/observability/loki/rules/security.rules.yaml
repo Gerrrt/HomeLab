@@ -1154,8 +1154,11 @@ groups:
         # 1433, SSH 2222, MySQL 3306, RDP 3389, VNC 5900 or Redis 6379. No
         # service, probe, job or runbook in this repository connects to any
         # of them, so there is no benign count to sit under: one event is the
-        # alert. What it means is that something on Winterfell, or something
-        # the firewall lets into it, is looking around.
+        # alert. An event is not the same as a connection: telnet, SSH and
+        # MySQL log a bare TCP connect, while FTP, HTTP, MSSQL and the rest log
+        # only a login or a request, so `nc -z` on 21 raises nothing. What it
+        # means is that something on Winterfell, or something the firewall
+        # lets into it, is looking around.
         #
         # logtype below 2000 is OpenCanary describing itself (1001 is a
         # message, such as "Canary running!!!" at every start); 2000 and up is
