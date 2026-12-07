@@ -1,0 +1,26 @@
+{
+  "@context": "https://openvex.dev/ns/v0.2.0",
+  "@id": "https://github.com/Gerrrt/HomeLab/tree/main/vex/ntfy",
+  "author": "Gerrrt",
+  "timestamp": "2026-12-07T00:00:00Z",
+  "version": 1,
+  "statements": [
+    {
+      "vulnerability": {"name": "CVE-2026-140044"},
+      "timestamp": "2026-12-07T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/ntfy@sha256%3A874299b207a9815e7a0cf551b3a094241db7604fa2d274bbd86f569154b6ea51",
+          "subcomponents": [
+            {"@id": "pkg:apk/alpine/busybox"},
+            {"@id": "pkg:apk/alpine/busybox-binsh"},
+            {"@id": "pkg:apk/alpine/ssl_client"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-140044 is in the BusyBox httpd OpenRC init script. This image ships no OpenRC (no /etc/init.d, no openrc-run or rc-service) and ntfy runs as its own process (ntfy serve under docker-init), so the vulnerable script is absent and never executed. Confirmed on v2.38.3, busybox 1.37.0-r31, 2026-12-07."
+    }
+  ]
+}
