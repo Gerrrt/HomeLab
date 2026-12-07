@@ -2,9 +2,10 @@
 
 **Target:** every segment but the switch LAN, one probe run from a host on each
 **Time:** about an hour, most of it moving a laptop between Wi-Fi networks and a cable
-**You will need:** the Mac on Hicks with this repository checked out, a shell
-on `oracle` and on `phoenix` from the Mac, the Degens and Skids Wi-Fi
-passwords, and Grafana open to watch the alerts
+**You will need:** the Mac with this repository checked out, `desktop-02`
+with a checkout and Python 3.11 or later, a shell on `oracle` and on `phoenix`
+from the Mac, the Degens and Skids Wi-Fi passwords, a USB network adapter for
+the CasaBonita cable, and Grafana open to watch the alerts
 
 [ADR-0192](../adr/0192-prove-segmentation-with-packets-from-each-segment.md)
 decides this. `scripts/check_firewall_claims.py` proves every day that the
@@ -16,13 +17,21 @@ a VLAN interface, a switch port's PVID or a rule above a *Block access to …*
 row.
 
 > [!NOTE]
-> **The runs from Skids, Degens, CasaBonita and ImaginationLAN are meant to
-> raise an alert.** Each crosses more than ten destination:port pairs, so
-> `IoTAttemptedLateralMovement`, `GuestAttemptedLateralMovement`,
-> `MediaAttemptedLateralMovement` and `LabAttemptedLateralMovement` should
-> each fire once, within a few minutes of its run. Note the time of each run
-> so the alerts can be matched to it, and record any that did not fire: a
-> blocked crossing nobody saw is a finding too.
+> **The runs from Skids, Degens, CasaBonita and ImaginationLAN may raise an
+> alert, and mostly do not.** The four `*AttemptedLateralMovement` rules leave
+> out the firewall's own addresses, so a run leaves only its five or six
+> blocked canaries in the log. That is about the ten-line threshold of the
+> Lab, Guest and Media rules and under the IoT rule's ten distinct pairs. On
+> 2026-12-07 only `MediaAttemptedLateralMovement` fired
+> ([#2157](https://github.com/Gerrrt/HomeLab/issues/2157)). Note the time of
+> each run and record which alerts fired.
+
+**One interface at a time.** A Mac with a USB adapter still on Hicks and its
+Wi-Fi on Degens sends everything but `10.0.10.x` out of the cable, and the
+run reads as five crossings from Degens that never happened. That is what
+the first Degens run on 2026-12-07 did. `probe` now asks the route for every
+target and refuses when any leaves from another address, but turn the other
+interface off before each run anyway.
 
 The probe needs only `python3` and `docs/segment-proof.json`. Where there is
 no checkout, copy both and pass `--decl`. Never run it with a port changed in
@@ -42,17 +51,22 @@ It prints nothing and exits 0, or names what in `segment-proof.json` no
 longer matches `network.md`, `firewall-claims.yaml` or the decoy. Fix that
 first, in a pull request.
 
-## 2. Hicks
+## 2. Hicks, from `desktop-02`
 
-Still on the Mac, on Hicks:
+From `desktop-02` (`10.0.50.90`), not the Mac. *Allow HTTPS to LAN Switch*
+passes all of Hicks to `neo`, but `neo`'s own filter answers only its `mgmt`
+list, and `desktop-02` is the one Hicks host on it. A run from any other Hicks
+host fails on `neo` and leaves every other run's `neo` row `unproved`, since
+the Switch LAN has no run of its own. In PowerShell, in the checkout:
 
-```bash
-python3 scripts/segment_proof.py probe --from Hicks -o ~/segment-proof/hicks.json
+```powershell
+mkdir $HOME\segment-proof -Force | Out-Null
+py -3 scripts\segment_proof.py probe --from Hicks -o $HOME\segment-proof\hicks.json
 ```
 
-It refuses to run if the Mac's route to `10.0.50.1` leaves from another
-segment, so a VPN or a second interface shows up here rather than as a wrong
-result.
+Copy `hicks.json` to `~/segment-proof/` on the Mac. It refuses to run if any
+target's route leaves from an address off Hicks, so a VPN or a second
+interface shows up here rather than as a wrong result.
 
 ## 3. Winterfell, from `oracle`
 
@@ -79,31 +93,37 @@ ssh phoenix 'rm /tmp/segment_proof.py /tmp/segment-proof.json'
 
 Not from `Saruman` or `gandalf`: each is named by a pass to `prometheus`, and
 their runs would expect the canary on Winterfell to answer.
-`LabAttemptedLateralMovement` should fire.
+`LabAttemptedLateralMovement` may fire; note whether it does.
 
 ## 5. Degens and Skids, on their Wi-Fi
 
-Join the Mac to the guest Wi-Fi, then:
+Turn off the Mac's wired service, then join the guest Wi-Fi:
 
 ```bash
+networksetup -setnetworkserviceenabled "USB 10/100/1000 LAN" off
+route -n get 10.0.40.30 | grep interface    # en0
 python3 scripts/segment_proof.py probe --from Degens -o ~/segment-proof/degens.json
 ```
 
 Then join the IoT Wi-Fi and run it again with `--from Skids` into
 `skids.json`. `GuestAttemptedLateralMovement` and
-`IoTAttemptedLateralMovement` should fire. Turn off any VPN first, and put
+`IoTAttemptedLateralMovement` may fire; note whether they do. Turn off any VPN first, and put
 the Mac back on Hicks afterwards.
 
 ## 6. CasaBonita, on a cable
 
 CasaBonita has no Wi-Fi. In the media room, unplug `streambox`'s lead, plug
-the Mac in with it, and wait for a `10.0.40.x` lease:
+the Mac's USB adapter in with it, turn the Mac's Wi-Fi off, and wait for a
+`10.0.40.x` lease:
 
 ```bash
+networksetup -setairportpower en0 off
+networksetup -setnetworkserviceenabled "USB 10/100/1000 LAN" on
+route -n get 10.0.10.1 | grep interface     # the adapter, not en0
 python3 scripts/segment_proof.py probe --from CasaBonita -o ~/segment-proof/casabonita.json
 ```
 
-Plug `streambox` back in. `MediaAttemptedLateralMovement` should fire.
+Plug `streambox` back in and turn the Wi-Fi on. `MediaAttemptedLateralMovement` may fire; note whether it does.
 
 ## 7. Judge the set
 
@@ -135,5 +155,5 @@ Add a changelog entry file, `docs/changelog.d/YYYY-MM-DD-segment-proof.md`,
 with the counts line `assert` printed, which segments were skipped, and which
 of the four alerts fired. Paste the table only if something failed. The JSON
 files stay on the Mac; they hold nothing that is not already in `network.md`,
-but they are not needed in the repository. On the first full run, note in the
-same entry that [#2134](https://github.com/Gerrrt/HomeLab/issues/2134) can close.
+but they are not needed in the repository. The first full run was recorded
+on 2026-12-07 ([#2134](https://github.com/Gerrrt/HomeLab/issues/2134)).

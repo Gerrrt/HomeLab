@@ -609,7 +609,11 @@ though not the only one — ImaginationLAN has two host-scoped passes to
   block for private ranges lands above the catch-all.
 - The switch LAN is blocked apart from `10.7.7.2:443`, the switch's own web UI
   (*Allow HTTPS to LAN Switch*; the `:80` pass it replaced was deleted when
-  plain `www` went off, #444); the block below that pass is logged.
+  plain `www` went off, #444); the block below that pass is logged. The pass
+  names the whole segment, but `neo`'s own input filter admits `www-ssl` only
+  from its `mgmt` list, so of the Hicks hosts only `desktop-02` gets an
+  answer. Measured by the segmentation proof on 2026-12-07: the Mac at
+  `10.0.50.100` was silent, `desktop-02` connected.
 
 [^Desktop1]: [Build 1](https://pcpartpicker.com/b/KXv323)
 [^Desktop2]: [Build 2](https://pcpartpicker.com/list/XgZpfd)

@@ -255,8 +255,10 @@ port on the wrong PVID, or a host with a leg on two segments, so
 one listener in every segment and to the firewall's own addresses, judged
 against the same file
 ([ADR-0192](adr/0192-prove-segmentation-with-packets-from-each-segment.md),
-[`prove-the-segmentation.md`](runbooks/prove-the-segmentation.md)). It has
-not been run yet ([#2134](https://github.com/Gerrrt/HomeLab/issues/2134)).
+[`prove-the-segmentation.md`](runbooks/prove-the-segmentation.md)). The
+first full set, on 2026-12-07, passed with nothing unproved; the lateral
+movement alerts it was meant to trip mostly did not
+([#2157](https://github.com/Gerrrt/HomeLab/issues/2157)).
 
 **pfSense terminates IPv6 at the WAN and routes none of it inside the
 estate.** That was never written down and is now measured rather than assumed

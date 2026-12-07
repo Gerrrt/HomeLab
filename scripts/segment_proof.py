@@ -39,10 +39,12 @@ through. A canary nobody reached leaves every blocked result against it
 
 WHAT IT DOES NOT SEE. UDP, which answers nothing either way. The WAN address,
 which is not published (docs/security.md). Ports other than the canary's, so
-a narrow pass to another port is the claims file's to prove, not this. And the
-attempts trip the *AttemptedLateralMovement alerts by design: a run from
-Skids, Degens, CasaBonita or ImaginationLAN crosses more than ten
-destination:port pairs, and the alert firing is the second half of the proof.
+a narrow pass to another port is the claims file's to prove, not this. And
+not reliably the *AttemptedLateralMovement alerts: those rules leave out the
+firewall's own addresses, so a run from a terminal segment leaves five or six
+blocked canaries in the log, around the line thresholds and under the IoT
+rule's ten distinct pairs. The first run, on 2026-12-07, tripped only the
+media one (#2157).
 
 Usage: segment_proof.py probe --from SEGMENT [-o FILE] [--timeout SECONDS] [--decl PATH]
        segment_proof.py assert RUN.json [RUN.json ...] [--strict] [--skip SEGMENT]
