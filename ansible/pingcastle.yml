@@ -37,6 +37,14 @@
         - "{{ pingcastle_runs }}"
       delegate_to: localhost
       run_once: true
+      # delegate_to localhost from a Windows host (dc_primary) otherwise inherits
+      # the DC's winrm connection and powershell shell, so this control-node task
+      # runs `powershell` on phoenix (Linux) and fails with exit 127. Pin the
+      # local connection and a POSIX shell. Same on the download task below.
+      vars:
+        ansible_connection: local
+        ansible_shell_type: sh
+        ansible_python_interpreter: "{{ ansible_playbook_python }}"
 
     - name: Download the pinned release to phoenix
       ansible.builtin.get_url:
@@ -46,6 +54,10 @@
         mode: "0644"
       delegate_to: localhost
       run_once: true
+      vars:  # local connection + POSIX shell; see the directories task above
+        ansible_connection: local
+        ansible_shell_type: sh
+        ansible_python_interpreter: "{{ ansible_playbook_python }}"
 
     - name: Make the run folder on the DC
       ansible.windows.win_file:

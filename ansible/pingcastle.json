@@ -29,5 +29,35 @@
     "cd": "the P-DelegationDC rules rate delegation to domain controllers, and svc-web delegates to titan",
     "rbcd": "P-DelegationDCsourcedeleg rates domain controllers, and the resource is titan"
   },
-  "accepted": {}
+  "accepted": {
+    "P-AdminLogin": "the lab reuses the built-in Administrator during builds and exercises; a production domain would retire it for named admins",
+    "P-Delegated": "lab admin accounts are not flagged sensitive-cannot-be-delegated nor placed in Protected Users; keeping them delegatable is what the delegation exercises need",
+    "P-ProtectedUsers": "the lab does not place admins in Protected Users; it would block the Kerberos attacks the lab exists to practise",
+    "P-RecycleBin": "the AD Recycle Bin is off; the lab is rebuilt from code, not recovered",
+    "P-SchemaAdmin": "the built-in Administrator remains in Schema Admins as in a fresh single-forest build; nothing depends on emptying it",
+    "P-UnprotectedOU": "OUs built by Ansible are not flagged protected-from-accidental-deletion; the domain is disposable and rebuilt from code",
+    "A-AdminSDHolder": "the honey account svc-veeam carries adminCount=1 with no privileged membership by design (ADR-0188), which this rule flags as a non-admin seen in admin activities",
+    "A-AuditDC": "the DCs audit the subcategories the lab's detections need (ADR-0188, ADR-0194), not PingCastle's full recommended audit set",
+    "A-AuditPowershell": "PowerShell script-block/module auditing is not set by GPO; endpoint telemetry is collected through Sysmon and Wazuh instead",
+    "A-BackupMetadata": "no recent AD backup; the lab is rebuilt from code (Ansible/Terraform), never restored",
+    "A-DnsZoneAUCreateChild": "Authenticated Users can create records in the AD-integrated DNS zone, the Windows default; kept",
+    "A-DsHeuristicsLDAPSecurity": "the dsHeuristics mitigation for CVE-2021-42291 is not enabled; the lab keeps the domain default",
+    "A-HardenedPaths": "UNC Hardened Paths for SYSVOL/NETLOGON are not configured; the lab keeps the pre-hardening default",
+    "A-LAPS-Not-Installed": "LAPS is not installed; the lab has no local-admin password rotation, by choice",
+    "A-MinPwdLen": "the domain password policy allows under 8 characters; the lab keeps the weak default for exercise accounts",
+    "A-NoGPOLLMNR": "no GPO disables LLMNR; left at the Windows default",
+    "A-NoNetSessionHardening": "NetSessionEnum is not restricted (no NetCease GPO); the lab keeps the open session-enumeration default a production domain would close",
+    "A-NoServicePolicy": "informational: no fine-grained policy forces 20+ character service-account passwords; the lab keeps roastable service accounts on purpose (svc-veeam's own password is still 48 random chars)",
+    "A-PreWin2000AuthenticatedUsers": "the Pre-Windows 2000 Compatible Access group includes Authenticated Users, a legacy default; kept",
+    "A-RootDseAnonBinding": "anonymous binding to the RootDSE is enabled, the Windows default; kept",
+    "S-AesNotEnabled": "lab service accounts have no explicit AES support set, so Kerberos can issue RC4 service tickets; kept, as RC4-roastable tickets are part of the lab's attack surface",
+    "S-DC-SubnetMissing": "not every subnet is declared on the AD site; a single-site lab does not need the full map",
+    "S-DefenderASR": "Microsoft Defender ASR rules are not configured by GPO; the lab runs an unhardened endpoint baseline",
+    "S-FirewallScript": "no outbound firewall rules block script engines (wscript/mshta) from the internet; the lab's unhardened baseline",
+    "S-FolderOptions": "informational: PingCastle's default-handler check for script files; the lab leaves it at the Windows default",
+    "S-KerberosArmoring": "Kerberos armoring (FAST) is not enforced on clients; the lab keeps the default so classic Kerberos attacks stay workable",
+    "S-KerberosArmoringDC": "Kerberos armoring (FAST) is not enabled on the DCs, for the same reason",
+    "S-OldNtlm": "NTLMv1/LM are not banned on the DCs; the lab keeps the weak default a production domain would remove",
+    "S-TerminalServicesGPO": "no GPO hardens Remote Desktop (NLA/encryption); the lab keeps the default"
+  }
 }
