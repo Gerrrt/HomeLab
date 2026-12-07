@@ -240,7 +240,7 @@ re-shard of everything. Reasoning in
 | Alertmanager | 9093 | `127.0.0.1` | Nothing off-host uses it; silences are made on this host, with `amtool` or `curl` over loopback |
 | Alloy | 12345 | `127.0.0.1` | Debug UI, deliberately not exposed |
 | Alloy syslog (TLS) | 6514/tcp | `${INGEST_BIND_ADDR}` | The network syslog receiver, and its only port. morpheus's own client certificate is required and pinned, so no other certificate passes, and lines from any address `syslog.alloy` does not name are dropped (#844). The UDP listener on 1514, with 514 mapped to it, was removed: a UDP source can be forged from VLAN 99 (#1049) |
-| OpenCanary decoy | 21 | `${INGEST_BIND_ADDR}` | FTP decoy. Nothing uses it: any connection is the alert `DecoyTouched` ([ADR-0187](adr/0187-put-an-opencanary-decoy-on-the-management-segment.md)) |
+| OpenCanary decoy | 21 | `${INGEST_BIND_ADDR}` | FTP decoy. Nothing uses it: a login attempt is the alert `DecoyTouched` (a bare connect logs only on telnet 23, SSH 2222 and MySQL 3306) ([ADR-0187](adr/0187-put-an-opencanary-decoy-on-the-management-segment.md)) |
 | OpenCanary decoy | 23 | `${INGEST_BIND_ADDR}` | Telnet decoy, as 21 |
 | OpenCanary decoy | 80 | `${INGEST_BIND_ADDR}` | Web login decoy, as 21 |
 | OpenCanary decoy | 1433 | `${INGEST_BIND_ADDR}` | MSSQL decoy, as 21 |
