@@ -390,12 +390,14 @@ check-private-findings: ## Verify every private audit finding names its Lemmiwin
 	$(PYTHON) scripts/check_private_findings.py
 
 .PHONY: docs
-docs: ## Rewrite every GENERATED block in the READMEs from its sources
+docs: ## Rewrite every GENERATED block in the READMEs, and docs/attack/, from their sources
 	$(PYTHON) scripts/gen_docs.py
+	$(PYTHON) scripts/attack_layer.py
 
 .PHONY: docs-check
-docs-check: ## Fail if a GENERATED block in a README is stale
+docs-check: ## Fail if a GENERATED block in a README, or docs/attack/, is stale
 	$(PYTHON) scripts/gen_docs.py --check
+	$(PYTHON) scripts/attack_layer.py --check
 
 .PHONY: changelog-check
 changelog-check: ## Fail on a docs/changelog.d/ entry file that would not fold

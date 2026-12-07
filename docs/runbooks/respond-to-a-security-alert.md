@@ -217,6 +217,27 @@ Something connected to the OpenCanary decoy on `prometheus`
 The alert names the source address and the port it touched. Nothing in this
 repository connects to the decoy, so treat the first one as real.
 
+Not every decoy logs a connection. Telnet on 23, SSH on 2222 and MySQL on
+3306 log a bare TCP connect; FTP, the web login, MSSQL and the others log
+only once a visitor sends a login or a request. A port scan that only
+completes the handshake on 21 or 80 raises nothing.
+
+To prove the chain from decoy to page, from any host on the management
+segment (for example `oracle`), then silence the alert with a comment saying
+it was a test:
+
+```bash
+nc -zv 10.0.99.20 2222                                # SSH: logs the connect
+nc -zv 10.0.99.20 23                                  # telnet: logs the connect
+curl -s --max-time 5 ftp://probe:probe@10.0.99.20/    # FTP: logs the login
+```
+
+If no page arrives within two minutes, find where it stopped:
+`docker logs opencanary --since 10m | grep logtype` on `prometheus` (the
+decoy saw it), then the query below in Grafana's Explore (Alloy shipped it),
+then the alert in Alertmanager (the ruler fired it, and the route to ntfy
+is next).
+
 ```logql
 {service_name="opencanary"} |= `"logtype": ` | json | logtype >= 2000
 ```

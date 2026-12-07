@@ -33,6 +33,9 @@
 #   - `zeek --parse-only` in compose.yaml's zeek, with local.zeek and the
 #     vendored ja4 mounted as stacks/sensor/compose.yaml mounts them.
 #
+# Also static: scripts/attack_layer.py --check, that docs/attack/'s ATT&CK
+# coverage map is the one the rules give (ADR-0190).
+#
 # Not covered: Velociraptor's init.vql (no offline parser) and the analyst's
 # scan0-egress.nft (nft -c needs CAP_NET_ADMIN).
 #
@@ -154,6 +157,15 @@ if ((SELF_TEST)); then
     st_failed=1
   done
   exit "${st_failed}"
+fi
+
+# ADR-0190: docs/attack/ is what the rules say, and every technique a rule
+# names is a current one. Static and offline; it reads only this checkout.
+if out="$(python3 "${REPO_ROOT}/scripts/attack_layer.py" --check 2>&1)"; then
+  pass "ATT&CK coverage map matches the rules"
+else
+  printf '%s\n' "${out}" | tail -20 | sed 's/^/        /'
+  fail "ATT&CK coverage map is stale or names an unknown technique (run scripts/attack_layer.py)"
 fi
 
 # --- static -----------------------------------------------------------------

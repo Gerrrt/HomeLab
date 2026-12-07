@@ -1,0 +1,153 @@
+{
+  "name": "Elysian detection coverage",
+  "versions": {
+    "attack": "20",
+    "navigator": "5.3.2",
+    "layer": "4.5"
+  },
+  "domain": "enterprise-attack",
+  "description": "Written by scripts/attack_layer.py from the rules in Gerrrt/HomeLab (ADR-0190). 1 = a rule names it; 2 = the rule is proved in CI on a replayed or fixture event; 3 = seen on the lab in a recorded exercise.",
+  "sorting": 3,
+  "layout": {
+    "layout": "side",
+    "showID": true,
+    "showName": true,
+    "expandedSubtechniques": "annotated"
+  },
+  "hideDisabled": false,
+  "techniques": [
+    {
+      "techniqueID": "T1003.006",
+      "score": 1,
+      "comment": "Wazuh 100105 (configured): Permissions on the domain head $(win.eventdata.objectDN) changed: check for replication (DCSync) rights; Wazuh 100106 (configured): Directory replication requested by $(win.eventdata.subjectUserName), not a domain controller: DCSync",
+      "enabled": true,
+      "showSubtechniques": false
+    },
+    {
+      "techniqueID": "T1021.004",
+      "score": 2,
+      "comment": "Loki SshLoginFromUnexpectedSubnet (proved in CI): {{ $labels.host }}: SSH login accepted from outside VLAN 50/99; Loki SshLoginOutsideExpectedSet (proved in CI): {{ $labels.host }}: unexpected login, {{ $labels.login_user }} from {{ $labels.login_from }}",
+      "enabled": true,
+      "showSubtechniques": false
+    },
+    {
+      "techniqueID": "T1046",
+      "score": 2,
+      "comment": "Loki IoTAttemptedLateralMovement (proved in CI): IoT probing the house on {{ $labels.interface }}: >10 destinations or >200 blocks in 10m; Loki GuestAttemptedLateralMovement (proved in CI): {{ $value }} blocked guest\u2192internal attempts in 10 minutes on {{ $labels.interface }}; Loki LabAttemptedLateralMovement (proved in CI): {{ $value }} blocked lab\u2192house attempts in 10 minutes on {{ $labels.interface }}; Loki MediaAttemptedLateralMovement (proved in CI): {{ $value }} blocked media\u2192internal attempts in 10 minutes on {{ $labels.interface }}; Loki DecoyTouched (proved in CI): {{ $labels.src_host }} connected to the decoy on port {{ $labels.dst_port }}",
+      "enabled": true,
+      "showSubtechniques": false
+    },
+    {
+      "techniqueID": "T1078",
+      "score": 2,
+      "comment": "Loki SshLoginOutsideExpectedSet (proved in CI): {{ $labels.host }}: unexpected login, {{ $labels.login_user }} from {{ $labels.login_from }}; Loki SwitchLoginFromUnexpectedSource (proved in CI): neo: {{ $labels.user }} logged in from {{ $labels.login_from }} via {{ $labels.via }}",
+      "enabled": true,
+      "showSubtechniques": false
+    },
+    {
+      "techniqueID": "T1078.002",
+      "score": 2,
+      "comment": "Wazuh 100121 (proved in CI): Authentication as the honey account svc-veeam (event $(win.system.eventID), from $(win.eventdata.ipAddress)$(win.eventdata.workstation)): credential use or guessing",
+      "enabled": true,
+      "showSubtechniques": false
+    },
+    {
+      "techniqueID": "T1110",
+      "score": 2,
+      "comment": "Wazuh 100121 (proved in CI): Authentication as the honey account svc-veeam (event $(win.system.eventID), from $(win.eventdata.ipAddress)$(win.eventdata.workstation)): credential use or guessing; Loki SshBruteForce (proved in CI): {{ $labels.host }}: {{ $value }} failed SSH auths in 5 minutes; Loki SshBruteForceSevere (proved in CI): {{ $labels.host }}: {{ $value }} failed SSH auths in 5 minutes",
+      "enabled": true,
+      "showSubtechniques": false
+    },
+    {
+      "techniqueID": "T1134",
+      "score": 1,
+      "comment": "Wazuh 100104 (configured): Resource-based constrained delegation set on $(win.eventdata.objectDN)",
+      "enabled": true,
+      "showSubtechniques": false
+    },
+    {
+      "techniqueID": "T1136.001",
+      "score": 2,
+      "comment": "Loki NewUserOrGroupCreated (proved in CI): {{ $labels.host }}: a user or group was created",
+      "enabled": true,
+      "showSubtechniques": false
+    },
+    {
+      "techniqueID": "T1200",
+      "score": 2,
+      "comment": "Loki UnknownDeviceOnTrustedSegment (proved in CI): {{ $labels.mac }} took a lease on Hicks (VLAN 50) for the first time in 7 days; Loki UnknownDeviceOnManagementSegment (proved in CI): {{ $labels.mac }} took a lease on Winterfell (VLAN 99) for the first time in 7 days",
+      "enabled": true,
+      "showSubtechniques": false
+    },
+    {
+      "techniqueID": "T1222",
+      "score": 1,
+      "comment": "Wazuh 100105 (configured): Permissions on the domain head $(win.eventdata.objectDN) changed: check for replication (DCSync) rights",
+      "enabled": true,
+      "showSubtechniques": false
+    },
+    {
+      "techniqueID": "T1548.003",
+      "score": 2,
+      "comment": "Loki SudoFailure (proved in CI): {{ $labels.host }}: repeated sudo authentication failures",
+      "enabled": true,
+      "showSubtechniques": false
+    },
+    {
+      "techniqueID": "T1557.002",
+      "score": 2,
+      "comment": "Loki FirewallAddressClaimed (proved in CI): morpheus: another device answered for {{ $labels.arp_ip }} on {{ $labels.arp_if }}",
+      "enabled": true,
+      "showSubtechniques": false
+    },
+    {
+      "techniqueID": "T1558",
+      "score": 1,
+      "comment": "Wazuh 100101 (configured): Unconstrained delegation enabled on $(win.eventdata.targetUserName); Wazuh 100102 (configured): Constrained delegation set on $(win.eventdata.targetUserName): $(win.eventdata.allowedToDelegateTo)",
+      "enabled": true,
+      "showSubtechniques": false
+    },
+    {
+      "techniqueID": "T1558.003",
+      "score": 2,
+      "comment": "Wazuh 100103 (configured): SPN $(win.eventdata.attributeValue) added to user $(win.eventdata.objectDN): Kerberoastable; Wazuh 100120 (proved in CI): Kerberos service ticket requested for the honey account svc-veeam by $(win.eventdata.targetUserName) from $(win.eventdata.ipAddress): Kerberoasting",
+      "enabled": true,
+      "showSubtechniques": false
+    },
+    {
+      "techniqueID": "T1558.004",
+      "score": 1,
+      "comment": "Wazuh 100100 (configured): Kerberos pre-authentication disabled on $(win.eventdata.targetUserName): AS-REP roastable",
+      "enabled": true,
+      "showSubtechniques": false
+    }
+  ],
+  "gradient": {
+    "colors": [
+      "#ffffff",
+      "#fde68a",
+      "#86efac",
+      "#15803d"
+    ],
+    "minValue": 0,
+    "maxValue": 3
+  },
+  "legendItems": [
+    {
+      "label": "1: configured",
+      "color": "#fde68a"
+    },
+    {
+      "label": "2: proved in CI",
+      "color": "#86efac"
+    },
+    {
+      "label": "3: seen on the lab",
+      "color": "#15803d"
+    }
+  ],
+  "showTacticRowBackground": false,
+  "selectTechniquesAcrossTactics": true,
+  "selectSubtechniquesWithParent": false,
+  "selectVisibleTechniques": false
+}
