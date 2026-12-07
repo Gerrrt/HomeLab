@@ -160,13 +160,13 @@ minutes after the bump, and a session started in between still got the old
 one. If row 0 fails within an hour of a bump, wait, then start a brand-new
 session and re-check before bumping again. Never bump twice to chase it.
 
-Bumped to rev 7 on 2026-12-03, because the snapshot predated the
-`setup-sha256` staleness check and the banner asked for a rebuild; the script
-below matches the stored one.
+Bumped to rev 8 on 2026-12-07, after #2149 changed `scripts/cloud-setup.sh`
+and the ShellCheck pin the snapshot pre-pulls; the script below matches the
+stored one.
 
 ```bash
 #!/bin/bash
-# HomeLab cloud setup, rev 7. Logic is version-controlled in scripts/cloud-setup.sh.
+# HomeLab cloud setup, rev 8. Logic is version-controlled in scripts/cloud-setup.sh.
 set -euo pipefail
 for d in "$PWD/HomeLab" "$PWD" /home/user/HomeLab /root/HomeLab; do
   [ -x "$d/scripts/cloud-setup.sh" ] && exec "$d/scripts/cloud-setup.sh"
