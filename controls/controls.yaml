@@ -256,6 +256,15 @@ controls:
     cis: []
     csf: [DE.CM-03]
 
+  - id: DET-04
+    claim: >-
+      Each Atomic Red Team test the lab runs is vendored unmodified and
+      sha256-pinned, and every Wazuh rule it is expected to raise fires on
+      replayed copies of its events in the pinned manager.
+    evidence: [{ci: Validate configs}]
+    cis: []
+    csf: [ID.IM-02]
+
   - id: HW-01
     claim: SMART health of the monitoring host's, the firewall's and trinity's disks is read every day.
     evidence: [{job: smart-state}, {job: smart-state-remote}, {job: smart-state-sensitive}]

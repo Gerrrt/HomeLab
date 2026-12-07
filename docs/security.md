@@ -246,6 +246,18 @@ SNMP from `10.0.99.20`. A second pass has been in force since 2026-11-11:
 ([ADR-0111](adr/0111-read-the-switch-from-home-assistant-over-api-ssl.md),
 [#1388](https://github.com/Gerrrt/HomeLab/issues/1388)).
 
+**What the claims say is proved from the ruleset every day, and from packets
+by hand.** `check_firewall_claims.py` derives
+[`firewall-claims.yaml`](firewall-claims.yaml) from `pfctl` and fails on a
+difference. That cannot see a VLAN interface on the wrong segment, a switch
+port on the wrong PVID, or a host with a leg on two segments, so
+`segment_proof.py` sends the packets: one run from a host on each segment to
+one listener in every segment and to the firewall's own addresses, judged
+against the same file
+([ADR-0192](adr/0192-prove-segmentation-with-packets-from-each-segment.md),
+[`prove-the-segmentation.md`](runbooks/prove-the-segmentation.md)). It has
+not been run yet ([#2134](https://github.com/Gerrrt/HomeLab/issues/2134)).
+
 **pfSense terminates IPv6 at the WAN and routes none of it inside the
 estate.** That was never written down and is now measured rather than assumed
 ([#353](https://github.com/Gerrrt/HomeLab/issues/353), 2026-09-07): the WAN

@@ -20,6 +20,9 @@
 #   - the honey account the Wazuh rules watch is the one
 #     ansible/inventory/group_vars/all.yaml has roles/honey_credentials make
 #     (ADR-0188): renamed in one place only, the rules would watch nothing.
+#   - scripts/atomic_plan.py --check: every Atomic Red Team test the catalogue
+#     names is vendored unmodified and runnable, and every rule it expects has
+#     a replay case below (ADR-0189).
 #
 # In the pinned images, when docker is reachable (SKIP otherwise):
 #   - `wazuh-analysisd -t` in compose.yaml's wazuh.manager, with the three
@@ -224,6 +227,16 @@ PY
 else
   printf '%s\n' "${out}" | grep -v '^ok' | sed 's/^/        /'
   fail "Wazuh XML or indexer JSON"
+fi
+
+# ADR-0189: the atomics catalogue, the vendored tests it names and the replay
+# cases for the rules it expects agree. Static; the cases themselves are
+# replayed with the others below.
+if out="$(python3 "${REPO_ROOT}/scripts/atomic_plan.py" --check 2>&1)"; then
+  pass "Atomic Red Team catalogue, vendored tests and replay cases agree"
+else
+  printf '%s\n' "${out}" | sed 's/^/        /'
+  fail "Atomic Red Team catalogue, vendored tests or replay cases disagree"
 fi
 
 # --- in the pinned images -------------------------------------------------

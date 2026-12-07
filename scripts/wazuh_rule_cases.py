@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Replay Windows Security events through a running wazuh-analysisd.
+"""Replay Windows events (Security, Sysmon) through a running wazuh-analysisd.
 
 Run by scripts/check_detection_config.sh inside the pinned wazuh.manager
 image, with wazuh-db and wazuh-analysisd started and logall_json on. Not for
@@ -36,7 +36,16 @@ ALERTS = "/var/ossec/logs/alerts/alerts.json"
 ARCHIVES = "/var/ossec/logs/archives/archives.json"
 FIRST_RECORD = 900000
 # The audit keywords Windows sets: success 0x8020..., failure 0x8010....
-KEYWORDS = {"success": "0x8020000000000000", "failure": "0x8010000000000000"}
+# Operational channels such as Sysmon's carry no audit bit: 0x8000....
+KEYWORDS = {
+    "success": "0x8020000000000000",
+    "failure": "0x8010000000000000",
+    "info": "0x8000000000000000",
+}
+PROVIDERS = {
+    "Security": ("Microsoft-Windows-Security-Auditing", "{54849625-5478-4994-a5ba-3e3b0328c30d}"),
+    "Microsoft-Windows-Sysmon/Operational": ("Microsoft-Windows-Sysmon", "{5770385f-c22a-43e0-bf4c-06f5698ffbd9}"),
+}
 
 
 def event_xml(case: dict, record: int) -> str:
@@ -45,15 +54,20 @@ def event_xml(case: dict, record: int) -> str:
     # double-quoted attribute arrives as \"Name\" and the event is dropped as
     # unreadable. Field names are identifiers, so they need no escaping.
     data = "".join(f"<Data Name='{k}'>{escape(str(v))}</Data>" for k, v in case.get("data", {}).items())
+    channel = case.get("channel", "Security")
+    provider, guid = PROVIDERS.get(channel, PROVIDERS["Security"])
+    outcome = case.get("outcome", "info")
+    # The decoder reads AUDIT_SUCCESS or AUDIT_FAILURE from level 0 with an
+    # audit keyword; an operational event is Information, level 4.
+    level = 4 if outcome == "info" else 0
     return (
         "<Event xmlns='http://schemas.microsoft.com/win/2004/08/events/event'><System>"
-        "<Provider Name='Microsoft-Windows-Security-Auditing' "
-        "Guid='{54849625-5478-4994-a5ba-3e3b0328c30d}'/>"
-        f"<EventID>{int(case['event'])}</EventID><Version>0</Version><Level>0</Level>"
-        f"<Task>0</Task><Opcode>0</Opcode><Keywords>{KEYWORDS[case['outcome']]}</Keywords>"
+        f"<Provider Name='{provider}' Guid='{guid}'/>"
+        f"<EventID>{int(case['event'])}</EventID><Version>0</Version><Level>{level}</Level>"
+        f"<Task>0</Task><Opcode>0</Opcode><Keywords>{KEYWORDS[outcome]}</Keywords>"
         "<TimeCreated SystemTime='2026-01-01T00:00:00.000000000Z'/>"
         f"<EventRecordID>{record}</EventRecordID><Correlation/>"
-        f"<Execution ProcessID='4' ThreadID='8'/><Channel>{escape(case.get('channel', 'Security'))}</Channel>"
+        f"<Execution ProcessID='4' ThreadID='8'/><Channel>{escape(channel)}</Channel>"
         f"<Computer>{escape(case.get('computer', 'bahamut'))}</Computer><Security/></System>"
         f"<EventData>{data}</EventData></Event>"
     )
@@ -138,6 +152,12 @@ def self_test() -> int:
         ('"' not in xml, "no double quote anywhere in the XML"),
         ("x&amp;y" in xml and "a&lt;b" in xml, "escaping"),
         (message(case, 7).startswith(b"f:EventChannel:{"), "queue prefix"),
+        ("Microsoft-Windows-Security-Auditing" in xml and "<Level>0</Level>" in xml, "audit event: provider, level 0"),
+    ]
+    sysmon = event_xml({"name": "s", "event": 1, "channel": "Microsoft-Windows-Sysmon/Operational"}, 8)
+    checks += [
+        ("Name='Microsoft-Windows-Sysmon'" in sysmon and "{5770385f-" in sysmon, "Sysmon channel: its provider"),
+        ("<Level>4</Level>" in sysmon and "0x8000000000000000" in sysmon, "operational event: level 4, no audit bit"),
     ]
     with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as f:
         f.write('{"data":{"win":{"system":{"eventRecordID":"7"}}},"rule":{"id":"100120"}}\n')

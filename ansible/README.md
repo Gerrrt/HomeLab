@@ -64,6 +64,10 @@ covered in the runbook's [*Run it from `phoenix`*][run] section.
   the pinned version with the vendored config.
 - `pktmon-start.yml` and `pktmon-stop.yml`: a packet capture on one guest,
   brought back to `phoenix`. See [Capture on demand](#capture-on-demand).
+- `atomics.yml` and `tasks/atomic.yml`: run the Atomic Red Team tests
+  `atomics/catalogue.yaml` names, on the hosts it names, and write a timeline
+  to `~/atomics-runs/` on `phoenix` for `scripts/assert_atomics.py`. See
+  [`run-the-atomic-tests.md`](../docs/runbooks/run-the-atomic-tests.md).
 - `population-credentials.yml`: prints the population's passwords on
   `phoenix`, derived again rather than stored. It touches no guest.
 - `pingcastle.yml` and `pingcastle.json`: one PingCastle health check of the

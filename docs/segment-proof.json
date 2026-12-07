@@ -1,0 +1,84 @@
+{
+  "_comment": [
+    "What scripts/segment_proof.py sends packets to, per segment (ADR-0192).",
+    "The expectations are not here: they come from docs/firewall-claims.yaml,",
+    "which check_firewall_claims.py derives from the running ruleset, plus the",
+    "named and host-scoped passes listed below, each of which docs/network.md",
+    "states in prose. A canary is one host with a listener, on a port no pass",
+    "names unless named_from or host_scoped_from says so, and never a decoy",
+    "port. --check holds every address and name here to docs/network.md."
+  ],
+  "firewall_ports": {
+    "ssh": 22,
+    "http": 80,
+    "https": 443
+  },
+  "firewall_host_scoped": {
+    "10.0.99.20": {
+      "ssh": ["Winterfell"]
+    }
+  },
+  "segments": {
+    "Switch LAN": {
+      "interface": "igc0",
+      "subnet": "10.7.7.0/24",
+      "gateway": "10.7.7.1",
+      "canaries": [
+        {"name": "neo", "host": "10.7.7.2", "port": 443, "named_from": ["Hicks"]}
+      ]
+    },
+    "Winterfell": {
+      "interface": "igc0.99",
+      "subnet": "10.0.99.0/24",
+      "gateway": "10.0.99.1",
+      "canaries": [
+        {"name": "prometheus", "host": "10.0.99.20", "port": 9090,
+         "host_scoped_from": ["10.0.30.20", "10.0.30.30"]}
+      ]
+    },
+    "Hicks": {
+      "interface": "igc0.50",
+      "subnet": "10.0.50.0/24",
+      "gateway": "10.0.50.1",
+      "canaries": [
+        {"name": "eero-trusted-1", "host": "10.0.50.11", "icmp": true,
+         "host_scoped_from": ["10.0.99.20"]}
+      ]
+    },
+    "CasaBonita": {
+      "interface": "igc0.40",
+      "subnet": "10.0.40.0/24",
+      "gateway": "10.0.40.1",
+      "canaries": [
+        {"name": "smaug", "host": "10.0.40.30", "port": 443, "named_from": ["Hicks"]}
+      ]
+    },
+    "ImaginationLAN": {
+      "interface": "igc0.30",
+      "subnet": "10.0.30.0/24",
+      "gateway": "10.0.30.1",
+      "macro": "OPT4",
+      "canaries": [
+        {"name": "phoenix", "host": "10.0.30.70", "port": 22}
+      ]
+    },
+    "Skids": {
+      "interface": "igc0.20",
+      "subnet": "10.0.20.0/24",
+      "gateway": "10.0.20.1",
+      "canaries": [
+        {"name": "bifrost", "host": "10.0.20.20", "port": 443,
+         "host_scoped_from": ["10.0.99.40"]}
+      ]
+    },
+    "Degens": {
+      "interface": "igc0.10",
+      "subnet": "10.0.10.0/24",
+      "gateway": "10.0.10.1",
+      "canaries": [
+        {"name": "eero-guest-1", "host": "10.0.10.11", "icmp": true,
+         "host_scoped_from": ["10.0.99.20"]}
+      ]
+    }
+  }
+}
