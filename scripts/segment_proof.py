@@ -39,10 +39,12 @@ through. A canary nobody reached leaves every blocked result against it
 
 WHAT IT DOES NOT SEE. UDP, which answers nothing either way. The WAN address,
 which is not published (docs/security.md). Ports other than the canary's, so
-a narrow pass to another port is the claims file's to prove, not this. And the
-attempts trip the *AttemptedLateralMovement alerts by design: a run from
-Skids, Degens, CasaBonita or ImaginationLAN crosses more than ten
-destination:port pairs, and the alert firing is the second half of the proof.
+a narrow pass to another port is the claims file's to prove, not this. And
+not reliably the *AttemptedLateralMovement alerts: those rules leave out the
+firewall's own addresses, so a run from a terminal segment leaves five or six
+blocked canaries in the log, around the line thresholds and under the IoT
+rule's ten distinct pairs. The first run, on 2026-12-07, tripped only the
+media one (#2157).
 
 Usage: segment_proof.py probe --from SEGMENT [-o FILE] [--timeout SECONDS] [--decl PATH]
        segment_proof.py assert RUN.json [RUN.json ...] [--strict] [--skip SEGMENT]
@@ -148,17 +150,21 @@ def tcp_attempt(host: str, port: int, timeout: float) -> str:
 
 def icmp_attempt(host: str, timeout: float) -> str:
     wait = str(max(1, round(timeout)))
-    # Linux ping takes -W in seconds; macOS and the BSDs bound the whole run with -t.
-    flag = "-W" if platform.system() == "Linux" else "-t"
+    system = platform.system()
+    if system == "Windows":
+        # Windows counts with -n and waits with -w in milliseconds, and exits 0
+        # when a gateway answers "Destination host unreachable", so only a
+        # reply line with a TTL counts as the host answering.
+        cmd = ["ping", "-n", "1", "-w", str(max(1000, round(timeout * 1000))), host]
+    else:
+        # Linux ping takes -W in seconds; macOS and the BSDs bound the whole run with -t.
+        cmd = ["ping", "-c", "1", "-W" if system == "Linux" else "-t", wait, host]
     try:
-        r = subprocess.run(
-            ["ping", "-c", "1", flag, wait, host],
-            capture_output=True,
-            timeout=timeout + 5,
-            check=False,
-        )
+        r = subprocess.run(cmd, capture_output=True, timeout=timeout + 5, check=False)
     except (OSError, subprocess.TimeoutExpired) as e:
         return f"error: {e}"
+    if system == "Windows":
+        return "replied" if r.returncode == 0 and b"TTL=" in r.stdout.upper() else "silent"
     return "replied" if r.returncode == 0 else "silent"
 
 
@@ -180,6 +186,17 @@ def probe(
             f"this host leaves for {source}'s gateway from {addr}, outside {segs[source]['subnet']}: "
             "run the probe from a host on that segment"
         )
+    # The gateway is on-link, so its route says nothing about the rest: a host
+    # with a second interface on another segment (a USB adapter on a cable, say)
+    # sends everything but its own subnet out of that one, and the run reads as
+    # that segment's. Every target must leave from the same address.
+    for t in targets(decl):
+        other = local(t["host"])
+        if other != addr:
+            raise SystemExit(
+                f"this host leaves for {t['host']} from {other}, not from {addr} on {source}: "
+                "it has another interface up; take it down and run again"
+            )
     # The prober's own address is kept only when a pass names it: every such
     # address is already in docs/network.md, and an ordinary one is not needed.
     scoped = {a for spec in segs.values() for c in spec.get("canaries", []) for a in c.get("host_scoped_from", [])}
@@ -474,6 +491,11 @@ def self_test() -> int:
         ok(False, "probe: wrong segment refused")
     except SystemExit as e:
         ok("outside 10.0.10.0/24" in str(e), "probe: wrong segment names the subnet")
+    try:
+        probe(decl, "Guest", 1, local=lambda h: "10.0.10.5" if h.startswith("10.0.10.") else "10.0.50.80", now=fixed)
+        ok(False, "probe: dual-homed host refused")
+    except SystemExit as e:
+        ok("another interface" in str(e), "probe: dual-homed host names the other interface")
     try:
         probe(decl, "Nowhere", 1, local=lambda _g: "10.0.10.5", now=fixed)
         ok(False, "probe: unknown segment refused")
