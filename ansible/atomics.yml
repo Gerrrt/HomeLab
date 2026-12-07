@@ -1,0 +1,101 @@
+---
+# Run atomics/catalogue.yaml's Atomic Red Team tests on the lab domain, and
+# write down when each ran, so scripts/assert_atomics.py can say on odin which
+# of the alerts the catalogue expects the SOC raised (ADR-0189).
+#
+# Run from ansible/ on phoenix, with phoenix.env exported:
+#   ansible-playbook atomics.yml --check     the plan: which tests, on which host
+#   ansible-playbook atomics.yml             run them; the timeline lands on phoenix
+# then on odin, with that timeline copied over:
+#   docker exec soc-wazuh-manager cat /var/ossec/logs/alerts/alerts.json \
+#     | python3 scripts/assert_atomics.py atomics-carbuncle-<stamp>.json -
+#
+# THIS DOES THINGS AN INTRUDER DOES, ON PURPOSE. It lists the domain's users
+# and admins, queries for trusts, makes a scheduled task, sets a Run key and
+# makes a local account, on the hosts the catalogue names (carbuncle). Each
+# test's own cleanup runs straight after it: the task, the Run value and the
+# account are gone by the end. Nothing is downloaded, and nothing runs that
+# scripts/atomic_plan.py has not checked against the vendored, sha256-pinned
+# file.
+#
+# The plan is made on the controller by scripts/atomic_plan.py. This playbook
+# interprets nothing in upstream's YAML: it runs the command lines it is
+# given, each as `cmd.exe /c <line>`, which is the parent the stock rules
+# (92032) look for. A command that fails is recorded, not fatal: as the local
+# Administrator, `net ... /domain` may be refused by the DC, and the process
+# Sysmon sees is the same either way.
+
+- name: Run the catalogue's atomics, one host at a time, and record when each ran
+  hosts: lab_domain
+  serial: 1
+  gather_facts: false
+  vars:
+    atomics_timeline_dir: "{{ lookup('ansible.builtin.env', 'HOME') }}/atomics-runs"
+    # Between tests, so no two windows touch and each test's cleanup falls
+    # outside its own window and before the next one opens.
+    atomics_gap_seconds: 5
+  tasks:
+    # no_log: a step with an "@random" input carries the value in its command.
+    - name: Make the plan on the controller
+      ansible.builtin.command:
+        argv:
+          - python3
+          - "{{ playbook_dir }}/../scripts/atomic_plan.py"
+          - plan
+          - --host
+          - "{{ inventory_hostname }}"
+      delegate_to: localhost
+      register: atomics_plan
+      changed_when: false
+      check_mode: false
+      no_log: true
+
+    - name: Read the plan
+      ansible.builtin.set_fact:
+        atomics_steps: "{{ atomics_plan.stdout | from_json }}"
+        atomics_timeline: []
+      no_log: true
+
+    - name: Stop here on a host the catalogue does not name
+      ansible.builtin.meta: end_host
+      when: atomics_steps | length == 0
+
+    - name: Say what would run
+      ansible.builtin.debug:
+        msg: "{{ atomics_steps | map(attribute='technique') | zip(atomics_steps | map(attribute='name')) | list }}"
+      when: ansible_check_mode
+
+    - name: Run each test
+      ansible.builtin.include_tasks: tasks/atomic.yml
+      loop: "{{ atomics_steps }}"
+      loop_control:
+        loop_var: atomic
+        label: "{{ atomic.technique }} {{ atomic.name }}"
+      when: not ansible_check_mode
+
+    - name: Make the timeline's directory on the controller
+      ansible.builtin.file:
+        path: "{{ atomics_timeline_dir }}"
+        state: directory
+        mode: "0755"
+      delegate_to: localhost
+      when: not ansible_check_mode
+
+    - name: Write the timeline on the controller
+      ansible.builtin.copy:
+        content: "{{ {'host': inventory_hostname, 'tests': atomics_timeline} | to_nice_json }}\n"
+        dest: >-
+          {{ atomics_timeline_dir }}/atomics-{{ inventory_hostname }}-{{ now(utc=true, fmt='%Y%m%dT%H%M%SZ') }}.json
+        mode: "0644"
+      delegate_to: localhost
+      when: not ansible_check_mode
+      register: atomics_written
+
+    - name: Say where it is, and what to run on odin
+      ansible.builtin.debug:
+        msg:
+          - "timeline: {{ atomics_written.dest }}"
+          - >-
+            on odin: docker exec soc-wazuh-manager cat /var/ossec/logs/alerts/alerts.json
+            | python3 scripts/assert_atomics.py {{ atomics_written.dest | basename }} -
+      when: not ansible_check_mode

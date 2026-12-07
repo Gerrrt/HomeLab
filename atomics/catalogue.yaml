@@ -1,0 +1,80 @@
+---
+# The Atomic Red Team tests this lab runs, and what the SOC must raise for each
+# (ADR-0189). One entry per test, by its auto_generated_guid in the vendored
+# technique file beside this one, under vendor/. scripts/atomic_plan.py turns
+# this into the steps ansible/atomics.yml runs, and checks it: every test is
+# in a vendored file, runs on Windows, needs no prerequisites and has an
+# executor this lab runs; every expected rule has a replay case in
+# stacks/soc/wazuh/manager/tests/atomics.json, so CI proves the rule still
+# fires on the event the test produces. scripts/assert_atomics.py reads the
+# manager's alerts after a run and says which expectations were met.
+#
+#   technique  ATT&CK ID, and the vendored file's name.
+#   guid       the test's auto_generated_guid.
+#   host       the inventory host it runs on. carbuncle: a domain endpoint
+#              with Sysmon and the Wazuh agent, the first host an intruder
+#              would land on.
+#   expect     Wazuh rule ids that must fire on that host while it runs.
+#   inputs     overrides of the test's input arguments. "@random" is a fresh
+#              random value made at plan time, never written down, and the
+#              step that uses it is hidden from the playbook's output.
+#   note       what the expectation is worth, when it is weaker than it looks.
+#
+# Kept to tests that run built-in Windows commands: nothing downloaded,
+# nothing Defender should stop, and each with its own cleanup where it
+# changes anything.
+
+atomics:
+  - technique: T1087.002
+    guid: 6fbc9e68-5ad7-444a-bd11-8bf3136c477e
+    host: carbuncle
+    expect: ["92036"]
+    note: >-
+      Stock rule 92036, net.exe started by cmd.exe. It fires on any net
+      command from a shell, so it says "net was run", not "the domain's
+      accounts were listed".
+
+  - technique: T1069.002
+    guid: dd66d77d-8998-48c0-8024-df263dc2ce5d
+    host: carbuncle
+    expect: ["92036"]
+    note: The same generic rule; nothing names the Domain Admins query.
+
+  - technique: T1018
+    guid: 5843529a-5056-4bc1-9c13-a311e2af4ca0
+    host: carbuncle
+    expect: ["92036"]
+    note: The same generic rule.
+
+  - technique: T1482
+    guid: 4700a710-c821-4e17-a3ec-9e4c81d6845f
+    host: carbuncle
+    expect: ["92032"]
+    note: >-
+      Only 92032, "suspicious cmd shell execution", from its parent. No stock
+      rule knows dsquery.
+
+  - technique: T1053.005
+    guid: 42f53695-ad4a-4546-abb6-7d837f644a71
+    host: carbuncle
+    expect: ["92032"]
+    note: >-
+      Only the generic 92032. The endpoints do not audit Other Object Access,
+      so there is no 4698 and the task's creation itself is not seen.
+
+  - technique: T1547.001
+    guid: e55be3fd-3521-4610-9d1a-e210e42dcf05
+    host: carbuncle
+    expect: ["92302"]
+    note: Sysmon event 13 on a Run key, written by reg.exe. A specific rule.
+
+  - technique: T1136.001
+    guid: 6657864e-0323-4206-9344-ac9cd7265a4f
+    host: carbuncle
+    expect: ["60109", "92036"]
+    inputs:
+      password: "@random"
+    note: >-
+      The 4720 for the new local account, and net.exe from a shell. The
+      password is random: upstream's default is public, and the account is
+      real for as long as the test runs.

@@ -3,6 +3,10 @@ extends: default
 
 ignore: |
   stacks/observability/snmp-exporter/snmp.yaml
+  # Red Canary's Atomic Red Team technique files, vendored byte-for-byte
+  # (ADR-0189): upstream's long lines and trailing spaces stay upstream's, or
+  # scripts/vendor-atomics.sh --check fails.
+  atomics/vendor/
   # SOPS output: machine-generated ciphertext, not hand-written YAML. It does
   # not follow comment/indent conventions and never will.
   secrets/*.sops.yaml

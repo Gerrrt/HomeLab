@@ -614,10 +614,14 @@ jobs:
       - name: Verify image signatures
         run: ./scripts/require-no-skip.sh python3 scripts/verify_image_signatures.py
 
-      # The vendored ja4 and Sysmon config match the upstream commit VENDORED
-      # names. Both re-fetch upstream, so this needs the network (#1426).
+      # The vendored ja4, Sysmon config and Atomic Red Team tests match the
+      # upstream commit each VENDORED names. All three re-fetch upstream, so
+      # this needs the network (#1426, ADR-0189).
       - name: Vendored detection content matches upstream
-        run: ./scripts/vendor-ja4.sh --check && ./scripts/vendor-sysmon-config.sh --check
+        run: >-
+          ./scripts/vendor-ja4.sh --check
+          && ./scripts/vendor-sysmon-config.sh --check
+          && ./scripts/vendor-atomics.sh --check
 
       # The device list is spread across snmp.yaml, generator.yaml,
       # render-config.sh's REQUIRED array and the example secrets file. Drift

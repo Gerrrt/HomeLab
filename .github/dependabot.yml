@@ -188,12 +188,29 @@ updates:
       interval: weekly
       day: sunday
     open-pull-requests-limit: 2
-    # OpenCanary pins Twisted exactly (0.9.10 wants twisted==26.4.0), so a
-    # Twisted bump on its own can never install: #2120 moved it to a release
-    # candidate, the image build failed with ResolutionImpossible, and
-    # prometheus froze. Twisted moves when an OpenCanary release moves it.
+    # OpenCanary pins most of its dependencies exactly, so a bump to one of
+    # them on its own can never install. Twisted (#2120 -> #2140) and then
+    # pyasn1, passlib, redis, setuptools and urllib3 (#2117, #2118, #2120)
+    # each failed the image build with ResolutionImpossible and froze
+    # prometheus. Each moves when an OpenCanary release moves it: the list is
+    # every exact pin in opencanary 0.9.10's metadata. The ranged ones
+    # (cryptography, pyopenssl, idna, gitpython) and the rest of the tree
+    # still get Dependabot's bumps.
     ignore:
       - dependency-name: twisted
+      - dependency-name: pyasn1
+      - dependency-name: simplejson
+      - dependency-name: requests
+      - dependency-name: zope-interface
+      - dependency-name: passlib
+      - dependency-name: jinja2
+      - dependency-name: ntlmlib
+      - dependency-name: bcrypt
+      - dependency-name: setuptools
+      - dependency-name: urllib3
+      - dependency-name: hpfeeds
+      - dependency-name: service-identity
+      - dependency-name: redis
     commit-message:
       prefix: "chore(deps)"
     labels: ["dependencies"]
