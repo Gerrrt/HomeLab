@@ -148,7 +148,7 @@ self_test() {
   if (render_kick nope >/dev/null 2>&1); then fail "an unknown profile renders"; else pass "an unknown profile is refused"; fi
   # check() against a broken copy: a path unit watching the wrong file.
   T="$(mktemp -d)"
-  cp -r "${REPO_ROOT}/systemd" "${T}/"
+  cp -R "${REPO_ROOT}/systemd" "${T}/"
   sed -i 's|^PathModified=.*|PathModified=/run/elsewhere/kick|' "${T}/systemd/kick/${KPATH}"
   if (REPO_ROOT="${T}" SRC="${T}/systemd/kick" check >/dev/null 2>&1); then
     fail "a path unit watching the wrong file passes --check"

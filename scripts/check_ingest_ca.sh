@@ -84,7 +84,7 @@ certs="$(grep -c -- '-----BEGIN CERTIFICATE-----' "${COMMITTED}" || true)"
   || die "${rel} must hold exactly one CERTIFICATE block and nothing else (found ${blocks} block(s), ${certs} certificate(s)). If a key ever reached it, treat the CA as compromised: docs/runbooks/generate-certificates.md"
 [[ "$(tr -d '[:space:]' < "${COMMITTED}")" == "$(openssl x509 -in "${COMMITTED}" 2>/dev/null | tr -d '[:space:]')" ]] \
   || die "${rel} holds something besides its certificate: text before or after the PEM block. The file must be the certificate and nothing else"
-openssl x509 -in "${COMMITTED}" -noout -ext basicConstraints 2>/dev/null | grep -q 'CA:TRUE' \
+openssl x509 -in "${COMMITTED}" -noout -ext basicConstraints 2>/dev/null | grep 'CA:TRUE' >/dev/null \
   || die "${rel} is not a CA certificate (no basicConstraints CA:TRUE)"
 
 if [[ -f "${HOST_CA}" ]]; then

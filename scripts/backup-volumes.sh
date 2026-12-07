@@ -1179,7 +1179,7 @@ list_remote_sets() {
     for s in "${REMOTE_STAMPS[@]}"; do
       state=INCOMPLETE; flag=""
       remote_has_complete "${s}" && state=complete
-      printf '%s\n' "${victims[@]}" | grep -qxF "${s}" && flag=$'\t'"prunes next run"
+      printf '%s\n' "${victims[@]}" | grep -xF "${s}" >/dev/null && flag=$'\t'"prunes next run"
       printf '%s\t%s%s\n' "${s}" "${state}" "${flag}"
     done
   fi

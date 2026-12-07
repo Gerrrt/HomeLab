@@ -210,7 +210,7 @@ assert c["registry-mirrors"]==["https://other.example",sys.argv[2]],c' "$t/d/dae
   ! (main --list-lint-images "$t/bad.yaml") >/dev/null 2>&1 || { log "FAIL --list-lint-images bad YAML"; return 1; }
   local imgs; imgs=$(main --list-lint-images)
   [ "$(printf '%s\n' "$imgs" | grep -c .)" -ge 7 ] || { log "FAIL <7 lint images"; return 1; }
-  printf '%s\n' "$imgs" | grep -qv '@sha256:' && { log "FAIL undigested lint image"; return 1; }
+  printf '%s\n' "$imgs" | grep -v '@sha256:' >/dev/null && { log "FAIL undigested lint image"; return 1; }
   banner_fixtures "$t" || return 1
   for p in "yamllint scripts/requirements-lint.txt" "ruff scripts/requirements-lint.txt" \
            "ansible-lint ansible/requirements-lint.txt" "ansible-core ansible/requirements.txt"; do

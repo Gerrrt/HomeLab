@@ -53,7 +53,7 @@ fi
 echo "smoke: logged in, merged two pages through pdfium ($(wc -c < merged.pdf) bytes)"
 IN_CONTAINER
 
-if docker logs "${cid}" 2>&1 | grep -q 'UnsatisfiedLinkError'; then
+if docker logs "${cid}" 2>&1 | grep 'UnsatisfiedLinkError' >/dev/null; then
   echo "smoke: the log has an UnsatisfiedLinkError, so a native library failed to load" >&2
   exit 1
 fi

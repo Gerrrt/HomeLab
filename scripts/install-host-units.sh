@@ -74,13 +74,13 @@ compose_address() {
 # The stack runs here: the one place the installed copies can be compared.
 stack_here() {
   command -v docker >/dev/null 2>&1 \
-    && docker ps --filter name='^ingest-proxy$' --format '{{.Names}}' 2>/dev/null | grep -q .
+    && docker ps --filter name='^ingest-proxy$' --format '{{.Names}}' 2>/dev/null | grep . >/dev/null
 }
 
 # The sensitive tier runs here: trinity, which gets the DOCKER-USER unit alone.
 sensitive_here() {
   command -v docker >/dev/null 2>&1 \
-    && docker ps --filter name='^sensitive-home-assistant$' --format '{{.Names}}' 2>/dev/null | grep -q .
+    && docker ps --filter name='^sensitive-home-assistant$' --format '{{.Names}}' 2>/dev/null | grep . >/dev/null
 }
 
 verify_unit() {
@@ -166,7 +166,7 @@ check() {
     else
       fail "the stack runs here and systemd/host/ is not installed as committed — run 'make install-host-units'"
     fi
-    if systemctl show docker.service -p After --value 2>/dev/null | tr ' ' '\n' | grep -qx "${UNIT}"; then
+    if systemctl show docker.service -p After --value 2>/dev/null | tr ' ' '\n' | grep -x "${UNIT}" >/dev/null; then
       pass "docker.service as loaded is ordered after ${UNIT}"
     else
       fail "docker.service as loaded is not ordered after ${UNIT} — 'sudo systemctl daemon-reload'?"

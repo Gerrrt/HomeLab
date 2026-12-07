@@ -413,7 +413,7 @@ if ((qm_rc != 0)); then
 Guest state cannot be read, which is NOT the same as this hypervisor having no
 guests — reporting zero here would hide a dead guest behind a green metric."
 fi
-if ! printf '%s\n' "$qm_raw" | grep -qE '^\s*VMID'; then
+if ! printf '%s\n' "$qm_raw" | grep -E '^\s*VMID' >/dev/null; then
   die "qm list produced no VMID header, so its output was not understood:
 ${qm_raw:-<empty>}
 Refusing to report a guest count from output this does not recognise."
@@ -424,7 +424,7 @@ if command -v pct >/dev/null 2>&1; then
   # Containers are optional: a PVE node with none still exits 0 with a header,
   # and a pct that fails is not a reason to lose the VM half.
   pct_raw="$(pct list 2>/dev/null)"
-  if printf '%s\n' "$pct_raw" | grep -qE '^\s*VMID'; then
+  if printf '%s\n' "$pct_raw" | grep -E '^\s*VMID' >/dev/null; then
     rows="${rows}
 $(printf '%s\n' "$pct_raw" | parse_guest_list lxc)"
   fi

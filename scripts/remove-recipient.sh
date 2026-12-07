@@ -165,7 +165,7 @@ mapfile -t CURRENT < <("${REPO_ROOT}/scripts/key-recipients.sh" --list --stack "
 ((${#CURRENT[@]})) || die "could not read the recipients of secrets/${STACK}.sops.yaml — see above"
 
 in_ciphertext=0
-printf '%s\n' "${CURRENT[@]}" | grep -qxF "${PUBKEY}" && in_ciphertext=1
+printf '%s\n' "${CURRENT[@]}" | grep -xF "${PUBKEY}" >/dev/null && in_ciphertext=1
 in_policy=0
 grep -qE "^[[:space:]]+${PUBKEY},?[[:space:]]*$" "${SOPS_CONFIG}" && in_policy=1
 
@@ -207,7 +207,7 @@ command -v age-keygen >/dev/null 2>&1 || die "age-keygen not found — it is how
 LIVE_PUB="$(age-keygen -y "${LIVE_KEY}" 2>/dev/null)" || die "could not read the public half of ${LIVE_KEY}"
 [[ "${LIVE_PUB}" != "${PUBKEY}" ]] || die "that is this host's own key, at ${LIVE_KEY}.
 Removing it would leave this host unable to decrypt the secrets it renders."
-printf '%s\n' "${REMAINING[@]}" | grep -qxF "${LIVE_PUB}" || die "this host's key, ${LIVE_PUB},
+printf '%s\n' "${REMAINING[@]}" | grep -xF "${LIVE_PUB}" >/dev/null || die "this host's key, ${LIVE_PUB},
 is not among the recipients that would remain. Afterwards this host could open
 nothing, and the re-key itself would fail."
 

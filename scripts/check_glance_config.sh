@@ -93,7 +93,7 @@ if ((SELF_TEST)); then
   # to the copy's glance.yml, and expect validate to succeed (0) or not (1).
   fixture() {
     local name="$1" want="$2" edit="$3" dir="${work}/$RANDOM" got=0
-    cp -r "${CONFIG_DIR}" "${dir}"
+    cp -R "${CONFIG_DIR}" "${dir}"
     if [[ -n "${edit}" ]]; then
       cp "${dir}/glance.yml" "${dir}/before"
       sed -i -E "${edit}" "${dir}/glance.yml"

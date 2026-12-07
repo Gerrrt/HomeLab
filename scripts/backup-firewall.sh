@@ -527,8 +527,8 @@ prune_offhost() {
     base="${part%.part}"
     # Dead if the finished file is already there, or if nothing local will ever
     # retry it. Live otherwise, and left alone.
-    if printf '%s\n' "${have[@]}" | grep -qxF "$base" \
-       || ! printf '%s\n' "${keep_names[@]}" | grep -qxF "$base"; then
+    if printf '%s\n' "${have[@]}" | grep -xF "$base" >/dev/null \
+       || ! printf '%s\n' "${keep_names[@]}" | grep -xF "$base" >/dev/null; then
       victims+=("$part")
     fi
   done

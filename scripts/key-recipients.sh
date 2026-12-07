@@ -122,7 +122,7 @@ if [[ -n "${PROVED}" ]]; then
   # not a thing that can happen — so it is a bug in the caller, and writing a
   # proof row for a recipient that does not exist would age out and fire an
   # alert naming a key nobody can find.
-  printf '%s\n' "${RECIPIENTS[@]}" | grep -qxF "${PROVED}" \
+  printf '%s\n' "${RECIPIENTS[@]}" | grep -xF "${PROVED}" >/dev/null \
     || die "${PROVED} is not a recipient of secrets/${STACK}.sops.yaml"
 fi
 

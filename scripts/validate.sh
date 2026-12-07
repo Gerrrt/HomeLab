@@ -930,7 +930,7 @@ if ! have systemctl; then
 elif ! have_docker; then
   skip "docker unavailable — cannot tell whether this is the deployment host"
 elif docker ps -q --filter "label=com.docker.compose.project.working_dir=${REPO_ROOT}/stacks/sensitive" \
-    | grep -q .; then
+    | grep . >/dev/null; then
   # trinity: the sensitive tier is served from this checkout, and its schedule
   # is install-timers.sh's sensitive profile, not the estate's (#404 step 9).
   # The convergence timer is named beside the backup since #533: a tier that
@@ -938,7 +938,7 @@ elif docker ps -q --filter "label=com.docker.compose.project.working_dir=${REPO_
   # state that issue ended, so its absence fails rather than skips.
   sensitive_missing=()
   for unit in homelab-backup-sensitive homelab-converge-sensitive; do
-    systemctl list-unit-files "${unit}.timer" --no-legend 2>/dev/null | grep -q . \
+    systemctl list-unit-files "${unit}.timer" --no-legend 2>/dev/null | grep . >/dev/null \
       || sensitive_missing+=("${unit}.timer")
   done
   if ((${#sensitive_missing[@]} == 0)); then

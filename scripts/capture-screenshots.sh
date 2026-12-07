@@ -168,7 +168,7 @@ fi
 # The renderer is useless without Grafana already serving, and starting the
 # whole stack from here would hide a stack that is down behind a screenshot
 # job that "worked".
-"${COMPOSE[@]}" ps --status running --services 2>/dev/null | grep -qx grafana \
+"${COMPOSE[@]}" ps --status running --services 2>/dev/null | grep -x grafana >/dev/null \
   || die "grafana is not running — run 'make up' first"
 
 # Grafana only learns the renderer's address from GF_RENDERING_SERVER_URL, which
@@ -176,7 +176,7 @@ fi
 # is still running without them, and every render would 500 with a message about
 # no remote rendering available — which reads like a renderer fault.
 if ! docker inspect grafana --format '{{range .Config.Env}}{{println .}}{{end}}' \
-  | grep -q '^GF_RENDERING_SERVER_URL='; then
+  | grep '^GF_RENDERING_SERVER_URL=' >/dev/null; then
   die "grafana has no GF_RENDERING_SERVER_URL — run 'make up' to recreate it"
 fi
 

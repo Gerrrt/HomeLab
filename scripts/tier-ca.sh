@@ -247,12 +247,12 @@ that is what you mean."
   # a thing that would otherwise surface as a trust error on trinity.
   openssl verify -CAfile "${TREE}/certs/root_ca.crt" "${TREE}/certs/intermediate_ca.crt" >/dev/null 2>&1 \
     || die "the intermediate does not verify against the root — refusing to report success"
-  openssl x509 -in "${TREE}/certs/root_ca.crt" -noout -ext basicConstraints 2>/dev/null | grep -q 'CA:TRUE' \
+  openssl x509 -in "${TREE}/certs/root_ca.crt" -noout -ext basicConstraints 2>/dev/null | grep 'CA:TRUE' >/dev/null \
     || die "the root certificate is not a CA — refusing to report success"
   grep -q 'root_ca_key' "${TREE}/config/ca.json" \
     && die "ca.json references the root key; the bundle would need it and it must not travel"
   # Every path in ca.json must be the one the service container will see.
-  grep -oE '"/[^"]+"' "${TREE}/config/ca.json" | grep -qv '^"/home/step/' \
+  grep -oE '"/[^"]+"' "${TREE}/config/ca.json" | grep -v '^"/home/step/' >/dev/null \
     && die "ca.json holds a path outside /home/step — the tree was minted at the wrong mount point"
   python3 - "${TREE}/config/ca.json" "${ACME_CHALLENGE}" "${LEAF_DEFAULT}" "${LEAF_MAX}" <<'PY' \
     || die "the ACME provisioner in ca.json does not carry the expected claims"

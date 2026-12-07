@@ -106,8 +106,8 @@ if ((SELF_TEST)); then
   fixture() {
     local name="$1" want="$2" file="$3" edit="$4" dir="${tmp}/${#dirs[@]}"
     mkdir -p "${dir}/stacks/soc" "${dir}/stacks/sensor"
-    cp -r "${REPO_ROOT}/${WAZUH}" "${dir}/stacks/soc/"
-    cp -r "${REPO_ROOT}/stacks/sensor/zeek" "${dir}/stacks/sensor/"
+    cp -R "${REPO_ROOT}/${WAZUH}" "${dir}/stacks/soc/"
+    cp -R "${REPO_ROOT}/stacks/sensor/zeek" "${dir}/stacks/sensor/"
     if [[ -n "${file}" ]]; then
       sed -i -E "${edit}" "${dir}/${file}"
       # An edit that matched nothing would test the real tree twice.
