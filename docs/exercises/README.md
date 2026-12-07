@@ -52,5 +52,5 @@ Newest first. Add a row with each new file.
 
 | Date | Exercise | Techniques | Result |
 | --- | --- | --- | --- |
-| 2026-12-07 | [BloodHound baseline with every weakness tag off](2026-12-07-bloodhound-all-tags-off-baseline.md) | T1087.002, T1069.002, T1482 | All checks passed after narrowing the path query |
+| 2026-12-07 | [BloodHound baseline with every weakness tag off](2026-12-07-bloodhound-all-tags-off-baseline.md) | None scored: a graph assertion, no detection examined (the collection's IDs are in the record) | All checks passed after narrowing the path query |
 | 2026-12-04 | [First restore drill of the observability volume set](2026-12-04-first-restore-drill.md) | T1485, T1486, T1490 (recovery) | All checks passed |
