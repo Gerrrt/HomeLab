@@ -10,7 +10,7 @@
     "markdownlint-cli2 cannot both be satisfied, and markdownlint is the one",
     "that is right about Markdown. 77 findings, no defects among them.",
     "",
-    "Nothing else is disabled, and three vendored paths are excluded (below).",
+    "Nothing else is disabled, and four vendored paths are excluded (below).",
     "Trailing whitespace, final newline, charset, line",
     "endings and indent_style (tabs in the Makefile and *.alloy, spaces",
     "elsewhere) are all still enforced, which is the part that catches real",
@@ -36,7 +36,12 @@
     "stacks/soc/wazuh/certs-tool/wazuh-certs-tool.sh is EXCLUDED for the same",
     "reason: Wazuh's cert tool vendored byte-for-byte (ADR-0094), with trailing",
     "spaces upstream. scripts/wazuh-certs-mint.sh refuses to run it unless its",
-    "sha256 is the one VENDORED pins, so a whitespace fix would refuse every mint."
+    "sha256 is the one VENDORED pins, so a whitespace fix would refuse every mint.",
+    "",
+    "atomics/vendor/ is EXCLUDED for the same reason: Red Canary's Atomic Red",
+    "Team technique files vendored byte-for-byte (ADR-0189), with trailing spaces",
+    "upstream. scripts/vendor-atomics.sh --check compares the directory to",
+    "upstream exactly, and scripts/atomic_plan.py checks each file's sha256."
   ],
   "Disable": {
     "IndentSize": true
@@ -44,6 +49,7 @@
   "Exclude": [
     "^stacks/sensor/zeek/ja4/",
     "^ansible/roles/sysmon/files/sysmonconfig\\.xml$",
-    "^stacks/soc/wazuh/certs-tool/wazuh-certs-tool\\.sh$"
+    "^stacks/soc/wazuh/certs-tool/wazuh-certs-tool\\.sh$",
+    "^atomics/vendor/"
   ]
 }
