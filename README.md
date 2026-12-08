@@ -143,8 +143,8 @@ documents for different readers.
   statement in `vex/`, bound to one digest and one package and expiring after
   180 days, and the issue quotes its reason
   ([ADR-0186](docs/adr/0186-answer-cve-findings-that-do-not-apply-with-vex.md)).
-- **Documented decisions and runbooks.** 200 ADRs covering what was chosen
-  and what was rejected — including the costs accepted knowingly; 67
+- **Documented decisions and runbooks.** 201 ADRs covering what was chosen
+  and what was rejected — including the costs accepted knowingly; 68
   runbooks for the operations that are easy to get wrong at 1am, one of which
   is the handover page a successor reads first. Every critical alert links to
   one.
@@ -252,7 +252,7 @@ inbound passes may still reach it. Data flow and the maintained Mermaid topology
 │   ├── diagrams/             # the network diagram (SVG) and its predecessors
 │   ├── adr/                  # 200 ADRs — architecture decision records
 │   ├── exercises/            # purple-team exercise records — see its README
-│   └── runbooks/             # 67 runbooks; successor-handover.md is the front door
+│   └── runbooks/             # 68 runbooks; successor-handover.md is the front door
 └── Makefile                  # make help
 ```
 
