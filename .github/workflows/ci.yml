@@ -759,10 +759,12 @@ jobs:
   # stale floor, and every suite must have one.
   #
   # Only the suites the change touched are mutated, against the base commit:
-  # every suite is about 54,000 mutants and an hour, which a pull request that
-  # edits one checker should not pay. A change to the checker or its pins
-  # mutates them all. Its own job, so that hour runs beside validate and not
-  # inside its timeout. Not a required check yet: the ruleset is a hand
+  # every suite is about 54,000 mutants and an hour on four cores, which a
+  # pull request that edits one checker should not pay and this repository's
+  # two-core runner cannot finish (the first try was killed at 64 minutes).
+  # A change to the checker or its pins mutates the checker's own suite as a
+  # smoke test; `make mutation` re-measures everything on a host. Its own
+  # job, so the run sits beside validate and not inside its timeout. Not a required check yet: the ruleset is a hand
   # edit for the owner (ADR-0175).
   mutation:
     name: Mutation score
@@ -777,8 +779,7 @@ jobs:
 
       # The base is the pull request's base commit, or the commit main was at
       # before the push. Passed through env, never spliced into the script.
-      # A push that creates a branch has no before (all zeros): the checker
-      # cannot diff against it and mutates every suite.
+      # A base the clone cannot see fails the step rather than guess.
       - name: Mutation score holds its floor
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || 'HEAD~1' }}

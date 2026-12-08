@@ -23,7 +23,9 @@ Two facts shaped the decision, both measured on 2026-12-08:
   learns which tests reach which function by watching the test process, and
   runs only those per mutant.
 - **The whole run is large.** The 54 suites make 54,438 mutants, and
-  mutating all of them took 52 minutes on four cores. One checker,
+  mutating all of them took 52 minutes on four cores. This private
+  repository's hosted runner has two, and a first full run there was killed
+  at 64 minutes. One checker,
   `check_vex.py`, is 1,053 mutants and 30 seconds.
 
 ## Decision
@@ -43,8 +45,9 @@ on the suites the change touched.**
   every floor a suite, checked on every run.
 - **Only what changed.** A pull request mutates the suites it changes,
   against its base commit; a push to `main`, against the commit before it. A
-  change to the checker or its pins mutates every suite. `make mutation`
-  mutates every suite, anywhere.
+  change to the checker or its pins mutates the checker's own suite, a
+  smoke test that the shim, the pins and the parsing still work end to end.
+  `make mutation` mutates every suite, on a host with the cores for it.
 - **In a scratch copy.** The tracked tree is copied to a temporary
   directory, with the shim and mutmut's `setup.cfg` written there, so the
   checkout never holds a `mutants/` tree or a config file for a tool it does
@@ -64,7 +67,9 @@ on the suites the change touched.**
 
 - A pull request that changes a suite runs its mutants beside *Validate
   configs*; one checker is seconds to a few minutes. A change to the checker
-  or its pins runs them all, about an hour, inside the job's 90-minute limit. A pull request that
+  or its pins re-measures only the checker, so a pin bump that moves other
+  suites' scores shows up at the next `make mutation`, not in its own pull
+  request. A pull request that
   improves a suite's fixtures must record the gain in
   `mutation-floors.json`. `--base` with `--update` does that for just the
   suites changed, without a full run.

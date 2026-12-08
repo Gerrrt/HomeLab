@@ -29,9 +29,11 @@ calls in-process, which counts against the score: it is code nothing checks.
 WHICH SUITES A RUN MUTATES
 
 Mutating every suite makes about 54,000 mutants and takes about an hour
-on four cores, so a pull request mutates only the suites it changes
-(--base REF), and all of them when this script or its pins change. `--all` mutates every suite, as `make
-mutation` does. A fixture file that lives outside its script (a JSON under
+on four cores, more than a two-core CI runner can finish, so a pull request
+mutates only the suites it changes (--base REF). A change to this script or
+its pins mutates this script's own suite, which proves the machinery end to
+end in minutes; it does not re-measure the rest. `--all` mutates every
+suite, as `make mutation` does, on a machine with the cores for it. A fixture file that lives outside its script (a JSON under
 stacks/, say) does not by itself bring its suite into a --base run; the next
 change to the script, or a full run, does.
 
@@ -74,7 +76,8 @@ REPO = pathlib.Path(__file__).resolve().parent.parent
 SCRIPTS = REPO / "scripts"
 FLOORS = SCRIPTS / "mutation-floors.json"
 REQUIREMENTS = SCRIPTS / "requirements-mutation.txt"
-# A change to either of these can move every score, so it mutates every suite.
+# A change to either of these mutates this script's own suite, as a smoke
+# test of the machinery; re-measuring every suite is `make mutation`'s job.
 SELF = ("scripts/check_mutation.py", "scripts/requirements-mutation.txt")
 SLACK = 1
 STALE = 2
@@ -179,9 +182,12 @@ def new_floors(measured: dict[str, float], old: dict[str, int], suites: list[str
 
 def pick(suites: list[str], changed: list[str] | None) -> list[str]:
     """The suites a run mutates: all of them, or those a change touched."""
-    if changed is None or any(c in SELF for c in changed):
+    if changed is None:
         return list(suites)
-    return [s for s in suites if s in changed]
+    touched = set(changed)
+    if touched & set(SELF):
+        touched.add(SELF[0])
+    return [s for s in suites if s in touched]
 
 
 def suites() -> list[str]:
@@ -194,16 +200,12 @@ def suites() -> list[str]:
     return found
 
 
-def changed_since(base: str) -> list[str]:
+def changed_since(base: str) -> list[str] | None:
+    """The files changed since base, or None when this clone cannot see it."""
     run = subprocess.run(
         ["git", "diff", "--name-only", f"{base}...HEAD"], cwd=REPO, capture_output=True, text=True, check=False
     )
-    if run.returncode:
-        # A base this clone cannot see (a shallow checkout, a force-pushed
-        # branch) must not shrink the run to nothing: mutate everything.
-        print(f"warning: cannot diff against {base}; mutating every suite", file=sys.stderr)
-        return list(SELF)
-    return run.stdout.split()
+    return None if run.returncode else run.stdout.split()
 
 
 def tool_path() -> str:
@@ -271,11 +273,10 @@ def measure(picked: list[str]) -> tuple[dict[str, float], list[str]]:
         env["PYTHONPATH"] = os.pathsep.join(p for p in (path, env.get("PYTHONPATH", "")) if p)
         tool = [sys.executable, "-m", "mutmut"]
         children = str(max(1, os.cpu_count() or 1))
-        run = subprocess.run(
-            [*tool, "run", "--max-children", children], cwd=work, env=env, capture_output=True, text=True, check=False
-        )
+        # Not captured: mutmut's progress reaches the log as it goes, so a run
+        # that dies part-way shows how far it got.
+        run = subprocess.run([*tool, "run", "--max-children", children], cwd=work, env=env, check=False)
         if run.returncode:
-            print(run.stdout[-4000:] + run.stderr[-4000:], file=sys.stderr)
             return {}, ["mutmut run failed; a suite that fails in-process cannot be mutated"]
         res = subprocess.run(
             [*tool, "results", "--all", "true"], cwd=work, env=env, capture_output=True, text=True, check=True
@@ -333,13 +334,18 @@ def self_test() -> int:
             pick(suites_, ["scripts/b.py", "README.md"]),
             ["scripts/b.py"],
         ),
-        ("a change to this checker mutates every suite", pick(suites_, ["scripts/check_mutation.py"]), suites_),
+        (
+            "a change to the pins mutates this checker's own suite",
+            pick([*suites_, SELF[0]], [SELF[1]]),
+            [SELF[0]],
+        ),
         ("--all mutates every suite", pick(suites_, None), suites_),
         ("--update raises a measured floor", new_floors({"scripts/a.py": 80.0}, floors, suites_)["scripts/a.py"], 79),
         ("--update keeps an unmeasured floor", new_floors({}, floors, suites_)["scripts/b.py"], 30),
         ("--update never lowers a floor", new_floors({"scripts/a.py": 20.0}, floors, suites_)["scripts/a.py"], 59),
         ("--update adds a new suite at zero", new_floors({}, {}, ["scripts/c.py"]), {"scripts/c.py": 0}),
-        ("an unknown base mutates every suite rather than none", pick(suites_, changed_since("no-such-ref")), suites_),
+        ("an unknown base is reported, not guessed at", changed_since("no-such-ref"), None),
+        ("a --base run against an unknown base is refused", main(["--base", "no-such-ref"]), 2),
         ("a run with neither --all nor --base is refused", main(["--update"]), 2),
         # Negative fixtures: each must fail.
         ("a suite under its floor fails", n(ok | {"scripts/a.py": 58.9}), 1),
@@ -370,7 +376,14 @@ def main(argv: list[str]) -> int:
     if "--all" in argv:
         changed = None
     elif "--base" in argv and argv.index("--base") + 1 < len(argv):
-        changed = changed_since(argv[argv.index("--base") + 1])
+        base = argv[argv.index("--base") + 1]
+        changed = changed_since(base)
+        if changed is None:
+            # A base this clone cannot see (a shallow checkout, a force-pushed
+            # branch) must neither shrink the run to nothing nor grow it to
+            # every suite: say so and stop.
+            print(f"check_mutation: cannot diff against {base}; fetch full history", file=sys.stderr)
+            return 2
     else:
         print("usage: check_mutation.py (--all | --base REF) [--update]", file=sys.stderr)
         return 2
