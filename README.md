@@ -248,6 +248,7 @@ inbound passes may still reach it. Data flow and the maintained Mermaid topology
 │   ├── architecture.md  network.md  hardware.md
 │   ├── observability.md  security.md  roadmap.md  changelog.md
 │   ├── assurance-case.md     # why the security requirements are met (OpenSSF Silver)
+│   ├── privacy.md            # the household data map: what each service holds and sends out
 │   ├── diagrams/             # the network diagram (SVG) and its predecessors
 │   ├── adr/                  # 197 ADRs — architecture decision records
 │   ├── exercises/            # purple-team exercise records — see its README

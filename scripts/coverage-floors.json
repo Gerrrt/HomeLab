@@ -28,7 +28,7 @@
   "scripts/check_private_findings.py": 80,
   "scripts/check_rule_tests.py": 48,
   "scripts/check_secret_age.py": 60,
-  "scripts/check_services.py": 90,
+  "scripts/check_services.py": 92,
   "scripts/check_shared_blocks.py": 86,
   "scripts/check_slos.py": 73,
   "scripts/check_sops_rules.py": 56,
@@ -44,7 +44,7 @@
   "scripts/eol_watch.py": 70,
   "scripts/export_dashboards.py": 0,
   "scripts/fold_changelog.py": 77,
-  "scripts/gen_docs.py": 81,
+  "scripts/gen_docs.py": 83,
   "scripts/gen_population.py": 87,
   "scripts/loki_scratch_config.py": 0,
   "scripts/pingcastle_report.py": 83,
@@ -56,5 +56,5 @@
   "scripts/verify_image_signatures.py": 56,
   "scripts/wazuh_rule_cases.py": 59,
   "scripts/wiki_watch.py": 72,
-  "TOTAL": 69
+  "TOTAL": 71
 }
