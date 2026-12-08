@@ -1,0 +1,127 @@
+---
+# The tech radar (ADR-0198): every tool, platform and practice this estate has
+# decided about, in one of four rings. docs/radar.md is written from this file
+# by `make docs` (scripts/gen_docs.py, through scripts/check_radar.py); edit
+# here, never there.
+#
+#   adopt   in use and proven: it has run, and something would fail if it
+#           stopped
+#   trial   in use and decided, but not yet proven over a quarter
+#   assess  worth deciding about; not in use
+#   hold    declined, or retired; do not reach for it without a new reason
+#
+# quadrant is one of platforms, tools, techniques, languages-and-frameworks.
+# adr lists the decisions that place a blip; every one must exist. A blip in
+# adopt or trial must cite one. A blip in hold or assess may instead give a
+# `why`, for the declines the 2026-11-30 audit plan made without an ADR.
+#
+# `reviewed` is the date someone last read every row against the repository.
+# scripts/check_radar.py opens an issue once it is more than 92 days old, from
+# the weekly End-of-life watch (review-the-tech-radar.md says how).
+
+reviewed: 2026-12-08
+
+blips:
+  # platforms ----------------------------------------------------------------
+  - {name: Proxmox VE, quadrant: platforms, ring: adopt, adr: ["0020", "0053", "0076"]}
+  - {name: Proxmox clustering, quadrant: platforms, ring: hold, adr: ["0039"]}
+  - {name: Proxmox Backup Server, quadrant: platforms, ring: adopt, adr: ["0053"]}
+  - {name: pfSense, quadrant: platforms, ring: adopt, adr: ["0006", "0010", "0129"]}
+  - {name: TrueNAS, quadrant: platforms, ring: adopt, adr: ["0040", "0133"]}
+  - {name: RouterOS on the CRS326, quadrant: platforms, ring: adopt, adr: ["0041"]}
+  - {name: Raspberry Pi 5 wall kiosk, quadrant: platforms, ring: adopt, adr: ["0119"]}
+  - {name: Docker Compose, one stack per host, quadrant: platforms, ring: adopt, adr: ["0004"]}
+  - {name: Wiki.js, quadrant: platforms, ring: adopt, adr: ["0089", "0108"]}
+  - {name: Home Assistant, quadrant: platforms, ring: adopt, adr: ["0097", "0104"]}
+  - {name: Glance, quadrant: platforms, ring: adopt, adr: ["0098", "0103"]}
+  - {name: Homepage, quadrant: platforms, ring: hold, adr: ["0103"]}
+  - {name: Plex, quadrant: platforms, ring: hold, adr: ["0056"]}
+  - {name: Frigate, quadrant: platforms, ring: hold, adr: ["0032"]}
+  - {name: Homebox, quadrant: platforms, ring: hold, adr: ["0058"]}
+  - {name: Single sign-on for the sensitive tier, quadrant: platforms, ring: assess, adr: ["0022", "0075"]}
+  - {name: GitHub Actions self-hosted runners, quadrant: platforms, ring: hold, adr: ["0021"]}
+
+  # tools --------------------------------------------------------------------
+  - {name: SOPS and age, quadrant: tools, ring: adopt, adr: ["0005", "0024", "0173"]}
+  - {name: Prometheus, Loki and Alloy, quadrant: tools, ring: adopt, adr: ["0003"]}
+  - {name: Wazuh, quadrant: tools, ring: adopt, adr: ["0030", "0094"]}
+  - {name: Zeek, quadrant: tools, ring: adopt, adr: ["0068", "0155"]}
+  - {name: Open vSwitch, quadrant: tools, ring: hold, adr: ["0068"]}
+  - {name: Velociraptor, quadrant: tools, ring: adopt, adr: ["0030", "0183"]}
+  - {name: Packer, quadrant: tools, ring: adopt, adr: ["0074"]}
+  - {name: OpenTofu, quadrant: tools, ring: adopt, adr: ["0076"]}
+  - {name: Ansible, quadrant: tools, ring: adopt, adr: ["0077"]}
+  - {name: Molecule, quadrant: tools, ring: hold, adr: ["0156"]}
+  - {name: BloodHound CE, quadrant: tools, ring: adopt, adr: ["0081", "0191"]}
+  - {name: PingCastle, quadrant: tools, ring: adopt, adr: ["0193"]}
+  - {name: Atomic Red Team, quadrant: tools, ring: adopt, adr: ["0189", "0195"]}
+  - {name: Caldera, quadrant: tools, ring: hold, adr: ["0189"]}
+  - {name: OpenCanary, quadrant: tools, ring: trial, adr: ["0187"]}
+  - {name: Sliver, quadrant: tools, ring: adopt, adr: ["0095"]}
+  - {name: OpenVAS, on demand only, quadrant: tools, ring: adopt, adr: ["0093"]}
+  - {name: cosign signer verification, quadrant: tools, ring: adopt, adr: ["0161"]}
+  - {name: coverage.py, quadrant: tools, ring: adopt, adr: ["0179"]}
+  - {name: kcov, quadrant: tools, ring: assess, adr: ["0179"]}
+  - {name: Playwright, quadrant: tools, ring: adopt, adr: ["0163"]}
+  - {name: Sloth and Pyrra, quadrant: tools, ring: hold, adr: ["0162"]}
+  - name: Renovate
+    quadrant: tools
+    ring: hold
+    why: "Declined in the 2026-11-30 audit plan: Dependabot already bumps every pin."
+  - name: KICS and Checkov
+    quadrant: tools
+    ring: hold
+    why: "Declined in the 2026-11-30 audit plan: the bespoke checkers and lint.sh cover the same ground."
+  - name: OpenSCAP and Lynis
+    quadrant: tools
+    ring: hold
+    why: "Declined in the 2026-11-30 audit plan: Wazuh SCA already scores host configuration."
+  - {name: Nuclei, quadrant: tools, ring: hold, why: "Declined in the 2026-11-30 audit plan."}
+  - name: Uptime Kuma
+    quadrant: tools
+    ring: hold
+    why: "Declined in the 2026-11-30 audit plan: blackbox probes and the SLOs already watch uptime."
+
+  # techniques ---------------------------------------------------------------
+  - {name: Architecture decision records, quadrant: techniques, ring: adopt, adr: ["0001", "0115"]}
+  - {name: Converge on a timer, quadrant: techniques, ring: adopt, adr: ["0021", "0159", "0164"]}
+  - {name: VLAN segmentation by trust, quadrant: techniques, ring: adopt, adr: ["0002", "0008", "0192"]}
+  - {name: Controls catalogue with freshness, quadrant: techniques, ring: adopt, adr: ["0154", "0180"]}
+  - {name: OSCAL, quadrant: techniques, ring: hold, adr: ["0154"]}
+  - {name: Detection replay in CI, quadrant: techniques, ring: adopt, adr: ["0155"]}
+  - {name: Sigma rules, quadrant: techniques, ring: hold, adr: ["0155"]}
+  - {name: Patch rings, quadrant: techniques, ring: adopt, adr: ["0160"]}
+  - {name: Service-level objectives from probes, quadrant: techniques, ring: adopt, adr: ["0162"]}
+  - {name: Changelog fragments, quadrant: techniques, ring: adopt, adr: ["0169"]}
+  - {name: Workflow action lockfile, quadrant: techniques, ring: adopt, adr: ["0170"]}
+  - {name: Human-read label on risky paths, quadrant: techniques, ring: adopt, adr: ["0175"]}
+  - {name: Monthly restore drill, quadrant: techniques, ring: adopt, adr: ["0176"]}
+  - {name: Repository-only rebuild drill, quadrant: techniques, ring: trial, adr: ["0156"]}
+  - {name: Coverage ratchet, quadrant: techniques, ring: adopt, adr: ["0179"]}
+  - {name: Mutation testing, quadrant: techniques, ring: trial, adr: ["0197"]}
+  - {name: Household data map, quadrant: techniques, ring: trial, adr: ["0199"]}
+  - {name: Game days, quadrant: techniques, ring: trial, adr: ["0200"]}
+  - {name: VEX statements, quadrant: techniques, ring: adopt, adr: ["0186"]}
+  - {name: Honey credentials, quadrant: techniques, ring: adopt, adr: ["0188"]}
+  - {name: Segmentation proof by packet, quadrant: techniques, ring: adopt, adr: ["0192", "0196"]}
+  - name: Pre-commit hooks
+    quadrant: techniques
+    ring: hold
+    why: "Declined in the 2026-11-30 audit plan: CI and the session hooks are the gate."
+  - name: Per-PR LLM review
+    quadrant: techniques
+    ring: hold
+    why: "Declined in the 2026-11-30 audit plan: the weekly audit is the one scheduled Claude review."
+  - name: A public docs site
+    quadrant: techniques
+    ring: hold
+    why: "Declined in the 2026-11-30 audit plan: the repository is the documentation."
+
+  # languages-and-frameworks -------------------------------------------------
+  - name: Python standard library checkers with embedded fixtures
+    quadrant: languages-and-frameworks
+    ring: adopt
+    adr: ["0026", "0179"]
+  - {name: Bash with shellcheck, quadrant: languages-and-frameworks, ring: adopt, adr: ["0026"]}
+  - {name: LogQL alert rules, quadrant: languages-and-frameworks, ring: adopt, adr: ["0003", "0155"]}
+  - {name: HCL for Packer and OpenTofu, quadrant: languages-and-frameworks, ring: adopt, adr: ["0074", "0076"]}
