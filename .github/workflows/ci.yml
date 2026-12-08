@@ -751,6 +751,41 @@ jobs:
         run: ./scripts/require-no-skip.sh ./scripts/check_dashboard_roundtrip.sh
 
   # ---------------------------------------------------------------------------
+  # Mutation testing of the Python self-test suites (ADR-0197). Coverage, in
+  # validate, says which lines the fixtures run; this says whether they would
+  # notice the line being wrong. scripts/check_mutation.py mutates each suite
+  # with mutmut and holds its score to scripts/mutation-floors.json, the same
+  # ratchet as coverage: under the floor fails, two points over it fails as a
+  # stale floor, and every suite must have one.
+  #
+  # Only the suites the change touched are mutated, against the base commit:
+  # every suite is about 54,000 mutants and an hour on four cores, which a
+  # pull request that edits one checker should not pay and this repository's
+  # two-core runner cannot finish (the first try was killed at 64 minutes).
+  # A change to the checker or its pins mutates the checker's own suite as a
+  # smoke test; `make mutation` re-measures everything on a host. Its own
+  # job, so the run sits beside validate and not inside its timeout. Not a required check yet: the ruleset is a hand
+  # edit for the owner (ADR-0175).
+  mutation:
+    name: Mutation score
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      # Full history, so the diff against the base commit can be taken.
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      # The base is the pull request's base commit, or the commit main was at
+      # before the push. Passed through env, never spliced into the script.
+      # A base the clone cannot see fails the step rather than guess.
+      - name: Mutation score holds its floor
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || 'HEAD~1' }}
+        run: python3 scripts/check_mutation.py --base "$BASE_SHA"
+
+  # ---------------------------------------------------------------------------
   # Home Assistant's hardening — read-only root, every capability dropped,
   # no-new-privileges — was proved by booting it once, against one digest, and
   # Dependabot moves the digest monthly (#534). --probe above execs the
