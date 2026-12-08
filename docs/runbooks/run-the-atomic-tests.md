@@ -88,7 +88,9 @@ process differing from the replay case.
 ## Adding a test
 
 1. Pick one from upstream's `atomics/<T>/<T>.yaml` that runs built-in
-   commands with `command_prompt` and has no `dependencies`.
+   commands with `command_prompt` and has no `dependencies`, or whose only
+   dependency is a `command_prompt` check for something Windows ships. For
+   that one, add `prereqs: check` to its entry (ADR-0195).
 2. Add its entry to `atomics/catalogue.yaml`, with what you think it should
    raise.
 3. `scripts/vendor-atomics.sh <commit>` to vendor its file, at the same commit
