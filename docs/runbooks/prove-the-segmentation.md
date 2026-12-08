@@ -17,14 +17,15 @@ a VLAN interface, a switch port's PVID or a rule above a *Block access to …*
 row.
 
 > [!NOTE]
-> **The runs from Skids, Degens, CasaBonita and ImaginationLAN may raise an
-> alert, and mostly do not.** The four `*AttemptedLateralMovement` rules leave
-> out the firewall's own addresses, so a run leaves only its five or six
-> blocked canaries in the log. That is about the ten-line threshold of the
-> Lab, Guest and Media rules and under the IoT rule's ten distinct pairs. On
-> 2026-12-07 only `MediaAttemptedLateralMovement` fired
-> ([#2157](https://github.com/Gerrrt/HomeLab/issues/2157)). Note the time of
-> each run and record which alerts fired.
+> **The runs from Skids, Degens, CasaBonita and ImaginationLAN each raise an
+> alert.** A run from one of them also tries every other segment's canary on
+> ports 7 and 9 ([ADR-0196](../adr/0196-sweep-two-ports-per-canary-so-the-segment-proof-trips-its-alert.md)):
+> eighteen blocked attempts, over the ten of each `*AttemptedLateralMovement`
+> rule. The sweep is not judged. The alert fires about five minutes after the
+> run and resolves about ten minutes later, so note each run's time, and
+> record which alerts fired. On 2026-12-07, before the sweep, only
+> `MediaAttemptedLateralMovement` did
+> ([#2157](https://github.com/Gerrrt/HomeLab/issues/2157)).
 
 **One interface at a time.** A Mac with a USB adapter still on Hicks and its
 Wi-Fi on Degens sends everything but `10.0.10.x` out of the cable, and the
@@ -93,7 +94,7 @@ ssh phoenix 'rm /tmp/segment_proof.py /tmp/segment-proof.json'
 
 Not from `Saruman` or `gandalf`: each is named by a pass to `prometheus`, and
 their runs would expect the canary on Winterfell to answer.
-`LabAttemptedLateralMovement` may fire; note whether it does.
+`LabAttemptedLateralMovement` should fire within about five minutes; note whether it does.
 
 ## 5. Degens and Skids, on their Wi-Fi
 
@@ -107,7 +108,7 @@ python3 scripts/segment_proof.py probe --from Degens -o ~/segment-proof/degens.j
 
 Then join the IoT Wi-Fi and run it again with `--from Skids` into
 `skids.json`. `GuestAttemptedLateralMovement` and
-`IoTAttemptedLateralMovement` may fire; note whether they do. Turn off any VPN first, and put
+`IoTAttemptedLateralMovement` should each fire; note whether they do. Turn off any VPN first, and put
 the Mac back on Hicks afterwards.
 
 ## 6. CasaBonita, on a cable
@@ -123,7 +124,7 @@ route -n get 10.0.10.1 | grep interface     # the adapter, not en0
 python3 scripts/segment_proof.py probe --from CasaBonita -o ~/segment-proof/casabonita.json
 ```
 
-Plug `streambox` back in and turn the Wi-Fi on. `MediaAttemptedLateralMovement` may fire; note whether it does.
+Plug `streambox` back in and turn the Wi-Fi on. `MediaAttemptedLateralMovement` should fire; note whether it does.
 
 ## 7. Judge the set
 
@@ -148,6 +149,12 @@ It is still a destination in every other run.
   a `TerminalSegmentReachedInternalNetwork`.
 - **An `unproved` row** means no run reached that canary, so silence could be
   the canary being down. Bring it up and rerun the segment it belongs to.
+- **The `Sweep from …` lines** name the alert each swept run should have
+  raised, with the run's start time. Check each against Grafana's alert
+  history. A `Sweep attempts … that reached` line is not a failure the
+  claims can judge, because they say nothing about ports 7 and 9, but
+  something on a terminal segment reached another segment's host: read it as
+  you would a `FAIL`.
 
 ## 8. Record it
 
