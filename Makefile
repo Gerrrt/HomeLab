@@ -381,6 +381,14 @@ coverage: ## Measure the Python self-tests' line coverage against scripts/covera
 coverage-floor: ## Rewrite scripts/coverage-floors.json from a fresh measure (raises, or records a file added or removed)
 	$(PYTHON) scripts/check_coverage.py --update
 
+.PHONY: mutation
+mutation: ## Mutate every Python self-test suite and hold each score to scripts/mutation-floors.json (about an hour)
+	$(PYTHON) scripts/check_mutation.py --all
+
+.PHONY: mutation-floor
+mutation-floor: ## Mutate every Python suite and raise scripts/mutation-floors.json (never lowers a floor)
+	$(PYTHON) scripts/check_mutation.py --all --update
+
 .PHONY: check-vex
 check-vex: ## Verify the VEX statements in vex/ (not_affected, one digest, a reason, 180 days)
 	$(PYTHON) scripts/check_vex.py

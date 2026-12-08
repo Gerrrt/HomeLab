@@ -1,0 +1,421 @@
+#!/usr/bin/env python3
+"""Hold the Python suites under scripts/ to a mutation score that only goes up (ADR-0197).
+
+Coverage (ADR-0179) says which lines the --self-test fixtures run. It does not
+say whether a fixture would notice if a line were wrong. mutmut answers that:
+it makes small changes to a script (a `<` becomes `<=`, a string changes, a
+return value goes), runs the fixtures that reach the changed function, and
+counts a mutant as killed when they fail. A mutant that survives is a change
+the fixtures cannot see.
+
+The tests here are not a pytest tree, and mutmut 3 runs pytest only. So this
+script writes a one-file pytest shim that imports each suite and calls its
+self_test() in-process, which is what lets mutmut see which fixtures reach
+which function. It runs mutmut in a scratch copy of the tracked tree, never in
+the checkout, and compares each suite's score with its floor in
+scripts/mutation-floors.json:
+
+  - a suite under its floor fails: a change added code the fixtures cannot
+    tell from a broken version of itself, or took a fixture away;
+  - a suite two or more points over its floor fails as a stale floor, until
+    `make mutation-floor` records the gain;
+  - a suite with no floor, or a floor with no suite, fails, and this one is
+    checked on every run, mutated or not.
+
+The score is killed / (killed + survived + no tests), as a percentage. A
+timeout counts as killed. "No tests" is a mutant in a function no fixture
+calls in-process, which counts against the score: it is code nothing checks.
+
+WHICH SUITES A RUN MUTATES
+
+Mutating every suite makes about 54,000 mutants and takes about an hour
+on four cores, more than a two-core CI runner can finish, so a pull request
+mutates only the suites it changes (--base REF). A change to this script or
+its pins mutates this script's own suite, which proves the machinery end to
+end in minutes; it does not re-measure the rest. `--all` mutates every
+suite, as `make mutation` does, on a machine with the cores for it. A fixture file that lives outside its script (a JSON under
+stacks/, say) does not by itself bring its suite into a --base run; the next
+change to the script, or a full run, does.
+
+WHAT IT CANNOT SEE
+
+Shell, as for coverage. A fixture that needs a container: the run points
+DOCKER_HOST at nothing, so the live halves of check_container_health.py and
+check_mounted_config.py skip on every machine alike, rather than boot a
+container for each mutant and score differently where a daemon happens to
+run. Their coverage still counts those halves. Code that runs only in a child process a suite
+starts: mutmut decides which fixtures reach a function by watching the test
+process, so a function only a child reaches reads as "no tests". Equivalent
+mutants, which change nothing a caller could observe, survive by nature; the
+floor is measured, so they are already in it.
+
+mutmut and pytest are pinned with hashes in scripts/requirements-mutation.txt.
+On a CI runner they are installed into a scratch directory; anywhere else this
+script uses importable ones or says how to get them.
+
+Usage:
+  scripts/check_mutation.py --all             mutate every suite, check every floor
+  scripts/check_mutation.py --base REF        mutate the suites changed since REF
+  scripts/check_mutation.py --update [...]    the same, then raise the floors measured
+  scripts/check_mutation.py --self-test       run the fixtures below
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import os
+import pathlib
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+REPO = pathlib.Path(__file__).resolve().parent.parent
+SCRIPTS = REPO / "scripts"
+FLOORS = SCRIPTS / "mutation-floors.json"
+REQUIREMENTS = SCRIPTS / "requirements-mutation.txt"
+# A change to either of these mutates this script's own suite, as a smoke
+# test of the machinery; re-measuring every suite is `make mutation`'s job.
+SELF = ("scripts/check_mutation.py", "scripts/requirements-mutation.txt")
+SLACK = 1
+STALE = 2
+KILLED = {"killed", "timeout", "caught by type check"}
+NOT_KILLED = {"survived", "no tests"}
+# What mutmut can also say about a mutant, none of which counts either way:
+# "suspicious" (slow but passed), "skipped", "not checked" (the run stopped).
+HOST_HINT = "mutmut is required: in a venv, pip install --require-hashes -r scripts/requirements-mutation.txt"
+
+SHIM = '''\
+"""Written by scripts/check_mutation.py: each suite's self_test(), as a pytest test."""
+import importlib.util, os, pathlib, sys
+
+import pytest
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+SUITES = os.environ["MUTATION_SUITES"].split()
+sys.path.insert(0, str(ROOT / "scripts"))
+
+
+@pytest.mark.parametrize("suite", SUITES)
+def test_self_test(suite, monkeypatch):
+    path = ROOT / suite
+    # mutmut names a mutant by the module path it mutated: scripts.<stem>.
+    name = "scripts." + path.stem
+    monkeypatch.chdir(ROOT)
+    monkeypatch.setattr(sys, "argv", [str(path), "--self-test"])
+    mod = sys.modules.get(name)
+    if mod is None:
+        spec = importlib.util.spec_from_file_location(name, path)
+        mod = importlib.util.module_from_spec(spec)
+        sys.modules[name] = mod
+        spec.loader.exec_module(mod)
+    try:
+        rc = mod.self_test()
+    except SystemExit as exc:
+        rc = exc.code
+    assert rc in (0, None)
+'''
+
+
+def floor_for(percent: float) -> int:
+    return max(0, math.floor(percent) - SLACK)
+
+
+def score(counts: dict[str, int]) -> float:
+    killed = sum(counts.get(s, 0) for s in KILLED)
+    judged = killed + sum(counts.get(s, 0) for s in NOT_KILLED)
+    return 100.0 * killed / judged if judged else 100.0
+
+
+def module_file(mutant: str) -> str | None:
+    """scripts.check_vex.x_check__mutmut_3 -> scripts/check_vex.py."""
+    m = re.match(r"scripts\.([^.]+)\.", mutant)
+    return f"scripts/{m.group(1)}.py" if m else None
+
+
+def parse_results(text: str) -> dict[str, dict[str, int]]:
+    """Per-file status counts from `mutmut results --all true`."""
+    out: dict[str, dict[str, int]] = {}
+    for line in text.splitlines():
+        name, sep, status = line.strip().rpartition(": ")
+        path = module_file(name) if sep else None
+        if path is None:
+            continue
+        counts = out.setdefault(path, {})
+        counts[status] = counts.get(status, 0) + 1
+    return out
+
+
+def check_floors(suites: list[str], floors: dict[str, int]) -> list[str]:
+    """Every suite has a floor and every floor a suite, mutated or not."""
+    problems = [f"{s}: has no mutation floor; run make mutation-floor" for s in suites if s not in floors]
+    problems += [f"{f}: has a mutation floor but is not a Python suite; remove it" for f in floors if f not in suites]
+    return sorted(problems)
+
+
+def compare(measured: dict[str, float], floors: dict[str, int]) -> list[str]:
+    problems = []
+    for name in sorted(measured):
+        if name not in floors:
+            continue  # check_floors names it
+        got, floor = measured[name], floors[name]
+        if got < floor:
+            problems.append(f"{name}: mutation score {got:.1f}% is under its floor of {floor}%")
+        elif floor_for(got) - floor >= STALE:
+            problems.append(
+                f"{name}: mutation score {got:.1f}% is well over its floor of {floor}%; "
+                "run make mutation-floor to keep the gain"
+            )
+    return problems
+
+
+def new_floors(measured: dict[str, float], old: dict[str, int], suites: list[str]) -> dict[str, int]:
+    """Raise what was measured, keep the rest, add a missing suite at 0, drop a gone one."""
+    out = {}
+    for name in sorted(suites):
+        base = old.get(name, 0)
+        out[name] = max(base, floor_for(measured[name])) if name in measured else base
+    return out
+
+
+def pick(suites: list[str], changed: list[str] | None) -> list[str]:
+    """The suites a run mutates: all of them, or those a change touched."""
+    if changed is None:
+        return list(suites)
+    touched = set(changed)
+    if touched & set(SELF):
+        touched.add(SELF[0])
+    return [s for s in suites if s in touched]
+
+
+def suites() -> list[str]:
+    listed = subprocess.run(
+        [str(SCRIPTS / "self-tests.sh"), "--list"], cwd=REPO, capture_output=True, text=True, check=True
+    ).stdout.split()
+    found = sorted(s for s in listed if s.endswith(".py"))
+    if not found:
+        sys.exit("check_mutation: self-tests.sh --list named no Python suite; discovery is broken, not the tree")
+    return found
+
+
+def changed_since(base: str) -> list[str] | None:
+    """The files changed since base, or None when this clone cannot see it."""
+    run = subprocess.run(
+        ["git", "diff", "--name-only", f"{base}...HEAD"], cwd=REPO, capture_output=True, text=True, check=False
+    )
+    return None if run.returncode else run.stdout.split()
+
+
+def tool_path() -> str:
+    """A PYTHONPATH entry that makes mutmut and pytest importable, or '' when they are."""
+    probe = subprocess.run([sys.executable, "-c", "import mutmut, pytest"], capture_output=True, check=False)
+    if probe.returncode == 0:
+        return ""
+    if os.environ.get("GITHUB_ACTIONS") != "true":
+        sys.exit(HOST_HINT)
+    target = pathlib.Path(os.environ.get("RUNNER_TEMP") or "/tmp") / "homelab-mutation"
+    if not (target / "mutmut" / "__init__.py").is_file():
+        print(f"installing pinned mutmut and pytest from {REQUIREMENTS.name}", file=sys.stderr)
+        subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "pip",
+                "install",
+                "--quiet",
+                "--disable-pip-version-check",
+                "--no-deps",
+                "--require-hashes",
+                "--target",
+                str(target),
+                "-r",
+                str(REQUIREMENTS),
+            ],
+            check=True,
+        )
+    return str(target)
+
+
+def stage(work: pathlib.Path, picked: list[str]) -> None:
+    """A scratch copy of the tracked tree, with mutmut's config and the shim."""
+    tracked = (
+        subprocess.run(["git", "ls-files", "-z"], cwd=REPO, capture_output=True, check=True).stdout.decode().split("\0")
+    )
+    for rel in filter(None, tracked):
+        src = REPO / rel
+        if src.is_file() and not src.is_symlink():
+            dst = work / rel
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src, dst)
+    (work / "mutation_shim").mkdir()
+    (work / "mutation_shim" / "test_self_tests.py").write_text(SHIM, encoding="utf-8")
+    top = sorted(p.name for p in work.iterdir() if p.name not in {"mutants", ".git"})
+    cfg = ["[mutmut]", "source_paths="]
+    cfg += [f"    {s}" for s in picked]
+    cfg += ["pytest_add_cli_args_test_selection=mutation_shim/", "also_copy="]
+    cfg += [f"    {name}" for name in top]
+    (work / "setup.cfg").write_text("\n".join(cfg) + "\n", encoding="utf-8")
+    # Some suites ask git about the tree they run in.
+    subprocess.run(["git", "init", "-q"], cwd=work, check=True)
+    subprocess.run(["git", "add", "-A"], cwd=work, check=True)
+
+
+def measure(picked: list[str]) -> tuple[dict[str, float], list[str]]:
+    path = tool_path()
+    problems: list[str] = []
+    with tempfile.TemporaryDirectory(prefix="homelab-mutation-") as tmp:
+        work = pathlib.Path(tmp)
+        stage(work, picked)
+        # No daemon, on purpose: see WHAT IT CANNOT SEE.
+        env = dict(os.environ, MUTATION_SUITES=" ".join(picked), DOCKER_HOST="unix:///nonexistent/docker.sock")
+        env["PYTHONPATH"] = os.pathsep.join(p for p in (path, env.get("PYTHONPATH", "")) if p)
+        tool = [sys.executable, "-m", "mutmut"]
+        children = str(max(1, os.cpu_count() or 1))
+        # Not captured: mutmut's progress reaches the log as it goes, so a run
+        # that dies part-way shows how far it got.
+        run = subprocess.run([*tool, "run", "--max-children", children], cwd=work, env=env, check=False)
+        if run.returncode:
+            return {}, ["mutmut run failed; a suite that fails in-process cannot be mutated"]
+        res = subprocess.run(
+            [*tool, "results", "--all", "true"], cwd=work, env=env, capture_output=True, text=True, check=True
+        )
+        counts = parse_results(res.stdout)
+    measured = {}
+    for s in picked:
+        measured[s] = score(counts.get(s, {}))
+        c = counts.get(s, {})
+        print(
+            f"  {s}: {measured[s]:.1f}% "
+            f"({sum(c.get(k, 0) for k in KILLED)} killed, {c.get('survived', 0)} survived, "
+            f"{c.get('no tests', 0)} no tests)"
+        )
+    return measured, problems
+
+
+def self_test() -> int:
+    floors = {"scripts/a.py": 59, "scripts/b.py": 30}
+    ok = {"scripts/a.py": 60.4, "scripts/b.py": 31.0}
+
+    def n(measured, fl=floors) -> int:
+        return len(compare(measured, fl))
+
+    results = (
+        "    scripts.a.x_f__mutmut_1: killed\n"
+        "    scripts.a.x_f__mutmut_2: survived\n"
+        "    scripts.a.x_g__mutmut_1: timeout\n"
+        "    scripts.collect-pbs-task-state.x_f__mutmut_1: no tests\n"
+        "    scripts.a.x_g__mutmut_2: suspicious\n"
+        "not a result line\n"
+    )
+    parsed = parse_results(results)
+    suites_ = ["scripts/a.py", "scripts/b.py"]
+    cases = [
+        ("scores at their floors pass", n(ok), 0),
+        ("a floor sits one point under the score, rounded down", floor_for(60.9), 59),
+        ("a gain of one point is not yet stale", n(ok | {"scripts/a.py": 61.2}), 0),
+        ("a suite left out of a run is not compared", n({"scripts/a.py": 60.0}), 0),
+        (
+            "results are counted per file",
+            parsed["scripts/a.py"],
+            {"killed": 1, "survived": 1, "timeout": 1, "suspicious": 1},
+        ),
+        (
+            "a dashed script name maps to its file",
+            sorted(parsed),
+            ["scripts/a.py", "scripts/collect-pbs-task-state.py"],
+        ),
+        ("a timeout counts as killed and suspicious not at all", round(score(parsed["scripts/a.py"]), 1), 66.7),
+        ("a file with no judged mutant scores 100", score({"skipped": 3}), 100.0),
+        ("every suite with a floor passes the inventory", check_floors(suites_, floors), []),
+        (
+            "a --base run mutates only the suites it changed",
+            pick(suites_, ["scripts/b.py", "README.md"]),
+            ["scripts/b.py"],
+        ),
+        (
+            "a change to the pins mutates this checker's own suite",
+            pick([*suites_, SELF[0]], [SELF[1]]),
+            [SELF[0]],
+        ),
+        ("--all mutates every suite", pick(suites_, None), suites_),
+        ("--update raises a measured floor", new_floors({"scripts/a.py": 80.0}, floors, suites_)["scripts/a.py"], 79),
+        ("--update keeps an unmeasured floor", new_floors({}, floors, suites_)["scripts/b.py"], 30),
+        ("--update never lowers a floor", new_floors({"scripts/a.py": 20.0}, floors, suites_)["scripts/a.py"], 59),
+        ("--update adds a new suite at zero", new_floors({}, {}, ["scripts/c.py"]), {"scripts/c.py": 0}),
+        ("an unknown base is reported, not guessed at", changed_since("no-such-ref"), None),
+        ("a --base run against an unknown base is refused", main(["--base", "no-such-ref"]), 2),
+        ("a run with neither --all nor --base is refused", main(["--update"]), 2),
+        # Negative fixtures: each must fail.
+        ("a suite under its floor fails", n(ok | {"scripts/a.py": 58.9}), 1),
+        ("a gain of two points is a stale floor", n(ok | {"scripts/b.py": 33.0}), 1),
+        (
+            "no survivor or untested mutant is a perfect score, one survivor is not",
+            score({"killed": 3, "survived": 1}),
+            75.0,
+        ),
+        ("an untested mutant counts against the score", score({"killed": 1, "no tests": 1}), 50.0),
+        ("a suite with no floor fails", len(check_floors([*suites_, "scripts/c.py"], floors)), 1),
+        ("a floor with no suite fails", len(check_floors(["scripts/a.py"], floors)), 1),
+    ]
+    failed = 0
+    for name, got, want in cases:
+        if got == want:
+            print(f"  PASS {name}")
+        else:
+            failed += 1
+            print(f"  FAIL {name} (got {got!r}, expected {want!r})")
+    print(f"{len(cases) - failed}/{len(cases)} fixtures passed")
+    return 1 if failed else 0
+
+
+def main(argv: list[str]) -> int:
+    if "--self-test" in argv:
+        return self_test()
+    if "--all" in argv:
+        changed = None
+    elif "--base" in argv and argv.index("--base") + 1 < len(argv):
+        base = argv[argv.index("--base") + 1]
+        changed = changed_since(base)
+        if changed is None:
+            # A base this clone cannot see (a shallow checkout, a force-pushed
+            # branch) must neither shrink the run to nothing nor grow it to
+            # every suite: say so and stop.
+            print(f"check_mutation: cannot diff against {base}; fetch full history", file=sys.stderr)
+            return 2
+    else:
+        print("usage: check_mutation.py (--all | --base REF) [--update]", file=sys.stderr)
+        return 2
+    every = suites()
+    floors = json.loads(FLOORS.read_text(encoding="utf-8")) if FLOORS.is_file() else {}
+    picked = pick(every, changed)
+    measured: dict[str, float] = {}
+    problems: list[str] = []
+    if picked:
+        print(f"mutating {len(picked)} of {len(every)} Python suites")
+        measured, problems = measure(picked)
+    else:
+        print("no Python suite changed; checking the floor inventory only")
+    if "--update" in argv:
+        if problems:
+            print("\n".join(f"check_mutation: {p}" for p in problems), file=sys.stderr)
+            print("check_mutation: floors not written from a run that went wrong", file=sys.stderr)
+            return 1
+        FLOORS.write_text(json.dumps(new_floors(measured, floors, every), indent=2) + "\n", encoding="utf-8")
+        print(f"wrote {FLOORS.relative_to(REPO)} from {len(measured)} measured suites")
+        return 0
+    problems += check_floors(every, floors) + compare(measured, floors)
+    text = "\n".join([f"Mutation score of {len(measured)} Python suites against their floors", *problems])
+    if os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as fh:
+            fh.write(f"```\n{text}\n```\n")
+    if problems:
+        print(text, file=sys.stderr)
+        return 1
+    print(f"mutation OK — {len(measured)} suites mutated, every floor held")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

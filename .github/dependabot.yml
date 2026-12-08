@@ -247,7 +247,7 @@ updates:
       prefix: "chore(deps)"
     labels: ["dependencies", "lab"]
 
-  # scripts/: four pins, all monthly — none is a deploy, and a new linter
+  # scripts/: the pins below, all monthly — none is a deploy, and a new linter
   # release can bring new findings, so one PR a month to fix them is enough.
   #   - PyYAML, with its hashes, in requirements.txt, which scripts/_deps.py
   #     installs on a CI runner and nowhere else; a host takes it from apt (#848).
@@ -255,6 +255,10 @@ updates:
   #   - ruff in requirements-lint.txt, for scripts/lint.sh (#853).
   #   - coverage.py, with its hashes, in requirements-coverage.txt, which
   #     scripts/check_coverage.py installs on a CI runner (ADR-0179).
+  #   - mutmut, pytest and what they pull in, with their hashes, in
+  #     requirements-mutation.txt, which scripts/check_mutation.py installs on
+  #     a CI runner (ADR-0197). A bump of one may need its dependencies
+  #     re-compiled by hand: `uv pip compile --generate-hashes --universal`.
   - package-ecosystem: pip
     directory: /scripts
     schedule:
