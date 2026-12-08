@@ -16,7 +16,13 @@ WHAT IT REFUSES, and why each:
     the lab's endpoints are Windows, and cmd.exe is what the stock Wazuh
     rules this lab relies on look for as the parent (92032);
   * a test with dependencies: a prerequisite is a download or an install, and
-    a run that fetches whatever upstream links that day is not repeatable;
+    a run that fetches whatever upstream links that day is not repeatable.
+    The one exception (ADR-0195) is an entry that says `prereqs: check`: then
+    each dependency's prereq_command, and only that, is handed to the
+    playbook as a check to run on the host before the test. Its
+    get_prereq_command is never run, and a test whose check fails is
+    recorded as not run. The check must be command_prompt too, and the flag
+    on a test with no dependencies is refused, so it cannot go stale;
   * a #{input} with no value, which would run as a literal "#{...}".
 
 THE CHECK (--check, in CI through check_detection_config.sh). The above, for
@@ -112,6 +118,36 @@ def make_password() -> str:
     return "Aa9!" + secrets.token_hex(5)
 
 
+def prerequisite_checks(test: dict, entry: dict, values: dict[str, str], where: str) -> list[str]:
+    """The command lines that check a test's prerequisites on the host, or [].
+
+    A test with dependencies is refused unless its entry says `prereqs: check`
+    (ADR-0195); then only each prereq_command is used, never the
+    get_prereq_command that would fetch or install."""
+    deps = test.get("dependencies") or []
+    mode = entry.get("prereqs")
+    if mode not in (None, "check"):
+        raise PlanError(f"{where}: prereqs must be check, or left out")
+    if not deps:
+        if mode:
+            raise PlanError(f"{where}: says prereqs: check, and the test has no prerequisites")
+        return []
+    if mode != "check":
+        raise PlanError(
+            f"{where}: has prerequisites, which this lab does not fetch (prereqs: check runs only their checks)"
+        )
+    shell = test.get("dependency_executor_name") or "command_prompt"
+    if shell not in EXECUTORS:
+        raise PlanError(f"{where}: prerequisite checks run in {shell!r}; only {', '.join(sorted(EXECUTORS))} is run")
+    checks: list[str] = []
+    for n, dep in enumerate(deps, 1):
+        got = lines(dep.get("prereq_command"), values, f"{where} prerequisite {n}")
+        if not got:
+            raise PlanError(f"{where}: prerequisite {n} has no check")
+        checks += got
+    return checks
+
+
 def step(yaml, vendor: pathlib.Path, entry: dict, make_secret=make_password) -> dict:
     """One catalogue entry as the playbook's step: refuses what it cannot run."""
     where = f"{entry.get('technique')} {entry.get('guid')}"
@@ -123,8 +159,6 @@ def step(yaml, vendor: pathlib.Path, entry: dict, make_secret=make_password) -> 
     test = find_test(yaml, vendor, entry)
     if "windows" not in (test.get("supported_platforms") or []):
         raise PlanError(f"{where}: not a Windows test")
-    if test.get("dependencies"):
-        raise PlanError(f"{where}: has prerequisites, which this lab does not fetch")
     executor = test.get("executor") or {}
     if executor.get("name") not in EXECUTORS:
         raise PlanError(f"{where}: executor {executor.get('name')!r}; only {', '.join(sorted(EXECUTORS))} is run")
@@ -137,6 +171,7 @@ def step(yaml, vendor: pathlib.Path, entry: dict, make_secret=make_password) -> 
             values[k], secret = make_secret(), True
         else:
             values[k] = str(v)
+    checks = prerequisite_checks(test, entry, values, where)
     return {
         "technique": entry["technique"],
         "guid": entry["guid"],
@@ -145,6 +180,7 @@ def step(yaml, vendor: pathlib.Path, entry: dict, make_secret=make_password) -> 
         "expect": list(entry["expect"]),
         "commands": lines(executor.get("command"), values, where),
         "cleanup": lines(executor.get("cleanup_command"), values, f"{where} cleanup"),
+        "checks": checks,
         "secret": secret,
     }
 
@@ -249,8 +285,25 @@ def self_test() -> int:
         expect(any("g9" in e for e in run()), "a case for a test nobody runs fails")
         write([test], [case], [entry], vendored="commit: x\nsha256:\n  T9999.yaml: 00\n")
         expect(any("not the file VENDORED" in e for e in run()), "a hand-edited vendored file fails")
-        write([dict(test, dependencies=[{"description": "d"}])], [case], [entry])
-        expect(any("prerequisites" in e for e in run()), "a test with prerequisites is refused")
+        dep = {"description": "d", "prereq_command": "WHERE #{user}.exe >NUL 2>&1\n", "get_prereq_command": "fetch"}
+        write([dict(test, dependencies=[dep])], [case], [entry])
+        expect(any("prerequisites, which" in e for e in run()), "a test with prerequisites is refused")
+        checked = dict(entry, prereqs="check")
+        write([dict(test, dependencies=[dep])], [case], [checked])
+        expect(run() == [], "prereqs: check admits a test with a cmd prerequisite")
+        s = step(yaml, vendor, checked)
+        expect(
+            s["checks"] == ["WHERE u1.exe >NUL 2>&1"] and "fetch" not in json.dumps(s),
+            "only the check is planned, inputs filled, and the fetch never is",
+        )
+        write([dict(test, dependencies=[dep], dependency_executor_name="powershell")], [case], [checked])
+        expect(any("checks run in 'powershell'" in e for e in run()), "a PowerShell prerequisite check is refused")
+        write([dict(test, dependencies=[dict(dep, prereq_command="")])], [case], [checked])
+        expect(any("has no check" in e for e in run()), "a prerequisite with no check is refused")
+        write([test], [case], [checked])
+        expect(any("has no prerequisites" in e for e in run()), "prereqs: check on a test without any fails")
+        write([dict(test, dependencies=[dep])], [case], [dict(entry, prereqs="fetch")])
+        expect(any("prereqs must be check" in e for e in run()), "any other prereqs value fails")
         write([dict(test, executor=dict(test["executor"], name="powershell"))], [case], [entry])
         expect(any("executor" in e for e in run()), "a non-cmd executor is refused")
         write([dict(test, supported_platforms=["linux"])], [case], [entry])

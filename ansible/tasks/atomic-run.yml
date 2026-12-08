@@ -1,0 +1,51 @@
+---
+# The run itself of one planned test, as `atomic`; included by atomic.yml once
+# its prerequisite checks, if any, have passed (ADR-0195).
+
+- name: Note the guest's clock before the test, {{ atomic.technique }}
+  ansible.windows.win_powershell:
+    script: "[DateTime]::UtcNow.ToString('o')"
+  register: atomics_start
+  changed_when: false
+
+- name: Run the test's commands, {{ atomic.technique }}
+  ansible.windows.win_shell: "{{ item }}"
+  args:
+    executable: cmd
+  loop: "{{ atomic.commands }}"
+  register: atomics_ran
+  changed_when: true
+  failed_when: false
+  no_log: "{{ atomic.secret }}"
+
+- name: Note the guest's clock after the test, {{ atomic.technique }}
+  ansible.windows.win_powershell:
+    script: "[DateTime]::UtcNow.ToString('o')"
+  register: atomics_end
+  changed_when: false
+
+- name: Clean up after the test, {{ atomic.technique }}
+  ansible.windows.win_shell: "{{ item }}"
+  args:
+    executable: cmd
+  loop: "{{ atomic.cleanup }}"
+  register: atomics_cleaned
+  changed_when: true
+  failed_when: false
+  no_log: "{{ atomic.secret }}"
+
+- name: Add the test to the timeline, {{ atomic.technique }}
+  ansible.builtin.set_fact:
+    atomics_timeline: >-
+      {{ atomics_timeline + [{
+           'technique': atomic.technique,
+           'guid': atomic.guid,
+           'name': atomic.name,
+           'host': inventory_hostname,
+           'expect': atomic.expect,
+           'start': atomics_start.output | first,
+           'end': atomics_end.output | first,
+           'failed': (atomics_ran.results | rejectattr('rc', 'equalto', 0) | list | length) > 0,
+           'cleanup_failed':
+             (atomics_cleaned.results | default([]) | rejectattr('rc', 'equalto', 0) | list | length) > 0,
+         }] }}

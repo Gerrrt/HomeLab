@@ -11,7 +11,9 @@ The window is in the guest's own clock, against the event's own time
 (win.system.systemTime), so neither the controller's clock nor the agent's
 delivery delay can move an alert into the wrong test. The playbook waits a few
 seconds between tests, so windows never touch; a test's cleanup runs after its
-window closes, so what cleanup raises is never credited to the test.
+window closes, so what cleanup raises is never credited to the test. A test
+whose prerequisite check failed on the host (ADR-0195) did not run; the
+timeline marks it not_run and its row says so.
 
 The output is a Markdown table for the exercise record in docs/exercises/,
 one row per test: what it is, what was expected, what was raised, and a
@@ -84,7 +86,9 @@ def assess(timeline: dict, alerts: list[tuple[str, str, dt.datetime]]) -> tuple[
         lacking = [r for r in t["expect"] if r not in raised]
         missed += bool(lacking)
         verdict = "seen" if not lacking else f"**missed {', '.join(lacking)}**"
-        if t.get("failed"):
+        if t.get("not_run"):
+            verdict += f" (not run: {t['not_run']})"
+        elif t.get("failed"):
             verdict += " (a command failed)"
         rows.append(
             f"| {t['technique']} | {t['name']} | {t['host']} | {', '.join(t['expect'])} "
@@ -152,6 +156,12 @@ def self_test() -> int:
     expect("| seen |" in rows[2], "a rule inside its window is seen")
     expect("**missed 92036**" in rows[3], "an alert after the window, or on another host, does not count")
     expect("(a command failed)" in rows[3], "a failed command is said")
+    skipped = dict(timeline["tests"][0], not_run="a prerequisite check failed", failed=True)
+    rows, missed = assess({"tests": [skipped]}, [])
+    expect(
+        missed == 1 and "(not run: a prerequisite check failed)" in rows[2] and "command failed" not in rows[2],
+        "a test whose prerequisite check failed is said to be not run, and counts as missed",
+    )
     upper = alerts_in(io.StringIO(alert("92036", "2026-12-06T18:00:05Z", agent="CARBUNCLE")))
     expect(assess({"tests": timeline["tests"][:1]}, upper)[1] == 0, "the agent name is matched without case")
     return 1 if failed else 0
