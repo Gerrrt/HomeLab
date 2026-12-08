@@ -233,6 +233,7 @@ They need the running estate, so CI cannot run them. Timers do.
 | `vendor-atomics.sh` | — | Vendors the Atomic Red Team technique files `atomics/catalogue.yaml` names, from one commit, or `--check`s them against it ([ADR-0189](../docs/adr/0189-run-pinned-atomic-red-team-tests-and-assert-what-the-soc-raised.md)) |
 | `atomic_plan.py` | — | Turns `atomics/catalogue.yaml` and the vendored tests into the command lines `ansible/atomics.yml` runs; `--check` (in `check_detection_config.sh`) holds the files to `VENDORED`'s sha256s, refuses tests with prerequisites or another executor, and wants a replay case for every expected rule ([ADR-0189](../docs/adr/0189-run-pinned-atomic-red-team-tests-and-assert-what-the-soc-raised.md)) |
 | `assert_atomics.py` | — | On `odin`, after `ansible/atomics.yml`: reads the run's timeline and the manager's `alerts.json`, and prints, per test, the expected rules against those raised from that host inside its window, as a table for the exercise record ([ADR-0189](../docs/adr/0189-run-pinned-atomic-red-team-tests-and-assert-what-the-soc-raised.md)) |
+| `gameday.py` | — | Checks `gamedays/catalogue.yaml` against the rules (each expected alert exists, each budget exceeds its rule's `for:`, each `runbook_url` resolves to a file and heading) when `make docs` writes the scenario table into `docs/runbooks/run-a-game-day.md`; `report RECORD` scores one game day's timed page and recovery for the exercise record ([ADR-0200](../docs/adr/0200-run-a-quarterly-game-day-against-the-pages-and-their-runbooks.md)) |
 
 ## Cloud sessions
 

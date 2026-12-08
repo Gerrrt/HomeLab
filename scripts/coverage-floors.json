@@ -43,6 +43,7 @@
   "scripts/eol_watch.py": 70,
   "scripts/export_dashboards.py": 0,
   "scripts/fold_changelog.py": 77,
+  "scripts/gameday.py": 85,
   "scripts/gen_docs.py": 83,
   "scripts/gen_population.py": 87,
   "scripts/loki_scratch_config.py": 0,
