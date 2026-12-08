@@ -24,6 +24,13 @@
       "showSubtechniques": false
     },
     {
+      "techniqueID": "T1018",
+      "score": 3,
+      "comment": "exercise 2026-12-07 (seen on the lab): 6 of 7 tests raised every expected alert; the seventh did not run (#2160)",
+      "enabled": true,
+      "showSubtechniques": false
+    },
+    {
       "techniqueID": "T1021.004",
       "score": 2,
       "comment": "Loki SshLoginFromUnexpectedSubnet (proved in CI): {{ $labels.host }}: SSH login accepted from outside VLAN 50/99; Loki SshLoginOutsideExpectedSet (proved in CI): {{ $labels.host }}: unexpected login, {{ $labels.login_user }} from {{ $labels.login_from }}",
@@ -38,6 +45,20 @@
       "showSubtechniques": false
     },
     {
+      "techniqueID": "T1053.005",
+      "score": 3,
+      "comment": "exercise 2026-12-07 (seen on the lab): 6 of 7 tests raised every expected alert; the seventh did not run (#2160)",
+      "enabled": true,
+      "showSubtechniques": false
+    },
+    {
+      "techniqueID": "T1069.002",
+      "score": 3,
+      "comment": "exercise 2026-12-07 (seen on the lab): 6 of 7 tests raised every expected alert; the seventh did not run (#2160)",
+      "enabled": true,
+      "showSubtechniques": false
+    },
+    {
       "techniqueID": "T1078",
       "score": 2,
       "comment": "Loki SshLoginOutsideExpectedSet (proved in CI): {{ $labels.host }}: unexpected login, {{ $labels.login_user }} from {{ $labels.login_from }}; Loki SwitchLoginFromUnexpectedSource (proved in CI): neo: {{ $labels.user }} logged in from {{ $labels.login_from }} via {{ $labels.via }}",
@@ -48,6 +69,13 @@
       "techniqueID": "T1078.002",
       "score": 2,
       "comment": "Wazuh 100121 (proved in CI): Authentication as the honey account svc-veeam (event $(win.system.eventID), from $(win.eventdata.ipAddress)$(win.eventdata.workstation)): credential use or guessing",
+      "enabled": true,
+      "showSubtechniques": false
+    },
+    {
+      "techniqueID": "T1087.002",
+      "score": 3,
+      "comment": "exercise 2026-12-07 (seen on the lab): 6 of 7 tests raised every expected alert; the seventh did not run (#2160)",
       "enabled": true,
       "showSubtechniques": false
     },
@@ -67,8 +95,8 @@
     },
     {
       "techniqueID": "T1136.001",
-      "score": 2,
-      "comment": "Loki NewUserOrGroupCreated (proved in CI): {{ $labels.host }}: a user or group was created",
+      "score": 3,
+      "comment": "Loki NewUserOrGroupCreated (proved in CI): {{ $labels.host }}: a user or group was created; exercise 2026-12-07 (seen on the lab): 6 of 7 tests raised every expected alert; the seventh did not run (#2160)",
       "enabled": true,
       "showSubtechniques": false
     },
@@ -83,6 +111,13 @@
       "techniqueID": "T1222",
       "score": 1,
       "comment": "Wazuh 100105 (configured): Permissions on the domain head $(win.eventdata.objectDN) changed: check for replication (DCSync) rights",
+      "enabled": true,
+      "showSubtechniques": false
+    },
+    {
+      "techniqueID": "T1547.001",
+      "score": 3,
+      "comment": "exercise 2026-12-07 (seen on the lab): 6 of 7 tests raised every expected alert; the seventh did not run (#2160)",
       "enabled": true,
       "showSubtechniques": false
     },

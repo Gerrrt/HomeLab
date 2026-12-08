@@ -104,7 +104,15 @@ def lines(text: str | None, values: dict[str, str], where: str) -> list[str]:
     return [ln.rstrip() for ln in filled.splitlines() if ln.strip()]
 
 
-def step(yaml, vendor: pathlib.Path, entry: dict, make_secret=lambda: secrets.token_urlsafe(18) + "!9a") -> dict:
+def make_password() -> str:
+    """A random password `net user /add` takes without a prompt: 14 characters
+    (over 14 it stops to ask Y/N, and with no console the add aborts), upper,
+    lower, digit and symbol for the complexity policy, and nothing cmd.exe
+    would read as an option or an operator."""
+    return "Aa9!" + secrets.token_hex(5)
+
+
+def step(yaml, vendor: pathlib.Path, entry: dict, make_secret=make_password) -> dict:
     """One catalogue entry as the playbook's step: refuses what it cannot run."""
     where = f"{entry.get('technique')} {entry.get('guid')}"
     for key in ("technique", "guid", "host", "expect"):
@@ -224,6 +232,11 @@ def self_test() -> int:
         s = step(yaml, vendor, entry)
         expect(s["commands"] == ["net user /add u1 p1", "whoami"], "inputs filled from defaults, blank lines dropped")
         expect(s["cleanup"] == ["net user /del u1"] and not s["secret"], "cleanup filled, not secret")
+        pw = make_password()
+        expect(
+            len(pw) <= 14 and pw != make_password() and all(c.isalnum() or c == "!" for c in pw),
+            "the random password is 14 characters or fewer, fresh each time, and cmd-safe",
+        )
         s = step(yaml, vendor, dict(entry, inputs={"pw": "@random"}), make_secret=lambda: "R")
         expect(
             s["commands"][0] == "net user /add u1 R" and s["secret"],

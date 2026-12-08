@@ -45,6 +45,15 @@
           - --host
           - "{{ inventory_hostname }}"
       delegate_to: localhost
+      # delegate_to localhost from a Windows host otherwise inherits
+      # group_vars' ssh connection and powershell shell, so this controller
+      # task runs `powershell` on phoenix and fails with exit 127. Pin the
+      # local connection and a POSIX shell, as pingcastle.yml does. Same on
+      # the two timeline tasks below.
+      vars:
+        ansible_connection: local
+        ansible_shell_type: sh
+        ansible_python_interpreter: "{{ ansible_playbook_python }}"
       register: atomics_plan
       changed_when: false
       check_mode: false
@@ -79,6 +88,10 @@
         state: directory
         mode: "0755"
       delegate_to: localhost
+      vars:  # local connection + POSIX shell; see the plan task above
+        ansible_connection: local
+        ansible_shell_type: sh
+        ansible_python_interpreter: "{{ ansible_playbook_python }}"
       when: not ansible_check_mode
 
     - name: Write the timeline on the controller
@@ -88,6 +101,10 @@
           {{ atomics_timeline_dir }}/atomics-{{ inventory_hostname }}-{{ now(utc=true, fmt='%Y%m%dT%H%M%SZ') }}.json
         mode: "0644"
       delegate_to: localhost
+      vars:  # local connection + POSIX shell; see the plan task above
+        ansible_connection: local
+        ansible_shell_type: sh
+        ansible_python_interpreter: "{{ ansible_playbook_python }}"
       when: not ansible_check_mode
       register: atomics_written
 
