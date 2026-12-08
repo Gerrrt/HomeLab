@@ -163,4 +163,6 @@ with the counts line `assert` printed, which segments were skipped, and which
 of the four alerts fired. Paste the table only if something failed. The JSON
 files stay on the Mac; they hold nothing that is not already in `network.md`,
 but they are not needed in the repository. The first full run was recorded
-on 2026-12-07 ([#2134](https://github.com/Gerrrt/HomeLab/issues/2134)).
+on 2026-12-07 ([#2134](https://github.com/Gerrrt/HomeLab/issues/2134)). The first with the sweep, on
+2026-12-08, raised all four alerts
+([#2157](https://github.com/Gerrrt/HomeLab/issues/2157)).

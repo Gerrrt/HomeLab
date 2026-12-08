@@ -261,7 +261,8 @@ movement alerts it was meant to trip mostly did not
 ([#2157](https://github.com/Gerrrt/HomeLab/issues/2157)), so a run from a
 segment with one of those alerts now also tries each canary on two more
 ports, unjudged, to raise it
-([ADR-0196](adr/0196-sweep-two-ports-per-canary-so-the-segment-proof-trips-its-alert.md)).
+([ADR-0196](adr/0196-sweep-two-ports-per-canary-so-the-segment-proof-trips-its-alert.md)). The re-run on 2026-12-08 passed
+again and raised all four.
 
 **pfSense terminates IPv6 at the WAN and routes none of it inside the
 estate.** That was never written down and is now measured rather than assumed
