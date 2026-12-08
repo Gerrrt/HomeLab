@@ -1,0 +1,34 @@
+{
+  "@context": "https://openvex.dev/ns/v0.2.0",
+  "@id": "https://github.com/Gerrrt/HomeLab/tree/main/vex/speedtest-tracker",
+  "author": "Gerrrt",
+  "timestamp": "2026-12-08T00:00:00Z",
+  "version": 1,
+  "statements": [
+    {
+      "vulnerability": {
+        "name": "CVE-2026-140044"
+      },
+      "timestamp": "2026-12-08T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/speedtest-tracker@sha256%3A1ff9474d33d9a97c48888b4141a0b106b0738b8a0d0b19831ed387b997aa1586",
+          "subcomponents": [
+            {
+              "@id": "pkg:apk/alpine/busybox"
+            },
+            {
+              "@id": "pkg:apk/alpine/busybox-binsh"
+            },
+            {
+              "@id": "pkg:apk/alpine/ssl_client"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-140044 is in the BusyBox httpd OpenRC init script. This image ships no OpenRC (no openrc-run or rc-service), its /etc/init.d holds only php-fpm85 and no httpd script, and it starts under s6-overlay's /init, so the vulnerable script is absent and never executed. Confirmed by running the pinned digest on 1.15.3, busybox 1.37.0-r31, 2026-12-08."
+    }
+  ]
+}
