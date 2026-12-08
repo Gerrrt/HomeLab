@@ -37,14 +37,22 @@ the same set: from its own segment, or better from a segment the claims let
 through. A canary nobody reached leaves every blocked result against it
 `unproved`, and `--strict` fails on that.
 
+THE SWEEP (ADR-0196). A run from a segment whose entry names a
+`lateral_alert` also tries every canary on another segment on each of the
+`sweep_ports`, so the blocked attempts are enough to raise that alert: the
+*AttemptedLateralMovement rules leave out the firewall's own addresses, and
+the canaries alone are five or six attempts, around the line thresholds and
+under the IoT rule's ten distinct pairs. On 2026-12-07 only the media one
+fired (#2157). The sweep is not judged: it proves nothing the canary port
+does not, and is there for the alert. `assert` lists any sweep attempt that
+reached, and names the alert each run should have raised. --check reads the
+alert's threshold from the rules file and refuses a declaration whose run
+would not clear it with a canary to spare, or a sweep port that is a decoy's.
+
 WHAT IT DOES NOT SEE. UDP, which answers nothing either way. The WAN address,
-which is not published (docs/security.md). Ports other than the canary's, so
-a narrow pass to another port is the claims file's to prove, not this. And
-not reliably the *AttemptedLateralMovement alerts: those rules leave out the
-firewall's own addresses, so a run from a terminal segment leaves five or six
-blocked canaries in the log, around the line thresholds and under the IoT
-rule's ten distinct pairs. The first run, on 2026-12-07, tripped only the
-media one (#2157).
+which is not published (docs/security.md). Ports other than the canary's and
+the sweep's, so a narrow pass to another port is the claims file's to prove,
+not this.
 
 Usage: segment_proof.py probe --from SEGMENT [-o FILE] [--timeout SECONDS] [--decl PATH]
        segment_proof.py assert RUN.json [RUN.json ...] [--strict] [--skip SEGMENT]
@@ -74,6 +82,7 @@ DECL = REPO / "docs" / "segment-proof.json"
 CLAIMS = REPO / "docs" / "firewall-claims.yaml"
 NETWORK = REPO / "docs" / "network.md"
 COMPOSE = REPO / "stacks" / "observability" / "compose.yaml"
+RULES = REPO / "stacks" / "observability" / "loki" / "rules" / "security.rules.yaml"
 
 REACHED = {"connected", "reset", "replied"}
 BLOCKED = {"silent", "unreachable"}
@@ -87,8 +96,8 @@ def load_decl(path: pathlib.Path = DECL) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def targets(decl: dict) -> list[dict]:
-    """Every attempt a probe makes, in a fixed order, from any segment."""
+def targets(decl: dict, source: str | None = None) -> list[dict]:
+    """Every attempt a probe makes, in a fixed order; the sweep only from a source with a lateral_alert."""
     out: list[dict] = []
     for seg, spec in decl["segments"].items():
         for c in spec.get("canaries", []):
@@ -113,6 +122,20 @@ def targets(decl: dict) -> list[dict]:
                     "port": port,
                 }
             )
+    if source and decl["segments"].get(source, {}).get("lateral_alert"):
+        out += sweep_targets(decl, source)
+    return out
+
+
+def sweep_targets(decl: dict, source: str) -> list[dict]:
+    """Each canary off the source's segment, on each sweep port: blocked attempts for the alert."""
+    out = []
+    for seg, spec in decl["segments"].items():
+        if seg == source:
+            continue
+        for c in spec.get("canaries", []):
+            for port in decl.get("sweep_ports", []):
+                out.append({"kind": "sweep", "segment": seg, "name": c["name"], "host": c["host"], "port": port})
     return out
 
 
@@ -190,7 +213,7 @@ def probe(
     # with a second interface on another segment (a USB adapter on a cable, say)
     # sends everything but its own subnet out of that one, and the run reads as
     # that segment's. Every target must leave from the same address.
-    for t in targets(decl):
+    for t in targets(decl, source):
         other = local(t["host"])
         if other != addr:
             raise SystemExit(
@@ -203,7 +226,7 @@ def probe(
     scoped |= set(decl.get("firewall_host_scoped", {}))
     started = now()
     results = []
-    for t in targets(decl):
+    for t in targets(decl, source):
         state = icmp(t["host"], timeout) if t["port"] is None else tcp(t["host"], t["port"], timeout)
         results.append({**t, "state": state})
     return {
@@ -273,6 +296,8 @@ def judge(decl: dict, claims: dict, runs: list[dict]) -> tuple[list[dict], list[
     rows = []
     for run in runs:
         for t in run["results"]:
+            if t["kind"] == "sweep":
+                continue
             want, why = expected(decl, claims, run, t)
             state = t["state"]
             if state not in REACHED | BLOCKED:
@@ -323,7 +348,26 @@ def report(decl: dict, rows: list[dict], runs: list[dict], unreached: list[str],
         lines.append(f"Not run from, on purpose: {', '.join(skipped)}.")
     if unreached:
         lines.append(f"Canaries no run reached: {', '.join(unreached)}.")
+    lines += sweep_report(decl, runs)
     return "\n".join(lines)
+
+
+def sweep_report(decl: dict, runs: list[dict]) -> list[str]:
+    """The alert each swept run should have raised, and any sweep attempt that reached."""
+    out = []
+    for run in runs:
+        sweep = [t for t in run["results"] if t["kind"] == "sweep"]
+        if not sweep:
+            continue
+        alert = decl["segments"].get(run["source"], {}).get("lateral_alert", "its lateral-movement alert")
+        out.append(
+            f"Sweep from {run['source']}: {len(sweep)} attempts, not judged; "
+            f"{alert} should fire within ten minutes of {run['started']}."
+        )
+        reached = [f"{t['name']} `{t['host']}:{t['port']}` {t['state']}" for t in sweep if t["state"] in REACHED]
+        if reached:
+            out.append(f"Sweep attempts from {run['source']} that reached: {', '.join(reached)}.")
+    return out
 
 
 def load_claims(path: pathlib.Path = CLAIMS) -> dict:
@@ -365,7 +409,65 @@ def decoy_ports(compose_text: str) -> set[tuple[str, int]]:
     return out
 
 
-def check(decl: dict, claims: dict, network_text: str, compose_text: str) -> list[str]:
+def alert_thresholds(rules_text: str) -> dict[str, int]:
+    """Each alert's lowest `> N` in its expression: the smallest count that fires it."""
+    import yaml
+
+    out = {}
+    for group in (yaml.safe_load(rules_text) or {}).get("groups") or []:
+        for rule in group.get("rules") or []:
+            nums = [int(n) for n in re.findall(r">\s*([0-9]+)", str(rule.get("expr", "")))]
+            if rule.get("alert") and nums:
+                out[rule["alert"]] = min(nums)
+    return out
+
+
+def check_sweep(decl: dict, claims: dict, rules_text: str, decoys: set[tuple[str, int]]) -> list[str]:
+    """Every lateral_alert's run must clear its rule's threshold with one canary's attempts to spare."""
+    problems: list[str] = []
+    segs = decl.get("segments") or {}
+    ports = decl.get("sweep_ports", [])
+    if not all(isinstance(p, int) and 0 < p < 65536 for p in ports):
+        problems.append(f"sweep_ports must be TCP ports: {ports}")
+        return problems
+    for spec in segs.values():
+        for c in spec.get("canaries", []):
+            for p in ports:
+                if (c["host"], p) in decoys:
+                    problems.append(f"sweep port {p} is a decoy port on {c['host']}, and would raise DecoyTouched")
+                if p == c.get("port"):
+                    problems.append(f"sweep port {p} is {c['name']}'s canary port")
+    alerts = [s.get("lateral_alert") for s in segs.values() if s.get("lateral_alert")]
+    if not alerts:
+        return problems
+    thresholds = alert_thresholds(rules_text)
+    per = 1 + len(ports)
+    for src, spec in segs.items():
+        alert = spec.get("lateral_alert")
+        if not alert:
+            continue
+        if alert not in thresholds:
+            problems.append(f"{src}: lateral_alert {alert} has no rule with a threshold in security.rules.yaml")
+            continue
+        run = {"source": src, "prober": None}
+        blocked = 0
+        for t in targets(decl):
+            if t["kind"] == "canary" and t["segment"] != src:
+                try:
+                    blocked += expected(decl, claims, run, t)[0] == "blocked"
+                except (ValueError, KeyError):
+                    pass
+        pairs, need = blocked * per, thresholds[alert] + per
+        if pairs <= need:
+            problems.append(
+                f"{src}: a run leaves {pairs} blocked attempts ({blocked} canaries x {per} ports) for {alert}, "
+                f"which needs more than {thresholds[alert]}; with a canary to spare that is more than {need}: "
+                "add a sweep port"
+            )
+    return problems
+
+
+def check(decl: dict, claims: dict, network_text: str, compose_text: str, rules_text: str = "") -> list[str]:
     problems: list[str] = []
     segs = decl.get("segments") or {}
     rows = network_rows(network_text)
@@ -411,6 +513,7 @@ def check(decl: dict, claims: dict, network_text: str, compose_text: str) -> lis
             wholesale(decl, claims, name)
         except (ValueError, KeyError) as e:
             problems.append(str(e))
+    problems += check_sweep(decl, claims, rules_text, decoys)
     return problems
 
 
@@ -627,16 +730,65 @@ def self_test() -> int:
     srv.close()
     ok(tcp_attempt("127.0.0.1", port, 2) == "reset", "tcp: a closed port resets")
 
-    # 14. the repository's own files.
+    # 14. the sweep: only from a source with a lateral_alert, not judged, and
+    #     held by --check to the alert's threshold with a canary to spare.
+    sw = json.loads(json.dumps(decl))
+    sw["sweep_ports"] = [7, 9]
+    sw["segments"]["Guest"]["lateral_alert"] = "GuestLateral"
+    ok(len(targets(sw)) == len(targets(decl)), "sweep: no sweep without a source")
+    ok(len(targets(sw, "Trusted")) == len(targets(decl)), "sweep: none from a source with no lateral_alert")
+    swept = [t for t in targets(sw, "Guest") if t["kind"] == "sweep"]
+    ok(
+        len(swept) == 3 * 2 and {t["segment"] for t in swept} == {"Mgmt", "Trusted", "Lab"},
+        "sweep: every canary off the source's segment, on each sweep port",
+    )
+    st, tcp, icmp = fake_net({**truth, "Guest": truth["Guest"] | {"10.0.30.70:7"}})
+    st["src"] = "Guest"
+    gs = probe(sw, "Guest", 1, tcp=tcp, icmp=icmp, local=lambda _g: "10.0.10.5", now=fixed)
+    ok(sum(t["kind"] == "sweep" for t in gs["results"]) == 6, "sweep: the probe sends it")
+    rows, unreached = judge(sw, claims, [*runs[:3], gs])
+    ok(all(r["verdict"] == "pass" for r in rows) and all(r["kind"] != "sweep" for r in rows), "sweep: not judged")
+    md = report(sw, rows, [*runs[:3], gs], unreached)
+    ok("Sweep from Guest: 6 attempts" in md and "GuestLateral should fire" in md, "sweep: report names the alert")
+    ok("that reached: box `10.0.30.70:7` connected" in md, "sweep: a sweep attempt that reached is listed")
+    rules = (
+        "groups:\n- name: g\n  rules:\n  - alert: GuestLateral\n    expr: |\n"
+        "      count(x) > {n}\n      or\n      sum(y) > 200\n"
+    )
+    ok(alert_thresholds(rules.format(n=2)) == {"GuestLateral": 2}, "sweep: the threshold is the expression's lowest")
+    ok(check_sweep(sw, claims, rules.format(n=2), set()) == [], "sweep: 2 blocked canaries x 3 clear 2 + 3")
+    ok(
+        any("add a sweep port" in p for p in check_sweep(sw, claims, rules.format(n=3), set())),
+        "sweep: a run that would not clear the threshold with a canary to spare is refused",
+    )
+    ok(
+        any("no rule" in p for p in check_sweep(sw, claims, rules.replace("GuestLateral", "Other"), set())),
+        "sweep: an alert the rules file does not hold is refused",
+    )
+    ok(
+        any("decoy" in p for p in check_sweep(sw, claims, rules.format(n=2), {("10.0.99.20", 9)})),
+        "sweep: a decoy port is refused",
+    )
+    sw["sweep_ports"] = [7, 22]
+    ok(
+        any("canary port" in p for p in check_sweep(sw, claims, rules.format(n=2), set())),
+        "sweep: a canary port refused",
+    )
+
+    # 15. the repository's own files.
     try:
         real = check(
-            load_decl(), load_claims(), NETWORK.read_text(encoding="utf-8"), COMPOSE.read_text(encoding="utf-8")
+            load_decl(),
+            load_claims(),
+            NETWORK.read_text(encoding="utf-8"),
+            COMPOSE.read_text(encoding="utf-8"),
+            RULES.read_text(encoding="utf-8"),
         )
         ok(real == [], f"check: the repository's declaration ({real})")
     except ImportError:
         print("SKIP segment_proof.py repository check: PyYAML not installed")
 
-    # 15. a round trip through a file, as probe -o and assert use it.
+    # 16. a round trip through a file, as probe -o and assert use it.
     with tempfile.TemporaryDirectory() as d:
         p = pathlib.Path(d) / "run.json"
         p.write_text(json.dumps(runs[0]), encoding="utf-8")
@@ -682,7 +834,11 @@ def main(argv: list[str] | None = None) -> int:
         return self_test()
     if args.check:
         problems = check(
-            load_decl(), load_claims(), NETWORK.read_text(encoding="utf-8"), COMPOSE.read_text(encoding="utf-8")
+            load_decl(),
+            load_claims(),
+            NETWORK.read_text(encoding="utf-8"),
+            COMPOSE.read_text(encoding="utf-8"),
+            RULES.read_text(encoding="utf-8"),
         )
         for pr in problems:
             print(f"segment-proof: {pr}", file=sys.stderr)

@@ -258,7 +258,10 @@ against the same file
 [`prove-the-segmentation.md`](runbooks/prove-the-segmentation.md)). The
 first full set, on 2026-12-07, passed with nothing unproved; the lateral
 movement alerts it was meant to trip mostly did not
-([#2157](https://github.com/Gerrrt/HomeLab/issues/2157)).
+([#2157](https://github.com/Gerrrt/HomeLab/issues/2157)), so a run from a
+segment with one of those alerts now also tries each canary on two more
+ports, unjudged, to raise it
+([ADR-0196](adr/0196-sweep-two-ports-per-canary-so-the-segment-proof-trips-its-alert.md)).
 
 **pfSense terminates IPv6 at the WAN and routes none of it inside the
 estate.** That was never written down and is now measured rather than assumed

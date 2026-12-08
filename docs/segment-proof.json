@@ -6,13 +6,16 @@
     "named and host-scoped passes listed below, each of which docs/network.md",
     "states in prose. A canary is one host with a listener, on a port no pass",
     "names unless named_from or host_scoped_from says so, and never a decoy",
-    "port. --check holds every address and name here to docs/network.md."
+    "port. --check holds every address and name here to docs/network.md.",
+    "A segment with a lateral_alert also tries every other segment's canary on",
+    "each of sweep_ports, unjudged, so its run raises that alert (ADR-0196)."
   ],
   "firewall_ports": {
     "ssh": 22,
     "http": 80,
     "https": 443
   },
+  "sweep_ports": [7, 9],
   "firewall_host_scoped": {
     "10.0.99.20": {
       "ssh": ["Winterfell"]
@@ -46,6 +49,7 @@
       ]
     },
     "CasaBonita": {
+      "lateral_alert": "MediaAttemptedLateralMovement",
       "interface": "igc0.40",
       "subnet": "10.0.40.0/24",
       "gateway": "10.0.40.1",
@@ -54,6 +58,7 @@
       ]
     },
     "ImaginationLAN": {
+      "lateral_alert": "LabAttemptedLateralMovement",
       "interface": "igc0.30",
       "subnet": "10.0.30.0/24",
       "gateway": "10.0.30.1",
@@ -63,6 +68,7 @@
       ]
     },
     "Skids": {
+      "lateral_alert": "IoTAttemptedLateralMovement",
       "interface": "igc0.20",
       "subnet": "10.0.20.0/24",
       "gateway": "10.0.20.1",
@@ -72,6 +78,7 @@
       ]
     },
     "Degens": {
+      "lateral_alert": "GuestAttemptedLateralMovement",
       "interface": "igc0.10",
       "subnet": "10.0.10.0/24",
       "gateway": "10.0.10.1",
