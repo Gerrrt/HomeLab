@@ -59,6 +59,7 @@ Jobs and scheduled workflows that back no control, and why.
 - `changelog-fold.yml`: Housekeeping. It moves changelog entry files into docs/changelog.md through a pull request a person merges (ADR-0169); nothing is claimed of it.
 - `prune-images`: Housekeeping. It frees disk; nothing is claimed of it.
 - `recipient-state`: Carries a person's key-recipient proofs forward and sets none (ADR-0120). It proves nothing itself.
+- `state-report.yml`: A report. Each quarter it opens a pull request with the State of Elysian counts (ADR-0201); a person reads it, and nothing is claimed of it.
 - `verify-ca-key-backup`: A person's deadline row, not a timer. Its job time outlives a key rotation, so KEY-01 reads the per-key proof it writes instead.
 
 38 controls.
