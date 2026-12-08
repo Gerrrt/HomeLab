@@ -42,6 +42,7 @@
   "scripts/cve_report.py": 55,
   "scripts/eol_watch.py": 41,
   "scripts/fold_changelog.py": 55,
+  "scripts/gameday.py": 69,
   "scripts/gen_docs.py": 60,
   "scripts/gen_population.py": 71,
   "scripts/pingcastle_report.py": 64,
