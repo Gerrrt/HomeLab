@@ -26,6 +26,7 @@
   "scripts/check_network_inventory.py": 84,
   "scripts/check_pf_hygiene.py": 82,
   "scripts/check_private_findings.py": 80,
+  "scripts/check_radar.py": 72,
   "scripts/check_rule_tests.py": 48,
   "scripts/check_secret_age.py": 60,
   "scripts/check_services.py": 92,

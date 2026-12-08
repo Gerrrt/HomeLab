@@ -232,7 +232,23 @@ def gamedays(root: pathlib.Path) -> str:
         raise GenError(f"gamedays: {err}") from err
 
 
+def radar(root: pathlib.Path) -> str:
+    """docs/radar.md's tables, from docs/radar.yaml (ADR-0198).
+
+    check_radar.py owns the radar's rules; this only asks it to render, and
+    turns its refusal into this script's.
+    """
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+    import check_radar
+
+    try:
+        return check_radar.render(root)
+    except check_radar.RadarError as err:
+        raise GenError(str(err)) from err
+
+
 GENERATORS = {
+    "radar": radar,
     "timers:monitoring": lambda root: timers(root, ""),
     "timers:sensitive": lambda root: timers(root, "sensitive"),
     "services:sensitive": lambda root: services(root, "sensitive"),

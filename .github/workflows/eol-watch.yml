@@ -45,3 +45,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/eol_watch.py --sync-issue >> "$GITHUB_STEP_SUMMARY"
+
+      # The tech radar's quarterly review rides here rather than in a workflow
+      # of its own: the same weekly cadence, the same issue-writing token, and
+      # nothing new to lock (ADR-0198). It opens one issue when docs/radar.yaml
+      # was last reviewed more than a quarter ago and closes it once the date
+      # moves. A radar that breaks its own rules fails here and in CI's docs
+      # check alike.
+      - name: Say when the tech radar is due a review
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/check_radar.py --sync-issue >> "$GITHUB_STEP_SUMMARY"
