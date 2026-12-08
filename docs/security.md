@@ -1685,7 +1685,10 @@ vulnerability detection against Wazuh's CVE feed, refreshed hourly.
 score and its open vulnerabilities by severity to the lab's Prometheus every
 hour. There `WazuhScaScoreRegressed` fires when a score falls more than five
 points under its week's best, and `WazuhSevereVulnerabilitiesRose` fires when
-an agent's High or Critical count goes above anything in the week before.
+an agent's High or Critical count goes above anything in the week before. It
+leaves out the lab domain's six Windows guests, which are unpatched by
+decision ([ADR-0137](adr/0137-leave-the-lab-domain-unpatched-and-refresh-it-by-rebuild.md))
+and so climb with every feed refresh.
 Neither pages ([ADR-0020](adr/0020-run-the-lab-stack-in-a-guest-with-its-own-prometheus.md)).
 Only those counts leave the SOC: which check fails and which CVE is open stay
 in the indexer and its dashboard.

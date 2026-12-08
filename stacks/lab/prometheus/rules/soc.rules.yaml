@@ -397,9 +397,16 @@ groups:
       # and refills the state index (2026-11-30), which returns to the same
       # count and never above it. A patch that closes as many as it opens
       # nets out and does not fire; this is a count, not a set.
+      #
+      # Not the lab domain's six Windows guests: ADR-0137 leaves them
+      # unpatched by decision, so their counts climb with every feed refresh
+      # and only a rebuild brings them down. Kept in, they re-fired almost
+      # daily from 2026-12-01 to 12-07 (High 2232 to 2425 on ramuh, titan and
+      # leviathan alike) and held LabAlertsUnattended up for days on the
+      # phone. Their counts stay on the Wazuh dashboard.
       - alert: WazuhSevereVulnerabilitiesRose
         expr: |
-          homelab_wazuh_vulnerabilities{cve_severity=~"critical|high"}
+          homelab_wazuh_vulnerabilities{cve_severity=~"critical|high",agent!~"bahamut|leviathan|titan|ramuh|carbuncle|siren"}
             > max_over_time(homelab_wazuh_vulnerabilities{cve_severity=~"critical|high"}[7d] offset 1d)
         for: 1h
         labels:
