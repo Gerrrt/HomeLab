@@ -4,6 +4,13 @@
 [ADR-0008](0008-place-services-by-data-trust.md) created; decides
 [#1223](https://github.com/Gerrrt/HomeLab/issues/1223)
 
+> [!NOTE]
+> **Glance's memory ceiling is 256m, not 64 MiB.** It rose to 96m, then to
+> 256m on 2026-11-27, when the Listen page's podcast feeds made the OOM killer
+> stop the container at 96 MiB on its first load (changelog, 2026-11-27).
+> `stacks/sensitive/compose.yaml` holds the current figure. The rest of the
+> decision is unchanged, and the text below is left as written, per ADR-0001.
+
 ## Context
 
 The operator wants the page a browser opens to to show more than links: the
