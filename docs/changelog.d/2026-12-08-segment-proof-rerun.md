@@ -17,8 +17,10 @@
   On 2026-12-07, before the sweep
   ([ADR-0196](../adr/0196-sweep-two-ports-per-canary-so-the-segment-proof-trips-its-alert.md)),
   only Media did.
-  Whether the firewall's ssh, http and https blocks log was not read from
-  Loki this time, so ADR-0196's reading of that stays inferred.
+  Loki confirms what ADR-0196 inferred: over the three hours around the
+  runs, no block line from Degens, Skids, ImaginationLAN or CasaBonita to
+  any of the firewall's `.1` addresses on 22, 80 or 443, so the *Block SSH*,
+  *Block HTTP* and *Block HTTPS to pfSense* rows do not log.
   [`prove-the-segmentation.md`](../runbooks/prove-the-segmentation.md).
   This closes the loop that
   [#2157](https://github.com/Gerrrt/HomeLab/issues/2157) opened.
