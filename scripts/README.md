@@ -233,6 +233,7 @@ They need the running estate, so CI cannot run them. Timers do.
 | `vendor-atomics.sh` | — | Vendors the Atomic Red Team technique files `atomics/catalogue.yaml` names, from one commit, or `--check`s them against it ([ADR-0189](../docs/adr/0189-run-pinned-atomic-red-team-tests-and-assert-what-the-soc-raised.md)) |
 | `atomic_plan.py` | — | Turns `atomics/catalogue.yaml` and the vendored tests into the command lines `ansible/atomics.yml` runs; `--check` (in `check_detection_config.sh`) holds the files to `VENDORED`'s sha256s, refuses tests with prerequisites or another executor, and wants a replay case for every expected rule ([ADR-0189](../docs/adr/0189-run-pinned-atomic-red-team-tests-and-assert-what-the-soc-raised.md)) |
 | `assert_atomics.py` | — | On `odin`, after `ansible/atomics.yml`: reads the run's timeline and the manager's `alerts.json`, and prints, per test, the expected rules against those raised from that host inside its window, as a table for the exercise record ([ADR-0189](../docs/adr/0189-run-pinned-atomic-red-team-tests-and-assert-what-the-soc-raised.md)) |
+| `state_of_elysian.py` | — | The quarterly State of Elysian report: counts a quarter from git (ADRs and exercises added, changelog entries, standing figures at both ends) and GitHub's search API (PRs merged, issues opened and closed) into `docs/state/<quarter>.md`, with no AI; `state-report.yml` runs it each quarter ([ADR-0201](../docs/adr/0201-write-a-quarterly-state-of-elysian-report-by-counting.md)) |
 
 ## Cloud sessions
 

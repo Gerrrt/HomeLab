@@ -1,0 +1,87 @@
+---
+name: State of Elysian
+
+# Writes the quarterly State of Elysian report (ADR-0201) on the first day of
+# each quarter and opens one pull request that a person merges. Nothing here
+# writes to main: it pushes state/report and opens or updates that pull
+# request, as changelog-fold.yml does. No AI runs in it: the report is
+# scripts/state_of_elysian.py counting git and GitHub's search API.
+#
+# The token is the weekly audit's (AUDIT_PR_TOKEN, falling back to the job's
+# own), so the pull request runs the required checks and can merge.
+
+on:
+  schedule:
+    - cron: "41 14 1 1,4,7,10 *"   # the first of each quarter, 14:41 UTC
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: state-report
+  cancel-in-progress: false
+
+jobs:
+  report:
+    name: Write the quarter's report
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      BRANCH: state/report
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0            # the report counts from commits at both ends of the quarter
+          persist-credentials: false
+
+      - name: Write
+        id: write
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          out="$(python3 scripts/state_of_elysian.py --write 2>&1)" || {
+            echo "$out" >> "$GITHUB_STEP_SUMMARY"
+            echo "$out" | grep -q "exists" && { echo "changed=false" >> "$GITHUB_OUTPUT"; exit 0; }
+            exit 1
+          }
+          echo "$out" >> "$GITHUB_STEP_SUMMARY"
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Verify the documents agree with the configs
+        if: steps.write.outputs.changed == 'true'
+        run: python3 scripts/check_docs.py
+
+      - name: Commit, push branch, open PR
+        if: steps.write.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.AUDIT_PR_TOKEN || github.token }}
+        run: |
+          set -euo pipefail
+          file="$(git status --porcelain docs/state | awk '{print $2}')"
+          name="$(basename "$file" .md)"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$BRANCH"
+          git add -A docs/state
+          git commit -q -m "docs(state): the State of Elysian report for $name"
+          git push --force \
+            "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
+            "HEAD:refs/heads/${BRANCH}"
+          body="$RUNNER_TEMP/pr-body.md"
+          {
+            echo "The quarterly State of Elysian report for $name (ADR-0201), written by"
+            echo "\`scripts/state_of_elysian.py\` from git and GitHub's search API. No AI wrote it."
+          } > "$body"
+          python3 scripts/check_close_keywords.py --text "$body"
+          open_pr="$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // empty')"
+          if [ -n "$open_pr" ]; then
+            gh pr edit "$open_pr" --body-file "$body"
+          else
+            gh pr create --base main --head "$BRANCH" \
+              --title "docs(state): the State of Elysian report for $name" \
+              --body-file "$body"
+          fi

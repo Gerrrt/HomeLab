@@ -90,6 +90,9 @@ DAY = 86400
 # hours does not fire it, but a second missed Monday does. GitHub delays
 # scheduled runs under load, sometimes by an hour or more.
 WEEKLY = 9 * DAY
+# Ninety-four days for the quarterly report: the longest quarter is 92 days,
+# and two more let GitHub's delay pass without firing.
+QUARTERLY = 94 * DAY
 
 # Every workflow in .github/workflows that has a `schedule:` trigger must be
 # listed here. The self-test reads the directory and fails if one is missing,
@@ -101,6 +104,7 @@ WORKFLOWS: dict[str, int] = {
     "digests.yml": WEEKLY,
     "eol-watch.yml": WEEKLY,
     "scorecard.yml": WEEKLY,
+    "state-report.yml": QUARTERLY,
     "weekly-audit.yml": WEEKLY,
     "wiki-watch.yml": WEEKLY,
 }
