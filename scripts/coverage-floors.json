@@ -53,6 +53,7 @@
   "scripts/prune_superseded_images.py": 52,
   "scripts/qga-resync.py": 82,
   "scripts/segment_proof.py": 84,
+  "scripts/state_of_elysian.py": 80,
   "scripts/test_loki_rules.py": 44,
   "scripts/test_zeek_replay.py": 63,
   "scripts/verify_image_signatures.py": 56,

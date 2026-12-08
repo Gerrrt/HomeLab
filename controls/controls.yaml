@@ -302,6 +302,9 @@ not_a_control:
     Housekeeping. It moves changelog entry files into docs/changelog.md
     through a pull request a person merges (ADR-0169); nothing is claimed of
     it.
+  state-report.yml: >-
+    A report. Each quarter it opens a pull request with the State of Elysian
+    counts (ADR-0201); a person reads it, and nothing is claimed of it.
   prune-images: Housekeeping. It frees disk; nothing is claimed of it.
   recipient-state: Carries a person's key-recipient proofs forward and sets none (ADR-0120). It proves nothing itself.
   ca-key-state: Carries the CA key proof forward, per key. KEY-01 reads that proof directly.
