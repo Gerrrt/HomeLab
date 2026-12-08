@@ -26,7 +26,7 @@
     {
       "techniqueID": "T1018",
       "score": 3,
-      "comment": "exercise 2026-12-07 (seen on the lab): 6 of 7 tests raised every expected alert; the seventh did not run (#2160)",
+      "comment": "exercise 2026-12-08 (seen on the lab): 7 of 7 tests raised every expected alert; exercise 2026-12-07 (seen on the lab): 6 of 7 tests raised every expected alert; the seventh did not run (#2160)",
       "enabled": true,
       "showSubtechniques": false
     },
@@ -47,14 +47,14 @@
     {
       "techniqueID": "T1053.005",
       "score": 3,
-      "comment": "exercise 2026-12-07 (seen on the lab): 6 of 7 tests raised every expected alert; the seventh did not run (#2160)",
+      "comment": "exercise 2026-12-08 (seen on the lab): 7 of 7 tests raised every expected alert; exercise 2026-12-07 (seen on the lab): 6 of 7 tests raised every expected alert; the seventh did not run (#2160)",
       "enabled": true,
       "showSubtechniques": false
     },
     {
       "techniqueID": "T1069.002",
       "score": 3,
-      "comment": "exercise 2026-12-07 (seen on the lab): 6 of 7 tests raised every expected alert; the seventh did not run (#2160)",
+      "comment": "exercise 2026-12-08 (seen on the lab): 7 of 7 tests raised every expected alert; exercise 2026-12-07 (seen on the lab): 6 of 7 tests raised every expected alert; the seventh did not run (#2160)",
       "enabled": true,
       "showSubtechniques": false
     },
@@ -75,7 +75,7 @@
     {
       "techniqueID": "T1087.002",
       "score": 3,
-      "comment": "exercise 2026-12-07 (seen on the lab): 6 of 7 tests raised every expected alert; the seventh did not run (#2160)",
+      "comment": "exercise 2026-12-08 (seen on the lab): 7 of 7 tests raised every expected alert; exercise 2026-12-07 (seen on the lab): 6 of 7 tests raised every expected alert; the seventh did not run (#2160)",
       "enabled": true,
       "showSubtechniques": false
     },
@@ -96,7 +96,7 @@
     {
       "techniqueID": "T1136.001",
       "score": 3,
-      "comment": "Loki NewUserOrGroupCreated (proved in CI): {{ $labels.host }}: a user or group was created; exercise 2026-12-07 (seen on the lab): 6 of 7 tests raised every expected alert; the seventh did not run (#2160)",
+      "comment": "Loki NewUserOrGroupCreated (proved in CI): {{ $labels.host }}: a user or group was created; exercise 2026-12-08 (seen on the lab): 7 of 7 tests raised every expected alert; exercise 2026-12-07 (seen on the lab): 6 of 7 tests raised every expected alert; the seventh did not run (#2160)",
       "enabled": true,
       "showSubtechniques": false
     },
@@ -115,9 +115,16 @@
       "showSubtechniques": false
     },
     {
+      "techniqueID": "T1482",
+      "score": 3,
+      "comment": "exercise 2026-12-08 (seen on the lab): 7 of 7 tests raised every expected alert",
+      "enabled": true,
+      "showSubtechniques": false
+    },
+    {
       "techniqueID": "T1547.001",
       "score": 3,
-      "comment": "exercise 2026-12-07 (seen on the lab): 6 of 7 tests raised every expected alert; the seventh did not run (#2160)",
+      "comment": "exercise 2026-12-08 (seen on the lab): 7 of 7 tests raised every expected alert; exercise 2026-12-07 (seen on the lab): 6 of 7 tests raised every expected alert; the seventh did not run (#2160)",
       "enabled": true,
       "showSubtechniques": false
     },

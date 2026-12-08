@@ -6,25 +6,26 @@
 Against Enterprise ATT&CK 20.1. What a score means, and how to open
 [`layer.json`](layer.json) in the Navigator, is in [README.md](README.md).
 
-20 techniques: 5 configured, 9 proved in CI, 6 seen on the lab.
+21 techniques: 5 configured, 9 proved in CI, 7 seen on the lab.
 
 | Technique | Name | Tactics | Score | Evidence |
 | --- | --- | --- | --- | --- |
 | T1003.006 | DCSync | credential-access | 1 | Wazuh 100105, configured<br>Wazuh 100106, configured |
-| T1018 | Remote System Discovery | discovery | 3 | exercise 2026-12-07, seen on the lab |
+| T1018 | Remote System Discovery | discovery | 3 | exercise 2026-12-08, seen on the lab<br>exercise 2026-12-07, seen on the lab |
 | T1021.004 | SSH | lateral-movement | 2 | Loki SshLoginFromUnexpectedSubnet, proved in CI<br>Loki SshLoginOutsideExpectedSet, proved in CI |
 | T1046 | Network Service Discovery | discovery | 2 | Loki IoTAttemptedLateralMovement, proved in CI<br>Loki GuestAttemptedLateralMovement, proved in CI<br>Loki LabAttemptedLateralMovement, proved in CI<br>Loki MediaAttemptedLateralMovement, proved in CI<br>Loki DecoyTouched, proved in CI |
-| T1053.005 | Scheduled Task | execution, persistence, privilege-escalation | 3 | exercise 2026-12-07, seen on the lab |
-| T1069.002 | Domain Groups | discovery | 3 | exercise 2026-12-07, seen on the lab |
+| T1053.005 | Scheduled Task | execution, persistence, privilege-escalation | 3 | exercise 2026-12-08, seen on the lab<br>exercise 2026-12-07, seen on the lab |
+| T1069.002 | Domain Groups | discovery | 3 | exercise 2026-12-08, seen on the lab<br>exercise 2026-12-07, seen on the lab |
 | T1078 | Valid Accounts | stealth, persistence, privilege-escalation, initial-access | 2 | Loki SshLoginOutsideExpectedSet, proved in CI<br>Loki SwitchLoginFromUnexpectedSource, proved in CI |
 | T1078.002 | Domain Accounts | stealth, persistence, privilege-escalation, initial-access | 2 | Wazuh 100121, proved in CI |
-| T1087.002 | Domain Account | discovery | 3 | exercise 2026-12-07, seen on the lab |
+| T1087.002 | Domain Account | discovery | 3 | exercise 2026-12-08, seen on the lab<br>exercise 2026-12-07, seen on the lab |
 | T1110 | Brute Force | credential-access | 2 | Wazuh 100121, proved in CI<br>Loki SshBruteForce, proved in CI<br>Loki SshBruteForceSevere, proved in CI |
 | T1134 | Access Token Manipulation | stealth, privilege-escalation | 1 | Wazuh 100104, configured |
-| T1136.001 | Local Account | persistence | 3 | Loki NewUserOrGroupCreated, proved in CI<br>exercise 2026-12-07, seen on the lab |
+| T1136.001 | Local Account | persistence | 3 | Loki NewUserOrGroupCreated, proved in CI<br>exercise 2026-12-08, seen on the lab<br>exercise 2026-12-07, seen on the lab |
 | T1200 | Hardware Additions | initial-access | 2 | Loki UnknownDeviceOnTrustedSegment, proved in CI<br>Loki UnknownDeviceOnManagementSegment, proved in CI |
 | T1222 | File and Directory Permissions Modification | defense-impairment | 1 | Wazuh 100105, configured |
-| T1547.001 | Registry Run Keys / Startup Folder | persistence, privilege-escalation | 3 | exercise 2026-12-07, seen on the lab |
+| T1482 | Domain Trust Discovery | discovery | 3 | exercise 2026-12-08, seen on the lab |
+| T1547.001 | Registry Run Keys / Startup Folder | persistence, privilege-escalation | 3 | exercise 2026-12-08, seen on the lab<br>exercise 2026-12-07, seen on the lab |
 | T1548.003 | Sudo and Sudo Caching | privilege-escalation | 2 | Loki SudoFailure, proved in CI |
 | T1557.002 | ARP Cache Poisoning | credential-access, collection | 2 | Loki FirewallAddressClaimed, proved in CI |
 | T1558 | Steal or Forge Kerberos Tickets | credential-access | 1 | Wazuh 100101, configured<br>Wazuh 100102, configured |
