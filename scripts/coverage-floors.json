@@ -1,7 +1,7 @@
 {
   "scripts/_deps.py": 49,
   "scripts/assert_atomics.py": 80,
-  "scripts/atomic_plan.py": 83,
+  "scripts/atomic_plan.py": 86,
   "scripts/attack_layer.py": 90,
   "scripts/bloodhound_paths.py": 85,
   "scripts/capacity_report.py": 85,

@@ -56,20 +56,20 @@
       "expect": "92036"
     },
     {
-      "name": "T1482: dsquery for trustedDomain from cmd /c raises 92032",
-      "atomic": "4700a710-c821-4e17-a3ec-9e4c81d6845f",
+      "name": "T1482: nltest /domain_trusts from cmd /c raises 92032",
+      "atomic": "2e22641d-0498-48d2-b9ff-c71e496ccdbe",
       "event": 1,
       "channel": "Microsoft-Windows-Sysmon/Operational",
       "computer": "carbuncle",
       "data": {
-        "Image": "C:\\Windows\\System32\\dsquery.exe",
-        "OriginalFileName": "dsquery.exe",
-        "CommandLine": "dsquery * -filter \"(objectClass=trustedDomain)\" -attr *",
+        "Image": "C:\\Windows\\System32\\nltest.exe",
+        "OriginalFileName": "nltestrk.exe",
+        "CommandLine": "nltest /domain_trusts",
         "CurrentDirectory": "C:\\Users\\Administrator\\",
         "User": "CARBUNCLE\\Administrator",
         "IntegrityLevel": "High",
         "ParentImage": "C:\\Windows\\System32\\cmd.exe",
-        "ParentCommandLine": "\"cmd.exe\" /c dsquery * -filter \"(objectClass=trustedDomain)\" -attr *"
+        "ParentCommandLine": "\"cmd.exe\" /c nltest /domain_trusts"
       },
       "expect": "92032"
     },

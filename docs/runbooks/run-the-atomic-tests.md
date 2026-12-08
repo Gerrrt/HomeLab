@@ -16,7 +16,10 @@ The rules:
   inventory, which holds the lab domain's six and nothing else.
 - **Only what the plan checked.** The playbook runs the command lines
   `scripts/atomic_plan.py` makes from the vendored, sha256-pinned files. A
-  hand-edited file or a test with prerequisites stops the plan.
+  hand-edited file or a test with prerequisites stops the plan, unless its
+  catalogue entry says `prereqs: check`: then only the prerequisite's check
+  runs on the host first, and a test whose check fails is recorded as not run
+  ([ADR-0195](../adr/0195-let-an-atomic-test-run-its-prerequisite-check-but-never-the-fetch.md)).
 - **No silence.** Nothing is silenced for a run: the alerts are what is being
   tested.
 
@@ -85,7 +88,9 @@ process differing from the replay case.
 ## Adding a test
 
 1. Pick one from upstream's `atomics/<T>/<T>.yaml` that runs built-in
-   commands with `command_prompt` and has no `dependencies`.
+   commands with `command_prompt` and has no `dependencies`, or whose only
+   dependency is a `command_prompt` check for something Windows ships. For
+   that one, add `prereqs: check` to its entry (ADR-0195).
 2. Add its entry to `atomics/catalogue.yaml`, with what you think it should
    raise.
 3. `scripts/vendor-atomics.sh <commit>` to vendor its file, at the same commit

@@ -52,6 +52,7 @@ Newest first. Add a row with each new file.
 
 | Date | Exercise | Techniques | Result |
 | --- | --- | --- | --- |
+| 2026-12-08 | [Atomic Red Team re-run, with T1482 on nltest](2026-12-08-atomics-rerun-nltest.md) | T1087.002, T1069.002, T1018, T1482, T1053.005, T1547.001, T1136.001 | 7 of 7 tests raised every expected alert |
 | 2026-12-07 | [First Atomic Red Team run on carbuncle](2026-12-07-first-atomics-run.md) | T1087.002, T1069.002, T1018, T1053.005, T1547.001, T1136.001 | 6 of 7 tests raised every expected alert; the seventh did not run (#2160) |
 | 2026-12-07 | [BloodHound baseline with every weakness tag off](2026-12-07-bloodhound-all-tags-off-baseline.md) | None scored: a graph assertion, no detection examined (the collection's IDs are in the record) | All checks passed after narrowing the path query |
 | 2026-12-04 | [First restore drill of the observability volume set](2026-12-04-first-restore-drill.md) | T1485, T1486, T1490 (recovery) | All checks passed |
