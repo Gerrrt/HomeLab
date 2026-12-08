@@ -250,7 +250,7 @@ inbound passes may still reach it. Data flow and the maintained Mermaid topology
 │   ├── assurance-case.md     # why the security requirements are met (OpenSSF Silver)
 │   ├── privacy.md            # the household data map: what each service holds and sends out
 │   ├── diagrams/             # the network diagram (SVG) and its predecessors
-│   ├── adr/                  # 200 ADRs — architecture decision records
+│   ├── adr/                  # 201 ADRs — architecture decision records
 │   ├── exercises/            # purple-team exercise records — see its README
 │   └── runbooks/             # 68 runbooks; successor-handover.md is the front door
 └── Makefile                  # make help
