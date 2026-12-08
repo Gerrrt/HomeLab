@@ -55,5 +55,5 @@
   "scripts/verify_image_signatures.py": 56,
   "scripts/wazuh_rule_cases.py": 59,
   "scripts/wiki_watch.py": 72,
-  "TOTAL": 69
+  "TOTAL": 71
 }
