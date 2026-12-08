@@ -4,6 +4,15 @@
 [ADR-0098](0098-add-glance-as-the-operators-start-page-beside-homepage.md);
 refs [#1223](https://github.com/Gerrrt/HomeLab/issues/1223)
 
+> [!NOTE]
+> **Glance has ten pages, not two.** On 2026-10-22 Home was cut back and each
+> subject got its own page: Home, Read, Listen, Watch, Sports, Markets,
+> Homelab, Network & Storage, Household and Maintenance
+> ([#1251](https://github.com/Gerrrt/HomeLab/pull/1251); changelog,
+> 2026-10-22). `stacks/sensitive/glance/pages/` is the current list. The rest
+> of the decision is unchanged, and the text below is left as written, per
+> ADR-0001.
+
 ## Context
 
 Glance went live on 2026-10-21 as ADR-0098 left it: one page with the

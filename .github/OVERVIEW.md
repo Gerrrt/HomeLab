@@ -30,8 +30,9 @@ standard as the rest, and linted by `actionlint` and `zizmor` in
 
 Every workflow names its actions by exact release tag, and
 [`workflows/actions.lock`](workflows/actions.lock) pins each one, and the
-actions they call, to a commit (ADR-0170). CI fails a stale lockfile. Each starts from `contents: read` and checks out with
-`persist-credentials: false`. Images come from the stacks' `compose.yaml`
+actions they call, to a commit (ADR-0170). CI fails a stale lockfile. Each starts from `contents: read`, or from no
+permissions at all (`permissions: {}`) where its jobs grant their own or, like
+`deploy-ping.yml`, need none. Every checkout uses `persist-credentials: false`. Images come from the stacks' `compose.yaml`
 through [`scripts/image-for.sh`](../scripts/image-for.sh), never from a tag
 written in the workflow.
 
@@ -67,6 +68,11 @@ difference made in the UI.
   prose, so `compose.yaml` stays the only place a version is written.
 - **`ansible/`'s and `scripts/`'s Python pins, monthly.** `scripts/` holds
   PyYAML, hash-pinned, and yamllint.
+- **The images built here, weekly.** The digest-pinned base in the
+  `Dockerfile` of `stacks/media/cdrip`, `stacks/observability/probe` and
+  `stacks/observability/opencanary` (ADR-0147), the probe's npm lockfile and
+  OpenCanary's hash-pinned pip requirements. The compose entries do not read
+  a `Dockerfile`, so these have entries of their own.
 - **The OpenTofu provider in `tofu/`, monthly.**
 - **The workflows' actions, weekly.**
 

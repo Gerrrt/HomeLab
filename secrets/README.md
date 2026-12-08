@@ -115,17 +115,30 @@ files, swap files, backups and viminfo/shada for that one invocation. Set
 
 ## How they reach the containers
 
-`scripts/render-config.sh` runs before `docker compose up`. It decrypts this
-file, exports the values as environment variables, and:
+`scripts/render-config.sh STACK` runs before `docker compose up`. It decrypts
+this file, exports the values as environment variables, and writes only what
+that stack needs:
 
-- writes `stacks/observability/.env` with only the values compose interpolates
-  (the Grafana credentials);
-- renders `snmp-exporter/snmp.yaml`'s `${SNMP_*}` credential placeholders into
-  `snmp-exporter/.rendered/snmp.yaml`, which is what the container mounts;
-- writes one file per notification channel into `alertmanager/.rendered/` —
-  `webhook_url`, `urgent_url`, `security_url` and `heartbeat_url` — because
-  Alertmanager does not expand environment variables and reads receiver URLs
-  via `url_file`.
+- `stacks/<stack>/.env`, with each value compose interpolates in that stack.
+  The names are the script's `COMPOSE_VARS` list: the Grafana admin pair and
+  the image renderer's token, the speedtest app key, the per-host
+  `INGEST_TOKEN_*` values, and the sensitive tier's service passwords, keys
+  and Glance settings. A name with no value in that stack's SOPS file is left
+  out;
+- `snmp-exporter/.rendered/snmp.yaml`, from `snmp.yaml`'s `${SNMP_*}`
+  credential placeholders, which is what the container mounts;
+- one file per notification channel in `alertmanager/.rendered/`:
+  `webhook_url`, `urgent_url`, `security_url`, `heartbeat_url`, the ntfy.sh
+  pair `urgent_external_url` and `security_external_url`, and `ntfy_token`.
+  Alertmanager does not expand environment variables and reads each through
+  `url_file` or `credentials_file`;
+- `probe/.rendered/credentials.json`, the login probe's accounts (ADR-0163),
+  only when their `PROBE_*` keys are present;
+- for the SOC stacks, `wazuh/indexer/.rendered/internal_users.yml` and
+  `wazuh/manager/.rendered/authd.pass`;
+- for the sensitive stack, the trust bundles in `.rendered/` that Glance and
+  Home Assistant check the ingest proxy against. Those hold certificates, not
+  secrets, and come from `scripts/render-trust-bundles.sh`.
 
 All of them are gitignored, and each secret is written to exactly one of them.
 Nothing writes a secret into a tracked file.
