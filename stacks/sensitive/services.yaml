@@ -20,6 +20,13 @@
 #                     household  the house's shared state
 #                     operator   the operator's own tooling
 #                     none       nothing worth protecting
+#   holds           what the data is, by kind: the privacy map's first column
+#                   (docs/privacy.md, ADR-0199). Kinds, never contents.
+#   egress          what it sends out of the house, and to whom, by purpose;
+#                   [] when nothing. A service that declares egress must have
+#                   a network compose does not mark internal. One with such a
+#                   network and [] here is listed in docs/privacy.md as a
+#                   route nothing needs.
 #   state           where its data lives, checked against compose.yaml:
 #                     volumes    named volumes, archived every night
 #                     library    a host path backed up by its own job
@@ -40,6 +47,8 @@ services:
   caddy:
     role: TLS front door for every service in the tier
     data: secret
+    holds: "TLS private keys and certificates for every site in the tier"
+    egress: []
     state: volumes
     controls: [BKP-05, BKP-06]
     runbook: docs/runbooks/restore-the-sensitive-tier.md
@@ -50,6 +59,8 @@ services:
   step-ca:
     role: The tier's own certificate authority, issuing over ACME
     data: secret
+    holds: "The tier CA's private keys and its issuance records"
+    egress: []
     state: volumes
     controls: [BKP-05, BKP-06]
     runbook: docs/runbooks/restore-the-sensitive-tier.md
@@ -60,6 +71,10 @@ services:
   home-assistant:
     role: Home automation and the house's sensors
     data: household
+    holds: "The house's sensor and presence history, automations, and tokens for its cloud integrations"
+    egress:
+      - "The cloud services its integrations use: Ring, eero and Litter-Robot among them"
+      - "Any other cloud integration set up in the app, which is the authority"
     state: volumes
     controls: [BKP-05, BKP-06]
     runbook: docs/runbooks/restore-the-sensitive-tier.md
@@ -70,6 +85,8 @@ services:
   mosquitto:
     role: MQTT broker between the alarm bridge and Home Assistant
     data: household
+    holds: "Alarm states and arming commands in flight; nothing kept"
+    egress: []
     state: none
     controls: []
     runbook: docs/runbooks/connect-the-ring-alarm.md
@@ -81,6 +98,9 @@ services:
     role: Bridge from the alarm system's cloud to MQTT
     part_of: mosquitto
     data: secret
+    holds: "The Ring location owner's refresh token"
+    egress:
+      - "Ring's cloud, for the alarm's state and commands"
     state: disposable
     controls: []
     runbook: docs/runbooks/connect-the-ring-alarm.md
@@ -96,6 +116,10 @@ services:
   adguard:
     role: The house's DNS filter and forwarder
     data: household
+    holds: "Every DNS query the house makes, in its query log and statistics"
+    egress:
+      - "Cloudflare's and Google's DNS-over-HTTPS resolvers, which see every query it forwards"
+      - "AdGuard's filter-list host, for blocklist updates"
     state: disposable
     controls: []
     runbook: docs/runbooks/forward-dns-to-adguard.md
@@ -106,6 +130,9 @@ services:
   vaultwarden:
     role: The family's password manager
     data: secret
+    holds: "The family's password vaults, encrypted on the client, and the server's signing key"
+    egress:
+      - "The website of each vault item, for its icon (the default icon service, never turned off)"
     state: volumes
     controls: [BKP-05, BKP-06]
     runbook: docs/runbooks/restore-the-sensitive-tier.md
@@ -116,6 +143,8 @@ services:
   memos:
     role: Notes
     data: personal
+    holds: "The household's notes and their attachments"
+    egress: []
     state: volumes
     controls: [BKP-05, BKP-06]
     runbook: docs/runbooks/restore-the-sensitive-tier.md
@@ -126,6 +155,9 @@ services:
   ntfy:
     role: Push notifications to the family's phones
     data: household
+    holds: "Alert messages to the family's phones, and their topic names"
+    egress:
+      - "ntfy.sh, for the iPhone: the SHA-256 of a topic's URL and the time of each message, never its text"
     state: disposable
     controls: []
     runbook: docs/runbooks/restore-the-sensitive-tier.md
@@ -136,6 +168,9 @@ services:
   immich-server:
     role: The family's photo library
     data: personal
+    holds: "The family's photos and videos, with their places, dates and faces"
+    egress:
+      - "GitHub, for Immich's release check, unless it is turned off in the admin settings"
     state: library
     controls: [BKP-05, BKP-06]
     runbook: docs/runbooks/restore-the-sensitive-tier.md
@@ -147,6 +182,9 @@ services:
     role: Face and object recognition for the photo library
     part_of: immich-server
     data: none
+    holds: "Photos in flight while it reads faces and objects; models only on disk"
+    egress:
+      - "huggingface.co, for a model it does not have yet"
     state: disposable
     controls: []
     runbook: docs/runbooks/restore-the-sensitive-tier.md
@@ -158,6 +196,8 @@ services:
     role: The photo library's database
     part_of: immich-server
     data: personal
+    holds: "The photo library's metadata: places, dates, people and face embeddings"
+    egress: []
     state: volumes
     controls: [BKP-05, BKP-06]
     runbook: docs/runbooks/restore-the-sensitive-tier.md
@@ -169,6 +209,8 @@ services:
     role: The photo library's job queue
     part_of: immich-server
     data: none
+    holds: "The photo library's job queue; nothing kept"
+    egress: []
     state: none
     controls: []
     runbook: docs/runbooks/restore-the-sensitive-tier.md
@@ -179,6 +221,8 @@ services:
   paperless:
     role: The household's scanned documents
     data: personal
+    holds: "The household's scanned documents and their OCR text"
+    egress: []
     state: volumes
     controls: [BKP-05, BKP-06]
     runbook: docs/runbooks/restore-the-sensitive-tier.md
@@ -190,6 +234,8 @@ services:
     role: The document archive's database
     part_of: paperless
     data: personal
+    holds: "The document archive's index, tags and OCR text"
+    egress: []
     state: volumes
     controls: [BKP-05, BKP-06]
     runbook: docs/runbooks/restore-the-sensitive-tier.md
@@ -201,6 +247,8 @@ services:
     role: The document archive's task queue
     part_of: paperless
     data: none
+    holds: "The document archive's task queue"
+    egress: []
     state: volumes
     controls: [BKP-05, BKP-06]
     runbook: docs/runbooks/restore-the-sensitive-tier.md
@@ -211,6 +259,8 @@ services:
   stirling-pdf:
     role: PDF tools; documents pass through and are never stored
     data: none
+    holds: "Documents in flight, in memory only; nothing kept"
+    egress: []
     state: disposable
     controls: []
     runbook: docs/runbooks/restore-the-sensitive-tier.md
@@ -221,6 +271,12 @@ services:
   glance:
     role: The operator's start page
     data: operator
+    holds: "Its own config and the operator's API keys for the start page"
+    egress:
+      - "Open-Meteo, for the weather where the house is"
+      - "Yahoo Finance, for the markets widget"
+      - "Google's Sheets API, for sheets shared by link"
+      - "Every feed and site its pages poll"
     state: none
     controls: []
     runbook: docs/runbooks/restore-the-sensitive-tier.md
@@ -231,6 +287,9 @@ services:
   miniflux:
     role: Feed reader
     data: personal
+    holds: "Feed subscriptions and what has been read, in its database"
+    egress:
+      - "Every subscribed feed, about once an hour"
     state: none
     controls: []
     runbook: docs/runbooks/restore-the-sensitive-tier.md
@@ -242,6 +301,8 @@ services:
     role: The feed reader's database
     part_of: miniflux
     data: personal
+    holds: "The feed reader's subscriptions, entries and read state"
+    egress: []
     state: volumes
     controls: [BKP-05, BKP-06]
     runbook: docs/runbooks/restore-the-sensitive-tier.md
@@ -252,6 +313,9 @@ services:
   mealie:
     role: Recipes and meal plans
     data: household
+    holds: "The household's recipes and meal plans"
+    egress:
+      - "The page of a recipe imported by URL, when someone imports one"
     state: volumes
     controls: [BKP-05, BKP-06]
     runbook: docs/runbooks/restore-the-sensitive-tier.md
@@ -262,6 +326,9 @@ services:
   linkding:
     role: Bookmarks
     data: personal
+    holds: "Bookmarks, their titles and notes"
+    egress:
+      - "The page of a bookmark being added, for its title and description"
     state: volumes
     controls: [BKP-05, BKP-06]
     runbook: docs/runbooks/restore-the-sensitive-tier.md
@@ -272,6 +339,8 @@ services:
   actual:
     role: Household budget
     data: personal
+    holds: "The household budget: accounts, balances and every transaction"
+    egress: []
     state: volumes
     controls: [BKP-05, BKP-06]
     runbook: docs/runbooks/restore-the-sensitive-tier.md
@@ -282,6 +351,9 @@ services:
   wealthfolio:
     role: Household investments and net worth
     data: personal
+    holds: "Household investments: holdings, trades and net worth"
+    egress:
+      - "Yahoo Finance, OpenFIGI, Börse Frankfurt and the US Treasury, for prices of the symbols held"
     state: volumes
     controls: [BKP-05, BKP-06]
     runbook: docs/runbooks/restore-the-sensitive-tier.md

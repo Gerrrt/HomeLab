@@ -29,7 +29,12 @@ repository can check, and leaves to people only what it cannot:
   - `runbook` exists;
   - `restore_proven` and `review` are dates or null, and never in the future.
     A restore proven more than 180 days ago is a warning, not a failure: it is
-    a reminder to rehearse, not a broken repository.
+    a reminder to rehearse, not a broken repository;
+  - `holds` says what the data is and `egress` what leaves the house, on every
+    row, and a service that declares egress has a route off the host: a
+    network compose does not mark `internal: true` (ADR-0199). A route with
+    nothing declared is not a failure: docs/privacy.md, written from this
+    ledger by `make docs`, lists it as a route nothing needs.
 
 WHAT IT DOES NOT CHECK
 
@@ -66,8 +71,10 @@ KEYS = {
     "restore_proven",
     "review",
     "open",
+    "holds",
+    "egress",
 }
-REQUIRED = {"role", "data", "state", "controls", "runbook", "restore_proven", "review", "open"}
+REQUIRED = {"role", "data", "state", "controls", "runbook", "restore_proven", "review", "open", "holds", "egress"}
 STALE_RESTORE_DAYS = 180
 
 
@@ -125,6 +132,58 @@ def named_volumes(service: dict, declared: set[str]) -> set[str]:
     return found
 
 
+def service_networks(service: dict) -> list[str]:
+    """The networks compose attaches a service to: its own list or map, else `default`."""
+    nets = service.get("networks")
+    if nets is None:
+        return ["default"]
+    return list(nets)
+
+
+def routes_off_host(service: dict, networks: dict) -> bool:
+    """Whether a service can reach past its host: a network compose does not make internal.
+
+    `network_mode: none` reaches nothing and `host` reaches everything the host
+    does. Compose's implicit `default` network is an ordinary bridge.
+    """
+    mode = service.get("network_mode")
+    if mode == "none":
+        return False
+    if mode is not None:
+        return True
+    return any(not ((networks.get(n) or {}).get("internal") is True) for n in service_networks(service))
+
+
+def privacy_rows(root: pathlib.Path) -> list[dict]:
+    """One row per ledger service for docs/privacy.md: what it holds, and what can leave.
+
+    `unneeded` is a route off the host with no declared egress: nothing the
+    service does needs it, so it is reach an attacker inside it would have and
+    the household would not miss.
+    """
+    ledger = (yaml_load(root / LEDGER).get("services")) or {}
+    compose = yaml_load(root / COMPOSE)
+    services = compose.get("services") or {}
+    networks = compose.get("networks") or {}
+    rows = []
+    for name in sorted(set(ledger) & set(services)):
+        row = ledger[name] or {}
+        route = routes_off_host(services[name], networks)
+        egress = row.get("egress") or []
+        rows.append(
+            {
+                "name": name,
+                "holds": row.get("holds") or "",
+                "data": row.get("data"),
+                "state": row.get("state"),
+                "route": route,
+                "egress": list(egress),
+                "unneeded": route and not egress,
+            }
+        )
+    return rows
+
+
 def as_date(value: object) -> datetime.date | None | str:
     """A date, None, or the string 'bad'."""
     if value is None:
@@ -146,6 +205,7 @@ def check(root: pathlib.Path, today: datetime.date) -> tuple[list[str], list[str
     ledger = (yaml_load(root / LEDGER).get("services")) or {}
     compose = yaml_load(root / COMPOSE)
     services = compose.get("services") or {}
+    networks = compose.get("networks") or {}
     declared = set((compose.get("volumes") or {}).keys())
     backup_text = (root / BACKUP).read_text()
     disposable = disposable_volumes(backup_text)
@@ -241,6 +301,16 @@ def check(root: pathlib.Path, today: datetime.date) -> tuple[list[str], list[str
 
         if not isinstance(row.get("open", []), list):
             problems.append(f"{where}: open must be a list")
+
+        if "holds" in row and not (isinstance(row["holds"], str) and row["holds"].strip()):
+            problems.append(f"{where}: holds must say what the data is")
+        egress = row.get("egress")
+        if "egress" in row and not (isinstance(egress, list) and all(isinstance(e, str) and e.strip() for e in egress)):
+            problems.append(f"{where}: egress must be a list of destinations, [] for none")
+        elif egress and not routes_off_host(services[name], networks):
+            problems.append(
+                f"{where}: declares egress, but every network it is on is internal, so nothing it sends can leave"
+            )
     return problems, warnings
 
 
@@ -258,6 +328,7 @@ def self_test() -> int:
     volumes: [cache-data:/cache]
   bridge:
     volumes: []
+    networks: [backend]
   photos:
     healthcheck: {test: ["CMD", "true"]}
     volumes:
@@ -265,6 +336,8 @@ def self_test() -> int:
 volumes:
   app-data:
   cache-data:
+networks:
+  backend: {internal: true}
 """
     backup = (
         'declare -A SENTINEL=(\n  [app-data]="./db"\n)\ndeclare -A DISPOSABLE=(\n  [cache-data]="rebuilt on start"\n)\n'
@@ -273,13 +346,14 @@ volumes:
     controls = "controls:\n  - id: BKP-05\n"
     good = """services:
   app: {role: r, data: personal, state: volumes, controls: [BKP-05], runbook: rb.md,
-        restore_proven: 2026-09-28, review: null, open: []}
+        restore_proven: 2026-09-28, review: null, open: [], holds: notes, egress: [a feed]}
   cache: {role: r, part_of: app, data: none, state: disposable, controls: [], runbook: rb.md,
-          restore_proven: null, review: null, open: []}
+          restore_proven: null, review: null, open: [], holds: a queue, egress: []}
   bridge: {role: r, data: none, state: none, controls: [], runbook: rb.md,
-           healthcheck_exempt: because, restore_proven: null, review: null, open: []}
+           healthcheck_exempt: because, restore_proven: null, review: null, open: [], holds: nothing,
+           egress: []}
   photos: {role: r, data: personal, state: library, controls: [BKP-05], runbook: rb.md,
-           restore_proven: null, review: null, open: []}
+           restore_proven: null, review: null, open: [], holds: photos, egress: []}
 """
 
     def run(ledger: str = good, comp: str = compose, bk: str = backup) -> tuple[list[str], list[str]]:
@@ -335,7 +409,10 @@ volumes:
         ("a date in the future fails", fails(good.replace("2026-09-28", "2027-01-01"), "in the future")),
         (
             "a date that is not one fails",
-            fails(good.replace("review: null, open: []}\n  cache", "review: soon, open: []}\n  cache"), "not a date"),
+            fails(
+                good.replace("review: null, open: [], holds: notes", "review: soon, open: [], holds: notes"),
+                "not a date",
+            ),
         ),
         (
             "an unknown key fails",
@@ -395,6 +472,40 @@ volumes:
             == [],
         ),
     ]
+    cases += [
+        (
+            "a row with no egress fails",
+            fails(good.replace(", holds: photos, egress: []", ", holds: photos"), "missing 'egress'"),
+        ),
+        ("a row with no holds fails", fails(good.replace("holds: photos, ", ""), "missing 'holds'")),
+        ("an empty holds fails", fails(good.replace("holds: photos,", "holds: '',"), "holds must say")),
+        (
+            "an egress that is not a list fails",
+            fails(good.replace("egress: [a feed]", "egress: a feed"), "must be a list"),
+        ),
+        (
+            "egress declared from an internal network fails",
+            fails(
+                good.replace("egress: []}\n  photos", "egress: [the web]}\n  photos"),
+                "every network it is on is internal",
+            ),
+        ),
+        ("network_mode none reaches nothing", not routes_off_host({"network_mode": "none"}, {})),
+        ("network_mode host reaches out", routes_off_host({"network_mode": "host"}, {})),
+        ("no networks means compose's default bridge", routes_off_host({}, {})),
+        (
+            "one ordinary network among internal ones is a route",
+            routes_off_host({"networks": ["a", "b"]}, {"a": {"internal": True}}),
+        ),
+        ("a networks map is read by its keys", not routes_off_host({"networks": {"a": {}}}, {"a": {"internal": True}})),
+    ]
+    with tempfile.TemporaryDirectory() as d:
+        root = pathlib.Path(d)
+        for rel, text in ((LEDGER, good), (COMPOSE, compose)):
+            (root / rel).parent.mkdir(parents=True, exist_ok=True)
+            (root / rel).write_text(text)
+        unneeded = [r["name"] for r in privacy_rows(root) if r["unneeded"]]
+    cases.append(("a route with nothing declared is reported, an internal one is not", unneeded == ["cache", "photos"]))
     _, warns = run(good.replace("2026-09-28", "2026-01-01"))
     cases.append(("a restore older than 180 days warns", any("over 180 days" in w for w in warns)))
     try:

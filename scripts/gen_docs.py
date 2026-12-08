@@ -178,10 +178,54 @@ def services(root: pathlib.Path, stack: str) -> str:
     return "\n".join(out) + "\n"
 
 
+def privacy(root: pathlib.Path) -> str:
+    """The household data map, from stacks/sensitive/services.yaml and compose.yaml.
+
+    check_services.py decides which services have a route off the host and
+    holds the ledger's `holds` and `egress` to it; this prints the result, and
+    lists last the routes no declared egress needs.
+    """
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+    import check_services
+
+    try:
+        rows = check_services.privacy_rows(root)
+    except (OSError, ValueError) as err:
+        raise GenError(f"privacy: {err}") from err
+    if not rows:
+        raise GenError(f"{check_services.LEDGER} has no services")
+
+    def cell(text: str) -> str:
+        return text.replace("|", "\\|")
+
+    routed = [r for r in rows if r["route"]]
+    sending = [r for r in rows if r["egress"]]
+    unneeded = [r for r in rows if r["unneeded"]]
+    out = [
+        (
+            f"{len(rows)} services. {len(routed)} have a route off their host, {len(sending)} of them send "
+            f"something out of the house, and {len(unneeded)} have a route nothing they do needs."
+        ),
+        "",
+        "| Service | Holds | Class | Kept | Route off the host | Sends out of the house |",
+        "| --- | --- | --- | --- | --- | --- |",
+    ]
+    for r in rows:
+        if not r["holds"]:
+            raise GenError(f"{check_services.LEDGER}: {r['name']} has no holds")
+        sends = "<br>".join(cell(e) for e in r["egress"]) or "nothing"
+        route = "yes" if r["route"] else "no, internal networks only"
+        out.append(f"| `{r['name']}` | {cell(r['holds'])} | {r['data']} | {r['state']} | {route} | {sends} |")
+    out += ["", "Routes nothing needs:", ""]
+    out += [f"- `{r['name']}` ({r['data']})" for r in unneeded] or ["- none"]
+    return "\n".join(out) + "\n"
+
+
 GENERATORS = {
     "timers:monitoring": lambda root: timers(root, ""),
     "timers:sensitive": lambda root: timers(root, "sensitive"),
     "services:sensitive": lambda root: services(root, "sensitive"),
+    "privacy": privacy,
 }
 
 # Inventories whose rows are curated prose, so they are not written, only
@@ -453,6 +497,40 @@ def self_test() -> int:
         ]
         (root / "stacks" / "x" / "services.yaml").write_text("services:\n  a: {data: none}\n")
         cases.append(("a row with no role fails", raises(lambda: services(root, "x"))))
+
+    with tempfile.TemporaryDirectory() as d:
+        root = pathlib.Path(d)
+        tier = root / "stacks" / "sensitive"
+        tier.mkdir(parents=True)
+        (tier / "compose.yaml").write_text(
+            "services:\n  web: {}\n  db: {networks: [back]}\n  idle: {}\n  gone: {}\nnetworks:\n  back: {internal: true}\n"
+        )
+        (tier / "services.yaml").write_text("services: {}\n")
+        cases.append(("an empty ledger fails", raises(lambda: privacy(root))))
+        (tier / "services.yaml").write_text(
+            "services:\n  web: {data: personal, state: none, holds: a | b, egress: [one, two]}\n"
+            "  db: {data: personal, state: volumes, holds: rows, egress: []}\n"
+            "  idle: {data: none, state: none, holds: nothing, egress: []}\n"
+        )
+        mapped = privacy(root)
+        cases += [
+            ("the map counts routes, senders and unneeded routes", mapped.startswith("3 services. 2 have a route")),
+            (
+                "one sender and one unneeded route are counted",
+                "1 of them send something out" in mapped and "1 have" in mapped,
+            ),
+            ("a pipe in a cell is escaped", "a \\| b" in mapped),
+            ("several destinations share a cell", "| one<br>two |" in mapped),
+            (
+                "an internal-only service says so",
+                "`db` | rows | personal | volumes | no, internal networks only | nothing |" in mapped,
+            ),
+            ("a route nothing needs is listed", "- `idle` (none)" in mapped and "- `web`" not in mapped),
+        ]
+        (tier / "services.yaml").write_text("services:\n  db: {data: personal, state: volumes, egress: []}\n")
+        cases.append(("a row with no holds fails", raises(lambda: privacy(root))))
+        (tier / "services.yaml").write_text("services:\n  db: {data: none, state: none, holds: x, egress: []}\n")
+        cases.append(("no unneeded route prints none", "- none" in privacy(root)))
 
     failed = [label for label, ok in cases if not ok]
     for label, ok in cases:
