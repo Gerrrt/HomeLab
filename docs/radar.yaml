@@ -64,11 +64,23 @@ blips:
   - {name: kcov, quadrant: tools, ring: assess, adr: ["0179"]}
   - {name: Playwright, quadrant: tools, ring: adopt, adr: ["0163"]}
   - {name: Sloth and Pyrra, quadrant: tools, ring: hold, adr: ["0162"]}
-  - {name: Renovate, quadrant: tools, ring: hold, why: "Declined in the 2026-11-30 audit plan: Dependabot already bumps every pin."}
-  - {name: KICS and Checkov, quadrant: tools, ring: hold, why: "Declined in the 2026-11-30 audit plan: the bespoke checkers and lint.sh cover the same ground."}
-  - {name: OpenSCAP and Lynis, quadrant: tools, ring: hold, why: "Declined in the 2026-11-30 audit plan: Wazuh SCA already scores host configuration."}
+  - name: Renovate
+    quadrant: tools
+    ring: hold
+    why: "Declined in the 2026-11-30 audit plan: Dependabot already bumps every pin."
+  - name: KICS and Checkov
+    quadrant: tools
+    ring: hold
+    why: "Declined in the 2026-11-30 audit plan: the bespoke checkers and lint.sh cover the same ground."
+  - name: OpenSCAP and Lynis
+    quadrant: tools
+    ring: hold
+    why: "Declined in the 2026-11-30 audit plan: Wazuh SCA already scores host configuration."
   - {name: Nuclei, quadrant: tools, ring: hold, why: "Declined in the 2026-11-30 audit plan."}
-  - {name: Uptime Kuma, quadrant: tools, ring: hold, why: "Declined in the 2026-11-30 audit plan: blackbox probes and the SLOs already watch uptime."}
+  - name: Uptime Kuma
+    quadrant: tools
+    ring: hold
+    why: "Declined in the 2026-11-30 audit plan: blackbox probes and the SLOs already watch uptime."
 
   # techniques ---------------------------------------------------------------
   - {name: Architecture decision records, quadrant: techniques, ring: adopt, adr: ["0001", "0115"]}
@@ -92,12 +104,24 @@ blips:
   - {name: VEX statements, quadrant: techniques, ring: adopt, adr: ["0186"]}
   - {name: Honey credentials, quadrant: techniques, ring: adopt, adr: ["0188"]}
   - {name: Segmentation proof by packet, quadrant: techniques, ring: adopt, adr: ["0192", "0196"]}
-  - {name: Pre-commit hooks, quadrant: techniques, ring: hold, why: "Declined in the 2026-11-30 audit plan: CI and the session hooks are the gate."}
-  - {name: Per-PR LLM review, quadrant: techniques, ring: hold, why: "Declined in the 2026-11-30 audit plan: the weekly audit is the one scheduled Claude review."}
-  - {name: A public docs site, quadrant: techniques, ring: hold, why: "Declined in the 2026-11-30 audit plan: the repository is the documentation."}
+  - name: Pre-commit hooks
+    quadrant: techniques
+    ring: hold
+    why: "Declined in the 2026-11-30 audit plan: CI and the session hooks are the gate."
+  - name: Per-PR LLM review
+    quadrant: techniques
+    ring: hold
+    why: "Declined in the 2026-11-30 audit plan: the weekly audit is the one scheduled Claude review."
+  - name: A public docs site
+    quadrant: techniques
+    ring: hold
+    why: "Declined in the 2026-11-30 audit plan: the repository is the documentation."
 
   # languages-and-frameworks -------------------------------------------------
-  - {name: Python standard library checkers with embedded fixtures, quadrant: languages-and-frameworks, ring: adopt, adr: ["0026", "0179"]}
+  - name: Python standard library checkers with embedded fixtures
+    quadrant: languages-and-frameworks
+    ring: adopt
+    adr: ["0026", "0179"]
   - {name: Bash with shellcheck, quadrant: languages-and-frameworks, ring: adopt, adr: ["0026"]}
   - {name: LogQL alert rules, quadrant: languages-and-frameworks, ring: adopt, adr: ["0003", "0155"]}
   - {name: HCL for Packer and OpenTofu, quadrant: languages-and-frameworks, ring: adopt, adr: ["0074", "0076"]}

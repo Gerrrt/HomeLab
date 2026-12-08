@@ -19,6 +19,8 @@ the repository and moves the `reviewed` date
 ([runbook](runbooks/review-the-tech-radar.md)); the weekly End-of-life watch
 opens an issue when that is more than a quarter old.
 
+## The rings
+
 <!-- BEGIN GENERATED radar (make docs; edit docs/radar.yaml, not this block) -->
 Last reviewed 2026-12-08. 72 blips.
 
