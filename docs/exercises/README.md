@@ -36,6 +36,19 @@ differences. It runs where the data lives, not on the lab domain, and touches
 only scratch copies. Its techniques are the impacts it rehearses recovery from
 (T1485, T1486, T1490), and the checks it runs are its expected detections.
 
+## Game days
+
+A game day is an exercise too
+([ADR-0200](../adr/0200-run-a-quarterly-game-day-against-the-pages-and-their-runbooks.md)).
+It breaks one thing on the monitoring or household hosts from
+[`gamedays/catalogue.yaml`](../../gamedays/catalogue.yaml), and what it
+scores is the page reaching a phone and the runbook getting the responder
+back, each against a budget in minutes. Its file is named
+`YYYY-MM-DD-gameday-gd-NN.md`, and its results table is what
+`scripts/gameday.py report` prints from the run's timed record
+([`run-a-game-day.md`](../runbooks/run-a-game-day.md)). It has no ATT&CK
+technique; the Techniques column names the scenario instead.
+
 ## Where the evidence comes from
 
 | Source | Lives on | What it sees |

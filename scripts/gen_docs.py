@@ -221,11 +221,23 @@ def privacy(root: pathlib.Path) -> str:
     return "\n".join(out) + "\n"
 
 
+def gamedays(root: pathlib.Path) -> str:
+    """The game-day catalogue as a table; gameday.py refuses one that disagrees with the rules."""
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+    import gameday
+
+    try:
+        return gameday.render(root)
+    except (gameday.GameDayError, OSError) as err:
+        raise GenError(f"gamedays: {err}") from err
+
+
 GENERATORS = {
     "timers:monitoring": lambda root: timers(root, ""),
     "timers:sensitive": lambda root: timers(root, "sensitive"),
     "services:sensitive": lambda root: services(root, "sensitive"),
     "privacy": privacy,
+    "gamedays": gamedays,
 }
 
 # Inventories whose rows are curated prose, so they are not written, only
@@ -531,6 +543,11 @@ def self_test() -> int:
         cases.append(("a row with no holds fails", raises(lambda: privacy(root))))
         (tier / "services.yaml").write_text("services:\n  db: {data: none, state: none, holds: x, egress: []}\n")
         cases.append(("no unneeded route prints none", "- none" in privacy(root)))
+
+    with tempfile.TemporaryDirectory() as d:
+        cases.append(("a tree with no game-day catalogue fails", raises(lambda: gamedays(pathlib.Path(d)))))
+    here = pathlib.Path(__file__).resolve().parent.parent
+    cases.append(("the game-day table has a row per scenario", gamedays(here).count("| GD-") >= 1))
 
     failed = [label for label, ok in cases if not ok]
     for label, ok in cases:

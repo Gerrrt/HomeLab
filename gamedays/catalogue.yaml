@@ -1,0 +1,101 @@
+---
+# The game days this estate runs, and what each must prove (ADR-0200).
+#
+# A game day breaks one thing on purpose, on a real host, and times two
+# things: how long until the page reaches a phone, and how long until a person
+# following the alert's own runbook has it back. The point is the human half
+# that CI cannot test: that the page arrives, that its runbook link works and
+# makes sense under pressure, and that the revert is what the runbook says.
+#
+# scripts/gameday.py checks this file (through `make docs`, which writes the
+# table in docs/runbooks/run-a-game-day.md from it, and `make docs-check` in
+# CI) and turns a run's record into the exercise file's results table.
+#
+#   id        GD-NN, never reused.
+#   title     what breaks, in the household's words.
+#   host      where the inject runs.
+#   impact    what the household notices while it is broken. Pick the time
+#             by this.
+#   inject    the commands that break it, run by hand on `host`.
+#   revert    the commands that undo it, if the runbook's own steps do not.
+#             [] when there is nothing to undo.
+#   expect    each alert that must page, and the budget for it: minutes from
+#             the inject until the notification is on a phone. The budget is
+#             checked against the rule: it must exceed the rule's `for`.
+#   recover   minutes from the page until the alert resolves.
+#   note      what the scenario is worth, where that is less than it looks.
+#
+# Only things a person can undo in a minute, on the monitoring and household
+# hosts, never the lab's targets (the purple-team exercises cover those), and
+# never two at once.
+
+gamedays:
+  - id: GD-01
+    title: The house's DNS filter stops answering
+    host: trinity
+    impact: >-
+      The house cannot resolve outside names until AdGuard is back, about ten
+      minutes: since ADR-0055 there is no fallback. Internal names still
+      resolve from the firewall's host overrides.
+    inject:
+      - docker compose -f stacks/sensitive/compose.yaml stop adguard
+    revert:
+      - docker compose -f stacks/sensitive/compose.yaml start adguard
+    expect:
+      - alert: AdGuardNotAnswering
+        within: 10
+    recover: 10
+    note: >-
+      The same drill as step 4 of forward-dns-to-adguard.md, here with a
+      budget and a record. If nothing has paged by ten minutes, start AdGuard
+      anyway and find out why.
+
+  - id: GD-02
+    title: A household service's container disappears
+    host: trinity
+    impact: >-
+      Stirling-PDF's tools are down. It keeps nothing (ADR-0063), so nothing
+      is lost.
+    inject:
+      - docker compose -f stacks/sensitive/compose.yaml stop stirling-pdf
+    revert:
+      - docker compose -f stacks/sensitive/compose.yaml start stirling-pdf
+    expect:
+      - alert: ContainerGone
+        within: 20
+    recover: 15
+    note: >-
+      ContainerGone carries no runbook_url, so the page has no link to
+      follow. The first run records what the responder did without one.
+
+  - id: GD-03
+    title: The prober dies, and every endpoint check goes blind with it
+    host: prometheus
+    impact: >-
+      None the household sees. While it is down, EndpointUnreachable and
+      SiteDown cannot fire for anything: this scenario proves the one alert
+      that says so.
+    inject:
+      - docker compose -f stacks/observability/compose.yaml stop blackbox-exporter
+    revert:
+      - docker compose -f stacks/observability/compose.yaml start blackbox-exporter
+    expect:
+      - alert: BlackboxExporterDown
+        within: 10
+    recover: 10
+
+  - id: GD-04
+    title: Something on the management segment touches the decoy
+    host: oracle, or any host on the management segment
+    impact: None. The decoy answers nothing real (ADR-0187).
+    inject:
+      - nc -vz -w 3 10.0.99.20 23
+    revert: []
+    expect:
+      - alert: DecoyTouched
+        within: 5
+    recover: 30
+    note: >-
+      Recovery here is the triage, not a restart: the runbook's steps to
+      confirm the touch was the game day, ending when the alert is resolved
+      or silenced with an issue.
