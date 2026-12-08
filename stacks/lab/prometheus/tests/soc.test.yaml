@@ -851,12 +851,13 @@ tests:
         exp_alerts: []
 
   # --- WazuhSevereVulnerabilitiesRose: ten more High than all last week -----
-  # 2220 for two days, then 2230. Critical, flat beside it, does not fire.
+  # 2220 for two days, then 2230 on garuda, outside the lab domain. Critical,
+  # flat beside it, does not fire.
   - interval: 5m
     input_series:
-      - series: 'homelab_wazuh_vulnerabilities{job="odin-metrics",instance="odin",agent="titan",cve_severity="high"}'
+      - series: 'homelab_wazuh_vulnerabilities{job="odin-metrics",instance="odin",agent="garuda",cve_severity="high"}'
         values: "2220x576 2230x48"
-      - series: 'homelab_wazuh_vulnerabilities{job="odin-metrics",instance="odin",agent="titan",cve_severity="critical"}'
+      - series: 'homelab_wazuh_vulnerabilities{job="odin-metrics",instance="odin",agent="garuda",cve_severity="critical"}'
         values: "110x624"
     alert_rule_test:
       - eval_time: 48h
@@ -868,16 +869,16 @@ tests:
           - exp_labels:
               job: odin-metrics
               instance: odin
-              agent: titan
+              agent: garuda
               cve_severity: high
               severity: warning
               component: soc
               category: security
             exp_annotations:
-              summary: "titan: 2230 open high vulnerabilities, a week's high"
+              summary: "garuda: 2230 open high vulnerabilities, a week's high"
               description: >-
                 The Wazuh dashboard's Vulnerability Detection for
-                titan, filtered to high and sorted
+                garuda, filtered to high and sorted
                 by detection time, shows which arrived. A new CVE feed and an
                 unpatched guest is the usual pair.
 
@@ -885,10 +886,25 @@ tests:
   # The 2026-11-30 manager upgrade emptied the state index and refilled it.
   - interval: 5m
     input_series:
-      - series: 'homelab_wazuh_vulnerabilities{job="odin-metrics",instance="odin",agent="leviathan",cve_severity="high"}'
+      - series: 'homelab_wazuh_vulnerabilities{job="odin-metrics",instance="odin",agent="garuda",cve_severity="high"}'
         values: "2220x576 0x6 900x6 2220x72"
     alert_rule_test:
       - eval_time: 55h
+        alertname: WazuhSevereVulnerabilitiesRose
+        exp_alerts: []
+
+  # --- WazuhSevereVulnerabilitiesRose: the lab domain climbs by decision ----
+  # ADR-0137 leaves the six unpatched, so a feed refresh adds to all three of
+  # ramuh, titan and leviathan every few days (2232 to 2425, 2026-11-30 to
+  # 12-07). The same rise that fires on garuda above stays quiet here.
+  - interval: 5m
+    input_series:
+      - series: 'homelab_wazuh_vulnerabilities{job="odin-metrics",instance="odin",agent="titan",cve_severity="high"}'
+        values: "2220x576 2230x48"
+      - series: 'homelab_wazuh_vulnerabilities{job="odin-metrics",instance="odin",agent="leviathan",cve_severity="critical"}'
+        values: "110x576 114x48"
+    alert_rule_test:
+      - eval_time: 50h
         alertname: WazuhSevereVulnerabilitiesRose
         exp_alerts: []
 
