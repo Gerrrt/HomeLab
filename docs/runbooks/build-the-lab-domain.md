@@ -441,6 +441,7 @@ skips step 4.
    while read -r id; do docker exec soc-wazuh-manager /var/ossec/bin/manage_agents -r "$id"; done
    docker exec soc-wazuh-manager /var/ossec/bin/agent_control -l   # none of the six
    ```
+
 7. **Apply,** targeted at the six as step 5 was. This also creates the pool,
    the first time. Targeted, so that a guest declared but not yet made or
    imported elsewhere in the tree is not created here as a side effect.
@@ -476,6 +477,7 @@ skips step 4.
    set -a; . ~/.config/proxmox/phoenix.env; set +a
    scripts/lab-known-hosts.sh       # PASS and a SHA256 fingerprint per guest
    ```
+
 8. **Configure, one stage at a time.** On a fresh domain `--check` cannot see
    past the forest, so apply each tag before previewing the next. Run the long
    ones detached with a log:
