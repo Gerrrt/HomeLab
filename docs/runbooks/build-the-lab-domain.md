@@ -147,10 +147,14 @@ prints `ok` afterwards:
   f=~/.config/proxmox/phoenix.env; umask 077
   sed -i '/^LAB_ADMIN_PASSWORD=/d; /^LAB_DSRM_PASSWORD=/d' "$f"
   printf "LAB_ADMIN_PASSWORD='%s'\nLAB_DSRM_PASSWORD='%s'\n" \
-    "$(openssl rand -base64 24 | tr -d '/+=' | cut -c1-20)Aa1!" \
-    "$(openssl rand -base64 24 | tr -d '/+=' | cut -c1-20)Aa1!" >> "$f"
+    "$(openssl rand -base64 24 | tr -d '/+=' | cut -c1-20)"'Aa1!' \
+    "$(openssl rand -base64 24 | tr -d '/+=' | cut -c1-20)"'Aa1!' >> "$f"
 )
 ```
+
+The `'Aa1!'` suffixes here and below stay in single quotes. Inside double
+quotes, an interactive zsh reads `!"` as history syntax, and the paste stops
+at a `dquote>` prompt with nothing written.
 
 The population ([#449](https://github.com/Gerrrt/HomeLab/issues/449)) needs a
 third entry, `LAB_POPULATION_SEED`. Every population password is derived from
@@ -170,7 +174,7 @@ enrolment password, `LAB_WAZUH_REGISTRATION_PASSWORD`, is the manager's
 rather than generating it. Both replace any earlier entry:
 
 ```bash
-(f=~/.config/proxmox/phoenix.env; umask 077; sed -i '/^LAB_TIER_ADMIN_PASSWORD=/d' "$f"; printf "LAB_TIER_ADMIN_PASSWORD='%s'\n" "$(openssl rand -base64 18)Aa1!" >> "$f")
+(f=~/.config/proxmox/phoenix.env; umask 077; sed -i '/^LAB_TIER_ADMIN_PASSWORD=/d' "$f"; printf "LAB_TIER_ADMIN_PASSWORD='%s'\n" "$(openssl rand -base64 18)"'Aa1!' >> "$f")
 ```
 
 ```bash
@@ -192,7 +196,7 @@ tier admins', it is only used when the account is **created**, so the
 hand-built pair keep theirs. Generate one:
 
 ```bash
-(f=~/.config/proxmox/phoenix.env; umask 077; sed -i '/^LAB_ENDPOINT_ADMIN_PASSWORD=/d' "$f"; printf "LAB_ENDPOINT_ADMIN_PASSWORD='%s'\n" "$(openssl rand -base64 18)Aa1!" >> "$f")
+(f=~/.config/proxmox/phoenix.env; umask 077; sed -i '/^LAB_ENDPOINT_ADMIN_PASSWORD=/d' "$f"; printf "LAB_ENDPOINT_ADMIN_PASSWORD='%s'\n" "$(openssl rand -base64 18)"'Aa1!' >> "$f")
 ```
 
 `lab-domain.yml` refuses to start if `LAB_ADMIN_PASSWORD`, `LAB_DSRM_PASSWORD`
@@ -522,11 +526,17 @@ skips step 4.
      ```
 
      ```bash
-     read -rsp 'key: ' KEY; echo
+     printf 'key: '; read -rs KEY; echo
+     [[ $KEY =~ ^[0-9A-Za-z]{5}(-[0-9A-Za-z]{5}){4}$ ]] && echo 'format ok' || echo "bad format: length ${#KEY}"
      printf '%s\n' "$KEY" | qm guest exec 154 --timeout 290 --pass-stdin 1 -- \
        powershell -NoProfile -NonInteractive -EncodedCommand "$(iconv -t UTF-16LE ipk.ps1 | base64 -w0)"
      unset KEY
      ```
+
+     Root's shell on `Saruman` is zsh, where `read -p` means a coprocess: it
+     fails and leaves `KEY` empty, and the script then refuses an empty line
+     (first Phoenix drill, 2026-12-09). The `printf` prompt works in zsh and
+     bash. Run the `qm` line only after `format ok`.
 
      Neither command line carries the key: `qm`'s holds only the encoded
      script, and so does the guest's `powershell`. Tested on `carbuncle` on
@@ -1435,6 +1445,11 @@ if you forget:
   2026-10-07 `tpl-ws2025-eval` got the full period but no rearm: generalising
   the image spends it. So there is no rearm to fall back on this time. The next
   rebuild starts from a freshly built 912, as the tip in §7 says.
+
+  **Read again on 2026-12-09, after the first Phoenix drill's rebuild: 0.**
+  Both counts are 0 on all four servers, on `TIMEBASED_EVAL` with 258525
+  minutes (180 days) left at 17:35 UTC. That lands around **2027-06-07**, and
+  `LabWindowsEvaluationExpiring` fires about 2027-05-08.
 
 `make check-docs` walks you through the first two.
 
