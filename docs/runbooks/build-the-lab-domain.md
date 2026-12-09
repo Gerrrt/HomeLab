@@ -147,10 +147,14 @@ prints `ok` afterwards:
   f=~/.config/proxmox/phoenix.env; umask 077
   sed -i '/^LAB_ADMIN_PASSWORD=/d; /^LAB_DSRM_PASSWORD=/d' "$f"
   printf "LAB_ADMIN_PASSWORD='%s'\nLAB_DSRM_PASSWORD='%s'\n" \
-    "$(openssl rand -base64 24 | tr -d '/+=' | cut -c1-20)Aa1!" \
-    "$(openssl rand -base64 24 | tr -d '/+=' | cut -c1-20)Aa1!" >> "$f"
+    "$(openssl rand -base64 24 | tr -d '/+=' | cut -c1-20)"'Aa1!' \
+    "$(openssl rand -base64 24 | tr -d '/+=' | cut -c1-20)"'Aa1!' >> "$f"
 )
 ```
+
+The `'Aa1!'` suffixes here and below stay in single quotes. Inside double
+quotes, an interactive zsh reads `!"` as history syntax, and the paste stops
+at a `dquote>` prompt with nothing written.
 
 The population ([#449](https://github.com/Gerrrt/HomeLab/issues/449)) needs a
 third entry, `LAB_POPULATION_SEED`. Every population password is derived from
@@ -170,7 +174,7 @@ enrolment password, `LAB_WAZUH_REGISTRATION_PASSWORD`, is the manager's
 rather than generating it. Both replace any earlier entry:
 
 ```bash
-(f=~/.config/proxmox/phoenix.env; umask 077; sed -i '/^LAB_TIER_ADMIN_PASSWORD=/d' "$f"; printf "LAB_TIER_ADMIN_PASSWORD='%s'\n" "$(openssl rand -base64 18)Aa1!" >> "$f")
+(f=~/.config/proxmox/phoenix.env; umask 077; sed -i '/^LAB_TIER_ADMIN_PASSWORD=/d' "$f"; printf "LAB_TIER_ADMIN_PASSWORD='%s'\n" "$(openssl rand -base64 18)"'Aa1!' >> "$f")
 ```
 
 ```bash
@@ -192,7 +196,7 @@ tier admins', it is only used when the account is **created**, so the
 hand-built pair keep theirs. Generate one:
 
 ```bash
-(f=~/.config/proxmox/phoenix.env; umask 077; sed -i '/^LAB_ENDPOINT_ADMIN_PASSWORD=/d' "$f"; printf "LAB_ENDPOINT_ADMIN_PASSWORD='%s'\n" "$(openssl rand -base64 18)Aa1!" >> "$f")
+(f=~/.config/proxmox/phoenix.env; umask 077; sed -i '/^LAB_ENDPOINT_ADMIN_PASSWORD=/d' "$f"; printf "LAB_ENDPOINT_ADMIN_PASSWORD='%s'\n" "$(openssl rand -base64 18)"'Aa1!' >> "$f")
 ```
 
 `lab-domain.yml` refuses to start if `LAB_ADMIN_PASSWORD`, `LAB_DSRM_PASSWORD`
