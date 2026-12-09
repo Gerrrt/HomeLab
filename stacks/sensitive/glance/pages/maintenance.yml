@@ -189,21 +189,42 @@
         # Pending upgrades and reboots, from the patch-state collector. Only the
         # hosts that run it report; a host missing here is not up to date, it is
         # unmeasured.
+        #
+        # heimdall (role="display") does not run that collector. Debian's
+        # prometheus-node-exporter-collectors reports for it instead
+        # (build-heimdall.md): apt_upgrades_pending, one series per origin and
+        # none at all for an origin with nothing pending, and
+        # node_reboot_required. Each query folds that in under the same `host`
+        # label, and the `up` term keeps the Pi listed at 0 when nothing is
+        # pending rather than dropping it as unmeasured. Security is the origins
+        # whose name says so, as `DisplayUpgradesPending` reads them.
         - type: custom-api
           title: Updates
           cache: 15m
           <<: *prometheus
           parameters:
-            query: homelab_apt_upgrades_pending
+            query: >-
+              sum by (host) (homelab_apt_upgrades_pending)
+              or sum by (host) (label_replace(apt_upgrades_pending{role="display"},
+                "host", "$1", "instance", "(.*)"))
+              or sum by (host) (label_replace(0 * up{job="node", role="display"},
+                "host", "$1", "instance", "(.*)"))
           subrequests:
             security:
               <<: *prometheus
               parameters:
-                query: homelab_apt_security_upgrades_pending
+                query: >-
+                  sum by (host) (homelab_apt_security_upgrades_pending)
+                  or sum by (host) (label_replace(
+                    apt_upgrades_pending{role="display", origin=~"(?i).*security.*"},
+                    "host", "$1", "instance", "(.*)"))
             reboot:
               <<: *prometheus
               parameters:
-                query: homelab_reboot_required
+                query: >-
+                  sum by (host) (homelab_reboot_required)
+                  or sum by (host) (label_replace(node_reboot_required{role="display"},
+                    "host", "$1", "instance", "(.*)"))
           template: |
             {{ $sec := (.Subrequest "security").JSON.Array "data.result" }}
             {{ $rb := (.Subrequest "reboot").JSON.Array "data.result" }}
