@@ -9,12 +9,19 @@ FROM mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823e
 # by the base's own dpkg status time, so one base digest always installs the
 # same libnss3-tools, and a Dependabot bump of the base moves both together.
 # Only the Ubuntu archive is read; the base's nodesource list is left out.
+# libnss3-tools and everything it needs are in main, so only main is fetched,
+# and backports not at all: snapshot.ubuntu.com answers 503 often enough that
+# universe's large Packages index failed CI from 2026-12-09, and apt retries
+# what still fails.
 RUN snap="$(date -u -r /var/lib/dpkg/status +%Y%m%dT%H%M%SZ)" \
  && mkdir /tmp/apt-sources \
- && sed -E "s#^URIs: .*#URIs: https://snapshot.ubuntu.com/ubuntu/${snap}/#" \
+ && sed -E -e "s#^URIs: .*#URIs: https://snapshot.ubuntu.com/ubuntu/${snap}/#" \
+      -e "s#^Components: .*#Components: main#" \
+      -e "s#^Suites: noble noble-updates noble-backports\$#Suites: noble noble-updates#" \
       /etc/apt/sources.list.d/ubuntu.sources >/tmp/apt-sources/ubuntu.sources \
  && grep -q "^URIs: https://snapshot.ubuntu.com/ubuntu/${snap}/" /tmp/apt-sources/ubuntu.sources \
- && apt_snap="-o Dir::Etc::SourceList=/dev/null -o Dir::Etc::SourceParts=/tmp/apt-sources -o Acquire::Check-Valid-Until=false" \
+ && ! grep -Eq "^Components: .* |^Suites: .*backports" /tmp/apt-sources/ubuntu.sources \
+ && apt_snap="-o Dir::Etc::SourceList=/dev/null -o Dir::Etc::SourceParts=/tmp/apt-sources -o Acquire::Check-Valid-Until=false -o Acquire::Retries=5" \
  && echo "apt snapshot ${snap}" \
  && apt-get ${apt_snap} update --error-on=any \
  && apt-get ${apt_snap} install -y --no-install-recommends libnss3-tools \
