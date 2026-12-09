@@ -2,8 +2,9 @@
 
 **Target:** the six lab-domain guests on `Saruman` (VMIDs 150–155), rebuilt
 from the repository by `phoenix`
-**Time:** not yet measured. The first drill sets the recovery time objective
-(RTO), and this line then states it
+**Time:** 5 hours, the recovery time objective (RTO) the first drill set on
+2026-12-09. That is its working time, rounded up. Its clock read 13h 06m,
+because it ran across a night; §5 says how the two differ
 **You will need:** everything [`build-the-lab-domain.md`, *Rebuild from the
 pipeline*](build-the-lab-domain.md#rebuild-from-the-pipeline) step 1 lists,
 about half a day, and nothing else in the lab running that needs the domain
@@ -43,6 +44,12 @@ or a Windows Server evaluation licence that has to be re-armed anyway.
   until a later run needs none of them.
 - **The clock does not stop for a fix.** Time spent working out what the
   runbook meant is part of the recovery time.
+
+**A pause is not recovery time.** If a run has to stop overnight, as the
+first one did, the clock keeps running (that is the record), but the RTO is
+set from the working time, and the row says how long the pause was. A
+shorter target than the clock's is the useful one: an RTO that covers a
+night's sleep would pass almost any later run.
 
 ## 2. Run it, with the clock
 
@@ -94,3 +101,4 @@ its proof.
 
 | Date | Scope | Total | Result |
 | --- | --- | --- | --- |
+| 2026-12-09 | lab domain, six guests | 13h 06m on the clock, about 4h 30m of work | *Missed*: sets the RTO at 5 h. The configure loop ended about 08:25 UTC, and the final full run began after a pause overnight, so `configure` reads 10h 37m. Done by hand: two prompts written for bash failed in zsh, root's shell on `phoenix` and `Saruman`, and ran in corrected form ([#2185](https://github.com/Gerrrt/HomeLab/issues/2185)). The full run after the stages did not report `changed=0` ([#2184](https://github.com/Gerrrt/HomeLab/issues/2184)). Everything else held: both templates, the six backups, the targeted destroy and apply, `verify.yml`, both endpoints activated |

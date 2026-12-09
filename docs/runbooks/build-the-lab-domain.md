@@ -1446,6 +1446,11 @@ if you forget:
   the image spends it. So there is no rearm to fall back on this time. The next
   rebuild starts from a freshly built 912, as the tip in §7 says.
 
+  **Read again on 2026-12-09, after the first Phoenix drill's rebuild: 0.**
+  Both counts are 0 on all four servers, on `TIMEBASED_EVAL` with 258525
+  minutes (180 days) left at 17:35 UTC. That lands around **2027-06-07**, and
+  `LabWindowsEvaluationExpiring` fires about 2027-05-08.
+
 `make check-docs` walks you through the first two.
 
 ## If something goes wrong
