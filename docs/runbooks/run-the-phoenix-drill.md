@@ -83,8 +83,9 @@ scripts/phoenix-drill.sh finish
 It prints the phase table and a row for §5 below. In the same PR:
 
 - **Add the row** to §5, with *met* or *missed* and what broke.
-- **The first run sets the RTO.** Round its total up to the next hour, and
-  put it in the **Time:** line at the top of this page. The next runs are
+- **The first run sets the RTO.** Round its total up to the next hour (its
+  working time, if it paused, as §1 says), and put it in the **Time:** line
+  at the top of this page. The next runs are
   measured against it.
 - **Open an issue for each step done by hand,** and link it from the row.
 - **A changelog entry** with the phase table.
