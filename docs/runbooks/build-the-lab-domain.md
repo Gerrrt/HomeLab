@@ -526,11 +526,17 @@ skips step 4.
      ```
 
      ```bash
-     read -rsp 'key: ' KEY; echo
+     printf 'key: '; read -rs KEY; echo
+     [[ $KEY =~ ^[0-9A-Za-z]{5}(-[0-9A-Za-z]{5}){4}$ ]] && echo 'format ok' || echo "bad format: length ${#KEY}"
      printf '%s\n' "$KEY" | qm guest exec 154 --timeout 290 --pass-stdin 1 -- \
        powershell -NoProfile -NonInteractive -EncodedCommand "$(iconv -t UTF-16LE ipk.ps1 | base64 -w0)"
      unset KEY
      ```
+
+     Root's shell on `Saruman` is zsh, where `read -p` means a coprocess: it
+     fails and leaves `KEY` empty, and the script then refuses an empty line
+     (first Phoenix drill, 2026-12-09). The `printf` prompt works in zsh and
+     bash. Run the `qm` line only after `format ok`.
 
      Neither command line carries the key: `qm`'s holds only the encoded
      script, and so does the guest's `powershell`. Tested on `carbuncle` on

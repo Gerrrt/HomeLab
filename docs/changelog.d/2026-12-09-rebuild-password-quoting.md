@@ -6,3 +6,8 @@
   Found during the first Phoenix drill. The suffix is now `"'Aa1!'`, single
   quoted, which interactive zsh and bash both run
   ([`build-the-lab-domain.md`](../runbooks/build-the-lab-domain.md)).
+  The endpoint key step had the same kind of fault: it prompted with
+  `read -rsp`, which in zsh, root's shell on `Saruman`, reads from a
+  coprocess, so `KEY` stayed empty and the script refused it. It now prompts
+  with `printf` and checks the key's format, without printing it, before the
+  `qm` line.
