@@ -138,14 +138,18 @@ exactly one of each entry and both load as non-empty:
 (f=~/.config/proxmox/phoenix.env; set -a; . "$f"; set +a; [ "$(grep -c '^LAB_ADMIN_PASSWORD=' "$f")" = 1 ] && [ "$(grep -c '^LAB_DSRM_PASSWORD=' "$f")" = 1 ] && [ -n "$LAB_ADMIN_PASSWORD" ] && [ -n "$LAB_DSRM_PASSWORD" ] && echo ok || echo 'NOT ok')
 ```
 
-For a rebuild, generate both instead:
+For a rebuild, generate both instead. Like the prompt above, this replaces
+any earlier pair rather than adding a second one, so the check above still
+prints `ok` afterwards:
 
 ```bash
-umask 077
-printf 'LAB_ADMIN_PASSWORD=%s\nLAB_DSRM_PASSWORD=%s\n' \
-  "$(openssl rand -base64 24 | tr -d '/+=' | cut -c1-20)Aa1!" \
-  "$(openssl rand -base64 24 | tr -d '/+=' | cut -c1-20)Aa1!" \
-  >> ~/.config/proxmox/phoenix.env
+(
+  f=~/.config/proxmox/phoenix.env; umask 077
+  sed -i '/^LAB_ADMIN_PASSWORD=/d; /^LAB_DSRM_PASSWORD=/d' "$f"
+  printf "LAB_ADMIN_PASSWORD='%s'\nLAB_DSRM_PASSWORD='%s'\n" \
+    "$(openssl rand -base64 24 | tr -d '/+=' | cut -c1-20)Aa1!" \
+    "$(openssl rand -base64 24 | tr -d '/+=' | cut -c1-20)Aa1!" >> "$f"
+)
 ```
 
 The population ([#449](https://github.com/Gerrrt/HomeLab/issues/449)) needs a
@@ -423,7 +427,20 @@ skips step 4.
 6. **The old Wazuh registrations go.** On `odin`, remove the six agents by
    name, so that the rebuilt guests' enrolment under the same names is not
    refused as a duplicate. This comes after the destroy, so a run that stops
-   before it leaves the old guests still reporting.
+   before it leaves the old guests still reporting. The manager knows agents
+   by ID, so this looks the six up by name first (case does not matter, as in
+   `collect-wazuh-manager-state.sh`) and removes only those:
+
+   ```bash
+   docker exec soc-wazuh-manager /var/ossec/bin/agent_control -l -j | python3 -c '
+   import json, sys
+   six = {"bahamut", "leviathan", "titan", "ramuh", "carbuncle", "siren"}
+   for a in json.load(sys.stdin)["data"]:
+       if a.get("id") != "000" and str(a.get("name", "")).lower() in six:
+           print(a["id"])' |
+   while read -r id; do docker exec soc-wazuh-manager /var/ossec/bin/manage_agents -r "$id"; done
+   docker exec soc-wazuh-manager /var/ossec/bin/agent_control -l   # none of the six
+   ```
 7. **Apply,** targeted at the six as step 5 was. This also creates the pool,
    the first time. Targeted, so that a guest declared but not yet made or
    imported elsewhere in the tree is not created here as a side effect.
@@ -449,6 +466,16 @@ skips step 4.
    Check `qm config` for each one: the MAC, the `smbios1` UUID, `startup` on
    the four servers, and the pool. Start `carbuncle` and `siren` if they are
    not running.
+
+   Then, back on `phoenix`, pin the new guests' host keys. Each rebuilt guest
+   has a new one, so until this runs `ansible/` refuses all six with `REMOTE
+   HOST IDENTIFICATION HAS CHANGED`. The grant it needs is on the pool, so it
+   outlived the destroy:
+
+   ```bash
+   set -a; . ~/.config/proxmox/phoenix.env; set +a
+   scripts/lab-known-hosts.sh       # PASS and a SHA256 fingerprint per guest
+   ```
 8. **Configure, one stage at a time.** On a fresh domain `--check` cannot see
    past the forest, so apply each tag before previewing the next. Run the long
    ones detached with a log:
