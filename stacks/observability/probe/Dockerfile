@@ -10,9 +10,10 @@ FROM mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823e
 # same libnss3-tools, and a Dependabot bump of the base moves both together.
 # Only the Ubuntu archive is read; the base's nodesource list is left out.
 # libnss3-tools and everything it needs are in main, so only main is fetched,
-# and backports not at all: snapshot.ubuntu.com answers 503 often enough that
-# universe's large Packages index failed CI from 2026-12-09, and apt retries
-# what still fails.
+# and backports not at all. snapshot.ubuntu.com answers 503 often enough that
+# it failed CI from 2026-12-09, with only main too, so a failed update or
+# install is run again, up to five times, a little longer apart each time:
+# apt keeps what it already fetched, and each try fetches only what is missing.
 RUN snap="$(date -u -r /var/lib/dpkg/status +%Y%m%dT%H%M%SZ)" \
  && mkdir /tmp/apt-sources \
  && sed -E -e "s#^URIs: .*#URIs: https://snapshot.ubuntu.com/ubuntu/${snap}/#" \
@@ -23,8 +24,12 @@ RUN snap="$(date -u -r /var/lib/dpkg/status +%Y%m%dT%H%M%SZ)" \
  && ! grep -Eq "^Components: .* |^Suites: .*backports" /tmp/apt-sources/ubuntu.sources \
  && apt_snap="-o Dir::Etc::SourceList=/dev/null -o Dir::Etc::SourceParts=/tmp/apt-sources -o Acquire::Check-Valid-Until=false -o Acquire::Retries=5" \
  && echo "apt snapshot ${snap}" \
- && apt-get ${apt_snap} update --error-on=any \
- && apt-get ${apt_snap} install -y --no-install-recommends libnss3-tools \
+ && try() { n=1; until "$@"; do \
+      [ "$n" -ge 5 ] && return 100; \
+      echo "apt failed (try $n of 5), again in $((n * 20))s"; \
+      sleep $((n * 20)); n=$((n + 1)); done; } \
+ && try apt-get ${apt_snap} update --error-on=any \
+ && try apt-get ${apt_snap} install -y --no-install-recommends libnss3-tools \
  && rm -rf /var/lib/apt/lists/* /tmp/apt-sources
 WORKDIR /opt/probe
 COPY package.json package-lock.json ./

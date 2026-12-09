@@ -134,7 +134,10 @@ EOF
 }
 
 override right out-right
-compose build -q probe || die "the probe image did not build"
+# Plain progress into a file, printed only on failure: -q hid apt's own
+# error, the one line that says why a build from the snapshot failed.
+compose --progress=plain build probe >"${WORK}/build.log" 2>&1 \
+  || { tail -n 60 "${WORK}/build.log" >&2; die "the probe image did not build"; }
 compose up -d trust-server >/dev/null 2>&1 || die "the test server did not start"
 
 round() {  # $1 the CA, $2 the textfile directory; prints the round's log
