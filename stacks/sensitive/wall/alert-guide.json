@@ -554,6 +554,13 @@
    "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#host-resources",
    "runbook_title": "Triage a warning › Host resources"
   },
+  "HostFirewallRefused": {
+   "severity": "warning",
+   "source": "loki",
+   "first_step": "Name the host at {{ $labels.fw_src }} from network.md, then decide: add it to the set, or find out why it knocked",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/respond-to-a-security-alert.md#hostfirewallrefused",
+   "runbook_title": "Respond to a security alert › HostFirewallRefused"
+  },
   "HostHighLoad": {
    "severity": "warning",
    "source": "prometheus",

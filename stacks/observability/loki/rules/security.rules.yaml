@@ -477,6 +477,49 @@ groups:
             The firewall's job key asked for something no job asks for. Read
             the request lines around it with {host="morpheus", app="homelab-gate"}.
 
+      - alert: HostFirewallRefused
+        # prometheus's host firewall (ADR-0203, systemd/host/
+        # homelab-host-firewall.nft) logs every packet it refuses, or in log
+        # mode every packet it would refuse, to the kernel log as
+        #
+        #   homelab-host-fw input: IN=enx... SRC=10.0.50.15 DST=10.0.99.20 ... PROTO=TCP SPT=51234 DPT=22
+        #   homelab-host-fw forward: IN=enx... OUT=br-... SRC=10.0.99.66 DST=172.18.0.5 ... DPT=9090
+        #
+        # A forward line's DST and DPT are the container's, after Docker's
+        # DNAT: 8443 shows as 443. The set it admits was measured (ADR-0203),
+        # so in log mode a line is something enforce mode would break, and in
+        # enforce mode it is a host on Winterfell or beyond trying a port it
+        # has no business with: the lateral movement Gerrrt/Lemmiwinks#429
+        # found unobserved. Not selected by host, so a second host that loads
+        # the same table is covered without a change here.
+        expr: |
+          sum by (host, fw_chain, fw_src, fw_dport) (
+            count_over_time(
+              {log_type="journal", transport="kernel"}
+              |= "homelab-host-fw "
+              | regexp `homelab-host-fw (?P<fw_chain>\w+): .*SRC=(?P<fw_src>\S+) .*DPT=(?P<fw_dport>\d+)`
+              [10m]
+            )
+          ) > 0
+        for: 0s
+        labels:
+          component: logs
+          severity: warning
+          category: security
+        annotations:
+          first_step: >-
+            Name the host at {{ $labels.fw_src }} from network.md, then decide:
+            add it to the set, or find out why it knocked
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/respond-to-a-security-alert.md#hostfirewallrefused"
+          summary: >-
+            {{ $labels.host }}: host firewall refused {{ $labels.fw_src }}
+            on {{ $labels.fw_dport }} ({{ $labels.fw_chain }})
+          description: >-
+            The host firewall on {{ $labels.host }} refused, or in log mode
+            would have refused, {{ $labels.fw_src }} on port
+            {{ $labels.fw_dport }}. Read the lines with
+            {log_type="journal", transport="kernel"} |= "homelab-host-fw".
+
       - alert: BackupGateRefusedRequest
         # The keys that push backups to oracle run only the forced command
         # homelab-backup-gate (ADR-0204), which takes a verb and refuses

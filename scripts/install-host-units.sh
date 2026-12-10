@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 #
 # Host units that are not on a timer: the monitoring host's boot ordering
-# (ADR-0105), and the DOCKER-USER rule on both Docker hosts (ADR-0153).
+# (ADR-0105), the DOCKER-USER rule on both Docker hosts (ADR-0153), and the
+# monitoring host's own firewall (ADR-0203).
 #
 #   scripts/install-host-units.sh --check     assert the units are coherent (offline, no privilege)
 #   scripts/install-host-units.sh --install   install them and reload systemd (needs root)
@@ -32,6 +33,16 @@
 #   6. The DOCKER-USER unit starts after docker, with docker and again when
 #      docker restarts, and its check, insert and delete name one rule. On
 #      `trinity`, where the sensitive stack runs, the installed copy matches.
+#   7. The host firewall's ruleset names every port the observability stack
+#      publishes on the host's address, so a port added to compose.yaml is
+#      never dropped in silence once the firewall enforces. Its unit loads the
+#      installed copy and takes log or enforce only. On the host, an installed
+#      copy matches.
+#
+# --install installs the firewall's unit and ruleset but does not enable or
+# start it: a wrong address there shuts the operator out of the monitoring
+# host, so restore-the-stack.md §Fence the host starts it by hand, in log mode
+# first, with a timer that takes it down again if the proof is not finished.
 #
 # --install does not restart docker. The drop-in takes effect at the next
 # start of docker.service, which is the next boot; restarting docker to prove
@@ -54,6 +65,10 @@ DROPIN_DIR=docker.service.d
 DROPIN=10-homelab-wait-address.conf
 INVALID_UNIT=homelab-docker-drop-invalid.service
 INVALID_RULE='-m conntrack --ctstate INVALID -j DROP'
+FW_UNIT=homelab-host-firewall.service
+FW_RULES=homelab-host-firewall.nft
+FW_RULES_DIR="${FW_RULES_DIR:-/etc/homelab}"
+FW_INSTALLED=host-firewall.nft
 PROFILE=estate
 
 FAILED=0
@@ -124,6 +139,46 @@ check_invalid_unit() {
   verify_unit "${INVALID_UNIT}"
 }
 
+# The host ports the observability stack publishes on an address of the host
+# (not loopback), with each ${VAR:-N} resolved to its default.
+published_ports() {
+  grep -E '^[[:space:]]*- "\$\{(INGEST_)?BIND_ADDR:-[^}]*\}:' "${COMPOSE}" \
+    | sed -E 's/^[^"]*"\$\{[A-Z_]+:-[^}]*\}:(\$\{[A-Z_]+:-([0-9]+)\}|([0-9]+)):.*/\2\3/' \
+    | sort -un
+}
+
+check_firewall() {
+  local f="${SRC}/${FW_RULES}" u="${SRC}/${FW_UNIT}" port missing=() named
+  [[ -f "${f}" && -f "${u}" ]] || { fail "systemd/host/ lacks ${FW_RULES} or ${FW_UNIT}"; return; }
+  # Every port the forward chain or a set of ports names, as one list. Address
+  # sets are left out: 10.0.50.80 must not count as port 80.
+  named="$(grep -E 'proto-dst|elements = \{' "${f}" | grep -v '[0-9]\.[0-9]' \
+    | sed -E 's/@[a-z]+//g' | grep -oE '\b[0-9]{2,5}\b' | sort -un)"
+  while read -r port; do
+    [[ -n "${port}" ]] || continue
+    grep -qx "${port}" <<<"${named}" || missing+=("${port}")
+  done < <(published_ports)
+  if [[ -z "$(published_ports)" ]]; then
+    fail "found no published ports in ${COMPOSE#"${REPO_ROOT}/"}; the parser no longer matches it"
+  elif ((${#missing[@]} == 0)); then
+    pass "${FW_RULES} names every port the observability stack publishes ($(published_ports | paste -sd, -))"
+  else
+    fail "${FW_RULES} does not name published port(s) ${missing[*]}: enforce mode would drop them"
+  fi
+  if [[ "$(grep -c '^[[:space:]]*@VERDICT@$' "${f}")" -eq 2 ]] && grep -q '^destroy table inet homelab_host$' "${f}"; then
+    pass "${FW_RULES} replaces its own table and ends both chains in @VERDICT@"
+  else
+    fail "${FW_RULES} must start with 'destroy table inet homelab_host' and end input and forward in @VERDICT@"
+  fi
+  if grep -qF "/etc/homelab/${FW_INSTALLED}" "${u}" && grep -qF 'log) v=accept ;; enforce) v=drop ;;' "${u}" \
+     && grep -qx 'Environment=MODE=log' "${u}"; then
+    pass "${FW_UNIT} loads /etc/homelab/${FW_INSTALLED}, defaults to log, and takes log or enforce only"
+  else
+    fail "${FW_UNIT} must load /etc/homelab/${FW_INSTALLED}, default MODE=log and map log/enforce to accept/drop"
+  fi
+  verify_unit "${FW_UNIT}"
+}
+
 check() {
   local ua ca
   ua="$(unit_address)"
@@ -147,6 +202,7 @@ check() {
 
   verify_unit "${UNIT}"
   check_invalid_unit
+  check_firewall
 
   # That CI runs this check, so the waiter's address and the drop-in are
   # guarded on a pull request and not only by a local make validate. Same
@@ -165,6 +221,14 @@ check() {
       pass "the installed copies match systemd/host/"
     else
       fail "the stack runs here and systemd/host/ is not installed as committed — run 'make install-host-units'"
+    fi
+    if [[ ! -e "${FW_RULES_DIR}/${FW_INSTALLED}" ]]; then
+      skip "the host firewall is not installed here yet (restore-the-stack.md §Fence the host)"
+    elif cmp -s "${SRC}/${FW_RULES}" "${FW_RULES_DIR}/${FW_INSTALLED}" \
+         && cmp -s "${SRC}/${FW_UNIT}" "${SYSTEMD_DIR}/${FW_UNIT}"; then
+      pass "the installed host firewall matches systemd/host/ ($(systemctl is-active "${FW_UNIT}" 2>/dev/null))"
+    else
+      fail "the host firewall is installed and differs from systemd/host/ — run 'make install-host-units', then 'sudo systemctl restart ${FW_UNIT}'"
     fi
     if systemctl show docker.service -p After --value 2>/dev/null | tr ' ' '\n' | grep -x "${UNIT}" >/dev/null; then
       pass "docker.service as loaded is ordered after ${UNIT}"
@@ -213,6 +277,11 @@ install_units() {
     || die "could not install ${SYSTEMD_DIR}/${UNIT}"
   install -D -m 0644 "${SRC}/${DROPIN_DIR}/${DROPIN}" "${SYSTEMD_DIR}/${DROPIN_DIR}/${DROPIN}" \
     || die "could not install ${SYSTEMD_DIR}/${DROPIN_DIR}/${DROPIN}"
+  # The firewall: files only. Enabling and starting it is the runbook's.
+  install -D -m 0644 "${SRC}/${FW_RULES}" "${FW_RULES_DIR}/${FW_INSTALLED}" \
+    || die "could not install ${FW_RULES_DIR}/${FW_INSTALLED}"
+  install -D -m 0644 "${SRC}/${FW_UNIT}" "${SYSTEMD_DIR}/${FW_UNIT}" \
+    || die "could not install ${SYSTEMD_DIR}/${FW_UNIT}"
   systemctl daemon-reload || die "systemctl daemon-reload failed"
   systemctl enable "${UNIT}" || die "systemctl enable ${UNIT} failed"
   # Start it now so its state is `active` before the next boot needs it. With
@@ -221,6 +290,8 @@ install_units() {
   systemctl start --no-block "${UNIT}" || die "systemctl start ${UNIT} failed"
   printf 'installed %s and %s/%s; docker picks the ordering up at its next start\n' \
     "${UNIT}" "${DROPIN_DIR}" "${DROPIN}"
+  printf 'installed %s and %s/%s (%s); not started here\n' \
+    "${FW_UNIT}" "${FW_RULES_DIR}" "${FW_INSTALLED}" "$(systemctl is-active "${FW_UNIT}" 2>/dev/null)"
   install_invalid_rule
 }
 
@@ -243,6 +314,12 @@ status() {
     iptables -w -L DOCKER-USER -v -n | sed 's/^/    /'
   fi
   [[ "${PROFILE}" == sensitive ]] && return
+  printf '\n'
+  systemctl --no-pager status "${FW_UNIT}" 2>/dev/null | head -5
+  if ((EUID == 0)) && nft list table inet homelab_host >/dev/null 2>&1; then
+    printf '\nhomelab_host, with its verdicts:\n'
+    nft list table inet homelab_host | grep -E 'chain|log prefix|^[[:space:]]*(accept|drop)$' | sed 's/^/    /'
+  fi
   printf '\n'
   systemctl --no-pager status "${UNIT}" | head -5
   printf '\ndocker.service, as loaded:\n'

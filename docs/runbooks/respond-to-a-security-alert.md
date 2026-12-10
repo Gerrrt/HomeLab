@@ -161,6 +161,50 @@ source and the reason, for example `an interactive login` or
   [SshLoginOutsideExpectedSet](#sshloginoutsideexpectedset) to find the
   hop that reached `prometheus`.
 
+## HostFirewallRefused
+
+`prometheus`'s host firewall
+([ADR-0203](../adr/0203-fence-prometheus-with-an-nftables-table-of-its-own.md))
+refused a packet, or, in log mode, would have. The labels give the source
+address, the port and the chain: `input` is `22` on the host itself,
+`forward` is a port Docker publishes. A `forward` line shows the
+container's port, so speedtest-tracker's `8443` reads `443`.
+
+Which mode is it in? On `prometheus`:
+
+```bash
+systemctl show homelab-host-firewall -p ActiveState --value
+cat /etc/default/homelab-host-firewall 2>/dev/null || echo "MODE=log (the default)"
+```
+
+Then read the lines in Grafana's Explore, Loki:
+
+```logql
+{log_type="journal", transport="kernel"} |= "homelab-host-fw"
+```
+
+- **Name the source.** Look the address up in
+  [`network.md`](../network.md). One of the estate's own hosts on a port it
+  uses (an agent pushing to `9090`, `trinity` reading) means the set in
+  `systemd/host/homelab-host-firewall.nft` is missing it. Add the address to
+  the set in a pull request. Once it has merged and converge has pulled it,
+  run `make install-host-units` and then
+  `sudo systemctl restart homelab-host-firewall` on `prometheus`.
+- **In log mode nothing was refused.** The alert is the measurement
+  [`restore-the-stack.md`](restore-the-stack.md#fence-the-host) asks for
+  before enforcing. Fix the set first, then enforce.
+- **A household device on Hicks on `3000` or `8443`** is a person opening
+  Grafana or the speed test from a phone or another computer. Add it to
+  `admin` only if they should have it.
+- **Anything else on Winterfell knocking on a port it never uses**, or a
+  sweep of ports, is what this alert is for. Treat the source host as
+  compromised: read its own logs in Loki, and follow
+  [SshLoginOutsideExpectedSet](#sshloginoutsideexpectedset) for any login
+  it made.
+- **Locked out?** Log in on the laptop's own keyboard in the rack and run
+  `sudo systemctl stop homelab-host-firewall`. That removes the table at
+  once.
+
 ## BackupGateRefusedRequest
 
 `homelab-backup-gate` on `oracle` refused a request. It is the forced command

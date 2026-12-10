@@ -327,9 +327,10 @@ curl -sG http://localhost:9090/api/v1/query \
 
 [ADR-0128](../adr/0128-give-prometheus-a-key-only-sshd-and-no-host-firewall.md):
 `prometheus` holds the CA key and the age key that opens every backup set, and
-`22` answers all of Hicks and VLAN 99. It has no host firewall by decision, so
-this drop-in is the control on `22`. The installer's OpenSSH takes passwords,
-and cloud-init's `50-cloud-init.conf` keeps it that way.
+`22` answers all of Hicks and VLAN 99 until [§Fence the host](#fence-the-host)
+narrows it, so this drop-in is the control on `22` until then, and the second
+one after. The installer's OpenSSH takes passwords, and cloud-init's
+`50-cloud-init.conf` keeps it that way.
 
 Keep `~/.ssh/authorized_keys` to the machines you administer the host from:
 Hicks's workstations, and `trinity` if you log in from there. Install any that
@@ -378,6 +379,173 @@ ssh -o ControlPath=none -o PreferredAuthentications=publickey -o PasswordAuthent
 
 The first must fail with `Permission denied (publickey)`, and the second must
 succeed.
+
+---
+
+## Fence the host
+
+[ADR-0203](../adr/0203-fence-prometheus-with-an-nftables-table-of-its-own.md):
+an nftables table of its own, `inet homelab_host`, that admits each port
+only from the hosts that use it. The ruleset is
+`systemd/host/homelab-host-firewall.nft`, and its header names each address
+and why. It runs in **log mode** for a week first, refusing nothing, and
+`HostFirewallRefused` fires for every packet that enforce mode would refuse.
+Then **enforce mode** drops them.
+
+Do this after [§Make `sshd` key-only](#make-sshd-key-only), from a Hicks
+workstation that is in the ruleset's `admin` set (`desktop-02`, `laptop-02`).
+Every command runs on `prometheus` unless the step says otherwise.
+
+### 1. Install the files
+
+The checkout must hold ADR-0203. Converge pulls `main` hourly, so check:
+
+```bash
+cd ~/code/Gerrrt/HomeLab
+git log -1 --oneline
+ls systemd/host/homelab-host-firewall.nft
+```
+
+Then install the host units. This asks for your `sudo` password. It installs
+the firewall's unit and ruleset without starting them:
+
+```bash
+make install-host-units
+./scripts/install-host-units.sh --check
+```
+
+The last line of the install says `installed homelab-host-firewall.service
+and /etc/homelab/host-firewall.nft (inactive); not started here`. `--check`
+must end with no `FAIL`. Its line for the firewall reads
+`the installed host firewall matches systemd/host/ (inactive)`.
+
+Check that the ruleset parses in both modes. Neither command changes
+anything:
+
+```bash
+sed 's/@VERDICT@/accept/' /etc/homelab/host-firewall.nft | sudo nft -c -f - && echo log-mode-parses
+sed 's/@VERDICT@/drop/'   /etc/homelab/host-firewall.nft | sudo nft -c -f - && echo enforce-mode-parses
+```
+
+### 2. Start it in log mode
+
+Log mode accepts everything, so it cannot lock you out:
+
+```bash
+cat /etc/default/homelab-host-firewall 2>/dev/null || echo "no file: MODE=log, the default"
+sudo systemctl enable --now homelab-host-firewall
+systemctl status homelab-host-firewall --no-pager | head -5
+journalctl -u homelab-host-firewall -b --no-pager | tail -2
+```
+
+The status reads `active (exited)`, and the journal's last line is
+`homelab_host loaded, MODE=log`. Then:
+
+```bash
+sudo nft list table inet homelab_host | grep -A1 'log prefix'
+```
+
+Both `log prefix` lines are followed by `accept`, not `drop`.
+
+From a **second** Hicks machine, or a phone on the trusted Wi-Fi, open
+`https://10.0.99.20:3000` once. It loads, because log mode refuses nothing.
+Within a minute the kernel logs it:
+
+```bash
+journalctl -k --since "-5min" --no-pager | grep homelab-host-fw | tail -3
+```
+
+A line `homelab-host-fw forward: ... SRC=<that device> ... DPT=3000` proves the
+logging works. Within about 3 minutes `HostFirewallRefused` fires (warning) on
+the wall and on ntfy, naming that address. That proves the alert works.
+
+### 3. Leave it a week
+
+Every `HostFirewallRefused` in that week is a packet enforce mode would drop.
+For each, follow
+[`respond-to-a-security-alert.md`](respond-to-a-security-alert.md#hostfirewallrefused):
+an estate host on a port it uses goes into the ruleset by pull request; a
+household device on Grafana goes in only if it should have it. To see the
+week at once, in Grafana's Explore, Loki, over the last 7 days:
+
+```logql
+sum by (fw_chain, fw_src, fw_dport) (count_over_time({log_type="journal", transport="kernel"} |= "homelab-host-fw " | regexp `homelab-host-fw (?P<fw_chain>input|forward): .*SRC=(?P<fw_src>[0-9A-Fa-f.:]+) .*DPT=(?P<fw_dport>[0-9]+)` [7d]))
+```
+
+After a pull request changes the ruleset and converge has pulled it, load it:
+
+```bash
+cd ~/code/Gerrrt/HomeLab
+make install-host-units
+sudo systemctl restart homelab-host-firewall
+```
+
+Go on to step 4 once a whole week passes with no line from a host that
+should be served.
+
+### 4. Enforce, with a way back
+
+Keep an SSH session to `prometheus` open for the whole step.
+
+First, a timer that takes the table down in 10 minutes unless you cancel it.
+If anything below shuts you out, wait 10 minutes and the host is open again:
+
+```bash
+sudo systemd-run --on-active=10min --unit=homelab-host-firewall-undo /bin/systemctl stop homelab-host-firewall.service
+systemctl list-timers homelab-host-firewall-undo.timer --no-pager
+```
+
+Then switch the mode and reload:
+
+```bash
+echo 'MODE=enforce' | sudo tee /etc/default/homelab-host-firewall
+sudo systemctl restart homelab-host-firewall
+journalctl -u homelab-host-firewall -b --no-pager | tail -1
+sudo nft list table inet homelab_host | grep -A1 'log prefix'
+```
+
+The journal line reads `homelab_host loaded, MODE=enforce`, and both `log
+prefix` lines are now followed by `drop`.
+
+Prove each path, each from where it starts:
+
+1. **SSH, from `desktop-02` or `laptop-02`**, a fresh connection:
+   `ssh -o ControlPath=none robo@10.0.99.20 true` succeeds.
+2. **Grafana, from the same machine:** `https://10.0.99.20:3000` loads.
+3. **Grafana, from a phone on the trusted Wi-Fi:** `https://10.0.99.20:3000`
+   now times out.
+4. **The ingest proxy, from `trinity` and from `oracle`:**
+   `curl -sk -o /dev/null -w '%{http_code}\n' https://10.0.99.20:9090/`
+   prints `401`. The proxy answered and wanted a token, so the path is open.
+5. **Every agent still arrives.** On `prometheus`, after 3 minutes:
+
+   ```bash
+   curl -sG localhost:9090/api/v1/query --data-urlencode 'query=time() - max by (job) (timestamp(up{job=~".+-alloy"}))' \
+     | python3 -c 'import json,sys; [print(r["metric"]["job"], round(float(r["value"][1]))) for r in json.load(sys.stdin)["data"]["result"]]'
+   ```
+
+   Every job, `Saruman-alloy`, `gandalf-alloy`, `oracle-alloy` and
+   `trinity-alloy` among them, shows a number under `120` seconds.
+6. **`morpheus`'s syslog still arrives:** `FirewallLogsStopped` stays quiet,
+   and in Explore `{host="morpheus", app="filterlog"}` has lines from the
+   last minute.
+
+If all six hold, cancel the way back:
+
+```bash
+sudo systemctl stop homelab-host-firewall-undo.timer
+systemctl is-active homelab-host-firewall
+```
+
+It reads `active`. If any of them fails, run
+`sudo systemctl stop homelab-host-firewall`, which removes the table at once,
+read the `homelab-host-fw` lines for what was refused, and fix the ruleset
+before trying again.
+
+**The way back at any time**, from the laptop's own keyboard in the rack if
+SSH is shut: `sudo systemctl stop homelab-host-firewall`. To go back to log
+mode: `echo 'MODE=log' | sudo tee /etc/default/homelab-host-firewall`, then
+`sudo systemctl restart homelab-host-firewall`.
 
 ---
 
