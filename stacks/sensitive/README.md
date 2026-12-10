@@ -665,8 +665,15 @@ everything:
   last speed test, pools and SMART, and the UPS.
 - **Maintenance** (`maintenance.yml`): every scheduled job against its
   allowed age (backups and the off-site copy among them), the open
-  `security` issues, pending updates and reboots, certificates by days left,
+  `security` issues, pending updates and reboots with each host's patch
+  ring and when it runs, the VEX statements that lapse within 30 days and
+  when the next game day is due (*Due soon*), certificates by days left,
   whether Glance itself is behind its latest release, and upstream releases.
+  The rings, lapse dates and game days are in no metric: `make docs` writes
+  them to `wall/maintenance.json` from the repository
+  (`scripts/maintenance_facts.py`), the wall's Caddy serves it with the
+  page, and Glance fetches it inside each template, so without it the card
+  says so and the rest still shows.
   Both GitHub widgets, like Homelab's recent changes, send
   `GLANCE_GITHUB_TOKEN`, a token with no permissions, so they are not limited to the 60 requests an hour GitHub
   gives the house's address.

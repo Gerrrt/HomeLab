@@ -268,10 +268,22 @@ def alert_guide(root: pathlib.Path) -> str:
         raise GenError(f"alert-guide: {err}") from err
 
 
+def maintenance_facts(root: pathlib.Path) -> str:
+    """Glance's patch rings, VEX lapse dates and game days (maintenance_facts.py)."""
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+    import maintenance_facts as facts
+
+    try:
+        return facts.render(root)
+    except facts.FactsError as err:
+        raise GenError(f"maintenance-facts: {err}") from err
+
+
 # Whole files, not blocks: data a page reads, written from its sources the
 # same way. Each is overwritten by `make docs` and compared by --check.
 FILES = {
     "stacks/sensitive/wall/alert-guide.json": alert_guide,
+    "stacks/sensitive/wall/maintenance.json": maintenance_facts,
 }
 
 # Inventories whose rows are curated prose, so they are not written, only
@@ -595,6 +607,7 @@ def self_test() -> int:
     here = pathlib.Path(__file__).resolve().parent.parent
     cases.append(("the game-day table has a row per scenario", gamedays(here).count("| GD-") >= 1))
     cases.append(("the alert guide has an entry per paging rule", '"SiteDown"' in alert_guide(here)))
+    cases.append(("the maintenance facts name each ring's hosts", '"trinity"' in maintenance_facts(here)))
 
     failed = [label for label, ok in cases if not ok]
     for label, ok in cases:

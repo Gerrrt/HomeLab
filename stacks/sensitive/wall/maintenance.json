@@ -1,0 +1,101 @@
+{
+ "_": "Written by scripts/maintenance_facts.py through `make docs`, from the repository. Do not edit.",
+ "rings": {
+  "odin": {
+   "ring": 0,
+   "updates": "daily 03:30",
+   "reboot": "04:00"
+  },
+  "phoenix": {
+   "ring": 0,
+   "updates": "daily 03:30",
+   "reboot": "04:00"
+  },
+  "alexander": {
+   "ring": 1,
+   "updates": "Thu 03:30",
+   "reboot": "04:15"
+  },
+  "eden": {
+   "ring": 1,
+   "updates": "Thu 03:30",
+   "reboot": "04:15"
+  },
+  "fenrir": {
+   "ring": 1,
+   "updates": "Thu 03:30",
+   "reboot": "04:15"
+  },
+  "golem": {
+   "ring": 1,
+   "updates": "Thu 03:30",
+   "reboot": "04:15"
+  },
+  "oracle": {
+   "ring": 1,
+   "updates": "Thu 03:30",
+   "reboot": "04:15"
+  },
+  "prometheus": {
+   "ring": 1,
+   "updates": "Thu 03:30",
+   "reboot": "04:15"
+  },
+  "trinity": {
+   "ring": 2,
+   "updates": "Sun 04:00",
+   "reboot": null
+  }
+ },
+ "vex": [
+  {
+   "image": "adguardhome",
+   "cve": "CVE-2026-140044",
+   "dated": "2026-12-06",
+   "lapses": "2027-06-04",
+   "lapses_unix": 1812067200
+  },
+  {
+   "image": "eclipse-mosquitto",
+   "cve": "CVE-2026-140044",
+   "dated": "2026-12-07",
+   "lapses": "2027-06-05",
+   "lapses_unix": 1812153600
+  },
+  {
+   "image": "glance",
+   "cve": "CVE-2026-140044",
+   "dated": "2026-12-07",
+   "lapses": "2027-06-05",
+   "lapses_unix": 1812153600
+  },
+  {
+   "image": "ntfy",
+   "cve": "CVE-2026-140044",
+   "dated": "2026-12-07",
+   "lapses": "2027-06-05",
+   "lapses_unix": 1812153600
+  },
+  {
+   "image": "memos",
+   "cve": "CVE-2026-140044",
+   "dated": "2026-12-08",
+   "lapses": "2027-06-06",
+   "lapses_unix": 1812240000
+  },
+  {
+   "image": "speedtest-tracker",
+   "cve": "CVE-2026-140044",
+   "dated": "2026-12-08",
+   "lapses": "2027-06-06",
+   "lapses_unix": 1812240000
+  }
+ ],
+ "gamedays": {
+  "scenarios": 4,
+  "runs": [],
+  "last": null,
+  "due_by": null,
+  "due_by_unix": null
+ }
+}

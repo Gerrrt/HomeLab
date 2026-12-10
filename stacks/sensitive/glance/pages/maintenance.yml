@@ -1,7 +1,8 @@
 # Maintenance: what needs doing, in one place — scheduled jobs
-# and backups, open security issues, pending updates and reboots,
-# certificates, and new upstream releases. All read-only: Prometheus, and
-# GitHub's public API.
+# and backups, open security issues, pending updates and reboots with each
+# host's patch ring, VEX statements and game days coming due, certificates,
+# and new upstream releases. All read-only: Prometheus, GitHub's public API,
+# and the facts file `make docs` writes (served beside the wall page).
 - name: Maintenance
   width: wide
   columns:
@@ -226,6 +227,13 @@
                   or sum by (host) (label_replace(node_reboot_required{role="display"},
                     "host", "$1", "instance", "(.*)"))
           template: |
+            {{/* Each host's patch ring and when it runs (ADR-0160), from the
+                 file `make docs` writes from configure-patching.sh
+                 (scripts/maintenance_facts.py), served beside the wall page.
+                 Fetched here, not as a subrequest, so without it the card
+                 loses the rings and nothing else. */}}
+            {{ $facts := newRequest "https://wall.matrix.elysium/maintenance.json" | getResponse }}
+            {{ $hasFacts := eq $facts.Response.StatusCode 200 }}
             {{ $sec := (.Subrequest "security").JSON.Array "data.result" }}
             {{ $rb := (.Subrequest "reboot").JSON.Array "data.result" }}
             {{ $hosts := sortByString "metric.host" "asc" (.JSON.Array "data.result") }}
@@ -237,14 +245,106 @@
                 {{ $h := .String "metric.host" }}{{ $n := .Int "value.1" }}{{ $s := 0 }}{{ $r := 0 }}
                 {{ range $sec }}{{ if eq (.String "metric.host") $h }}{{ $s = .Int "value.1" }}{{ end }}{{ end }}
                 {{ range $rb }}{{ if eq (.String "metric.host") $h }}{{ $r = .Int "value.1" }}{{ end }}{{ end }}
+                {{ $ring := concat "rings." $h }}
                 <li class="flex justify-between">
-                  <span class="color-highlight">{{ $h }}</span>
+                  <span class="color-highlight">{{ $h }}
+                    {{ if and $hasFacts ($facts.JSON.Exists $ring) }}
+                      <span class="size-h6 color-subdue">
+                        ring {{ $facts.JSON.Int (concat $ring ".ring") }}
+                        · {{ $facts.JSON.String (concat $ring ".updates") }}
+                        {{- $reboot := $facts.JSON.String (concat $ring ".reboot") }}
+                        {{- if $reboot }}, reboots {{ $reboot }}
+                        {{- else }}, no auto reboot{{ end }}
+                      </span>
+                    {{ end }}
+                  </span>
                   <span class="size-h6">
                     <span class="{{ if gt $s 0 }}color-negative{{ end }}">{{ $n }} pending, {{ $s }} security</span>
                     {{ if gt $r 0 }}· <span class="color-negative">reboot</span>{{ end }}
                   </span>
                 </li>
               {{ end }}
+              </ul>
+            {{ end }}
+
+        # DUE SOON: what the repository keeps on a calendar, from the file
+        # `make docs` writes (scripts/maintenance_facts.py). A VEX statement
+        # stops applying 180 days after it was dated (check_vex.py,
+        # ADR-0186), and the finding it answered comes back in the weekly
+        # scan; each one lapsing within 30 days is listed. ADR-0200 asks for
+        # a game day each quarter. "Now" is Prometheus's time(), so the
+        # dates are compared with a clock that is not this container's.
+        - type: custom-api
+          title: Due soon
+          cache: 1h
+          <<: *prometheus
+          parameters:
+            query: time()
+          template: |
+            {{ $book := "https://github.com/Gerrrt/HomeLab/blob/main/" }}
+            {{ $gameday := concat $book "docs/runbooks/run-a-game-day.md#1-pick-the-scenario-and-the-time" }}
+            {{ $facts := newRequest "https://wall.matrix.elysium/maintenance.json" | getResponse }}
+            {{ if ne .Response.StatusCode 200 }}
+              <p class="color-negative">Prometheus answered {{ .Response.StatusCode }}.</p>
+            {{ else if ne $facts.Response.StatusCode 200 }}
+              <p class="color-negative">
+                No dates: the facts file at wall.matrix.elysium
+                {{ if eq $facts.Response.StatusCode 0 }}did not answer.
+                {{ else }}answered {{ $facts.Response.StatusCode }}.{{ end }}
+              </p>
+            {{ else }}
+              {{ $now := .JSON.Float "data.result.1" }}
+              {{ $soon := add $now 2592000.0 }}
+              {{ $vex := $facts.JSON.Array "vex" }}
+              {{ $due := 0 }}
+              {{ range $vex }}{{ if lt (.Float "lapses_unix") $soon }}{{ $due = add $due 1 }}{{ end }}{{ end }}
+              <ul class="list list-gap-14">
+                <li>
+                  <p class="size-h6">VEX STATEMENTS</p>
+                  {{ if gt $due 0 }}
+                    <ul class="list list-gap-4">
+                    {{ range $vex }}{{ if lt (.Float "lapses_unix") $soon }}
+                      <li class="{{ if lt (.Float "lapses_unix") $now }}color-negative
+                                 {{- else }}color-highlight{{ end }}">
+                        {{ .String "image" }} · {{ .String "cve" }}
+                        <span class="size-h6">
+                          {{ if lt (.Float "lapses_unix") $now }}lapsed {{ else }}lapses {{ end }}{{ .String "lapses" }}
+                        </span>
+                      </li>
+                    {{ end }}{{ end }}
+                    </ul>
+                    <p class="size-h6">Do: re-examine each finding and re-date its statement, or delete it ·
+                    <a class="color-primary" target="_blank" rel="noreferrer"
+                       href="{{ $book }}vex/README.md">VEX</a></p>
+                  {{ else if $vex }}
+                    {{ $first := index $vex 0 }}
+                    <span class="color-positive">{{ len $vex }} in force;
+                      the first lapses {{ $first.String "lapses" }}</span>
+                  {{ else }}
+                    <span class="color-subdue">none written</span>
+                  {{ end }}
+                </li>
+                <li>
+                  <p class="size-h6">GAME DAY</p>
+                  {{ if $facts.JSON.String "gamedays.last" }}
+                    {{ $late := gt $now ($facts.JSON.Float "gamedays.due_by_unix") }}
+                    <span class="{{ if $late }}color-negative{{ else }}color-positive{{ end }}">
+                      last {{ $facts.JSON.String "gamedays.last" }};
+                      next due by {{ $facts.JSON.String "gamedays.due_by" }}
+                    </span>
+                    {{ if $late }}
+                      <p class="size-h6">Do: pick a scenario and a quiet hour, and run it ·
+                      <a class="color-primary" target="_blank" rel="noreferrer"
+                         href="{{ $gameday }}">Game day</a></p>
+                    {{ end }}
+                  {{ else }}
+                    <span class="color-highlight">none run yet,
+                      of {{ $facts.JSON.Int "gamedays.scenarios" }} scenarios</span>
+                    <p class="size-h6">Do: run the first one this quarter (ADR-0200) ·
+                    <a class="color-primary" target="_blank" rel="noreferrer"
+                       href="{{ $gameday }}">Game day</a></p>
+                  {{ end }}
+                </li>
               </ul>
             {{ end }}
 

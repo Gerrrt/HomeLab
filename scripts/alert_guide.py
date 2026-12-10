@@ -9,9 +9,9 @@ WHY THIS EXISTS
 
 The wall and Glance read Prometheus's ALERTS series, which carries an alert's
 labels and not its annotations. So they could say that SiteDown fired, and not
-what to do about it: the runbook link was in the notification only. The wall's
-token may ask fixed questions and nothing else (ADR-0067), so it cannot read
-Alertmanager for the annotations either.
+what to do about it: the runbook link was in the notification only.
+Alertmanager has the annotations (ADR-0202), but only of what is firing now,
+and not each scrape address's host name.
 
 The rules are in this repository, so the answer is a file. This one writes
 `stacks/sensitive/wall/alert-guide.json`, which trinity's Caddy serves with
