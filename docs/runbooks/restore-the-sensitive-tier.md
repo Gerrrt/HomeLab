@@ -356,14 +356,14 @@ on the SSD survives only the disk. On a new disk, formatted and mounted per
 
 ```bash
 STAMP=<newest complete set>        # make backup-library ARGS=--list
-ssh atropos@10.0.99.30 "cat 'backups/immich-library/${STAMP}/immich-library.tar.gz.age'" \
+ssh atropos@10.0.99.30 homelab-backup-gate get backups/immich-library "${STAMP}/immich-library.tar.gz.age" \
   | tee >(sha256sum) \
   | age -d -i ~/.config/sops/age/keys.txt \
   | tar -xz --numeric-owner -C /srv/immich
 ```
 
 Compare the printed sha256 with the `immich-library` row of the set's
-`MANIFEST` (the local copy, or `cat` it off `oracle`) before trusting the
+`MANIFEST` (the local copy, or `ssh atropos@10.0.99.30 homelab-backup-gate get backups/immich-library "${STAMP}/MANIFEST"`) before trusting the
 tree. The set holds `upload/`, `library/`, `profile/` and `backups/`, plus the
 markers of `thumbs/` and `encoded-video/`, which are otherwise empty. Its
 `backups/` holds the dump Immich wrote a few hours before the set, so the

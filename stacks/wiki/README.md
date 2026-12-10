@@ -146,15 +146,114 @@ from. Put the options in front of the key's line:
 
 | Whose key | Options in front of it |
 | --- | --- |
-| The jobs' key on `prometheus`, `robo`'s `~/.ssh/id_ed25519_jobs` ([ADR-0152](../../docs/adr/0152-give-prometheuss-jobs-a-key-of-their-own.md)): the volume, firewall, NAS and library copies, and the wiki's nightly `pg_dump` pull | `from="10.0.99.20",no-port-forwarding,no-agent-forwarding,no-X11-forwarding,no-user-rc` |
-| `trinity`'s backup key (the sensitive tier's copies) | `from="10.0.99.40",no-port-forwarding,no-agent-forwarding,no-X11-forwarding,no-user-rc,no-pty` |
+| The jobs' key on `prometheus`, `robo`'s `~/.ssh/id_ed25519_jobs` ([ADR-0152](../../docs/adr/0152-give-prometheuss-jobs-a-key-of-their-own.md)): the firewall, switch, volume and NAS copies, and the wiki's nightly `pg_dump` pull | `restrict,from="10.0.99.20",command="/usr/local/bin/homelab-backup-gate prometheus"` |
+| `trinity`'s backup key (the sensitive tier's sets and Immich's library) | `restrict,from="10.0.99.40",command="/usr/local/bin/homelab-backup-gate trinity"` |
 | An operator key on Hicks | `from="10.0.50.0/24",no-agent-forwarding,no-X11-forwarding,no-user-rc` |
 
-A key that logs in from anywhere else is now refused, and sshd's journal
-says why. The pull from `prometheus` runs `docker exec`, and the copies run
-shell commands, so `command=` cannot pin these keys yet. `from=` is the limit
-for now. The remote path's tunnel reaches the lab, not VLAN 99, so the Hicks
-pin locks no one out.
+A key that logs in from anywhere else is refused, and sshd's journal says
+why. The two backup keys run only `homelab-backup-gate`
+([ADR-0204](../../docs/adr/0204-let-the-backup-keys-add-to-oracle-and-never-delete.md)),
+which lists, reads and adds backups, runs the three wiki-dump verbs for
+`prometheus`'s key, and deletes nothing. The remote path's tunnel reaches
+the lab, not VLAN 99, so the Hicks pin locks no one out.
+
+### Pin the backup keys to the gate, once
+
+Until this is done, the two backup keys are only limited by `from=`, and a
+host that holds one can delete every copy on `oracle`. Every command below is
+typed on the Mac, in a checkout at `main`, unless the step says otherwise.
+
+1. Install the gate. It asks for `atropos`'s sudo password once:
+
+   ```bash
+   scripts/install-backup-gate.sh
+   ```
+
+   It ends with `PASS installed /usr/local/bin/homelab-backup-gate`.
+
+2. Print the two options lines:
+
+   ```bash
+   scripts/install-backup-gate.sh --keys
+   ```
+
+3. On `oracle`, as `atropos`, keep a copy of the file, then open it:
+
+   ```bash
+   cp ~/.ssh/authorized_keys ~/.ssh/authorized_keys.before-gate && nano ~/.ssh/authorized_keys
+   ```
+
+   On the line ending `prometheus-jobs`, replace everything before
+   `ssh-ed25519` with the first options line from step 2. On the line ending
+   `trinity backups`, replace everything before `ssh-ed25519` with the
+   second. Leave every other line alone. Save with Ctrl-O, Enter, then exit
+   with Ctrl-X. sshd reads the file at each login, so nothing restarts.
+
+4. Prove each key, from the host that holds it. On `prometheus`:
+
+   ```bash
+   cd ~/code/Gerrrt/HomeLab && scripts/install-backup-gate.sh --check
+   ```
+
+   Then on `trinity`, in its checkout:
+
+   ```bash
+   scripts/install-backup-gate.sh --check
+   ```
+
+   Each prints two `PASS` lines, the second
+   `this key is pinned to the gate: a shell command was refused`. That
+   refusal also pages `BackupGateRefusedRequest`, once for each host. That is
+   the alert proving itself, and it resolves after 10 minutes.
+
+5. Prove the jobs still work, on `prometheus`:
+
+   ```bash
+   cd ~/code/Gerrrt/HomeLab && make backup-firewall && make backup ARGS=--list && make backup-wiki
+   ```
+
+   The firewall export ends `verified ... byte-identical to the local copy`
+   and `retention on atropos@10.0.99.30 is its own timer's`. The volume list
+   shows the sets on `oracle`, each `complete`. The wiki dump writes a set.
+   Then on `trinity`, in its checkout:
+
+   ```bash
+   make backup STACK=sensitive ARGS=--list
+   ```
+
+   It shows `trinity`'s sets on `oracle`, each `complete`.
+
+6. Install oracle's own retention timer, from the Mac. It asks for the sudo
+   password again:
+
+   ```bash
+   make install-agent-collectors AGENT=atropos@10.0.99.30 ARGS='--only backup-retention'
+   ```
+
+   Then, on `oracle`, see what it would delete, and run it once:
+
+   ```bash
+   sudo /usr/local/bin/homelab-backup-gate --retention --dry-run
+   ```
+
+   ```bash
+   sudo systemctl start homelab-backup-retention.service && journalctl -u homelab-backup-retention.service -n 20 --no-pager
+   ```
+
+   The last line is `retention: N deleted`. On the first run N can be large,
+   because each area now keeps by age, and older copies the clients kept by
+   count go.
+
+**The way back**, if a backup job fails after step 3: on `oracle`, as
+`atropos`, put the old file back. The gate stays installed and does no harm.
+
+```bash
+cp ~/.ssh/authorized_keys.before-gate ~/.ssh/authorized_keys
+```
+
+The clients keep working without the pin, because they send the same
+`homelab-backup-gate` verbs to the shell. Only the deletes stop: until the pin
+is back, no one ages out the copies on `oracle` except the timer in step 6.
 
 UFW limits `22` to the same sources, so a wider rule on `morpheus` still
 reaches only those hosts. It cannot do the same for `80` and `443`, because
@@ -180,11 +279,14 @@ make certs ARGS="--host lemmiwinks.matrix.elysium --dns oracle.matrix.elysium --
 ```
 
 The IP SAN is not optional: blackbox probes the address as well as the name,
-and so does anyone who types `10.0.99.30`. Carry the two files across. Both
-hosts are on VLAN 99, so this is direct, and it is never `certificates/*`:
+and so does anyone who types `10.0.99.30`. Carry the two files across, and
+never `certificates/*`. From the Mac, not from `prometheus`: `prometheus`'s
+key on `oracle` reaches only the backup gate
+([ADR-0204](../../docs/adr/0204-let-the-backup-keys-add-to-oracle-and-never-delete.md)),
+so the files pass through the Mac's two sessions without touching its disk:
 
 ```bash
-scp certificates/lemmiwinks.matrix.elysium.pem atropos@10.0.99.30:/tmp/cert.pem && scp certificates/lemmiwinks.matrix.elysium-key.pem atropos@10.0.99.30:/tmp/key.pem
+ssh prometheus cat code/Gerrrt/HomeLab/certificates/lemmiwinks.matrix.elysium.pem | ssh atropos@10.0.99.30 'umask 022 && cat > /tmp/cert.pem' && ssh prometheus cat code/Gerrrt/HomeLab/certificates/lemmiwinks.matrix.elysium-key.pem | ssh atropos@10.0.99.30 'umask 077 && cat > /tmp/key.pem'
 ```
 
 **Then on `oracle`**, into the directory `.env` names:

@@ -1,0 +1,51 @@
+# Retention for the off-host copies on oracle (ADR-0204).
+#
+# The keys that push backups to oracle reach only homelab-backup-gate, which
+# has no verb that deletes. So the sets and exports under ~atropos/backups/ are
+# aged out here, on oracle's own clock: a complete one goes when it is older
+# than its area's days AND at least its area's count of complete ones are
+# newer; a set or .part that died part way goes after two days. The areas and
+# their numbers are in scripts/backup-gate.sh, which is also what runs.
+#
+# Through run-scheduled.sh, as zeek-archive-prune is, so the run leaves
+# homelab_job_* in oracle's textfile directory, which oracle's Alloy sends to
+# Prometheus, and ScheduledJobFailed fires on a failed run.
+#
+# ROOT, with the tree it may write named and nothing else: the backups are
+# atropos's, the textfile directory is root's, and a delete needs only the
+# first. No network: it reads and removes local files.
+#
+# Installed by scripts/install-agent-collectors.sh, which also installs
+# run-scheduled.sh as /usr/local/bin/homelab-run-scheduled. The gate itself is
+# installed by scripts/install-backup-gate.sh.
+[Unit]
+Description=HomeLab: age out oracle's off-host backup copies
+Documentation=file:///home/robo/code/Gerrrt/HomeLab/docs/adr/0204-let-the-backup-keys-add-to-oracle-and-never-delete.md
+ConditionPathIsDirectory=/home/atropos/backups
+ConditionPathIsDirectory=/var/lib/node_exporter/textfile_collector
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+Environment=TEXTFILE_DIR=/var/lib/node_exporter/textfile_collector
+ExecStart=/usr/local/bin/homelab-run-scheduled --job backup-retention -- /usr/local/bin/homelab-backup-gate --retention
+TimeoutStartSec=1800
+Restart=no
+Nice=10
+IOSchedulingClass=idle
+NoNewPrivileges=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictRealtime=true
+PrivateTmp=true
+PrivateNetwork=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/home/atropos/backups /var/lib/node_exporter/textfile_collector /run/lock
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=homelab-backup-retention

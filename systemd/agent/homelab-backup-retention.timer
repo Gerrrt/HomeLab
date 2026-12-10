@@ -1,0 +1,20 @@
+[Unit]
+Description=HomeLab: daily retention of oracle's off-host backup copies
+Documentation=file:///home/robo/code/Gerrrt/HomeLab/docs/adr/0204-let-the-backup-keys-add-to-oracle-and-never-delete.md
+
+[Timer]
+Unit=homelab-backup-retention.service
+# 08:15 UTC: after every push of the night has landed (the last, trinity's
+# library on Saturdays, starts 03:30 and takes hours over oracle's 100 Mb/s
+# link), so a set is never aged out while the copy that would replace it is
+# still running.
+#
+# Persistent=true because oracle is a laptop and can be off at 08:15; a missed
+# run is caught up at the next boot.
+OnCalendar=*-*-* 08:15:00
+RandomizedDelaySec=600
+Persistent=true
+AccuracySec=1m
+
+[Install]
+WantedBy=timers.target

@@ -159,12 +159,19 @@ If `prometheus` is what died, or is unreachable, take the copy from `oracle`
 first. The age key is not there; bring it from its offline copy
 ([`back-up-the-age-key.md`](back-up-the-age-key.md)):
 
-```bash
-ssh atropos@10.0.99.30 ls -1r backups/firewall
-```
+`oracle` answers backup keys through its gate, which lists and reads but
+never deletes ([ADR-0204](../adr/0204-let-the-backup-keys-add-to-oracle-and-never-delete.md)),
+so ask it in its own verbs. They work the same from any key on `atropos`.
+List the exports, newest last:
 
 ```bash
-scp atropos@10.0.99.30:backups/firewall/config-<STAMP>.sops.yaml backups/firewall/
+ssh atropos@10.0.99.30 homelab-backup-gate list backups/firewall
+```
+
+Then fetch the one you chose, replacing `<STAMP>`:
+
+```bash
+mkdir -p backups/firewall && ssh atropos@10.0.99.30 homelab-backup-gate get backups/firewall config-<STAMP>.sops.yaml > backups/firewall/config-<STAMP>.sops.yaml
 ```
 
 Decrypt the backup somewhere that has the age key. `--input-type yaml`, not

@@ -356,10 +356,16 @@ If `prometheus` is gone, fetch the newest from `oracle` into a checkout on a
 machine that holds an age key:
 
 ```bash
-ssh atropos@10.0.99.30 ls -1r backups/switch
-mkdir -p backups/switch
-scp atropos@10.0.99.30:backups/switch/config-<STAMP>.sops.yaml backups/switch/
+ssh atropos@10.0.99.30 homelab-backup-gate list backups/switch
 ```
+
+```bash
+mkdir -p backups/switch && ssh atropos@10.0.99.30 homelab-backup-gate get backups/switch config-<STAMP>.sops.yaml > backups/switch/config-<STAMP>.sops.yaml
+```
+
+The list is newest last. These are the verbs of `oracle`'s gate, which lists
+and reads but never deletes
+([ADR-0204](../adr/0204-let-the-backup-keys-add-to-oracle-and-never-delete.md)).
 
 Decrypt it to RAM, not to disk, readable by you alone:
 
