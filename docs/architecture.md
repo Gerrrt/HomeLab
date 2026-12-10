@@ -309,12 +309,12 @@ on `127.0.0.1` only. That keeps the host's own timers and the runbooks'
 `curl localhost:9090` working, and a local user on this host is past anything
 a token could stop anyway.
 
-`BIND_ADDR` governs Grafana and the syslog receiver. It defaults to `0.0.0.0`
-and is set in `stacks/observability/.env.example` — `.env` is regenerated from
-that file on every `make up`, so the committed value is the deployed one.
-Setting it to the host's VLAN 99 address would confine them to the management
-segment, which today changes nothing: the host has one interface and it is
-already on VLAN 99.
+`BIND_ADDR` governs Grafana and speedtest-tracker, and it is `10.0.99.20`, the
+host's VLAN 99 address. It is set in `stacks/observability/.env.example` —
+`.env` is regenerated from that file on every `make up`, so the committed value
+is the deployed one. Until 2026-12 it was `0.0.0.0`. That changed nothing while
+the host has one interface, already on VLAN 99, but an interface added later
+would have carried both UIs with it.
 
 `INGEST_BIND_ADDR` is the proxy's, and it is `10.0.99.20`, never a wildcard.
 Docker cannot publish `0.0.0.0:9090` while Prometheus holds `127.0.0.1:9090`,
