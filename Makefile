@@ -1198,7 +1198,7 @@ install-timers: ## Install and enable the systemd timers on this host (needs sud
 	sudo ./scripts/install-timers.sh --install $(if $(PROFILE),--profile $(PROFILE))
 
 .PHONY: install-host-units
-install-host-units: ## Install the host units: docker waits for 10.0.99.20, and drops INVALID in DOCKER-USER (PROFILE=sensitive on trinity; needs sudo)
+install-host-units: ## Install the host units: docker waits for 10.0.99.20, drops INVALID in DOCKER-USER, and the host firewall's files, not started (PROFILE=sensitive on trinity; needs sudo)
 	@# Under Maintenance beside install-timers: it changes the host, and
 	@# `make validate` reaches only the --check half. The units are
 	@# self-contained (no path into the checkout), so unlike install-timers this

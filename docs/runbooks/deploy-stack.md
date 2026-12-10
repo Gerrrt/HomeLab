@@ -96,15 +96,16 @@ make ps                                     # all ten services healthy
 curl -s localhost:9090/-/healthy            # Prometheus
 curl -s localhost:3100/ready                # Loki
 curl -s localhost:9093/-/healthy            # Alertmanager
-curl -sk https://localhost:3000/api/health  # Grafana (-k: lab CA)
+curl -sk https://10.0.99.20:3000/api/health # Grafana (-k: lab CA), on BIND_ADDR
 ```
 
-The `curl`s pass wherever the services are bound, so confirm the binds
+The first three `curl`s pass wherever those services are bound, so confirm the binds
 themselves are what `docs/architecture.md` claims (#70):
 
 ```bash
 ss -ltn | grep -E ':(9093|12345)'        # 127.0.0.1 — Alertmanager and Alloy
-ss -ltn | grep -E ':(9090|3100|3000)'    # BIND_ADDR — 0.0.0.0 by default
+ss -ltn | grep -E ':(9090|3100)'         # 127.0.0.1, and the ingest proxy on 10.0.99.20
+ss -ltn | grep -E ':(3000|8443) '        # BIND_ADDR — 10.0.99.20, not 0.0.0.0
 ss -ltn | grep -E ':6514 '              # INGEST_BIND_ADDR — 10.0.99.20, not 0.0.0.0: syslog over TLS (#1049)
 ss -lun | grep -E ':(1514|514) '        # nothing: the UDP syslog listener was removed (#1049)
 ```

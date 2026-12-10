@@ -85,8 +85,11 @@ PORT = 3198
 GAP = 1200  # seconds between one test's span and the next. Any rule reaching
 # further must be declared by its tests (layout() enforces it).
 # reject_old_samples_max_age is 168h in loki-config.yaml. Stay well inside it,
-# because a rejected push is a test that silently has no data.
-MAX_LOOKBACK = 150 * 3600
+# because a rejected push is a test that silently has no data. 160h since
+# 2026-12-10: the cases are laid end to end, two of them reach back 24h and
+# 48h, and the 107th case (HostFirewallRefused's two) took the run to 150.2h.
+# Eight hours inside the limit is still a run's whole length to spare.
+MAX_LOOKBACK = 160 * 3600
 # Rules that need no behaviour test, each with the reason. Empty: every rule
 # has one. An entry here is a decision, and its reason should say who is
 # answerable for the rule instead.

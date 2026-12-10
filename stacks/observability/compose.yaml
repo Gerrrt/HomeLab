@@ -935,7 +935,7 @@ services:
     expose:
       - "80"
     ports:
-      - "${BIND_ADDR:-0.0.0.0}:${SPEEDTEST_PORT:-8443}:443"
+      - "${BIND_ADDR:-10.0.99.20}:${SPEEDTEST_PORT:-8443}:443"
     healthcheck:
       # curl ships in the image; check_compose_health.py --probe proves it.
       # /api/healthcheck answers 200 without a login, on plain HTTP.
@@ -1085,7 +1085,7 @@ services:
       # The only published port a human is meant to open, and the only one that
       # authenticates: anonymous access and sign-up are both off, and the admin
       # password comes from SOPS.
-      - "${BIND_ADDR:-0.0.0.0}:${GRAFANA_PORT:-3000}:3000"
+      - "${BIND_ADDR:-10.0.99.20}:${GRAFANA_PORT:-3000}:3000"
     depends_on:
       prometheus:
         condition: service_healthy
