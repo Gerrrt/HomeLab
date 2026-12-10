@@ -355,12 +355,13 @@ wall.matrix.elysium {
 			import wall_prometheus
 		}
 
-		# When each critical alert became active, for the incident takeover: the
-		# value is the activeAt time in seconds. Written only for a rule with a
-		# `for:`, so a critical without one has no age on the wall.
-		#   ALERTS_FOR_STATE{severity="critical"}
-		handle /api/q/critical_since {
-			rewrite * /api/v1/query?query=ALERTS_FOR_STATE%7Bseverity%3D%22critical%22%7D
+		# When each warning and critical alert became active, for the age on each
+		# alert row and on the incident takeover: the value is the activeAt time
+		# in seconds. Written only for a rule with a `for:`, so an alert without
+		# one has no age on the wall.
+		#   ALERTS_FOR_STATE{severity=~"critical|warning"}
+		handle /api/q/alert_since {
+			rewrite * /api/v1/query?query=ALERTS_FOR_STATE%7Bseverity%3D~%22critical%7Cwarning%22%7D
 			import wall_prometheus
 		}
 

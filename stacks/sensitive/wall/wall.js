@@ -46,7 +46,7 @@
   // "speedtest" and "speedtest_at" are speedtest-tracker's last result and
   // when it landed; "wan" and "wan_hour" are the traffic on the WAN port.
   const QUESTIONS = ["alerts", "cpu", "snmp", "eero", "wan", "wan_hour", "speedtest", "speedtest_at",
-    "ups", "pi_temp", "backups", "patches", "critical_since", "controls"];
+    "ups", "pi_temp", "backups", "patches", "alert_since", "controls"];
   // Home Assistant entities, by the names the Caddyfile gives them.
   const DOORS = [
     ["front_door", "Front"], ["garage_door", "Garage"],
@@ -189,6 +189,49 @@
     }
   }
 
+  // ---------- the alert guide: where, and what to do first ----------
+  // alert-guide.json is written from the alert rules by `make docs`
+  // (scripts/alert_guide.py) and served beside this page. ALERTS carries an
+  // alert's labels and not its annotations, and the reader token may not ask
+  // Alertmanager (ADR-0067), so this file is how the wall knows each rule's
+  // first step and runbook. It is fetched with the page and again at each
+  // six-hourly reload; without it the rows show what they always did.
+  let guide = { alerts: {}, hosts: {} };
+  async function loadGuide() {
+    try {
+      const res = await fetch("alert-guide.json", { cache: "no-cache", signal: AbortSignal.timeout(FETCH_MS) });
+      if (!res.ok) return;
+      const body = await res.json();
+      if (body && typeof body.alerts === "object" && typeof body.hosts === "object") guide = body;
+    } catch (_) {
+      // Keep the empty guide: the rows lose their step, nothing else.
+    }
+  }
+  // Where an alert is, as a host's name. A label that names a host wins; an
+  // address is turned into its name from the target files; a bare
+  // `host:port` loses its port. The job is the last resort.
+  function whereOf(m) {
+    const named = m.host || m.device || m.guest;
+    if (named) return named;
+    const inst = m.instance || "";
+    if (inst) return guide.hosts[inst] || guide.hosts[inst.replace(/:\d+$/, "")] || inst.replace(/:\d+$/, "");
+    return m.name || m.job || "";
+  }
+  // The rule's first step, with its {{ $labels.x }} filled from the alert.
+  // Anything else in braces (a $value) cannot be known here, so it goes.
+  function stepOf(m) {
+    const g = guide.alerts[m.alertname];
+    if (!g || !g.first_step) return "";
+    return g.first_step
+      .replace(/\{\{\s*\$labels\.(\w+)\s*\}\}/g, (_, k) => m[k] || "?")
+      .replace(/\{\{[^}]*\}\}/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+  // A host tile's name, matched without case: the labels say "saruman" where
+  // the tile says "Saruman".
+  const sameHost = (a, b) => a && b && a.toLowerCase() === b.toLowerCase();
+
   const fresh = (name) => lastOk[name] !== undefined && Date.now() - lastOk[name] < STALE_MS;
   const haFresh = (name) => fresh(`ha:${name}`) && states[name]
     && states[name].state !== "unavailable" && states[name].state !== "unknown";
@@ -253,20 +296,38 @@
     // person, not how many rules fired.
     text.textContent = faults.length === 1 ? "1 thing needs you" : `${faults.length} things need you`;
 
-    // At most four, worst first, so a bad day cannot push the calendar off
-    // the wall. The rest are counted, and so is any row the box cannot fit.
+    // Grouped by host, worst host first: several alerts on one host usually
+    // share a cause (triage-a-warning.md, Before anything else), so the host
+    // is what the row leads with. Each row says how long its oldest alert has
+    // been active and the first thing to do, from the worst of them. At most
+    // four, so a bad day cannot push the calendar off the wall; the rest are
+    // counted, and so is any row the box cannot fit.
+    const groups = new Map();
+    for (const a of faults) {
+      const w = whereOf(a.metric) || "unknown";
+      if (!groups.has(w)) groups.set(w, []);
+      groups.get(w).push(a);
+    }
+    const ranked = [...groups.entries()].sort((x, y) =>
+      (SEVERITY_RANK[x[1][0].metric.severity] ?? 3) - (SEVERITY_RANK[y[1][0].metric.severity] ?? 3)
+      || y[1].length - x[1].length);
     const SHOWN = 4;
-    for (const a of faults.slice(0, SHOWN)) {
-      const m = a.metric;
+    for (const [where, list] of ranked.slice(0, SHOWN)) {
+      const m = list[0].metric;
       const row = el("div", `al ${m.severity || ""}`);
       row.append(el("i", "sev"));
-      const msg = el("div", "m", m.alertname);
-      const where = m.instance || m.host || m.device || m.name || m.job || "";
-      msg.append(el("small", null, [m.severity, where].filter(Boolean).join(" · ")));
+      const head = list.length === 1 ? `${where} · ${m.alertname}` : `${where} · ${list.length} alerts`;
+      const msg = el("div", "m", head);
+      const since = list.map((a) => sinceOf(a.metric)).filter(Number.isFinite);
+      const names = list.length === 1 ? m.severity : [...new Set(list.map((a) => a.metric.alertname))].join(", ");
+      const aged = since.length ? `${ago(Math.max(0, (Date.now() - Math.min(...since)) / 1000))}` : "";
+      msg.append(el("small", null, [names, aged].filter(Boolean).join(" · ")));
+      const step = stepOf(m);
+      if (step) msg.append(el("small", "do", `Do: ${step}`));
       row.append(msg);
       body.append(row);
     }
-    fitList(body, "al", Math.max(0, faults.length - SHOWN));
+    fitList(body, "al", Math.max(0, ranked.length - SHOWN));
   }
 
   // ---------- incident takeover: a critical alert fills the middle ----------
@@ -278,12 +339,12 @@
   //
   // Nothing takes over when the alerts answer is stale or Watchdog is silent:
   // the verdict already says so, and an old critical is not a current one.
-  // The age is from ALERTS_FOR_STATE ("critical_since"), matched on every
-  // label the two series share; a critical with no `for:` has none.
+  // The age is from ALERTS_FOR_STATE ("alert_since"), matched on every
+  // label the two series share; an alert with no `for:` has none.
   function sinceOf(m) {
-    if (!fresh("critical_since")) return NaN;
+    if (!fresh("alert_since")) return NaN;
     const same = (s) => Object.keys(m).every((k) => k === "__name__" || k === "alertstate" || s.metric[k] === m[k]);
-    const hit = (answers.critical_since || []).find(same);
+    const hit = (answers.alert_since || []).find(same);
     return hit ? num(hit) * 1000 : NaN;
   }
   function renderTakeover() {
@@ -305,7 +366,7 @@
     const allAged = crit.every((a) => Number.isFinite(key(a)));
     const first = allAged ? crit.slice().sort((a, b) => key(a) - key(b))[0] : crit[0];
     const m = first.metric;
-    const where = m.instance || m.host || m.device || m.name || m.job || "";
+    const where = whereOf(m);
 
     const which = allAged ? "oldest" : "one";
     box.append(el("div", "lbl", crit.length > 1 ? `Critical · ${which} of ${crit.length}` : "Critical"));
@@ -319,8 +380,15 @@
       const clock = `${h % 12 || 12}:${String(at.getMinutes()).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
       facts.append(el("div", null, `active ${ago(Math.max(0, (Date.now() - t) / 1000))}, since ${clock}`));
     }
-    facts.append(el("div", null, "Its runbook is linked from the notification and in Alertmanager."));
     box.append(facts);
+    // What to do first, and where the rest is: the guide's, so the wall
+    // carries no link it cannot open. The phone's notification has the link.
+    const step = stepOf(m);
+    if (step) box.insertBefore(el("div", "to-do", `Do: ${step}`), facts);
+    const g = guide.alerts[m.alertname];
+    facts.append(el("div", null, g && g.runbook_title
+      ? `Runbook: ${g.runbook_title}`
+      : "Its runbook is linked from the notification and in Alertmanager."));
   }
 
   // ---------- lab depth: backups and patches, under "All quiet" ----------
@@ -466,6 +534,13 @@
     const snmp = new Map((answers.snmp || []).map((r) => [r.metric.device, num(r)]));
     const ups = new Map(fresh("ups") ? (answers.ups || []).map((r) => [r.metric.__name__, num(r)]) : []);
 
+    // The alerts each tile's host carries, so the grid says where a problem
+    // is from the doorway. Only what the alerts card counts: warning and
+    // critical, from a fresh answer with Watchdog firing.
+    const all = fresh("alerts") ? answers.alerts || [] : [];
+    const live = all.some((a) => a.metric.alertname === "Watchdog")
+      ? all.filter((a) => a.metric.severity === "warning" || a.metric.severity === "critical") : [];
+
     for (const h of HOSTS) {
       const tile = el("div", "node");
       const dot = el("i", "dot");
@@ -528,6 +603,16 @@
         }
       }
 
+      // A host that answers but carries alerts says how many, in its role's
+      // place, amber for warnings and red for a critical. A host already down
+      // or on battery keeps saying that: it is the bigger fact.
+      const mine = live.filter((a) => sameHost(whereOf(a.metric), h.name));
+      if (mine.length && (state === "ok" || state === "warning")) {
+        const crit = mine.some((a) => a.metric.severity === "critical");
+        state = crit ? "down" : "warning";
+        role.textContent = mine.length === 1 ? mine[0].metric.alertname : `${mine.length} alerts`;
+        role.classList.add("alerted");
+      }
       if (state !== "ok") tile.classList.add(state);
       tile.append(dot, name, role, val);
       grid.append(tile);
@@ -603,7 +688,7 @@
     const bar = $("status");
     bar.replaceChildren();
     const groups = [
-      ["alerts", ["alerts", "critical_since"]],
+      ["alerts", ["alerts", "alert_since"]],
       ["hosts", ["cpu", "snmp", "eero"]],
       ["internet", ["speedtest", "speedtest_at", "wan", "wan_hour"]],
       ["power", ["ups"]],
@@ -1111,6 +1196,7 @@
   }
 
   render();
+  loadGuide().then(render);
   poll();
   setInterval(poll, POLL_MS);
   // Between polls, staleness is judged again on its own clock: an alerts

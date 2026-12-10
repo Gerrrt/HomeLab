@@ -872,15 +872,25 @@ static files.
   ([`triage-a-critical-alert.md`](../../docs/runbooks/triage-a-critical-alert.md));
   otherwise it says "one of N" and claims no order. It shows where the alert
   is and how long it has been active, from `ALERTS_FOR_STATE`
-  (`/api/q/critical_since`); a rule with no `for:` writes none, so its age is
-  left out. Fetches give up after 20 seconds, and the takeover and verdict
+  (`/api/q/alert_since`); a rule with no `for:` writes none, so its age is
+  left out. Under the name it says what to do first and which runbook
+  section to open, from `alert-guide.json`. Fetches give up after 20 seconds, and the takeover and verdict
   are judged again every five, so a poll that hangs cannot leave an old
   critical on the wall. A stale answer or a silent Watchdog never
   takes over: the verdict already says the wall cannot be trusted. The
   header's verdict reads as a count of what wants a person ("2 things need
-  you"), not of rules firing. The runbook link stays in the notification:
-  the alert's annotations are Prometheus's alerts API, which the reader token
-  cannot reach (ADR-0067).
+  you"), not of rules firing.
+- **Every alert says where and what to do.** The alert list groups what
+  fires by host, worst first, so one host with three alerts is one row that
+  names it, not three rows to piece together. Each row gives the host, the
+  alert names, the oldest age and a "Do:" line with the first step. That
+  step and the runbook title come from `alert-guide.json`, which
+  `scripts/gen_docs.py` writes from every rule's `first_step` and
+  `runbook_url` annotations and from the scrape targets' host names (`make
+  docs`; CI fails a stale copy). It is a static file beside the page, so the
+  reader token still runs fixed queries only (ADR-0067). A node tile whose
+  host has an alert turns amber, or red for a critical, and names the alert
+  in place of its role.
 - **The tiles.** Ten, five to a row: `morpheus`, `neo` and `mjolnir` by
   whether they answer SNMP (`/api/q/snmp`); `Saruman`, `gandalf`,
   `trinity`, `prometheus`, `oracle` and `smaug` by CPU (`/api/q/cpu`);
