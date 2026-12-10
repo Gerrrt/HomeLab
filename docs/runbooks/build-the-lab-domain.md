@@ -488,15 +488,25 @@ skips step 4.
 
    ```bash
    cd ansible
-   for t in base forest replica join endpoint_admin tiers gpos audit shares sysmon soc exporter licence population authgen; do
+   for t in base forest replica join endpoint_admin tiers gpos audit shares sysmon soc exporter licence population authgen \
+            honey kerberoast asreproast dcsync ucd cd rbcd unsigned_ldap maq spooler; do
      ansible-playbook lab-domain.yml --tags "$t" || break
    done
    ansible-playbook lab-domain.yml        # again: must report changed=0
+   ansible-playbook lab-domain.yml        # and once more: changed=0 twice in a row
    ```
 
    `sysmon` goes before `soc`, as in `lab-domain.yml`. The Wazuh agent
    subscribes to the Sysmon channel once, when it starts, and an agent started
    before that channel exists never reads it (#1035).
+
+   The loop names every tag in `lab-domain.yml`, the honey account and the
+   weakness tags too, so the full run after it applies nothing for the first
+   time. Before #2184 the loop stopped at `authgen`, and on the 2026-12-09
+   rebuild the full run's first application of `honey`, `maq` and `spooler`
+   (setting the quota to 0 and disabling Spooler on fresh DCs) read as the
+   playbook not being idempotent. A full run that reports a change is a
+   finding only once every tag has run before it.
 
 9. **Verify.** All of this has to hold:
    - `ansible-playbook verify.yml` passes on all six;
