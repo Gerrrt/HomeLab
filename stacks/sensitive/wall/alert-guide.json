@@ -1,0 +1,1639 @@
+{
+ "_": "Written by scripts/alert_guide.py through `make docs`, from the alert rules. Do not edit.",
+ "alerts": {
+  "AdGuardNotAnswering": {
+   "severity": "critical",
+   "source": "prometheus",
+   "first_step": "On trinity: make ps STACK=sensitive; restart AdGuard",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/forward-dns-to-adguard.md#reversing-it",
+   "runbook_title": "Forward DNS to AdGuard Home › Reversing it"
+  },
+  "AdGuardNotFiltering": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "In AdGuard: Filters → DNS blocklists; is one no longer updating?",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#network-and-the-internet",
+   "runbook_title": "Triage a warning › Network and the internet"
+  },
+  "AlertmanagerConfigReloadFailed": {
+   "severity": "critical",
+   "source": "prometheus",
+   "first_step": "On prometheus: docker logs alertmanager 2>&1 | grep -i config",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/deploy-stack.md#troubleshooting",
+   "runbook_title": "Deploy the observability stack › Troubleshooting"
+  },
+  "AlertmanagerNotificationsFailing": {
+   "severity": "critical",
+   "source": "prometheus",
+   "first_step": "Read the reason: rateLimited, client/serverError or a timeout",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/verify-the-alert-path.md#reading-the-failure",
+   "runbook_title": "Verify the alert path › Reading the failure"
+  },
+  "AlloyComponentUnhealthy": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Tunnel to {{ $labels.instance }}'s Alloy UI on 127.0.0.1:12345",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-monitoring-pipeline",
+   "runbook_title": "Triage a warning › The monitoring pipeline"
+  },
+  "AlloyDown": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "On {{ $labels.instance }}: docker ps -a --filter name=alloy; docker start alloy",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-monitoring-pipeline",
+   "runbook_title": "Triage a warning › The monitoring pipeline"
+  },
+  "AlloyRemoteWriteFailing": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "On {{ $labels.instance }}: docker logs alloy 2>&1 | grep -i remote_write",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-monitoring-pipeline",
+   "runbook_title": "Triage a warning › The monitoring pipeline"
+  },
+  "AuditTokenExpiringSoon": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Run claude setup-token, then gh secret set CLAUDE_CODE_OAUTH_TOKEN",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/schedule-maintenance.md#the-workflows-github-runs-and-the-audits-token",
+   "runbook_title": "Put the maintenance jobs on a timer › The workflows GitHub runs, and the audit's token"
+  },
+  "BlackboxExporterDown": {
+   "severity": "critical",
+   "source": "prometheus",
+   "first_step": "On prometheus: docker ps -a --filter name=blackbox; start it",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-critical-alert.md#blackboxexporterdown",
+   "runbook_title": "Triage a critical alert › BlackboxExporterDown"
+  },
+  "CaKeyBackupUnproven": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Get the offline copy and run make certs-verify-backup KEY=<path>",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/back-up-the-ca-key.md#2-prove-the-copy",
+   "runbook_title": "Back up the CA private key › 2. Prove the copy"
+  },
+  "CertExpiryStateStale": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Check the cert-expiry writer on {{ $labels.instance }} ran and wrote its file",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing",
+   "runbook_title": "Triage a warning › A collector stopped writing"
+  },
+  "ContainerGone": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "On {{ $labels.instance }}: docker ps -a --filter name={{ $labels.name }}; make up its stack",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#containers",
+   "runbook_title": "Triage a warning › Containers"
+  },
+  "ContainerHighMemory": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "On the host: docker stats --no-stream; is {{ $labels.name }} leaking?",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#containers",
+   "runbook_title": "Triage a warning › Containers"
+  },
+  "ContainerNearMemoryLimit": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Raise {{ $labels.name }}'s mem_limit in its compose.yaml or find the leak",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#containers",
+   "runbook_title": "Triage a warning › Containers"
+  },
+  "ContainerNetworkingMissing": {
+   "severity": "critical",
+   "source": "prometheus",
+   "first_step": "docker compose up -d --force-recreate {{ $labels.name }}'s service",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-critical-alert.md#containernetworkingmissing",
+   "runbook_title": "Triage a critical alert › ContainerNetworkingMissing"
+  },
+  "ContainerNotRunning": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "In smaug's shell: docker ps -a, then docker compose up -d in its stack",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#containers",
+   "runbook_title": "Triage a warning › Containers"
+  },
+  "ContainerOomKilled": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Check {{ $labels.name }}'s mem_limit in its compose.yaml and its log",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#containers",
+   "runbook_title": "Triage a warning › Containers"
+  },
+  "ContainerRestartLoop": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "On {{ $labels.host }}: docker logs --tail 50 {{ $labels.name }}",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#containers",
+   "runbook_title": "Triage a warning › Containers"
+  },
+  "ContainerStateStale": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Check collect-container-state.sh's cron job in TrueNAS on smaug",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing",
+   "runbook_title": "Triage a warning › A collector stopped writing"
+  },
+  "DdnsRecordStale": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "morpheus: Services → Dynamic DNS, Force update",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/open-the-remote-path.md#0-the-endpoint--dynamic-dns-on-morpheus",
+   "runbook_title": "Open the remote path › 0. The endpoint — dynamic DNS on morpheus"
+  },
+  "DdnsRecordUnchecked": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "On prometheus: make gateway-state and read its last line",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing",
+   "runbook_title": "Triage a warning › A collector stopped writing"
+  },
+  "DecoyTouched": {
+   "severity": "critical",
+   "source": "loki",
+   "first_step": "Identify {{ $labels.src_host }} and read what it tried",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/respond-to-a-security-alert.md#decoytouched",
+   "runbook_title": "Respond to a security alert › DecoyTouched"
+  },
+  "DeployBehind": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "On {{ $labels.instance }}: journalctl -u 'homelab-converge*' -n 50",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/converge-the-host.md#when-it-refuses",
+   "runbook_title": "Let the host deploy itself › When it refuses"
+  },
+  "DeployDrifted": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "In the deploy checkout on {{ $labels.instance }}: git status; PR it or discard it",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/converge-the-host.md#the-tree-is-dirty",
+   "runbook_title": "Let the host deploy itself › The tree is dirty"
+  },
+  "DeployFrozen": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Fix forward on main, then make converge-unfreeze STACK=<stack> on {{ $labels.instance }}",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/converge-the-host.md#when-a-deploy-fails",
+   "runbook_title": "Let the host deploy itself › When a deploy fails"
+  },
+  "DeployMetricsAbsent": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "On prometheus: check homelab-deploy.prom in the textfile directory",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/converge-the-host.md#if-something-goes-wrong",
+   "runbook_title": "Let the host deploy itself › If something goes wrong"
+  },
+  "DeployRecordMissing": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "On {{ $labels.instance }}: journalctl -u 'homelab-converge*' -n 50",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/converge-the-host.md#what-it-records",
+   "runbook_title": "Let the host deploy itself › What it records"
+  },
+  "DeployServicesStopped": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "On {{ $labels.instance }}: journalctl -u 'homelab-converge*' -n 50 names the service",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/converge-the-host.md#when-a-service-is-stopped",
+   "runbook_title": "Let the host deploy itself › When a service is stopped"
+  },
+  "DeployTipRed": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Fix main with a new PR; the failing check is on the commit in GitHub",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/converge-the-host.md#ci-did-not-pass-or-has-not-finished",
+   "runbook_title": "Let the host deploy itself › CI did not pass, or has not finished"
+  },
+  "DeployUnapplied": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "On {{ $labels.instance }}: journalctl -u 'homelab-converge*' -n 50 says why",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/converge-the-host.md#when-a-deploy-fails",
+   "runbook_title": "Let the host deploy itself › When a deploy fails"
+  },
+  "DeployUnverified": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "In the deploy checkout on {{ $labels.instance }}: git log --show-signature -1",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/converge-the-host.md#the-tip-did-not-verify",
+   "runbook_title": "Let the host deploy itself › The tip did not verify"
+  },
+  "DhcpLeaseLogsStopped": {
+   "severity": "warning",
+   "source": "loki",
+   "first_step": "pfSense: Status → System Logs → Settings, tick DHCP Events",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/ship-firewall-logs.md#5-confirm-it-is-actually-sending",
+   "runbook_title": "Ship the firewall's logs to Loki › 5. Confirm it is actually sending"
+  },
+  "DiskIoErrors": {
+   "severity": "critical",
+   "source": "loki",
+   "first_step": "Check backups; smartctl -a on {{ $labels.host }}'s disk",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-critical-alert.md#diskioerrors",
+   "runbook_title": "Triage a critical alert › DiskIoErrors"
+  },
+  "DisplayDown": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Look at the wall, then ssh to heimdall from Hicks",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-heimdall.md#1-ssh-by-key-only",
+   "runbook_title": "Build heimdall, the office wall dashboard › 1. SSH by key only"
+  },
+  "DisplayHot": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Check heimdall's fan and airflow; vcgencmd get_throttled on it",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-heimdall.md#0-the-starting-point",
+   "runbook_title": "Build heimdall, the office wall dashboard › 0. The starting point"
+  },
+  "DisplayMemoryFalling": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Restart the kiosk on heimdall; ps -eo rss,comm --sort=-rss | head first",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-heimdall.md#7-the-kiosk",
+   "runbook_title": "Build heimdall, the office wall dashboard › 7. The kiosk"
+  },
+  "DisplayPowerShort": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Check heimdall is on the official 27 W supply, plugged straight in",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-heimdall.md#0-the-starting-point",
+   "runbook_title": "Build heimdall, the office wall dashboard › 0. The starting point"
+  },
+  "DisplayUnitFailed": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "On heimdall: systemctl --failed, then journalctl -b -u {{ $labels.name }}",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-heimdall.md#2-updates-and-the-exporter",
+   "runbook_title": "Build heimdall, the office wall dashboard › 2. Updates and the exporter"
+  },
+  "DisplayUpdatesStalled": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "On heimdall: read /var/log/unattended-upgrades/unattended-upgrades.log",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-heimdall.md#raspberry-pis-packages-update-too",
+   "runbook_title": "Build heimdall, the office wall dashboard › Raspberry Pi's packages update too"
+  },
+  "DisplayWifiPoor": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "On heimdall: cat /proc/net/wireless; look at what moved near the Pi or the AP",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-heimdall.md#0-the-starting-point",
+   "runbook_title": "Build heimdall, the office wall dashboard › 0. The starting point"
+  },
+  "DisposableGuestOutlived": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Export what the case needs, then qm destroy {{ $labels.vmid }} --purge",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/run-a-scratch-investigation.md",
+   "runbook_title": "Run a scratch investigation on diabolos, then destroy it"
+  },
+  "DriftCheckFailing": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Read unit=\"homelab-drift-check.service\" in Loki; exit 2 is usually atropos's reader token",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-wiki-drift-check",
+   "runbook_title": "Triage a warning › The wiki drift check"
+  },
+  "DriftCheckStopped": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "On {{ $labels.host }}: systemctl status homelab-drift-check.timer",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-wiki-drift-check",
+   "runbook_title": "Triage a warning › The wiki drift check"
+  },
+  "EeroUnreachable": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Check {{ $labels.name }}'s power and the eero app",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#network-and-the-internet",
+   "runbook_title": "Triage a warning › Network and the internet"
+  },
+  "EndpointNameNotResolving": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Check Unbound on morpheus and the host override for {{ $labels.name }}",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/add-a-host-override.md",
+   "runbook_title": "Add a host override"
+  },
+  "EndpointUnreachable": {
+   "severity": "critical",
+   "source": "prometheus",
+   "first_step": "Is the address probe firing too? Then the service is down; else its name",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-critical-alert.md#endpointunreachable",
+   "runbook_title": "Triage a critical alert › EndpointUnreachable"
+  },
+  "FilesystemRemountedReadOnly": {
+   "severity": "critical",
+   "source": "loki",
+   "first_step": "Check backups; read {{ $labels.host }}'s kernel log for the disk",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-critical-alert.md#filesystemremountedreadonly",
+   "runbook_title": "Triage a critical alert › FilesystemRemountedReadOnly"
+  },
+  "FirewallAddressClaimed": {
+   "severity": "critical",
+   "source": "loki",
+   "first_step": "Find the MAC in the kernel line and identify the device",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/respond-to-a-security-alert.md#firewalladdressclaimed",
+   "runbook_title": "Respond to a security alert › FirewallAddressClaimed"
+  },
+  "FirewallGateRefusedRequest": {
+   "severity": "critical",
+   "source": "loki",
+   "first_step": "Read the homelab-gate lines around it in Loki",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/respond-to-a-security-alert.md#firewallgaterefusedrequest",
+   "runbook_title": "Respond to a security alert › FirewallGateRefusedRequest"
+  },
+  "FirewallLogsStopped": {
+   "severity": "warning",
+   "source": "loki",
+   "first_step": "pfSense: Status → System Logs → Settings; is alloy publishing UDP 1514?",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/ship-firewall-logs.md#5-confirm-it-is-actually-sending",
+   "runbook_title": "Ship the firewall's logs to Loki › 5. Confirm it is actually sending"
+  },
+  "FirewallRootSessionHeldOpen": {
+   "severity": "critical",
+   "source": "loki",
+   "first_step": "Find the login in Loki and close the session",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/respond-to-a-security-alert.md#firewallrootsessionheldopen",
+   "runbook_title": "Respond to a security alert › FirewallRootSessionHeldOpen"
+  },
+  "GatewayDown": {
+   "severity": "critical",
+   "source": "prometheus",
+   "first_step": "Check the modem (192.168.100.1) and the ISP before the firewall",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-critical-alert.md#gatewaydown",
+   "runbook_title": "Triage a critical alert › GatewayDown"
+  },
+  "GatewayFilesystemCritical": {
+   "severity": "critical",
+   "source": "prometheus",
+   "first_step": "morpheus: du -sh /var/log/* /var/db/* | sort -h | tail",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-critical-alert.md#gatewayfilesystemcritical",
+   "runbook_title": "Triage a critical alert › GatewayFilesystemCritical"
+  },
+  "GatewayLatencyHigh": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Inside the house: check neo's ports and morpheus's load",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#network-and-the-internet",
+   "runbook_title": "Triage a warning › Network and the internet"
+  },
+  "GatewayMonitorUnreliable": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Point {{ $labels.gateway }}'s Monitor IP at something that answers",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#network-and-the-internet",
+   "runbook_title": "Triage a warning › Network and the internet"
+  },
+  "GuestAgentSilent": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "On {{ $labels.host }} as root: make qga-resync VMID={{ $labels.vmid }}",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#guests-on-saruman",
+   "runbook_title": "Triage a warning › Guests on Saruman"
+  },
+  "GuestAttemptedLateralMovement": {
+   "severity": "warning",
+   "source": "loki",
+   "first_step": "Find the source in filterlog, then match it in the Kea lease log",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#security-warnings",
+   "runbook_title": "Triage a warning › Security warnings"
+  },
+  "GuestConfigUnreadable": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "On {{ $labels.host }}: qm config {{ $labels.vmid }} and read its error",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#guests-on-saruman",
+   "runbook_title": "Triage a warning › Guests on Saruman"
+  },
+  "GuestCreationStuck": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Read the task log on {{ $labels.host }}, then qm unlock {{ $labels.vmid }} or destroy it",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#guests-on-saruman",
+   "runbook_title": "Triage a warning › Guests on Saruman"
+  },
+  "GuestDiskCritical": {
+   "severity": "critical",
+   "source": "prometheus",
+   "first_step": "On {{ $labels.host }}: qm guest exec {{ $labels.vmid }} -- df -h; docker system df in the guest",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-critical-alert.md#guestdiskcritical",
+   "runbook_title": "Triage a critical alert › GuestDiskCritical"
+  },
+  "GuestDiskStateStale": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "On {{ $labels.instance }}: journalctl -u homelab-guest-disk-state",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing",
+   "runbook_title": "Triage a warning › A collector stopped writing"
+  },
+  "GuestDiskWillFillIn24h": {
+   "severity": "critical",
+   "source": "prometheus",
+   "first_step": "In {{ $labels.guest }}: docker system df, then prune superseded images",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-critical-alert.md#guestdiskwillfillin24h",
+   "runbook_title": "Triage a critical alert › GuestDiskWillFillIn24h"
+  },
+  "GuestNotInBackupJob": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Add VMID {{ $labels.vmid }} to golem-nightly, or remove its backup tag",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-the-backup-guest.md#8-the-backup-job",
+   "runbook_title": "Build golem, the Proxmox Backup Server guest › 8. The backup job"
+  },
+  "GuestServiceStateStale": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "On {{ $labels.instance }}: journalctl -u homelab-guest-service-state",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing",
+   "runbook_title": "Triage a warning › A collector stopped writing"
+  },
+  "GuestServiceUnchecked": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "In {{ $labels.guest }}: systemctl restart qemu-guest-agent",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#guests-on-saruman",
+   "runbook_title": "Triage a warning › Guests on Saruman"
+  },
+  "GuestServiceUnhealthy": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "On {{ $labels.host }}: qm guest exec {{ $labels.vmid }} -- docker ps -a",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#guests-on-saruman",
+   "runbook_title": "Triage a warning › Guests on Saruman"
+  },
+  "GuestStateStopped": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "On {{ $labels.host }}: systemctl status homelab-guest-state.timer",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing",
+   "runbook_title": "Triage a warning › A collector stopped writing"
+  },
+  "HardeningCheckFailed": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Re-run the {{ $labels.check }} check's runbook section on {{ $labels.host }}",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/harden-saruman.md",
+   "runbook_title": "Close what Saruman's installer and its history left open"
+  },
+  "HardeningStateStale": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "On {{ $labels.host }}: journalctl -u homelab-hardening-state",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing",
+   "runbook_title": "Triage a warning › A collector stopped writing"
+  },
+  "HostBatteryHealthLow": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Order a replacement cell for {{ $labels.instance }}; no rush",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/replace-the-laptop-cell.md#1-record-the-baseline--before-touching-anything",
+   "runbook_title": "Replace the laptop cell in prometheus › 1. Record the baseline — before touching anything"
+  },
+  "HostBatteryHot": {
+   "severity": "critical",
+   "source": "prometheus",
+   "first_step": "Unplug {{ $labels.instance }} and don't leave it unattended",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/replace-the-laptop-cell.md#3-a-thirteen-year-old-lithium-cell-is-the-hazard-not-the-laptop",
+   "runbook_title": "Replace the laptop cell in prometheus › 3. A thirteen-year-old lithium cell is the hazard, not the laptop"
+  },
+  "HostBatteryNotReported": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "On {{ $labels.instance }}: ls /sys/class/power_supply/; was the cell removed?",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/replace-the-laptop-cell.md#if-something-goes-wrong",
+   "runbook_title": "Replace the laptop cell in prometheus › If something goes wrong"
+  },
+  "HostBatteryRuntimeLow": {
+   "severity": "critical",
+   "source": "prometheus",
+   "first_step": "Shut {{ $labels.instance }} down cleanly before the cell decides",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-critical-alert.md#hostbatteryruntimelow",
+   "runbook_title": "Triage a critical alert › HostBatteryRuntimeLow"
+  },
+  "HostClockSkew": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "On {{ $labels.instance }}: timedatectl timesync-status",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#clocks",
+   "runbook_title": "Triage a warning › Clocks"
+  },
+  "HostClockUnsynchronised": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "On {{ $labels.instance }}: timedatectl timesync-status and journalctl -b -u systemd-timesyncd",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#clocks",
+   "runbook_title": "Triage a warning › Clocks"
+  },
+  "HostCpuHot": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Check {{ $labels.instance }}'s fan and vents, then what is using the CPU",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#host-resources",
+   "runbook_title": "Triage a warning › Host resources"
+  },
+  "HostDiskCritical": {
+   "severity": "critical",
+   "source": "prometheus",
+   "first_step": "On {{ $labels.instance }}: docker system df, then du -xh {{ $labels.mountpoint }} | sort -h",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-critical-alert.md#hostdiskcritical",
+   "runbook_title": "Triage a critical alert › HostDiskCritical"
+  },
+  "HostDiskWillFillIn24h": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "On {{ $labels.instance }}: du -xh {{ $labels.mountpoint }} | sort -h | tail shows what grows",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#host-resources",
+   "runbook_title": "Triage a warning › Host resources"
+  },
+  "HostHighLoad": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "On {{ $labels.instance }}: top -o %CPU, then check iowait with vmstat 5",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#host-resources",
+   "runbook_title": "Triage a warning › Host resources"
+  },
+  "HostMemoryPressure": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "On {{ $labels.instance }}: ps -eo rss,comm --sort=-rss | head to see what holds memory",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#host-resources",
+   "runbook_title": "Triage a warning › Host resources"
+  },
+  "HostOnBattery": {
+   "severity": "critical",
+   "source": "prometheus",
+   "first_step": "Check the UPS and the laptops' power strip; is the shelf out of mains?",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-critical-alert.md#hostonbattery",
+   "runbook_title": "Triage a critical alert › HostOnBattery"
+  },
+  "HypervisorGuestStopped": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "If nobody stopped {{ $labels.guest }}: qm start {{ $labels.vmid }} on {{ $labels.host }}",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#guests-on-saruman",
+   "runbook_title": "Triage a warning › Guests on Saruman"
+  },
+  "IloBatteryCondition": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Order the spare part on the alert; replace the Smart Storage battery",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/replace-the-smart-storage-battery.md",
+   "runbook_title": "Replace the Smart Storage Battery in shiva"
+  },
+  "IloDrivePredictiveFailure": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Read cpqDaPhyDrvBay and Model; order that drive for shiva",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-ups-and-the-rack",
+   "runbook_title": "Triage a warning › The UPS and the rack"
+  },
+  "IloHardwareDegraded": {
+   "severity": "critical",
+   "source": "prometheus",
+   "first_step": "Open shiva's iLO web UI for the failing component",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-critical-alert.md#ilohardwaredegraded",
+   "runbook_title": "Triage a critical alert › IloHardwareDegraded"
+  },
+  "IloWriteCacheDisabled": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Usually the Smart Storage battery: check IloBatteryCondition",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/replace-the-smart-storage-battery.md",
+   "runbook_title": "Replace the Smart Storage Battery in shiva"
+  },
+  "IngestAuthNotEnforced": {
+   "severity": "critical",
+   "source": "prometheus",
+   "first_step": "On prometheus: docker ps for what holds the port, then caddy's log",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/respond-to-a-security-alert.md#ingestauthnotenforced",
+   "runbook_title": "Respond to a security alert › IngestAuthNotEnforced"
+  },
+  "IngestRelayDroppingSeries": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Compare {{ $labels.token }}'s Alloy config with its deployed copy",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-monitoring-pipeline",
+   "runbook_title": "Triage a warning › The monitoring pipeline"
+  },
+  "InstanceDown": {
+   "severity": "critical",
+   "source": "prometheus",
+   "first_step": "Ping {{ $labels.instance }} from prometheus; if it answers, its exporter is down",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-critical-alert.md#instancedown",
+   "runbook_title": "Triage a critical alert › InstanceDown"
+  },
+  "InternetDownloadSlow": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Open the Internet dashboard: busy WAN means the house; quiet WAN means the ISP",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#network-and-the-internet",
+   "runbook_title": "Triage a warning › Network and the internet"
+  },
+  "InternetLatencyHigh": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "If GatewayLatencyHigh is quiet, it's the ISP: check the modem at 192.168.100.1",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#network-and-the-internet",
+   "runbook_title": "Triage a warning › Network and the internet"
+  },
+  "InternetUploadSlow": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Compare WAN transmit on the Internet dashboard; then the modem at 192.168.100.1",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#network-and-the-internet",
+   "runbook_title": "Triage a warning › Network and the internet"
+  },
+  "IoTAttemptedLateralMovement": {
+   "severity": "warning",
+   "source": "loki",
+   "first_step": "Find the source address in the filterlog lines",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#security-warnings",
+   "runbook_title": "Triage a warning › Security warnings"
+  },
+  "IsoChecksumMismatch": {
+   "severity": "critical",
+   "source": "prometheus",
+   "first_step": "Don't build templates; re-check the ISO's sha256sum against its source",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-the-lab-templates.md#2b-the-installers-on-smaug-iso-on-saruman",
+   "runbook_title": "Build the lab's VM templates with Packer, from phoenix › 2b. The installers, on smaug-iso, on Saruman"
+  },
+  "IsoStoreNotMounted": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "On {{ $labels.host }}: mount {{ $labels.mountpoint }}; if it hangs, check NFS on smaug",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-the-lab-templates.md#2b-the-installers-on-smaug-iso-on-saruman",
+   "runbook_title": "Build the lab's VM templates with Packer, from phoenix › 2b. The installers, on smaug-iso, on Saruman"
+  },
+  "IsoStoreStateStale": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "On {{ $labels.instance }}: journalctl -u homelab-iso-store-state",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing",
+   "runbook_title": "Triage a warning › A collector stopped writing"
+  },
+  "IsoStoreUnexpected": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Check the file's sha256sum against its source, then list it or delete it",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-the-lab-templates.md#2b-the-installers-on-smaug-iso-on-saruman",
+   "runbook_title": "Build the lab's VM templates with Packer, from phoenix › 2b. The installers, on smaug-iso, on Saruman"
+  },
+  "JournalSourceStopped": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Check /var/log/journal is still mounted into {{ $labels.job }}'s Alloy",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-monitoring-pipeline",
+   "runbook_title": "Triage a warning › The monitoring pipeline"
+  },
+  "KernelOomKill": {
+   "severity": "warning",
+   "source": "loki",
+   "first_step": "Read {{ $labels.host }}'s kernel log in Loki for what was killed",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#host-resources",
+   "runbook_title": "Triage a warning › Host resources"
+  },
+  "LabAlertsUnattended": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Open the lab's Grafana from Hicks to see which lab alert is firing",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#guests-on-saruman",
+   "runbook_title": "Triage a warning › Guests on Saruman"
+  },
+  "LabAttemptedLateralMovement": {
+   "severity": "warning",
+   "source": "loki",
+   "first_step": "Find the source in filterlog; a mis-scoped scan or a compromise?",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#security-warnings",
+   "runbook_title": "Triage a warning › Security warnings"
+  },
+  "LabSegmentReachedInternalNetwork": {
+   "severity": "critical",
+   "source": "loki",
+   "first_step": "Treat as a live breach; find the rule that passed it",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/respond-to-a-security-alert.md#labsegmentreachedinternalnetwork",
+   "runbook_title": "Respond to a security alert › LabSegmentReachedInternalNetwork"
+  },
+  "LogEntriesDropped": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Ask Loki: sum by (reason) (loki_discarded_samples_total)",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-monitoring-pipeline",
+   "runbook_title": "Triage a warning › The monitoring pipeline"
+  },
+  "LokiIngestionStalled": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "On each host: docker ps -a --filter name=alloy",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-monitoring-pipeline",
+   "runbook_title": "Triage a warning › The monitoring pipeline"
+  },
+  "LokiRuleEvaluationFailures": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "On prometheus: docker logs loki 2>&1 | grep -i ruler",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-monitoring-pipeline",
+   "runbook_title": "Triage a warning › The monitoring pipeline"
+  },
+  "LokiRulerNotificationsFailing": {
+   "severity": "critical",
+   "source": "prometheus",
+   "first_step": "Check alertmanager:9093 is up and loki-config.yaml names it",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/verify-the-alert-path.md#the-rulers-half",
+   "runbook_title": "Verify the alert path › The ruler's half"
+  },
+  "LokiRulerSilent": {
+   "severity": "critical",
+   "source": "prometheus",
+   "first_step": "On prometheus: docker logs loki 2>&1 | grep -i ruler",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/verify-the-alert-path.md#the-rulers-half",
+   "runbook_title": "Verify the alert path › The ruler's half"
+  },
+  "ManagementCertificateExpiringSoon": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Reissue {{ $labels.endpoint }}'s certificate from its own UI",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/generate-certificates.md#management-console-certificates",
+   "runbook_title": "Generate the internal CA and leaf certificates › Management console certificates"
+  },
+  "ManagementCertificateExpiryImminent": {
+   "severity": "critical",
+   "source": "prometheus",
+   "first_step": "Reissue {{ $labels.endpoint }}'s certificate now",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/generate-certificates.md#management-console-certificates",
+   "runbook_title": "Generate the internal CA and leaf certificates › Management console certificates"
+  },
+  "ManagementCertificateUnchecked": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Run {{ $labels.endpoint }}'s cert collector by hand with --print",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing",
+   "runbook_title": "Triage a warning › A collector stopped writing"
+  },
+  "MediaAttemptedLateralMovement": {
+   "severity": "warning",
+   "source": "loki",
+   "first_step": "Find the source in filterlog; match it in network.md's CasaBonita table",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#security-warnings",
+   "runbook_title": "Triage a warning › Security warnings"
+  },
+  "NasOomKill": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "In smaug's shell: dmesg -T | grep -iE 'out of memory|oom-kill' names the process",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#host-resources",
+   "runbook_title": "Triage a warning › Host resources"
+  },
+  "NewUserOrGroupCreated": {
+   "severity": "warning",
+   "source": "loki",
+   "first_step": "Read {{ $labels.host }}'s auth log in Loki: was this provisioning?",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#security-warnings",
+   "runbook_title": "Triage a warning › Security warnings"
+  },
+  "NutCommunicationsLost": {
+   "severity": "critical",
+   "source": "loki",
+   "first_step": "Check {{ $labels.host }} can reach its upsd on port 3493",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/shut-down-on-the-ups.md#what-this-does",
+   "runbook_title": "Shut down on the UPS's signal, and measure the pack once › What this does"
+  },
+  "NutDriverNotConnected": {
+   "severity": "critical",
+   "source": "loki",
+   "first_step": "On morpheus: Services → UPS, and upsc mjolnir",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/shut-down-on-the-ups.md#what-this-does",
+   "runbook_title": "Shut down on the UPS's signal, and measure the pack once › What this does"
+  },
+  "NutMonitorFailedToStart": {
+   "severity": "warning",
+   "source": "loki",
+   "first_step": "On {{ $labels.host }}: journalctl -u nut-monitor",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/shut-down-on-the-ups.md#if-something-goes-wrong",
+   "runbook_title": "Shut down on the UPS's signal, and measure the pack once › If something goes wrong"
+  },
+  "NutUpsDataStaleFrequent": {
+   "severity": "warning",
+   "source": "loki",
+   "first_step": "Check what else polls the card, and its event log",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/shut-down-on-the-ups.md",
+   "runbook_title": "Shut down on the UPS's signal, and measure the pack once"
+  },
+  "NutUpsUnreadable": {
+   "severity": "critical",
+   "source": "prometheus",
+   "first_step": "Restart NUT under Status → Services on pfSense",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/shut-down-on-the-ups.md",
+   "runbook_title": "Shut down on the UPS's signal, and measure the pack once"
+  },
+  "OffsiteCopyStale": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Bring the offsite drive back, mount it, make backup-offsite DEST=<path>",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/copy-the-backups-offsite.md#2-copy-and-prove-it",
+   "runbook_title": "Copy the backup sets offsite › 2. Copy, and prove it"
+  },
+  "PatchStateStopped": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "On {{ $labels.host }}: systemctl status homelab-patch-state.timer",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing",
+   "runbook_title": "Triage a warning › A collector stopped writing"
+  },
+  "PfMemoryDropsIncreasing": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "pfSense Command Prompt: pfctl -s memory and pfctl -s info show which limit it hit",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-firewall",
+   "runbook_title": "Triage a warning › The firewall"
+  },
+  "PfNotRunning": {
+   "severity": "critical",
+   "source": "prometheus",
+   "first_step": "pfSense Command Prompt: pfctl -s info, then pfctl -e to enable it",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/respond-to-a-security-alert.md#pfnotrunning",
+   "runbook_title": "Respond to a security alert › PfNotRunning"
+  },
+  "PfRuleShadowed": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Run make pf-hygiene; move, narrow or delete the shadowed rule",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-firewall",
+   "runbook_title": "Triage a warning › The firewall"
+  },
+  "PfStateTableNearLimit": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "pfSense: Diagnostics → States; find the source holding most of them",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-firewall",
+   "runbook_title": "Triage a warning › The firewall"
+  },
+  "PrometheusConfigReloadFailed": {
+   "severity": "critical",
+   "source": "prometheus",
+   "first_step": "On prometheus: docker logs prometheus 2>&1 | grep -i config",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/deploy-stack.md#troubleshooting",
+   "runbook_title": "Deploy the observability stack › Troubleshooting"
+  },
+  "PrometheusNotificationsFailing": {
+   "severity": "critical",
+   "source": "prometheus",
+   "first_step": "On prometheus: docker logs prometheus 2>&1 | grep -i notif",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/verify-the-alert-path.md#reading-the-failure",
+   "runbook_title": "Verify the alert path › Reading the failure"
+  },
+  "PrometheusRuleEvaluationFailures": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "On prometheus: docker logs prometheus 2>&1 | grep -i 'rule'",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-monitoring-pipeline",
+   "runbook_title": "Triage a warning › The monitoring pipeline"
+  },
+  "PrometheusSizeRetentionActive": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Raise PROMETHEUS_RETENTION_SIZE or free disk on prometheus",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-monitoring-pipeline",
+   "runbook_title": "Triage a warning › The monitoring pipeline"
+  },
+  "PrometheusTsdbFailures": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "On prometheus: docker logs prometheus 2>&1 | grep -iE 'compact|wal'",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-monitoring-pipeline",
+   "runbook_title": "Triage a warning › The monitoring pipeline"
+  },
+  "PveFirewallDisabled": {
+   "severity": "critical",
+   "source": "prometheus",
+   "first_step": "On {{ $labels.host }}: pve-firewall start, then read the chain back",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-the-playground.md#4-close-the-management-plane",
+   "runbook_title": "Build the playground on gandalf › 4. Close the management plane"
+  },
+  "PveFirewallPolicyAccept": {
+   "severity": "critical",
+   "source": "prometheus",
+   "first_step": "Set policy_in: DROP in cluster.fw on {{ $labels.host }}, console to hand",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-the-playground.md#4-close-the-management-plane",
+   "runbook_title": "Build the playground on gandalf › 4. Close the management plane"
+  },
+  "PveFirewallStateStale": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "On {{ $labels.instance }}: journalctl -u homelab-pve-firewall-state",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing",
+   "runbook_title": "Triage a warning › A collector stopped writing"
+  },
+  "PveFirewallZeroRules": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Restore host.fw's rules on {{ $labels.instance }}; don't switch to ACCEPT",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-the-playground.md#4-close-the-management-plane",
+   "runbook_title": "Build the playground on gandalf › 4. Close the management plane"
+  },
+  "RackAmbientTemperatureAlarm": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Check the room, then shiva's inlet temperature on the iLO",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-ups-and-the-rack",
+   "runbook_title": "Triage a warning › The UPS and the rack"
+  },
+  "RackAmbientTemperatureCritical": {
+   "severity": "critical",
+   "source": "prometheus",
+   "first_step": "Cool the room or open the rack now; shut down Saruman if it climbs",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/shut-down-on-the-ups.md#if-something-goes-wrong",
+   "runbook_title": "Shut down on the UPS's signal, and measure the pack once › If something goes wrong"
+  },
+  "RackAmbientTemperatureHigh": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Check the room and the rack's airflow",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-ups-and-the-rack",
+   "runbook_title": "Triage a warning › The UPS and the rack"
+  },
+  "RagnarokPastDeadline": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Stop ragnarok by hand; journalctl -t homelab-ragnarok-stop says why",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-the-playground.md#the-attack-vms-timer",
+   "runbook_title": "Build the playground on gandalf › The attack VM's timer"
+  },
+  "RagnarokStopTimerInactive": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "systemctl enable --now homelab-ragnarok-stop.timer, or stop ragnarok",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-the-playground.md#the-attack-vms-timer",
+   "runbook_title": "Build the playground on gandalf › The attack VM's timer"
+  },
+  "RangeHostForwardingOn": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Turn ip-forward off on {{ $labels.dev }} and reload",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-the-playground.md#2-the-two-bridges",
+   "runbook_title": "Build the playground on gandalf › 2. The two bridges"
+  },
+  "RangeIngressBarrierDown": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Reload the vmbr1 ingress table on {{ $labels.instance }}",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-the-playground.md#2-the-two-bridges",
+   "runbook_title": "Build the playground on gandalf › 2. The two bridges"
+  },
+  "RangeSshForwardingOn": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Rerun the sshd steps on {{ $labels.instance }}",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-the-playground.md#ssh-on-gandalf-keys-only",
+   "runbook_title": "Build the playground on gandalf › SSH on gandalf: keys only"
+  },
+  "RangeStateStale": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "On {{ $labels.instance }}: journalctl -u homelab-range-state",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing",
+   "runbook_title": "Triage a warning › A collector stopped writing"
+  },
+  "RangeSubnetLeaked": {
+   "severity": "critical",
+   "source": "loki",
+   "first_step": "Power gandalf off, then find which guest forwarded it",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/respond-to-a-security-alert.md#rangesubnetleaked",
+   "runbook_title": "Respond to a security alert › RangeSubnetLeaked"
+  },
+  "RebootRequired": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Reboot {{ $labels.host }} in its ring's window; cat /var/run/reboot-required.pkgs says why",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/patch-the-hosts.md#the-rings",
+   "runbook_title": "Put a host on its patch ring › The rings"
+  },
+  "RemoteWriteJobStale": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "On {{ $labels.instance }}: is Alloy up? Then that collector's log",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-monitoring-pipeline",
+   "runbook_title": "Triage a warning › The monitoring pipeline"
+  },
+  "RestoreDrillFailed": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Read journalctl -u homelab-restore-drill.service for the failed check",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/restore-the-stack.md#the-monthly-restore-drill",
+   "runbook_title": "Restore the observability stack › The monthly restore drill"
+  },
+  "RestoreDrillMissed": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Run make restore-drill on the host and read what it prints",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/restore-the-stack.md#the-monthly-restore-drill",
+   "runbook_title": "Restore the observability stack › The monthly restore drill"
+  },
+  "ScheduledJobFailed": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "On {{ $labels.instance }}: journalctl -u homelab-{{ $labels.homelab_job }}.service -n 100",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/schedule-maintenance.md#if-something-goes-wrong",
+   "runbook_title": "Put the maintenance jobs on a timer › If something goes wrong"
+  },
+  "ScheduledJobMetricsAbsent": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "On prometheus: ls -l /var/lib/node_exporter/textfile_collector",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/schedule-maintenance.md#if-something-goes-wrong",
+   "runbook_title": "Put the maintenance jobs on a timer › If something goes wrong"
+  },
+  "ScheduledJobNeverRan": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "On {{ $labels.instance }}: systemctl list-timers 'homelab-*'; is it enabled?",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/schedule-maintenance.md#if-something-goes-wrong",
+   "runbook_title": "Put the maintenance jobs on a timer › If something goes wrong"
+  },
+  "ScheduledJobStale": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "On {{ $labels.instance }}: journalctl -u homelab-{{ $labels.homelab_job }}.service",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/schedule-maintenance.md#if-something-goes-wrong",
+   "runbook_title": "Put the maintenance jobs on a timer › If something goes wrong"
+  },
+  "ScheduledJobStaleCritical": {
+   "severity": "critical",
+   "source": "prometheus",
+   "first_step": "On {{ $labels.instance }}: journalctl -u homelab-{{ $labels.homelab_job }}.service",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/schedule-maintenance.md#if-something-goes-wrong",
+   "runbook_title": "Put the maintenance jobs on a timer › If something goes wrong"
+  },
+  "ScheduledWorkflowDisabled": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Re-enable it: gh workflow enable {{ $labels.workflow }}",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/schedule-maintenance.md#the-workflows-github-runs-and-the-audits-token",
+   "runbook_title": "Put the maintenance jobs on a timer › The workflows GitHub runs, and the audit's token"
+  },
+  "ScheduledWorkflowStale": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Open {{ $labels.workflow }} under Actions on GitHub: stuck, edited away or an outage?",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/schedule-maintenance.md#the-workflows-github-runs-and-the-audits-token",
+   "runbook_title": "Put the maintenance jobs on a timer › The workflows GitHub runs, and the audit's token"
+  },
+  "ScrapeTargetDisappeared": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Check prometheus/targets/node.yaml still lists {{ $labels.instance }}",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-monitoring-pipeline",
+   "runbook_title": "Triage a warning › The monitoring pipeline"
+  },
+  "SecretPastMaxAge": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Rotate {{ $labels.stack }}/{{ $labels.key }} the way its credentials.yaml row says",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/review-the-credentials.md#1-read-every-row",
+   "runbook_title": "Review the credentials › 1. Read every row"
+  },
+  "SecurityUpdatesPending": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "On {{ $labels.host }}: apt list --upgradable and systemctl status unattended-upgrades",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/patch-the-hosts.md#the-rings",
+   "runbook_title": "Put a host on its patch ring › The rings"
+  },
+  "SilenceExpiresSoon": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Extend silence {{ $labels.id }} from its issue, or delete it",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#silences",
+   "runbook_title": "Triage a warning › Silences"
+  },
+  "SilenceWithoutIssue": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Re-post silence {{ $labels.id }} with a comment starting #NNN",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#silences",
+   "runbook_title": "Triage a warning › Silences"
+  },
+  "SiteDown": {
+   "severity": "critical",
+   "source": "prometheus",
+   "first_step": "On {{ $labels.host }}: make ps STACK=sensitive, then the container's log",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-critical-alert.md#sitedown",
+   "runbook_title": "Triage a critical alert › SiteDown"
+  },
+  "SloErrorBudgetBurning": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Read {{ $labels.name }}'s probe failures over the last day in Grafana",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#slos",
+   "runbook_title": "Triage a warning › SLOs"
+  },
+  "SmartDriveBadSectors": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Check backups, then smartctl -a {{ $labels.device }} on {{ $labels.host }}: static or rising?",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/replace-the-nas-disk.md#1-triage-at-the-console-and-get-the-exporter-back",
+   "runbook_title": "Replace a disk in erebor › 1. Triage at the console, and get the exporter back"
+  },
+  "SmartDriveBadSectorsGrowing": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Check backups, then replace {{ $labels.device }} on {{ $labels.host }}",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/replace-the-nas-disk.md#3-start-the-return-and-decide-the-replacement",
+   "runbook_title": "Replace a disk in erebor › 3. Start the return, and decide the replacement"
+  },
+  "SmartDriveSpareLow": {
+   "severity": "critical",
+   "source": "prometheus",
+   "first_step": "Order a replacement for {{ $labels.device }} on {{ $labels.host }}; check backups",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-critical-alert.md#smartdrivesparelow",
+   "runbook_title": "Triage a critical alert › SmartDriveSpareLow"
+  },
+  "SmartDriveUnhealthy": {
+   "severity": "critical",
+   "source": "prometheus",
+   "first_step": "Check backups, then smartctl -a {{ $labels.device }} on {{ $labels.host }}; replace the drive",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-critical-alert.md#smartdriveunhealthy",
+   "runbook_title": "Triage a critical alert › SmartDriveUnhealthy"
+  },
+  "SmartDriveUnsafeShutdownsGrowing": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Find the power event: UpsOnBattery or InstanceDown at the same time",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/shut-down-on-the-ups.md#if-something-goes-wrong",
+   "runbook_title": "Shut down on the UPS's signal, and measure the pack once › If something goes wrong"
+  },
+  "SmartDriveWearHigh": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Order a replacement for {{ $labels.device }} on {{ $labels.host }}; no rush",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/replace-the-nas-disk.md#3-start-the-return-and-decide-the-replacement",
+   "runbook_title": "Replace a disk in erebor › 3. Start the return, and decide the replacement"
+  },
+  "SmartStateStale": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Check the SMART writer on {{ $labels.instance }} (on smaug, TrueNAS's cron jobs)",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing",
+   "runbook_title": "Triage a warning › A collector stopped writing"
+  },
+  "SnmpExporterDown": {
+   "severity": "critical",
+   "source": "prometheus",
+   "first_step": "On prometheus: docker ps -a --filter name=snmp; start it",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-critical-alert.md#snmpexporterdown",
+   "runbook_title": "Triage a critical alert › SnmpExporterDown"
+  },
+  "SnmpScrapeSlow": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Narrow {{ $labels.device }}'s module OID list in generator.yaml",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-monitoring-pipeline",
+   "runbook_title": "Triage a warning › The monitoring pipeline"
+  },
+  "SnmpTargetUnreachable": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Is {{ $labels.device }} up? Then check its SNMP community matches the secrets",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/rotate-snmp-community.md",
+   "runbook_title": "Rotate the SNMP communities"
+  },
+  "SpeedtestStale": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Open speedtest.matrix.elysium:8443 and read the last result's status",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#network-and-the-internet",
+   "runbook_title": "Triage a warning › Network and the internet"
+  },
+  "SpeedtestTrackerDown": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "docker ps -a --filter name=speedtest-tracker, then its logs",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#network-and-the-internet",
+   "runbook_title": "Triage a warning › Network and the internet"
+  },
+  "SshBruteForce": {
+   "severity": "warning",
+   "source": "loki",
+   "first_step": "Find the source address in {{ $labels.host }}'s sshd log in Loki",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#security-warnings",
+   "runbook_title": "Triage a warning › Security warnings"
+  },
+  "SshBruteForceSevere": {
+   "severity": "critical",
+   "source": "loki",
+   "first_step": "Find the source in the sshd log; check whether any attempt succeeded",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/respond-to-a-security-alert.md#sshbruteforcesevere",
+   "runbook_title": "Respond to a security alert › SshBruteForceSevere"
+  },
+  "SshLoginFromUnexpectedSubnet": {
+   "severity": "critical",
+   "source": "loki",
+   "first_step": "Find the source of the login; check segmentation",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/respond-to-a-security-alert.md#sshloginfromunexpectedsubnet",
+   "runbook_title": "Respond to a security alert › SshLoginFromUnexpectedSubnet"
+  },
+  "SshLoginOutsideExpectedSet": {
+   "severity": "critical",
+   "source": "loki",
+   "first_step": "Find which key and host logged in before editing the set",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/respond-to-a-security-alert.md#sshloginoutsideexpectedset",
+   "runbook_title": "Respond to a security alert › SshLoginOutsideExpectedSet"
+  },
+  "SudoFailure": {
+   "severity": "warning",
+   "source": "loki",
+   "first_step": "Who ran sudo on {{ $labels.host }}? Read its auth log in Loki",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#security-warnings",
+   "runbook_title": "Triage a warning › Security warnings"
+  },
+  "SuricataAlertStorm": {
+   "severity": "warning",
+   "source": "loki",
+   "first_step": "Find which signature dominates before tuning anything",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/enable-suricata.md#5-watch-for-several-days-before-considering-blocking",
+   "runbook_title": "Enable Suricata on the firewall › 5. Watch for several days before considering blocking"
+  },
+  "SuricataHighPriorityAlert": {
+   "severity": "critical",
+   "source": "loki",
+   "first_step": "Find the source address; on Skids treat it as compromised",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/respond-to-a-security-alert.md#suricatahighpriorityalert",
+   "runbook_title": "Respond to a security alert › SuricataHighPriorityAlert"
+  },
+  "SuricataLogsStopped": {
+   "severity": "warning",
+   "source": "loki",
+   "first_step": "Is SuricataStopped firing? Then check its interfaces on pfSense",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/enable-suricata.md#4-verify-the-pipeline",
+   "runbook_title": "Enable Suricata on the firewall › 4. Verify the pipeline"
+  },
+  "SuricataStopped": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "pfSense: Services → Suricata → Interfaces, start {{ $labels.interface }}",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/enable-suricata.md#rollback",
+   "runbook_title": "Enable Suricata on the firewall › Rollback"
+  },
+  "SwitchInterfaceDown": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Check the cable and device on {{ $labels.ifDescr }} of {{ $labels.device }}",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#network-and-the-internet",
+   "runbook_title": "Triage a warning › Network and the internet"
+  },
+  "SwitchLoginFromUnexpectedSource": {
+   "severity": "critical",
+   "source": "loki",
+   "first_step": "Find the source of the login and the pass that let it in",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/respond-to-a-security-alert.md#switchloginfromunexpectedsource",
+   "runbook_title": "Respond to a security alert › SwitchLoginFromUnexpectedSource"
+  },
+  "SwitchLogsStopped": {
+   "severity": "warning",
+   "source": "loki",
+   "first_step": "Is FirewallLogsStopped firing too? Then check neo's remote logging",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/ship-firewall-logs.md",
+   "runbook_title": "Ship the firewall's logs to Loki"
+  },
+  "SwitchPortVlanChanged": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Record it in network.md's port map, or put {{ $labels.ifDescr }} back",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#network-and-the-internet",
+   "runbook_title": "Triage a warning › Network and the internet"
+  },
+  "SyslogTlsCertificateExpiringSoon": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "On prometheus: reissue both syslog leaves with scripts/gen-certs.sh",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/ship-firewall-logs.md#1-issue-both-certificates-before-the-receiver-is-deployed",
+   "runbook_title": "Ship the firewall's logs to Loki › 1. Issue both certificates, before the receiver is deployed"
+  },
+  "SystemUpdateAvailable": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Pick a window, then update pfSense on {{ $labels.host }}; it drops the network",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/patch-the-hosts.md#the-monthly-window",
+   "runbook_title": "Put a host on its patch ring › The monthly window"
+  },
+  "SystemdUnitFailed": {
+   "severity": "warning",
+   "source": "loki",
+   "first_step": "On {{ $labels.host }}: journalctl -u {{ $labels.failed_unit }} -b",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#host-resources",
+   "runbook_title": "Triage a warning › Host resources"
+  },
+  "TerminalSegmentReachedInternalNetwork": {
+   "severity": "critical",
+   "source": "loki",
+   "first_step": "Treat as a live breach; find the rule that passed it",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/respond-to-a-security-alert.md#terminalsegmentreachedinternalnetwork",
+   "runbook_title": "Respond to a security alert › TerminalSegmentReachedInternalNetwork"
+  },
+  "ThinPoolNearlyFull": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "On {{ $labels.host }}: lvs {{ $labels.vg }}/{{ $labels.pool }}; delete old snapshots",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#guests-on-saruman",
+   "runbook_title": "Triage a warning › Guests on Saruman"
+  },
+  "ThinPoolStateStale": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "On {{ $labels.instance }}: journalctl -u homelab-thin-pool-state",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing",
+   "runbook_title": "Triage a warning › A collector stopped writing"
+  },
+  "ThinPoolWillFillIn24h": {
+   "severity": "critical",
+   "source": "prometheus",
+   "first_step": "On {{ $labels.host }}: lvs -o+data_percent to find what is writing",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-critical-alert.md#thinpoolwillfillin24h",
+   "runbook_title": "Triage a critical alert › ThinPoolWillFillIn24h"
+  },
+  "TlsAcmeRenewalLate": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "On {{ $labels.host }}: docker logs sensitive-caddy 2>&1 | grep -i renew",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-the-tier-ca.md#5-verify--the-certificate-caddy-is-serving-not-the-files-on-disk",
+   "runbook_title": "Build the sensitive tier's certificate authority › 5. Verify — the certificate Caddy is serving, not the files on disk"
+  },
+  "TlsAcmeRenewalStalled": {
+   "severity": "critical",
+   "source": "prometheus",
+   "first_step": "On {{ $labels.host }}: docker logs sensitive-caddy 2>&1 | grep -i renew; check step-ca",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-the-tier-ca.md#5-verify--the-certificate-caddy-is-serving-not-the-files-on-disk",
+   "runbook_title": "Build the sensitive tier's certificate authority › 5. Verify — the certificate Caddy is serving, not the files on disk"
+  },
+  "TlsCertificateExpiringSoon": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Reissue {{ $labels.name }}'s certificate, then restart what serves it",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/generate-certificates.md#renewal",
+   "runbook_title": "Generate the internal CA and leaf certificates › Renewal"
+  },
+  "TlsCertificateExpiryImminent": {
+   "severity": "critical",
+   "source": "prometheus",
+   "first_step": "Reissue {{ $labels.name }}'s certificate now and restart what serves it",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/generate-certificates.md#renewal",
+   "runbook_title": "Generate the internal CA and leaf certificates › Renewal"
+  },
+  "UnboundNotAnswering": {
+   "severity": "critical",
+   "source": "prometheus",
+   "first_step": "On morpheus: Status > Services, restart unbound",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-critical-alert.md#unboundnotanswering",
+   "runbook_title": "Triage a critical alert › UnboundNotAnswering"
+  },
+  "UnitOomKilled": {
+   "severity": "warning",
+   "source": "loki",
+   "first_step": "On {{ $labels.host }}: systemctl status {{ $labels.oom_unit }}; check MemoryMax=",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#host-resources",
+   "runbook_title": "Triage a warning › Host resources"
+  },
+  "UnknownDeviceOnManagementSegment": {
+   "severity": "critical",
+   "source": "loki",
+   "first_step": "Find and unplug the device unless you just plugged it in",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/respond-to-a-security-alert.md#unknowndeviceonmanagementsegment",
+   "runbook_title": "Respond to a security alert › UnknownDeviceOnManagementSegment"
+  },
+  "UnknownDeviceOnTrustedSegment": {
+   "severity": "warning",
+   "source": "loki",
+   "first_step": "Find {{ $labels.mac }} in the Kea lease log and identify it",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#security-warnings",
+   "runbook_title": "Triage a warning › Security warnings"
+  },
+  "UpsAlarmPresent": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Read the alarm in mjolnir's web UI, Logs → Events",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-ups-and-the-rack",
+   "runbook_title": "Triage a warning › The UPS and the rack"
+  },
+  "UpsBatteryLow": {
+   "severity": "critical",
+   "source": "prometheus",
+   "first_step": "Shut down the heaviest load first if NUT has not started",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/shut-down-on-the-ups.md",
+   "runbook_title": "Shut down on the UPS's signal, and measure the pack once"
+  },
+  "UpsBatteryPackAging": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Order an APCRBC115 and fit it",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/fit-the-ups-battery.md",
+   "runbook_title": "Fit the UPS battery and rack the shelf switch"
+  },
+  "UpsBatteryTemperatureHigh": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Check the rack's airflow and the room temperature",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-ups-and-the-rack",
+   "runbook_title": "Triage a warning › The UPS and the rack"
+  },
+  "UpsBatteryUnproven": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Read the card's self-test schedule; don't run a test by hand",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/fit-the-ups-battery.md#6-enable-scheduled-self-tests",
+   "runbook_title": "Fit the UPS battery and rack the shelf switch › 6. Enable scheduled self-tests"
+  },
+  "UpsCardReadingMissing": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Read both OIDs with scripts/snmp-walk.sh --device mjolnir",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing",
+   "runbook_title": "Triage a warning › A collector stopped writing"
+  },
+  "UpsChargeLow": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Wait for it to charge; don't run a self-test now",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-ups-and-the-rack",
+   "runbook_title": "Triage a warning › The UPS and the rack"
+  },
+  "UpsInputSensitivityChanged": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Set it back to medium under Configuration → Power Settings",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-ups-and-the-rack",
+   "runbook_title": "Triage a warning › The UPS and the rack"
+  },
+  "UpsLowBatteryDurationShort": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Set the card's low battery duration to 16 minutes or more",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/shut-down-on-the-ups.md#38-raise-the-cards-threshold-to-cover-the-bound-now",
+   "runbook_title": "Shut down on the UPS's signal, and measure the pack once › 3.8 Raise the card's threshold to cover the bound now"
+  },
+  "UpsOnBattery": {
+   "severity": "critical",
+   "source": "prometheus",
+   "first_step": "Is the house out? Watch the runtime; NUT halts the rack at low battery",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/shut-down-on-the-ups.md",
+   "runbook_title": "Shut down on the UPS's signal, and measure the pack once"
+  },
+  "UpsOutletGroupDelayChanged": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Read the group's off and on delays on the card; put them back",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-ups-and-the-rack",
+   "runbook_title": "Triage a warning › The UPS and the rack"
+  },
+  "UpsOutletGroupLoadShedEnabled": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Turn every shed off under Configuration → Outlet Groups",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/shut-down-on-the-ups.md#before-you-start",
+   "runbook_title": "Shut down on the UPS's signal, and measure the pack once › Before you start"
+  },
+  "UpsOutletGroupOff": {
+   "severity": "critical",
+   "source": "prometheus",
+   "first_step": "Read the card's event log before turning the group back on",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/shut-down-on-the-ups.md#if-something-goes-wrong",
+   "runbook_title": "Shut down on the UPS's signal, and measure the pack once › If something goes wrong"
+  },
+  "UpsOutletGroupsUnread": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Read the outlet tables with scripts/snmp-walk.sh --device mjolnir",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing",
+   "runbook_title": "Triage a warning › A collector stopped writing"
+  },
+  "UpsOverloaded": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Read upsOutputPercentLoad; move or turn off load on mjolnir",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-ups-and-the-rack",
+   "runbook_title": "Triage a warning › The UPS and the rack"
+  },
+  "UpsRideThroughShort": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Read load and runtime on the UPS & Power dashboard first",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/shut-down-on-the-ups.md#64-do-the-arithmetic",
+   "runbook_title": "Shut down on the UPS's signal, and measure the pack once › 6.4 Do the arithmetic"
+  },
+  "UpsRuntimeCritical": {
+   "severity": "critical",
+   "source": "prometheus",
+   "first_step": "Confirm NUT's shutdown has started; halt Saruman by hand if not",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/shut-down-on-the-ups.md",
+   "runbook_title": "Shut down on the UPS's signal, and measure the pack once"
+  },
+  "UpsSelfTestFailed": {
+   "severity": "critical",
+   "source": "prometheus",
+   "first_step": "Read the card's diagnostics page; check the pack's seating",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/fit-the-ups-battery.md#4-run-one-self-test-and-read-it-from-both-ends",
+   "runbook_title": "Fit the UPS battery and rack the shelf switch › 4. Run one self-test, and read it from both ends"
+  },
+  "UpsSelfTestScheduleOff": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Set the self-test schedule back to biweekly in the NMC",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/fit-the-ups-battery.md#6-enable-scheduled-self-tests",
+   "runbook_title": "Fit the UPS battery and rack the shelf switch › 6. Enable scheduled self-tests"
+  },
+  "UpsSelfTestStale": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Read the card's schedule; don't run a test by hand",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/fit-the-ups-battery.md#6-enable-scheduled-self-tests",
+   "runbook_title": "Fit the UPS battery and rack the shelf switch › 6. Enable scheduled self-tests"
+  },
+  "UpsTemperatureProbeCommsLost": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Reseat the temperature probe's lead on the card",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-ups-and-the-rack",
+   "runbook_title": "Triage a warning › The UPS and the rack"
+  },
+  "UpsTemperatureProbeMissing": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Check the AP9335T is plugged into the card's I/O port",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-ups-and-the-rack",
+   "runbook_title": "Triage a warning › The UPS and the rack"
+  },
+  "WallKioskSilent": {
+   "severity": "warning",
+   "source": "loki",
+   "first_step": "Is heimdall up? Then reload the kiosk browser on it",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-heimdall.md#7-the-kiosk",
+   "runbook_title": "Build heimdall, the office wall dashboard › 7. The kiosk"
+  },
+  "WanReceiveErrors": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "ssh admin@10.0.99.1 sysctl dev.em.0.mac_stats | grep crc to name the cause",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#network-and-the-internet",
+   "runbook_title": "Triage a warning › Network and the internet"
+  },
+  "ZeekMirrorInactive": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Is VM 190 up? Then journalctl -u homelab-zeek-mirror on Saruman",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-the-sensor-guest.md#5-the-mirror-and-its-gauge-on-saruman",
+   "runbook_title": "Build fenrir, the Zeek sensor on a mirror of the lab bridge › 5. The mirror and its gauge, on Saruman"
+  },
+  "ZeekMirrorStateStale": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "On {{ $labels.instance }}: journalctl -u homelab-zeek-mirror-state",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing",
+   "runbook_title": "Triage a warning › A collector stopped writing"
+  },
+  "ZpoolNotOnline": {
+   "severity": "critical",
+   "source": "prometheus",
+   "first_step": "At smaug's console: zpool status -v {{ $labels.zpool }}; copy erebor/apps off first",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/replace-the-nas-disk.md#1-triage-at-the-console-and-get-the-exporter-back",
+   "runbook_title": "Replace a disk in erebor › 1. Triage at the console, and get the exporter back"
+  },
+  "ZpoolVdevErrors": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "At smaug's console: zpool status -v {{ $labels.pool }}, and the disk's SMART",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/replace-the-nas-disk.md#1-triage-at-the-console-and-get-the-exporter-back",
+   "runbook_title": "Replace a disk in erebor › 1. Triage at the console, and get the exporter back"
+  },
+  "ZpoolVdevNotOnline": {
+   "severity": "critical",
+   "source": "prometheus",
+   "first_step": "At smaug's console: zpool status -v {{ $labels.pool }} names the disk",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/replace-the-nas-disk.md#1-triage-at-the-console-and-get-the-exporter-back",
+   "runbook_title": "Replace a disk in erebor › 1. Triage at the console, and get the exporter back"
+  },
+  "ZpoolVdevStateStale": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Check the ZFS leaf-state cron job in TrueNAS on smaug",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing",
+   "runbook_title": "Triage a warning › A collector stopped writing"
+  }
+ },
+ "hosts": {
+  "1.1.1.1": "internet",
+  "1.1.1.1:443": "internet",
+  "10.0.30.10": "shiva",
+  "10.0.40.30": "smaug",
+  "10.0.40.30:9100": "smaug",
+  "10.0.50.15": "heimdall",
+  "10.0.50.15:9100": "heimdall",
+  "10.0.99.1": "morpheus",
+  "10.0.99.10": "mjolnir",
+  "10.0.99.1:53": "morpheus",
+  "10.0.99.40": "trinity",
+  "10.0.99.40:53": "trinity",
+  "10.7.7.2": "neo",
+  "8.8.8.8": "internet",
+  "8.8.8.8:53": "internet"
+ }
+}

@@ -66,6 +66,8 @@ groups:
           severity: warning
           category: availability
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#containers"
+          first_step: "On {{ $labels.host }}: docker logs --tail 50 {{ $labels.name }}"
           summary: "Container {{ $labels.name }} on {{ $labels.host }} is restarting repeatedly"
           description: "At least {{ $value }} starts in 15 minutes, scrape-limited."
 
@@ -79,6 +81,8 @@ groups:
           severity: warning
           category: capacity
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#containers"
+          first_step: "Check {{ $labels.name }}'s mem_limit in its compose.yaml and its log"
           summary: "Container {{ $labels.name }} was OOM-killed"
 
       - alert: ContainerHighMemory
@@ -126,6 +130,8 @@ groups:
           severity: warning
           category: capacity
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#containers"
+          first_step: "On the host: docker stats --no-stream; is {{ $labels.name }} leaking?"
           summary: "Container {{ $labels.name }} is using {{ $value | humanizePercentage }} of host memory"
 
       - alert: ContainerNearMemoryLimit
@@ -165,6 +171,8 @@ groups:
           severity: warning
           category: capacity
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#containers"
+          first_step: "Raise {{ $labels.name }}'s mem_limit in its compose.yaml or find the leak"
           summary: "Container {{ $labels.name }} is at {{ $value | humanizePercentage }} of its own memory limit"
           description: >-
             Anonymous memory, so page cache is not inflating it. The container
@@ -274,6 +282,8 @@ groups:
           severity: warning
           category: availability
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#containers"
+          first_step: "On {{ $labels.instance }}: docker ps -a --filter name={{ $labels.name }}; make up its stack"
           summary: "Container {{ $labels.name }} on {{ $labels.instance }} has stopped and not come back"
           description: >-
             It was running within the last week and is not running now. `docker
@@ -294,6 +304,8 @@ groups:
           severity: warning
           category: availability
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#containers"
+          first_step: "In smaug's shell: docker ps -a, then docker compose up -d in its stack"
           summary: "Container {{ $labels.name }} ({{ $labels.project }}) on {{ $labels.instance }} is not running"
           description: >-
             It exists and is not running. On smaug, `docker ps -a` in the
@@ -312,6 +324,8 @@ groups:
           severity: warning
           category: monitoring
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing"
+          first_step: "Check collect-container-state.sh's cron job in TrueNAS on smaug"
           summary: "{{ $labels.project }} container state is {{ $value | humanizeDuration }} old"
           description: >-
             collect-container-state.sh has stopped running, so ContainerNotRunning
@@ -342,6 +356,7 @@ groups:
           severity: critical
           category: availability
         annotations:
+          first_step: "docker compose up -d --force-recreate {{ $labels.name }}'s service"
           summary: "Container {{ $labels.name }} on {{ $labels.instance }} is running without its ports or networks"
           description: >-
             Docker could not set up its networking when it started it, usually

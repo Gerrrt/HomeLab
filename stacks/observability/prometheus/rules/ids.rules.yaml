@@ -97,6 +97,8 @@ groups:
           severity: warning
           category: security
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/enable-suricata.md#rollback"
+          first_step: "pfSense: Services → Suricata → Interfaces, start {{ $labels.interface }}"
           summary: "Suricata is not running on {{ $labels.interface }} ({{ $labels.device }})"
           description: >-
             No suricata process with "-i {{ $labels.interface }}" in

@@ -591,7 +591,8 @@ though not the only one — ImaginationLAN has two host-scoped passes to
   only rule between them; *Block access to Winterfell* now drops them. They are
   also authenticated since [#182](https://github.com/Gerrrt/HomeLab/issues/182):
   an ingest proxy holds both, and serves a push only to an agent token and a
-  query only to the reader token, over TLS since
+  query, or Alertmanager's alert list (ADR-0202), only to the reader token,
+  over TLS since
   [#764](https://github.com/Gerrrt/HomeLab/issues/764). So the firewall is no
   longer the only thing between a Hicks workstation and the metric and log
   stores.

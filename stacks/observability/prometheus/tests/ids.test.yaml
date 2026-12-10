@@ -102,6 +102,8 @@ tests:
                 the arguments label came back as hex — look at
                 hrSWRunStatus{hrSWRunName="suricata"} before touching the firewall.
                 docs/runbooks/enable-suricata.md.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/enable-suricata.md#rollback"
+              first_step: "pfSense: Services → Suricata → Interfaces, start igc0.10"
 
   # --- Row present but dead: hrSWRunStatus 4 (invalid) ------------------------
   # Guards the `< 3`. Without this case the comparison could be deleted and
@@ -146,6 +148,8 @@ tests:
                 the arguments label came back as hex — look at
                 hrSWRunStatus{hrSWRunName="suricata"} before touching the firewall.
                 docs/runbooks/enable-suricata.md.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/enable-suricata.md#rollback"
+              first_step: "pfSense: Services → Suricata → Interfaces, start igc0.10"
 
   # --- Both dead, scrape healthy: two alerts ---------------------------------
   # The whole package stopped, or bsnmpd dropped the table. Either way both
@@ -180,6 +184,8 @@ tests:
                 the arguments label came back as hex — look at
                 hrSWRunStatus{hrSWRunName="suricata"} before touching the firewall.
                 docs/runbooks/enable-suricata.md.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/enable-suricata.md#rollback"
+              first_step: "pfSense: Services → Suricata → Interfaces, start igc0.10"
           - exp_labels:
               alertname: SuricataStopped
               device: morpheus
@@ -202,6 +208,8 @@ tests:
                 the arguments label came back as hex — look at
                 hrSWRunStatus{hrSWRunName="suricata"} before touching the firewall.
                 docs/runbooks/enable-suricata.md.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/enable-suricata.md#rollback"
+              first_step: "pfSense: Services → Suricata → Interfaces, start igc0.20"
 
   # --- The whole SNMP scrape is down: quiet ----------------------------------
   # No rows because nothing was scraped, not because Suricata died.
@@ -304,6 +312,8 @@ tests:
                 the arguments label came back as hex — look at
                 hrSWRunStatus{hrSWRunName="suricata"} before touching the firewall.
                 docs/runbooks/enable-suricata.md.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/enable-suricata.md#rollback"
+              first_step: "pfSense: Services → Suricata → Interfaces, start igc0.10"
           - exp_labels:
               alertname: SuricataStopped
               device: morpheus
@@ -326,3 +336,5 @@ tests:
                 the arguments label came back as hex — look at
                 hrSWRunStatus{hrSWRunName="suricata"} before touching the firewall.
                 docs/runbooks/enable-suricata.md.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/enable-suricata.md#rollback"
+              first_step: "pfSense: Services → Suricata → Interfaces, start igc0.20"

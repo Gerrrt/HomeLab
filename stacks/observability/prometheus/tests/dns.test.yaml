@@ -74,6 +74,7 @@ tests:
                 STACK=sensitive), then re-probe from the exporter. To restore DNS
                 before fixing AdGuard, add 1.1.1.1 back under System > General Setup
                 > DNS Servers on morpheus, and remove it again afterwards.
+              first_step: "On trinity: make ps STACK=sensitive; restart AdGuard"
 
       # Silent, and this is the assertion that matters. Asserted well past the
       # 30m `for`, so a missing join could not hide behind a short evaluation.
@@ -123,6 +124,8 @@ tests:
                 simply fallen off the list it is on, replace the canary in
                 blackbox/blackbox.yaml — do not disable the probe, which is the one
                 thing standing between this and three weeks of quiet.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#network-and-the-internet"
+              first_step: "In AdGuard: Filters → DNS blocklists; is one no longer updating?"
 
       # The service answers, so the liveness rule has nothing to say. Without
       # this, a rule that fired on either probe would still pass the case above.
@@ -188,6 +191,7 @@ tests:
                 10.0.99.40 broken, or a rule now blocking it. Every device in the
                 house resolves through it. Status > Services on morpheus shows
                 unbound; Diagnostics > DNS Lookup asks it directly.
+              first_step: "On morpheus: Status > Services, restart unbound"
       - eval_time: 7m
         alertname: AdGuardNotAnswering
         exp_alerts: []
@@ -230,6 +234,7 @@ tests:
                 then re-probe from the exporter. To restore DNS before fixing AdGuard,
                 add 1.1.1.1 back under System > General Setup > DNS Servers on
                 morpheus, and remove it again afterwards.
+              first_step: "On trinity: make ps STACK=sensitive; restart AdGuard"
 
   # AdGuard's probe absent altogether: nothing else would page for the resolver
   # the house uses, so Unbound's rule must fire. The suppression needs AdGuard
@@ -264,6 +269,7 @@ tests:
                 10.0.99.40 broken, or a rule now blocking it. Every device in the
                 house resolves through it. Status > Services on morpheus shows
                 unbound; Diagnostics > DNS Lookup asks it directly.
+              first_step: "On morpheus: Status > Services, restart unbound"
 
   # Both healthy: nothing.
   - interval: 1m

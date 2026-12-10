@@ -104,6 +104,7 @@ groups:
           severity: critical
           category: power
         annotations:
+          first_step: "Is the house out? Watch the runtime; NUT halts the rack at low battery"
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/shut-down-on-the-ups.md"
           summary: "UPS {{ $labels.device }} is running on battery"
           description: >-
@@ -119,6 +120,7 @@ groups:
           severity: critical
           category: power
         annotations:
+          first_step: "Shut down the heaviest load first if NUT has not started"
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/shut-down-on-the-ups.md"
           summary: "UPS {{ $labels.device }} battery status is {{ $value }} (>2 = low/depleted)"
 
@@ -130,6 +132,7 @@ groups:
           severity: critical
           category: power
         annotations:
+          first_step: "Confirm NUT's shutdown has started; halt Saruman by hand if not"
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/shut-down-on-the-ups.md"
           summary: "UPS {{ $labels.device }} has {{ $value }} minutes of runtime left"
 
@@ -141,6 +144,8 @@ groups:
           severity: warning
           category: power
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-ups-and-the-rack"
+          first_step: "Wait for it to charge; don't run a self-test now"
           summary: "UPS {{ $labels.device }} charge at {{ $value }}%"
 
       - alert: UpsOverloaded
@@ -151,6 +156,8 @@ groups:
           severity: warning
           category: power
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-ups-and-the-rack"
+          first_step: "Read upsOutputPercentLoad; move or turn off load on mjolnir"
           summary: "UPS {{ $labels.device }} output load at {{ $value }}%"
           description: >-
             Sustained load above 80% shortens battery runtime non-linearly.
@@ -163,6 +170,8 @@ groups:
           severity: warning
           category: power
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-ups-and-the-rack"
+          first_step: "Read the alarm in mjolnir's web UI, Logs → Events"
           summary: "UPS {{ $labels.device }} reports {{ $value }} active alarm(s)"
 
       - alert: UpsBatteryTemperatureHigh
@@ -173,6 +182,8 @@ groups:
           severity: warning
           category: power
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-ups-and-the-rack"
+          first_step: "Check the rack's airflow and the room temperature"
           summary: "UPS {{ $labels.device }} battery at {{ $value }}°C"
 
       # NUT on the firewall cannot read the UPS, so no secondary would hear of
@@ -193,6 +204,7 @@ groups:
           severity: critical
           category: power
         annotations:
+          first_step: "Restart NUT under Status → Services on pfSense"
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/shut-down-on-the-ups.md"
           summary: "NUT on {{ $labels.host }} cannot read UPS {{ $labels.ups }}"
           description: >-
@@ -218,6 +230,7 @@ groups:
           severity: critical
           category: power
         annotations:
+          first_step: "Read the card's diagnostics page; check the pack's seating"
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/fit-the-ups-battery.md#4-run-one-self-test-and-read-it-from-both-ends"
           summary: "UPS {{ $labels.device }} failed its self-test (result {{ $value }})"
           description: >-
@@ -257,6 +270,8 @@ groups:
           severity: warning
           category: power
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/fit-the-ups-battery.md#6-enable-scheduled-self-tests"
+          first_step: "Read the card's self-test schedule; don't run a test by hand"
           summary: "UPS {{ $labels.device }} has not completed a self-test in 7 days"
           description: >-
             upsTestResultsSummary has read 6 (noTestsInitiated) for seven days,
@@ -302,6 +317,8 @@ groups:
           severity: warning
           category: power
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/fit-the-ups-battery.md#6-enable-scheduled-self-tests"
+          first_step: "Set the self-test schedule back to biweekly in the NMC"
           summary: "{{ $labels.device }} is no longer scheduled to self-test"
           description: >-
             The card's automatic battery test schedule reads {{ $value }} —
@@ -361,6 +378,8 @@ groups:
           severity: warning
           category: power
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/fit-the-ups-battery.md#6-enable-scheduled-self-tests"
+          first_step: "Read the card's schedule; don't run a test by hand"
           summary: "{{ $labels.device }} has not completed a self-test in 21 days"
           description: >-
             upsAdvTestLastDiagnosticsDate has reported one distinct date for
@@ -398,6 +417,7 @@ groups:
           severity: warning
           category: power
         annotations:
+          first_step: "Set the card's low battery duration to 16 minutes or more"
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/shut-down-on-the-ups.md#38-raise-the-cards-threshold-to-cover-the-bound-now"
           summary: "UPS {{ $labels.device }} raises low battery at {{ $value }} min, under the 16 needed"
           description: >-
@@ -434,6 +454,7 @@ groups:
           severity: warning
           category: power
         annotations:
+          first_step: "Read load and runtime on the UPS & Power dashboard first"
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/shut-down-on-the-ups.md#64-do-the-arithmetic"
           summary: "UPS {{ $labels.device }} would start the shutdown {{ $value }} minutes into a cut"
           description: >-
@@ -467,6 +488,8 @@ groups:
           severity: warning
           category: power
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-ups-and-the-rack"
+          first_step: "Check the AP9335T is plugged into the card's I/O port"
           summary: "{{ $labels.device }} answers SNMP but reports no temperature probe"
           description: >-
             The card answers, and uioSensorStatusTable has no row. Either the
@@ -483,6 +506,8 @@ groups:
           severity: warning
           category: power
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-ups-and-the-rack"
+          first_step: "Reseat the temperature probe's lead on the card"
           summary: "The temperature probe on {{ $labels.device }} is not talking to the card"
           description: >-
             uioSensorStatusCommStatus reads {{ $value }} (1 not installed,
@@ -498,6 +523,8 @@ groups:
           severity: warning
           category: power
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-ups-and-the-rack"
+          first_step: "Check the room, then shiva's inlet temperature on the iLO"
           summary: "Rack ambient at {{ $labels.device }}'s probe is past the card's limit"
           description: >-
             The card raises its own alarm for probe
@@ -517,6 +544,8 @@ groups:
           severity: warning
           category: power
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-ups-and-the-rack"
+          first_step: "Check the room and the rack's airflow"
           summary: "Rack ambient at {{ $labels.device }}'s probe is {{ $value }}°C"
           description: >-
             The probe at the bottom of the rack has read over 30 °C for fifteen
@@ -533,6 +562,7 @@ groups:
           severity: critical
           category: power
         annotations:
+          first_step: "Cool the room or open the rack now; shut down Saruman if it climbs"
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/shut-down-on-the-ups.md#if-something-goes-wrong"
           summary: "Rack ambient at {{ $labels.device }}'s probe is {{ $value }}°C, past 35"
           description: >-
@@ -568,6 +598,7 @@ groups:
           severity: warning
           category: power
         annotations:
+          first_step: "Order an APCRBC115 and fit it"
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/fit-the-ups-battery.md"
           summary: "UPS {{ $labels.device }}'s battery pack is {{ $value | printf \"%.1f\" }} years old"
           description: >-
@@ -589,6 +620,8 @@ groups:
           severity: warning
           category: power
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-ups-and-the-rack"
+          first_step: "Set it back to medium under Configuration → Power Settings"
           summary: "UPS {{ $labels.device }}'s input sensitivity is no longer medium"
           description: >-
             upsAdvConfigSensitivity reads {{ $value }} (1 auto, 2 low, 4 high);
@@ -615,6 +648,8 @@ groups:
           severity: warning
           category: power
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing"
+          first_step: "Read both OIDs with scripts/snmp-walk.sh --device mjolnir"
           summary: "{{ $labels.device }} answers SNMP but its battery date or sensitivity is unread"
           description: >-
             One of upsBasicBatteryLastReplaceDateYear, ...Month or
@@ -650,6 +685,7 @@ groups:
           severity: critical
           category: power
         annotations:
+          first_step: "Read the card's event log before turning the group back on"
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/shut-down-on-the-ups.md#if-something-goes-wrong"
           summary: "{{ $labels.upsOutletGroupStatusName }} on {{ $labels.device }} is not on"
           description: >-
@@ -675,6 +711,7 @@ groups:
           severity: warning
           category: power
         annotations:
+          first_step: "Turn every shed off under Configuration → Outlet Groups"
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/shut-down-on-the-ups.md#before-you-start"
           summary: "{{ $labels.upsOutletGroupConfigName }} on {{ $labels.device }} has load shedding on"
           description: >-
@@ -698,6 +735,8 @@ groups:
           severity: warning
           category: power
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-ups-and-the-rack"
+          first_step: "Read the group's off and on delays on the card; put them back"
           summary: "{{ $labels.upsOutletGroupConfigName }} on {{ $labels.device }} has a changed off or on delay"
           description: >-
             Read upsOutletGroupConfigPowerOffDelay and ...PowerOnDelay for
@@ -726,6 +765,8 @@ groups:
           severity: warning
           category: power
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing"
+          first_step: "Read the outlet tables with scripts/snmp-walk.sh --device mjolnir"
           summary: "{{ $labels.device }} answers SNMP but its outlet groups are unread"
           description: >-
             A group or a column is missing from the outlet-group status or

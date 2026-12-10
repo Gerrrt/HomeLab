@@ -63,6 +63,8 @@ tests:
                 (/home/robo/code/Gerrrt/HomeLab on prometheus,
                 ~/code/Gerrrt/HomeLab on trinity) show it. Commit it through a
                 pull request or discard it — docs/runbooks/converge-the-host.md.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/converge-the-host.md#the-tree-is-dirty"
+              first_step: "In the deploy checkout on prometheus: git status; PR it or discard it"
 
   # --- DeployBehind: behind, converged, and "we do not know" ---------------
   #
@@ -102,6 +104,8 @@ tests:
                 passed CI in that time. If DeployApplyDisabled is firing too, it
                 is neither: the host is in report-only mode and this alert is
                 that mode's report. docs/runbooks/converge-the-host.md.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/converge-the-host.md#when-it-refuses"
+              first_step: "On prometheus: journalctl -u 'homelab-converge*' -n 50"
 
   # --- DeployBehind and the quiet window ----------------------------------
   #
@@ -141,6 +145,8 @@ tests:
                 passed CI in that time. If DeployApplyDisabled is firing too, it
                 is neither: the host is in report-only mode and this alert is
                 that mode's report. docs/runbooks/converge-the-host.md.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/converge-the-host.md#when-it-refuses"
+              first_step: "On oracle: journalctl -u 'homelab-converge*' -n 50"
 
   # --- DeployFrozen, and the two it stands in for (ADR-0164) --------------
   #
@@ -183,6 +189,8 @@ tests:
                 failed deploy's output. Fix it forward on main, then unfreeze:
                 `make converge-unfreeze STACK=<stack>`, or on smaug the command in
                 docs/runbooks/converge-the-host.md §"When a deploy fails".
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/converge-the-host.md#when-a-deploy-fails"
+              first_step: "Fix forward on main, then make converge-unfreeze STACK=<stack> on trinity"
       - eval_time: 4h
         alertname: DeployBehind
         exp_alerts:
@@ -202,6 +210,8 @@ tests:
                 passed CI in that time. If DeployApplyDisabled is firing too, it
                 is neither: the host is in report-only mode and this alert is
                 that mode's report. docs/runbooks/converge-the-host.md.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/converge-the-host.md#when-it-refuses"
+              first_step: "On oracle: journalctl -u 'homelab-converge*' -n 50"
       - eval_time: 4h
         alertname: DeployUnapplied
         exp_alerts:
@@ -222,6 +232,8 @@ tests:
                 checkout deploys it (STACK=sensitive on trinity); prefer `make
                 converge` to a bare `git pull` there.
                 docs/runbooks/converge-the-host.md.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/converge-the-host.md#when-a-deploy-fails"
+              first_step: "On oracle: journalctl -u 'homelab-converge*' -n 50 says why"
 
   # --- DeployBehind and the CI fallback (#1026) ----------------------------
   #
@@ -261,6 +273,8 @@ tests:
                 passed CI in that time. If DeployApplyDisabled is firing too, it
                 is neither: the host is in report-only mode and this alert is
                 that mode's report. docs/runbooks/converge-the-host.md.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/converge-the-host.md#when-it-refuses"
+              first_step: "On saruman: journalctl -u 'homelab-converge*' -n 50"
 
       - eval_time: 4h5m
         alertname: DeployBehind
@@ -281,6 +295,8 @@ tests:
                 passed CI in that time. If DeployApplyDisabled is firing too, it
                 is neither: the host is in report-only mode and this alert is
                 that mode's report. docs/runbooks/converge-the-host.md.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/converge-the-host.md#when-it-refuses"
+              first_step: "On oracle: journalctl -u 'homelab-converge*' -n 50"
 
           - exp_labels:
               alertname: DeployBehind
@@ -298,6 +314,8 @@ tests:
                 passed CI in that time. If DeployApplyDisabled is firing too, it
                 is neither: the host is in report-only mode and this alert is
                 that mode's report. docs/runbooks/converge-the-host.md.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/converge-the-host.md#when-it-refuses"
+              first_step: "On saruman: journalctl -u 'homelab-converge*' -n 50"
 
   # --- DeployUnverified: unsigned, and signed -----------------------------
   - interval: 1m
@@ -329,6 +347,8 @@ tests:
                 did not come through a pull request. `git log --show-signature
                 -1` in the deployment checkout distinguishes them.
                 docs/runbooks/converge-the-host.md.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/converge-the-host.md#the-tip-did-not-verify"
+              first_step: "In the deploy checkout on prometheus: git log --show-signature -1"
 
   # --- DeployTipRed: red, not asked, and green -----------------------------
   #
@@ -366,6 +386,8 @@ tests:
                 deploy the red tip only deliberately, with
                 `scripts/converge.sh --allow-red`.
                 docs/runbooks/converge-the-host.md.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/converge-the-host.md#ci-did-not-pass-or-has-not-finished"
+              first_step: "Fix main with a new PR; the failing check is on the commit in GitHub"
 
   # --- DeployUnapplied: stuck, healthy, and cleared by the next run --------
   #
@@ -409,6 +431,8 @@ tests:
                 checkout deploys it (STACK=sensitive on trinity); prefer `make
                 converge` to a bare `git pull` there.
                 docs/runbooks/converge-the-host.md.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/converge-the-host.md#when-a-deploy-fails"
+              first_step: "On prometheus: journalctl -u 'homelab-converge*' -n 50 says why"
 
   # --- DeployApplyDisabled: report-only, and applying --------------------
   #
@@ -518,6 +542,8 @@ tests:
                 (remove the line, or the file, if the work it was for is done), a
                 backup holding its lock, or report-only mode
                 (DeployApplyDisabled). docs/runbooks/converge-the-host.md.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/converge-the-host.md#when-a-service-is-stopped"
+              first_step: "On prometheus: journalctl -u 'homelab-converge*' -n 50 names the service"
 
   # --- DeployMetricsAbsent: the series is there ---------------------------
   #
@@ -571,6 +597,8 @@ tests:
                 /var/lib/node_exporter/textfile_collector/homelab-deploy.prom on
                 the monitoring host. If the timer was never installed, `make
                 install-timers` — docs/runbooks/converge-the-host.md.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/converge-the-host.md#if-something-goes-wrong"
+              first_step: "On prometheus: check homelab-deploy.prom in the textfile directory"
 
   # --- DeployRecordMissing: one host's record gone, the other's not ---------
   #
@@ -620,6 +648,8 @@ tests:
                 smaug /mnt/erebor/apps/textfile/homelab-deploy.prom and
                 /mnt/erebor/apps/converge/last-run.log —
                 docs/runbooks/converge-the-host.md.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/converge-the-host.md#what-it-records"
+              first_step: "On trinity: journalctl -u 'homelab-converge*' -n 50"
           - exp_labels:
               alertname: DeployRecordMissing
               instance: smaug
@@ -638,3 +668,5 @@ tests:
                 smaug /mnt/erebor/apps/textfile/homelab-deploy.prom and
                 /mnt/erebor/apps/converge/last-run.log —
                 docs/runbooks/converge-the-host.md.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/converge-the-host.md#what-it-records"
+              first_step: "On smaug: journalctl -u 'homelab-converge*' -n 50"

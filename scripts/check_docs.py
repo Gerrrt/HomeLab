@@ -43,7 +43,8 @@ Fourteen assertions, each comparing prose against something machine-readable:
                            roadmap is a source here, not a target: that table
                            is the one place a purchase may enter or leave, so
                            it is what README's count answers to.
- 11. Runbook URLs         every critical alert's runbook_url names a file in
+ 11. Runbook URLs         every warning and critical alert has a first_step
+                           and a runbook_url that names a file in
                            docs/runbooks/ and, if it has one, an anchor that is
                            a heading in that file (#842).
  12. Relative links       every relative Markdown link, in every tracked file,
@@ -1419,7 +1420,7 @@ def markdown_anchors(text: str) -> set[str]:
 
 
 def check_runbook_urls() -> list[str]:
-    """Every critical alert names a runbook that exists, at a section that exists.
+    """Every warning and critical alert says what to do first, and where to go next.
 
     #842. About 95 of the estate's alerts named no runbook, critical ones
     included, and there was no runbook for a security alert at all: the pages
@@ -1428,6 +1429,12 @@ def check_runbook_urls() -> list[str]:
     has the repository's shape, the file is in the tree, and the anchor, if
     any, is a heading in that file. A renamed heading fails here instead of
     sending a phone to the top of the page.
+
+    Warnings were added, with `first_step`, when the wall and Glance began
+    showing what to do and not only what fired: 162 of 170 warnings named no
+    runbook. `first_step` is the one line those screens print, so it is
+    required beside the URL. A warning with no runbook of its own points at a
+    section of docs/runbooks/triage-a-warning.md.
     """
     problems = []
     anchors: dict[pathlib.Path, set[str]] = {}
@@ -1437,12 +1444,16 @@ def check_runbook_urls() -> list[str]:
         for group in doc.get("groups") or []:
             for rule in group.get("rules") or []:
                 name = rule.get("alert")
-                if not name or (rule.get("labels") or {}).get("severity") != "critical":
+                severity = (rule.get("labels") or {}).get("severity")
+                if not name or severity not in ("warning", "critical"):
                     continue
                 where = f"{path.relative_to(REPO)}: {name}"
-                url = (rule.get("annotations") or {}).get("runbook_url")
+                annotations = rule.get("annotations") or {}
+                if not str(annotations.get("first_step") or "").strip():
+                    problems.append(f"{where} is {severity} and has no first_step")
+                url = annotations.get("runbook_url")
                 if not url:
-                    problems.append(f"{where} is critical and has no runbook_url")
+                    problems.append(f"{where} is {severity} and has no runbook_url")
                     continue
                 if not url.startswith(RUNBOOK_BASE):
                     problems.append(f"{where}: runbook_url must start with {RUNBOOK_BASE}")
@@ -1671,7 +1682,7 @@ def main() -> int:
         ("firewall posture prose against docs/firewall-claims.yaml", check_firewall_posture),
         ("guest claims against each other", check_guest_claims),
         ("README's outstanding-purchase count against the roadmap's table", check_buy_list),
-        ("critical alerts' runbook_url against docs/runbooks/", check_runbook_urls),
+        ("alerts' first_step and runbook_url against docs/runbooks/", check_runbook_urls),
         ("relative Markdown links resolve to a file and an anchor", check_relative_links),
         ("network.png rendered with network.svg", check_diagram_render),
         ("stack READMEs' per-file rule counts against the rule files", check_stack_rule_files),

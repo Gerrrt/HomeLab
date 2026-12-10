@@ -9,9 +9,11 @@
 # it, and reads the card.
 #
 #   widget    the widget's title, exactly; it must be unique
+#   page      the page's name, where two pages have a widget of that title
 #   reply     the main request's answer: status (default 200) and body (YAML,
 #             sent as JSON)
 #   subrequests  the same, by subrequest name
+#   fetches   the same, by the URL the template fetches itself
 #   expect    text the rendered card must contain
 #   absent    text it must not
 #
@@ -125,3 +127,240 @@ tests:
       status: 429
       body: {chart: {result: null, error: {code: "Too Many Requests"}}}
     expect: ["No prices: Yahoo answered 429 with 0 closes"]
+
+  # --- Homelab Estate: what needs you ------------------------------------
+  - widget: Estate
+    page: Homelab
+    name: each alert names its host, its age, its runbook and what to do
+    reply:
+      body:
+        status: success
+        data:
+          result:
+            - {metric: {alertname: Watchdog, severity: none}, value: [1765000000, "1"]}
+            - metric: {alertname: HostDiskCritical, severity: critical,
+                       instance: "10.0.40.30:9100", mountpoint: /mnt/erebor}
+              value: [1765000000, "1"]
+            - metric: {alertname: SiteDown, severity: warning, name: Immich, host: trinity}
+              value: [1765000000, "1"]
+    subrequests:
+      probes:
+        body: {status: success, data: {result: [{metric: {name: Immich, host: trinity}, value: [1765000000, "1"]}]}}
+      targets:
+        body: {status: success, data: {result: [{metric: {job: node, instance: smaug}, value: [1765000000, "1"]}]}}
+      am: {body: []}
+      since:
+        body:
+          status: success
+          data:
+            result:
+              - metric: {alertname: HostDiskCritical, severity: critical,
+                         instance: "10.0.40.30:9100", mountpoint: /mnt/erebor}
+                value: [1765000000, "1764990000"]
+    fetches:
+      https://wall.matrix.elysium/alert-guide.json:
+        body:
+          alerts:
+            HostDiskCritical:
+              first_step: "On {{ $labels.instance }}: du -xh {{ $labels.mountpoint }} | sort -h"
+              runbook: https://example.invalid/disk
+              runbook_title: Triage a critical alert › HostDiskCritical
+            SiteDown:
+              first_step: "On trinity: make ps STACK=sensitive"
+              runbook: https://example.invalid/site
+              runbook_title: Triage a critical alert › SiteDown
+          hosts:
+            "10.0.40.30:9100": smaug
+    expect: ["NEEDS YOU", ">smaug<", "Do: On smaug: du -xh /mnt/erebor | sort -h",
+             "Triage a critical alert › HostDiskCritical", 'data-dynamic-relative-time="1764990000"',
+             ">trinity<", "Do: On trinity: make ps STACK=sensitive"]
+    absent: ["No first steps", "{{", "Alertmanager answered", "SILENCED"]
+
+  - widget: Estate
+    page: Homelab
+    name: a wall that does not answer costs the steps, not the alerts
+    reply:
+      body:
+        status: success
+        data:
+          result:
+            - {metric: {alertname: Watchdog, severity: none}, value: [1765000000, "1"]}
+            - metric: {alertname: HostDiskCritical, severity: critical, instance: "10.0.40.30:9100"}
+              value: [1765000000, "1"]
+    subrequests:
+      probes:
+        body: {status: success, data: {result: [{metric: {name: Immich, host: trinity}, value: [1765000000, "1"]}]}}
+      targets:
+        body: {status: success, data: {result: [{metric: {job: node, instance: smaug}, value: [1765000000, "1"]}]}}
+      am: {body: []}
+      since: {body: {status: success, data: {result: []}}}
+    fetches:
+      https://wall.matrix.elysium/alert-guide.json: {status: 404, body: {}}
+    expect: ["HostDiskCritical", ">10.0.40.30<", "No first steps: the alert guide at wall.matrix.elysium",
+             "answered 404"]
+    absent: ["Do:"]
+
+  - widget: Estate
+    page: Homelab
+    name: the log and security alerts come from Alertmanager, and the silenced are named
+    reply:
+      body:
+        status: success
+        data:
+          result:
+            - {metric: {alertname: Watchdog, severity: none}, value: [1765000000, "1"]}
+            - metric: {alertname: SiteDown, severity: warning, name: Immich, host: trinity}
+              value: [1765000000, "1"]
+    subrequests:
+      probes:
+        body: {status: success, data: {result: [{metric: {name: Immich, host: trinity}, value: [1765000000, "1"]}]}}
+      targets:
+        body: {status: success, data: {result: [{metric: {job: node, instance: smaug}, value: [1765000000, "1"]}]}}
+      since: {body: {status: success, data: {result: []}}}
+      am:
+        body:
+          - labels: {alertname: SiteDown, severity: warning, host: trinity}
+            annotations: {first_step: already listed}
+            startsAt: "2026-12-09T10:00:00Z"
+            status: {state: active, silencedBy: [], inhibitedBy: []}
+          - labels: {alertname: SshBruteForce, severity: critical, host: oracle}
+            annotations:
+              summary: 40 failed SSH logins on oracle in 5 minutes
+              first_step: "On oracle: journalctl -u ssh --since -15min"
+              runbook_url: https://example.invalid/ssh
+            startsAt: "2026-12-09T10:00:00Z"
+            status: {state: active, silencedBy: [], inhibitedBy: []}
+          - labels: {alertname: HostBatteryHealthLow, severity: warning, host: shiva}
+            annotations: {}
+            startsAt: "2026-12-01T10:00:00Z"
+            status: {state: suppressed, silencedBy: [abc], inhibitedBy: []}
+    fetches:
+      https://wall.matrix.elysium/alert-guide.json:
+        body: {alerts: {}, hosts: {}}
+    expect: ["> 2 </div> <div class=\"size-h6\">ALERTS FIRING", "FROM THE LOGS AND SECURITY RULES",
+             ">oracle<", "SshBruteForce",
+             "40 failed SSH logins on oracle in 5 minutes", "Do: On oracle: journalctl -u ssh --since -15min",
+             'href="https://example.invalid/ssh"', "SILENCED", "HostBatteryHealthLow (shiva)"]
+    absent: ["already listed", "Alertmanager answered"]
+
+  - widget: Estate
+    page: Homelab
+    name: an Alertmanager that refuses costs only its own alerts
+    reply:
+      body:
+        status: success
+        data:
+          result:
+            - {metric: {alertname: Watchdog, severity: none}, value: [1765000000, "1"]}
+    subrequests:
+      probes:
+        body: {status: success, data: {result: [{metric: {name: Immich, host: trinity}, value: [1765000000, "1"]}]}}
+      targets:
+        body: {status: success, data: {result: [{metric: {job: node, instance: smaug}, value: [1765000000, "1"]}]}}
+      since: {body: {status: success, data: {result: []}}}
+      am: {status: 401, body: {}}
+    expect: ["Alertmanager answered 401: the log and security alerts are not shown"]
+    absent: ["FROM THE LOGS"]
+
+  # --- Homelab Assurance ---------------------------------------------------
+  - widget: Assurance
+    name: what has slipped says so, with what to do
+    reply:
+      body:
+        status: success
+        data:
+          result:
+            - {metric: {name: immich}, value: [1765000000, "0.12"]}
+            - {metric: {name: home-assistant}, value: [1765000000, "0.93"]}
+    subrequests:
+      controls:
+        body: {status: success, data: {result: [
+          {metric: {control: BKP-01}, value: [1765000000, "0.82"]},
+          {metric: {control: MON-03}, value: [1765000000, "+Inf"]}]}}
+      drill: {body: {status: success, data: {result: [{metric: {}, value: [1765000000, "40.2"]}]}}}
+      silences:
+        body: {status: success, data: {result: [
+          {metric: {alert: HostBatteryHealthLow, issue: "531", id: abc}, value: [1765000000, "2.4"]}]}}
+      workflows:
+        body: {status: success, data: {result: [
+          {metric: {workflow: digests.yml}, value: [1765000000, "1"]}]}}
+    expect: ["immich 12%", "home-assistant 93%", "MON-03", "unproven", "BKP-01", "82% of window",
+             "last passed 40 days ago", "make restore-drill on prometheus",
+             "HostBatteryHealthLow (#531)", "in 2.4 d", "digests.yml", "Do: open each under Actions"]
+
+  - widget: Assurance
+    name: all well reads as all well
+    reply:
+      body: {status: success, data: {result: [{metric: {name: immich}, value: [1765000000, "0.98"]}]}}
+    subrequests:
+      controls: {body: {status: success, data: {result: []}}}
+      drill: {body: {status: success, data: {result: [{metric: {}, value: [1765000000, "3.1"]}]}}}
+      silences: {body: {status: success, data: {result: []}}}
+      workflows: {body: {status: success, data: {result: []}}}
+    expect: ["immich 98%", "every control proven", "last passed 3 days ago", "every one on schedule"]
+    absent: ["Do:", "unproven"]
+
+  # --- Maintenance: patch rings and what is due --------------------------
+  - widget: Updates
+    name: each host names its patch ring and when it runs
+    reply:
+      body:
+        status: success
+        data:
+          result:
+            - {metric: {host: trinity}, value: [1765000000, "3"]}
+            - {metric: {host: oracle}, value: [1765000000, "0"]}
+            - {metric: {host: heimdall}, value: [1765000000, "1"]}
+    subrequests:
+      security: {body: {status: success, data: {result: [{metric: {host: trinity}, value: [1765000000, "2"]}]}}}
+      reboot: {body: {status: success, data: {result: []}}}
+    fetches:
+      https://wall.matrix.elysium/maintenance.json:
+        body:
+          rings:
+            oracle: {ring: 1, updates: "Thu 03:30", reboot: "04:15"}
+            trinity: {ring: 2, updates: "Sun 04:00", reboot: null}
+    expect: ["ring 1 · Thu 03:30, reboots 04:15", "ring 2 · Sun 04:00, no auto reboot",
+             "3 pending, 2 security", "heimdall"]
+
+  - widget: Updates
+    name: without the facts file the updates still show
+    reply:
+      body: {status: success, data: {result: [{metric: {host: trinity}, value: [1765000000, "3"]}]}}
+    subrequests:
+      security: {body: {status: success, data: {result: []}}}
+      reboot: {body: {status: success, data: {result: []}}}
+    fetches:
+      https://wall.matrix.elysium/maintenance.json: {status: 404, body: {}}
+    expect: ["trinity", "3 pending, 0 security"]
+    absent: ["ring "]
+
+  - widget: Due soon
+    name: a statement lapsing within 30 days and a late game day say what to do
+    reply:
+      body: {status: success, data: {resultType: scalar, result: [1765000000, "1765000000"]}}
+    fetches:
+      https://wall.matrix.elysium/maintenance.json:
+        body:
+          vex:
+            - {image: ntfy, cve: CVE-1, lapses: "2025-12-01", lapses_unix: 1764547200}
+            - {image: glance, cve: CVE-2, lapses: "2025-12-20", lapses_unix: 1766188800}
+            - {image: memos, cve: CVE-3, lapses: "2026-06-01", lapses_unix: 1780272000}
+          gamedays: {scenarios: 5, last: "2025-06-01", due_by: "2025-09-30", due_by_unix: 1759190400}
+    expect: ["ntfy · CVE-1", "lapsed 2025-12-01", "glance · CVE-2", "lapses 2025-12-20",
+             "Do: re-examine each finding", "last 2025-06-01; next due by 2025-09-30", "Do: pick a scenario",
+             "run-a-game-day.md#1-pick-the-scenario-and-the-time"]
+    absent: ["CVE-3"]
+
+  - widget: Due soon
+    name: nothing near and no game day yet
+    reply:
+      body: {status: success, data: {resultType: scalar, result: [1765000000, "1765000000"]}}
+    fetches:
+      https://wall.matrix.elysium/maintenance.json:
+        body:
+          vex:
+            - {image: memos, cve: CVE-3, lapses: "2026-06-01", lapses_unix: 1780272000}
+          gamedays: {scenarios: 5, last: null, due_by: null, due_by_unix: null}
+    expect: ["1 in force; the first lapses 2026-06-01", "none run yet, of 5 scenarios", "Do: run the first one"]
+    absent: ["Do: re-examine"]

@@ -656,16 +656,24 @@ everything:
   `glance/apps-script/record-529.gs` keeps); the full
   ticker list with charts and the day's market news; and Yahoo's most
   active, gainers and losers.
-- **Homelab** (`homelab.yml`): a headline strip, the Estate panel, what
-  fired in the last 24 hours, uptime badges, hosts, every console by category, the household monitor,
+- **Homelab** (`homelab.yml`): a headline strip, the Estate panel with
+  what needs you, what fired in the last 24 hours, uptime badges, hosts,
+  every console by category, the Assurance card, the household monitor,
   Saruman's VMs, when each stack was last deployed, and the changes merged to
   `main` most recently, less the dependency bumps.
 - **Network & Storage** (`network.yml`): traffic per VLAN and at the WAN, the
   last speed test, pools and SMART, and the UPS.
 - **Maintenance** (`maintenance.yml`): every scheduled job against its
   allowed age (backups and the off-site copy among them), the open
-  `security` issues, pending updates and reboots, certificates by days left,
+  `security` issues, pending updates and reboots with each host's patch
+  ring and when it runs, the VEX statements that lapse within 30 days and
+  when the next game day is due (*Due soon*), certificates by days left,
   whether Glance itself is behind its latest release, and upstream releases.
+  The rings, lapse dates and game days are in no metric: `make docs` writes
+  them to `wall/maintenance.json` from the repository
+  (`scripts/maintenance_facts.py`), the wall's Caddy serves it with the
+  page, and Glance fetches it inside each template, so without it the card
+  says so and the rest still shows.
   Both GitHub widgets, like Homelab's recent changes, send
   `GLANCE_GITHUB_TOKEN`, a token with no permissions, so they are not limited to the 60 requests an hour GitHub
   gives the house's address.
@@ -686,6 +694,30 @@ is a file under `pages/`, an `$include` line in `glance.yml` and a mount in
   fires, so it is not counted; if it is missing, the panel says rule
   evaluation has stopped. An empty answer reads as "No data", never as
   "All clear".
+- **Each alert says where and what to do.** Under the counts, *Needs you*
+  lists each warning and critical, criticals first, with the host it is on,
+  how long it has been active (`ALERTS_FOR_STATE`), the runbook section as a
+  link, and a "Do:" line with the first step. The step, the runbook and the
+  host's name for a scrape address come from `alert-guide.json`, the file
+  `make docs` writes from the rules and the wall serves
+  (`https://wall.matrix.elysium/alert-guide.json`; the name is a network
+  alias of Caddy, signed by the tier CA Glance trusts). It is fetched inside
+  the template, not as a subrequest, so a wall that does not answer costs
+  the steps and says so, and the alerts still show. Below them, *From the
+  logs and security rules* lists the Loki ruler's alerts, which only
+  Alertmanager holds, with their own summary, first step and runbook, read
+  through the reader's one Alertmanager path (`&alertmanager` in
+  `glance.yml`,
+  [ADR-0202](../../docs/adr/0202-let-the-reader-token-read-alertmanagers-alert-list.md)).
+  They count in *Alerts firing* here, in the headline strip and on Home.
+  What a silence holds is named under *Silenced*. If Alertmanager does not
+  answer, the panel says so and shows the rest.
+- **Assurance: whether the proofs still prove.** The *Assurance* card shows
+  each SLO's error budget left over 28 days, any control that has used three
+  quarters of its window or is unproven (ADR-0154), how long ago the restore
+  drill last passed against its 36 days, silences that end within a week,
+  and scheduled workflows that are late or disabled. Each part that is not
+  well ends with a "Do:" line and its runbook.
 - **The household's apps, checked directly.** The *Household* monitor asks
   each app's health path through Caddy — the same paths the blackbox probes
   use. Green means "Glance got a 200 when the page loaded", and nothing more;
@@ -827,6 +859,8 @@ static files.
   CI, against the pinned Caddy and an echoing stand-in upstream. For every
   question it checks that the client's query is ignored and the comment's
   query is sent. POST and DELETE get 405 without reaching upstream.
+  Each `/api/am/NAME` must send exactly the Alertmanager path and query
+  string its comment states.
   `/api/v1/query`, `/api/v1/alerts` and any name not listed get 404. The
   client's cookie is stripped and the token added. It also checks that the
   handles are exactly the questions `wall.js` asks. It was first measured by
@@ -872,15 +906,33 @@ static files.
   ([`triage-a-critical-alert.md`](../../docs/runbooks/triage-a-critical-alert.md));
   otherwise it says "one of N" and claims no order. It shows where the alert
   is and how long it has been active, from `ALERTS_FOR_STATE`
-  (`/api/q/critical_since`); a rule with no `for:` writes none, so its age is
-  left out. Fetches give up after 20 seconds, and the takeover and verdict
+  (`/api/q/alert_since`); a rule with no `for:` writes none, so its age is
+  left out. Under the name it says what to do first and which runbook
+  section to open, from `alert-guide.json`. Fetches give up after 20 seconds, and the takeover and verdict
   are judged again every five, so a poll that hangs cannot leave an old
   critical on the wall. A stale answer or a silent Watchdog never
   takes over: the verdict already says the wall cannot be trusted. The
   header's verdict reads as a count of what wants a person ("2 things need
-  you"), not of rules firing. The runbook link stays in the notification:
-  the alert's annotations are Prometheus's alerts API, which the reader token
-  cannot reach (ADR-0067).
+  you"), not of rules firing.
+- **Every alert says where and what to do.** The alert list groups what
+  fires by host, worst first, so one host with three alerts is one row that
+  names it, not three rows to piece together. Each row gives the host, the
+  alert names, the oldest age and a "Do:" line with the first step. That
+  step and the runbook title come from `alert-guide.json`, which
+  `scripts/gen_docs.py` writes from every rule's `first_step` and
+  `runbook_url` annotations and from the scrape targets' host names (`make
+  docs`; CI fails a stale copy). It is a static file beside the page. A node
+  tile whose host has an alert turns amber, or red for a critical, and names
+  the alert in place of its role.
+- **The security alerts come from Alertmanager.** The Loki ruler's alerts,
+  the security rules among them, never reach Prometheus's `ALERTS`. The wall
+  also asks `/api/am/alerts`: Alertmanager's active alerts that are not
+  silenced or inhibited, a fixed query string the caller cannot change,
+  through the one Alertmanager path the reader token may GET
+  ([ADR-0202](../../docs/adr/0202-let-the-reader-token-read-alertmanagers-alert-list.md)).
+  It takes from that list only the alerts Prometheus does not report, so
+  nothing counts twice, and they group, light tiles and take over like any
+  other. The status bar ages the list as `alertmanager`.
 - **The tiles.** Ten, five to a row: `morpheus`, `neo` and `mjolnir` by
   whether they answer SNMP (`/api/q/snmp`); `Saruman`, `gandalf`,
   `trinity`, `prometheus`, `oracle` and `smaug` by CPU (`/api/q/cpu`);

@@ -84,6 +84,8 @@ tests:
               description: >-
                 Retention is now bounded by PROMETHEUS_RETENTION_SIZE rather
                 than PROMETHEUS_RETENTION, so history is shorter than 30 days.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-monitoring-pipeline"
+              first_step: "Raise PROMETHEUS_RETENTION_SIZE or free disk on prometheus"
 
   # --- AlertmanagerNotificationsFailing: fires, and names the reason ---------
   # The fixture is the 2026-09-08 incident: the webhook integration reachable
@@ -120,6 +122,7 @@ tests:
                 so if it reached you, at least one receiver still works — and being
                 critical it goes to `urgent`, whose ntfy.sh copy reaches a phone
                 even when the in-house ntfy is the thing failing (#136).
+              first_step: "Read the reason: rateLimited, client/serverError or a timeout"
 
   # --- AlertmanagerNotificationsFailing: quiet on a flat counter ------------
   # Alertmanager exports this counter for every integration it knows, at zero,
@@ -186,6 +189,8 @@ tests:
                 says so), or this one collector failed while the rest reports.
                 Or Alloy cannot reach this host, and its metrics wait in its
                 write-ahead log and are sent when it can, for a bounded time.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-monitoring-pipeline"
+              first_step: "On oracle: is Alloy up? Then that collector's log"
 
   # --- RemoteWriteJobStale: quiet while the agent is pushing ----------------
   # The production state. Without this case the rule would pass its test while
@@ -257,6 +262,8 @@ tests:
                 ingest proxy on the monitoring host. Its metrics wait in its
                 write-ahead log and are sent when it can, for a bounded time.
                 If the host is off, nothing is wrong with Alloy.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-monitoring-pipeline"
+              first_step: "On trinity: docker ps -a --filter name=alloy; docker start alloy"
 
   # --- AlloyDown: quiet while the agent is pushing --------------------------
   - interval: 1m
@@ -318,6 +325,8 @@ tests:
                 exist. Check that prometheus/targets/node.yaml still lists it
                 and still parses: Status → Service Discovery, and
                 prometheus_sd_file_read_errors_total.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-monitoring-pipeline"
+              first_step: "Check prometheus/targets/node.yaml still lists smaug"
 
       # Gone, but not for long enough yet. The last sample is at 30m and the
       # instant selector stops resolving it five minutes later, so the alert is
@@ -400,6 +409,8 @@ tests:
                 reject_old_samples_max_age or a stream too far behind means an
                 agent is replaying rather than tailing; rate_limited means the
                 estate is producing more than the ingester accepts.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-monitoring-pipeline"
+              first_step: "Ask Loki: sum by (reason) (loki_discarded_samples_total)"
 
   # --- LogEntriesDropped: quiet for an agent-restart burst ------------------
   # THE CASE THIS RULE WAS RESHAPED AROUND (#341). A restart replay is ONE step
@@ -477,6 +488,8 @@ tests:
                 rather than a quiet night. Check the reader's position file in
                 the alloy-data volume and whether /var/log/journal is still
                 mounted.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-monitoring-pipeline"
+              first_step: "Check /var/log/journal is still mounted into prometheus-alloy's Alloy"
 
   # --- JournalSourceStopped: quiet for the quietest host in the estate -------
   # `Saruman` reads about 3 entries an hour, which over a 1h rate window is a
@@ -528,6 +541,8 @@ tests:
                 to say why it was quiet. Extend it from the issue that owns it,
                 or delete it now because the work is done —
                 docs/observability.md, Silences, has the convention.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#silences"
+              first_step: "Extend silence 01cb81d7-5e19-4e6d-b386-f5c8c843032b from its issue, or delete it"
       # The `for: 1h` pin: true from the first evaluation, pending until 60m.
       - eval_time: 59m
         alertname: SilenceExpiresSoon
@@ -598,6 +613,8 @@ tests:
                 with the same id, matchers and startsAt and a comment that
                 starts with #NNN — the UUID survives — or delete it.
                 docs/observability.md, Silences, has the convention.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#silences"
+              first_step: "Re-post silence b06d032c-8150-47c1-8f46-ed7a8ed52b2e with a comment starting #NNN"
       - eval_time: 4m
         alertname: SilenceWithoutIssue
         exp_alerts: []
@@ -631,6 +648,8 @@ tests:
                 Every alert in that group is silent while this fires. `docker logs loki
                 2>&1 | grep -i ruler` names the rule and the error. Most of loki/rules/
                 is security alerting, so read it as a security gap, not a cosmetic one.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-monitoring-pipeline"
+              first_step: "On prometheus: docker logs loki 2>&1 | grep -i ruler"
 
   # LokiRulerNotificationsFailing: errors fire; drops fire on their own; a
   # healthy ruler (sent climbing, no errors, no drops) is silent.
@@ -656,6 +675,7 @@ tests:
                 Log-based alerts, the security ones among them, are firing and being
                 lost between Loki and Alertmanager. Check that alertmanager:9093 is up
                 and that loki-config.yaml's alertmanager_url still names it.
+              first_step: "Check alertmanager:9093 is up and loki-config.yaml names it"
   - interval: 1m
     input_series:
       - series: 'loki_prometheus_notifications_errors_total{alertmanager="http://alertmanager:9093/api/v2/alerts",user="fake"}'
@@ -678,6 +698,7 @@ tests:
                 Log-based alerts, the security ones among them, are firing and being
                 lost between Loki and Alertmanager. Check that alertmanager:9093 is up
                 and that loki-config.yaml's alertmanager_url still names it.
+              first_step: "Check alertmanager:9093 is up and loki-config.yaml names it"
   - interval: 1m
     input_series:
       - series: 'loki_prometheus_notifications_errors_total{alertmanager="http://alertmanager:9093/api/v2/alerts",user="fake"}'
@@ -727,6 +748,7 @@ tests:
                 localhost:3100/prometheus/api/v1/rules` on the monitoring host. If
                 loki_prometheus_notifications_sent_total is absent rather than flat,
                 check whether a Loki upgrade renamed it.
+              first_step: "On prometheus: docker logs loki 2>&1 | grep -i ruler"
 
   # And the metric gone entirely, which is how a rename would look: absent()
   # fires, so the rule cannot quietly become one that never does.
@@ -754,6 +776,7 @@ tests:
                 localhost:3100/prometheus/api/v1/rules` on the monitoring host. If
                 loki_prometheus_notifications_sent_total is absent rather than flat,
                 check whether a Loki upgrade renamed it.
+              first_step: "On prometheus: docker logs loki 2>&1 | grep -i ruler"
 
   # --- #840: the rest of the stack watching itself ---------------------------
   #
@@ -787,6 +810,7 @@ tests:
                 effect. `docker logs alertmanager 2>&1 | grep -i config` names the
                 error; `make validate` (amtool check-config) catches it before a
                 deploy.
+              first_step: "On prometheus: docker logs alertmanager 2>&1 | grep -i config"
 
   # PrometheusNotificationsFailing: errors fire; drops fire on their own; flat
   # counters are quiet.
@@ -811,6 +835,7 @@ tests:
                 Some alerts that fired in the last 15 minutes never reached
                 Alertmanager, so nobody was told. Check the dashboard's notification
                 panels and `docker logs prometheus 2>&1 | grep -i notif`.
+              first_step: "On prometheus: docker logs prometheus 2>&1 | grep -i notif"
   - interval: 1m
     input_series:
       - series: 'prometheus_notifications_dropped_total{instance="localhost:9090",job="prometheus"}'
@@ -832,6 +857,7 @@ tests:
                 Some alerts that fired in the last 15 minutes never reached
                 Alertmanager, so nobody was told. Check the dashboard's notification
                 panels and `docker logs prometheus 2>&1 | grep -i notif`.
+              first_step: "On prometheus: docker logs prometheus 2>&1 | grep -i notif"
   - interval: 1m
     input_series:
       - series: 'prometheus_notifications_errors_total{alertmanager="http://alertmanager:9093/api/v2/alerts",instance="localhost:9090",job="prometheus"}'
@@ -876,6 +902,8 @@ tests:
                 says why. A WAL corruption means some recent samples will not survive
                 a restart; repeated compaction failures mean the head, and the disk,
                 keep growing. Neither fixes itself.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-monitoring-pipeline"
+              first_step: "On prometheus: docker logs prometheus 2>&1 | grep -iE 'compact|wal'"
           - exp_labels:
               alertname: PrometheusTsdbFailures
               failure: wal-corruption
@@ -890,6 +918,8 @@ tests:
                 says why. A WAL corruption means some recent samples will not survive
                 a restart; repeated compaction failures mean the head, and the disk,
                 keep growing. Neither fixes itself.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-monitoring-pipeline"
+              first_step: "On prometheus: docker logs prometheus 2>&1 | grep -iE 'compact|wal'"
 
   # AlloyRemoteWriteFailing: oracle's agent is refusing some samples and fires.
   # The local agent's failures arrive twice, once from the direct scrape
@@ -932,6 +962,8 @@ tests:
                 `journalctl -u alloy` for a native agent) gives the status the
                 receiver returned: 401 is the ingest token, 400 out-of-order or too
                 old is the clock or a replay.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-monitoring-pipeline"
+              first_step: "On oracle: docker logs alloy 2>&1 | grep -i remote_write"
           - exp_labels:
               alertname: AlloyRemoteWriteFailing
               instance: prometheus
@@ -950,6 +982,8 @@ tests:
                 `journalctl -u alloy` for a native agent) gives the status the
                 receiver returned: 401 is the ingest token, 400 out-of-order or too
                 old is the clock or a replay.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-monitoring-pipeline"
+              first_step: "On prometheus: docker logs alloy 2>&1 | grep -i remote_write"
 
   # AlloyComponentUnhealthy: one unhealthy component on oracle fires, under the
   # self-scraped job only; the healthy count beside it, and the same unhealthy
@@ -983,6 +1017,8 @@ tests:
                 Part of what that agent collects has stopped while the agent stays up.
                 Its debug UI on 127.0.0.1:12345 (an SSH tunnel away) lists each
                 component with its health and last error.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-monitoring-pipeline"
+              first_step: "Tunnel to oracle's Alloy UI on 127.0.0.1:12345"
 
   # --- The three stack rules untested until #843 ---------------------------
 
@@ -1008,6 +1044,7 @@ tests:
             exp_annotations:
               runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/deploy-stack.md#troubleshooting"
               summary: "Prometheus rejected its own config reload on localhost:9090"
+              first_step: "On prometheus: docker logs prometheus 2>&1 | grep -i config"
 
   # PrometheusRuleEvaluationFailures: one failure a minute is 15 over the 15m
   # window and fires after 5m; a flat counter in the next case does not.
@@ -1032,6 +1069,8 @@ tests:
               category: correctness
             exp_annotations:
               summary: "15 rule evaluation failures in the last 15 minutes"
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-monitoring-pipeline"
+              first_step: "On prometheus: docker logs prometheus 2>&1 | grep -i 'rule'"
 
   # PrometheusRuleEvaluationFailures: a flat counter is quiet.
   - interval: 1m
@@ -1073,6 +1112,8 @@ tests:
                 max_age); after a longer one, those journal lines are skipped.
                 Loki refuses any line older than 168 hours.
                 Network syslog sent while it is down is gone.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-monitoring-pipeline"
+              first_step: "On each host: docker ps -a --filter name=alloy"
 
   # LokiIngestionStalled: lines still arriving is quiet.
   - interval: 1m
@@ -1117,6 +1158,8 @@ tests:
                 not logged); compare the agent's config on that host with its
                 deployed copy, and treat a difference nobody made as a
                 compromise of the host (docs/runbooks/respond-to-a-security-alert.md).
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-monitoring-pipeline"
+              first_step: "Compare saruman's Alloy config with its deployed copy"
 
   # IngestRelayDroppingSeries: everything processed is written, so it is quiet.
   - interval: 1m

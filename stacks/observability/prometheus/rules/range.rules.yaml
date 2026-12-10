@@ -27,6 +27,8 @@ groups:
           severity: warning
           category: security
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-the-playground.md#4-close-the-management-plane"
+          first_step: "Restore host.fw's rules on {{ $labels.instance }}; don't switch to ACCEPT"
           summary: "{{ $labels.instance }} firewall is enabled with a DROP policy and zero host rules"
           description: >-
             pve-firewall is on and refuses unmatched inbound, but host.fw holds
@@ -46,6 +48,8 @@ groups:
           severity: warning
           category: security
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-the-playground.md#2-the-two-bridges"
+          first_step: "Reload the vmbr1 ingress table on {{ $labels.instance }}"
           summary: "{{ $labels.instance }}: the vmbr1 ingress barrier is not loaded"
           description: >-
             The netdev ingress table vmbr1_host_in, which drops frames the range
@@ -63,6 +67,8 @@ groups:
           severity: warning
           category: security
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-the-playground.md#2-the-two-bridges"
+          first_step: "Turn ip-forward off on {{ $labels.dev }} and reload"
           summary: "{{ $labels.instance }}: IP forwarding is on for {{ $labels.dev }} ({{ $labels.family }})"
           description: >-
             The range host should route for no one (build-the-playground.md §2).
@@ -79,6 +85,8 @@ groups:
           severity: warning
           category: security
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-the-playground.md#ssh-on-gandalf-keys-only"
+          first_step: "Rerun the sshd steps on {{ $labels.instance }}"
           summary: "{{ $labels.instance }}: sshd permits {{ $labels.kind }} forwarding"
           description: >-
             sshd on the range host allows {{ $labels.kind }} forwarding, which
@@ -99,6 +107,8 @@ groups:
           severity: warning
           category: security
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-the-playground.md#the-attack-vms-timer"
+          first_step: "systemctl enable --now homelab-ragnarok-stop.timer, or stop ragnarok"
           summary: "{{ $labels.instance }}: ragnarok is running but its stop timer is not active"
           description: >-
             The attack VM shares VLAN 30 with the estate, and its bound is the
@@ -124,6 +134,8 @@ groups:
           severity: warning
           category: security
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-the-playground.md#the-attack-vms-timer"
+          first_step: "Stop ragnarok by hand; journalctl -t homelab-ragnarok-stop says why"
           summary: "{{ $labels.instance }}: ragnarok is {{ $value | humanizeDuration }} past its stop deadline"
           description: >-
             The attack VM is running more than ten minutes past the deadline the
@@ -145,6 +157,8 @@ groups:
           severity: warning
           category: security
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing"
+          first_step: "On {{ $labels.instance }}: journalctl -u homelab-range-state"
           summary: "{{ $labels.instance }} has not rewritten its range state recently"
           description: >-
             range-state.prom is {{ $value | humanizeDuration }} old, so the

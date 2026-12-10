@@ -723,7 +723,9 @@ Prometheus and Loki are on `127.0.0.1`. The host's address on both ports is an
 ingest proxy with an allowlist:
 
 - an agent token, one per host, may push and do nothing else;
-- the reader token may query and do nothing else;
+- the reader token may query, and GET Alertmanager's alert list
+  ([ADR-0202](adr/0202-let-the-reader-token-read-alertmanagers-alert-list.md)),
+  and do nothing else;
 - the admin API, the lifecycle endpoints and Loki's delete API are refused to
   every token.
 
@@ -1312,7 +1314,8 @@ from Home Assistant with *not enough permissions*.
   from Miniflux. It has no login. It shows the names of
   firing alerts, which Grafana shows to the same networks behind a login, and
   that difference is accepted. Every credential it holds but one reads one
-  thing: the reader token, which can only query; a Fever key that can only
+  thing: the reader token, which can only query and read Alertmanager's
+  alert list (ADR-0202); a Fever key that can only
   mark items read for a Miniflux user that follows public feeds; an Immich
   key with only `server.statistics`; the token of Paperless's view-only
   user; a Google API key restricted to the Sheets API, which can read only
@@ -1330,11 +1333,15 @@ from Home Assistant with *not enough permissions*.
   discarded. Only GET and HEAD are served, because Prometheus would take a
   POST body's `query=` over the URL's. Like Glance it has no login, so
   anything that reaches `trinity:443` can read those fourteen answers: the
-  firing alerts and when each critical one became active, per-host CPU, SNMP reachability, which eero units answer
+  firing alerts and when each warning and critical one became active, per-host CPU, SNMP reachability, which eero units answer
   their ping, WAN traffic, the last speed test and when it ran, the UPS, `heimdall`'s temperature, when each backup, restore test and
   off-site copy last succeeded, how many security updates and reboots
   each host is waiting for, and which controls in the catalogue hold and how
-  much of each one's window has gone. That is less than Glance's Homelab and
+  much of each one's window has gone. One more, `/api/am/alerts`, is
+  Alertmanager's list of active alerts that are not silenced, with a fixed
+  query string the caller cannot change
+  ([ADR-0202](adr/0202-let-the-reader-token-read-alertmanagers-alert-list.md)):
+  the Loki ruler's alerts are only there. That is less than Glance's Homelab and
   Maintenance pages already show, and the page and the Pi hold no credential.
   **Its household half reads nineteen Home Assistant entities the same way.**
   Each `/api/ha/NAME` is one `GET /api/states/<entity>` written in the

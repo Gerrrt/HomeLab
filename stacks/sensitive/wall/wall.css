@@ -151,6 +151,7 @@ html, body {
 .al .m { font: 600 30px/1.2 var(--sans); min-width: 0; overflow-wrap: anywhere; }
 .al .m small { display: block; font: 400 22px/1.3 var(--mono); color: var(--mute); margin-top: 4px; }
 .al.critical .m { color: var(--red); }
+.al .m small.do { font: 500 24px/1.3 var(--sans); color: var(--fg); margin-top: 6px; }
 .more { font: 400 24px/1.3 var(--mono); color: var(--mute); }
 .broken { font: 600 30px/1.2 var(--sans); color: var(--red); }
 .broken small { display: block; font: 400 26px/1.4 var(--sans); color: var(--fg-dim); margin-top: 10px; }
@@ -186,6 +187,8 @@ html, body {
 .node.warning .val { color: var(--yellow); }
 .node.down .dot { background: var(--red); color: var(--red); }
 .node.down .name, .node.down .val { color: var(--red); }
+.node .role.alerted { color: var(--yellow); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.node.down .role.alerted { color: var(--red); }
 .node.unknown .dot { background: var(--line); }
 .node.unknown .val { color: var(--mute); }
 
@@ -306,6 +309,7 @@ html, body {
 .takeover .lbl { font-size: 28px; color: var(--red); }
 .to-name { font: 700 96px/1.05 var(--sans); color: var(--red); overflow-wrap: anywhere; }
 .to-where { font: 500 48px/1.1 var(--mono); color: var(--fg); }
+.to-do { font: 600 40px/1.25 var(--sans); color: var(--fg); margin-top: 16px; overflow-wrap: anywhere; }
 .to-facts { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; font: 400 32px/1.3 var(--mono); color: var(--fg-dim); }
 
 /* ---------- status bar ---------- */

@@ -12,7 +12,8 @@
 #
 #   agent   POST the two push endpoints, and nothing else, through the
 #           ingest relay rather than straight to Prometheus or Loki
-#   reader  query endpoints, and nothing else
+#   reader  query endpoints, and a GET of Alertmanager's alert list
+#           (ADR-0202), and nothing else
 #   none    health endpoints, and nothing else
 #
 # Everything else gets a 401, whatever the token: the admin API, /-/reload and
@@ -131,6 +132,23 @@
 	handle @read {
 		log_skip
 		reverse_proxy prometheus:9090
+	}
+
+	# Alertmanager's list of alerts, for the wall and Glance (ADR-0202): the
+	# only way they see the Loki ruler's alerts, which never reach
+	# Prometheus's ALERTS, and each alert's annotations and silences. GET
+	# only, and this one path: silences, receivers and the status page stay
+	# refused, and nothing here can post an alert or a silence. Alertmanager
+	# itself stays on loopback; its port is not published.
+	@alerts {
+		method GET
+		path /alertmanager/api/v2/alerts
+		vars {ingest_role} reader
+	}
+	handle @alerts {
+		log_skip
+		uri strip_prefix /alertmanager
+		reverse_proxy alertmanager:9093
 	}
 
 	import refuse

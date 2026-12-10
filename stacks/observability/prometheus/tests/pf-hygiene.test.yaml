@@ -53,6 +53,8 @@ tests:
                 Firewall → Rules on morpheus, and record the change in Lemmiwinks.
                 `make pf-hygiene` lists every one, and says whether the rule above
                 does the opposite.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-firewall"
+              first_step: "Run make pf-hygiene; move, narrow or delete the shadowed rule"
 
   - interval: 1h
     input_series:

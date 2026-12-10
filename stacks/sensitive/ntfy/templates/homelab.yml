@@ -9,8 +9,9 @@
 #
 #   title     a severity marker and the summary. For a group of several, the
 #             count and the alert name.
-#   message   the description's first sentence (at most 200 characters), and
-#             the host. For a group, one line per alert's summary.
+#   message   the description's first sentence (at most 200 characters), the
+#             host, the rule's `first_step` and its runbook. For a group, one
+#             line per alert's summary.
 #   priority  critical 5, warning 3, and resolved or anything else 2, so a
 #             page is loud, a warning is ordinary and the daily Watchdog,
 #             whose severity is `none`, is quiet.
@@ -57,6 +58,7 @@ message: |
     {{- $d -}}
     {{- $where := $a.labels.host | default ($a.labels.instance | default "") -}}
     {{- if $where }}{{ "\n" }}📍 {{ $where }}{{ end -}}
+    {{- with $a.annotations.first_step }}{{ "\n" }}👉 {{ . }}{{ end -}}
     {{- with $a.annotations.runbook_url }}{{ "\n" }}📖 {{ . }}{{ end -}}
   {{- else -}}
     {{- range $i, $a := .alerts -}}

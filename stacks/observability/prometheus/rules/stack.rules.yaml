@@ -46,6 +46,7 @@ groups:
           severity: critical
           category: correctness
         annotations:
+          first_step: "On prometheus: docker logs prometheus 2>&1 | grep -i config"
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/deploy-stack.md#troubleshooting"
           summary: "Prometheus rejected its own config reload on {{ $labels.instance }}"
 
@@ -57,6 +58,8 @@ groups:
           severity: warning
           category: correctness
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-monitoring-pipeline"
+          first_step: "On prometheus: docker logs prometheus 2>&1 | grep -i 'rule'"
           summary: "{{ $value }} rule evaluation failures in the last 15 minutes"
 
       - alert: PrometheusSizeRetentionActive
@@ -80,6 +83,8 @@ groups:
           severity: warning
           category: capacity
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-monitoring-pipeline"
+          first_step: "Raise PROMETHEUS_RETENTION_SIZE or free disk on prometheus"
           summary: "Prometheus is evicting blocks to stay under its size ceiling"
           description: >-
             Retention is now bounded by PROMETHEUS_RETENTION_SIZE rather than
@@ -103,6 +108,7 @@ groups:
           severity: critical
           category: correctness
         annotations:
+          first_step: "Read the reason: rateLimited, client/serverError or a timeout"
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/verify-the-alert-path.md#reading-the-failure"
           summary: "Alertmanager cannot deliver via {{ $labels.integration }}: {{ $labels.reason }}"
           description: >-
@@ -125,6 +131,8 @@ groups:
           severity: warning
           category: availability
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-monitoring-pipeline"
+          first_step: "On each host: docker ps -a --filter name=alloy"
           summary: "Loki has received no log lines for 30 minutes"
           description: >-
             Either every Alloy agent is down or the push endpoint is
@@ -156,6 +164,8 @@ groups:
           severity: warning
           category: correctness
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-monitoring-pipeline"
+          first_step: "On prometheus: docker logs loki 2>&1 | grep -i ruler"
           summary: "Loki rule group {{ $labels.rule_group }} is failing to evaluate"
           description: >-
             Every alert in that group is silent while this fires. `docker logs
@@ -177,6 +187,7 @@ groups:
           severity: critical
           category: correctness
         annotations:
+          first_step: "Check alertmanager:9093 is up and loki-config.yaml names it"
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/verify-the-alert-path.md#the-rulers-half"
           summary: "The Loki ruler cannot deliver alerts to Alertmanager"
           description: >-
@@ -213,6 +224,7 @@ groups:
           severity: critical
           category: correctness
         annotations:
+          first_step: "On prometheus: docker logs loki 2>&1 | grep -i ruler"
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/verify-the-alert-path.md#the-rulers-half"
           summary: "The Loki ruler has sent nothing to Alertmanager for 20 minutes"
           description: >-
@@ -295,6 +307,8 @@ groups:
           severity: warning
           category: availability
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-monitoring-pipeline"
+          first_step: "On {{ $labels.instance }}: is Alloy up? Then that collector's log"
           summary: "{{ $labels.job }} on {{ $labels.instance }} has stopped reporting"
           description: >-
             This job arrives by remote_write, so nothing scrapes it and
@@ -354,6 +368,8 @@ groups:
           severity: warning
           category: availability
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-monitoring-pipeline"
+          first_step: "On {{ $labels.instance }}: docker ps -a --filter name=alloy; docker start alloy"
           summary: "Alloy on {{ $labels.instance }} has stopped reporting"
           description: >-
             Nothing from {{ $labels.instance }} has arrived for over ten
@@ -424,6 +440,8 @@ groups:
           severity: warning
           category: availability
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-monitoring-pipeline"
+          first_step: "Check prometheus/targets/node.yaml still lists {{ $labels.instance }}"
           summary: "scraped target {{ $labels.instance }} has disappeared from service discovery"
           description: >-
             Prometheus was scraping {{ $labels.instance }} within the last day
@@ -496,6 +514,8 @@ groups:
           severity: warning
           category: correctness
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-monitoring-pipeline"
+          first_step: "Ask Loki: sum by (reason) (loki_discarded_samples_total)"
           summary: "{{ $labels.job }} has been losing log lines to {{ $labels.reason }} for an hour"
           description: >-
             Loki has been rejecting these entries for an hour, so this is not the
@@ -538,6 +558,8 @@ groups:
           severity: warning
           category: correctness
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-monitoring-pipeline"
+          first_step: "Check /var/log/journal is still mounted into {{ $labels.job }}'s Alloy"
           summary: "{{ $labels.job }} has read no journal entries for two hours"
           description: >-
             The agent is up and publishing metrics, so this is not an outage —
@@ -576,6 +598,8 @@ groups:
           severity: warning
           category: monitoring
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#silences"
+          first_step: "Extend silence {{ $labels.id }} from its issue, or delete it"
           summary: >-
             silence{{ if $labels.alert }} on {{ $labels.alert }}{{ end }}
             expires in {{ $value | printf "%.0f" }} days
@@ -604,6 +628,8 @@ groups:
           severity: warning
           category: monitoring
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#silences"
+          first_step: "Re-post silence {{ $labels.id }} with a comment starting #NNN"
           summary: "silence{{ if $labels.alert }} on {{ $labels.alert }}{{ end }} names no owning issue"
           description: >-
             Silence {{ $labels.id }}'s comment does not begin with the number
@@ -629,6 +655,7 @@ groups:
           severity: critical
           category: correctness
         annotations:
+          first_step: "On prometheus: docker logs alertmanager 2>&1 | grep -i config"
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/deploy-stack.md#troubleshooting"
           dashboard: "Observability Stack (/d/homelab-stack) › Alertmanager › Silences and config reloads"
           summary: "Alertmanager rejected its config reload on {{ $labels.instance }}"
@@ -657,6 +684,7 @@ groups:
           severity: critical
           category: correctness
         annotations:
+          first_step: "On prometheus: docker logs prometheus 2>&1 | grep -i notif"
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/verify-the-alert-path.md#reading-the-failure"
           dashboard: "Observability Stack (/d/homelab-stack) › Prometheus › Alert hand-off to Alertmanager"
           summary: "Prometheus is failing to hand alerts to Alertmanager"
@@ -694,6 +722,8 @@ groups:
           severity: warning
           category: correctness
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-monitoring-pipeline"
+          first_step: "On prometheus: docker logs prometheus 2>&1 | grep -iE 'compact|wal'"
           dashboard: "Observability Stack (/d/homelab-stack) › Prometheus › TSDB failures"
           summary: "Prometheus TSDB {{ $labels.failure }} failed in the last hour"
           description: >-
@@ -720,6 +750,8 @@ groups:
           severity: warning
           category: correctness
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-monitoring-pipeline"
+          first_step: "On {{ $labels.instance }}: docker logs alloy 2>&1 | grep -i remote_write"
           dashboard: "Observability Stack (/d/homelab-stack) › Alloy › Remote-write throughput"
           summary: "Alloy on {{ $labels.instance }} is failing to remote-write some samples"
           description: >-
@@ -747,6 +779,8 @@ groups:
           severity: warning
           category: correctness
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-monitoring-pipeline"
+          first_step: "Tunnel to {{ $labels.instance }}'s Alloy UI on 127.0.0.1:12345"
           dashboard: "Observability Stack (/d/homelab-stack) › Alloy › Component health"
           summary: "Alloy on {{ $labels.instance }} has {{ $value }} {{ $labels.health_type }} component(s)"
           description: >-
@@ -784,6 +818,8 @@ groups:
           severity: warning
           category: security
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-monitoring-pipeline"
+          first_step: "Compare {{ $labels.token }}'s Alloy config with its deployed copy"
           summary: >-
             The ingest relay dropped {{ $value | printf "%.0f" }} series
             pushed with {{ $labels.token }}'s token

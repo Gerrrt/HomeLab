@@ -16,6 +16,7 @@ groups:
           severity: critical
           category: availability
         annotations:
+          first_step: "Ping {{ $labels.instance }} from prometheus; if it answers, its exporter is down"
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-critical-alert.md#instancedown"
           summary: "{{ $labels.job }} target {{ $labels.instance }} is down"
           description: >-
@@ -35,6 +36,8 @@ groups:
           severity: warning
           category: capacity
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#host-resources"
+          first_step: "On {{ $labels.instance }}: du -xh {{ $labels.mountpoint }} | sort -h | tail shows what grows"
           summary: "{{ $labels.instance }}:{{ $labels.mountpoint }} fills within 24h"
           description: >-
             {{ $labels.mountpoint }} on {{ $labels.instance }} ({{ $labels.device }})
@@ -51,6 +54,7 @@ groups:
           severity: critical
           category: capacity
         annotations:
+          first_step: "On {{ $labels.instance }}: docker system df, then du -xh {{ $labels.mountpoint }} | sort -h"
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-critical-alert.md#hostdiskcritical"
           summary: "{{ $labels.instance }}:{{ $labels.mountpoint }} below 10% free"
 
@@ -82,6 +86,8 @@ groups:
           severity: warning
           category: capacity
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#host-resources"
+          first_step: "On {{ $labels.instance }}: ps -eo rss,comm --sort=-rss | head to see what holds memory"
           summary: "{{ $labels.instance }} has less than 10% memory available"
 
       - alert: NasOomKill
@@ -108,6 +114,8 @@ groups:
           severity: warning
           category: capacity
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#host-resources"
+          first_step: "In smaug's shell: dmesg -T | grep -iE 'out of memory|oom-kill' names the process"
           summary: "smaug's kernel OOM-killed {{ $value | printf \"%.0f\" }} process(es) in 15 minutes"
           description: >-
             Nothing else here can say which: the NAS ships no logs. On smaug,
@@ -127,6 +135,8 @@ groups:
           severity: warning
           category: saturation
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#host-resources"
+          first_step: "On {{ $labels.instance }}: top -o %CPU, then check iowait with vmstat 5"
           summary: "{{ $labels.instance }} load is {{ $value | humanize }}x core count"
 
       - alert: HostClockSkew
@@ -137,6 +147,8 @@ groups:
           severity: warning
           category: correctness
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#clocks"
+          first_step: "On {{ $labels.instance }}: timedatectl timesync-status"
           summary: "{{ $labels.instance }} clock is {{ $value | humanizeDuration }} off"
           description: >-
             Clock skew breaks log correlation across hosts and can invalidate
@@ -198,6 +210,8 @@ groups:
           severity: warning
           category: correctness
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#clocks"
+          first_step: "On {{ $labels.instance }}: timedatectl timesync-status and journalctl -b -u systemd-timesyncd"
           summary: "{{ $labels.instance }} clock has no time source"
           description: >-
             The kernel reports its clock unsynchronised: no NTP source has
@@ -244,6 +258,8 @@ groups:
           severity: warning
           category: security
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/patch-the-hosts.md#the-rings"
+          first_step: "On {{ $labels.host }}: apt list --upgradable and systemctl status unattended-upgrades"
           summary: "{{ $labels.host }} has had {{ $value }} security update(s) pending for a week"
           description: >-
             Unattended-upgrades should have applied these. A week of them sitting
@@ -267,6 +283,8 @@ groups:
           severity: warning
           category: security
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/patch-the-hosts.md#the-rings"
+          first_step: "Reboot {{ $labels.host }} in its ring's window; cat /var/run/reboot-required.pkgs says why"
           summary: "{{ $labels.host }} has needed a reboot for three days"
           description: >-
             /var/run/reboot-required.pkgs names which packages asked, and
@@ -308,6 +326,8 @@ groups:
           severity: warning
           category: security
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-heimdall.md#raspberry-pis-packages-update-too"
+          first_step: "On heimdall: read /var/log/unattended-upgrades/unattended-upgrades.log"
           summary: "{{ $labels.instance }}: {{ $value }} upgrade(s) from {{ $labels.origin }} pending three days"
           description: >-
             unattended-upgrades runs every morning and should have installed
@@ -326,6 +346,8 @@ groups:
           severity: warning
           category: availability
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-heimdall.md#2-updates-and-the-exporter"
+          first_step: "On heimdall: systemctl --failed, then journalctl -b -u {{ $labels.name }}"
           summary: "{{ $labels.name }} has failed on {{ $labels.instance }}"
           description: >-
             `systemctl --failed` and `journalctl -b -u {{ $labels.name }}` on
@@ -349,6 +371,8 @@ groups:
           severity: warning
           category: availability
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-heimdall.md#0-the-starting-point"
+          first_step: "Check heimdall's fan and airflow; vcgencmd get_throttled on it"
           summary: "{{ $labels.instance }} has been above 75 °C for 15 minutes"
           description: >-
             {{ $value | printf "%.1f" }} °C on the SoC. It throttles at 80 °C.
@@ -376,6 +400,8 @@ groups:
           severity: warning
           category: availability
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-heimdall.md#0-the-starting-point"
+          first_step: "On heimdall: cat /proc/net/wireless; look at what moved near the Pi or the AP"
           summary: "{{ $labels.instance }}'s Wi-Fi is weak or keeps dropping"
           description: >-
             Either the signal has stayed under -75 dBm, or the link went down
@@ -411,6 +437,8 @@ groups:
           severity: warning
           category: capacity
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-heimdall.md#7-the-kiosk"
+          first_step: "Restart the kiosk on heimdall; ps -eo rss,comm --sort=-rss | head first"
           summary: "{{ $labels.instance }}'s memory is falling toward empty"
           description: >-
             Available memory has fallen steadily for hours, and at this rate it
@@ -432,6 +460,8 @@ groups:
           severity: warning
           category: availability
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-heimdall.md#1-ssh-by-key-only"
+          first_step: "Look at the wall, then ssh to heimdall from Hicks"
           summary: "{{ $labels.instance }} has not answered a scrape for two hours"
           description: >-
             The wall Pi is off, off Hicks, or its exporter stopped. Look at the
@@ -459,6 +489,8 @@ groups:
           severity: warning
           category: availability
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-heimdall.md#0-the-starting-point"
+          first_step: "Check heimdall is on the official 27 W supply, plugged straight in"
           summary: "{{ $labels.instance }} has seen under-voltage since its last boot"
           description: >-
             The Pi's supply sagged below what it needs, and the firmware
@@ -539,6 +571,8 @@ groups:
           severity: warning
           category: security
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing"
+          first_step: "On {{ $labels.host }}: systemctl status homelab-patch-state.timer"
           summary: "{{ $labels.host }} has stopped reporting patch state"
           description: >-
             Either its patch state reported within the last two weeks and has
@@ -574,6 +608,8 @@ groups:
           severity: warning
           category: correctness
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-wiki-drift-check"
+          first_step: "On {{ $labels.host }}: systemctl status homelab-drift-check.timer"
           summary: "{{ $labels.host }} has not run the wiki drift check in over a day"
           description: >-
             The last run was {{ $value | humanizeDuration }} ago, so the wiki's
@@ -610,6 +646,8 @@ groups:
           severity: warning
           category: correctness
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-wiki-drift-check"
+          first_step: "Read unit=\"homelab-drift-check.service\" in Loki; exit 2 is usually atropos's reader token"
           summary: "{{ $labels.host }}'s wiki drift check ran and could not finish (exit {{ $value }})"
           description: >-
             Exit 2 means a claim could not be read, so part of the wiki is
@@ -652,6 +690,7 @@ groups:
           severity: critical
           category: hardware
         annotations:
+          first_step: "Check backups, then smartctl -a {{ $labels.device }} on {{ $labels.host }}; replace the drive"
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-critical-alert.md#smartdriveunhealthy"
           summary: "{{ $labels.host }}: SMART says {{ $labels.device }} is failing"
           description: >-
@@ -674,6 +713,7 @@ groups:
           severity: critical
           category: hardware
         annotations:
+          first_step: "Order a replacement for {{ $labels.device }} on {{ $labels.host }}; check backups"
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-critical-alert.md#smartdrivesparelow"
           summary: "{{ $labels.host }}: {{ $labels.device }} spare capacity below the drive's own threshold"
           description: >-
@@ -718,6 +758,8 @@ groups:
           severity: warning
           category: hardware
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/replace-the-nas-disk.md#3-start-the-return-and-decide-the-replacement"
+          first_step: "Order a replacement for {{ $labels.device }} on {{ $labels.host }}; no rush"
           summary: "{{ $labels.host }}: {{ $labels.device }} has used {{ $value }}% of its rated life"
           description: >-
             The vendor's endurance estimate for {{ $labels.device }}{{ with $labels.model }} ({{ . }}){{ end }}.
@@ -797,6 +839,8 @@ groups:
           severity: warning
           category: hardware
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/replace-the-nas-disk.md#1-triage-at-the-console-and-get-the-exporter-back"
+          first_step: "Check backups, then smartctl -a {{ $labels.device }} on {{ $labels.host }}: static or rising?"
           summary: "{{ $labels.host }}: {{ $labels.device }} has unreadable sectors"
           description: >-
             {{ $value }} sector(s) or media error(s) the drive could not read
@@ -865,6 +909,7 @@ groups:
           severity: critical
           category: hardware
         annotations:
+          first_step: "At smaug's console: zpool status -v {{ $labels.zpool }}; copy erebor/apps off first"
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/replace-the-nas-disk.md#1-triage-at-the-console-and-get-the-exporter-back"
           summary: "{{ $labels.instance }}: zpool {{ $labels.zpool }} is {{ $labels.state }}"
           description: >-
@@ -919,6 +964,7 @@ groups:
           severity: critical
           category: hardware
         annotations:
+          first_step: "At smaug's console: zpool status -v {{ $labels.pool }} names the disk"
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/replace-the-nas-disk.md#1-triage-at-the-console-and-get-the-exporter-back"
           summary: >-
             {{ $labels.host }}: a leaf of zpool {{ $labels.pool }} is
@@ -960,6 +1006,8 @@ groups:
           severity: warning
           category: hardware
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/replace-the-nas-disk.md#1-triage-at-the-console-and-get-the-exporter-back"
+          first_step: "At smaug's console: zpool status -v {{ $labels.pool }}, and the disk's SMART"
           summary: >-
             {{ $labels.host }}: zpool {{ $labels.pool }} leaf {{ $labels.vdev }}
             has {{ $value }} {{ $labels.kind }} errors
@@ -1002,6 +1050,8 @@ groups:
           severity: warning
           category: security
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/patch-the-hosts.md#the-monthly-window"
+          first_step: "Pick a window, then update pfSense on {{ $labels.host }}; it drops the network"
           summary: "{{ $labels.host }} has had a system update available for a week"
           description: >-
             A pfSense system package is behind the repository. Applying it
@@ -1072,6 +1122,8 @@ groups:
           severity: warning
           category: availability
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#guests-on-saruman"
+          first_step: "If nobody stopped {{ $labels.guest }}: qm start {{ $labels.vmid }} on {{ $labels.host }}"
           summary: "{{ $labels.host }}: guest {{ $labels.guest }} has been stopped for an hour"
           description: >-
             The hypervisor reports this guest as not running. If it was powered
@@ -1117,6 +1169,7 @@ groups:
           severity: warning
           category: correctness
         annotations:
+          first_step: "Add VMID {{ $labels.vmid }} to golem-nightly, or remove its backup tag"
           summary: "{{ $labels.host }}: guest {{ $labels.guest }} is tagged backup but no backup job selects it"
           description: >-
             This guest carries the Proxmox tag `backup`, so golem is meant to
@@ -1160,6 +1213,8 @@ groups:
           severity: warning
           category: security
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/run-a-scratch-investigation.md"
+          first_step: "Export what the case needs, then qm destroy {{ $labels.vmid }} --purge"
           summary: "{{ $labels.host }}: disposable guest {{ $labels.guest }} is {{ $value | humanizeDuration }} old"
           description: >-
             This guest is tagged `disposable` on the hypervisor and has existed
@@ -1183,6 +1238,8 @@ groups:
           severity: warning
           category: availability
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#guests-on-saruman"
+          first_step: "Read the task log on {{ $labels.host }}, then qm unlock {{ $labels.vmid }} or destroy it"
           summary: "{{ $labels.host }}: guest {{ $labels.guest }} has been locked for clone or create for six hours"
           description: >-
             `qm config {{ $labels.vmid }}` still shows `lock: clone` or `lock:
@@ -1212,6 +1269,8 @@ groups:
           severity: warning
           category: monitoring
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#guests-on-saruman"
+          first_step: "On {{ $labels.host }}: qm config {{ $labels.vmid }} and read its error"
           summary: "{{ $labels.host }}: cannot read guest {{ $labels.guest }}'s config"
           description: >-
             `qm config {{ $labels.vmid }}` (or `pct config`) has failed for an
@@ -1259,6 +1318,8 @@ groups:
           severity: warning
           category: availability
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing"
+          first_step: "On {{ $labels.host }}: systemctl status homelab-guest-state.timer"
           summary: "{{ $labels.host }} has stopped reporting its guests"
           description: >-
             Either its guests reported within the last two weeks and have not
@@ -1304,6 +1365,8 @@ groups:
           severity: warning
           category: capacity
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#guests-on-saruman"
+          first_step: "On {{ $labels.host }}: lvs {{ $labels.vg }}/{{ $labels.pool }}; delete old snapshots"
           summary: >-
             {{ $labels.host }}: thin pool {{ $labels.vg }}/{{ $labels.pool }}
             {{ $labels.space }} is {{ $value | printf "%.0f" }}% used
@@ -1338,6 +1401,7 @@ groups:
           severity: critical
           category: capacity
         annotations:
+          first_step: "On {{ $labels.host }}: lvs -o+data_percent to find what is writing"
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-critical-alert.md#thinpoolwillfillin24h"
           summary: >-
             {{ $labels.host }}: thin pool {{ $labels.vg }}/{{ $labels.pool }} {{ $labels.space }} fills within 24h
@@ -1361,6 +1425,8 @@ groups:
           severity: warning
           category: correctness
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing"
+          first_step: "On {{ $labels.instance }}: journalctl -u homelab-thin-pool-state"
           summary: "{{ $labels.instance }} has not rewritten its thin-pool state in an hour"
           description: >-
             The file is {{ $value | humanizeDuration }} old, so ThinPoolNearlyFull
@@ -1389,6 +1455,7 @@ groups:
           severity: critical
           category: security
         annotations:
+          first_step: "Don't build templates; re-check the ISO's sha256sum against its source"
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-the-lab-templates.md#2b-the-installers-on-smaug-iso-on-saruman"
           summary: "{{ $labels.host }}: {{ $labels.file }} on the ISO store does not match its checksum"
           description: >-
@@ -1413,6 +1480,8 @@ groups:
           severity: warning
           category: security
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-the-lab-templates.md#2b-the-installers-on-smaug-iso-on-saruman"
+          first_step: "Check the file's sha256sum against its source, then list it or delete it"
           summary: "{{ $labels.host }}: {{ $labels.file }} on the ISO store is {{ $labels.state }}"
           description: >-
             unlisted: on the share but not in the list in
@@ -1432,6 +1501,8 @@ groups:
           severity: warning
           category: availability
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-the-lab-templates.md#2b-the-installers-on-smaug-iso-on-saruman"
+          first_step: "On {{ $labels.host }}: mount {{ $labels.mountpoint }}; if it hangs, check NFS on smaug"
           summary: "{{ $labels.host }}: the ISO store is not mounted at {{ $labels.mountpoint }}"
           description: >-
             `mount {{ $labels.mountpoint }}` on the host. If it hangs, check
@@ -1451,6 +1522,8 @@ groups:
           severity: warning
           category: correctness
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing"
+          first_step: "On {{ $labels.instance }}: journalctl -u homelab-iso-store-state"
           summary: "{{ $labels.instance }} has not verified the ISO store in two days"
           description: >-
             The file is {{ $value | humanizeDuration }} old, so
@@ -1490,6 +1563,7 @@ groups:
           severity: critical
           category: capacity
         annotations:
+          first_step: "On {{ $labels.host }}: qm guest exec {{ $labels.vmid }} -- df -h; docker system df in the guest"
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-critical-alert.md#guestdiskcritical"
           summary: "{{ $labels.host }}: guest {{ $labels.guest }}:{{ $labels.mountpoint }} below 10% free"
           description: >-
@@ -1516,6 +1590,7 @@ groups:
           severity: critical
           category: capacity
         annotations:
+          first_step: "In {{ $labels.guest }}: docker system df, then prune superseded images"
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-critical-alert.md#guestdiskwillfillin24h"
           summary: "{{ $labels.host }}: guest {{ $labels.guest }}:{{ $labels.mountpoint }} fills within 24h"
           description: >-
@@ -1537,6 +1612,8 @@ groups:
           severity: warning
           category: correctness
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing"
+          first_step: "On {{ $labels.instance }}: journalctl -u homelab-guest-disk-state"
           summary: "{{ $labels.instance }} has not rewritten its guests' disk state in an hour"
           description: >-
             The file is {{ $value | humanizeDuration }} old, so GuestDiskCritical
@@ -1580,6 +1657,8 @@ groups:
           severity: warning
           category: correctness
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#guests-on-saruman"
+          first_step: "On {{ $labels.host }} as root: make qga-resync VMID={{ $labels.vmid }}"
           summary: "{{ $labels.host }}: guest {{ $labels.guest }}'s agent has not answered for an hour"
           description: >-
             The guest is running, and `qm guest cmd {{ $labels.vmid }} get-fsinfo`
@@ -1616,6 +1695,8 @@ groups:
           severity: warning
           category: availability
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#guests-on-saruman"
+          first_step: "On {{ $labels.host }}: qm guest exec {{ $labels.vmid }} -- docker ps -a"
           summary: "{{ $labels.host }}: {{ $labels.service }} on {{ $labels.guest }} is not healthy"
           description: >-
             Docker on {{ $labels.guest }} (VMID {{ $labels.vmid }}) has not called
@@ -1635,6 +1716,8 @@ groups:
           severity: warning
           category: correctness
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#guests-on-saruman"
+          first_step: "In {{ $labels.guest }}: systemctl restart qemu-guest-agent"
           summary: "{{ $labels.host }}: {{ $labels.service }} on {{ $labels.guest }} has not been checked for an hour"
           description: >-
             `qm guest exec {{ $labels.vmid }}` on {{ $labels.host }} has failed or
@@ -1658,6 +1741,8 @@ groups:
           severity: warning
           category: correctness
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing"
+          first_step: "On {{ $labels.instance }}: journalctl -u homelab-guest-service-state"
           summary: "{{ $labels.instance }} has not rewritten its guests' service state in half an hour"
           description: >-
             The file is {{ $value | humanizeDuration }} old, so
@@ -1682,6 +1767,8 @@ groups:
           severity: warning
           category: availability
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#guests-on-saruman"
+          first_step: "Open the lab's Grafana from Hicks to see which lab alert is firing"
           summary: "{{ $labels.guest }}: a lab alert has been firing for six hours"
           description: >-
             The lab's Prometheus on {{ $labels.guest }} has had a warning or
@@ -1712,6 +1799,7 @@ groups:
           severity: critical
           category: security
         annotations:
+          first_step: "On {{ $labels.host }}: pve-firewall start, then read the chain back"
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-the-playground.md#4-close-the-management-plane"
           summary: "{{ $labels.host }}'s Proxmox firewall is off"
           description: >-
@@ -1743,6 +1831,7 @@ groups:
           severity: critical
           category: security
         annotations:
+          first_step: "Set policy_in: DROP in cluster.fw on {{ $labels.host }}, console to hand"
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-the-playground.md#4-close-the-management-plane"
           summary: "{{ $labels.host }}'s Proxmox firewall is on and admits everything"
           description: >-
@@ -1765,6 +1854,8 @@ groups:
           severity: warning
           category: security
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing"
+          first_step: "On {{ $labels.instance }}: journalctl -u homelab-pve-firewall-state"
           summary: "{{ $labels.instance }} has not rewritten its firewall state recently"
           description: >-
             The file is {{ $value | humanizeDuration }} old, so
@@ -1799,6 +1890,8 @@ groups:
           severity: warning
           category: security
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-the-sensor-guest.md#5-the-mirror-and-its-gauge-on-saruman"
+          first_step: "Is VM 190 up? Then journalctl -u homelab-zeek-mirror on Saruman"
           summary: "{{ $labels.host }}'s Zeek mirror is not delivering packets"
           description: >-
             homelab_zeek_mirror_active has read 0 for ten minutes, so Zeek on
@@ -1823,6 +1916,8 @@ groups:
           severity: warning
           category: security
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing"
+          first_step: "On {{ $labels.instance }}: journalctl -u homelab-zeek-mirror-state"
           summary: "{{ $labels.instance }} has not rewritten its Zeek mirror state recently"
           description: >-
             The file is {{ $value | humanizeDuration }} old, so
@@ -1855,6 +1950,7 @@ groups:
           severity: warning
           category: security
         annotations:
+          first_step: "Re-run the {{ $labels.check }} check's runbook section on {{ $labels.host }}"
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/harden-saruman.md"
           summary: "{{ $labels.host }} has drifted from its hardening runbook: {{ $labels.check }}"
           description: >-
@@ -1888,6 +1984,8 @@ groups:
           severity: warning
           category: security
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing"
+          first_step: "On {{ $labels.host }}: journalctl -u homelab-hardening-state"
           summary: "{{ $labels.host }} has stopped reporting its hardening checks"
           description: >-
             Its hardening checks have gone absent, or hardening-state.prom has
@@ -1941,6 +2039,8 @@ groups:
           severity: warning
           category: hardware
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/replace-the-nas-disk.md#3-start-the-return-and-decide-the-replacement"
+          first_step: "Check backups, then replace {{ $labels.device }} on {{ $labels.host }}"
           summary: >-
             {{ $labels.host }}: {{ $labels.device }} has gained
             {{ $value }} bad sector(s) in seven days
@@ -2008,6 +2108,8 @@ groups:
           severity: warning
           category: hardware
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/shut-down-on-the-ups.md#if-something-goes-wrong"
+          first_step: "Find the power event: UpsOnBattery or InstanceDown at the same time"
           summary: >-
             {{ $labels.host }}: {{ $labels.device }} lost power uncleanly
             {{ $value }} time(s) in the last day
@@ -2063,6 +2165,8 @@ groups:
           severity: warning
           category: correctness
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing"
+          first_step: "Check the SMART writer on {{ $labels.instance }} (on smaug, TrueNAS's cron jobs)"
           summary: "{{ $labels.instance }} has not rewritten {{ $labels.file }} in two days"
           description: >-
             The SMART textfile is {{ $value | humanizeDuration }} old and
@@ -2101,6 +2205,8 @@ groups:
           severity: warning
           category: correctness
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing"
+          first_step: "Check the ZFS leaf-state cron job in TrueNAS on smaug"
           summary: "{{ $labels.instance }} has not rewritten {{ $labels.file }} in ten minutes"
           description: >-
             The ZFS leaf-state textfile is {{ $value | humanizeDuration }} old,
@@ -2224,6 +2330,7 @@ groups:
           severity: critical
           category: power
         annotations:
+          first_step: "Check the UPS and the laptops' power strip; is the shelf out of mains?"
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-critical-alert.md#hostonbattery"
           summary: "{{ $labels.instance }} is running on its own battery"
           description: >-
@@ -2257,6 +2364,8 @@ groups:
           severity: warning
           category: hardware
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/replace-the-laptop-cell.md#1-record-the-baseline--before-touching-anything"
+          first_step: "Order a replacement cell for {{ $labels.instance }}; no rush"
           summary: >-
             {{ $labels.instance }}: {{ $labels.power_supply }} holds
             {{ $value | humanizePercentage }} of its design capacity
@@ -2285,6 +2394,8 @@ groups:
           severity: warning
           category: hardware
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/replace-the-laptop-cell.md#if-something-goes-wrong"
+          first_step: "On {{ $labels.instance }}: ls /sys/class/power_supply/; was the cell removed?"
           summary: "{{ $labels.instance }} reports no battery"
           description: >-
             This host is a laptop and its mains-cut survival depends on a cell
@@ -2316,6 +2427,7 @@ groups:
           severity: critical
           category: hardware
         annotations:
+          first_step: "Unplug {{ $labels.instance }} and don't leave it unattended"
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/replace-the-laptop-cell.md#3-a-thirteen-year-old-lithium-cell-is-the-hazard-not-the-laptop"
           summary: "{{ $labels.instance }}: {{ $labels.power_supply }} reads {{ $value }} °C"
           description: >-
@@ -2387,6 +2499,8 @@ groups:
           severity: warning
           category: hardware
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#host-resources"
+          first_step: "Check {{ $labels.instance }}'s fan and vents, then what is using the CPU"
           summary: "{{ $labels.instance }}: CPU at {{ $value }} °C, within 10 °C of critical"
           description: >-
             A CPU core on {{ $labels.instance }} has been within 10 °C of its
@@ -2434,6 +2548,7 @@ groups:
           severity: critical
           category: power
         annotations:
+          first_step: "Shut {{ $labels.instance }} down cleanly before the cell decides"
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-critical-alert.md#hostbatteryruntimelow"
           summary: "{{ $labels.instance }} has {{ $value | humanizeDuration }} of battery left"
           description: >-
@@ -2467,6 +2582,8 @@ groups:
           severity: warning
           category: availability
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/generate-certificates.md#management-console-certificates"
+          first_step: "Reissue {{ $labels.endpoint }}'s certificate from its own UI"
           summary: >-
             {{ $labels.endpoint }} on {{ $labels.host }} has a certificate
             with {{ $value | printf "%.0f" }} days left
@@ -2490,6 +2607,7 @@ groups:
           severity: critical
           category: availability
         annotations:
+          first_step: "Reissue {{ $labels.endpoint }}'s certificate now"
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/generate-certificates.md#management-console-certificates"
           summary: >-
             {{ $labels.endpoint }} on {{ $labels.host }} has a certificate
@@ -2518,6 +2636,7 @@ groups:
           severity: warning
           category: availability
         annotations:
+          first_step: "On prometheus: reissue both syslog leaves with scripts/gen-certs.sh"
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/ship-firewall-logs.md#1-issue-both-certificates-before-the-receiver-is-deployed"
           summary: >-
             {{ $labels.endpoint }} ({{ $labels.host }}) has a certificate
@@ -2544,6 +2663,8 @@ groups:
           severity: warning
           category: config
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing"
+          first_step: "Run {{ $labels.endpoint }}'s cert collector by hand with --print"
           summary: "{{ $labels.endpoint }} on {{ $labels.host }}: its certificate could not be read"
           description: >-
             The collector on {{ $labels.instance }} ran but got no certificate
@@ -2571,6 +2692,8 @@ groups:
           severity: warning
           category: correctness
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing"
+          first_step: "Check the cert-expiry writer on {{ $labels.instance }} ran and wrote its file"
           summary: "{{ $labels.instance }} has not rewritten {{ $labels.file }} in two days"
           description: >-
             The certificate expiry textfile is {{ $value | humanizeDuration }}

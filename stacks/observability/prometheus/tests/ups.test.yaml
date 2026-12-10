@@ -49,6 +49,8 @@ tests:
                 upsTestResultsSummary will hold its last result indefinitely and
                 every other rule in this file will stay quiet. Set it back to
                 biweekly in the NMC; see docs/runbooks/fit-the-ups-battery.md.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/fit-the-ups-battery.md#6-enable-scheduled-self-tests"
+              first_step: "Set the self-test schedule back to biweekly in the NMC"
 
   # --- UpsSelfTestScheduleOff: fires on atTurnOn(4) too ---------------------
   # Not a duplicate of the case above. The rule is three `or`ed comparisons
@@ -78,6 +80,8 @@ tests:
                 upsTestResultsSummary will hold its last result indefinitely and
                 every other rule in this file will stay quiet. Set it back to
                 biweekly in the NMC; see docs/runbooks/fit-the-ups-battery.md.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/fit-the-ups-battery.md#6-enable-scheduled-self-tests"
+              first_step: "Set the self-test schedule back to biweekly in the NMC"
 
   # --- UpsSelfTestScheduleOff: quiet on the value the card actually holds ----
   # 8 is biweeklySinceLastTest, read off mjolnir on 2026-09-06. This is the case
@@ -141,6 +145,8 @@ tests:
                 1.3.6.1.4.1.318.1.1.1.7.2`. Do NOT run a test by hand to clear
                 this — a test transfers the load to battery, which on a weak
                 pack is the outage the alert exists to warn about.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/fit-the-ups-battery.md#6-enable-scheduled-self-tests"
+              first_step: "Read the card's schedule; don't run a test by hand"
 
   # --- UpsSelfTestStale: quiet on a brand-new metric ------------------------
   # THE FALSE POSITIVE THE FIRST VERSION SHIPPED WITH, caught on the live stack
@@ -232,6 +238,7 @@ tests:
               description: >-
                 On battery for 2m 0s. Estimated runtime remaining is reported by
                 upsEstimatedMinutesRemaining.
+              first_step: "Is the house out? Watch the runtime; NUT halts the rack at low battery"
 
   # UpsOnBattery on a short transfer: 2026-11-21's 82 seconds on battery, read
   # by one scrape at 42 s, pages on that scrape. The 1-second transfer of
@@ -264,6 +271,7 @@ tests:
               description: >-
                 On battery for 42s. Estimated runtime remaining is reported by
                 upsEstimatedMinutesRemaining.
+              first_step: "Is the house out? Watch the runtime; NUT halts the rack at low battery"
       - eval_time: 5m
         alertname: UpsOnBattery
         exp_alerts: []
@@ -294,6 +302,7 @@ tests:
             exp_annotations:
               runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/shut-down-on-the-ups.md"
               summary: "UPS mjolnir battery status is 3 (>2 = low/depleted)"
+              first_step: "Shut down the heaviest load first if NUT has not started"
 
   # UpsRuntimeCritical: 4 minutes fires; exactly 5 does not (`< 5`).
   - interval: 1m
@@ -320,6 +329,7 @@ tests:
             exp_annotations:
               runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/shut-down-on-the-ups.md"
               summary: "UPS mjolnir has 4 minutes of runtime left"
+              first_step: "Confirm NUT's shutdown has started; halt Saruman by hand if not"
 
   # UpsChargeLow: 40% fires after its 10m `for`; 50% does not (`< 50`).
   - interval: 1m
@@ -345,6 +355,8 @@ tests:
               category: power
             exp_annotations:
               summary: "UPS mjolnir charge at 40%"
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-ups-and-the-rack"
+              first_step: "Wait for it to charge; don't run a self-test now"
 
   # UpsOverloaded: 85% fires after 15m; exactly 80% does not (`> 80`).
   - interval: 1m
@@ -371,6 +383,8 @@ tests:
             exp_annotations:
               summary: "UPS mjolnir output load at 85%"
               description: "Sustained load above 80% shortens battery runtime non-linearly."
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-ups-and-the-rack"
+              first_step: "Read upsOutputPercentLoad; move or turn off load on mjolnir"
 
   # UpsAlarmPresent: one alarm fires after 5m; none does not.
   - interval: 1m
@@ -396,6 +410,8 @@ tests:
               category: power
             exp_annotations:
               summary: "UPS mjolnir reports 1 active alarm(s)"
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-ups-and-the-rack"
+              first_step: "Read the alarm in mjolnir's web UI, Logs → Events"
 
   # UpsBatteryTemperatureHigh: 45°C fires after 15m; exactly 40 does not (`> 40`).
   - interval: 1m
@@ -421,6 +437,8 @@ tests:
               category: power
             exp_annotations:
               summary: "UPS mjolnir battery at 45\xB0C"
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-ups-and-the-rack"
+              first_step: "Check the rack's airflow and the room temperature"
 
   # UpsSelfTestFailed: doneError(3) fires; donePass(1) does not. 5 (inProgress) and 6
   # (noTestsInitiated) are outside `> 1 and < 5` and get their own case below.
@@ -455,6 +473,7 @@ tests:
                 page — "Refused / internal fault" means the pack is not seen, and
                 now that one is fitted that is a finding about the pack or its
                 seating rather than about an empty bay.
+              first_step: "Read the card's diagnostics page; check the pack's seating"
 
   # UpsSelfTestFailed: inProgress(5) and noTestsInitiated(6) are not failures.
   - interval: 1m
@@ -502,6 +521,7 @@ tests:
                 through the halt. Set the low battery duration on the card to 16
                 minutes or more, then confirm battery.runtime.low on morpheus reads
                 960 or more.
+              first_step: "Set the card's low battery duration to 16 minutes or more"
       # Same input: 38 - 8 = 30 minutes of ride-through, so the other rule
       # is quiet on the card as it is.
       - eval_time: 45m
@@ -565,6 +585,7 @@ tests:
                 has aged, or the low battery duration was raised. Read
                 upsOutputPercentLoad and upsEstimatedMinutesRemaining on the UPS &
                 Power dashboard before changing anything.
+              first_step: "Read load and runtime on the UPS & Power dashboard first"
 
   # --- UpsRideThroughShort: quiet on battery --------------------------------
   # The estimate falls during a cut by design; UpsOnBattery owns that.
@@ -634,6 +655,7 @@ tests:
                 output names the error. If the card answers SNMP (the UPS panels
                 read it directly), restart NUT from Status -> Services on pfSense
                 and check the driver's SNMPv3 credentials still match the card.
+              first_step: "Restart NUT under Status → Services on pfSense"
 
   # --- NutUpsUnreadable: quiet while NUT reads a status ---------------------
   - interval: 1m
@@ -707,6 +729,8 @@ tests:
                 AP9335T is unplugged from the card's universal I/O port, or this
                 card reports it in a table generator.yaml does not walk. Check the
                 probe at the card's web interface before changing the generator.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-ups-and-the-rack"
+              first_step: "Check the AP9335T is plugged into the card's I/O port"
 
   # The card is down: the generic card-silence alerts own that, not this one.
   - interval: 1m
@@ -746,6 +770,8 @@ tests:
                 uioSensorStatusCommStatus reads 3 (1 not installed,
                 3 communication lost) on port 1.
                 Rack ambient is unmeasured until the probe's lead is reseated.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-ups-and-the-rack"
+              first_step: "Reseat the temperature probe's lead on the card"
 
   # The card's own limit is crossed: uioCritical (3).
   - interval: 1m
@@ -777,6 +803,8 @@ tests:
                 (2 warning, 3 critical). Read uioSensorStatusTemperatureDegC and
                 the DL360's inlet temperature before anything else; the probe sits
                 at the bottom of the rack, where the heavy iron is.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-ups-and-the-rack"
+              first_step: "Check the room, then shiva's inlet temperature on the iLO"
 
   # The warning limit counts too: uioWarning (2).
   - interval: 1m
@@ -808,6 +836,8 @@ tests:
                 (2 warning, 3 critical). Read uioSensorStatusTemperatureDegC and
                 the DL360's inlet temperature before anything else; the probe sits
                 at the bottom of the rack, where the heavy iron is.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-ups-and-the-rack"
+              first_step: "Check the room, then shiva's inlet temperature on the iLO"
 
   # A warm rack: 31 °C held. The warning fires, the critical does not.
   - interval: 1m
@@ -837,6 +867,8 @@ tests:
                 The probe at the bottom of the rack has read over 30 °C for fifteen
                 minutes. Check the room and the rack's airflow, then the DL360's
                 inlet temperature on the iLO. A hot rack also ages the UPS pack.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-ups-and-the-rack"
+              first_step: "Check the room and the rack's airflow"
       - eval_time: 20m
         alertname: RackAmbientTemperatureCritical
         exp_alerts: []
@@ -888,6 +920,7 @@ tests:
                 minutes, past the DL360's rated inlet limit. Cool the
                 room or open the rack now; if it keeps climbing, shut down the
                 heaviest load (Saruman) before its own thermal trip does.
+              first_step: "Cool the room or open the rack now; shut down Saruman if it climbs"
       - eval_time: 20m
         alertname: RackAmbientTemperatureHigh
         exp_alerts:
@@ -907,6 +940,8 @@ tests:
                 The probe at the bottom of the rack has read over 30 °C for fifteen
                 minutes. Check the room and the rack's airflow, then the DL360's
                 inlet temperature on the iLO. A hot rack also ages the UPS pack.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-ups-and-the-rack"
+              first_step: "Check the room and the rack's airflow"
 
   # --- UpsBatteryPackAging, UpsInputSensitivityChanged, UpsCardReadingMissing -
   #
@@ -952,6 +987,7 @@ tests:
                 APCRBC115 and fit it with fit-the-ups-battery.md, which ends by
                 setting Last Battery Replacement to the month of the fit; that is
                 what clears this.
+              first_step: "Order an APCRBC115 and fit it"
 
   # Sensitivity: high (4) fires after 30m; medium (3), the card today, does not.
   - interval: 1m
@@ -981,6 +1017,8 @@ tests:
                 it was set to medium (3) on 2026-11-24. Set it back under
                 Configuration → Power Settings on the card, or, if the change was
                 deliberate, change this rule and hardware.md with it.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-ups-and-the-rack"
+              first_step: "Set it back to medium under Configuration → Power Settings"
 
   # UpsCardReadingMissing: a card that answers with no battery date fires after
   # an hour; with all three readings it does not.
@@ -1010,6 +1048,8 @@ tests:
                 `scripts/snmp-walk.sh --device mjolnir 1.3.6.1.4.1.318.1.1.1.2.1.3`
                 and `scripts/snmp-walk.sh --device mjolnir 1.3.6.1.4.1.318.1.1.1.5.2.7`,
                 and compare the date's format with the regex in generator.yaml.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing"
+              first_step: "Read both OIDs with scripts/snmp-walk.sh --device mjolnir"
 
   - interval: 1m
     input_series:
@@ -1067,6 +1107,7 @@ tests:
                 chargers and group 3 the MokerLink. Read the card's event log
                 (Logs → Events → Log) for who turned it off before turning it
                 back on under Control → Outlet Groups.
+              first_step: "Read the card's event log before turning the group back on"
 
   # Load shedding and delays: group 1 with the overload shed on and a 30 s off
   # delay fires both; group 2 as the card holds it (all disabled, 90 s and
@@ -1127,6 +1168,7 @@ tests:
                 time on battery, runtime remaining or overload. On group 1 that
                 cuts every host before NUT tells any of them to halt. Turn every
                 shed off under Configuration → Outlet Groups on the card.
+              first_step: "Turn every shed off under Configuration → Outlet Groups"
       - eval_time: 20m
         alertname: UpsOutletGroupDelayChanged
         exp_alerts:
@@ -1146,6 +1188,8 @@ tests:
                 Outlet Group 1. A shorter off delay can cut
                 morpheus before it has halted. If the change was deliberate,
                 change this rule and hardware.md with it.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-ups-and-the-rack"
+              first_step: "Read the group's off and on delays on the card; put them back"
 
   # UpsOutletGroupsUnread needs all six columns for all three groups. The rule
   # counts by device, so these series carry only the device and an index.
@@ -1251,6 +1295,8 @@ tests:
                 checkout with
                 `scripts/snmp-walk.sh --device mjolnir 1.3.6.1.4.1.318.1.1.1.12.1`
                 and `scripts/snmp-walk.sh --device mjolnir 1.3.6.1.4.1.318.1.1.1.12.2`.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing"
+              first_step: "Read the outlet tables with scripts/snmp-walk.sh --device mjolnir"
 
   # One group gone from one column (group 3's overload shed), groups 1 and 2
   # still there: fires.
@@ -1312,6 +1358,8 @@ tests:
                 checkout with
                 `scripts/snmp-walk.sh --device mjolnir 1.3.6.1.4.1.318.1.1.1.12.1`
                 and `scripts/snmp-walk.sh --device mjolnir 1.3.6.1.4.1.318.1.1.1.12.2`.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing"
+              first_step: "Read the outlet tables with scripts/snmp-walk.sh --device mjolnir"
 
   # Nothing from either table: fires.
   - interval: 1m
@@ -1338,3 +1386,5 @@ tests:
                 checkout with
                 `scripts/snmp-walk.sh --device mjolnir 1.3.6.1.4.1.318.1.1.1.12.1`
                 and `scripts/snmp-walk.sh --device mjolnir 1.3.6.1.4.1.318.1.1.1.12.2`.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing"
+              first_step: "Read the outlet tables with scripts/snmp-walk.sh --device mjolnir"

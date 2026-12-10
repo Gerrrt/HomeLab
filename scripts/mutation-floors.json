@@ -1,4 +1,5 @@
 {
+  "scripts/alert_guide.py": 77,
   "scripts/assert_atomics.py": 62,
   "scripts/atomic_plan.py": 69,
   "scripts/attack_layer.py": 72,
@@ -46,6 +47,7 @@
   "scripts/gameday.py": 69,
   "scripts/gen_docs.py": 60,
   "scripts/gen_population.py": 71,
+  "scripts/maintenance_facts.py": 77,
   "scripts/pingcastle_report.py": 64,
   "scripts/prune_superseded_images.py": 36,
   "scripts/qga-resync.py": 60,

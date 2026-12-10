@@ -73,6 +73,8 @@ tests:
               category: capacity
             exp_annotations:
               summary: "Container loki is using 50% of host memory"
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#containers"
+              first_step: "On the host: docker stats --no-stream; is loki leaking?"
 
       # Not yet held long enough — for: 15m has not elapsed at 10m.
       - eval_time: 10m
@@ -135,6 +137,8 @@ tests:
               category: capacity
             exp_annotations:
               summary: "Container loki is using 50% of host memory"
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#containers"
+              first_step: "On the host: docker stats --no-stream; is loki leaking?"
 
   # --- ContainerHighMemory: each host against its own total -----------------
   # config.alloy is written to run on every host, so this rule has to survive a
@@ -166,6 +170,8 @@ tests:
               category: capacity
             exp_annotations:
               summary: "Container alloy is using 50% of host memory"
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#containers"
+              first_step: "On the host: docker stats --no-stream; is alloy leaking?"
 
   # --- ContainerNearMemoryLimit: fires --------------------------------------
   # 754974720 / 805306368 is exactly 0.9375 — alloy's real 768M limit with its
@@ -196,6 +202,8 @@ tests:
               description: >-
                 Anonymous memory, so page cache is not inflating it. The
                 container is OOM-killed if this reaches 100%.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#containers"
+              first_step: "Raise alloy's mem_limit in its compose.yaml or find the leak"
 
       # Not yet held long enough — for: 15m has not elapsed at 10m.
       - eval_time: 10m
@@ -308,6 +316,8 @@ tests:
             exp_annotations:
               summary: "Container alloy on prometheus is restarting repeatedly"
               description: "At least 4 starts in 15 minutes, scrape-limited."
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#containers"
+              first_step: "On prometheus: docker logs --tail 50 alloy"
 
       # Not yet held long enough — for: 5m has not elapsed at 8m.
       - eval_time: 8m
@@ -468,6 +478,8 @@ tests:
                 up` for its stack starts it. If it was removed on purpose, silence
                 this with the issue that removed it: it stops on its own seven days
                 after the container was last seen.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#containers"
+              first_step: "On trinity: docker ps -a --filter name=vaultwarden; make up its stack"
 
   # --- ContainerGone (#901): every watched project, and standalone alloy, fires
   #
@@ -513,6 +525,8 @@ tests:
                 up` for its stack starts it. If it was removed on purpose, silence
                 this with the issue that removed it: it stops on its own seven days
                 after the container was last seen.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#containers"
+              first_step: "On testhost: docker ps -a --filter name=alloy; make up its stack"
           - exp_labels:
               alertname: ContainerGone
               instance: testhost
@@ -529,6 +543,8 @@ tests:
                 up` for its stack starts it. If it was removed on purpose, silence
                 this with the issue that removed it: it stops on its own seven days
                 after the container was last seen.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#containers"
+              first_step: "On testhost: docker ps -a --filter name=lab-svc; make up its stack"
           - exp_labels:
               alertname: ContainerGone
               instance: testhost
@@ -545,6 +561,8 @@ tests:
                 up` for its stack starts it. If it was removed on purpose, silence
                 this with the issue that removed it: it stops on its own seven days
                 after the container was last seen.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#containers"
+              first_step: "On testhost: docker ps -a --filter name=prom-svc; make up its stack"
           - exp_labels:
               alertname: ContainerGone
               instance: testhost
@@ -561,6 +579,8 @@ tests:
                 up` for its stack starts it. If it was removed on purpose, silence
                 this with the issue that removed it: it stops on its own seven days
                 after the container was last seen.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#containers"
+              first_step: "On testhost: docker ps -a --filter name=sens-svc; make up its stack"
           - exp_labels:
               alertname: ContainerGone
               instance: testhost
@@ -577,6 +597,8 @@ tests:
                 up` for its stack starts it. If it was removed on purpose, silence
                 this with the issue that removed it: it stops on its own seven days
                 after the container was last seen.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#containers"
+              first_step: "On testhost: docker ps -a --filter name=sensor-svc; make up its stack"
           - exp_labels:
               alertname: ContainerGone
               instance: testhost
@@ -593,6 +615,8 @@ tests:
                 up` for its stack starts it. If it was removed on purpose, silence
                 this with the issue that removed it: it stops on its own seven days
                 after the container was last seen.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#containers"
+              first_step: "On testhost: docker ps -a --filter name=soc-svc; make up its stack"
           - exp_labels:
               alertname: ContainerGone
               instance: testhost
@@ -609,6 +633,8 @@ tests:
                 up` for its stack starts it. If it was removed on purpose, silence
                 this with the issue that removed it: it stops on its own seven days
                 after the container was last seen.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#containers"
+              first_step: "On testhost: docker ps -a --filter name=wiki-svc; make up its stack"
 
   # --- ContainerNotRunning and ContainerStateStale (#838): smaug --------------
   #
@@ -644,6 +670,8 @@ tests:
                 It exists and is not running. On smaug, `docker ps -a` in the TrueNAS
                 shell shows how it exited, and `docker compose up -d` from the stack's
                 directory on the pool starts it (docs/runbooks/build-the-nas.md).
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#containers"
+              first_step: "In smaug's shell: docker ps -a, then docker compose up -d in its stack"
       - eval_time: 30m
         alertname: ContainerStateStale
         exp_alerts: []
@@ -675,6 +703,8 @@ tests:
                 cannot see this stack. Check the cron job in TrueNAS (System →
                 Advanced Settings → Cron Jobs) and run its command by hand with
                 --print.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing"
+              first_step: "Check collect-container-state.sh's cron job in TrueNAS on smaug"
 
   # --- ContainerNetworkingMissing (ADR-0105) ---------------------------------
   #
@@ -726,6 +756,7 @@ tests:
                 `docker compose up -d --force-recreate` for its service does
                 (docs/runbooks/recover-a-container-without-its-ports.md).
               runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-critical-alert.md#containernetworkingmissing"
+              first_step: "docker compose up -d --force-recreate ingest-proxy's service"
           - exp_labels:
               alertname: ContainerNetworkingMissing
               name: alloy
@@ -743,6 +774,7 @@ tests:
                 `docker compose up -d --force-recreate` for its service does
                 (docs/runbooks/recover-a-container-without-its-ports.md).
               runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-critical-alert.md#containernetworkingmissing"
+              first_step: "docker compose up -d --force-recreate alloy's service"
 
   # --- ContainerOomKilled, untested until #843 -----------------------------
 
@@ -771,3 +803,5 @@ tests:
               category: capacity
             exp_annotations:
               summary: "Container grafana was OOM-killed"
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#containers"
+              first_step: "Check grafana's mem_limit in its compose.yaml and its log"

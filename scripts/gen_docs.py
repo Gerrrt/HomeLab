@@ -52,7 +52,9 @@ every source has a row, in COVERAGE below, and the fix is a row by hand.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import difflib
+import io
 import pathlib
 import re
 import subprocess
@@ -256,6 +258,36 @@ GENERATORS = {
     "gamedays": gamedays,
 }
 
+
+def alert_guide(root: pathlib.Path) -> str:
+    """The wall's and Glance's alert guide, from the alert rules (alert_guide.py)."""
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+    import alert_guide as guide
+
+    try:
+        return guide.render(root)
+    except guide.GuideError as err:
+        raise GenError(f"alert-guide: {err}") from err
+
+
+def maintenance_facts(root: pathlib.Path) -> str:
+    """Glance's patch rings, VEX lapse dates and game days (maintenance_facts.py)."""
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+    import maintenance_facts as facts
+
+    try:
+        return facts.render(root)
+    except facts.FactsError as err:
+        raise GenError(f"maintenance-facts: {err}") from err
+
+
+# Whole files, not blocks: data a page reads, written from its sources the
+# same way. Each is overwritten by `make docs` and compared by --check.
+FILES = {
+    "stacks/sensitive/wall/alert-guide.json": alert_guide,
+    "stacks/sensitive/wall/maintenance.json": maintenance_facts,
+}
+
 # Inventories whose rows are curated prose, so they are not written, only
 # required to be complete: every source matched here must be named, in
 # backticks, somewhere in its README. scripts/README.md's "Does" column and
@@ -360,6 +392,21 @@ def render(text: str, rel: str, root: pathlib.Path) -> str:
     return INLINE.sub(lambda m: m.group(1) + body(m.group("name")).strip() + m.group(4), text)
 
 
+def sync_file(root: pathlib.Path, rel: str, new: str, write: bool) -> int:
+    """Write, or show the diff to, one generated file; 1 if it was stale."""
+    path = root / rel
+    old = path.read_text() if path.is_file() else ""
+    if new == old:
+        return 0
+    if write:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(new)
+        print(f"wrote {rel}")
+    else:
+        sys.stdout.writelines(difflib.unified_diff(old.splitlines(True), new.splitlines(True), rel, rel))
+    return 1
+
+
 def run(root: pathlib.Path, write: bool) -> int:
     stale = 0
     for path in markdown_files(root):
@@ -376,6 +423,8 @@ def run(root: pathlib.Path, write: bool) -> int:
             print(f"wrote {rel}")
         else:
             sys.stdout.writelines(difflib.unified_diff(text.splitlines(True), new.splitlines(True), rel, rel))
+    for rel, make in FILES.items():
+        stale += sync_file(root, rel, make(root), write)
     missing = coverage(root)
     for line in missing:
         print(f"gen_docs: {line}", file=sys.stderr)
@@ -564,6 +613,20 @@ def self_test() -> int:
         cases.append(("a tree with no game-day catalogue fails", raises(lambda: gamedays(pathlib.Path(d)))))
     here = pathlib.Path(__file__).resolve().parent.parent
     cases.append(("the game-day table has a row per scenario", gamedays(here).count("| GD-") >= 1))
+    cases.append(("the alert guide has an entry per paging rule", '"SiteDown"' in alert_guide(here)))
+    cases.append(("the maintenance facts name each ring's hosts", '"trinity"' in maintenance_facts(here)))
+    with tempfile.TemporaryDirectory() as d:
+        root = pathlib.Path(d)
+        cases.append(("a tree with no alert rules fails the guide", raises(lambda: alert_guide(root))))
+        cases.append(("a tree with no patch rings fails the facts", raises(lambda: maintenance_facts(root))))
+        with contextlib.redirect_stdout(io.StringIO()) as shown:
+            first = sync_file(root, "a/b.json", "{}\n", write=False)
+        cases.append(("a missing generated file is stale and not written", first == 1 and not (root / "a").exists()))
+        cases.append(("--check shows the diff of a stale file", "+{}" in shown.getvalue()))
+        with contextlib.redirect_stdout(io.StringIO()):
+            wrote = sync_file(root, "a/b.json", "{}\n", write=True)
+        cases.append(("make docs writes a stale file", wrote == 1 and (root / "a/b.json").read_text() == "{}\n"))
+        cases.append(("a current generated file is left alone", sync_file(root, "a/b.json", "{}\n", write=False) == 0))
 
     failed = [label for label, ok in cases if not ok]
     for label, ok in cases:

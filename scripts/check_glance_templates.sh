@@ -14,7 +14,9 @@
 # widget by its title. The widget is copied out of glance.yml or pages/*.yml,
 # its url (and each subrequest's) pointed at a stand-in Caddy that answers
 # with the case's recorded status and body, and its own ${...} values replaced
-# with placeholders, so no key, sheet id or token is needed or seen. Each case
+# with placeholders, so no key, sheet id or token is needed or seen. A URL
+# the template fetches itself is pointed at the stand-in when the case lists
+# it under `fetches`; one it does not list is left as written. Each case
 # is a page of its own in a throwaway Glance; the check fetches each page's
 # content and reads the card: Glance's error header always fails, `expect`
 # must be there and `absent` must not.
@@ -100,15 +102,18 @@ import yaml
 config_dir, cases_path, out = map(pathlib.Path, sys.argv[1:4])
 VAR = re.compile(r"\$\{[A-Za-z_][A-Za-z0-9_]*\}")
 
-def widgets(node):
+def widgets(node, page=""):
+    """(page name, widget) for every custom-api widget under node."""
     if isinstance(node, dict):
+        if "columns" in node and "name" in node:
+            page = str(node["name"])
         if node.get("type") == "custom-api" and "title" in node:
-            yield node
+            yield page, node
         for v in node.values():
-            yield from widgets(v)
+            yield from widgets(v, page)
     elif isinstance(node, list):
         for v in node:
-            yield from widgets(v)
+            yield from widgets(v, page)
 
 # Glance replaces an `$include: PATH` line with that file, each line indented
 # as the include was, before it parses anything: the pages use anchors
@@ -122,9 +127,10 @@ for line in (config_dir / "glance.yml").read_text(encoding="utf-8").splitlines()
         lines += [m.group(1) + x if x.strip() else x for x in part]
     else:
         lines.append(line)
-found = {}
-for w in widgets(yaml.safe_load("\n".join(lines))):
+found, on_page = {}, {}
+for page, w in widgets(yaml.safe_load("\n".join(lines))):
     found.setdefault(str(w["title"]), []).append(w)
+    on_page.setdefault((page, str(w["title"])), []).append(w)
 
 def scrub(node):
     if isinstance(node, str):
@@ -151,9 +157,10 @@ def answer(path, reply):
 for i, case in enumerate(cases):
     title = str(case.get("widget", ""))
     label = f"{title}: {case.get('name', f'case {i}')}"
-    hits = found.get(title, [])
+    hits = on_page.get((str(case["page"]), title), []) if "page" in case else found.get(title, [])
     if len(hits) != 1:
-        problems.append(f"{label}: {len(hits)} custom-api widgets are titled {title!r}, not one")
+        where = f" on page {case['page']!r}" if "page" in case else ""
+        problems.append(f"{label}: {len(hits)} custom-api widgets are titled {title!r}{where}, not one")
         continue
     w = scrub(copy.deepcopy(hits[0]))
     w.pop("cache", None)
@@ -166,6 +173,14 @@ for i, case in enumerate(cases):
     for name in subs:
         if name not in (w.get("subrequests") or {}):
             problems.append(f"{label}: the widget has no subrequest {name!r}")
+    # A request the template makes itself (newRequest ... | getResponse) is
+    # pointed at the stand-in the same way, by its URL in the template.
+    for j, (url, reply) in enumerate((case.get("fetches") or {}).items()):
+        if url not in str(w.get("template", "")):
+            problems.append(f"{label}: the template fetches no {url!r}")
+            continue
+        w["template"] = w["template"].replace(url, f"http://fixtures:8080/c{i}/fetch-{j}.json")
+        answer(f"/c{i}/fetch-{j}.json", reply)
     pages.append({"name": f"c{i}", "slug": f"c{i}", "columns": [{"size": "full", "widgets": [w]}]})
     meta.append({"slug": f"c{i}", "label": label,
                  "expect": [str(x) for x in case.get("expect") or []],
