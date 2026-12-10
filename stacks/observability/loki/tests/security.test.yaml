@@ -477,6 +477,40 @@ tests:
             line: "homelab-host-fw input: SRC=10.0.50.15 DPT=22 (quoted by a unit, not the kernel)"
     expect: []
 
+  # --- BackupGateRefusedRequest: homelab-backup-gate refused a backup key ---
+  - alert: BackupGateRefusedRequest
+    name: a delete and another area fire
+    streams:
+      - labels: {log_type: journal, host: oracle, transport: syslog}
+        entries:
+          - before: 3m
+            line: "homelab-backup-gate: trinity from 10.0.99.40: rm -rf backups"
+          - before: 3m
+            line: "homelab-backup-gate: trinity from 10.0.99.40: refused: no such verb: rm"
+          - before: 2m
+            line: >-
+              homelab-backup-gate: prometheus from 10.0.99.20: refused:
+              area volumes/sensitive is not this key's
+    expect:
+      - {host: oracle, gate_profile: trinity, gate_from: 10.0.99.40, gate_reason: no such verb}
+      - host: oracle
+        gate_profile: prometheus
+        gate_from: 10.0.99.20
+        gate_reason: area volumes/sensitive is not this key's
+
+  - alert: BackupGateRefusedRequest
+    name: the jobs' own requests do not
+    streams:
+      - labels: {log_type: journal, host: oracle, transport: syslog}
+        entries:
+          - before: 3m
+            line: >-
+              homelab-backup-gate: prometheus from
+              10.0.99.20: put backups/firewall config-20261210T043000Z.sops.yaml
+          - before: 2m
+            line: "homelab-backup-gate: trinity from 10.0.99.40: list backups/volumes/sensitive"
+    expect: []
+
   # --- FilesystemRemountedReadOnly -------------------------------------------
   - alert: FilesystemRemountedReadOnly
     name: ext4 remounting read-only fires

@@ -307,45 +307,21 @@ OFFHOST_DIR="${FW_OFFHOST#*:}"
 [[ $FW_OFFHOST == *:* && -n $OFFHOST_TARGET && -n $OFFHOST_DIR ]] \
   || { red "FW_OFFHOST must be user@host:dir, got '$FW_OFFHOST'"; exit 1; }
 
-# The checks above are enough for a directory only ever handed to `ls` and
-# `cat`. They are not enough for one handed to `rm`, and retention now hands it
-# to `rm`. FW_OFFHOST is read from an operator-edited
-# /etc/default/homelab-timers, so this is typo-safety and not a threat model —
-# but a stray quote in that file would otherwise close the quoting around
-# $OFFHOST_DIR and turn the rest of the line into remote command text. Same
-# rule as backup-volumes.sh: never construct an rm target from an unvalidated
-# variable.
+# FW_OFFHOST is read from an operator-edited /etc/default/homelab-timers. The
+# gate on oracle checks the directory again, but a stray quote or space there is
+# better refused here, by name. Typo-safety, not a threat model.
 [[ $OFFHOST_DIR =~ ^[A-Za-z0-9._/-]+$ ]] \
   || { red "FW_OFFHOST directory may only contain letters, digits, . _ - and /, got '$OFFHOST_DIR'"; exit 1; }
 [[ $OFFHOST_DIR != "/" && $OFFHOST_DIR != *..* ]] \
   || { red "FW_OFFHOST directory may not be / or contain '..', got '$OFFHOST_DIR'"; exit 1; }
 
-# zsh resolves a `cd` argument through CDPATH unless it starts with / ./ or ../
-# and oracle's login shell IS zsh, so a CDPATH set in its zshenv could land the
-# prune's cd somewhere else entirely. Anchoring it here costs two characters.
-# `ls` and `cat` do not consult CDPATH, so nothing else in this file needs it.
-OFFHOST_CD="$OFFHOST_DIR"
-[[ $OFFHOST_CD == /* ]] || OFFHOST_CD="./$OFFHOST_CD"
-
-# WHAT MAY BE SENT THROUGH HERE, AND WHY IT IS NARROWER THAN IT LOOKS
+# WHAT MAY BE SENT THROUGH HERE
 #
-# Every command below is handed to the far side's LOGIN SHELL, which on oracle
-# is zsh. zsh has `nomatch` on by default, so a glob matching nothing is a
-# fatal error rather than the literal that bash would pass through: the obvious
-# `rm -f "$dir"/*.part` exits non-zero on an empty directory, and a non-zero
-# remote command here fails the whole job. A clean night would report
-# ScheduledJobFailed and send the reader to debug the copy step, which is fine,
-# over an rm that had nothing to delete.
-#
-# So: nothing sent from this file may contain a glob. Retention deletes by
-# explicit basename, each one a string the far side just reported and that was
-# re-validated here. And nothing sent may be bash-only — no arrays, no [[ ]],
-# no $( ). What crosses the wire is ls, mkdir -p, cat, mv, cd, rm and
-# single-quoted literals, which behave the same under zsh, dash, bash or ash.
-# All the bash stays on this side.
-#
-# The four commands that predate retention happened to comply. That was luck.
-# This is the note that makes it a rule.
+# Verbs, not shell. Since ADR-0204 every request is `homelab-backup-gate VERB
+# ARGS`, which oracle's gate (scripts/backup-gate.sh) runs whether or not the
+# key is pinned to it: list, get, mkdir and put, each on a directory and a
+# basename this file has already validated. There is no delete: retention on
+# that side is oracle's own timer.
 #
 # stdin closed by default so a command that does not stream cannot eat the
 # caller's. The copy is the one that streams, and says so.
@@ -355,7 +331,7 @@ remote_stdin() { "${SSH[@]}" "$OFFHOST_TARGET" "$@"; }
 # Basenames only; the far side is a mirror of $OUT_DIR, nothing more. Returns
 # non-zero only when the host could not be asked — an empty directory and a
 # missing one both come back as nothing, which is the same finding.
-remote_ls() { remote "ls -1 '$OFFHOST_DIR' 2>/dev/null; true"; }
+remote_ls() { remote "homelab-backup-gate list $OFFHOST_DIR"; }
 
 # Newest first, like list_backups, and for the same reason: retention slices
 # the tail off this list, so an ascending list would delete the newest export
@@ -385,7 +361,7 @@ list_remote_parts() {
 verify_remote() {
   local f="$1" name
   name="$(basename "$f")"
-  if remote "cat '$OFFHOST_DIR/$name'" | cmp -s - "$f"; then
+  if remote "homelab-backup-gate get $OFFHOST_DIR $name" | cmp -s - "$f"; then
     green "verified $name on $OFFHOST_TARGET — byte-identical to the local copy"
   else
     red "$OFFHOST_TARGET:$OFFHOST_DIR/$name is missing or differs from the local copy"
@@ -399,14 +375,14 @@ verify_remote() {
 copy_offhost() {
   local have name f copied=0 local_files=()
   have="$(list_remote)" || { red "cannot reach $OFFHOST_TARGET"; return 1; }
-  remote "mkdir -p '$OFFHOST_DIR' && chmod 700 '$OFFHOST_DIR'" \
+  remote "homelab-backup-gate mkdir $OFFHOST_DIR" \
     || { red "cannot create $OFFHOST_DIR on $OFFHOST_TARGET"; return 1; }
   mapfile -t local_files < <(list_backups)
   for f in "${local_files[@]}"; do
     name="$(basename "$f")"
     grep -qxF "$name" <<<"$have" && continue
     info "copying $name to $OFFHOST_TARGET:$OFFHOST_DIR"
-    remote_stdin "cat > '$OFFHOST_DIR/$name.part' && mv -f '$OFFHOST_DIR/$name.part' '$OFFHOST_DIR/$name'" < "$f" \
+    remote_stdin "homelab-backup-gate put $OFFHOST_DIR $name" < "$f" \
       || { red "copy of $name to $OFFHOST_TARGET failed"; return 1; }
     verify_remote "$f" || return 1
     copied=$((copied + 1))
@@ -483,78 +459,15 @@ prune_local() {
   done
 }
 
-# Far-side retention, plus the dead .part files nothing else can see. One round
-# trip carries both.
-#
-# A .part is deleted on a STATE predicate rather than an age guard, which is
-# strictly stronger and needs no clock on either host: copy_offhost reuses the
-# same .part name for a given export on every attempt, so a fragment is
-# consumed by the next run that retries that export. It survives only if the
-# export will never be retried — which is exactly when the export is already
-# on the far side, or is no longer in the local retained set. The one case
-# excluded is the file a concurrent run would be streaming right now, so this
-# cannot race a live transfer. An age guard only makes that unlikely, and would
-# want find(1), which the far side is not required to have.
+# Far-side retention is oracle's own since ADR-0204. The key this script holds
+# reaches homelab-backup-gate there, which has no verb that deletes, so a
+# compromised host that holds it can add exports but not remove one. oracle's
+# timer (`homelab-backup-gate --retention`) ages them by the time it wrote
+# them, keeping FW_KEEP's worth of days, and clears the .part files of copies
+# that died. This stays as a function so the main path and --prune keep their
+# shape, and says where the work went.
 prune_offhost() {
-  local -a have=() parts=() victims=() strays=()
-  local name out newest_name
-  newest_name="$(basename "$(newest)")"
-
-  local have_out parts_out
-  have_out="$(list_remote)"        || { red "cannot reach $OFFHOST_TARGET"; return 1; }
-  parts_out="$(list_remote_parts)" || { red "cannot reach $OFFHOST_TARGET"; return 1; }
-  [[ -n $have_out ]]  && mapfile -t have   <<<"$have_out"
-  [[ -n $parts_out ]] && mapfile -t parts  <<<"$parts_out"
-
-  local -a keep_names=()
-  while IFS= read -r name; do
-    [[ -n $name ]] && keep_names+=("$(basename "$name")")
-  done < <(list_backups)
-
-  local i=0
-  for name in "${have[@]}"; do
-    [[ -n $name ]] || continue
-    i=$((i + 1))
-    ((i > FW_KEEP)) || continue
-    [[ $name == "$newest_name" ]] && continue
-    if is_backup_name "$name"; then victims+=("$name"); else strays+=("$name"); fi
-  done
-
-  local part base
-  for part in "${parts[@]}"; do
-    [[ -n $part ]] || continue
-    is_backup_name "$part" || { strays+=("$part"); continue; }
-    base="${part%.part}"
-    # Dead if the finished file is already there, or if nothing local will ever
-    # retry it. Live otherwise, and left alone.
-    if printf '%s\n' "${have[@]}" | grep -xF "$base" >/dev/null \
-       || ! printf '%s\n' "${keep_names[@]}" | grep -xF "$base" >/dev/null; then
-      victims+=("$part")
-    fi
-  done
-
-  ((${#strays[@]} == 0)) \
-    || warn "${#strays[@]} file(s) on $OFFHOST_TARGET not written by this script — never pruned, inspect by hand"
-
-  ((${#victims[@]})) || {
-    info "$OFFHOST_TARGET:$OFFHOST_DIR holds ${#have[@]} export(s), keeping $FW_KEEP — nothing to prune"
-    return 0
-  }
-
-  # Every name here came back from the far side and passed is_backup_name, so
-  # the delete set is by construction a subset of what we were just shown. cd
-  # first and name the files relatively: no path is concatenated over there,
-  # and a cd that fails for any reason short-circuits before the rm.
-  local cmd="cd -- '$OFFHOST_CD' && rm -f --"
-  for name in "${victims[@]}"; do cmd+=" '$name'"; done
-
-  info "pruning ${#victims[@]} file(s) on $OFFHOST_TARGET"
-  out="$(remote "$cmd" 2>&1)" || { red "prune on $OFFHOST_TARGET failed: $out"; return 1; }
-
-  local n_parts=0
-  for name in "${victims[@]}"; do [[ $name == *.part ]] && n_parts=$((n_parts + 1)); done
-  ((n_parts == 0)) \
-    || info "removed $n_parts stale .part file(s) on $OFFHOST_TARGET — a copy died mid-transfer"
+  info "retention on $OFFHOST_TARGET is its own timer's (ADR-0204): this key cannot delete there"
 }
 
 LOCAL_ONLY=0
@@ -634,7 +547,7 @@ case "${1:-}" in
         f="$(basename "$f")"
         is_backup_name "$f" || { n_strays=$((n_strays + 1)); continue; }
         n=$((n + 1))
-        if ((n > FW_KEEP)); then printf '%s\tprunes next run\n' "$f"
+        if [[ $side == here ]] && ((n > FW_KEEP)); then printf '%s\tprunes next run\n' "$f"
         else printf '%s\n' "$f"; fi
       done <<<"$listing"
       ((n)) || info "(nothing)"
@@ -645,7 +558,7 @@ case "${1:-}" in
     # state prune_offhost computes, and a second copy of that rule here is a
     # second thing to keep true.
     if remote_parts="$(list_remote_parts)" && [[ -n $remote_parts ]]; then
-      warn "$(grep -c . <<<"$remote_parts") .part file(s) there from a copy that died mid-transfer — retention removes the ones nothing can finish"
+      warn "$(grep -c . <<<"$remote_parts") .part file(s) there from a copy that died mid-transfer — oracle's retention clears them after two days"
     fi
     exit 0 ;;
   --prune)

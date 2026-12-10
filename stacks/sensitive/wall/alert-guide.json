@@ -57,6 +57,13 @@
    "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/schedule-maintenance.md#the-workflows-github-runs-and-the-audits-token",
    "runbook_title": "Put the maintenance jobs on a timer › The workflows GitHub runs, and the audit's token"
   },
+  "BackupGateRefusedRequest": {
+   "severity": "critical",
+   "source": "loki",
+   "first_step": "Read the homelab-backup-gate lines around it in Loki",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/respond-to-a-security-alert.md#backupgaterefusedrequest",
+   "runbook_title": "Respond to a security alert › BackupGateRefusedRequest"
+  },
   "BlackboxExporterDown": {
    "severity": "critical",
    "source": "prometheus",

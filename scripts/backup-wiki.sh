@@ -142,9 +142,9 @@ SHIM
 cmd="${*: -1}"
 [[ ${WIKI_FAKE:-} == unreachable ]] && { echo "ssh: connect to host: No route to host" >&2; exit 255; }
 case "${cmd}" in
-  *" pg_isready "*) [[ ${WIKI_FAKE:-} == down ]] && exit 2; exit 0 ;;
-  *" psql "*)       printf '108|4\n' ;;
-  *" pg_dump "*)
+  "homelab-backup-gate wiki-ready") [[ ${WIKI_FAKE:-} == down ]] && exit 2; exit 0 ;;
+  "homelab-backup-gate wiki-counts") printf '108|4\n' ;;
+  "homelab-backup-gate wiki-dump")
     [[ ${WIKI_FAKE:-} == dump ]] && { echo 'pg_dump: error: connection failed' >&2; exit 1; }
     tar -cf - -C "${WIKI_FAKE_DUMP}" toc.dat 3722.dat restore.sql
     ;;
@@ -234,6 +234,14 @@ SHIM
   run --verify-only
   check "an archive that is not the wiki's dump does not verify under its name" 1 "it is not a wiki-db backup"
 
+  # The remote count is the gate's copy of COUNT_SQL; --prove counts with this
+  # one. If they part, --prove compares two different questions.
+  # shellcheck disable=SC2034  # read by the assert() string below
+  here="$(grep -m1 "^COUNT_SQL=" "${BASH_SOURCE[0]}")"
+  # shellcheck disable=SC2034  # likewise
+  there="$(grep -m1 "^COUNT_SQL=" "$(dirname "${BASH_SOURCE[0]}")/backup-gate.sh")"
+  assert "the gate counts with the same query as --prove" '[[ -n ${here} && ${here} == "${there}" ]]'
+
   exit "${fail}"
 fi
 
@@ -282,14 +290,18 @@ check_sentinel_table
 
 # The ssh to oracle. Not remote(): that name is backup-volumes.sh's and means
 # the far side of a copy, which this script does not make. stdin closed.
+#
+# Since ADR-0204 the far side is homelab-backup-gate, which runs the three
+# wiki verbs against a container it names itself, wiki-db, and nothing else:
+# the key that reads the wiki can no longer run docker there. WIKI_DB_CONTAINER
+# is the name this script reports; the gate's is the one that runs.
 wiki_remote() { "${SSH[@]}" "${WIKI_SSH_TARGET}" "$@" </dev/null; }
-DOCKER_EXEC="docker exec '${WIKI_DB_CONTAINER}'"
 # Wiki.js 3.x keeps its tables in the schema `wiki` (DB_SCHEMA's default). 2.x
 # kept them in `public`, and the path named both until 2.x's volume was retired
 # (ADR-0108, #1398). It names `wiki` alone now, so a 2.x set fails --prove
-# loudly rather than being counted as the wiki. No single quote may appear
-# here: the remote call wraps it in one. -q keeps psql 17 from printing the
-# SET's own `SET` line.
+# loudly rather than being counted as the wiki. scripts/backup-gate.sh holds
+# the same query for the remote count, and --self-test fails if the two part.
+# -q keeps psql 17 from printing the SET's own `SET` line.
 COUNT_SQL='set search_path to wiki; select (select count(*) from pages), (select count(*) from users)'
 
 # ---------------------------------------------------------------------------
@@ -460,7 +472,7 @@ unset r
 
 # ssh's own failure is 255; anything else came from docker or pg_isready.
 set +e
-wiki_remote "${DOCKER_EXEC} pg_isready -q -U wiki -d wiki"
+wiki_remote "homelab-backup-gate wiki-ready"
 rc=$?
 set -e
 case "${rc}" in
@@ -469,7 +481,7 @@ case "${rc}" in
   *)   die "${WIKI_DB_CONTAINER} on ${WIKI_SSH_TARGET} is not accepting connections (exit ${rc}) — is the wiki stack up? stacks/wiki/README.md" ;;
 esac
 
-counts="$(wiki_remote "${DOCKER_EXEC} psql -U wiki -d wiki -Atqc '${COUNT_SQL}'")" \
+counts="$(wiki_remote "homelab-backup-gate wiki-counts")" \
   || die "cannot count pages and users in ${WIKI_DB_CONTAINER} on ${WIKI_SSH_TARGET}"
 IFS='|' read -r pages users <<<"${counts}"
 [[ ${pages} =~ ^[0-9]+$ && ${users} =~ ^[0-9]+$ ]] || die "the count on ${WIKI_SSH_TARGET} returned '${counts}', not two numbers"
@@ -497,7 +509,7 @@ fail_set() {
 
 info "dumping ${WIKI_DB_CONTAINER} on ${WIKI_SSH_TARGET} (pages=${pages} users=${users})"
 set +e
-wiki_remote "${DOCKER_EXEC} pg_dump -U wiki -d wiki -Ft" \
+wiki_remote "homelab-backup-gate wiki-dump" \
   | gzip -1 \
   | age "${AGE_ARGS[@]}" --output "${part}"
 rcs=("${PIPESTATUS[@]}")

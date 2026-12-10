@@ -157,6 +157,8 @@ in CI, through `self-tests.sh`. The two rows marked *via `lint`* run inside
 | `backup-library.sh` | `backup-library` | Immich's library, archived on `trinity` and copied to `oracle` ([ADR-0064](../docs/adr/0064-copy-immichs-library-to-oracle-until-the-off-estate-copy-exists.md)) |
 | `backup-offsite.sh` | `backup-offsite` | The newest set of each kind onto the medium that leaves the estate ([ADR-0048](../docs/adr/0048-carry-the-estates-backup-sets-with-the-second-recipient.md)) |
 | `medium.sh` | — | Sourced by `backup-offsite.sh`: the refusals that stop a "medium" being this host in disguise |
+| `backup-gate.sh` | — | Installed on `oracle` as `homelab-backup-gate`, the forced command of the backup keys: lists, reads and adds sets but never deletes or overwrites one; with `--retention`, run by its own timer on `oracle`, it is the only thing that deletes there ([ADR-0204](../docs/adr/0204-let-the-backup-keys-add-to-oracle-and-never-delete.md)) |
+| `install-backup-gate.sh` | — | Copies the gate onto `oracle` with a TTY for its sudo prompt; `--check` proves the installed copy matches the repository and refuses an unpinned call; `--keys` prints the `authorized_keys` options |
 
 ## Collectors: state as metrics
 
