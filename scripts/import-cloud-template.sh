@@ -17,14 +17,14 @@
 # §2b), and the rest of the build stays on phoenix.
 #
 # THE PINS. Each image is named by its exact file and pinned by SHA-256 below.
-# The hash was taken on 2026-11-23 from a file whose publisher's signature
-# verified, against a key found off the image:
-#   alpine  alpine-3.24.4-x86_64-cloudinit-r0.qcow2: the .asc from
+# Each hash was taken from a file whose publisher's signature verified,
+# against a key found off the image:
+#   alpine  alpine-3.25.0-x86_64-cloudinit-r0.qcow2, on 2026-12-10: the .asc from
 #           F26A DFAD BAE7 02EF 7AF6 3745 9DA7 EF23 BFFC DF22, the key
 #           alpinelinux.org/cloud names (alpinelinux.org/keys/tomalok.asc;
 #           keys.openpgp.org does not carry it); the .sha512 beside it
 #           matched too.
-#   gentoo  di-amd64-cloudinit-20261122T164601Z.qcow2: the .asc from
+#   gentoo  di-amd64-cloudinit-20261122T164601Z.qcow2, on 2026-11-23: the .asc from
 #           Gentoo's Automated Weekly Release Key 13EB BDBE DE7A 1277 5DFD
 #           B1BA BB57 2E0E 2D18 2910, which gentoo.org/downloads/signatures
 #           lists, fetched by WKD (the keyserver copy showed it expired).
@@ -62,8 +62,8 @@ case $distro in
   alpine)
     vmid=917
     name=stage-alpine
-    url=https://dl-cdn.alpinelinux.org/alpine/v3.24/releases/cloud/alpine-3.24.4-x86_64-cloudinit-r0.qcow2
-    sha256=8b5b26c8880e079346bb0c6cf921caae562ea077d311efb1e6ed6ab25e1bbdcf
+    url=https://dl-cdn.alpinelinux.org/alpine/v3.25/releases/cloud/alpine-3.25.0-x86_64-cloudinit-r0.qcow2
+    sha256=395378f97b91a9badf8e01594f6e6347a285d94996ce51142069fc2c1484b23e
     # The image is under half a gigabyte; 8 GiB is ADR-0090's size for the
     # guest, and the template is grown to it here so the module's disk floor
     # for 907 is the guest's.

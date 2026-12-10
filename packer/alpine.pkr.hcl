@@ -29,7 +29,7 @@ source "proxmox-clone" "alpine" {
   vm_id                = 907
   vm_name              = "tpl-alpine"
   template_name        = "tpl-alpine"
-  template_description = "Alpine Linux 3.24, built by packer/alpine.pkr.hcl from staging template 917 on ${timestamp()}. Full clones only (ADR-0074)."
+  template_description = "Alpine Linux 3.25, built by packer/alpine.pkr.hcl from staging template 917 on ${timestamp()}. Full clones only (ADR-0074)."
   tags                 = "template;linux"
 
   cores      = 1
