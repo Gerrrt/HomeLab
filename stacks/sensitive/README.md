@@ -656,8 +656,9 @@ everything:
   `glance/apps-script/record-529.gs` keeps); the full
   ticker list with charts and the day's market news; and Yahoo's most
   active, gainers and losers.
-- **Homelab** (`homelab.yml`): a headline strip, the Estate panel, what
-  fired in the last 24 hours, uptime badges, hosts, every console by category, the household monitor,
+- **Homelab** (`homelab.yml`): a headline strip, the Estate panel with
+  what needs you, what fired in the last 24 hours, uptime badges, hosts,
+  every console by category, the Assurance card, the household monitor,
   Saruman's VMs, when each stack was last deployed, and the changes merged to
   `main` most recently, less the dependency bumps.
 - **Network & Storage** (`network.yml`): traffic per VLAN and at the WAN, the
@@ -686,6 +687,22 @@ is a file under `pages/`, an `$include` line in `glance.yml` and a mount in
   fires, so it is not counted; if it is missing, the panel says rule
   evaluation has stopped. An empty answer reads as "No data", never as
   "All clear".
+- **Each alert says where and what to do.** Under the counts, *Needs you*
+  lists each warning and critical, criticals first, with the host it is on,
+  how long it has been active (`ALERTS_FOR_STATE`), the runbook section as a
+  link, and a "Do:" line with the first step. The step, the runbook and the
+  host's name for a scrape address come from `alert-guide.json`, the file
+  `make docs` writes from the rules and the wall serves
+  (`https://wall.matrix.elysium/alert-guide.json`; the name is a network
+  alias of Caddy, signed by the tier CA Glance trusts). It is fetched inside
+  the template, not as a subrequest, so a wall that does not answer costs
+  the steps and says so, and the alerts still show.
+- **Assurance: whether the proofs still prove.** The *Assurance* card shows
+  each SLO's error budget left over 28 days, any control that has used three
+  quarters of its window or is unproven (ADR-0154), how long ago the restore
+  drill last passed against its 36 days, silences that end within a week,
+  and scheduled workflows that are late or disabled. Each part that is not
+  well ends with a "Do:" line and its runbook.
 - **The household's apps, checked directly.** The *Household* monitor asks
   each app's health path through Caddy — the same paths the blackbox probes
   use. Green means "Glance got a 200 when the page loaded", and nothing more;

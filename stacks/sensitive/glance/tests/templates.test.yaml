@@ -9,9 +9,11 @@
 # it, and reads the card.
 #
 #   widget    the widget's title, exactly; it must be unique
+#   page      the page's name, where two pages have a widget of that title
 #   reply     the main request's answer: status (default 200) and body (YAML,
 #             sent as JSON)
 #   subrequests  the same, by subrequest name
+#   fetches   the same, by the URL the template fetches itself
 #   expect    text the rendered card must contain
 #   absent    text it must not
 #
@@ -125,3 +127,111 @@ tests:
       status: 429
       body: {chart: {result: null, error: {code: "Too Many Requests"}}}
     expect: ["No prices: Yahoo answered 429 with 0 closes"]
+
+  # --- Homelab Estate: what needs you ------------------------------------
+  - widget: Estate
+    page: Homelab
+    name: each alert names its host, its age, its runbook and what to do
+    reply:
+      body:
+        status: success
+        data:
+          result:
+            - {metric: {alertname: Watchdog, severity: none}, value: [1765000000, "1"]}
+            - metric: {alertname: HostDiskCritical, severity: critical,
+                       instance: "10.0.40.30:9100", mountpoint: /mnt/erebor}
+              value: [1765000000, "1"]
+            - metric: {alertname: SiteDown, severity: warning, name: Immich, host: trinity}
+              value: [1765000000, "1"]
+    subrequests:
+      probes:
+        body: {status: success, data: {result: [{metric: {name: Immich, host: trinity}, value: [1765000000, "1"]}]}}
+      targets:
+        body: {status: success, data: {result: [{metric: {job: node, instance: smaug}, value: [1765000000, "1"]}]}}
+      since:
+        body:
+          status: success
+          data:
+            result:
+              - metric: {alertname: HostDiskCritical, severity: critical,
+                         instance: "10.0.40.30:9100", mountpoint: /mnt/erebor}
+                value: [1765000000, "1764990000"]
+    fetches:
+      https://wall.matrix.elysium/alert-guide.json:
+        body:
+          alerts:
+            HostDiskCritical:
+              first_step: "On {{ $labels.instance }}: du -xh {{ $labels.mountpoint }} | sort -h"
+              runbook: https://example.invalid/disk
+              runbook_title: Triage a critical alert › HostDiskCritical
+            SiteDown:
+              first_step: "On trinity: make ps STACK=sensitive"
+              runbook: https://example.invalid/site
+              runbook_title: Triage a critical alert › SiteDown
+          hosts:
+            "10.0.40.30:9100": smaug
+    expect: ["NEEDS YOU", ">smaug<", "Do: On smaug: du -xh /mnt/erebor | sort -h",
+             "Triage a critical alert › HostDiskCritical", 'data-dynamic-relative-time="1764990000"',
+             ">trinity<", "Do: On trinity: make ps STACK=sensitive"]
+    absent: ["No first steps", "{{"]
+
+  - widget: Estate
+    page: Homelab
+    name: a wall that does not answer costs the steps, not the alerts
+    reply:
+      body:
+        status: success
+        data:
+          result:
+            - {metric: {alertname: Watchdog, severity: none}, value: [1765000000, "1"]}
+            - metric: {alertname: HostDiskCritical, severity: critical, instance: "10.0.40.30:9100"}
+              value: [1765000000, "1"]
+    subrequests:
+      probes:
+        body: {status: success, data: {result: [{metric: {name: Immich, host: trinity}, value: [1765000000, "1"]}]}}
+      targets:
+        body: {status: success, data: {result: [{metric: {job: node, instance: smaug}, value: [1765000000, "1"]}]}}
+      since: {body: {status: success, data: {result: []}}}
+    fetches:
+      https://wall.matrix.elysium/alert-guide.json: {status: 404, body: {}}
+    expect: ["HostDiskCritical", ">10.0.40.30<", "No first steps: the alert guide at wall.matrix.elysium",
+             "answered 404"]
+    absent: ["Do:"]
+
+  # --- Homelab Assurance ---------------------------------------------------
+  - widget: Assurance
+    name: what has slipped says so, with what to do
+    reply:
+      body:
+        status: success
+        data:
+          result:
+            - {metric: {name: immich}, value: [1765000000, "0.12"]}
+            - {metric: {name: home-assistant}, value: [1765000000, "0.93"]}
+    subrequests:
+      controls:
+        body: {status: success, data: {result: [
+          {metric: {control: BKP-01}, value: [1765000000, "0.82"]},
+          {metric: {control: MON-03}, value: [1765000000, "+Inf"]}]}}
+      drill: {body: {status: success, data: {result: [{metric: {}, value: [1765000000, "40.2"]}]}}}
+      silences:
+        body: {status: success, data: {result: [
+          {metric: {alert: HostBatteryHealthLow, issue: "531", id: abc}, value: [1765000000, "2.4"]}]}}
+      workflows:
+        body: {status: success, data: {result: [
+          {metric: {workflow: digests.yml}, value: [1765000000, "1"]}]}}
+    expect: ["immich 12%", "home-assistant 93%", "MON-03", "unproven", "BKP-01", "82% of window",
+             "last passed 40 days ago", "make restore-drill on prometheus",
+             "HostBatteryHealthLow (#531)", "in 2.4 d", "digests.yml", "Do: open each under Actions"]
+
+  - widget: Assurance
+    name: all well reads as all well
+    reply:
+      body: {status: success, data: {result: [{metric: {name: immich}, value: [1765000000, "0.98"]}]}}
+    subrequests:
+      controls: {body: {status: success, data: {result: []}}}
+      drill: {body: {status: success, data: {result: [{metric: {}, value: [1765000000, "3.1"]}]}}}
+      silences: {body: {status: success, data: {result: []}}}
+      workflows: {body: {status: success, data: {result: []}}}
+    expect: ["immich 98%", "every control proven", "last passed 3 days ago", "every one on schedule"]
+    absent: ["Do:", "unproven"]

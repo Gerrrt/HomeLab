@@ -218,12 +218,14 @@
     return m.name || m.job || "";
   }
   // The rule's first step, with its {{ $labels.x }} filled from the alert.
-  // Anything else in braces (a $value) cannot be known here, so it goes.
+  // The instance is a scrape address, and a step means the host behind it
+  // ("On smaug: ..."), so it gets the host's name. Anything else in braces
+  // (a $value) cannot be known here, so it goes.
   function stepOf(m) {
     const g = guide.alerts[m.alertname];
     if (!g || !g.first_step) return "";
     return g.first_step
-      .replace(/\{\{\s*\$labels\.(\w+)\s*\}\}/g, (_, k) => m[k] || "?")
+      .replace(/\{\{\s*\$labels\.(\w+)\s*\}\}/g, (_, k) => (k === "instance" ? whereOf(m) : m[k]) || "?")
       .replace(/\{\{[^}]*\}\}/g, "")
       .replace(/\s+/g, " ")
       .trim();

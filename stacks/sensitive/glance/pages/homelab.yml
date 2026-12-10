@@ -1,5 +1,6 @@
 # Homelab: the estate at a glance (ADR-0100) — the headline strip, alerts
-# now and over the last day, uptime, hosts, guests and every console. Network
+# now (each with where it is and what to do first) and over the last day,
+# uptime, hosts, the Assurance card, guests and every console. Network
 # & Storage and Maintenance have the detail. Status here comes from
 # Prometheus, never from a check this container makes, except the Household
 # monitor: trinity cannot reach VLANs 30 and 40, so a direct check of a
@@ -255,6 +256,11 @@
               <<: *prometheus
               parameters:
                 query: min by (job, instance) (up)
+            # When each alert became active, for its age.
+            since:
+              <<: *prometheus
+              parameters:
+                query: ALERTS_FOR_STATE{severity=~"critical|warning"}
           template: |
             {{ $probes := .Subrequest "probes" }}
             {{ $targets := .Subrequest "targets" }}
@@ -314,27 +320,97 @@
                 </p>
               {{ end }}
 
+              {{/* NEEDS YOU: each warning and critical, criticals first
+                   ("critical" sorts before "warning"), with where it is,
+                   how long it has been active, the first step and the
+                   runbook. Where is the host label, else the device or
+                   guest, else the guide's name for the scrape address. */}}
               {{ if gt $faults 0 }}
-                <ul class="list list-gap-10 margin-top-15">
-                {{ range $alerts }}
+                {{/* Each rule's first step and runbook, and each scrape
+                     address's host name: the file `make docs` writes from
+                     the rules (scripts/alert_guide.py), served beside the
+                     wall page. Fetched here rather than as a subrequest, so
+                     a wall that does not answer costs the steps, not the
+                     whole panel. The wall's name is a network alias of
+                     Caddy, and Glance trusts the tier CA that signs it. */}}
+                {{ $guide := newRequest "https://wall.matrix.elysium/alert-guide.json" | getResponse }}
+                {{ $hasGuide := eq $guide.Response.StatusCode 200 }}
+                {{ $since := (.Subrequest "since").JSON.Array "data.result" }}
+                <p class="size-h6 margin-top-15">NEEDS YOU</p>
+                <ul class="list list-gap-14 margin-top-10">
+                {{ range sortByString "metric.severity" "asc" $alerts }}
+                  {{ $a := . }}
                   {{ $severity := .String "metric.severity" }}
-                  {{ if and (ne (.String "metric.alertname") "Watchdog")
+                  {{ $name := .String "metric.alertname" }}
+                  {{ if and (ne $name "Watchdog")
                             (or (eq $severity "warning") (eq $severity "critical")) }}
+                  {{ $inst := .String "metric.instance" }}
+                  {{ $where := "" }}
+                  {{ if .Exists "metric.host" }}{{ $where = .String "metric.host" }}
+                  {{ else if .Exists "metric.device" }}{{ $where = .String "metric.device" }}
+                  {{ else if .Exists "metric.guest" }}{{ $where = .String "metric.guest" }}
+                  {{ else if ne $inst "" }}
+                    {{ $bare := replaceMatches ":[0-9]+$" "" $inst }}
+                    {{ $where = $bare }}
+                    {{ $k1 := concat "hosts." (replaceAll "." "\\." $inst) }}
+                    {{ $k2 := concat "hosts." (replaceAll "." "\\." $bare) }}
+                    {{ if and $hasGuide ($guide.JSON.Exists $k1) }}{{ $where = $guide.JSON.String $k1 }}
+                    {{ else if and $hasGuide ($guide.JSON.Exists $k2) }}{{ $where = $guide.JSON.String $k2 }}{{ end }}
+                  {{ else if .Exists "metric.name" }}{{ $where = .String "metric.name" }}
+                  {{ else }}{{ $where = .String "metric.job" }}{{ end }}
+                  {{/* A step's instance means the host behind the address. */}}
+                  {{ $step := "" }}{{ $book := "" }}{{ $bookTitle := "" }}
+                  {{ if $hasGuide }}
+                    {{ $step = $guide.JSON.String (concat "alerts." $name ".first_step") }}
+                    {{ $book = $guide.JSON.String (concat "alerts." $name ".runbook") }}
+                    {{ $bookTitle = $guide.JSON.String (concat "alerts." $name ".runbook_title") }}
+                    {{ $step = $step
+                      | replaceAll "{{ $labels.instance }}" $where
+                      | replaceAll "{{ $labels.host }}" (.String "metric.host")
+                      | replaceAll "{{ $labels.name }}" (.String "metric.name")
+                      | replaceAll "{{ $labels.device }}" (.String "metric.device")
+                      | replaceAll "{{ $labels.vmid }}" (.String "metric.vmid")
+                      | replaceAll "{{ $labels.guest }}" (.String "metric.guest")
+                      | replaceAll "{{ $labels.mountpoint }}" (.String "metric.mountpoint")
+                      | replaceAll "{{ $labels.endpoint }}" (.String "metric.endpoint")
+                      | replaceAll "{{ $labels.pool }}" (.String "metric.pool")
+                      | replaceAll "{{ $labels.homelab_job }}" (.String "metric.homelab_job")
+                      | replaceAll "{{ $labels.workflow }}" (.String "metric.workflow")
+                      | replaceAll "{{ $labels.id }}" (.String "metric.id")
+                      | replaceMatches "\\{\\{[^}]*\\}\\}" "…" }}
+                  {{ end }}
                   <li>
-                    <span class="color-negative">{{ .String "metric.alertname" }}</span>
-                    <ul class="list-horizontal-text">
-                      <li>{{ .String "metric.severity" }}</li>
-                      {{ if .Exists "metric.name" }}<li>{{ .String "metric.name" }}</li>{{ end }}
-                      {{ if .Exists "metric.host" }}
-                        <li>{{ .String "metric.host" }}</li>
-                      {{ else if .Exists "metric.instance" }}
-                        <li>{{ .String "metric.instance" }}</li>
+                    <span class="{{ if eq $severity "critical" }}color-negative{{ else }}color-highlight{{ end }}">
+                      {{- $where -}}
+                    </span>
+                    · {{ $name }}
+                    <ul class="list-horizontal-text size-h6">
+                      <li>{{ $severity }}</li>
+                      {{ range $since }}
+                        {{ if and (eq (.String "metric.alertname") $name)
+                                  (eq (.String "metric.instance") $inst)
+                                  (eq (.String "metric.name") ($a.String "metric.name"))
+                                  (eq (.String "metric.host") ($a.String "metric.host")) }}
+                          <li>active <span {{ parseTime "unix" (.String "value.1") | toRelativeTime }}></span></li>
+                        {{ end }}
+                      {{ end }}
+                      {{ if $book }}
+                        <li><a class="color-primary" target="_blank" rel="noreferrer"
+                               href="{{ $book }}">{{ $bookTitle }}</a></li>
                       {{ end }}
                     </ul>
+                    {{ if $step }}<p class="size-h6">Do: {{ $step }}</p>{{ end }}
                   </li>
                   {{ end }}
                 {{ end }}
                 </ul>
+                {{ if not $hasGuide }}
+                  <p class="size-h6 color-negative margin-top-10">
+                    No first steps: the alert guide at wall.matrix.elysium
+                    {{ if eq $guide.Response.StatusCode 0 }}did not answer.
+                    {{ else }}answered {{ $guide.Response.StatusCode }}.{{ end }}
+                  </p>
+                {{ end }}
               {{ end }}
 
               {{ if gt $probeDown 0 }}
@@ -461,6 +537,147 @@
     # ---------------------------------------------------------------------
     - size: small
       widgets:
+        # ASSURANCE: whether the things that prove the lab is sound are still
+        # proving it, each with what to do when one is not. The SLO error
+        # budgets (slo.rules.yaml: 1 untouched, 0 spent), controls that have
+        # used three quarters of their window or are unproven
+        # (controls.rules.yaml, ADR-0154), the restore drill's age against
+        # RestoreDrillMissed's 36 days, silences that end within a week
+        # (collect_silences.py), and scheduled workflows that are late or
+        # disabled (collect-workflow-state.py). All of it is in Prometheus
+        # already; this only puts it where it is seen.
+        - type: custom-api
+          title: Assurance
+          cache: 5m
+          <<: *prometheus
+          parameters:
+            query: homelab_slo_error_budget_remaining_ratio
+          subrequests:
+            controls:
+              <<: *prometheus
+              parameters:
+                query: homelab_control_window_used_ratio > 0.75
+            drill:
+              <<: *prometheus
+              parameters:
+                query: (time() - max(homelab_restore_drill_last_success_timestamp_seconds)) / 86400
+            silences:
+              <<: *prometheus
+              parameters:
+                query: (homelab_silence_expires_timestamp_seconds - time()) / 86400 < 7
+            workflows:
+              <<: *prometheus
+              parameters:
+                query: >-
+                  ((time() - homelab_workflow_last_run_timestamp_seconds)
+                  > on (workflow, instance) group_left () homelab_workflow_max_age_seconds)
+                  or (homelab_workflow_active == 0)
+          template: |
+            {{ $book := "https://github.com/Gerrrt/HomeLab/blob/main/docs/" }}
+            {{ $ctl := .Subrequest "controls" }}
+            {{ $drill := (.Subrequest "drill").JSON.Array "data.result" }}
+            {{ $sil := (.Subrequest "silences").JSON.Array "data.result" }}
+            {{ $wf := (.Subrequest "workflows").JSON.Array "data.result" }}
+            {{ if ne .Response.StatusCode 200 }}
+              <p class="color-negative">Prometheus answered {{ .Response.StatusCode }}.</p>
+            {{ else }}
+            <ul class="list list-gap-14">
+              <li>
+                <p class="size-h6">ERROR BUDGET LEFT · 28 DAYS</p>
+                {{ $low := false }}
+                <ul class="list-horizontal-text">
+                {{ range sortByFloat "value.1" "asc" (.JSON.Array "data.result") }}
+                  {{ $r := .Float "value.1" }}
+                  {{ if lt $r 0.25 }}{{ $low = true }}{{ end }}
+                  <li class="{{ if lt $r 0.25 }}color-negative{{ else }}color-positive{{ end }}">
+                    {{ .String "metric.name" }} {{ printf "%.0f" (mul $r 100) }}%
+                  </li>
+                {{ else }}
+                  <li class="color-negative">no data</li>
+                {{ end }}
+                </ul>
+                {{ if $low }}
+                  <p class="size-h6">Do: read that service's probe failures in Grafana before its budget is gone ·
+                  <a class="color-primary" target="_blank" rel="noreferrer"
+                     href="{{ $book }}runbooks/triage-a-warning.md#slos">SLOs</a></p>
+                {{ end }}
+              </li>
+              <li>
+                <p class="size-h6">CONTROLS</p>
+                {{ $c := $ctl.JSON.Array "data.result" }}
+                {{ if ne $ctl.Response.StatusCode 200 }}
+                  <span class="color-negative">no data</span>
+                {{ else if $c }}
+                  <ul class="list-horizontal-text">
+                  {{ range sortByFloat "value.1" "desc" $c }}
+                    {{ $u := .Float "value.1" }}
+                    <li class="{{ if gt $u 1.0 }}color-negative{{ else }}color-highlight{{ end }}">
+                      {{ .String "metric.control" }}
+                      {{ if gt $u 1.0 }}unproven{{ else }}{{ printf "%.0f" (mul $u 100) }}% of window{{ end }}
+                    </li>
+                  {{ end }}
+                  </ul>
+                  <p class="size-h6">Do: find the control's job or workflow and run it; its own alert names the step ·
+                  <a class="color-primary" target="_blank" rel="noreferrer"
+                     href="{{ $book }}controls.md">Controls</a></p>
+                {{ else }}
+                  <span class="color-positive">every control proven, none near its window</span>
+                {{ end }}
+              </li>
+              <li>
+                <p class="size-h6">RESTORE DRILL</p>
+                {{ if $drill }}
+                  {{ $d := (index $drill 0).Float "value.1" }}
+                  <span class="{{ if gt $d 36.0 }}color-negative{{ else }}color-positive{{ end }}">
+                    last passed {{ printf "%.0f" $d }} days ago
+                  </span>
+                  {{ if gt $d 36.0 }}
+                    <p class="size-h6">Do: run make restore-drill on prometheus and read what it prints ·
+                    <a class="color-primary" target="_blank" rel="noreferrer"
+                       href="{{ $book }}runbooks/restore-the-stack.md#the-monthly-restore-drill">Restore drill</a></p>
+                  {{ end }}
+                {{ else }}
+                  <span class="color-negative">has never passed, or no data</span>
+                {{ end }}
+              </li>
+              <li>
+                <p class="size-h6">SILENCES ENDING THIS WEEK</p>
+                {{ if $sil }}
+                  <ul class="list-horizontal-text">
+                  {{ range sortByFloat "value.1" "asc" $sil }}
+                    <li class="color-highlight">
+                      {{ .String "metric.alert" }}
+                      {{- if .String "metric.issue" }} (#{{ .String "metric.issue" }}){{ end }}
+                      in {{ printf "%.1f" (.Float "value.1") }} d
+                    </li>
+                  {{ end }}
+                  </ul>
+                  <p class="size-h6">Do: extend each from its issue, or let it end ·
+                  <a class="color-primary" target="_blank" rel="noreferrer"
+                     href="{{ $book }}runbooks/triage-a-warning.md#silences">Silences</a></p>
+                {{ else }}
+                  <span class="color-positive">none</span>
+                {{ end }}
+              </li>
+              <li>
+                <p class="size-h6">SCHEDULED WORKFLOWS</p>
+                {{ if $wf }}
+                  <ul class="list-horizontal-text">
+                  {{ range $wf }}
+                    <li class="color-negative">{{ .String "metric.workflow" }}</li>
+                  {{ end }}
+                  </ul>
+                  <p class="size-h6">Do: open each under Actions on GitHub; re-enable it if it was turned off ·
+                  <a class="color-primary" target="_blank" rel="noreferrer"
+                     href="{{ $book }}runbooks/schedule-maintenance.md#the-workflows-github-runs-and-the-audits-token"
+                  >Workflows</a></p>
+                {{ else }}
+                  <span class="color-positive">every one on schedule</span>
+                {{ end }}
+              </li>
+            </ul>
+            {{ end }}
+
         # The household's apps, checked directly from this container over
         # the compose network, at the same health paths the blackbox probes
         # use (prometheus/targets/blackbox.yaml). A green row means "Glance
