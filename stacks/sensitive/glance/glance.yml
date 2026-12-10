@@ -18,7 +18,8 @@
 # teams, podcasts — say more about a person than about a homelab. They are
 # one-line JSON values in secrets/sensitive.sops.yaml (GLANCE_MARKETS,
 # GLANCE_BOOKMARKS, GLANCE_VIDEO_TABS, GLANCE_REDDIT_TABS, GLANCE_TEAMS,
-# GLANCE_PODCASTS), and Glance substitutes them as ${…}.
+# GLANCE_PODCASTS), and Glance substitutes them as ${…} (the podcasts
+# reshaped by render-config.sh first, as GLANCE_PODCAST_SHOWS).
 # Followed feeds live in Miniflux under its user `glance`. The stack
 # README says how to edit both.
 #

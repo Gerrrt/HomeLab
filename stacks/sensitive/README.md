@@ -610,7 +610,8 @@ directory, not a status page.
   ([`build-the-tier-ca.md`](../../docs/runbooks/build-the-tier-ca.md)).
 - **No status, no feeds, nothing of the operator's.** The household's apps
   as links with a line each, the house wiki, where to get each app, the time
-  and the weather (coarse). The bar of tabs is hidden on desktop. Glance has
+  and the weather (coarse). The bar of tabs is hidden on desktop, so *Help*
+  ends with a link back to the start page for the operator. Glance has
   no per-page login, so the operator's pages are a URL or the mobile menu
   away for anyone here; [ADR-0103] accepts that inside the household.
 - **Two numbers, on read-only keys.** Photos and videos from Immich, with a
@@ -641,10 +642,11 @@ everything:
 - **Home** (`home.yml`): the ticker strip, search, bookmarks, the time and
   weather, the week's meals from Mealie, the estate in brief with the
   fullest disk, the year and a random fact. Short on purpose.
-- **Read** (`read.yml`): Following, the Reddit tabs, Hacker News, Lobsters
-  and trending repositories.
-- **Listen** (`listen.yml`): the podcasts in `GLANCE_PODCASTS` at full width,
-  a few episodes per show.
+- **Read** (`read.yml`): Following, each item marked with its feed's icon
+  and a colour and label for its Miniflux category; the Reddit tabs, Hacker
+  News, Lobsters and trending repositories.
+- **Listen** (`listen.yml`): the podcasts in `GLANCE_PODCASTS`, one card per
+  show, three to a row, each with that show's few newest episodes.
 - **Watch** (`watch.yml`): the YouTube tabs at full width, as a grid.
 - **Sports** (`sports.yml`): the teams in `GLANCE_TEAMS`, each with its
   record, last result and next game, and the table each sits in; and NBA,
@@ -658,11 +660,13 @@ everything:
   active, gainers and losers.
 - **Homelab** (`homelab.yml`): a headline strip, the Estate panel with
   what needs you, what fired in the last 24 hours, uptime badges, hosts,
-  every console by category, the Assurance card, the household monitor,
-  Saruman's VMs, when each stack was last deployed, and the changes merged to
+  every console by category, the Assurance card, the VMs on each
+  hypervisor (Saruman's, and gandalf's range on a card of its own), when each
+  stack was last deployed, and the changes merged to
   `main` most recently, less the dependency bumps.
 - **Network & Storage** (`network.yml`): traffic per VLAN and at the WAN, the
-  last speed test, pools and SMART, and the UPS.
+  last speed test, pools, and a row per drive with its SMART verdict,
+  temperature, wear and age, and the UPS.
 - **Maintenance** (`maintenance.yml`): every scheduled job against its
   allowed age (backups and the off-site copy among them), the open
   `security` issues, pending updates and reboots with each host's patch
@@ -718,10 +722,11 @@ is a file under `pages/`, an `$include` line in `glance.yml` and a mount in
   drill last passed against its 36 days, silences that end within a week,
   and scheduled workflows that are late or disabled. Each part that is not
   well ends with a "Do:" line and its runbook.
-- **The household's apps, checked directly.** The *Household* monitor asks
-  each app's health path through Caddy — the same paths the blackbox probes
-  use. Green means "Glance got a 200 when the page loaded", and nothing more;
-  whether it has been healthy is the Estate panel's question.
+- **Uptime is every probed service.** The *Uptime* card lists each name the
+  blackbox exporter on `prometheus` probes, the household's apps among them:
+  its border is whether it answers now, and its figures how much of the last
+  24 hours and 7 days it did. A *Household* monitor that checked the same
+  apps from Glance itself was dropped on 2026-12-10 as a second copy of it.
 - **A snapshot, reloaded.** Glance renders the widgets once, when the page
   loads, and a widget's `cache` only bounds how old that answer may be. So
   `glance.yml` carries a small inline script that reloads the page once it is
@@ -743,7 +748,11 @@ is a file under `pages/`, an `$include` line in `glance.yml` and a mount in
   YouTube tabs, subreddits, followed teams and podcasts are
   `GLANCE_MARKETS`, `GLANCE_BOOKMARKS`, `GLANCE_VIDEO_TABS`,
   `GLANCE_REDDIT_TABS`, `GLANCE_TEAMS` and `GLANCE_PODCASTS` in `secrets/sensitive.sops.yaml`, each one line of JSON that
-  Glance substitutes into the pages. To change one:
+  Glance substitutes into the pages (the podcasts after `render-config.sh`
+  turns each show into a card, as `GLANCE_PODCAST_SHOWS`). The Watch tabs
+  hold only the channels listed in `GLANCE_VIDEO_TABS`: Glance cannot read a
+  YouTube account, so a subscription reaches the page only once its channel
+  id is in a tab. To change one:
   `make secrets-edit STACK=sensitive`, edit the line, keep it on one line
   with no single quote inside, then `make up STACK=sensitive`.
   `secrets/sensitive.example.yaml` shows the shape of each.
@@ -774,12 +783,14 @@ is a file under `pages/`, an `$include` line in `glance.yml` and a mount in
   `trinity` over Winterfell's existing egress. The browser loads the page and
   YouTube's thumbnails from `i.ytimg.com`, and nothing else ([ADR-0100]).
   Icons are vendored under `glance/assets/icons` (Apache-2.0, see its
-  NOTICE) and served by Glance; add an SVG there to use a new one.
+  NOTICE, which also names the four drawn here) and served by Glance; add
+  an SVG there to use a new one. Following's feed icons are Miniflux's,
+  inlined into the page as `data:` URLs, so they cost no fetch either.
 - **Status on the Homelab page is Prometheus's.** `trinity` cannot reach
   VLANs 30 and 40, so a direct check of a console there would always read
-  down; only the household monitor checks directly. Memory leaves out ZFS's
+  down, so nothing on the page checks directly. Memory leaves out ZFS's
   ARC, erebor shows free space (node_exporter cannot see the pool's used
-  total), and Saruman's VMs say when Saruman was last heard from. There is no
+  total), and each hypervisor's VM card says when it was last heard from. There is no
   Jellyfin stream count: it would need a firewall pass to smaug, which
   ADR-0100 leaves for a decision of its own.
 - **YouTube's feeds fail now and then**, with a 404 or a 500, which is

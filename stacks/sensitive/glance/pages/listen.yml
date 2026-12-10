@@ -1,20 +1,21 @@
-# Listen: the podcasts, at full width, on a tab of their own since they
-# outgrew Read's narrow column. They are read straight from their feeds
-# rather than through Miniflux, so a daily show cannot push the weekly ones
-# out: each feed gives at most its own `limit` episodes. GLANCE_PODCASTS is
-# one {"url","title","limit"} per show. They are not also followed in
-# Miniflux: Fever hands Following only the newest 50 items, and a newly added
-# podcast's back catalogue would be all 50. This list style has no artwork,
-# so the browser fetches nothing for it.
+# Listen: the podcasts, one card per show, so new episodes stay with the show
+# they belong to instead of merging into one long list. They are read
+# straight from their feeds rather than through Miniflux, so a daily show
+# cannot push the weekly ones out: each card holds at most its own `limit`
+# episodes. GLANCE_PODCASTS in SOPS is one {"url","title","limit"} per show;
+# render-config.sh turns it into GLANCE_PODCAST_SHOWS, one rss widget per
+# show, because Glance can substitute a value but not reshape it. They are
+# not also followed in Miniflux: Fever hands Following only the newest 50
+# items, and a newly added podcast's back catalogue would be all 50. This
+# list style has no artwork, so the browser fetches nothing for it.
 - name: Listen
   slug: listen
   columns:
     # ---------------------------------------------------------------------
     - size: full
       widgets:
-        - type: rss
-          title: Podcasts
-          cache: 1h
-          limit: 60
-          collapse-after: 15
-          feeds: ${GLANCE_PODCASTS}
+        # Three cards a row on a wide screen, in the order SOPS lists the
+        # shows; fewer on a narrow one.
+        - type: split-column
+          max-columns: 3
+          widgets: ${GLANCE_PODCAST_SHOWS}

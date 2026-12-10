@@ -141,6 +141,12 @@
                 - title: House wiki
                   url: https://lemmiwinks.matrix.elysium
                   icon: /assets/icons/wikijs.svg
+                # The way back for the operator, who reaches this page from
+                # Glance's tabs and would otherwise find no tabs here: the bar
+                # is hidden on this page, on purpose, for everyone else.
+                - title: Start page (Glance)
+                  url: https://start.matrix.elysium
+                  icon: /assets/icons/glance.svg
             - title: Get the apps
               links:
                 - title: Immich (photos)
