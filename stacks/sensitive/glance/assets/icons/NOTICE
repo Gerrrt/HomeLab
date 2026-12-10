@@ -7,3 +7,9 @@ LICENSE beside this file is upstream's copy of that licence, verbatim, as
 section 4(a) asks. The marks they depict belong to their owners.
 They are served by Glance from assets-path so the browser fetches no icon
 from a CDN (ADR-0100).
+
+Four icons are not upstream's: network-switch.svg, velociraptor.svg,
+household.svg and wealthfolio.svg were drawn for this repository on
+2026-12-10, because dashboard-icons has none for Wealthfolio or
+Velociraptor, and a generic switch and house fit neo and the household page
+better than a vendor's mark. They are under this repository's own licence.

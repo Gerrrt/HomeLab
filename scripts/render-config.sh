@@ -766,10 +766,28 @@ chmod 600 "${ENV_FILE}"
   for var in "${COMPOSE_VARS[@]}"; do
     [[ -n "${!var:-}" ]] || continue
     case "${var}" in
-      GLANCE_MARKETS | GLANCE_BOOKMARKS | GLANCE_VIDEO_TABS | GLANCE_REDDIT_TABS | GLANCE_TEAMS | GLANCE_PODCASTS)
+      GLANCE_MARKETS | GLANCE_BOOKMARKS | GLANCE_VIDEO_TABS | GLANCE_REDDIT_TABS | GLANCE_TEAMS)
         [[ "${!var}" != *"'"* ]] \
           || die "${var} contains a single quote, which its .env line cannot carry — remove it in SOPS"
         printf "%s='%s'\n" "${var}" "${!var}"
+        ;;
+      GLANCE_PODCASTS)
+        # Listen shows each podcast as a card of its own, so the shows stay
+        # apart instead of merging into one list of episodes. Glance can only
+        # substitute a value, not reshape it, so the one-feed-per-show list
+        # in SOPS ({"url","title","limit"}) becomes one rss widget per show
+        # here, as GLANCE_PODCAST_SHOWS, and SOPS keeps the simpler shape.
+        # The value goes to python3 in its environment, never on a command
+        # line.
+        [[ "${!var}" != *"'"* ]] \
+          || die "${var} contains a single quote, which its .env line cannot carry — remove it in SOPS"
+        shows="$(GLANCE_PODCASTS="${!var}" python3 -c 'import json, os
+shows = [{"type": "rss", "title": p.get("title") or "Podcast", "cache": "1h",
+          "limit": int(p.get("limit") or 3), "feeds": [{"url": p["url"]}]}
+         for p in json.loads(os.environ["GLANCE_PODCASTS"])]
+print(json.dumps(shows, separators=(",", ":")))')" \
+          || die "GLANCE_PODCASTS is not a list of {\"url\",\"title\",\"limit\"} — fix it in SOPS"
+        printf "GLANCE_PODCAST_SHOWS='%s'\n" "${shows}"
         ;;
       *) printf '%s=%s\n' "${var}" "$(env_escape "${!var}")" ;;
     esac

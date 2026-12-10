@@ -77,7 +77,7 @@
             {{ end }}
 
         # ZFS pools as smaug's collector reports them (ADR-0047), erebor's
-        # free space, and the drives' SMART verdicts.
+        # free space, and each drive's SMART verdict, temperature, wear and age.
         # Free, not used: node_exporter sees the pool's root dataset, whose
         # own usage leaves out every child dataset, so "used" would read
         # near zero on a full pool.
@@ -92,14 +92,26 @@
               <<: *prometheus
               parameters:
                 query: node_filesystem_avail_bytes{instance="smaug", mountpoint="/mnt/erebor"}
+            # One row per drive, not a count per host: the verdict, then
+            # its temperature, wear and age where the drive reports them
+            # (collect-smart-state.sh). A spinning disk behind shiva's Smart
+            # Array is the iLO's to watch and is not here.
             smart:
               <<: *prometheus
               parameters:
-                query: count by (instance) (homelab_smart_healthy)
-            smartbad:
+                query: homelab_smart_healthy
+            temp:
               <<: *prometheus
               parameters:
-                query: count by (instance) (homelab_smart_healthy == 0)
+                query: homelab_smart_temperature_celsius
+            wear:
+              <<: *prometheus
+              parameters:
+                query: homelab_smart_percentage_used
+            hours:
+              <<: *prometheus
+              parameters:
+                query: homelab_smart_power_on_hours
           template: |
             <ul class="list list-gap-10">
             {{ range .JSON.Array "data.result" }}
@@ -121,18 +133,51 @@
               TB free</span>
               </p>
             {{ end }}
-            {{ $bad := (.Subrequest "smartbad").JSON.Array "data.result" }}
-            <p class="size-h6 margin-top-15">SMART</p>
-            <ul class="list-horizontal-text">
-            {{ range (.Subrequest "smart").JSON.Array "data.result" }}
-              {{ $inst := .String "metric.instance" }}{{ $nbad := 0 }}
-              {{ range $bad }}{{ if eq (.String "metric.instance") $inst }}{{ $nbad = .Int "value.1" }}{{ end }}
+            {{ $temp := (.Subrequest "temp").JSON.Array "data.result" }}
+            {{ $wear := (.Subrequest "wear").JSON.Array "data.result" }}
+            {{ $hours := (.Subrequest "hours").JSON.Array "data.result" }}
+            {{ $drives := sortByString "metric.slot" "asc" ((.Subrequest "smart").JSON.Array "data.result") }}
+            {{ $hostsWithDrives := sortByString "metric.instance" "asc" (unique "metric.instance" $drives) }}
+            <p class="size-h6 margin-top-15">SMART · {{ len $drives }} drives</p>
+            {{ if eq (len $drives) 0 }}
+              <p class="color-negative">No data: Prometheus returned no drives.</p>
+            {{ else }}
+              <ul class="list list-gap-10 margin-top-5">
+              {{ range $hostsWithDrives }}
+              {{ $inst := .String "metric.instance" }}
+              <li class="size-h6 color-subdue margin-top-5">{{ $inst }}</li>
+              {{ range $drives }}{{ if eq (.String "metric.instance") $inst }}
+                {{ $dev := .String "metric.device" }}
+                {{ $ok := eq (.String "value.1") "1" }}
+                <li style="padding-left: 8px; border-left: 3px solid
+                  {{ if $ok }}var(--color-positive){{ else }}var(--color-negative){{ end }};">
+                  <div class="flex justify-between gap-10">
+                    <span class="color-highlight text-truncate">{{ .String "metric.slot" }}
+                      <span class="size-h6">{{ .String "metric.model" }}</span></span>
+                    <span class="shrink-0 {{ if $ok }}color-positive{{ else }}color-negative{{ end }}">
+                      {{ if $ok }}passed{{ else }}FAILING{{ end }}</span>
+                  </div>
+                  <ul class="list-horizontal-text size-h6">
+                    {{ range $temp }}{{ if and (eq (.String "metric.instance") $inst)
+                                  (eq (.String "metric.device") $dev) }}
+                      <li class="{{ if ge (.Float "value.1") 55.0 }}color-negative{{ end }}">
+                        {{ printf "%.0f" (.Float "value.1") }}°C</li>
+                    {{ end }}{{ end }}
+                    {{ range $wear }}{{ if and (eq (.String "metric.instance") $inst)
+                                  (eq (.String "metric.device") $dev) }}
+                      <li class="{{ if ge (.Float "value.1") 80.0 }}color-negative{{ end }}">
+                        {{ printf "%.0f" (.Float "value.1") }}% worn</li>
+                    {{ end }}{{ end }}
+                    {{ range $hours }}{{ if and (eq (.String "metric.instance") $inst)
+                                  (eq (.String "metric.device") $dev) }}
+                      <li>{{ printf "%.1f" (div (.Float "value.1") 8766) }} years on</li>
+                    {{ end }}{{ end }}
+                  </ul>
+                </li>
+              {{ end }}{{ end }}
               {{ end }}
-              <li class="{{ if gt $nbad 0 }}color-negative{{ else }}color-positive{{ end }}">{{ $inst }}
-              : {{ .String "value.1" }}
-              drives{{ if gt $nbad 0 }}, {{ $nbad }} failing{{ end }}</li>
+              </ul>
             {{ end }}
-            </ul>
     # ---------------------------------------------------------------------
     - size: small
       widgets:
