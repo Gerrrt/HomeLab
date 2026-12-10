@@ -78,6 +78,8 @@ tests:
                 On a Gen9 this pack also backs the Smart Array write cache, so
                 expect IloWriteCacheDisabled alongside it. Runbook:
                 docs/runbooks/replace-the-smart-storage-battery.md
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/replace-the-smart-storage-battery.md"
+              first_step: "Order the spare part on the alert; replace the Smart Storage battery"
 
       # Not held long enough — for: 30m has not elapsed at 20m.
       - eval_time: 20m
@@ -147,6 +149,8 @@ tests:
                 On a Gen9 this pack also backs the Smart Array write cache, so
                 expect IloWriteCacheDisabled alongside it. Runbook:
                 docs/runbooks/replace-the-smart-storage-battery.md
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/replace-the-smart-storage-battery.md"
+              first_step: "Order the spare part on the alert; replace the Smart Storage battery"
 
   # --- IloWriteCacheDisabled: fires at 5, and at 4 --------------------------
   # Controller 0 is shiva as it stands: permDisabled, running write-through.
@@ -188,6 +192,8 @@ tests:
                 names the cause (25 = noCapacitorAttached is a dead backup
                 battery), and cpqDaAccelBadData = 3 is the one that matters for
                 the array — it means dirty cache was lost.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/replace-the-smart-storage-battery.md"
+              first_step: "Usually the Smart Storage battery: check IloBatteryCondition"
           - exp_labels:
               alertname: IloWriteCacheDisabled
               cpqDaAccelCntlrIndex: "1"
@@ -208,6 +214,8 @@ tests:
                 names the cause (25 = noCapacitorAttached is a dead backup
                 battery), and cpqDaAccelBadData = 3 is the one that matters for
                 the array — it means dirty cache was lost.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/replace-the-smart-storage-battery.md"
+              first_step: "Usually the Smart Storage battery: check IloBatteryCondition"
 
       # A pack recharging after a power cut sits in write-through legitimately.
       # for: 1h is what makes that a non-event, and this is the assertion.
@@ -290,6 +298,7 @@ tests:
                 web UI for the specific component. The two Smart Array rollups
                 are read at 4 only, not 3 — a flat cache battery degrades both,
                 and IloBatteryCondition owns that.
+              first_step: "Open shiva's iLO web UI for the failing component"
 
       # for: 5m has not elapsed at 3m.
       - eval_time: 3m
@@ -328,6 +337,7 @@ tests:
                 web UI for the specific component. The two Smart Array rollups
                 are read at 4 only, not 3 — a flat cache battery degrades both,
                 and IloBatteryCondition owns that.
+              first_step: "Open shiva's iLO web UI for the failing component"
 
   # --- IloDrivePredictiveFailure: fires on replaceDrive(3) ------------------
   # #151's case. The drive is still working and the array still says so — that
@@ -357,6 +367,8 @@ tests:
                 it will keep doing so until the other drive goes. Read
                 `cpqDaPhyDrvBay` and `cpqDaPhyDrvModel` at the same index for the
                 bay to pull and the part to order.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-ups-and-the-rack"
+              first_step: "Read cpqDaPhyDrvBay and Model; order that drive for shiva"
 
   # --- IloDrivePredictiveFailure: quiet on ok(2), the live value ------------
   # All four drives on shiva read 2 today — the two 7.2K HDDs at 0 and 1, and
@@ -414,6 +426,8 @@ tests:
                 it will keep doing so until the other drive goes. Read
                 `cpqDaPhyDrvBay` and `cpqDaPhyDrvModel` at the same index for the
                 bay to pull and the part to order.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-ups-and-the-rack"
+              first_step: "Read cpqDaPhyDrvBay and Model; order that drive for shiva"
 
   # --- IloDrivePredictiveFailure: quiet on other(1) -------------------------
   # 1 is "cannot determine", which is NOT a predictive failure and must not be
@@ -492,6 +506,7 @@ tests:
                 inet also failed, so this is the uplink rather than the monitor.
                 Check the modem and the ISP before the firewall —
                 homelab_gateway_loss_ratio has the loss dpinger measured.
+              first_step: "Check the modem (192.168.100.1) and the ISP before the firewall"
 
   # --- GatewayDown: QUIET for the real WAN_DHCP6 state ----------------------
   # The live values on 2026-09-07: pfSense says down, the family still reaches
@@ -536,6 +551,8 @@ tests:
                 address. Point the gateway's Monitor IP at something that
                 answers, or set it to not-monitored. Until then the gateway's
                 real state cannot be read from its status.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#network-and-the-internet"
+              first_step: "Point WAN_DHCP6's Monitor IP at something that answers"
 
   # --- GatewayMonitorUnreliable: quiet during a real outage -----------------
   # Both halves down is GatewayDown's case, not this one. Without this the two
@@ -595,6 +612,8 @@ tests:
                 reached by name until it matches. First move: Services →
                 Dynamic DNS on morpheus, Force update. Then
                 docs/runbooks/open-the-remote-path.md §0.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/open-the-remote-path.md#0-the-endpoint--dynamic-dns-on-morpheus"
+              first_step: "morpheus: Services → Dynamic DNS, Force update"
       - eval_time: 80m
         alertname: DdnsRecordUnchecked
         exp_alerts: []
@@ -627,6 +646,8 @@ tests:
                 says nothing about whether the record is right; it says
                 nothing is watching it. Run `make gateway-state` and read its
                 last line.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing"
+              first_step: "On prometheus: make gateway-state and read its last line"
       - eval_time: 7h
         alertname: DdnsRecordStale
         exp_alerts: []
@@ -705,6 +726,7 @@ tests:
                 graphs, blocklist updates and Suricata stop writing. Diagnostics >
                 Command Prompt, `du -sh /var/log/* /var/db/* | sort -h | tail`, finds
                 the culprit. Status > System Logs > Settings sets log rotation.
+              first_step: "morpheus: du -sh /var/log/* /var/db/* | sort -h | tail"
 
   # --- The seven network rules untested until #843 -------------------------
 
@@ -730,6 +752,7 @@ tests:
             exp_annotations:
               runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-critical-alert.md#snmpexporterdown"
               summary: "snmp-exporter is down \u2014 every SNMP device will appear unreachable"
+              first_step: "On prometheus: docker ps -a --filter name=snmp; start it"
 
   # SnmpTargetUnreachable: neo stops answering and fires after 10m; mjolnir answers
   # and does not. The exporter itself is up, so this is the device's failure.
@@ -761,6 +784,8 @@ tests:
               description: >-
                 Role switch on VLAN 1. Check the device is up and that its SNMP
                 community still matches the one in secrets/observability.sops.yaml.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/rotate-snmp-community.md"
+              first_step: "Is neo up? Then check its SNMP community matches the secrets"
 
   # SnmpScrapeSlow: morpheus at 35s, past 30 and inside the 45s timeout, fires after
   # 15m; neo at 20s does not.
@@ -790,6 +815,8 @@ tests:
               description: >-
                 The scrape timeout is 45s. A walk creeping toward it will start
                 producing gaps — narrow the module's OID list in generator.yaml.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-monitoring-pipeline"
+              first_step: "Narrow morpheus's module OID list in generator.yaml"
 
   # PfNotRunning: pf disabled (0) for its 2m `for`. Quiet at 1m, firing at 3m.
   - interval: 1m
@@ -817,6 +844,7 @@ tests:
               description: >-
                 pf is disabled. Inter-VLAN isolation and the default-deny posture
                 are not being enforced.
+              first_step: "pfSense Command Prompt: pfctl -s info, then pfctl -e to enable it"
 
   # PfStateTableNearLimit: 90k states of a 100k limit fires after 10m; the same
   # limit at 70k, a minute later in a second case, does not.
@@ -844,6 +872,8 @@ tests:
             exp_annotations:
               summary: "pf state table at 90% of limit"
               description: "New connections are dropped once the state table fills."
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-firewall"
+              first_step: "pfSense: Diagnostics → States; find the source holding most of them"
 
   # PfStateTableNearLimit at 70%: no alert.
   - interval: 1m
@@ -882,6 +912,8 @@ tests:
               category: saturation
             exp_annotations:
               summary: "pf is dropping packets for lack of memory on morpheus"
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-firewall"
+              first_step: "pfSense Command Prompt: pfctl -s memory and pfctl -s info show which limit it hit"
 
   # SwitchInterfaceDown: ether15 was up and goes down at 30m, and fires 5m later.
   # ether20 has been down the whole hour, which is a port nothing is plugged into, not
@@ -914,6 +946,8 @@ tests:
               category: availability
             exp_annotations:
               summary: "Interface ether15 on neo went down"
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#network-and-the-internet"
+              first_step: "Check the cable and device on ether15 of neo"
 
   # SwitchPortVlanChanged: ether9 moves from VLAN 50 to 99 at 30m and fires at once,
   # and the alert holds for the hour changes() can see the move, then clears.
@@ -949,6 +983,8 @@ tests:
               description: >-
                 Record the change in docs/network.md's port map, or put the
                 port back. Clears an hour after the change.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#network-and-the-internet"
+              first_step: "Record it in network.md's port map, or put ether9 back"
       - eval_time: 95m
         alertname: SwitchPortVlanChanged
         exp_alerts: []

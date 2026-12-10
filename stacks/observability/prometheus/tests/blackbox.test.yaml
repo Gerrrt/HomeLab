@@ -61,6 +61,7 @@ tests:
                 one is, the service is up and its name is not resolving. For an
                 https target, a certificate that no longer verifies looks exactly
                 like this — `make certs ARGS=--list` shows what is being served.
+              first_step: "Is the address probe firing too? Then the service is down; else its name"
           - exp_labels:
               alertname: EndpointUnreachable
               job: blackbox
@@ -82,6 +83,7 @@ tests:
                 one is, the service is up and its name is not resolving. For an
                 https target, a certificate that no longer verifies looks exactly
                 like this — `make certs ARGS=--list` shows what is being served.
+              first_step: "Is the address probe firing too? Then the service is down; else its name"
 
       # Silent, and this is the assertion that matters. A full outage must not
       # also raise the name-resolution warning — that would put two different
@@ -123,6 +125,8 @@ tests:
                 in the documentation and on the printed card does not work while
                 the service behind it is fine. Check Unbound on morpheus and the
                 host override for this name.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/add-a-host-override.md"
+              first_step: "Check Unbound on morpheus and the host override for wiki"
 
   # --- An endpoint with no dns twin goes down ------------------------------
   # Most of the targets added in #91 are probed by address alone, and one
@@ -172,6 +176,7 @@ tests:
                 one is, the service is up and its name is not resolving. For an
                 https target, a certificate that no longer verifies looks exactly
                 like this — `make certs ARGS=--list` shows what is being served.
+              first_step: "Is the address probe firing too? Then the service is down; else its name"
           - exp_labels:
               alertname: EndpointUnreachable
               job: blackbox
@@ -193,6 +198,7 @@ tests:
                 one is, the service is up and its name is not resolving. For an
                 https target, a certificate that no longer verifies looks exactly
                 like this — `make certs ARGS=--list` shows what is being served.
+              first_step: "Is the address probe firing too? Then the service is down; else its name"
       - eval_time: 11m
         alertname: EndpointNameNotResolving
         exp_alerts: []
@@ -242,6 +248,7 @@ tests:
                 No probe is running. This is the failure mode that matters most,
                 because a dead prober is silent rather than loud: the endpoint
                 alerts below stop being evaluated and nothing reports a problem.
+              first_step: "On prometheus: docker ps -a --filter name=blackbox; start it"
 
   # --- Expiry: 20 days out, served on two URLs ----------------------------
   # Grafana's leaf, probed by name and by address, with the APC card's
@@ -291,6 +298,8 @@ tests:
                 the device's own management UI for a self-signed one — then restart
                 whatever serves it. The alert resolves on the next probe of the new
                 certificate.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/generate-certificates.md#renewal"
+              first_step: "Reissue grafana's certificate, then restart what serves it"
 
       # 20 days is not 7. The critical tier stays silent.
       - eval_time: 2h
@@ -335,6 +344,7 @@ tests:
                 device certificate keeps answering and browsers start refusing it.
                 Reissue now — docs/runbooks/generate-certificates.md — and restart
                 whatever serves it.
+              first_step: "Reissue ilo-ui's certificate now and restart what serves it"
           - exp_labels:
               alertname: TlsCertificateExpiryImminent
               name: pfsense-ui
@@ -353,6 +363,7 @@ tests:
                 device certificate keeps answering and browsers start refusing it.
                 Reissue now — docs/runbooks/generate-certificates.md — and restart
                 whatever serves it.
+              first_step: "Reissue pfsense-ui's certificate now and restart what serves it"
 
       # The warning fires too — inhibited downstream, not absent here. A
       # warning expression that excluded the critical range would instead
@@ -378,6 +389,8 @@ tests:
                 the device's own management UI for a self-signed one — then restart
                 whatever serves it. The alert resolves on the next probe of the new
                 certificate.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/generate-certificates.md#renewal"
+              first_step: "Reissue ilo-ui's certificate, then restart what serves it"
           - exp_labels:
               alertname: TlsCertificateExpiringSoon
               name: pfsense-ui
@@ -395,6 +408,8 @@ tests:
                 the device's own management UI for a self-signed one — then restart
                 whatever serves it. The alert resolves on the next probe of the new
                 certificate.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/generate-certificates.md#renewal"
+              first_step: "Reissue pfsense-ui's certificate, then restart what serves it"
 
   # --- Expiry: the estate as it stands -------------------------------------
   # Grafana at 823 days and the APC card at ~3390, the real numbers on
@@ -444,6 +459,8 @@ tests:
                 the segment or the firewall itself — and not the ISP. If
                 InternetLatencyHigh is also firing, this is the more likely cause
                 of both.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#network-and-the-internet"
+              first_step: "Inside the house: check neo's ports and morpheus's load"
 
   # --- GatewayLatencyHigh: quiet at the measured baseline -------------------
   # 0.52ms is the median actually observed. Without this case the rule would
@@ -501,6 +518,8 @@ tests:
                 it is the link; if only one is, it is that provider. Slow is not
                 down: nothing here is unreachable, or EndpointUnreachable would
                 be firing instead.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#network-and-the-internet"
+              first_step: "If GatewayLatencyHigh is quiet, it's the ISP: check the modem at 192.168.100.1"
 
   # --- InternetLatencyHigh: quiet at the measured baseline, outlier included -
   # 13.7ms steady with the 28.72ms sample that was actually observed. That
@@ -573,6 +592,8 @@ tests:
                 TlsAcmeRenewalStalled pages at 36. Read Caddy's log for the renewal
                 error (`docker logs sensitive-caddy 2>&1 | grep -i renew`), then
                 check step-ca is healthy — docs/runbooks/build-the-tier-ca.md.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-the-tier-ca.md#5-verify--the-certificate-caddy-is-serving-not-the-files-on-disk"
+              first_step: "On trinity: docker logs sensitive-caddy 2>&1 | grep -i renew"
       # 40 is not 36. The critical tier stays silent.
       - eval_time: 1h
         alertname: TlsAcmeRenewalStalled
@@ -609,6 +630,7 @@ tests:
                 (`docker logs sensitive-caddy 2>&1 | grep -i renew`), then check
                 step-ca is healthy — docs/runbooks/build-the-tier-ca.md. When it
                 lapses, every name on the tier stops verifying.
+              first_step: "On trinity: docker logs sensitive-caddy 2>&1 | grep -i renew; check step-ca"
       - eval_time: 1h
         alertname: TlsCertificateExpiryImminent
         exp_alerts: []
@@ -633,6 +655,8 @@ tests:
                 TlsAcmeRenewalStalled pages at 36. Read Caddy's log for the renewal
                 error (`docker logs sensitive-caddy 2>&1 | grep -i renew`), then
                 check step-ca is healthy — docs/runbooks/build-the-tier-ca.md.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-the-tier-ca.md#5-verify--the-certificate-caddy-is-serving-not-the-files-on-disk"
+              first_step: "On trinity: docker logs sensitive-caddy 2>&1 | grep -i renew"
 
   # --- The ingest proxy stopped refusing (#182) -----------------------------
   # Prometheus answered a token-less query with a 200: republished directly,
@@ -677,6 +701,7 @@ tests:
                 it directly, and `docker compose logs caddy` for the proxy.
                 Until it is fixed, anything that can route to 10.0.99.20 may read,
                 write or delete without a credential.
+              first_step: "On prometheus: docker ps for what holds the port, then caddy's log"
       - eval_time: 6m
         alertname: EndpointUnreachable
         exp_alerts: []
@@ -755,6 +780,7 @@ tests:
                 container's log. If every household site is firing, it is Caddy or
                 the host itself. A certificate that no longer verifies looks
                 exactly like this too.
+              first_step: "On trinity: make ps STACK=sensitive, then the container's log"
       - eval_time: 11m
         alertname: EndpointUnreachable
         exp_alerts: []
@@ -800,6 +826,7 @@ tests:
                 one is, the service is up and its name is not resolving. For an
                 https target, a certificate that no longer verifies looks exactly
                 like this — `make certs ARGS=--list` shows what is being served.
+              first_step: "Is the address probe firing too? Then the service is down; else its name"
       - eval_time: 6m
         alertname: SiteDown
         exp_alerts: []
@@ -824,6 +851,7 @@ tests:
                 container's log. If every household site is firing, it is Caddy or
                 the host itself. A certificate that no longer verifies looks
                 exactly like this too.
+              first_step: "On trinity: make ps STACK=sensitive, then the container's log"
           - exp_labels:
               alertname: SiteDown
               name: memos
@@ -842,6 +870,7 @@ tests:
                 container's log. If every household site is firing, it is Caddy or
                 the host itself. A certificate that no longer verifies looks
                 exactly like this too.
+              first_step: "On trinity: make ps STACK=sensitive, then the container's log"
 
   # --- SiteDown: a `make up` restart is not an outage -----------------------
   # Down from t=1m through t=9m — `0x8` is nine values, not eight — so at
@@ -896,6 +925,8 @@ tests:
                 TlsAcmeRenewalStalled pages at 36. Read Caddy's log for the renewal
                 error (`docker logs sensitive-caddy 2>&1 | grep -i renew`), then
                 check step-ca is healthy — docs/runbooks/build-the-tier-ca.md.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-the-tier-ca.md#5-verify--the-certificate-caddy-is-serving-not-the-files-on-disk"
+              first_step: "On trinity: docker logs sensitive-caddy 2>&1 | grep -i renew"
       - eval_time: 1h
         alertname: TlsCertificateExpiringSoon
         exp_alerts: []
@@ -934,6 +965,8 @@ tests:
                 every eero is firing together, the cause is more likely the
                 Winterfell pass from 10.0.99.20 to the `eeros` alias than the
                 units themselves.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#network-and-the-internet"
+              first_step: "Check eero Hicks 12's power and the eero app"
       - eval_time: 12m
         alertname: EndpointUnreachable
         exp_alerts: []

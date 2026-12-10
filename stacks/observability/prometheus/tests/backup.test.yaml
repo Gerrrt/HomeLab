@@ -72,6 +72,8 @@ tests:
                 failed. Check `systemctl list-timers 'homelab-*'` and
                 `journalctl -u homelab-job-stale.service` on prometheus —
                 docs/runbooks/schedule-maintenance.md.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/schedule-maintenance.md#if-something-goes-wrong"
+              first_step: "On prometheus: journalctl -u homelab-job-stale.service"
 
   # --- ScheduledJobStaleCritical: three periods, never under a day ----------
   #
@@ -123,6 +125,7 @@ tests:
                 `systemctl list-timers 'homelab-*'` and
                 `journalctl -u homelab-job-stale.service` on prometheus.
               runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/schedule-maintenance.md#if-something-goes-wrong"
+              first_step: "On prometheus: journalctl -u homelab-job-stale.service"
 
   - interval: 1m
     input_series:
@@ -171,6 +174,8 @@ tests:
                 failed. Check `systemctl list-timers 'homelab-*'` and
                 `journalctl -u homelab-backup-sensitive.service` on trinity —
                 docs/runbooks/schedule-maintenance.md.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/schedule-maintenance.md#if-something-goes-wrong"
+              first_step: "On trinity: journalctl -u homelab-backup-sensitive.service"
 
   # --- ScheduledJobStale: a leftover verify-key-backup row is not its business
   #
@@ -285,6 +290,8 @@ tests:
                 never, on purpose. Get the offline copy out and run
                 `make certs-verify-backup KEY=<path>`:
                 docs/runbooks/back-up-the-ca-key.md.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/back-up-the-ca-key.md#2-prove-the-copy"
+              first_step: "Get the offline copy and run make certs-verify-backup KEY=<path>"
 
   # --- verify-ca-key-backup: the job series is nobody's business ------------
   #
@@ -342,6 +349,8 @@ tests:
                 `make backup-offsite DEST=<path>`; it re-verifies what is
                 there, copies the newest of each kind and proves the copy:
                 docs/runbooks/copy-the-backups-offsite.md.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/copy-the-backups-offsite.md#2-copy-and-prove-it"
+              first_step: "Bring the offsite drive back, mount it, make backup-offsite DEST=<path>"
       - eval_time: 2h30m
         alertname: ScheduledJobStale
         exp_alerts: []
@@ -385,6 +394,8 @@ tests:
                 -n 100` has the output. Exit 75 means it never started because
                 another job held its lock —
                 docs/runbooks/schedule-maintenance.md.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/schedule-maintenance.md#if-something-goes-wrong"
+              first_step: "On prometheus: journalctl -u homelab-job-broken.service -n 100"
 
   # --- ScheduledJobNeverRan: declared, with nothing to show for it ---------
   - interval: 1m
@@ -413,6 +424,8 @@ tests:
                 reported a result for it. Either the timer was never enabled, or
                 its .prom file was removed from the textfile directory —
                 docs/runbooks/schedule-maintenance.md.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/schedule-maintenance.md#if-something-goes-wrong"
+              first_step: "On prometheus: systemctl list-timers 'homelab-*'; is it enabled?"
 
   # --- THE LABEL CLOBBER ---------------------------------------------------
   #
@@ -449,6 +462,8 @@ tests:
                 reported a result for it. Either the timer was never enabled, or
                 its .prom file was removed from the textfile directory —
                 docs/runbooks/schedule-maintenance.md.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/schedule-maintenance.md#if-something-goes-wrong"
+              first_step: "On prometheus: systemctl list-timers 'homelab-*'; is it enabled?"
 
   # --- ScheduledJobMetricsAbsent: silent while the series arrives ----------
   - interval: 1m
@@ -491,3 +506,5 @@ tests:
                 node_textfile_scrape_error going to 1 costs only the file that
                 failed to parse; this alert means the whole directory stopped
                 arriving. docs/runbooks/schedule-maintenance.md.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/schedule-maintenance.md#if-something-goes-wrong"
+              first_step: "On prometheus: ls -l /var/lib/node_exporter/textfile_collector"

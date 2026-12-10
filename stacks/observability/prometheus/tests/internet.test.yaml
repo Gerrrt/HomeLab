@@ -48,6 +48,8 @@ tests:
                 receive was near its ~940M ceiling while the tests ran, something
                 in the house is using the link; if it was quiet, check WAN errors
                 before blaming the ISP.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#network-and-the-internet"
+              first_step: "Open the Internet dashboard: busy WAN means the house; quiet WAN means the ISP"
       # Two slow tests and the third just in: the good one is still in the
       # window.
       - eval_time: 92m
@@ -109,6 +111,8 @@ tests:
                 50Mbit/s. Compare WAN transmit on the Internet
                 dashboard: a backup or a cloud sync saturating the upstream looks
                 exactly like this.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#network-and-the-internet"
+              first_step: "Compare WAN transmit on the Internet dashboard; then the modem at 192.168.100.1"
 
   # The measured upload, ~297 Mbit/s, is nowhere near the line.
   - interval: 1m
@@ -202,6 +206,8 @@ tests:
                 arrive bad: reboot morpheus, which cleared it on 2026-11-22
                 when a new modem, a re-plug and a different cable did not.
                 If symbol_errors climb too, suspect the plug's seating.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#network-and-the-internet"
+              first_step: "ssh admin@10.0.99.1 sysctl dev.em.0.mac_stats | grep crc to name the cause"
 
   # A stray error every two minutes, 7.5 in fifteen: under the line.
   - interval: 1m
@@ -240,6 +246,8 @@ tests:
                 (https://speedtest.matrix.elysium:8443) and read the latest
                 result's status, then
                 `docker logs speedtest-tracker 2>&1 | tail -50`.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#network-and-the-internet"
+              first_step: "Open speedtest.matrix.elysium:8443 and read the last result's status"
       - eval_time: 65m
         alertname: SpeedtestStale
         exp_alerts: []
@@ -273,6 +281,8 @@ tests:
                 (https://speedtest.matrix.elysium:8443) and read the latest
                 result's status, then
                 `docker logs speedtest-tracker 2>&1 | tail -50`.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#network-and-the-internet"
+              first_step: "Open speedtest.matrix.elysium:8443 and read the last result's status"
       # Before `for` has run out.
       - eval_time: 160m
         alertname: SpeedtestStale
@@ -343,6 +353,8 @@ tests:
                 speedtest-tracker:80 has not answered a scrape for 15 minutes.
                 No speed tests are being recorded. `docker ps -a --filter
                 name=speedtest-tracker` and its logs.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#network-and-the-internet"
+              first_step: "docker ps -a --filter name=speedtest-tracker, then its logs"
       # Not yet fifteen minutes.
       - eval_time: 10m
         alertname: SpeedtestTrackerDown

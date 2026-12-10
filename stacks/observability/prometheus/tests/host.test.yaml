@@ -61,6 +61,8 @@ tests:
                 / on prometheus (/dev/mapper/ubuntu--vg-ubuntu--lv) is below 30%
                 free and, extrapolating the last 6 hours, reaches zero within a
                 day.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#host-resources"
+              first_step: "On prometheus: du -xh / | sort -h | tail shows what grows"
 
       # Not yet held long enough — for: 1h has not elapsed at 30m.
       - eval_time: 30m
@@ -163,6 +165,7 @@ tests:
               description: >-
                 Prometheus has failed to scrape oracle:9100
                 (integrations/node_exporter) for 5 minutes.
+              first_step: "Ping oracle:9100 from prometheus; if it answers, its exporter is down"
 
       # Down, but not for long enough yet.
       - eval_time: 3m
@@ -241,6 +244,8 @@ tests:
                 `journalctl -u NetworkManager -b` the drops. Look first at what
                 moved near the Pi or the nearest access point (build-heimdall.md
                 §0 has the reading it was built with).
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-heimdall.md#0-the-starting-point"
+              first_step: "On heimdall: cat /proc/net/wireless; look at what moved near the Pi or the AP"
 
   # --- DisplayWifiPoor: a good signal that keeps dropping -----------------
   # -50 dBm throughout, but the carrier counter climbs by 2 (one drop and
@@ -270,6 +275,8 @@ tests:
                 `journalctl -u NetworkManager -b` the drops. Look first at what
                 moved near the Pi or the nearest access point (build-heimdall.md
                 §0 has the reading it was built with).
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-heimdall.md#0-the-starting-point"
+              first_step: "On heimdall: cat /proc/net/wireless; look at what moved near the Pi or the AP"
 
   # --- DisplayWifiPoor: quiet on a good, steady link ----------------------
   - interval: 1m
@@ -315,6 +322,8 @@ tests:
                 browser. `ps -eo rss,comm --sort=-rss | head` on the Pi says what
                 holds it; restarting the kiosk (build-heimdall.md) clears it until
                 the cause is found, and the 04:30 reboot clears it anyway.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-heimdall.md#7-the-kiosk"
+              first_step: "Restart the kiosk on heimdall; ps -eo rss,comm --sort=-rss | head first"
       - eval_time: 2h
         alertname: HostMemoryPressure
         exp_alerts: []
@@ -378,6 +387,8 @@ tests:
               description: >-
                 The wall Pi is off, off Hicks, or its exporter stopped. Look at the
                 wall first, then `ssh` to it from Hicks (build-heimdall.md).
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-heimdall.md#1-ssh-by-key-only"
+              first_step: "Look at the wall, then ssh to heimdall from Hicks"
       - eval_time: 110m
         alertname: DisplayDown
         exp_alerts: []
@@ -419,6 +430,8 @@ tests:
                 these. On the Pi, read /var/log/unattended-upgrades/unattended-upgrades.log
                 and check `apt-config dump | grep Origins-Pattern` still names
                 the origin (build-heimdall.md §2).
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-heimdall.md#raspberry-pis-packages-update-too"
+              first_step: "On heimdall: read /var/log/unattended-upgrades/unattended-upgrades.log"
       - eval_time: 70h
         alertname: DisplayUpdatesStalled
         exp_alerts: []
@@ -453,6 +466,8 @@ tests:
                 `systemctl --failed` and `journalctl -b -u openipmi.service` on
                 the Pi. The journal is kept across reboots (build-heimdall.md §2),
                 so the cause survives the 04:30 reboot.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-heimdall.md#2-updates-and-the-exporter"
+              first_step: "On heimdall: systemctl --failed, then journalctl -b -u openipmi.service"
       - eval_time: 10m
         alertname: DisplayUnitFailed
         exp_alerts: []
@@ -484,6 +499,8 @@ tests:
                 78.0 °C on the SoC. It throttles at 80 °C.
                 Check the fan and the space around the Pi, and
                 `vcgencmd get_throttled` on it.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-heimdall.md#0-the-starting-point"
+              first_step: "Check heimdall's fan and airflow; vcgencmd get_throttled on it"
       - eval_time: 20m
         alertname: DisplayHot
         exp_alerts: []
@@ -517,6 +534,8 @@ tests:
                 throttled it. `vcgencmd get_throttled` on the Pi gives the bits.
                 Check it is the official 27 W USB-C supply, plugged straight into
                 the Pi (build-heimdall.md §0).
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-heimdall.md#0-the-starting-point"
+              first_step: "Check heimdall is on the official 27 W supply, plugged straight in"
       - eval_time: 20m
         alertname: DisplayPowerShort
         exp_alerts: []
@@ -555,6 +574,7 @@ tests:
               description: >-
                 Prometheus has failed to scrape smaug
                 (node) for 5 minutes.
+              first_step: "Ping smaug from prometheus; if it answers, its exporter is down"
 
       # The pair, for the reason every pair in this file exists: a scrape that
       # misses once must not page. Same fixture, inside `for: 5m`.
@@ -586,6 +606,7 @@ tests:
             exp_annotations:
               runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-critical-alert.md#hostdiskcritical"
               summary: "oracle:/ below 10% free"
+              first_step: "On oracle: docker system df, then du -xh / | sort -h"
 
       # Below threshold, but for: 15m has not elapsed at 10m.
       - eval_time: 10m
@@ -634,6 +655,8 @@ tests:
               category: capacity
             exp_annotations:
               summary: "prometheus has less than 10% memory available"
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#host-resources"
+              first_step: "On prometheus: ps -eo rss,comm --sort=-rss | head to see what holds memory"
 
       - eval_time: 10m
         alertname: HostMemoryPressure
@@ -686,6 +709,8 @@ tests:
               category: capacity
             exp_annotations:
               summary: "smaug has less than 10% memory available"
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#host-resources"
+              first_step: "On smaug: ps -eo rss,comm --sort=-rss | head to see what holds memory"
 
   # --- HostMemoryPressure: quiet at 25% available ---------------------------
   - interval: 5m
@@ -734,6 +759,8 @@ tests:
               category: saturation
             exp_annotations:
               summary: "Saruman load is 3x core count"
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#host-resources"
+              first_step: "On Saruman: top -o %CPU, then check iowait with vmstat 5"
 
       # Sustained, but for: 30m has not elapsed at 20m.
       - eval_time: 20m
@@ -789,6 +816,8 @@ tests:
               description: >-
                 Clock skew breaks log correlation across hosts and can
                 invalidate rate() calculations.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#clocks"
+              first_step: "On Saruman: timedatectl timesync-status"
           - exp_labels:
               alertname: HostClockSkew
               instance: prometheus
@@ -801,6 +830,8 @@ tests:
               description: >-
                 Clock skew breaks log correlation across hosts and can
                 invalidate rate() calculations.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#clocks"
+              first_step: "On prometheus: timedatectl timesync-status"
 
       # Skewed, but for: 10m has not elapsed at 5m.
       - eval_time: 5m
@@ -837,6 +868,8 @@ tests:
               description: >-
                 Clock skew breaks log correlation across hosts and can
                 invalidate rate() calculations.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#clocks"
+              first_step: "On heimdall: timedatectl timesync-status"
       - eval_time: 20m
         alertname: HostClockUnsynchronised
         exp_alerts:
@@ -861,6 +894,8 @@ tests:
                 `journalctl -b -u systemd-timesyncd`;
                 docs/runbooks/replace-the-laptop-cell.md step 6 says how to read
                 the TSDB afterwards.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#clocks"
+              first_step: "On heimdall: timedatectl timesync-status and journalctl -b -u systemd-timesyncd"
 
   # --- HostClockSkew: quiet on ordinary sub-threshold drift, both signs -----
   - interval: 1m
@@ -924,6 +959,8 @@ tests:
                 `journalctl -b -u systemd-timesyncd`;
                 docs/runbooks/replace-the-laptop-cell.md step 6 says how to read
                 the TSDB afterwards.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#clocks"
+              first_step: "On prometheus: timedatectl timesync-status and journalctl -b -u systemd-timesyncd"
 
       # NTP is back — the flag has read 1 since 25m.
       - eval_time: 30m
@@ -1019,6 +1056,8 @@ tests:
                 sitting there means they are held, phased, or waiting on a
                 reboot. Check with `apt list --upgradable` and `systemctl status
                 unattended-upgrades.service`.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/patch-the-hosts.md#the-rings"
+              first_step: "On prometheus: apt list --upgradable and systemctl status unattended-upgrades"
 
   # --- SecurityUpdatesPending: quiet at zero, the live value ----------------
   # This host reports 0;0 today. Without this case the rule would pass its test
@@ -1092,6 +1131,8 @@ tests:
                 /var/lib/node_exporter/textfile_collector/apt-patch-state.prom is
                 being written and is world-readable. A 0600 file is invisible to
                 the collector and produces exactly this silence.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing"
+              first_step: "On oracle: systemctl status homelab-patch-state.timer"
 
   # --- PatchStateStopped: still firing days later, and gone after two weeks -
   # The case review of #1580 found: with [1d] the alert cleared itself about
@@ -1125,6 +1166,8 @@ tests:
                 /var/lib/node_exporter/textfile_collector/apt-patch-state.prom is
                 being written and is world-readable. A 0600 file is invisible to
                 the collector and produces exactly this silence.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing"
+              first_step: "On oracle: systemctl status homelab-patch-state.timer"
       - eval_time: 10d
         alertname: PatchStateStopped
         exp_alerts:
@@ -1146,6 +1189,8 @@ tests:
                 /var/lib/node_exporter/textfile_collector/apt-patch-state.prom is
                 being written and is world-readable. A 0600 file is invisible to
                 the collector and produces exactly this silence.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing"
+              first_step: "On oracle: systemctl status homelab-patch-state.timer"
       - eval_time: 16d
         alertname: PatchStateStopped
         exp_alerts: []
@@ -1204,6 +1249,8 @@ tests:
                 /var/lib/node_exporter/textfile_collector/apt-patch-state.prom is
                 being written and is world-readable. A 0600 file is invisible to
                 the collector and produces exactly this silence.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing"
+              first_step: "On oracle: systemctl status homelab-patch-state.timer"
 
   # --- PatchStateStopped: quiet while the daily timer keeps rewriting it ----
   # Rewritten once a day, as the 08:00 timer does, so the file is never more
@@ -1255,6 +1302,8 @@ tests:
                 as the wiki maintainer's user, so a missing checkout at
                 /home/atropos/code/Gerrrt/Lemmiwinks or an expired gh login is
                 the usual cause.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-wiki-drift-check"
+              first_step: "On oracle: systemctl status homelab-drift-check.timer"
 
   # --- DriftCheckStopped: quiet while the timestamp keeps moving --------------
   # A timer that runs daily advances the value by a day at a time; a series that
@@ -1294,6 +1343,8 @@ tests:
                 atropos. Above 2, it is the wiki fetch or the gh login in
                 /home/atropos/code/Gerrrt/Lemmiwinks; a one-off clears itself at
                 the next run, at 06:30 UTC.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-wiki-drift-check"
+              first_step: "Read unit=\"homelab-drift-check.service\" in Loki; exit 2 is usually atropos's reader token"
 
   # --- DriftCheckFailing: fires on an unreadable claim ------------------------
   - interval: 5m
@@ -1319,6 +1370,8 @@ tests:
                 atropos. Above 2, it is the wiki fetch or the gh login in
                 /home/atropos/code/Gerrrt/Lemmiwinks; a one-off clears itself at
                 the next run, at 06:30 UTC.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-wiki-drift-check"
+              first_step: "Read unit=\"homelab-drift-check.service\" in Loki; exit 2 is usually atropos's reader token"
 
   # --- DriftCheckFailing: quiet on drift, which files its own wiki issue -----
   - interval: 5m
@@ -1365,6 +1418,7 @@ tests:
                 ST500LT012-1DG14. This is the firmware's verdict, not a derived
                 one. Replace it; `smartctl -a /dev/sda` on the host has the
                 attribute that tripped.
+              first_step: "Check backups, then smartctl -a /dev/sda on oracle; replace the drive"
 
   # --- SmartDriveUnhealthy: quiet for a healthy drive -----------------------
   # morpheus's real values on 2026-09-06: PASSED, and it must stay silent.
@@ -1403,6 +1457,7 @@ tests:
                 Remaining spare is 8%, under the threshold the drive itself
                 publishes. The drive is remapping faster than its reserve allows
                 and is near the end of its usable life. Plan a replacement.
+              first_step: "Order a replacement for /dev/nvme0 on morpheus; check backups"
 
   # --- SmartDriveSpareLow: quiet when spare is low but above the threshold ---
   # 15% would look alarming next to a hardcoded 20 and is fine on a drive whose
@@ -1449,6 +1504,8 @@ tests:
                 SM256E). At 100 the rated write life is used; the drive will
                 usually keep going and should stop being trusted with anything
                 not backed up. Order a replacement rather than reacting.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/replace-the-nas-disk.md#3-start-the-return-and-decide-the-replacement"
+              first_step: "Order a replacement for /dev/sda on prometheus; no rush"
 
   # --- SmartDriveWearHigh: the join does not change the value --------------
   # A drive that has also failed its overall assessment. The join multiplies
@@ -1477,6 +1534,8 @@ tests:
                 100 the rated write life is used; the drive will usually keep
                 going and should stop being trusted with anything not backed
                 up. Order a replacement rather than reacting.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/replace-the-nas-disk.md#3-start-the-return-and-decide-the-replacement"
+              first_step: "Order a replacement for /dev/sdb on oracle; no rush"
 
   # --- SmartDriveWearHigh: still fires with no health series to join -------
   # smartctl printed no overall assessment, so there is no model to join. The
@@ -1502,6 +1561,8 @@ tests:
                 write life is used; the drive will usually keep going and should
                 stop being trusted with anything not backed up. Order a
                 replacement rather than reacting.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/replace-the-nas-disk.md#3-start-the-return-and-decide-the-replacement"
+              first_step: "Order a replacement for /dev/sdc on prometheus; no rush"
 
   # --- SmartDriveWearHigh: quiet below the threshold ------------------------
   # morpheus reports 0% used. Without this the threshold could be deleted and
@@ -1546,6 +1607,8 @@ tests:
                 assessment passes, record it there and this goes quiet; if it is
                 rising, SmartDriveBadSectorsGrowing will say so and the answer is
                 a disk. Check backups first.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/replace-the-nas-disk.md#1-triage-at-the-console-and-get-the-exporter-back"
+              first_step: "Check backups, then smartctl -a /dev/sda on oracle: static or rising?"
 
   # --- SmartDriveBadSectors: fires ABOVE the recorded baseline ---------------
   # oracle's real shape, then a change: 32 recorded and 32 measured, then 40.
@@ -1587,6 +1650,8 @@ tests:
                 assessment passes, record it there and this goes quiet; if it is
                 rising, SmartDriveBadSectorsGrowing will say so and the answer is
                 a disk. Check backups first.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/replace-the-nas-disk.md#1-triage-at-the-console-and-get-the-exporter-back"
+              first_step: "Check backups, then smartctl -a /dev/sda on oracle: static or rising?"
 
   # --- SmartDriveBadSectors: QUIET at the recorded baseline ------------------
   # oracle as it stands: 32 reallocated, static, recorded. This is the case the
@@ -1639,6 +1704,8 @@ tests:
                 assessment passes, record it there and this goes quiet; if it is
                 rising, SmartDriveBadSectorsGrowing will say so and the answer is
                 a disk. Check backups first.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/replace-the-nas-disk.md#1-triage-at-the-console-and-get-the-exporter-back"
+              first_step: "Check backups, then smartctl -a /dev/sda on oracle: static or rising?"
 
   # --- SmartDriveBadSectors: smaug, whose series arrive by scrape, at and above
   # its recorded baseline. Every other host's SMART series come from Alloy and
@@ -1683,6 +1750,8 @@ tests:
                 assessment passes, record it there and this goes quiet; if it is
                 rising, SmartDriveBadSectorsGrowing will say so and the answer is
                 a disk. Check backups first.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/replace-the-nas-disk.md#1-triage-at-the-console-and-get-the-exporter-back"
+              first_step: "Check backups, then smartctl -a /dev/sdc on smaug: static or rising?"
 
   # --- SmartDriveBadSectors: QUIET when the letter moves and the port does not
   # The page #745 was filed for, and the one that fired again on 2026-09-30.
@@ -1738,6 +1807,8 @@ tests:
                 assessment passes, record it there and this goes quiet; if it is
                 rising, SmartDriveBadSectorsGrowing will say so and the answer is
                 a disk. Check backups first.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/replace-the-nas-disk.md#1-triage-at-the-console-and-get-the-exporter-back"
+              first_step: "Check backups, then smartctl -a /dev/sdb on smaug: static or rising?"
 
   # --- SmartDriveBadSectorsGrowing: QUIET when a letter moves ----------------
   # The half of #745 the issue did not name. The subtraction matches a series
@@ -1813,6 +1884,8 @@ tests:
                 pick a window rather than reacting. `pfSense-upgrade -c` on the
                 host confirms it independently, and homelab_pkg_upgrades_pending
                 shows how many packages in total are behind.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/patch-the-hosts.md#the-monthly-window"
+              first_step: "Pick a window, then update pfSense on morpheus; it drops the network"
 
   # --- SystemUpdateAvailable: quiet when the upgrade is applied inside a week -
   # Available for ~42h, then applied. This is what keeps `for: 7d` honest —
@@ -1874,6 +1947,7 @@ tests:
                 it is no longer meant to be backed up. A guest destroyed and
                 re-created with a purge drops out of every job this way.
               runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-the-backup-guest.md#8-the-backup-job"
+              first_step: "Add VMID 152 to golem-nightly, or remove its backup tag"
 
   # --- GuestNotInBackupJob: quiet for a tagged guest the job selects -------
   - interval: 1m
@@ -1952,6 +2026,8 @@ tests:
                 rather than implying it can. If it was not, the guest is down
                 and anything inside it, including the lab stack on `alexander`,
                 is down with it.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#guests-on-saruman"
+              first_step: "If nobody stopped alexander: qm start 100 on Saruman"
 
   # --- HypervisorGuestStopped: quiet for a running guest -------------------
   - interval: 1m
@@ -2045,6 +2121,8 @@ tests:
                 rather than implying it can. If it was not, the guest is down
                 and anything inside it, including the lab stack on `alexander`,
                 is down with it.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#guests-on-saruman"
+              first_step: "If nobody stopped alexander: qm start 140 on Saruman"
 
   # --- HypervisorGuestStopped: quiet for a guest still being cloned (#899) --
   # VMID 999 mid full-clone: config locked, disks copying, no tag yet.
@@ -2087,6 +2165,8 @@ tests:
                 rather than implying it can. If it was not, the guest is down
                 and anything inside it, including the lab stack on `alexander`,
                 is down with it.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#guests-on-saruman"
+              first_step: "If nobody stopped alexander: qm start 140 on Saruman"
 
   # --- GuestCreationStuck: fires for a lock that outlives its task ---------
   # 1m, not the collector's 10m: a test series sampled every 10m is absent
@@ -2115,6 +2195,8 @@ tests:
                 finishing, and HypervisorGuestStopped is ignoring it. Read the
                 task log on the hypervisor, then either `qm unlock 999` and
                 finish the job, or destroy the half-made guest.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#guests-on-saruman"
+              first_step: "Read the task log on Saruman, then qm unlock 999 or destroy it"
 
   # --- GuestCreationStuck: quiet for a clone that finishes ----------------
   # Locked for half an hour, as a slow full clone might be, then cleared.
@@ -2157,6 +2239,8 @@ tests:
                 rather than implying it can. If it was not, the guest is down
                 and anything inside it, including the lab stack on `alexander`,
                 is down with it.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#guests-on-saruman"
+              first_step: "If nobody stopped alexander: qm start 140 on Saruman"
 
   # --- DisposableGuestOutlived: fires for a fortnight-old disposable guest -
   # The ctime is set in the past rather than the test run for a fortnight:
@@ -2195,6 +2279,8 @@ tests:
                 docs/runbooks/run-a-scratch-investigation.md — or it is no
                 longer disposable, and the tag is the thing to remove,
                 deliberately.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/run-a-scratch-investigation.md"
+              first_step: "Export what the case needs, then qm destroy 161 --purge"
 
   # --- DisposableGuestOutlived: quiet inside the fortnight -----------------
   # Thirteen days old at t=0 (-1123200), so just over thirteen at 65m.
@@ -2250,6 +2336,8 @@ tests:
                 HypervisorGuestStopped firing for it is noise. Its run state is
                 still reported. Run the command on the hypervisor and read its
                 error.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#guests-on-saruman"
+              first_step: "On Saruman: qm config 161 and read its error"
 
   # --- GuestConfigUnreadable: quiet for a failed read that recovers --------
   - interval: 5m
@@ -2288,6 +2376,8 @@ tests:
                 journal (`journalctl -u homelab-guest-state`), and that
                 /var/lib/node_exporter/textfile_collector/guest-state.prom is
                 being written and is world-readable.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing"
+              first_step: "On Saruman: systemctl status homelab-guest-state.timer"
 
   # --- GuestStateStopped: still firing days later, and gone after two weeks -
   # PatchStateStopped's long-gap case: with [1d] this cleared itself about
@@ -2317,6 +2407,8 @@ tests:
                 journal (`journalctl -u homelab-guest-state`), and that
                 /var/lib/node_exporter/textfile_collector/guest-state.prom is
                 being written and is world-readable.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing"
+              first_step: "On Saruman: systemctl status homelab-guest-state.timer"
       - eval_time: 16d
         alertname: GuestStateStopped
         exp_alerts: []
@@ -2367,6 +2459,8 @@ tests:
                 journal (`journalctl -u homelab-guest-state`), and that
                 /var/lib/node_exporter/textfile_collector/guest-state.prom is
                 being written and is world-readable.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing"
+              first_step: "On Saruman: systemctl status homelab-guest-state.timer"
 
   # --- GuestStateStopped: quiet while the timer keeps rewriting it ----------
   # Rewritten on every sample. guest-disk-state.prom beside it is old and must
@@ -2418,6 +2512,8 @@ tests:
                 read-only at once. `lvs large_data/large_data` on the host
                 confirms it. Delete snapshots the lab no longer needs, or extend
                 the pool; for metadata, `lvextend --poolmetadatasize`.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#guests-on-saruman"
+              first_step: "On Saruman: lvs large_data/large_data; delete old snapshots"
           - exp_labels:
               host: Saruman
               vg: large_data
@@ -2434,6 +2530,8 @@ tests:
                 read-only at once. `lvs large_data/large_data` on the host
                 confirms it. Delete snapshots the lab no longer needs, or extend
                 the pool; for metadata, `lvextend --poolmetadatasize`.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#guests-on-saruman"
+              first_step: "On Saruman: lvs large_data/large_data; delete old snapshots"
 
   # --- ThinPoolNearlyFull: quiet under both lines ---------------------------
   # Each just under its own line: data 75 against 80, metadata 55 against 60.
@@ -2477,6 +2575,7 @@ tests:
                 Find what is writing (`lvs -o+data_percent` per volume on the
                 host) before deciding between deleting snapshots and extending
                 the pool.
+              first_step: "On Saruman: lvs -o+data_percent to find what is writing"
 
   # --- ThinPoolWillFillIn24h: quiet for a steep climb from a low base ------
   # 5 % rising 0.5 every five minutes predicts well past 100 within a day, and
@@ -2520,6 +2619,8 @@ tests:
                 homelab-thin-pool-state.timer on the host and its last run in
                 the journal (`journalctl -u homelab-thin-pool-state`); a failed
                 `lvs` writes nothing on purpose, so the journal says why.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing"
+              first_step: "On Saruman: journalctl -u homelab-thin-pool-state"
 
   # --- ThinPoolStateStale: quiet while the timer keeps rewriting it --------
   # Rewritten on every sample. guest-state.prom beside it is old and must not
@@ -2573,6 +2674,7 @@ tests:
                 purpose, update the list and reinstall the collector. If it was
                 not, any template built from it since the last good reading is
                 suspect (build-the-lab-templates.md §2b).
+              first_step: "Don't build templates; re-check the ISO's sha256sum against its source"
 
   # --- IsoChecksumMismatch: quiet for missing and unlisted ------------------
   # Those are IsoStoreUnexpected's. A selector loosened to state!="match"
@@ -2617,6 +2719,8 @@ tests:
                 list it, or delete it. missing: listed but not on the share, so
                 a build that names it will fail. Put it back, or take it off the
                 list.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-the-lab-templates.md#2b-the-installers-on-smaug-iso-on-saruman"
+              first_step: "Check the file's sha256sum against its source, then list it or delete it"
           - exp_labels:
               host: Saruman
               file: ubuntu.iso
@@ -2633,6 +2737,8 @@ tests:
                 list it, or delete it. missing: listed but not on the share, so
                 a build that names it will fail. Put it back, or take it off the
                 list.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-the-lab-templates.md#2b-the-installers-on-smaug-iso-on-saruman"
+              first_step: "Check the file's sha256sum against its source, then list it or delete it"
 
   # --- IsoStoreNotMounted: fires after an hour unmounted --------------------
   - interval: 5m
@@ -2656,6 +2762,8 @@ tests:
                 is running on smaug and that `Allow NFS from Saruman to smaug`
                 is still above Block access to CasaBonita on igc0.30
                 (build-the-nas.md §5b).
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-the-lab-templates.md#2b-the-installers-on-smaug-iso-on-saruman"
+              first_step: "On Saruman: mount /mnt/smaug-iso; if it hangs, check NFS on smaug"
 
   # --- IsoStoreNotMounted: quiet while mounted ------------------------------
   - interval: 5m
@@ -2694,6 +2802,8 @@ tests:
                 an old result. Check homelab-iso-store-state.timer on the host
                 and `journalctl -u homelab-iso-store-state`; a failed hash
                 writes nothing on purpose, so the journal says why.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing"
+              first_step: "On Saruman: journalctl -u homelab-iso-store-state"
 
   # --- IsoStoreStateStale: quiet while the timer keeps rewriting it ---------
   # Rewritten on every sample here; thin-pool-state.prom beside it is old and
@@ -2748,6 +2858,7 @@ tests:
                 `docker system df` first: superseded images are what filled
                 odin. The estate cannot reach the guest; ssh to it from the
                 lab, or `qm guest exec 160 -- df -h` on Saruman.
+              first_step: "On Saruman: qm guest exec 160 -- df -h; docker system df in the guest"
 
   # --- GuestDiskCritical: quiet just above the line, and inside `for` ------
   # alexander at 10.5% free has not crossed; odin at its 2026-10-01 numbers
@@ -2799,6 +2910,7 @@ tests:
                 / on odin (VMID 160) is below 30% free and, extrapolating the
                 last 6 hours, full within a day. On a Docker host, `docker
                 system df` first: superseded images are what filled odin.
+              first_step: "In odin: docker system df, then prune superseded images"
 
   # --- GuestDiskWillFillIn24h: quiet when stable, and when roomy ----------
   # alexander with 20 GB free and not moving: no trend. A 100 GB disk taking
@@ -2844,6 +2956,8 @@ tests:
                 homelab-guest-disk-state.timer on the host and its last run in
                 the journal (`journalctl -u homelab-guest-disk-state`); a failed
                 `qm list` writes nothing on purpose, so the journal says why.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing"
+              first_step: "On Saruman: journalctl -u homelab-guest-disk-state"
 
   # --- GuestDiskStateStale: quiet while rewritten; guest-state.prom is not it
   # The regex has to tell guest-disk-state.prom from guest-state.prom, which
@@ -2892,6 +3006,8 @@ tests:
                 `make qga-resync VMID=160` on Saruman as root first: it
                 resets the agent's parser without touching the guest. If
                 that gets no answer, restarting the agent is safe.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#guests-on-saruman"
+              first_step: "On Saruman as root: make qga-resync VMID=160"
 
   # --- GuestAgentSilent: quiet for a guest with no agent, and for a blip --
   # A Windows domain machine has never answered; that is not news, and must
@@ -2955,6 +3071,8 @@ tests:
                 `make qga-resync VMID=913` on Saruman as root first: it
                 resets the agent's parser without touching the guest. If
                 that gets no answer, restarting the agent is safe.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#guests-on-saruman"
+              first_step: "On Saruman as root: make qga-resync VMID=913"
 
   # --- PveFirewallDisabled: fires when a stop is left in place --------------
   # On for ten minutes, off from 10m, and still off at 25m: fifteen minutes,
@@ -2984,6 +3102,7 @@ tests:
                 config, check /etc/pve/firewall/cluster.fw still carries
                 `enable: 1`. homelab_pve_firewall_rules says whether the rule
                 files survived.
+              first_step: "On Saruman: pve-firewall start, then read the chain back"
 
   # --- PveFirewallDisabled: quiet for a restart inside the window -----------
   # Off for five minutes and back — a `pve-firewall restart`, or a stop that
@@ -3026,6 +3145,7 @@ tests:
                 build-the-playground.md §4 does, with the console to hand in
                 case host.fw is empty
                 (homelab_pve_firewall_rules{file="host"}).
+              first_step: "Set policy_in: DROP in cluster.fw on Saruman, console to hand"
 
   # --- PveFirewallPolicyAccept: quiet when the firewall is off --------------
   # Off and permissive is one cause, and PveFirewallDisabled pages for it.
@@ -3078,6 +3198,8 @@ tests:
                 on the host and `journalctl -u homelab-pve-firewall-state`; an
                 unreadable status writes nothing on purpose, so the journal
                 says why.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing"
+              first_step: "On Saruman: journalctl -u homelab-pve-firewall-state"
 
   # --- PveFirewallStateStale: quiet while the timer keeps rewriting it ------
   - interval: 5m
@@ -3117,6 +3239,8 @@ tests:
                 homelab_zeek_mirror_sensor_tx_packets_total (is anything
                 arriving). If the sensor was powered off on purpose this is
                 expected. build-the-sensor-guest.md has the checks.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-the-sensor-guest.md#5-the-mirror-and-its-gauge-on-saruman"
+              first_step: "Is VM 190 up? Then journalctl -u homelab-zeek-mirror on Saruman"
 
   # --- ZeekMirrorInactive: quiet for one sample inside a repair -------------
   # A guest restarted, the collector read its tap before the ensurer's next
@@ -3154,6 +3278,8 @@ tests:
                 the host and `journalctl -u homelab-zeek-mirror-state`; an
                 unreadable sensor status writes nothing on purpose, so the
                 journal says why.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing"
+              first_step: "On Saruman: journalctl -u homelab-zeek-mirror-state"
 
   # --- ZeekMirrorStateStale: quiet while the timer keeps rewriting it -------
   - interval: 5m
@@ -3196,6 +3322,7 @@ tests:
                 section's check on the host and put it back. If the change was
                 meant, change the runbook and the collector's allowlist in one
                 PR.
+              first_step: "Re-run the rc_kernels check's runbook section on Saruman"
 
   # --- HardeningCheckFailed: quiet for one bad run at its longest ----------
   # A run caught between a kernel's install and its refresh, put right by the
@@ -3231,6 +3358,8 @@ tests:
                 is reading stale or no data for it. Check `systemctl status
                 homelab-hardening-state.timer` and `journalctl -u
                 homelab-hardening-state` on the host.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing"
+              first_step: "On Saruman: journalctl -u homelab-hardening-state"
 
   # --- HardeningStateStale: fires when the file stops being rewritten ------
   # Alloy keeps serving the last values, so the series stays present.
@@ -3260,6 +3389,8 @@ tests:
                 is reading stale or no data for it. Check `systemctl status
                 homelab-hardening-state.timer` and `journalctl -u
                 homelab-hardening-state` on the host.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing"
+              first_step: "On Saruman: journalctl -u homelab-hardening-state"
 
   # --- HardeningStateStale: quiet while the timer keeps rewriting it -------
   - interval: 5m
@@ -3300,6 +3431,8 @@ tests:
                 not that. Replace the disk rather than waiting for the drive's own
                 assessment to fail — SmartDriveUnhealthy is the firmware
                 conceding, and it concedes late. Check backups first.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/replace-the-nas-disk.md#3-start-the-return-and-decide-the-replacement"
+              first_step: "Check backups, then replace /dev/sda on oracle"
 
   # --- SmartDriveBadSectorsGrowing: QUIET for oracle's real state ----------
   # 32 reallocated sectors, static. This is the case the whole rule exists to
@@ -3354,6 +3487,8 @@ tests:
                 not that. Replace the disk rather than waiting for the drive's own
                 assessment to fail — SmartDriveUnhealthy is the firmware
                 conceding, and it concedes late. Check backups first.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/replace-the-nas-disk.md#3-start-the-return-and-decide-the-replacement"
+              first_step: "Check backups, then replace /dev/nvme0 on morpheus"
 
 
   # --- SmartDriveUnsafeShutdownsGrowing: fires the day the count moves -----
@@ -3385,6 +3520,8 @@ tests:
                 UPS shutdown sequence (ADR-0049) ran, and finished before the power
                 went, is in the host's shutdown log; runbooks/shut-down-on-the-ups.md
                 says how to check it.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/shut-down-on-the-ups.md#if-something-goes-wrong"
+              first_step: "Find the power event: UpsOnBattery or InstanceDown at the same time"
 
   # --- SmartDriveUnsafeShutdownsGrowing: QUIET on the recorded 509 ---------
   # The count the drive arrived with is history, not an event. A static 509
@@ -3490,6 +3627,8 @@ tests:
                 day, so the likeliest cause is mains removed after a clean shutdown — an
                 unplug, or the UPS output cut after its halt. A recorded clean stop says
                 one began, not that it finished.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/shut-down-on-the-ups.md#if-something-goes-wrong"
+              first_step: "Find the power event: UpsOnBattery or InstanceDown at the same time"
 
   # --- install day: the first power-off ever recorded still earns the line.
   # The SHUTDOWN hook creates the clean count at 1 on its first run, so there
@@ -3529,6 +3668,8 @@ tests:
                 day, so the likeliest cause is mains removed after a clean shutdown — an
                 unplug, or the UPS output cut after its halt. A recorded clean stop says
                 one began, not that it finished.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/shut-down-on-the-ups.md#if-something-goes-wrong"
+              first_step: "Find the power event: UpsOnBattery or InstanceDown at the same time"
 
   # --- a Restart does not add the hint: FIRES, plain. ----------------------
   # A restart never removes power, so a tick on a restart day is a cut. Only
@@ -3566,6 +3707,8 @@ tests:
                 UPS shutdown sequence (ADR-0049) ran, and finished before the power
                 went, is in the host's shutdown log; runbooks/shut-down-on-the-ups.md
                 says how to check it.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/shut-down-on-the-ups.md#if-something-goes-wrong"
+              first_step: "Find the power event: UpsOnBattery or InstanceDown at the same time"
 
   # --- another host's clean power-off does not add the hint: FIRES, plain. -
   - interval: 5m
@@ -3601,6 +3744,8 @@ tests:
                 UPS shutdown sequence (ADR-0049) ran, and finished before the power
                 went, is in the host's shutdown log; runbooks/shut-down-on-the-ups.md
                 says how to check it.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/shut-down-on-the-ups.md#if-something-goes-wrong"
+              first_step: "Find the power event: UpsOnBattery or InstanceDown at the same time"
 
 
   # --- SmartDriveBadSectorsGrowing: quiet for a clean drive ----------------
@@ -3650,6 +3795,8 @@ tests:
                 homelab-smart-state.timer or, for morpheus,
                 homelab-smart-state-remote.timer on the monitoring host. Check
                 the job still exists and that its last run wrote the file.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing"
+              first_step: "Check the SMART writer on smaug (on smaug, TrueNAS's cron jobs)"
 
   # --- SmartStateStale: quiet while a daily job keeps rewriting it ----------
   # The mtime jumps by a day once a day, so at any instant the file is at most
@@ -3700,6 +3847,8 @@ tests:
                 Advanced Settings → Cron Jobs; build-the-nas.md §6.8). Check
                 the job still exists, then run its command at the console. A
                 failure there prints why.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing"
+              first_step: "Check the ZFS leaf-state cron job in TrueNAS on smaug"
       - eval_time: 10m
         alertname: ZpoolVdevStateStale
         exp_alerts: []
@@ -3747,6 +3896,7 @@ tests:
                 hang off — or this host's brick has failed.
                 node_power_supply_capacity says how much runtime is left; the
                 monitoring host going dark is the estate going blind.
+              first_step: "Check the UPS and the laptops' power strip; is the shelf out of mains?"
 
   # --- HostOnBattery: the Dell spells its adapter AC, and fires the same ----
   - interval: 1m
@@ -3775,6 +3925,7 @@ tests:
                 hang off — or this host's brick has failed.
                 node_power_supply_capacity says how much runtime is left; the
                 monitoring host going dark is the estate going blind.
+              first_step: "Check the UPS and the laptops' power strip; is the shelf out of mains?"
 
   # --- HostOnBattery: quiet on mains, and quiet for a non-Mains supply -------
   # A battery series with online=0 must not fire: only type="Mains" joins.
@@ -3821,6 +3972,8 @@ tests:
                 one that swells. Order the replacement —
                 docs/runbooks/replace-the-laptop-cell.md says what to check
                 before and after the swap.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/replace-the-laptop-cell.md#1-record-the-baseline--before-touching-anything"
+              first_step: "Order a replacement cell for oracle; no rush"
 
   # --- HostBatteryHealthLow: the energy_* spelling counts too ---------------
   # A driver reporting watt-hours instead of amp-hours. 30 of 50 is 60 %.
@@ -3850,6 +4003,8 @@ tests:
                 one that swells. Order the replacement —
                 docs/runbooks/replace-the-laptop-cell.md says what to check
                 before and after the swap.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/replace-the-laptop-cell.md#1-record-the-baseline--before-touching-anything"
+              first_step: "Order a replacement cell for future; no rush"
 
   # --- HostBatteryHealthLow: QUIET just above the line ----------------------
   # 6.196 Ah of 6.6 Ah is 94 %, read on 2026-09-12 after 108 cycles. THAT CELL
@@ -3913,6 +4068,8 @@ tests:
                 HostBatteryHealthLow are both blind to it until it comes back.
                 Check /sys/class/power_supply/ on the host, and whether the cell
                 was removed on purpose.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/replace-the-laptop-cell.md#if-something-goes-wrong"
+              first_step: "On prometheus: ls /sys/class/power_supply/; was the cell removed?"
 
   # --- HostBatteryNotReported: present=0 fires too ---------------------------
   # The series exists and says the bay is empty. That is the same fact.
@@ -3940,6 +4097,8 @@ tests:
                 HostBatteryHealthLow are both blind to it until it comes back.
                 Check /sys/class/power_supply/ on the host, and whether the cell
                 was removed on purpose.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/replace-the-laptop-cell.md#if-something-goes-wrong"
+              first_step: "On oracle: ls /sys/class/power_supply/; was the cell removed?"
 
   # --- HostBatteryNotReported: quiet for a laptop with its cell, and for a --
   # --- host that is down, and for a host that is not a laptop --------------
@@ -3995,6 +4154,8 @@ tests:
                 done that on any host here. Check the fan and the vents first,
                 then whatever is using the CPU; at the critical point the
                 machine shuts itself down.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#host-resources"
+              first_step: "Check prometheus's fan and vents, then what is using the CPU"
 
   # --- HostCpuHot: the audit's 92 °C peak, for five minutes, does not -------
   # The hottest the laptop ran in the audit's heavy work: 92 °C, briefly. It is
@@ -4053,6 +4214,7 @@ tests:
                 40.3 °C idling on a shelf. Treat the machine as a hazard: unplug
                 it, do not leave it unattended, and read
                 docs/runbooks/replace-the-laptop-cell.md §3 before touching it.
+              first_step: "Unplug prometheus and don't leave it unattended"
 
   # --- HostBatteryHot: the same for oracle ----------------------------------
   # oracle's BAT0 exports no temp_celsius today (#532), so this proves the
@@ -4082,6 +4244,7 @@ tests:
                 40.3 °C idling on a shelf. Treat the machine as a hazard: unplug
                 it, do not leave it unattended, and read
                 docs/runbooks/replace-the-laptop-cell.md §3 before touching it.
+              first_step: "Unplug oracle and don't leave it unattended"
 
   # --- HostBatteryHot: QUIET at the old cell's hottest, and at the new one --
   # 40.3 is the highest reading the thirteen-year-old cell produced in thirty
@@ -4256,6 +4419,7 @@ tests:
                 supposed to outlast. If this is prometheus, that is the
                 monitoring host: shut it down cleanly rather than letting the
                 cell decide. HostOnBattery says why the mains is out.
+              first_step: "Shut prometheus down cleanly before the cell decides"
 
   # --- HostBatteryRuntimeLow: the Dell, adapter AC, fires the same ----------
   # 0.2 Ah at the 0.442 A oracle drew on 2026-09-08: 1628 s, twenty-seven
@@ -4290,6 +4454,7 @@ tests:
                 supposed to outlast. If this is prometheus, that is the
                 monitoring host: shut it down cleanly rather than letting the
                 cell decide. HostOnBattery says why the mains is out.
+              first_step: "Shut oracle down cleanly before the cell decides"
 
   # --- HostBatteryRuntimeLow: QUIET while the draw still reads 0 ------------
   # The first scrape after the plug is pulled: online has dropped, the gauge
@@ -4355,6 +4520,7 @@ tests:
                 docs/runbooks/replace-the-nas-disk.md is the order to do
                 things in, and copying erebor/apps off comes before touching
                 a tray.
+              first_step: "At smaug's console: zpool status -v erebor; copy erebor/apps off first"
 
       # Degraded, but inside `for: 5m` — this read is what kills
       # `for: 5m -> 0m`, since the 0m evaluation already saw the 1.
@@ -4469,6 +4635,7 @@ tests:
                 drive label. docs/runbooks/replace-the-nas-disk.md is the order
                 to do things in, and copying erebor/apps off comes before
                 touching a tray.
+              first_step: "At smaug's console: zpool status -v erebor names the disk"
 
       # The first evaluation sees the fault but has not held it for `for: 1m`.
       # This read is what kills `for: 1m -> 0m`.
@@ -4518,6 +4685,7 @@ tests:
                 the partuuid into the serial on the drive label.
                 docs/runbooks/replace-the-nas-disk.md is the order to do things
                 in, and copying erebor/apps off comes before touching a tray.
+              first_step: "At smaug's console: zpool status -v boot-pool names the disk"
 
   # --- ZpoolVdevNotOnline: quiet for the offline leaf of runbook step 4 -----
   # The leaf offlined on purpose, the pool DEGRADED. ZpoolNotOnline pages for
@@ -4593,6 +4761,8 @@ tests:
                 `zpool clear erebor 9362abc8-9bc8-4045-9095-f50f03f230c6`
                 resolves this; if it comes back, the disk or its cable is the
                 answer.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/replace-the-nas-disk.md#1-triage-at-the-console-and-get-the-exporter-back"
+              first_step: "At smaug's console: zpool status -v erebor, and the disk's SMART"
 
       - eval_time: 0m
         alertname: ZpoolVdevErrors
@@ -4648,6 +4818,8 @@ tests:
                 stopped, missing, or failing its own healthcheck. The guest is up.
                 From Saruman: `qm guest exec 190 -- docker ps -a`,
                 then the container's log from the lab.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#guests-on-saruman"
+              first_step: "On Saruman: qm guest exec 190 -- docker ps -a"
 
   # --- GuestServiceUnhealthy: a recreate is not an outage -----------------
   # `make up` on odin recreates the manager: unhealthy for ten minutes while
@@ -4698,6 +4870,8 @@ tests:
                 timed out for an hour, so whether soc-velociraptor is healthy is
                 unknown. `systemctl status qemu-guest-agent` inside the guest; if it
                 has hung, restarting it is safe.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#guests-on-saruman"
+              first_step: "In odin: systemctl restart qemu-guest-agent"
 
   # --- LabAlertsUnattended: a lab alert six hours old reaches the phone ---
   # The collector's bit goes to 1. Pending at 10 minutes, firing at 20.
@@ -4729,6 +4903,8 @@ tests:
                 nobody. Which alert is not sent here (ADR-0151): open the lab's
                 Grafana from Hicks, or on alexander run
                 `curl -s 127.0.0.1:9090/api/v1/alerts`.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#guests-on-saruman"
+              first_step: "Open the lab's Grafana from Hicks to see which lab alert is firing"
 
   # --- LabAlertsUnattended: quiet on the production answer, and on one blip -
   # 0 is what the query returned on 2026-11-30. A single 1 between zeros is
@@ -4769,6 +4945,8 @@ tests:
                 homelab-guest-service-state.timer on the host and its last run in
                 the journal (`journalctl -u homelab-guest-service-state`); a failed
                 `qm list` writes nothing on purpose, so the journal says why.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing"
+              first_step: "On Saruman: journalctl -u homelab-guest-service-state"
 
   # --- GuestServiceStateStale: quiet while rewritten; its neighbours are not it
   # guest-state.prom and guest-disk-state.prom sit beside it and are frozen
@@ -4816,6 +4994,8 @@ tests:
                 the cgroup. A `docker-` cgroup is a media container at its
                 mem_limit; anything else is TrueNAS itself, the middleware or ZFS.
                 HostMemoryPressure says whether memory was short beforehand.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#host-resources"
+              first_step: "In smaug's shell: dmesg -T | grep -iE 'out of memory|oom-kill' names the process"
 
   # --- NasOomKill: a flat counter, a reboot's reset, and another host ------
   # smaug's counter sits at 7, then a reboot at t=15m takes it to 0 and it

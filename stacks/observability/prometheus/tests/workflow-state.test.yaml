@@ -78,6 +78,8 @@ tests:
                 https://github.com/Gerrrt/HomeLab/actions/workflows/wf-stale.yml:
                 a run stuck queued, a cron line edited away, or a GitHub Actions
                 outage — docs/runbooks/schedule-maintenance.md.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/schedule-maintenance.md#the-workflows-github-runs-and-the-audits-token"
+              first_step: "Open wf-stale.yml under Actions on GitHub: stuck, edited away or an outage?"
 
       # --- ScheduledWorkflowDisabled ---------------------------------------
       # Pending for its first hour.
@@ -104,6 +106,8 @@ tests:
                 turned it off. Re-enable it with
                 `gh workflow enable wf-off.yml` —
                 docs/runbooks/schedule-maintenance.md.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/schedule-maintenance.md#the-workflows-github-runs-and-the-audits-token"
+              first_step: "Re-enable it: gh workflow enable wf-off.yml"
 
       # --- AuditTokenExpiringSoon ------------------------------------------
       # More than 30 days left until t=2h.
@@ -133,3 +137,5 @@ tests:
                 `gh secret set CLAUDE_CODE_OAUTH_TOKEN`, then change
                 CLAUDE_OAUTH_TOKEN_ISSUED in scripts/collect-workflow-state.py to
                 today — docs/runbooks/schedule-maintenance.md.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/schedule-maintenance.md#the-workflows-github-runs-and-the-audits-token"
+              first_step: "Run claude setup-token, then gh secret set CLAUDE_CODE_OAUTH_TOKEN"

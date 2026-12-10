@@ -43,6 +43,8 @@ tests:
                 `journalctl -u homelab-restore-drill.service` has every check;
                 docs/runbooks/restore-the-stack.md, The monthly restore drill, says
                 what each failure means and how to re-run it.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/restore-the-stack.md#the-monthly-restore-drill"
+              first_step: "Read journalctl -u homelab-restore-drill.service for the failed check"
 
   - interval: 1h
     input_series:
@@ -70,6 +72,8 @@ tests:
                 restores. Run `make restore-drill` on the host and read what it
                 prints: docs/runbooks/restore-the-stack.md, The monthly restore
                 drill.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/restore-the-stack.md#the-monthly-restore-drill"
+              first_step: "Run make restore-drill on the host and read what it prints"
       # Day 48: 38 days since the pass, so both fire.
       - eval_time: 48d
         alertname: RestoreDrillMissed
@@ -88,6 +92,8 @@ tests:
                 restores. Run `make restore-drill` on the host and read what it
                 prints: docs/runbooks/restore-the-stack.md, The monthly restore
                 drill.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/restore-the-stack.md#the-monthly-restore-drill"
+              first_step: "Run make restore-drill on the host and read what it prints"
           - exp_labels:
               alertname: RestoreDrillMissed
               stack: observability
@@ -102,3 +108,5 @@ tests:
                 restores. Run `make restore-drill` on the host and read what it
                 prints: docs/runbooks/restore-the-stack.md, The monthly restore
                 drill.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/restore-the-stack.md#the-monthly-restore-drill"
+              first_step: "Run make restore-drill on the host and read what it prints"

@@ -38,6 +38,8 @@ tests:
                 paths build-the-playground.md §4 grants. Restore host.fw's rules
                 rather than dropping the policy to ACCEPT, which would open the
                 whole segment.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-the-playground.md#4-close-the-management-plane"
+              first_step: "Restore host.fw's rules on gandalf; don't switch to ACCEPT"
       - eval_time: 5m
         alertname: PveFirewallZeroRules
         exp_alerts: []
@@ -78,6 +80,8 @@ tests:
                 bridge passes up to the host, is gone. A rooted target could reach
                 the host behind only the Proxmox firewall. Reload it, per
                 build-the-playground.md §2, and check §8 check four.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-the-playground.md#2-the-two-bridges"
+              first_step: "Reload the vmbr1 ingress table on gandalf"
       - eval_time: 5m
         alertname: RangeIngressBarrierDown
         exp_alerts: []
@@ -115,6 +119,8 @@ tests:
                 The range host should route for no one (build-the-playground.md §2).
                 Set ip-forward off on the bridge and reload; the proof is a reboot
                 plus §2's read-back.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-the-playground.md#2-the-two-bridges"
+              first_step: "Turn ip-forward off on vmbr0 and reload"
       - eval_time: 5m
         alertname: RangeHostForwardingOn
         exp_alerts: []
@@ -152,6 +158,8 @@ tests:
                 build-the-playground.md §4 turns off so a root session cannot tunnel
                 off the segment. An upgrade that rewrote sshd_config.d is the usual
                 cause; rerun §4.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-the-playground.md#ssh-on-gandalf-keys-only"
+              first_step: "Rerun the sshd steps on gandalf"
       - eval_time: 5m
         alertname: RangeSshForwardingOn
         exp_alerts: []
@@ -190,6 +198,8 @@ tests:
                 homelab-ragnarok-stop timer (ADR-0125). The timer is not active, so
                 nothing stops the VM. Re-enable it (`systemctl enable --now
                 homelab-ragnarok-stop.timer`) or stop ragnarok by hand.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-the-playground.md#the-attack-vms-timer"
+              first_step: "systemctl enable --now homelab-ragnarok-stop.timer, or stop ragnarok"
       - eval_time: 5m
         alertname: RagnarokStopTimerInactive
         exp_alerts: []
@@ -234,6 +244,8 @@ tests:
                 stop timer set for it. The timer runs every minute, so it should
                 have stopped the VM; something is wedging it (check `journalctl -t
                 homelab-ragnarok-stop`), or stop ragnarok by hand.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-the-playground.md#the-attack-vms-timer"
+              first_step: "Stop ragnarok by hand; journalctl -t homelab-ragnarok-stop says why"
       - eval_time: 9m
         alertname: RagnarokPastDeadline
         exp_alerts: []
@@ -291,6 +303,8 @@ tests:
                 stop-timer alerts are reading an old answer and cannot fire.
                 Check homelab-range-state.timer on the host and `journalctl -u
                 homelab-range-state`.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing"
+              first_step: "On gandalf: journalctl -u homelab-range-state"
       - eval_time: 20m
         alertname: RangeStateStale
         exp_alerts: []

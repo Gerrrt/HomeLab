@@ -57,6 +57,8 @@ tests:
                 says how for each one. The alert resolves on the next collection
                 after the new certificate is served: within 15 minutes for
                 pfsense-ui, the next day for the others.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/generate-certificates.md#management-console-certificates"
+              first_step: "Reissue pve-ui's certificate from its own UI"
 
       - eval_time: 2h
         alertname: ManagementCertificateExpiryImminent
@@ -95,6 +97,7 @@ tests:
                 console keeps answering, but browsers start refusing it, and this
                 is the console someone reaches for when something else is already
                 wrong. Reissue it now from the runbook.
+              first_step: "Reissue ilo-ui's certificate now"
 
       - eval_time: 2h
         alertname: ManagementCertificateExpiringSoon
@@ -116,6 +119,8 @@ tests:
                 says how for each one. The alert resolves on the next collection
                 after the new certificate is served: within 15 minutes for
                 pfsense-ui, the next day for the others.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/generate-certificates.md#management-console-certificates"
+              first_step: "Reissue ilo-ui's certificate from its own UI"
 
   # --- Unchecked: a console that stopped answering --------------------------
   # No expiry sample exists for truenas-ui — the collector leaves it out — so
@@ -156,6 +161,8 @@ tests:
                 the cron job's command. A console that is down says so
                 elsewhere; one that is up and refusing the handshake is a TLS
                 setting changed on the device.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing"
+              first_step: "Run truenas-ui's cert collector by hand with --print"
 
   # --- Stale: smaug's cron job stopped -------------------------------------
   # Written at t=0 and never again: 49 hours old at 49h, past the two-day line
@@ -192,6 +199,8 @@ tests:
                 Cron Jobs; build-the-nas.md §6.10); on the monitoring host `make
                 gateway-state`. Check the job still exists and that its last run
                 wrote the file.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing"
+              first_step: "Check the cert-expiry writer on smaug ran and wrote its file"
 
   # --- Stale: quiet while a daily job keeps rewriting it -------------------
   # Saruman's file, rewritten every day: never more than a day old.
@@ -242,6 +251,7 @@ tests:
                 to pfSense (§3), and restart Alloy, which reads the pinned leaf
                 only at start. Until then the firewall's logs keep arriving; after
                 the date, FirewallLogsStopped.
+              first_step: "On prometheus: reissue both syslog leaves with scripts/gen-certs.sh"
 
       - eval_time: 2h
         alertname: ManagementCertificateExpiringSoon
