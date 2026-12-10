@@ -44,12 +44,29 @@ document:
   # nothing is being typed into, and at once when a stale tab is shown again.
   # Inline, so the browser still fetches nothing but this page.
   #
+  # The style block warms the household's page alone (ADR-0205).
+  #
   # The second script is for Sports' "My teams": the container has
   # no time zones (Alpine, no tzdata), so a template can only write a kickoff
   # in UTC. It writes the ISO time into data-kickoff, and this rewrites each
   # one in the browser's own zone as widgets arrive. textContent, never HTML.
   head: |
     <meta name="robots" content="noindex, nofollow">
+    <style>
+      /* The household's page only (ADR-0205): its photo card renders a
+         .household-home marker, and :has() turns the night theme into a
+         warm one wherever that marker is, so no other page changes. */
+      :root:has(.household-home) {
+        --color-background: hsl(25, 18%, 11%);
+        --color-widget-background: hsl(25, 16%, 14%);
+        --color-widget-background-highlight: hsl(25, 16%, 20%);
+        --color-widget-content-border: hsl(25, 14%, 20%);
+        --color-separator: hsl(25, 14%, 22%);
+        --color-primary: hsl(35, 85%, 65%);
+        --color-text-highlight: hsl(35, 40%, 92%);
+      }
+      :root:has(.household-home) .widget-content { border-radius: 16px; }
+    </style>
     <script>
       (() => {
         const maxAge = 5 * 60 * 1000;

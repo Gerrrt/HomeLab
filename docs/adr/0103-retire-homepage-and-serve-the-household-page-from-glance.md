@@ -11,6 +11,11 @@ and the choice of software in
 > read with a Mealie token that can also write, so not every key the page
 > holds is read-only any more. The text here is left as written, per
 > ADR-0001 and ADR-0115.
+>
+> [ADR-0205](0205-make-the-household-page-a-family-page-with-a-shared-album.md)
+> makes the page a family page: a photo of the day from one shared Immich
+> album and a card for each person, with the album's share key visible in
+> the page.
 
 ## Context
 
