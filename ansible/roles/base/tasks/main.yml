@@ -159,14 +159,75 @@
 # The template's build password stays valid until this runs (ADR-0074). A DC
 # has no local SAM to rotate; its Administrator is the domain's, and that one
 # was set from this same variable when the forest was made.
+#
+# Not win_user's update_password: always (#2184). That decides whether the
+# password is already right by trying a network logon with it. On the four
+# non-DCs rebuilt on 2026-12-09, the full run after the stages reported this
+# task changed on each; that logon test failing is the likeliest reason, not
+# confirmed on the lab. Either way, a logon per run is a 4624 or 4625 for
+# Administrator in a Security log Wazuh reads, and a check that depends on
+# logon policy is not one a rebuild can rely on. Instead, when this sets the
+# password it records a PBKDF2 fingerprint of it, with its salt and the time
+# the SAM says the password was set, in a key only SYSTEM and Administrators
+# can read. A later run sets it again only if the fingerprint does not match
+# (LAB_ADMIN_PASSWORD changed), the SAM's time moved (someone else set it), or
+# there is no record (a fresh clone, or a guest built before #2184, where the
+# first run sets it once more). The SAM already holds the password's
+# unsalted NT hash, readable by the same two, so the record adds nothing a local
+# administrator could not already take.
 - name: Rotate the local Administrator away from the build password
-  ansible.windows.win_user:
-    name: Administrator
-    password: "{{ lab_admin_password }}"
-    update_password: always
-    password_never_expires: true
+  ansible.windows.win_powershell:
+    script: |
+      [CmdletBinding(SupportsShouldProcess)]
+      param([string]$Password)
+      $Ansible.Changed = $false
+      $key = 'HKLM:\SOFTWARE\Elysian\LocalAdministrator'
+      function Get-Fingerprint([byte[]]$Salt) {
+        $kdf = [Security.Cryptography.Rfc2898DeriveBytes]::new(
+          $Password, $Salt, 600000, [Security.Cryptography.HashAlgorithmName]::SHA256)
+        try { [Convert]::ToBase64String($kdf.GetBytes(32)) } finally { $kdf.Dispose() }
+      }
+      $user = Get-LocalUser -Name Administrator -ErrorAction Stop
+      $mark = Get-ItemProperty -LiteralPath $key -ErrorAction SilentlyContinue
+      $setNow = if ($user.PasswordLastSet) { $user.PasswordLastSet.ToUniversalTime().Ticks }
+      $why = if (-not $mark) { 'no record' }
+        elseif (-not $setNow -or [long]$mark.PasswordLastSet -ne $setNow) { 'set since the record' }
+        elseif ($mark.Fingerprint -ne (Get-Fingerprint ([Convert]::FromBase64String($mark.Salt)))) {
+          'password differs'
+        }
+      if (-not $why) { return }
+      $Ansible.Changed = $true
+      if ($Ansible.CheckMode) { return }
+      $user | Set-LocalUser -Password (ConvertTo-SecureString -String $Password -AsPlainText -Force)
+      $set = (Get-LocalUser -Name Administrator).PasswordLastSet.ToUniversalTime().Ticks
+      $salt = [byte[]]::new(16)
+      $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+      try { $rng.GetBytes($salt) } finally { $rng.Dispose() }
+      if (-not (Test-Path -LiteralPath $key)) { New-Item -Path $key -Force | Out-Null }
+      # SYSTEM and Administrators only, nothing inherited from SOFTWARE, which
+      # lets Users read.
+      $acl = [Security.AccessControl.RegistrySecurity]::new()
+      $acl.SetAccessRuleProtection($true, $false)
+      foreach ($sid in 'S-1-5-18', 'S-1-5-32-544') {
+        $acl.AddAccessRule([Security.AccessControl.RegistryAccessRule]::new(
+          [Security.Principal.SecurityIdentifier]::new($sid), 'FullControl',
+          'ContainerInherit', 'None', 'Allow'))
+      }
+      Set-Acl -LiteralPath $key -AclObject $acl
+      Set-ItemProperty -LiteralPath $key -Name Salt -Value ([Convert]::ToBase64String($salt))
+      Set-ItemProperty -LiteralPath $key -Name Fingerprint -Value (Get-Fingerprint $salt)
+      Set-ItemProperty -LiteralPath $key -Name PasswordLastSet -Value ([string]$set)
+    parameters:
+      Password: "{{ lab_admin_password }}"
   when: not domain_role_is_dc
   no_log: true
+
+# Its flags only: the password is the task above's.
+- name: The local Administrator's password does not expire
+  ansible.windows.win_user:
+    name: Administrator
+    password_never_expires: true
+  when: not domain_role_is_dc
 
 # What the template's build left behind (#1099): Setup's untouched copy of the
 # build's answer file, with the build password in plaintext, twice, readable by
