@@ -1,6 +1,7 @@
 {
   "scripts/_deps.py": 49,
-  "scripts/assert_atomics.py": 80,
+  "scripts/alert_guide.py": 92,
+  "scripts/assert_atomics.py": 81,
   "scripts/atomic_plan.py": 86,
   "scripts/attack_layer.py": 90,
   "scripts/bloodhound_paths.py": 85,
@@ -49,6 +50,7 @@
   "scripts/gen_docs.py": 83,
   "scripts/gen_population.py": 87,
   "scripts/loki_scratch_config.py": 0,
+  "scripts/maintenance_facts.py": 89,
   "scripts/pingcastle_report.py": 83,
   "scripts/prune_superseded_images.py": 52,
   "scripts/qga-resync.py": 82,

@@ -52,9 +52,17 @@ class FactsError(Exception):
     pass
 
 
+def source(root: pathlib.Path, rel: str) -> str:
+    """A source file's text, or FactsError naming the one that is missing."""
+    path = root / rel
+    if not path.is_file():
+        raise FactsError(f"{rel}: not found")
+    return path.read_text(encoding="utf-8")
+
+
 def max_age_days(root: pathlib.Path) -> int:
     """check_vex.py's MAX_AGE_DAYS, read from the file so the two cannot differ."""
-    m = re.search(r"^MAX_AGE_DAYS = (\d+)$", (root / "scripts/check_vex.py").read_text(encoding="utf-8"), re.MULTILINE)
+    m = re.search(r"^MAX_AGE_DAYS = (\d+)$", source(root, "scripts/check_vex.py"), re.MULTILINE)
     if not m:
         raise FactsError("scripts/check_vex.py: no `MAX_AGE_DAYS = N` line")
     return int(m.group(1))
@@ -72,7 +80,7 @@ def case_block(text: str, func: str) -> dict[str, str]:
 
 
 def rings(root: pathlib.Path) -> dict:
-    text = (root / PATCHING).read_text(encoding="utf-8")
+    text = source(root, PATCHING)
     m = re.search(r"^declare -A HOST_RING=\((.*?)^\)", text, re.MULTILINE | re.DOTALL)
     if not m:
         raise FactsError(f"{PATCHING}: no `declare -A HOST_RING=(...)`")
@@ -129,7 +137,7 @@ def quarter_end(day: dt.date, ahead: int = 0) -> dt.date:
 
 
 def gamedays(root: pathlib.Path) -> dict:
-    doc = yaml.safe_load((root / CATALOGUE).read_text(encoding="utf-8")) or {}
+    doc = yaml.safe_load(source(root, CATALOGUE)) or {}
     runs = []
     for path in sorted((root / EXERCISES).glob("*.md")):
         m = GAMEDAY_FILE.match(path.name)
@@ -239,6 +247,8 @@ ring_reboot() {
             ("no run yet gives no due date", none["gamedays"]["last"] is None and none["gamedays"]["due_by"] is None)
         )
         cases.append(("a Q3 run is due by the end of Q4", quarter_end(dt.date(2026, 8, 1), 1) == dt.date(2026, 12, 31)))
+        with tempfile.TemporaryDirectory() as empty:
+            cases.append(("a tree with no patching script names it", raises(lambda: render(pathlib.Path(empty)))))
         cases.append(
             ("a Q4 run is due by the end of next Q1", quarter_end(dt.date(2026, 12, 1), 1) == dt.date(2027, 3, 31))
         )

@@ -147,9 +147,14 @@ def hosts(root: pathlib.Path) -> dict[str, str]:
 
 
 def render(root: pathlib.Path) -> str:
+    found = alerts(root)
+    if not found:
+        # An empty guide would publish without a word, and every screen would
+        # lose its Do lines: a moved rules folder is the likely cause.
+        raise GuideError("no warning or critical rule found; were the rule folders moved?")
     guide = {
         "_": "Written by scripts/alert_guide.py through `make docs`, from the alert rules. Do not edit.",
-        "alerts": alerts(root),
+        "alerts": found,
         "hosts": hosts(root),
     }
     return json.dumps(guide, indent=1, ensure_ascii=False) + "\n"
@@ -215,6 +220,8 @@ def self_test() -> int:
     with tempfile.TemporaryDirectory() as d:
         root = tree(pathlib.Path(d), good, runbook="# Fix it\n\n```\n## The disk\n```\n")
         cases.append(("a heading inside a fence is not a heading", raises(lambda: render(root))))
+    with tempfile.TemporaryDirectory() as d:
+        cases.append(("a tree with no rules is refused, not written empty", raises(lambda: render(pathlib.Path(d)))))
     cases.append(("the real rules render", "SiteDown" in json.loads(render(REPO))["alerts"]))
 
     failed = [label for label, ok in cases if not ok]
