@@ -58,6 +58,10 @@
           parameters:
             query: ALERTS{alertstate="firing"}
           subrequests:
+            # The Loki ruler's alerts, counted as the Homelab page counts
+            # them (ADR-0202).
+            am:
+              <<: *alertmanager
             probes:
               <<: *prometheus
               parameters:
@@ -89,6 +93,19 @@
                 {{ $sev := .String "metric.severity" }}
                 {{ if eq (.String "metric.alertname") "Watchdog" }}{{ $watchdog = true }}
                 {{ else if or (eq $sev "warning") (eq $sev "critical") }}{{ $faults = add $faults 1 }}{{ end }}
+              {{ end }}
+              {{ $prom := .JSON.Array "data.result" }}
+              {{ $am := .Subrequest "am" }}
+              {{ if eq $am.Response.StatusCode 200 }}
+                {{ range $am.JSON.Array "" }}
+                  {{ $n := .String "labels.alertname" }}{{ $sev := .String "labels.severity" }}
+                  {{ $inProm := false }}
+                  {{ range $prom }}{{ if eq (.String "metric.alertname") $n }}{{ $inProm = true }}{{ end }}{{ end }}
+                  {{ if and (eq (.String "status.state") "active") (not $inProm)
+                            (or (eq $sev "warning") (eq $sev "critical")) }}
+                    {{ $faults = add $faults 1 }}
+                  {{ end }}
+                {{ end }}
               {{ end }}
               {{ $pAll := 0 }}{{ $pDown := 0 }}{{ $down := "" }}
               {{ range sortByString "metric.name" "asc" ($probes.JSON.Array "data.result") }}

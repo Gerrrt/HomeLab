@@ -24,7 +24,7 @@ make up        # from the repository root
 | `prometheus` | `prom/prometheus` | 9090 (localhost) | Metrics store, remote-write receiver, rule evaluation |
 | `alertmanager` | `prom/alertmanager` | 9093 (localhost) | Alert routing, grouping, inhibition |
 | `loki` | `grafana/loki` | 3100 (localhost) | Log store |
-| `caddy` | `caddy` | 9090, 3100 (`INGEST_BIND_ADDR`, https) | The ingest proxy: TLS on a lab-CA leaf (#764), a bearer token per agent to push, a reader token to query, the admin and delete APIs to nobody (#182) |
+| `caddy` | `caddy` | 9090, 3100 (`INGEST_BIND_ADDR`, https) | The ingest proxy: TLS on a lab-CA leaf (#764), a bearer token per agent to push, a reader token to query and to GET Alertmanager's alert list (ADR-0202), the admin and delete APIs to nobody (#182) |
 | `ingest-relay` | `grafana/alloy` | *internal* | Binds each agent token to its host: the proxy sends a token's pushes to its own ports here, which force `host` and `instance` before Prometheus or Loki see them ([ADR-0149](../../docs/adr/0149-bind-each-ingest-token-to-its-host-through-a-relay.md)) |
 | `grafana` | `grafana/grafana` | 3000 (https) | Dashboards — the main published UI |
 | `snmp-exporter` | `prom/snmp-exporter` | *internal* | SNMP polling proxy |

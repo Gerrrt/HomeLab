@@ -696,7 +696,15 @@ is a file under `pages/`, an `$include` line in `glance.yml` and a mount in
   (`https://wall.matrix.elysium/alert-guide.json`; the name is a network
   alias of Caddy, signed by the tier CA Glance trusts). It is fetched inside
   the template, not as a subrequest, so a wall that does not answer costs
-  the steps and says so, and the alerts still show.
+  the steps and says so, and the alerts still show. Below them, *From the
+  logs and security rules* lists the Loki ruler's alerts, which only
+  Alertmanager holds, with their own summary, first step and runbook, read
+  through the reader's one Alertmanager path (`&alertmanager` in
+  `glance.yml`,
+  [ADR-0202](../../docs/adr/0202-let-the-reader-token-read-alertmanagers-alert-list.md)).
+  They count in *Alerts firing* here, in the headline strip and on Home.
+  What a silence holds is named under *Silenced*. If Alertmanager does not
+  answer, the panel says so and shows the rest.
 - **Assurance: whether the proofs still prove.** The *Assurance* card shows
   each SLO's error budget left over 28 days, any control that has used three
   quarters of its window or is unproven (ADR-0154), how long ago the restore
@@ -844,6 +852,8 @@ static files.
   CI, against the pinned Caddy and an echoing stand-in upstream. For every
   question it checks that the client's query is ignored and the comment's
   query is sent. POST and DELETE get 405 without reaching upstream.
+  Each `/api/am/NAME` must send exactly the Alertmanager path and query
+  string its comment states.
   `/api/v1/query`, `/api/v1/alerts` and any name not listed get 404. The
   client's cookie is stripped and the token added. It also checks that the
   handles are exactly the questions `wall.js` asks. It was first measured by
@@ -904,10 +914,18 @@ static files.
   step and the runbook title come from `alert-guide.json`, which
   `scripts/gen_docs.py` writes from every rule's `first_step` and
   `runbook_url` annotations and from the scrape targets' host names (`make
-  docs`; CI fails a stale copy). It is a static file beside the page, so the
-  reader token still runs fixed queries only (ADR-0067). A node tile whose
-  host has an alert turns amber, or red for a critical, and names the alert
-  in place of its role.
+  docs`; CI fails a stale copy). It is a static file beside the page. A node
+  tile whose host has an alert turns amber, or red for a critical, and names
+  the alert in place of its role.
+- **The security alerts come from Alertmanager.** The Loki ruler's alerts,
+  the security rules among them, never reach Prometheus's `ALERTS`. The wall
+  also asks `/api/am/alerts`: Alertmanager's active alerts that are not
+  silenced or inhibited, a fixed query string the caller cannot change,
+  through the one Alertmanager path the reader token may GET
+  ([ADR-0202](../../docs/adr/0202-let-the-reader-token-read-alertmanagers-alert-list.md)).
+  It takes from that list only the alerts Prometheus does not report, so
+  nothing counts twice, and they group, light tiles and take over like any
+  other. The status bar ages the list as `alertmanager`.
 - **The tiles.** Ten, five to a row: `morpheus`, `neo` and `mjolnir` by
   whether they answer SNMP (`/api/q/snmp`); `Saruman`, `gandalf`,
   `trinity`, `prometheus`, `oracle` and `smaug` by CPU (`/api/q/cpu`);

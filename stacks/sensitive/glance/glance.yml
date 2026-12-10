@@ -105,6 +105,15 @@ x-widgets:
     headers:
       Authorization: Bearer ${GLANCE_PROMETHEUS_TOKEN}
 
+  # Alertmanager's list of alerts, through the same proxy and token: the one
+  # Alertmanager path the reader may GET (ADR-0202). It holds the Loki
+  # ruler's alerts, which never reach ALERTS, with every alert's annotations
+  # and whether it is silenced.
+  - &alertmanager
+    url: https://10.0.99.20:9090/alertmanager/api/v2/alerts
+    headers:
+      Authorization: Bearer ${GLANCE_PROMETHEUS_TOKEN}
+
   # Miniflux, through the Fever API of its user `glance` — not the REST API,
   # which ADR-0057 keeps off because it takes the admin's password. Fever is
   # per user and its key is that user's alone; ADR-0057 pre-authorises one on

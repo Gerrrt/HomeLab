@@ -148,6 +148,7 @@ tests:
         body: {status: success, data: {result: [{metric: {name: Immich, host: trinity}, value: [1765000000, "1"]}]}}
       targets:
         body: {status: success, data: {result: [{metric: {job: node, instance: smaug}, value: [1765000000, "1"]}]}}
+      am: {body: []}
       since:
         body:
           status: success
@@ -173,7 +174,7 @@ tests:
     expect: ["NEEDS YOU", ">smaug<", "Do: On smaug: du -xh /mnt/erebor | sort -h",
              "Triage a critical alert › HostDiskCritical", 'data-dynamic-relative-time="1764990000"',
              ">trinity<", "Do: On trinity: make ps STACK=sensitive"]
-    absent: ["No first steps", "{{"]
+    absent: ["No first steps", "{{", "Alertmanager answered", "SILENCED"]
 
   - widget: Estate
     page: Homelab
@@ -191,12 +192,75 @@ tests:
         body: {status: success, data: {result: [{metric: {name: Immich, host: trinity}, value: [1765000000, "1"]}]}}
       targets:
         body: {status: success, data: {result: [{metric: {job: node, instance: smaug}, value: [1765000000, "1"]}]}}
+      am: {body: []}
       since: {body: {status: success, data: {result: []}}}
     fetches:
       https://wall.matrix.elysium/alert-guide.json: {status: 404, body: {}}
     expect: ["HostDiskCritical", ">10.0.40.30<", "No first steps: the alert guide at wall.matrix.elysium",
              "answered 404"]
     absent: ["Do:"]
+
+  - widget: Estate
+    page: Homelab
+    name: the log and security alerts come from Alertmanager, and the silenced are named
+    reply:
+      body:
+        status: success
+        data:
+          result:
+            - {metric: {alertname: Watchdog, severity: none}, value: [1765000000, "1"]}
+            - metric: {alertname: SiteDown, severity: warning, name: Immich, host: trinity}
+              value: [1765000000, "1"]
+    subrequests:
+      probes:
+        body: {status: success, data: {result: [{metric: {name: Immich, host: trinity}, value: [1765000000, "1"]}]}}
+      targets:
+        body: {status: success, data: {result: [{metric: {job: node, instance: smaug}, value: [1765000000, "1"]}]}}
+      since: {body: {status: success, data: {result: []}}}
+      am:
+        body:
+          - labels: {alertname: SiteDown, severity: warning, host: trinity}
+            annotations: {first_step: already listed}
+            startsAt: "2026-12-09T10:00:00Z"
+            status: {state: active, silencedBy: [], inhibitedBy: []}
+          - labels: {alertname: SshBruteForce, severity: critical, host: oracle}
+            annotations:
+              summary: 40 failed SSH logins on oracle in 5 minutes
+              first_step: "On oracle: journalctl -u ssh --since -15min"
+              runbook_url: https://example.invalid/ssh
+            startsAt: "2026-12-09T10:00:00Z"
+            status: {state: active, silencedBy: [], inhibitedBy: []}
+          - labels: {alertname: HostBatteryHealthLow, severity: warning, host: shiva}
+            annotations: {}
+            startsAt: "2026-12-01T10:00:00Z"
+            status: {state: suppressed, silencedBy: [abc], inhibitedBy: []}
+    fetches:
+      https://wall.matrix.elysium/alert-guide.json:
+        body: {alerts: {}, hosts: {}}
+    expect: ["> 2 </div> <div class=\"size-h6\">ALERTS FIRING", "FROM THE LOGS AND SECURITY RULES",
+             ">oracle<", "SshBruteForce",
+             "40 failed SSH logins on oracle in 5 minutes", "Do: On oracle: journalctl -u ssh --since -15min",
+             'href="https://example.invalid/ssh"', "SILENCED", "HostBatteryHealthLow (shiva)"]
+    absent: ["already listed", "Alertmanager answered"]
+
+  - widget: Estate
+    page: Homelab
+    name: an Alertmanager that refuses costs only its own alerts
+    reply:
+      body:
+        status: success
+        data:
+          result:
+            - {metric: {alertname: Watchdog, severity: none}, value: [1765000000, "1"]}
+    subrequests:
+      probes:
+        body: {status: success, data: {result: [{metric: {name: Immich, host: trinity}, value: [1765000000, "1"]}]}}
+      targets:
+        body: {status: success, data: {result: [{metric: {job: node, instance: smaug}, value: [1765000000, "1"]}]}}
+      since: {body: {status: success, data: {result: []}}}
+      am: {status: 401, body: {}}
+    expect: ["Alertmanager answered 401: the log and security alerts are not shown"]
+    absent: ["FROM THE LOGS"]
 
   # --- Homelab Assurance ---------------------------------------------------
   - widget: Assurance

@@ -16,6 +16,9 @@
       parameters:
         query: ALERTS{alertstate="firing"}
       subrequests:
+        # The Loki ruler's alerts, counted as the Estate panel counts them.
+        am:
+          <<: *alertmanager
         probes:
           <<: *prometheus
           parameters:
@@ -53,6 +56,19 @@
           {{ $sev := .String "metric.severity" }}
           {{ if eq (.String "metric.alertname") "Watchdog" }}{{ $watchdog = true }}
           {{ else if or (eq $sev "warning") (eq $sev "critical") }}{{ $faults = add $faults 1 }}{{ end }}
+        {{ end }}
+        {{ $prom := .JSON.Array "data.result" }}
+        {{ $am := .Subrequest "am" }}
+        {{ if eq $am.Response.StatusCode 200 }}
+          {{ range $am.JSON.Array "" }}
+            {{ $n := .String "labels.alertname" }}{{ $sev := .String "labels.severity" }}
+            {{ $inProm := false }}
+            {{ range $prom }}{{ if eq (.String "metric.alertname") $n }}{{ $inProm = true }}{{ end }}{{ end }}
+            {{ if and (eq (.String "status.state") "active") (not $inProm)
+                      (or (eq $sev "warning") (eq $sev "critical")) }}
+              {{ $faults = add $faults 1 }}
+            {{ end }}
+          {{ end }}
         {{ end }}
         {{ $alertsOK := and (eq .Response.StatusCode 200) $watchdog }}
         {{ $probes := .Subrequest "probes" }}
@@ -256,6 +272,11 @@
               <<: *prometheus
               parameters:
                 query: min by (job, instance) (up)
+            # Everything Alertmanager holds, for the Loki ruler's alerts
+            # (the security rules among them), which never reach ALERTS, and
+            # for what is silenced (ADR-0202).
+            am:
+              <<: *alertmanager
             # When each alert became active, for its age.
             since:
               <<: *prometheus
@@ -282,6 +303,25 @@
                   {{ $faults = add $faults 1 }}
                 {{ end }}
               {{ end }}
+              {{/* Alertmanager's alerts that Prometheus does not report: the
+                   Loki ruler's. Counted with the rest when active, listed
+                   apart; the silenced ones are named, not counted. An
+                   answer that is not a 200 says so and costs only these. */}}
+              {{ $am := .Subrequest "am" }}
+              {{ $amOK := eq $am.Response.StatusCode 200 }}
+              {{ $amOnly := 0 }}{{ $silenced := 0 }}
+              {{ if $amOK }}
+                {{ range $am.JSON.Array "" }}
+                  {{ $n := .String "labels.alertname" }}{{ $sev := .String "labels.severity" }}
+                  {{ $inProm := false }}
+                  {{ range $alerts }}{{ if eq (.String "metric.alertname") $n }}{{ $inProm = true }}{{ end }}{{ end }}
+                  {{ if eq (.String "status.state") "suppressed" }}{{ $silenced = add $silenced 1 }}
+                  {{ else if and (not $inProm) (or (eq $sev "warning") (eq $sev "critical")) }}
+                    {{ $amOnly = add $amOnly 1 }}
+                  {{ end }}
+                {{ end }}
+              {{ end }}
+              {{ $faults = add $faults $amOnly }}
               {{ $probeDown := 0 }}{{ $probeAll := 0 }}
               {{ range $probes.JSON.Array "data.result" }}
                 {{ $probeAll = add $probeAll 1 }}
@@ -404,6 +444,40 @@
                   {{ end }}
                 {{ end }}
                 </ul>
+                {{ if gt $amOnly 0 }}
+                  <p class="size-h6 margin-top-15">FROM THE LOGS AND SECURITY RULES</p>
+                  <ul class="list list-gap-14 margin-top-10">
+                  {{ range sortByString "labels.severity" "asc" ($am.JSON.Array "") }}
+                    {{ $n := .String "labels.alertname" }}{{ $sev := .String "labels.severity" }}
+                    {{ $inProm := false }}
+                    {{ range $alerts }}{{ if eq (.String "metric.alertname") $n }}{{ $inProm = true }}{{ end }}{{ end }}
+                    {{ if and (eq (.String "status.state") "active") (not $inProm)
+                              (or (eq $sev "warning") (eq $sev "critical")) }}
+                    <li>
+                      <span class="{{ if eq $sev "critical" }}color-negative{{ else }}color-highlight{{ end }}">
+                        {{- if .Exists "labels.host" }}{{ .String "labels.host" }}
+                        {{- else }}{{ .String "labels.job" }}{{ end -}}
+                      </span>
+                      · {{ $n }}
+                      <ul class="list-horizontal-text size-h6">
+                        <li>{{ $sev }}</li>
+                        <li>active <span {{ parseRelativeTime "rfc3339" (.String "startsAt") }}></span></li>
+                        {{ if .Exists "annotations.runbook_url" }}
+                          <li><a class="color-primary" target="_blank" rel="noreferrer"
+                                 href="{{ .String "annotations.runbook_url" }}">Runbook</a></li>
+                        {{ end }}
+                      </ul>
+                      {{ if .Exists "annotations.summary" }}
+                        <p class="size-h6">{{ .String "annotations.summary" }}</p>
+                      {{ end }}
+                      {{ if .Exists "annotations.first_step" }}
+                        <p class="size-h6">Do: {{ .String "annotations.first_step" }}</p>
+                      {{ end }}
+                    </li>
+                    {{ end }}
+                  {{ end }}
+                  </ul>
+                {{ end }}
                 {{ if not $hasGuide }}
                   <p class="size-h6 color-negative margin-top-10">
                     No first steps: the alert guide at wall.matrix.elysium
@@ -411,6 +485,21 @@
                     {{ else }}answered {{ $guide.Response.StatusCode }}.{{ end }}
                   </p>
                 {{ end }}
+              {{ end }}
+
+              {{ if gt $silenced 0 }}
+                <p class="size-h6 margin-top-15">SILENCED</p>
+                <ul class="list-horizontal-text size-h6">
+                {{ range $am.JSON.Array "" }}{{ if eq (.String "status.state") "suppressed" }}
+                  <li class="color-subdue">{{ .String "labels.alertname" }}
+                    {{- if .Exists "labels.host" }} ({{ .String "labels.host" }}){{ end }}</li>
+                {{ end }}{{ end }}
+                </ul>
+              {{ end }}
+              {{ if not $amOK }}
+                <p class="size-h6 color-negative margin-top-15">
+                  Alertmanager answered {{ $am.Response.StatusCode }}: the log and security alerts are not shown.
+                </p>
               {{ end }}
 
               {{ if gt $probeDown 0 }}

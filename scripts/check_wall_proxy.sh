@@ -26,11 +26,14 @@
 #     `#   <query>` comment above its handle states, whatever query string the
 #     client sent, so the comment and the encoding cannot drift apart;
 #   - each /api/ha/NAME sends GET /api/states/<entity> with no query string;
+#   - each /api/am/NAME sends GET of exactly the Alertmanager path and query
+#     string the `#   GET <path>` comment above its handle states (ADR-0202);
 #   - each adds its own token and drops the client's Cookie;
 #   - POST and DELETE get 405 and never reach the upstream;
 #   - /api/v1/query, /api/v1/alerts, /api/states/..., a name that is not
 #     listed and a path below a listed one all get 404;
-#   - the questions wall.js asks are exactly the handles, both ways.
+#   - the questions wall.js asks are exactly the handles, both ways, for all
+#     three kinds.
 #
 # Both images are compose.yaml's (scripts/image-for.sh); only the wall's Caddy
 # is published, on loopback, for this script to ask. Skips are recorded on
@@ -40,7 +43,8 @@
 #        scripts/check_wall_proxy.sh --self-test
 #
 # --self-test runs the real files, then copies each broken one way: a rewrite
-# that no longer matches its comment, the method gate removed, a catch-all
+# that no longer matches its comment (a query's, and Alertmanager's), the
+# method gate removed, a catch-all
 # /api/ha/* handle, a handle on a named matcher, a question wall.js asks with
 # no handle, and handles wall.js no longer polls. The real run must pass and
 # each copy must fail.
@@ -146,7 +150,7 @@ echo = 'respond "{http.request.method} {http.request.uri} auth={http.request.hea
 )
 
 # The handles, each with what it says it asks.
-questions, entities, others = {}, {}, []
+questions, entities, alerts, others = {}, {}, {}, []
 lines = site.splitlines()
 for i, line in enumerate(lines):
     if not re.match(r"\s*handle\b", line):
@@ -175,16 +179,26 @@ for i, line in enumerate(lines):
             problems.append(f"{path}: not a rewrite to one /api/states/<entity>? ending in `?`")
             continue
         entities[path.rsplit("/", 1)[1]] = r.group(1)
+    elif path.startswith("/api/am/") and re.fullmatch(r"/api/am/[a-z0-9_]+", path):
+        documented, k = [], i - 1
+        while k >= 0 and re.match(r"\s*#   \S", lines[k]):
+            documented.insert(0, lines[k].strip()[1:].strip())
+            k -= 1
+        said = " ".join(documented)
+        if not said.startswith("GET /alertmanager/api/v2/"):
+            problems.append(f"{path}: no `#   GET /alertmanager/api/v2/...` comment above its handle")
+            continue
+        alerts[path.rsplit("/", 1)[1]] = said[len("GET "):]
     elif path == "/api/*":
         continue
     else:
         others.append(path)
 for path in others:
-    problems.append(f"{path}: a handle under /api/ that is neither /api/q/NAME nor /api/ha/NAME")
+    problems.append(f"{path}: a handle under /api/ that is not /api/q/NAME, /api/ha/NAME or /api/am/NAME")
 # Every way to an upstream is one of the inventoried handles: as many imports
 # of each snippet as there are handles of its kind, and no reverse_proxy of the
 # site's own.
-for snippet, count in (("wall_prometheus", len(questions)), ("wall_ha", len(entities))):
+for snippet, count in (("wall_prometheus", len(questions) + len(alerts)), ("wall_ha", len(entities))):
     seen = len(re.findall(rf"^\s*import {snippet}\s*$", site, re.M))
     if seen != count:
         problems.append(f"{seen} imports of ({snippet}), but {count} handles that should hold one each")
@@ -196,8 +210,9 @@ if re.search(r"^\s*reverse_proxy\b", site, re.M):
 # are understood: a string, `...LIST`, and `...PAIRS.map((x) => x[0])`. Any
 # other element fails rather than being read past.
 js = wall_js.read_text(encoding="utf-8")
-if not re.search(r"QUESTIONS\.map\(ask\)", js) or not re.search(r"HA\.map\(askHa\)", js):
-    problems.append("wall.js: poll() no longer maps QUESTIONS and HA; this check cannot tell what it asks")
+if (not re.search(r"QUESTIONS\.map\(ask\)", js) or not re.search(r"HA\.map\(askHa\)", js)
+        or not re.search(r"AM\.map\(askAm\)", js)):
+    problems.append("wall.js: poll() no longer maps QUESTIONS, HA and AM; this check cannot tell what it asks")
 def elements(name):
     m = re.search(rf"const {name} = \[(.*?)\];", js, re.S)
     if not m:
@@ -240,6 +255,7 @@ def resolve(name, seen=()):
     return names
 asked_q = resolve("QUESTIONS")
 asked_ha = resolve("HA")
+asked_am = resolve("AM")
 for n in sorted(asked_q - questions.keys()):
     problems.append(f"wall.js asks /api/q/{n}, which has no handle")
 for n in sorted(questions.keys() - asked_q):
@@ -248,9 +264,14 @@ for n in sorted(asked_ha - entities.keys()):
     problems.append(f"wall.js asks /api/ha/{n}, which has no handle")
 for n in sorted(entities.keys() - asked_ha):
     problems.append(f"/api/ha/{n} has a handle wall.js never asks")
+for n in sorted(asked_am - alerts.keys()):
+    problems.append(f"wall.js asks /api/am/{n}, which has no handle")
+for n in sorted(alerts.keys() - asked_am):
+    problems.append(f"/api/am/{n} has a handle wall.js never asks")
 
 (out / "spec.json").write_text(
-    json.dumps({"questions": questions, "entities": entities, "problems": problems}), encoding="utf-8"
+    json.dumps({"questions": questions, "entities": entities, "alerts": alerts, "problems": problems}),
+    encoding="utf-8"
 )
 PY
 }
@@ -337,6 +358,24 @@ for name, entity in sorted(spec["entities"].items()):
             why = f"auth {auth!r}, cookie {cookie!r}"
     result(f"/api/ha/{name} reads only {entity}", why)
 
+for name, documented in sorted(spec["alerts"].items()):
+    status, body = ask(f"/api/am/{name}?filter=alertname%3D%22x%22&silenced=true")
+    e = echo(body)
+    why = ""
+    if status != 200 or not e:
+        why = f"answered {status}: {body[:80]!r}"
+    else:
+        who, method, uri, auth, cookie = e
+        got, want = urllib.parse.urlsplit(uri), urllib.parse.urlsplit(documented)
+        if who != "prom" or method != "GET" or got.path != want.path:
+            why = f"reached {who} as {method} {got.path}"
+        elif (urllib.parse.parse_qs(got.query, keep_blank_values=True)
+              != urllib.parse.parse_qs(want.query, keep_blank_values=True)):
+            why = f"carried {got.query!r}, but its comment says {want.query!r}"
+        elif auth != "Bearer prom-token" or cookie:
+            why = f"auth {auth!r}, cookie {cookie!r}"
+    result(f"/api/am/{name} asks only {documented}", why)
+
 any_q = next(iter(sorted(spec["questions"])), "alerts")
 any_ha = next(iter(sorted(spec["entities"])), "weather")
 for method in ("POST", "DELETE"):
@@ -347,7 +386,7 @@ for method in ("POST", "DELETE"):
 
 for path in ("/api/v1/query?query=up", "/api/v1/alerts", "/api/states/lock.front_door",
              "/api/ha/not_listed", f"/api/ha/{any_ha}/extra", f"/api/q/{any_q}/extra",
-             "/api/services/lock/unlock"):
+             "/api/services/lock/unlock", "/api/am/silences", "/alertmanager/api/v2/silences"):
     status, body = ask(path)
     why = "" if status == 404 and not echo(body) else f"answered {status}: {body[:80]!r}"
     result(f"GET {path} is 404", why)
@@ -427,6 +466,8 @@ if ((SELF_TEST)); then
     's/const QUESTIONS = \["alerts",/const QUESTIONS = ["alerts", "ghost",/'
   broken "a handle on a named matcher is caught" Caddyfile \
     's|^\t\thandle /api/\* \{$|\t\t@extra path /api/ha/debug\n\t\thandle @extra {\n\t\t\trewrite * /api/config?\n\t\t\timport wall_ha\n\t\t}\n\n\t\thandle /api/* {|'
+  broken "an Alertmanager rewrite that no longer matches its comment is caught" Caddyfile \
+    's|^(\t\t\trewrite \* /alertmanager/api/v2/alerts\?active=true)&silenced=false|\1|'
   broken "handles wall.js no longer polls are caught" wall.js \
     's/const HA = \[\.\.\.HOUSE, "today", \.\.\.CARDS\];/const HA = [...HOUSE, "today"];/'
   exit "${failed}"

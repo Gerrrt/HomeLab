@@ -289,9 +289,13 @@ start.matrix.elysium {
 #               the query: the client's own query string is replaced by the
 #               rewrite, so /api/q/cpu?query=anything still asks the CPU
 #               question. Nothing else under /api/ answers. The reader token
-#               can query and nothing more (ADR-0067); this narrows it again,
-#               to fourteen answers. The page holds no credential, and neither
-#               does the Pi.
+#               can query and read Alertmanager's alert list, nothing more
+#               (ADR-0067, ADR-0202); this narrows it again, to fourteen
+#               answers and one list. The page holds no credential, and
+#               neither does the Pi.
+#   /api/am/NAME Alertmanager's alert list, the same way: one rewrite to
+#               /alertmanager/api/v2/alerts with a fixed query string, through
+#               the wall_prometheus snippet (ADR-0202).
 #   /api/ha/NAME one Home Assistant entity's state, the same way: each handle
 #               rewrites to /api/states/<one entity> and ends in `?`, which
 #               drops the client's query string, and the `wall` user's token
@@ -362,6 +366,16 @@ wall.matrix.elysium {
 		#   ALERTS_FOR_STATE{severity=~"critical|warning"}
 		handle /api/q/alert_since {
 			rewrite * /api/v1/query?query=ALERTS_FOR_STATE%7Bseverity%3D~%22critical%7Cwarning%22%7D
+			import wall_prometheus
+		}
+
+		# Alertmanager's active alerts that are neither silenced nor inhibited,
+		# with their annotations, through the reader's one Alertmanager path
+		# (ADR-0202). The wall reads the Loki ruler's alerts from it, which
+		# never reach ALERTS.
+		#   GET /alertmanager/api/v2/alerts?active=true&silenced=false&inhibited=false
+		handle /api/am/alerts {
+			rewrite * /alertmanager/api/v2/alerts?active=true&silenced=false&inhibited=false
 			import wall_prometheus
 		}
 

@@ -67,6 +67,11 @@
   // set up.
   const CARDS = ["commute", "shabbat", "todo", "trash", "deliveries", "media"];
   const HA = [...HOUSE, "today", ...CARDS];
+  // Alertmanager's lists, by the names the Caddyfile gives them (ADR-0202).
+  // "alerts" is every active alert that is not silenced or inhibited, with
+  // its annotations: the only way the wall sees the Loki ruler's alerts,
+  // which never reach Prometheus's ALERTS.
+  const AM = ["alerts"];
   const states = {};    // HA name -> the entity's state object
   const answers = {};   // name -> data.result of the last good answer
   const lastOk = {};    // name -> Date.now() of the last good answer
@@ -189,12 +194,42 @@
     }
   }
 
+  // One list from Alertmanager, kept under "am:NAME" for the status bar.
+  async function askAm(name) {
+    try {
+      const res = await fetch(`/api/am/${name}`, { cache: "no-store", signal: AbortSignal.timeout(FETCH_MS) });
+      if (!res.ok) return;
+      const body = await res.json();
+      if (!Array.isArray(body)) return;
+      answers[`am:${name}`] = body;
+      lastOk[`am:${name}`] = Date.now();
+    } catch (_) {
+      // Keep the last list; the status bar shows its age.
+    }
+  }
+
+  // Everything firing: Prometheus's ALERTS, and the alerts only Alertmanager
+  // holds, the Loki ruler's (the security rules among them). Those come in
+  // the shape ALERTS has, their labels as the metric, with when each started
+  // under "__since" for sinceOf. An alert Prometheus also reports is taken
+  // from Prometheus alone, so nothing is counted twice; one that is silenced
+  // or inhibited never arrives, as the Caddyfile's question asks.
+  function firing() {
+    const prom = answers.alerts || [];
+    if (!fresh("am:alerts")) return prom;
+    const known = new Set(prom.map((a) => a.metric.alertname));
+    const more = (answers["am:alerts"] || [])
+      .filter((a) => a && a.labels && a.labels.alertname && !known.has(a.labels.alertname))
+      .map((a) => ({ metric: { ...a.labels, __since: Date.parse(a.startsAt) } }));
+    return prom.concat(more);
+  }
+
   // ---------- the alert guide: where, and what to do first ----------
   // alert-guide.json is written from the alert rules by `make docs`
   // (scripts/alert_guide.py) and served beside this page. ALERTS carries an
-  // alert's labels and not its annotations, and the reader token may not ask
-  // Alertmanager (ADR-0067), so this file is how the wall knows each rule's
-  // first step and runbook. It is fetched with the page and again at each
+  // alert's labels and not its annotations, so this file is how the wall
+  // knows each rule's first step and runbook, for the Loki ruler's alerts
+  // too. It is fetched with the page and again at each
   // six-hourly reload; without it the rows show what they always did.
   let guide = { alerts: {}, hosts: {} };
   async function loadGuide() {
@@ -255,7 +290,7 @@
       return;
     }
 
-    const all = answers.alerts || [];
+    const all = firing();
     const watchdog = all.some((a) => a.metric.alertname === "Watchdog");
     // Without Watchdog firing, rule evaluation has stopped, and "no alerts"
     // would mean nothing. Say so instead of looking calm.
@@ -344,14 +379,15 @@
   // The age is from ALERTS_FOR_STATE ("alert_since"), matched on every
   // label the two series share; an alert with no `for:` has none.
   function sinceOf(m) {
+    if (Number.isFinite(m.__since)) return m.__since;
     if (!fresh("alert_since")) return NaN;
-    const same = (s) => Object.keys(m).every((k) => k === "__name__" || k === "alertstate" || s.metric[k] === m[k]);
+    const same = (s) => Object.keys(m).every((k) => k.startsWith("__") || k === "alertstate" || s.metric[k] === m[k]);
     const hit = (answers.alert_since || []).find(same);
     return hit ? num(hit) * 1000 : NaN;
   }
   function renderTakeover() {
     const box = $("takeover");
-    const all = fresh("alerts") ? answers.alerts || [] : [];
+    const all = fresh("alerts") ? firing() : [];
     const watchdog = all.some((a) => a.metric.alertname === "Watchdog");
     const crit = watchdog ? all.filter((a) => a.metric.severity === "critical") : [];
     box.replaceChildren();
@@ -539,7 +575,7 @@
     // The alerts each tile's host carries, so the grid says where a problem
     // is from the doorway. Only what the alerts card counts: warning and
     // critical, from a fresh answer with Watchdog firing.
-    const all = fresh("alerts") ? answers.alerts || [] : [];
+    const all = fresh("alerts") ? firing() : [];
     const live = all.some((a) => a.metric.alertname === "Watchdog")
       ? all.filter((a) => a.metric.severity === "warning" || a.metric.severity === "critical") : [];
 
@@ -691,6 +727,7 @@
     bar.replaceChildren();
     const groups = [
       ["alerts", ["alerts", "alert_since"]],
+      ["alertmanager", AM.map((n) => `am:${n}`)],
       ["hosts", ["cpu", "snmp", "eero"]],
       ["internet", ["speedtest", "speedtest_at", "wan", "wan_hour"]],
       ["power", ["ups"]],
@@ -1193,7 +1230,7 @@
   }
 
   async function poll() {
-    await Promise.all([...QUESTIONS.map(ask), ...HA.map(askHa)]);
+    await Promise.all([...QUESTIONS.map(ask), ...HA.map(askHa), ...AM.map(askAm)]);
     render();
   }
 
