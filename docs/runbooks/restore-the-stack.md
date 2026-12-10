@@ -177,13 +177,22 @@ Same, without `--only`. On a rebuilt host, do it in this order:
    first. The age key is not there; bring it from its offline copy
    ([`back-up-the-age-key.md`](back-up-the-age-key.md)):
 
-   ```bash
-   ssh atropos@10.0.99.30 ls -1r backups/volumes/observability
-   ```
+   `oracle` answers backup keys through its gate, which lists and reads but
+   never deletes ([ADR-0204](../adr/0204-let-the-backup-keys-add-to-oracle-and-never-delete.md)),
+   so ask it in its own verbs. They work the same from any key on `atropos`.
+   List the sets, newest last:
 
    ```bash
-   scp -r atropos@10.0.99.30:backups/volumes/observability/<STAMP> backups/volumes/
+   ssh atropos@10.0.99.30 homelab-backup-gate list backups/volumes/observability
    ```
+
+   Then fetch the one you chose, file by file, replacing `<STAMP>`:
+
+   ```bash
+   STAMP=<STAMP>; mkdir -p "backups/volumes/${STAMP}" && for f in $(ssh atropos@10.0.99.30 homelab-backup-gate list backups/volumes/observability "${STAMP}"); do ssh atropos@10.0.99.30 homelab-backup-gate get backups/volumes/observability "${STAMP}/${f}" > "backups/volumes/${STAMP}/${f}" || echo "FAILED: ${f}"; done; ls -l "backups/volumes/${STAMP}"
+   ```
+
+   No line may say `FAILED`, and the directory must hold a `MANIFEST`.
 
 2. Restore the age key and run `make render`, or nothing will start.
 3. `make backup ARGS="--verify-only --set <STAMP> --local-only"` — the set

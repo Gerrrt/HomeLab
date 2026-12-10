@@ -161,6 +161,42 @@ source and the reason, for example `an interactive login` or
   [SshLoginOutsideExpectedSet](#sshloginoutsideexpectedset) to find the
   hop that reached `prometheus`.
 
+## BackupGateRefusedRequest
+
+`homelab-backup-gate` on `oracle` refused a request. It is the forced command
+that is all the two backup keys can run there
+([ADR-0204](../adr/0204-let-the-backup-keys-add-to-oracle-and-never-delete.md)).
+The labels say whose key it was (`prometheus` or `trinity`), where it came
+from, and the reason, for example `no such verb` or
+`area volumes/sensitive is not this key's`.
+
+```logql
+{host="oracle", log_type="journal"} |= "homelab-backup-gate: "
+```
+
+- **Did you just run `scripts/install-backup-gate.sh --check`?** It sends one
+  shell command on purpose, to prove the key is pinned, and that refusal is
+  this alert. It resolves after ten minutes. Nothing to do.
+- **Did a deploy just change a backup script?** A script newer than the gate
+  asks for a verb, or a shape, the installed gate does not know. The request
+  line just before the refusal names it. If the repository's
+  `scripts/backup-gate.sh` has it, re-run `scripts/install-backup-gate.sh`
+  from the Mac, then `scripts/install-backup-gate.sh --check` on the host
+  named in the alert.
+- **Otherwise someone holds that backup key and is trying to do more than
+  add a backup.** A delete (`rm`), a shell, or another host's area is that
+  someone. Nothing on `oracle` was removed: the gate has no verb for it. Treat
+  the host named by the profile as compromised. On `oracle`, as `atropos`,
+  put a `#` at the start of that key's line in `~/.ssh/authorized_keys`, from
+  the Mac:
+
+  ```bash
+  ssh -t atropos@10.0.99.30 nano .ssh/authorized_keys
+  ```
+
+  Then follow [SshLoginOutsideExpectedSet](#sshloginoutsideexpectedset) to
+  find the hop that reached that host.
+
 ## SwitchLoginFromUnexpectedSource
 
 Someone logged in to `neo`, the core switch, from a source other than the

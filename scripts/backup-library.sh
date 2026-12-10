@@ -614,7 +614,7 @@ if ((avail_kb < total_kb * 11 / 10)); then
 fi
 
 if ((LOCAL_ONLY == 0)); then
-  far="$(remote "mkdir -p '${OFFHOST_DIR}' && df -Pk '${OFFHOST_DIR}'")" \
+  far="$(remote "homelab-backup-gate df ${OFFHOST_DIR}")" \
     || die "cannot ask ${OFFHOST_TARGET} how much room ${OFFHOST_DIR} has — check it is reachable (docs/runbooks/restore-the-stack.md §0), or run with --local-only"
   far_kb="$(awk 'NR == 2 { print $4 }' <<<"${far}")"
   [[ ${far_kb} =~ ^[0-9]+$ ]] || die "df on ${OFFHOST_TARGET} returned '${far}', not a size"
