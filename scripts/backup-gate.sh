@@ -352,11 +352,11 @@ self_test() {
   gate prometheus "true";                                        expect "bare true answers, as install-jobs-key.sh --check sends it" 0
   gate prometheus "homelab-backup-gate list backups/firewall";   expect "list of a missing area is empty, not an error" 0
   gate prometheus "homelab-backup-gate mkdir backups/firewall";  expect "mkdir makes the area" 0
-  [[ $(stat -c %a "${BACKUP_ROOT}/firewall") == 700 ]] && pass "the area is mode 700" || fail "the area is mode 700"
+  if [[ $(stat -c %a "${BACKUP_ROOT}/firewall") == 700 ]]; then pass "the area is mode 700"; else fail "the area is mode 700"; fi
   gate prometheus "homelab-backup-gate put backups/firewall config-20261210T040000Z.sops.yaml" "${T}/blob"
   expect "put writes a new export" 0
-  cmp -s "${T}/blob" "${BACKUP_ROOT}/firewall/config-20261210T040000Z.sops.yaml" && pass "the export holds what was sent" || fail "the export holds what was sent"
-  [[ ! -e ${BACKUP_ROOT}/firewall/config-20261210T040000Z.sops.yaml.part ]] && pass "no .part is left behind" || fail "no .part is left behind"
+  if cmp -s "${T}/blob" "${BACKUP_ROOT}/firewall/config-20261210T040000Z.sops.yaml"; then pass "the export holds what was sent"; else fail "the export holds what was sent"; fi
+  if [[ ! -e ${BACKUP_ROOT}/firewall/config-20261210T040000Z.sops.yaml.part ]]; then pass "no .part is left behind"; else fail "no .part is left behind"; fi
   gate prometheus "homelab-backup-gate put backups/firewall config-20261210T040000Z.sops.yaml" "${T}/blob"
   expect "put refuses to overwrite a finished export" 126 "nothing is overwritten"
   gate prometheus "homelab-backup-gate get backups/firewall config-20261210T040000Z.sops.yaml"
@@ -370,7 +370,7 @@ self_test() {
   gate prometheus "homelab-backup-gate put backups/volumes/observability 20261210T043000Z/grafana.tar.gz.age" "${T}/blob"
   expect "a copy that died may resend an archive into its open set" 0
   gate prometheus "homelab-backup-gate manifests backups/volumes/observability 20261210T043000Z"
-  [[ ${rc} -eq 0 && -z ${out} ]] && pass "an open set has no MANIFEST" || fail "an open set has no MANIFEST (${out})"
+  if [[ ${rc} -eq 0 && -z ${out} ]]; then pass "an open set has no MANIFEST"; else fail "an open set has no MANIFEST (${out})"; fi
   gate prometheus "homelab-backup-gate put backups/volumes/observability 20261210T043000Z/MANIFEST" "${T}/blob"
   expect "put writes the MANIFEST" 0
   gate prometheus "homelab-backup-gate manifests backups/volumes/observability 20261210T043000Z 20261209T043000Z"
@@ -425,11 +425,11 @@ self_test() {
   mkdir -p "${a}/lost+found"
   out="$(retention 2>&1)"; rc=$?
   expect "retention runs" 0 "volumes/sensitive: 10 complete"
-  [[ -d ${a}/20261110T043000Z && -d ${a}/20261104T043000Z ]] && pass "the newest seven are kept, however old" || fail "the newest seven are kept, however old"
-  [[ ! -e ${a}/20261103T043000Z && ! -e ${a}/20261101T043000Z ]] && pass "older ones past keep and days go" || fail "older ones past keep and days go"
-  [[ ! -e ${a}/20261101T050000Z ]] && pass "an incomplete set two days old goes" || fail "an incomplete set two days old goes"
-  [[ -d ${a}/20261210T040000Z ]] && pass "an incomplete set from today stays: a copy may still finish it" || fail "an incomplete set from today stays"
-  [[ -d ${a}/lost+found ]] && pass "a name the clients never write is left alone" || fail "a name the clients never write is left alone"
+  if [[ -d ${a}/20261110T043000Z && -d ${a}/20261104T043000Z ]]; then pass "the newest seven are kept, however old"; else fail "the newest seven are kept, however old"; fi
+  if [[ ! -e ${a}/20261103T043000Z && ! -e ${a}/20261101T043000Z ]]; then pass "older ones past keep and days go"; else fail "older ones past keep and days go"; fi
+  if [[ ! -e ${a}/20261101T050000Z ]]; then pass "an incomplete set two days old goes"; else fail "an incomplete set two days old goes"; fi
+  if [[ -d ${a}/20261210T040000Z ]]; then pass "an incomplete set from today stays: a copy may still finish it"; else fail "an incomplete set from today stays"; fi
+  if [[ -d ${a}/lost+found ]]; then pass "a name the clients never write is left alone"; else fail "a name the clients never write is left alone"; fi
 
   # A flood: twenty fresh sets do not shorten the life of one written yesterday.
   a="${BACKUP_ROOT}/nas"; mkdir -p "${a}"
@@ -438,17 +438,23 @@ self_test() {
     mkdir -p "${a}/20261210T0400${i}Z"; : > "${a}/20261210T0400${i}Z/MANIFEST"; touch -d "2026-12-10 11:00" "${a}/20261210T0400${i}Z/MANIFEST"
   done
   out="$(retention 2>&1)"; rc=$?
-  [[ ${rc} -eq 0 && -d ${a}/${s} ]] && pass "a flood of new sets deletes nothing young" || fail "a flood of new sets deletes nothing young (${out})"
+  if [[ ${rc} -eq 0 && -d ${a}/${s} ]]; then pass "a flood of new sets deletes nothing young"; else fail "a flood of new sets deletes nothing young (${out})"; fi
 
   a="${BACKUP_ROOT}/firewall"
   touch -d "2026-10-01 04:00" "${a}/config-20261210T040000Z.sops.yaml"
   : > "${a}/config-20261001T040000Z.sops.yaml.part"; touch -d "2026-10-01 04:00" "${a}/config-20261001T040000Z.sops.yaml.part"
   out="$(retention --dry-run 2>&1)"; rc=$?
-  [[ ${rc} -eq 0 && -e ${a}/config-20261001T040000Z.sops.yaml.part && ${out} == *"would delete firewall/config-20261001T040000Z.sops.yaml.part"* ]] \
-    && pass "--dry-run names a stale .part and deletes nothing" || fail "--dry-run names a stale .part and deletes nothing (${out})"
+  if [[ ${rc} -eq 0 && -e ${a}/config-20261001T040000Z.sops.yaml.part && ${out} == *"would delete firewall/config-20261001T040000Z.sops.yaml.part"* ]]; then
+    pass "--dry-run names a stale .part and deletes nothing"
+  else
+    fail "--dry-run names a stale .part and deletes nothing (${out})"
+  fi
   out="$(retention 2>&1)"; rc=$?
-  [[ -e ${a}/config-20261210T040000Z.sops.yaml && ! -e ${a}/config-20261001T040000Z.sops.yaml.part ]] \
-    && pass "the only export stays, however old; its stale .part goes" || fail "the only export stays; its stale .part goes (${out})"
+  if [[ -e ${a}/config-20261210T040000Z.sops.yaml && ! -e ${a}/config-20261001T040000Z.sops.yaml.part ]]; then
+    pass "the only export stays, however old; its stale .part goes"
+  else
+    fail "the only export stays; its stale .part goes (${out})"
+  fi
 
   ((fails == 0)) || { printf '%d fixture(s) failed\n' "${fails}"; return 1; }
 }
