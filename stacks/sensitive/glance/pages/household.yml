@@ -1,8 +1,8 @@
-# The household's page (ADR-0103, ADR-0204): home for the people who live
+# The household's page (ADR-0103, ADR-0205): home for the people who live
 # here, at https://home.matrix.elysium — the one address they are given. It
 # took over from Homepage (#137) and keeps that page's promise: no up/down,
 # no alerts, no feeds and nothing of the operator's. What it adds since
-# ADR-0204 is the family: a photo of the day from one shared Immich album,
+# ADR-0205 is the family: a photo of the day from one shared Immich album,
 # and a card for each person with their picture and their own links.
 #
 # WHO AND WHAT IS NOT IN THIS FILE, ON PURPOSE. This repository is public,
@@ -88,7 +88,7 @@
         # this page. Immich's shared-link key goes in a header here, so the
         # album's list stays out of Caddy's access log; the picture itself
         # is loaded by the browser from Immich, so its address carries the
-        # key, which can open that album and nothing else (ADR-0204). The
+        # key, which can open that album and nothing else (ADR-0205). The
         # same photo all day, Pacific time: day number modulo the album's
         # size. An album link may come back without its assets, so the
         # album is then asked for by its id with the same key.

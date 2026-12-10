@@ -1775,7 +1775,7 @@ services:
       GLANCE_PROMETHEUS_TOKEN: ${GLANCE_PROMETHEUS_TOKEN:?set in secrets/sensitive.sops.yaml}
       GLANCE_MINIFLUX_FEVER_KEY: ${GLANCE_MINIFLUX_FEVER_KEY:?set in secrets/sensitive.sops.yaml}
       GLANCE_IMMICH_API_KEY: ${GLANCE_IMMICH_API_KEY:?set in secrets/sensitive.sops.yaml}
-      # The Household page's family (ADR-0204). Optional on purpose: until
+      # The Household page's family (ADR-0205). Optional on purpose: until
       # they are in SOPS the page's cards say what to set, and nothing else
       # is held up.
       GLANCE_IMMICH_SHARE_KEY: ${GLANCE_IMMICH_SHARE_KEY:-}

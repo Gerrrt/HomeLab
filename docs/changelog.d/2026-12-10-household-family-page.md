@@ -1,5 +1,5 @@
 - **The household page is a family page**
-  ([ADR-0204](../adr/0204-make-the-household-page-a-family-page-with-a-shared-album.md)).
+  ([ADR-0205](../adr/0205-make-the-household-page-a-family-page-with-a-shared-album.md)).
   `home.matrix.elysium` opens with a greeting and a photo of the day from one
   Immich album the household shares with the page, then a card for each
   person with their picture, a line about them and their own links, in warmer

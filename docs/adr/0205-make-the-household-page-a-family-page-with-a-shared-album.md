@@ -1,4 +1,4 @@
-# ADR-0204: Make the household page a family page, with a shared Immich album
+# ADR-0205: Make the household page a family page, with a shared Immich album
 
 **Status:** Accepted · 2026-12 · extends
 [ADR-0103](0103-retire-homepage-and-serve-the-household-page-from-glance.md)

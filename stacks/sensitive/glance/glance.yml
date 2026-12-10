@@ -44,7 +44,7 @@ document:
   # nothing is being typed into, and at once when a stale tab is shown again.
   # Inline, so the browser still fetches nothing but this page.
   #
-  # The style block warms the household's page alone (ADR-0204).
+  # The style block warms the household's page alone (ADR-0205).
   #
   # The second script is for Sports' "My teams": the container has
   # no time zones (Alpine, no tzdata), so a template can only write a kickoff
@@ -53,7 +53,7 @@ document:
   head: |
     <meta name="robots" content="noindex, nofollow">
     <style>
-      /* The household's page only (ADR-0204): its photo card renders a
+      /* The household's page only (ADR-0205): its photo card renders a
          .household-home marker, and :has() turns the night theme into a
          warm one wherever that marker is, so no other page changes. */
       :root:has(.household-home) {
