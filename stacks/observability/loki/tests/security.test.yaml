@@ -442,6 +442,41 @@ tests:
             line: "request from 10.0.99.20: config-xml"
     expect: []
 
+  # --- HostFirewallRefused: prometheus's nftables table refused a packet -----
+  - alert: HostFirewallRefused
+    name: a refused input and a refused forward fire, one row each
+    streams:
+      - labels: {log_type: journal, transport: kernel, host: prometheus}
+        entries:
+          - before: 3m
+            line: >-
+              homelab-host-fw input: IN=enx00051bddf828 OUT= MAC=00:05:1b:dd:f8:28:04:42:1a:00:00:01:08:00
+              SRC=10.0.50.15 DST=10.0.99.20 LEN=60 TOS=0x00 PREC=0x00 TTL=63 ID=1 DF PROTO=TCP
+              SPT=51234 DPT=22 WINDOW=64240 RES=0x00 SYN URGP=0
+          - before: 2m
+            line: >-
+              homelab-host-fw forward: IN=enx00051bddf828 OUT=br-faa4ed2753f0
+              MAC=00:05:1b:dd:f8:28:04:42:1a:00:00:02:08:00
+              SRC=10.0.99.66 DST=172.18.0.5 LEN=60 TOS=0x00 PREC=0x00 TTL=63 ID=2 DF PROTO=TCP
+              SPT=40000 DPT=9090 WINDOW=64240 RES=0x00 SYN URGP=0
+    expect:
+      - {host: prometheus, fw_chain: input, fw_src: 10.0.50.15, fw_dport: "22"}
+      - {host: prometheus, fw_chain: forward, fw_src: 10.0.99.66, fw_dport: "9090"}
+
+  - alert: HostFirewallRefused
+    name: other kernel lines and a quoted prefix do not
+    streams:
+      - labels: {log_type: journal, transport: kernel, host: prometheus}
+        entries:
+          - before: 2m
+            line: >-
+              audit: type=1400 audit(1796882334.275:321): apparmor="DENIED" operation="open"
+      - labels: {log_type: journal, host: prometheus, unit: homelab-host-firewall.service}
+        entries:
+          - before: 2m
+            line: "homelab-host-fw input: SRC=10.0.50.15 DPT=22 (quoted by a unit, not the kernel)"
+    expect: []
+
   # --- FilesystemRemountedReadOnly -------------------------------------------
   - alert: FilesystemRemountedReadOnly
     name: ext4 remounting read-only fires
