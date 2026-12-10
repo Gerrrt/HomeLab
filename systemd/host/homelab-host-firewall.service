@@ -1,0 +1,44 @@
+# prometheus's host firewall (ADR-0203).
+#
+# Loads /etc/homelab/host-firewall.nft, a copy of systemd/host/
+# homelab-host-firewall.nft, into a table of its own, `inet homelab_host`,
+# with @VERDICT@ replaced from MODE in /etc/default/homelab-host-firewall:
+#
+#   MODE=log      refuse nothing; log what enforce would refuse (the default)
+#   MODE=enforce  drop it
+#
+# Anything else refuses to start, so a typo cannot leave the host open while
+# the unit reads active.
+#
+# Before the network and before Docker, so the host is fenced from the first
+# packet. Docker never touches this table, so it does not need to restart
+# with Docker as the DOCKER-USER unit does. Stopping the unit removes the
+# table, which is the way back: `sudo systemctl stop homelab-host-firewall`.
+#
+# Self-contained on purpose, as homelab-wait-address is: nothing from the
+# checkout runs at boot. Installed, but not enabled or started, by
+# `install-host-units.sh --install`; restore-the-stack.md §Fence the host
+# starts it.
+[Unit]
+Description=HomeLab: prometheus's host firewall (nftables, ADR-0203)
+Documentation=https://github.com/Gerrrt/HomeLab/blob/main/docs/adr/0203-fence-prometheus-with-an-nftables-table-of-its-own.md
+DefaultDependencies=no
+After=local-fs.target
+Before=network-pre.target docker.service shutdown.target
+Wants=network-pre.target
+Conflicts=shutdown.target
+ConditionPathExists=/etc/homelab/host-firewall.nft
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+Environment=MODE=log
+EnvironmentFile=-/etc/default/homelab-host-firewall
+ExecStart=/bin/sh -c 'case "$$MODE" in log) v=accept ;; enforce) v=drop ;; *) echo "MODE must be log or enforce, not $$MODE" >&2; exit 1 ;; esac; sed "s/@VERDICT@/$$v/" /etc/homelab/host-firewall.nft | /usr/sbin/nft -f - && echo "homelab_host loaded, MODE=$$MODE"'
+ExecStop=/usr/sbin/nft destroy table inet homelab_host
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=homelab-host-firewall
+
+[Install]
+WantedBy=multi-user.target

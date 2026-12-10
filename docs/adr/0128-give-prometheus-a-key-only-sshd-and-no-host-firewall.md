@@ -2,6 +2,13 @@
 
 **Status:** Accepted · 2026-11
 
+> [!NOTE]
+> Partly superseded by
+> [ADR-0203](0203-fence-prometheus-with-an-nftables-table-of-its-own.md),
+> 2026-12: `prometheus` gets a host firewall after all, an nftables table of
+> its own that fences the published ports as well as `22`, started in log mode
+> first. The key-only `sshd` below stands. The text below is left as written.
+
 ## Context
 
 `prometheus` holds more than any other host in the estate:
