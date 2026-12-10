@@ -1,9 +1,14 @@
 # Daily read-only verification of the existing backup sets.
 #
 # roadmap.md #77 names this as the cheap job to put on a timer: it is what
-# catches bit-rot in a set nobody has touched for a week. It decrypts and reads
-# the archives and never stops the stack, so unlike the weekly backup it is safe
-# to run every night. Since #535 it also asks oracle to hash every archive it
+# catches bit-rot in a set nobody has touched for a week. It never stops the
+# stack, so unlike the weekly backup it is safe to run every night. Since
+# ADR-0205 it cannot decrypt the sets: they are encrypted to the operator's key
+# and the medium's, not to the one this unit names. So it checks each archive
+# against its MANIFEST's sha256 and its age header against the MANIFEST's
+# recipients; a set from before ADR-0205 still opens with this host's key, and
+# is decrypted and read as before. The monthly drill decrypts the newest set
+# with the operator there. Since #535 it also asks oracle to hash every archive it
 # holds and compares the answer with each set's MANIFEST, so a copy that has
 # stopped existing, or rotted there, is this job's failure the next morning.
 # That is ssh as robo with the key backup-firewall uses; ProtectHome=false
@@ -16,7 +21,7 @@
 #
 # See homelab-backup-volumes.service for why each directive below is set.
 [Unit]
-Description=HomeLab: verify every stored backup set still decrypts
+Description=HomeLab: re-verify every stored backup set against what was written
 Documentation=file:///home/robo/code/Gerrrt/HomeLab/docs/runbooks/schedule-maintenance.md
 Wants=docker.service network-online.target
 After=docker.service network-online.target

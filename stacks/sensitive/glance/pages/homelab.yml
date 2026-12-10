@@ -721,7 +721,7 @@
                     last passed {{ printf "%.0f" $d }} days ago
                   </span>
                   {{ if gt $d 36.0 }}
-                    <p class="size-h6">Do: run make restore-drill on prometheus and read what it prints ·
+                    <p class="size-h6">Do: run the drill with your key from desktop-02 ·
                     <a class="color-primary" target="_blank" rel="noreferrer"
                        href="{{ $book }}runbooks/restore-the-stack.md#the-monthly-restore-drill">Restore drill</a></p>
                   {{ end }}

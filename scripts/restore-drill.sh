@@ -3,8 +3,20 @@
 # The monthly restore drill (ADR-0176): put the newest volume set back into
 # scratch volumes, prove what came back is that set's data, and remove it.
 #
-# The nightly verify-backups job proves every set decrypts and that each
-# archive holds the volume its name claims. That is not a restore. The one
+# The nightly verify-backups job proves every set is still the ciphertext its
+# MANIFEST recorded, and the backup itself listed each archive's plaintext on
+# its way into age. That is not a restore.
+#
+# WHO HOLDS THE KEY (ADR-0205)
+#
+# The sets are encrypted to the operator's key on desktop-02 and the offline
+# medium's, and to no key the monitoring host holds. So this drill runs with
+# the operator there, once a month, with SOPS_AGE_KEY_FILE naming a copy of
+# the operator's key on a tmpfs for the length of the run:
+# docs/runbooks/restore-the-stack.md, The monthly restore drill, has every
+# command. There is no timer any more; RestoreDrillMissed is the reminder. A
+# run whose key does not open the set stops before it writes anything, so it
+# records no failure: it was not a drill. The one
 # rehearsal of a real restore (2026-08-29, restore-the-stack.md) found that a
 # restore which put back nothing still looks healthy, because dashboards, rules
 # and datasources all come from git. So this drill never boots the stack. It
@@ -145,7 +157,7 @@ PY
   expect "fails a set whose archive was swapped for another valid one" 1 "FAIL ${SWAPPED}: every archive matches its manifest's sha256"
 
   vf_run "${ENV[@]}" SOPS_AGE_KEY_FILE="${VF_K3}" RESTORE_DRILL_PROJECT="${DRILL}" -- restore-drill.sh --set "${GOOD}"
-  expect "fails a set the key in hand cannot open" 1 "did not verify"
+  expect "stops at a set the key in hand cannot open" 1 "does not open ${GOOD}"
 
   exit "${fail}"
 fi
@@ -176,7 +188,7 @@ done
 [[ ${PROJECT} =~ ^restore-drill[a-z0-9-]*$ ]] \
   || die "RESTORE_DRILL_PROJECT must start with restore-drill, got '${PROJECT}'"
 
-for c in docker age awk sha256sum gzip flock python3; do
+for c in docker age age-keygen awk sha256sum gzip flock python3; do
   command -v "${c}" >/dev/null 2>&1 || die "missing dependency: ${c}"
 done
 
@@ -206,6 +218,18 @@ while IFS=$'\t' read -r v _; do
   [[ -n ${v} && -f ${SET_DIR}/${v}.tar.gz.age ]] && VOLUMES+=("${v}")
 done < <("${BACKUP}" --inventory)
 ((${#VOLUMES[@]})) || die "${STAMP} holds none of the stack's volumes"
+
+# The key first, before the lock or a single check is recorded: a run that
+# cannot decrypt is the operator not being here yet, not a failed drill.
+SET_KEYS="$(awk -F'\t' '$1 == "recipient" { print $2; exit }' "${SET_DIR}/MANIFEST")"
+opened=0
+if [[ -r ${AGE_IDENTITY} ]]; then
+  while IFS= read -r r; do
+    [[ -n ${r} && ",${SET_KEYS}," == *",${r},"* ]] && opened=1
+  done < <(age-keygen -y "${AGE_IDENTITY}" 2>/dev/null || true)
+fi
+((opened)) || die "the key at ${AGE_IDENTITY} does not open ${STAMP}, which is encrypted to ${SET_KEYS:-no recorded key}.
+The drill decrypts with the operator's key: docs/runbooks/restore-the-stack.md, The monthly restore drill."
 
 info "drilling ${STAMP} (${#VOLUMES[@]} volumes) into ${PROJECT}_*"
 
@@ -338,8 +362,9 @@ else
   finish
 fi
 
-# Every archive decrypts and holds its volume: the nightly job's own check.
-if "${BACKUP}" --verify-only --set "${STAMP}" --local-only >/dev/null 2>&1; then
+# Every archive decrypts and holds its volume: the nightly job's check, with
+# the decryption the nightly job can no longer do (ADR-0205).
+if "${BACKUP}" --verify-only --decrypt --set "${STAMP}" --local-only >/dev/null 2>&1; then
   record set/decrypts 1 "${STAMP}: every archive decrypts and holds its volume"
 else
   record set/decrypts 0 "${STAMP}: the archives did not verify (make verify-backups says why)"

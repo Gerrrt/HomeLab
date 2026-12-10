@@ -139,6 +139,7 @@
 #   scripts/backup-nas.sh --verify-only          re-verify the newest set, here and there
 #   scripts/backup-nas.sh --verify-only --all    re-verify every retained set, here and there
 #   scripts/backup-nas.sh --verify-only --set <STAMP>
+#   scripts/backup-nas.sh --verify-only --decrypt  and fail a set SOPS_AGE_KEY_FILE cannot open
 #   scripts/backup-nas.sh --prune                apply retention only, both sides
 #
 # Environment:
@@ -148,7 +149,6 @@
 #   NAS_SNAPSHOT_TZ       default America/Los_Angeles  the zone the names are in
 #   NAS_SNAPSHOT_MAX_AGE  default 172800               seconds; older fails the run
 #   NAS_KEEP              default 7                    complete sets to retain
-#   NAS_RECIPIENT_STACK   default observability        whose secrets file names the recipients
 #   SOPS_AGE_KEY_FILE     default ~/.config/sops/age/keys.txt
 set -euo pipefail
 
@@ -217,7 +217,6 @@ NAS_SNAPSHOT_ROOT="${NAS_SNAPSHOT_ROOT:-/mnt/erebor/apps/.zfs/snapshot}"
 NAS_SNAPSHOT_TZ="${NAS_SNAPSHOT_TZ:-America/Los_Angeles}"
 NAS_SNAPSHOT_MAX_AGE="${NAS_SNAPSHOT_MAX_AGE:-172800}"
 NAS_KEEP="${NAS_KEEP:-7}"
-NAS_RECIPIENT_STACK="${NAS_RECIPIENT_STACK:-observability}"
 
 # Rejected rather than clamped, as backup-firewall.sh rejects FW_KEEP: a
 # mistyped line in an environment file is not a request to delete every set.
@@ -327,6 +326,7 @@ while (($#)); do
   case "$1" in
     --list)        set_mode list ;;
     --verify-only) set_mode verify ;;
+    --decrypt)     REQUIRE_DECRYPT=1 ;;
     --prune)       set_mode prune ;;
     --copy-only)   set_mode copy ;;
     --local-only)  LOCAL_ONLY=1 ;;
@@ -371,8 +371,12 @@ case "${MODE}" in
 esac
 
 need age
-[[ -f ${AGE_IDENTITY} ]] \
-  || die "no age identity at ${AGE_IDENTITY} — verification decrypts what it just wrote, and an unverified backup is not a backup"
+need age-keygen
+# Optional since ADR-0205, as in backup-volumes.sh: the sets are not
+# encrypted to this host's key. --decrypt says a run must read them.
+if ((REQUIRE_DECRYPT)) && [[ ! -f ${AGE_IDENTITY} ]]; then
+  die "--decrypt, and no age identity at ${AGE_IDENTITY} — SOPS_AGE_KEY_FILE names the key to read the sets with"
+fi
 
 case "${MODE}" in
   verify)
@@ -447,16 +451,12 @@ if ((LOCAL_ONLY == 0)) && ! remote true >/dev/null 2>&1; then
   warn "cannot reach ${OFFHOST_TARGET} now — the set will be written here and the copy step will fail"
 fi
 
-# The recipients are read from a secrets file's `sops:` metadata by
-# key-recipients.sh, the way backup-volumes.sh reads its stack's. This stack
-# has no secrets file — it needs no secrets, and #528 owns whether it ever
-# gets one — so the file is the observability stack's, whose recipients are
-# the estate's two keys (ADR-0024). Whoever can open grafana.db is exactly who
-# should be able to open Jellyfin's users table, and both are the same class
-# of thing. When #528 lands a media file under the same catch-all rule it
-# carries the same two keys, and NAS_RECIPIENT_STACK=media says so.
-mapfile -t AGE_RECIPIENTS < <("${REPO_ROOT}/scripts/key-recipients.sh" --list --stack "${NAS_RECIPIENT_STACK}")
-((${#AGE_RECIPIENTS[@]})) || die "no age recipients from secrets/${NAS_RECIPIENT_STACK}.sops.yaml — nothing to encrypt to"
+# The recipients are the .sops.yaml rule for backups, read by
+# key-recipients.sh --backups as backup-volumes.sh reads them (ADR-0205): the
+# operator's key and the medium's, the keys that open grafana.db's sets and
+# the wiki's. Same class of thing. This host's own key is not one of them.
+mapfile -t AGE_RECIPIENTS < <("${REPO_ROOT}/scripts/key-recipients.sh" --list --backups)
+((${#AGE_RECIPIENTS[@]})) || die "no age recipients from .sops.yaml's backup rule — nothing to encrypt to"
 AGE_ARGS=()
 for r in "${AGE_RECIPIENTS[@]}"; do AGE_ARGS+=(--recipient "${r}"); done
 AGE_RECIPIENT="$(IFS=,; printf '%s' "${AGE_RECIPIENTS[*]}")"
@@ -520,6 +520,8 @@ mkdir "${SET_DIR}" || die "set ${STAMP} already exists"
 
 started=${SECONDS}
 part=""
+VERDICT="$(mktemp)"
+trap 'rm -f "${VERDICT}"' EXIT
 
 fail_archive() {
   red "$*"
@@ -536,8 +538,10 @@ for v in "${VOLUMES[@]}"; do
   # disk. The pipeline's statuses are read one at a time because they mean
   # different things: 255 is ssh itself, and tar's 1 and 2 are the two faults
   # the header argues about.
+  # seal() lists the plaintext as it passes into age (ADR-0205), so the
+  # sentinel is checked here, in-stream, with no key this host holds.
   set +e
-  nas_remote "tar --numeric-owner -czf - -C '${SRC[$v]}' ." | age "${AGE_ARGS[@]}" --output "${part}"
+  nas_remote "tar --numeric-owner -czf - -C '${SRC[$v]}' ." | seal "${v}" "${part}" "${VERDICT}"
   rcs=("${PIPESTATUS[@]}")
   set -e
 
@@ -548,7 +552,9 @@ for v in "${VOLUMES[@]}"; do
     2)   fail_archive "tar could not read something under ${SRC[$v]} as ${NAS_USER} — a file ${NAS_SERVICE[$v]} wrote without world read; build-the-nas.md §6.2 names the fallback" ;;
     *)   fail_archive "tar on ${NAS_SSH_TARGET} exited ${rcs[0]}" ;;
   esac
-  ((rcs[1] == 0)) || fail_archive "age failed to write ${part}"
+  ((rcs[1] == 0)) || fail_archive "age failed to write ${part}, or what went into it was not a gzip tar stream"
+  judge_listing "${v}" 0 "${v}.tar.gz.age" "$(stat -c %s "${part}")" "$(cat "${VERDICT}")" \
+    || fail_archive "${v}: its plaintext did not hold what ${v} must"
 
   # Strict, never lenient: --hot's carve-out is for a copy of a live volume,
   # and this read a snapshot. A missing sentinel here means the archive is not

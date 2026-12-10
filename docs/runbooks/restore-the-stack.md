@@ -62,8 +62,8 @@ for "the sets have stopped leaving this host". The daily `verify-backups` run
 checks the far side as well: `oracle` hashes every archive it holds and the
 answer must match the manifest, and the manifest is pulled back and compared
 byte for byte, so a copy that stops existing, or rots there, is a failed job
-the next morning. `oracle` holds ciphertext only. The age key is not there and
-must never be put there. `KEEP` bounds both sides, and `oracle` holds one set
+the next morning. `oracle` holds ciphertext only. No key that opens it is
+there, or on `prometheus`, and none must ever be put on either. `KEEP` bounds both sides, and `oracle` holds one set
 more whenever the newest quiesced set here has aged past it.
 
 The copy rides on the key exchange `backup-firewall` already needed —
@@ -88,14 +88,17 @@ runbook says how to put it back here first. And `oracle`'s disk is a
 in `scripts/render-smart-baselines.sh`; `SmartDriveBadSectorsGrowing` is what
 watches it, and the daily far-side hash is what reads every archive it holds.
 
-**The age key is backed up.** A volume archive you cannot decrypt is a disk you
-cannot read. See [`back-up-the-age-key.md`](back-up-the-age-key.md) and
-`make secrets-verify-backup`.
+**The backup keys are backed up.** A volume archive you cannot decrypt is a
+disk you cannot read. The sets open with the operator's key on `desktop-02`
+or the second on the offline medium; see
+[`back-up-the-age-key.md`](back-up-the-age-key.md).
 
-And it has been dry-run restored at least once:
+And it has been dry-run restored at least once, with the operator's key
+brought as [Bring the operator's key for one run](#bring-the-operators-key-for-one-run)
+says:
 
 ```bash
-make restore ARGS="--dry-run --from latest"
+SOPS_AGE_KEY_FILE=/dev/shm/operator-age-key.txt make restore ARGS="--dry-run --from latest"
 ```
 
 A set that has never been decrypted is a set you are hoping about.
@@ -134,10 +137,16 @@ you lost, not the set it came in.
 
 ## 2. Restore one volume
 
+The sets are encrypted to the operator's key and the offline medium's, not to
+`prometheus`'s own ([ADR-0205](../adr/0205-encrypt-the-backups-to-keys-no-host-holds.md)).
+First bring the operator's key for this run, as
+[Bring the operator's key for one run](#bring-the-operators-key-for-one-run)
+says. Every command in this section then names it with `SOPS_AGE_KEY_FILE`.
+
 Verify first, and read what it prints:
 
 ```bash
-make restore ARGS="--dry-run --from 20260829T064124Z --only grafana-data"
+SOPS_AGE_KEY_FILE=/dev/shm/operator-age-key.txt make restore ARGS="--dry-run --from 20260829T064124Z --only grafana-data"
 ```
 
 That decrypts the archive, reads it end to end, checks it against the manifest's
@@ -148,7 +157,7 @@ going on.
 Then, without `--dry-run`:
 
 ```bash
-make restore ARGS="--from 20260829T064124Z --only grafana-data"
+SOPS_AGE_KEY_FILE=/dev/shm/operator-age-key.txt make restore ARGS="--from 20260829T064124Z --only grafana-data"
 ```
 
 It stops the whole stack, writes a pre-restore snapshot of the current contents
@@ -158,7 +167,12 @@ there is no `--yes`. It then reports the owning uid it found against the one the
 service needs, and it does not silently correct a mismatch — a volume restored
 byte-for-byte that its service cannot write to is a restore that failed.
 
-It leaves the stack **stopped**. Bring it up yourself and then run §4:
+It leaves the stack **stopped**. Remove the key, bring the stack up yourself
+and then run §4:
+
+```bash
+shred -u /dev/shm/operator-age-key.txt
+```
 
 ```bash
 make up
@@ -174,7 +188,9 @@ Same, without `--only`. On a rebuilt host, do it in this order:
    ([Make `sshd` key-only](#make-sshd-key-only)).
    Then [trim what the laptop does not use](#trim-what-the-laptop-does-not-use).
 1. If `prometheus` is what died, or is unreachable, take the set from `oracle`
-   first. The age key is not there; bring it from its offline copy
+   first. No key that opens it is there; bring one for the run as
+   [Bring the operator's key for one run](#bring-the-operators-key-for-one-run)
+   says, or the offline medium's
    ([`back-up-the-age-key.md`](back-up-the-age-key.md)):
 
    ```bash
@@ -185,12 +201,15 @@ Same, without `--only`. On a rebuilt host, do it in this order:
    scp -r atropos@10.0.99.30:backups/volumes/observability/<STAMP> backups/volumes/
    ```
 
-2. Restore the age key and run `make render`, or nothing will start.
-3. `make backup ARGS="--verify-only --set <STAMP> --local-only"` — the set
-   decrypts here, and `oracle` is not asked about it.
-4. `make restore ARGS="--from <STAMP>"` — volumes that do not exist yet are
-   created rather than replaced, so a bare host is a valid target.
-5. `make up`.
+2. Restore the host's own age key and run `make render`, or nothing will
+   start. That key opens the stack's secrets, not the backups.
+3. `SOPS_AGE_KEY_FILE=/dev/shm/operator-age-key.txt make backup ARGS="--verify-only --decrypt --set <STAMP> --local-only"`
+   — the set decrypts here with the key you brought, and `oracle` is not
+   asked about it.
+4. `SOPS_AGE_KEY_FILE=/dev/shm/operator-age-key.txt make restore ARGS="--from <STAMP>"`
+   — volumes that do not exist yet are created rather than replaced, so a
+   bare host is a valid target.
+5. `shred -u /dev/shm/operator-age-key.txt`, then `make up`.
 
 > [!CAUTION]
 > On a rebuilt host, restore **before** the first `make up`, not after. Starting
@@ -317,7 +336,9 @@ curl -sG http://localhost:9090/api/v1/query \
 ## Make `sshd` key-only
 
 [ADR-0128](../adr/0128-give-prometheus-a-key-only-sshd-and-no-host-firewall.md):
-`prometheus` holds the CA key and the age key that opens every backup set, and
+`prometheus` holds the CA key and the age key that opens its stack's secrets
+(no longer the backups,
+[ADR-0205](../adr/0205-encrypt-the-backups-to-keys-no-host-holds.md)), and
 `22` answers all of Hicks and VLAN 99. It has no host firewall by decision, so
 this drop-in is the control on `22`. The installer's OpenSSH takes passwords,
 and cloud-init's `50-cloud-init.conf` keeps it that way.
@@ -471,15 +492,89 @@ done. That is a smaller gap than the one this closed, but it is not zero: it is
 the difference between "the data restores and a stack runs on it" and "this
 stack, on this host, comes back".
 
+## Bring the operator's key for one run
+
+`prometheus` holds a key that opens its own stack's secrets and nothing else.
+The volume sets, the media tier's, the wiki's and the firewall and switch
+exports are encrypted to two keys no host holds: the operator's, on
+`desktop-02`, and the second, on the offline medium
+([ADR-0205](../adr/0205-encrypt-the-backups-to-keys-no-host-holds.md)). The
+nightly verify checks them without a key. Anything that reads one, a restore,
+`--prove` or the drill, needs a key brought for that run, and removed after it.
+
+From PowerShell on `desktop-02`:
+
+1. Send the key into memory on `prometheus`. `/dev/shm` is RAM, and
+   `umask 077` makes the file readable by you alone:
+
+   ```powershell
+   Get-Content "$env:USERPROFILE\.config\sops\age\desktop-02.txt" | ssh robo@10.0.99.20 "umask 077 && tr -d '\r' > /dev/shm/operator-age-key.txt"
+   ```
+
+2. Check it arrived whole. This prints the key's public half, which must be
+   the first `age1…` line of `.sops.yaml`'s backup rule:
+
+   ```powershell
+   ssh robo@10.0.99.20 "age-keygen -y /dev/shm/operator-age-key.txt"
+   ```
+
+3. Do the work in an ssh session on `prometheus`, naming the key with
+   `SOPS_AGE_KEY_FILE=/dev/shm/operator-age-key.txt` on each command, as the
+   sections above do.
+
+4. Destroy the copy, and confirm it is gone. The second command must print
+   `gone`:
+
+   ```powershell
+   ssh robo@10.0.99.20 "shred -u /dev/shm/operator-age-key.txt"
+   ```
+
+   ```powershell
+   ssh robo@10.0.99.20 "test -e /dev/shm/operator-age-key.txt && echo STILL-THERE || echo gone"
+   ```
+
+A reboot of `prometheus` also clears `/dev/shm`. Never copy the key anywhere
+else on the host, and never leave it there between runs: a key left on
+`prometheus` undoes what ADR-0205 bought.
+
 ## The monthly restore drill
 
-`homelab-restore-drill.timer` runs `make restore-drill` on the first Sunday
-of each month at 07:15, after that morning's backup and verify
-([ADR-0176](../adr/0176-drill-a-restore-of-the-newest-set-every-month.md)).
-It is the part of the rehearsal below that can run unattended: the newest
-volume set is restored into scratch volumes named `restore-drill_*`, read
-offline with the stack's own images, and removed. It never boots the stack,
-stops it, or writes to a live volume.
+You run `make restore-drill` on `prometheus` once a month, with the operator's
+key brought from `desktop-02` for that one run
+([ADR-0176](../adr/0176-drill-a-restore-of-the-newest-set-every-month.md),
+[ADR-0205](../adr/0205-encrypt-the-backups-to-keys-no-host-holds.md)). It has
+no timer: `prometheus` holds no key that opens the sets, so it cannot drill
+them alone. The newest volume set is restored into scratch volumes named
+`restore-drill_*`, read offline with the stack's own images, and removed. It
+never boots the stack, stops it, or writes to a live volume.
+
+**Run it**, from PowerShell on `desktop-02`, in this order:
+
+1. Send the key into memory on `prometheus`. `/dev/shm` is RAM, so it never
+   touches the disk, and `umask 077` makes it readable by you alone:
+
+   ```powershell
+   Get-Content "$env:USERPROFILE\.config\sops\age\desktop-02.txt" | ssh robo@10.0.99.20 "umask 077 && tr -d '\r' > /dev/shm/operator-age-key.txt"
+   ```
+
+2. Run the drill with it, then destroy the copy, whatever the drill's result:
+
+   ```powershell
+   ssh -t robo@10.0.99.20 "cd ~/code/Gerrrt/HomeLab && make restore-drill KEY=/dev/shm/operator-age-key.txt; shred -u /dev/shm/operator-age-key.txt"
+   ```
+
+3. Confirm the copy is gone. This must print `gone`:
+
+   ```powershell
+   ssh robo@10.0.99.20 "test -e /dev/shm/operator-age-key.txt && echo STILL-THERE || echo gone"
+   ```
+
+   If it prints `STILL-THERE`, run
+   `ssh robo@10.0.99.20 "shred -u /dev/shm/operator-age-key.txt"` and check
+   again.
+
+If `desktop-02` is not to hand, the offline medium's key does the same job:
+[`back-up-the-age-key.md`](back-up-the-age-key.md) says how to read it.
 
 What it checks, each written to `restore-drill-checks.prom` as
 `homelab_restore_drill_check{check=…}`:
@@ -497,11 +592,12 @@ What it checks, each written to `restore-drill-checks.prom` as
 | `alertmanager-data/state` | `nflog` and `silences` are there |
 | `host/cleanup` | every scratch volume was removed, checked before the result is recorded |
 
-`RestoreDrillFailed` names a failed check the morning it happens.
-`RestoreDrillMissed` fires when no drill has passed in 36 days.
+`RestoreDrillFailed` names a failed check as soon as it is recorded.
+`RestoreDrillMissed` fires when no drill has passed in 36 days, which is the
+reminder to run the next one.
 
-**When it fails.** `journalctl -u homelab-restore-drill.service` prints every
-check. The scratch volumes are already gone. Then:
+**When it fails.** The drill printed a `FAIL` line for every failed check in
+the window you ran it from. The scratch volumes are already gone. Then:
 
 - `set/decrypts`: the set itself is bad. `make verify-backups` says which
   archive, and §0 says what to do about a set that will not decrypt.
@@ -518,12 +614,12 @@ check. The scratch volumes are already gone. Then:
 - *already exists*: a `restore-drill_*` volume was left by a drill that was
   killed. Look at it, `docker volume rm` it, and re-run.
 
-Re-run by hand with `make restore-drill`. `make restore-drill ARGS="--set
+Re-run it by the three steps above. `make restore-drill KEY=… ARGS="--set
 <stamp>"` drills an older set as a diagnostic: it prints every check and
 records nothing, so it cannot clear an alert the newest set raised. A drill
-lock (`backups/volumes/.restore-drill.lock`) keeps two drills apart; the
-`backups` lock is taken only under the timer, so do not run it by hand during
-the Sunday backup.
+lock (`backups/volumes/.restore-drill.lock`) keeps two drills apart. A run
+without `ARGS` also takes the `backups` lock, so it waits up to 30 minutes for
+a backup that is running and then gives up; run it again after the backup.
 
 **What it does not prove.** That the stack boots and serves on what came back:
 the rehearsal below proved that once, on 2026-08-29, and the drill proves each

@@ -130,10 +130,12 @@ DEPLOY_ROOT="/home/robo/code/Gerrrt/HomeLab"
 # spend its whole 900s lock wait and then be an hour late; twice the period
 # would alert on that, and being late for a reason is not the finding.
 #
-# restore-drill is monthly, on the first Sunday, so its period is 28 or 35
-# days; seventy is twice the longer. RestoreDrillMissed (backup.rules.yaml)
-# reads the drill's own textfile and fires at 36 days, which is the monthly
-# promise ADR-0176 makes; this row is the same rule every job gets.
+# restore-drill has had no timer since ADR-0205: it decrypts, and the key that
+# opens the sets is the operator's, so it runs with the operator there. Its row
+# is a human job's, like offsite-copy's: nothing to install, seventy days kept
+# as its max_age. RestoreDrillMissed (backup.rules.yaml) reads the drill's own
+# textfile and fires at 36 days, which is the monthly promise ADR-0176 makes,
+# and is the reminder now that no timer is.
 #
 #     job                unit prefix                max_age  make target
 JOBS=(
@@ -162,7 +164,7 @@ JOBS=(
   "port-state        homelab-port-state            5400  port-state"
   "prune-images      homelab-prune-images       1209600  prune-images"
   "workflow-state    homelab-workflow-state      172800  workflow-state"
-  "restore-drill     homelab-restore-drill      6048000  restore-drill"
+  "restore-drill     -                          6048000  restore-drill"
   "verify-ca-key-backup -                       7776000  certs-verify-backup"
   "offsite-copy      -                          7776000  backup-offsite"
 )
@@ -473,7 +475,7 @@ if [[ "${MODE}" == check ]]; then
     for row in "${JOBS[@]}"; do
       unit="$(job_unit "${row}")"
       # A "-" unit is a deadline declared for a human (verify-ca-key-backup,
-      # offsite-copy). Nothing to install, nothing to check.
+      # offsite-copy, restore-drill). Nothing to install, nothing to check.
       [[ "${unit}" == "-" ]] && continue
       state="$(systemctl is-enabled "${unit}.timer" 2>/dev/null || true)"
       case "${state}" in
@@ -712,4 +714,5 @@ info "  sudo systemctl start homelab-backup-volumes.service"
 info "recipient-state was primed: key-recipients.prom lists who can open the secrets (#400)"
 info "verify-ca-key-backup has no timer — docs/runbooks/back-up-the-ca-key.md"
 info "offsite-copy has no timer either — docs/runbooks/copy-the-backups-offsite.md"
+info "restore-drill has no timer since ADR-0205: it needs the operator's key — docs/runbooks/restore-the-stack.md"
 info "ca-key-state was primed, so CaKeyBackupUnproven has the CA key's fingerprint to read (#496)"

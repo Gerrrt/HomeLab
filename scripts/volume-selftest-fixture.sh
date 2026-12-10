@@ -88,6 +88,16 @@ EOF
   VF_K1="${VF}/k1" VF_K2="${VF}/k2" VF_K3="${VF}/k3"
   VF_R1="$(age-keygen -y "${VF_K1}")"
   VF_R2="$(age-keygen -y "${VF_K2}")"
+  # The backup rule key-recipients.sh --backups reads (ADR-0205): the keys
+  # the estate's sets are encrypted to. k3 stands for the monitoring host's
+  # own key, which is not one of them.
+  cat > "${VF_REPO}/.sops.yaml" <<EOF
+creation_rules:
+  - path_regex: (backups/firewall/.*|backups/switch/.*)\.sops\.ya?ml$
+    age: >-
+      ${VF_R1},
+      ${VF_R2}
+EOF
   # The shape sops writes, which is the shape key-recipients.sh greps.
   cat > "${VF_REPO}/secrets/observability.sops.yaml" <<EOF
 placeholder: ENC[AES256_GCM,data:fixture,type:str]

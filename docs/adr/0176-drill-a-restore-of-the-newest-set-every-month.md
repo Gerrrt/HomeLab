@@ -2,6 +2,12 @@
 
 **Status:** Accepted · 2026-12
 
+> [!NOTE]
+> Partly superseded, by [ADR-0205](0205-encrypt-the-backups-to-keys-no-host-holds.md), in its timer: the sets are
+> encrypted to keys `prometheus` does not hold, so the drill is run monthly by
+> the operator with the key brought for that run. What it checks is unchanged.
+> The text here is left as written, per ADR-0001 and ADR-0115.
+
 ## Context
 
 The estate's volume sets are written every Sunday and re-read every night:

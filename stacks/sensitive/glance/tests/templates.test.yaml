@@ -285,7 +285,7 @@ tests:
         body: {status: success, data: {result: [
           {metric: {workflow: digests.yml}, value: [1765000000, "1"]}]}}
     expect: ["immich 12%", "home-assistant 93%", "MON-03", "unproven", "BKP-01", "82% of window",
-             "last passed 40 days ago", "make restore-drill on prometheus",
+             "last passed 40 days ago", "Do: run the drill with your key from desktop-02",
              "HostBatteryHealthLow (#531)", "in 2.4 d", "digests.yml", "Do: open each under Actions"]
 
   - widget: Assurance
