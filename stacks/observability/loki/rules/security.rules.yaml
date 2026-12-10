@@ -520,6 +520,44 @@ groups:
             {{ $labels.fw_dport }}. Read the lines with
             {log_type="journal", transport="kernel"} |= "homelab-host-fw".
 
+      - alert: BackupGateRefusedRequest
+        # The keys that push backups to oracle run only the forced command
+        # homelab-backup-gate (ADR-0204), which takes a verb and refuses
+        # anything else, a delete included. It logs each request to oracle's
+        # journal, its line opening with its own name, as
+        #
+        #   homelab-backup-gate: prometheus from 10.0.99.20: put backups/nas ...
+        #   homelab-backup-gate: trinity from 10.0.99.40: refused: no such verb: rm
+        #
+        # The backup scripts only send verbs the gate knows, so a refusal is the
+        # key used by something other than a job, or a gate older than the
+        # scripts. Re-run its installer for the second, and check this resolves.
+        expr: |
+          sum by (host, gate_profile, gate_from, gate_reason) (
+            count_over_time(
+              {log_type="journal"}
+              |= "homelab-backup-gate: "
+              |= ": refused: "
+              | regexp `(?P<gate_profile>\w+) from (?P<gate_from>\S+): refused: (?P<gate_reason>[^:]+)`
+              [10m]
+            )
+          ) > 0
+        for: 0s
+        labels:
+          component: logs
+          severity: critical
+          category: security
+        annotations:
+          first_step: "Read the homelab-backup-gate lines around it in Loki"
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/respond-to-a-security-alert.md#backupgaterefusedrequest"
+          summary: >-
+            {{ $labels.host }}: homelab-backup-gate refused {{ $labels.gate_profile }}'s key
+            from {{ $labels.gate_from }}: {{ $labels.gate_reason }}
+          description: >-
+            A backup key on oracle asked for something no backup job asks for.
+            Read the request lines around it with
+            {host="{{ $labels.host }}", log_type="journal"} |= "homelab-backup-gate: ".
+
   - name: system
     interval: 1m
     rules:

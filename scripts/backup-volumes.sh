@@ -269,6 +269,29 @@ if [[ ${BASH_SOURCE[0]} == "$0" && "${1:-}" == "--self-test" ]]; then
   check "  and none is refused as another stack's" "$(grep -c 'names stack' <<<"${OUT}")" 0
   rm -rf "${VF_REPO}/backups/nas"
 
+  # The copy through oracle's gate (ADR-0204), pinned as the real key is: an
+  # ssh on PATH that hands the request to scripts/backup-gate.sh as sshd would.
+  mkdir -p "${VF}/gate-bin" "${VF}/oracle"
+  cat > "${VF}/gate-bin/ssh" <<SHIM
+#!/usr/bin/env bash
+SSH_ORIGINAL_COMMAND="\${*: -1}" SSH_CLIENT="10.0.99.20 1 22" exec bash "${REPO_ROOT}/scripts/backup-gate.sh" --root "${VF}/oracle" prometheus
+SHIM
+  chmod +x "${VF}/gate-bin/ssh"
+  GATE_ENV=(PATH="${VF}/gate-bin:${PATH}" VOL_OFFHOST=atropos@gate.invalid:backups/volumes/observability)
+  vf_run "${ENV[@]}" "${GATE_ENV[@]}" SOPS_AGE_KEY_FILE="${VF_K1}" -- backup-volumes.sh --copy-only
+  expect "copies a set through the gate" 0 "copied ${STAMP}"
+  check "  and the gate holds its MANIFEST" \
+    "$(cmp -s "${SET}/MANIFEST" "${VF}/oracle/volumes/observability/${STAMP}/MANIFEST" && echo same)" same
+  vf_run "${ENV[@]}" "${GATE_ENV[@]}" SOPS_AGE_KEY_FILE="${VF_K1}" -- backup-volumes.sh --copy-only
+  expect "  and a second copy sends nothing" 0 "already has every complete set"
+  vf_run "${ENV[@]}" "${GATE_ENV[@]}" SOPS_AGE_KEY_FILE="${VF_K1}" -- backup-volumes.sh --verify-only --set "${STAMP}"
+  expect "  and the far side's hashes verify through it" 0 "${STAMP}"
+  vf_run "${ENV[@]}" "${GATE_ENV[@]}" -- backup-volumes.sh --list
+  expect "  and --list reads the far side through it" 0 "${STAMP}"$'\t'"complete"
+  vf_run "${ENV[@]}" "${GATE_ENV[@]}" SOPS_AGE_KEY_FILE="${VF_K1}" -- backup-volumes.sh --prune
+  expect "  and retention there is left to oracle" 0 "this key cannot delete there"
+  check "  so the set is still there" "$(test -d "${VF}/oracle/volumes/observability/${STAMP}" && echo kept)" kept
+
   vf_volume "${VF_P}u" unmarked
   vf_new_second
   vf_run "${ENV[@]}" COMPOSE_PROJECT_NAME="${VF_P}u" SOPS_AGE_KEY_FILE="${VF_K3}" -- backup-volumes.sh --local-only
@@ -375,17 +398,12 @@ OFFHOST_TARGET="${VOL_OFFHOST%%:*}"
 OFFHOST_DIR="${VOL_OFFHOST#*:}"
 [[ ${VOL_OFFHOST} == *:* && -n ${OFFHOST_TARGET} && -n ${OFFHOST_DIR} ]] \
   || die "VOL_OFFHOST must be user@host:dir, got '${VOL_OFFHOST}'"
-# Enough for a directory handed to ls and cat; retention hands it to rm, and a
-# stray quote in an operator-edited /etc/default/homelab-timers would otherwise
-# close the quoting and turn the rest of the line into remote command text.
+# The gate on oracle checks it again, but a stray quote or space in an
+# operator-edited /etc/default/homelab-timers is better refused here, by name.
 [[ ${OFFHOST_DIR} =~ ^[A-Za-z0-9._/-]+$ ]] \
   || die "VOL_OFFHOST directory may only contain letters, digits, . _ - and /, got '${OFFHOST_DIR}'"
 [[ ${OFFHOST_DIR} != "/" && ${OFFHOST_DIR} != *..* ]] \
   || die "VOL_OFFHOST directory may not be / or contain '..', got '${OFFHOST_DIR}'"
-# zsh resolves a `cd` argument through CDPATH unless it starts with / ./ or ../
-# and oracle's login shell IS zsh. Anchoring it costs two characters.
-OFFHOST_CD="${OFFHOST_DIR}"
-[[ ${OFFHOST_CD} == /* ]] || OFFHOST_CD="./${OFFHOST_CD}"
 
 # The recipients are the STACK's, read out of its encrypted secrets file by
 # key-recipients.sh — the `sops:` metadata, which is fact, where .sops.yaml is
@@ -977,15 +995,14 @@ REMOTE_STRAYS=()
 read_remote() {
   local out cmd s
   REMOTE_STAMPS=(); REMOTE_COMPLETE=(); REMOTE_STRAYS=()
-  out="$(remote "ls -1 '${OFFHOST_DIR}' 2>/dev/null; true")" || return 1
+  out="$(remote "homelab-backup-gate list ${OFFHOST_DIR}")" || return 1
   while IFS= read -r s; do
     [[ -n ${s} ]] || continue
     if is_stamp "${s}"; then REMOTE_STAMPS+=("${s}"); else REMOTE_STRAYS+=("${s}"); fi
   done < <(sort -r <<<"${out}")
   ((${#REMOTE_STAMPS[@]})) || return 0
-  cmd="cd -- '${OFFHOST_CD}' && ls -1 --"
-  for s in "${REMOTE_STAMPS[@]}"; do cmd+=" '${s}/MANIFEST'"; done
-  cmd+=" 2>/dev/null; true"
+  cmd="homelab-backup-gate manifests ${OFFHOST_DIR}"
+  for s in "${REMOTE_STAMPS[@]}"; do cmd+=" ${s}"; done
   out="$(remote "${cmd}")" || return 1
   while IFS= read -r s; do
     [[ ${s} == */MANIFEST ]] || continue
@@ -1001,13 +1018,6 @@ remote_has_complete() {
   return 1
 }
 
-is_local_complete() {
-  local d
-  while read -r d; do
-    [[ -n ${d} && "$(basename "${d}")" == "$1" ]] && return 0
-  done < <(complete_sets)
-  return 1
-}
 
 # The proof that a copy is a backup: the far side hashes what it holds and the
 # hashes must equal the MANIFEST's column, which was computed on the bytes
@@ -1036,9 +1046,8 @@ verify_remote_archives() {
   done
   ((${#names[@]})) || return "${failed}"
 
-  local cmd="cd -- '${OFFHOST_CD}' && nice -n 19 sha256sum --"
-  for n in "${names[@]}"; do cmd+=" '${n}'"; done
-  cmd+=" 2>/dev/null"
+  local cmd="homelab-backup-gate sha256 ${OFFHOST_DIR}"
+  for n in "${names[@]}"; do cmd+=" ${n}"; done
   rc=0
   out="$(remote "${cmd}")" || rc=$?
   ((rc != 255)) || { red "cannot reach ${OFFHOST_TARGET}"; return 1; }
@@ -1062,7 +1071,7 @@ verify_remote_manifest() {
   local d="$1" stamp
   stamp="$(basename "${d}")"
   is_stamp "${stamp}" || return 1
-  if remote "cat '${OFFHOST_DIR}/${stamp}/MANIFEST'" 2>/dev/null | cmp -s - "${d}/MANIFEST"; then
+  if remote "homelab-backup-gate get ${OFFHOST_DIR} ${stamp}/MANIFEST" 2>/dev/null | cmp -s - "${d}/MANIFEST"; then
     return 0
   fi
   red "${OFFHOST_TARGET}:${OFFHOST_DIR}/${stamp}/MANIFEST is missing or differs from the local copy"
@@ -1124,7 +1133,7 @@ copy_offhost() {
   fi
   refuse_foreign_sets "${local_sets[@]}" || return 1
   read_remote || { red "cannot reach ${OFFHOST_TARGET}"; return 1; }
-  remote "mkdir -p '${OFFHOST_DIR}' && chmod 700 '${OFFHOST_DIR}'" \
+  remote "homelab-backup-gate mkdir ${OFFHOST_DIR}" \
     || { red "cannot create ${OFFHOST_DIR} on ${OFFHOST_TARGET}"; return 1; }
   for d in "${local_sets[@]}"; do
     stamp="$(basename "${d}")"
@@ -1133,17 +1142,17 @@ copy_offhost() {
     mapfile -t vols < <(manifest_volumes "${d}")
     ((${#vols[@]})) || { red "${stamp}: the MANIFEST lists no volumes — not copying it"; return 1; }
     info "copying ${stamp} ($(human "$(manifest_bytes "${d}")")) to ${OFFHOST_TARGET}:${OFFHOST_DIR}"
-    remote "mkdir -p '${OFFHOST_DIR}/${stamp}' && chmod 700 '${OFFHOST_DIR}/${stamp}'" \
+    remote "homelab-backup-gate mkdir ${OFFHOST_DIR} ${stamp}" \
       || { red "cannot create ${OFFHOST_DIR}/${stamp} on ${OFFHOST_TARGET}"; return 1; }
     for vol in "${vols[@]}"; do
       is_volume_name "${vol}" || { red "refusing to send an unexpected volume name: ${vol}"; return 1; }
       name="${vol}.tar.gz.age"
       [[ -f ${d}/${name} ]] || { red "${stamp}: ${name} is missing here although the MANIFEST lists it"; return 1; }
-      remote_stdin "cat > '${OFFHOST_DIR}/${stamp}/${name}.part' && mv -f '${OFFHOST_DIR}/${stamp}/${name}.part' '${OFFHOST_DIR}/${stamp}/${name}'" < "${d}/${name}" \
+      remote_stdin "homelab-backup-gate put ${OFFHOST_DIR} ${stamp}/${name}" < "${d}/${name}" \
         || { red "copy of ${stamp}/${name} to ${OFFHOST_TARGET} failed"; return 1; }
     done
     verify_remote_archives "${d}" || return 1
-    remote_stdin "cat > '${OFFHOST_DIR}/${stamp}/MANIFEST.part' && mv -f '${OFFHOST_DIR}/${stamp}/MANIFEST.part' '${OFFHOST_DIR}/${stamp}/MANIFEST'" < "${d}/MANIFEST" \
+    remote_stdin "homelab-backup-gate put ${OFFHOST_DIR} ${stamp}/MANIFEST" < "${d}/MANIFEST" \
       || { red "copy of ${stamp}/MANIFEST to ${OFFHOST_TARGET} failed"; return 1; }
     verify_remote_manifest "${d}" || return 1
     green "copied ${stamp} to ${OFFHOST_TARGET} — every archive hashes to its MANIFEST entry"
@@ -1153,86 +1162,36 @@ copy_offhost() {
 }
 
 # ---------------------------------------------------------------------------
-# Far-side retention
+# Far-side retention is oracle's own since ADR-0204
 #
-# ORDER on the main path: prune (here), then copy_offhost, then prune_offhost
-# — backup-firewall.sh:321-341 explains both boundaries; getting either wrong
-# is a loop rather than a wrong answer.
-#
-# Two classes of victim, computed from read_remote()'s picture and the local
-# complete list, and printed by one function so --list cannot disagree with
-# --prune:
-#   (a) a complete far-side set beyond the newest KEEP there — never the
-#       newest, and never one this host still holds, which is the clause that
-#       keeps one KEEP correct for both sides (header). A set only the far
-#       side holds, inside the newest KEEP, is left alone: that is what a
-#       local wipe looks like from there, and the far side then IS the backup.
-#   (b) a far-side directory with no MANIFEST whose stamp this host no longer
-#       holds complete. A directory is only ever created there for a set that
-#       is complete here, so this is a copy that died, and nothing will ever
-#       retry it. One this host does hold is retried by the next copy step,
-#       which reuses the same .part names, so it is left alone.
+# The key this script holds reaches homelab-backup-gate on oracle, which has no
+# verb that deletes and seals a set once its MANIFEST lands. A compromised host
+# that holds the key can add sets but not remove or change one. oracle's timer
+# (`homelab-backup-gate --retention`) ages complete sets by the time it wrote
+# their MANIFEST, keeping KEEP's worth of days and never fewer than KEEP, and
+# clears sets that died part way after two days. prune_offhost stays so the
+# main path and --prune keep their shape, and says where the work went.
 # ---------------------------------------------------------------------------
-offhost_victims() {
-  local s i=0 newest="${REMOTE_COMPLETE[0]:-}"
-  for s in "${REMOTE_COMPLETE[@]}"; do
-    i=$((i + 1))
-    ((i > KEEP)) || continue
-    [[ ${s} == "${newest}" ]] && continue
-    is_local_complete "${s}" && continue
-    printf '%s\n' "${s}"
-  done
-  for s in "${REMOTE_STAMPS[@]}"; do
-    remote_has_complete "${s}" && continue
-    is_local_complete "${s}" && continue
-    printf '%s\n' "${s}"
-  done
-}
-
 prune_offhost() {
-  local -a victims=()
-  local s out cmd
-  read_remote || { red "cannot reach ${OFFHOST_TARGET}"; return 1; }
-  ((${#REMOTE_STRAYS[@]} == 0)) \
-    || warn "${#REMOTE_STRAYS[@]} name(s) in ${OFFHOST_TARGET}:${OFFHOST_DIR} not written by this script — never pruned, inspect by hand"
-  mapfile -t victims < <(offhost_victims)
-  if ((${#victims[@]} == 0)) || [[ -z ${victims[0]} ]]; then
-    info "${OFFHOST_TARGET}:${OFFHOST_DIR} holds ${#REMOTE_COMPLETE[@]} complete set(s), keeping ${KEEP} — nothing to prune"
-    return 0
-  fi
-  # Every name here came back from the far side and passed is_stamp, so the
-  # delete set is by construction a subset of what we were just shown. cd
-  # first and name the directories relatively: no path is concatenated over
-  # there, and a cd that fails for any reason short-circuits before the rm.
-  cmd="cd -- '${OFFHOST_CD}' && rm -rf --"
-  for s in "${victims[@]}"; do
-    is_stamp "${s}" || { red "refusing to prune ${s} on ${OFFHOST_TARGET}"; return 1; }
-    cmd+=" '${s}'"
-  done
-  info "pruning ${#victims[@]} set(s) on ${OFFHOST_TARGET}: ${victims[*]}"
-  out="$(remote "${cmd}" 2>&1)" || { red "prune on ${OFFHOST_TARGET} failed: ${out}"; return 1; }
+  info "retention on ${OFFHOST_TARGET} is its own timer's (ADR-0204): this key cannot delete there"
 }
 
-# The far-side half of --list: the dry run for retention, from the same
-# picture and the same victim function prune_offhost uses.
+# The far-side half of --list: what oracle holds, complete or not.
 list_remote_sets() {
-  local -a victims=()
-  local s state flag
+  local s state
   printf '\n'
   info "on ${OFFHOST_TARGET}:${OFFHOST_DIR}"
   read_remote || { red "unreachable — nothing off this host is known to exist"; return 0; }
   if ((${#REMOTE_STAMPS[@]} == 0)); then
     info "(nothing)"
   else
-    mapfile -t victims < <(offhost_victims)
     for s in "${REMOTE_STAMPS[@]}"; do
-      state=INCOMPLETE; flag=""
+      state=INCOMPLETE
       remote_has_complete "${s}" && state=complete
-      printf '%s\n' "${victims[@]}" | grep -xF "${s}" >/dev/null && flag=$'\t'"prunes next run"
-      printf '%s\t%s%s\n' "${s}" "${state}" "${flag}"
+      printf '%s\t%s\n' "${s}" "${state}"
     done
   fi
-  info "${#REMOTE_STAMPS[@]} set(s) there (${#REMOTE_COMPLETE[@]} complete), keeping ${KEEP}"
+  info "${#REMOTE_STAMPS[@]} set(s) there (${#REMOTE_COMPLETE[@]} complete); oracle's own timer keeps them (ADR-0204)"
   ((${#REMOTE_STRAYS[@]} == 0)) \
     || warn "${#REMOTE_STRAYS[@]} name(s) there not written by this script — never pruned, inspect by hand"
 }

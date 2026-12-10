@@ -364,3 +364,121 @@ tests:
           gamedays: {scenarios: 5, last: null, due_by: null, due_by_unix: null}
     expect: ["1 in force; the first lapses 2026-06-01", "none run yet, of 5 scenarios", "Do: run the first one"]
     absent: ["Do: re-examine"]
+
+  # --- Following: each item with its feed's icon and category colour ----
+  - widget: Following
+    name: each item carries its category's colour and label, its feed and its icon
+    reply:
+      body:
+        auth: 1
+        items:
+          - {id: 1, feed_id: 7, title: Patch Tuesday roundup, url: "https://example.com/a", created_on_time: 1765000000}
+          - {id: 2, feed_id: 9, title: No category, url: "https://example.com/b", created_on_time: 1765000000}
+    subrequests:
+      feeds:
+        body:
+          auth: 1
+          feeds:
+            - {id: 7, favicon_id: 3, title: Example Security Blog}
+            - {id: 9, favicon_id: 0, title: Lone Feed}
+      groups:
+        body:
+          auth: 1
+          groups: [{id: 1, title: News}, {id: 2, title: Security}]
+          feeds_groups: [{group_id: 1, feed_ids: "17,70"}, {group_id: 2, feed_ids: "4,7"}]
+      favicons:
+        body:
+          auth: 1
+          favicons: [{id: 3, data: "image/png;base64,iVBORw0KGgo="}]
+    expect: ["Patch Tuesday roundup", "Example Security Blog", ">Security</li>",
+             "hsl(358, 70%, 68%)", "data:image/png;base64,iVBORw0KGgo=", "Lone Feed", "var(--color-separator)"]
+    absent: [">News</li>", "ZgotmplZ"]
+
+  - widget: Following
+    name: an icon that is not an image's base64 is left out
+    reply:
+      body:
+        auth: 1
+        items:
+          - {id: 1, feed_id: 7, title: Something, url: "https://example.com/a", created_on_time: 1765000000}
+    subrequests:
+      feeds:
+        body: {auth: 1, feeds: [{id: 7, favicon_id: 3, title: Odd Feed}]}
+      groups:
+        body: {auth: 1, groups: [], feeds_groups: []}
+      favicons:
+        body: {auth: 1, favicons: [{id: 3, data: "text/html;base64,PHNjcmlwdD4="}]}
+    expect: ["Something", "Odd Feed"]
+    absent: ["<img", "text/html"]
+
+  - widget: Following
+    name: a refused key says so
+    reply:
+      body: {auth: 0}
+    subrequests:
+      feeds:
+        body: {auth: 0}
+      groups:
+        body: {auth: 0}
+      favicons:
+        body: {auth: 0}
+    expect: ["Miniflux refused the Fever key"]
+
+  # --- Storage: a row per drive, grouped by host ------------------------
+  - widget: Storage
+    name: each drive is a row with its verdict, temperature, wear and age
+    reply:
+      body: {status: success, data: {resultType: vector, result: [
+        {metric: {instance: smaug, pool: tank, state: online}, value: [1765000000, "1"]}]}}
+    subrequests:
+      avail:
+        body: {status: success, data: {resultType: vector, result: [
+          {metric: {instance: smaug}, value: [1765000000, "5000000000000"]}]}}
+      smart:
+        body: {status: success, data: {resultType: vector, result: [
+          {metric: {instance: smaug, device: sdb, slot: bay2, model: Example HDD}, value: [1765000000, "0"]},
+          {metric: {instance: smaug, device: sda, slot: bay1, model: Example HDD}, value: [1765000000, "1"]},
+          {metric: {instance: Saruman, device: nvme0, slot: m2-1, model: Example NVMe}, value: [1765000000, "1"]}]}}
+      temp:
+        body: {status: success, data: {resultType: vector, result: [
+          {metric: {instance: smaug, device: sda}, value: [1765000000, "34"]},
+          {metric: {instance: smaug, device: sdb}, value: [1765000000, "58"]}]}}
+      wear:
+        body: {status: success, data: {resultType: vector, result: [
+          {metric: {instance: Saruman, device: nvme0}, value: [1765000000, "3"]}]}}
+      hours:
+        body: {status: success, data: {resultType: vector, result: [
+          {metric: {instance: smaug, device: sda}, value: [1765000000, "17532"]}]}}
+    expect: ["SMART · 3 drives", ">Saruman</li>", ">smaug</li>", "bay1", "bay2", "FAILING", "34°C", "58°C",
+             "3% worn", "2.0 years on", "5.0"]
+
+  - widget: Storage
+    name: no drives says so
+    reply:
+      body: {status: success, data: {resultType: vector, result: []}}
+    subrequests:
+      avail: {body: {status: success, data: {resultType: vector, result: []}}}
+      smart: {body: {status: success, data: {resultType: vector, result: []}}}
+      temp: {body: {status: success, data: {resultType: vector, result: []}}}
+      wear: {body: {status: success, data: {resultType: vector, result: []}}}
+      hours: {body: {status: success, data: {resultType: vector, result: []}}}
+    expect: ["No data: Prometheus returned no drives."]
+
+  # --- Virtual machines: one card per hypervisor ------------------------
+  - widget: Virtual machines · gandalf (range)
+    name: gandalf's card counts its own guests
+    reply:
+      body: {status: success, data: {resultType: vector, result: [
+        {metric: {host: gandalf, guest: ragnarok, vmid: "200"}, value: [1765000000, "0"]},
+        {metric: {host: gandalf, guest: target-01, vmid: "201"}, value: [1765000000, "1"]}]}}
+    subrequests:
+      seen: {body: {status: success, data: {resultType: vector, result: []}}}
+    expect: ["1 running", "1 stopped", "ragnarok", "target-01"]
+
+  - widget: Virtual machines · Saruman
+    name: a silent hypervisor is named, with when it was last heard from
+    reply:
+      body: {status: success, data: {resultType: vector, result: []}}
+    subrequests:
+      seen: {body: {status: success, data: {resultType: vector, result: [{metric: {}, value: [1765000000, "7200"]}]}}}
+    expect: ["Saruman is not reporting: last heard from", "2"]

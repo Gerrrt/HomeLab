@@ -39,6 +39,10 @@
 # `PatchStateStopped` covers that gap from the data side instead, alerting when a
 # host that WAS reporting stops.
 #
+# backup-retention (ADR-0204, oracle only: its requirement is the gate that
+# scripts/install-backup-gate.sh installs) runs the same way, and its
+# homelab_job_last_exit_code reaches ScheduledJobFailed through oracle's Alloy.
+#
 # zeek-archive-prune (#850) is the exception, because it can be watched where
 # the others cannot: fenrir's Alloy writes to the lab's Prometheus, and
 # lab.rules.yaml carries its own ScheduledJob* rules for it. Its row's script is
@@ -168,6 +172,7 @@ COLLECTORS=(
   "drift-check scripts/collect-drift-check.sh   wiki-drift-check.prom  /home/atropos/code/Gerrrt/Lemmiwinks/.claude/tools/safe-post"
   "prune-images scripts/prune-images.sh         -                      /usr/bin/docker"
   "zeek-archive-prune scripts/run-scheduled.sh zeek-archive-prune.prom /srv/sensor-data/zeek/archive"
+  "backup-retention scripts/run-scheduled.sh backup-retention.prom /usr/local/bin/homelab-backup-gate"
   "appliance-state scripts/collect-appliance-state.sh appliance-state.prom /srv/sensor-data"
   "hardening-state scripts/collect-hardening-state.sh hardening-state.prom /etc/systemd/system/nut-monitor.service.d"
   "container-state scripts/collect-container-state.sh homelab-containers-wiki.prom /opt/wiki/HomeLab"

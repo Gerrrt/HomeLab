@@ -11,15 +11,28 @@
         # bsky.app/profile/<handle>/rss), YouTube channels
         # (youtube.com/feeds/videos.xml?channel_id=<id>) — newest first.
         # Fever's newest-items call returns the latest 50 and cannot filter
-        # by category, so this is one stream, each item labelled with its
-        # feed. A home timeline has no feed, and nor do Instagram, Facebook
-        # or X; ADR-0098 says why they are not here.
+        # by category, so this is one stream. A home timeline has no feed,
+        # and nor do Instagram, Facebook or X; ADR-0098 says why they are not
+        # here.
+        #
+        # TELLING THE SOURCES APART. Each item carries its feed's icon and a
+        # coloured bar and label for its Miniflux category, so News, Security
+        # or Social read differently at a glance. The colour is the
+        # category's place in Fever's group list turned round the colour
+        # wheel (137° a step, which CSS wraps), so a new category gets a new
+        # colour with no list here to keep. The icons are Fever's favicons,
+        # which Miniflux stores and hands over as base64: they are inlined
+        # as data: URLs, so the browser still fetches nothing for them
+        # (ADR-0100). A feed in no category, or with no icon, simply goes
+        # without. To recolour or regroup, move feeds between categories in
+        # Miniflux as `glance`.
         #
         # Feed and item titles are third-party text. html/template escapes
-        # every value below, and nothing here marks one safe. How often the
-        # feeds themselves are fetched is Miniflux's schedule, by its
-        # fetcher that refuses private addresses (ADR-0057); `cache` is only
-        # how often this page asks Miniflux.
+        # every value below; the one value marked safe is the icon, and only
+        # once it is checked to be an image's base64. How often the feeds
+        # themselves are fetched is Miniflux's schedule, by its fetcher that
+        # refuses private addresses (ADR-0057); `cache` is only how often
+        # this page asks Miniflux.
         - type: custom-api
           title: Following
           cache: 5m
@@ -29,8 +42,18 @@
             feeds:
               url: https://miniflux.matrix.elysium/fever/?api&feeds
               <<: *fever
+            groups:
+              url: https://miniflux.matrix.elysium/fever/?api&groups
+              <<: *fever
+            favicons:
+              url: https://miniflux.matrix.elysium/fever/?api&favicons
+              <<: *fever
           template: |
-            {{ $feeds := .Subrequest "feeds" }}
+            {{ $feeds := (.Subrequest "feeds").JSON.Array "feeds" }}
+            {{ $g := .Subrequest "groups" }}
+            {{ $groups := $g.JSON.Array "groups" }}
+            {{ $members := $g.JSON.Array "feeds_groups" }}
+            {{ $icons := (.Subrequest "favicons").JSON.Array "favicons" }}
             {{ if or (ne .Response.StatusCode 200) (ne (.JSON.Int "auth") 1) }}
               <p class="color-negative">
                 Miniflux refused the Fever key (HTTP {{ .Response.StatusCode }}) — is GLANCE_MINIFLUX_FEVER_KEY set?
@@ -41,14 +64,39 @@
               <ul class="list list-gap-10 collapsible-container" data-collapse-after="12">
               {{ range .JSON.Array "items" }}
                 {{ $feedID := .Int "feed_id" }}
-                <li>
-                  <a class="size-title-dynamic color-primary-if-not-visited"
-                     href="{{ .String "url" }}" target="_blank" rel="noreferrer">{{ .String "title" }}</a>
+                {{ $feedTitle := "" }}{{ $iconID := 0 }}
+                {{ range $feeds }}{{ if eq (.Int "id") $feedID }}
+                  {{ $feedTitle = .String "title" }}{{ $iconID = .Int "favicon_id" }}
+                {{ end }}{{ end }}
+                {{ $pattern := printf "(^|,)%d(,|$)" $feedID }}
+                {{ $groupID := 0 }}
+                {{ range $members }}{{ if findMatch $pattern (.String "feed_ids") }}
+                  {{ $groupID = .Int "group_id" }}
+                {{ end }}{{ end }}
+                {{ $groupTitle := "" }}{{ $hue := -1 }}
+                {{ range $i, $grp := $groups }}{{ if eq ($grp.Int "id") $groupID }}
+                  {{ $groupTitle = $grp.String "title" }}{{ $hue = add 221 (mul $i 137) }}
+                {{ end }}{{ end }}
+                {{ $icon := "" }}
+                {{ range $icons }}{{ if and (gt $iconID 0) (eq (.Int "id") $iconID) }}
+                  {{ $icon = trimPrefix "data:" (.String "data") }}
+                {{ end }}{{ end }}
+                <li style="padding-left: 10px; border-left: 3px solid
+                  {{ if ge $hue 0 }}hsl({{ $hue }}, 70%, 68%){{ else }}var(--color-separator){{ end }};">
+                  <div class="flex items-center gap-10">
+                    {{ if findMatch "^image/[a-z+.-]+;base64,[A-Za-z0-9+/=]+$" $icon }}
+                      <img src="{{ concat "data:" $icon | safeURL }}" alt="" width="16" height="16"
+                           style="flex-shrink: 0; border-radius: 3px;">
+                    {{ end }}
+                    <a class="size-title-dynamic color-primary-if-not-visited"
+                       href="{{ .String "url" }}" target="_blank" rel="noreferrer">{{ .String "title" }}</a>
+                  </div>
                   <ul class="list-horizontal-text">
                     <li {{ .String "created_on_time" | parseRelativeTime "unix" }}></li>
-                    {{ range $feeds.JSON.Array "feeds" }}
-                      {{ if eq (.Int "id") $feedID }}<li>{{ .String "title" }}</li>{{ end }}
+                    {{ if $groupTitle }}
+                      <li style="color: hsl({{ $hue }}, 70%, 68%);">{{ $groupTitle }}</li>
                     {{ end }}
+                    {{ if $feedTitle }}<li>{{ $feedTitle }}</li>{{ end }}
                   </ul>
                 </li>
               {{ end }}

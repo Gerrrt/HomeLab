@@ -115,10 +115,12 @@ path under `/etc/systemd/system`, so `install-agent-collectors.sh` refuses a
 host that already holds the estate's unit of a name it would install. Agent
 collectors do not go on the monitoring host.
 
-The one exception is `homelab-zeek-archive-prune` on `fenrir` (#850). The
-installer ships `run-scheduled.sh` with it as `/usr/local/bin/homelab-run-scheduled`,
-and its outcome goes to the lab's Prometheus, which has `ScheduledJob*` rules
-for it in `stacks/lab/prometheus/rules/lab.rules.yaml`.
+The two exceptions are `homelab-zeek-archive-prune` on `fenrir` (#850) and
+`homelab-backup-retention` on `oracle` (ADR-0204). The installer ships
+`run-scheduled.sh` with each as `/usr/local/bin/homelab-run-scheduled`.
+`fenrir`'s outcome goes to the lab's Prometheus, which has `ScheduledJob*`
+rules for it in `stacks/lab/prometheus/rules/lab.rules.yaml`, and `oracle`'s
+to the estate's, where `ScheduledJobFailed` reads its exit code.
 
 | Unit | When | Where it runs | Reports |
 | --- | --- | --- | --- |
@@ -126,6 +128,7 @@ for it in `stacks/lab/prometheus/rules/lab.rules.yaml`.
 | `homelab-smart-state` | daily 08:30 | hosts with disks to read | SMART health |
 | `homelab-prune-images` | Monday 04:00 | hosts that run Docker | Removes unused images |
 | `homelab-drift-check` | daily 06:30 | `oracle` | The wiki's drift check |
+| `homelab-backup-retention` | daily 08:15 | `oracle` | Ages out the off-host copies the backup keys cannot delete ([ADR-0204](../docs/adr/0204-let-the-backup-keys-add-to-oracle-and-never-delete.md)); `homelab_job_*` to the estate |
 | `homelab-container-state` | every 15 min | `oracle` | When each wiki container was created, which is the stack's last deploy |
 | `homelab-pve-version` | daily 08:15 | `Saruman` | The Proxmox VE version |
 | `homelab-cert-expiry` | daily 08:30 | `Saruman` | When its own `:8006` certificate and the iLO's expire ([#857](https://github.com/Gerrrt/HomeLab/issues/857)) |

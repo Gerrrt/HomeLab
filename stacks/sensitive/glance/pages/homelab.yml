@@ -1,10 +1,12 @@
 # Homelab: the estate at a glance (ADR-0100) — the headline strip, alerts
 # now (each with where it is and what to do first) and over the last day,
-# uptime, hosts, the Assurance card, guests and every console. Network
-# & Storage and Maintenance have the detail. Status here comes from
-# Prometheus, never from a check this container makes, except the Household
-# monitor: trinity cannot reach VLANs 30 and 40, so a direct check of a
-# console there would always read down.
+# uptime, hosts, the Assurance card, each hypervisor's guests and every
+# console. Network & Storage and Maintenance have the detail. Status here
+# comes from Prometheus, never from a check this container makes: trinity
+# cannot reach VLANs 30 and 40, so a direct check of a console there would
+# always read down. (A Household monitor that checked the household's apps
+# from here was dropped on 2026-12-10: Uptime already shows every one of
+# them, by the same health paths, with 24 hours and 7 days behind it.)
 - name: Homelab
   width: wide
   head-widgets:
@@ -150,6 +152,9 @@
                 - title: Proxmox · Saruman
                   url: https://10.0.30.20:8006
                   icon: /assets/icons/proxmox.svg
+                - title: Proxmox · gandalf (range)
+                  url: https://10.0.30.30:8006
+                  icon: /assets/icons/proxmox.svg
                 - title: TrueNAS · smaug
                   url: https://10.0.40.30
                   icon: /assets/icons/truenas.svg
@@ -167,6 +172,7 @@
                   icon: /assets/icons/adguard-home.svg
                 - title: Switch · neo
                   url: http://neo.matrix.elysium/
+                  icon: /assets/icons/network-switch.svg
             - title: Monitoring & security
               color: 43 80 65
               links:
@@ -181,11 +187,13 @@
                   icon: /assets/icons/wazuh.svg
                 - title: Velociraptor · odin
                   url: https://10.0.30.60:8889/
+                  icon: /assets/icons/velociraptor.svg
                 - title: ntfy
                   url: https://ntfy.matrix.elysium
                   icon: /assets/icons/ntfy.svg
                 - title: Household page
                   url: https://home.matrix.elysium
+                  icon: /assets/icons/household.svg
             - title: Media
               color: 280 60 75
               links:
@@ -216,10 +224,11 @@
                 - title: Actual
                   url: https://actual.matrix.elysium
                   icon: /assets/icons/actual-budget.svg
-                # No icon: dashboard-icons has none for Wealthfolio, and an
-                # icon from a CDN is what assets-path exists to avoid.
+                # dashboard-icons has none for Wealthfolio, so this one is
+                # drawn here (assets/icons/NOTICE).
                 - title: Wealthfolio
                   url: https://wealthfolio.matrix.elysium
+                  icon: /assets/icons/wealthfolio.svg
                 - title: Mealie
                   url: https://recipes.matrix.elysium
                   icon: /assets/icons/mealie.svg
@@ -588,6 +597,8 @@
               parameters:
                 query: avg_over_time((min by (name) (probe_success))[7d:1m])
           template: |
+            <p class="size-h6 margin-bottom-10">Every service Prometheus probes, by name: the
+            border is now, the figures are how much of the last 24 hours and 7 days it answered.</p>
             {{ $day := (.Subrequest "day").JSON.Array "data.result" }}
             {{ $week := (.Subrequest "week").JSON.Array "data.result" }}
             {{ $now := sortByString "metric.name" "asc" (.JSON.Array "data.result") }}
@@ -767,80 +778,39 @@
             </ul>
             {{ end }}
 
-        # The household's apps, checked directly from this container over
-        # the compose network, at the same health paths the blackbox probes
-        # use (prometheus/targets/blackbox.yaml). A green row means "Glance
-        # got a 200 through Caddy just now", nothing more — whether it is
-        # healthy over time is the Estate panel's question, and Grafana's.
-        - type: monitor
-          title: Household
-          cache: 1m
-          style: compact
-          sites:
-            - title: Home Assistant
-              url: https://homeassistant.matrix.elysium
-              check-url: https://homeassistant.matrix.elysium/manifest.json
-            - title: Immich
-              url: https://immich.matrix.elysium
-              check-url: https://immich.matrix.elysium/api/server/ping
-            - title: Paperless
-              url: https://paperless.matrix.elysium
-              check-url: https://paperless.matrix.elysium/accounts/login/
-            - title: Vaultwarden
-              url: https://vaultwarden.matrix.elysium
-              check-url: https://vaultwarden.matrix.elysium/alive
-            - title: Actual
-              url: https://actual.matrix.elysium
-              check-url: https://actual.matrix.elysium/health
-            - title: Wealthfolio
-              url: https://wealthfolio.matrix.elysium
-              check-url: https://wealthfolio.matrix.elysium/api/v1/healthz
-            - title: Mealie
-              url: https://recipes.matrix.elysium
-              check-url: https://recipes.matrix.elysium/api/app/about
-            - title: Memos
-              url: https://memos.matrix.elysium
-              check-url: https://memos.matrix.elysium/healthz
-            - title: linkding
-              url: https://links.matrix.elysium
-              check-url: https://links.matrix.elysium/health
-            - title: Miniflux
-              url: https://miniflux.matrix.elysium
-              check-url: https://miniflux.matrix.elysium/healthcheck
-            - title: Stirling PDF
-              url: https://pdf.matrix.elysium
-              check-url: https://pdf.matrix.elysium/api/v1/info/status
-            - title: ntfy
-              url: https://ntfy.matrix.elysium
-              check-url: https://ntfy.matrix.elysium/v1/health
-            - title: Household page
-              url: https://home.matrix.elysium
-              check-url: https://home.matrix.elysium/api/healthz
-
-        # Saruman's guests, from its collector (collect-guest-state). Templates
-        # are left out. If Saruman stops reporting, the series go stale and this
-        # says when it was last heard from rather than showing zeros.
-        - type: custom-api
+        # Each hypervisor's guests, from its own collector (collect-guest-state,
+        # which runs on both Proxmox hosts): Saruman's estate and lab VMs, and
+        # gandalf's offensive range, kept apart so a range VM is never read
+        # as one of Saruman's. Selected by the collector's `host` label.
+        # Templates are left out. If a hypervisor stops reporting, its
+        # series go stale and its card says when it was last heard from
+        # rather than showing zeros. The gandalf card merges this one and
+        # changes only the host.
+        - &guests
+          type: custom-api
           title: Virtual machines · Saruman
           cache: 5m
           <<: *prometheus
+          options:
+            host: Saruman
           parameters:
-            query: homelab_guest_running unless on (vmid) (homelab_guest_template == 1)
+            query: homelab_guest_running{host="Saruman"} unless on (vmid) (homelab_guest_template{host="Saruman"} == 1)
           subrequests:
             seen:
               <<: *prometheus
               parameters:
-                query: time() - max(max_over_time(timestamp(homelab_guest_running)[7d:15m]))
+                query: time() - max(max_over_time(timestamp(homelab_guest_running{host="Saruman"})[7d:15m]))
           template: |
+            {{ $host := .Options.StringOr "host" "the hypervisor" }}
             {{ $guests := sortByString "metric.guest" "asc" (.JSON.Array "data.result") }}
             {{ if eq (len $guests) 0 }}
               {{ $seen := (.Subrequest "seen").JSON.Array "data.result" }}
               <p class="color-negative">
                 {{ if $seen }}
-                  Saruman is not reporting: last heard from
+                  {{ $host }} is not reporting: last heard from
                   {{ printf "%.0f" (div ((index $seen 0).Float "value.1") 3600) }} hours ago.
                 {{ else }}
-                  Saruman is not reporting.
+                  {{ $host }} is not reporting.
                 {{ end }}
               </p>
             {{ else }}
@@ -855,6 +825,18 @@
               {{ end }}
               </ul>
             {{ end }}
+
+        - <<: *guests
+          title: Virtual machines · gandalf (range)
+          options:
+            host: gandalf
+          parameters:
+            query: homelab_guest_running{host="gandalf"} unless on (vmid) (homelab_guest_template{host="gandalf"} == 1)
+          subrequests:
+            seen:
+              <<: *prometheus
+              parameters:
+                query: time() - max(max_over_time(timestamp(homelab_guest_running{host="gandalf"})[7d:15m]))
 
         # Deploys: when each stack was last deployed. Two sources, because
         # stacks are deployed two ways:
