@@ -144,13 +144,13 @@ def scrub(node):
 cases = (yaml.safe_load(cases_path.read_text(encoding="utf-8")) or {}).get("tests") or []
 pages, handles, meta, problems = [], [], [], []
 
-def answer(path, reply):
+def answer(path, reply, prefix=False):
     reply = reply or {"status": 404, "body": {}}
     body = json.dumps(reply.get("body", {}), separators=(",", ":"))
     if "`" in body:
         problems.append(f"{path}: a reply body may not contain a backtick")
     handles.append(
-        f"\thandle {path} {{\n\t\theader Content-Type application/json\n"
+        f"\thandle {path}{'*' if prefix else ''} {{\n\t\theader Content-Type application/json\n"
         f"\t\trespond `{body}` {int(reply.get('status', 200))}\n\t}}\n"
     )
 
@@ -164,6 +164,10 @@ for i, case in enumerate(cases):
         continue
     w = scrub(copy.deepcopy(hits[0]))
     w.pop("cache", None)
+    # A case may give options in place of the widget's own, where an option
+    # is a ${...} list that the placeholder string cannot stand in for.
+    if "options" in case:
+        w["options"] = {**(w.get("options") or {}), **case["options"]}
     w["url"] = f"http://fixtures:8080/c{i}/main.json"
     answer(f"/c{i}/main.json", case.get("reply"))
     subs = case.get("subrequests") or {}
@@ -179,8 +183,10 @@ for i, case in enumerate(cases):
         if url not in str(w.get("template", "")):
             problems.append(f"{label}: the template fetches no {url!r}")
             continue
+        # Matched as a prefix, so a template that appends to the URL (an id
+        # after .../albums/) still reaches the stand-in.
         w["template"] = w["template"].replace(url, f"http://fixtures:8080/c{i}/fetch-{j}.json")
-        answer(f"/c{i}/fetch-{j}.json", reply)
+        answer(f"/c{i}/fetch-{j}.json", reply, prefix=True)
     pages.append({"name": f"c{i}", "slug": f"c{i}", "columns": [{"size": "full", "widgets": [w]}]})
     meta.append({"slug": f"c{i}", "label": label,
                  "expect": [str(x) for x in case.get("expect") or []],

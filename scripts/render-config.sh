@@ -636,6 +636,8 @@ COMPOSE_VARS=(
   WEALTHFOLIO_SECRET_KEY
   WEALTHFOLIO_PASSWORD_HASH
   GLANCE_IMMICH_API_KEY
+  GLANCE_IMMICH_SHARE_KEY
+  GLANCE_HOUSEHOLD_PEOPLE
   GLANCE_PAPERLESS_TOKEN
   GLANCE_MEALIE_TOKEN
   GLANCE_MINIFLUX_FEVER_KEY
@@ -766,7 +768,7 @@ chmod 600 "${ENV_FILE}"
   for var in "${COMPOSE_VARS[@]}"; do
     [[ -n "${!var:-}" ]] || continue
     case "${var}" in
-      GLANCE_MARKETS | GLANCE_BOOKMARKS | GLANCE_VIDEO_TABS | GLANCE_REDDIT_TABS | GLANCE_TEAMS)
+      GLANCE_MARKETS | GLANCE_BOOKMARKS | GLANCE_VIDEO_TABS | GLANCE_REDDIT_TABS | GLANCE_TEAMS | GLANCE_HOUSEHOLD_PEOPLE)
         [[ "${!var}" != *"'"* ]] \
           || die "${var} contains a single quote, which its .env line cannot carry — remove it in SOPS"
         printf "%s='%s'\n" "${var}" "${!var}"

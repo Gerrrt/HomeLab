@@ -14,6 +14,9 @@
 #             sent as JSON)
 #   subrequests  the same, by subrequest name
 #   fetches   the same, by the URL the template fetches itself
+#             (matched as a prefix: the template may append an id)
+#   options   options to use in place of the widget's own, for a ${...}
+#             list the scrubbed placeholder string cannot stand in for
 #   expect    text the rendered card must contain
 #   absent    text it must not
 #
@@ -482,3 +485,53 @@ tests:
     subrequests:
       seen: {body: {status: success, data: {resultType: vector, result: [{metric: {}, value: [1765000000, "7200"]}]}}}
     expect: ["Saruman is not reporting: last heard from", "2"]
+
+  # --- Household: the photo of the day and the family ------------------
+  - widget: Home
+    name: the album's photo is shown with the share key, and its month
+    reply:
+      body:
+        album: {id: album-1}
+        assets:
+          - {id: photo-a, localDateTime: "2024-03-10T14:22:00.000Z"}
+    expect: ["household-home", "/api/assets/photo-a/thumbnail?size=preview", "key=placeholder",
+             "From March 2024", "Good "]
+
+  - widget: Home
+    name: an album link without its assets asks for the album by id
+    reply:
+      body:
+        album: {id: album-1}
+        assets: []
+    fetches:
+      https://immich.matrix.elysium/api/albums/:
+        body:
+          assets:
+            - {id: photo-b, localDateTime: "2023-07-04T09:00:00Z"}
+    expect: ["/api/assets/photo-b/thumbnail", "From July 2023"]
+
+  - widget: Home
+    name: a refused key says so and the greeting still shows
+    reply:
+      status: 401
+      body: {message: Invalid share key}
+    expect: ["household-home", "No photo: Immich answered 401"]
+    absent: ["<img"]
+
+  - widget: Our family
+    name: each person gets a card with their picture, line and links
+    options:
+      key: share-key
+      people:
+        - {name: Alex, photo: pic-1, about: Likes trains,
+           links: [{title: Calendar, url: "https://example.com/cal"}]}
+        - {name: Sam}
+    expect: ["Alex", "/api/assets/pic-1/thumbnail?size=thumbnail", "key=share-key", "Likes trains",
+             "https://example.com/cal", "Sam", " S</div>", "hsl(145, 75%, 65%)"]
+    absent: ["no value"]
+
+  - widget: Our family
+    name: with no one set it says what to set
+    options:
+      people: []
+    expect: ["GLANCE_HOUSEHOLD_PEOPLE"]

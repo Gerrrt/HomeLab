@@ -608,6 +608,16 @@ directory, not a status page.
   assets and health path resolve. The tier's root certificate is still a
   download at `/tier-ca.crt` on the same name, for a household phone
   ([`build-the-tier-ca.md`](../../docs/runbooks/build-the-tier-ca.md)).
+- **A family page first** ([ADR-0204]). It opens with a greeting and a
+  photo of the day from one Immich album the household shares with the page,
+  then a card for each person: their picture (a photo in that album), their
+  name, a line about them and their own links, in a warmer colour scheme that
+  only this page gets. Who is in it is `GLANCE_HOUSEHOLD_PEOPLE` in SOPS, and
+  the album's share-link key is `GLANCE_IMMICH_SHARE_KEY`; neither is in this
+  repository. The key can open that album and nothing else, and it is in the
+  page for anyone who views it, since the browser loads the photos. Both are
+  optional: until they are set, each card says what to set. The steps are
+  beside the keys in `secrets/sensitive.example.yaml`.
 - **No status, no feeds, nothing of the operator's.** The household's apps
   as links with a line each, the house wiki, where to get each app, the time
   and the weather (coarse). The bar of tabs is hidden on desktop, so *Help*
@@ -1773,6 +1783,7 @@ it matters:
 [ADR-0062]: ../../docs/adr/0062-add-actual-to-the-sensitive-tier.md
 [ADR-0063]: ../../docs/adr/0063-add-stirling-pdf-to-the-sensitive-tier-and-keep-its-documents-in-memory.md
 [ADR-0177]: ../../docs/adr/0177-add-wealthfolio-to-the-sensitive-tier-for-investments.md
+[ADR-0204]: ../../docs/adr/0204-make-the-household-page-a-family-page-with-a-shared-album.md
 [ADR-0098]: ../../docs/adr/0098-add-glance-as-the-operators-start-page-beside-homepage.md
 [ADR-0100]: ../../docs/adr/0100-grow-glance-into-a-homelab-page-and-keep-the-operators-lists-in-sops.md
 [ADR-0103]: ../../docs/adr/0103-retire-homepage-and-serve-the-household-page-from-glance.md

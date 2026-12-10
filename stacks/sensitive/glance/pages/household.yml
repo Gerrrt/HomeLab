@@ -1,17 +1,29 @@
-# The household's page (ADR-0103): what exists in the house and where it lives,
-# at https://home.matrix.elysium — the one address the people who live here are
-# given. It took over from Homepage (#137) and keeps that page's promise: a
-# directory, not a status page. No up/down, no alerts, no feeds and nothing of
-# the operator's own; the two numbers it shows are read with read-only keys,
-# and the week's meals with the token of Mealie's `glance` user (ADR-0146).
+# The household's page (ADR-0103, ADR-0204): home for the people who live
+# here, at https://home.matrix.elysium — the one address they are given. It
+# took over from Homepage (#137) and keeps that page's promise: no up/down,
+# no alerts, no feeds and nothing of the operator's. What it adds since
+# ADR-0204 is the family: a photo of the day from one shared Immich album,
+# and a card for each person with their picture and their own links.
+#
+# WHO AND WHAT IS NOT IN THIS FILE, ON PURPOSE. This repository is public,
+# and the names, pictures and links of the people in a house say more about
+# them than about a homelab. GLANCE_HOUSEHOLD_PEOPLE in SOPS holds them, one
+# line of JSON (secrets/sensitive.example.yaml has the shape), and the
+# pictures stay in Immich: the album is shared by a link whose key,
+# GLANCE_IMMICH_SHARE_KEY, can see that album and nothing else. Both may be
+# empty, and each card then says what to set instead of failing.
+#
+# The two counts are read with read-only keys, and the week's meals with the
+# token of Mealie's `glance` user (ADR-0146).
 #
 # Caddy sends home.matrix.elysium/ here, and the bar of tabs is hidden on it,
-# so the household lands on this page alone. Glance has no per-page login, so
-# the other pages are a URL away for anyone on this page; ADR-0103 accepts
-# that inside the household.
+# so the household lands on this page alone; Help links back to the start
+# page for the operator. Glance has no per-page login, so the other pages are
+# a URL away for anyone on this page; ADR-0103 accepts that inside the
+# household. The warmer colours are scoped to this page by the
+# `household-home` marker the photo card renders (glance.yml, document.head).
 - name: Household
   slug: household
-  width: slim
   hide-desktop-navigation: true
   columns:
     # -----------------------------------------------------------------------
@@ -72,6 +84,116 @@
     # -----------------------------------------------------------------------
     - size: full
       widgets:
+        # THE PHOTO OF THE DAY, from the album the household shares with
+        # this page. Immich's shared-link key goes in a header here, so the
+        # album's list stays out of Caddy's access log; the picture itself
+        # is loaded by the browser from Immich, so its address carries the
+        # key, which can open that album and nothing else (ADR-0204). The
+        # same photo all day, Pacific time: day number modulo the album's
+        # size. An album link may come back without its assets, so the
+        # album is then asked for by its id with the same key.
+        - type: custom-api
+          title: Home
+          cache: 30m
+          url: https://immich.matrix.elysium/api/shared-links/me
+          headers:
+            x-immich-share-key: ${GLANCE_IMMICH_SHARE_KEY}
+          options:
+            key: ${GLANCE_IMMICH_SHARE_KEY}
+          template: |
+            {{ $key := .Options.StringOr "key" "" }}
+            {{ $assetURL := "https://immich.matrix.elysium/api/assets/" }}
+            {{ $hour := offsetNow "-8h" | formatTime "15" }}
+            <div class="household-home">
+            <p class="size-h2 color-highlight">
+              {{ if lt $hour "12" }}Good morning{{ else if lt $hour "17" }}Good afternoon{{ else }}Good evening{{ end }}
+            </p>
+            <p class="size-h5 margin-bottom-10">{{ offsetNow "-8h" | formatTime "Monday, January 2" }}</p>
+            {{ if not $key }}
+              <p>No family photos yet: share an album in Immich and put its key in
+              <code>GLANCE_IMMICH_SHARE_KEY</code>.</p>
+            {{ else if ne .Response.StatusCode 200 }}
+              <p class="color-negative">No photo: Immich answered {{ .Response.StatusCode }} for the album's link.</p>
+            {{ else }}
+              {{ $assets := .JSON.Array "assets" }}
+              {{ if and (eq (len $assets) 0) (.JSON.Exists "album.id") }}
+                {{ $album := newRequest (concat "https://immich.matrix.elysium/api/albums/" (.JSON.String "album.id"))
+                     | withHeader "x-immich-share-key" $key
+                     | getResponse }}
+                {{ $assets = $album.JSON.Array "assets" }}
+              {{ end }}
+              {{ $n := len $assets }}
+              {{ if eq $n 0 }}
+                <p>The shared album is empty: add a few photos to it in Immich.</p>
+              {{ else }}
+                {{ $day := div (sub now.Unix 28800) 86400 | toInt }}
+                {{ $pick := sub $day (mul (div $day $n) $n) }}
+                {{ range $i, $a := $assets }}{{ if eq $i $pick }}
+                  <a href="https://immich.matrix.elysium/share/{{ $key }}" target="_blank" rel="noreferrer">
+                    <img alt="Today's family photo" loading="lazy"
+                         src="{{ $assetURL }}{{ $a.String "id" }}/thumbnail?size=preview&key={{ $key }}"
+                         style="display: block; width: 100%; max-height: 520px; object-fit: cover;
+                                border-radius: 14px;">
+                  </a>
+                  {{ with $a.String "localDateTime" }}
+                    <p class="size-h6 margin-top-5">From {{ parseTime "RFC3339" . | formatTime "January 2006" }}</p>
+                  {{ end }}
+                {{ end }}{{ end }}
+              {{ end }}
+            {{ end }}
+            </div>
+
+        # A card for each person: their picture from the same album, their
+        # name, a line about them and their own links, in the order SOPS
+        # lists them. Names, lines and links are the household's own text,
+        # escaped like any other; a link that is not http(s) is neutralised
+        # by html/template. Each person's colour is their place in the list
+        # turned round the wheel from amber.
+        - type: custom-api
+          title: Our family
+          cache: 1h
+          options:
+            key: ${GLANCE_IMMICH_SHARE_KEY}
+            people: ${GLANCE_HOUSEHOLD_PEOPLE}
+          template: |
+            {{ $key := .Options.StringOr "key" "" }}
+            {{ $people := index .Options "people" }}
+            {{ $assetURL := "https://immich.matrix.elysium/api/assets/" }}
+            {{ if not $people }}
+              <p>No one here yet: put the household in <code>GLANCE_HOUSEHOLD_PEOPLE</code>.</p>
+            {{ else }}
+              <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 18px;">
+              {{ range $i, $p := $people }}
+                {{ $hue := add 35 (mul $i 110) }}
+                <div style="text-align: center; padding: 14px 10px; border-radius: 14px;
+                            background: hsl({{ $hue }}, 45%, 50%, 0.10);
+                            border-top: 4px solid hsl({{ $hue }}, 75%, 65%);">
+                  {{ if and $key $p.photo }}
+                    <img alt="" loading="lazy"
+                         src="{{ $assetURL }}{{ $p.photo }}/thumbnail?size=thumbnail&key={{ $key }}"
+                         style="width: 96px; height: 96px; object-fit: cover; border-radius: 50%;
+                                border: 3px solid hsl({{ $hue }}, 75%, 65%); margin: 0 auto 8px;">
+                  {{ else }}
+                    <div style="width: 96px; height: 96px; border-radius: 50%; margin: 0 auto 8px;
+                                display: flex; align-items: center; justify-content: center;
+                                background: hsl({{ $hue }}, 60%, 40%);" class="size-h1 color-highlight">
+                      {{ with $p.name }}{{ slice . 0 1 }}{{ end }}</div>
+                  {{ end }}
+                  <div class="size-h3 color-highlight">{{ $p.name }}</div>
+                  {{ with $p.about }}<div class="size-h6 margin-top-5">{{ . }}</div>{{ end }}
+                  {{ with $p.links }}
+                    <ul class="list list-gap-5 margin-top-10">
+                    {{ range . }}
+                      <li><a class="color-primary-if-not-visited" href="{{ .url }}"
+                             target="_blank" rel="noreferrer">{{ .title }}</a></li>
+                    {{ end }}
+                    </ul>
+                  {{ end }}
+                </div>
+              {{ end }}
+              </div>
+            {{ end }}
+
         - type: bookmarks
           title: Apps
           groups:
