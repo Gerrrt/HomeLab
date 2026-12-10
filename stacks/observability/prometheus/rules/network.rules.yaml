@@ -11,6 +11,7 @@ groups:
           severity: critical
           category: availability
         annotations:
+          first_step: "On prometheus: docker ps -a --filter name=snmp; start it"
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-critical-alert.md#snmpexporterdown"
           summary: "snmp-exporter is down — every SNMP device will appear unreachable"
 
@@ -22,6 +23,8 @@ groups:
           severity: warning
           category: availability
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/rotate-snmp-community.md"
+          first_step: "Is {{ $labels.device }} up? Then check its SNMP community matches the secrets"
           summary: "SNMP device {{ $labels.device }} ({{ $labels.instance }}) is not responding"
           description: >-
             Role {{ $labels.role }} on VLAN {{ $labels.vlan }}. Check the device
@@ -36,6 +39,8 @@ groups:
           severity: warning
           category: performance
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-monitoring-pipeline"
+          first_step: "Narrow {{ $labels.device }}'s module OID list in generator.yaml"
           summary: "SNMP scrape of {{ $labels.device }} takes {{ $value | humanizeDuration }}"
           description: >-
             The scrape timeout is 45s. A walk creeping toward it will start
@@ -50,6 +55,7 @@ groups:
           severity: critical
           category: security
         annotations:
+          first_step: "pfSense Command Prompt: pfctl -s info, then pfctl -e to enable it"
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/respond-to-a-security-alert.md#pfnotrunning"
           summary: "Packet filter is NOT running on {{ $labels.device }}"
           description: >-
@@ -64,6 +70,8 @@ groups:
           severity: warning
           category: saturation
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-firewall"
+          first_step: "pfSense: Diagnostics → States; find the source holding most of them"
           summary: "pf state table at {{ $value | humanizePercentage }} of limit"
           description: >-
             New connections are dropped once the state table fills.
@@ -76,6 +84,8 @@ groups:
           severity: warning
           category: saturation
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-firewall"
+          first_step: "pfSense Command Prompt: pfctl -s memory and pfctl -s info show which limit it hit"
           summary: "pf is dropping packets for lack of memory on {{ $labels.device }}"
 
       # Rule hygiene (ADR-0181), from homelab-pf-hygiene.prom, which
@@ -92,6 +102,8 @@ groups:
           severity: warning
           category: config
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-firewall"
+          first_step: "Run make pf-hygiene; move, narrow or delete the shadowed rule"
           summary: "{{ $labels.iface }}: firewall rule '{{ $labels.rule }}' can never match"
           description: >-
             '{{ $labels.by }}', above it on the same interface, is a quick rule
@@ -148,6 +160,8 @@ groups:
           severity: warning
           category: availability
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#network-and-the-internet"
+          first_step: "Check the cable and device on {{ $labels.ifDescr }} of {{ $labels.device }}"
           summary: "Interface {{ $labels.ifDescr }} on {{ $labels.device }} went down"
 
       - alert: SwitchPortVlanChanged
@@ -170,6 +184,8 @@ groups:
           severity: warning
           category: config
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#network-and-the-internet"
+          first_step: "Record it in network.md's port map, or put {{ $labels.ifDescr }} back"
           summary: "{{ $labels.ifDescr }} on {{ $labels.device }} changed its PVID; it is now VLAN {{ $value }}"
           description: >-
             Record the change in docs/network.md's port map, or put the port
@@ -264,6 +280,7 @@ groups:
           severity: critical
           category: hardware
         annotations:
+          first_step: "Open shiva's iLO web UI for the failing component"
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-critical-alert.md#ilohardwaredegraded"
           summary: "iLO on {{ $labels.device }} reports degraded or failed hardware"
           description: >-
@@ -313,6 +330,8 @@ groups:
           severity: warning
           category: hardware
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-ups-and-the-rack"
+          first_step: "Read cpqDaPhyDrvBay and Model; order that drive for shiva"
           summary: "SMART predicts failure on a drive behind {{ $labels.device }}"
           description: >-
             Physical drive {{ $labels.cpqDaPhyDrvIndex }} on controller
@@ -382,6 +401,8 @@ groups:
           severity: warning
           category: hardware
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/replace-the-smart-storage-battery.md"
+          first_step: "Order the spare part on the alert; replace the Smart Storage battery"
           summary: "Backup battery {{ $labels.cpqHeSysBatteryIndex }} on {{ $labels.device }} is degraded or failed"
           description: >-
             cpqHeSysBatteryStatus = {{ $value }}, spare part
@@ -412,6 +433,8 @@ groups:
           severity: warning
           category: hardware
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/replace-the-smart-storage-battery.md"
+          first_step: "Usually the Smart Storage battery: check IloBatteryCondition"
           summary: "Smart Array cache on {{ $labels.device }} is not caching writes"
           description: >-
             cpqDaAccelStatus = {{ $value }} — 4 is tmpDisabled, 5 permDisabled,
@@ -443,6 +466,7 @@ groups:
           severity: critical
           category: availability
         annotations:
+          first_step: "Check the modem (192.168.100.1) and the ISP before the firewall"
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-critical-alert.md#gatewaydown"
           summary: >-
             {{ $labels.host }}: {{ $labels.gateway }} is down and
@@ -472,6 +496,8 @@ groups:
           severity: warning
           category: config
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#network-and-the-internet"
+          first_step: "Point {{ $labels.gateway }}'s Monitor IP at something that answers"
           summary: "{{ $labels.host }}: {{ $labels.gateway }} reports down while {{ $labels.family }} still works"
           description: >-
             The firewall reports this gateway down and traffic of this family
@@ -502,6 +528,8 @@ groups:
           severity: warning
           category: availability
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/open-the-remote-path.md#0-the-endpoint--dynamic-dns-on-morpheus"
+          first_step: "morpheus: Services → Dynamic DNS, Force update"
           summary: "{{ $labels.host }}: the remote path's DNS name does not resolve to the WAN address"
           description: >-
             A public resolver answers the dynamic DNS name with something other
@@ -524,6 +552,8 @@ groups:
           severity: warning
           category: config
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing"
+          first_step: "On prometheus: make gateway-state and read its last line"
           summary: "{{ $labels.host }}: the dynamic DNS record has not been checked for 6h"
           description: >-
             The collector could not compare the dynamic DNS name with the WAN
@@ -565,6 +595,7 @@ groups:
           severity: critical
           category: capacity
         annotations:
+          first_step: "morpheus: du -sh /var/log/* /var/db/* | sort -h | tail"
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-critical-alert.md#gatewayfilesystemcritical"
           summary: "{{ $labels.mountpoint }} on {{ $labels.device }} is {{ $value | humanizePercentage }} full"
           description: >-

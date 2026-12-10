@@ -96,6 +96,8 @@ groups:
           severity: warning
           category: performance
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#network-and-the-internet"
+          first_step: "Open the Internet dashboard: busy WAN means the house; quiet WAN means the ISP"
           summary: "Three speed tests in a row measured under 400 Mbit/s down"
           description: >-
             The best download across the last three tests was
@@ -120,6 +122,8 @@ groups:
           severity: warning
           category: performance
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#network-and-the-internet"
+          first_step: "Compare WAN transmit on the Internet dashboard; then the modem at 192.168.100.1"
           summary: "Three speed tests in a row measured under 100 Mbit/s up"
           description: >-
             The best upload across the last three tests was
@@ -180,6 +184,8 @@ groups:
           severity: warning
           category: hardware
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#network-and-the-internet"
+          first_step: "ssh admin@10.0.99.1 sysctl dev.em.0.mac_stats | grep crc to name the cause"
           summary: "morpheus's WAN port is counting receive errors"
           description: >-
             em0 counted {{ $value | humanize }} receive errors in fifteen
@@ -234,6 +240,8 @@ groups:
           severity: warning
           category: monitoring
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#network-and-the-internet"
+          first_step: "Open speedtest.matrix.elysium:8443 and read the last result's status"
           summary: "speedtest-tracker has not recorded a completed test in over 90 minutes"
           description: >-
             Either the last three tests failed or the scheduler has stopped
@@ -253,6 +261,8 @@ groups:
           severity: warning
           category: availability
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#network-and-the-internet"
+          first_step: "docker ps -a --filter name=speedtest-tracker, then its logs"
           summary: "Prometheus cannot scrape speedtest-tracker"
           description: >-
             {{ $labels.instance }} has not answered a scrape for 15 minutes.

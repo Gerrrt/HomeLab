@@ -98,6 +98,8 @@ groups:
           severity: warning
           category: correctness
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/schedule-maintenance.md#if-something-goes-wrong"
+          first_step: "On {{ $labels.instance }}: journalctl -u homelab-{{ $labels.homelab_job }}.service"
           summary: "{{ $labels.homelab_job }} has not succeeded in {{ $value | humanizeDuration }}"
           description: >-
             The timer has stopped running this, or every run since has failed.
@@ -143,6 +145,7 @@ groups:
           severity: critical
           category: correctness
         annotations:
+          first_step: "On {{ $labels.instance }}: journalctl -u homelab-{{ $labels.homelab_job }}.service"
           summary: "{{ $labels.homelab_job }} has not succeeded in {{ $value | humanizeDuration }} — three periods"
           description: >-
             This job has been stale for three of its own periods, and at least
@@ -176,6 +179,8 @@ groups:
           severity: warning
           category: correctness
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/schedule-maintenance.md#if-something-goes-wrong"
+          first_step: "On {{ $labels.instance }}: journalctl -u homelab-{{ $labels.homelab_job }}.service -n 100"
           summary: "{{ $labels.homelab_job }} exited {{ $value }}"
           description: >-
             The last run failed. `journalctl -u homelab-{{ $labels.homelab_job }}.service -n 100`
@@ -199,6 +204,8 @@ groups:
           severity: warning
           category: correctness
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/schedule-maintenance.md#if-something-goes-wrong"
+          first_step: "On {{ $labels.instance }}: systemctl list-timers 'homelab-*'; is it enabled?"
           summary: "{{ $labels.homelab_job }} is scheduled but has never recorded a run"
           description: >-
             scripts/install-timers.sh declared this job and nothing has ever
@@ -235,6 +242,8 @@ groups:
           severity: warning
           category: correctness
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/schedule-maintenance.md#if-something-goes-wrong"
+          first_step: "On prometheus: ls -l /var/lib/node_exporter/textfile_collector"
           summary: "No scheduled-job metrics have reached Prometheus for six hours"
           description: >-
             Nothing else in this file can fire while this is true. Check
@@ -278,6 +287,8 @@ groups:
           severity: warning
           category: correctness
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/back-up-the-ca-key.md#2-prove-the-copy"
+          first_step: "Get the offline copy and run make certs-verify-backup KEY=<path>"
           summary: "No proven backup of the {{ $labels.ca }} CA key in {{ $value | humanizeDuration }}"
           description: >-
             Nothing else here proves certificates/ca-key.pem exists anywhere but
@@ -321,6 +332,8 @@ groups:
           severity: warning
           category: correctness
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/copy-the-backups-offsite.md#2-copy-and-prove-it"
+          first_step: "Bring the offsite drive back, mount it, make backup-offsite DEST=<path>"
           summary: "The offsite copy of the backup sets is {{ $value | humanizeDuration }} old"
           description: >-
             Nothing else here proves the firewall export, the volume sets and
@@ -358,6 +371,8 @@ groups:
           severity: warning
           category: correctness
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/schedule-maintenance.md#the-workflows-github-runs-and-the-audits-token"
+          first_step: "Open {{ $labels.workflow }} under Actions on GitHub: stuck, edited away or an outage?"
           summary: "GitHub has not run {{ $labels.workflow }} on its schedule in {{ $value | humanizeDuration }}"
           description: >-
             The workflow is enabled but no scheduled run has finished inside
@@ -379,6 +394,8 @@ groups:
           severity: warning
           category: correctness
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/schedule-maintenance.md#the-workflows-github-runs-and-the-audits-token"
+          first_step: "Re-enable it: gh workflow enable {{ $labels.workflow }}"
           summary: "GitHub has disabled the scheduled workflow {{ $labels.workflow }}"
           description: >-
             Its schedule no longer fires. If the repository went 60 days
@@ -405,6 +422,8 @@ groups:
           severity: warning
           category: correctness
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/schedule-maintenance.md#the-workflows-github-runs-and-the-audits-token"
+          first_step: "Run claude setup-token, then gh secret set CLAUDE_CODE_OAUTH_TOKEN"
           summary: "The weekly audit's {{ $labels.secret }} expires {{ $value | humanizeTimestamp }}"
           description: >-
             Run `claude setup-token`, set the result with
@@ -432,6 +451,8 @@ groups:
           severity: warning
           category: correctness
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/review-the-credentials.md#1-read-every-row"
+          first_step: "Rotate {{ $labels.stack }}/{{ $labels.key }} the way its credentials.yaml row says"
           summary: "{{ $labels.stack }}/{{ $labels.key }} has not changed in {{ $value | humanizeDuration }}"
           description: >-
             The {{ $labels.credential }} credential is past the age
@@ -454,6 +475,8 @@ groups:
           severity: warning
           category: correctness
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/restore-the-stack.md#the-monthly-restore-drill"
+          first_step: "Read journalctl -u homelab-restore-drill.service for the failed check"
           summary: "The restore drill failed {{ $labels.check }} on {{ $labels.stack }}"
           description: >-
             The newest backup set did not come back as it should. The scratch
@@ -478,6 +501,8 @@ groups:
           severity: warning
           category: correctness
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/restore-the-stack.md#the-monthly-restore-drill"
+          first_step: "Run make restore-drill on the host and read what it prints"
           summary: "No restore drill has passed on {{ $labels.stack }} in {{ $value | humanizeDuration }}"
           description: >-
             Nothing has proved in over a month that the newest backup set

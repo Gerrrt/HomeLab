@@ -62,6 +62,7 @@ groups:
           severity: critical
           category: power
         annotations:
+          first_step: "On morpheus: Services → UPS, and upsc mjolnir"
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/shut-down-on-the-ups.md#what-this-does"
           summary: "The UPS shutdown is disarmed: NUT on morpheus has no driver for mjolnir"
           description: >-
@@ -91,6 +92,7 @@ groups:
           severity: critical
           category: power
         annotations:
+          first_step: "Check {{ $labels.host }} can reach its upsd on port 3493"
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/shut-down-on-the-ups.md#what-this-does"
           summary: "{{ $labels.host }} has had no UPS data for five minutes"
           description: >-
@@ -117,6 +119,8 @@ groups:
           severity: warning
           category: power
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/shut-down-on-the-ups.md#if-something-goes-wrong"
+          first_step: "On {{ $labels.host }}: journalctl -u nut-monitor"
           summary: "upsmon on {{ $labels.host }} refused to start"
           description: >-
             upsmon logged a fatal error on {{ $labels.host }} and exited, so
@@ -140,6 +144,7 @@ groups:
           severity: warning
           category: power
         annotations:
+          first_step: "Check what else polls the card, and its event log"
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/shut-down-on-the-ups.md"
           summary: "NUT on {{ $labels.host }} lost the UPS data {{ $value }} times in an hour"
           description: >-

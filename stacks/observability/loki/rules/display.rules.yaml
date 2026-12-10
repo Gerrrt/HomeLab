@@ -39,6 +39,8 @@ groups:
           severity: warning
           category: availability
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-heimdall.md#7-the-kiosk"
+          first_step: "Is heimdall up? Then reload the kiosk browser on it"
           summary: "No wall poll from heimdall has reached trinity for 15 minutes"
           description: >-
             No /api/q/ request from heimdall has been logged in 15 minutes. In

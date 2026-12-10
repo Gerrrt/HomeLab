@@ -256,6 +256,24 @@ GENERATORS = {
     "gamedays": gamedays,
 }
 
+
+def alert_guide(root: pathlib.Path) -> str:
+    """The wall's and Glance's alert guide, from the alert rules (alert_guide.py)."""
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+    import alert_guide as guide
+
+    try:
+        return guide.render(root)
+    except guide.GuideError as err:
+        raise GenError(f"alert-guide: {err}") from err
+
+
+# Whole files, not blocks: data a page reads, written from its sources the
+# same way. Each is overwritten by `make docs` and compared by --check.
+FILES = {
+    "stacks/sensitive/wall/alert-guide.json": alert_guide,
+}
+
 # Inventories whose rows are curated prose, so they are not written, only
 # required to be complete: every source matched here must be named, in
 # backticks, somewhere in its README. scripts/README.md's "Does" column and
@@ -376,6 +394,18 @@ def run(root: pathlib.Path, write: bool) -> int:
             print(f"wrote {rel}")
         else:
             sys.stdout.writelines(difflib.unified_diff(text.splitlines(True), new.splitlines(True), rel, rel))
+    for rel, make in FILES.items():
+        path = root / rel
+        new = make(root)
+        old = path.read_text() if path.is_file() else ""
+        if new == old:
+            continue
+        stale += 1
+        if write:
+            path.write_text(new)
+            print(f"wrote {rel}")
+        else:
+            sys.stdout.writelines(difflib.unified_diff(old.splitlines(True), new.splitlines(True), rel, rel))
     missing = coverage(root)
     for line in missing:
         print(f"gen_docs: {line}", file=sys.stderr)
@@ -564,6 +594,7 @@ def self_test() -> int:
         cases.append(("a tree with no game-day catalogue fails", raises(lambda: gamedays(pathlib.Path(d)))))
     here = pathlib.Path(__file__).resolve().parent.parent
     cases.append(("the game-day table has a row per scenario", gamedays(here).count("| GD-") >= 1))
+    cases.append(("the alert guide has an entry per paging rule", '"SiteDown"' in alert_guide(here)))
 
     failed = [label for label, ok in cases if not ok]
     for label, ok in cases:

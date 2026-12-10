@@ -99,6 +99,8 @@ groups:
           severity: warning
           category: security
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#security-warnings"
+          first_step: "Find the source address in {{ $labels.host }}'s sshd log in Loki"
           attack: "T1110"
           summary: "{{ $labels.host }}: {{ $value }} failed SSH auths in 5 minutes"
           description: >-
@@ -126,6 +128,7 @@ groups:
           severity: critical
           category: security
         annotations:
+          first_step: "Find the source in the sshd log; check whether any attempt succeeded"
           attack: "T1110"
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/respond-to-a-security-alert.md#sshbruteforcesevere"
           summary: "{{ $labels.host }}: {{ $value }} failed SSH auths in 5 minutes"
@@ -179,6 +182,7 @@ groups:
           severity: critical
           category: security
         annotations:
+          first_step: "Find the source of the login; check segmentation"
           attack: "T1021.004"
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/respond-to-a-security-alert.md#sshloginfromunexpectedsubnet"
           summary: "{{ $labels.host }}: SSH login accepted from outside VLAN 50/99"
@@ -211,6 +215,8 @@ groups:
           severity: warning
           category: security
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#security-warnings"
+          first_step: "Who ran sudo on {{ $labels.host }}? Read its auth log in Loki"
           attack: "T1548.003"
           summary: "{{ $labels.host }}: repeated sudo authentication failures"
 
@@ -260,6 +266,8 @@ groups:
           severity: warning
           category: security
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#security-warnings"
+          first_step: "Read {{ $labels.host }}'s auth log in Loki: was this provisioning?"
           attack: "T1136.001"
           summary: "{{ $labels.host }}: a user or group was created"
           description: >-
@@ -363,6 +371,7 @@ groups:
           severity: critical
           category: security
         annotations:
+          first_step: "Find which key and host logged in before editing the set"
           attack: "T1078, T1021.004"
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/respond-to-a-security-alert.md#sshloginoutsideexpectedset"
           summary: "{{ $labels.host }}: unexpected login, {{ $labels.login_user }} from {{ $labels.login_from }}"
@@ -423,6 +432,7 @@ groups:
           severity: critical
           category: security
         annotations:
+          first_step: "Find the login in Loki and close the session"
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/respond-to-a-security-alert.md#firewallrootsessionheldopen"
           summary: "morpheus: a root SSH session from port {{ $labels.login_port }} open over twenty minutes"
           description: >-
@@ -460,6 +470,7 @@ groups:
           severity: critical
           category: security
         annotations:
+          first_step: "Read the homelab-gate lines around it in Loki"
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/respond-to-a-security-alert.md#firewallgaterefusedrequest"
           summary: "morpheus: homelab-gate refused a request from {{ $labels.gate_from }}: {{ $labels.gate_reason }}"
           description: >-
@@ -485,6 +496,8 @@ groups:
           severity: warning
           category: capacity
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#host-resources"
+          first_step: "Read {{ $labels.host }}'s kernel log in Loki for what was killed"
           summary: "{{ $labels.host }}: kernel OOM killer fired"
 
       - alert: UnitOomKilled
@@ -535,6 +548,8 @@ groups:
           severity: warning
           category: capacity
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#host-resources"
+          first_step: "On {{ $labels.host }}: systemctl status {{ $labels.oom_unit }}; check MemoryMax="
           summary: "{{ $labels.host }}: {{ $labels.oom_unit }} was OOM-killed"
           description: >-
             systemd ({{ $labels.unit }}) reports that {{ $labels.oom_unit }}
@@ -590,6 +605,8 @@ groups:
           severity: warning
           category: correctness
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#host-resources"
+          first_step: "On {{ $labels.host }}: journalctl -u {{ $labels.failed_unit }} -b"
           summary: "{{ $labels.host }}: {{ $labels.failed_unit }} failed {{ $value }} times in 48h"
           description: >-
             systemd reports that {{ $labels.failed_unit }} failed at least
@@ -609,6 +626,7 @@ groups:
           severity: critical
           category: hardware
         annotations:
+          first_step: "Check backups; read {{ $labels.host }}'s kernel log for the disk"
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-critical-alert.md#filesystemremountedreadonly"
           summary: "{{ $labels.host }}: filesystem remounted read-only"
           description: >-
@@ -641,6 +659,7 @@ groups:
           severity: critical
           category: hardware
         annotations:
+          first_step: "Check backups; smartctl -a on {{ $labels.host }}'s disk"
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-critical-alert.md#diskioerrors"
           summary: "{{ $labels.host }}: disk I/O errors in the kernel log"
 
@@ -704,6 +723,7 @@ groups:
           severity: critical
           category: security
         annotations:
+          first_step: "Treat as a live breach; find the rule that passed it"
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/respond-to-a-security-alert.md#terminalsegmentreachedinternalnetwork"
           summary: "Segmentation breach: terminal VLAN passed to an internal segment on {{ $labels.interface }}"
           description: >-
@@ -765,6 +785,7 @@ groups:
           severity: critical
           category: security
         annotations:
+          first_step: "Treat as a live breach; find the rule that passed it"
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/respond-to-a-security-alert.md#labsegmentreachedinternalnetwork"
           summary: "Segmentation breach: the lab passed to the house on {{ $labels.interface }}"
           description: >-
@@ -806,6 +827,7 @@ groups:
           severity: critical
           category: security
         annotations:
+          first_step: "Power gandalf off, then find which guest forwarded it"
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/respond-to-a-security-alert.md#rangesubnetleaked"
           summary: "Range leak: a 172.30.30.x source was logged ({{ $labels.action }}) on {{ $labels.interface }}"
           description: >-
@@ -870,6 +892,8 @@ groups:
           severity: warning
           category: security
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#security-warnings"
+          first_step: "Find the source address in the filterlog lines"
           attack: "T1046"
           summary: "IoT probing the house on {{ $labels.interface }}: >10 destinations or >200 blocks in 10m"
           description: >-
@@ -914,6 +938,7 @@ groups:
           severity: critical
           category: security
         annotations:
+          first_step: "Find the MAC in the kernel line and identify the device"
           attack: "T1557.002"
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/respond-to-a-security-alert.md#firewalladdressclaimed"
           summary: "morpheus: another device answered for {{ $labels.arp_ip }} on {{ $labels.arp_if }}"
@@ -961,6 +986,8 @@ groups:
           severity: warning
           category: security
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#security-warnings"
+          first_step: "Find the source in filterlog, then match it in the Kea lease log"
           attack: "T1046"
           summary: "{{ $value }} blocked guest→internal attempts in 10 minutes on {{ $labels.interface }}"
           description: >-
@@ -1009,6 +1036,8 @@ groups:
           severity: warning
           category: security
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#security-warnings"
+          first_step: "Find the source in filterlog; a mis-scoped scan or a compromise?"
           attack: "T1046"
           summary: "{{ $value }} blocked lab→house attempts in 10 minutes on {{ $labels.interface }}"
           description: >-
@@ -1057,6 +1086,8 @@ groups:
           severity: warning
           category: security
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#security-warnings"
+          first_step: "Find the source in filterlog; match it in network.md's CasaBonita table"
           attack: "T1046"
           summary: "{{ $value }} blocked media→internal attempts in 10 minutes on {{ $labels.interface }}"
           description: >-
@@ -1083,6 +1114,8 @@ groups:
           severity: warning
           category: monitoring
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/ship-firewall-logs.md#5-confirm-it-is-actually-sending"
+          first_step: "pfSense: Status → System Logs → Settings; is alloy publishing UDP 1514?"
           summary: "No firewall logs received for 30 minutes"
           description: >-
             morpheus has stopped shipping filterlog to Loki, or Alloy has
@@ -1182,6 +1215,7 @@ groups:
           severity: critical
           category: security
         annotations:
+          first_step: "Identify {{ $labels.src_host }} and read what it tried"
           attack: "T1046"
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/respond-to-a-security-alert.md#decoytouched"
           summary: "{{ $labels.src_host }} connected to the decoy on port {{ $labels.dst_port }}"
@@ -1223,6 +1257,8 @@ groups:
           severity: warning
           category: security
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#security-warnings"
+          first_step: "Find {{ $labels.mac }} in the Kea lease log and identify it"
           attack: "T1200"
           summary: "{{ $labels.mac }} took a lease on Hicks (VLAN 50) for the first time in 7 days"
           description: >-
@@ -1264,6 +1300,7 @@ groups:
           severity: critical
           category: security
         annotations:
+          first_step: "Find and unplug the device unless you just plugged it in"
           attack: "T1200"
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/respond-to-a-security-alert.md#unknowndeviceonmanagementsegment"
           summary: "{{ $labels.mac }} took a lease on Winterfell (VLAN 99) for the first time in 7 days"
@@ -1294,6 +1331,8 @@ groups:
           severity: warning
           category: monitoring
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/ship-firewall-logs.md#5-confirm-it-is-actually-sending"
+          first_step: "pfSense: Status → System Logs → Settings, tick DHCP Events"
           summary: "No DHCP lease logs received for 2 hours"
           description: >-
             Kea on morpheus has stopped shipping, or Alloy has stopped
@@ -1380,6 +1419,7 @@ groups:
           severity: critical
           category: security
         annotations:
+          first_step: "Find the source address; on Skids treat it as compromised"
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/respond-to-a-security-alert.md#suricatahighpriorityalert"
           # `interface` is derived from the syslog facility in syslog.alloy, and an
           # unmapped facility leaves it unset on purpose. An empty summary would
@@ -1418,6 +1458,8 @@ groups:
           severity: warning
           category: security
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/enable-suricata.md#5-watch-for-several-days-before-considering-blocking"
+          first_step: "Find which signature dominates before tuning anything"
           # Same placeholder as above: unset means an unmapped facility.
           summary: >-
             {{ $value }} Suricata alerts on
@@ -1448,6 +1490,8 @@ groups:
           severity: warning
           category: monitoring
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/enable-suricata.md#4-verify-the-pipeline"
+          first_step: "Is SuricataStopped firing? Then check its interfaces on pfSense"
           summary: "No Suricata alerts from either interface for 9 hours"
           description: >-
             Both igc0.20 and igc0.10 have been silent for nine hours, which has
@@ -1512,6 +1556,7 @@ groups:
           severity: critical
           category: security
         annotations:
+          first_step: "Find the source of the login and the pass that let it in"
           attack: "T1078"
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/respond-to-a-security-alert.md#switchloginfromunexpectedsource"
           summary: "neo: {{ $labels.user }} logged in from {{ $labels.login_from }} via {{ $labels.via }}"
@@ -1540,6 +1585,8 @@ groups:
           severity: warning
           category: monitoring
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/ship-firewall-logs.md"
+          first_step: "Is FirewallLogsStopped firing too? Then check neo's remote logging"
           summary: "No log lines from neo for 30 minutes"
           description: >-
             The switch writes a heartbeat every five minutes, so its log has

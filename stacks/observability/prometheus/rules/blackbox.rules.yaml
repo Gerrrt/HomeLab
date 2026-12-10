@@ -29,6 +29,7 @@ groups:
           severity: critical
           category: availability
         annotations:
+          first_step: "On prometheus: docker ps -a --filter name=blackbox; start it"
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-critical-alert.md#blackboxexporterdown"
           summary: "blackbox-exporter is down — every probed endpoint will look reachable"
           description: >-
@@ -56,6 +57,7 @@ groups:
           severity: critical
           category: availability
         annotations:
+          first_step: "Is the address probe firing too? Then the service is down; else its name"
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-critical-alert.md#endpointunreachable"
           summary: "{{ $labels.name }} is not reachable at {{ $labels.instance }}"
           description: >-
@@ -96,6 +98,7 @@ groups:
           severity: critical
           category: availability
         annotations:
+          first_step: "On {{ $labels.host }}: make ps STACK=sensitive, then the container's log"
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-critical-alert.md#sitedown"
           summary: "{{ $labels.name }} is not answering on {{ $labels.host }}"
           description: >-
@@ -120,6 +123,8 @@ groups:
           severity: warning
           category: availability
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/add-a-host-override.md"
+          first_step: "Check Unbound on morpheus and the host override for {{ $labels.name }}"
           summary: "{{ $labels.name }} answers on its address but not by name"
           description: >-
             The service is up. Its name is not resolving, so the URL written in
@@ -149,6 +154,7 @@ groups:
           severity: critical
           category: security
         annotations:
+          first_step: "On prometheus: docker ps for what holds the port, then caddy's log"
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/respond-to-a-security-alert.md#ingestauthnotenforced"
           summary: "{{ $labels.name }} at {{ $labels.instance }} did not refuse a request with no token"
           description: >-
@@ -195,6 +201,8 @@ groups:
           severity: warning
           category: availability
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/generate-certificates.md#renewal"
+          first_step: "Reissue {{ $labels.name }}'s certificate, then restart what serves it"
           summary: "{{ $labels.name }}'s certificate has {{ $value | printf \"%.0f\" }} days left"
           description: >-
             Read from the handshake with the endpoint on {{ $labels.host }}, so
@@ -215,6 +223,7 @@ groups:
           severity: critical
           category: availability
         annotations:
+          first_step: "Reissue {{ $labels.name }}'s certificate now and restart what serves it"
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/generate-certificates.md#renewal"
           summary: "{{ $labels.name }}'s certificate has {{ $value | printf \"%.0f\" }} days left"
           description: >-
@@ -258,6 +267,8 @@ groups:
           severity: warning
           category: availability
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-the-tier-ca.md#5-verify--the-certificate-caddy-is-serving-not-the-files-on-disk"
+          first_step: "On {{ $labels.host }}: docker logs sensitive-caddy 2>&1 | grep -i renew"
           summary: "{{ $labels.name }}'s ACME certificate has {{ $value | printf \"%.0f\" }}h left"
           description: >-
             Caddy on {{ $labels.host }} should have renewed this leaf at about
@@ -277,6 +288,7 @@ groups:
           severity: critical
           category: availability
         annotations:
+          first_step: "On {{ $labels.host }}: docker logs sensitive-caddy 2>&1 | grep -i renew; check step-ca"
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-the-tier-ca.md#5-verify--the-certificate-caddy-is-serving-not-the-files-on-disk"
           summary: "{{ $labels.name }}'s ACME certificate has {{ $value | printf \"%.0f\" }}h left and has not renewed"
           description: >-
@@ -311,6 +323,8 @@ groups:
           severity: warning
           category: capacity
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#network-and-the-internet"
+          first_step: "Inside the house: check neo's ports and morpheus's load"
           summary: "Round-trip time to the gateway has been above 10ms for twenty minutes"
           description: >-
             A TCP connect to {{ $labels.name }} is averaging
@@ -346,6 +360,8 @@ groups:
           severity: warning
           category: capacity
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#network-and-the-internet"
+          first_step: "If GatewayLatencyHigh is quiet, it's the ISP: check the modem at 192.168.100.1"
           summary: "Round-trip time to {{ $labels.name }} has been above 100ms for twenty minutes"
           description: >-
             A TCP connect to {{ $labels.name }} is averaging
@@ -376,6 +392,8 @@ groups:
           severity: warning
           category: availability
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#network-and-the-internet"
+          first_step: "Check {{ $labels.name }}'s power and the eero app"
           summary: "{{ $labels.name }} is not answering ping"
           description: >-
             The {{ $labels.segment }} eero at {{ $labels.instance }} has not

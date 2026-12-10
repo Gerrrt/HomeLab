@@ -31,7 +31,7 @@ on that page, have it back. The rules:
 | Game day | Host | Breaks | Must page | Runbook on the page | Recover in |
 | --- | --- | --- | --- | --- | --- |
 | GD-01 | trinity | The house's DNS filter stops answering | `AdGuardNotAnswering` in 10 min | [forward-dns-to-adguard.md](../../docs/runbooks/forward-dns-to-adguard.md#reversing-it) | 10 min |
-| GD-02 | trinity | A household service's container disappears | `ContainerGone` in 20 min | none: a gap | 15 min |
+| GD-02 | trinity | A household service's container disappears | `ContainerGone` in 20 min | [triage-a-warning.md](../../docs/runbooks/triage-a-warning.md#containers) | 15 min |
 | GD-03 | prometheus | The prober dies, and every endpoint check goes blind with it | `BlackboxExporterDown` in 10 min | [triage-a-critical-alert.md](../../docs/runbooks/triage-a-critical-alert.md#blackboxexporterdown) | 10 min |
 | GD-04 | oracle, or any host on the management segment | Something on the management segment touches the decoy | `DecoyTouched` in 5 min | [respond-to-a-security-alert.md](../../docs/runbooks/respond-to-a-security-alert.md#decoytouched) | 30 min |
 <!-- END GENERATED gamedays -->

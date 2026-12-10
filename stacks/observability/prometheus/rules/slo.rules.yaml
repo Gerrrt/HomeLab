@@ -84,6 +84,8 @@ groups:
           severity: warning
           category: availability
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#slos"
+          first_step: "Read {{ $labels.name }}'s probe failures over the last day in Grafana"
           summary: "{{ $labels.name }} is spending its error budget faster than its SLO allows"
           description: >-
             {{ $labels.name }} has failed {{ $value | humanizePercentage }} of its

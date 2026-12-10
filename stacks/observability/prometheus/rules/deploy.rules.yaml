@@ -61,6 +61,8 @@ groups:
           severity: warning
           category: correctness
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/converge-the-host.md#the-tree-is-dirty"
+          first_step: "In the deploy checkout on {{ $labels.instance }}: git status; PR it or discard it"
           summary: "The deployment checkout has uncommitted changes"
           description: >-
             Something was edited on {{ $labels.instance }} instead of in the
@@ -122,6 +124,8 @@ groups:
           severity: warning
           category: correctness
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/converge-the-host.md#when-it-refuses"
+          first_step: "On {{ $labels.instance }}: journalctl -u 'homelab-converge*' -n 50"
           summary: "The host is {{ $value }} commit(s) behind main"
           description: >-
             Convergence has run and has not applied what it fetched. Either it
@@ -154,6 +158,8 @@ groups:
           severity: warning
           category: correctness
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/converge-the-host.md#the-tip-did-not-verify"
+          first_step: "In the deploy checkout on {{ $labels.instance }}: git log --show-signature -1"
           summary: "The deployed revision has no valid signature"
           description: >-
             Either GitHub's signing key is not in the deploying user's keyring on
@@ -185,6 +191,8 @@ groups:
           severity: warning
           category: correctness
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/converge-the-host.md#ci-did-not-pass-or-has-not-finished"
+          first_step: "Fix main with a new PR; the failing check is on the commit in GitHub"
           summary: "main's tip did not pass CI, and is not being deployed"
           description: >-
             Convergence on {{ $labels.instance }} fetched a tip whose required
@@ -218,6 +226,8 @@ groups:
           severity: warning
           category: correctness
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/converge-the-host.md#when-a-deploy-fails"
+          first_step: "On {{ $labels.instance }}: journalctl -u 'homelab-converge*' -n 50 says why"
           summary: "The deployment checkout has moved past what is running"
           description: >-
             HEAD is not the revision `make up` last applied, so the stack is
@@ -248,6 +258,8 @@ groups:
           severity: warning
           category: correctness
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/converge-the-host.md#when-a-deploy-fails"
+          first_step: "Fix forward on main, then make converge-unfreeze STACK=<stack> on {{ $labels.instance }}"
           summary: "Deploys to {{ $labels.instance }} are frozen after a failed make up"
           description: >-
             A deploy failed or was killed part way, and converge stopped
@@ -340,6 +352,8 @@ groups:
           severity: warning
           category: availability
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/converge-the-host.md#when-a-service-is-stopped"
+          first_step: "On {{ $labels.instance }}: journalctl -u 'homelab-converge*' -n 50 names the service"
           summary: "{{ $value }} stack service(s) on {{ $labels.instance }} stopped and left stopped"
           description: >-
             Convergence is leaving a service down that the stack says should
@@ -375,6 +389,8 @@ groups:
           severity: warning
           category: correctness
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/converge-the-host.md#if-something-goes-wrong"
+          first_step: "On prometheus: check homelab-deploy.prom in the textfile directory"
           summary: "No deployment metrics have reached Prometheus for six hours"
           description: >-
             Nothing else in this file can fire while this is true — what is
@@ -412,6 +428,8 @@ groups:
           severity: warning
           category: correctness
         annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/converge-the-host.md#what-it-records"
+          first_step: "On {{ $labels.instance }}: journalctl -u 'homelab-converge*' -n 50"
           summary: "{{ $labels.instance }} converges but has no deployment record"
           description: >-
             {{ $labels.instance }} declares the {{ $labels.homelab_job }} job
