@@ -1775,6 +1775,11 @@ services:
       GLANCE_PROMETHEUS_TOKEN: ${GLANCE_PROMETHEUS_TOKEN:?set in secrets/sensitive.sops.yaml}
       GLANCE_MINIFLUX_FEVER_KEY: ${GLANCE_MINIFLUX_FEVER_KEY:?set in secrets/sensitive.sops.yaml}
       GLANCE_IMMICH_API_KEY: ${GLANCE_IMMICH_API_KEY:?set in secrets/sensitive.sops.yaml}
+      # The Household page's family (ADR-0205). Optional on purpose: until
+      # they are in SOPS the page's cards say what to set, and nothing else
+      # is held up.
+      GLANCE_IMMICH_SHARE_KEY: ${GLANCE_IMMICH_SHARE_KEY:-}
+      GLANCE_HOUSEHOLD_PEOPLE: ${GLANCE_HOUSEHOLD_PEOPLE:-[]}
       GLANCE_PAPERLESS_TOKEN: ${GLANCE_PAPERLESS_TOKEN:?set in secrets/sensitive.sops.yaml}
       # The meal plan on Home and Household: the API token of Mealie's
       # `glance` user, which can write as well as read (ADR-0146).
