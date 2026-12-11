@@ -281,7 +281,7 @@ master password, and that takes everything in it at once.
 
 ## The backup key on desktop-02
 
-Since [ADR-0205](../adr/0205-encrypt-the-backups-to-keys-no-host-holds.md)
+Since [ADR-0206](../adr/0206-encrypt-the-backups-to-keys-no-host-holds.md)
 the backups `prometheus` writes (the volume sets, the media tier's and the
 wiki's, and the firewall and switch exports) are encrypted to two keys no host
 holds: the operator's, made on `desktop-02`, and the second, on the offline

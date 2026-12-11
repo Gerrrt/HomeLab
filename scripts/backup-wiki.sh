@@ -131,7 +131,7 @@ while (($#)); do
   esac
   shift
 done
-# The header verify() counts stanzas in (ADR-0205), then the stream as it is.
+# The header verify() counts stanzas in (ADR-0206), then the stream as it is.
 if ((dec)); then
   if [[ -n ${last} ]]; then exec <"${last}"; fi
   while IFS= read -r line; do [[ ${line} == ---* ]] && break; done
@@ -367,7 +367,7 @@ esac
 
 need age
 need age-keygen
-# Optional since ADR-0205: the sets are not encrypted to this host's key.
+# Optional since ADR-0206: the sets are not encrypted to this host's key.
 # --decrypt and --prove are the runs that must read them.
 if ((REQUIRE_DECRYPT)) && [[ ! -f ${AGE_IDENTITY} ]]; then
   die "--decrypt, and no age identity at ${AGE_IDENTITY} — SOPS_AGE_KEY_FILE names the key to read the sets with"
@@ -479,7 +479,7 @@ need sha256sum
 if ((UNSAFE)) && [[ -n ${WIKI_RECIPIENTS:-} ]]; then
   IFS=, read -r -a AGE_RECIPIENTS <<<"${WIKI_RECIPIENTS}"
 else
-  # The .sops.yaml rule for backups (ADR-0205), as backup-volumes.sh and
+  # The .sops.yaml rule for backups (ADR-0206), as backup-volumes.sh and
   # backup-nas.sh read it: the operator's key and the medium's, not this
   # host's. The ones that open grafana.db's sets and the NAS's. Same class.
   mapfile -t AGE_RECIPIENTS < <("${REPO_ROOT}/scripts/key-recipients.sh" --list --backups)
@@ -542,7 +542,7 @@ case "${rcs[0]}" in
 esac
 ((rcs[1] == 0 && rcs[2] == 0)) || fail_set "gzip or age failed writing ${part}, or the dump was not a tar (rc ${rcs[1]}, ${rcs[2]})"
 
-# The dump's own listing, taken in-stream by seal() (ADR-0205): toc.dat is
+# The dump's own listing, taken in-stream by seal() (ADR-0206): toc.dat is
 # there and no other archive's sentinel is, checked with no key this host holds.
 judge_listing wiki-db 0 wiki-db.tar.gz.age "$(stat -c %s "${part}")" "$(cat "${VERDICT}")" \
   || fail_set "the dump's plaintext did not hold what a pg_dump tar must"

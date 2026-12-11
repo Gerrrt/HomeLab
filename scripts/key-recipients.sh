@@ -47,7 +47,7 @@
 # did. With two or more recipients the old series cannot say which key it was,
 # and every recipient starts at 0, which is the ADR's own reading.
 #
-# THE BACKUP RULE (--backups, ADR-0205)
+# THE BACKUP RULE (--backups, ADR-0206)
 #
 # The sets prometheus writes (volumes, NAS, wiki) and the firewall and switch
 # exports are encrypted to the keys of the .sops.yaml rule that covers

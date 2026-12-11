@@ -45,13 +45,13 @@
 # base64-encoded inside YAML: free for a 6 KB config.xml, a gigabyte of RSS and
 # a 1.4 GB output file for a 1 GB TSDB. `age -r` streams. The recipients are
 # read by scripts/key-recipients.sh, see recipients() below: on trinity the
-# stack's own, and here the .sops.yaml rule for backups (ADR-0205), so there
+# stack's own, and here the .sops.yaml rule for backups (ADR-0206), so there
 # is still one list of keys, and changing it changes the next backup.
 #
 # The recipients are passed in argv and are therefore visible in `ps`. They
 # are public keys; they can only encrypt. Do not "fix" this.
 #
-# This host writes backups it cannot read (ADR-0205). Verification used to
+# This host writes backups it cannot read (ADR-0206). Verification used to
 # decrypt what it had just written, which put the key that opens every set on
 # the host that holds them all. It now checks the plaintext as it streams into
 # age, and the ciphertext's header and sha256 after; a key that can open a set
@@ -177,7 +177,7 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 #     property the two-recipient rule (#835) exists for, which until this was
 #     asserted only about the secrets file and never about an archive;
 #   - a host with neither key writes a set, checks its plaintext in-stream,
-#     and re-verifies it sealed (ADR-0205);
+#     and re-verifies it sealed (ADR-0206);
 #   - a flipped byte, an archive without its sentinel, an archive carrying
 #     another volume's, and a project whose volume does not exist all refuse;
 #   - --copy-only refuses a set whose MANIFEST names another stack, before
@@ -211,7 +211,7 @@ if [[ ${BASH_SOURCE[0]} == "$0" && "${1:-}" == "--self-test" ]]; then
   vf_run "${ENV[@]}" SOPS_AGE_KEY_FILE="${VF_K3}" -- backup-volumes.sh --verify-only --decrypt --set "${STAMP}" --local-only
   expect "the set does not open with a key it was not encrypted to" 1 "is not one this set is encrypted to"
 
-  # ADR-0205: the host that wrote the set holds neither key. Its nightly
+  # ADR-0206: the host that wrote the set holds neither key. Its nightly
   # re-verify checks the header and the MANIFEST's sha256, and passes.
   vf_run "${ENV[@]}" SOPS_AGE_KEY_FILE="${VF_K3}" -- backup-volumes.sh --verify-only --set "${STAMP}" --local-only
   expect "a host with neither key re-verifies the set sealed" 0 "this host holds none of those keys"
@@ -430,12 +430,12 @@ OFFHOST_DIR="${VOL_OFFHOST#*:}"
 # and --verify-only need no recipient and must keep working on a host whose
 # secrets file is not yet there.
 #
-# EXCEPT ON THIS HOST, since ADR-0205. The estate's sets, and the NAS and wiki
+# EXCEPT ON THIS HOST, since ADR-0206. The estate's sets, and the NAS and wiki
 # sets written beside them, are encrypted to the .sops.yaml rule for backups
 # (the operator's key on desktop-02 and the medium's), and not to the key in
 # ~/.config/sops/age/keys.txt here. That key decrypts this stack's secrets,
 # which it must; it no longer also decrypts every copy of the router, the NAS
-# and the wiki. trinity's sensitive sets keep trinity's two: ADR-0205 is about
+# and the wiki. trinity's sensitive sets keep trinity's two: ADR-0206 is about
 # prometheus.
 recipients() {
   case "${STACK}" in
@@ -1217,7 +1217,7 @@ take_lock() {
 # ---------------------------------------------------------------------------
 # Verification
 #
-# Since ADR-0205 the sets this host writes are encrypted to keys it does not
+# Since ADR-0206 the sets this host writes are encrypted to keys it does not
 # hold, so "decrypt what was just written" cannot be the proof here any more.
 # The proof moved to where the plaintext still is:
 #
@@ -1231,7 +1231,7 @@ take_lock() {
 #       sha256, as they always were.
 #   (c) when the identity this run has IS one of the set's recipients, the
 #       archive is decrypted and listed as well, as every run did before
-#       ADR-0205. That is trinity, whose sets are still its own key's, and
+#       ADR-0206. That is trinity, whose sets are still its own key's, and
 #       any run where the operator has supplied a key (--decrypt, the drill).
 #       age's STREAM construction is AEAD per chunk with a final-chunk flag,
 #       so a decrypt also rejects a truncated, bit-flipped or tampered file.
@@ -1513,7 +1513,7 @@ verify_set() {
   fi
   [[ "$(manifest_field "${d}" mode)" == hot ]] && lenient=1
   # Which keys this set is sealed to: what verify() counts the stanzas
-  # against, and what decides whether this run can open it (ADR-0205).
+  # against, and what decides whether this run can open it (ADR-0206).
   local SET_RECIPIENTS want_sha
   SET_RECIPIENTS="$(manifest_field "${d}" recipient)"
   info "verifying $(basename "${d}")"
@@ -1658,7 +1658,7 @@ archive_one() {
     *) red "${vol}: tar failed (rc ${tar_rc})"; return 1 ;;
   esac
   # The plaintext's verdict, judged now that tar's status says whether a torn
-  # copy was expected (ADR-0205: this is the content check on this host).
+  # copy was expected (ADR-0206: this is the content check on this host).
   judge_listing "${vol}" "${HOT}" "$(basename "${out%.part}")" "$(stat -c %s "${out}")" "$(cat "${verdict}")"
 }
 
@@ -1816,7 +1816,7 @@ esac
 
 need age
 need age-keygen
-# The identity is optional since ADR-0205: the sets this host writes are not
+# The identity is optional since ADR-0206: the sets this host writes are not
 # encrypted to it. --decrypt is how a run says it must read them.
 if ((REQUIRE_DECRYPT)) && [[ ! -f ${AGE_IDENTITY} ]]; then
   die "--decrypt, and no age identity at ${AGE_IDENTITY} — SOPS_AGE_KEY_FILE names the key to read the sets with"

@@ -130,7 +130,7 @@ DEPLOY_ROOT="/home/robo/code/Gerrrt/HomeLab"
 # spend its whole 900s lock wait and then be an hour late; twice the period
 # would alert on that, and being late for a reason is not the finding.
 #
-# restore-drill has had no timer since ADR-0205: it decrypts, and the key that
+# restore-drill has had no timer since ADR-0206: it decrypts, and the key that
 # opens the sets is the operator's, so it runs with the operator there. Its row
 # is a human job's, like offsite-copy's: nothing to install, seventy days kept
 # as its max_age. RestoreDrillMissed (backup.rules.yaml) reads the drill's own
@@ -714,5 +714,5 @@ info "  sudo systemctl start homelab-backup-volumes.service"
 info "recipient-state was primed: key-recipients.prom lists who can open the secrets (#400)"
 info "verify-ca-key-backup has no timer — docs/runbooks/back-up-the-ca-key.md"
 info "offsite-copy has no timer either — docs/runbooks/copy-the-backups-offsite.md"
-info "restore-drill has no timer since ADR-0205: it needs the operator's key — docs/runbooks/restore-the-stack.md"
+info "restore-drill has no timer since ADR-0206: it needs the operator's key — docs/runbooks/restore-the-stack.md"
 info "ca-key-state was primed, so CaKeyBackupUnproven has the CA key's fingerprint to read (#496)"

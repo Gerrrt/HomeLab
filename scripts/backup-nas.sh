@@ -372,7 +372,7 @@ esac
 
 need age
 need age-keygen
-# Optional since ADR-0205, as in backup-volumes.sh: the sets are not
+# Optional since ADR-0206, as in backup-volumes.sh: the sets are not
 # encrypted to this host's key. --decrypt says a run must read them.
 if ((REQUIRE_DECRYPT)) && [[ ! -f ${AGE_IDENTITY} ]]; then
   die "--decrypt, and no age identity at ${AGE_IDENTITY} — SOPS_AGE_KEY_FILE names the key to read the sets with"
@@ -452,7 +452,7 @@ if ((LOCAL_ONLY == 0)) && ! remote true >/dev/null 2>&1; then
 fi
 
 # The recipients are the .sops.yaml rule for backups, read by
-# key-recipients.sh --backups as backup-volumes.sh reads them (ADR-0205): the
+# key-recipients.sh --backups as backup-volumes.sh reads them (ADR-0206): the
 # operator's key and the medium's, the keys that open grafana.db's sets and
 # the wiki's. Same class of thing. This host's own key is not one of them.
 mapfile -t AGE_RECIPIENTS < <("${REPO_ROOT}/scripts/key-recipients.sh" --list --backups)
@@ -538,7 +538,7 @@ for v in "${VOLUMES[@]}"; do
   # disk. The pipeline's statuses are read one at a time because they mean
   # different things: 255 is ssh itself, and tar's 1 and 2 are the two faults
   # the header argues about.
-  # seal() lists the plaintext as it passes into age (ADR-0205), so the
+  # seal() lists the plaintext as it passes into age (ADR-0206), so the
   # sentinel is checked here, in-stream, with no key this host holds.
   set +e
   nas_remote "tar --numeric-owner -czf - -C '${SRC[$v]}' ." | seal "${v}" "${part}" "${VERDICT}"

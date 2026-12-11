@@ -138,7 +138,7 @@ you lost, not the set it came in.
 ## 2. Restore one volume
 
 The sets are encrypted to the operator's key and the offline medium's, not to
-`prometheus`'s own ([ADR-0205](../adr/0205-encrypt-the-backups-to-keys-no-host-holds.md)).
+`prometheus`'s own ([ADR-0206](../adr/0206-encrypt-the-backups-to-keys-no-host-holds.md)).
 First bring the operator's key for this run, as
 [Bring the operator's key for one run](#bring-the-operators-key-for-one-run)
 says. Every command in this section then names it with `SOPS_AGE_KEY_FILE`.
@@ -347,7 +347,7 @@ curl -sG http://localhost:9090/api/v1/query \
 [ADR-0128](../adr/0128-give-prometheus-a-key-only-sshd-and-no-host-firewall.md):
 `prometheus` holds the CA key and the age key that opens its stack's secrets
 (no longer the backups,
-[ADR-0205](../adr/0205-encrypt-the-backups-to-keys-no-host-holds.md)), and
+[ADR-0206](../adr/0206-encrypt-the-backups-to-keys-no-host-holds.md)), and
 `22` answers all of Hicks and VLAN 99 until [§Fence the host](#fence-the-host)
 narrows it, so this drop-in is the control on `22` until then, and the second
 one after. The installer's OpenSSH takes passwords, and cloud-init's
@@ -675,7 +675,7 @@ stack, on this host, comes back".
 The volume sets, the media tier's, the wiki's and the firewall and switch
 exports are encrypted to two keys no host holds: the operator's, on
 `desktop-02`, and the second, on the offline medium
-([ADR-0205](../adr/0205-encrypt-the-backups-to-keys-no-host-holds.md)). The
+([ADR-0206](../adr/0206-encrypt-the-backups-to-keys-no-host-holds.md)). The
 nightly verify checks them without a key. Anything that reads one, a restore,
 `--prove` or the drill, needs a key brought for that run, and removed after it.
 
@@ -712,14 +712,14 @@ From PowerShell on `desktop-02`:
 
 A reboot of `prometheus` also clears `/dev/shm`. Never copy the key anywhere
 else on the host, and never leave it there between runs: a key left on
-`prometheus` undoes what ADR-0205 bought.
+`prometheus` undoes what ADR-0206 bought.
 
 ## The monthly restore drill
 
 You run `make restore-drill` on `prometheus` once a month, with the operator's
 key brought from `desktop-02` for that one run
 ([ADR-0176](../adr/0176-drill-a-restore-of-the-newest-set-every-month.md),
-[ADR-0205](../adr/0205-encrypt-the-backups-to-keys-no-host-holds.md)). It has
+[ADR-0206](../adr/0206-encrypt-the-backups-to-keys-no-host-holds.md)). It has
 no timer: `prometheus` holds no key that opens the sets, so it cannot drill
 them alone. The newest volume set is restored into scratch volumes named
 `restore-drill_*`, read offline with the stack's own images, and removed. It

@@ -88,7 +88,7 @@ EOF
   VF_K1="${VF}/k1" VF_K2="${VF}/k2" VF_K3="${VF}/k3"
   VF_R1="$(age-keygen -y "${VF_K1}")"
   VF_R2="$(age-keygen -y "${VF_K2}")"
-  # The backup rule key-recipients.sh --backups reads (ADR-0205): the keys
+  # The backup rule key-recipients.sh --backups reads (ADR-0206): the keys
   # the estate's sets are encrypted to. k3 stands for the monitoring host's
   # own key, which is not one of them.
   cat > "${VF_REPO}/.sops.yaml" <<EOF

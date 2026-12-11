@@ -823,7 +823,7 @@ assumption consistent with what they are.
   ([ADR-0120](adr/0120-drop-the-age-key-proof-deadline.md)). See
   [`runbooks/back-up-the-age-key.md`](runbooks/back-up-the-age-key.md).
 - **The backups `prometheus` writes are encrypted to keys it does not hold**
-  ([ADR-0205](adr/0205-encrypt-the-backups-to-keys-no-host-holds.md)). The
+  ([ADR-0206](adr/0206-encrypt-the-backups-to-keys-no-host-holds.md)). The
   volume sets, the media tier's and the wiki's, and the firewall and switch
   exports go to the operator's key on `desktop-02` and the second on the
   offline medium, the backup rule in `.sops.yaml`. Each is checked as

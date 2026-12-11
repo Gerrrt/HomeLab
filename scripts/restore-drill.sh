@@ -7,7 +7,7 @@
 # MANIFEST recorded, and the backup itself listed each archive's plaintext on
 # its way into age. That is not a restore.
 #
-# WHO HOLDS THE KEY (ADR-0205)
+# WHO HOLDS THE KEY (ADR-0206)
 #
 # The sets are encrypted to the operator's key on desktop-02 and the offline
 # medium's, and to no key the monitoring host holds. So this drill runs with
@@ -363,7 +363,7 @@ else
 fi
 
 # Every archive decrypts and holds its volume: the nightly job's check, with
-# the decryption the nightly job can no longer do (ADR-0205).
+# the decryption the nightly job can no longer do (ADR-0206).
 if "${BACKUP}" --verify-only --decrypt --set "${STAMP}" --local-only >/dev/null 2>&1; then
   record set/decrypts 1 "${STAMP}: every archive decrypts and holds its volume"
 else

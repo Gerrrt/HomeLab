@@ -84,7 +84,7 @@ groups:
         # something different about it and earns its own description, and
         # offsite-copy for OffsiteCopyStale. Both are human runs against a
         # mounted medium: "check the journal" would be wrong advice for
-        # either. restore-drill is a human run too since ADR-0205, with the
+        # either. restore-drill is a human run too since ADR-0206, with the
         # operator's key, and RestoreDrillMissed says so at 36 days, sooner
         # than this would. verify-key-backup and verify-key-backup-sensitive have no
         # deadline since ADR-0120, and household-copy and household-proof none
@@ -490,7 +490,7 @@ groups:
 
       - alert: RestoreDrillMissed
         # No restore drill has passed in 36 days: a missed month, whether
-        # nobody ran it, the run failed, or a check failed. Since ADR-0205
+        # nobody ran it, the run failed, or a check failed. Since ADR-0206
         # the drill has no timer, because it decrypts with the operator's
         # key, and this alert IS the monthly reminder to run it. The generic
         # ScheduledJobStale for restore-drill is held to twice the period,

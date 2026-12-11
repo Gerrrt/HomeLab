@@ -46,7 +46,7 @@
 # age private key is NOT copied there and must never be. What lands on oracle
 # is sops ciphertext, which is what makes a second copy of the most sensitive
 # artefact in the estate acceptable — a compromise of oracle yields nothing.
-# Since ADR-0205 neither does a compromise of the key on prometheus: the
+# Since ADR-0206 neither does a compromise of the key on prometheus: the
 # exports are encrypted to the operator's key and the medium's, and prometheus
 # writes them without being able to read them.
 #
@@ -257,14 +257,14 @@ list_backups() {
 
 newest() { list_backups | head -1; }
 
-# An untested backup is not a backup. Since ADR-0205 this host cannot decrypt
+# An untested backup is not a backup. Since ADR-0206 this host cannot decrypt
 # what it writes: the exports are encrypted to the operator's key and the
 # medium's, and prometheus's own key is not one of them. So the content is
 # checked where the plaintext still is, before sops sees it (check_plain), and
 # what sops wrote is checked as ciphertext (verify): sops' age block names
 # exactly the rule's keys, and the data is sops ciphertext. A run whose key
 # IS one of the export's recipients (an operator's, or an export from before
-# ADR-0205) decrypts it as well, in a clean environment, as every run did.
+# ADR-0206) decrypts it as well, in a clean environment, as every run did.
 
 # check_plain TEXT NAME: TEXT is this device's config, whole.
 check_plain() {
@@ -561,7 +561,7 @@ case "${1:-}" in
 "creation_rules:
   - path_regex: backups/firewall/.*
     age: $A"
-    # ADR-0205: what this host can check without a key that opens the export.
+    # ADR-0206: what this host can check without a key that opens the export.
     sealed() {  # <recipients...> → an export-shaped sops file on stdout
       printf 'data: ENC[AES256_GCM,data:Zml4dHVyZQ==,iv:x,tag:x,type:str]\nsops:\n    age:\n'
       local r; for r in "$@"; do printf '        - recipient: %s\n          enc: |\n            fixture\n' "$r"; done
@@ -656,7 +656,7 @@ need age-keygen
 if awk -v want="backups/${BACKUP_DEVICE}/" '/^[[:space:]]*#/ { next }
      /path_regex:/ { if (inrule) exit; if (index($0, want)) inrule = 1; next }
      inrule && /REPLACE_WITH/ { found = 1 } END { exit !found }' "$SOPS_POLICY"; then
-  red "the .sops.yaml rule for backups/${BACKUP_DEVICE}/ still holds a placeholder — nothing is encrypted to a key that does not exist (ADR-0205)"
+  red "the .sops.yaml rule for backups/${BACKUP_DEVICE}/ still holds a placeholder — nothing is encrypted to a key that does not exist (ADR-0206)"
   exit 1
 fi
 AGE_RECIPIENT="$(recipients)"
@@ -670,7 +670,7 @@ info "pulling $FW_PATH from $FW_USER@$FW_HOST"
 
 # Held in memory, checked, then piped into sops — the plaintext config never
 # touches this disk. It is checked BEFORE it is encrypted because after, this
-# host cannot read it (ADR-0205). The trailing x keeps the export's own last
+# host cannot read it (ADR-0206). The trailing x keeps the export's own last
 # newline, which $( ) would strip, so the bytes encrypted are the bytes pulled.
 # These are text configs: a NUL, which a shell variable cannot hold, is not in
 # either.

@@ -357,7 +357,7 @@ empty cluster, and see [Restore](#restore) for the one time that happens.
 on `prometheus` at 04:45 and dumps `wiki-db` over ssh. It checks the stream
 is a `pg_dump` as it passes, then encrypts it to the backup keys, the
 operator's key on `desktop-02` and the second on the offline medium
-([ADR-0205]). `prometheus` cannot open what it wrote. Fourteen sets are kept
+([ADR-0206]). `prometheus` cannot open what it wrote. Fourteen sets are kept
 in `backups/wiki/`. Nothing on `oracle` stops, and nothing plaintext lands on
 either disk. `make verify-backups` re-checks every set each morning without a
 key (the recipients in its header and the sha256 its MANIFEST recorded), and
@@ -711,7 +711,7 @@ to 13:55:36 UTC.
 [ADR-0065]: ../../docs/adr/0065-pull-the-wikis-database-to-prometheus-as-a-dump.md
 [ADR-0082]: ../../docs/adr/0082-serve-the-wiki-over-tls-and-deploy-it-from-a-verified-checkout.md
 [ADR-0108]: ../../docs/adr/0108-move-the-wiki-to-wikijs-3-by-export-and-import.md
-[ADR-0205]: ../../docs/adr/0205-encrypt-the-backups-to-keys-no-host-holds.md
+[ADR-0206]: ../../docs/adr/0206-encrypt-the-backups-to-keys-no-host-holds.md
 [bring-key]: ../../docs/runbooks/restore-the-stack.md#bring-the-operators-key-for-one-run
 [#251]: https://github.com/Gerrrt/HomeLab/issues/251
 [#833]: https://github.com/Gerrrt/HomeLab/issues/833

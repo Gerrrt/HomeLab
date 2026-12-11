@@ -142,7 +142,7 @@ if [[ "${1:-}" == "--self-test" ]]; then
 #!/usr/bin/env bash
 # Self-test stand-in for age: no encryption, the same argv shape, and an
 # age-shaped header with one X25519 stanza per recipient, which is what
-# backup-volumes.sh's verify() counts (ADR-0205).
+# backup-volumes.sh's verify() counts (ADR-0206).
 out="" dec=0 last="" n=0
 while (($#)); do
   case "$1" in
@@ -271,7 +271,7 @@ SHIM
   check "--prove: an original the storage template moved is found by checksum" 0 "ok=0 moved=1 newer=0 bad=0"
 
   # A set that rots after the night it was written (#856): what the nightly
-  # homelab-verify-backups-sensitive run exists to catch. Since ADR-0205 the
+  # homelab-verify-backups-sensitive run exists to catch. Since ADR-0206 the
   # MANIFEST's sha256 is checked before anything is decrypted, so any changed
   # byte is refused there, and on the host age's per-chunk AEAD would refuse
   # it after. (This used to hunt for a byte whose flip gzip would notice,

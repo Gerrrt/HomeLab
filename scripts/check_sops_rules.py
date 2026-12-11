@@ -369,7 +369,7 @@ def self_test() -> int:
             0,
         ),
         (
-            # ADR-0205: the backups are encrypted to keys no host holds. The
+            # ADR-0206: the backups are encrypted to keys no host holds. The
             # estate key on that rule, first or second, is one host key on two
             # rules, and this check is what refuses it.
             "the estate key on the backup rule fails",

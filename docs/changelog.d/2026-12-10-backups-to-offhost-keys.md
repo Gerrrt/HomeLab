@@ -1,4 +1,4 @@
-- **The backups are encrypted to keys no host holds** (ADR-0205). The volume
+- **The backups are encrypted to keys no host holds** (ADR-0206). The volume
   sets, the media tier's and the wiki's, and the firewall and switch exports
   that `prometheus` writes now go to the operator's key on `desktop-02` and
   the second on the offline medium, the new backup rule in `.sops.yaml`;

@@ -1,4 +1,4 @@
-# ADR-0205: Encrypt the backups to keys no host holds
+# ADR-0206: Encrypt the backups to keys no host holds
 
 **Status:** Accepted · 2026-12
 

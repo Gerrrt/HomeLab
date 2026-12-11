@@ -1167,7 +1167,7 @@ backup-offsite: ## Copy the newest set of each kind to the offline medium and pr
 restore-drill: ## Restore the newest volume set into scratch volumes with the operator's key, check it, remove them (KEY=<age key file>, ARGS="--set <stamp>")
 	@# The monthly drill (ADR-0176). It never touches the live stack or its
 	@# volumes: everything it restores goes into restore-drill_* volumes it
-	@# creates and removes. Since ADR-0205 it is a human job with no timer:
+	@# creates and removes. Since ADR-0206 it is a human job with no timer:
 	@# the sets are encrypted to the operator's key and the medium's, so KEY
 	@# names a copy of one of them for the length of the run, and
 	@# docs/runbooks/restore-the-stack.md says where it comes from. KEY is

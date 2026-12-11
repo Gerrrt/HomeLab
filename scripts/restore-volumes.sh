@@ -159,7 +159,7 @@ human() { numfmt --to=iec --suffix=B "$1" 2>/dev/null || printf '%sB' "$1"; }
 
 # The stack's recipients, comma-joined, read the way backup-volumes.sh reads
 # them — its recipients() says why: trinity's own for the sensitive tier, the
-# .sops.yaml rule for backups everywhere else (ADR-0205). One string, because
+# .sops.yaml rule for backups everywhere else (ADR-0206). One string, because
 # the two uses here compare it against the manifest and print it into one.
 recipient() {
   local -a rs
@@ -374,7 +374,7 @@ done
 #
 # --decrypt: a restore reads the plaintext, so a key that cannot open the set
 # fails here, in phase 1, and not half way through phase 2. On the monitoring
-# host that is the normal case since ADR-0205: its own key opens none of the
+# host that is the normal case since ADR-0206: its own key opens none of the
 # estate's sets, and SOPS_AGE_KEY_FILE must name the operator's or the
 # medium's (restore-the-stack.md).
 "${BACKUP}" --verify-only --decrypt --set "${STAMP}" --local-only ${ONLY:+--only "${ONLY}"} \
