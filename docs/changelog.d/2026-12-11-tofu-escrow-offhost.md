@@ -1,6 +1,6 @@
 - **`tofu/`'s state passphrase is rotated, and its escrow is off
   `prometheus`'s key.** `secrets/tofu.sops.yaml` joins the backup rule
-  ([ADR-0206](adr/0206-encrypt-the-backups-to-keys-no-host-holds.md)): the
+  ([ADR-0206](../adr/0206-encrypt-the-backups-to-keys-no-host-holds.md)): the
   operator's key on `desktop-02` and the offline medium's. Re-encrypting alone
   would have changed little, since git history keeps every old escrow and the
   estate key opens them, so `scripts/rotate-tofu-passphrase.sh` changes the
