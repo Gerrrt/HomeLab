@@ -988,20 +988,6 @@
    "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-ups-and-the-rack",
    "runbook_title": "Triage a warning › The UPS and the rack"
   },
-  "RagnarokPastDeadline": {
-   "severity": "warning",
-   "source": "prometheus",
-   "first_step": "Stop ragnarok by hand; journalctl -t homelab-ragnarok-stop says why",
-   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-the-playground.md#the-attack-vms-timer",
-   "runbook_title": "Build the playground on gandalf › The attack VM's timer"
-  },
-  "RagnarokStopTimerInactive": {
-   "severity": "warning",
-   "source": "prometheus",
-   "first_step": "systemctl enable --now homelab-ragnarok-stop.timer, or stop ragnarok",
-   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-the-playground.md#the-attack-vms-timer",
-   "runbook_title": "Build the playground on gandalf › The attack VM's timer"
-  },
   "RangeHostForwardingOn": {
    "severity": "warning",
    "source": "prometheus",

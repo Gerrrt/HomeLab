@@ -89,9 +89,10 @@
 # full run against `alexander` would have put Saruman's pool collector and
 # gandalf's range collector on a lab guest (found re-checking the alexander
 # audit on 2026-11-25). thin-pool-state now requires pveversion, as
-# pve-version does, so it lands on the hypervisors only. range-state requires the stop helper it reads its deadline from,
-# /usr/local/sbin/homelab-ragnarok-stop, which only gandalf has. Each unit's
-# ConditionPathExists names the same path.
+# pve-version does, so it lands on the hypervisors only. range-state requires a marker directory,
+# /etc/homelab/range-host, which build-the-playground.md §7 makes on gandalf
+# and nowhere else. It required the attack VM's stop helper until ADR-0209
+# retired it. Each unit's ConditionPathExists names the same path.
 #
 # lab-cert-expiry is cert-expiry's script under a second name, for alexander:
 # the lab's leaf, read off its own handshakes, with the lab's rules reading the
@@ -164,7 +165,7 @@ COLLECTORS=(
   "wazuh-manager-state scripts/collect-wazuh-manager-state.sh wazuh-manager-state.prom /srv/soc-data"
   "wazuh-posture-state scripts/collect-wazuh-posture-state.sh wazuh-posture-state.prom /srv/soc-data"
   "pve-firewall-state scripts/collect-pve-firewall-state.sh pve-firewall-state.prom /usr/sbin/pve-firewall"
-  "range-state scripts/collect-range-state.sh range-state.prom /usr/local/sbin/homelab-ragnarok-stop"
+  "range-state scripts/collect-range-state.sh range-state.prom /etc/homelab/range-host"
   "iso-store-state scripts/collect-iso-store-state.sh iso-store-state.prom /mnt/smaug-iso"
   "zeek-mirror scripts/zeek-mirror.sh           -                      /usr/sbin/qm"
   "zeek-mirror-state scripts/collect-zeek-mirror-state.sh zeek-mirror-state.prom /usr/sbin/qm"

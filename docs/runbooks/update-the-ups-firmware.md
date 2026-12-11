@@ -248,7 +248,7 @@ button on a hypervisor with running guests.
    | 2 | `trinity` | It powers on by itself (*After Power Loss: Power On*) | It boots unattended; the TPM unseals its root disk. If it stops at a passphrase prompt, read ADR-0054 before typing anything |
    | 3 | `Saruman` | *Momentary Press* in the iLO at `10.0.30.10` | Its guests start on their own |
    | 4 | `smaug` | Its front button | `erebor` imports, and the shares are back |
-   | 5 | `gandalf` | Its front button. It's set to stay off after a power loss | The Proxmox UI at `https://10.0.30.30:8006` answers. `ragnarok` stays off until its timer or you start it |
+   | 5 | `gandalf` | Its front button. It's set to stay off after a power loss | The Proxmox UI at `https://10.0.30.30:8006` answers. `ragnarok` starts with it ([ADR-0209](../adr/0209-keep-ragnarok-on-as-a-desktop-that-reaches-hackthebox.md)) |
 
 4. **Delete the silence before reading anything,** then resume what B.2
    paused: the healthchecks.io check, and the converge timer:

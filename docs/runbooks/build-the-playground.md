@@ -888,10 +888,12 @@ One VM, and it is the only guest with a leg on both bridges.
 ([ADR-0116](../adr/0116-build-the-range-attack-vm-with-opentofu-and-prove-it-with-a-script.md)).
 `ragnarok`, VMID 130, is `module.range_guest` in
 [`tofu/guests.tf`](../../tofu/guests.tf): a full clone of `tpl-kali` (902)
-on `range`, 4 cores and 8 GiB, `net0` on `vmbr0` with DHCP and its MAC
+on `range`, 6 cores and 12 GiB, `net0` on `vmbr0` with DHCP and its MAC
 pinned, `net1` on `vmbr1` at `172.30.30.10/24` with **no gateway**, both
 firewall flags off, cloud-init user `kali` with `phoenix`'s key, and in no
-pool. ADR-0017's "roughly half" of 32 GB counted BloodHound, which
+pool. It starts with the host and stays on, with an XFCE desktop reached over
+RDP from Hicks ([ADR-0209](../adr/0209-keep-ragnarok-on-as-a-desktop-that-reaches-hackthebox.md)), so the template it is cloned from
+must be a 902 built with the desktop (`build-the-lab-templates.md` §5). ADR-0017's "roughly half" of 32 GB counted BloodHound, which
 [ADR-0081](../adr/0081-run-bloodhound-ce-on-a-saruman-guest.md) moved to
 `eden`.
 
@@ -944,9 +946,12 @@ has not had forwarding turned off. The script:
   does for the lab domain (the check crosses VLAN 30, and a PASS from
   whatever answered for the lease would prove nothing);
 - writes `99-no-forward.conf`;
-- writes `/etc/nftables.conf` with ADR-0014's outbound scope, loads it and
-  enables `nftables.service` (below);
-- runs §8's third check, which includes proving the scope.
+- writes `/etc/nftables.conf` with ADR-0014's outbound scope, widened by
+  ADR-0209, and the `range_in` table, loads it and enables `nftables.service`
+  (below);
+- turns SSH passwords off with a drop-in, and starts `xrdp`;
+- runs §8's third check, which includes proving the scope, then checks
+  `range_in`, `sshd` and `xrdp`.
 
 The range is rebuilt, not repaired: a change to `ragnarok` is a destroy and
 apply of 130, then the script.
@@ -999,6 +1004,22 @@ The default route via `10.0.30.1` stays, so a send past the segment is refused
 by the filter (`Operation not permitted`) rather than left without a route,
 and that refusal is what the script checks.
 
+**Widened for updates and HackTheBox** ([ADR-0209](../adr/0209-keep-ragnarok-on-as-a-desktop-that-reaches-hackthebox.md)). The same table
+passes `80/tcp` and `443/tcp` to anywhere, for `apt` and a browser, and
+`1337/udp` to anywhere, for HackTheBox's UDP VPN profile (its TCP profile is
+on `443`). Anything through `tun0` to `10.10.0.0/16` and `10.129.0.0/16`, the
+networks that VPN routes, passes too. The script proves `1337/udp` is let out
+and a send to `1.1.1.1` on any other port is still refused.
+
+**Inbound, the `range_in` table.** `ragnarok` has a password now, for the
+desktop, so `3389` (RDP) is accepted from Hicks, `10.0.50.0/24`, and dropped
+from everywhere else, IPv6 included. On `tun0`, `22`, `3389` and Sliver's
+`31337` are dropped, so other players on HackTheBox's VPN cannot reach them.
+Every other port is accepted, so a reverse shell from a target or a
+HackTheBox machine reaches its listener: start listeners on purpose and stop
+them after. `sshd` takes keys only, from a drop-in at
+`/etc/ssh/sshd_config.d/10-ragnarok.conf`.
+
 That table only sees what the IP stack sends. A packet socket, such as
 `nmap --send-eth`, masscan or anything injecting through libpcap, writes
 Ethernet frames straight to `eth0` and never crosses it. So a second table,
@@ -1013,8 +1034,9 @@ reading that counter.
 Until 2026-11-13 this paragraph said only to scope the tooling, and the box had
 no filter: an audit found `ragnarok`'s ruleset empty, with open egress.
 
-**Installing anything**, Sliver included, needs the internet the scope takes
-away. Lift both tables for the install and put them back in the same sitting.
+**Installing and updating** from Kali's archive works through the scope: `apt`
+uses `80` and `443`. Anything that needs another port out still means lifting
+both tables for the install and putting them back in the same sitting.
 Deleting only the first leaves the second dropping everything the IP stack
 sends past the segment:
 
@@ -1038,10 +1060,52 @@ As of 2026-11-22 the list is:
 
 - Proxmox on `10.0.30.30:8006` and SSH on `10.0.30.30:22`, ADR-0014's rules.
 - SSH to `ragnarok` on its lease, port 22.
+- RDP to `ragnarok` on its lease, `3389/tcp` (ADR-0209). `range_in` accepts it
+  from Hicks alone.
 - Sliver's operator console on `ragnarok`'s lease, `31337/tcp`
   ([ADR-0095](../adr/0095-run-sliver-as-the-range-c2-on-the-attack-vm.md), *The
   C2* below). The lease is not reserved, so a rule written for #228 names the
   segment, not the address.
+
+### The desktop, and getting in
+
+ADR-0209 made `ragnarok` a desktop. These are the steps after every rebuild,
+since a destroy takes the password with it. Each block is one line, for zsh.
+
+**Its address.** The lease is not reserved. On `gandalf`, as root:
+
+```zsh
+qm guest cmd 130 network-get-interfaces | grep -o '"10\.0\.30\.[0-9]*"'
+```
+
+**Its console password**, on `phoenix`, with that address in place of `ADDR`.
+`passwd` asks for it twice at the prompt, so it never lands in shell history.
+Keep it in the password manager, not in this repository, SOPS or OpenTofu's
+state, as `garuda`'s is:
+
+```zsh
+ssh -t kali@ADDR sudo passwd kali
+```
+
+**Connect from a Mac on Hicks** with Microsoft's Windows App: add a PC at
+`ADDR`, user `kali`, and that password. XFCE comes up in an `xrdp` session.
+For less lag, turn the window manager's compositor off once, from a terminal
+in that session:
+
+```zsh
+xfconf-query -c xfwm4 -p /general/use_compositing -s false
+```
+
+Lower the colour depth in the client's display settings if it still lags. The
+Proxmox console (`8006`, the VM's *Console*) takes the same password, and is
+the way in when RDP is not.
+
+**HackTheBox.** Download the `.ovpn` from HackTheBox into `ragnarok` and keep
+it out of this repository. Then, in a terminal in the session:
+
+```zsh
+sudo openvpn --config ~/Downloads/YOUR-FILE.ovpn
+```
 
 ### The C2: Sliver on `ragnarok`
 
@@ -1276,21 +1340,15 @@ Then boot it, run §8's check four on it, power it off and take the snapshot
 
 ## 7. Powering the range
 
-`gandalf` stays on. The attack VM, `ragnarok`, is what stops between sessions
-([ADR-0125](../adr/0125-keep-gandalf-on-and-stop-ragnarok-on-a-timer.md),
-which supersedes ADR-0124's host power-off). A timer on the host stops it at a
-deadline, six hours after it starts by default or what the last
-`range-extend` set (1 to 12 hours ahead), with a warning on every shell, on
-the host and inside the VM, 30 and 5 minutes before
-([#1647](https://github.com/Gerrrt/HomeLab/issues/1647)). Stopping it at the
-end of a session is still the plan. The timer is what happens when the plan
-is forgotten. Two audits found it left running for days (2026-11-13 and
-2026-11-22).
+`gandalf` stays on ([ADR-0125](../adr/0125-keep-gandalf-on-and-stop-ragnarok-on-a-timer.md),
+which superseded ADR-0124's host power-off), and so does the attack VM,
+`ragnarok`, since [ADR-0209](../adr/0209-keep-ragnarok-on-as-a-desktop-that-reaches-hackthebox.md). It starts with the host, and
+`GuestStopped` reports it when it is down. ADR-0125's stop timer, which shut it
+down six hours after it started, is retired (*Retiring the attack VM's timer*,
+below). The targets still stop and revert between sessions:
 
 ```text
-start ragnarok → read the host back → revert every target to `clean` → work → revert → stop ragnarok
-                                                                              ↑
-                    6 h after ragnarok started, or the last range-extend → stopped, by itself
+revert every target to `clean` → work → revert → stop the targets
 ```
 
 The host is monitored now
@@ -1314,12 +1372,6 @@ print `1`. Anything else means the session does not start until §2's lines
 have been rerun and checked in `/etc/network/interfaces`.
 `ls /etc/apt/sources.list.d/` should list Debian's and Proxmox's sources
 only (§4, *Nothing else on `gandalf`*).
-`systemctl is-enabled homelab-ragnarok-stop.timer; systemctl is-active
-homelab-ragnarok-stop.timer` should read `enabled` and `active`, and, once
-`ragnarok` is up, `homelab-ragnarok-stop status` should show a deadline in the
-future. A disabled timer puts the attack VM back on discipline alone
-(ADR-0125), so the session does not start until *The attack VM's timer* below
-has been rerun.
 
 **Then check Proxmox's own updates.** `unattended-upgrades` covers Debian's
 packages only (§4, *Services on `gandalf`*), daily now that the host stays
@@ -1332,100 +1384,29 @@ installed a `proxmox-kernel-*` package, or `/run/reboot-required` exists,
 reboot and start this section again from the top. The firewall read-back runs
 again too, since a reboot is a fresh power-on.
 
-### The attack VM's timer
+### Retiring the attack VM's timer
 
-Install it once, from a Hicks workstation in a checkout of this repository.
-It is three files and a symlink, in three steps. The timer is enabled last,
-after you have seen the deadline it will act on. The first `ssh` removes
-ADR-0124's host power-off timer, if the host still has it:
+ADR-0125's timer stopped `ragnarok` at a deadline.
+[ADR-0209](../adr/0209-keep-ragnarok-on-as-a-desktop-that-reaches-hackthebox.md) keeps the VM on, so the timer, its script and
+`range-extend` come off `gandalf`, and `range-state`'s gate becomes a marker
+directory, because it was the stop helper. Once, from a Mac on Hicks, one
+line at a time, for zsh:
 
-```bash
-G=root@10.0.30.30
-ssh "$G" 'systemctl disable --now homelab-range-poweroff.timer 2>/dev/null;
-  rm -f /etc/systemd/system/homelab-range-poweroff.service /etc/systemd/system/homelab-range-poweroff.timer \
-        /usr/local/sbin/homelab-range-poweroff /usr/local/sbin/range-extend;
-  rm -rf /run/homelab-range-poweroff; install -d -m 0755 /usr/local/sbin'
-scp scripts/ragnarok-stop.sh "$G":/usr/local/sbin/homelab-ragnarok-stop
-scp systemd/range/homelab-ragnarok-stop.service systemd/range/homelab-ragnarok-stop.timer "$G":/etc/systemd/system/
-ssh "$G" 'chmod 0755 /usr/local/sbin/homelab-ragnarok-stop &&
-  chmod 0644 /etc/systemd/system/homelab-ragnarok-stop.* &&
-  ln -sf /usr/local/sbin/homelab-ragnarok-stop /usr/local/sbin/range-extend &&
-  homelab-ragnarok-stop --self-test >/dev/null && echo self-test-ok &&
-  systemd-analyze verify /etc/systemd/system/homelab-ragnarok-stop.service &&
-  systemctl daemon-reload &&
-  homelab-ragnarok-stop status'
+```zsh
+ssh root@10.0.30.30 'systemctl disable --now homelab-ragnarok-stop.timer; rm -f /etc/systemd/system/homelab-ragnarok-stop.service /etc/systemd/system/homelab-ragnarok-stop.timer /usr/local/sbin/homelab-ragnarok-stop /usr/local/sbin/range-extend; rm -rf /run/homelab-ragnarok-stop; systemctl daemon-reload'
 ```
 
-**You should see** `self-test-ok`, no output from `systemd-analyze`, and
-either `ragnarok (VM 130) is not running` or the deadline the timer will act
-on. Nothing acts on it yet, because the timer is not enabled. If `ragnarok`
-is in use and the deadline is past or close, extend it now. `range-extend`
-works before the timer is on:
-
-```bash
-ssh "$G" 'range-extend 3 && homelab-ragnarok-stop status'
+```zsh
+ssh root@10.0.30.30 'install -d -m 0755 /etc/homelab/range-host && systemctl is-enabled homelab-ragnarok-stop.timer 2>&1 | tail -1'
 ```
 
-Then turn the timer on. Its first run is within a minute, because
-`OnBootSec` has long passed on a host that is already up:
+**You should see** a line saying the unit is not found. Then reinstall the
+range collector from a checkout, so its unit names the marker
+(*Monitoring the host*, below):
 
-```bash
-ssh "$G" 'systemctl enable --now homelab-ragnarok-stop.timer &&
-  systemctl is-active homelab-ragnarok-stop.timer'
+```zsh
+scripts/install-agent-collectors.sh --only range-state root@10.0.30.30
 ```
-
-The self-test exercises every branch with fakes, so it can run on the host
-without stopping anything.
-
-Running it, as root on `gandalf`:
-
-| | |
-| --- | --- |
-| `homelab-ragnarok-stop status` | The deadline and the minutes left, or that `ragnarok` is not running |
-| `range-extend 3` | Set the deadline three hours from now. 1 to 12. It can also bring the deadline closer. It refuses while `ragnarok` is stopped, and a new start begins again from six hours |
-| `journalctl -t homelab-ragnarok-stop` | Every warning, extension, wait and stop |
-
-At 30 minutes and again at 5, every shell on the host and inside `ragnarok`
-gets a `wall` message that says how to extend. Past the deadline the next run
-shuts the VM down, unless `dpkg` holds its lock inside it. Then it waits for
-the run after that. `range-extend` runs on the host, not in the VM. Nothing
-reaches the Proxmox web UI or a VNC console, so a session driven only from
-`8006` gets no warning. Check `status` from a shell when you start one.
-
-**Prove it once after installing.** Start `ragnarok`, then set its deadline
-a few minutes out by writing the state files the way an extension does:
-
-```bash
-pid=$(cat /var/run/qemu-server/130.pid)
-printf '%s\n' "$pid" > /run/homelab-ragnarok-stop/run
-printf '%s\n' "$(( $(date +%s) + 330 ))" > /run/homelab-ragnarok-stop/deadline
-homelab-ragnarok-stop status
-```
-
-Within a minute, `journalctl -t homelab-ragnarok-stop` should show the
-5-minute warning. A minute past the deadline it should show the stop, and
-`qm status 130` should read `stopped`. Then `homelab-ragnarok-stop status`
-should say it is not running, and `range-extend 2` should refuse.
-
-> **Installed on `gandalf` 2026-11-22 at 19:26**, in place of ADR-0124's
-> host power-off timer, which had been installed at 17:44 and never fired.
-> The self-test passed all 25 checks on the box, lock interleavings
-> included, `systemd-analyze` printed nothing, and a run by hand ended
-> `Result=success`. `range-extend 1` set a deadline 60 minutes out.
->
-> **Proved the same evening** by the steps above, with the deadline at
-> 19:31:54. The first run, at 19:27:17, was inside five minutes, so it sent
-> the single 5-minute warning, as the self-test expects. The run at 19:32:34
-> logged `deadline 2026-11-22 19:31 has passed; stopping ragnarok`, and the
-> `qmshutdown` task ended `OK` at 19:32:38. ACPI was enough, so the forced
-> stop never ran. The unit ended `Result=success` under its sandbox. After
-> it, `status` read `not running`, the state directory held only its lock,
-> and `range-extend 2` refused with exit `1`. The guest-agent `wall` returned
-> `exitcode 0`. No shell was open inside the VM to see it, so a warning
-> reaching a session in `ragnarok` has not been observed. Every message was
-> logged twice, by `logger` and by the unit's stdout. The script now skips
-> `logger` under systemd, and was reinstalled. The installed files match the
-> repository by `sha256sum`.
 
 ### Monitoring the host
 
@@ -1441,15 +1422,11 @@ section used to catch by hand. **Deployed on 2026-11-23** ([#1651](https://githu
 above the block to Winterfell. No `3100`: the range host does not ship logs
 (below). This is the one crossing ADR-0014 counts, and it is outbound.
 
-**Upgrade the stop helper first.** `collect-range-state.sh` reads the deadline
-from `homelab-ragnarok-stop deadline-epoch`, a subcommand added for the
-monitor. An older helper without it makes the collector leave the `ragnarok`
-metrics out rather than read a false "stopped", so reinstall the current script
-(*The attack VM's timer* above does the same) before the collector:
+**Make the range collector's marker first.** `range-state` is installed only
+where `/etc/homelab/range-host` exists:
 
-```bash
-scp scripts/ragnarok-stop.sh root@10.0.30.30:/usr/local/sbin/homelab-ragnarok-stop
-ssh root@10.0.30.30 'chmod 0755 /usr/local/sbin/homelab-ragnarok-stop && homelab-ragnarok-stop deadline-epoch'
+```zsh
+ssh root@10.0.30.30 'install -d -m 0755 /etc/homelab/range-host'
 ```
 
 **Then the collectors**, host-only. From a Hicks workstation, install each by
@@ -1467,8 +1444,7 @@ through its agent (`qm guest cmd … get-fsinfo`), which on the range would read
 a target's filesystem — guest telemetry from the attacker's segment, which
 ADR-0126 does not allow. `range-state` is `gandalf`'s own control file
 ([`collect-range-state.sh`](../../scripts/collect-range-state.sh)): the
-`vmbr1_host_in` ingress barrier, `vmbr0` and `sshd` forwarding, and the
-`ragnarok` stop timer and the deadline it set.
+`vmbr1_host_in` ingress barrier and `vmbr0` and `sshd` forwarding.
 
 **Then the agent, metrics only.** `gandalf`'s journal and auth logs can carry
 what happens on the attacker's segment, so its agent must not ship them to
@@ -1500,10 +1476,7 @@ above carries.
 `PveFirewall*` alerts in `host.rules.yaml`, and
 [`range.rules.yaml`](../../stacks/observability/prometheus/rules/range.rules.yaml)
 adds: the firewall enabled with zero host rules (`PveFirewallZeroRules`), the
-ingress barrier down, `vmbr0` or `sshd` forwarding on, and the stop timer
-failing — `ragnarok` running with the timer inactive, or past the deadline the
-timer itself set (a dpkg wait inside the VM is excluded, so a protected install
-is not mistaken for a failed timer). `RangeStateStale` catches the collector
+ingress barrier down, and `vmbr0` or `sshd` forwarding on. `RangeStateStale` catches the collector
 itself stopping, so a barrier that falls after it goes quiet is not read as
 healthy. `DisposableGuestOutlived` also begins covering any
 `disposable`-tagged guest here. Host uptime is deliberately not alerted: an
@@ -1514,15 +1487,16 @@ fire on `gandalf`'s resting state.** `HypervisorGuestStopped` in
 [`host.rules.yaml`](../../stacks/observability/prometheus/rules/host.rules.yaml)
 pages on any guest stopped for an hour unless it is tagged `disposable` or
 `on-demand`, a template, or mid-clone (ADR-0071, ADR-0079). The range's targets
-sit stopped and reverted between sessions, and `ragnarok` is stopped until a
-session needs it, so both are `on-demand` — not `disposable`, which the targets
+sit stopped and reverted between sessions, so they are `on-demand` — not
+`disposable`, which they
 would outlive: `DisposableGuestOutlived` fires on a `disposable` guest once it
 passes fourteen days from creation, stopped or not, and the targets are kept and
 reverted, not destroyed. The targets are not in `tofu/`, so tag them by hand,
 once as root on `gandalf`: `qm set <vmid> --tags on-demand` for each (100, 101,
-102). `ragnarok` is `tofu`-managed, so its `on-demand` is declared in
-[`tofu/guests.tf`](../../tofu/guests.tf) beside `attack` and `range`, not set by
-hand — a `qm set` there is undone on the next apply. And
+102). `ragnarok` is not `on-demand` since [ADR-0209](../adr/0209-keep-ragnarok-on-as-a-desktop-that-reaches-hackthebox.md): it
+stays on, so its being stopped is news. Its tags are declared in
+[`tofu/guests.tf`](../../tofu/guests.tf), not set by hand — a `qm set` there is
+undone on the next apply. And
 `SmartDriveBadSectors` pages above a recorded baseline, so a drive with a known
 count needs a row in
 [`render-smart-baselines.sh`](../../scripts/render-smart-baselines.sh): the
