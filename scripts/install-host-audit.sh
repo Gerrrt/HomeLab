@@ -196,6 +196,13 @@ install_all() {
     die "this host has an age key and sops is not on root's PATH: every decrypt would page. Install sops first"
   fi
   systemctl enable --now auditd.service || die "could not start auditd"
+  # audit 4 loads rules.d from its own oneshot, audit-rules.service, which
+  # auditd's start pulls in. Loading ours while it runs interleaves the two
+  # loads and the kernel answers "Rule exists". Starting a oneshot waits for
+  # it to finish, and is a no-op once it has.
+  if systemctl cat audit-rules.service >/dev/null 2>&1; then
+    systemctl start audit-rules.service || die "audit-rules.service failed: systemctl status audit-rules.service"
+  fi
   install -d -m 0755 /etc/homelab || die "could not make /etc/homelab"
   if [[ ! -f "${CANARY}" ]]; then
     printf 'read by install-host-audit.sh --check\n' > "${CANARY}" || die "could not write ${CANARY}"
