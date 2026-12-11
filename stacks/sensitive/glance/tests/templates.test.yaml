@@ -498,17 +498,35 @@ tests:
              "From March 2024", "Good "]
 
   - widget: Home
-    name: an album link without its assets asks for the album by id
+    name: an album link without its assets finds today's photo in the album's timeline
     reply:
       body:
         album: {id: album-1}
         assets: []
     fetches:
-      https://immich.matrix.elysium/api/albums/:
+      https://immich.matrix.elysium/api/timeline/buckets:
         body:
-          assets:
-            - {id: photo-b, localDateTime: "2023-07-04T09:00:00Z"}
+          - {timeBucket: "2023-07-01", count: 1}
+      https://immich.matrix.elysium/api/timeline/bucket:
+        body:
+          id: [photo-b]
+          fileCreatedAt: ["2023-07-04T09:00:00.000Z"]
     expect: ["/api/assets/photo-b/thumbnail", "From July 2023"]
+    absent: ["album is empty"]
+
+  - widget: Home
+    name: an album with no photos in its timeline says it is empty
+    reply:
+      body:
+        album: {id: album-1}
+        assets: []
+    fetches:
+      https://immich.matrix.elysium/api/timeline/buckets:
+        body: []
+      https://immich.matrix.elysium/api/timeline/bucket:
+        body: {}
+    expect: ["The shared album is empty"]
+    absent: ["<img"]
 
   - widget: Home
     name: a refused key says so and the greeting still shows
