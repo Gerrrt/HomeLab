@@ -204,9 +204,14 @@ install_all() {
   mv -f "${RULES_FILE}.new" "${RULES_FILE}" || die "could not move ${RULES_FILE}.new into place"
   augenrules --load || die "augenrules --load failed: read the line it names in ${RULES_FILE}"
   if [[ "$(systemctl is-active systemd-journald-audit.socket 2>/dev/null)" != active ]]; then
-    systemctl enable --now systemd-journald-audit.socket || die "could not start systemd-journald-audit.socket"
-    # journald takes the socket when it starts, so it starts again once.
+    # systemd refuses to start a socket whose service is already running
+    # ("already active, refusing"), and journald always is. So enable it, which
+    # makes journald want it, and restart journald: the restart starts the
+    # socket first, since a socket is ordered before its service.
+    systemctl enable systemd-journald-audit.socket || die "could not enable systemd-journald-audit.socket"
     systemctl restart systemd-journald.service || die "could not restart systemd-journald"
+    [[ "$(systemctl is-active systemd-journald-audit.socket 2>/dev/null)" == active ]] \
+      || die "systemd-journald-audit.socket did not start with journald: systemctl status systemd-journald-audit.socket"
   fi
   printf 'installed %s and loaded it; checking:\n' "${RULES_FILE}"
   check
