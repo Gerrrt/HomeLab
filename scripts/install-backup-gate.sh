@@ -63,6 +63,11 @@ fi
 SSH=(ssh -o BatchMode=yes -o ConnectTimeout=10)
 
 if [[ ${MODE} == check ]]; then
+  # A fresh login every time. A multiplexed master opened before the
+  # options went in front of the key keeps serving sessions on the old
+  # login, shell and all, so a check through it reads "not pinned" for a
+  # key that is (2026-12-11, prometheus's ControlPersist 600).
+  SSH+=(-o ControlPath=none)
   got="$("${SSH[@]}" "${TARGET}" homelab-backup-gate version </dev/null)" \
     || die "${TARGET} did not answer \`homelab-backup-gate version\`: the gate is not installed, or this key cannot log in"
   [[ ${got} == "${want}" ]] \
