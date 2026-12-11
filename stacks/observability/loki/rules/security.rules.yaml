@@ -558,6 +558,84 @@ groups:
             Read the request lines around it with
             {host="{{ $labels.host }}", log_type="journal"} |= "homelab-backup-gate: ".
 
+      - alert: HostCredentialTouched
+        # Kernel audit rules on prometheus, trinity and oracle (ADR-0208,
+        # scripts/install-host-audit.sh) tag each event with a key, and
+        # systemd-journald-audit.socket puts the record in the journal with
+        # _TRANSPORT=audit. journald writes the record type, then the kernel's
+        # text:
+        #
+        #   SYSCALL arch=c000003e syscall=257 success=yes exit=3 ... auid=1000
+        #   uid=1000 ... comm="cat" exe="/usr/bin/cat" subj=unconfined key="homelab_agekey"
+        #
+        # The keys here are the ones a foothold uses to stay or to spread: an
+        # authorized_keys or sshd_config written (homelab_ssh), the age key read
+        # by anything but sops (homelab_agekey), and sudoers (homelab_sudoers).
+        # `syscall=` keeps out the CONFIG_CHANGE lines that name the same keys
+        # each time the rules are loaded. Gerrrt/Lemmiwinks#429 found these
+        # unobserved.
+        expr: |
+          sum by (host, audit_key, audit_exe, audit_auid) (
+            count_over_time(
+              {log_type="journal", transport="audit"}
+              |= "syscall="
+              |~ `key="homelab_(ssh|agekey|sudoers)"`
+              | regexp `auid=(?P<audit_auid>\d+) .*exe="?(?P<audit_exe>[^" ]+)"? .*key="(?P<audit_key>homelab_\w+)"`
+              [10m]
+            )
+          ) > 0
+        for: 0s
+        labels:
+          component: logs
+          severity: critical
+          category: security
+        annotations:
+          first_step: "Was it you on {{ $labels.host }} just now? If not, read the audit lines around it"
+          attack: "T1098.004,T1552.004,T1548.003"
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/respond-to-a-security-alert.md#hostcredentialtouched"
+          summary: >-
+            {{ $labels.host }}: {{ $labels.audit_exe }} (auid {{ $labels.audit_auid }})
+            touched {{ $labels.audit_key }}
+          description: >-
+            An audit rule on {{ $labels.host }} saw {{ $labels.audit_exe }}
+            write an SSH key or sshd's configuration, read the age key, or
+            change sudoers. The PATH lines with the same time name the file:
+            {host="{{ $labels.host }}", transport="audit"}.
+
+      - alert: HostPersistenceChanged
+        # The same audit rules as HostCredentialTouched, for changes an
+        # operator makes too: an account (homelab_accounts), a systemd unit,
+        # cron or /etc/ld.so.preload (homelab_persist), and the audit and
+        # journald configuration (homelab_audit). Installing units or these
+        # rules raises it, so it warns and does not page.
+        expr: |
+          sum by (host, audit_key, audit_exe, audit_auid) (
+            count_over_time(
+              {log_type="journal", transport="audit"}
+              |= "syscall="
+              |~ `key="homelab_(accounts|persist|audit)"`
+              | regexp `auid=(?P<audit_auid>\d+) .*exe="?(?P<audit_exe>[^" ]+)"? .*key="(?P<audit_key>homelab_\w+)"`
+              [10m]
+            )
+          ) > 0
+        for: 0s
+        labels:
+          component: logs
+          severity: warning
+          category: security
+        annotations:
+          first_step: "Did you install units or change an account on {{ $labels.host }}? If not, read the audit lines"
+          attack: "T1543.002,T1053.003,T1574.006,T1136.001"
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/respond-to-a-security-alert.md#hostpersistencechanged"
+          summary: >-
+            {{ $labels.host }}: {{ $labels.audit_exe }} (auid {{ $labels.audit_auid }})
+            changed {{ $labels.audit_key }}
+          description: >-
+            An audit rule on {{ $labels.host }} saw {{ $labels.audit_exe }}
+            change an account, a systemd unit, cron, the preload list or the
+            audit configuration. The PATH lines with the same time name the
+            file: {host="{{ $labels.host }}", transport="audit"}.
+
   - name: system
     interval: 1m
     rules:

@@ -540,6 +540,13 @@
    "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#host-resources",
    "runbook_title": "Triage a warning › Host resources"
   },
+  "HostCredentialTouched": {
+   "severity": "critical",
+   "source": "loki",
+   "first_step": "Was it you on {{ $labels.host }} just now? If not, read the audit lines around it",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/respond-to-a-security-alert.md#hostcredentialtouched",
+   "runbook_title": "Respond to a security alert › HostCredentialTouched"
+  },
   "HostDiskCritical": {
    "severity": "critical",
    "source": "prometheus",
@@ -581,6 +588,13 @@
    "first_step": "Check the UPS and the laptops' power strip; is the shelf out of mains?",
    "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-critical-alert.md#hostonbattery",
    "runbook_title": "Triage a critical alert › HostOnBattery"
+  },
+  "HostPersistenceChanged": {
+   "severity": "warning",
+   "source": "loki",
+   "first_step": "Did you install units or change an account on {{ $labels.host }}? If not, read the audit lines",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/respond-to-a-security-alert.md#hostpersistencechanged",
+   "runbook_title": "Respond to a security alert › HostPersistenceChanged"
   },
   "HypervisorGuestStopped": {
    "severity": "warning",
