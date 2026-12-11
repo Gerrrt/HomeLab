@@ -100,8 +100,12 @@ load_secrets "${STACK}"
 # Read the published port back out of the rendered .env rather than assuming
 # 3000, for the same reason `make up` and capture-screenshots.sh do: a wrong URL
 # here looks exactly like a Grafana that is down.
+# The address too: since #2192 Grafana publishes on BIND_ADDR (default
+# 10.0.99.20, as compose.yaml has it), not on every address, so localhost
+# reaches nothing and every daily check failed as "could not fetch".
 PORT="$(grep -E '^GRAFANA_PORT=' "${STACK_DIR}/.env" 2>/dev/null | tail -1 | cut -d= -f2-)"
-BASE="https://localhost:${PORT:-3000}"
+ADDR="$(grep -E '^BIND_ADDR=' "${STACK_DIR}/.env" 2>/dev/null | tail -1 | cut -d= -f2-)"
+BASE="https://${ADDR:-10.0.99.20}:${PORT:-3000}"
 
 CURL_CONFIG="$(mktemp)"
 FETCHED="$(mktemp -d)"
@@ -111,7 +115,7 @@ trap 'rm -f "${CURL_CONFIG}"; rm -rf "${FETCHED}"' EXIT
 # and the trap above removes it on every exit path.
 {
   printf 'user = "%s:%s"\n' "${GRAFANA_ADMIN_USER:-admin}" "${GRAFANA_ADMIN_PASSWORD}"
-  # The lab CA signs grafana.matrix.elysium and this request is to localhost, so
+  # The lab CA signs grafana.matrix.elysium and this request is to an address, so
   # the name cannot match. Verification is not what this script is testing.
   printf 'insecure\n'
   printf 'silent\n'

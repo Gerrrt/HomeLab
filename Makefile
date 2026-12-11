@@ -193,7 +193,8 @@ _up: render
 	@# Grafana is right without this recipe changing.
 	@if grep -qE '^  grafana:' $(STACK_DIR)/compose.yaml; then \
 		port="$$(grep -E '^GRAFANA_PORT=' $(STACK_DIR)/.env 2>/dev/null | tail -1 | cut -d= -f2- || true)"; \
-		printf '\n\033[0;32mup\033[0m — Grafana: https://localhost:%s\n' "$${port:-3000}"; \
+		addr="$$(grep -E '^BIND_ADDR=' $(STACK_DIR)/.env 2>/dev/null | tail -1 | cut -d= -f2- || true)"; \
+		printf '\n\033[0;32mup\033[0m — Grafana: https://%s:%s\n' "$${addr:-10.0.99.20}" "$${port:-3000}"; \
 		printf '   (self-signed by the lab CA — trust certificates/ca.pem, see docs/runbooks/generate-certificates.md)\n'; \
 	else \
 		printf '\n\033[0;32mup\033[0m — %s\n' "$(STACK)"; \
