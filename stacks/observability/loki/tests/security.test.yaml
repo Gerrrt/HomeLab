@@ -511,6 +511,91 @@ tests:
             line: "homelab-backup-gate: trinity from 10.0.99.40: list backups/volumes/sensitive"
     expect: []
 
+  # --- HostCredentialTouched: an audit key for SSH, the age key or sudoers --
+  - alert: HostCredentialTouched
+    name: an authorized_keys write and an age key read fire, one row each
+    streams:
+      - labels: {log_type: journal, transport: audit, host: oracle}
+        entries:
+          - before: 3m
+            line: >-
+              SYSCALL arch=c000003e syscall=257 success=yes exit=3 a0=ffffff9c items=2 ppid=1 pid=2
+              auid=1000 uid=1000 gid=1000 euid=1000 tty=pts0 ses=3 comm="bash" exe="/usr/bin/bash"
+              subj=unconfined key="homelab_ssh"
+          - before: 3m
+            line: 'PATH item=1 name="/home/atropos/.ssh/authorized_keys" nametype=NORMAL'
+      - labels: {log_type: journal, transport: audit, host: prometheus}
+        entries:
+          - before: 2m
+            line: >-
+              SYSCALL arch=c000003e syscall=257 success=yes exit=3 a0=ffffff9c items=2 ppid=1 pid=2
+              auid=1000 uid=1000 gid=1000 euid=1000 tty=pts0 ses=3 comm="python3" exe="/usr/bin/python3.14"
+              subj=unconfined key="homelab_agekey"
+    expect:
+      - {host: oracle, audit_key: homelab_ssh, audit_exe: /usr/bin/bash, audit_auid: "1000"}
+      - {host: prometheus, audit_key: homelab_agekey, audit_exe: /usr/bin/python3.14, audit_auid: "1000"}
+
+  - alert: HostCredentialTouched
+    name: loading the rules, the canary and the warning keys do not
+    streams:
+      - labels: {log_type: journal, transport: audit, host: trinity}
+        entries:
+          - before: 3m
+            line: >-
+              CONFIG_CHANGE auid=1000 ses=3 subj=unconfined op=add_rule
+              key="homelab_ssh" list=4 res=1
+          - before: 3m
+            line: >-
+              SYSCALL arch=c000003e syscall=257 success=yes exit=3 a0=ffffff9c items=2 ppid=1 pid=2
+              auid=0 uid=0 gid=0 euid=0 tty=pts0 ses=3 comm="cat" exe="/usr/bin/cat"
+              subj=unconfined key="homelab_canary"
+          - before: 2m
+            line: >-
+              SYSCALL arch=c000003e syscall=82 success=yes exit=3 a0=ffffff9c items=2 ppid=1 pid=2
+              auid=0 uid=0 gid=0 euid=0 tty=pts0 ses=3 comm="systemctl" exe="/usr/bin/systemctl"
+              subj=unconfined key="homelab_persist"
+      - labels: {log_type: journal, host: trinity, unit: ssh.service}
+        entries:
+          - before: 2m
+            line: 'a quoted key="homelab_ssh" syscall=1 outside the audit transport'
+    expect: []
+
+  # --- HostPersistenceChanged: an audit key for accounts, units, cron, audit --
+  - alert: HostPersistenceChanged
+    name: a new cron file and an account change fire
+    streams:
+      - labels: {log_type: journal, transport: audit, host: trinity}
+        entries:
+          - before: 3m
+            line: >-
+              SYSCALL arch=c000003e syscall=257 success=yes exit=3 a0=ffffff9c items=2 ppid=1 pid=2
+              auid=1000 uid=1000 gid=1000 euid=1000 tty=pts0 ses=3 comm="tee" exe="/usr/bin/tee"
+              subj=unconfined key="homelab_persist"
+          - before: 2m
+            line: >-
+              SYSCALL arch=c000003e syscall=82 success=yes exit=3 a0=ffffff9c items=2 ppid=1 pid=2
+              auid=1000 uid=1000 gid=1000 euid=1000 tty=pts0 ses=3 comm="useradd" exe="/usr/sbin/useradd"
+              subj=unconfined key="homelab_accounts"
+    expect:
+      - {host: trinity, audit_key: homelab_persist, audit_exe: /usr/bin/tee, audit_auid: "1000"}
+      - {host: trinity, audit_key: homelab_accounts, audit_exe: /usr/sbin/useradd, audit_auid: "1000"}
+
+  - alert: HostPersistenceChanged
+    name: the paging keys and a rule load do not
+    streams:
+      - labels: {log_type: journal, transport: audit, host: trinity}
+        entries:
+          - before: 3m
+            line: >-
+              SYSCALL arch=c000003e syscall=257 success=yes exit=3 a0=ffffff9c items=2 ppid=1 pid=2
+              auid=1000 uid=1000 gid=1000 euid=1000 tty=pts0 ses=3 comm="bash" exe="/usr/bin/bash"
+              subj=unconfined key="homelab_ssh"
+          - before: 2m
+            line: >-
+              CONFIG_CHANGE auid=1000 ses=3 subj=unconfined op=remove_rule
+              key="homelab_persist" list=4 res=1
+    expect: []
+
   # --- FilesystemRemountedReadOnly -------------------------------------------
   - alert: FilesystemRemountedReadOnly
     name: ext4 remounting read-only fires

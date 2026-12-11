@@ -128,6 +128,7 @@ in CI, through `self-tests.sh`. The two rows marked *via `lint`* run inside
 | `ensure-textfile-dir.sh` | via `up` | Makes sure the node exporter's textfile directory exists on a host whose Alloy reads it, before the stack starts |
 | `render-trust-bundles.sh` | via `render` | Writes the sensitive tier's trust bundles, the estate CA appended to what Glance and Home Assistant already trust; called by `render-config.sh` (#764, [ADR-0098](../docs/adr/0098-add-glance-as-the-operators-start-page-beside-homepage.md)) |
 | `install-host-units.sh` | `install-host-units` | The host units in [`systemd/host/`](../systemd/host): on the monitoring host, Docker waits for `10.0.99.20` ([ADR-0105](../docs/adr/0105-hold-docker-until-the-monitoring-hosts-address-exists.md)); there and on `trinity` (`PROFILE=sensitive`), `DOCKER-USER` drops conntrack-INVALID packets ([ADR-0153](../docs/adr/0153-drop-conntrack-invalid-packets-in-docker-user.md)) |
+| `install-host-audit.sh` | by hand | Kernel audit rules on `prometheus`, `trinity` and `oracle`, shipped to Loki through the journal ([ADR-0208](../docs/adr/0208-audit-the-key-hosts-into-loki.md)); `--check` proves it with a canary read, `--target` reaches a host with no checkout |
 
 ## Secrets, keys and certificates
 
