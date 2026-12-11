@@ -138,7 +138,9 @@ generate() {
 }
 
 # The keys a generated file uses, one per line.
-keys_of() { grep -oE 'homelab_[a-z]+$' | sort -u; }
+# The keys the rule lines carry. Only rule lines: each section's heading
+# names its key too, whether or not the host gets any of its rules.
+keys_of() { grep -E '^-[wa] ' | grep -oE 'homelab_[a-z]+$' | sort -u; }
 
 check() {
   ((EUID == 0)) || die "--check needs root (auditctl -l): sudo $0 --check"
@@ -158,7 +160,7 @@ check() {
     fi
   done
   # An age key with no sops to exempt would page on every deploy's decrypt.
-  if grep -q homelab_agekey <<<"${want}"; then
+  if grep -qx homelab_agekey <<<"$(keys_of <<<"${want}")"; then
     if [[ -n "$(sops_path)" ]]; then
       ok "reads of the age key by $(sops_path) are not reported"
     else
@@ -190,10 +192,17 @@ install_all() {
   if ! command -v auditctl >/dev/null 2>&1; then
     DEBIAN_FRONTEND=noninteractive apt-get install -y -q auditd || die "apt-get install auditd failed"
   fi
-  if grep -q homelab_agekey <<<"$(generate)" && [[ -z "$(sops_path)" ]]; then
+  if grep -qx homelab_agekey <<<"$(keys_of <<<"$(generate)")" && [[ -z "$(sops_path)" ]]; then
     die "this host has an age key and sops is not on root's PATH: every decrypt would page. Install sops first"
   fi
   systemctl enable --now auditd.service || die "could not start auditd"
+  # audit 4 loads rules.d from its own oneshot, audit-rules.service, which
+  # auditd's start pulls in. Loading ours while it runs interleaves the two
+  # loads and the kernel answers "Rule exists". Starting a oneshot waits for
+  # it to finish, and is a no-op once it has.
+  if systemctl cat audit-rules.service >/dev/null 2>&1; then
+    systemctl start audit-rules.service || die "audit-rules.service failed: systemctl status audit-rules.service"
+  fi
   install -d -m 0755 /etc/homelab || die "could not make /etc/homelab"
   if [[ ! -f "${CANARY}" ]]; then
     printf 'read by install-host-audit.sh --check\n' > "${CANARY}" || die "could not write ${CANARY}"
@@ -251,6 +260,12 @@ self_test() {
   out="$(ROOT="${d}" HOMELAB_AUDIT_SOPS='' generate)"
   t "without sops, every read of the age key is reported" \
     "$(has '-a always,exit -F arch=b64 -F dir=/home/robo/.config/sops/age -F perm=r -k homelab_agekey')"
+
+  mkdir -p "${d}/bare/root" "${d}/bare/home/atropos"
+  out="$(ROOT="${d}/bare" HOMELAB_AUDIT_SOPS='' generate)"
+  t "a host with no age key has no agekey rule, so needs no sops" \
+    "$(if grep -qx homelab_agekey <<<"$(keys_of <<<"${out}")"; then echo 1; else echo 0; fi)"
+  out="$(ROOT="${d}" HOMELAB_AUDIT_SOPS='' generate)"
 
   # The Loki rules read every key but the canary, and nothing else.
   rules="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/stacks/observability/loki/rules/security.rules.yaml"
