@@ -528,7 +528,7 @@ though not the only one — ImaginationLAN has two host-scoped passes to
   | `10.0.99.0/24` — the segment | `22/tcp`, ICMP echo |
   | `10.0.99.1` — `morpheus` | `443/tcp` admin UI, `53/tcp+udp` resolver, `123/udp` NTP |
   | `10.0.99.10` — `mjolnir` | `443/tcp` and `22/tcp`, from `desktop-02` (`10.0.50.90`) only, since 2026-11-30. A logged block above the segment's `22` row takes the card out of it for every other Hicks host. Until then both ports were open to the whole segment. `80/tcp` was passed too until 2026-11-23, to a port the card keeps closed |
-  | `10.0.99.20` — `prometheus` | `3000/tcp` Grafana, `8443/tcp` speedtest-tracker's UI (since 2026-10-06, [#914](https://github.com/Gerrrt/HomeLab/issues/914)) |
+  | `10.0.99.20` — `prometheus` | `3000/tcp` Grafana, `8443/tcp` speedtest-tracker's UI (since 2026-10-06, [#914](https://github.com/Gerrrt/HomeLab/issues/914)), from the admin workstations only, since 2026-12-10. The row's source is the `Admin_Workstations` alias, not the segment. The owner checked that `desktop-02` still reaches both ports and that a phone on the trusted Wi-Fi times out on both |
   | `10.0.99.30` — `oracle` | `443/tcp` the wiki, served by its Caddy since [#847](https://github.com/Gerrrt/HomeLab/issues/847)'s cutover on 2026-10-07, and `80/tcp`, which only redirects to it ([`stacks/wiki/README.md`](../stacks/wiki/README.md#tls)). 443 had been dropped on 2026-09-30, when nothing listened on it ([#251](https://github.com/Gerrrt/HomeLab/issues/251)) |
   | `10.0.99.40` — `trinity` | `443/tcp` the sensitive tier, since 2026-09-28 |
 
