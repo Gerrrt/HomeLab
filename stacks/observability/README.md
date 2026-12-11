@@ -86,7 +86,7 @@ alertmanager/
   alertmanager.yaml        severity + category routing, inhibition
 loki/
   loki-config.yaml         single-binary, filesystem, 30-day retention
-  rules/*.rules.yaml       39 LogQL rules, security, deception, display, watchdog and NUT, evaluated by Loki's ruler
+  rules/*.rules.yaml       41 LogQL rules, security, deception, display, watchdog and NUT, evaluated by Loki's ruler
 alloy/                     the agent config — Alloy loads the directory
   config.alloy             every monitored host: the metrics pipeline
   logs.alloy               the log pipeline, split out of config.alloy (ADR-0126);
