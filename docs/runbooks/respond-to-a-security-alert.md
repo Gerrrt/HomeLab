@@ -241,6 +241,81 @@ from, and the reason, for example `no such verb` or
   Then follow [SshLoginOutsideExpectedSet](#sshloginoutsideexpectedset) to
   find the hop that reached that host.
 
+## HostCredentialTouched
+
+A kernel audit rule on `prometheus`, `trinity` or `oracle`
+([ADR-0208](../adr/0208-audit-the-key-hosts-into-loki.md)) saw one of three
+things: an `authorized_keys` file or sshd's configuration written, or a `.ssh`
+directory moved (`homelab_ssh`); the sops age key read by a program other
+than sops (`homelab_agekey`); or sudoers changed (`homelab_sudoers`). The
+labels give the host, the key, the program and `audit_auid`, the login user's
+number (`4294967295` means no login: a service or a timer did it).
+
+Read the lines in Grafana's Explore, Loki. The `PATH` lines at the same
+second name the file:
+
+```logql
+{host="prometheus", transport="audit"} |~ "homelab_|PATH"
+```
+
+- **Was it you?** Pinning a key on `oracle`, adding your own key, or
+  `scripts/bootstrap.sh` reading the age key, all within the last ten
+  minutes: nothing to do. It resolves on its own.
+- **A `.ssh` directory moved** leaves its new files unwatched until the rules
+  are loaded again. Look at it, then re-run the installer below.
+- **Otherwise treat the host as compromised.** Someone with a login there is
+  setting up a way back in, or taking the key that opens the stack secrets.
+  Read the host's `sshd` lines for the login that ran the program, and follow
+  [SshLoginOutsideExpectedSet](#sshloginoutsideexpectedset). For an age key
+  read, assume every secret in `secrets/` for that host's stacks is out, and
+  rotate them.
+
+### Install the audit rules
+
+Once per host, and again after a user, a `.ssh` or an age key directory is
+added, which `--check` reports. Each line is one command, run as it stands.
+Each run ends in `--check`, which reads a canary file and waits for that read
+to reach the journal. Expect one `HostPersistenceChanged` warning for each
+host, because installing the rules changes `/etc/audit`.
+
+On `prometheus`, as `robo`, once converge has pulled the change:
+
+```zsh
+cd /home/robo/code/Gerrrt/HomeLab && sudo scripts/install-host-audit.sh --install
+```
+
+On `trinity`, as `rabbit`, the same way:
+
+```zsh
+cd ~/code/Gerrrt/HomeLab && sudo scripts/install-host-audit.sh --install
+```
+
+`oracle` has no checkout, so run it from the Mac. It copies the script over
+and asks for `atropos`'s sudo password:
+
+```zsh
+cd ~/code/Gerrrt/HomeLab && git pull --ff-only && scripts/install-host-audit.sh --target atropos@10.0.99.30
+```
+
+`--check` in place of `--install` checks without changing anything, and
+`--print` shows the rules the host would get.
+
+## HostPersistenceChanged
+
+The same audit rules as [HostCredentialTouched](#hostcredentialtouched), for
+changes you also make: an account (`homelab_accounts`), a file under
+`/etc/systemd/system`, cron or `/etc/ld.so.preload` (`homelab_persist`), and
+the audit or journald configuration (`homelab_audit`). It warns and does not
+page.
+
+- **Did you just run `make install-timers`, `make install-host-units`, the
+  audit installer, or add a user?** That is this alert. Nothing to do.
+- **A package upgrade** can enable a unit; `audit_exe` then reads
+  `/usr/bin/dpkg` or a helper it runs. Nothing to do.
+- **Otherwise** read the `PATH` lines as for HostCredentialTouched to find
+  the file, and read the file. A unit or cron line you did not write is
+  someone's way back in: treat the host as compromised, as above.
+
 ## SwitchLoginFromUnexpectedSource
 
 Someone logged in to `neo`, the core switch, from a source other than the

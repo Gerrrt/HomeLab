@@ -45,6 +45,13 @@
       "showSubtechniques": false
     },
     {
+      "techniqueID": "T1053.003",
+      "score": 2,
+      "comment": "Loki HostPersistenceChanged (proved in CI): {{ $labels.host }}: {{ $labels.audit_exe }} (auid {{ $labels.audit_auid }}) changed {{ $labels.audit_key }}",
+      "enabled": true,
+      "showSubtechniques": false
+    },
+    {
       "techniqueID": "T1053.005",
       "score": 3,
       "comment": "exercise 2026-12-08 (seen on the lab): 7 of 7 tests raised every expected alert; exercise 2026-12-07 (seen on the lab): 6 of 7 tests raised every expected alert; the seventh did not run (#2160)",
@@ -80,6 +87,13 @@
       "showSubtechniques": false
     },
     {
+      "techniqueID": "T1098.004",
+      "score": 2,
+      "comment": "Loki HostCredentialTouched (proved in CI): {{ $labels.host }}: {{ $labels.audit_exe }} (auid {{ $labels.audit_auid }}) touched {{ $labels.audit_key }}",
+      "enabled": true,
+      "showSubtechniques": false
+    },
+    {
       "techniqueID": "T1110",
       "score": 2,
       "comment": "Wazuh 100121 (proved in CI): Authentication as the honey account svc-veeam (event $(win.system.eventID), from $(win.eventdata.ipAddress)$(win.eventdata.workstation)): credential use or guessing; Loki SshBruteForce (proved in CI): {{ $labels.host }}: {{ $value }} failed SSH auths in 5 minutes; Loki SshBruteForceSevere (proved in CI): {{ $labels.host }}: {{ $value }} failed SSH auths in 5 minutes",
@@ -96,7 +110,7 @@
     {
       "techniqueID": "T1136.001",
       "score": 3,
-      "comment": "Loki NewUserOrGroupCreated (proved in CI): {{ $labels.host }}: a user or group was created; exercise 2026-12-08 (seen on the lab): 7 of 7 tests raised every expected alert; exercise 2026-12-07 (seen on the lab): 6 of 7 tests raised every expected alert; the seventh did not run (#2160)",
+      "comment": "Loki NewUserOrGroupCreated (proved in CI): {{ $labels.host }}: a user or group was created; Loki HostPersistenceChanged (proved in CI): {{ $labels.host }}: {{ $labels.audit_exe }} (auid {{ $labels.audit_auid }}) changed {{ $labels.audit_key }}; exercise 2026-12-08 (seen on the lab): 7 of 7 tests raised every expected alert; exercise 2026-12-07 (seen on the lab): 6 of 7 tests raised every expected alert; the seventh did not run (#2160)",
       "enabled": true,
       "showSubtechniques": false
     },
@@ -122,6 +136,13 @@
       "showSubtechniques": false
     },
     {
+      "techniqueID": "T1543.002",
+      "score": 2,
+      "comment": "Loki HostPersistenceChanged (proved in CI): {{ $labels.host }}: {{ $labels.audit_exe }} (auid {{ $labels.audit_auid }}) changed {{ $labels.audit_key }}",
+      "enabled": true,
+      "showSubtechniques": false
+    },
+    {
       "techniqueID": "T1547.001",
       "score": 3,
       "comment": "exercise 2026-12-08 (seen on the lab): 7 of 7 tests raised every expected alert; exercise 2026-12-07 (seen on the lab): 6 of 7 tests raised every expected alert; the seventh did not run (#2160)",
@@ -131,7 +152,14 @@
     {
       "techniqueID": "T1548.003",
       "score": 2,
-      "comment": "Loki SudoFailure (proved in CI): {{ $labels.host }}: repeated sudo authentication failures",
+      "comment": "Loki SudoFailure (proved in CI): {{ $labels.host }}: repeated sudo authentication failures; Loki HostCredentialTouched (proved in CI): {{ $labels.host }}: {{ $labels.audit_exe }} (auid {{ $labels.audit_auid }}) touched {{ $labels.audit_key }}",
+      "enabled": true,
+      "showSubtechniques": false
+    },
+    {
+      "techniqueID": "T1552.004",
+      "score": 2,
+      "comment": "Loki HostCredentialTouched (proved in CI): {{ $labels.host }}: {{ $labels.audit_exe }} (auid {{ $labels.audit_auid }}) touched {{ $labels.audit_key }}",
       "enabled": true,
       "showSubtechniques": false
     },
@@ -160,6 +188,13 @@
       "techniqueID": "T1558.004",
       "score": 1,
       "comment": "Wazuh 100100 (configured): Kerberos pre-authentication disabled on $(win.eventdata.targetUserName): AS-REP roastable",
+      "enabled": true,
+      "showSubtechniques": false
+    },
+    {
+      "techniqueID": "T1574.006",
+      "score": 2,
+      "comment": "Loki HostPersistenceChanged (proved in CI): {{ $labels.host }}: {{ $labels.audit_exe }} (auid {{ $labels.audit_auid }}) changed {{ $labels.audit_key }}",
       "enabled": true,
       "showSubtechniques": false
     }
