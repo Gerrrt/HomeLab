@@ -406,7 +406,7 @@ What differs from the other two hosts, and why:
 
 ## What it records
 
-Thirteen gauges in `/var/lib/node_exporter/textfile_collector/homelab-deploy.prom`,
+Fifteen gauges in `/var/lib/node_exporter/textfile_collector/homelab-deploy.prom`,
 written on every exit path including the refusals, so a run that declined to
 move still reports what the host is on.
 
@@ -425,6 +425,8 @@ move still reports what the host is on.
 | `homelab_deploy_services_stopped` | How many stack services meant to run this run left stopped, and why is in the journal; `-1` as above |
 | `homelab_deploy_deferred` | `1` when this run had something to apply and left it for after `HOMELAB_CONVERGE_QUIET`'s window. `DeployBehind` stands down while it is `1` |
 | `homelab_deploy_frozen` | `1` while a failed `make up` has frozen the stack (§"When a deploy fails"). `DeployBehind` and `DeployUnapplied` stand down while it is `1`, and `DeployFrozen` fires |
+| `homelab_deploy_code_hold` | `1` while code merged to `main` waits out its four-hour hold here (§"When code is held"). `DeployCodeHeld` pages, and `DeployBehind` stands down |
+| `homelab_deploy_hold_until_timestamp_seconds` | When the first held commit is free to apply, in epoch seconds; `0` when nothing is held |
 
 **Where the checkout is and what is running are two facts, and the first
 version recorded only one.** On 2026-10-01 the checkout reached #781's merge by
@@ -475,7 +477,8 @@ restarts Home Assistant ([#1573](https://github.com/Gerrrt/HomeLab/issues/1573))
 and a merge that only edits a runbook should not. The list is a deny-list, so a
 path nobody thought of still deploys. Another stack's directory is not on it,
 because a stack can mount another stack's config. A change set it cannot read
-also deploys: no record, a dirty-tree record, or an empty diff. The skip is
+also deploys: no record, a dirty-tree record, or an empty diff. Anything that
+does deploy waits four hours first (§"When code is held"). The skip is
 only taken when the host is on what it last applied. After a `make up` that
 failed part way, the containers may be half the new revision, so every run
 deploys until one finishes, whatever the diff says. Renames count as a
@@ -647,6 +650,85 @@ TEXTFILE_DIR=/mnt/erebor/apps/textfile GNUPGHOME=/mnt/erebor/apps/converge/gnupg
 There is no automatic rollback. An image bump can run a one-way migration, so
 going back to the revision that ran before is a decision, not a default. To
 go back on purpose, revert the change on `main` and unfreeze.
+
+## When code is held
+
+A merge to `main` that changes anything a deploy runs waits four hours on
+each host before that host applies it
+([ADR-0207](../adr/0207-hold-code-merges-before-a-host-runs-them.md)). The
+signature and CI gates prove a merge came through GitHub and passed; neither
+proves the owner made it. So the first converge run that sees such a commit
+starts its clock, records `homelab_deploy_code_hold 1`, and `DeployCodeHeld`
+goes to the phone through the security receiver at once, and again every four
+hours while the hold lasts. The alert names the time the first held commit is
+free, in UTC.
+
+What counts as code is the same deny-list as §"What it skips": a commit whose
+own change is only `docs/`, `.github/`, `.claude/`, `ansible/`, `packer/`,
+`tofu/` or Markdown is not held, and still lands in minutes. A host deploys
+everything below the first held commit, so docs merged *after* held code wait
+behind it. Each held commit keeps its own clock, from the first run that saw
+it, kept in `git rev-parse --git-path homelab-seen-<stack>`; a later run never
+restarts it. `HOMELAB_CONVERGE_HOLD_MINUTES` in `/etc/default/homelab-timers`
+changes the length, and `0` turns the hold off.
+
+**First, look at what is waiting.** On GitHub, open
+`https://github.com/Gerrrt/HomeLab/commits/main` and check that every merge
+since the host's revision is one you made or meant. The journal lists the held
+commits too. On `prometheus`, from a Hicks workstation, in one line:
+
+```zsh
+ssh robo@10.0.99.20 "journalctl -u 'homelab-converge*' -n 40 --no-pager | grep -A20 'is held until'"
+```
+
+On `trinity` it is the same with `rabbit@10.0.99.40`. On `smaug`, as root in
+the TrueNAS shell: `grep -A20 'is held until' /mnt/erebor/apps/converge/last-run.log`.
+
+**They are yours, and you want them now: release them.** One line each, from
+a Hicks workstation:
+
+```zsh
+ssh robo@10.0.99.20 'make -C /home/robo/code/Gerrrt/HomeLab converge-release STACK=observability'
+```
+
+```zsh
+ssh rabbit@10.0.99.40 'make -C ~/code/Gerrrt/HomeLab converge-release STACK=sensitive'
+```
+
+On `smaug`, as root in the TrueNAS shell, one line:
+
+```bash
+cd /mnt/erebor/apps/converge/HomeLab && TEXTFILE_DIR=/mnt/erebor/apps/textfile GNUPGHOME=/mnt/erebor/apps/converge/gnupg /bin/bash scripts/converge.sh --stack media --release
+```
+
+It lists what it releases, writes `revision=`, `at=` and `by=` (the account
+and the address the SSH session came from) to
+`git rev-parse --git-path homelab-release-<stack>`, and converges at once.
+The release covers `main` as fetched by that run. A merge a minute later
+waits its own four hours. Doing nothing is also fine: each host applies a
+held commit on the first run after its time is up, and the alert resolves.
+
+**One is not yours: freeze every host first, then look.** One line each:
+
+```zsh
+ssh robo@10.0.99.20 "make -C /home/robo/code/Gerrrt/HomeLab converge-freeze STACK=observability REASON='merge not mine'"
+```
+
+```zsh
+ssh rabbit@10.0.99.40 "make -C ~/code/Gerrrt/HomeLab converge-freeze STACK=sensitive REASON='merge not mine'"
+```
+
+On `smaug`, as root in the TrueNAS shell, one line:
+
+```bash
+cd /mnt/erebor/apps/converge/HomeLab && TEXTFILE_DIR=/mnt/erebor/apps/textfile GNUPGHOME=/mnt/erebor/apps/converge/gnupg /bin/bash scripts/converge.sh --stack media --freeze 'merge not mine'
+```
+
+That writes the same freeze record a failed deploy does, so `DeployFrozen`
+fires and every run is report-only until `make converge-unfreeze`
+(§"When a deploy fails"). Then treat the GitHub account as compromised: sign
+in from a known device, revoke its sessions and tokens, and revert the merge on
+`main`. Unfreeze each host only once `main` is back to something you made.
 
 ## When it refuses
 

@@ -234,6 +234,23 @@ converge-unfreeze: ## Clear a failed deploy's freeze, then converge once (STACK=
 	@# freezes it again. On trinity, STACK=sensitive, as for `make converge`.
 	./scripts/converge.sh --stack $(STACK) --unfreeze $(ARGS)
 
+.PHONY: converge-release
+converge-release: ## Release code held by the 4h hold now, then converge (STACK=)
+	@# Code merged to main waits four hours before a host runs it, and
+	@# DeployCodeHeld pages while it does (ADR-0207). This releases what main
+	@# holds up to its tip as fetched now, lists it, records who asked, and
+	@# converges. Anything merged after waits its own hold. From a shell on the
+	@# host only: STACK=sensitive on trinity.
+	./scripts/converge.sh --stack $(STACK) --release $(ARGS)
+
+.PHONY: converge-freeze
+converge-freeze: ## Stop this host applying anything until converge-unfreeze (STACK= REASON=)
+	@# For a merge on main that is not yours (ADR-0207): the same freeze a
+	@# failed deploy writes, so the same DeployFrozen alert and the same
+	@# make converge-unfreeze to lift it.
+	@test -n "$(REASON)" || { echo "make converge-freeze needs REASON='why'" >&2; exit 2; }
+	./scripts/converge.sh --stack $(STACK) --freeze "$(REASON)" $(ARGS)
+
 .PHONY: pull
 pull: ## Pull the pinned images
 	$(COMPOSE) pull
