@@ -5,7 +5,7 @@
 # what got deployed, so `make up` on an uncommitted tree and `make up` on `main`
 # were indistinguishable; and nothing compared the host to the repository, so a
 # config edited in place stayed edited until a deploy silently overwrote it.
-# scripts/converge.sh now runs hourly and writes eleven gauges into the same
+# scripts/converge.sh now runs hourly and writes fifteen gauges into the same
 # textfile directory the maintenance jobs use.
 #
 # THREE HOSTS PULL. prometheus converges the observability stack as robo, from
@@ -113,11 +113,16 @@ groups:
         # without this every overnight merge would page in the morning.
         # The third is a frozen stack (ADR-0164): it is behind because a deploy
         # failed, and DeployFrozen already says so with what to do.
+        # The fourth is the hold on code (ADR-0207): behind by design for four
+        # hours a merge, and DeployCodeHeld has already said so. Each held
+        # commit's own clock still runs, so a hold never stops the host for
+        # good, only for a busy afternoon of merges.
         expr: >-
           homelab_deploy_behind_commits > 0
           unless on(instance) homelab_deploy_ci_fallback == 1
           unless on(instance) homelab_deploy_deferred == 1
           unless on(instance) homelab_deploy_frozen == 1
+          unless on(instance) homelab_deploy_code_hold == 1
         for: 3h
         labels:
           component: deploy
@@ -270,6 +275,42 @@ groups:
             failed deploy's output. Fix it forward on main, then unfreeze:
             `make converge-unfreeze STACK=<stack>`, or on smaug the command in
             docs/runbooks/converge-the-host.md §"When a deploy fails".
+
+      - alert: DeployCodeHeld
+        # Code merged to main is waiting out its hold before this host runs it
+        # (ADR-0207). A GitHub merge is signed and CI-green whoever made it, so
+        # this is the owner's chance to see one they did not make before it
+        # runs as the deploy user. Most of the time it is their own merge, and
+        # the answer is to do nothing, or release it early.
+        #
+        # category security, so the security receiver sends it to the phone
+        # at once and every four hours while it holds. for: 0m: the point is
+        # the four hours, and every minute spent waiting to tell the owner is
+        # a minute taken from them. Per host, as every rule here is, because
+        # each host keeps its own clock.
+        #
+        # The value is when the first held commit is free, so the summary can
+        # say it; the `and` keeps it to the hosts that are holding.
+        expr: homelab_deploy_hold_until_timestamp_seconds and on(instance) homelab_deploy_code_hold == 1
+        for: 0m
+        labels:
+          component: deploy
+          severity: warning
+          category: security
+        annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/converge-the-host.md#when-code-is-held"
+          first_step: "Check main's merges, then make converge-release or converge-freeze on {{ $labels.instance }}"
+          summary: "Code merged to main waits on {{ $labels.instance }} until {{ $value | humanizeTimestamp }}"
+          description: >-
+            A merge to main changed something a deploy runs, and
+            {{ $labels.instance }} holds it for four hours before applying it,
+            so a merge made by anyone but you is seen before it runs. If the
+            merges on main are yours, do nothing, or from a shell on
+            {{ $labels.instance }} release them now with `make converge-release
+            STACK=<stack>`. If one is not yours, stop the host first with
+            `make converge-freeze STACK=<stack> REASON='not mine'`, then treat
+            the GitHub account as compromised.
+            docs/runbooks/converge-the-host.md §"When code is held".
 
       - alert: DeployApplyDisabled
         # The host is deliberately not deploying.

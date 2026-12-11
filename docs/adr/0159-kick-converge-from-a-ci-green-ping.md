@@ -2,6 +2,12 @@
 
 **Status:** Accepted · 2026-12
 
+> [!NOTE]
+> Partly superseded, by [ADR-0207](0207-hold-code-merges-before-a-host-runs-them.md), for code: a merge that
+> changes anything a deploy runs now waits four hours on each host, and the
+> kick applies it only once that hold is up or the owner releases it.
+> Docs-only merges still land within minutes.
+
 Amends [ADR-0021](0021-converge-on-a-timer-instead-of-deploying-over-ssh.md);
 it does not reverse it.
 
