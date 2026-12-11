@@ -1898,3 +1898,21 @@ cables, read the switch port labels and reach the firewall's console port
 regardless. It tells an attacker nothing their position has not already given
 them, and it tells a maintainer a great deal. See
 [ADR-0009](adr/0009-colour-vlans-by-cable-not-by-trust.md).
+
+**The SSH login allow-list, the accounts and the key names are published**,
+and that is accepted, not missed. `SshLoginOutsideExpectedSet` in
+`stacks/observability/loki/rules/security.rules.yaml` lists every (host, user,
+source) that may log in without paging, and prose here and in the runbooks
+names the jobs' key and the accounts it reaches. A review in December 2026
+rated the list as help to an attacker planning a move before a foothold: it
+says which logins will not alert. It stays, for three reasons. Git history
+already holds it, so withholding it now would hide only later changes. The
+scripts and units the hosts run, the backups among them, name the same
+accounts and hosts, and cannot be withheld without templating every one. And
+the list is not the only thing holding those logins. The ones from `prometheus` and
+`trinity` use keys held to one job: the jobs' key runs one forced command on `morpheus`
+([ADR-0150](adr/0150-hold-the-job-key-to-a-forced-command-on-the-firewall-and-off-trinity.md)),
+and the backup keys on `oracle` run only the gate, which cannot delete
+([ADR-0204](adr/0204-let-the-backup-keys-add-to-oracle-and-never-delete.md)).
+Most of the rest come from the three admin workstations, and need one of
+them and the operator's key as well. Every login outside the list still pages.
