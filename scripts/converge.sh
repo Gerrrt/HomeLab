@@ -84,14 +84,16 @@
 # anything that is not GitHub.
 #
 # It does NOT stop a compromised GitHub account. An attacker who can open and
-# merge a pull request gets a signature like anyone else, and this host will
+# merge a pull request gets a signature like anyone else, and this host would
 # deploy it within the hour. That risk is real, it is not new — the operator
 # ran `make up` from this checkout after pulling, which executed the same code
 # — and what this change alters is the window: from "whenever someone next
 # deploys" to "at most an hour", with no human glancing at the diff. The
-# compensating control is the record, not the gate. Every convergence writes
-# the revision it deployed, and DeployBehind / DeployUnverified / DeployDrifted
-# in prometheus/rules/deploy.rules.yaml make an unexpected one visible.
+# compensating controls are the record, not the gate, and since ADR-0207 the
+# hold: code waits four hours and the owner is paged before it runs ("CODE
+# WAITS FOUR HOURS" below). Every convergence writes the revision it deployed,
+# and DeployBehind / DeployUnverified / DeployDrifted in
+# prometheus/rules/deploy.rules.yaml make an unexpected one visible.
 #
 # WHY A DIRTY TREE IS A HARD STOP
 #
@@ -109,6 +111,11 @@
 #   scripts/converge.sh --allow-red        deploy a tip whose CI did not pass (#833)
 #   scripts/converge.sh --unfreeze         clear a failed deploy's freeze, then
 #                                          converge (ADR-0164; make converge-unfreeze)
+#   scripts/converge.sh --freeze REASON    freeze the stack by hand: report-only
+#                                          until --unfreeze (make converge-freeze)
+#   scripts/converge.sh --release          release the held code up to main's tip
+#                                          now, then converge (ADR-0207;
+#                                          make converge-release)
 #   scripts/converge.sh --self-test        run the fixtures: the CI gate, then
 #                                          every refusal against a throwaway
 #                                          repository and key (#854)
@@ -131,6 +138,20 @@
 # which removes it and converges once. There is no automatic rollback: an
 # image bump can run a one-way migration, and going back is a person's call.
 #
+# CODE WAITS FOUR HOURS BEFORE IT RUNS (ADR-0207). The signature proves a
+# commit came through a GitHub merge, and CI proves it passed; neither proves
+# the person who owns the account merged it. A commit whose own change touches
+# any path make up reads (anything outside SKIP_PATHS_RE below) is held for
+# HOMELAB_CONVERGE_HOLD_MINUTES from the first run that saw it, kept in
+# `git rev-parse --git-path homelab-seen-<stack>`. While one is held,
+# homelab_deploy_code_hold is 1 and DeployCodeHeld pages the owner's phone.
+# The host deploys everything below the first held commit, so a docs-only
+# merge still lands in minutes unless held code sits in front of it. Two ways
+# out, both only from a shell on the host, which a GitHub account does not
+# give: `make converge-release STACK=<stack>` releases everything up to main's
+# tip as it is fetched then, and `make converge-freeze STACK=<stack>
+# REASON=...` stops the host applying anything until a person unfreezes it.
+#
 # Environment:
 #   TEXTFILE_DIR             where homelab-deploy.prom goes
 #                            (default /var/lib/node_exporter/textfile_collector)
@@ -147,6 +168,12 @@
 #                            after it catches up. Unset: no window. Recorded as
 #                            homelab_deploy_deferred, which DeployBehind reads,
 #                            so a night of waiting does not page.
+#   HOMELAB_CONVERGE_HOLD_MINUTES  how long a commit that changes what make up
+#                            reads waits, from the first run that saw it, before
+#                            this host applies it (ADR-0207). Default 240; 0
+#                            turns the hold off. Recorded as
+#                            homelab_deploy_code_hold, which pages.
+#   CONVERGE_EPOCH           the self-test's clock for the hold, in seconds.
 #   CONVERGE_GITHUB_TOKEN    optional. A fine-grained token with no permissions,
 #                            as GLANCE_GITHUB_TOKEN is: it raises the CI ask from
 #                            60 an hour per address, shared with every other
@@ -639,6 +666,7 @@ STUB
     OUT="$(cd "${T}/deploy" && PATH="${T}/bin:${PATH}" CONVERGE_UNSAFE_SELF_TEST=1 DOCKER_FIXTURE_DIR="${T}" \
            CONVERGE_DEPLOY_ROOT="${DEPLOY_FOR_TEST:-${T}/deploy}" \
            CONVERGE_FETCH_URL="${FETCH_FOR_TEST:-${T}/origin.git}" CONVERGE_SIGNING_FPR="${PIN_FOR_TEST:-${PIN}}" \
+           HOMELAB_CONVERGE_HOLD_MINUTES="${HOLD_FOR_TEST:-0}" CONVERGE_EPOCH="${EPOCH_FOR_TEST:-}" \
            TEXTFILE_DIR="${T}/prom" ${WRAP:-} ./scripts/converge.sh "$@" 2>&1)"
     RC=$?
     set -e
@@ -1001,6 +1029,75 @@ STUB
   check "  and the token is not on curl's command line" "$(grep -c github_pat_fixture "${T}/curl-args.log")" "0"
   check "  but reaches curl on stdin" "$(grep -c 'Bearer github_pat_fixture' "${T}/curl-stdin.log")" "1"
 
+  # --- the hold on code (ADR-0207) ---------------------------------------
+  # The clock is CONVERGE_EPOCH; 240 minutes is 14400 seconds. Every fixture
+  # above runs with the hold off, so this block is the only one that meets it.
+  T0=1000000
+  fresh; advance_files stacks/observability/compose.yaml
+  HOLD_FOR_TEST=240 EPOCH_FOR_TEST="${T0}" converge
+  expect "code merged to main is held, not deployed" 0 "is held until" 0
+  check "  and stays where it was" "$(head_of "${T}/deploy")" "$(git -C "${T}/origin.git" rev-parse main~1)"
+  check "  and records the hold and when it ends" "$(prom code_hold) $(prom hold_until_timestamp_seconds)" "1 $((T0 + 14400))"
+  check "  and says how to release or freeze it" "$(grep -c 'make converge-release STACK=observability\|make converge-freeze STACK=observability' <<<"${OUT}")" "2"
+  HOLD_FOR_TEST=240 EPOCH_FOR_TEST="$((T0 + 14399))" converge
+  expect "  a second before the hold ends, it still waits" 0 "is held until" 0
+  HOLD_FOR_TEST=240 EPOCH_FOR_TEST="$((T0 + 14400))" converge
+  expect "  and the first run after it deploys" 0 "converged to" 1
+  check "  and records nothing held" "$(prom code_hold) $(prom hold_until_timestamp_seconds)" "0 0"
+
+  fresh; advance_files docs/x.md
+  HOLD_FOR_TEST=240 EPOCH_FOR_TEST="${T0}" converge
+  expect "a docs-only merge is not held" 0 "nothing was redeployed" 0
+  check "  and records nothing held" "$(prom code_hold)" "0"
+
+  fresh; advance_files docs/first.md; advance_files stacks/observability/compose.yaml
+  HOLD_FOR_TEST=240 EPOCH_FOR_TEST="${T0}" converge
+  expect "a docs merge in front of held code still moves" 0 "is held until" 0
+  check "  as far as the held commit, and no further" "$(head_of "${T}/deploy")" "$(git -C "${T}/origin.git" rev-parse main~1)"
+  check "  and records the hold" "$(prom code_hold) $(prom behind_commits)" "1 1"
+
+  # A second code merge seen two hours later keeps its own clock, and a later
+  # run never restarts the first one's.
+  fresh; advance_files stacks/observability/compose.yaml
+  HOLD_FOR_TEST=240 EPOCH_FOR_TEST="${T0}" converge
+  advance_files scripts/x.sh
+  HOLD_FOR_TEST=240 EPOCH_FOR_TEST="$((T0 + 7200))" converge
+  expect "a second code merge waits behind the first" 0 "is held until" 0
+  HOLD_FOR_TEST=240 EPOCH_FOR_TEST="$((T0 + 14400))" converge
+  expect "  the first deploys when its own hold ends" 0 "converged to" 1
+  check "  and the second still waits" "$(head_of "${T}/deploy") $(prom code_hold) $(prom hold_until_timestamp_seconds)" \
+    "$(git -C "${T}/origin.git" rev-parse main~1) 1 $((T0 + 7200 + 14400))"
+
+  fresh; advance_files stacks/observability/compose.yaml
+  HOLD_FOR_TEST=240 EPOCH_FOR_TEST="${T0}" converge
+  HOLD_FOR_TEST=240 EPOCH_FOR_TEST="${T0}" converge --release
+  expect "--release applies held code at once" 0 "converged to" 1
+  check "  and records who released what" "$(cd "${T}/deploy" && sed -n 's/^revision=//p' "$(git rev-parse --git-path homelab-release-observability)")" \
+    "$(git -C "${T}/origin.git" rev-parse main)"
+  advance_files stacks/observability/compose.yaml
+  HOLD_FOR_TEST=240 EPOCH_FOR_TEST="${T0}" converge
+  expect "  and covers nothing merged after it" 0 "is held until" 0
+
+  fresh; advance_files stacks/observability/compose.yaml
+  HOLD_FOR_TEST=240 EPOCH_FOR_TEST="${T0}" converge --release --dry-run
+  expect "--release in a dry run records no release" 0 "the release is not recorded" 0
+  check "  and the code stays held" "$(prom code_hold)" "1"
+
+  fresh; advance_files stacks/observability/compose.yaml
+  HOLD_FOR_TEST=240 EPOCH_FOR_TEST="${T0}" converge --freeze "not mine"
+  expect "--freeze stops the host applying anything" 0 "froze observability" 0
+  check "  and records it frozen, with the reason" "$(prom frozen) $(grep -c 'reason=frozen by hand by .*: not mine' "$(freeze_file)")" "1 1"
+  HOLD_FOR_TEST=240 EPOCH_FOR_TEST="$((T0 + 14400))" converge
+  expect "  and the hold ending does not deploy it" 0 "is frozen" 0
+  HOLD_FOR_TEST=240 EPOCH_FOR_TEST="$((T0 + 14400))" converge --unfreeze
+  expect "  until a person unfreezes it" 0 "converged to" 1
+
+  fresh; advance pinned; converge --freeze "x" --unfreeze
+  expect "--freeze with --unfreeze is refused" 1 "--freeze goes alone" 0
+
+  fresh; advance pinned; HOLD_FOR_TEST=4h converge
+  expect "a malformed hold fails loudly" 1 "must be minutes" 0
+
   # --- stopped services (ADR-0087) ---------------------------------------
   # The 2026-10-07 shape: at a tip already applied, production alloy killed two
   # hours ago. Beside it, what must NOT be started: a scratch project's alloy
@@ -1085,14 +1182,20 @@ DRY_RUN=0
 ALLOW_UNSIGNED=0
 ALLOW_RED=0
 UNFREEZE=0
+RELEASE=0
+FREEZE_REASON=""
+DRY_ASKED=0
 DEPLOY_STACK="observability"
 while (($#)); do
   case "$1" in
     --self-test)      self_test; exit $? ;;
-    --dry-run)        DRY_RUN=1 ;;
+    --dry-run)        DRY_RUN=1; DRY_ASKED=1 ;;
     --allow-unsigned) ALLOW_UNSIGNED=1 ;;
     --allow-red)      ALLOW_RED=1 ;;
     --unfreeze)       UNFREEZE=1 ;;
+    --release)        RELEASE=1 ;;
+    --freeze)         [[ $# -ge 2 && -n "$2" ]] || die "--freeze needs a reason"
+                      FREEZE_REASON="$2"; shift ;;
     --stack)          [[ $# -ge 2 ]] || die "--stack needs a value"
                       DEPLOY_STACK="$2"; shift ;;
     --stack=*)        DEPLOY_STACK="${1#--stack=}" ;;
@@ -1101,6 +1204,8 @@ while (($#)); do
   esac
   shift
 done
+[[ -z "${FREEZE_REASON}" ]] || ((UNFREEZE == 0 && RELEASE == 0)) \
+  || die "--freeze goes alone: not with --unfreeze or --release"
 
 # What `make up` deploys here, named rather than left to the Makefile's default,
 # because the applied-revision record is per stack and must be the one read.
@@ -1281,6 +1386,118 @@ in_quiet() {
 }
 
 # ---------------------------------------------------------------------------
+# The hold on code (ADR-0207)
+# ---------------------------------------------------------------------------
+#
+# A GitHub account that can merge can put code on this host, and the signature
+# and CI gates both pass for it, because both are GitHub's word. The hold gives
+# the owner time to see that a merge happened before it runs: every first-parent
+# commit whose OWN change reaches a path make up reads waits HOLD_MINUTES from
+# the first run that saw it, and the phone is told at once. Validated here so a
+# typo fails every run loudly instead of quietly turning the hold off.
+HOLD_MINUTES="${HOMELAB_CONVERGE_HOLD_MINUTES:-240}"
+[[ "${HOLD_MINUTES}" =~ ^[0-9]+$ ]] \
+  || die "HOMELAB_CONVERGE_HOLD_MINUTES must be minutes, not '${HOLD_MINUTES}'"
+
+now_epoch() { printf '%s\n' "${CONVERGE_EPOCH:-$(date +%s)}"; }
+
+# Who asked for a release or a freeze: the account, and the address an SSH
+# session came from, so the record says whether it was a workstation in the
+# admin range or something that should not have had a shell here at all.
+who_asked() {
+  local from="${SSH_CONNECTION:-}"
+  from="${from%% *}"
+  # A local console has no SSH_CONNECTION.
+  printf '%s from %s\n' "$(id -un)" "${from:-the console}"
+}
+
+# 0 when commit <c>'s own change, against its first parent, touches a path make
+# up reads. The same deny-list as nothing_to_apply, so "code" here and "needs a
+# deploy" there are one definition. A commit it cannot diff counts as code.
+is_code() {
+  local changed
+  changed="$(git diff --no-renames --name-only "$1^1" "$1" 2>/dev/null)" || return 0
+  [[ -n "${changed}" ]] || return 1
+  grep -qvE "${SKIP_PATHS_RE}" <<<"${changed}"
+}
+
+# When this host first saw <c>, in epoch seconds; empty if it never has.
+seen_at() {
+  [[ -f "${SEEN_FILE}" ]] || return 0
+  awk -v c="$1" '$1 == c { print $2; exit }' "${SEEN_FILE}"
+}
+
+# Note the first sighting of every first-parent commit in <base>..<tip>, and
+# forget the ones at or below <base>, which are applied and need no clock. A
+# time already on record is kept: a later run never restarts a hold, and never
+# shortens one either. Written to a temp and renamed, as the record is.
+note_seen() {
+  local base="$1" tip="$2" now c t tmp
+  now="$(now_epoch)"
+  tmp="${SEEN_FILE}.$$"
+  : > "${tmp}"
+  while read -r c; do
+    [[ -n "${c}" ]] || continue
+    t="$(seen_at "${c}")"
+    printf '%s %s\n' "${c}" "${t:-${now}}" >> "${tmp}"
+  done < <(git rev-list --first-parent "${base}..${tip}")
+  mv -f "${tmp}" "${SEEN_FILE}"
+}
+
+# 0 when the owner released <c>: it is at or below the revision the release
+# record names.
+released() {
+  local r
+  [[ -f "${RELEASE_FILE}" ]] || return 1
+  r="$(sed -n 's/^revision=//p' "${RELEASE_FILE}" | head -n 1)"
+  [[ -n "${r}" ]] && git merge-base --is-ancestor "$1" "${r}" 2>/dev/null
+}
+
+# Walk <base>..TARGET oldest first and stop at the first code commit that is
+# neither released nor past its hold. TARGET becomes the newest commit below
+# it, or HEAD when that is not ahead of HEAD, so everything in front of held
+# code still deploys. HOLD_ALL is 1 when the held commit is already in HEAD,
+# a checkout moved by hand past what was applied: then nothing applies.
+hold_select() {
+  local base="$1" c last="" until seen now held="" n=0
+  ((HOLD_MINUTES > 0)) || return 0
+  now="$(now_epoch)"
+  while read -r c; do
+    [[ -n "${c}" ]] || continue
+    if is_code "${c}" && ! released "${c}"; then
+      seen="$(seen_at "${c}")"
+      until=$(( ${seen:-${now}} + HOLD_MINUTES * 60 ))
+      if ((until > now)); then
+        held="${c}"
+        CODE_HOLD=1
+        HOLD_UNTIL="${until}"
+        break
+      fi
+    fi
+    last="${c}"
+  done < <(git rev-list --first-parent --reverse "${base}..${TARGET}")
+  [[ -n "${held}" ]] || return 0
+
+  n="$(git rev-list --first-parent --count "${held}^1..${TIP}")"
+  warn "code merged to ${BRANCH} is held until $(date -d "@${HOLD_UNTIL}" '+%Y-%m-%d %H:%M %Z') (ADR-0207), from $(git rev-parse --short=12 "${held}"):"
+  git --no-pager log --first-parent --oneline --no-decorate "${held}^1..${TIP}" | sed 's/^/     /' >&2
+  warn "${n} commit(s) wait. To apply them now, from a shell on this host: make converge-release STACK=${DEPLOY_STACK}"
+  warn "if you did not merge them: make converge-freeze STACK=${DEPLOY_STACK} REASON='not mine'"
+
+  if git merge-base --is-ancestor "${held}" HEAD; then
+    HOLD_ALL=1
+    TARGET="$(git rev-parse HEAD)"
+  elif [[ -n "${last}" ]] && git merge-base --is-ancestor HEAD "${last}"; then
+    TARGET="${last}"
+  else
+    TARGET="$(git rev-parse HEAD)"
+  fi
+  target_verified=0
+  verify_commit "${TARGET}" && target_verified=1
+  return 0
+}
+
+# ---------------------------------------------------------------------------
 # The record
 # ---------------------------------------------------------------------------
 #
@@ -1339,6 +1556,11 @@ DEFERRED=0
 # applied until a person removes it (ADR-0164). Set by the run that froze it,
 # too, so the failure and the freeze are recorded together.
 FROZEN=0
+# 1 while a code commit on main waits out its hold here (ADR-0207), and the
+# time the first one is free, in epoch seconds; 0 when nothing is held.
+CODE_HOLD=0
+HOLD_UNTIL=0
+HOLD_ALL=0
 
 recorded=0
 record() {
@@ -1389,14 +1611,20 @@ homelab_deploy_deferred ${DEFERRED}
 # HELP homelab_deploy_frozen 1 while a failed make up has frozen the stack: report-only until make converge-unfreeze (ADR-0164).
 # TYPE homelab_deploy_frozen gauge
 homelab_deploy_frozen ${FROZEN}
+# HELP homelab_deploy_code_hold 1 while code merged to main waits out its hold before this host applies it (ADR-0207).
+# TYPE homelab_deploy_code_hold gauge
+homelab_deploy_code_hold ${CODE_HOLD}
+# HELP homelab_deploy_hold_until_timestamp_seconds When the first held code commit is free to apply; 0 when nothing is held.
+# TYPE homelab_deploy_hold_until_timestamp_seconds gauge
+homelab_deploy_hold_until_timestamp_seconds ${HOLD_UNTIL}
 EOF
   chmod 0644 "${tmp}"
   mv -f "${tmp}" "${PROM}"
 
   # One structured line for the journal, which Alloy already ships to Loki with
   # a `unit` label — findable with LogQL without parsing anything above it.
-  printf 'homelab-deploy revision=%s behind=%s dirty=%s verified=%s apply=%s unapplied=%s tip_ci=%s ci_fallback=%s revived=%s stopped=%s deferred=%s frozen=%s\n' \
-    "${REVISION}" "${BEHIND}" "${DIRTY}" "${VERIFIED}" "${APPLY_ENABLED}" "${UNAPPLIED}" "${CI_TIP}" "${CI_FALLBACK}" "${REVIVED}" "${STOPPED}" "${DEFERRED}" "${FROZEN}"
+  printf 'homelab-deploy revision=%s behind=%s dirty=%s verified=%s apply=%s unapplied=%s tip_ci=%s ci_fallback=%s revived=%s stopped=%s deferred=%s frozen=%s code_hold=%s hold_until=%s\n' \
+    "${REVISION}" "${BEHIND}" "${DIRTY}" "${VERIFIED}" "${APPLY_ENABLED}" "${UNAPPLIED}" "${CI_TIP}" "${CI_FALLBACK}" "${REVIVED}" "${STOPPED}" "${DEFERRED}" "${FROZEN}" "${CODE_HOLD}" "${HOLD_UNTIL}"
 }
 trap record EXIT
 
@@ -1524,6 +1752,8 @@ REVIVE_GRACE="${HOMELAB_CONVERGE_REVIVE_GRACE:-1800}"
 HOLD_FILE="$(git rev-parse --path-format=absolute --git-path "homelab-hold-${DEPLOY_STACK}")"
 FREEZE_FILE="$(git rev-parse --path-format=absolute --git-path "homelab-freeze-${DEPLOY_STACK}")"
 FREEZE_LOG="${FREEZE_FILE}.log"
+SEEN_FILE="$(git rev-parse --path-format=absolute --git-path "homelab-seen-${DEPLOY_STACK}")"
+RELEASE_FILE="$(git rev-parse --path-format=absolute --git-path "homelab-release-${DEPLOY_STACK}")"
 BACKUP_LOCK="${DEPLOY_ROOT}/backups/volumes/.lock"
 
 held() {
@@ -1623,6 +1853,19 @@ revive_stopped
 # Not in a dry run or report-only mode: those apply nothing, so clearing the
 # freeze there would leave the next ordinary run free to retry the failed
 # deploy with nobody having asked for it. They say what they would clear.
+# --freeze is the owner's stop for code they did not merge (ADR-0207): the
+# same record a failed deploy writes, so the same alert, the same report-only
+# runs and the same --unfreeze. An existing freeze is kept, not overwritten.
+if [[ -n "${FREEZE_REASON}" ]]; then
+  if [[ -f "${FREEZE_FILE}" ]]; then
+    info "${DEPLOY_STACK} is already frozen; the record stays as it is"
+  elif ((DRY_ASKED)); then
+    info "dry run — would freeze ${DEPLOY_STACK}: ${FREEZE_REASON}"
+  else
+    write_freeze "frozen by hand by $(who_asked): ${FREEZE_REASON}"
+    info "froze ${DEPLOY_STACK}: nothing applies until make converge-unfreeze STACK=${DEPLOY_STACK}"
+  fi
+fi
 if ((UNFREEZE)); then
   if [[ -f "${FREEZE_FILE}" ]] && ((DRY_RUN)); then
     info "would unfreeze ${DEPLOY_STACK}, but this run applies nothing, so the record stays:"
@@ -1768,6 +2011,41 @@ The host stays on ${REVISION}. To deploy it anyway, deliberately and by hand:
 fi
 
 # ---------------------------------------------------------------------------
+# Release, and the hold on code (ADR-0207)
+# ---------------------------------------------------------------------------
+#
+# --release is the owner, in a shell on this host, saying they have read what
+# is waiting. It covers main's tip as fetched by this run and nothing merged
+# after it, so a merge that lands a minute later still waits its own hold.
+# What it releases is listed, and who asked goes in the record and the journal.
+if ((RELEASE)); then
+  ((target_verified)) || die "not releasing ${TARGET}: it did not verify"
+  info "releasing what ${BRANCH} holds up to $(git rev-parse --short=12 "${TIP}"):"
+  git --no-pager log --first-parent --oneline --no-decorate "HEAD..${TIP}" | sed 's/^/     /' >&2
+  if ((DRY_ASKED)); then
+    info "dry run — the release is not recorded"
+  else
+    {
+      printf '# Released by hand from the hold on code (ADR-0207).\n'
+      printf 'revision=%s\n' "${TIP}"
+      printf 'at=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+      printf 'by=%s\n' "$(who_asked)"
+    } > "${RELEASE_FILE}.$$"
+    mv -f "${RELEASE_FILE}.$$" "${RELEASE_FILE}"
+    info "homelab-deploy release revision=${TIP} by=$(who_asked)"
+  fi
+fi
+
+# What is running is the base the clock and the walk start from: the applied
+# revision when it is below the tip, HEAD when nothing usable is on record.
+hold_base="$(git rev-parse HEAD)"
+if [[ -n "${APPLIED}" ]] && git merge-base --is-ancestor "${APPLIED}" "${TIP}" 2>/dev/null; then
+  hold_base="${APPLIED}"
+fi
+note_seen "${hold_base}" "${TIP}"
+hold_select "${hold_base}"
+
+# ---------------------------------------------------------------------------
 # Ask whether the tip passed CI (#833)
 # ---------------------------------------------------------------------------
 #
@@ -1834,6 +2112,10 @@ if [[ "${TARGET}" == "$(git rev-parse HEAD)" ]]; then
   # 0 at the tip. Below it, this is the walk choosing HEAD to re-apply.
   BEHIND="$(git rev-list --count "HEAD..${TIP}")"
   if ((UNAPPLIED == 0)); then
+    if ((CODE_HOLD)); then
+      green "converged — ${REVISION} is as far as the hold on code lets this host go"
+      exit 0
+    fi
     green "converged — ${REVISION} is ${BRANCH}"
     # Nothing rendered and no running container touched. This is the path an
     # hourly cadence spends almost all of its time on.
@@ -1845,6 +2127,10 @@ if [[ "${TARGET}" == "$(git rev-parse HEAD)" ]]; then
   warn "the checkout is at ${REVISION}, but make up last applied ${APPLIED:-nothing on record}"
   if ((DRY_RUN)); then
     warn "dry run — not applying"
+    exit 0
+  fi
+  if ((HOLD_ALL)); then
+    warn "${REVISION} holds code still in its hold — leaving it unapplied until then"
     exit 0
   fi
   if in_quiet; then
@@ -1931,6 +2217,8 @@ CI_FALLBACK="${fell_back}"
 
 if ((CI_FALLBACK)); then
   green "converged to ${REVISION}, ${BEHIND} commit(s) below a tip still in CI; the next run moves on from here"
+elif ((CODE_HOLD)); then
+  green "converged to ${REVISION}; ${BEHIND} commit(s) above it wait for the hold on code"
 else
   green "converged to ${REVISION}"
 fi

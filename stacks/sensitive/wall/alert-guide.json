@@ -169,6 +169,13 @@
    "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/converge-the-host.md#when-it-refuses",
    "runbook_title": "Let the host deploy itself › When it refuses"
   },
+  "DeployCodeHeld": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Check main's merges, then make converge-release or converge-freeze on {{ $labels.instance }}",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/converge-the-host.md#when-code-is-held",
+   "runbook_title": "Let the host deploy itself › When code is held"
+  },
   "DeployDrifted": {
    "severity": "warning",
    "source": "prometheus",

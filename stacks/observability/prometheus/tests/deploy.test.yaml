@@ -148,6 +148,54 @@ tests:
               runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/converge-the-host.md#when-it-refuses"
               first_step: "On oracle: journalctl -u 'homelab-converge*' -n 50"
 
+  # --- DeployCodeHeld, and the DeployBehind it stands in for (ADR-0207) ---
+  #
+  # `trinity` holds a code merge, free at 1796000000, and is one commit behind
+  # for five hours of merges: DeployCodeHeld fires at once and DeployBehind
+  # stays quiet. `oracle` holds nothing, with a stale hold time on record, so
+  # neither fires; the `and` is what keeps a leftover time from paging.
+  - interval: 1m
+    input_series:
+      - series: 'homelab_deploy_code_hold{instance="trinity"}'
+        values: "1+0x300"
+      - series: 'homelab_deploy_hold_until_timestamp_seconds{instance="trinity"}'
+        values: "1796000000+0x300"
+      - series: 'homelab_deploy_behind_commits{instance="trinity"}'
+        values: "1+0x300"
+      - series: 'homelab_deploy_code_hold{instance="oracle"}'
+        values: "0+0x300"
+      - series: 'homelab_deploy_hold_until_timestamp_seconds{instance="oracle"}'
+        values: "1796000000+0x300"
+      - series: 'homelab_deploy_behind_commits{instance="oracle"}'
+        values: "0+0x300"
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: DeployCodeHeld
+        exp_alerts:
+          - exp_labels:
+              alertname: DeployCodeHeld
+              instance: trinity
+              component: deploy
+              severity: warning
+              category: security
+            exp_annotations:
+              summary: "Code merged to main waits on trinity until 2026-11-30 00:53:20 +0000 UTC"
+              description: >-
+                A merge to main changed something a deploy runs, and
+                trinity holds it for four hours before applying it,
+                so a merge made by anyone but you is seen before it runs. If the
+                merges on main are yours, do nothing, or from a shell on
+                trinity release them now with `make converge-release
+                STACK=<stack>`. If one is not yours, stop the host first with
+                `make converge-freeze STACK=<stack> REASON='not mine'`, then treat
+                the GitHub account as compromised.
+                docs/runbooks/converge-the-host.md §"When code is held".
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/converge-the-host.md#when-code-is-held"
+              first_step: "Check main's merges, then make converge-release or converge-freeze on trinity"
+      - eval_time: 4h
+        alertname: DeployBehind
+        exp_alerts: []
+
   # --- DeployFrozen, and the two it stands in for (ADR-0164) --------------
   #
   # `trinity` froze after a failed make up: behind, unapplied and frozen for
