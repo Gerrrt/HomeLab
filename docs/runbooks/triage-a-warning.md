@@ -350,5 +350,12 @@ maintainer's user, `atropos`, every day at 06:30 UTC.
 1. On the host the alert names: `systemctl status homelab-drift-check.timer`.
 2. Read its last run in Loki: `{unit="homelab-drift-check.service"}`.
 3. Exit 2 is usually a missing or expired `~/.ingest-reader-token` for
-   `atropos`. A higher exit is the wiki fetch or the `gh` login in that user's
-   Lemmiwinks checkout. A one-off clears itself at the next run.
+   `atropos`. Exit 3 means the collector refused to run the checker: the
+   newest change to the wiki's `.claude/tools/` is not signed by GitHub's
+   web-flow key ([ADR-0209](../adr/0209-run-the-wiki-drift-check-only-from-signed-commits.md)).
+   The log names the commit. If it was a push straight to `main`, make the
+   same change again through a pull request merged on GitHub. If every commit
+   is refused, check that `atropos` has GitHub's key imported, as
+   [`stacks/wiki/README.md`](../../stacks/wiki/README.md) sets it up. A
+   higher exit is the wiki fetch or the `gh` login in that user's Lemmiwinks
+   checkout. A one-off clears itself at the next run.

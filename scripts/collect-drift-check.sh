@@ -20,17 +20,27 @@
 #
 # WHY THE CHECKER STAYS IN THE WIKI'S REPOSITORY. Its claims are the wiki's
 # sentences and its output is a wiki issue; it moves with the pages. This
-# repository watches that it runs, and nothing more. It is read off origin/main
-# rather than the working tree because that checkout is shared by concurrent
-# sessions that switch its branch (the wiki's CLAUDE.md says why).
+# repository decides what of it may run, and watches that it ran. It runs from
+# a commit on origin/main rather than the working tree, because that checkout
+# is shared by concurrent sessions that switch its branch (the wiki's
+# CLAUDE.md says why).
 #
-# TWO USERS, AND WHY. The unit runs this as root, for the same one reason
-# patch-state's does: the textfile directory on an agent host is root-owned.
-# The checker itself must NOT run as root — it needs the wiki checkout, the gh
-# login and the git identity of the person who maintains the wiki — so it is
-# handed to that user with runuser -l, which gives it their login environment
-# rather than root's. The user and the checkout are per-host facts; oracle is
-# the only host this collector suits, and the unit says so.
+# TWO USERS, AND NOT FOR PRIVILEGE. The unit runs this as root, for the same
+# one reason patch-state's does: the textfile directory on an agent host is
+# root-owned. The checker runs as the user who holds the wiki checkout, the gh
+# login and the git identity of the person who maintains the wiki, handed over
+# with runuser -l so it gets their login environment rather than root's. That
+# is about environment, not privilege: on oracle that user is in the docker
+# group. The user and the checkout are per-host
+# facts; oracle is the only host this collector suits, and the unit says so.
+#
+# ONLY SIGNED CODE RUNS (ADR-0209). The checker runs from the newest
+# first-parent commit on origin/main that changed .claude/tools/, and only if
+# GitHub's web-flow key signed it: the pin and the %GF test are converge.sh's
+# and the wiki deploy's (ADR-0082). It runs from a detached worktree at that
+# commit, so safe-post, which it calls from its own checkout, is the verified
+# copy too. Pages are still read from origin/main: the checker only reads
+# them. A refusal exits 3, which DriftCheckFailing raises.
 #
 # Usage: scripts/collect-drift-check.sh [--print]
 #        --print writes to stdout instead of the textfile directory.
@@ -45,6 +55,9 @@ TEXTFILE_DIR="${TEXTFILE_DIR:-/var/lib/node_exporter/textfile_collector}"
 USER_NAME="${DRIFT_CHECK_USER:-atropos}"
 REPO="${DRIFT_CHECK_REPO:-/home/${USER_NAME}/code/Gerrrt/Lemmiwinks}"
 CHECKER=.claude/tools/drift-check
+TOOLS=.claude/tools
+# GitHub's web-flow signing key, as converge.sh pins it.
+SIGNING_FPR="968479A1AFF927E37D1A566BB5690EEEBB952194"
 
 # Not drift-check.prom's job name: run-scheduled.sh refuses to overwrite a .prom
 # it did not write, and this one is never wrapped by it — but the rule stands
@@ -61,7 +74,7 @@ die() { printf '\033[0;31merror:\033[0m %s\n' "$*" >&2; exit 1; }
 id -u "${USER_NAME}" >/dev/null 2>&1 || die "no such user ${USER_NAME} — set DRIFT_CHECK_USER"
 [[ -d "${REPO}/.git" || -f "${REPO}/.git" ]] || die "no wiki checkout at ${REPO} — set DRIFT_CHECK_REPO"
 
-# RUN THE CHECKER, as its user, from origin/main. Its stdout is the report and
+# RUN THE CHECKER, as its user, from the newest signed change to its tools. Its stdout is the report and
 # its last line is the summary this parses; both go to the journal too, so a
 # drift is readable in Loki under this unit without opening the wiki's issue.
 #
@@ -77,8 +90,20 @@ else
 fi
 
 started="$(date -u +%s)"
-report="$(run "cd '${REPO}' && git fetch -q origin && git show origin/main:${CHECKER} | LEMMI_ROOT='${REPO}' bash -s -- --file-issue" 2>&1)"
-rc=$?
+# The commit to run from: the newest on main's first-parent line that changed
+# the tools. A later commit that leaves them alone changes nothing that runs.
+verified=""
+signed="$(run "cd '${REPO}' && git fetch -q origin && c=\$(git log -1 --first-parent --format=%H origin/main -- ${TOOLS}) && printf '%s %s' \"\$c\" \"\$(git log -1 --format=%GF \"\$c\")\"" 2>/dev/null)"
+if [[ "${signed#* }" == "${SIGNING_FPR}" ]]; then
+  verified="${signed%% *}"
+fi
+if [[ -z "${verified}" ]]; then
+  report="refused: the newest change to ${TOOLS} on the wiki's main (${signed%% *}) is not signed by GitHub's web-flow key ${SIGNING_FPR}, so nothing from it runs. Merge tool changes through a pull request on GitHub, or import the key for ${USER_NAME} (stacks/wiki/README.md)."
+  rc=3
+else
+  report="$(run "cd '${REPO}' && git worktree prune && d=\$(mktemp -d) && git worktree add -q --detach \"\$d\" ${verified} && (cd \"\$d\" && LEMMI_ROOT=\"\$d\" bash ${CHECKER} --file-issue); r=\$?; git worktree remove --force \"\$d\"; exit \$r" 2>&1)"
+  rc=$?
+fi
 printf '%s\n' "${report}"
 
 # "2026-09-14T04:41:23Z: 26 claims — 26 pass, 0 drift, 0 missing anchor, 0 unreadable"
