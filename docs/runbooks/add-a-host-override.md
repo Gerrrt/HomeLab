@@ -24,8 +24,10 @@ The resolver is healthy — it answers for external names, and `morpheus` resolv
 because it is the firewall's own hostname. What was missing is the overrides.
 
 This matters more than a convenience usually would. `lemmiwinks.matrix.elysium`
-is printed on the break-glass card on the fridge, which is the one copy of the
-documentation that cannot be corrected remotely. And this stack issues a TLS
+is to be printed on the break-glass card
+([ADR-0011](../adr/0011-keep-the-wiki-internal.md); not printed yet), and a
+card on the fridge is the one copy of the documentation that cannot be
+corrected remotely. And this stack issues a TLS
 certificate for `grafana.matrix.elysium`, so Grafana presents a certificate for
 a name nothing can look up.
 
