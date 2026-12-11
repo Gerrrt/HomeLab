@@ -1276,9 +1276,9 @@ the least trusted.
 ### Notes
 
 - Wired and wireless. A small unmanaged switch on the main floor serves wired
-  guests. Where it attaches, an eero's LAN port or a port on `neo`, is not
-  recorded here, and it has to be: it is the one part of this segment that
-  can be moved behind isolated ports.
+  guests. Its uplink is a port on `neo`, by the owner's trace of the cable
+  on 2026-12-11; which port is not recorded. It is the one part of this
+  segment that could be moved behind isolated ports.
 - `eero-guest-1`, in the kitchen, is wired as backhaul on the switch's
   `ether23`; `eero-guest-2` meshes.
 - On `morpheus` since 2026-11-30: the six segment blocks log, a seventh
