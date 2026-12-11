@@ -18,7 +18,7 @@ it within minutes of CI going green.
 
 The ruleset asks for a review, but the repository has one person in it, and
 GitHub cannot tell that person's approval from Claude's or a thief's
-([ADR-0175](0175-require-the-owners-label-on-risky-pull-requests.md)). A review
+([ADR-0175](0175-hold-risky-pull-requests-for-the-owners-human-read-label.md)). A review
 on 2026-12-10 raised this. The operator chose, the same day, to hold code for
 four hours and be paged, over a second signing key checked on the host.
 
