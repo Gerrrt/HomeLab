@@ -23,7 +23,9 @@ file on `oracle` readable by uid 1000 alone, and never passes through SOPS:
 **One encrypted file belongs to no stack: `tofu.sops.yaml`.** It is the escrow
 copy of `tofu/`'s state passphrase and its guest identities file
 ([ADR-0076](../docs/adr/0076-provision-lab-guests-with-opentofu-and-encrypt-its-state-from-the-first-apply.md)),
-encrypted on `phoenix` to the catch-all rule's recipients. `phoenix` holds no
+encrypted on `phoenix` to the backup rule's two keys, the operator's on
+`desktop-02` and the offline medium's ([ADR-0206](../docs/adr/0206-encrypt-the-backups-to-keys-no-host-holds.md)),
+so `prometheus`'s key does not open it. `phoenix` holds no
 age key, so it can write the file and cannot read it. Nothing renders it.
 `tofu.example.yaml` documents its two keys.
 

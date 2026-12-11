@@ -12,7 +12,8 @@ clone does.
 
 - a shell on `phoenix` as the user that owns `~/.config/proxmox/phoenix.env`;
 - a root shell on `Saruman`, for §2 only;
-- a shell on `prometheus`, for §3's escrow check only;
+- a shell on `prometheus`, with the operator's age key brought for one run,
+  for §3's escrow check only;
 - template 901 built and smoke-tested
   ([`build-the-lab-templates.md`](build-the-lab-templates.md) §6).
 
@@ -37,7 +38,7 @@ decided for [#445](https://github.com/Gerrrt/HomeLab/issues/445). The HCL is in
 | | Decision | Why this and not the obvious alternative |
 | --- | --- | --- |
 | Tool | OpenTofu, not Terraform | It encrypts state. A Terraform state holds every value the provider touched, in cleartext |
-| State key | `pbkdf2` passphrase in `phoenix.env`, escrowed in `secrets/tofu.sops.yaml` | OpenTofu has no age key provider, and `phoenix` holds no age key (ADR-0043). The escrow is encrypted to the estate's two recipients, so `phoenix` can write it but cannot read it |
+| State key | `pbkdf2` passphrase in `phoenix.env`, escrowed in `secrets/tofu.sops.yaml` | OpenTofu has no age key provider, and `phoenix` holds no age key (ADR-0043). The escrow is encrypted to the backup rule's two keys, the operator's on `desktop-02` and the offline medium's, so `phoenix` can write it but cannot read it, and neither can `prometheus` ([ADR-0206](../adr/0206-encrypt-the-backups-to-keys-no-host-holds.md)) |
 | Plaintext | Refused: `enforced = true` on state and plan | Without it, a missing method writes plaintext and says nothing |
 | State location | `tofu/state/lab.tfstate`, gitignored and asserted untracked | `git add -f` walks past `.gitignore`, and `check-tracked-artefacts.sh` does not |
 | Clones | Full, written into the module | `packer build -force` rebuilds a template in place (ADR-0074) |
@@ -159,9 +160,11 @@ and `tofu/identities.auto.tfvars`, each guest's MAC and SMBIOS UUID
 <vmid>` on `Saruman`. It is gitignored, and tofu loads it by itself; a plan
 without it fails.
 
-On `phoenix`, encrypt both to the catch-all rule's recipients. `sops` needs
-only the public keys, which are in `.sops.yaml`, so this works on a host that
-cannot decrypt the result. Re-run it whenever either changes:
+On `phoenix`, encrypt both to the recipients `.sops.yaml` gives the file: the
+backup rule's two, the operator's key on `desktop-02` and the offline
+medium's. `sops` needs only the public keys, which are in `.sops.yaml`, so
+this works on a host that cannot decrypt the result. Re-run it whenever either
+changes:
 
 ```bash
 cd ~/code/Gerrrt/HomeLab && git pull
@@ -180,21 +183,24 @@ if test -n "${TF_VAR_state_passphrase}" && test -s tofu/identities.auto.tfvars \
 else
   rm -f secrets/tofu.sops.yaml.new; echo 'escrow NOT written; the old one is unchanged'
 fi
-grep -c 'age1' secrets/tofu.sops.yaml          # 2: the estate key and the second recipient
+grep -c 'age1' secrets/tofu.sops.yaml          # 2: desktop-02's key and the second recipient
 sops --decrypt secrets/tofu.sops.yaml          # fails here, and that is the design
 printf '%s' "${TF_VAR_state_passphrase}" | sha256sum
 ```
 
 Commit `secrets/tofu.sops.yaml` through a pull request. `check-sops-encrypted.sh`
-asserts that it is ciphertext. Then, on `prometheus`, once it has pulled:
+asserts that it is ciphertext. Then, on `prometheus`, once it has pulled, with
+the operator's key brought as
+[`restore-the-stack.md`](restore-the-stack.md#bring-the-operators-key-for-one-run)
+says, and shredded after:
 
 ```bash
-sops --decrypt secrets/tofu.sops.yaml | sed -n 's/^TOFU_STATE_PASSPHRASE: //p' | tr -d '\n' | sha256sum
+SOPS_AGE_KEY_FILE=/dev/shm/operator-age-key.txt sops --decrypt --extract '["TOFU_STATE_PASSPHRASE"]' secrets/tofu.sops.yaml | tr -d '\n' | sha256sum
 ```
 
-The two hashes match. That proves the estate key can recover the state key.
-`sops --decrypt --extract '["TOFU_GUEST_IDENTITIES"]' secrets/tofu.sops.yaml`
-there prints the identities file back.
+The two hashes match. That proves the operator's key can recover the state
+key. Without `SOPS_AGE_KEY_FILE`, the same command fails on `prometheus`: its
+own key is not one of the two.
 Proving the second recipient through
 [`back-up-the-age-key.md`](back-up-the-age-key.md) covers this file as well,
 because the recipients are the same.
@@ -307,17 +313,58 @@ replaces the guest, and replacing it re-clones it from scratch.
 | 2026-10-06 | `PhoenixHostKeys` grant, as root on `Saruman` ([#846](https://github.com/Gerrrt/HomeLab/issues/846), [`build-the-lab-domain.md`](build-the-lab-domain.md#run-it-from-phoenix)) | Role created with `VM.GuestAgent.FileRead` alone and granted to `phoenix@pve` on `/pool/lab-domain` (no such pool yet; accepted, as `/pool/proof` was) and on `/vms/150`–`/vms/155`. `PhoenixBuilder` unchanged. With `phoenix`'s token, `agent/file-read` returned `bahamut`'s host key from 150, and was refused on 160 (`odin`): `Permission check failed (/vms/160, VM.GuestAgent.FileRead\|VM.GuestAgent.Unrestricted)`. The six VMID grants go with their guests on a destroy; the pool grant is the one that outlives a rebuild |
 | 2026-10-07 | `PhoenixHostKeys` grant corrected | The 2026-10-06 grant put `PhoenixHostKeys` alone on `/vms/150`–`155`, which replaced the `PhoenixBuilder` that `phoenix@pve` inherits from `/vms`. The token's `/cluster/resources` listed none of the six, and `lab-known-hosts.sh` failed with "expected one guest of that name, found 0". Re-granted as `PhoenixBuilder,PhoenixHostKeys` on each; `pveum user permissions` on `/vms/150` then showed `VM.Audit`, `VM.PowerMgmt`, `VM.Clone`, `VM.Config.Options` and `VM.GuestAgent.FileRead`, and the script pinned all six |
 
+## Rotate the state passphrase
+
+When the passphrase or its escrow may have been read, or its escrow's keys
+change. Done once, on 2026-12-11, to take the escrow off `prometheus`'s key:
+git history keeps every old escrow, so only a new passphrase gets out of reach
+of a key that opened an old one. `scripts/rotate-tofu-passphrase.sh` does it
+all and prints no secret. It rewrites the state twice through OpenTofu's
+fallback, by `tofu state pull | tofu state push`, so the state never lands in
+plaintext and Proxmox is not asked anything. It stops at the first failure,
+and a run that stopped resumes. Its header says what it does in order; CI runs
+its `--self-test` on a canary state.
+
+On `phoenix`, as the user that owns `phoenix.env`, one line at a time:
+
+```zsh
+cd ~/code/Gerrrt/HomeLab && git fetch origin && git switch main && git pull --ff-only
+```
+
+```zsh
+scripts/rotate-tofu-passphrase.sh
+```
+
+It ends by printing `new passphrase sha256: <hash>`. Keep the hash. Then
+commit the new escrow and open a pull request with it:
+
+```zsh
+git switch -c rotate-tofu-escrow && git add secrets/tofu.sops.yaml && git commit -m 'Write the tofu escrow under the rotated passphrase' && git push -u origin rotate-tofu-escrow
+```
+
+Once it has merged and `prometheus` has pulled, compare the hash there, as §3
+says. Check that `tofu -chdir=tofu plan` on `phoenix` says no changes: the
+state opens with the passphrase in `phoenix.env`.
+
 ## Recovery: `phoenix` is gone
 
 The state is only recoverable if its file is. Take it from `phoenix`'s nightly
 backup on `golem` ([ADR-0143](../adr/0143-back-up-phoenix-for-its-opentofu-state.md)): restore VMID `170` as
 [`build-the-backup-guest.md`](build-the-backup-guest.md) §9 does, or take the one
 file with PBS's file restore.
-The passphrase comes from escrow, on `prometheus`:
+The passphrase comes from escrow, on `prometheus`, with the operator's key
+brought for one run
+([`restore-the-stack.md`](restore-the-stack.md#bring-the-operators-key-for-one-run)):
 
 ```bash
-sops --decrypt secrets/tofu.sops.yaml   # TOFU_STATE_PASSPHRASE, TOFU_GUEST_IDENTITIES
+SOPS_AGE_KEY_FILE=/dev/shm/operator-age-key.txt sops --decrypt secrets/tofu.sops.yaml   # TOFU_STATE_PASSPHRASE, TOFU_GUEST_IDENTITIES
 ```
+
+A backup of the state taken before 2026-12-11 is under the passphrase that
+§"Rotate the state passphrase" replaced. That one is in the escrow's history:
+`git show <commit>:secrets/tofu.sops.yaml` from before that date, decrypted
+with the estate key on `prometheus` or the offline medium. Backups age out of
+`golem` after three months, and so does the need for it.
 
 Carry both to the rebuilt `phoenix` by hand: the passphrase as
 `TF_VAR_state_passphrase` in `phoenix.env`, and the identities block as

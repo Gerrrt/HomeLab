@@ -99,6 +99,7 @@ in CI, through `self-tests.sh`. The two rows marked *via `lint`* run inside
 | `wiki_watch.py` | — | ADR-0089's three triggers for leaving Wiki.js 2.x, read off the project's advisories and releases — weekly in the *Wiki.js watch* workflow |
 | `eol_watch.py` | — | Every release line in `docs/network.md`'s OS column against its end of life on endoflife.date, keeping one issue open while a line is past or near it — weekly in the *End-of-life watch* workflow ([ADR-0158](../docs/adr/0158-read-every-documented-release-line-against-its-end-of-life.md)) |
 | `check-tofu-state-encryption.sh` | — | `tofu/`'s state is encrypted, proved rather than assumed — run on `phoenix`; its fixtures run in `self-tests.sh` |
+| `rotate-tofu-passphrase.sh` | — | Changes `tofu/`'s state passphrase on `phoenix`, rewriting the state through OpenTofu's fallback, and writes the new escrow to the backup rule's keys ([`provision-lab-guests.md`](../docs/runbooks/provision-lab-guests.md#rotate-the-state-passphrase)); its fixtures rotate a canary state in `self-tests.sh` |
 
 ## Deploy and converge
 

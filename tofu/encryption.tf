@@ -12,8 +12,11 @@
 # and phoenix holds no age key by decision (ADR-0043 part 2, ADR-0074 §4). The
 # passphrase lives in ~/.config/proxmox/phoenix.env beside the token, as
 # TF_VAR_state_passphrase, and its escrow copy is secrets/tofu.sops.yaml,
-# encrypted to the estate's two recipients: phoenix can write that file and
-# never read it.
+# encrypted to the backup rule's two keys (desktop-02's and the offline
+# medium's): phoenix can write that file and never read it, and prometheus
+# cannot either. scripts/rotate-tofu-passphrase.sh changes the passphrase by
+# TF_ENCRYPTION, which is why the provider's name, `phoenix`, must not change:
+# the state records it beside the salt.
 #
 # `enforced = true` on both is the guard against the quiet failure. Without it,
 # a missing method would write plaintext without a word. With it, tofu refuses.
