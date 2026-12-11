@@ -188,6 +188,7 @@ for t in tofu sops python3 openssl git; do have "${t}" || die "${t} is not insta
 [[ -s tofu/identities.auto.tfvars ]] || die "no tofu/identities.auto.tfvars: the escrow needs it (provision-lab-guests.md §3)"
 umask 077
 
+# shellcheck source=/dev/null  # phoenix.env, on the host only
 OLD="$(set -a; . "${ENV_FILE}"; printf '%s' "${TF_VAR_state_passphrase:-}")"
 [[ -n "${OLD}" ]] || die "phoenix.env has no TF_VAR_state_passphrase"
 
@@ -234,6 +235,7 @@ with os.fdopen(fd, "w") as f:
     f.writelines(out)
 os.replace(tmp, env)
 PY
+# shellcheck source=/dev/null  # phoenix.env, on the host only
 [[ "$(set -a; . "${ENV_FILE}"; printf '%s' "${TF_VAR_state_passphrase}")" == "${NEW}" ]] \
   || die "phoenix.env does not hold the new passphrase; ${OLD_ENV} is the old file"
 info "phoenix.env holds the new passphrase"
