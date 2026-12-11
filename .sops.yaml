@@ -179,10 +179,15 @@ creation_rules:
   # NAS, the wiki or the estate's volumes. It checks each one before it is
   # encrypted, and the monthly drill decrypts with the operator there.
   #
+  # secrets/tofu.sops.yaml is here too, since 2026-12-11: the escrow of
+  # tofu/'s state passphrase, which phoenix writes and nothing renders. It left
+  # the catch-all with a new passphrase (scripts/rotate-tofu-passphrase.sh),
+  # because every old copy in git history opens with the estate key.
+  #
   # The key a rule shares with another is the second, and only the second:
   # never put prometheus's key here, or this rule is the catch-all again.
   # scripts/check_sops_rules.py fails if it is.
-  - path_regex: (backups/firewall/.*|backups/switch/.*)\.sops\.ya?ml$
+  - path_regex: (secrets/tofu|backups/firewall/.*|backups/switch/.*)\.sops\.ya?ml$
     age: >-
       age15enf3xjfqzchuphv792pyrnclqx4nuzqdpn5munc02vgpy70kgjs3kmxvf,
       age1egznz3x988kretsa0pt29ktcrqrevdjkueu6sg5086z269m843yqeerysc

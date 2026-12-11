@@ -834,9 +834,13 @@ assumption consistent with what they are.
   stay readable by `prometheus`'s key until retention ages them out (seven
   weekly volume and NAS sets, fourteen wiki dumps, thirty nightly exports);
   `prometheus` still sees each backup's plaintext as it passes, so a host
-  taken over can read what it backs up from then on; the escrowed OpenTofu
-  state is still on `prometheus`'s key until it moves in a change made on
-  `phoenix`; and `trinity`'s own sets stay on `trinity`'s key.
+  taken over can read what it backs up from then on; and `trinity`'s own sets
+  stay on `trinity`'s key. The escrow of `tofu/`'s state passphrase joined the
+  backup rule on 2026-12-11 under a new passphrase
+  (`scripts/rotate-tofu-passphrase.sh`), because every old escrow in git
+  history opens with `prometheus`'s key. The old passphrase still opens the
+  copies of `phoenix`'s state in backups taken before then, until `golem`
+  ages them out.
 - `scripts/render-config.sh` decrypts at deploy time into gitignored files.
   Nothing writes a plaintext secret into a tracked path.
 - `make secrets-edit` hardens `$EDITOR` before handing it the decrypted file, so
@@ -877,8 +881,9 @@ assumption consistent with what they are.
   guest among them. OpenTofu encrypts it, `enforced = true` refuses a plaintext
   write, and `scripts/check-tofu-state-encryption.sh` proves both, in CI against
   a canary and on `phoenix` against the real file. The passphrase is escrowed in
-  `secrets/tofu.sops.yaml` to the estate's two recipients, so `phoenix` wrote
-  that copy and cannot read it. What protects all four on the host is file
+  `secrets/tofu.sops.yaml` to the backup rule's two keys, the operator's on
+  `desktop-02` and the offline medium's, so `phoenix` wrote that copy and
+  cannot read it, and `prometheus` cannot either. What protects all four on the host is file
   permissions and the token's scope: `PhoenixBuilder` on named paths, never at
   `/`. That scope is the sentence to argue with, because whoever holds the
   token can create and destroy guests.
