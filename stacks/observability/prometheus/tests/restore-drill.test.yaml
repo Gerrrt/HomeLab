@@ -40,11 +40,12 @@ tests:
               description: >-
                 The newest backup set did not come back as it should. The scratch
                 volumes are already removed, and the live stack was never touched.
-                `journalctl -u homelab-restore-drill.service` has every check;
+                The drill printed every check to the terminal it ran in;
                 docs/runbooks/restore-the-stack.md, The monthly restore drill, says
-                what each failure means and how to re-run it.
+                what each failure means and how to re-run it with the operator's
+                key.
               runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/restore-the-stack.md#the-monthly-restore-drill"
-              first_step: "Read journalctl -u homelab-restore-drill.service for the failed check"
+              first_step: "Read the FAIL lines make restore-drill printed for the failed check"
 
   - interval: 1h
     input_series:
@@ -69,11 +70,11 @@ tests:
               summary: "No restore drill has passed on never in 45d 0h 0m 0s"
               description: >-
                 Nothing has proved in over a month that the newest backup set
-                restores. Run `make restore-drill` on the host and read what it
-                prints: docs/runbooks/restore-the-stack.md, The monthly restore
-                drill.
+                restores. The drill needs the operator's key, so it has no timer:
+                run it from desktop-02 with the commands in
+                docs/runbooks/restore-the-stack.md, The monthly restore drill.
               runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/restore-the-stack.md#the-monthly-restore-drill"
-              first_step: "Run make restore-drill on the host and read what it prints"
+              first_step: "Run the drill with your key from desktop-02, as restore-the-stack.md says"
       # Day 48: 38 days since the pass, so both fire.
       - eval_time: 48d
         alertname: RestoreDrillMissed
@@ -89,11 +90,11 @@ tests:
               summary: "No restore drill has passed on never in 48d 0h 0m 0s"
               description: >-
                 Nothing has proved in over a month that the newest backup set
-                restores. Run `make restore-drill` on the host and read what it
-                prints: docs/runbooks/restore-the-stack.md, The monthly restore
-                drill.
+                restores. The drill needs the operator's key, so it has no timer:
+                run it from desktop-02 with the commands in
+                docs/runbooks/restore-the-stack.md, The monthly restore drill.
               runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/restore-the-stack.md#the-monthly-restore-drill"
-              first_step: "Run make restore-drill on the host and read what it prints"
+              first_step: "Run the drill with your key from desktop-02, as restore-the-stack.md says"
           - exp_labels:
               alertname: RestoreDrillMissed
               stack: observability
@@ -105,8 +106,8 @@ tests:
               summary: "No restore drill has passed on observability in 38d 0h 0m 0s"
               description: >-
                 Nothing has proved in over a month that the newest backup set
-                restores. Run `make restore-drill` on the host and read what it
-                prints: docs/runbooks/restore-the-stack.md, The monthly restore
-                drill.
+                restores. The drill needs the operator's key, so it has no timer:
+                run it from desktop-02 with the commands in
+                docs/runbooks/restore-the-stack.md, The monthly restore drill.
               runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/restore-the-stack.md#the-monthly-restore-drill"
-              first_step: "Run make restore-drill on the host and read what it prints"
+              first_step: "Run the drill with your key from desktop-02, as restore-the-stack.md says"

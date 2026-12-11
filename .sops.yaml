@@ -2,12 +2,9 @@
 # SOPS encryption policy.
 #
 # Everything under secrets/ matching *.sops.yaml is encrypted with the age
-# recipient below, and so is every firewall backup under backups/firewall/
-# and every switch backup under backups/switch/.
-#
-# They live in one rule rather than several so the recipient is written once.
-# A second rule would be a second copy of the key, and rotating one and not the
-# other is the kind of drift this repository keeps finding.
+# recipients of the catch-all rule at the bottom, unless a rule above it
+# claims the file. The firewall and switch exports under backups/ have a rule
+# of their own since ADR-0206: their keys are off this host.
 #
 # backups/ is gitignored, so nothing matching that half is ever committed — the
 # rule is here because sops matches creation_rules to decide whether it may
@@ -172,7 +169,25 @@ creation_rules:
   # fenrir a token, so its rule went in, with a placeholder for fenrir's key,
   # before secrets/sensor.sops.yaml could exist.
 
-  - path_regex: (secrets/.*|backups/firewall/.*|backups/switch/.*)\.sops\.ya?ml$
+  # The backups prometheus writes, ADR-0206. The firewall and switch exports
+  # are encrypted here by sops; the volume, NAS and wiki sets are encrypted by
+  # age to the same keys, which scripts/key-recipients.sh --list --backups
+  # reads out of this rule. Neither key is a host's: the first is the
+  # operator's on desktop-02, the second ADR-0024's on the offline medium.
+  # prometheus WRITES these and cannot read them, so a stolen prometheus key
+  # opens its own stack's secrets and no copy of the router, the switch, the
+  # NAS, the wiki or the estate's volumes. It checks each one before it is
+  # encrypted, and the monthly drill decrypts with the operator there.
+  #
+  # The key a rule shares with another is the second, and only the second:
+  # never put prometheus's key here, or this rule is the catch-all again.
+  # scripts/check_sops_rules.py fails if it is.
+  - path_regex: (backups/firewall/.*|backups/switch/.*)\.sops\.ya?ml$
+    age: >-
+      age15enf3xjfqzchuphv792pyrnclqx4nuzqdpn5munc02vgpy70kgjs3kmxvf,
+      age1egznz3x988kretsa0pt29ktcrqrevdjkueu6sg5086z269m843yqeerysc
+
+  - path_regex: secrets/.*\.sops\.ya?ml$
     age: >-
       age1yrdu996u5mhdh0qf93l7s8zz8stneqnqxpncrcarrmgxvsy264rqmkcs6x,
       age1egznz3x988kretsa0pt29ktcrqrevdjkueu6sg5086z269m843yqeerysc

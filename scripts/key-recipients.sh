@@ -47,8 +47,22 @@
 # did. With two or more recipients the old series cannot say which key it was,
 # and every recipient starts at 0, which is the ADR's own reading.
 #
+# THE BACKUP RULE (--backups, ADR-0206)
+#
+# The sets prometheus writes (volumes, NAS, wiki) and the firewall and switch
+# exports are encrypted to the keys of the .sops.yaml rule that covers
+# backups/firewall/, and not to any host's: the operator's key on desktop-02
+# and ADR-0024's second on the offline medium. --list --backups prints that
+# rule's keys. It reads policy, not a file's metadata, and that is right here
+# where it is wrong above: no committed file is encrypted under that rule, age
+# encrypts to exactly what it is handed, and each set's MANIFEST records what
+# it was handed. The same awk backup-firewall.sh has used since ADR-0024, for
+# the same reasons: the rule ends at the next path_regex, a key quoted in a
+# comment is never read, and a placeholder is refused rather than encrypted to.
+#
 # Usage:
 #   scripts/key-recipients.sh --list [--stack <name>]
+#   scripts/key-recipients.sh --list --backups
 #   scripts/key-recipients.sh --record [--stack <name>] [--proved <age1...>]
 #
 # Environment:
@@ -63,6 +77,7 @@ TEXTFILE_DIR="${TEXTFILE_DIR:-/var/lib/node_exporter/textfile_collector}"
 STACK="observability"
 MODE=""
 PROVED=""
+BACKUPS=0
 
 die()  { printf '\033[0;31merror:\033[0m %s\n' "$*" >&2; exit 1; }
 warn() { printf '\033[0;33m!!\033[0m %s\n' "$*" >&2; }
@@ -74,6 +89,7 @@ while (($#)); do
     --list)   MODE="list"; shift ;;
     --record) MODE="record"; shift ;;
     --stack)  STACK="${2:-}"; shift 2 ;;
+    --backups) BACKUPS=1; shift ;;
     --proved) PROVED="${2:-}"; shift 2 ;;
     -h|--help) usage; exit 0 ;;
     *) usage >&2; die "unknown argument: $1" ;;
@@ -81,6 +97,34 @@ while (($#)); do
 done
 
 [[ -n "${MODE}" ]] || { usage >&2; die "--list or --record is required"; }
+
+if ((BACKUPS)); then
+  [[ ${MODE} == list ]] || die "--backups goes with --list: no file records proofs of the backup rule's keys"
+  POLICY="${REPO_ROOT}/.sops.yaml"
+  [[ -f ${POLICY} ]] || die "no .sops.yaml at ${POLICY}"
+  # The length floor is RLENGTH, not an interval expression, for mawk's sake
+  # (backup-firewall.sh recipients() has the history).
+  mapfile -t RECIPIENTS < <(awk '
+    /^[[:space:]]*#/ { next }
+    /path_regex:/ { if (inrule) exit; if (index($0, "backups/firewall/")) inrule = 1; next }
+    inrule {
+      if ($0 ~ /REPLACE_WITH/) { print "PLACEHOLDER"; exit }
+      line = $0
+      while (match(line, /age1[0-9a-z]+/)) {
+        if (RLENGTH >= 54) print substr(line, RSTART, RLENGTH)
+        line = substr(line, RSTART + RLENGTH)
+      }
+    }
+  ' "${POLICY}" | sort -u)
+  for r in "${RECIPIENTS[@]}"; do
+    if [[ "${r}" == PLACEHOLDER ]]; then
+      die ".sops.yaml's backup rule still holds a placeholder — nothing is encrypted to a key that does not exist"
+    fi
+  done
+  ((${#RECIPIENTS[@]})) || die ".sops.yaml has no rule naming backups/firewall/, or it lists no age key"
+  printf '%s\n' "${RECIPIENTS[@]}"
+  exit 0
+fi
 
 # Same shape run-scheduled.sh enforces on a job name, for the same reason: this
 # becomes a path segment and a Prometheus label value.

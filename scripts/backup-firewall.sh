@@ -45,8 +45,10 @@
 # rather than a convenience — ADR-0015 gives it the off-host jobs (#94). The
 # age private key is NOT copied there and must never be. What lands on oracle
 # is sops ciphertext, which is what makes a second copy of the most sensitive
-# artefact in the estate acceptable — a compromise of oracle yields nothing,
-# and a compromise of the key on prometheus yields what it already yielded.
+# artefact in the estate acceptable — a compromise of oracle yields nothing.
+# Since ADR-0206 neither does a compromise of the key on prometheus: the
+# exports are encrypted to the operator's key and the medium's, and prometheus
+# writes them without being able to read them.
 #
 # The login there is `atropos`, not `robo`. This shipped defaulting to
 # `robo@10.0.99.30` and every copy would have failed on `Permission denied`
@@ -60,7 +62,7 @@
 # the second age recipient's medium, carried there on its ninety-day visit.
 #
 # The verification pulls the bytes BACK and compares them against the file that
-# was just proven to decrypt — proving the remote holds a restorable backup
+# was just checked — proving the remote holds a restorable backup
 # without the remote ever being able to read one. Known limit, stated rather
 # than engineered away: the ssh key that writes there can also delete there. A
 # rogue prometheus could clobber every copy on oracle. Retention below widens
@@ -255,43 +257,81 @@ list_backups() {
 
 newest() { list_backups | head -1; }
 
-# An untested backup is not a backup. Decrypt what we just wrote, in a clean
-# environment, and confirm it is a pfSense config rather than an empty file or
-# an error page.
-verify() {
-  local f="$1" plain
-  [[ -f $f ]] || { red "no such backup: $f"; exit 1; }
-  # --input-type yaml, matching the --output-type yaml these are written with.
-  # It said binary, which made sops parse a `data: ENC[...]` document as JSON
-  # and fail on the first character. Like the creation-rule bug above it had
-  # never run, because the encrypt half died before anything reached here.
-  # --output-type binary is right and stays: it emits the stored bytes, which
-  # are the config XML.
-  plain="$(env -i "PATH=$PATH" "HOME=$HOME" sops --decrypt --input-type yaml --output-type binary "$f" 2>/dev/null)" \
-    || { red "FAILED to decrypt $f"; exit 1; }
-  local rules ver
+# An untested backup is not a backup. Since ADR-0206 this host cannot decrypt
+# what it writes: the exports are encrypted to the operator's key and the
+# medium's, and prometheus's own key is not one of them. So the content is
+# checked where the plaintext still is, before sops sees it (check_plain), and
+# what sops wrote is checked as ciphertext (verify): sops' age block names
+# exactly the rule's keys, and the data is sops ciphertext. A run whose key
+# IS one of the export's recipients (an operator's, or an export from before
+# ADR-0206) decrypts it as well, in a clean environment, as every run did.
+
+# check_plain TEXT NAME: TEXT is this device's config, whole.
+check_plain() {
+  local plain="$1" name="$2" rules ver
   if [[ $BACKUP_DEVICE == switch ]]; then
     # The export's first line names the release, and a switch config without
     # a bridge is not this switch's.
     ver=$(sed -n '1s/.* by RouterOS \([^[:space:]]*\).*/\1/p' <<<"$plain" | tr -d '\r')
     if [[ -z $ver ]] || ! grep -q '^/interface bridge' <<<"$plain"; then
-      red "decrypted $f but it does not look like a RouterOS export of neo"; exit 1
+      red "$name does not look like a RouterOS export of neo"; return 1
     fi
     # RouterOS skips a menu it cannot read in time and carries on, leaving a
     # `#error exporting` line where it was. That is a partial config, and
     # accepting it would let retention prune a whole one.
     if grep -q '^#error' <<<"$plain"; then
-      red "decrypted $f but RouterOS left part of it out ($(grep -c '^#error' <<<"$plain") #error line(s))"; exit 1
+      red "$name: RouterOS left part of it out ($(grep -c '^#error' <<<"$plain") #error line(s))"; return 1
     fi
     rules=$(sed -n '/^\/ip firewall filter/,/^\/[a-z]/p' <<<"$plain" | grep -c '^add ' || true)
-    green "verified $(basename "$f") — RouterOS ${ver}, ${rules} input filter rules"
+    green "verified $name — RouterOS ${ver}, ${rules} input filter rules"
     return 0
   fi
   grep -q '<pfsense>' <<<"$plain" \
-    || { red "decrypted $f but it does not look like a pfSense config"; exit 1; }
+    || { red "$name does not look like a pfSense config"; return 1; }
   rules=$(grep -c '<rule>' <<<"$plain" || true)
   ver=$(sed -n 's:.*<version>\(.*\)</version>.*:\1:p' <<<"$plain" | head -1)
-  green "verified $(basename "$f") — config version ${ver:-unknown}, ${rules} firewall rules"
+  green "verified $name — config version ${ver:-unknown}, ${rules} firewall rules"
+}
+
+# The age keys a sops file is encrypted to, sorted and comma-joined: the
+# `recipient:` lines of its own `sops:` block, as key-recipients.sh reads them.
+sealed_to() {
+  grep -oE '^[[:space:]]*(-[[:space:]]+)?recipient:[[:space:]]*age1[a-z0-9]+' "$1" \
+    | grep -oE 'age1[a-z0-9]+' | sort -u | paste -sd, -
+}
+
+# opens CSV: the identity at SOPS_AGE_KEY_FILE is one of these keys.
+opens() {
+  local id="${SOPS_AGE_KEY_FILE:-$HOME/.config/sops/age/keys.txt}" r
+  [[ -r $id ]] || return 1
+  while IFS= read -r r; do
+    [[ -n $r && ",$1," == *",$r,"* ]] && return 0
+  done < <(age-keygen -y "$id" 2>/dev/null || true)
+  return 1
+}
+
+# verify FILE [WANT]: FILE is a sops export, to WANT's keys when given.
+verify() {
+  local f="$1" want="${2:-}" have plain
+  [[ -f $f ]] || { red "no such backup: $f"; exit 1; }
+  grep -q 'ENC\[AES256_GCM,data:' "$f" || { red "$f holds no sops ciphertext"; exit 1; }
+  have="$(sealed_to "$f")"
+  [[ -n $have ]] || { red "$f names no age recipient"; exit 1; }
+  if [[ -n $want && $have != "$(tr ',' '\n' <<<"$want" | sort -u | paste -sd, -)" ]]; then
+    red "$f is encrypted to $have, and the backup rule names $want"; exit 1
+  fi
+  if ! opens "$have"; then
+    green "sealed $(basename "$f") — to $have; this host holds none of those keys, so it is not decrypted here"
+    return 0
+  fi
+  # --input-type yaml, matching the --output-type yaml these are written with.
+  # It said binary, which made sops parse a `data: ENC[...]` document as JSON
+  # and fail on the first character. --output-type binary is right and stays:
+  # it emits the stored bytes, which are the config.
+  plain="$(env -i "PATH=$PATH" "HOME=$HOME" ${SOPS_AGE_KEY_FILE:+"SOPS_AGE_KEY_FILE=$SOPS_AGE_KEY_FILE"} \
+             sops --decrypt --input-type yaml --output-type binary "$f" 2>/dev/null)" \
+    || { red "FAILED to decrypt $f"; exit 1; }
+  check_plain "$plain" "$(basename "$f") (decrypted)" || exit 1
 }
 
 # ---------------------------------------------------------------------------
@@ -521,6 +561,32 @@ case "${1:-}" in
 "creation_rules:
   - path_regex: backups/firewall/.*
     age: $A"
+    # ADR-0206: what this host can check without a key that opens the export.
+    sealed() {  # <recipients...> → an export-shaped sops file on stdout
+      printf 'data: ENC[AES256_GCM,data:Zml4dHVyZQ==,iv:x,tag:x,type:str]\nsops:\n    age:\n'
+      local r; for r in "$@"; do printf '        - recipient: %s\n          enc: |\n            fixture\n' "$r"; done
+    }
+    judge() {  # <name> <want rc> <command...>
+      local name="$1" want="$2" rc; shift 2
+      set +e; ( "$@" ) >"$t/out" 2>&1; rc=$?; set -e
+      if [[ $rc == "$want" ]]; then printf '\033[0;32m  PASS\033[0m %s\n' "$name"
+      else printf '\033[0;31m  FAIL\033[0m %s (exit %s, wanted %s)\n' "$name" "$rc" "$want"; sed 's/^/       | /' "$t/out"; fail=1; fi
+    }
+    sealed "$A" "$B" > "$t/ok.sops.yaml"
+    sealed "$A" > "$t/one.sops.yaml"
+    printf 'data: plaintext\n' > "$t/plain.sops.yaml"
+    judge "an export sealed to the rule's keys passes, with no key here to open it" 0 \
+      env SOPS_AGE_KEY_FILE="$t/no-such-key" bash -c "$(declare -f red green sealed_to opens verify); verify '$t/ok.sops.yaml' '$B,$A'"
+    judge "an export sealed to fewer keys than the rule names fails" 1 \
+      env SOPS_AGE_KEY_FILE="$t/no-such-key" bash -c "$(declare -f red green sealed_to opens verify); verify '$t/one.sops.yaml' '$A,$B'"
+    judge "a file that is not sops ciphertext fails" 1 \
+      env SOPS_AGE_KEY_FILE="$t/no-such-key" bash -c "$(declare -f red green sealed_to opens verify); verify '$t/plain.sops.yaml'"
+    judge "a pfSense config passes before it is encrypted" 0 \
+      check_plain $'<?xml version="1.0"?>\n<pfsense>\n<version>23.3</version>\n<rule></rule>\n</pfsense>\n' fixture
+    judge "an error page does not" 1 check_plain $'<html>502 Bad Gateway</html>\n' fixture
+    judge "a switch export with a #error line does not" 1 \
+      env BACKUP_DEVICE=switch bash -c "$(declare -f red green check_plain); BACKUP_DEVICE=switch check_plain \$'# by RouterOS 7.16\n/interface bridge\n#error exporting /ip ipsec\n' fixture"
+
     # And the file this script reads, so a .sops.yaml that stops naming both of
     # the estate's keys for exports is caught before the next export.
     live="$(recipients)"
@@ -570,6 +636,7 @@ case "${1:-}" in
   --verify-only)
     need sops
     need cmp
+    need age-keygen
     f="$(newest)"; [[ -n $f ]] || { red "no backups in $OUT_DIR"; exit 1; }
     verify "$f"
     verify_remote "$f" || { red "the newest backup exists only on this host"; exit 1; }
@@ -582,7 +649,16 @@ esac
 need ssh
 need sops
 need cmp
+need age-keygen
 
+# A placeholder is refused here rather than handed to sops, which would fail
+# on it as an invalid key, after the pull, with a message about the key.
+if awk -v want="backups/${BACKUP_DEVICE}/" '/^[[:space:]]*#/ { next }
+     /path_regex:/ { if (inrule) exit; if (index($0, want)) inrule = 1; next }
+     inrule && /REPLACE_WITH/ { found = 1 } END { exit !found }' "$SOPS_POLICY"; then
+  red "the .sops.yaml rule for backups/${BACKUP_DEVICE}/ still holds a placeholder — nothing is encrypted to a key that does not exist (ADR-0206)"
+  exit 1
+fi
 AGE_RECIPIENT="$(recipients)"
 [[ -n $AGE_RECIPIENT ]] || { red "no age recipient found in $SOPS_POLICY"; exit 1; }
 
@@ -592,8 +668,20 @@ DEST="$OUT_DIR/config-$STAMP.sops.yaml"
 
 info "pulling $FW_PATH from $FW_USER@$FW_HOST"
 
-# Piped straight into sops — the plaintext config never touches this disk.
-#
+# Held in memory, checked, then piped into sops — the plaintext config never
+# touches this disk. It is checked BEFORE it is encrypted because after, this
+# host cannot read it (ADR-0206). The trailing x keeps the export's own last
+# newline, which $( ) would strip, so the bytes encrypted are the bytes pulled.
+# These are text configs: a NUL, which a shell variable cannot hold, is not in
+# either.
+if ! plain="$("${SSH[@]}" "${PULL_JUMP[@]}" "$FW_USER@$FW_HOST" "$PULL_CMD" && printf x)"; then
+  red "pull failed — nothing written"
+  red "check: SSH reaches $FW_HOST${PULL_JUMP[1]:+ through ${PULL_JUMP[1]}}, key authorised for $FW_USER"
+  exit 1
+fi
+plain="${plain%x}"
+check_plain "$plain" "the pulled config" || { red "nothing written"; exit 1; }
+
 # --filename-override is load-bearing, not cosmetic. sops matches its
 # creation_rules against the path of the INPUT, and the input here is
 # /dev/stdin, which matches nothing in .sops.yaml — so every run of this script
@@ -605,16 +693,16 @@ info "pulling $FW_PATH from $FW_USER@$FW_HOST"
 # shellcheck disable=SC2094  # --filename-override never opens $DEST; it is a
 # string sops matches creation_rules against. The only reader here is
 # /dev/stdin and the only writer is the redirect.
-if ! "${SSH[@]}" "${PULL_JUMP[@]}" "$FW_USER@$FW_HOST" "$PULL_CMD" \
+if ! printf '%s' "$plain" \
      | sops --encrypt --age "$AGE_RECIPIENT" --input-type binary --output-type yaml \
             --filename-override "$DEST" /dev/stdin \
      > "$DEST"; then
   rm -f "$DEST"
-  red "pull or encrypt failed — nothing written"
-  red "check: SSH reaches $FW_HOST${PULL_JUMP[1]:+ through ${PULL_JUMP[1]}}, key authorised for $FW_USER, sops on PATH,"
-  red "and a .sops.yaml creation rule matching $DEST"
+  red "encrypt failed — nothing written"
+  red "check: sops on PATH, and a .sops.yaml creation rule matching $DEST"
   exit 1
 fi
+unset plain
 
 # A zero-byte or tiny result means the pipeline succeeded while producing
 # nothing useful — which is exactly the failure a backup script must not
@@ -625,7 +713,7 @@ if [[ $(wc -c < "$DEST") -lt 512 ]]; then
   exit 1
 fi
 
-verify "$DEST"
+verify "$DEST" "$AGE_RECIPIENT"
 green "wrote $DEST"
 
 # Local retention here, before the copy: a file past FW_KEEP here is past it

@@ -44,18 +44,19 @@
 # straight into it. sops holds the whole document in memory and stores it
 # base64-encoded inside YAML: free for a 6 KB config.xml, a gigabyte of RSS and
 # a 1.4 GB output file for a 1 GB TSDB. `age -r` streams. The recipients are
-# still the stack's — read from secrets/<STACK>.sops.yaml by way of
-# scripts/key-recipients.sh, see recipients() below — so there is still one
-# set of keys, and re-keying the secrets re-keys the next backup.
+# read by scripts/key-recipients.sh, see recipients() below: on trinity the
+# stack's own, and here the .sops.yaml rule for backups (ADR-0206), so there
+# is still one list of keys, and changing it changes the next backup.
 #
 # The recipients are passed in argv and are therefore visible in `ps`. They
 # are public keys; they can only encrypt. Do not "fix" this.
 #
-# Verification decrypts, so the private key must be on this host. That is no new
-# exposure — render-config.sh already needs it — but it is a choice, and it
-# forecloses a write-only design where the host can produce backups it cannot
-# read. Recorded here so a future reader knows it was decided rather than
-# overlooked.
+# This host writes backups it cannot read (ADR-0206). Verification used to
+# decrypt what it had just written, which put the key that opens every set on
+# the host that holds them all. It now checks the plaintext as it streams into
+# age, and the ciphertext's header and sha256 after; a key that can open a set
+# is used when the run has one (trinity, or an operator's --decrypt), and the
+# monthly drill decrypts with the operator there. See Verification, below.
 #
 # WHY THE OUTPUT IS NOT COMMITTED
 #
@@ -140,6 +141,9 @@
 #   scripts/backup-volumes.sh --verify-only         re-verify the newest set, here and there
 #   scripts/backup-volumes.sh --verify-only --all   re-verify every retained set, here and there
 #   scripts/backup-volumes.sh --verify-only --set <STAMP> [--only vol,vol]
+#   scripts/backup-volumes.sh --verify-only --decrypt [...]
+#                                                   and fail any set the key at
+#                                                   SOPS_AGE_KEY_FILE cannot open
 #   scripts/backup-volumes.sh --prune               apply retention only, both sides
 #   scripts/backup-volumes.sh --self-test           back up, verify and refuse, against a
 #                                                   throwaway volume and keys (#854)
@@ -172,6 +176,8 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 #   - the set opens with EITHER recipient's key and not with a third — the
 #     property the two-recipient rule (#835) exists for, which until this was
 #     asserted only about the secrets file and never about an archive;
+#   - a host with neither key writes a set, checks its plaintext in-stream,
+#     and re-verifies it sealed (ADR-0206);
 #   - a flipped byte, an archive without its sentinel, an archive carrying
 #     another volume's, and a project whose volume does not exist all refuse;
 #   - --copy-only refuses a set whose MANIFEST names another stack, before
@@ -198,19 +204,45 @@ if [[ ${BASH_SOURCE[0]} == "$0" && "${1:-}" == "--self-test" ]]; then
     "$(awk -F'\t' '$1 == "project" { print $2 }' "${SET}/MANIFEST")" "${VF_P}a"
 
   # The two-recipient property, on an archive (#835).
-  vf_run "${ENV[@]}" SOPS_AGE_KEY_FILE="${VF_K1}" -- backup-volumes.sh --verify-only --set "${STAMP}" --local-only
-  expect "the set opens with the first recipient's key" 0 "--local-only"
-  vf_run "${ENV[@]}" SOPS_AGE_KEY_FILE="${VF_K2}" -- backup-volumes.sh --verify-only --set "${STAMP}" --local-only
-  expect "the set opens with the second recipient's key" 0 "--local-only"
-  vf_run "${ENV[@]}" SOPS_AGE_KEY_FILE="${VF_K3}" -- backup-volumes.sh --verify-only --set "${STAMP}" --local-only
-  expect "the set does not open with a key it was not encrypted to" 1 "verification FAILED"
+  vf_run "${ENV[@]}" SOPS_AGE_KEY_FILE="${VF_K1}" -- backup-volumes.sh --verify-only --decrypt --set "${STAMP}" --local-only
+  expect "the set opens with the first recipient's key" 0 "verified grafana-data.tar.gz.age"
+  vf_run "${ENV[@]}" SOPS_AGE_KEY_FILE="${VF_K2}" -- backup-volumes.sh --verify-only --decrypt --set "${STAMP}" --local-only
+  expect "the set opens with the second recipient's key" 0 "verified grafana-data.tar.gz.age"
+  vf_run "${ENV[@]}" SOPS_AGE_KEY_FILE="${VF_K3}" -- backup-volumes.sh --verify-only --decrypt --set "${STAMP}" --local-only
+  expect "the set does not open with a key it was not encrypted to" 1 "is not one this set is encrypted to"
 
-  # A copy of the set, one byte changed. age's AEAD is what refuses it.
+  # ADR-0206: the host that wrote the set holds neither key. Its nightly
+  # re-verify checks the header and the MANIFEST's sha256, and passes.
+  vf_run "${ENV[@]}" SOPS_AGE_KEY_FILE="${VF_K3}" -- backup-volumes.sh --verify-only --set "${STAMP}" --local-only
+  expect "a host with neither key re-verifies the set sealed" 0 "this host holds none of those keys"
+
+  # A copy of the set, one byte changed. Without a key the MANIFEST's sha256
+  # refuses it; with the sha256 made to agree, age's AEAD does.
   cp -a "${SET}" "${VF_REPO}/backups/volumes/20000101T000000Z"
   vf_flip "${VF_REPO}/backups/volumes/20000101T000000Z/grafana-data.tar.gz.age"
-  vf_run "${ENV[@]}" SOPS_AGE_KEY_FILE="${VF_K1}" -- backup-volumes.sh --verify-only --set 20000101T000000Z --local-only
-  expect "a flipped byte does not verify" 1 "FAILED to decrypt or read"
+  vf_run "${ENV[@]}" SOPS_AGE_KEY_FILE="${VF_K3}" -- backup-volumes.sh --verify-only --set 20000101T000000Z --local-only
+  expect "a flipped byte does not verify without a key" 1 "does not match the sha256 its MANIFEST recorded"
+  flipped="$(sha256sum "${VF_REPO}/backups/volumes/20000101T000000Z/grafana-data.tar.gz.age" | awk '{ print $1 }')"
+  sed -i "s/^\(grafana-data\t.*\t\)[0-9a-f]\{64\}\$/\1${flipped}/" "${VF_REPO}/backups/volumes/20000101T000000Z/MANIFEST"
+  vf_run "${ENV[@]}" SOPS_AGE_KEY_FILE="${VF_K1}" -- backup-volumes.sh --verify-only --decrypt --set 20000101T000000Z --local-only
+  expect "a flipped byte does not verify with a key" 1 "FAILED to decrypt or read"
   rm -rf "${VF_REPO}/backups/volumes/20000101T000000Z"
+
+  # A set sealed to one key while its MANIFEST names two is not that set.
+  cp -a "${SET}" "${VF_REPO}/backups/volumes/20000104T000000Z"
+  sed -i "s/^recipient\t.*/recipient\t${VF_R1},${VF_R2},$(age-keygen -y "${VF_K3}")/" "${VF_REPO}/backups/volumes/20000104T000000Z/MANIFEST"
+  vf_run "${ENV[@]}" SOPS_AGE_KEY_FILE="${VF_K3}" -- backup-volumes.sh --verify-only --set 20000104T000000Z --local-only
+  expect "an archive sealed to fewer keys than its MANIFEST names fails" 1 "is sealed to 2 X25519 recipient(s); its set names 3"
+  rm -rf "${VF_REPO}/backups/volumes/20000104T000000Z"
+
+  # The monitoring host's own case: it writes a set with a key that is not a
+  # recipient, and the plaintext is checked in-stream.
+  vf_new_second
+  vf_run "${ENV[@]}" COMPOSE_PROJECT_NAME="${VF_P}a" SOPS_AGE_KEY_FILE="${VF_K3}" -- backup-volumes.sh --local-only
+  expect "backs up with a key that cannot open the set" 0 "verified grafana-data.tar.gz.age"
+  check "  and says it did not decrypt it" "$(grep -c 'this host holds none of those keys' <<<"${OUT}")" 1
+  STAMP="$(vf_newest_set)"
+  SET="${VF_REPO}/backups/volumes/${STAMP}"
 
   # Another stack's set in the shared ${OUT_DIR}, the 2026-11-08 shape. The
   # refusal comes before ssh. If it ever stops doing that, the run would try
@@ -262,14 +294,14 @@ SHIM
 
   vf_volume "${VF_P}u" unmarked
   vf_new_second
-  vf_run "${ENV[@]}" COMPOSE_PROJECT_NAME="${VF_P}u" SOPS_AGE_KEY_FILE="${VF_K1}" -- backup-volumes.sh --local-only
-  expect "refuses an archive without the volume's sentinel" 1 "grafana.db is not in the archive"
+  vf_run "${ENV[@]}" COMPOSE_PROJECT_NAME="${VF_P}u" SOPS_AGE_KEY_FILE="${VF_K3}" -- backup-volumes.sh --local-only
+  expect "refuses an archive without the volume's sentinel, with no key to open it" 1 "grafana.db is not in the archive"
   check "  and writes no MANIFEST for it" "$(vf_newest_set)" "${STAMP}"
 
   vf_volume "${VF_P}f" foreign
   vf_new_second
-  vf_run "${ENV[@]}" COMPOSE_PROJECT_NAME="${VF_P}f" SOPS_AGE_KEY_FILE="${VF_K1}" -- backup-volumes.sh --local-only
-  expect "refuses an archive carrying another volume's sentinel" 1 "carries the sentinel of"
+  vf_run "${ENV[@]}" COMPOSE_PROJECT_NAME="${VF_P}f" SOPS_AGE_KEY_FILE="${VF_K3}" -- backup-volumes.sh --local-only
+  expect "refuses an archive carrying another volume's sentinel, with no key to open it" 1 "carries the sentinel of"
 
   # `docker run -v` would create the volume empty; the inspect before it is
   # what keeps a wrong project name from writing a plausible empty archive.
@@ -278,7 +310,10 @@ SHIM
   vf_exists "${VF_P}missing_grafana-data" && VF_VOLUMES+=("${VF_P}missing_grafana-data")
   check "  and does not create it" "$(vf_exists "${VF_P}missing_grafana-data" && echo created || echo absent)" absent
 
-  printf 'placeholder: ENC[AES256_GCM,data:fixture,type:str]\n' > "${VF_REPO}/secrets/observability.sops.yaml"
+  sed -i 's/age1[0-9a-z]*/REPLACE_WITH_DESKTOP_02_AGE_PUBLIC_KEY/' "${VF_REPO}/.sops.yaml"
+  vf_run "${ENV[@]}" COMPOSE_PROJECT_NAME="${VF_P}a" SOPS_AGE_KEY_FILE="${VF_K1}" -- backup-volumes.sh --local-only
+  expect "refuses a backup rule that still holds a placeholder" 1 "still holds a placeholder"
+  printf 'creation_rules: []\n' > "${VF_REPO}/.sops.yaml"
   vf_run "${ENV[@]}" COMPOSE_PROJECT_NAME="${VF_P}a" SOPS_AGE_KEY_FILE="${VF_K1}" -- backup-volumes.sh --local-only
   expect "refuses a stack with no recipients to encrypt to" 1 "no age recipients"
 
@@ -300,6 +335,9 @@ STACK_DIR="${REPO_ROOT}/stacks/${STACK}"
 COMPOSE_FILE="${STACK_DIR}/compose.yaml"
 OUT_DIR="${REPO_ROOT}/backups/volumes"
 AGE_IDENTITY="${SOPS_AGE_KEY_FILE:-${HOME}/.config/sops/age/keys.txt}"
+# --decrypt, or a caller that must read the plaintext (the drill, a restore):
+# a set this run's key cannot open is a failure rather than "sealed".
+REQUIRE_DECRYPT=0
 KEEP="${KEEP:-7}"
 STOP_TIMEOUT="${STOP_TIMEOUT:-60}"
 VOL_OFFHOST="${VOL_OFFHOST:-atropos@10.0.99.30:backups/volumes/${STACK}}"
@@ -391,8 +429,19 @@ OFFHOST_DIR="${VOL_OFFHOST#*:}"
 # Called on the main path only, after the mode dispatch: --inventory, --list
 # and --verify-only need no recipient and must keep working on a host whose
 # secrets file is not yet there.
+#
+# EXCEPT ON THIS HOST, since ADR-0206. The estate's sets, and the NAS and wiki
+# sets written beside them, are encrypted to the .sops.yaml rule for backups
+# (the operator's key on desktop-02 and the medium's), and not to the key in
+# ~/.config/sops/age/keys.txt here. That key decrypts this stack's secrets,
+# which it must; it no longer also decrypts every copy of the router, the NAS
+# and the wiki. trinity's sensitive sets keep trinity's two: ADR-0206 is about
+# prometheus.
 recipients() {
-  "${REPO_ROOT}/scripts/key-recipients.sh" --list --stack "${STACK}"
+  case "${STACK}" in
+    sensitive) "${REPO_ROOT}/scripts/key-recipients.sh" --list --stack "${STACK}" ;;
+    *)         "${REPO_ROOT}/scripts/key-recipients.sh" --list --backups ;;
+  esac
 }
 
 human() { numfmt --to=iec --suffix=B "$1" 2>/dev/null || printf '%sB' "$1"; }
@@ -1166,113 +1215,136 @@ take_lock() {
 }
 
 # ---------------------------------------------------------------------------
-# Verification — the tarball analogue of backup-firewall.sh:62-76
+# Verification
 #
-# Three escalating assertions, one streaming pass, nothing extracted:
-#   (a) it decrypts at all. age's STREAM construction is AEAD per chunk with a
-#       final-chunk flag, so this also rejects a truncated, bit-flipped or
-#       tampered file — strictly stronger than the sops case.
-#   (b) it is the right KIND of thing: the whole gzip stream parses as a tar
-#       (CRC32 and ISIZE are checked at end of stream) and the volume's own
-#       sentinel is present.
-#   (c) report semantic content back to the operator — the analogue of
-#       backup-firewall.sh printing the config version and rule count.
+# Since ADR-0206 the sets this host writes are encrypted to keys it does not
+# hold, so "decrypt what was just written" cannot be the proof here any more.
+# The proof moved to where the plaintext still is:
+#
+#   (a) seal() lists the gzip tar stream AS IT PASSES into age: the whole
+#       stream parses as a tar (gzip checks CRC32 and ISIZE at its end) and
+#       the volume's own sentinel is in it, and no other volume's is. Nothing
+#       plaintext is written to disk for this; it is a fifo.
+#   (b) what age wrote is checked as ciphertext: an age v1 header with one
+#       X25519 stanza per recipient, no smaller than MIN_BYTES, and its
+#       sha256 goes in the MANIFEST. oracle and the medium are held to that
+#       sha256, as they always were.
+#   (c) when the identity this run has IS one of the set's recipients, the
+#       archive is decrypted and listed as well, as every run did before
+#       ADR-0206. That is trinity, whose sets are still its own key's, and
+#       any run where the operator has supplied a key (--decrypt, the drill).
+#       age's STREAM construction is AEAD per chunk with a final-chunk flag,
+#       so a decrypt also rejects a truncated, bit-flipped or tampered file.
+#
+# The nightly re-verify of a stored set is (b) plus the MANIFEST's sha256
+# without a key, and (b) plus (c) with one. What (c) adds, decrypting with a
+# key no host holds, is the monthly restore drill's, run with the operator
+# there (restore-the-stack.md).
 # ---------------------------------------------------------------------------
-verify() {
-  local f="$1" vol="$2" lenient="${3:-0}"
-  local bytes out entries found foreign missing must companions all v
 
-  [[ -f ${f} ]] || { red "no such archive: ${f}"; return 1; }
+# The public keys of the identity file, one per line; nothing when there is
+# no file or it holds no age identity.
+identity_recipients() {
+  [[ -r ${AGE_IDENTITY} ]] || return 0
+  age-keygen -y "${AGE_IDENTITY}" 2>/dev/null || true
+}
 
-  bytes=$(stat -c %s "${f}")
-  if ((bytes < MIN_BYTES)); then
-    red "$(basename "${f}") is ${bytes} bytes — implausibly small; that is not a backup"
-    return 1
-  fi
+# opens CSV: the identity this run has is one of these recipients.
+opens() {
+  local csv="$1" r
+  [[ -n ${csv} ]] || return 1
+  while IFS= read -r r; do
+    [[ -n ${r} && ",${csv}," == *",${r},"* ]] && return 0
+  done < <(identity_recipients)
+  return 1
+}
 
-  must="${SENTINEL[$vol]:-}"
+# listing_verdict VOL: reads a `tar -t` listing on stdin and prints
+# entries<TAB>found<TAB>foreign<TAB>missing for judge_listing.
+#
+# Every volume's sentinel is handed to awk, not just this one's. Finding
+# somebody else's is how a crossed mapping is caught, and that has to be fatal
+# in both modes — see judge_listing.
+#
+# Unless the other volume's sentinel is an entry THIS volume is documented to
+# carry. paperless-data's ./index is loki-data's index directory (COMPANIONS),
+# so on its own it proves nothing about a Loki archive — every Loki set on
+# the host was refused on that basis from 2026-09-13 (#468). Such a hit is
+# "soft": awk counts it as foreign only when the volume's own sentinel is
+# absent too, in --hot as well as strict, because an archive that carries
+# paperless-data's marker and lacks loki-data's IS the crossed mapping.
+#
+# The listing is NOT piped through head, grep -q or grep -m1. Any reader that
+# exits early SIGPIPEs tar, tar dies on signal 13, the shell reports 141, and
+# `set -o pipefail` turns a perfectly good archive into a failed verification
+# — a backup script reporting corruption it invented. awk consumes every line
+# to EOF and does the matching itself.
+#
+# Whole-line comparison rather than $NF, and -tzf rather than -tzvf, because
+# Grafana's plugin and dashboard trees contain filenames with spaces. Matching
+# whole lines also means only top-level entries can satisfy a sentinel.
+listing_verdict() {
+  local vol="$1" companions all="" soft="" v
   companions="${COMPANIONS[$vol]:-}"
-  [[ -n ${must} ]] || { red "no sentinel for ${vol}"; return 1; }
-
-  # Every volume's sentinel is handed to awk, not just this one's. Finding
-  # somebody else's is how a crossed mapping is caught, and that has to be fatal
-  # in both modes — see below.
-  #
-  # Unless the other volume's sentinel is an entry THIS volume is documented to
-  # carry. paperless-data's ./index is loki-data's index directory (COMPANIONS),
-  # so on its own it proves nothing about a Loki archive — every Loki set on
-  # the host was refused on that basis from 2026-09-13 (#468). Such a hit is
-  # "soft": awk counts it as foreign only when the volume's own sentinel is
-  # absent too, in --hot as well as strict, because an archive that carries
-  # paperless-data's marker and lacks loki-data's IS the crossed mapping.
-  all=""
-  soft=""
   for v in "${!SENTINEL[@]}"; do
     all+=" ${v}|${SENTINEL[$v]}"
     if [[ ${v} != "${vol}" && " ${companions} " == *" ${SENTINEL[$v]} "* ]]; then
       soft+=" ${v}"
     fi
   done
+  awk -v vol="${vol}" -v all="${all# }" -v companions="${companions}" -v soft="${soft# }" '
+    BEGIN {
+      n = split(all, pairs, " ")
+      for (i = 1; i <= n; i++) {
+        split(pairs[i], kv, "|")
+        owner[kv[2]] = kv[1]
+      }
+      m = split(companions, c, " ")
+      for (i = 1; i <= m; i++) want[c[i]] = 1
+      k = split(soft, sv, " ")
+      for (i = 1; i <= k; i++) softvol[sv[i]] = 1
+    }
+    {
+      entries++
+      line = $0
+      sub(/\/$/, "", line)         # tar suffixes directories
+      if (line in owner) hit[owner[line]] = 1
+      if (line in want)  seen[line] = 1
+    }
+    END {
+      foreign = ""
+      for (v in hit) {
+        if (v == vol) continue
+        # A soft hit (see above) is not foreign while the
+        # sentinel of this volume is itself present.
+        if ((v in softvol) && (vol in hit)) continue
+        foreign = foreign " " v
+      }
+      missing = ""
+      for (k in want) if (!(k in seen)) missing = missing " " k
+      # "-" rather than "" for an empty list. Tab is an IFS
+      # WHITESPACE character, so bash collapses a run of them
+      # into one delimiter — an empty field here silently
+      # shifts every later field left, and `missing` arrives in
+      # `foreign` as a phantom crossed-mapping report.
+      if (foreign == "") foreign = "-"
+      if (missing == "") missing = "-"
+      printf "%d\t%d\t%s\t%s\n", entries, (vol in hit), foreign, missing
+    }'
+}
 
-  # The listing is NOT piped through head, grep -q or grep -m1. Any reader that
-  # exits early SIGPIPEs tar, tar dies on signal 13, the shell reports 141, and
-  # `set -o pipefail` turns a perfectly good archive into a failed verification
-  # — a backup script reporting corruption it invented. awk consumes every line
-  # to EOF and does the matching itself.
-  #
-  # Whole-line comparison rather than $NF, and -tzf rather than -tzvf, because
-  # Grafana's plugin and dashboard trees contain filenames with spaces. Matching
-  # whole lines also means only top-level entries can satisfy a sentinel.
-  if ! out="$(age --decrypt -i "${AGE_IDENTITY}" "${f}" \
-                | tar -tzf - \
-                | awk -v vol="${vol}" -v all="${all# }" -v companions="${companions}" \
-                      -v soft="${soft# }" '
-                    BEGIN {
-                      n = split(all, pairs, " ")
-                      for (i = 1; i <= n; i++) {
-                        split(pairs[i], kv, "|")
-                        owner[kv[2]] = kv[1]
-                      }
-                      m = split(companions, c, " ")
-                      for (i = 1; i <= m; i++) want[c[i]] = 1
-                      k = split(soft, sv, " ")
-                      for (i = 1; i <= k; i++) softvol[sv[i]] = 1
-                    }
-                    {
-                      entries++
-                      line = $0
-                      sub(/\/$/, "", line)         # tar suffixes directories
-                      if (line in owner) hit[owner[line]] = 1
-                      if (line in want)  seen[line] = 1
-                    }
-                    END {
-                      foreign = ""
-                      for (v in hit) {
-                        if (v == vol) continue
-                        # A soft hit (see above) is not foreign while the
-                        # sentinel of this volume is itself present.
-                        if ((v in softvol) && (vol in hit)) continue
-                        foreign = foreign " " v
-                      }
-                      missing = ""
-                      for (k in want) if (!(k in seen)) missing = missing " " k
-                      # "-" rather than "" for an empty list. Tab is an IFS
-                      # WHITESPACE character, so bash collapses a run of them
-                      # into one delimiter — an empty field here silently
-                      # shifts every later field left, and `missing` arrives in
-                      # `foreign` as a phantom crossed-mapping report.
-                      if (foreign == "") foreign = "-"
-                      if (missing == "") missing = "-"
-                      printf "%d\t%d\t%s\t%s\n", entries, (vol in hit), foreign, missing
-                    }')"; then
-    red "FAILED to decrypt or read $(basename "${f}")"
-    return 1
-  fi
-
-  IFS=$'\t' read -r entries found foreign missing <<<"${out}"
+# judge_listing VOL LENIENT NAME BYTES VERDICT: what a listing says about an
+# archive, from listing_verdict's line.
+judge_listing() {
+  local vol="$1" lenient="$2" name="$3" bytes="$4" verdict="$5"
+  local entries found foreign missing must
+  must="${SENTINEL[$vol]:-}"
+  [[ -n ${must} ]] || { red "no sentinel for ${vol}"; return 1; }
+  IFS=$'\t' read -r entries found foreign missing <<<"${verdict}"
+  [[ ${entries:-} =~ ^[0-9]+$ ]] || { red "${name}: no listing to judge"; return 1; }
 
   if ((entries <= 1)); then
-    red "$(basename "${f}") unpacks to ${entries} entries — that is an empty archive, not a backup"
+    red "${name} unpacks to ${entries} entries — that is an empty archive, not a backup"
     return 1
   fi
 
@@ -1293,17 +1365,110 @@ verify() {
       # what quiescing sends. So this falls out of the mode rather than needing
       # a per-volume exception.
       warn "${vol}: ${must} is not in the archive. A hot copy of a service that has never shut down cleanly may legitimately lack it, but nothing here proves this archive is ${vol}."
-      warn "checked $(basename "${f}") — ${entries} entries, $(human "${bytes}"), ${must} MISSING"
+      warn "checked ${name} — ${entries} entries, $(human "${bytes}"), ${must} MISSING"
     else
       red "${vol}: ${must} is not in the archive — this does not look like a ${vol} backup"
       return 1
     fi
   else
-    green "verified $(basename "${f}") — ${entries} entries, $(human "${bytes}"), ${must} present"
+    green "verified ${name} — ${entries} entries, $(human "${bytes}"), ${must} present"
   fi
 
   [[ ${missing} != "-" ]] && info "  not present: ${missing# }"
   return 0
+}
+
+# check_sealed FILE CSV: FILE is age ciphertext to as many X25519 recipients
+# as CSV names. Read from the file directly and not through head: awk stops at
+# the header's end, and a `head | awk` that stopped there would SIGPIPE head.
+# It cannot say WHICH keys the stanzas are for, only how many; the MANIFEST
+# says which, and the drill proves one of them opens it.
+check_sealed() {
+  local f="$1" csv="$2" want got
+  want="$(tr ',' '\n' <<<"${csv}" | grep -c '^age1' || true)"
+  got="$(LC_ALL=C awk '
+    NR == 1 { if ($0 != "age-encryption.org/v1") { done = 1; print "not-age"; exit } next }
+    /^---/  { print n + 0; done = 1; exit }
+    /^-> X25519 / { n++ }
+    NR > 200 { exit }
+    END { if (!done) print "no-header-end" }' "${f}")"
+  case "${got}" in
+    not-age)       red "$(basename "${f}") is not age ciphertext"; return 1 ;;
+    no-header-end) red "$(basename "${f}") has no complete age header"; return 1 ;;
+  esac
+  if [[ ${got} != "${want}" ]]; then
+    red "$(basename "${f}") is sealed to ${got} X25519 recipient(s); its set names ${want}"
+    return 1
+  fi
+  return 0
+}
+
+# seal VOL OUT VERDICT: encrypt stdin to OUT for AGE_ARGS, listing the
+# plaintext as it passes, and write listing_verdict's line to the file VERDICT.
+# A file and not a variable: seal is the right-hand side of a pipeline, so it
+# runs in a subshell and nothing it assigns reaches the caller. Returns
+# non-zero if age failed or the stream was not a gzip tar.
+#
+# tee -p so that a listing which ends before the stream does (it should not:
+# tar reads to the end of the gzip stream, the same reason the listing above
+# is not piped through head) cannot SIGPIPE the copy age is writing.
+seal() {
+  local vol="$1" out="$2" verdict="$3" dir rc lrc lpid
+  : >"${verdict}"
+  dir="$(mktemp -d)"
+  mkfifo -m 0600 "${dir}/plain"
+  { tar -tzf - <"${dir}/plain" | listing_verdict "${vol}"; } >"${dir}/verdict" 2>"${dir}/err" &
+  lpid=$!
+  set +e
+  tee -p "${dir}/plain" | age "${AGE_ARGS[@]}" --output "${out}"
+  rc=$?
+  wait "${lpid}"
+  lrc=$?
+  set -e
+  cat "${dir}/verdict" >"${verdict}"
+  if ((lrc != 0)); then
+    red "${vol}: the plaintext is not a whole gzip tar stream: $(tr '\n' ' ' <"${dir}/err")"
+    rm -rf "${dir}"
+    return 1
+  fi
+  rm -rf "${dir}"
+  return "${rc}"
+}
+
+# verify FILE VOL [LENIENT]: a stored or just-written archive. CSV of its
+# recipients from SET_RECIPIENTS (verify_set sets it from the MANIFEST) or
+# AGE_RECIPIENT (a run that is writing one).
+verify() {
+  local f="$1" vol="$2" lenient="${3:-0}"
+  local bytes out csv
+  csv="${SET_RECIPIENTS:-${AGE_RECIPIENT:-}}"
+
+  [[ -f ${f} ]] || { red "no such archive: ${f}"; return 1; }
+
+  bytes=$(stat -c %s "${f}")
+  if ((bytes < MIN_BYTES)); then
+    red "$(basename "${f}") is ${bytes} bytes — implausibly small; that is not a backup"
+    return 1
+  fi
+  [[ -n ${SENTINEL[$vol]:-} ]] || { red "no sentinel for ${vol}"; return 1; }
+  if [[ -n ${csv} ]]; then
+    check_sealed "${f}" "${csv}" || return 1
+  fi
+
+  if ! opens "${csv}"; then
+    if ((REQUIRE_DECRYPT)); then
+      red "$(basename "${f}"): the key at ${AGE_IDENTITY} is not one this set is encrypted to (${csv:-none recorded})"
+      return 1
+    fi
+    green "sealed $(basename "${f}") — $(human "${bytes}"), to ${csv:-?}; this host holds none of those keys, so it is not decrypted here"
+    return 0
+  fi
+
+  if ! out="$(age --decrypt -i "${AGE_IDENTITY}" "${f}" | tar -tzf - | listing_verdict "${vol}")"; then
+    red "FAILED to decrypt or read $(basename "${f}")"
+    return 1
+  fi
+  judge_listing "${vol}" "${lenient}" "$(basename "${f}")" "${bytes}" "${out}"
 }
 
 # When a volume joined the stack, as the first set stamp that must hold it.
@@ -1347,10 +1512,23 @@ verify_set() {
     done
   fi
   [[ "$(manifest_field "${d}" mode)" == hot ]] && lenient=1
+  # Which keys this set is sealed to: what verify() counts the stanzas
+  # against, and what decides whether this run can open it (ADR-0206).
+  local SET_RECIPIENTS want_sha
+  SET_RECIPIENTS="$(manifest_field "${d}" recipient)"
   info "verifying $(basename "${d}")"
   for vol in "${want[@]}"; do
     if [[ ! -f ${d}/${vol}.tar.gz.age ]]; then
       red "${vol}: no archive in $(basename "${d}")"
+      failed=1
+      continue
+    fi
+    # Without a key the MANIFEST's sha256 is what binds the bytes here to the
+    # ones that were listed in-stream when the set was written. With one it
+    # is checked too: it costs a read, and it is the claim oracle is held to.
+    want_sha="$(awk -F'\t' -v v="${vol}" 'NF == 5 && $1 == v { print $5; exit }' "${d}/MANIFEST")"
+    if [[ -z ${want_sha} || "$(sha256sum "${d}/${vol}.tar.gz.age" | awk '{print $1}')" != "${want_sha}" ]]; then
+      red "${vol}: $(basename "${d}")/${vol}.tar.gz.age does not match the sha256 its MANIFEST recorded"
       failed=1
       continue
     fi
@@ -1412,8 +1590,11 @@ cleanup() {
 TORN=()
 
 archive_one() {
-  local vol="$1" out="$2" tar_rc age_rc
+  local vol="$1" out="$2" tar_rc age_rc verdict
   local -a rcs=()
+  verdict="$(mktemp)"
+  # shellcheck disable=SC2064  # the path is fixed now; the trap runs at return
+  trap "rm -f '${verdict}'; trap - RETURN" RETURN
 
   # tar writes to stdout and age writes the file as the operator. The plaintext
   # never touches this disk — the property backup-firewall.sh gets by piping ssh
@@ -1451,14 +1632,14 @@ archive_one() {
       -v "${PROJECT}_${vol}:/data:ro" \
       "${TAR_IMAGE}" \
       tar --numeric-owner -czf - -C /data . \
-    | age "${AGE_ARGS[@]}" --output "${out}"
+    | seal "${vol}" "${out}" "${verdict}"
   # Copied in one go: reading PIPESTATUS is itself a command, and the first
   # assignment would reset it before the second could see index 1.
   rcs=("${PIPESTATUS[@]}")
   set -e
   tar_rc="${rcs[0]}"; age_rc="${rcs[1]}"
 
-  ((age_rc == 0)) || { red "${vol}: age failed (rc ${age_rc})"; return 1; }
+  ((age_rc == 0)) || { red "${vol}: age, or the listing of what went into it, failed (rc ${age_rc})"; return 1; }
 
   case "${tar_rc}" in
     0) ;;
@@ -1476,7 +1657,9 @@ archive_one() {
       ;;
     *) red "${vol}: tar failed (rc ${tar_rc})"; return 1 ;;
   esac
-  return 0
+  # The plaintext's verdict, judged now that tar's status says whether a torn
+  # copy was expected (ADR-0206: this is the content check on this host).
+  judge_listing "${vol}" "${HOT}" "$(basename "${out%.part}")" "$(stat -c %s "${out}")" "$(cat "${verdict}")"
 }
 
 # ---------------------------------------------------------------------------
@@ -1568,6 +1751,7 @@ while (($#)); do
     --inventory)   set_mode inventory ;;
     --project)     set_mode project ;;
     --verify-only) set_mode verify ;;
+    --decrypt)     REQUIRE_DECRYPT=1 ;;
     --prune)       set_mode prune ;;
     -h|--help)     usage; exit 0 ;;
     "")            ;;
@@ -1631,8 +1815,12 @@ case "${MODE}" in
 esac
 
 need age
-[[ -f ${AGE_IDENTITY} ]] \
-  || die "no age identity at ${AGE_IDENTITY} — verification decrypts what it just wrote, and an unverified backup is not a backup"
+need age-keygen
+# The identity is optional since ADR-0206: the sets this host writes are not
+# encrypted to it. --decrypt is how a run says it must read them.
+if ((REQUIRE_DECRYPT)) && [[ ! -f ${AGE_IDENTITY} ]]; then
+  die "--decrypt, and no age identity at ${AGE_IDENTITY} — SOPS_AGE_KEY_FILE names the key to read the sets with"
+fi
 
 case "${MODE}" in
   verify)

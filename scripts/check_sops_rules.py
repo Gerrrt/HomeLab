@@ -369,6 +369,27 @@ def self_test() -> int:
             0,
         ),
         (
+            # ADR-0206: the backups are encrypted to keys no host holds. The
+            # estate key on that rule, first or second, is one host key on two
+            # rules, and this check is what refuses it.
+            "the estate key on the backup rule fails",
+            check_separation(
+                base + [{"path_regex": "(backups/firewall/.*)", "age": "age1operator, age1estate"}],
+                {"secrets/observability.sops.yaml": ca},
+                lambda p: True,
+            ),
+            1,
+        ),
+        (
+            "the operator's key and the second on the backup rule pass",
+            check_separation(
+                base + [{"path_regex": "(backups/firewall/.*)", "age": "age1operator, age1second"}],
+                {"secrets/observability.sops.yaml": ca},
+                lambda p: True,
+            ),
+            0,
+        ),
+        (
             "one host key on two rules fails",
             check_separation(
                 base + [{"path_regex": "secrets/soc", "age": "age1lab"}],

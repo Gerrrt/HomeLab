@@ -81,6 +81,7 @@
 #   scripts/backup-wiki.sh --verify-only          re-verify the newest set
 #   scripts/backup-wiki.sh --verify-only --all    re-verify every retained set
 #   scripts/backup-wiki.sh --verify-only --set <STAMP>
+#   scripts/backup-wiki.sh --verify-only --decrypt  and fail a set SOPS_AGE_KEY_FILE cannot open
 #   scripts/backup-wiki.sh --prune                apply retention only
 #   scripts/backup-wiki.sh --prove [--set <STAMP>]  restore a set into a scratch Postgres and count it
 #   scripts/backup-wiki.sh --self-test            the set, the refusals and the proof, against fixtures
@@ -89,7 +90,6 @@
 #   WIKI_SSH_TARGET        default atropos@10.0.99.30   the host the dump is pulled FROM
 #   WIKI_DB_CONTAINER      default wiki-db              the Postgres container there
 #   WIKI_KEEP              default 14                   complete sets to retain
-#   WIKI_RECIPIENT_STACK   default observability        whose secrets file names the recipients
 #   SOPS_AGE_KEY_FILE      default ~/.config/sops/age/keys.txt
 #   WIKI_UNSAFE_SELF_TEST  the self-test's, and nobody else's: it lets
 #                          WIKI_OUT_DIR, WIKI_RECIPIENTS and WIKI_PROVE_COUNTS
@@ -104,9 +104,11 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # ---------------------------------------------------------------------------
 # --self-test, before anything reads the host
 #
-# CI has no age, no key and no oracle, so the fixtures put two stand-ins on
-# PATH: a pass-through `age`, backup-library.sh's, and an `ssh` that answers
-# the three commands above from a fake dump. Everything else — the guards,
+# CI has no age, no key and no oracle, so the fixtures put three stand-ins on
+# PATH: an `age` that wraps the stream in an age-shaped header with one X25519
+# stanza and does not encrypt, an `age-keygen` whose key is that stanza's
+# recipient, and an `ssh` that answers the three commands above from a fake
+# dump. Everything else — the guards,
 # gzip, verify(), the MANIFEST, retention and the proof's comparison — is the
 # real code. What no fixture can cover is the real encryption, the real
 # oracle and the real restore; the first real run is where those are proven,
@@ -129,11 +131,19 @@ while (($#)); do
   esac
   shift
 done
+# The header verify() counts stanzas in (ADR-0206), then the stream as it is.
 if ((dec)); then
-  if [[ -n ${last} ]]; then cat -- "${last}"; else cat; fi
+  if [[ -n ${last} ]]; then exec <"${last}"; fi
+  while IFS= read -r line; do [[ ${line} == ---* ]] && break; done
+  cat
 else
-  cat > "${out}"
+  { printf 'age-encryption.org/v1\n-> X25519 fixture\nfixture\n--- fixture\n'; cat; } > "${out}"
 fi
+SHIM
+  cat > "${T}/bin/age-keygen" <<'SHIM'
+#!/usr/bin/env bash
+# Self-test stand-in: the identity's public key is the fixture recipient.
+printf 'age1fixture\n'
 SHIM
   # The last argument is the remote command, as ssh receives it. WIKI_FAKE
   # breaks one part of the far side at a time.
@@ -151,7 +161,7 @@ case "${cmd}" in
   *) echo "unexpected remote command: ${cmd}" >&2; exit 127 ;;
 esac
 SHIM
-  chmod +x "${T}/bin/age" "${T}/bin/ssh"
+  chmod +x "${T}/bin/age" "${T}/bin/age-keygen" "${T}/bin/ssh"
   : > "${T}/identity"
   head -c 4096 /dev/urandom > "${T}/dump/toc.dat"
   printf 'COPY wiki.pages ...\n' > "${T}/dump/3722.dat"
@@ -195,7 +205,7 @@ SHIM
   assert "the MANIFEST records what was counted before the dump" \
     'grep -qx "pages	108" "${first}/MANIFEST" && grep -qx "users	4" "${first}/MANIFEST" && grep -qx "mode	online" "${first}/MANIFEST"'
   # shellcheck disable=SC2034  # read by the assert() string below
-  listing="$(tar -tzf "${first}/wiki-db.tar.gz.age")"
+  listing="$(sed '1,/^---/d' "${first}/wiki-db.tar.gz.age" | tar -tzf -)"
   assert "the archive is pg_dump's tar, as it came off the far side" \
     '[[ ${listing} == *"toc.dat"* && ${listing} == *"restore.sql"* ]]'
 
@@ -230,7 +240,12 @@ SHIM
   # verify, whatever it is called.
   newest="$(sets | tail -1)"
   mkdir -p "${T}/vault" && head -c 2048 /dev/urandom > "${T}/vault/db.sqlite3" && printf 'y\n' > "${T}/vault/rsa_key.pem"
-  tar -czf "${newest}/wiki-db.tar.gz.age" -C "${T}/vault" .
+  { printf 'age-encryption.org/v1\n-> X25519 fixture\nfixture\n--- fixture\n'; tar -czf - -C "${T}/vault" .; } \
+    > "${newest}/wiki-db.tar.gz.age"
+  run --verify-only
+  check "an archive that is not the one its MANIFEST hashed does not verify" 1 "does not match the sha256 its MANIFEST recorded"
+  crossed="$(sha256sum "${newest}/wiki-db.tar.gz.age" | awk '{ print $1 }')"
+  sed -i "s/^\(wiki-db\t.*\t\)[0-9a-f]\{64\}\$/\1${crossed}/" "${newest}/MANIFEST"
   run --verify-only
   check "an archive that is not the wiki's dump does not verify under its name" 1 "it is not a wiki-db backup"
 
@@ -264,7 +279,6 @@ OUT_DIR="${REPO_ROOT}/backups/wiki"
 WIKI_SSH_TARGET="${WIKI_SSH_TARGET:-atropos@10.0.99.30}"
 WIKI_DB_CONTAINER="${WIKI_DB_CONTAINER:-wiki-db}"
 WIKI_KEEP="${WIKI_KEEP:-14}"
-WIKI_RECIPIENT_STACK="${WIKI_RECIPIENT_STACK:-observability}"
 
 # Rejected rather than clamped, as backup-nas.sh rejects NAS_KEEP. Fourteen,
 # not seven: a set is 5 MB, and a wiki edit that went wrong is the kind of
@@ -279,8 +293,6 @@ KEEP="${WIKI_KEEP}"
   || die "WIKI_SSH_TARGET must be user@host, got '${WIKI_SSH_TARGET}'"
 [[ ${WIKI_DB_CONTAINER} =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*$ ]] \
   || die "WIKI_DB_CONTAINER must be a container name, got '${WIKI_DB_CONTAINER}'"
-[[ ${WIKI_RECIPIENT_STACK} =~ ^[a-z][a-z0-9-]*$ ]] \
-  || die "WIKI_RECIPIENT_STACK must be a stack name, got '${WIKI_RECIPIENT_STACK}'"
 
 VOLUMES=(wiki-db)
 ONLY_VOLUMES=()
@@ -323,6 +335,7 @@ while (($#)); do
   case "$1" in
     --list)        set_mode list ;;
     --verify-only) set_mode verify ;;
+    --decrypt)     REQUIRE_DECRYPT=1 ;;
     --prune)       set_mode prune ;;
     --prove)       set_mode prove ;;
     --all)         ALL=1 ;;
@@ -353,8 +366,12 @@ case "${MODE}" in
 esac
 
 need age
-[[ -f ${AGE_IDENTITY} ]] \
-  || die "no age identity at ${AGE_IDENTITY} — verification decrypts what it just wrote, and an unverified backup is not a backup"
+need age-keygen
+# Optional since ADR-0206: the sets are not encrypted to this host's key.
+# --decrypt and --prove are the runs that must read them.
+if ((REQUIRE_DECRYPT)) && [[ ! -f ${AGE_IDENTITY} ]]; then
+  die "--decrypt, and no age identity at ${AGE_IDENTITY} — SOPS_AGE_KEY_FILE names the key to read the sets with"
+fi
 
 case "${MODE}" in
   verify)
@@ -385,6 +402,9 @@ case "${MODE}" in
     fi
     [[ -n ${target} && -f ${target}/MANIFEST ]] || die "no complete set to prove in ${OUT_DIR}"
     stamp="$(basename "${target}")"
+    opens "$(manifest_field "${target}" recipient)" \
+      || die "the key at ${AGE_IDENTITY} does not open ${stamp}, which is encrypted to $(manifest_field "${target}" recipient).
+A proof reads the dump: run it with SOPS_AGE_KEY_FILE naming the operator's key (stacks/wiki/README.md § Restore)."
     want_pages="$(manifest_field "${target}" pages)"
     want_users="$(manifest_field "${target}" users)"
 
@@ -459,12 +479,12 @@ need sha256sum
 if ((UNSAFE)) && [[ -n ${WIKI_RECIPIENTS:-} ]]; then
   IFS=, read -r -a AGE_RECIPIENTS <<<"${WIKI_RECIPIENTS}"
 else
-  # This stack has no secrets file, as stacks/media has none, so the
-  # recipients are the observability stack's: the estate's two keys (ADR-0024),
-  # the ones that open grafana.db and the NAS sets. Same class of thing.
-  mapfile -t AGE_RECIPIENTS < <("${REPO_ROOT}/scripts/key-recipients.sh" --list --stack "${WIKI_RECIPIENT_STACK}")
+  # The .sops.yaml rule for backups (ADR-0206), as backup-volumes.sh and
+  # backup-nas.sh read it: the operator's key and the medium's, not this
+  # host's. The ones that open grafana.db's sets and the NAS's. Same class.
+  mapfile -t AGE_RECIPIENTS < <("${REPO_ROOT}/scripts/key-recipients.sh" --list --backups)
 fi
-((${#AGE_RECIPIENTS[@]})) || die "no age recipients from secrets/${WIKI_RECIPIENT_STACK}.sops.yaml — nothing to encrypt to"
+((${#AGE_RECIPIENTS[@]})) || die "no age recipients from .sops.yaml's backup rule — nothing to encrypt to"
 AGE_ARGS=()
 for r in "${AGE_RECIPIENTS[@]}"; do AGE_ARGS+=(--recipient "${r}"); done
 AGE_RECIPIENT="$(IFS=,; printf '%s' "${AGE_RECIPIENTS[*]}")"
@@ -500,9 +520,10 @@ mkdir "${SET_DIR}" || die "set ${STAMP} already exists"
 
 started=${SECONDS}
 part="${SET_DIR}/wiki-db.tar.gz.age.part"
+VERDICT="$(mktemp)"
 fail_set() {
   red "$*"
-  rm -f "${part}"
+  rm -f "${part}" "${VERDICT}"
   red "the incomplete set is at ${SET_DIR} — no manifest written, nothing pruned"
   exit 1
 }
@@ -511,7 +532,7 @@ info "dumping ${WIKI_DB_CONTAINER} on ${WIKI_SSH_TARGET} (pages=${pages} users=$
 set +e
 wiki_remote "homelab-backup-gate wiki-dump" \
   | gzip -1 \
-  | age "${AGE_ARGS[@]}" --output "${part}"
+  | seal wiki-db "${part}" "${VERDICT}"
 rcs=("${PIPESTATUS[@]}")
 set -e
 case "${rcs[0]}" in
@@ -519,7 +540,13 @@ case "${rcs[0]}" in
   255) fail_set "ssh to ${WIKI_SSH_TARGET} failed mid-dump" ;;
   *)   fail_set "pg_dump on oracle failed (exit ${rcs[0]}) — see its message above" ;;
 esac
-((rcs[1] == 0 && rcs[2] == 0)) || fail_set "gzip or age failed writing ${part} (rc ${rcs[1]}, ${rcs[2]})"
+((rcs[1] == 0 && rcs[2] == 0)) || fail_set "gzip or age failed writing ${part}, or the dump was not a tar (rc ${rcs[1]}, ${rcs[2]})"
+
+# The dump's own listing, taken in-stream by seal() (ADR-0206): toc.dat is
+# there and no other archive's sentinel is, checked with no key this host holds.
+judge_listing wiki-db 0 wiki-db.tar.gz.age "$(stat -c %s "${part}")" "$(cat "${VERDICT}")" \
+  || fail_set "the dump's plaintext did not hold what a pg_dump tar must"
+rm -f "${VERDICT}"
 
 # Strict: toc.dat must be present, and no other archive's sentinel may be.
 if ! verify "${part}" wiki-db 0; then

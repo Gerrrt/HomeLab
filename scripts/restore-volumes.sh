@@ -158,12 +158,15 @@ need() { command -v "$1" >/dev/null 2>&1 || die "missing dependency: $1"; }
 human() { numfmt --to=iec --suffix=B "$1" 2>/dev/null || printf '%sB' "$1"; }
 
 # The stack's recipients, comma-joined, read the way backup-volumes.sh reads
-# them — its recipients() says why that is the encrypted file's own metadata
-# and not the first key in .sops.yaml (#131). One string, because the two
-# uses here compare it against the manifest and print it into one.
+# them — its recipients() says why: trinity's own for the sensitive tier, the
+# .sops.yaml rule for backups everywhere else (ADR-0206). One string, because
+# the two uses here compare it against the manifest and print it into one.
 recipient() {
   local -a rs
-  mapfile -t rs < <("${REPO_ROOT}/scripts/key-recipients.sh" --list --stack "${STACK}")
+  case "${STACK}" in
+    sensitive) mapfile -t rs < <("${REPO_ROOT}/scripts/key-recipients.sh" --list --stack "${STACK}") ;;
+    *)         mapfile -t rs < <("${REPO_ROOT}/scripts/key-recipients.sh" --list --backups) ;;
+  esac
   ((${#rs[@]})) || return 0
   (IFS=,; printf '%s' "${rs[*]}")
 }
@@ -319,8 +322,8 @@ SET_RECIPIENT="$(manifest_field "${SET_DIR}" recipient)"
 ARCHIVER="$(manifest_field "${SET_DIR}" archiver)"
 
 if [[ -n ${SET_RECIPIENT} && ${SET_RECIPIENT} != "$(recipient)" ]]; then
-  warn "this set was encrypted to ${SET_RECIPIENT}, which is not the recipient list secrets/${STACK}.sops.yaml carries now."
-  warn "the keys have changed since. Decryption below will tell you whether an identity that opens it is still on this host."
+  warn "this set was encrypted to ${SET_RECIPIENT}, which is not the list this stack's sets are encrypted to now."
+  warn "the keys have changed since. Decryption below will tell you whether the key at ${AGE_IDENTITY} opens it."
 fi
 
 # The archiver image is what does the extraction. Prefer the one recorded in the
@@ -368,8 +371,14 @@ done
 # because a restore happens when things are broken: oracle may be off, or this
 # may be a rebuilt host whose key is not authorised there yet, and neither is
 # a reason the set in front of us cannot be restored (#535).
-"${BACKUP}" --verify-only --set "${STAMP}" --local-only ${ONLY:+--only "${ONLY}"} \
-  || die "phase 1 failed — the archives did not verify, and nothing was touched"
+#
+# --decrypt: a restore reads the plaintext, so a key that cannot open the set
+# fails here, in phase 1, and not half way through phase 2. On the monitoring
+# host that is the normal case since ADR-0206: its own key opens none of the
+# estate's sets, and SOPS_AGE_KEY_FILE must name the operator's or the
+# medium's (restore-the-stack.md).
+"${BACKUP}" --verify-only --decrypt --set "${STAMP}" --local-only ${ONLY:+--only "${ONLY}"} \
+  || die "phase 1 failed — the archives did not verify with the key at ${AGE_IDENTITY}, and nothing was touched"
 
 # ---------------------------------------------------------------------------
 # The plan

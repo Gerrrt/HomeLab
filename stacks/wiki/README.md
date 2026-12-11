@@ -354,19 +354,23 @@ empty cluster, and see [Restore](#restore) for the one time that happens.
 
 **The database, nightly, as a `pg_dump`, pulled off `oracle` by `prometheus`**
 ([ADR-0065]). [`scripts/backup-wiki.sh`](../../scripts/backup-wiki.sh) runs
-on `prometheus` at 04:45 and dumps `wiki-db` over ssh. It encrypts the dump
-there to the estate's two recipients and proves it decrypts and is a
-`pg_dump`. Fourteen sets are kept in `backups/wiki/`. Nothing on `oracle`
-stops, and nothing plaintext lands on either disk. `make verify-backups`
-re-reads every set each morning, and the generic `ScheduledJob*` rules alert
-if the job fails or stops.
+on `prometheus` at 04:45 and dumps `wiki-db` over ssh. It checks the stream
+is a `pg_dump` as it passes, then encrypts it to the backup keys, the
+operator's key on `desktop-02` and the second on the offline medium
+([ADR-0206]). `prometheus` cannot open what it wrote. Fourteen sets are kept
+in `backups/wiki/`. Nothing on `oracle` stops, and nothing plaintext lands on
+either disk. `make verify-backups` re-checks every set each morning without a
+key (the recipients in its header and the sha256 its MANIFEST recorded), and
+the generic `ScheduledJob*` rules alert if the job fails or stops.
 
 ```bash
-make backup-wiki ARGS=--prove
+SOPS_AGE_KEY_FILE=/dev/shm/operator-age-key.txt make backup-wiki ARGS=--prove
 ```
 
-That command, on `prometheus`, restores the newest set into a scratch Postgres
-and counts it against what the set's MANIFEST recorded.
+That command, on `prometheus` with the operator's key brought for one run
+([restore-the-stack.md, *Bring the operator's key for one run*][bring-key]),
+restores the newest set into a scratch Postgres and counts it against what the
+set's MANIFEST recorded. Without the key it stops and says so.
 
 **Nothing else**, by decision. Everything under `/wiki/data` is derived from
 the database or from GitHub. `repo/` is the git target's working copy of
@@ -387,7 +391,7 @@ read by a separate Wiki.js 2.5.317. Never into `wiki-db` or `pgdata-wiki3`:
 2.x's `public` tables beside 3.x's.
 
 A set holds the git storage target's deploy key, because the database does.
-It is ciphertext to the same keys that open `grafana.db`.
+It is ciphertext to the backup keys, which `prometheus` does not hold.
 
 ## Restore
 
@@ -396,12 +400,14 @@ compose` on `oracle` below runs in the checkout, `/opt/wiki/HomeLab`, with
 the file and the `.env` named as in [Deploying a change](#deploying-a-change).
 To put it back:
 
-1. **Onto the running cluster** (a bad edit, or a lost account). Decrypt on
-   `prometheus`, which holds the key, and stream the dump across to `oracle`,
-   which does not, so the plaintext never lands on a disk:
+1. **Onto the running cluster** (a bad edit, or a lost account). Bring the
+   operator's key to `prometheus` for one run ([bring-key]), decrypt there,
+   and stream the dump across to `oracle`, so the plaintext never lands on a
+   disk:
 
    ```bash
-   age -d -i ~/.config/sops/age/keys.txt backups/wiki/<STAMP>/wiki-db.tar.gz.age | gzip -dc | ssh atropos@10.0.99.30 docker exec -i wiki-db pg_restore -U wiki -d wiki --clean --if-exists --no-owner
+   age -d -i /dev/shm/operator-age-key.txt backups/wiki/<STAMP>/wiki-db.tar.gz.age | gzip -dc | ssh atropos@10.0.99.30 docker exec -i wiki-db pg_restore -U wiki -d wiki --clean --if-exists --no-owner
+   shred -u /dev/shm/operator-age-key.txt
    ```
 
    Run `docker compose -f stacks/wiki/compose.yaml --env-file /opt/wiki/.env stop app` on `oracle` first and `start app` after, so
@@ -705,6 +711,8 @@ to 13:55:36 UTC.
 [ADR-0065]: ../../docs/adr/0065-pull-the-wikis-database-to-prometheus-as-a-dump.md
 [ADR-0082]: ../../docs/adr/0082-serve-the-wiki-over-tls-and-deploy-it-from-a-verified-checkout.md
 [ADR-0108]: ../../docs/adr/0108-move-the-wiki-to-wikijs-3-by-export-and-import.md
+[ADR-0206]: ../../docs/adr/0206-encrypt-the-backups-to-keys-no-host-holds.md
+[bring-key]: ../../docs/runbooks/restore-the-stack.md#bring-the-operators-key-for-one-run
 [#251]: https://github.com/Gerrrt/HomeLab/issues/251
 [#833]: https://github.com/Gerrrt/HomeLab/issues/833
 [#847]: https://github.com/Gerrrt/HomeLab/issues/847

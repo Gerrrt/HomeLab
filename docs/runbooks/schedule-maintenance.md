@@ -122,7 +122,7 @@ the host.
 | `silence-state` | `make silence-state` | every 15 minutes | 90 minutes |
 | `prune-images` | `make prune-images` | Mondays 04:00 | 14 days |
 | `workflow-state` | `make workflow-state` | daily 10:00 | 2 days |
-| `restore-drill` | `make restore-drill` | first Sunday of the month, 07:15 | 70 days (`RestoreDrillMissed` at 36) |
+| `restore-drill` | **you**, `make restore-drill KEY=…` from `desktop-02`, as [`restore-the-stack.md`](restore-the-stack.md#the-monthly-restore-drill) says | no timer; monthly | 70 days (`RestoreDrillMissed` at 36) |
 | `verify-ca-key-backup` | **you**, `make certs-verify-backup KEY=…` | no timer | 90 days |
 | `offsite-copy` | **you**, `make backup-offsite DEST=…` | no timer | 90 days |
 | `neo`'s HTTPS leaf | **you**, `make certs ARGS="--host neo.matrix.elysium --ip 10.7.7.2 --force"`, then import it on the switch | no timer; once, before **2029-01-06** | **nothing alerts** |

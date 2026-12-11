@@ -1033,14 +1033,14 @@
   "RestoreDrillFailed": {
    "severity": "warning",
    "source": "prometheus",
-   "first_step": "Read journalctl -u homelab-restore-drill.service for the failed check",
+   "first_step": "Read the FAIL lines make restore-drill printed for the failed check",
    "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/restore-the-stack.md#the-monthly-restore-drill",
    "runbook_title": "Restore the observability stack › The monthly restore drill"
   },
   "RestoreDrillMissed": {
    "severity": "warning",
    "source": "prometheus",
-   "first_step": "Run make restore-drill on the host and read what it prints",
+   "first_step": "Run the drill with your key from desktop-02, as restore-the-stack.md says",
    "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/restore-the-stack.md#the-monthly-restore-drill",
    "runbook_title": "Restore the observability stack › The monthly restore drill"
   },

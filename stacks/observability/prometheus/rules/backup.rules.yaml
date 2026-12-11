@@ -84,13 +84,15 @@ groups:
         # something different about it and earns its own description, and
         # offsite-copy for OffsiteCopyStale. Both are human runs against a
         # mounted medium: "check the journal" would be wrong advice for
-        # either. verify-key-backup and verify-key-backup-sensitive have no
+        # either. restore-drill is a human run too since ADR-0206, with the
+        # operator's key, and RestoreDrillMissed says so at 36 days, sooner
+        # than this would. verify-key-backup and verify-key-backup-sensitive have no
         # deadline since ADR-0120, and household-copy and household-proof none
         # since ADR-0122; they are excluded only for a host whose declarations
         # predate those (header).
         expr: |
           (time() - homelab_job_last_success_timestamp_seconds{
-              homelab_job!~"verify-key-backup|verify-key-backup-sensitive|verify-ca-key-backup|offsite-copy|household-copy|household-proof"})
+              homelab_job!~"verify-key-backup|verify-key-backup-sensitive|verify-ca-key-backup|offsite-copy|restore-drill|household-copy|household-proof"})
             > on(homelab_job) group_left() homelab_job_max_age_seconds
         for: 30m
         labels:
@@ -137,7 +139,7 @@ groups:
         # that rule exists to avoid.
         expr: |
           (time() - homelab_job_last_success_timestamp_seconds{
-              homelab_job!~"verify-key-backup|verify-key-backup-sensitive|verify-ca-key-backup|offsite-copy|household-copy|household-proof"})
+              homelab_job!~"verify-key-backup|verify-key-backup-sensitive|verify-ca-key-backup|offsite-copy|restore-drill|household-copy|household-proof"})
             > on(homelab_job) group_left() clamp_min(1.5 * homelab_job_max_age_seconds, 86400)
         for: 30m
         labels:
@@ -476,20 +478,21 @@ groups:
           category: correctness
         annotations:
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/restore-the-stack.md#the-monthly-restore-drill"
-          first_step: "Read journalctl -u homelab-restore-drill.service for the failed check"
+          first_step: "Read the FAIL lines make restore-drill printed for the failed check"
           summary: "The restore drill failed {{ $labels.check }} on {{ $labels.stack }}"
           description: >-
             The newest backup set did not come back as it should. The scratch
             volumes are already removed, and the live stack was never touched.
-            `journalctl -u homelab-restore-drill.service` has every check;
+            The drill printed every check to the terminal it ran in;
             docs/runbooks/restore-the-stack.md, The monthly restore drill, says
-            what each failure means and how to re-run it.
+            what each failure means and how to re-run it with the operator's
+            key.
 
       - alert: RestoreDrillMissed
-        # No restore drill has passed in 36 days: a missed month, whether the
-        # timer did not run, the run failed, or a check failed. The drill is
-        # monthly on the first Sunday, so a pass is never more than 35 days
-        # apart, and a day's margin covers the timer's jitter. The generic
+        # No restore drill has passed in 36 days: a missed month, whether
+        # nobody ran it, the run failed, or a check failed. Since ADR-0206
+        # the drill has no timer, because it decrypts with the operator's
+        # key, and this alert IS the monthly reminder to run it. The generic
         # ScheduledJobStale for restore-drill is held to twice the period,
         # seventy days, like every job; this is the month ADR-0176 promises.
         # Before the first run there is no series, and ScheduledJobNeverRan
@@ -502,10 +505,10 @@ groups:
           category: correctness
         annotations:
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/restore-the-stack.md#the-monthly-restore-drill"
-          first_step: "Run make restore-drill on the host and read what it prints"
+          first_step: "Run the drill with your key from desktop-02, as restore-the-stack.md says"
           summary: "No restore drill has passed on {{ $labels.stack }} in {{ $value | humanizeDuration }}"
           description: >-
             Nothing has proved in over a month that the newest backup set
-            restores. Run `make restore-drill` on the host and read what it
-            prints: docs/runbooks/restore-the-stack.md, The monthly restore
-            drill.
+            restores. The drill needs the operator's key, so it has no timer:
+            run it from desktop-02 with the commands in
+            docs/runbooks/restore-the-stack.md, The monthly restore drill.

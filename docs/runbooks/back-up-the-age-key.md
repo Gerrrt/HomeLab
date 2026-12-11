@@ -279,6 +279,65 @@ with extra steps, and so is a second recipient whose private half is in the same
 password-manager vault as the first — the failure mode of a vault is losing the
 master password, and that takes everything in it at once.
 
+## The backup key on desktop-02
+
+Since [ADR-0206](../adr/0206-encrypt-the-backups-to-keys-no-host-holds.md)
+the backups `prometheus` writes (the volume sets, the media tier's and the
+wiki's, and the firewall and switch exports) are encrypted to two keys no host
+holds: the operator's, made on `desktop-02`, and the second, on the offline
+medium. `prometheus`'s own key, the subject of everything above, no longer
+opens them. Both public halves are the backup rule in
+[`.sops.yaml`](../../.sops.yaml), and
+`./scripts/key-recipients.sh --list --backups` prints them.
+
+The operator's key is a file on `desktop-02`, and it is backed up like the
+first: a copy somewhere that is not that machine, labelled with what it is and
+what it opens. Lose both it and the offline medium's, and every backup
+`prometheus` holds is noise.
+
+**Making it**, once, in PowerShell on `desktop-02`:
+
+1. Install age:
+
+   ```powershell
+   winget install --id FiloSottile.age -e
+   ```
+
+   Close PowerShell and open a new window, so `age-keygen` is on the path.
+
+2. Make the folder and the key. `age-keygen` refuses to overwrite a file that
+   exists, so a second run cannot replace the key by accident:
+
+   ```powershell
+   New-Item -ItemType Directory -Force "$env:USERPROFILE\.config\sops\age" | Out-Null
+   age-keygen -o "$env:USERPROFILE\.config\sops\age\desktop-02.txt"
+   ```
+
+   It prints `Public key: age1…`. That line is the only part that ever leaves
+   `desktop-02` other than by the procedure below.
+
+3. Put a copy of the whole file in the password manager, as a secure note
+   titled for what it opens: "HomeLab backup key (desktop-02), opens the
+   backups prometheus writes".
+
+4. The public half goes into the backup rule of `.sops.yaml`, first of the
+   two, in a pull request. `scripts/check_sops_rules.py` fails it if it is
+   `prometheus`'s key or any other rule's but the second's.
+
+**Using it.** The key travels to `prometheus` for one run and is destroyed
+after, by [`restore-the-stack.md`, *Bring the operator's key for one
+run*](restore-the-stack.md#bring-the-operators-key-for-one-run). The monthly
+drill is that procedure, so each drill that passes is the proof that the key
+still opens the newest set. `make secrets-verify-backup` does not check this
+key: it opens no file under `secrets/`.
+
+**Replacing it** is add, then re-encrypt, then remove, as for the first. Put
+the new public half in the backup rule beside the old one, and the next run of
+each job encrypts to both. The sets already written stay on the old key until
+retention ages them out: seven weekly volume sets, fourteen wiki dumps, thirty
+nightly firewall exports. Take the old key out only after the last of them has
+gone, and run the drill with the new key first.
+
 ## What this still does not solve
 
 **One person — decided 2026-09-08

@@ -1164,11 +1164,28 @@ backup-offsite: ## Copy the newest set of each kind to the offline medium and pr
 	fi
 
 .PHONY: restore-drill
-restore-drill: ## Restore the newest volume set into scratch volumes, check it predates its stamp, remove them (ARGS="--set <stamp>")
-	@# What homelab-restore-drill.timer runs on the first Sunday of each month
-	@# (ADR-0176). It never touches the live stack or its volumes: everything
-	@# it restores goes into restore-drill_* volumes it creates and removes.
-	STACK=$(STACK) ./scripts/restore-drill.sh $(ARGS)
+restore-drill: ## Restore the newest volume set into scratch volumes with the operator's key, check it, remove them (KEY=<age key file>, ARGS="--set <stamp>")
+	@# The monthly drill (ADR-0176). It never touches the live stack or its
+	@# volumes: everything it restores goes into restore-drill_* volumes it
+	@# creates and removes. Since ADR-0206 it is a human job with no timer:
+	@# the sets are encrypted to the operator's key and the medium's, so KEY
+	@# names a copy of one of them for the length of the run, and
+	@# docs/runbooks/restore-the-stack.md says where it comes from. KEY is
+	@# guarded here, as backup-offsite guards DEST, so a bare run never
+	@# reaches run-scheduled.sh and is never recorded as a failed drill.
+	@[[ -n "$(KEY)" ]] || { \
+		printf '\033[0;31merror:\033[0m KEY is required: the age key that opens the sets\n' >&2; \
+		printf 'See docs/runbooks/restore-the-stack.md, The monthly restore drill\n' >&2; \
+		exit 2; \
+	}
+	@# Wrapped only for the drill of record, the newest set. ARGS="--set ..."
+	@# is a diagnostic run that records nothing, and runs unwrapped.
+	@if [[ -n "$(ARGS)" ]]; then \
+		SOPS_AGE_KEY_FILE="$(KEY)" STACK=$(STACK) ./scripts/restore-drill.sh $(ARGS); \
+	else \
+		SOPS_AGE_KEY_FILE="$(KEY)" STACK=$(STACK) ./scripts/run-scheduled.sh --job restore-drill --lock backups --lock-wait 1800 \
+			-- ./scripts/restore-drill.sh; \
+	fi
 
 .PHONY: restore
 restore: ## Restore the stack's volumes from a backup set (ARGS="--from <stamp>")
