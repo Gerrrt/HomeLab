@@ -90,8 +90,10 @@
         # is loaded by the browser from Immich, so its address carries the
         # key, which can open that album and nothing else (ADR-0205). The
         # same photo all day, Pacific time: day number modulo the album's
-        # size. An album link may come back without its assets, so the
-        # album is then asked for by its id with the same key.
+        # size. An album link comes back without its assets (Immich lists
+        # an album's photos only through its timeline since v2), so the
+        # album's month buckets are counted with the same key, and the
+        # one bucket holding today's photo is fetched.
         - type: custom-api
           title: Home
           cache: 30m
@@ -115,30 +117,63 @@
             {{ else if ne .Response.StatusCode 200 }}
               <p class="color-negative">No photo: Immich answered {{ .Response.StatusCode }} for the album's link.</p>
             {{ else }}
+              {{ $albumID := .JSON.String "album.id" }}
               {{ $assets := .JSON.Array "assets" }}
-              {{ if and (eq (len $assets) 0) (.JSON.Exists "album.id") }}
-                {{ $album := newRequest (concat "https://immich.matrix.elysium/api/albums/" (.JSON.String "album.id"))
+              {{ $n := len $assets }}
+              {{ $buckets := .JSON.Array "nothing" }}
+              {{ if and (eq $n 0) $albumID }}
+                {{ $list := newRequest "https://immich.matrix.elysium/api/timeline/buckets"
+                     | withParameter "albumId" $albumID
                      | withHeader "x-immich-share-key" $key
                      | getResponse }}
-                {{ $assets = $album.JSON.Array "assets" }}
+                {{ $buckets = $list.JSON.Array "" }}
+                {{ range $buckets }}{{ $n = add $n (.Int "count") }}{{ end }}
               {{ end }}
-              {{ $n := len $assets }}
               {{ if eq $n 0 }}
                 <p>The shared album is empty: add a few photos to it in Immich.</p>
               {{ else }}
                 {{ $day := div (sub now.Unix 28800) 86400 | toInt }}
                 {{ $pick := sub $day (mul (div $day $n) $n) }}
-                {{ range $i, $a := $assets }}{{ if eq $i $pick }}
+                {{ $id := "" }}
+                {{ $taken := "" }}
+                {{ if gt (len $assets) 0 }}
+                  {{ range $i, $a := $assets }}{{ if eq $i $pick }}
+                    {{ $id = $a.String "id" }}
+                    {{ $taken = $a.String "localDateTime" }}
+                  {{ end }}{{ end }}
+                {{ else }}
+                  {{ $seen := 0 }}
+                  {{ $month := "" }}
+                  {{ $at := 0 }}
+                  {{ range $buckets }}
+                    {{ $c := .Int "count" }}
+                    {{ if and (eq $month "") (lt $pick (add $seen $c)) }}
+                      {{ $month = .String "timeBucket" }}
+                      {{ $at = sub $pick $seen }}
+                    {{ end }}
+                    {{ $seen = add $seen $c }}
+                  {{ end }}
+                  {{ $one := newRequest "https://immich.matrix.elysium/api/timeline/bucket"
+                       | withParameter "albumId" $albumID
+                       | withParameter "timeBucket" $month
+                       | withHeader "x-immich-share-key" $key
+                       | getResponse }}
+                  {{ $id = $one.JSON.String (printf "id.%d" $at) }}
+                  {{ $taken = $one.JSON.String (printf "fileCreatedAt.%d" $at) }}
+                {{ end }}
+                {{ if $id }}
                   <a href="https://immich.matrix.elysium/share/{{ $key }}" target="_blank" rel="noreferrer">
                     <img alt="Today's family photo" loading="lazy"
-                         src="{{ $assetURL }}{{ $a.String "id" }}/thumbnail?size=preview&key={{ $key }}"
+                         src="{{ $assetURL }}{{ $id }}/thumbnail?size=preview&key={{ $key }}"
                          style="display: block; width: 100%; max-height: 520px; object-fit: cover;
                                 border-radius: 14px;">
                   </a>
-                  {{ with $a.String "localDateTime" }}
+                  {{ with $taken }}
                     <p class="size-h6 margin-top-5">From {{ parseTime "RFC3339" . | formatTime "January 2006" }}</p>
                   {{ end }}
-                {{ end }}{{ end }}
+                {{ else }}
+                  <p class="color-negative">No photo: Immich listed {{ $n }} in the album but not today's.</p>
+                {{ end }}
               {{ end }}
             {{ end }}
             </div>
