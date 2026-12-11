@@ -270,7 +270,12 @@ fi
 REQUIRED=()
 while read -r var; do
   [[ -n "${var}" ]] || continue
-  case "${var}" in RENDER_UID | RENDER_GID | LOG_READ_GID | DOCKER_GID) continue ;; esac
+  case "${var}" in
+    RENDER_UID | RENDER_GID | LOG_READ_GID | DOCKER_GID) continue ;;
+    # Guarded in compose.yaml but written by render-config.sh, reshaped
+    # from GLANCE_PODCASTS: SOPS holds the source, so require that.
+    GLANCE_PODCAST_SHOWS) var=GLANCE_PODCASTS ;;
+  esac
   REQUIRED+=("${var}")
 done <<< "${GUARDS}"
 
