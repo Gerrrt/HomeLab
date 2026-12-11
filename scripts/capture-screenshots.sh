@@ -192,7 +192,10 @@ GRAFANA_USER="${GRAFANA_ADMIN_USER:-admin}"
 # does not otherwise read, and a wrong URL here looks exactly like a hung render.
 PORT="$(grep -E '^GRAFANA_PORT=' "${STACK_DIR}/.env" 2>/dev/null | tail -1 | cut -d= -f2-)"
 PORT="${PORT:-3000}"
-BASE="https://localhost:${PORT}"
+# And the address: Grafana publishes on BIND_ADDR only (#2192), so localhost
+# reaches nothing. Same default as compose.yaml.
+ADDR="$(grep -E '^BIND_ADDR=' "${STACK_DIR}/.env" 2>/dev/null | tail -1 | cut -d= -f2-)"
+BASE="https://${ADDR:-10.0.99.20}:${PORT}"
 
 CURL_CONFIG="$(mktemp)"
 RENDERER_STARTED=0
@@ -210,7 +213,7 @@ trap cleanup EXIT
 # 0600 and removed by the trap above on every exit path.
 {
   printf 'user = "%s:%s"\n' "${GRAFANA_USER}" "${GRAFANA_ADMIN_PASSWORD}"
-  # The lab CA signs grafana.matrix.elysium; this request is to localhost, so
+  # The lab CA signs grafana.matrix.elysium; this request is to an address, so
   # the name cannot match. Verification is not what this script is testing.
   printf 'insecure\n'
   printf 'silent\n'
