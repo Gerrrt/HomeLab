@@ -93,7 +93,8 @@
         # size. An album link comes back without its assets (Immich lists
         # an album's photos only through its timeline since v2), so the
         # album's month buckets are counted with the same key, and the
-        # one bucket holding today's photo is fetched.
+        # one bucket holding today's photo is fetched. The list names a
+        # bucket by its date; the fetch wants it as midnight UTC.
         - type: custom-api
           title: Home
           cache: 30m
@@ -149,6 +150,7 @@
                     {{ $c := .Int "count" }}
                     {{ if and (eq $month "") (lt $pick (add $seen $c)) }}
                       {{ $month = .String "timeBucket" }}
+                      {{ if eq (len $month) 10 }}{{ $month = concat $month "T00:00:00.000Z" }}{{ end }}
                       {{ $at = sub $pick $seen }}
                     {{ end }}
                     {{ $seen = add $seen $c }}
@@ -158,8 +160,12 @@
                        | withParameter "timeBucket" $month
                        | withHeader "x-immich-share-key" $key
                        | getResponse }}
-                  {{ $id = $one.JSON.String (printf "id.%d" $at) }}
-                  {{ $taken = $one.JSON.String (printf "fileCreatedAt.%d" $at) }}
+                  {{ if eq $one.Response.StatusCode 200 }}
+                    {{ $id = $one.JSON.String (printf "id.%d" $at) }}
+                    {{ $taken = $one.JSON.String (printf "fileCreatedAt.%d" $at) }}
+                  {{ else }}
+                    {{ $taken = printf "%d" $one.Response.StatusCode }}
+                  {{ end }}
                 {{ end }}
                 {{ if $id }}
                   <a href="https://immich.matrix.elysium/share/{{ $key }}" target="_blank" rel="noreferrer">
@@ -172,7 +178,8 @@
                     <p class="size-h6 margin-top-5">From {{ parseTime "RFC3339" . | formatTime "January 2006" }}</p>
                   {{ end }}
                 {{ else }}
-                  <p class="color-negative">No photo: Immich listed {{ $n }} in the album but not today's.</p>
+                  <p class="color-negative">No photo: Immich listed {{ $n }} in the album but
+                    not today's{{ with $taken }} (it answered {{ . }}){{ end }}.</p>
                 {{ end }}
               {{ end }}
             {{ end }}
