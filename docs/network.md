@@ -1276,9 +1276,9 @@ the least trusted.
 ### Notes
 
 - Wired and wireless. A small unmanaged switch on the main floor serves wired
-  guests. Where it attaches, an eero's LAN port or a port on `neo`, is not
-  recorded here, and it has to be: it is the one part of this segment that
-  can be moved behind isolated ports.
+  guests. Its uplink is a port on `neo`, by the owner's trace of the cable
+  on 2026-12-11; which port is not recorded. It is the one part of this
+  segment that could be moved behind isolated ports.
 - `eero-guest-1`, in the kitchen, is wired as backhaul on the switch's
   `ether23`; `eero-guest-2` meshes.
 - On `morpheus` since 2026-11-30: the six segment blocks log, a seventh
@@ -1287,9 +1287,12 @@ the least trusted.
   IPv4+IPv6. The #223 tripwire points at `Degens_Tripwire`, every internal
   prefix but this one plus `fc00::/7`, in both families. A blocked probe of
   the house raises `GuestAttemptedLateralMovement`.
-- Internet only, no access to any other segment. **Guests are not shown to
-  be isolated from each other.** Wireless client isolation is a setting in
-  the eero app, and nobody has tested it from two guest devices. The wired
+- Internet only, no access to any other segment. **Guests are not isolated
+  from each other.** Tested on 2026-12-11 from two guest Wi-Fi devices
+  (`10.0.10.104` and `.105`): a page served on one loaded on the other, and
+  ping answered at TTL 64, so directly and not through `morpheus`. The eeros
+  are bridged, and the isolating *Guest network* feature is a router-mode
+  one. The wired
   guests share the unmanaged switch, which forwards between its ports
   whatever the eeros do, so a wired guest can reach every other wired guest
   and can answer ARP for `10.0.10.1`. Nothing on `morpheus` pins an entry
