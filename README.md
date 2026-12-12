@@ -103,7 +103,7 @@ documents for different readers.
   can't run an agent (firewall, switch, UPS, iLO). One agent config, deployed
   identically everywhere. [How](docs/architecture.md#observability-data-flow)
 - **Dashboards and alerting as code.** 8 provisioned dashboards, 159 panels, and
-  246 alert rules — 205 metric-based in Prometheus, 41 log-based in Loki — sharing
+  244 alert rules — 203 metric-based in Prometheus, 41 log-based in Loki — sharing
   one Alertmanager routing tree. No dashboard exists only in a database.
 - **Secrets encrypted in-repo with SOPS + age.** Per-device credentials,
   decrypted at deploy time into gitignored paths, with `git log` showing which
@@ -214,7 +214,7 @@ inbound passes may still reach it. Data flow and the maintained Mermaid topology
 .
 ├── stacks/
 │   ├── observability/        # the estate's stack on prometheus — twelve services
-│   │   ├── prometheus/       #   config, file_sd targets, 205 alert rules
+│   │   ├── prometheus/       #   config, file_sd targets, 203 alert rules
 │   │   ├── alertmanager/     #   routing and inhibition
 │   │   ├── loki/             #   single-binary config + 41 LogQL rules
 │   │   ├── alloy/            #   the agent config directory, shipped to every host

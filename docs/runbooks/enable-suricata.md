@@ -448,8 +448,8 @@ monitor is the same category of mistake.
 ## 6. The second interface: Degens (VLAN 10)
 
 Guest Wi-Fi and a small unmanaged switch of wired guests. Internet only, no
-route to any other segment, and client isolation set in the eero app but not
-tested
+route to any other segment, and no isolation between guests: a test from two
+guest devices on 2026-12-11 found they reach each other directly
 ([ADR-0013](../adr/0013-segment-access-as-implemented.md)). Its firewall
 interface is `igc0.10`.
 

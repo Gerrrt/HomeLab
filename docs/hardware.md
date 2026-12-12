@@ -27,7 +27,7 @@ below.
 | U21 | MikroTik CRS326-24G-2S+RM[^CRS326] (`neo`) | PDU outlet 4 | Core switching, in place of the MokerLink[^MokerLink] that was at U9 of the 9U frame ([#444](https://github.com/Gerrrt/HomeLab/issues/444)). SFP+ 1–2 are the 2.5G path decided by [ADR-0131](adr/0131-carry-the-wan-through-neos-sfp-cages-at-2-5g.md), empty until its two S+RJ10s are bought ([#1691](https://github.com/Gerrrt/HomeLab/issues/1691)) |
 | U20 | 1U horizontal cable manager | — | Strain relief between switch and panel. A tugged hand-crimped WAN plug was the slow internet #914 traced (#923) |
 | U19 | Jadol 24-port patch panel[^Panel] | — | Next to the switch, so its patch cords stay short. The house's in-wall runs reach it |
-| U18 | Lenovo ThinkCentre M80q on a 1U Tiny mount[^Tinymount] (`gandalf`) | PDU outlet 8, by its brick | The offensive range (ADR-0007, ADR-0017), beside the other two 1-litre boxes. Proxmox VE 9 since 2026-11-07, on `neo`'s `ether20`. Always on, with only its attack VM stopped between sessions (ADR-0125). Front-mounted, 6.6" deep, on support rails under its rear like the drawer |
+| U18 | Lenovo ThinkCentre M80q on a 1U Tiny mount[^Tinymount] (`gandalf`) | PDU outlet 8, by its brick | The offensive range (ADR-0007, ADR-0017), beside the other two 1-litre boxes. Proxmox VE 9 since 2026-11-07, on `neo`'s `ether20`. Always on (ADR-0125), and so is its attack VM (ADR-0209). Front-mounted, 6.6" deep, on support rails under its rear like the drawer |
 | U17 | *gap* | — | Keeps the range off the sensitive tier's box |
 | U16 | HP ProDesk 600 G4 Mini on a 1U tray[^ProDeskRackmount] (`trinity`) | PDU outlet 7, by its brick | The sensitive tier. Its 2 TB USB photo disk is strapped to the same tray |
 | U15 | HP ProDesk 600 G4 Mini[^ProDesk] on a 1U tray (`morpheus`) | PDU outlet 6, by its brick | pfSense firewall |
@@ -141,7 +141,7 @@ power-on, which is empty: select 8 first.
 | 7 | `trinity`, U16 | Second up; where the passphrase prompt appears if the TPM does not unseal |
 | 6 | `Saruman`, U3 | Third up; the iLO is the usual path and the KVM the fallback |
 | 5 | `smaug`, U5–U9 | Racked, it lost the monitor it had in the media room; cabled from the TS150's rear VGA |
-| 4 | `gandalf`, U18 | The range host; always on, with only its attack VM stopped between sessions (ADR-0125) |
+| 4 | `gandalf`, U18 | The range host; always on, attack VM included (ADR-0125, ADR-0209) |
 | 1–3 | spare | |
 
 **The PDU follows the rack from the bottom up, bricks at the far end.** It

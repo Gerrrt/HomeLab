@@ -71,8 +71,11 @@ source "proxmox-iso" "kali" {
   }
 
   http_content = {
+    # The desktop is 902's alone (ADR-0209): ragnarok is reached over RDP from
+    # Hicks. 910 passes nothing, and garuda installs its own (§5b).
     "/preseed.cfg" = templatefile("${abspath(path.root)}/kali/preseed.cfg.pkrtpl", {
       ssh_public_key = trimspace(file(pathexpand(var.ssh_public_key_file)))
+      extra_packages = "kali-desktop-xfce xrdp xorgxrdp"
     })
   }
   http_port_min = 8800
@@ -104,7 +107,8 @@ source "proxmox-iso" "kali" {
 
 
 # tpl-kali-saruman, VMID 910: the base for garuda, Defense's analyst
-# workstation (#921, ADR-0091). The same Kali and preseed as 902, built on
+# workstation (#921, ADR-0091). The same Kali and preseed as 902, without
+# 902's desktop (ADR-0209), built on
 # Saruman instead: a template belongs to the node it was built on, and 902
 # stays gandalf's. Its ISO is pinned by name, the 2026.2 installer on smaug-iso
 # that scripts/collect-iso-store-state.sh hashes. 902's is the same installer,
@@ -168,6 +172,7 @@ source "proxmox-iso" "kali-saruman" {
   http_content = {
     "/preseed.cfg" = templatefile("${abspath(path.root)}/kali/preseed.cfg.pkrtpl", {
       ssh_public_key = trimspace(file(pathexpand(var.ssh_public_key_file)))
+      extra_packages = ""
     })
   }
   http_port_min = 8800

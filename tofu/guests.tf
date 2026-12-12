@@ -260,15 +260,19 @@ module "guest" {
 # through the guest agent (ADR-0085). No pool: phoenix's token on gandalf
 # holds no pool grant, and this keeps it so. Secure Boot off, as tpl-kali's
 # is. `kali`, the user the template and the script have always used.
+#
+# Always on, so not `on-demand`, and 6 cores and 12 GiB for the XFCE desktop
+# tpl-kali carries for it (ADR-0209, which retired ADR-0125's stop timer).
+# GuestStopped reports it when it is down.
 locals {
   range_guests = {
     for name, g in {
-      ragnarok = { vm_id = 130, template = 902, cores = 4, memory_mib = 8192, disk_gib = 64 }
+      ragnarok = { vm_id = 130, template = 902, cores = 6, memory_mib = 12288, disk_gib = 64 }
     } :
     name => merge(g, {
       mac_address    = var.guest_identities[name].mac_address
       smbios_uuid    = var.guest_identities[name].smbios_uuid
-      tags           = ["attack", "range", "on-demand"]
+      tags           = ["attack", "range"]
       extra_networks = [{ bridge = "vmbr1", ipv4_address = "172.30.30.10/24" }]
     })
   }
@@ -288,7 +292,7 @@ module "range_guest" {
   memory_mib     = each.value.memory_mib
   disk_gib       = each.value.disk_gib
   linux          = true
-  on_boot        = false
+  on_boot        = true
   secure_boot    = false
   tags           = each.value.tags
   username       = "kali"

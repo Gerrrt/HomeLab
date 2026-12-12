@@ -174,112 +174,6 @@ tests:
         alertname: RangeSshForwardingOn
         exp_alerts: []
 
-  # --- RagnarokStopTimerInactive: fires when running with no active timer ----
-  - interval: 1m
-    input_series:
-      - series: 'homelab_ragnarok_running{instance="gandalf",host="gandalf"}'
-        values: "1x12"
-      - series: 'homelab_ragnarok_stop_timer_active{instance="gandalf",host="gandalf"}'
-        values: "0x12"
-    alert_rule_test:
-      - eval_time: 11m
-        alertname: RagnarokStopTimerInactive
-        exp_alerts:
-          - exp_labels:
-              instance: gandalf
-              host: gandalf
-              component: host
-              severity: warning
-              category: security
-            exp_annotations:
-              summary: "gandalf: ragnarok is running but its stop timer is not active"
-              description: >-
-                The attack VM shares VLAN 30 with the estate, and its bound is the
-                homelab-ragnarok-stop timer (ADR-0125). The timer is not active, so
-                nothing stops the VM. Re-enable it (`systemctl enable --now
-                homelab-ragnarok-stop.timer`) or stop ragnarok by hand.
-              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-the-playground.md#the-attack-vms-timer"
-              first_step: "systemctl enable --now homelab-ragnarok-stop.timer, or stop ragnarok"
-      - eval_time: 5m
-        alertname: RagnarokStopTimerInactive
-        exp_alerts: []
-
-  # --- RagnarokStopTimerInactive: quiet when the timer is active -------------
-  - interval: 1m
-    input_series:
-      - series: 'homelab_ragnarok_running{instance="gandalf",host="gandalf"}'
-        values: "1x12"
-      - series: 'homelab_ragnarok_stop_timer_active{instance="gandalf",host="gandalf"}'
-        values: "1x12"
-    alert_rule_test:
-      - eval_time: 11m
-        alertname: RagnarokStopTimerInactive
-        exp_alerts: []
-
-  # --- RagnarokPastDeadline: fires when running past the deadline + margin ---
-  # deadline_seconds=0, so time() - 0 crosses 600s after 10m; held to 16m so
-  # for: 5m elapses.
-  - interval: 1m
-    input_series:
-      - series: 'homelab_ragnarok_running{instance="gandalf",host="gandalf"}'
-        values: "1x17"
-      - series: 'homelab_ragnarok_deadline_seconds{instance="gandalf",host="gandalf"}'
-        values: "0x17"
-      - series: 'homelab_ragnarok_stop_deferred{instance="gandalf",host="gandalf"}'
-        values: "0x17"
-    alert_rule_test:
-      - eval_time: 16m
-        alertname: RagnarokPastDeadline
-        exp_alerts:
-          - exp_labels:
-              instance: gandalf
-              host: gandalf
-              component: host
-              severity: warning
-              category: security
-            exp_annotations:
-              summary: "gandalf: ragnarok is 16m 0s past its stop deadline"
-              description: >-
-                The attack VM is running more than ten minutes past the deadline the
-                stop timer set for it. The timer runs every minute, so it should
-                have stopped the VM; something is wedging it (check `journalctl -t
-                homelab-ragnarok-stop`), or stop ragnarok by hand.
-              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-the-playground.md#the-attack-vms-timer"
-              first_step: "Stop ragnarok by hand; journalctl -t homelab-ragnarok-stop says why"
-      - eval_time: 9m
-        alertname: RagnarokPastDeadline
-        exp_alerts: []
-
-  # --- RagnarokPastDeadline: quiet while within the deadline ----------------
-  - interval: 1m
-    input_series:
-      - series: 'homelab_ragnarok_running{instance="gandalf",host="gandalf"}'
-        values: "1x17"
-      - series: 'homelab_ragnarok_deadline_seconds{instance="gandalf",host="gandalf"}'
-        values: "100000x17"
-      - series: 'homelab_ragnarok_stop_deferred{instance="gandalf",host="gandalf"}'
-        values: "0x17"
-    alert_rule_test:
-      - eval_time: 16m
-        alertname: RagnarokPastDeadline
-        exp_alerts: []
-
-  # --- RagnarokPastDeadline: quiet while deferring to a dpkg install ---------
-  # Past the deadline, but the stop timer is waiting on dpkg (deferred=1), which
-  # is a protected install, not a failed timer (ADR-0126 review).
-  - interval: 1m
-    input_series:
-      - series: 'homelab_ragnarok_running{instance="gandalf",host="gandalf"}'
-        values: "1x17"
-      - series: 'homelab_ragnarok_deadline_seconds{instance="gandalf",host="gandalf"}'
-        values: "0x17"
-      - series: 'homelab_ragnarok_stop_deferred{instance="gandalf",host="gandalf"}'
-        values: "1x17"
-    alert_rule_test:
-      - eval_time: 16m
-        alertname: RagnarokPastDeadline
-        exp_alerts: []
-
   # --- RangeStateStale: fires when the collector stops writing -------------
   - interval: 1m
     input_series:
@@ -299,8 +193,8 @@ tests:
             exp_annotations:
               summary: "gandalf has not rewritten its range state recently"
               description: >-
-                range-state.prom is 36m 0s old, so the range barrier and
-                stop-timer alerts are reading an old answer and cannot fire.
+                range-state.prom is 36m 0s old, so the range barrier
+                alerts are reading an old answer and cannot fire.
                 Check homelab-range-state.timer on the host and `journalctl -u
                 homelab-range-state`.
               runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing"

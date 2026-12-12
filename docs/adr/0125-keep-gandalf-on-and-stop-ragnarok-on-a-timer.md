@@ -4,6 +4,13 @@
 [ADR-0124](0124-power-gandalf-off-on-a-timer.md) and amends
 [ADR-0017](0017-buy-ifrit-for-iops-and-keep-the-range-disposable.md)
 
+> [!NOTE]
+> The attack-VM half is superseded by
+> [ADR-0209](0209-keep-ragnarok-on-as-a-desktop-that-reaches-hackthebox.md),
+> 2026-12: `ragnarok` stays on, and the stop timer, `range-extend` and their
+> two alerts are retired. `gandalf` staying on still holds. The text here is
+> left as written, per ADR-0001 and ADR-0115.
+
 ## Context
 
 [ADR-0124](0124-power-gandalf-off-on-a-timer.md) answered two audits that

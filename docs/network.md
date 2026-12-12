@@ -820,7 +820,7 @@ Where things get broken on purpose.
 | morpheus | `10.0.30.1` | `02:26:26:xx:xx:xx` | HP ProDesk 600 G4 Mini | FreeBSD 16.0 | Rack U15 | Firewall |
 | shiva | `10.0.30.10` | `94:57:a5:xx:xx:xx` | HPE iLO 4 (DL360 Gen9 BMC)[^Shiva] | iLO 2.82 | Rack U3 | Out-of-band management |
 | Saruman | `10.0.30.20` | `14:02:ec:xx:xx:xx` | HPE ProLiant DL360 Gen9[^Shiva] | Proxmox VE 9 | Rack U3 | Hypervisor |
-| gandalf | `10.0.30.30` | `90:2e:16:xx:xx:xx` | Lenovo ThinkCentre M80q | Proxmox VE 9 | Rack U18 | Range hypervisor, always on; its attack VM stops on a timer ([ADR-0125](adr/0125-keep-gandalf-on-and-stop-ragnarok-on-a-timer.md)). Its Intel AMT, the name `ifrit`, is disabled ([ADR-0106](adr/0106-name-the-range-host-gandalf-and-leave-ifrit-to-its-disabled-amt.md)) |
+| gandalf | `10.0.30.30` | `90:2e:16:xx:xx:xx` | Lenovo ThinkCentre M80q | Proxmox VE 9 | Rack U18 | Range hypervisor, always on ([ADR-0125](adr/0125-keep-gandalf-on-and-stop-ragnarok-on-a-timer.md)), and so is its attack VM, a desktop reached over RDP from Hicks ([ADR-0209](adr/0209-keep-ragnarok-on-as-a-desktop-that-reaches-hackthebox.md)). Its Intel AMT, the name `ifrit`, is disabled ([ADR-0106](adr/0106-name-the-range-host-gandalf-and-leave-ifrit-to-its-disabled-amt.md)) |
 | alexander | `10.0.30.40` | `bc:24:11:xx:xx:xx` | KVM guest on `Saruman` | Ubuntu 26.04 LTS | Rack U3 | Lab observability |
 | phoenix | `10.0.30.70` | `bc:24:11:xx:xx:xx` | KVM guest on `Saruman` | Ubuntu 26.04 LTS | Rack U3 | Deployment host |
 | golem | `10.0.30.80` | `bc:24:11:xx:xx:xx` | KVM guest on `Saruman` | Proxmox Backup Server 4 | Rack U3 | Backups (PBS) |
@@ -1107,8 +1107,11 @@ Where things get broken on purpose.
   is the third private block in the house and the only one that is not routed
   anywhere, which is what makes a `172.30.30.x` source in a firewall block a
   leak reporting itself. The attack VM takes a lease from the pool like any
-  other guest, with no reservation, and holds `172.30.30.10` on the bridge. The build is
-  [`build-the-playground.md`](runbooks/build-the-playground.md).
+  other guest, with no reservation, and holds `172.30.30.10` on the bridge. It
+  stays on, and its own filter passes outbound `80`/`443`, `1337/udp` and
+  HackTheBox's VPN through `tun0`, and RDP in from Hicks alone
+  ([ADR-0209](adr/0209-keep-ragnarok-on-as-a-desktop-that-reaches-hackthebox.md)).
+  The build is [`build-the-playground.md`](runbooks/build-the-playground.md).
 
 - **The WireGuard peers live on `172.31.0.0/24`, and it is routed rather than
   translated**
@@ -1276,9 +1279,9 @@ the least trusted.
 ### Notes
 
 - Wired and wireless. A small unmanaged switch on the main floor serves wired
-  guests. Where it attaches, an eero's LAN port or a port on `neo`, is not
-  recorded here, and it has to be: it is the one part of this segment that
-  can be moved behind isolated ports.
+  guests. Its uplink is a port on `neo`, by the owner's trace of the cable
+  on 2026-12-11; which port is not recorded. It is the one part of this
+  segment that could be moved behind isolated ports.
 - `eero-guest-1`, in the kitchen, is wired as backhaul on the switch's
   `ether23`; `eero-guest-2` meshes.
 - On `morpheus` since 2026-11-30: the six segment blocks log, a seventh
@@ -1287,9 +1290,12 @@ the least trusted.
   IPv4+IPv6. The #223 tripwire points at `Degens_Tripwire`, every internal
   prefix but this one plus `fc00::/7`, in both families. A blocked probe of
   the house raises `GuestAttemptedLateralMovement`.
-- Internet only, no access to any other segment. **Guests are not shown to
-  be isolated from each other.** Wireless client isolation is a setting in
-  the eero app, and nobody has tested it from two guest devices. The wired
+- Internet only, no access to any other segment. **Guests are not isolated
+  from each other.** Tested on 2026-12-11 from two guest Wi-Fi devices
+  (`10.0.10.104` and `.105`): a page served on one loaded on the other, and
+  ping answered at TTL 64, so directly and not through `morpheus`. The eeros
+  are bridged, and the isolating *Guest network* feature is a router-mode
+  one. The wired
   guests share the unmanaged switch, which forwards between its ports
   whatever the eeros do, so a wired guest can reach every other wired guest
   and can answer ARP for `10.0.10.1`. Nothing on `morpheus` pins an entry

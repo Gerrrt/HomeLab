@@ -42,6 +42,15 @@
 > premise, which is why it is a supersession of that one rule and not a
 > note; every other bullet below stands. The text is left as written, per
 > ADR-0001.
+>
+> ---
+>
+> **The attack VM's outbound scope is amended by
+> [ADR-0209](0209-keep-ragnarok-on-as-a-desktop-that-reaches-hackthebox.md),
+> 2026-12.** `ragnarok` stays on, and its filter on the VM passes `80` and
+> `443/tcp`, `1337/udp` and HackTheBox's VPN through `tun0`, besides
+> `10.0.30.0/24` and the target subnet below. The targets still have no
+> route, and every other constraint here still holds.
 
 ## Context
 
