@@ -323,7 +323,9 @@ except OSError as e:
 if [ "$(vpn 1.1.1.1)" = sent ]; then echo "vpn port allowed"; else echo "vpn port refused"; fi
 inp="$(nft list chain inet range_in input 2>/dev/null)" || inp=""
 if printf '%s\n' "$inp" | grep -q '3389'; then echo "range_in loaded"; else echo "range_in missing"; fi
-sshd -T | grep -E '^(passwordauthentication|kbdinteractiveauthentication) '
+# Lowercased: Kali's sshd -T (2026-12) prints keywords as written, e.g.
+# `PasswordAuthentication no`, where Debian's prints them lowercase.
+sshd -T | tr '[:upper:]' '[:lower:]' | grep -E '^(passwordauthentication|kbdinteractiveauthentication) '
 echo "xrdp $(systemctl is-active xrdp 2>/dev/null || echo inactive)"
 ping -n -c1 -W2 10.0.30.1 >/dev/null 2>&1 || true
 # Raw Ethernet, which the ping cannot test: one ICMP echo to 1.1.1.1 written
