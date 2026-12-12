@@ -515,6 +515,22 @@ tests:
     absent: ["album is empty"]
 
   - widget: Home
+    name: a refused month fetch says what Immich answered
+    reply:
+      body:
+        album: {id: album-1}
+        assets: []
+    fetches:
+      https://immich.matrix.elysium/api/timeline/buckets:
+        body:
+          - {timeBucket: "2023-07-01", count: 2}
+      https://immich.matrix.elysium/api/timeline/bucket:
+        status: 400
+        body: {message: bad timeBucket}
+    expect: ["Immich listed 2 in the album", "(it answered 400)"]
+    absent: ["<img"]
+
+  - widget: Home
     name: an album with no photos in its timeline says it is empty
     reply:
       body:
