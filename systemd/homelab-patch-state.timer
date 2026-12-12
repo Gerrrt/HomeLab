@@ -9,6 +9,12 @@ Unit=homelab-patch-state.service
 # lists overnight: reading apt-check before those have run reports yesterday's
 # answer with today's confidence.
 OnCalendar=*-*-* 08:00:00
+# OnBootSec: a reboot is what clears /var/run/reboot-required, and until this
+# runs again the .prom file still says a reboot is due, so RebootRequired kept
+# firing until the next 08:00 (gandalf, 2026-12-12: rebooted 13:33, alert up
+# until the collector was run by hand at 15:36). Two minutes after boot reads
+# the new state once node_exporter is up.
+OnBootSec=2min
 RandomizedDelaySec=900
 Persistent=true
 AccuracySec=1m
