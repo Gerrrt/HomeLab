@@ -386,7 +386,7 @@ separates a quiet stream from a stopped one.
 
 ## Alerting
 
-246 rules in total: 205 metric-based in `prometheus/rules/`, and 41 log-based in
+244 rules in total: 203 metric-based in `prometheus/rules/`, and 41 log-based in
 `loki/rules/`.
 
 ### Log-based (Loki ruler)
@@ -614,7 +614,7 @@ argument and for what to do when it exits 1.
 
 ### Metric-based (Prometheus)
 
-205 rules across 15 files in `prometheus/rules/`:
+203 rules across 15 files in `prometheus/rules/`:
 
 | File | Covers |
 | --- | --- |
@@ -653,8 +653,8 @@ as loaded and healthy and could not fire for any input ([#63](https://github.com
 `prometheus/tests/*.test.yaml` holds `promtool test rules` unit tests, which
 feed a rule synthetic series and assert it fires — paired with a case asserting
 it stays quiet, because a test that only ever expects silence would have passed
-against the broken rule too. Coverage is 205 rules of 205 so far ([#843](https://github.com/Gerrrt/HomeLab/issues/843)) — all twelve
-in `blackbox.rules.yaml`, all three in `dns.rules.yaml`, all seven in `range.rules.yaml`, `GatewayFilesystemCritical`, `ContainerHighMemory`,
+against the broken rule too. Coverage is 203 rules of 203 so far ([#843](https://github.com/Gerrrt/HomeLab/issues/843)) — all twelve
+in `blackbox.rules.yaml`, all three in `dns.rules.yaml`, all five in `range.rules.yaml`, `GatewayFilesystemCritical`, `ContainerHighMemory`,
 `ContainerNearMemoryLimit`, `ContainerRestartLoop`, `ContainerCpuThrottled`,
 the three container-state rules from
 [#838](https://github.com/Gerrrt/HomeLab/issues/838) and
@@ -843,7 +843,7 @@ described in [its own section](#the-dead-mans-switch) below.
 | `warning` (anything else) | `default` | 30s | 12h |
 | `info` | `null` | never | — |
 
-Security has its own destination at both severities because forty-seven rules carry
+Security has its own destination at both severities because fifty-one rules carry
 `category: security` — SSH brute force, a terminal segment reaching the internal
 network, IoT lateral movement, priority-1 Suricata, Suricata not running — and routed on `severity`
 alone, the warning-severity half of that list arrived in the default channel on

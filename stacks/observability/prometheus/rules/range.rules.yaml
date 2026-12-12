@@ -4,8 +4,9 @@
 # days; these turn its checks into rules. The firewall itself is covered by the
 # PveFirewall* alerts in host.rules.yaml, which gandalf joins the day its
 # collector reports; what is here is the rest of §7 — the netdev barrier,
-# forwarding, sshd forwarding — and the ADR-0125 stop timer, read by
-# scripts/collect-range-state.sh. collect-pve-firewall-state.sh exports the
+# forwarding, sshd forwarding — read by scripts/collect-range-state.sh.
+# ADR-0125's stop timer was here too, until ADR-0209 kept ragnarok on and
+# retired it with RagnarokStopTimerInactive and RagnarokPastDeadline. collect-pve-firewall-state.sh exports the
 # rule count but no alert read it, so PveFirewallZeroRules is here too.
 groups:
   - name: range
@@ -94,55 +95,6 @@ groups:
             off the segment. An upgrade that rewrote sshd_config.d is the usual
             cause; rerun §4.
 
-      - alert: RagnarokStopTimerInactive
-        # The attack VM is running, but the timer that stops it (ADR-0125) is
-        # not active — disabled or failed. The §7 read-back checks the timer at
-        # power-on; this catches it going wrong between sessions, by its effect.
-        expr: >-
-          homelab_ragnarok_running == 1
-          and on (host) homelab_ragnarok_stop_timer_active == 0
-        for: 10m
-        labels:
-          component: host
-          severity: warning
-          category: security
-        annotations:
-          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-the-playground.md#the-attack-vms-timer"
-          first_step: "systemctl enable --now homelab-ragnarok-stop.timer, or stop ragnarok"
-          summary: "{{ $labels.instance }}: ragnarok is running but its stop timer is not active"
-          description: >-
-            The attack VM shares VLAN 30 with the estate, and its bound is the
-            homelab-ragnarok-stop timer (ADR-0125). The timer is not active, so
-            nothing stops the VM. Re-enable it (`systemctl enable --now
-            homelab-ragnarok-stop.timer`) or stop ragnarok by hand.
-
-      - alert: RagnarokPastDeadline
-        # The timer is meant to be active, but the VM has run well past the
-        # deadline the timer itself set (extensions and dpkg waits folded in).
-        # Ten minutes past is not a late run — the timer fires every minute — it
-        # is a timer that is not stopping the VM.
-        # The time-past-deadline vector is on the left so $value is the overage
-        # (an `and` takes the left operand's value), and `and on (host)` keeps
-        # the attack VM running.
-        expr: >-
-          (time() - homelab_ragnarok_deadline_seconds) > 600
-          and on (host) homelab_ragnarok_running == 1
-          and on (host) homelab_ragnarok_stop_deferred == 0
-        for: 5m
-        labels:
-          component: host
-          severity: warning
-          category: security
-        annotations:
-          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-the-playground.md#the-attack-vms-timer"
-          first_step: "Stop ragnarok by hand; journalctl -t homelab-ragnarok-stop says why"
-          summary: "{{ $labels.instance }}: ragnarok is {{ $value | humanizeDuration }} past its stop deadline"
-          description: >-
-            The attack VM is running more than ten minutes past the deadline the
-            stop timer set for it. The timer runs every minute, so it should
-            have stopped the VM; something is wedging it (check `journalctl -t
-            homelab-ragnarok-stop`), or stop ragnarok by hand.
-
       - alert: RangeStateStale
         # The collector stopped, which is not the range being fine: the
         # textfile exporter keeps serving the last values, so a barrier that
@@ -162,6 +114,6 @@ groups:
           summary: "{{ $labels.instance }} has not rewritten its range state recently"
           description: >-
             range-state.prom is {{ $value | humanizeDuration }} old, so the
-            range barrier and stop-timer alerts are reading an old answer and
+            range barrier alerts are reading an old answer and
             cannot fire. Check homelab-range-state.timer on the host and
             `journalctl -u homelab-range-state`.

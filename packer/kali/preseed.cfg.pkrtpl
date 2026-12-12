@@ -59,7 +59,9 @@ d-i partman/confirm_nooverwrite boolean true
 d-i apt-setup/use_mirror boolean true
 d-i apt-setup/non-free-firmware boolean true
 tasksel tasksel/first multiselect standard
-d-i pkgsel/include string openssh-server sudo qemu-guest-agent cloud-init kali-linux-default
+# extra_packages is kali.pkr.hcl's, per source: 902 adds ragnarok's XFCE
+# desktop and xrdp (ADR-0209), 910 adds nothing.
+d-i pkgsel/include string openssh-server sudo qemu-guest-agent cloud-init kali-linux-default ${extra_packages}
 d-i pkgsel/upgrade select full-upgrade
 popularity-contest popularity-contest/participate boolean false
 

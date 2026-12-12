@@ -511,6 +511,14 @@ not from a second disc.
 > with 0 failed units and no account expiring at the epoch, the check
 > [#1196](https://github.com/Gerrrt/HomeLab/issues/1196) owed 902.
 
+**902 carries `ragnarok`'s desktop** since [ADR-0209](../adr/0209-keep-ragnarok-on-as-a-desktop-that-reaches-hackthebox.md):
+`kali-desktop-xfce`, `xrdp` and `xorgxrdp`, from the preseed's
+`extra_packages`, which 910's build leaves empty. A 902 built before then has
+no desktop, and `finish-attack-vm.sh` stops on a clone of it with *xrdp is not
+installed*. Rebuild 902 with step 3 below, prove it with step 4, then remake
+`ragnarok` ([`build-the-playground.md`](build-the-playground.md) §5). The
+desktop adds to the build's ten minutes.
+
 The preseed writes `/etc/network/interfaces.d/eth0`, a DHCP stanza, so the
 build has a network. The build's first provisioner deletes it before
 templating, so a clone's network is only what cloud-init writes from its

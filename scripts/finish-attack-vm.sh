@@ -22,14 +22,24 @@
 # range is still rebuilt, not repaired (ADR-0017): a change is a tofu
 # destroy and apply of 130, then this.
 #
-# OUTBOUND SCOPE (ADR-0014). "Its own outbound scope is limited on the VM
-# itself, to 10.0.30.0/24 and the target subnet." The table range_scope drops
-# every new outbound connection except to those two, plus what the segment's
-# own plumbing needs: DHCP's broadcast, link-local multicast (LLMNR and mDNS,
-# which the range's layer-2 tooling speaks) and IPv6 link-local and multicast
-# (neighbour discovery, DHCPv6, mitm6). Replies to inbound connections, such as
-# SSH or the C2 console from Hicks, are established and pass. The default route
+# OUTBOUND SCOPE (ADR-0014, widened by ADR-0209). "Its own outbound scope is
+# limited on the VM itself, to 10.0.30.0/24 and the target subnet." The table
+# range_scope drops every new outbound connection except to those two, plus
+# what the segment's own plumbing needs: DHCP's broadcast, link-local
+# multicast (LLMNR and mDNS, which the range's layer-2 tooling speaks) and
+# IPv6 link-local and multicast (neighbour discovery, DHCPv6, mitm6). Since
+# ADR-0209 it also passes 80 and 443/tcp and 1337/udp to anywhere, for apt,
+# a browser and HackTheBox's VPN, and anything through tun0 to the two
+# networks that VPN routes. Replies to inbound connections, such as RDP, SSH
+# or the C2 console from Hicks, are established and pass. The default route
 # via 10.0.30.1 stays: the filter is the boundary, not a missing route.
+#
+# INBOUND (ADR-0209). ragnarok is a desktop now, with a password, reached
+# over RDP. The table range_in accepts 3389 from Hicks (10.0.50.0/24) only,
+# and drops SSH, RDP and Sliver's 31337 on tun0, so other players on the
+# HackTheBox VPN cannot reach them. Everything else inbound is accepted, so a
+# reverse shell reaches its listener. sshd gets a drop-in that turns
+# passwords off: the console password opens the desktop, not SSH.
 #
 # RAW ETHERNET. The inet output hook sees only what the IP stack sends. A
 # packet socket (AF_PACKET: nmap --send-eth, masscan, anything on libpcap's
@@ -42,9 +52,11 @@
 # it is counted and dropped. The check proves it by sending such a frame to
 # 1.1.1.1 and reading the counter.
 #
-# To install a package, lift both tables for the install and put them back:
+# apt reaches Kali's mirrors on 80 and 443 without lifting anything
+# (ADR-0209). Anything that needs another port out still means lifting both
+# tables for the install and putting them back:
 #   sudo nft delete table inet range_scope
-#   sudo nft delete table netdev range_scope_l2   # ... apt install ...
+#   sudo nft delete table netdev range_scope_l2   # ... install ...
 #   sudo systemctl restart nftables               # or rerun this script
 #
 # HOST KEY. The SSH that reports §8 check three crosses VLAN 30, where ARP
@@ -188,9 +200,11 @@ info "outbound scope (ADR-0014): /etc/nftables.conf, loaded now and at boot"
 "${SSH[@]}" "kali@${addr}" 'sudo sh -eu -s' <<'GUEST' || die "writing the outbound scope failed"
 cat > /etc/nftables.conf <<'NFT'
 #!/usr/sbin/nft -f
-# Written by scripts/finish-attack-vm.sh: ragnarok's outbound scope, ADR-0014.
-# Lift it for a package install by deleting both tables (inet range_scope and
-# netdev range_scope_l2), and restore it with `systemctl restart nftables`.
+# Written by scripts/finish-attack-vm.sh: ragnarok's outbound scope (ADR-0014,
+# widened by ADR-0209) and its inbound rules (range_in, ADR-0209). apt works
+# through the scope. For anything else, lift it by deleting both scope tables
+# (inet range_scope and netdev range_scope_l2), and restore it with
+# `systemctl restart nftables`.
 table inet range_scope
 delete table inet range_scope
 table inet range_scope {
@@ -205,6 +219,22 @@ table inet range_scope {
     ip daddr 255.255.255.255 udp dport 67 accept
     ip daddr 224.0.0.0/24 accept
     ip6 daddr { fe80::/10, ff02::/16 } accept
+    # ADR-0209: apt, a browser and HackTheBox's TCP VPN profile, its UDP
+    # profile, and the lab networks its VPN routes through tun0.
+    oifname "eth0" tcp dport { 80, 443 } accept
+    oifname "eth0" udp dport 1337 accept
+    oifname "tun0" ip daddr { 10.10.0.0/16, 10.129.0.0/16 } accept
+  }
+}
+# ADR-0209: RDP from Hicks only, and nothing of the VM's own on the VPN.
+table inet range_in
+delete table inet range_in
+table inet range_in {
+  chain input {
+    type filter hook input priority filter; policy accept;
+    iifname "tun0" tcp dport { 22, 3389, 31337 } drop
+    tcp dport 3389 ip saddr != 10.0.50.0/24 drop
+    tcp dport 3389 meta nfproto ipv6 drop
   }
 }
 # Packet sockets (AF_PACKET) never cross the chain above. eth0's egress hook
@@ -226,6 +256,20 @@ NFT
 nft -c -f /etc/nftables.conf
 nft -f /etc/nftables.conf
 systemctl enable nftables >/dev/null 2>&1
+GUEST
+info "SSH keys only, and xrdp on (ADR-0209)"
+"${SSH[@]}" "kali@${addr}" 'sudo sh -eu -s' <<'GUEST' || die "writing the sshd drop-in or starting xrdp failed"
+cat > /etc/ssh/sshd_config.d/10-ragnarok.conf <<'SSHD'
+# Written by scripts/finish-attack-vm.sh (ADR-0209). kali has a console
+# password for the desktop; SSH stays on keys.
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitRootLogin no
+SSHD
+sshd -t
+systemctl reload ssh
+command -v xrdp >/dev/null || { echo "xrdp is not installed: rebuild tpl-kali (build-the-lab-templates.md §5)"; exit 1; }
+systemctl enable --now xrdp >/dev/null 2>&1
 GUEST
 # Each "no ... NAT" line is printed only after its read succeeded, so a failed
 # read cannot pass for an empty table. Kali's iptables is the nft one, so
@@ -267,6 +311,20 @@ except OSError as e:
     print("error", e.errno)' "$1"; }
 if [ "$(send 1.1.1.1)" = refused ]; then echo "egress refused"; else echo "egress not refused"; fi
 if [ "$(send 10.0.30.1)" = sent ]; then echo "segment allowed"; else echo "segment refused"; fi
+vpn() { python3 -c 'import socket, sys
+s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+try:
+    s.sendto(b"range-scope-probe", (sys.argv[1], 1337))
+    print("sent")
+except PermissionError:
+    print("refused")
+except OSError as e:
+    print("error", e.errno)' "$1"; }
+if [ "$(vpn 1.1.1.1)" = sent ]; then echo "vpn port allowed"; else echo "vpn port refused"; fi
+inp="$(nft list chain inet range_in input 2>/dev/null)" || inp=""
+if printf '%s\n' "$inp" | grep -q '3389'; then echo "range_in loaded"; else echo "range_in missing"; fi
+sshd -T | grep -E '^(passwordauthentication|kbdinteractiveauthentication) '
+echo "xrdp $(systemctl is-active xrdp 2>/dev/null || echo inactive)"
 ping -n -c1 -W2 10.0.30.1 >/dev/null 2>&1 || true
 # Raw Ethernet, which the ping cannot test: one ICMP echo to 1.1.1.1 written
 # to eth0 through a packet socket, addressed to the gateway's MAC the ping
@@ -326,6 +384,12 @@ grep -qx 'egress refused' <<<"${out}" || die "a send to 1.1.1.1 was not refused 
 grep -qx 'segment allowed' <<<"${out}" || die "the filter refused 10.0.30.1: the scope cuts off the segment it exists to allow"
 grep -qx 'l2 scope policy drop' <<<"${out}" || die "the range_scope_l2 egress chain on eth0 is not loaded with policy drop"
 grep -qx 'raw egress refused' <<<"${out}" || die "a raw Ethernet frame to 1.1.1.1 was not dropped at eth0's egress: packet sockets escape the scope"
-ok "outbound scope: 10.0.30.0/24 and 172.30.30.0/24 only, 1.1.1.1 refused by the IP stack and at eth0's egress, persistent (ADR-0014)"
+ok "outbound scope: 10.0.30.0/24, 172.30.30.0/24, 80/443 and the VPN port; 1.1.1.1:9 refused by the IP stack and at eth0's egress, persistent (ADR-0014, ADR-0209)"
+grep -qx 'vpn port allowed' <<<"${out}" || die "the filter refused 1337/udp: HackTheBox's VPN cannot connect (ADR-0209)"
+grep -qx 'range_in loaded' <<<"${out}" || die "the range_in input chain is not loaded: RDP is open to the whole segment"
+grep -qx 'passwordauthentication no' <<<"${out}" || die "sshd still takes passwords"
+grep -qx 'kbdinteractiveauthentication no' <<<"${out}" || die "sshd still takes keyboard-interactive logins"
+grep -qx 'xrdp active' <<<"${out}" || die "xrdp is not running"
+ok "RDP from Hicks only, nothing on tun0, SSH on keys, xrdp running (ADR-0209)"
 
 printf '\n\033[0;32m%s is up at %s and %s\033[0m\n' "${NAME}" "${addr}" "${RANGE_ADDR%/*}"

@@ -3,19 +3,23 @@
 # WHAT IT IS FOR. ADR-0125 keeps gandalf on, so build-the-playground.md §7's
 # per-session read-back is a gap of days. This records the barriers that
 # read-back checks that the Proxmox firewall collector cannot see — the
-# vmbr1_host_in ingress table, vmbr0 and sshd forwarding — and the attack-VM
-# stop timer's state and deadline. The range rules alert on them.
+# vmbr1_host_in ingress table, vmbr0 and sshd forwarding. The range rules
+# alert on them. The attack VM's stop timer was here too until ADR-0209 kept
+# ragnarok on and retired it.
+#
+# THE REQUIREMENT IS A MARKER, /etc/homelab/range-host, as lab-cert-expiry's
+# is on alexander. It was the stop helper, which only gandalf had and which
+# ADR-0209 removed. build-the-playground.md §7 makes the marker.
 #
 # HARDENING AS LIGHT AS homelab-pve-firewall-state.service, for the same
-# reason: it reads nft, sysctl, sshd -T, systemctl and the stop helper, which
-# touch /run, /proc and /var/run/qemu-server, and a private mount namespace
-# could hide those and read as "all clear". Root is for the textfile directory;
+# reason: it reads nft, sysctl and sshd -T, which touch /run and /proc, and a
+# private mount namespace could hide those and read as "all clear". Root is for the textfile directory;
 # the reads themselves do not need it.
 [Unit]
 Description=HomeLab: record the range host's own controls (ADR-0126)
 Documentation=file:///home/robo/code/Gerrrt/HomeLab/docs/runbooks/schedule-maintenance.md
 ConditionPathIsDirectory=/var/lib/node_exporter/textfile_collector
-ConditionPathExists=/usr/local/sbin/homelab-ragnarok-stop
+ConditionPathExists=/etc/homelab/range-host
 
 [Service]
 Type=oneshot
