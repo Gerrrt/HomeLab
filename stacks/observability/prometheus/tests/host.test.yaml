@@ -1340,7 +1340,10 @@ tests:
                 unchecked. A higher exit means the checker never started. Its last
                 run is in Loki under unit="homelab-drift-check.service". At 2,
                 the usual cause is a missing or expired ~/.ingest-reader-token for
-                atropos. Above 2, it is the wiki fetch or the gh login in
+                atropos. At 3, the newest change to the wiki's .claude/tools is
+                not signed by GitHub: a push straight to main, or a wiki-side
+                edit. Merge it again through a pull request; the log names the
+                commit. Above 3, it is the wiki fetch or the gh login in
                 /home/atropos/code/Gerrrt/Lemmiwinks; a one-off clears itself at
                 the next run, at 06:30 UTC.
               runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-wiki-drift-check"
@@ -1367,7 +1370,40 @@ tests:
                 unchecked. A higher exit means the checker never started. Its last
                 run is in Loki under unit="homelab-drift-check.service". At 2,
                 the usual cause is a missing or expired ~/.ingest-reader-token for
-                atropos. Above 2, it is the wiki fetch or the gh login in
+                atropos. At 3, the newest change to the wiki's .claude/tools is
+                not signed by GitHub: a push straight to main, or a wiki-side
+                edit. Merge it again through a pull request; the log names the
+                commit. Above 3, it is the wiki fetch or the gh login in
+                /home/atropos/code/Gerrrt/Lemmiwinks; a one-off clears itself at
+                the next run, at 06:30 UTC.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-wiki-drift-check"
+              first_step: "Read unit=\"homelab-drift-check.service\" in Loki; exit 2 is usually atropos's reader token"
+
+  # --- DriftCheckFailing: fires when the tools are not signed (ADR-0210) ------
+  - interval: 5m
+    input_series:
+      - series: 'homelab_drift_check_last_exit_code{host="oracle"}'
+        values: "3x24"
+    alert_rule_test:
+      - eval_time: 1h
+        alertname: DriftCheckFailing
+        exp_alerts:
+          - exp_labels:
+              host: oracle
+              component: host
+              severity: warning
+              category: correctness
+            exp_annotations:
+              summary: "oracle's wiki drift check ran and could not finish (exit 3)"
+              description: >-
+                Exit 2 means a claim could not be read, so part of the wiki is
+                unchecked. A higher exit means the checker never started. Its last
+                run is in Loki under unit="homelab-drift-check.service". At 2,
+                the usual cause is a missing or expired ~/.ingest-reader-token for
+                atropos. At 3, the newest change to the wiki's .claude/tools is
+                not signed by GitHub: a push straight to main, or a wiki-side
+                edit. Merge it again through a pull request; the log names the
+                commit. Above 3, it is the wiki fetch or the gh login in
                 /home/atropos/code/Gerrrt/Lemmiwinks; a one-off clears itself at
                 the next run, at 06:30 UTC.
               runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-wiki-drift-check"
