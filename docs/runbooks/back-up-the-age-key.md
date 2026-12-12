@@ -344,7 +344,8 @@ gone, and run the drill with the new key first.
 ([#294](https://github.com/Gerrrt/HomeLab/issues/294)).** ADR-0024 answered
 the copy and deliberately left the holder open, because whether somebody else
 should be able to open the estate's secrets is a question about people. The
-answer is the **technical second named on the break-glass card**: they hold a
+answer is the **technical second**, whom the break-glass card is to name (it is
+not printed yet): they hold a
 recipient of their own, generated where they keep it and never on this host,
 which satisfies ADR-0023's off-estate constraint and the handover case in one
 move. The location stays out of this repository, as the first key's does.

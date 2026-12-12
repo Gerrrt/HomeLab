@@ -27,11 +27,17 @@ printed break-glass card that depends on nothing, the Lemmiwinks wiki on
 GitHub mirror of that wiki's raw Markdown that depends on the internet and a
 repository grant.
 
+**Those tiers are ADR-0011's design, and two are not in place.** The card has
+not been printed, so it names nobody, and nobody holds a grant to the
+private repository (Gerrrt/Lemmiwinks#391, #392). ADR-0011 calls the card
+done; it is not. Until it is, the wiki is the household's only tier, and it
+goes down with the estate.
+
 None of those three is this. The wiki was built to let the family operate the
 estate, and that audience cannot run pfSense and VLANs from a wiki page. **This
 repository is the operator-facing one** — the configuration that actually runs,
-and the reasoning behind it — and its reader is the technical second named on
-that card, or a paid MSP standing in for one. It is public, so it needs no
+and the reasoning behind it — and its reader is the technical second the card is
+to name, or a paid MSP standing in for one. It is public, so it needs no
 grant, and nothing in it requires the estate to be reachable.
 
 So: read it here, not there. If the person in front of you is *not* technical,
@@ -324,8 +330,9 @@ grep -oE 'age1[a-z0-9]+' .sops.yaml    # what the repo advertises
 
 If any recipient in the first list is one somebody else holds, the secrets are
 recoverable and this is a phone call rather than a rotation. Since 2026-09-08
-the design is that there is such a person: the **technical second named on the
-break-glass card** holds a recipient of their own
+the design is that there is such a person: the **technical second** holds a
+recipient of their own (the break-glass card that is to name them is not
+printed yet)
 ([#294](https://github.com/Gerrrt/HomeLab/issues/294),
 [`back-up-the-age-key.md`](back-up-the-age-key.md)). If the list has a key that
 is not the one you were handed, that is theirs, and the call is to them.
