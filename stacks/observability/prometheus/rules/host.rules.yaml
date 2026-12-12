@@ -635,7 +635,7 @@ groups:
         # rows after the ingest proxy took a token). Anything above 2 means the
         # checker did not run: a fetch, a login or the checkout failed under it,
         # or, at 3, the collector refused tools no signature vouches for
-        # (ADR-0209). Neither of those files an issue.
+        # (ADR-0210). Neither of those files an issue.
         #
         # The gauge holds its value until the next daily run, so `for: 30m`
         # waits out nothing but the scrape. A failure clears on the next run

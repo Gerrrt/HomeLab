@@ -34,7 +34,7 @@
 # group. The user and the checkout are per-host
 # facts; oracle is the only host this collector suits, and the unit says so.
 #
-# ONLY SIGNED CODE RUNS (ADR-0209). The checker runs from the newest
+# ONLY SIGNED CODE RUNS (ADR-0210). The checker runs from the newest
 # first-parent commit on origin/main that changed .claude/tools/, and only if
 # GitHub's web-flow key signed it: the pin and the %GF test are converge.sh's
 # and the wiki deploy's (ADR-0082). It runs from a detached worktree at that

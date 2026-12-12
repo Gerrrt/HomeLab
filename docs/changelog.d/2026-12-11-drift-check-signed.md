@@ -1,5 +1,5 @@
 - **The wiki drift check on `oracle` runs only from commits GitHub signed**
-  ([ADR-0209](../adr/0209-run-the-wiki-drift-check-only-from-signed-commits.md)).
+  ([ADR-0210](../adr/0210-run-the-wiki-drift-check-only-from-signed-commits.md)).
   `collect-drift-check.sh` runs the checker from the newest first-parent
   commit that changed the wiki's `.claude/tools/`, in a detached worktree, and
   only if that commit carries GitHub's web-flow signature. Otherwise it exits

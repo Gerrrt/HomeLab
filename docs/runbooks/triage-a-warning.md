@@ -352,7 +352,7 @@ maintainer's user, `atropos`, every day at 06:30 UTC.
 3. Exit 2 is usually a missing or expired `~/.ingest-reader-token` for
    `atropos`. Exit 3 means the collector refused to run the checker: the
    newest change to the wiki's `.claude/tools/` is not signed by GitHub's
-   web-flow key ([ADR-0209](../adr/0209-run-the-wiki-drift-check-only-from-signed-commits.md)).
+   web-flow key ([ADR-0210](../adr/0210-run-the-wiki-drift-check-only-from-signed-commits.md)).
    The log names the commit. If it was a push straight to `main`, make the
    same change again through a pull request merged on GitHub. If every commit
    is refused, check that `atropos` has GitHub's key imported, as

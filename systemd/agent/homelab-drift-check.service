@@ -18,7 +18,7 @@
 # collector hands the checker itself to the named user with runuser -l, so the
 # check runs with that user's environment and none of root's. That is about
 # environment, not privilege, since atropos is in the docker group. The
-# collector's signature check on the wiki's tools (ADR-0209) is the control. The hardening below is
+# collector's signature check on the wiki's tools (ADR-0210) is the control. The hardening below is
 # therefore looser than patch-state's in exactly two places: ProtectHome is off,
 # because the checkout and the credential are in a home directory, and the
 # network is allowed, because the checker reads Prometheus, Loki, the resolver

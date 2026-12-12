@@ -1379,7 +1379,7 @@ tests:
               runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-wiki-drift-check"
               first_step: "Read unit=\"homelab-drift-check.service\" in Loki; exit 2 is usually atropos's reader token"
 
-  # --- DriftCheckFailing: fires when the tools are not signed (ADR-0209) ------
+  # --- DriftCheckFailing: fires when the tools are not signed (ADR-0210) ------
   - interval: 5m
     input_series:
       - series: 'homelab_drift_check_last_exit_code{host="oracle"}'

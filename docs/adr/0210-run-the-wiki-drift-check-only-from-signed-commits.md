@@ -1,4 +1,4 @@
-# ADR-0209: Run the wiki drift check only from signed commits
+# ADR-0210: Run the wiki drift check only from signed commits
 
 **Status:** Accepted · 2026-12
 
