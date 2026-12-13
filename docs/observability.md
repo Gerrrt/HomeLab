@@ -180,6 +180,11 @@ folder:
 | Internet | `homelab-internet` | Speed tests beside WAN utilisation, WAN receive errors, round-trip time, latency under load and the firewall's uplink loss — what to read when the internet is slow ([#914](https://github.com/Gerrrt/HomeLab/issues/914)) |
 | Security | `homelab-security` | Firewall blocks by interface and direction, top blocked sources, Suricata classification and priority, terminal-segment violations |
 
+The lab's Grafana, from `stacks/lab`, has its own one: **Lab Overview**
+(`lab-overview`, in a **Lab** folder), drawn only from the lab's Prometheus and
+Loki. What it shows, and why the estate's were not copied there, is in
+[`stacks/lab/grafana/dashboards/README.md`](../stacks/lab/grafana/dashboards/README.md).
+
 The JSON in git is the source of truth: Grafana re-provisions over its own copy
 whenever a file changes, so a UI edit never outlives the next commit that
 touches its dashboard. To change one, edit it in the UI, save, and run:

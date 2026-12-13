@@ -472,7 +472,7 @@ def main() -> int:
     declared = declared_datasources()
     files = sorted(DASHBOARDS.glob("*.json"))
     if not files:
-        # Not an error. `stacks/lab` ships no dashboards on purpose — copying
+        # Not an error. `stacks/lab` shipped none until Lab Overview — copying
         # the estate's seven would render four rows of empty panels, and an
         # empty panel is indistinguishable from a broken collector. A stack is
         # allowed to have none.

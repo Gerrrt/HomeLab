@@ -55,8 +55,12 @@ def scratch(cfg: dict, work: str, for_tests: bool = False) -> dict:
     }
     cfg["storage_config"]["filesystem"] = {"directory": f"{work}/data/chunks"}
     cfg["compactor"]["working_directory"] = f"{work}/data/compactor"
-    cfg["ruler"]["storage"]["local"]["directory"] = f"{work}/rules"
-    cfg["ruler"]["rule_path"] = f"{work}/data/rules-temp"
+    # A stack whose Loki runs no ruler (stacks/lab: no Loki rules, ADR-0020)
+    # still has dashboard LogQL to parse, and the ruler is what parses it, so
+    # the scratch copy gets one even where production has none.
+    ruler = cfg.setdefault("ruler", {})
+    ruler.setdefault("storage", {"type": "local"}).setdefault("local", {})["directory"] = f"{work}/rules"
+    ruler["rule_path"] = f"{work}/data/rules-temp"
     if for_tests:
         cfg.setdefault("querier", {})["query_ingesters_within"] = "0"
         ingester = cfg.setdefault("ingester", {})

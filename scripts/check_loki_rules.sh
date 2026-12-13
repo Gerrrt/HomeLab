@@ -111,10 +111,11 @@ fi
 RULES_DIR="${STACK}/loki/rules"
 
 # A stack may legitimately have neither Loki rules nor dashboards. `stacks/lab`
-# has both absences on purpose: its Loki carries no ruler, because a ruler needs
-# an Alertmanager to deliver to and that stack has none (ADR-0020), and it ships
-# no dashboards yet. With nothing to parse there is nothing this check can say,
-# and it exits 0 saying so.
+# had both absences until Lab Overview: its Loki carries no ruler, because a
+# ruler needs an Alertmanager to deliver to and that stack has none (ADR-0020).
+# Its dashboard's LogQL is still parsed, by the ruler loki_scratch_config.py
+# adds to the scratch copy. With nothing to parse there is nothing this check
+# can say, and it exits 0 saying so.
 #
 # NOT a skip. A skip means "this could not run and therefore proved nothing",
 # and validate.sh counts skips precisely so a run cannot claim to have checked
@@ -241,7 +242,13 @@ for f in pathlib.Path(sys.argv[1]).glob("*.yaml"):
     f.write_text(yaml.safe_dump(doc))
 SPEEDUP
 
-n_rules="$(grep -ch '^ *- alert:' "${RULES_DIR}"/*.yaml | paste -sd+ | bc || true)"
+# Counted only when there are committed rules: a stack with dashboards and no
+# rules directory (stacks/lab) left the glob unexpanded, and grep's complaint
+# about it printed above a blank count.
+n_rules=0
+if ((n_committed)); then
+  n_rules="$(grep -ch '^ *- alert:' "${RULES_DIR}"/*.yaml | paste -sd+ | bc || true)"
+fi
 info "checking ${n_rules} Loki rule(s) and ${n_dash} dashboard expression(s)"
 
 if [[ "${RUNNER}" == "loki" ]]; then
