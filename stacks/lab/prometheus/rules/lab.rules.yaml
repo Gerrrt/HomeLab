@@ -251,9 +251,13 @@ groups:
 
       # Unattended-upgrades applies security updates itself, so a week of
       # them still pending means they did not apply: held, phased, or waiting
-      # on a reboot.
+      # on a reboot. Not on a guest whose patch ring records its runs: there
+      # the count never reaches 0 between weekly runs (alexander, 2026-12-12),
+      # and SecurityUpdatesMissed and PatchRingRunOverdue ask instead.
       - alert: SecurityUpdatesPending
-        expr: homelab_apt_security_upgrades_pending > 0
+        expr: >-
+          homelab_apt_security_upgrades_pending > 0
+          unless on (host) homelab_apt_ring_last_run_timestamp_seconds
         for: 7d
         labels:
           component: host
@@ -266,6 +270,46 @@ groups:
             sitting there means they are held, phased, or waiting on a reboot.
             Check with `apt list --upgradable` and
             `systemctl status unattended-upgrades.service`.
+
+      # The ring's last run finished and left a security update behind that
+      # is still pending. The estate's host.rules.yaml carries the reasoning.
+      - alert: SecurityUpdatesMissed
+        expr: homelab_apt_security_missed > 0
+        for: 1h
+        labels:
+          component: host
+          severity: warning
+          category: security
+        annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/patch-the-hosts.md#missed-updates"
+          first_step: "On {{ $labels.host }}: grep missed /var/lib/homelab/patch-ring.state, then apt-cache policy each"
+          summary: "{{ $labels.host }}'s last patch run left {{ $value }} security update(s) uninstalled"
+          description: >-
+            The ring's last run finished, and /var/lib/homelab/patch-ring.state
+            names the security updates it could not install, which are still
+            pending. Look for a hold (`apt-mark showhold`), a phased update
+            (`apt-cache policy <package>`), or an error in
+            /var/log/unattended-upgrades/unattended-upgrades.log.
+
+      # The ring stopped finishing runs: a period and a day with no record.
+      - alert: PatchRingRunOverdue
+        expr: >-
+          time() - homelab_apt_ring_last_run_timestamp_seconds
+          > homelab_apt_ring_period_seconds + 86400
+        for: 1h
+        labels:
+          component: host
+          severity: warning
+          category: security
+        annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/patch-the-hosts.md#missed-updates"
+          first_step: "On {{ $labels.host }}: journalctl -u apt-daily-upgrade --since -10d"
+          summary: "{{ $labels.host }}'s patch ring has not finished a run in over a period and a day"
+          description: >-
+            /var/lib/homelab/patch-ring.state is rewritten after every ring run
+            that finishes. It has not been, so the timer is not firing or
+            unattended-upgrade is failing. `scripts/configure-patching.sh
+            --check` on the host says whether its ring is still installed.
 
       # A package asked for a reboot and nothing has done it. Nothing on these
       # guests reboots by itself: unattended-upgrades installs, and
