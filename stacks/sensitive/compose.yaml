@@ -1259,7 +1259,7 @@ services:
     # upstream's compose names: the Debian 9.1.2 carried libssl3t64 and
     # libpcre2-8-0 that Debian had fixed and the image had not taken (#1006),
     # and one variant for both brokers is one thing to rebuild and rescan.
-    image: valkey/valkey:9.2.1-alpine@sha256:89a978dab433c98ba6dfcd06cb94a8adb57ccc465306d35e4e03bd3ce5083b66
+    image: valkey/valkey:9.2.2-alpine@sha256:ae04a5023e8dcdcf6aee74542ca38e1e55769bad888e7b2fb99c232b6a63b21a
     container_name: sensitive-immich-valkey
     # DIFFERENCE 16 again, Paperless's argument for Immich: not on
     # `sensitive`, and neither is immich-db. Valkey has no password, and the
@@ -1514,7 +1514,7 @@ services:
   # regardless, so `user:` only makes the drop unnecessary.
   paperless-broker:
     <<: *service-defaults
-    image: valkey/valkey:9.2.1-alpine@sha256:89a978dab433c98ba6dfcd06cb94a8adb57ccc465306d35e4e03bd3ce5083b66
+    image: valkey/valkey:9.2.2-alpine@sha256:ae04a5023e8dcdcf6aee74542ca38e1e55769bad888e7b2fb99c232b6a63b21a
     container_name: sensitive-paperless-broker
     # DIFFERENCE 16: not on `sensitive`, and neither is paperless-db. The
     # broker has no password: any client that can open 6379 is Valkey's
