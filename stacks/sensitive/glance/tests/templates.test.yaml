@@ -510,9 +510,9 @@ tests:
       https://immich.matrix.elysium/api/timeline/bucket:
         body:
           id: [photo-b]
-          fileCreatedAt: ["2023-07-04T09:00:00.000Z"]
+          fileCreatedAt: ["2023-07-04T09:00:00.047"]
     expect: ["/api/assets/photo-b/thumbnail", "From July 2023"]
-    absent: ["album is empty"]
+    absent: ["album is empty", "1970"]
 
   - widget: Home
     name: with more than one photo, today's pick is a real place in the album

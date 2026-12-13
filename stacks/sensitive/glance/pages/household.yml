@@ -95,6 +95,8 @@
         # album's month buckets are counted with the same key, and the
         # one bucket holding today's photo is fetched. The list names a
         # bucket by its date; the fetch wants it as midnight UTC.
+        # Its dates are local and carry no zone (2026-11-08T16:05:48.047),
+        # so only their first 19 characters are read.
         - type: custom-api
           title: Home
           cache: 30m
@@ -175,8 +177,9 @@
                          style="display: block; width: 100%; max-height: 520px; object-fit: cover;
                                 border-radius: 14px;">
                   </a>
-                  {{ with $taken }}
-                    <p class="size-h6 margin-top-5">From {{ parseTime "RFC3339" . | formatTime "January 2006" }}</p>
+                  {{ if ge (len $taken) 19 }}
+                    <p class="size-h6 margin-top-5">From {{ parseTime "2006-01-02T15:04:05" (slice $taken 0 19)
+                         | formatTime "January 2006" }}</p>
                   {{ end }}
                 {{ else }}
                   <p class="color-negative">No photo: Immich listed {{ $n }} in the album but
