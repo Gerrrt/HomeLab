@@ -859,6 +859,89 @@ tests:
         alertname: SecurityUpdatesPending
         exp_alerts: []
 
+  # --- SecurityUpdatesPending: quiet on a host whose ring records its runs --
+  # alexander, 2026-12-12: the count never reached 0 between weekly runs and
+  # the old rule fired although every run had worked.
+  - interval: 2m
+    input_series:
+      - series: 'homelab_apt_security_upgrades_pending{host="odin"}'
+        values: "9x5300"
+      - series: 'homelab_apt_ring_last_run_timestamp_seconds{host="odin"}'
+        values: "0x5300"
+    alert_rule_test:
+      - eval_time: 175h
+        alertname: SecurityUpdatesPending
+        exp_alerts: []
+
+  # --- SecurityUpdatesMissed: a run left a security update behind -----------
+  - interval: 2m
+    input_series:
+      - series: 'homelab_apt_security_missed{host="odin"}'
+        values: "2x100"
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: SecurityUpdatesMissed
+        exp_alerts: []
+      - eval_time: 90m
+        alertname: SecurityUpdatesMissed
+        exp_alerts:
+          - exp_labels:
+              host: odin
+              component: host
+              severity: warning
+              category: security
+            exp_annotations:
+              summary: "odin's last patch run left 2 security update(s) uninstalled"
+              description: >-
+                The ring's last run finished, and /var/lib/homelab/patch-ring.state
+                names the security updates it could not install, which are still
+                pending. Look for a hold (`apt-mark showhold`), a phased update
+                (`apt-cache policy <package>`), or an error in
+                /var/log/unattended-upgrades/unattended-upgrades.log.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/patch-the-hosts.md#missed-updates"
+              first_step: "On odin: grep missed /var/lib/homelab/patch-ring.state, then apt-cache policy each"
+
+  # --- SecurityUpdatesMissed: quiet when the run left nothing ---------------
+  - interval: 2m
+    input_series:
+      - series: 'homelab_apt_security_missed{host="odin"}'
+        values: "0x100"
+    alert_rule_test:
+      - eval_time: 90m
+        alertname: SecurityUpdatesMissed
+        exp_alerts: []
+
+  # --- PatchRingRunOverdue: a weekly ring with no run in eight days ---------
+  # The last run is at t=0 and the period a week, so the alert waits a week and
+  # a day, then its hour.
+  - interval: 2m
+    input_series:
+      - series: 'homelab_apt_ring_last_run_timestamp_seconds{host="odin"}'
+        values: "0x6200"
+      - series: 'homelab_apt_ring_period_seconds{host="odin"}'
+        values: "604800x6200"
+    alert_rule_test:
+      - eval_time: 192h
+        alertname: PatchRingRunOverdue
+        exp_alerts: []
+      - eval_time: 194h
+        alertname: PatchRingRunOverdue
+        exp_alerts:
+          - exp_labels:
+              host: odin
+              component: host
+              severity: warning
+              category: security
+            exp_annotations:
+              summary: "odin's patch ring has not finished a run in over a period and a day"
+              description: >-
+                /var/lib/homelab/patch-ring.state is rewritten after every ring run
+                that finishes. It has not been, so the timer is not firing or
+                unattended-upgrade is failing. `scripts/configure-patching.sh
+                --check` on the host says whether its ring is still installed.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/patch-the-hosts.md#missed-updates"
+              first_step: "On odin: journalctl -u apt-daily-upgrade --since -10d"
+
   # --- RebootRequired: fires after three days -------------------------------
   # odin's own case: libc6 asked on 2026-11-13 and nothing said so.
   - interval: 2m

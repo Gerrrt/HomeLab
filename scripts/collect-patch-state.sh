@@ -124,6 +124,35 @@ count_from_apt_get() {
   '
 }
 
+# The ring's own record of its last run, written by the homelab-ring-record
+# that scripts/configure-patching.sh installs (see "WHY A RUN RECORDS WHAT IT
+# MISSED" there). Absent on a host with no ring, and then none of the ring
+# metrics are written, so SecurityUpdatesPending keeps watching that host.
+RING_STATE="${RING_STATE:-/var/lib/homelab/patch-ring.state}"
+
+# Security updates upgradable now, one package name a line, from
+# `apt list --upgradable` on stdin. The same match the recorder uses: the suite
+# field, between the slash and the first space, names a -security pocket.
+security_names() {
+  awk -F'[/ ]' '$2 ~ /-security/ { print $1 }'
+}
+
+# "<ran> <period> <missed>" from the ring state on fd 3 and the current
+# security_names on stdin. missed counts the packages the last run left behind
+# that are still pending, so installing them by hand clears it at the next
+# collection rather than at the next run.
+ring_facts() {
+  # stdin is read in BEGIN, not with NR == FNR: with nothing pending stdin is
+  # empty, and NR == FNR would then hold for every line of the state file.
+  awk '
+    BEGIN { while ((getline name < "/dev/stdin") > 0) now[name] = 1 }
+    $1 == "ran"    { ran = $2 }
+    $1 == "period" { period = $2 }
+    $1 == "missed" && ($2 in now) { missed++ }
+    END { printf "%d %d %d\n", ran+0, period+0, missed+0 }
+  ' /dev/fd/3
+}
+
 if [[ "${1:-}" == "--self-test" ]]; then
   fail=0
   check() {
@@ -162,6 +191,43 @@ Inst openssl [3.0.13-0ubuntu3] (3.0.13-0ubuntu3.4 Ubuntu:24.04/noble-security [a
 "Inst libfoo [1.0-1] (1.0-2 Debian:13/stable [amd64])
 The following packages have been kept back:
   libheld"
+  ring_check() {
+    local name="$1" expect="$2" state="$3" pending="$4" got
+    got="$(printf '%s\n' "$pending" | security_names | ring_facts 3< <(printf '%s\n' "$state"))"
+    if [[ "$got" == "$expect" ]]; then
+      printf '\033[0;32m  PASS\033[0m %s -> %s\n' "$name" "$got"
+    else
+      printf '\033[0;31m  FAIL\033[0m %s -> %s, expected %s\n' "$name" "$got" "$expect"
+      fail=1
+    fi
+  }
+  # alexander on 2026-12-12: the run installed everything it found, and what is
+  # pending now was published afterwards. Nothing missed.
+  ring_check "updates published after the run are not missed" "1765423800 604800 0" \
+"ring 1
+period 604800
+ran 1765423800" \
+"Listing...
+jq/resolute-security 1.7.1-3ubuntu0.1 amd64 [upgradable from: 1.7.1-3]"
+  ring_check "a security update the run left is missed" "1765423800 604800 1" \
+"ring 1
+period 604800
+ran 1765423800
+missed jq" \
+"jq/resolute-security 1.7.1-3ubuntu0.1 amd64 [upgradable from: 1.7.1-3]
+gnupg/resolute-updates 2.4.8-2ubuntu2.1 all [upgradable from: 2.4.8-2ubuntu2]"
+  ring_check "installed by hand since: no longer missed" "1765423800 604800 0" \
+"ring 1
+period 604800
+ran 1765423800
+missed jq
+missed tar" \
+"gnupg/resolute-updates 2.4.8-2ubuntu2.1 all [upgradable from: 2.4.8-2ubuntu2]"
+  ring_check "a security pocket among several suites counts" "1765423800 604800 1" \
+"ran 1765423800
+period 604800
+missed tar" \
+"tar/resolute-updates,resolute-security 1.35+dfsg-3.1ubuntu0.1 amd64 [upgradable from: 1.35+dfsg-3.1]"
   exit $fail
 fi
 
@@ -196,6 +262,14 @@ reboot_pkgs=0
 [[ -f /var/run/reboot-required.pkgs ]] \
   && reboot_pkgs="$(wc -l < /var/run/reboot-required.pkgs | tr -d ' ')"
 
+ring_ran="" ring_period="" ring_missed=""
+if [[ -r "${RING_STATE}" ]]; then
+  read -r ring_ran ring_period ring_missed < <(
+    apt list --upgradable 2>/dev/null | security_names | ring_facts 3<"${RING_STATE}")
+  [[ "${ring_ran}" =~ ^[1-9][0-9]*$ && "${ring_period}" =~ ^[1-9][0-9]*$ ]] \
+    || die "${RING_STATE} has no ran/period lines; rerun scripts/configure-patching.sh --install"
+fi
+
 emit() {
   cat <<EOF
 # HELP homelab_apt_upgrades_pending Packages with an available upgrade.
@@ -213,6 +287,18 @@ homelab_reboot_required_packages{host="${HOSTNAME_LABEL}"} ${reboot_pkgs}
 # HELP homelab_apt_check_method Which counting method produced the numbers above.
 # TYPE homelab_apt_check_method gauge
 homelab_apt_check_method{host="${HOSTNAME_LABEL}",method="${METHOD}"} 1
+EOF
+  [[ -n "${ring_ran}" ]] || return 0
+  cat <<EOF
+# HELP homelab_apt_ring_last_run_timestamp_seconds When this host's patch ring last finished a run.
+# TYPE homelab_apt_ring_last_run_timestamp_seconds gauge
+homelab_apt_ring_last_run_timestamp_seconds{host="${HOSTNAME_LABEL}"} ${ring_ran}
+# HELP homelab_apt_ring_period_seconds How often this host's patch ring runs.
+# TYPE homelab_apt_ring_period_seconds gauge
+homelab_apt_ring_period_seconds{host="${HOSTNAME_LABEL}"} ${ring_period}
+# HELP homelab_apt_security_missed Security updates the last ring run left behind that are still pending.
+# TYPE homelab_apt_security_missed gauge
+homelab_apt_security_missed{host="${HOSTNAME_LABEL}"} ${ring_missed}
 EOF
 }
 

@@ -9,9 +9,11 @@ one there, and what stays manual.
 ## Read this part first
 
 - **This page sets how a host keeps up. The alerts say when it has not.**
+  On a host with a ring, `SecurityUpdatesMissed` fires when a run left a
+  security update uninstalled, and `PatchRingRunOverdue` when no run has
+  finished in the ring's period plus a day. On a host with no ring,
   `SecurityUpdatesPending` fires after a week of pending security updates.
-  `RebootRequired` fires after three days of a needed reboot. Both already
-  existed, and neither changes here.
+  `RebootRequired` fires after three days of a needed reboot.
 - **Security updates only.** The origins are `-security` (Ubuntu and Debian),
   plus Ubuntu Pro's ESM pockets where a host has Pro attached. The packaged
   origin lists are cleared first (`#clear`), because apt appends to them and
@@ -28,6 +30,13 @@ one there, and what stays manual.
   `apt-daily-upgrade.service` says so.
 - **`needrestart` restarts services without asking, but never `dockerd` or
   `containerd`.**
+- **Each run records what it left behind.** After a run finishes,
+  `/usr/local/sbin/homelab-ring-record` writes `/var/lib/homelab/patch-ring.state`:
+  the ring, its period, the time, and each security update still upgradable.
+  The patch-state collector turns it into the two ring alerts above. A weekly
+  ring always has some security updates pending, published since its last
+  run, so "pending for a week" cannot be the test there (alexander,
+  2026-12-12).
 
 ## The rings
 
@@ -76,12 +85,13 @@ sudo scripts/configure-patching.sh --install
 ```
 
 It installs `unattended-upgrades` and `needrestart` if they are missing, and
-writes four files:
+writes five files:
 
 - `/etc/apt/apt.conf.d/52homelab-unattended`
 - `/etc/systemd/system/apt-daily-upgrade.timer.d/homelab-ring.conf`
 - `/etc/systemd/system/apt-daily-upgrade.service.d/homelab-ring.conf`
 - `/etc/needrestart/conf.d/50-homelab.conf`
+- `/usr/local/sbin/homelab-ring-record` (executable)
 
 It then reloads systemd and shows the timer's next run. To see the files
 without writing them, run `--print`. To compare a host against its ring, run:
@@ -92,11 +102,70 @@ scripts/configure-patching.sh --check
 
 Its output is one `OK`, `MISSING` or `DIFFERS` line per file. A host installed
 before 2026-12-04 has no `apt-daily-upgrade.service.d` file and reads
-`MISSING` for it until `--install` is run again there.
+`MISSING` for it until `--install` is run again there. A host installed before 2026-12-13 reads
+`MISSING` for `/usr/local/sbin/homelab-ring-record` and `DIFFERS` for the
+service file in the same way. Until `--install` is run again there, it has no
+ring record, so `SecurityUpdatesPending` keeps watching it.
+
+On an agent host the collector is a copy at
+`/usr/local/bin/homelab-collect-patch-state`, so the ring metrics appear only
+once `scripts/install-agent-collectors.sh` has been run again there too.
 
 **On `prometheus`,** check `dkms status` after the first kernel update. If the
 MacBook's Wi-Fi uses an out-of-tree driver, a kernel upgrade can leave it
 unbuilt. The host is wired, so this costs Wi-Fi only.
+
+## Missed updates
+
+`SecurityUpdatesMissed` names a host whose last ring run finished with
+security updates still pending. On that host:
+
+```zsh
+grep missed /var/lib/homelab/patch-ring.state
+```
+
+For each package it names:
+
+```zsh
+apt-cache policy PACKAGE
+```
+
+```zsh
+apt-mark showhold
+```
+
+```zsh
+sudo tail -50 /var/log/unattended-upgrades/unattended-upgrades.log
+```
+
+A hold shows in `apt-mark showhold`. A phased update shows a
+`phased` percentage in `apt-cache policy`. An install error shows in the log.
+To take the updates by hand:
+
+```zsh
+sudo apt-get update && sudo apt-get upgrade -y
+```
+
+The alert clears at the next daily patch-state collection (08:00), once those
+packages are no longer pending.
+
+`PatchRingRunOverdue` names a host whose ring has not finished a run in its
+period plus a day. On that host:
+
+```zsh
+systemctl list-timers apt-daily-upgrade.timer
+```
+
+```zsh
+journalctl -u apt-daily-upgrade.service --since -10d --no-pager | tail -50
+```
+
+```zsh
+scripts/configure-patching.sh --check
+```
+
+The last one runs from the host's HomeLab checkout. If it prints `MISSING`
+or `DIFFERS`, run `sudo scripts/configure-patching.sh --install` there.
 
 ## The monthly window
 
@@ -113,7 +182,8 @@ runs. On `trinity`, run it after the nightly backup and before morning.
 
 The next scheduled run writes to
 `/var/log/unattended-upgrades/unattended-upgrades.log`. One day after a ring's
-run, `homelab_apt_security_upgrades_pending` for that host should read 0.
+run, `homelab_apt_security_missed` for that host should read 0, and
+`homelab_apt_ring_last_run_timestamp_seconds` should be that run's time.
 Check this in Prometheus or with:
 
 ```bash

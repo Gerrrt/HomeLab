@@ -869,6 +869,13 @@
    "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/copy-the-backups-offsite.md#2-copy-and-prove-it",
    "runbook_title": "Copy the backup sets offsite › 2. Copy, and prove it"
   },
+  "PatchRingRunOverdue": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "On {{ $labels.host }}: journalctl -u apt-daily-upgrade --since -10d",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/patch-the-hosts.md#missed-updates",
+   "runbook_title": "Put a host on its patch ring › Missed updates"
+  },
   "PatchStateStopped": {
    "severity": "warning",
    "source": "prometheus",
@@ -1113,6 +1120,13 @@
    "first_step": "Rotate {{ $labels.stack }}/{{ $labels.key }} the way its credentials.yaml row says",
    "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/review-the-credentials.md#1-read-every-row",
    "runbook_title": "Review the credentials › 1. Read every row"
+  },
+  "SecurityUpdatesMissed": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "On {{ $labels.host }}: grep missed /var/lib/homelab/patch-ring.state, then apt-cache policy each",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/patch-the-hosts.md#missed-updates",
+   "runbook_title": "Put a host on its patch ring › Missed updates"
   },
   "SecurityUpdatesPending": {
    "severity": "warning",
