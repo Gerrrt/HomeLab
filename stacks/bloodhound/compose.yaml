@@ -144,7 +144,7 @@ services:
   # export them if they ever matter.
   # ---------------------------------------------------------------------------
   bloodhound:
-    image: specterops/bloodhound:9.10.1@sha256:75c3b4c2c9213981d13e36520db4a2d66a9a290abd9ad93db29dd3564a70deac
+    image: specterops/bloodhound:9.11.0@sha256:2522dce54213f020bfe21a8bfd6f7f7f3f2ef75be57d8df64b4e46aca79e8617
     container_name: bloodhound-app
     restart: unless-stopped
     logging: *default-logging
