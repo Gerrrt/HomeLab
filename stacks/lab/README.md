@@ -39,8 +39,8 @@ what is here:
 - **No snmp-exporter.** `shiva`, the only SNMP device on this segment, is
   polled by the estate over the exception ADR-0013 records. Two stacks polling
   one device is two answers to "when did it last respond".
-- **No blackbox-exporter, no renderer.** Nothing to probe from here yet, and no
-  dashboards to screenshot.
+- **No blackbox-exporter, no renderer.** Nothing to probe from here yet, and
+  the one dashboard is not screenshotted into `docs/images/`.
 
 ## Why this exists at all
 
@@ -86,7 +86,7 @@ prometheus/
 loki/loki-config.yaml      single-binary, filesystem, 15-day retention, no ruler
 grafana/
   provisioning/            two datasources + dashboard provider
-  dashboards/README.md     why there are no dashboards yet
+  dashboards/              lab-overview.json, and the README on what it draws
 ```
 
 No `alloy/` directory, deliberately. `compose.yaml` mounts `config.alloy` and
@@ -301,8 +301,8 @@ matters:
   [`build-the-lab-guest.md`](../../docs/runbooks/build-the-lab-guest.md) §7,
   by hand.
 - **That its Grafana serves.** `check_dashboard_roundtrip.sh` boots the pinned
-  Grafana against the estate's dashboards; this stack has none to round-trip,
-  so that check has nothing to say here.
+  Grafana against the estate's dashboards only. Lab Overview's queries are
+  parsed by promtool and Loki's ruler, but nothing boots this Grafana with it.
 - **That the retention figures are right.** They are a bound, not a
   measurement — see above.
 

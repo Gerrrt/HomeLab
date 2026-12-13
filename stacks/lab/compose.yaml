@@ -461,8 +461,8 @@ services:
       LOKI_URL: http://loki:3100
       # No GF_RENDERING_* here, and no `renderer` service at the foot of this
       # file. The renderer exists on the monitoring host to screenshot
-      # dashboards into docs/images/; this stack ships no dashboards yet, so
-      # there is nothing to render. That absence is also why no
+      # dashboards into docs/images/; this stack's one dashboard is not
+      # captured there, so there is nothing to render. That absence is also why no
       # GRAFANA_RENDERER_TOKEN appears in secrets/lab.example.yaml — Grafana
       # only refuses to start without one *once a rendering server is
       # configured*, and none is.

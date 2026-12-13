@@ -1,8 +1,7 @@
 ---
-# The provider is here and the folder it reads is empty on purpose — see
-# ../../dashboards/README.md. Provisioning an empty directory is not an error:
-# Grafana logs nothing and starts normally, and the first dashboard committed
-# appears within updateIntervalSeconds without a redeploy.
+# The folder this reads holds Lab Overview, and only dashboards drawn from this
+# stack's own series belong in it — see ../../dashboards/README.md. A dashboard
+# committed there appears within updateIntervalSeconds without a redeploy.
 #
 # `allowUiUpdates: true` matches the estate, and matching is the point.
 # `scripts/export-dashboards.sh` takes a stack argument, so `make
@@ -18,8 +17,7 @@
 # `export-dashboards.sh --check`. Nothing runs that against this stack — the
 # timer lives on the monitoring host and points at `observability` — so an edit
 # made in the lab's Grafana and never exported ages silently. That is the same
-# shape as everything else nothing watches here (#257), and it costs nothing
-# until this directory has a dashboard in it.
+# shape as everything else nothing watches here (#257).
 apiVersion: 1
 
 providers:
