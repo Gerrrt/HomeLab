@@ -133,7 +133,8 @@
               {{ if eq $n 0 }}
                 <p>The shared album is empty: add a few photos to it in Immich.</p>
               {{ else }}
-                {{ $day := div (sub now.Unix 28800) 86400 | toInt }}
+                {{ $today := offsetNow "-8h" }}
+                {{ $day := add (mul $today.Year 366) $today.YearDay }}
                 {{ $pick := sub $day (mul (div $day $n) $n) }}
                 {{ $id := "" }}
                 {{ $taken := "" }}
