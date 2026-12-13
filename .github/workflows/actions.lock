@@ -23,7 +23,7 @@ workflows:
     '.github/workflows/scorecard.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/upload-artifact@v7.0.2'
-        - 'github/codeql-action@v4.39.5'
+        - 'github/codeql-action@v4.39.6'
         - 'ossf/scorecard-action@v2.6.0'
     '.github/workflows/state-report.yml':
         - 'actions/checkout@v7.0.1'
@@ -31,7 +31,7 @@ workflows:
         - 'actions/checkout@v7.0.1'
         - 'actions/download-artifact@v8.0.2'
         - 'actions/upload-artifact@v7.0.2'
-        - 'anthropics/claude-code-action@v1.0.295'
+        - 'anthropics/claude-code-action@v1.0.296'
     '.github/workflows/wiki-watch.yml':
         - 'actions/checkout@v7.0.1'
 dependencies:
@@ -60,16 +60,16 @@ dependencies:
         commit: 'sha1-cf430e030ddbb5b0abf93d22962f4752f3646cd9'
         owner_id: 44036562
         repo_id: 192625955
-    'anthropics/claude-code-action@v1.0.295':
-        ref: 'v1.0.295'
-        commit: 'sha1-55f40d5a5f8e26ab89392273c9ba4aa91db07a19'
+    'anthropics/claude-code-action@v1.0.296':
+        ref: 'v1.0.296'
+        commit: 'sha1-d305b0f28abc435c6c13fb5a49abec683fbfc74f'
         owner_id: 76263028
         repo_id: 986421638
         uses:
             - 'oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6'
-    'github/codeql-action@v4.39.5':
-        ref: 'v4.39.5'
-        commit: 'sha1-915412ff23e8b7659517e607487dbeae018f2934'
+    'github/codeql-action@v4.39.6':
+        ref: 'v4.39.6'
+        commit: 'sha1-819595899d1cfe1cc8699600736abce75d59edb3'
         owner_id: 9919
         repo_id: 259445878
     'github/gh-actions-lock@verify/v0.5.1':

@@ -22,7 +22,817 @@ Since 2026-12-03 an entry is written as its own file in
 ([ADR-0169](adr/0169-write-each-changelog-entry-as-its-own-file.md)), so the
 newest entries may still be there.
 
+## 2026-12-13
+
+- **The lab's Grafana has a dashboard.** It had none on purpose, so opening it
+  showed an empty list and only Explore worked. Lab Overview
+  (`stacks/lab/grafana/dashboards/lab-overview.json`) draws what the lab's own
+  Prometheus and Loki hold: firing lab alerts, whether the six domain guests
+  and the lab services are up, the domain controllers' clock offset and time
+  source, Windows evaluation days left, CPU, memory and disk for the Windows
+  guests and the Linux hosts that push to the lab, and whether logs arrive.
+  Its LogQL is parsed by a ruler that `loki_scratch_config.py` now adds to the
+  scratch config when a stack's Loki runs none.
+
+- **A patch ring now records what each run left behind, and the alerts read
+  that.** SecurityUpdatesPending fired for alexander on 2026-12-12 although
+  every weekly run had worked: on a weekly ring the count of pending security
+  updates never reaches 0, because new ones are published between runs. After
+  each run, `homelab-ring-record` (written by `configure-patching.sh`) saves the
+  security updates still pending. Two new alerts read it:
+  SecurityUpdatesMissed, when a run left one uninstalled, and
+  PatchRingRunOverdue, when no run has finished in the ring's period plus a
+  day. SecurityUpdatesPending now covers only hosts with no ring record. Each
+  ring host needs `sudo scripts/configure-patching.sh --install` again, and
+  agent hosts need their collectors reinstalled.
+
+## 2026-12-12
+
+- **Patch state is read again two minutes after a boot.** RebootRequired went on
+  firing after gandalf's reboot on 2026-12-12, because `homelab-patch-state`
+  only ran at 08:00 and its file still said a reboot was due. Both copies of the
+  timer (monitoring host and agent hosts) now add `OnBootSec=2min`. A host picks
+  this up when its units are next installed.
+
+- **The household page shows the photo it counted.** Immich lists an album's
+  months as `2023-07-01` but fetches one only as `2023-07-01T00:00:00.000Z`, so
+  the page counted 45 photos and then found none. It now sends the longer form,
+  and says what Immich answered when that fetch fails. Corrects the 2026-12-11
+  entry *The household page finds the album's photos*.
+
+- **Cloud environment verified at rev 8: 12 PASS, 0 FAIL, 0 NOT RUN.** The
+  scheduled run came from a fresh setup run provisioned
+  `2026-12-12T21:24:27Z`, the first verification of a rev 8 snapshot. Row 0
+  passed: `setup-sha256` equals `cloud-setup.sh --setup-sum origin/main`. All
+  7 lint images were present at their pinned digests before any pull, `lint.sh
+  --require-all` and `self-tests.sh --require-all` (2490 fixtures across 127
+  suites) were clean, there was no sops or age material, and 52G was free. The
+  rev is the one the runbook records; `get_environment` was not available to
+  the session.
+
+## 2026-12-11
+
+- **The wiki drift check on `oracle` runs only from commits GitHub signed**
+  ([ADR-0210](adr/0210-run-the-wiki-drift-check-only-from-signed-commits.md)).
+  `collect-drift-check.sh` runs the checker from the newest first-parent
+  commit that changed the wiki's `.claude/tools/`, in a detached worktree, and
+  only if that commit carries GitHub's web-flow signature. Otherwise it exits
+  3, and `DriftCheckFailing` raises it. Refs Gerrrt/Lemmiwinks#420.
+
+- **Correction: the break-glass card, its named technical second and the
+  private-repository grant are not in place.** [ADR-0011](adr/0011-keep-the-wiki-internal.md)
+  says the card "is done" and that the grant is given to the person it names
+  and tested once; [ADR-0082](adr/0082-serve-the-wiki-over-tls-and-deploy-it-from-a-verified-checkout.md)
+  accepts the wiki certificate's expiry on the premise "The card is." Neither
+  held: the card has not been printed, it names nobody, and nobody holds a
+  grant. Both ADRs stay as written. `successor-handover.md`,
+  `add-a-host-override.md` and `back-up-the-age-key.md` now say the card is
+  the design and not yet printed. Refs Gerrrt/Lemmiwinks#419.
+
+- **`ragnarok` stays on, as an XFCE desktop reached over RDP, and can reach
+  the web and HackTheBox's VPN**
+  ([ADR-0209](adr/0209-keep-ragnarok-on-as-a-desktop-that-reaches-hackthebox.md)).
+  ADR-0125's stop timer is retired: `scripts/ragnarok-stop.sh`, its two units,
+  `range-extend`, and the `RagnarokStopTimerInactive` and
+  `RagnarokPastDeadline` alerts are gone. The VM starts with `gandalf`, loses
+  its `on-demand` tag so `GuestStopped` reports it, and grows to 6 cores and
+  12 GiB. 902's preseed installs `kali-desktop-xfce`, `xrdp` and `xorgxrdp`,
+  910's does not. `finish-attack-vm.sh` widens the outbound scope to `80` and
+  `443/tcp`, `1337/udp` and `tun0` to `10.10.0.0/16` and `10.129.0.0/16`,
+  adds a `range_in` table (RDP from Hicks only, nothing of the VM's on
+  `tun0`), turns SSH passwords off, and proves each. `range-state` keeps the
+  host's barriers, and its gate is now the marker `/etc/homelab/range-host`.
+  Not yet run on `gandalf`: 902's rebuild, `ragnarok`'s remake and the
+  timer's removal are `build-the-playground.md` §5 and §7.
+
+- **Guests on Degens reach each other: tested.** From two guest Wi-Fi
+  devices on 2026-12-11, a page served on one loaded on the other, and ping
+  answered at TTL 64, directly rather than through `morpheus`. The bridged
+  eeros do not isolate clients. `network.md`, `security.md` and
+  `enable-suricata.md` said isolation was set but untested; they now say there
+  is none. Refs Gerrrt/Lemmiwinks#408.
+- **The owner accepted guest-to-guest reach on Degens as a residual**, since
+  a guest reaches only other guests and the eeros cannot isolate them in the
+  current setup. The wired guests' switch uplinks to a port on `neo`. Refs
+  Gerrrt/Lemmiwinks#408.
+
+- **Hicks reaches Grafana and the speed test's UI from the admin workstations
+  only.** On 2026-12-10 the owner changed `morpheus`'s pass for `3000` and
+  `8443` to `prometheus` from the whole Hicks segment to the
+  `Admin_Workstations` alias. `desktop-02` still reaches both; a phone on the
+  trusted Wi-Fi times out on both. `docs/network.md` records it. Refs
+  Gerrrt/Lemmiwinks#431.
+
+- **`install-host-audit.sh` no longer thinks every host has an age key.** It
+  asked for sops whenever its generated rules named `homelab_agekey`, and the
+  section heading always does, so on `oracle`, which has no age key and no
+  sops, `--install` refused. It now reads the key from rule lines only. A
+  self-test case covers a host with no age key. Refs Gerrrt/Lemmiwinks#429.
+- **`install-host-audit.sh` waits for audit's own rule load before its
+  own.** On `oracle`, where auditd started for the first time during the
+  install, audit 4's `audit-rules.service` loaded `rules.d` at the same moment
+  as the installer, and the kernel refused a rule as already present. The
+  installer now starts that oneshot, which waits for it, before loading.
+  Refs Gerrrt/Lemmiwinks#429.
+
+- **The household page finds the album's photos.** It said the shared album
+  was empty when it was not: Immich 3 returns an album share link without its
+  photos, and its album endpoint no longer lists them either. The page now
+  counts the album's photos through Immich's timeline, with the same share key,
+  and fetches only the month that holds today's photo. Corrects the
+  2026-12-10 entry *The household page is a family page*, which described
+  asking for the album by its id.
+
+- **`tofu/`'s state passphrase is rotated, and its escrow is off
+  `prometheus`'s key.** `secrets/tofu.sops.yaml` joins the backup rule
+  ([ADR-0206](adr/0206-encrypt-the-backups-to-keys-no-host-holds.md)): the
+  operator's key on `desktop-02` and the offline medium's. Re-encrypting alone
+  would have changed little, since git history keeps every old escrow and the
+  estate key opens them, so `scripts/rotate-tofu-passphrase.sh` changes the
+  passphrase itself on `phoenix`. It rewrites the state twice through
+  OpenTofu's fallback, set by `TF_ENCRYPTION`, by `state pull | state push`,
+  so the state is never in plaintext on disk. Its `--self-test` rotates a
+  canary state in CI. Backups of `phoenix`'s state taken before the rotation
+  still open with the old passphrase until `golem` ages them out. Refs
+  Gerrrt/Lemmiwinks#426.
+
+- **`install-host-audit.sh` starts journald's audit socket by restarting
+  journald.** On its first runs on `prometheus` and `trinity`, starting
+  `systemd-journald-audit.socket` directly failed: systemd refuses to start a
+  socket whose service is already running, and journald always is. The
+  installer now enables the socket and restarts journald, which starts it
+  first. Refs Gerrrt/Lemmiwinks#429.
+
+- **Code merged to `main` waits four hours before a host runs it, and pages.**
+  ([ADR-0207](adr/0207-hold-code-merges-before-a-host-runs-them.md)) Each
+  converging host notes when it first sees a merge that changes anything a
+  deploy runs, deploys everything below it, and applies it four hours later.
+  `DeployCodeHeld` sends the wait to the phone at once. From a shell on the
+  host, `make converge-release STACK=<stack>` applies it now and
+  `make converge-freeze STACK=<stack> REASON=...` stops the host. Docs-only
+  merges still land in minutes. `docs/security.md`'s row for the `oracle`
+  gate now says it is installed. Refs Gerrrt/Lemmiwinks#427.
+
+- **The SSH login allow-list stays public, as an accepted residual.**
+  `docs/security.md`, *What this repository deliberately does not publish*,
+  now says why `SshLoginOutsideExpectedSet`'s list, the accounts and the key
+  names are published: git history already holds them, the scripts the hosts
+  run name the same accounts, and the logins it names are held by forced
+  commands and the backup gate as well as by the alert. Refs
+  Gerrrt/Lemmiwinks#430.
+
+- **Kernel audit rules on `prometheus`, `trinity` and `oracle`, alerting from
+  Loki** ([ADR-0208](adr/0208-audit-the-key-hosts-into-loki.md)).
+  `scripts/install-host-audit.sh` installs auditd and rules for SSH keys and
+  sshd's configuration, the age key, sudoers, accounts, units, cron and the
+  audit configuration, and opens journald's audit socket so the records reach
+  Loki. `HostCredentialTouched` pages and `HostPersistenceChanged` warns. Each
+  host is installed by hand. Refs Gerrrt/Lemmiwinks#429.
+
+- **`install-backup-gate.sh --check` logs in afresh.** On 2026-12-11 it
+  reported `prometheus`'s backup key as unpinned after the key had been
+  pinned on `oracle`: the check reused a multiplexed SSH master opened before
+  the edit, which kept the old login. The check now passes
+  `-o ControlPath=none`. Refs Gerrrt/Lemmiwinks#429.
+
+## 2026-12-10
+
+- **The backups are encrypted to keys no host holds** (ADR-0206). The volume
+  sets, the media tier's and the wiki's, and the firewall and switch exports
+  that `prometheus` writes now go to the operator's key on `desktop-02` and
+  the second on the offline medium, the new backup rule in `.sops.yaml`;
+  `prometheus`'s own key opens its stack's secrets only. Each backup is
+  checked in the stream before it is encrypted. The nightly verify checks
+  each archive's recipients and its MANIFEST sha256 without a key, and
+  `--decrypt` makes it decrypt. A restore, the wiki's `--prove` and the
+  monthly drill bring the operator's key for one run
+  (`restore-the-stack.md`, *Bring the operator's key for one run*). The drill
+  lost its timer and is run by the operator (`make restore-drill KEY=…`);
+  `RestoreDrillMissed` is the reminder. Refs Gerrrt/Lemmiwinks#426.
+
+- **The household page is a family page**
+  ([ADR-0205](adr/0205-make-the-household-page-a-family-page-with-a-shared-album.md)).
+  `home.matrix.elysium` opens with a greeting and a photo of the day from one
+  Immich album the household shares with the page, then a card for each
+  person with their picture, a line about them and their own links, in warmer
+  colours that only that page gets. Who is in it (`GLANCE_HOUSEHOLD_PEOPLE`)
+  and the album's share-link key (`GLANCE_IMMICH_SHARE_KEY`) are in SOPS, and
+  both are optional: until they are set, each card says what to set. The
+  template check gained an `options` key for a case, and matches a fetched
+  URL as a prefix.
+
+- **The backup keys on `oracle` can add copies and never delete one
+  (ADR-0204).** A forced command, `homelab-backup-gate`
+  (`scripts/backup-gate.sh`), is all `prometheus`'s jobs key and `trinity`'s
+  backup key may run once pinned: `list`, `manifests`, `sha256`, `get`,
+  `mkdir`, `df`, `put` into a name that does not exist yet, and the three
+  wiki-dump commands for `prometheus`'s key. A set is sealed once its
+  `MANIFEST` lands. Retention moves to `oracle`'s own timer,
+  `homelab-backup-retention`, which ages each copy by the time `oracle` wrote
+  it, so a flood of new sets cannot push a good one out. The backup scripts
+  send the gate's verbs whether or not the key is pinned yet, and no longer
+  prune the far side. `scripts/install-backup-gate.sh` installs the gate and
+  `--check` proves the pin. A new Loki rule, `BackupGateRefusedRequest`, alerts
+  on a refused request. The restore runbooks read through `list` and `get`,
+  and the Alloy deploy and the wiki's TLS copy for `oracle` move to the Mac.
+  The steps are in `stacks/wiki/README.md`, *Pin the backup keys to the gate,
+  once*.
+
+- **Glance's Read, Listen, Homelab and Network & Storage pages are easier to
+  read.** *Following* on Read marks each item with its feed's icon and a
+  colour and label for its Miniflux category, both from the Fever API, the
+  icons inlined so the browser fetches nothing new. Listen shows one card per
+  podcast instead of one merged list: `render-config.sh` turns
+  `GLANCE_PODCASTS` into one rss widget per show, so SOPS keeps its shape.
+  Homelab gives gandalf's range VMs a card of their own, which had been
+  listed under Saruman's, adds gandalf's Proxmox console, draws icons for
+  `neo`, Velociraptor, Wealthfolio and the household page, says on the
+  *Uptime* card what it measures, and drops the *Household* monitor that
+  duplicated it. Network & Storage lists each drive with its SMART verdict,
+  temperature, wear and age instead of a count per host. The household page
+  links back to the start page, since its tab bar is hidden.
+
+- **`prometheus` gets a host firewall, in log mode first (ADR-0203).** An
+  nftables table of its own, `inet homelab_host`, loaded by
+  `homelab-host-firewall.service`, admits `22` and the Grafana and
+  speedtest-tracker UIs from three Hicks workstations, the ingest ports from
+  the four agents that push (`oracle`, `trinity`, `Saruman`, `gandalf`),
+  `6514` from `morpheus` and the decoy's ports from anywhere. It matches a
+  published port by the port the client asked for, before Docker's DNAT, so it
+  fences what ADR-0128 said a host firewall could not. Everything else is
+  logged, and the new Loki rule `HostFirewallRefused` alerts on it.
+  `install-host-units.sh` installs the files without starting them, and its
+  `--check` fails a port the stack publishes that the ruleset does not name.
+  `restore-the-stack.md` §Fence the host starts it in log mode, then enforces
+  after a week with a 10-minute way back. Partly supersedes ADR-0128; its
+  key-only `sshd` stands. The Loki test harness's lookback budget goes from
+  150h to 160h, because the new rule's two cases took it to 150.2h.
+
+- **Grafana and speedtest-tracker publish on the management address.** Their
+  UIs were published on `0.0.0.0` through `BIND_ADDR`, unlike the ingest
+  proxy and the syslog receiver, which already used `10.0.99.20`. `BIND_ADDR`
+  is now `10.0.99.20` in `stacks/observability/.env.example` and as the
+  compose default. Today that changes no reachability, since `prometheus` has
+  one interface, but an interface added later no longer carries either UI.
+  Docker's wait for the address at boot (ADR-0105) already covers it.
+  `architecture.md` and `deploy-stack.md`'s bind checks say so.
+
+- **The weekly digest check is green again: the Alpine cloud image moved
+  3.24.4-r0 → 3.25.0-r0.** `digests.yml` had been red on 2026-11-16,
+  2026-11-23 and 2026-12-07, and nothing reported it. The `valkey` digest it
+  flagged on 2026-12-07 was already re-pinned by Dependabot in #2176, which
+  left the Alpine image as the only stale pin. It was re-pinned by the rule
+  in `import-cloud-template.sh`: downloaded on Saruman, its `.asc` verified
+  against key `F26A DFAD BAE7 02EF 7AF6 3745 9DA7 EF23 BFFC DF22`, the
+  `.sha512` beside it matched, and the SHA-256 taken from the verified file.
+  The template's description in `packer/alpine.pkr.hcl` now says 3.25. Not
+  yet proven where it runs: the import and Packer build on Saruman, after
+  which `dot-alpine` is rebuilt from the new `tpl-alpine` and the hardware
+  and network documents' "Alpine Linux 3.24" for it changes to 3.25.
+
+- **The wall says where a problem is and what to do.** The alert list on the
+  office wall groups what fires by host, worst first, and each row names the
+  host, the alerts, the oldest age and a "Do:" line with the first step. A
+  node tile whose host has an alert turns amber, or red for a critical, and
+  names the alert. The critical takeover adds the first step and the title
+  of the runbook section to open. All of it comes from
+  `stacks/sensitive/wall/alert-guide.json`, a static file beside the page,
+  so the reader token still runs fixed queries only (ADR-0067). The fixed
+  question `/api/q/critical_since` became `/api/q/alert_since`, which also
+  answers for warnings, so every row can carry an age.
+
+- **Security alerts reach the wall and Glance.** The Loki ruler's 37
+  alerts, 31 of them security rules, went to the phones but never to either
+  screen, which read only Prometheus's `ALERTS`.
+  [ADR-0202](adr/0202-let-the-reader-token-read-alertmanagers-alert-list.md)
+  lets the reader token GET one more path on the ingest proxy,
+  `/alertmanager/api/v2/alerts`, and nothing else of Alertmanager's. The
+  wall asks it through a fixed `/api/am/alerts` (active, not silenced, not
+  inhibited) and Glance through `&alertmanager`; both add only what
+  Prometheus does not report. Glance lists them under *From the logs and
+  security rules* and names silenced alerts. `check_wall_proxy.sh` checks the
+  new kind of handle against its comment, with a self-test case for it.
+
+- **Glance's Homelab page says where and what to do, and how the proofs
+  stand.** The *Estate* panel lists each warning and critical under *Needs
+  you*, criticals first, with the host it is on, how long it has been active,
+  a link to its runbook section and a "Do:" line, all from the wall's
+  `alert-guide.json`. A wall that does not answer costs the steps and says
+  so; the alerts still show. A new *Assurance* card shows each SLO's error
+  budget left, controls near the end of their window or unproven, the
+  restore drill's age, silences that end within a week and scheduled
+  workflows that are late or disabled, each with what to do when it is not
+  well. `check_glance_templates.sh` can now point a URL a template fetches
+  itself at its stand-in (`fetches`) and pick a widget by page (`page`), and
+  has cases for both cards. A step that names a scrape address now names the
+  host behind it, on the wall as well.
+
+- **Glance's Maintenance page shows patch rings, VEX lapse dates and game
+  days.** The *Updates* card names each host's patch ring and when it runs
+  (ADR-0160). A new *Due soon* card lists each VEX statement that lapses
+  within 30 days, or has lapsed (ADR-0186), and when the next game day is due
+  (ADR-0200), each with what to do. None of these is a metric, so
+  [`maintenance_facts.py`](../scripts/maintenance_facts.py) writes them
+  from the repository to `stacks/sensitive/wall/maintenance.json` through
+  `make docs`, which the wall's Caddy serves and Glance fetches.
+
+- **Every warning and critical alert says what to do first.** The wall and
+  Glance could say that an alert fired, but not where to start: 162 of the
+  170 warning rules named no runbook. Each of the 231 warning and critical
+  rules now carries a `first_step` annotation, one line, and a
+  `runbook_url`. A warning with no runbook of its own points to a section of
+  the new [`triage-a-warning.md`](runbooks/triage-a-warning.md), one per
+  family of alerts. `scripts/check_docs.py` now fails a warning or critical
+  rule that is missing either, where it checked only the criticals'
+  runbooks before. The phone notification shows the first step under the
+  host. `make docs` writes `stacks/sensitive/wall/alert-guide.json` from the
+  rules ([`alert_guide.py`](../scripts/alert_guide.py)), so the wall and
+  Glance can show each alert's first step and runbook without reading
+  Alertmanager: they see only `ALERTS`, which carries no annotations.
+
+- **The lab-domain rebuild's full run now applies nothing new, and the local
+  Administrator rotation stops changing on every run**
+  ([#2184](https://github.com/Gerrrt/HomeLab/issues/2184)). Of the changes the
+  2026-12-09 Phoenix drill's full run reported, three on the DCs were first
+  applications, not drift: the stage loop in
+  [`build-the-lab-domain.md`](runbooks/build-the-lab-domain.md#rebuild-from-the-pipeline)
+  stopped at `authgen`, so the full run was the first to make the honey
+  account, set the machine account quota to 0 and disable Print Spooler on
+  both DCs. The loop now names every tag, and the step asks for two clean full
+  runs. `dns_forwarder` already compares before it writes; its `changed` line
+  most likely came from the `forest` stage, earlier in the same appended log,
+  since bahamut's recap of 3 counts only the other three. On the four non-DCs, `roles/base` no longer
+  asks `win_user` to test the password by logging on: it keeps a PBKDF2
+  fingerprint of the password it set, readable by SYSTEM and Administrators
+  only, and sets it again only when that or the SAM's set time differs. A
+  guest built before this sets it once more on its next run.
+
+## 2026-12-09
+
+- **The lab-domain password snippets paste into zsh again.** The snippets that
+  generate the rebuild's password pair, `LAB_TIER_ADMIN_PASSWORD` and
+  `LAB_ENDPOINT_ADMIN_PASSWORD` all ended in `…)Aa1!"`. Pasted into an
+  interactive zsh, `phoenix`'s login shell, `!"` inside double quotes is
+  history syntax, so the paste stopped at a `dquote>` prompt and wrote nothing.
+  Found during the first Phoenix drill. The suffix is now `"'Aa1!'`, single
+  quoted, which interactive zsh and bash both run
+  ([`build-the-lab-domain.md`](runbooks/build-the-lab-domain.md)).
+  The endpoint key step had the same kind of fault: it prompted with
+  `read -rsp`, which in zsh, root's shell on `Saruman`, reads from a
+  coprocess, so `KEY` stayed empty and the script refused it. It now prompts
+  with `printf` and checks the key's format, without printing it, before the
+  `qm` line.
+
+- **The first Phoenix drill: the repository rebuilt the lab domain, and set
+  the RTO at 5 hours.** The six guests were backed up to `golem`, destroyed,
+  and rebuilt from `tpl-ws2025-eval` (912) and `tpl-win11-pro` (911) by
+  `tofu/` and `ansible/lab-domain.yml`, from `phoenix`, following
+  [`build-the-lab-domain.md`, *Rebuild from the pipeline*](runbooks/build-the-lab-domain.md#rebuild-from-the-pipeline)
+  ([ADR-0156](adr/0156-time-a-repository-only-rebuild-of-the-lab-domain-each-quarter.md)).
+  Timed by `scripts/phoenix-drill.sh`:
+
+  | Phase | Finished (UTC) | Took | Elapsed |
+  | --- | --- | --- | --- |
+  | templates | 2026-12-09 04:45 | 0h 15m | 0h 15m |
+  | backup | 2026-12-09 05:52 | 1h 06m | 1h 21m |
+  | destroy | 2026-12-09 06:00 | 0h 08m | 1h 30m |
+  | apply | 2026-12-09 06:32 | 0h 32m | 2h 02m |
+  | configure | 2026-12-09 17:10 | 10h 37m | 12h 39m |
+  | verify | 2026-12-09 17:36 | 0h 26m | 13h 05m |
+  | finished | 2026-12-09 17:36 | 0h 00m | 13h 06m |
+
+  The tagged stages ran 06:33 to about 08:25 UTC with no stage failing (the
+  forest's clock-source read retried a few times, then passed). The final full
+  run came after a pause overnight, so `configure` holds about 8h 45m of
+  waiting, and the work took about 4h 30m. The RTO comes from the working
+  time, rounded up, and `run-the-phoenix-drill.md` now says how a pause is
+  handled. The result is *missed*:
+  - two prompts written for bash failed in zsh, root's shell on `phoenix` and
+    `Saruman`, and were run in corrected form
+    ([#2185](https://github.com/Gerrrt/HomeLab/issues/2185)). This PR fixes
+    the page;
+  - the full run after the stages reported `changed` on all six: the local
+    Administrator rotation on the four members and endpoints, and
+    `dns_forwarder`, the honey account, `weakness_maq` and
+    `weakness_spooler` on the DCs
+    ([#2184](https://github.com/Gerrrt/HomeLab/issues/2184)).
+
+  Everything else held: both template smoke tests, six encrypted and verified
+  backups, a destroy and an apply of exactly six, `lab-known-hosts.sh`,
+  `verify.yml`, and both endpoints activated on their retail keys (`DGPKG`,
+  `4GDGT`) without the key on a command line. The four servers read
+  `TIMEBASED_EVAL`, 180 days and a rearm count of 0, so the evaluation ends
+  about 2027-06-07 and `LabWindowsEvaluationExpiring` fires about 2027-05-08.
+  Before the drill, #2182 wrote down three steps the rebuild had left to
+  memory.
+
+- **Correction to "The probe image builds again" (2026-12-09).** Reading
+  only `main` from the Ubuntu snapshot was not enough: *Validate configs*
+  failed the same way on #2183 a few hours later, and apt's own
+  `Acquire::Retries` did not carry the build through the snapshot's 503s.
+  The probe's [Dockerfile](../stacks/observability/probe/Dockerfile) now
+  runs a failed `apt-get update` or `install` again, up to five times, 20 s
+  longer apart each time; apt keeps the index files it already has, so each
+  try fetches only what is missing. `scripts/test_probe_trust.sh` builds with
+  plain progress and prints the last 60 lines when the build fails, so the
+  next failure names apt's own error instead of only "the probe image did
+  not build".
+
+- **The probe image builds again.** From 2026-12-09 the *Validate configs*
+  check failed on `main` while building the login-journey probe: the
+  `snapshot.ubuntu.com` mirror it installs certutil from
+  ([ADR-0184](adr/0184-install-built-images-packages-from-the-snapshot-their-base-names.md))
+  answered `503 Service Unavailable` on some index fetches, most often
+  universe's large `Packages` file, and `apt-get update --error-on=any`
+  stopped the build. The probe's
+  [Dockerfile](../stacks/observability/probe/Dockerfile) now reads only
+  `main` from `noble`, `noble-updates` and `noble-security`, where
+  `libnss3-tools` and its dependencies live, so an update makes 6 requests
+  where it made 20, and apt retries a failed one up to five times. The
+  snapshot, and so the installed `libnss3-tools 2:3.98-1ubuntu0.3`, are
+  unchanged.
+
+## 2026-12-08
+
+- **The lab-domain rebuild names three steps it had left to memory, before the
+  first Phoenix drill.** Found while walking the drill through on paper, each
+  of them would have been a step done by hand, and so a finding
+  ([`run-the-phoenix-drill.md`](runbooks/run-the-phoenix-drill.md) §1):
+  the rebuild's password snippet appended a second `LAB_ADMIN_PASSWORD` and
+  `LAB_DSRM_PASSWORD` pair instead of replacing the first, so the page's own
+  check printed `NOT ok`; step 6 said to remove the six Wazuh agents but not
+  how, and now looks them up by name and removes them by ID; and nothing after
+  the apply re-pinned the new guests' host keys, so step 8 would have been
+  refused with `REMOTE HOST IDENTIFICATION HAS CHANGED`. Step 7 now ends with
+  `scripts/lab-known-hosts.sh`
+  ([`build-the-lab-domain.md`](runbooks/build-the-lab-domain.md#rebuild-from-the-pipeline)).
+
+- **The State of Elysian report is built.** `scripts/state_of_elysian.py`
+  counts a calendar quarter from git and GitHub's search API, with no AI:
+  the ADRs and exercises it added, its changelog entries, pull requests
+  merged and issues opened and closed, and ADRs, runbooks, alert rules,
+  controls, VEX statements and the coverage floor at both ends.
+  `state-report.yml` writes `docs/state/<quarter>.md` on the first of each
+  quarter as a pull request
+  ([ADR-0201](adr/0201-write-a-quarterly-state-of-elysian-report-by-counting.md),
+  [#2171](https://github.com/Gerrrt/HomeLab/issues/2171)). Q4 2026 so far:
+  129 ADRs, 1,065 pull requests merged, 262 issues opened and 207 closed. The
+  first report is written on 2027-01-01.
+
+- **Six open weekly-audit findings are fixed.** `.github/OVERVIEW.md` now
+  lists the Dependabot entries for the three images built here, and says
+  that three workflows start from no permissions at all
+  ([#2044](https://github.com/Gerrrt/HomeLab/issues/2044),
+  [#2045](https://github.com/Gerrrt/HomeLab/issues/2045)). `secrets/README.md`
+  lists every file `render-config.sh` writes, by key name
+  ([#2047](https://github.com/Gerrrt/HomeLab/issues/2047)). The four comments in
+  the observability `compose.yaml` count twelve services
+  ([#2152](https://github.com/Gerrrt/HomeLab/issues/2152)). ADR-0100 and ADR-0098
+  gain a note giving Glance's ten pages and its 256m ceiling
+  ([#1882](https://github.com/Gerrrt/HomeLab/issues/1882),
+  [#1883](https://github.com/Gerrrt/HomeLab/issues/1883)). The ledger marks all
+  six fixed.
+
+- **The estate has a tech radar.** [`docs/radar.md`](radar.md) places
+  every tool, platform, technique and language the decisions name in adopt,
+  trial, assess or hold, each citing the ADRs that put it there, or the
+  2026-11-30 audit plan's reason for a decline with no ADR. It is written
+  from `docs/radar.yaml` by `make docs` through `scripts/check_radar.py`,
+  which refuses an ADR that does not exist or a blip in adopt or trial with
+  none. It is reviewed once a quarter with
+  [`review-the-tech-radar.md`](runbooks/review-the-tech-radar.md), and the
+  weekly End-of-life watch opens an issue when the review is overdue
+  ([ADR-0198](adr/0198-keep-a-quarterly-tech-radar-written-from-the-decisions.md)).
+  That finishes the Q4 tech-radar item of the 2026-11-30 audit plan.
+
+- **The Python suites are mutation-tested, and each score has a floor that
+  only rises.** `scripts/check_mutation.py` runs mutmut over the 53 Python
+  `--self-test` suites through a pytest shim that calls each script's
+  `self_test()` in-process, in a scratch copy of the tree, and holds each
+  suite's score to `scripts/mutation-floors.json` with coverage's ratchet:
+  under the floor fails, two points over it fails until `make mutation-floor`
+  records the gain. CI's new *Mutation score* job mutates only the suites a
+  change touched; `make mutation` mutates all of them. The first full
+  measure killed 28,848 of 54,438 mutants (53%) across 54 suites, from
+  11% (`check_mounted_config.py`) to 80% (`check_services.py`)
+  ([ADR-0197](adr/0197-hold-the-python-suites-to-a-mutation-score-that-only-rises.md)).
+  That finishes the Q4 mutmut item of the 2026-11-30 audit plan.
+
+- **Game days have a catalogue and a runbook.** `gamedays/catalogue.yaml`
+  names four faults to cause on purpose (AdGuard stops, a household container
+  disappears, the blackbox prober stops, something touches the decoy), the
+  page each must produce and a budget in minutes for the page and for the
+  recovery. `scripts/gameday.py` holds the catalogue to the rules through
+  `make docs`, which writes its table into
+  [`run-a-game-day.md`](runbooks/run-a-game-day.md), and scores a run's
+  timed record for the exercise file
+  ([ADR-0200](adr/0200-run-a-quarterly-game-day-against-the-pages-and-their-runbooks.md),
+  [#2169](https://github.com/Gerrrt/HomeLab/issues/2169)). The table already
+  shows one gap: `ContainerGone` pages with no runbook link. No game day has
+  run yet; the first follows the Phoenix drill.
+
+- **The household's data has a map.** Every row of
+  `stacks/sensitive/services.yaml` now says what the service holds and what it
+  sends out of the house, and `scripts/check_services.py` fails egress
+  declared from a service whose networks are all internal.
+  [`docs/privacy.md`](privacy.md), written by `make docs`, puts the 24
+  services in one table: 19 can reach past their host, 12 send something out,
+  and 7 have a route nothing they do needs, listed there as follow-ups
+  ([ADR-0199](adr/0199-keep-a-household-data-map-written-from-the-ledger.md),
+  [#2167](https://github.com/Gerrrt/HomeLab/issues/2167)). That finishes the
+  Q4 privacy item of the 2026-11-30 audit plan, as a static map: a live
+  egress report would need pass-rule logging and per-client DNS first.
+
+- **`WazuhSevereVulnerabilitiesRose` no longer watches the lab domain's six
+  Windows guests.** [ADR-0137](adr/0137-leave-the-lab-domain-unpatched-and-refresh-it-by-rebuild.md)
+  leaves them unpatched by decision, so their High and Critical counts climb
+  with each CVE feed refresh and only a rebuild brings them down. The rule
+  re-fired on `ramuh`, `titan` and `leviathan` almost daily from 2026-12-01 to
+  12-07 (High 2232 to 2425 on each), and that kept `LabAlertsUnattended` on
+  `alexander` firing for most of the week: 12-01 to 12-05 and 12-06 to 12-07.
+  The rule now leaves out `bahamut`, `leviathan`, `titan`, `ramuh`,
+  `carbuncle` and `siren`; their counts stay on the Wazuh dashboard. The same
+  week's `InternetUploadSlow` (12-07, and unalerted dips on 12-04) needed no
+  change: upload fell to a flat 9–16 Mbit/s across seven test servers while
+  pf's WAN carried under 1 Mbit/s of the house's own traffic, with no errors
+  at 1000baseT full duplex, so the cap was at the XB7 or beyond it.
+
+- **The segmentation proof re-run with the sweep: 168 pass, 0 fail, 0
+  unproved, and all four lateral-movement alerts tripped.** One run from a
+  host on each of six segments, 05:26 to 06:01 UTC, the same hosts as on
+  2026-12-07: Hicks from `desktop-02`, Winterfell from `oracle`,
+  ImaginationLAN from `phoenix`, Degens and Skids from the Mac on their
+  Wi-Fi, CasaBonita from the Mac on `streambox`'s cable. The Switch LAN was
+  skipped on purpose. `assert --strict --skip "Switch LAN"` exited 0, and no
+  sweep attempt reached anything. Each terminal run's alert went pending
+  about a minute after it:
+  `LabAttemptedLateralMovement` (`igc0.30`) at 05:42:53,
+  `GuestAttemptedLateralMovement` (`igc0.10`) at 05:47:53,
+  `IoTAttemptedLateralMovement` (`igc0.20`) at 05:52:53 and
+  `MediaAttemptedLateralMovement` (`igc0.40`) at 06:01:53 UTC.
+  All four then fired, at 21:48, 21:53, 21:58 and 22:07 Pacific (05:48 to
+  06:07 UTC), and paged the security ntfy topic: Lab on 34 lines, Guest on
+  48, Media on 44, and IoT on its breadth arm, which names no count.
+  On 2026-12-07, before the sweep
+  ([ADR-0196](adr/0196-sweep-two-ports-per-canary-so-the-segment-proof-trips-its-alert.md)),
+  only Media did.
+  Loki confirms what ADR-0196 inferred: over the three hours around the
+  runs, no block line from Degens, Skids, ImaginationLAN or CasaBonita to
+  any of the firewall's `.1` addresses on 22, 80 or 443, so the *Block SSH*,
+  *Block HTTP* and *Block HTTPS to pfSense* rows do not log.
+  [`prove-the-segmentation.md`](runbooks/prove-the-segmentation.md).
+  This closes the loop that
+  [#2157](https://github.com/Gerrrt/HomeLab/issues/2157) opened.
+
+- **The segmentation proof now sweeps two more ports per canary, so its runs
+  from Skids, Degens, CasaBonita and ImaginationLAN raise their
+  `*AttemptedLateralMovement` alert.** A segment in `segment-proof.json`
+  names its `lateral_alert`, and a run from it tries every other segment's
+  canary on TCP 7 and 9 as well: eighteen blocked attempts against each
+  rule's ten. The sweep is not judged, and `assert` names the alert each run
+  should have raised. `--check` reads each alert's threshold from
+  `security.rules.yaml` and refuses a declaration that would not clear it
+  with a canary to spare, and a rule test replays a swept Skids run
+  ([ADR-0196](adr/0196-sweep-two-ports-per-canary-so-the-segment-proof-trips-its-alert.md)).
+  Refs [#2157](https://github.com/Gerrrt/HomeLab/issues/2157), which closes
+  with the re-run's record.
+- **Corrects the 2026-12-07 entry on the first segmentation proof.** It said
+  all four rules leave out the firewall's own addresses. Lab, Guest and Media
+  do; the IoT rule does not, so the Skids run's attempts at the firewall's
+  other addresses on ssh, http and https would have counted, and they did
+  not. They appear to leave no line: the *Block SSH*, *Block HTTP* and *Block
+  HTTPS to pfSense* rows seem not to log. That is inferred from the run, not
+  read from Loki.
+
+- **T1482 now runs nltest, not dsquery, so it can run on `carbuncle`.** The
+  first atomics run missed T1482 because `dsquery.exe` needs RSAT, which the
+  endpoint does not have (#2160). The catalogue now names upstream's nltest
+  test, built into Windows 11, and still expects 92032. That test declares a
+  `WHERE nltest.exe` check, so `scripts/atomic_plan.py` learned
+  `prereqs: check`: only the check runs, on the host before the test's window,
+  and a test whose check fails is recorded as not run. The fetch is never run.
+  [ADR-0195](adr/0195-let-an-atomic-test-run-its-prerequisite-check-but-never-the-fetch.md).
+
+- **Atomic Red Team re-run on `carbuncle`: 7 of 7 tests raised what the SOC
+  must raise.** With T1482 on nltest, its trust query ran and raised 92032,
+  the one expectation the first run missed. The other six held as before.
+  [2026-12-08-atomics-rerun-nltest.md](exercises/2026-12-08-atomics-rerun-nltest.md).
+  Closes #2160.
+
+## 2026-12-07
+
+- **First Atomic Red Team run on the lab: 6 of 7 tests raised what the SOC
+  must raise.** The seven pinned tests ran on `carbuncle` from `phoenix`, and
+  `scripts/assert_atomics.py` on `odin` found every expected rule except
+  T1482's 92032. That test never ran because `dsquery.exe` is not on the
+  endpoint (#2160). The run first surfaced two bugs, fixed here. The
+  playbook's controller tasks inherited the Windows hosts' PowerShell shell
+  and failed on `phoenix`, the bug `pingcastle.yml` had. They now pin a local
+  connection. T1136.001's random password was over the 14 characters
+  `net user /add` takes without prompting, so the account was never made. It
+  is now 14 characters.
+  [2026-12-07-first-atomics-run.md](exercises/2026-12-07-first-atomics-run.md).
+  Closes #2128.
+
+- **The first segmentation proof with packets: 168 pass, 0 fail, 0
+  unproved.** One run from a host on each of six segments, 17:11 to 17:47
+  UTC: Winterfell from `oracle`, ImaginationLAN from `phoenix`, Degens and
+  Skids from the Mac on their Wi-Fi, CasaBonita from the Mac on
+  `streambox`'s cable, and Hicks from `desktop-02`. The Switch LAN was
+  skipped on purpose. `assert --strict --skip "Switch LAN"` exited 0: every
+  crossing the claims deny stayed silent, every pass they grant connected,
+  and every blocked result has a control.
+  [`prove-the-segmentation.md`](runbooks/prove-the-segmentation.md).
+- **Two runs were set aside, and the runbook and probe changed for both.**
+  The first Hicks run, from the Mac at `10.0.50.100`, failed on `neo`
+  `10.7.7.2:443`. *Allow HTTPS to LAN Switch* passes all of Hicks, but
+  `neo`'s own filter answers only its `mgmt` list, which holds `desktop-02`
+  and the switch LAN, so Hicks is now run from `desktop-02` and `network.md`
+  says so. The first Degens run showed five crossings that were the Mac's
+  USB adapter still on Hicks: the route to `10.0.10.1` was on-link over
+  Wi-Fi, so the gateway check passed, and everything else left by the cable.
+  `probe` now refuses when any target's route leaves from another address,
+  and it pings correctly on Windows.
+- **Of the four lateral-movement alerts, only `MediaAttemptedLateralMovement`
+  fired.** Lab, Guest and IoT did not. The rules leave out the firewall's own
+  addresses, so a run leaves five or six blocked canaries in the log: about
+  the ten-line threshold, and under the IoT rule's ten distinct pairs. The
+  runbook no longer says they will fire;
+  [#2157](https://github.com/Gerrrt/HomeLab/issues/2157) is to make the probe
+  trip them or say so in a new ADR. This full run satisfies
+  [#2134](https://github.com/Gerrrt/HomeLab/issues/2134).
+
+- **Weekly audit, stacks: the observability README now names the decoy.**
+  `stacks/observability/README.md` listed eleven services and did not name
+  `opencanary`, which `compose.yaml` runs in the default profile (ADR-0187); it
+  now has a row for it, counts twelve, and moves `renderer` and `probe` to
+  thirteenth and fourteenth. The rule-file lists add `slo` and `display`, and
+  the alloy layout adds `logs.alloy`. The root README said the lab stack has six
+  services, and the lab README said the estate has eleven; they say seven and
+  twelve. The four "eleven services" comments in `compose.yaml` are outside the
+  audit's scope: Refs #2152.
+
+- **The lab domain's first BloodHound baseline, every weakness tag off.**
+  One SharpHound collection from `carbuncle`, snapshotted and asserted with
+  `scripts/bloodhound_paths.py`: all seven tag checks hold (six weaknesses
+  absent, the honey account present), and Domain Users has no path to
+  Domain Admins. The first assert failed on a path through `LocalToComputer`,
+  an edge that grants nothing, so the path query in
+  `stacks/bloodhound/paths.json` now follows attack edges only. The script
+  now runs on Python 3.9, and the BloodHound runbook no longer says
+  `labadmin`'s password on the hand-built endpoints is
+  `LAB_ENDPOINT_ADMIN_PASSWORD`.
+  [ADR-0191](adr/0191-diff-bloodhound-snapshots-against-the-weakness-tags.md),
+  [the exercise](exercises/2026-12-07-bloodhound-all-tags-off-baseline.md).
+  This recorded run satisfies
+  [#2132](https://github.com/Gerrrt/HomeLab/issues/2132).
+
+- **The lab domain's first clean PingCastle run, and the baseline it sets.**
+  With every weakness tag off and the honey account on, the pinned PingCastle
+  release scores the domain 70. `scripts/pingcastle_report.py assert` passes:
+  all six rated-tag checks hold (the five weakness tags off, the honey account
+  on), and the 29 other rules the report raises are recorded in
+  `ansible/pingcastle.json` under `accepted`, each with a reason — deliberate
+  lab defaults (no LAPS, no Protected Users, NTLMv1 allowed, service accounts
+  without AES, the honey account's `adminCount`) and the DC audit scoped to
+  what the detections need (ADR-0188, ADR-0194). The run also fixed
+  `pingcastle.yml`: its `delegate_to: localhost` tasks inherited the PDC's
+  winrm connection and ran `powershell` on `phoenix`, failing before the check
+  could start; they now pin a local connection and a POSIX shell.
+  [ADR-0193](adr/0193-rate-the-lab-domain-with-pingcastle-against-the-weakness-tags.md),
+  [`rate-the-lab-domain-with-pingcastle.md`](runbooks/rate-the-lab-domain-with-pingcastle.md).
+  This recorded clean run satisfies
+  [#2136](https://github.com/Gerrrt/HomeLab/issues/2136).
+
+- **Correction to the 2026-12-06 entry "A decoy answers on the management
+  segment".** It said any connection to the decoy raises `DecoyTouched`. Only
+  the telnet (23), SSH (2222) and MySQL (3306) decoys log a bare TCP connect.
+  FTP, the web login, MSSQL and the rest log only once a visitor sends a
+  login or a request, so `nc -zv` on port 21 raised no alert on 2026-12-07.
+  The rule is unchanged. The architecture table, the compose and rule
+  comments now say so, the DecoyTouched runbook section has a test for each
+  kind, and `opencanary.conf` drops `mssql.log_tcp_connection`, which
+  OpenCanary 0.9.10's MSSQL decoy never reads.
+
 ## 2026-12-06
+
+- **An ATT&CK coverage map, written from the rules.** `scripts/attack_layer.py`
+  writes `docs/attack/coverage.md` and a Navigator layer, `layer.json`, from
+  the Wazuh rules' `<mitre>` ids, a new `attack` annotation on fifteen Loki
+  security rules, and the exercises index. Each technique is scored by its
+  best evidence: 1 configured, 2 proved in CI by a replay or fixture case, 3
+  seen on the lab. IDs are checked against the current techniques of ATT&CK
+  20.1, kept in `docs/attack/enterprise-techniques.tsv`. The first map has
+  fifteen techniques, ten proved in CI. The five configured only are the lab
+  weakness rules 100100 to 100106, which still lack replay cases. `--check`
+  runs in *Validate configs*, and `make docs` writes the map.
+  [ADR-0190](adr/0190-write-the-attack-coverage-map-from-the-rules.md).
+
+- **BloodHound snapshots, a diff between collections, and an assertion of the
+  weakness tags.** `scripts/bloodhound_paths.py` asks BloodHound CE's API the
+  questions in `stacks/bloodhound/paths.json` (Kerberoastable and
+  AS-REP-roastable users, unconstrained delegation, DCSync, delegation to
+  computers, and any path from Domain Users to Domain Admins) and keeps the
+  answers as sorted lines by name. `diff` compares two collections; `assert`
+  checks one against the tags that were on, and prints the table for the
+  exercise record. Snapshots stay on the Hicks workstation. Its self-test
+  drives a stand-in server that checks each request's signature, and fails if
+  `paths.json` and `group_vars/all.yaml` name different accounts.
+  [ADR-0191](adr/0191-diff-bloodhound-snapshots-against-the-weakness-tags.md).
+  Not yet run against `eden`.
+
+- **A probe that proves segmentation with packets, and a runbook to run it
+  from every segment.** `scripts/segment_proof.py probe` runs on a host on one
+  segment and tries one listener per segment, from
+  `docs/segment-proof.json`, and the firewall's own address on every segment
+  on ssh, http and https. It records only what happened, and needs only the
+  standard library. `assert` judges a set of runs against
+  `docs/firewall-claims.yaml` and the named passes the declaration lists, and
+  counts a blocked result only when another run reached the same listener.
+  `--check`, run by its self-test, holds every canary to `network.md` and
+  keeps them off the decoy's ports.
+  [ADR-0192](adr/0192-prove-segmentation-with-packets-from-each-segment.md),
+  [`prove-the-segmentation.md`](runbooks/prove-the-segmentation.md).
+  Not yet run; [#2134](https://github.com/Gerrrt/HomeLab/issues/2134) stays
+  open until the first full set is recorded.
+
+- **Atomic Red Team tests on the lab domain, with the alerts they must raise.**
+  `atomics/catalogue.yaml` names seven tests by GUID (domain accounts, admin
+  groups, domain controllers, trusts, a scheduled task, a Run key, a local
+  account) and the Wazuh rules each must raise on `carbuncle`. The technique
+  files are vendored unmodified at one upstream commit by
+  `scripts/vendor-atomics.sh`, whose `--check` runs in CI.
+  `scripts/atomic_plan.py` turns them into plain command lines and refuses
+  anything with prerequisites; `ansible/atomics.yml` runs them and records
+  each test's window in the guest's clock; `scripts/assert_atomics.py` reads
+  `alerts.json` on `odin` and prints expected against raised, per test.
+  Every expected rule has a replay case in
+  `stacks/soc/wazuh/manager/tests/atomics.json`, and the replay harness now
+  takes Sysmon events. The replay showed most expectations are generic,
+  level-3 stock rules, which the first exercise will put a number on.
+  Control `DET-04`,
+  [ADR-0189](adr/0189-run-pinned-atomic-red-team-tests-and-assert-what-the-soc-raised.md),
+  [run-the-atomic-tests.md](runbooks/run-the-atomic-tests.md).
+
+- **The decoy image installs again: every pin follows OpenCanary's own.**
+  After #2140 held Twisted, the build still failed with ResolutionImpossible,
+  because Dependabot had also moved pyasn1, passlib, redis, setuptools and
+  urllib3 past the exact versions opencanary 0.9.10 requires (#2117, #2118,
+  #2120). `stacks/observability/opencanary/requirements.in` now names the one
+  release and `requirements.txt` is compiled from it with hashes; the image
+  builds and `pip check` finds nothing broken. `.github/dependabot.yml` ignores
+  every dependency OpenCanary pins exactly, so a bump to one of them alone is
+  never offered again. Corrects the entry for #2140, which held Twisted only.
+
+- **Twisted is back at 26.4.0 for the OpenCanary decoy, and Dependabot leaves
+  it alone.** #2120 moved it to a release candidate that OpenCanary's exact
+  pin cannot install, so the image build failed with `ResolutionImpossible`
+  and converge froze `prometheus` at 10:00 on 2026-12-06. Twisted now moves
+  only when an OpenCanary release moves it. Needs `make converge-unfreeze
+  STACK=observability` on `prometheus` once merged.
+
+- **A PingCastle health check of the lab domain, held to the weakness
+  tags.** `ansible/pingcastle.yml` runs one health check on the PDC from a
+  release pinned by sha256 in `ansible/pingcastle.json`, fetches the XML
+  report to `phoenix` and removes everything it copied.
+  `scripts/pingcastle_report.py` summarises a report, diffs two, and asserts
+  one against the tags that were on: each tag's rules must be raised, and
+  every rule raised must be explained by a tag or accepted with a reason. Six
+  tags are mapped to a rule, and four are listed as not rated, with why.
+  [ADR-0193](adr/0193-rate-the-lab-domain-with-pingcastle-against-the-weakness-tags.md),
+  [`rate-the-lab-domain-with-pingcastle.md`](runbooks/rate-the-lab-domain-with-pingcastle.md).
+  Not yet run; [#2136](https://github.com/Gerrrt/HomeLab/issues/2136) stays
+  open until the first clean run is recorded.
+
+- **The DCs audit failed Kerberos service-ticket requests, so a Kerberoast
+  against the honey account is caught.** [ADR-0188](adr/0188-plant-a-honey-account-in-the-lab-domain.md)'s
+  rule 100120 matches a 4769 "success or failure", but the DCs audited Kerberos
+  Service Ticket Operations for Success only, so the refused request a real
+  Kerberoast makes left no event. The lab's accounts are AES-only, and the
+  common tools downgrade to RC4, which the KDC refuses with
+  `KDC_ERR_ETYPE_NOSUPP` — a failed 4769 that was going unrecorded. *Lab - Audit
+  Domain Controllers* now audits that subcategory for Success and Failure, and
+  `verify.yml` checks it on each DC. Found on the lab when a roast from
+  `ragnarok` listed `svc-veeam` but fired nothing.
+  [ADR-0194](adr/0194-audit-failed-kerberos-service-tickets-on-the-dcs.md).
+  Needs a `--tags gpos` run on the DCs to take effect.
+
+- **A honey account in the lab domain, and the first behaviour tests for the
+  Wazuh rules.** `roles/honey_credentials` makes `svc-veeam`: an SPN,
+  `adminCount` 1, a lure "password" in its description, a random password
+  nobody holds, and no groups. Wazuh rules 100120 (a service ticket for it:
+  Kerberoasting) and 100121 (a TGT, a failed pre-authentication, an NTLM
+  validation or a sign-in as it) raise level 12. The DCs now audit failure for
+  Kerberos authentication and credential validation, so the lure leaves a 4771
+  or 4776. `scripts/wazuh_rule_cases.py` replays events through the pinned
+  manager, since `wazuh-logtest` never reaches a Windows rule, and the fifteen
+  cases in `stacks/soc/wazuh/manager/tests/` run in *Validate configs*. The
+  replay showed a successful 4769 carrying a source address raised nothing at
+  all before this, which is why both rules hang off the whole `windows` group.
+  Control `DET-03`, [ADR-0188](adr/0188-plant-a-honey-account-in-the-lab-domain.md).
+  Proved on the lab by the two commands in
+  [build-the-lab-domain.md §5a](runbooks/build-the-lab-domain.md#the-honey-account-which-is-not-a-weakness)
+  after the next `--tags gpos,honey` run.
 
 - **A decoy answers on the management segment.** OpenCanary runs on
   `prometheus` as part of the observability stack, with fake FTP, telnet, web,
