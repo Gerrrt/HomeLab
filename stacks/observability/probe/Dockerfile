@@ -3,7 +3,7 @@
 # but neither the `playwright` library nor certutil, and the runner needs both.
 # The library is the image's own version, from package-lock.json, so the
 # browsers it drives are the ones it was built for.
-FROM mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
+FROM mcr.microsoft.com/playwright:v1.66.0-noble@sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe
 # certutil comes from Ubuntu's archive as it stood when this base was built,
 # not as it stands on the day of the build (ADR-0184): the snapshot is named
 # by the base's own dpkg status time, so one base digest always installs the
