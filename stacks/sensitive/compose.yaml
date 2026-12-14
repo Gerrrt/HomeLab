@@ -1715,8 +1715,8 @@ services:
   # ---------------------------------------------------------------------------
   # What the operator's browser opens to, at https://start.matrix.elysium: a
   # page per subject — Home, Read, Listen, Watch, Sports, Markets, Homelab,
-  # Network & Storage and Maintenance — each a file under glance/pages/, all
-  # read from Prometheus or a public API. And the household's directory, at
+  # Network & Storage, Maintenance and Garrett's own page — each a file under
+  # glance/pages/, all read from Prometheus or a public API. And the household's directory, at
   # https://home.matrix.elysium, which Caddy sends to the Household page; it
   # replaced Homepage (#137) under ADR-0103. glance/ is the whole
   # configuration, in the repository and mounted read-only, except the
@@ -1823,6 +1823,7 @@ services:
       - ./glance/pages/network.yml:/app/config/pages/network.yml:ro
       - ./glance/pages/maintenance.yml:/app/config/pages/maintenance.yml:ro
       - ./glance/pages/household.yml:/app/config/pages/household.yml:ro
+      - ./glance/pages/garrett.yml:/app/config/pages/garrett.yml:ro
       # Static icons (assets/icons/NOTICE); nothing watches them.
       - ./glance/assets:/app/config/assets:ro
       - ./.rendered/glance-ca.pem:/etc/glance/certs/ca.pem:ro
