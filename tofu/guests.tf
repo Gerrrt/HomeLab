@@ -245,36 +245,62 @@ module "guest" {
   smbios_uuid = each.value.smbios_uuid
 }
 
-# The range, on gandalf (ADR-0017, ADR-0116): #421's attack VM. A separate
-# module call, because a module instance has one provider and this one is
-# gandalf's alias. The same module, so the clone, the EFI disk and the agent
-# are what every guest here has.
+# The range, on gandalf (ADR-0017, ADR-0116). A separate module call, because
+# a module instance has one provider and this one is gandalf's alias. The same
+# module, so the clone, the EFI disk and the agent are what every guest here
+# has. No pool: phoenix's token on gandalf holds no pool grant, and this keeps
+# it so. Disks on the ZFS pool `range`.
 #
-# ragnarok is the one guest with a leg on both bridges. net0 on vmbr0 takes a
-# DHCP lease from the pool: nothing points at it, so morpheus holds no
-# reservation, but the MAC is pinned like every other guest's. net1 on vmbr1
-# is 172.30.30.10/24 with NO gateway. Forwarding off, no NAT and the outbound
-# scope are not this tree's to make: scripts/finish-attack-vm.sh writes
-# 99-no-forward.conf and the nftables scope (ADR-0014) and proves all three
-# after every apply, over SSH checked against a host key read
-# through the guest agent (ADR-0085). No pool: phoenix's token on gandalf
-# holds no pool grant, and this keeps it so. Secure Boot off, as tpl-kali's
-# is. `kali`, the user the template and the script have always used.
+# ragnarok (130), #421's attack VM, is the one guest with a leg on both
+# bridges. net0 on vmbr0 takes a DHCP lease, held at 10.0.30.32 by morpheus's
+# reservation since ADR-0213 so that fimbulwinter's filter can name it. Its
+# MAC is pinned, which is what keeps the reservation through a rebuild. net1
+# on vmbr1 is 172.30.30.10/24 with NO gateway. Forwarding off, no NAT and the
+# outbound scope are not this tree's to make: scripts/finish-attack-vm.sh
+# writes 99-no-forward.conf and the nftables scope (ADR-0014) and proves all
+# three after every apply, over SSH checked against a host key read through the
+# guest agent (ADR-0085). Secure Boot off, as tpl-kali's is. `kali`, the user
+# the template and the script have always used. Always on, so not
+# `on-demand`, and 6 cores and 12 GiB for the XFCE desktop tpl-kali carries
+# for it (ADR-0209, which retired ADR-0125's stop timer). GuestStopped reports
+# it when it is down.
 #
-# Always on, so not `on-demand`, and 6 cores and 12 GiB for the XFCE desktop
-# tpl-kali carries for it (ADR-0209, which retired ADR-0125's stop timer).
-# GuestStopped reports it when it is down.
+# fimbulwinter (131), the range's BloodHound CE (ADR-0213), eden's shape on
+# gandalf: from 901 built on gandalf, a 32 GiB data disk for Postgres, a static
+# 10.0.30.31 because the stack's certificate and the browser name it, and
+# always on, because ragnarok's watcher uploads whenever a box is worked.
+# VLAN 30 only: not on vmbr1, where the targets could reach it. `garnet` with
+# the operator's key beside phoenix's, as on eden.
 locals {
   range_guests = {
-    for name, g in {
-      ragnarok = { vm_id = 130, template = 902, cores = 6, memory_mib = 12288, disk_gib = 64 }
-    } :
-    name => merge(g, {
-      mac_address    = var.guest_identities[name].mac_address
-      smbios_uuid    = var.guest_identities[name].smbios_uuid
+    ragnarok = {
+      vm_id          = 130
+      template       = 902
+      cores          = 6
+      memory_mib     = 12288
+      disk_gib       = 64
       tags           = ["attack", "range"]
+      username       = "kali"
+      ssh_keys       = [trimspace(file(pathexpand(var.ssh_public_key_file)))]
       extra_networks = [{ bridge = "vmbr1", ipv4_address = "172.30.30.10/24" }]
-    })
+      data_disks     = []
+      ipv4           = null
+      dns_servers    = []
+    }
+    fimbulwinter = {
+      vm_id          = 131
+      template       = 901
+      cores          = 4
+      memory_mib     = 8192
+      disk_gib       = 32
+      tags           = ["bloodhound", "range"]
+      username       = "garnet"
+      ssh_keys       = [trimspace(file(pathexpand(var.ssh_public_key_file))), trimspace(file(pathexpand(var.eden_operator_key_file)))]
+      extra_networks = []
+      data_disks     = [{ datastore = "range", size_gib = 32 }]
+      ipv4           = { address = "10.0.30.31/24", gateway = "10.0.30.1" }
+      dns_servers    = ["10.0.30.1"]
+    }
   }
 }
 
@@ -295,12 +321,15 @@ module "range_guest" {
   on_boot        = true
   secure_boot    = false
   tags           = each.value.tags
-  username       = "kali"
+  username       = each.value.username
   password       = null
-  ssh_keys       = [trimspace(file(pathexpand(var.ssh_public_key_file)))]
-  mac_address    = each.value.mac_address
-  smbios_uuid    = each.value.smbios_uuid
+  ssh_keys       = each.value.ssh_keys
+  mac_address    = var.guest_identities[each.key].mac_address
+  smbios_uuid    = var.guest_identities[each.key].smbios_uuid
   extra_networks = each.value.extra_networks
+  data_disks     = each.value.data_disks
+  ipv4           = each.value.ipv4
+  dns_servers    = each.value.dns_servers
 }
 
 output "startup_orders" {

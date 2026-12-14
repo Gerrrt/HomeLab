@@ -15,7 +15,17 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 STACK="${1:-observability}"
 STACK_DIR="${REPO_ROOT}/stacks/${STACK}"
-SECRETS_FILE="${REPO_ROOT}/secrets/${STACK}.sops.yaml"
+# A stack that runs on two hosts with different secrets (ADR-0213: eden's and
+# fimbulwinter's BloodHound) names the second host with INSTANCE. That picks
+# secrets/<instance>.sops.yaml, with its own creation_rule and host key, and
+# adds stacks/<stack>/instances/<instance>.env after .env.example, so its
+# tunables override the stack's. Unset, both are the stack's own, as before.
+INSTANCE="${INSTANCE:-${STACK}}"
+SECRETS_FILE="${REPO_ROOT}/secrets/${INSTANCE}.sops.yaml"
+INSTANCE_ENV=""
+if [[ "${INSTANCE}" != "${STACK}" ]]; then
+  INSTANCE_ENV="${REPO_ROOT}/stacks/${STACK}/instances/${INSTANCE}.env"
+fi
 
 # shellcheck source=secrets-env.sh
 source "${REPO_ROOT}/scripts/secrets-env.sh"
@@ -24,6 +34,8 @@ die() { printf '\033[0;31merror:\033[0m %s\n' "$*" >&2; exit 1; }
 info() { printf '\033[0;34m--\033[0m %s\n' "$*"; }
 
 [[ -d "${STACK_DIR}" ]] || die "no such stack: ${STACK_DIR}"
+[[ -z "${INSTANCE_ENV}" || -f "${INSTANCE_ENV}" ]] \
+  || die "INSTANCE=${INSTANCE} has no stacks/${STACK}/instances/${INSTANCE}.env: an instance is declared by that file"
 
 # ---------------------------------------------------------------------------
 # Certificates must exist before anything mounts them
@@ -223,7 +235,7 @@ fi
 # a copy of all four communities for no reason.
 # ---------------------------------------------------------------------------
 info "decrypting $(basename "${SECRETS_FILE}")"
-load_secrets "${STACK}"
+load_secrets "${INSTANCE}"
 
 # The two inputs whose presence decides what this stack needs. Declared here
 # rather than beside the blocks that render them, because the required-key list
@@ -725,6 +737,12 @@ chmod 600 "${ENV_FILE}"
   if [[ -f "${STACK_DIR}/.env.example" ]]; then
     grep -vE '^\s*#|^\s*$' "${STACK_DIR}/.env.example" || true
   fi
+  # The instance's own values come after the stack's, and compose takes the
+  # last of two lines with the same key.
+  if [[ -n "${INSTANCE_ENV}" ]]; then
+    echo "# Instance ${INSTANCE}: stacks/${STACK}/instances/${INSTANCE}.env"
+    grep -vE '^\s*#|^\s*$' "${INSTANCE_ENV}" || true
+  fi
 
   # The rendered secrets above are 0600 and owned by whoever ran this script.
   # The two containers that mount them (alertmanager, snmp-exporter) must run as
@@ -802,4 +820,4 @@ print(json.dumps(shows, separators=(",", ":")))')" \
 } > "${ENV_FILE}"
 chmod 600 "${ENV_FILE}"
 
-info "done — ${STACK} is ready to start"
+info "done — ${STACK}${INSTANCE_ENV:+ (instance ${INSTANCE})} is ready to start"

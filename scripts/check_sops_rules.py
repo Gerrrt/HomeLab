@@ -153,6 +153,14 @@ def check_separation(
     return problems
 
 
+def instances() -> list[str]:
+    """Second hosts' copies of a stack, each with its own secrets file (ADR-0213).
+
+    An instance is declared by stacks/<stack>/instances/<instance>.env, the
+    same file render-config.sh reads, so this is not a second list of them."""
+    return sorted(p.stem for p in (REPO / "stacks").glob("*/instances/*.env"))
+
+
 def stacks() -> list[str]:
     listed = subprocess.run(
         [str(REPO / "scripts/stacks.sh")],
@@ -432,7 +440,7 @@ def main() -> int:
     # The paths sops is actually asked to encrypt. Stack secrets files, plus one
     # firewall export and one switch export: the stamp is arbitrary, so any
     # well-formed name stands in for the whole class.
-    paths = [f"secrets/{stack}.sops.yaml" for stack in stacks()]
+    paths = [f"secrets/{name}.sops.yaml" for name in (*stacks(), *instances())]
     paths.append("backups/firewall/config-20260101T000000Z.sops.yaml")
     paths.append("backups/switch/config-20260101T000000Z.sops.yaml")
 

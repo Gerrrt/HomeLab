@@ -8,6 +8,13 @@ SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
 STACK       ?= observability
+# A second host's copy of a stack, with its own secrets (ADR-0213):
+# `make up STACK=bloodhound INSTANCE=fimbulwinter`. It names
+# secrets/<instance>.sops.yaml, and stacks/<stack>/instances/<instance>.env,
+# whose tunables override the stack's .env.example. Empty is the stack itself.
+INSTANCE    ?=
+export INSTANCE
+SECRETS_NAME = $(or $(INSTANCE),$(STACK))
 # The Python the checks run under: the first python3 ON PATH, in order, that
 # can import yaml, else /usr/bin/python3. A bare `python3` used to win by PATH
 # order alone, and on alexander (2026-10-08) that was mise's 3.14, ahead of the
@@ -283,7 +290,7 @@ nuke: ## Stop the stack AND delete its volumes (destroys all metrics and logs)
 
 .PHONY: secrets-init
 secrets-init: ## Generate an age keypair and create the encrypted secrets file
-	./scripts/bootstrap.sh $(STACK)
+	./scripts/bootstrap.sh $(SECRETS_NAME)
 
 .PHONY: secrets-edit
 secrets-edit: ## Edit the encrypted secrets in $$EDITOR
@@ -294,7 +301,7 @@ secrets-edit: ## Edit the encrypted secrets in $$EDITOR
 	@# wild on the monitoring host: three of them holding the live SNMP
 	@# community strings for pfSense, the APC NMC and iLO, mode 664, on an
 	@# unencrypted disk. scripts/secrets-edit.sh silences the editor first.
-	./scripts/secrets-edit.sh $(STACK)
+	./scripts/secrets-edit.sh $(SECRETS_NAME)
 
 .PHONY: secrets-add-recipient
 secrets-add-recipient: ## Add a second age recipient and re-key (PUBKEY=age1...)
@@ -317,7 +324,7 @@ secrets-add-recipient: ## Add a second age recipient and re-key (PUBKEY=age1...)
 		printf 'See docs/runbooks/back-up-the-age-key.md\n' >&2; \
 		exit 2; \
 	}
-	./scripts/add-recipient.sh "$(PUBKEY)" $(STACK)
+	./scripts/add-recipient.sh "$(PUBKEY)" $(SECRETS_NAME)
 
 .PHONY: secrets-remove-recipient
 secrets-remove-recipient: ## Remove an age recipient and re-key (PUBKEY=age1...)
@@ -332,7 +339,7 @@ secrets-remove-recipient: ## Remove an age recipient and re-key (PUBKEY=age1...)
 		printf 'See docs/runbooks/back-up-the-age-key.md\n' >&2; \
 		exit 2; \
 	}
-	./scripts/remove-recipient.sh "$(PUBKEY)" $(STACK)
+	./scripts/remove-recipient.sh "$(PUBKEY)" $(SECRETS_NAME)
 
 .PHONY: secrets-show
 secrets-show: ## Print the decrypted secrets to stdout (careful)
@@ -653,7 +660,7 @@ recipient-state: ## Record which age recipients can open the secrets, and when e
 	@# `sops:` block is plaintext. No alert reads it since ADR-0120; it is the
 	@# recipient list remove-recipient.sh checks against. secrets-verify-backup
 	@# is what sets a proof.
-	./scripts/key-recipients.sh --record --stack $(STACK)
+	./scripts/key-recipients.sh --record --stack $(SECRETS_NAME)
 
 .PHONY: workflow-state
 workflow-state: ## Record whether GitHub still runs the scheduled workflows, and the audit token's expiry

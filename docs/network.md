@@ -821,6 +821,8 @@ Where things get broken on purpose.
 | shiva | `10.0.30.10` | `94:57:a5:xx:xx:xx` | HPE iLO 4 (DL360 Gen9 BMC)[^Shiva] | iLO 2.82 | Rack U3 | Out-of-band management |
 | Saruman | `10.0.30.20` | `14:02:ec:xx:xx:xx` | HPE ProLiant DL360 Gen9[^Shiva] | Proxmox VE 9 | Rack U3 | Hypervisor |
 | gandalf | `10.0.30.30` | `90:2e:16:xx:xx:xx` | Lenovo ThinkCentre M80q | Proxmox VE 9 | Rack U18 | Range hypervisor, always on ([ADR-0125](adr/0125-keep-gandalf-on-and-stop-ragnarok-on-a-timer.md)), and so is its attack VM, a desktop reached over RDP from Hicks ([ADR-0209](adr/0209-keep-ragnarok-on-as-a-desktop-that-reaches-hackthebox.md)). Its Intel AMT, the name `ifrit`, is disabled ([ADR-0106](adr/0106-name-the-range-host-gandalf-and-leave-ifrit-to-its-disabled-amt.md)) |
+| fimbulwinter | `10.0.30.31` | `bc:24:11:xx:xx:xx` | KVM guest on `gandalf` | Ubuntu 26.04 LTS | Rack U18 | The range's BloodHound CE, always on. Planned, not built yet ([ADR-0213](adr/0213-give-the-range-its-own-bloodhound-guest-and-ship-zips-to-it.md), [`build-fimbulwinter.md`](runbooks/build-fimbulwinter.md)) |
+| ragnarok | `10.0.30.32` | `bc:24:11:xx:xx:xx` | KVM guest on `gandalf` | Kali Linux Rolling | Rack U18 | Attack VM, a DHCP reservation so `fimbulwinter`'s filter can name it. Planned: it takes a pool lease until `build-fimbulwinter.md` §2 adds the reservation ([ADR-0213](adr/0213-give-the-range-its-own-bloodhound-guest-and-ship-zips-to-it.md)) |
 | alexander | `10.0.30.40` | `bc:24:11:xx:xx:xx` | KVM guest on `Saruman` | Ubuntu 26.04 LTS | Rack U3 | Lab observability |
 | phoenix | `10.0.30.70` | `bc:24:11:xx:xx:xx` | KVM guest on `Saruman` | Ubuntu 26.04 LTS | Rack U3 | Deployment host |
 | golem | `10.0.30.80` | `bc:24:11:xx:xx:xx` | KVM guest on `Saruman` | Proxmox Backup Server 4 | Rack U3 | Backups (PBS) |
@@ -1106,8 +1108,12 @@ Where things get broken on purpose.
   [ADR-0017](adr/0017-buy-ifrit-for-iops-and-keep-the-range-disposable.md); it
   is the third private block in the house and the only one that is not routed
   anywhere, which is what makes a `172.30.30.x` source in a firewall block a
-  leak reporting itself. The attack VM takes a lease from the pool like any
-  other guest, with no reservation, and holds `172.30.30.10` on the bridge. It
+  leak reporting itself. The attack VM takes a lease from the pool, and
+  holds `172.30.30.10` on the bridge. [ADR-0213](adr/0213-give-the-range-its-own-bloodhound-guest-and-ship-zips-to-it.md)
+  gives it a reservation at `10.0.30.32`, so that `fimbulwinter`'s filter can
+  name it, and adds `fimbulwinter` at `10.0.30.31`, the range's own
+  BloodHound CE, on VLAN 30 only. Neither is in place yet:
+  [`build-fimbulwinter.md`](runbooks/build-fimbulwinter.md) builds both. It
   stays on, and its own filter passes outbound `80`/`443`, `1337/udp` and
   HackTheBox's VPN through `tun0`, and RDP in from Hicks alone
   ([ADR-0209](adr/0209-keep-ragnarok-on-as-a-desktop-that-reaches-hackthebox.md)).
