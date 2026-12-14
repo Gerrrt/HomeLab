@@ -1,7 +1,7 @@
 - **`fimbulwinter` is declared, not built.** ADR-0213's BloodHound guest for
   the range is now in `tofu/guests.tf` (VMID 131 on `gandalf`, template 901,
   a 32 GiB data disk on `range`, static `10.0.30.31`), with a runbook,
-  [`build-fimbulwinter.md`](runbooks/build-fimbulwinter.md), that builds
+  [`build-fimbulwinter.md`](../runbooks/build-fimbulwinter.md), that builds
   template 901 on `gandalf` first. It runs `stacks/bloodhound` as a second
   *instance*: `make up STACK=bloodhound INSTANCE=fimbulwinter` reads
   `secrets/fimbulwinter.sops.yaml` and lays
