@@ -313,8 +313,15 @@ headroom, decided 2026-10-13. It does not contradict
 storage, not compute, is its constraint. Match a fitted stick's label, which
 the iLO does not report. At two per channel, third-party RDIMMs can train a
 step slower, so read the iLO's memory page after fitting. **Read again on
-2026-11-07, after the move:** still eight modules, all healthy, all trained
-at 2400 MHz, 128 GB. The eight more were deferred and not fitted in the move.
+2026-11-07, after the move:** still eight modules, all healthy, 128 GB. The
+eight more were deferred and not fitted in the move. **They run at
+2133 MT/s, not 2400** (`dmidecode -t memory`, *Configured Memory Speed*,
+2026-12-14): the E5-2680 v3 supports DDR4 to 2133, so 2400 is the sticks'
+rating, which is what the iLO's page shows. Per HPE's QuickSpecs a v3 CPU keeps
+2133 at two RDIMMs per channel and drops to 1600 at three, so the eight more
+cost no speed and the third slot of each channel stays empty. `dmidecode`
+reads *Part Number: NOT AVAILABLE*; a fitted stick's label, read the same day,
+is SK hynix `HMA82GR7AFR8N-UH`, 16 GB 2Rx8 PC4-2400T-R (date code 1716).
 
 `morpheus` has two wired interfaces, and the second is not part of the model:
 the onboard Intel I219-LM (`em0`, the WAN) and an Intel I226-V 2.5 GbE card on
