@@ -152,7 +152,7 @@
                 - title: Proxmox · Saruman
                   url: https://10.0.30.20:8006
                   icon: /assets/icons/proxmox.svg
-                - title: Proxmox · gandalf (range)
+                - title: Proxmox · gandalf
                   url: https://10.0.30.30:8006
                   icon: /assets/icons/proxmox.svg
                 - title: TrueNAS · smaug
@@ -827,7 +827,7 @@
             {{ end }}
 
         - <<: *guests
-          title: Virtual machines · gandalf (range)
+          title: Virtual machines · gandalf
           options:
             host: gandalf
           parameters:
