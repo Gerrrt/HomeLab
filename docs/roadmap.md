@@ -201,8 +201,15 @@ list, and each names what would put it there:
 - A Zigbee or Z-Wave coordinator for Home Assistant: only if a device needs
   one, and nothing on Skids does today — Ring is cloud, Hue has its own
   bridge, the assistants are Wi-Fi ([#134](https://github.com/Gerrrt/HomeLab/issues/134)).
-- **More** memory for `gandalf` than ADR-0017's 32 GB: only if 32 GB proves
-  short. Reaching 32 GB is above, in the purchase itself.
+- **More** memory for `gandalf` than ADR-0017's 32 GB: the decision is now
+  taken, so this is no longer a pending one. On 2026-12-14 the offensive dev
+  range made the case — an always-on `ragnarok` and `fimbulwinter`, a durable
+  Sliver team server ([ADR-0214](adr/0214-run-a-durable-sliver-team-server-behind-cloud-redirectors.md))
+  and Defender-on Windows targets ([ADR-0215](adr/0215-add-defender-on-windows-targets-on-gandalfs-no-egress-bridge.md))
+  do not fit 32 GB — and a 2 × 32 GB SO-DIMM kit was bought the same day, which
+  amends ADR-0017's sizing. It left here bought rather than dropped, as
+  `smaug`'s memory did; the buy is in [`changelog.md`](changelog.md), and
+  [`hardware.md`](hardware.md) records it once it is fitted.
 - A Coral TPU and RTSP cameras: declined with Frigate
   ([ADR-0032](adr/0032-decline-frigate-while-the-cameras-are-ring.md)).
 - A reachable address for the WireGuard endpoint, in either of its paid
