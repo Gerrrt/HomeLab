@@ -320,7 +320,8 @@ eight more were deferred and not fitted in the move. **They run at
 rating, which is what the iLO's page shows. Per HPE's QuickSpecs a v3 CPU keeps
 2133 at two RDIMMs per channel and drops to 1600 at three, so the eight more
 cost no speed and the third slot of each channel stays empty. `dmidecode`
-reads *Part Number: NOT AVAILABLE*, so x4 or x8 is still only on the label.
+reads *Part Number: NOT AVAILABLE*; a fitted stick's label, read the same day,
+is SK hynix `HMA82GR7AFR8N-UH`, 16 GB 2Rx8 PC4-2400T-R (date code 1716).
 
 `morpheus` has two wired interfaces, and the second is not part of the model:
 the onboard Intel I219-LM (`em0`, the WAN) and an Intel I226-V 2.5 GbE card on
