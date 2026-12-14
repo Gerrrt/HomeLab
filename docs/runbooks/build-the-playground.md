@@ -950,11 +950,19 @@ has not had forwarding turned off. The script:
   ADR-0209, and the `range_in` table, loads it and enables `nftables.service`
   (below);
 - turns SSH passwords off with a drop-in, and starts `xrdp`;
+- installs `bh-autoingest`, the watcher that uploads every BloodHound zip
+  under a box's `loot/bloodhound/` to `fimbulwinter`
+  ([ADR-0213](../adr/0213-give-the-range-its-own-bloodhound-guest-and-ship-zips-to-it.md)),
+  as `kali`'s systemd user service with lingering on, and runs its
+  self-test. It starts only once `~kali/.config/bh-autoingest/config`
+  exists, which holds its BloodHound login and is written by hand;
 - runs §8's third check, which includes proving the scope, then checks
   `range_in`, `sshd` and `xrdp`.
 
-The range is rebuilt, not repaired: a change to `ragnarok` is a destroy and
-apply of 130, then the script.
+`ragnarok` is repaired in place and rebuilt only when it is wrecked
+([ADR-0212](../adr/0212-repair-ragnarok-in-place-and-rebuild-it-only-when-wrecked.md)).
+The script is safe to rerun on a guest in use: run it after any apply to
+130, and after a change it makes.
 
 **The script-built `ragnarok` is replaced, not imported.** It was made by
 `make-attack-vm.sh` on 2026-11-09, outside the pipeline. Importing it would
