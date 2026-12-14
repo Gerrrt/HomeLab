@@ -766,6 +766,14 @@ is a file under `pages/`, an `$include` line in `glance.yml` and a mount in
   `make secrets-edit STACK=sensitive`, edit the line, keep it on one line
   with no single quote inside, then `make up STACK=sensitive`.
   `secrets/sensitive.example.yaml` shows the shape of each.
+- **Garrett has a page of his own.** The Garrett tab gathers the weather, his
+  teams (the Sports widget, through its anchor), the week's meals, his Google
+  Calendar framed from Google, his apps, and a card per interest. The cards
+  are `GLANCE_GARRETT_INTERESTS` and the calendar's embed address is
+  `GLANCE_GARRETT_CALENDAR`, both in SOPS like the lists above. The calendar
+  is loaded by the browser, signed in as whoever is at it, so Glance holds no
+  Google credential. Other people in the household get a page when they ask
+  for one.
 - **The TSP fund comes from a Google Sheet.** Yahoo has no TSP fund, the
   TSP's own price download refused a script with a 403, and Glance reads
   JSON, not a web page. So the operator's sheet, which already imports a year

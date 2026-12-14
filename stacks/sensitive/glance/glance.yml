@@ -6,10 +6,11 @@
 #
 # https://github.com/glanceapp/glance/blob/main/docs/configuration.md
 #
-# Ten pages, one file each under pages/ (ADR-0100, ADR-0103): Home, the
+# Eleven pages, one file each under pages/ (ADR-0100, ADR-0103): Home, the
 # start page; Read; Listen; Watch; Sports; Markets; Homelab; Network & Storage;
-# Maintenance; and Household, the household's page, which Caddy serves at
-# home.matrix.elysium and which carries none of the others' content. This
+# Maintenance; Household, the household's page, which Caddy serves at
+# home.matrix.elysium and which carries none of the others' content; and
+# Garrett, his own page. This
 # file holds what they share: the server, the theme and the widget anchors
 # they merge in.
 #
@@ -18,15 +19,15 @@
 # teams, podcasts — say more about a person than about a homelab. They are
 # one-line JSON values in secrets/sensitive.sops.yaml (GLANCE_MARKETS,
 # GLANCE_BOOKMARKS, GLANCE_VIDEO_TABS, GLANCE_REDDIT_TABS, GLANCE_TEAMS,
-# GLANCE_PODCASTS), and Glance substitutes them as ${…} (the podcasts
+# GLANCE_PODCASTS, GLANCE_GARRETT_INTERESTS, GLANCE_GARRETT_CALENDAR), and Glance substitutes them as ${…} (the podcasts
 # reshaped by render-config.sh first, as GLANCE_PODCAST_SHOWS).
 # Followed feeds live in Miniflux under its user `glance`. The stack
 # README says how to edit both.
 #
 # Every fetch is SERVER-SIDE, from trinity over Winterfell's existing *Allow
-# internet* egress (docs/network.md), except two the browser makes: the
-# search box, which sends a query only on Enter, and YouTube thumbnails from
-# i.ytimg.com (ADR-0100). Icons are served from glance/assets.
+# internet* egress (docs/network.md), except three the browser makes: the
+# search box, which sends a query only on Enter, YouTube thumbnails from
+# i.ytimg.com (ADR-0100), and Garrett's page's framed Google Calendar. Icons are served from glance/assets.
 
 server:
   host: 0.0.0.0
@@ -316,4 +317,5 @@ pages:
   $include: pages/network.yml
   $include: pages/maintenance.yml
   $include: pages/household.yml
+  $include: pages/garrett.yml
   # yamllint enable rule:key-duplicates

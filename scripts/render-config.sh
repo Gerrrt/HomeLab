@@ -665,6 +665,8 @@ COMPOSE_VARS=(
   GLANCE_BOOKMARKS
   GLANCE_VIDEO_TABS
   GLANCE_REDDIT_TABS
+  GLANCE_GARRETT_INTERESTS
+  GLANCE_GARRETT_CALENDAR
   GLANCE_TEAMS
   GLANCE_PODCASTS
   NTFY_ALERTMANAGER_PASSWORD_HASH
@@ -791,7 +793,8 @@ chmod 600 "${ENV_FILE}"
   for var in "${COMPOSE_VARS[@]}"; do
     [[ -n "${!var:-}" ]] || continue
     case "${var}" in
-      GLANCE_MARKETS | GLANCE_BOOKMARKS | GLANCE_VIDEO_TABS | GLANCE_REDDIT_TABS | GLANCE_TEAMS | GLANCE_HOUSEHOLD_PEOPLE)
+      GLANCE_MARKETS | GLANCE_BOOKMARKS | GLANCE_VIDEO_TABS | GLANCE_REDDIT_TABS | GLANCE_TEAMS | GLANCE_HOUSEHOLD_PEOPLE \
+        | GLANCE_GARRETT_INTERESTS | GLANCE_GARRETT_CALENDAR)
         [[ "${!var}" != *"'"* ]] \
           || die "${var} contains a single quote, which its .env line cannot carry — remove it in SOPS"
         printf "%s='%s'\n" "${var}" "${!var}"
