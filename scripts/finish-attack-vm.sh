@@ -18,9 +18,10 @@
 # legacy iptables, and nothing reached past the segment. Writing both files
 # stays here rather than in cloud-init, because a cloud-init snippet would
 # need tofu to upload it to gandalf over SSH, a second credential path
-# (ADR-0116). The
-# range is still rebuilt, not repaired (ADR-0017): a change is a tofu
-# destroy and apply of 130, then this.
+# (ADR-0116). Since
+# ADR-0212 ragnarok is repaired in place and rebuilt only when wrecked, so
+# this runs after an apply and again after a change to it, and is safe to
+# rerun on a guest that has been in use.
 #
 # OUTBOUND SCOPE (ADR-0014, widened by ADR-0209). "Its own outbound scope is
 # limited on the VM itself, to 10.0.30.0/24 and the target subnet." The table
@@ -59,6 +60,14 @@
 #   sudo nft delete table netdev range_scope_l2   # ... install ...
 #   sudo systemctl restart nftables               # or rerun this script
 #
+# BH-AUTOINGEST (ADR-0213). scripts/bh_autoingest.py is copied to
+# ~kali/.local/bin/bh-autoingest and runs as kali's systemd user service,
+# with lingering on so it runs without a desktop session. It uploads every
+# zip that lands under a box's loot/bloodhound/ to fimbulwinter. It starts
+# only once ~kali/.config/bh-autoingest/config exists. That file holds its
+# BloodHound login for fimbulwinter and is written by hand when fimbulwinter
+# is built, never by this script.
+#
 # HOST KEY. The SSH that reports §8 check three crosses VLAN 30, where ARP
 # spoofing is expected (docs/security.md), so the key ragnarok presents is
 # checked against one read through the guest agent, as ADR-0085 does for the
@@ -87,6 +96,8 @@ VMID=130
 NAME=ragnarok
 RANGE_ADDR=172.30.30.10/24
 SSH_KEY="${SSH_KEY:-${HOME}/.ssh/id_ed25519}"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+[[ -f "${REPO_ROOT}/scripts/bh_autoingest.py" ]] || die "scripts/bh_autoingest.py is missing from ${REPO_ROOT}"
 
 for v in PROXMOX_URL PROXMOX_TOKEN_ID PROXMOX_TOKEN_SECRET; do
   [[ -n "${!v:-}" ]] || die "${v} is unset — set -a; . ~/.config/proxmox/gandalf.env; set +a"
@@ -271,6 +282,47 @@ systemctl reload ssh
 command -v xrdp >/dev/null || { echo "xrdp is not installed: rebuild tpl-kali (build-the-lab-templates.md §5)"; exit 1; }
 systemctl enable --now xrdp >/dev/null 2>&1
 GUEST
+info "bh-autoingest, kali's user service (ADR-0213)"
+"${SSH[@]}" "kali@${addr}" 'sudo sh -eu -s' <<'GUEST' || die "installing bh-autoingest's packages or lingering failed"
+command -v inotifywait >/dev/null && command -v notify-send >/dev/null \
+  || DEBIAN_FRONTEND=noninteractive apt-get install -y -q inotify-tools libnotify-bin >/dev/null
+loginctl enable-linger kali
+GUEST
+"${SSH[@]}" "kali@${addr}" 'install -d -m 755 ~/.local/bin && cat > ~/.local/bin/bh-autoingest && chmod 755 ~/.local/bin/bh-autoingest' \
+  <"${REPO_ROOT}/scripts/bh_autoingest.py" || die "copying bh_autoingest.py to ${NAME} failed"
+bh="$("${SSH[@]}" "kali@${addr}" 'sh -eu -s' <<'GUEST'
+install -d -m 755 ~/.config/systemd/user
+install -d -m 700 ~/.config/bh-autoingest
+cat > ~/.config/systemd/user/bh-autoingest.service <<'UNIT'
+# Written by scripts/finish-attack-vm.sh (ADR-0213).
+[Unit]
+Description=Upload BloodHound collector zips to fimbulwinter (ADR-0213)
+ConditionPathExists=%h/.config/bh-autoingest/config
+
+[Service]
+ExecStart=%h/.local/bin/bh-autoingest
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=default.target
+UNIT
+export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+systemctl --user daemon-reload
+systemctl --user enable bh-autoingest >/dev/null 2>&1
+systemctl --user restart bh-autoingest
+~/.local/bin/bh-autoingest --self-test >/dev/null && echo "self-test passed"
+if [ -f ~/.config/bh-autoingest/config ]; then echo "bh-autoingest $(systemctl --user is-active bh-autoingest)"; else echo "bh-autoingest waiting for its config"; fi
+GUEST
+)" || die "installing bh-autoingest on ${NAME} failed: ${bh:-no output}"
+grep -qx 'self-test passed' <<<"${bh}" || die "bh-autoingest's self-test failed on ${NAME}"
+if grep -qx 'bh-autoingest waiting for its config' <<<"${bh}"; then
+  info "bh-autoingest is installed and waits for ~kali/.config/bh-autoingest/config (ADR-0213)"
+else
+  grep -qx 'bh-autoingest active' <<<"${bh}" || die "bh-autoingest is not running: journalctl --user -u bh-autoingest on ${NAME}"
+  ok "bh-autoingest is running and uploads to fimbulwinter (ADR-0213)"
+fi
+
 # Each "no ... NAT" line is printed only after its read succeeded, so a failed
 # read cannot pass for an empty table. Kali's iptables is the nft one, so
 # legacy tables are read with iptables-legacy, and only if the kernel has a
