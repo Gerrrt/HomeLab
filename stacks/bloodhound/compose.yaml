@@ -231,6 +231,10 @@ services:
       - /tmp:size=1m
     mem_limit: 64m
     memswap_limit: 64m
+    # The UI's allow-list, read by the Caddyfile's remote_ip (ADR-0213).
+    # Hicks's /24 unless an instance file says otherwise.
+    environment:
+      BLOODHOUND_ALLOWED_SOURCES: ${BLOODHOUND_ALLOWED_SOURCES:-10.0.50.0/24}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ../../certificates/bloodhound.matrix.elysium.pem:/etc/caddy/tls/cert.pem:ro
