@@ -250,16 +250,40 @@ gate_main() {
 #
 # Ages come from the files' mtimes, which oracle set when it wrote them: the
 # gate gives a client no way to set one. A complete set's age is its
-# MANIFEST's, an export's is its own. A complete entry goes when it is older
-# than the area's DAYS and at least KEEP complete entries are newer, so:
+# MANIFEST's, an export's is its own, unless the stamp in its name is older:
+# then the stamp's. A complete entry goes when it is older than the area's
+# DAYS and at least KEEP complete entries are newer, so:
 #
 #   - a flood of new sets deletes nothing young: age, not rank, decides;
 #   - if the pushes stop, the newest KEEP are never deleted, however old;
+#   - a set copied late (a --copy-only repair, a retried copy) ranks by when
+#     it was taken, not by when it arrived. Ranked by arrival alone, an old
+#     set copied a week late outlived the newer set behind it, and oracle
+#     deleted a set prometheus still held: volumes/observability/
+#     20261029T213621Z, written 2026-11-08, cost 20261101T033009Z on
+#     2026-12-13, and verify-backups failed from then on. The stamp can only
+#     make an entry older, never younger, so a client still cannot buy a
+#     set more time with a name;
 #   - an incomplete set or a .part goes after two days. A copy retries within
 #     a day, reusing the same names, so one that old will never finish.
 #
 # Names the clients never write are counted and left alone.
 # ---------------------------------------------------------------------------
+# The earlier of an entry's mtime and the stamp in its name (a set's name,
+# or an export's config-<STAMP>.sops.yaml). A name without a readable stamp
+# keeps its mtime.
+taken_at() {
+  local name=$1 mt=$2 st s
+  if [[ ${name} =~ ([0-9]{4})([0-9]{2})([0-9]{2})T([0-9]{2})([0-9]{2})([0-9]{2})Z ]]; then
+    s="${BASH_REMATCH[1]}-${BASH_REMATCH[2]}-${BASH_REMATCH[3]} ${BASH_REMATCH[4]}:${BASH_REMATCH[5]}:${BASH_REMATCH[6]}"
+    if st="$(date -u -d "${s}" +%s 2>/dev/null)" && ((st < mt)); then
+      printf '%s' "${st}"
+      return
+    fi
+  fi
+  printf '%s' "${mt}"
+}
+
 retention() {
   local dry=0 row area kind days keep d n now_s age i deleted=0 failed=0
   [[ ${1:-} == --dry-run ]] && dry=1
@@ -276,7 +300,7 @@ retention() {
         if is_stamp "${name}" && [[ -d ${d}/${name} ]]; then
           if [[ -f ${d}/${name}/MANIFEST ]]; then
             mt="$(stat -c %Y -- "${d}/${name}/MANIFEST")"
-            complete+=("${mt} ${name}")
+            complete+=("$(taken_at "${name}" "${mt}") ${name}")
           else
             mt="$(stat -c %Y -- "${d}/${name}")"
             ((now_s - mt > 2 * 86400)) && stale+=("${name}")
@@ -286,7 +310,7 @@ retention() {
         fi
       else
         if [[ ${name} =~ ^config-[A-Za-z0-9._-]+\.sops\.yaml$ ]]; then
-          complete+=("$(stat -c %Y -- "${d}/${name}") ${name}")
+          complete+=("$(taken_at "${name}" "$(stat -c %Y -- "${d}/${name}")") ${name}")
         elif [[ ${name} =~ ^config-[A-Za-z0-9._-]+\.sops\.yaml\.part$ ]]; then
           mt="$(stat -c %Y -- "${d}/${name}")"
           ((now_s - mt > 2 * 86400)) && stale+=("${name}")
@@ -439,6 +463,27 @@ self_test() {
   done
   out="$(retention 2>&1)"; rc=$?
   if [[ ${rc} -eq 0 && -d ${a}/${s} ]]; then pass "a flood of new sets deletes nothing young"; else fail "a flood of new sets deletes nothing young (${out})"; fi
+
+  # A late copy: an old set that arrived after a newer one ranks by its stamp,
+  # so it is the one that goes, not the newer set the client still holds
+  # (2026-12-13: 20261029T213621Z, copied 11-08, cost 20261101T033009Z).
+  a="${BACKUP_ROOT}/volumes/observability"; rm -rf "${a:?}"; mkdir -p "${a}"
+  for s in 20261101T033009Z 20261108T033017Z 20261115T033015Z 20261122T033021Z 20261129T033026Z 20261206T033017Z 20261213T033050Z; do
+    mkdir -p "${a}/${s}"; : > "${a}/${s}/MANIFEST"
+    touch -d "${s:0:4}-${s:4:2}-${s:6:2} 03:40" "${a}/${s}/MANIFEST"
+  done
+  s=20261029T213621Z; mkdir -p "${a}/${s}"; : > "${a}/${s}/MANIFEST"; touch -d "2026-11-08 21:09" "${a}/${s}/MANIFEST"
+  out="$(retention 2>&1)"; rc=$?
+  if [[ ${rc} -eq 0 && -d ${a}/20261101T033009Z && ! -e ${a}/20261029T213621Z ]]; then
+    pass "a set copied late goes by its stamp, not the newer set before it"
+  else
+    fail "a set copied late goes by its stamp, not the newer set before it (${out})"
+  fi
+  # A stamp cannot make a set younger than when oracle wrote it.
+  a="${BACKUP_ROOT}/volumes/sensitive"
+  s=20991231T000000Z; mkdir -p "${a}/${s}"; : > "${a}/${s}/MANIFEST"; touch -d "2026-10-01 04:00" "${a}/${s}/MANIFEST"
+  out="$(retention 2>&1)"; rc=$?
+  if [[ ${rc} -eq 0 && ! -e ${a}/${s} ]]; then pass "a future stamp buys a set no time"; else fail "a future stamp buys a set no time (${out})"; fi
 
   a="${BACKUP_ROOT}/firewall"
   touch -d "2026-10-01 04:00" "${a}/config-20261210T040000Z.sops.yaml"
