@@ -1,5 +1,10 @@
 | id | status | severity | area | first-seen | last-seen | issue | summary |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| 2e757587bd | open | low | scripts-systemd-github | 2026-12-14 | 2026-12-14 | — | .github/OVERVIEW.md says Boot hardened services starts twelve services; ci.yml boots thirteen, Wealthfolio among them |
+| 4bea17a9ad | open | low | scripts-systemd-github | 2026-12-14 | 2026-12-14 | — | .github/OVERVIEW.md says five checks must pass; rulesets/main.json requires six, with Human read |
+| 17c145b3f2 | open | low | scripts-systemd-github | 2026-12-14 | 2026-12-14 | — | .github/OVERVIEW.md ci.yml row omits the Mutation score job |
+| d619c8f830 | open | low | scripts-systemd-github | 2026-12-14 | 2026-12-14 | — | .github/OVERVIEW.md close-keywords.yml row omits the Human read job and its labeled and unlabeled triggers |
+| 7f71083e2d | fixed | low | scripts-systemd-github | 2026-12-14 | 2026-12-14 | — | systemd/README.md host row and scripts/README.md install-host-units row omitted homelab-host-firewall (ADR-0203) |
 | 4026170308 | fixed | low | stacks observability | 2026-12-07 | 2026-12-07 | — | observability README did not name the opencanary service and counted eleven services; compose.yaml runs twelve in the default profile |
 | b56a7724ab | fixed | low | stacks lab | 2026-12-07 | 2026-12-07 | — | root README said the lab stack has six services; compose.yaml and the stack README have seven |
 | 508692279c | fixed | low | stacks observability | 2026-12-07 | 2026-12-07 | — | observability README rule-file lists omitted slo and display, and the alloy layout omitted logs.alloy |
