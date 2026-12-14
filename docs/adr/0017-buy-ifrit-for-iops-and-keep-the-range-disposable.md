@@ -3,6 +3,15 @@
 **Status:** Accepted · 2026-09
 
 > [!NOTE]
+> **The work done on the range is kept, though the range is not.**
+> [ADR-0211](0211-back-up-ragnarok-for-the-work-in-its-home-directory.md)
+> (2026-12) backs `ragnarok` up nightly to `golem`, for the writeups and loot
+> in its home directory.
+> [ADR-0212](0212-repair-ragnarok-in-place-and-rebuild-it-only-when-wrecked.md)
+> (2026-12) supersedes "rebuilt, not repaired" for `ragnarok` alone: it is
+> repaired in place, and rebuilt only when it is wrecked. The targets stay
+> disposable.
+>
 > **The host stays on; the attack VM is what stops.**
 > [ADR-0125](0125-keep-gandalf-on-and-stop-ragnarok-on-a-timer.md), which
 > supersedes ADR-0124, keeps `gandalf` on and stops `ragnarok` at a deadline:
