@@ -6,6 +6,11 @@ deferral in a different shape from the one it specified; decides the
 re-read [#485](https://github.com/Gerrrt/HomeLab/issues/485) asked for
 
 > [!NOTE]
+> **Amended by [ADR-0211](0211-back-up-ragnarok-for-the-work-in-its-home-directory.md)
+> (2026-12):** `gandalf` backs `ragnarok` up into a `range` namespace on the
+> same datastore, with a token of its own and longer retention, and
+> `golem`'s host firewall admits `gandalf` to `8007`.
+>
 > **Built 2026-10-03**, by
 > [`build-the-backup-guest.md`](../runbooks/build-the-backup-guest.md) under
 > [#485](https://github.com/Gerrrt/HomeLab/issues/485): `golem`, VMID 180,

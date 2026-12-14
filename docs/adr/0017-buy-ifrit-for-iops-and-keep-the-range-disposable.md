@@ -3,6 +3,11 @@
 **Status:** Accepted · 2026-09
 
 > [!NOTE]
+> **The work done on the range is kept, though the range is not.**
+> [ADR-0211](0211-back-up-ragnarok-for-the-work-in-its-home-directory.md)
+> (2026-12) backs `ragnarok` up nightly to `golem`, for the writeups and loot
+> in its home directory. The VM is still rebuilt, not repaired.
+>
 > **The host stays on; the attack VM is what stops.**
 > [ADR-0125](0125-keep-gandalf-on-and-stop-ragnarok-on-a-timer.md), which
 > supersedes ADR-0124, keeps `gandalf` on and stops `ragnarok` at a deadline:
