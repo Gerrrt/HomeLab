@@ -1,6 +1,9 @@
 # ADR-0095: Run Sliver as the range C2 on the attack VM
 
-**Status:** Accepted · 2026-10
+**Status:** Accepted · 2026-10 · amended by
+[ADR-0214](0214-run-a-durable-sliver-team-server-behind-cloud-redirectors.md),
+which adds a durable team server reached off the estate beside this
+disposable in-range C2
 
 ## Context
 
