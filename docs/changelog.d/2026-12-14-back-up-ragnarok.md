@@ -10,7 +10,7 @@
   pulling was refused under ADR-0016. `ragnarok` is now repaired in place
   and rebuilt only when wrecked
   ([ADR-0212](../adr/0212-repair-ragnarok-in-place-and-rebuild-it-only-when-wrecked.md)).
-  A second BloodHound CE guest, `huginn` on `gandalf`, takes range work,
+  A second BloodHound CE guest, `fimbulwinter` on `gandalf`, takes range work,
   and a watcher on `ragnarok` uploads each `bhce` zip to it as it is written,
   so `eden`'s graph stays the lab domain's baseline
   ([ADR-0213](../adr/0213-give-the-range-its-own-bloodhound-guest-and-ship-zips-to-it.md)).

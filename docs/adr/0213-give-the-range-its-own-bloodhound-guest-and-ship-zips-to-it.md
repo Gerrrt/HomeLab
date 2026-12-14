@@ -35,15 +35,15 @@ domain.
 
 ## Decision
 
-**A second BloodHound CE guest, `huginn`, on `gandalf`, for HackTheBox and
+**A second BloodHound CE guest, `fimbulwinter`, on `gandalf`, for HackTheBox and
 other range work. A watcher on `ragnarok` uploads every collector zip to it
 as soon as the zip is written.**
 
 ### The guest
 
-- **`huginn`, VMID 131, on `gandalf`.** Huginn is Odin's raven of thought,
-  who flies out and brings back what he saw. It sits beside `ragnarok`
-  (130) in the range's VMID range.
+- **`fimbulwinter`, VMID 131, on `gandalf`.** The name is Garrett's: the
+  long winter before Ragnarök, beside `ragnarok` (130) in the range's VMID
+  range.
 - **On VLAN 30 at `10.0.30.31`, static, beside `gandalf`'s `.30`.**
   `ragnarok`'s outbound scope already passes `10.0.30.0/24` (ADR-0014), so
   nothing on `ragnarok` or `morpheus` changes for it. It is not on `vmbr1`,
@@ -59,7 +59,7 @@ as soon as the zip is written.**
   the application store and the graph (ADR-0081). Its secrets are its own,
   not `eden`'s.
 - **Its UI answers `ragnarok` and Hicks only.** The stack's Caddy filter
-  admits `10.0.50.0/24` today. On `huginn` it also admits `ragnarok`. For
+  admits `10.0.50.0/24` today. On `fimbulwinter` it also admits `ragnarok`. For
   that, `ragnarok` gets a reservation on `morpheus` at `10.0.30.32`. Its MAC
   is already pinned in `tofu/` (ADR-0077), so the reservation survives a
   rebuild.
@@ -81,11 +81,11 @@ as soon as the zip is written.**
   `htb.local`, so two boxes' objects would merge. When a zip comes from a
   different box directory than the last upload, the watcher clears the
   graph first. A second zip from the same box is added to what is there.
-- **Its login is a BloodHound user on `huginn`, kept like the console
+- **Its login is a BloodHound user on `fimbulwinter`, kept like the console
   password.** It lives in a `0600` file under `~kali/.config/`, and in
   Garrett's password manager. It is not in this repository or in SOPS, as
   ADR-0209 decided for `ragnarok`'s password. Clearing the graph needs the
-  Administrator role, so this user has it. The only data on `huginn` is
+  Administrator role, so this user has it. The only data on `fimbulwinter` is
   range data.
 - **It says what it did.** Each upload and clear is logged to the user
   journal, and a desktop notification says when the box's graph is ready.
@@ -93,13 +93,13 @@ as soon as the zip is written.**
 ## Consequences
 
 - **`ragnarok` holds a credential, but for the range and not the estate.**
-  `huginn` is a range guest on `gandalf`, holding only range data, so
+  `fimbulwinter` is a range guest on `gandalf`, holding only range data, so
   ADR-0209's reopening clause is not met. Someone who took `ragnarok` could
-  read or wipe `huginn`'s graph. That is data they would already have on
+  read or wipe `fimbulwinter`'s graph. That is data they would already have on
   `ragnarok`.
-- **HackTheBox's VPN cannot reach `huginn`.** `ragnarok` forwards nothing
-  (ADR-0014), and `huginn` is not on the VPN.
-- **`huginn` is reachable from VLAN 30 at the IP layer.** Only Caddy's filter
+- **HackTheBox's VPN cannot reach `fimbulwinter`.** `ragnarok` forwards nothing
+  (ADR-0014), and `fimbulwinter` is not on the VPN.
+- **`fimbulwinter` is reachable from VLAN 30 at the IP layer.** Only Caddy's filter
   keeps the UI to `ragnarok` and Hicks, as it does on `eden`. `sshd` is
   key-only, as on every guest built from 901.
 - **`gandalf` runs a second always-on guest.** It reports to the lab's
@@ -114,5 +114,5 @@ as soon as the zip is written.**
 - **This is authored ahead of the build**, as ADR-0081 was. The template on
   `gandalf`, the guest in `tofu/`, the per-host secrets, the Caddy change,
   the reservation and the watcher come in the pull requests that build it.
-- **This decision is reopened** if `huginn` ever needs to hold lab-domain or
+- **This decision is reopened** if `fimbulwinter` ever needs to hold lab-domain or
   client data, or if HackTheBox work moves off `ragnarok`.

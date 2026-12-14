@@ -92,7 +92,7 @@ puts it.**
   `admin` set, so `gandalf` gets no SSH. Both hosts are on VLAN 30, so
   `morpheus` gets no new rule.
 - **BloodHound is not part of this.** It gets a guest of its own on
-  `gandalf`, `huginn`, which `ragnarok` ships its collector zips to
+  `gandalf`, `fimbulwinter`, which `ragnarok` ships its collector zips to
   ([ADR-0213](0213-give-the-range-its-own-bloodhound-guest-and-ship-zips-to-it.md)).
   The zips stay in the box's `loot/` as well, so this backup keeps them.
 - **Client data is not covered.** This covers practice work: HackTheBox,
