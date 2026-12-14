@@ -2,8 +2,6 @@
 
 **Status:** Accepted · 2026-12 · amends
 [ADR-0053](0053-run-pbs-on-saruman-with-its-datastore-on-smaug-over-nfs.md)
-and the backup-guest half of
-[ADR-0017](0017-buy-ifrit-for-iops-and-keep-the-range-disposable.md)
 
 ## Context
 
@@ -23,17 +21,18 @@ None of that is in a repository, and none of it should be. `.gitignore` in
 `dotfiles-Offense` refuses it, because it is engagement data. Two things
 follow:
 
-- **A rebuild deletes all of it.** The range is rebuilt, not repaired
-  ([ADR-0017](0017-buy-ifrit-for-iops-and-keep-the-range-disposable.md)).
-  Changing the template means `tofu destroy` and `apply` of 130, and that
-  takes `/home/kali` with it.
+- **A rebuild deletes all of it.** `ragnarok` is repaired in place now, and
+  rebuilt only when it is wrecked
+  ([ADR-0212](0212-repair-ragnarok-in-place-and-rebuild-it-only-when-wrecked.md)).
+  That rebuild is a `tofu destroy` and `apply` of 130, and it takes
+  `/home/kali` with it, at the moment the box is least trustworthy to copy
+  anything off by hand.
 - **The disk fills.** The VM has 64 GiB. After the `dotgibson` layers it had
   about 25 GB free on 2026-12-13. Loot, packet captures and collector output
   grow with every box, and writeups pile up behind them.
 
 On 2026-12-13 Garrett asked for the long-term fix rather than a stopgap, and
-for it to fit the `dotfiles-Offense` layout rather than replace it. He also
-asked whether HackTheBox data should go into `eden`'s BloodHound.
+for it to fit the `dotfiles-Offense` layout rather than replace it.
 
 Four ways to get the work off the VM were weighed against the decisions
 already in force:
@@ -67,7 +66,8 @@ puts it.**
 
 - **Nothing changes on `ragnarok`, or in `dotfiles-Offense`.** `$LABS_DIR`
   and `$ENGAGEMENTS_DIR` keep their defaults, and `mklab`, `labs`, `bhce` and
-  `mkreport` work as they do now. The VM holds no new key, token or mount.
+  `mkreport` work as they do now. The VM holds no new key, token or mount
+  for this.
 - **The job.** A backup job on `gandalf` at `22:00`, after `Saruman`'s
   `21:00`. It selects VMID `130`, uses snapshot mode with the guest agent's
   filesystem freeze, and keeps every backup on the PVE side
@@ -91,15 +91,10 @@ puts it.**
   in its `nftables` ruleset, `10.0.30.30` to `8007`, separate from the
   `admin` set, so `gandalf` gets no SSH. Both hosts are on VLAN 30, so
   `morpheus` gets no new rule.
-- **BloodHound for HackTheBox runs on `ragnarok`, and its graph is
-  disposable.** Kali's own `bloodhound` package is BloodHound CE, installed
-  with `apt` over the 443 that ADR-0209 already opens. The graph is cleared
-  between boxes. The collector zips are what is kept, and `bhce` already
-  writes them into the box's `loot/`, so they are backed up with everything
-  else. `eden`'s instance stays the lab domain's alone, because its graph
-  is the baseline that [ADR-0191](0191-diff-bloodhound-snapshots-against-the-weakness-tags.md)
-  diffs against. A separate BloodHound VM on `gandalf` would cost memory and
-  buy no storage.
+- **BloodHound is not part of this.** It gets a guest of its own on
+  `gandalf`, `huginn`, which `ragnarok` ships its collector zips to
+  ([ADR-0213](0213-give-the-range-its-own-bloodhound-guest-and-ship-zips-to-it.md)).
+  The zips stay in the box's `loot/` as well, so this backup keeps them.
 - **Client data is not covered.** This covers practice work: HackTheBox,
   Proving Grounds, CTFs and the home lab. A paid engagement's data is
   governed by its contract and rules of engagement. Those can forbid
@@ -120,7 +115,7 @@ puts it.**
   `golem` names `Saruman` and Hicks. It now also names `gandalf`, on `8007`
   alone.
 - **The disk stops being the archive.** Local space only has to hold the
-  boxes in progress and the BloodHound install, which is about 5 GB once.
+  boxes in progress.
   When it runs short, the oldest retired boxes are deleted locally after a
   backup has run. [`back-up-the-attack-vm.md`](../runbooks/back-up-the-attack-vm.md)
   §6 has the one-line checks.
@@ -132,9 +127,9 @@ puts it.**
   the first backup is the VM's used space, about 40 GB, and each later one
   is the blocks that changed. Retention of five years on a host that churns
   tools could reach a few hundred GB. `erebor` is an 18 TB mirror.
-- **ADR-0017's "the range is disposable" still holds for the machine.** The
-  template, the VM and its tooling are rebuilt from this repository. What is
-  kept is the work done on it, which was never in the repository.
+- **A wrecked `ragnarok` costs the machine, not the work.** The template,
+  the VM and its tooling are rebuilt from this repository (ADR-0212). The
+  work done on it, which was never in the repository, comes back from here.
 - **This decision is reopened** if a paid engagement's data needs to be
   kept, or if `ragnarok` stops being the only range guest worth keeping
   anything from.

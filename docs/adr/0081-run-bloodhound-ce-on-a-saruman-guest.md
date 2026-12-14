@@ -2,6 +2,13 @@
 
 **Status:** Accepted · 2026-10
 
+> [!NOTE]
+> **The range gets a BloodHound of its own.**
+> [ADR-0213](0213-give-the-range-its-own-bloodhound-guest-and-ship-zips-to-it.md)
+> (2026-12) acts on the clause below about analysing from the range: `huginn`,
+> on `gandalf`, takes HackTheBox and other range work. This ADR stands for
+> the lab domain, and `eden` is unchanged.
+
 ## Context
 
 The estate has no attack-path analysis.

@@ -3,7 +3,7 @@
 **Target:** a nightly, encrypted backup of `ragnarok` (VMID 130 on `gandalf`)
 into the `range` namespace of `golem`'s `erebor` datastore, as
 [ADR-0211](../adr/0211-back-up-ragnarok-for-the-work-in-its-home-directory.md)
-decided. Also BloodHound CE on `ragnarok` itself, for HackTheBox.
+decided.
 
 **Time:** about an hour, most of it waiting for the first backup.
 
@@ -14,7 +14,7 @@ SOPS step, and a printer for the paper key.
 **What does not change:** `ragnarok` itself, and `dotfiles-Offense`.
 `mklab` still writes `~/labs/<box>`, `mkengagement` still writes
 `~/engagements/<name>`, and `bhce` still writes its zips into the active
-one's `loot/bloodhound/`. The backup reads the VM's disk from `gandalf`, so
+one's `loot/bloodhound/`, so the zips are kept with the box. The backup reads the VM's disk from `gandalf`, so
 the VM gets no key, token or mount.
 
 Every command below is one line. Paste them one at a time.
@@ -227,51 +227,7 @@ Client engagements under `~/engagements` are a separate question. Before a
 paid engagement starts, its contract and rules of engagement decide whether
 its data may go into this backup at all (ADR-0211).
 
-## 8. BloodHound CE on `ragnarok`, for HackTheBox
-
-`eden`'s BloodHound belongs to the lab domain. Its graph is the baseline that
-ADR-0191 diffs against, so HackTheBox data stays out of it. On `ragnarok`, as
-`kali`, Kali's own package is BloodHound CE. It comes over the `443` that
-ADR-0209 opens:
-
-```zsh
-sudo apt update && sudo apt install -y bloodhound
-```
-
-The first run sets up Neo4j and PostgreSQL. Follow what it prints for the first
-login, and change the admin password when the UI asks:
-
-```zsh
-sudo bloodhound-setup
-```
-
-After that, start it for a box and stop it after:
-
-```zsh
-sudo bloodhound-start
-```
-
-```zsh
-sudo bloodhound-stop
-```
-
-The UI is `http://127.0.0.1:8080` in `ragnarok`'s browser. It listens on
-loopback, so nothing on the VPN reaches it. To check that, `ss -ltnp | grep 8080`
-must show `127.0.0.1:8080` and no `0.0.0.0` or `*`.
-
-`bhce` collects a box's domain into `~/labs/<box>/loot/bloodhound/`. Upload
-that zip in the UI. Between boxes, clear the graph with *Administration →
-Database Management*, ticking everything, so one box's objects never mix with
-the next one's. The zips are what you keep, and §5's backup keeps them.
-To look at an old box again, clear the graph and upload its zip.
-
-If the admin password is lost:
-
-```zsh
-sudo env bhe_recreate_default_admin=true bloodhound-start
-```
-
-## 9. Write it down
+## 8. Write it down
 
 Add a changelog entry under `docs/changelog.d/`, dated the day this was built,
 naming the first backup's size and that §6's restore worked. Update
