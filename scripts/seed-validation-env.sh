@@ -84,9 +84,6 @@ STACK="${REPO_ROOT}/stacks/${2:-observability}"
   echo "WEALTHFOLIO_SECRET_KEY=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
   # shellcheck disable=SC2016  # the $$ are for compose, not the shell
   echo 'WEALTHFOLIO_PASSWORD_HASH=$$argon2id$$v=19$$m=19456,t=2,p=1$$Y7fD2AwxyEEvMw3fXBprOw$$RkbJCHvnjXmRAbqPZA+BEOfjBJ9ucIYJw9s/HO5h6sA'
-  echo "GLANCE_IMMICH_API_KEY=validation-only"
-  echo "GLANCE_IMMICH_SHARE_KEY=validation-only"
-  echo "GLANCE_PAPERLESS_TOKEN=validation-only"
   echo "GLANCE_MEALIE_TOKEN=validation-only"
   echo "GLANCE_MINIFLUX_FEVER_KEY=validation-only"
   echo "GLANCE_GOOGLE_API_KEY=validation-only"
@@ -101,9 +98,6 @@ STACK="${REPO_ROOT}/stacks/${2:-observability}"
   echo "GLANCE_VIDEO_TABS='[{\"type\":\"videos\",\"title\":\"Example\",\"channels\":[\"UCR-DXc1voovS8nhAvccRZhg\"]}]'"
   echo "GLANCE_REDDIT_TABS='[{\"type\":\"reddit\",\"subreddit\":\"homelab\"}]'"
   echo "GLANCE_TEAMS='[{\"name\":\"Example\",\"path\":\"football/nfl\",\"id\":\"sea\",\"standings\":\"football/nfl\",\"level\":3}]'"
-  echo "GLANCE_HOUSEHOLD_PEOPLE='[{\"name\":\"Example\",\"links\":[{\"title\":\"Example\",\"url\":\"https://example.com\"}]}]'"
-  echo "GLANCE_GARRETT_INTERESTS='[{\"type\":\"group\",\"widgets\":[{\"type\":\"videos\",\"title\":\"Example\",\"channels\":[\"UCR-DXc1voovS8nhAvccRZhg\"]}]}]'"
-  echo "GLANCE_GARRETT_CALENDAR='https://calendar.google.com/calendar/embed?src=example%40example.com&mode=AGENDA'"
   echo "GLANCE_PODCAST_SHOWS='[{\"type\":\"rss\",\"title\":\"Example\",\"cache\":\"1h\",\"limit\":3,\"feeds\":[{\"url\":\"https://example.com/feed.xml\"}]}]'"
   # ntfy validates these at start and exits on a malformed one, so a boot of
   # it (check_hardened_boot.sh) needs them well-formed: a real bcrypt hash —

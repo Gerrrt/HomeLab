@@ -16,6 +16,10 @@ and the choice of software in
 > makes the page a family page: a photo of the day from one shared Immich
 > album and a card for each person, with the album's share key visible in
 > the page.
+>
+> [ADR-0217](0217-retire-the-household-and-garrett-pages-from-glance.md)
+> retires the Household page: `home.matrix.elysium` now serves Glance as the
+> start page does. Retiring Homepage stands.
 
 ## Context
 

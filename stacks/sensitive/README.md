@@ -62,7 +62,7 @@ make up STACK=sensitive
 | actual | `actualbudget/actual-server` | *internal* (5006) | The household's budget at `https://actual.matrix.elysium`: the sync server for Actual's local-first clients, password login only, no bank sync. The fifth service beyond ADR-0008's nine, after Miniflux, Memos, Mealie and linkding, by [ADR-0062] ([#142]) |
 | wealthfolio | `wealthfolio/wealthfolio` | *internal* (8088) | The household's investments and net worth at `https://wealthfolio.matrix.elysium`: holdings, buy and sell activity, dividends and performance. One password, its database encrypted under a key kept with the backups, and Connect, the AI assistant, MCP, addons and custom price providers off. The seventh service beyond ADR-0008's nine, by [ADR-0177] ([#2059]) |
 | stirling-pdf | `stirlingtools/stirling-pdf` | *internal* (8080) | The household's PDF editor at `https://pdf.matrix.elysium`: merge, split, sign, OCR, convert, so that none of it goes through a website. Keeps nothing, and its documents live only in memory ([#143], [ADR-0063]) |
-| glance | `glanceapp/glance` | *internal* (8080) | Two front pages. The operator's start page at `https://start.matrix.elysium`, a page per subject: the estate's state as Prometheus sees it, maintenance, feeds, video, scores and markets. And the household's page at `https://home.matrix.elysium`: what exists in the house and where, with no status, which Homepage was until [ADR-0103]. Keeps nothing ([ADR-0098], [ADR-0100]) |
+| glance | `glanceapp/glance` | *internal* (8080) | The operator's start page at `https://start.matrix.elysium`, a page per subject: the estate's state as Prometheus sees it, maintenance, feeds, video, scores and markets. `https://home.matrix.elysium` serves the same Glance since [ADR-0217] retired the household's page. Keeps nothing ([ADR-0098], [ADR-0100]) |
 | mosquitto | `eclipse-mosquitto` | *`mqtt` network only* (1883) | The MQTT broker the Ring Alarm reaches Home Assistant through. On an internal network of its own that only Home Assistant and ring-mqtt join, two users, an ACL, nothing on disk ([ADR-0104]) |
 | ring-mqtt | `tsightler/ring-mqtt` | *none* | The bridge from Ring's alarm websocket to that broker: the base station, its sensors, keypads and arming, with Home Assistant discovery. Alarm devices only; the cameras stay the core Ring integration's. Signed in once by [`connect-the-ring-alarm.md`](../../docs/runbooks/connect-the-ring-alarm.md) ([ADR-0104]) |
 
@@ -595,57 +595,32 @@ The household's notes, and the second *Tier extras* service —
   visibility. In Memos 0.31 only a memo's author or an instance admin can
   edit a memo, which is why the household's second account is an admin.
 
-## The household's page
+## The household's address
 
-What exists in the house and where it lives, at `https://home.matrix.elysium`
-— the one address on this tier that people who are not the operator are
-given. It was Homepage ([#137]) until [ADR-0103] made it Glance's *Household*
-page (`glance/pages/household.yml`), and it keeps that page's promise: a
-directory, not a status page.
+`https://home.matrix.elysium` is the one address on this tier that people
+who are not the operator are given. It was Homepage ([#137]), then Glance's
+*Household* page ([ADR-0103], [ADR-0205]), until [ADR-0217] retired that page
+with the Garrett page: two more tabs made the start page more cluttered, not
+more useful.
 
-- **Caddy sends the bare name there.** `home.matrix.elysium/` redirects to
-  `/household`, and everything else under the name is Glance, so the page's
-  assets and health path resolve. The tier's root certificate is still a
+- **The name now serves the same Glance** as `start.matrix.elysium`, so the
+  household lands on its Home page. The tier's root certificate is still a
   download at `/tier-ca.crt` on the same name, for a household phone
   ([`build-the-tier-ca.md`](../../docs/runbooks/build-the-tier-ca.md)).
-- **A family page first** ([ADR-0205]). It opens with a greeting and a
-  photo of the day from one Immich album the household shares with the page,
-  then a card for each person: their picture (a photo in that album), their
-  name, a line about them and their own links, in a warmer colour scheme that
-  only this page gets. Who is in it is `GLANCE_HOUSEHOLD_PEOPLE` in SOPS, and
-  the album's share-link key is `GLANCE_IMMICH_SHARE_KEY`; neither is in this
-  repository. The key can open that album and nothing else, and it is in the
-  page for anyone who views it, since the browser loads the photos. Both are
-  optional: until they are set, each card says what to set. The steps are
-  beside the keys in `secrets/sensitive.example.yaml`.
-- **No status, no feeds, nothing of the operator's.** The household's apps
-  as links with a line each, the house wiki, where to get each app, the time
-  and the weather (coarse). The bar of tabs is hidden on desktop, so *Help*
-  ends with a link back to the start page for the operator. Glance has
-  no per-page login, so the operator's pages are a URL or the mobile menu
-  away for anyone here; [ADR-0103] accepts that inside the household.
-- **Two numbers, on read-only keys.** Photos and videos from Immich, with a
-  key holding the single permission `server.statistics`, and documents from
-  Paperless-ngx, with the token of a view-only user still named `homepage`.
-  They are `GLANCE_IMMICH_API_KEY` and `GLANCE_PAPERLESS_TOKEN` in SOPS, the
-  keys Homepage used, renamed and not reminted. `secrets/sensitive.example.yaml`
-  has how each was made, and why the Paperless user needs view on the
-  consumption workflow's documents.
-- **The week's meals, on a key that can write.** Today and the next six days
-  of Mealie's meal plan, linked to each recipe, also on Home. Mealie has no
-  read-only token, so `GLANCE_MEALIE_TOKEN` belongs to a Mealie user of its
-  own, `glance`, with every permission switch off. It can still edit the
-  household's recipes and plans; [ADR-0146] accepts that, and records why
-  the read-only iCal feed does not work with Glance.
-- **Probed.** The blackbox target `household-page` asks
-  `https://home.matrix.elysium/api/healthz`.
+- **Probed.** The blackbox target `household-page` still asks
+  `https://home.matrix.elysium/api/healthz`, which is Glance's health through
+  that name.
+- **Left to unset.** The retired page's keys (`GLANCE_IMMICH_API_KEY`,
+  `GLANCE_PAPERLESS_TOKEN`, `GLANCE_IMMICH_SHARE_KEY`,
+  `GLANCE_HOUSEHOLD_PEOPLE`, `GLANCE_GARRETT_INTERESTS`,
+  `GLANCE_GARRETT_CALENDAR`) are still in SOPS until the next sops edit;
+  nothing renders them. Revoke the Immich key, the share link and the
+  Paperless `homepage` user's token in their apps.
 
 ## Glance
 
 The operator's start page, at `https://start.matrix.elysium` — what the
-browser opens to ([ADR-0098], [ADR-0100]). The household's page above is a
-page of the same Glance with no status at all; these are the pages that have
-it, kept apart so the two answer different questions. One page per subject,
+browser opens to ([ADR-0098], [ADR-0100]). One page per subject,
 each a file under `glance/pages/` and a tab along the top, so none carries
 everything:
 
@@ -766,14 +741,6 @@ is a file under `pages/`, an `$include` line in `glance.yml` and a mount in
   `make secrets-edit STACK=sensitive`, edit the line, keep it on one line
   with no single quote inside, then `make up STACK=sensitive`.
   `secrets/sensitive.example.yaml` shows the shape of each.
-- **Garrett has a page of his own.** The Garrett tab gathers the weather, his
-  teams (the Sports widget, through its anchor), the week's meals, his Google
-  Calendar framed from Google, his apps, and a card per interest. The cards
-  are `GLANCE_GARRETT_INTERESTS` and the calendar's embed address is
-  `GLANCE_GARRETT_CALENDAR`, both in SOPS like the lists above. The calendar
-  is loaded by the browser, signed in as whoever is at it, so Glance holds no
-  Google credential. Other people in the household get a page when they ask
-  for one.
 - **The TSP fund comes from a Google Sheet.** Yahoo has no TSP fund, the
   TSP's own price download refused a script with a 403, and Glance reads
   JSON, not a web page. So the operator's sheet, which already imports a year
@@ -1180,7 +1147,7 @@ factor. `compose.yaml` has what was measured on the pinned image.
   for that reason.
 - **The REST API is off.** It accepts the admin's own password over basic
   auth, which would be a second door to the account that nothing here uses.
-  With it off, the Household page's tile is a link rather than an unread count.
+  With it off, Glance reads it through the Fever endpoint instead.
 - **The sync APIs stay off until a phone wants them.** Fever and Google
   Reader are what third-party mobile clients speak. Each is turned on per
   user under *Settings › Integrations*, with a username and password of its
@@ -1787,11 +1754,11 @@ it matters:
 [ADR-0061]: ../../docs/adr/0061-add-linkding-to-the-sensitive-tier-behind-one-factor.md
 [#124]: https://github.com/Gerrrt/HomeLab/issues/124
 [ADR-0060]: ../../docs/adr/0060-add-mealie-to-the-sensitive-tier-as-recipes.md
-[ADR-0146]: ../../docs/adr/0146-let-glance-read-mealies-meal-plan-with-a-user-of-its-own.md
 [ADR-0062]: ../../docs/adr/0062-add-actual-to-the-sensitive-tier.md
 [ADR-0063]: ../../docs/adr/0063-add-stirling-pdf-to-the-sensitive-tier-and-keep-its-documents-in-memory.md
 [ADR-0177]: ../../docs/adr/0177-add-wealthfolio-to-the-sensitive-tier-for-investments.md
 [ADR-0205]: ../../docs/adr/0205-make-the-household-page-a-family-page-with-a-shared-album.md
+[ADR-0217]: ../../docs/adr/0217-retire-the-household-and-garrett-pages-from-glance.md
 [ADR-0098]: ../../docs/adr/0098-add-glance-as-the-operators-start-page-beside-homepage.md
 [ADR-0100]: ../../docs/adr/0100-grow-glance-into-a-homelab-page-and-keep-the-operators-lists-in-sops.md
 [ADR-0103]: ../../docs/adr/0103-retire-homepage-and-serve-the-household-page-from-glance.md

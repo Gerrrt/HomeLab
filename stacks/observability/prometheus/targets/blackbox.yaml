@@ -262,10 +262,10 @@
     renewal: acme
     tier: household
 
-# The household's page, at the name the household is given. Since ADR-0103
-# it is Glance's Household page, not Homepage, so the path is Glance's
-# `/api/healthz`, which Caddy passes through; only the bare `/` is
-# redirected. The name stays the address's, not the software's.
+# The name the household is given. It was Homepage, then Glance's Household
+# page (ADR-0103); since ADR-0217 it serves Glance as the start page does, so
+# the path is Glance's `/api/healthz`, which Caddy passes through. The name
+# stays the address's, not the software's.
 - targets: ["https://home.matrix.elysium/api/healthz"]
   labels:
     module: http_2xx_tier_ca
