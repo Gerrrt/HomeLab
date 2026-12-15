@@ -116,14 +116,15 @@ static mapping: that MAC, `10.0.30.32`, hostname `ragnarok`, description
 `ADR-0213`. Save, then apply. `.32` is below the pool, as every reservation
 on this segment is ([`docs/network.md`](../network.md)).
 
-On `ragnarok`, take the new address:
+On `ragnarok`, take the new address by rebooting it. Releasing the lease
+in place would drop the SSH or RDP session you are typing in halfway
+through:
 
 ```zsh
-sudo dhclient -r eth0 && sudo dhclient eth0
+sudo reboot
 ```
 
-If `dhclient` is not there, `sudo reboot` does the same. Then, on
-`gandalf`:
+Then, on `gandalf`:
 
 ```zsh
 qm guest cmd 130 network-get-interfaces | grep -o '"10\.0\.30\.[0-9]*"'
