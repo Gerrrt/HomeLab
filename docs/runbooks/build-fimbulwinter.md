@@ -300,7 +300,35 @@ in the five places it lists. That lab-side change goes in **one pull
 request** with the `.sops.yaml` key §5 wrote and the new
 `secrets/fimbulwinter.sops.yaml`, after `INGEST_TOKEN_FIMBULWINTER` is in
 `secrets/lab.sops.yaml` on `alexander`. Merging the name first would fail
-`alexander`'s next render. Then set `INGEST_TOKEN` here to the same value:
+`alexander`'s next render. `fimbulwinter`'s clone cannot push, so both
+ciphertexts reach that branch from `alexander`'s checkout, which can. On
+`alexander`, check the branch out and add the value:
+
+```zsh
+cd ~/code/Gerrrt/HomeLab && git fetch origin && git switch claude/fimbulwinter-ingest-token
+```
+
+```zsh
+openssl rand -hex 32
+```
+
+```zsh
+make secrets-edit STACK=lab
+```
+
+From the Mac, bring `fimbulwinter`'s encrypted file across, ciphertext only:
+
+```zsh
+scp -3 -p garnet@10.0.30.31:code/Gerrrt/HomeLab/secrets/fimbulwinter.sops.yaml garnet@10.0.30.40:code/Gerrrt/HomeLab/secrets/fimbulwinter.sops.yaml
+```
+
+On `alexander`, commit the two and go back to `main`:
+
+```zsh
+git add secrets/lab.sops.yaml secrets/fimbulwinter.sops.yaml && git commit -m "chore(secrets): add fimbulwinter's ingest token and secrets" && git push && git switch main
+```
+
+Then set `INGEST_TOKEN` here to the same value:
 
 ```zsh
 make secrets-edit STACK=bloodhound INSTANCE=fimbulwinter

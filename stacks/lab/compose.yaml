@@ -328,6 +328,7 @@ services:
       INGEST_TOKEN_GOLEM: ${INGEST_TOKEN_GOLEM:?set in secrets/lab.sops.yaml}
       INGEST_TOKEN_EDEN: ${INGEST_TOKEN_EDEN:?set in secrets/lab.sops.yaml}
       INGEST_TOKEN_GARUDA: ${INGEST_TOKEN_GARUDA:?set in secrets/lab.sops.yaml}
+      INGEST_TOKEN_FIMBULWINTER: ${INGEST_TOKEN_FIMBULWINTER:?set in secrets/lab.sops.yaml}
       INGEST_TOKEN_READER: ${INGEST_TOKEN_READER:?set in secrets/lab.sops.yaml}
     # Grafana's leaf and key, for the Hicks-only :3443 site (#1428). The key is
     # 0640 to the checkout owner's group, which Grafana reads it through too.

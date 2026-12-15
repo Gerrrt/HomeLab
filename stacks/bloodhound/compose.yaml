@@ -349,7 +349,8 @@ services:
       DOCKER_API: tcp://docker-socket-proxy:2375
       # eden's token for the lab's ingest proxy (#834). Its other copy is
       # INGEST_TOKEN_EDEN in secrets/lab.sops.yaml, which the build adds on
-      # alexander (build-the-bloodhound-guest.md §5).
+      # alexander (build-the-bloodhound-guest.md §5). fimbulwinter's instance
+      # sends its own, INGEST_TOKEN_FIMBULWINTER (build-fimbulwinter.md §6).
       INGEST_TOKEN: ${INGEST_TOKEN:?set in secrets/bloodhound.sops.yaml}
     command:
       - run
