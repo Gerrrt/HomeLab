@@ -362,8 +362,18 @@ it once in a private window and set its password when asked: until then
 the API answers `auth_expired`, and the watcher says so. Keep that password
 in the password manager.
 
-**`ragnarok`'s side.** `bh-autoingest` is already installed by
-`finish-attack-vm.sh`. It verifies `fimbulwinter` against the estate CA, so
+**`ragnarok`'s side.** `finish-attack-vm.sh` installs `bh-autoingest`, but
+only since 2026-12-14. A `ragnarok` last finished before then has no
+`~/.config/bh-autoingest`, and the copy below fails with *No such file or
+directory*. Rerun the script first, from `phoenix`; it is safe on a guest in
+use (ADR-0212):
+
+```zsh
+cd ~/code/Gerrrt/HomeLab && git pull && ( umask 077; set -a; . ~/.config/proxmox/phoenix.env; . ~/.config/proxmox/gandalf.env; set +a; scripts/finish-attack-vm.sh )
+```
+
+It must say `bh-autoingest is installed and waits for
+~kali/.config/bh-autoingest/config`. The watcher verifies `fimbulwinter` against the estate CA, so
 copy the CA's public half from `fimbulwinter` to `ragnarok`. From `phoenix`,
 whose key both accept:
 
@@ -403,7 +413,8 @@ The journal must say `watching /home/kali/labs, /home/kali/engagements`.
    ```
 
    It must print `403`. From `ragnarok` and from Hicks, the same command
-   prints `200`.
+   prints `301`, BloodHound's redirect from `/` to its UI: anything but `403`
+   means the filter let it through (measured from `ragnarok` on 2026-12-15).
 2. **An upload.** On `ragnarok`, in any box made with `mklab`, run `bhce`
    as usual. Within a minute of the zip being written, the journal shows
    `uploaded …`, then `ingested and analysed`, and the desktop shows *the
