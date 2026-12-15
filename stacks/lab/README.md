@@ -24,7 +24,7 @@ make up STACK=lab        # from the repository root
 | --- | --- | --- | --- |
 | `prometheus` | `prom/prometheus` | 9090 (localhost) | Metrics store, remote-write receiver, rule evaluation |
 | `loki` | `grafana/loki` | 3100 (localhost) | Log store |
-| `caddy` | `caddy` | 9443, 13100 (https) on 10.0.30.40; 3000 (https) | The ingest proxy: odin, phoenix, fenrir, golem, eden and garuda push through it with a token each; apart from the health paths, everything else on the segment gets a 401 ([#834]). On 3000 it is also Grafana's fence: Hicks's `10.0.50.0/24` only ([#1428](https://github.com/Gerrrt/HomeLab/issues/1428)) |
+| `caddy` | `caddy` | 9443, 13100 (https) on 10.0.30.40; 3000 (https) | The ingest proxy: odin, phoenix, fenrir, golem, eden, garuda and fimbulwinter push through it with a token each; apart from the health paths, everything else on the segment gets a 401 ([#834]). On 3000 it is also Grafana's fence: Hicks's `10.0.50.0/24` only ([#1428](https://github.com/Gerrrt/HomeLab/issues/1428)) |
 | `ingest-relay` | `grafana/alloy` | *internal* | Binds each agent token to its guest: caddy sends a token's pushes to its own two ports here, which force `host` and `instance` before Prometheus or Loki store anything ([ADR-0149](../../docs/adr/0149-bind-each-ingest-token-to-its-host-through-a-relay.md)) |
 | `grafana` | `grafana/grafana` | *internal* (https) | Dashboards, the one service a human opens, through caddy's 3000 |
 | `alloy` | `grafana/alloy` | 12345 (localhost) | Metric and log collection |
@@ -103,7 +103,7 @@ thing entirely on this segment.
 Since [#834], `caddy` is the only way in to Prometheus and Loki, which are on
 loopback. It holds `10.0.30.40:9443` for Prometheus and `:13100` for Loki, over
 TLS since [#1430] (below); until 2026-11-12 it held the plain `9090` and
-`3100`. odin, phoenix, fenrir, golem, eden and garuda push with a token each, and
+`3100`. odin, phoenix, fenrir, golem, eden, garuda and fimbulwinter push with a token each, and
 everything else on the segment gets a 401, except the two health paths
 (`/-/healthy` and `/-/ready` on 9443, `/ready` on 13100), which answer without a
 token. The 401s include `/-/quit`, Loki's
@@ -147,9 +147,9 @@ curl -s -o /dev/null -w '%{http_code}\n' --cacert stacks/observability/alloy/ing
 curl -s -o /dev/null -w '%{http_code}\n' --cacert stacks/observability/alloy/ingest-ca.pem -X POST https://10.0.30.40:9443/api/v1/write
 ```
 
-The six clients must still deliver. In the lab's Grafana, `up` and the
-newest log line for `odin`, `phoenix`, `fenrir`, `golem`, `eden` and `garuda`
-should be minutes old. `eden` is off between sessions, so its newest data is
+The seven clients must still deliver. In the lab's Grafana, `up` and the
+newest log line for `odin`, `phoenix`, `fenrir`, `golem`, `eden`, `garuda` and
+`fimbulwinter` should be minutes old. `eden` is off between sessions, so its newest data is
 from its last session.
 `docker logs lab-ingest-proxy` lists any refused request, with the client its
 token mapped to. A client still on its old config shows there as `-`.

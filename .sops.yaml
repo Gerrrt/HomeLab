@@ -133,12 +133,13 @@ creation_rules:
   # its own copy of the bloodhound stack, with secrets of its own. Its key
   # opens secrets/fimbulwinter.sops.yaml and nothing else, eden's included.
   # `make secrets-init STACK=bloodhound INSTANCE=fimbulwinter`, run ON
-  # fimbulwinter, fills the placeholder in (build-fimbulwinter.md §5). One
+  # fimbulwinter, filled the placeholder in on 2026-12-15
+  # (build-fimbulwinter.md §5). One
   # recipient and no backup, by eden's reasoning: the graph is reloaded from
   # the zips ADR-0211 backs up.
   - path_regex: secrets/fimbulwinter(\..+)?\.sops\.ya?ml$
     age: >-
-      REPLACE_WITH_FIMBULWINTER_AGE_PUBLIC_KEY
+      age1ag6g9pa6ytd6pnynkzwsg5yelsexdmlkgyhd3gq8hz2lkeungejsd79yaa
 
   # The analyst workstation, garuda (#921, ADR-0091), for soc's reason: it
   # holds the case notes on what the lab's attackers did. Its key opens
