@@ -27,7 +27,7 @@
           units: imperial
           hour-format: 24h
 
-        # The meal plan, as on the Household page (glance.yml, ADR-0146).
+        # The week's meal plan (glance.yml, ADR-0146).
         - <<: *meals
     # ---------------------------------------------------------------------
     - size: full

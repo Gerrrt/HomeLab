@@ -126,11 +126,11 @@ memos.matrix.elysium {
 	}
 }
 
-# The household's front page. A short name on purpose: it is the one address
-# on this tier that people who are not the operator are told. Since ADR-0103
-# it is Glance's Household page, which Homepage (#137) used to be: the bare
-# name lands there, and everything else is Glance, so the page's own assets
-# and API calls resolve.
+# A short name on purpose: it is the one address on this tier that people who
+# are not the operator are told, and it carries the tier's root certificate.
+# It was the household's page (Homepage, #137, then Glance's Household page
+# under ADR-0103) until ADR-0217 retired that page; the name now serves
+# Glance as start.matrix.elysium does.
 home.matrix.elysium {
 	# The tier's root certificate, as a download, so a household phone can
 	# install it before any app here is pointed at the tier
@@ -146,7 +146,6 @@ home.matrix.elysium {
 	}
 
 	handle {
-		redir / /household
 		reverse_proxy glance:8080
 	}
 

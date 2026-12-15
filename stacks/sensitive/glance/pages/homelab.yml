@@ -191,9 +191,6 @@
                 - title: ntfy
                   url: https://ntfy.matrix.elysium
                   icon: /assets/icons/ntfy.svg
-                - title: Household page
-                  url: https://home.matrix.elysium
-                  icon: /assets/icons/household.svg
             - title: Media
               color: 280 60 75
               links:

@@ -1,7 +1,13 @@
 # ADR-0205: Make the household page a family page, with a shared Immich album
 
-**Status:** Accepted · 2026-12 · extends
-[ADR-0103](0103-retire-homepage-and-serve-the-household-page-from-glance.md)
+**Status:** Superseded · 2026-12 · by
+[ADR-0217](0217-retire-the-household-and-garrett-pages-from-glance.md) · accepted 2026-12
+· extends [ADR-0103](0103-retire-homepage-and-serve-the-household-page-from-glance.md)
+
+> [!NOTE]
+> Wholly superseded: [ADR-0217](0217-retire-the-household-and-garrett-pages-from-glance.md)
+> retires the Household page with its photo and family cards. The text here
+> is left as written, per ADR-0001 and ADR-0115.
 
 ## Context
 

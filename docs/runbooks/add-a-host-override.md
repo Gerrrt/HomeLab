@@ -172,7 +172,8 @@ routes by Host — `homeassistant` and `vaultwarden` to begin with
 ([#134](https://github.com/Gerrrt/HomeLab/issues/134),
 [#131](https://github.com/Gerrrt/HomeLab/issues/131)), and `home` for
 the household's page ([#137](https://github.com/Gerrrt/HomeLab/issues/137),
-served by Glance since [ADR-0103](../adr/0103-retire-homepage-and-serve-the-household-page-from-glance.md)), the one the
+served by Glance since [ADR-0103](../adr/0103-retire-homepage-and-serve-the-household-page-from-glance.md),
+and Glance's start page since [ADR-0217](../adr/0217-retire-the-household-and-garrett-pages-from-glance.md)), the one the
 household is told, and `links` for linkding
 ([#144](https://github.com/Gerrrt/HomeLab/issues/144)), added 2026-09-29 as
 an additional name on `trinity`, ahead of the service, `actual` for Actual

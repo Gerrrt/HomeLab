@@ -25,7 +25,8 @@
 # as three, and Vaultwarden (#131) the fifth — the one whose volume is the
 # vault, and the reason scripts/backup-volumes.sh learned this stack.
 # Homepage (#137) was the sixth, the household's page of links to the other
-# five, until ADR-0103 retired it for Glance's Household page. ntfy (#136) is
+# five, until ADR-0103 retired it for Glance's Household page (itself
+# retired by ADR-0217). ntfy (#136) is
 # the seventh, and where the estate's alerts now arrive.
 # Miniflux (#147) is the eighth, and the first beyond ADR-0008's nine —
 # ADR-0057 decided it before it was written here. Memos (#145) is the ninth,
@@ -1710,15 +1711,14 @@ services:
       start_period: 120s
 
   # ---------------------------------------------------------------------------
-  # Glance — the start page and the household's page (ADR-0098, ADR-0100,
-  # ADR-0103)
+  # Glance — the start page (ADR-0098, ADR-0100, ADR-0217)
   # ---------------------------------------------------------------------------
   # What the operator's browser opens to, at https://start.matrix.elysium: a
   # page per subject — Home, Read, Listen, Watch, Sports, Markets, Homelab,
-  # Network & Storage, Maintenance and Garrett's own page — each a file under
-  # glance/pages/, all read from Prometheus or a public API. And the household's directory, at
-  # https://home.matrix.elysium, which Caddy sends to the Household page; it
-  # replaced Homepage (#137) under ADR-0103. glance/ is the whole
+  # Network & Storage and Maintenance — each a file under glance/pages/, all
+  # read from Prometheus or a public API. https://home.matrix.elysium is the
+  # same Glance since ADR-0217 retired the Household page, which had replaced
+  # Homepage (#137) under ADR-0103. glance/ is the whole
   # configuration, in the repository and mounted read-only, except the
   # operator's own lists, which come from SOPS. Nothing lives in a volume, so
   # there is nothing to back up and no sentinel.
@@ -1749,13 +1749,11 @@ services:
   # and Miniflux's Fever endpoint each refused a placeholder key over
   # verified TLS.
   #
-  # The five credentials come from SOPS and Glance substitutes them into
-  # the config as ${…}, each able to read and nothing else: the Prometheus
-  # reader token (query only), the Fever key of Miniflux's `glance` user
-  # (which follows nothing but public feeds), for the Household page's
-  # two numbers, an Immich key with `server.statistics` alone and the token of
-  # Paperless's view-only `homepage` user, and a Google API key restricted to
-  # the Sheets API, which reads only sheets shared by link.
+  # The credentials come from SOPS and Glance substitutes them into the
+  # config as ${…}: the Prometheus reader token (query only), the Fever key
+  # of Miniflux's `glance` user (which follows nothing but public feeds), a
+  # Google API key restricted to the Sheets API, which reads only sheets
+  # shared by link, and the Mealie and GitHub tokens below.
   # secrets/sensitive.example.yaml has the steps for each.
   #
   # No depends_on, for Vaultwarden's reason.
@@ -1774,14 +1772,7 @@ services:
       SSL_CERT_DIR: /etc/glance/certs
       GLANCE_PROMETHEUS_TOKEN: ${GLANCE_PROMETHEUS_TOKEN:?set in secrets/sensitive.sops.yaml}
       GLANCE_MINIFLUX_FEVER_KEY: ${GLANCE_MINIFLUX_FEVER_KEY:?set in secrets/sensitive.sops.yaml}
-      GLANCE_IMMICH_API_KEY: ${GLANCE_IMMICH_API_KEY:?set in secrets/sensitive.sops.yaml}
-      # The Household page's family (ADR-0205). Optional on purpose: until
-      # they are in SOPS the page's cards say what to set, and nothing else
-      # is held up.
-      GLANCE_IMMICH_SHARE_KEY: ${GLANCE_IMMICH_SHARE_KEY:-}
-      GLANCE_HOUSEHOLD_PEOPLE: ${GLANCE_HOUSEHOLD_PEOPLE:-[]}
-      GLANCE_PAPERLESS_TOKEN: ${GLANCE_PAPERLESS_TOKEN:?set in secrets/sensitive.sops.yaml}
-      # The meal plan on Home and Household: the API token of Mealie's
+      # The meal plan on Home: the API token of Mealie's
       # `glance` user, which can write as well as read (ADR-0146).
       GLANCE_MEALIE_TOKEN: ${GLANCE_MEALIE_TOKEN:?set in secrets/sensitive.sops.yaml}
       # The fund widgets on Markets: a Google API key restricted to the
@@ -1802,8 +1793,6 @@ services:
       GLANCE_VIDEO_TABS: ${GLANCE_VIDEO_TABS:?set in secrets/sensitive.sops.yaml}
       GLANCE_REDDIT_TABS: ${GLANCE_REDDIT_TABS:?set in secrets/sensitive.sops.yaml}
       GLANCE_TEAMS: ${GLANCE_TEAMS:?set in secrets/sensitive.sops.yaml}
-      GLANCE_GARRETT_INTERESTS: ${GLANCE_GARRETT_INTERESTS:?set in secrets/sensitive.sops.yaml}
-      GLANCE_GARRETT_CALENDAR: ${GLANCE_GARRETT_CALENDAR:?set in secrets/sensitive.sops.yaml}
       # One rss widget per show, which render-config.sh writes from
       # GLANCE_PODCASTS in SOPS.
       GLANCE_PODCAST_SHOWS: ${GLANCE_PODCAST_SHOWS:?written by render-config.sh from GLANCE_PODCASTS}
@@ -1822,8 +1811,6 @@ services:
       - ./glance/pages/homelab.yml:/app/config/pages/homelab.yml:ro
       - ./glance/pages/network.yml:/app/config/pages/network.yml:ro
       - ./glance/pages/maintenance.yml:/app/config/pages/maintenance.yml:ro
-      - ./glance/pages/household.yml:/app/config/pages/household.yml:ro
-      - ./glance/pages/garrett.yml:/app/config/pages/garrett.yml:ro
       # Static icons (assets/icons/NOTICE); nothing watches them.
       - ./glance/assets:/app/config/assets:ro
       - ./.rendered/glance-ca.pem:/etc/glance/certs/ca.pem:ro

@@ -6,11 +6,9 @@
 #
 # https://github.com/glanceapp/glance/blob/main/docs/configuration.md
 #
-# Eleven pages, one file each under pages/ (ADR-0100, ADR-0103): Home, the
-# start page; Read; Listen; Watch; Sports; Markets; Homelab; Network & Storage;
-# Maintenance; Household, the household's page, which Caddy serves at
-# home.matrix.elysium and which carries none of the others' content; and
-# Garrett, his own page. This
+# Nine pages, one file each under pages/ (ADR-0100): Home, the start page;
+# Read; Listen; Watch; Sports; Markets; Homelab; Network & Storage; and
+# Maintenance. ADR-0217 retired the Household and Garrett pages. This
 # file holds what they share: the server, the theme and the widget anchors
 # they merge in.
 #
@@ -19,15 +17,15 @@
 # teams, podcasts — say more about a person than about a homelab. They are
 # one-line JSON values in secrets/sensitive.sops.yaml (GLANCE_MARKETS,
 # GLANCE_BOOKMARKS, GLANCE_VIDEO_TABS, GLANCE_REDDIT_TABS, GLANCE_TEAMS,
-# GLANCE_PODCASTS, GLANCE_GARRETT_INTERESTS, GLANCE_GARRETT_CALENDAR), and Glance substitutes them as ${…} (the podcasts
+# GLANCE_PODCASTS), and Glance substitutes them as ${…} (the podcasts
 # reshaped by render-config.sh first, as GLANCE_PODCAST_SHOWS).
 # Followed feeds live in Miniflux under its user `glance`. The stack
 # README says how to edit both.
 #
 # Every fetch is SERVER-SIDE, from trinity over Winterfell's existing *Allow
-# internet* egress (docs/network.md), except three the browser makes: the
+# internet* egress (docs/network.md), except two the browser makes: the
 # search box, which sends a query only on Enter, YouTube thumbnails from
-# i.ytimg.com (ADR-0100), and Garrett's page's framed Google Calendar. Icons are served from glance/assets.
+# i.ytimg.com (ADR-0100). Icons are served from glance/assets.
 
 server:
   host: 0.0.0.0
@@ -45,29 +43,12 @@ document:
   # nothing is being typed into, and at once when a stale tab is shown again.
   # Inline, so the browser still fetches nothing but this page.
   #
-  # The style block warms the household's page alone (ADR-0205).
-  #
   # The second script is for Sports' "My teams": the container has
   # no time zones (Alpine, no tzdata), so a template can only write a kickoff
   # in UTC. It writes the ISO time into data-kickoff, and this rewrites each
   # one in the browser's own zone as widgets arrive. textContent, never HTML.
   head: |
     <meta name="robots" content="noindex, nofollow">
-    <style>
-      /* The household's page only (ADR-0205): its photo card renders a
-         .household-home marker, and :has() turns the night theme into a
-         warm one wherever that marker is, so no other page changes. */
-      :root:has(.household-home) {
-        --color-background: hsl(25, 18%, 11%);
-        --color-widget-background: hsl(25, 16%, 14%);
-        --color-widget-background-highlight: hsl(25, 16%, 20%);
-        --color-widget-content-border: hsl(25, 14%, 20%);
-        --color-separator: hsl(25, 14%, 22%);
-        --color-primary: hsl(35, 85%, 65%);
-        --color-text-highlight: hsl(35, 40%, 92%);
-      }
-      :root:has(.household-home) .widget-content { border-radius: 16px; }
-    </style>
     <script>
       (() => {
         const maxAge = 5 * 60 * 1000;
@@ -244,7 +225,7 @@ x-widgets:
       {{ end }}
 
   # The household's meal plan from Mealie, today and the six days after
-  # (ADR-0146), on Home and on the Household page. Mealie has no read-only
+  # (ADR-0146), on Home. Mealie has no read-only
   # token, so this is the token of a Mealie user of its own, `glance`, with
   # every permission switch off; ADR-0146 is why that is accepted. Its iCal
   # feed would be read-only, but Glance can only read JSON. The primary
@@ -316,6 +297,4 @@ pages:
   $include: pages/homelab.yml
   $include: pages/network.yml
   $include: pages/maintenance.yml
-  $include: pages/household.yml
-  $include: pages/garrett.yml
   # yamllint enable rule:key-duplicates
