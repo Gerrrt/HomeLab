@@ -67,11 +67,34 @@ cannot open.** It stops at the decrypt and changes nothing.
    cd ~/code/Gerrrt/HomeLab && packer build -only='ubuntu.*' -var node=gandalf -var disk_storage=range -var ubuntu_iso_file=local:iso/ubuntu-26.04.1-live-server-amd64.iso packer/
    ```
 
-   Reasoned, not run: `iso_storage` defaults to `local`, which `gandalf`
-   has, so the `cidata` seed is written there. If the build stops on a
-   permission to write to `local`, give `phoenix@pve` the
-   `PhoenixBuilder` role on `/storage/local` on `gandalf`, as §5 step 2
-   lists, and run it again.
+   It ends red, and that is expected: after *Converting VM to template* and
+   *Adding a cloud-init cdrom*, Packer tries to delete the `cidata` seed it
+   uploaded to `local` and stops on `403 Permission check failed
+   (/storage/local, Datastore.Allocate)` (first build, 2026-12-14). The
+   template is already made. `gandalf`'s token holds no `Datastore.Allocate`
+   on `local` by decision ([`build-the-lab-templates.md`](build-the-lab-templates.md)
+   revoked `PhoenixIsoCleanup` there twice), and the Ubuntu seed carries only
+   `phoenix`'s public key, so the seed is removed by hand instead of granting
+   it. As root on `gandalf`, in the web UI **Shell**, confirm the template
+   and its cloud-init drive:
+
+   ```zsh
+   qm config 901 | grep -E '^(template|ide[0-9])'
+   ```
+
+   It should print `template: 1` and an `ide` line ending `cloudinit`. If
+   there is no `template: 1`, run `qm destroy 901` and build again. Then
+   delete the seed, using the `packer<digits>.iso` name the build printed in
+   *Uploaded ISO to local:iso/…*:
+
+   ```zsh
+   pvesm list local --content iso | grep packer
+   pvesm free local:iso/packerNNNNNNNNNN.iso
+   ```
+
+   The `userdel: user packer is currently used by process …` line near the
+   end is harmless: the build's last provisioner runs `userdel -f`, which
+   removes the user anyway.
 4. Prove it:
 
    ```zsh
