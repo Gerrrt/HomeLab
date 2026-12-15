@@ -167,21 +167,61 @@ It must print `"10.0.30.32"`.
 
 ## 4. First boot, the data disk, Docker and the checkout, on `fimbulwinter`
 
-[`build-the-bloodhound-guest.md`](build-the-bloodhound-guest.md) §2 and §3,
-with `131` for `141`, `gandalf` for `Saruman` and `10.0.30.31` for `.41`.
-That covers the reboot after cloud-init's first boot, the data disk at
-`/srv/bloodhound-data` with its two directories, Docker, `age`, `sops`, `git`
-and `make`, and the checkout as `garnet`. The same warning stands: **do not
-run `make validate` here.** Stop before §3's `secrets-init`: this host's
-differs.
+**Cloud-init's first boot leaves the guest on DHCP. Reboot it once.** Its
+netplan renames the NIC to `eth0` by MAC, and on the first boot the rename
+fails with `[busy]` because the interface is already up, so the static
+`10.0.30.31` is written but not applied (`eden` §2 found this). On `gandalf`,
+as root in the **Shell**, wait for cloud-init, reboot, and check the address:
 
-From the Mac:
+```zsh
+qm guest exec 131 --timeout 600 -- cloud-init status --wait
+```
+
+```zsh
+qm reboot 131
+```
+
+```zsh
+qm guest exec 131 -- ip -br addr show eth0
+```
+
+The last must show `10.0.30.31/24`. Then, from `phoenix`:
 
 ```zsh
 ssh garnet@10.0.30.31 hostname
 ```
 
-It must print `fimbulwinter`.
+It must print `fimbulwinter`. Answer `yes` to the host key, which is new.
+
+The rest of `eden`'s §2 and §3 is one script,
+[`scripts/prepare-bloodhound-guest.sh`](../../scripts/prepare-bloodhound-guest.sh):
+the data disk at `/srv/bloodhound-data` with its `chattr +i` guard and its two
+directories, Docker on `overlay2`, `age`, `git`, `make`, `sops` checked
+against its release's checksums, and the checkout as `garnet`. Copy it from
+`phoenix`'s checkout and run it there. It is safe to run again:
+
+```zsh
+cd ~/code/Gerrrt/HomeLab && git pull && scp scripts/prepare-bloodhound-guest.sh garnet@10.0.30.31:
+```
+
+```zsh
+ssh -t garnet@10.0.30.31 'sudo bash prepare-bloodhound-guest.sh && rm prepare-bloodhound-guest.sh'
+```
+
+It ends `prepare-bloodhound-guest: done.` Log out and back in so `garnet` is
+in the `docker` group, and check the disk survives a reboot before any data
+depends on it:
+
+```zsh
+ssh garnet@10.0.30.31 'sudo reboot'
+```
+
+```zsh
+ssh garnet@10.0.30.31 'df -h /srv/bloodhound-data && docker info --format "{{.Driver}}"'
+```
+
+About 31G on `/srv/bloodhound-data`, and `overlay2`. **Do not run `make
+validate` here** (`eden` §3 says why).
 
 ## 5. Its key and its secrets, on `fimbulwinter`
 

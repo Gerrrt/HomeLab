@@ -6,3 +6,9 @@
   now has the template checked with `qm config 901` and the seed removed by
   hand with `pvesm free`, in place of the step's earlier guess that the
   build would stop on writing to `local`.
+- **`scripts/prepare-bloodhound-guest.sh`** does `build-the-bloodhound-guest.md`
+  §2's data disk and §3's installs in one re-runnable file, so
+  `build-fimbulwinter.md` §4 is two lines from `phoenix` instead of a pointer
+  to another guest's runbook. §4 also spells out the reboot that cloud-init's
+  first boot needs, and §2 reboots `ragnarok` to take its reservation rather
+  than releasing the lease under the session typing it.
