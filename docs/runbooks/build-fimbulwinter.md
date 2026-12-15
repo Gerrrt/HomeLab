@@ -413,7 +413,8 @@ The journal must say `watching /home/kali/labs, /home/kali/engagements`.
    ```
 
    It must print `403`. From `ragnarok` and from Hicks, the same command
-   prints `200`.
+   prints `301`, BloodHound's redirect from `/` to its UI: anything but `403`
+   means the filter let it through (measured from `ragnarok` on 2026-12-15).
 2. **An upload.** On `ragnarok`, in any box made with `mklab`, run `bhce`
    as usual. Within a minute of the zip being written, the journal shows
    `uploaded …`, then `ingested and analysed`, and the desktop shows *the
