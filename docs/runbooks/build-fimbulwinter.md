@@ -5,10 +5,16 @@ CE that `ragnarok`'s `bh-autoingest` uploads every collector zip to
 ([ADR-0213](../adr/0213-give-the-range-its-own-bloodhound-guest-and-ship-zips-to-it.md)).
 It is `eden`'s stack on the range host, with secrets of its own.
 
-> **Not built yet.** This runbook was written with the pull request that
-> declares the guest in `tofu/`. Nothing in it has been run. Where a step
-> is reasoned rather than measured, it says so. Record what really happened
-> in §9.
+> **Built 2026-12-15.** Template 901 was built on `gandalf` on 2026-12-14
+> (the packer run ended with the expected `403` while deleting its `cidata`
+> seed, which was then removed by hand — §1), and the guest applied the same
+> day. The data disk, Docker and the installs went in through
+> [`scripts/prepare-bloodhound-guest.sh`](../../scripts/prepare-bloodhound-guest.sh),
+> and the secrets, certificate, stack, watcher and verification were done on
+> 2026-12-15. Two things differed from what was written: `ragnarok` had
+> `Docker` installed, which `finish-attack-vm.sh` correctly refused as a
+> `NAT`/forwarding breach until it was removed (§7), and §8's filter check
+> returns `301` from an admitted host, not `200` (BloodHound redirects `/`).
 
 Most of the build is [`build-the-bloodhound-guest.md`](build-the-bloodhound-guest.md)'s,
 with other names. This runbook gives every command that differs. Where a
