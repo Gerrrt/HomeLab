@@ -19,8 +19,10 @@
         # competition, and ESPN gives its results and its fixtures as two
         # schedules, so it asks twice; every other team's one schedule holds
         # the whole season. Kickoff is UTC here: the page head's script
-        # writes it in the browser's own time zone.
-        - type: custom-api
+        # writes it in the browser's own time zone. Garrett's page shows the
+        # same widget through the anchor.
+        - &myteams
+          type: custom-api
           title: My teams
           cache: 5m
           options:

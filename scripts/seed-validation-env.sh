@@ -101,6 +101,8 @@ STACK="${REPO_ROOT}/stacks/${2:-observability}"
   echo "GLANCE_REDDIT_TABS='[{\"type\":\"reddit\",\"subreddit\":\"homelab\"}]'"
   echo "GLANCE_TEAMS='[{\"name\":\"Example\",\"path\":\"football/nfl\",\"id\":\"sea\",\"standings\":\"football/nfl\",\"level\":3}]'"
   echo "GLANCE_HOUSEHOLD_PEOPLE='[{\"name\":\"Example\",\"links\":[{\"title\":\"Example\",\"url\":\"https://example.com\"}]}]'"
+  echo "GLANCE_GARRETT_INTERESTS='[{\"type\":\"group\",\"widgets\":[{\"type\":\"videos\",\"title\":\"Example\",\"channels\":[\"UCR-DXc1voovS8nhAvccRZhg\"]}]}]'"
+  echo "GLANCE_GARRETT_CALENDAR='https://calendar.google.com/calendar/embed?src=example%40example.com&mode=AGENDA'"
   echo "GLANCE_PODCAST_SHOWS='[{\"type\":\"rss\",\"title\":\"Example\",\"cache\":\"1h\",\"limit\":3,\"feeds\":[{\"url\":\"https://example.com/feed.xml\"}]}]'"
   # ntfy validates these at start and exits on a malformed one, so a boot of
   # it (check_hardened_boot.sh) needs them well-formed: a real bcrypt hash —
