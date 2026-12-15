@@ -468,7 +468,7 @@ tests:
     expect: ["No data: Prometheus returned no drives."]
 
   # --- Virtual machines: one card per hypervisor ------------------------
-  - widget: Virtual machines · gandalf (range)
+  - widget: Virtual machines · gandalf
     name: gandalf's card counts its own guests
     reply:
       body: {status: success, data: {resultType: vector, result: [
