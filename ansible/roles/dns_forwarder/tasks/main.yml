@@ -40,3 +40,32 @@
     parameters:
       Forwarder: "{{ lab_dns_forwarder }}"
       CacheFile: "; No root hints: this DC forwards to the gateway only (ADR-0029)."
+
+# A third copy (#1822): the 13 root-hint records the forest stored in the
+# domain partition at promotion, under DC=RootDNSServers,CN=MicrosoftDNS,
+# CN=System. The service loads its hints from cache.dns, so they are inert
+# today, but a boot-method change or a DC promoted later can read them back,
+# and verify.yml would then fail with nothing pointing here. Only the dnsNode
+# records go; the container stays. A tombstoned node is already gone, and an
+# absent container is clean. It is the domain partition, so the first DC to
+# run this removes them for both and the second finds nothing.
+- name: Remove the root hints stored in AD
+  ansible.windows.win_powershell:
+    script: |
+      [CmdletBinding(SupportsShouldProcess)]
+      param()
+      $base = "DC=RootDNSServers,CN=MicrosoftDNS,CN=System,$((Get-ADDomain).DistinguishedName)"
+      # Looked up by filter, which returns nothing for an absent container
+      # where -SearchBase would throw.
+      $nodes = @()
+      if (Get-ADObject -Filter "distinguishedName -eq '$base'") {
+        $nodes = @(Get-ADObject -SearchBase $base -SearchScope OneLevel `
+          -LDAPFilter '(&(objectClass=dnsNode)(!(dNSTombstoned=TRUE)))')
+      }
+      if ($nodes.Count -gt 0) {
+        if (-not $Ansible.CheckMode) { $nodes | Remove-ADObject -Confirm:$false }
+        $Ansible.Changed = $true
+      } else {
+        $Ansible.Changed = $false
+      }
+      $nodes.Name

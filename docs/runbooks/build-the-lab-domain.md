@@ -774,12 +774,19 @@ Then the forwarder and the root hints, on `bahamut`:
 Set-DnsServerForwarder -IPAddress 10.0.30.1 -UseRootHint $false
 Get-DnsServerRootHint | Remove-DnsServerRootHint -Force   # -InputObject @() does not clear them
 Set-Content $env:windir\System32\dns\cache.dns '; No root hints: this DC forwards to the gateway only (ADR-0029).' -Encoding Ascii
+Get-ADObject -SearchBase "DC=RootDNSServers,CN=MicrosoftDNS,CN=System,$((Get-ADDomain).DistinguishedName)" -SearchScope OneLevel -LDAPFilter '(objectClass=dnsNode)' | Remove-ADObject -Confirm:$false
 ```
 
-The last line is what makes it last. `Remove-DnsServerRootHint` clears the hints
+The `Set-Content` line is what makes it last. `Remove-DnsServerRootHint` clears the hints
 from memory only, and the service reloads them from `cache.dns` at its next
 start. Deleting the file instead works too, but the service then logs errors
 1000, 1004 and 1501 at every start; one comment line loads clean.
+
+The last line removes a third copy: the 13 root-hint records the forest stores
+in the domain partition at promotion. The service does not read them while it
+loads its hints from `cache.dns`, but a boot-method change or a DC promoted
+later would (#1822). It is the domain partition, so this runs once, here, and
+not again on `leviathan`.
 
 > [!CAUTION]
 > **Disable root hints, and it is not housekeeping.** Left on, Windows DNS falls
