@@ -1616,6 +1616,17 @@ from Home Assistant with *not enough permissions*.
   with no password, is what Immich's workers obey, and one of its jobs deletes
   the files it names
   ([#1377](https://github.com/Gerrrt/HomeLab/issues/1377)).
+- Five services in the tier that send nothing out of the house have no route
+  out at all ([#2190](https://github.com/Gerrrt/HomeLab/issues/2190)).
+  step-ca, Actual, Paperless and Stirling-PDF each share an internal network
+  with Caddy alone, and Miniflux's database one with Miniflux alone, so none
+  of them is on `sensitive`. A compromise of one of them reaches neither the
+  internet nor the tier's other services, and the CA is out of reach of
+  everything but Caddy. Actual's bank sync, if it is ever turned on, now
+  needs a route as well as the decision
+  ([ADR-0062](adr/0062-add-actual-to-the-sensitive-tier.md)). Memos keeps its
+  route: it fetches the page behind a link in a note for its preview card, and
+  `services.yaml` declares it.
 
 Alloy no longer runs `privileged: true`. It never needed it: `cgroup: host` is
 what makes cAdvisor see the host's cgroups, and dropping every capability

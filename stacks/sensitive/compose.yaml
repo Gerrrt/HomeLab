@@ -54,7 +54,7 @@
 # NOT repeated here; two copies of an argument drift the same way two copies
 # of a config do. What IS written out here is every place this stack differs
 # from that one, because those are the only lines a reader cannot get from
-# the sibling file. There are sixteen such places, each marked DIFFERENCE.
+# the sibling file. There are seventeen such places, each marked DIFFERENCE.
 
 name: sensitive
 
@@ -128,7 +128,7 @@ services:
     networks:
       sensitive:
         ipv4_address: 172.28.99.2
-        aliases:
+        aliases: &caddy-aliases
           - trinity.matrix.elysium
           - homeassistant.matrix.elysium
           - adguard.matrix.elysium
@@ -146,6 +146,16 @@ services:
           - pdf.matrix.elysium
           - start.matrix.elysium
           - wall.matrix.elysium
+      # DIFFERENCE 17: the networks Caddy shares with one service each, for
+      # the services that send nothing out of the house (#2190). step-ca
+      # dials each served name on `tier-ca` to validate tls-alpn-01, so the
+      # same aliases are carried there; on the other three nothing looks
+      # Caddy up by name.
+      tier-ca:
+        aliases: *caddy-aliases
+      actual-front: {}
+      paperless-front: {}
+      stirling-pdf-front: {}
     # The reader token, for the wall page's fixed Prometheus questions only
     # (the Caddyfile's wall.matrix.elysium block, ADR-0119). It is Glance's
     # variable on purpose: one reader, so rotating it stays the three edits
@@ -260,6 +270,11 @@ services:
     <<: *service-defaults
     image: smallstep/step-ca:0.30.2@sha256:a2b17872915c193259b75a5474c398326f41bd199f0842093e52cf4182bc8270
     container_name: sensitive-step-ca
+    # DIFFERENCE 17: not on `sensitive`. Its only client is Caddy, over ACME,
+    # and the only connection it makes is the tls-alpn-01 check back to Caddy,
+    # so `tier-ca`, internal and shared with Caddy alone, is all it needs. No
+    # other service in the tier can reach the CA, and the CA has no route out.
+    networks: [tier-ca]
     mem_limit: 256m
     memswap_limit: 256m
     user: "1000:1000"
@@ -1381,8 +1396,13 @@ services:
     security_opt:
       - no-new-privileges:true
     # `paperless-backend` as well, the only way to reach its database and its
-    # broker (DIFFERENCE 16).
-    networks: [sensitive, paperless-backend]
+    # broker (DIFFERENCE 16). Not `sensitive`: `paperless-front`, internal and
+    # shared with Caddy alone, is how a browser reaches it (DIFFERENCE 17). It
+    # sends nothing out: OCR is `eng`, which the image ships (a language it
+    # does not ship, named in PAPERLESS_OCR_LANGUAGES, would be fetched at
+    # start and now cannot be), and mail fetching and the update check are
+    # off until set in the app, which would need a route declared first.
+    networks: [paperless-front, paperless-backend]
     depends_on:
       paperless-db:
         condition: service_healthy
@@ -1615,6 +1635,10 @@ services:
     <<: *service-defaults
     image: stirlingtools/stirling-pdf:3.5.0@sha256:f5a38801f2dd551c26d0089ee3ea48d86a565e3adb414cb31e974bc9562cb48a
     container_name: sensitive-stirling-pdf
+    # DIFFERENCE 17: not on `sensitive`. Everything below that would call out
+    # is off, so `stirling-pdf-front`, internal and shared with Caddy alone,
+    # is its only network, and a document in it has no route out of the house.
+    networks: [stirling-pdf-front]
     # DIFFERENCE 5 and 8 again: the image's entrypoint is `tini --
     # /scripts/init.sh`, an init of its own.
     init: false
@@ -1848,6 +1872,9 @@ services:
     <<: *service-defaults
     image: miniflux/miniflux:2.3.6@sha256:80e9be0525e4aa9f73af94eeead7aa95bbbde719539ca0622ff9c344c6c7e4bf
     container_name: sensitive-miniflux
+    # `sensitive` for its fetcher's route out and for Caddy, and
+    # `miniflux-backend`, the only way to reach its database (DIFFERENCE 16).
+    networks: [sensitive, miniflux-backend]
     mem_limit: 256m
     memswap_limit: 256m
     cap_drop: [ALL]
@@ -1930,6 +1957,8 @@ services:
     <<: *service-defaults
     image: postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
     container_name: sensitive-miniflux-db
+    # DIFFERENCE 16 again: on `miniflux-backend`, shared with Miniflux alone.
+    networks: [miniflux-backend]
     user: "999:999"
     mem_limit: 512m
     memswap_limit: 512m
@@ -2199,6 +2228,11 @@ services:
     <<: *service-defaults
     image: actualbudget/actual-server:26.12.0-alpine@sha256:a846c0e2696fb80ef7778def4997bdc906a85356148d4a38f62293b16d01b8bd
     container_name: sensitive-actual
+    # DIFFERENCE 17: not on `sensitive`. Bank sync is off (above), and it is
+    # the only thing Actual's server would send out, so `actual-front`,
+    # internal and shared with Caddy alone, is its only network. Turning bank
+    # sync on (ADR-0062 §4) now needs a route here as well as the decision.
+    networks: [actual-front]
     user: "1001:1001"
     mem_limit: 1g
     memswap_limit: 1g
@@ -2360,6 +2394,24 @@ networks:
   # DIFFERENCE 16 again: Immich's database and job queue, shared only with
   # immich-server.
   immich-backend:
+    driver: bridge
+    internal: true
+  # DIFFERENCE 16 again: Miniflux's database, shared only with Miniflux.
+  miniflux-backend:
+    driver: bridge
+    internal: true
+  # DIFFERENCE 17: one internal network per service that sends nothing out,
+  # shared with Caddy alone (#2190, docs/privacy.md's "Routes nothing needs").
+  tier-ca:
+    driver: bridge
+    internal: true
+  actual-front:
+    driver: bridge
+    internal: true
+  paperless-front:
+    driver: bridge
+    internal: true
+  stirling-pdf-front:
     driver: bridge
     internal: true
 

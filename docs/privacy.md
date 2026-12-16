@@ -31,11 +31,11 @@ need that logging first (ADR-0199, *Alternatives*).
 ## The map
 
 <!-- BEGIN GENERATED privacy (make docs; edit stacks/sensitive/services.yaml, not this block) -->
-24 services. 19 have a route off their host, 12 of them send something out of the house, and 7 have a route nothing they do needs.
+24 services. 14 have a route off their host, 13 of them send something out of the house, and 1 have a route nothing they do needs.
 
 | Service | Holds | Class | Kept | Route off the host | Sends out of the house |
 | --- | --- | --- | --- | --- | --- |
-| `actual` | The household budget: accounts, balances and every transaction | personal | volumes | yes | nothing |
+| `actual` | The household budget: accounts, balances and every transaction | personal | volumes | no, internal networks only | nothing |
 | `adguard` | Every DNS query the house makes, in its query log and statistics | household | disposable | yes | Cloudflare's and Google's DNS-over-HTTPS resolvers, which see every query it forwards<br>AdGuard's filter-list host, for blocklist updates |
 | `caddy` | TLS private keys and certificates for every site in the tier | secret | volumes | yes | nothing |
 | `glance` | Its own config and the operator's API keys for the start page | operator | none | yes | Open-Meteo, for the weather where the house is<br>Yahoo Finance, for the markets widget<br>Google's Sheets API, for sheets shared by link<br>Every feed and site its pages poll |
@@ -46,29 +46,23 @@ need that logging first (ADR-0199, *Alternatives*).
 | `immich-valkey` | The photo library's job queue; nothing kept | none | none | no, internal networks only | nothing |
 | `linkding` | Bookmarks, their titles and notes | personal | volumes | yes | The page of a bookmark being added, for its title and description |
 | `mealie` | The household's recipes and meal plans | household | volumes | yes | The page of a recipe imported by URL, when someone imports one |
-| `memos` | The household's notes and their attachments | personal | volumes | yes | nothing |
+| `memos` | The household's notes and their attachments | personal | volumes | yes | The page a link in a note points to, for its preview card (title, description, image) |
 | `miniflux` | Feed subscriptions and what has been read, in its database | personal | none | yes | Every subscribed feed, about once an hour |
-| `miniflux-db` | The feed reader's subscriptions, entries and read state | personal | volumes | yes | nothing |
+| `miniflux-db` | The feed reader's subscriptions, entries and read state | personal | volumes | no, internal networks only | nothing |
 | `mosquitto` | Alarm states and arming commands in flight; nothing kept | household | none | no, internal networks only | nothing |
 | `ntfy` | Alert messages to the family's phones, and their topic names | household | disposable | yes | ntfy.sh, for the iPhone: the SHA-256 of a topic's URL and the time of each message, never its text |
-| `paperless` | The household's scanned documents and their OCR text | personal | volumes | yes | nothing |
+| `paperless` | The household's scanned documents and their OCR text | personal | volumes | no, internal networks only | nothing |
 | `paperless-broker` | The document archive's task queue | none | volumes | no, internal networks only | nothing |
 | `paperless-db` | The document archive's index, tags and OCR text | personal | volumes | no, internal networks only | nothing |
 | `ring-mqtt` | The Ring location owner's refresh token | secret | disposable | yes | Ring's cloud, for the alarm's state and commands |
-| `step-ca` | The tier CA's private keys and its issuance records | secret | volumes | yes | nothing |
-| `stirling-pdf` | Documents in flight, in memory only; nothing kept | none | disposable | yes | nothing |
+| `step-ca` | The tier CA's private keys and its issuance records | secret | volumes | no, internal networks only | nothing |
+| `stirling-pdf` | Documents in flight, in memory only; nothing kept | none | disposable | no, internal networks only | nothing |
 | `vaultwarden` | The family's password vaults, encrypted on the client, and the server's signing key | secret | volumes | yes | The website of each vault item, for its icon (the default icon service, never turned off) |
 | `wealthfolio` | Household investments: holdings, trades and net worth | personal | volumes | yes | Yahoo Finance, OpenFIGI, Börse Frankfurt and the US Treasury, for prices of the symbols held |
 
 Routes nothing needs:
 
-- `actual` (personal)
 - `caddy` (secret)
-- `memos` (personal)
-- `miniflux-db` (personal)
-- `paperless` (personal)
-- `step-ca` (secret)
-- `stirling-pdf` (none)
 <!-- END GENERATED privacy -->
 
 ## Reading it
