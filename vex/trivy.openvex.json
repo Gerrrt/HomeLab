@@ -1,0 +1,31 @@
+{
+  "@context": "https://openvex.dev/ns/v0.2.0",
+  "@id": "https://github.com/Gerrrt/HomeLab/tree/main/vex/trivy",
+  "author": "Gerrrt",
+  "timestamp": "2026-12-16T00:00:00Z",
+  "version": 1,
+  "statements": [
+    {
+      "vulnerability": {
+        "name": "CVE-2026-107494"
+      },
+      "timestamp": "2026-12-16T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/trivy@sha256%3A6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36",
+          "subcomponents": [
+            {
+              "@id": "pkg:apk/alpine/libcrypto3"
+            },
+            {
+              "@id": "pkg:apk/alpine/libssl3"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-107494 is a denial of service in OpenSSL's QUIC implementation. The image's entrypoint, /usr/local/bin/trivy, is a static Go binary that does not load libssl3 or libcrypto3 (ldd: not a dynamic program); only apk, libcurl, git and ssl_client depend on them, and scripts/scan-images.sh runs only trivy image, which uses Go's own TLS. Nothing in the container serves or speaks QUIC. Checked on 0.77.0, 2026-12-16."
+    }
+  ]
+}
