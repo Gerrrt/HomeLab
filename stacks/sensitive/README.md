@@ -399,6 +399,12 @@ time and lives in Caddy's `/data` volume, never on disk here.
   `paperless-backend`, an internal network they share with Paperless alone.
   Neither fetches anything, so there is no egress network. Backups read the
   volumes, not a port, and are unchanged ([#1377]).
+- **Paperless itself is not on `sensitive` either.** It reaches Caddy, and
+  Caddy reaches it, over `paperless-front`, an internal network the two share
+  alone, so it has no route out of the house. OCR in `eng` is in the image.
+  A language the image does not ship, mail fetching or the update check would
+  each need a route declared in `services.yaml` first
+  ([#2190](https://github.com/Gerrrt/HomeLab/issues/2190)).
 - **It runs as the operator, with nothing left to escalate to.** Upstream's
   rootless form — `user:` set, no `USERMAP_*` — as `${RENDER_UID}`, the uid
   that ran `make up`, with `cap_drop: [ALL]`. Measured on the boot above:

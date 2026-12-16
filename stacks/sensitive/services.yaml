@@ -144,7 +144,8 @@ services:
     role: Notes
     data: personal
     holds: "The household's notes and their attachments"
-    egress: []
+    egress:
+      - "The page a link in a note points to, for its preview card (title, description, image)"
     state: volumes
     controls: [BKP-05, BKP-06]
     runbook: docs/runbooks/restore-the-sensitive-tier.md
