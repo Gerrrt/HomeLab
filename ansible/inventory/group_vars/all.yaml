@@ -122,6 +122,15 @@ lab_weak_password: "{{ lookup('ansible.builtin.env', 'LAB_WEAK_PASSWORD') }}"
 # Tier 1 OU the skeleton already owns; absent deletes them and the OU stays.
 lab_weakness_ou: "OU=Tier1,{{ lab_domain_dn }}"
 
+# ADR-0218: every lab service account (the honey and each dedicated weakness
+# account) carries msDS-SupportedEncryptionTypes = AES128|AES256, 0x18 = 24, so
+# the domain is AES-only in fact and not only by Server 2025's default. This is
+# what ADR-0194 assumed: an RC4-downgrade Kerberoast is refused as a failed 4769
+# (rule 100120 fires), and a ticket requested with an AES TGT comes back AES
+# (hashcat -m 19700), not the RC4 ($krb5tgs$23$) the DCs issued before. verify.yml
+# asserts it on every present service account. RC4 (0x4) is deliberately not set.
+lab_service_account_enctypes: 24
+
 # kerberoast: an SPN on an account with a crackable password (ADR-0029 names
 # ramuh as the host). asreproast: pre-auth disabled on an account.
 lab_weakness_kerberoast_account: svc-sql

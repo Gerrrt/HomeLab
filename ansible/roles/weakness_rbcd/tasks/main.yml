@@ -43,6 +43,10 @@
     enabled: true
     spn:
       set: ["{{ lab_weakness_rbcd_spn }}"]
+    attributes:
+      set:
+        # ADR-0218: AES-only (0x18), like every lab service account.
+        msDS-SupportedEncryptionTypes: "{{ lab_service_account_enctypes }}"
     state: present
   no_log: true
   when: weakness_rbcd_state == 'present'

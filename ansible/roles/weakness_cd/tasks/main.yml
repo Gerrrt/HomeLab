@@ -41,6 +41,10 @@
     enabled: true
     spn:
       set: ["{{ lab_weakness_cd_spn }}"]
+    attributes:
+      set:
+        # ADR-0218: AES-only (0x18), like every lab service account.
+        msDS-SupportedEncryptionTypes: "{{ lab_service_account_enctypes }}"
     state: "{{ weakness_cd_state }}"
   no_log: true
 
