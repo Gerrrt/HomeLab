@@ -74,8 +74,8 @@
     },
     {
       "techniqueID": "T1078.002",
-      "score": 2,
-      "comment": "Wazuh 100121 (proved in CI): Authentication as the honey account svc-veeam (event $(win.system.eventID), from $(win.eventdata.ipAddress)$(win.eventdata.workstation)): credential use or guessing",
+      "score": 3,
+      "comment": "Wazuh 100121 (proved in CI): Authentication as the honey account svc-veeam (event $(win.system.eventID), from $(win.eventdata.ipAddress)$(win.eventdata.workstation)): credential use or guessing; exercise 2026-12-15 (seen on the lab): Chain proven and Wazuh 100120 fired; the lab was issuing RC4, now enforced AES-only (ADR-0218)",
       "enabled": true,
       "showSubtechniques": false
     },
@@ -97,6 +97,13 @@
       "techniqueID": "T1110",
       "score": 2,
       "comment": "Wazuh 100121 (proved in CI): Authentication as the honey account svc-veeam (event $(win.system.eventID), from $(win.eventdata.ipAddress)$(win.eventdata.workstation)): credential use or guessing; Loki SshBruteForce (proved in CI): {{ $labels.host }}: {{ $value }} failed SSH auths in 5 minutes; Loki SshBruteForceSevere (proved in CI): {{ $labels.host }}: {{ $value }} failed SSH auths in 5 minutes",
+      "enabled": true,
+      "showSubtechniques": false
+    },
+    {
+      "techniqueID": "T1110.002",
+      "score": 3,
+      "comment": "exercise 2026-12-15 (seen on the lab): Chain proven and Wazuh 100120 fired; the lab was issuing RC4, now enforced AES-only (ADR-0218)",
       "enabled": true,
       "showSubtechniques": false
     },
@@ -179,8 +186,8 @@
     },
     {
       "techniqueID": "T1558.003",
-      "score": 2,
-      "comment": "Wazuh 100103 (configured): SPN $(win.eventdata.attributeValue) added to user $(win.eventdata.objectDN): Kerberoastable; Wazuh 100120 (proved in CI): Kerberos service ticket requested for the honey account svc-veeam by $(win.eventdata.targetUserName) from $(win.eventdata.ipAddress): Kerberoasting",
+      "score": 3,
+      "comment": "Wazuh 100103 (configured): SPN $(win.eventdata.attributeValue) added to user $(win.eventdata.objectDN): Kerberoastable; Wazuh 100120 (proved in CI): Kerberos service ticket requested for the honey account svc-veeam by $(win.eventdata.targetUserName) from $(win.eventdata.ipAddress): Kerberoasting; exercise 2026-12-15 (seen on the lab): Chain proven and Wazuh 100120 fired; the lab was issuing RC4, now enforced AES-only (ADR-0218)",
       "enabled": true,
       "showSubtechniques": false
     },

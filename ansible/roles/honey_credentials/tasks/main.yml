@@ -45,5 +45,8 @@
     attributes:
       set:
         adminCount: 1
+        # ADR-0218: AES-only (0x18), so a roast of this honey yields an AES
+        # ticket and an RC4 downgrade is refused — either way rule 100120 fires.
+        msDS-SupportedEncryptionTypes: "{{ lab_service_account_enctypes }}"
     state: "{{ honey_credentials_state }}"
   no_log: true

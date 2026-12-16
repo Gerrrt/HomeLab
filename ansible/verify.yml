@@ -66,12 +66,14 @@
             spooler_state: "{{ weakness_spooler_state | default('absent') }}"
           SysmonVersion: "{{ sysmon_version }}"
           SysmonConfig: "{{ sysmon_config_sha256 }}"
+          # ADR-0218: the AES-only value (0x18 = 24) every service account carries.
+          EncTypes: "{{ lab_service_account_enctypes }}"
         script: |
           param([string]$Domain, [string]$Name, [string]$IsDc, [string]$IsPrimary,
                 [string]$IsTitan, [string]$Gateway, [string]$Scraper, [string]$Port, [string]$LabRole,
                 [string]$PrimaryDc, [string]$PeopleOu, [string[]]$Sams, [string[]]$Groups,
                 [string]$Netbios, [hashtable]$Weak, [hashtable]$Honey,
-                [string]$SysmonVersion, [string]$SysmonConfig)
+                [string]$SysmonVersion, [string]$SysmonConfig, [string]$EncTypes)
           $Ansible.Changed = $false
           # Not $isDc: PowerShell names are case-insensitive, so that is the [string]
           # parameter above, and assigning the bool to it turns it back into "False",
@@ -376,6 +378,33 @@
               $r['the honey account has never signed in'] = [bool]($hu -and -not $hu.lastLogonTimestamp)
             } else {
               $r['the honey account is absent'] = -not $hu
+            }
+          }
+
+          # --- ADR-0218: the lab's service accounts are AES-only ---------------
+          # Every service account that is present carries
+          # msDS-SupportedEncryptionTypes = AES128|AES256 (0x18 = 24). That is
+          # what makes ADR-0194 true in fact: an RC4-downgrade Kerberoast is
+          # refused as a failed 4769, and a ticket requested with an AES TGT
+          # comes back AES, not the RC4 the DCs issued before. A weakness that is
+          # off is not checked, so a plain run asserts it only for the honey.
+          if ([bool]::Parse($IsPrimary)) {
+            $aesOnly = [int]$EncTypes
+            $svcAccts = @()
+            if ($Honey.state -eq 'present') { $svcAccts += $Honey.account }
+            foreach ($w in @(
+                @{s = $Weak.kerberoast_account; on = ($Weak.kerberoast_state -eq 'present')},
+                @{s = $Weak.asreproast_account; on = ($Weak.asreproast_state -eq 'present')},
+                @{s = $Weak.dcsync_account;     on = ($Weak.dcsync_state -eq 'present')},
+                @{s = $Weak.cd_account;         on = ($Weak.cd_state -eq 'present')},
+                @{s = $Weak.rbcd_account;       on = ($Weak.rbcd_state -eq 'present')})) {
+              if ($w.on) { $svcAccts += $w.s }
+            }
+            foreach ($sam in $svcAccts) {
+              $su = Get-ADUser -Filter "SamAccountName -eq '$sam'" `
+                -Properties msDS-SupportedEncryptionTypes -ErrorAction SilentlyContinue
+              $r["$sam is AES-only (msDS-SupportedEncryptionTypes $aesOnly)"] =
+                [bool]($su -and [int]$su.'msDS-SupportedEncryptionTypes' -eq $aesOnly)
             }
           }
 

@@ -41,5 +41,10 @@
     enabled: true
     spn:
       set: ["{{ lab_weakness_kerberoast_spn }}"]
+    attributes:
+      set:
+        # ADR-0218: AES-only (0x18), so the roast yields an AES hash
+        # (hashcat -m 19700), not the RC4 the DCs issued before.
+        msDS-SupportedEncryptionTypes: "{{ lab_service_account_enctypes }}"
     state: "{{ weakness_kerberoast_state }}"
   no_log: true

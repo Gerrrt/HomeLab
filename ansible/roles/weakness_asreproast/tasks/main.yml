@@ -38,6 +38,10 @@
     update_password: when_changed
     password_never_expires: true
     enabled: true
+    attributes:
+      set:
+        # ADR-0218: AES-only (0x18), so the AS-REP roast yields an AES hash.
+        msDS-SupportedEncryptionTypes: "{{ lab_service_account_enctypes }}"
     state: "{{ weakness_asreproast_state }}"
   no_log: true
 
