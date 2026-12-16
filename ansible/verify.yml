@@ -192,6 +192,14 @@
             # cache.dns is where the service reloads them from at start.
             $r['no root hints in cache.dns'] = -not (Get-Content (Join-Path $env:windir 'System32\dns\cache.dns') `
               -ErrorAction SilentlyContinue | Where-Object { $_ -notmatch '^\s*(;|$)' })
+            # And none stored in AD (#1822): the forest's copy in the domain
+            # partition, which a boot-method change or a new DC would read.
+            # An absent container passes; the filter lookup returns nothing for
+            # it where -SearchBase would throw.
+            $rootDns = "DC=RootDNSServers,CN=MicrosoftDNS,CN=System,$((Get-ADDomain).DistinguishedName)"
+            $r['no root hints stored in AD'] = -not ((Get-ADObject -Filter "distinguishedName -eq '$rootDns'") -and
+              (Get-ADObject -SearchBase $rootDns -SearchScope OneLevel `
+                -LDAPFilter '(&(objectClass=dnsNode)(!(dNSTombstoned=TRUE)))'))
             # ADR-0141: dsHeuristics kept as Server 2025 ships it, unset. The
             # 3051/3054 events at boot are expected; a value here is a hardening.
             $dsh = Get-ADObject -Identity ("CN=Directory Service,CN=Windows NT,CN=Services," +
