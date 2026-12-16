@@ -1,0 +1,31 @@
+{
+  "@context": "https://openvex.dev/ns/v0.2.0",
+  "@id": "https://github.com/Gerrrt/HomeLab/tree/main/vex/alloy",
+  "author": "Gerrrt",
+  "timestamp": "2026-12-16T00:00:00Z",
+  "version": 1,
+  "statements": [
+    {
+      "vulnerability": {
+        "name": "GHSA-vf52-ppm4-c35w"
+      },
+      "timestamp": "2026-12-16T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/alloy@sha256%3A74a1164f67d9ca7aa08e2d83cbe757bfcc1347376f89b90ac41ab1b668881ee9",
+          "subcomponents": [
+            {
+              "@id": "pkg:golang/go.opentelemetry.io/collector/config/configgrpc"
+            },
+            {
+              "@id": "pkg:golang/go.opentelemetry.io/collector/config/confighttp"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "GHSA-vf52-ppm4-c35w is the unbounded zstd decoder on the OTLP gRPC and HTTP receive paths, reached only through a component that serves through configgrpc or confighttp, such as otelcol.receiver.otlp. Every Alloy here loads its config from the repo's .alloy files (stacks/*/alloy, */ingest-relay), none of which declares an otelcol component, and none uses remotecfg or import.*. Checked on v1.22.1, 2026-12-16."
+    }
+  ]
+}

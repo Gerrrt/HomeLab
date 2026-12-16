@@ -1,0 +1,28 @@
+{
+  "@context": "https://openvex.dev/ns/v0.2.0",
+  "@id": "https://github.com/Gerrrt/HomeLab/tree/main/vex/alertmanager",
+  "author": "Gerrrt",
+  "timestamp": "2026-12-16T00:00:00Z",
+  "version": 1,
+  "statements": [
+    {
+      "vulnerability": {
+        "name": "CVE-2026-78661"
+      },
+      "timestamp": "2026-12-16T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/alertmanager@sha256%3A4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36",
+          "subcomponents": [
+            {
+              "@id": "pkg:golang/golang.org/x/net"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-78661 is quadratic text-node coalescing in the golang.org/x/net/html parser ((*parser).addText and fosterParent). /bin/alertmanager and /bin/amtool link at most the html Tokenizer; neither compiles in a parser symbol (no (*parser) method, addText, fosterParent or html.Parse), so the vulnerable code is absent. Checked with go tool nm on both from v0.35.1, x/net v0.61.0, 2026-12-16."
+    }
+  ]
+}

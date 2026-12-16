@@ -1,0 +1,53 @@
+{
+  "@context": "https://openvex.dev/ns/v0.2.0",
+  "@id": "https://github.com/Gerrrt/HomeLab/tree/main/vex/zizmor",
+  "author": "Gerrrt",
+  "timestamp": "2026-12-16T00:00:00Z",
+  "version": 1,
+  "statements": [
+    {
+      "vulnerability": {
+        "name": "CVE-2026-107494"
+      },
+      "timestamp": "2026-12-16T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/zizmor@sha256%3Aecd3ffe6158de1322e05a044ed43749bee12b1dccb7e1a7859bc6ac4b2a1c516",
+          "subcomponents": [
+            {
+              "@id": "pkg:apk/wolfi/openssl-4.0-libcrypto"
+            },
+            {
+              "@id": "pkg:apk/wolfi/openssl-4.0-libssl"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-107494 is a denial of service in OpenSSL's QUIC implementation. The image's entrypoint, /usr/bin/zizmor, does not link libssl or libcrypto (its ELF NEEDED list is libgcc_s, libpthread, libm, libdl and libc only) and names neither library for dlopen; only apk-tools depends on them. scripts/lint.sh runs zizmor --offline, so it opens no connection at all. Checked on 1.33.1, 2026-12-16."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-124709"
+      },
+      "timestamp": "2026-12-16T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/zizmor@sha256%3Aecd3ffe6158de1322e05a044ed43749bee12b1dccb7e1a7859bc6ac4b2a1c516",
+          "subcomponents": [
+            {
+              "@id": "pkg:apk/wolfi/openssl-4.0-libcrypto"
+            },
+            {
+              "@id": "pkg:apk/wolfi/openssl-4.0-libssl"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-124709 is stream state retained by an OpenSSL QUIC server. The image's entrypoint, /usr/bin/zizmor, does not link libssl or libcrypto (its ELF NEEDED list is libgcc_s, libpthread, libm, libdl and libc only) and names neither library for dlopen; only apk-tools depends on them. scripts/lint.sh runs zizmor --offline, so it opens no connection at all. Checked on 1.33.1, 2026-12-16."
+    }
+  ]
+}
