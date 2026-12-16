@@ -11,8 +11,8 @@ extract, crack offline, reuse — and checks the detections the lab is built to
 raise: the config tripwire when the SPN is added
 ([ADR-0083](../adr/0083-give-the-lab-domain-its-deliberate-weaknesses-as-switchable-tags.md)),
 and rule 100120 on the honey account `svc-veeam`
-([ADR-0188](0188-plant-a-honey-account-in-the-lab-domain.md),
-[ADR-0194](../adr/0194-audit-failed-kerberos-service-ticket-requests-on-the-dcs.md)).
+([ADR-0188](../adr/0188-plant-a-honey-account-in-the-lab-domain.md),
+[ADR-0194](../adr/0194-audit-failed-kerberos-service-tickets-on-the-dcs.md)).
 It also tests ADR-0194's stated premise that "the lab's accounts are AES-only."
 
 ## Scope

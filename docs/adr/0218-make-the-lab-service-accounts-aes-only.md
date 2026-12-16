@@ -1,11 +1,11 @@
 # ADR-0218: Make the lab's service accounts AES-only
 
 **Status:** Accepted · 2026-12 · completes
-[ADR-0194](0194-audit-failed-kerberos-service-ticket-requests-on-the-dcs.md)
+[ADR-0194](0194-audit-failed-kerberos-service-tickets-on-the-dcs.md)
 
 ## Context
 
-[ADR-0194](0194-audit-failed-kerberos-service-ticket-requests-on-the-dcs.md)
+[ADR-0194](0194-audit-failed-kerberos-service-tickets-on-the-dcs.md)
 turned on Failure auditing for Kerberos Service Ticket Operations so that an
 RC4-downgrade Kerberoast against an **AES-only** account is caught as a refused
 4769 and fires Wazuh rule 100120. Its reasoning rests on a premise stated as
