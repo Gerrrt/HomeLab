@@ -31,13 +31,26 @@
 # code that will mint the SOC's CA. `git diff` after running this is the review,
 # and the PR is where it is recorded.
 #
-# Usage: scripts/vendor-wazuh-certs-tool.sh <major.minor>   replace the vendored tool
+# TWO COPIES, TWO RELEASES. stacks/soc/wazuh/certs-tool/ is the 4.14 tool, which
+# the wazuh-certs-generator image runs (ADR-0094). stacks/scratch/wazuh/certs-tool/
+# is the 5.0 tool, which scratch runs inside its own indexer image (ADR-0219):
+# 5.0 ships no generator image, and its tool issues the manager's agent-listener
+# and API certificates that 4.14's does not. DEST picks the copy. 5.x is not
+# served at <major.minor>/, so for it the argument is the tool's full URL on
+# packages.wazuh.com.
+#
+# Usage: scripts/vendor-wazuh-certs-tool.sh <major.minor>   replace the vendored tool (4.x)
+#        scripts/vendor-wazuh-certs-tool.sh <url>           the same, from a packages.wazuh.com URL (5.x)
 #        scripts/vendor-wazuh-certs-tool.sh --check         the file matches VENDORED (offline)
 #        scripts/vendor-wazuh-certs-tool.sh --upstream      has Wazuh's copy moved? (informational)
+#   DEST=stacks/scratch/wazuh/certs-tool scripts/vendor-wazuh-certs-tool.sh <url|--check|--upstream>
+#   LICENSE_FROM=<file>  copy the GPLv2 text from a file instead of fetching it,
+#                        where www.gnu.org cannot be reached (it is checked the same way)
 set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DEST="${DEST:-${REPO}/stacks/soc/wazuh/certs-tool}"
+[[ "${DEST}" == /* ]] || DEST="${REPO}/${DEST}"
 TOOL="wazuh-certs-tool.sh"
 GPL_URL="https://www.gnu.org/licenses/old-licenses/gpl-2.0.txt"
 
@@ -77,8 +90,8 @@ case "${1:-}" in
 esac
 
 version="${1:-}"
-[[ "${version}" =~ ^[0-9]+\.[0-9]+$ ]] \
-  || die "usage: scripts/vendor-wazuh-certs-tool.sh <major.minor> | --check | --upstream"
+[[ "${version}" =~ ^[0-9]+\.[0-9]+$ || "${version}" =~ ^https://packages\.wazuh\.com/[A-Za-z0-9._/-]+/wazuh-certs-tool[A-Za-z0-9.-]*\.sh$ ]] \
+  || die "usage: scripts/vendor-wazuh-certs-tool.sh <major.minor> | <https://packages.wazuh.com/.../wazuh-certs-tool*.sh> | --check | --upstream"
 command -v curl >/dev/null || die "curl is required"
 
 WORK="$(mktemp -d)"
@@ -86,12 +99,21 @@ trap 'rm -rf "${WORK}"' EXIT
 
 # Only the production bucket. The image's fallback to packages-dev is exactly
 # what this replaces.
-url="https://packages.wazuh.com/${version}/${TOOL}"
+if [[ "${version}" == https://* ]]; then
+  url="${version}"
+else
+  url="https://packages.wazuh.com/${version}/${TOOL}"
+fi
 curl -fsSL -D "${WORK}/headers" "${url}" -o "${WORK}/${TOOL}" || die "could not fetch ${url}"
 head -n 1 "${WORK}/${TOOL}" | grep -x '#!/bin/bash' >/dev/null || die "${url} is not the shell script this expects"
 grep -q 'GNU General Public' "${WORK}/${TOOL}" || die "${url} no longer states the GPL: read its terms before vendoring"
-curl -fsSL "${GPL_URL}" -o "${WORK}/LICENSE" || die "could not fetch ${GPL_URL}"
-grep -q 'GNU GENERAL PUBLIC LICENSE' "${WORK}/LICENSE" || die "${GPL_URL} is not the GPLv2 text"
+if [[ -n "${LICENSE_FROM:-}" ]]; then
+  cp "${LICENSE_FROM}" "${WORK}/LICENSE" || die "could not read ${LICENSE_FROM}"
+else
+  curl -fsSL "${GPL_URL}" -o "${WORK}/LICENSE" || die "could not fetch ${GPL_URL}"
+fi
+{ grep -q 'GNU GENERAL PUBLIC LICENSE' "${WORK}/LICENSE" && grep -q 'Version 2, June 1991' "${WORK}/LICENSE"; } \
+  || die "${LICENSE_FROM:-${GPL_URL}} is not the GPLv2 text"
 
 modified="$(awk -F': ' 'tolower($1) == "last-modified" {sub(/\r$/, "", $2); print $2}' "${WORK}/headers")"
 sum="$(sha256sum "${WORK}/${TOOL}" | cut -d' ' -f1)"
@@ -102,7 +124,8 @@ cp "${WORK}/LICENSE" "${DEST}/LICENSE"
 cat > "${DEST}/VENDORED" <<EOF
 # Vendored by scripts/vendor-wazuh-certs-tool.sh. Do not edit the tool beside
 # this file by hand: re-vendor instead, so the diff is upstream's (ADR-0094).
-# scripts/wazuh-certs-mint.sh refuses to run a tool whose sha256 is not this one.
+# The mint script (scripts/wazuh-certs-mint.sh for soc, scripts/wazuh5-certs-mint.sh
+# for scratch) refuses to run a tool whose sha256 is not this one.
 url: ${url}
 sha256: ${sum}
 last-modified: ${modified:-unknown}

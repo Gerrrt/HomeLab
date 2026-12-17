@@ -78,8 +78,8 @@ difference made in the UI.
 - **The workflows' actions, weekly.**
 
 The shared entry groups bumps so that stacks sharing config move together:
-a Wazuh release is one PR to `stacks/soc` and `stacks/scratch`, since scratch
-mounts soc's config, and an Alloy, Caddy or socket-proxy bump is one PR per
+a Velociraptor release is one PR to `stacks/soc` and `stacks/scratch`, since
+scratch mounts soc's config, and an Alloy, Caddy or socket-proxy bump is one PR per
 image covering every directory that pins it.
 [`scripts/check_image_pins.py`](../scripts/check_image_pins.py) fails an image
 that runs another stack's config on a different pin. The Packer plugin and the Galaxy

@@ -1075,6 +1075,13 @@ else
   ./scripts/vendor-wazuh-certs-tool.sh --check || true
   fail "the vendored Wazuh cert tool is the one VENDORED pins"
 fi
+# scratch's 5.0 copy (ADR-0219): same pinning, its own VENDORED.
+if DEST=stacks/scratch/wazuh/certs-tool ./scripts/vendor-wazuh-certs-tool.sh --check >/dev/null; then
+  pass "scratch's vendored Wazuh 5.0 cert tool is the one its VENDORED pins"
+else
+  DEST=stacks/scratch/wazuh/certs-tool ./scripts/vendor-wazuh-certs-tool.sh --check || true
+  fail "scratch's vendored Wazuh 5.0 cert tool is the one its VENDORED pins"
+fi
 
 # The one .pem .gitignore lets through (#764): it must be the estate CA's
 # certificate and nothing else, and on the monitoring host the same one as

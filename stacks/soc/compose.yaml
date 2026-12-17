@@ -205,8 +205,8 @@ services:
     #                  correctly" and gives up on the whole manager
     #
     # The first boot is the case that needs most (it is the one that chowns),
-    # so the same set covers a warm start; it is also exactly scratch's first
-    # and only boot. Dropped: FSETID, MKNOD, NET_RAW, NET_BIND_SERVICE (1514,
+    # so the same set covers a warm start. (scratch's manager is Wazuh 5.0 now,
+    # measured separately: ADR-0219.) Dropped: FSETID, MKNOD, NET_RAW, NET_BIND_SERVICE (1514,
     # 1515 and 55000 are not privileged ports), SETPCAP, SETFCAP, AUDIT_WRITE.
     #
     # NOT read_only. s6-overlay writes /run, and the cont-init scripts rewrite

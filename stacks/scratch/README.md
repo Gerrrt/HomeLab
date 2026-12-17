@@ -7,7 +7,7 @@
 [![Velociraptor](https://img.shields.io/badge/Velociraptor-4b7b4b?style=plastic)](https://docs.velociraptor.app)
 [![Docker Compose](https://img.shields.io/badge/Docker%20Compose-2496ED?style=plastic&logo=docker&logoColor=white)](https://docs.docker.com/compose/)
 
-A **disposable** copy of [`stacks/soc`](../soc/README.md), for the investigation
+A **disposable** sibling of [`stacks/soc`](../soc/README.md), for the investigation
 that wants a store it can fill with noise, query hard and then delete:
 detonating a sample, or working one question over a weekend. It runs on
 `diabolos` (`10.0.30.61`, VMID 161, ImaginationLAN / VLAN 30), a guest on
@@ -42,26 +42,41 @@ changes when an investigation starts or ends.
 
 | Service | Image | Port | Purpose |
 | --- | --- | --- | --- |
-| `wazuh.indexer` | `wazuh/wazuh-indexer` | *internal* (9200) | OpenSearch: the store. A 2 GiB heap, the one `odin` had until ADR-0118, and no delete policy |
-| `wazuh.manager` | `wazuh/wazuh-manager` | 1514, 1515 | For the agents of whatever is under investigation. Enrolment still needs a password, this guest's own |
-| `wazuh.dashboard` | `wazuh/wazuh-dashboard` | *internal*, through caddy's 443 | Query it hard |
+| `wazuh.indexer` | `wazuh/wazuh-indexer` 5.0 | *internal* (9200) | OpenSearch: the store, and in 5.0 where the rules run. A 2 GiB heap, the one `odin` had until ADR-0118, and no delete policy |
+| `wazuh.manager` | `wazuh/wazuh-manager` 5.0 | 1514, 1515, 1517 | For the agents of whatever is under investigation: 4.x agents on 1514 and 1515, 5.0 agents on 1517. Enrolment needs the password the manager generates on its first start, this guest's own |
+| `wazuh.dashboard` | `wazuh/wazuh-dashboard` 5.0 | *internal*, through caddy's 443 | Query it hard. Read-only root filesystem |
 | `velociraptor` | `ghcr.io/velocidex/velociraptor-server` | 8000; 8889 through caddy | Collection from the endpoints involved, with a CA that dies with the guest |
 | `velociraptor-ca` | `caddy` | *none* (one-shot) | soc's: copies this guest's Velociraptor CA certificate for `caddy` to verify the GUI against ([ADR-0183](../../docs/adr/0183-verify-the-velociraptor-gui-against-its-own-ca.md)) |
 | `caddy` | `caddy` | 443, 8889 (https) | soc's #1139 fence: the two UIs answer Hicks's `10.0.50.0/24` only, so a detonated sample cannot reach the SIEM's or the DFIR tool's login ([#1428](https://github.com/Gerrrt/HomeLab/issues/1428)) |
-| `wazuh.certs-generator` | `wazuh/wazuh-certs-generator` | — | Behind the `certs` profile: run once per incarnation |
+| `wazuh.certs` | `wazuh/wazuh-indexer` 5.0 | — | Behind the `certs` profile: mints this guest's CA and leafs with the vendored 5.0 tool, offline, once per incarnation |
 
-The images and digests are `stacks/soc`'s. Dependabot opens a PR for each
-stack's directory, so merge each bump together with its twin.
+## Wazuh here is 5.0, and soc's is 4.14
 
-**The configuration is soc's, mounted rather than copied** (`compose.yaml`,
-DIFFERENCE 1). A disposable SIEM that has drifted from the real one answers a
-different question. Only three things here belong to this guest:
+Scratch is where the SOC's move to Wazuh 5.0 is proved before `odin` takes it
+([ADR-0219]). 5.0 is a re-platform, not an upgrade: new paths
+(`/etc/wazuh-manager`), new config, the rules move into the indexer as Sigma,
+and Filebeat and the cert-generator image are gone. So for Wazuh, scratch no
+longer mounts soc's configuration. It runs the 5.0 images' defaults with this
+guest's credentials and certificates, and soc's detections come across in
+ADR-0219's phase 2. Until then a scratch investigation sees what stock 5.0
+raises, not what `odin` would.
 
-- `wazuh/certs/`: its own mTLS CA, gitignored.
+Velociraptor is unchanged: its image and digest are soc's, and its
+`init.vql` is soc's, mounted (`compose.yaml`, DIFFERENCE 1). Dependabot opens a
+PR for each stack's directory, so merge a Velociraptor bump together with its
+twin. Wazuh's major is held in `.github/dependabot.yml` for both stacks: the
+next one is a decision, not a bump.
+
+What belongs to this guest alone:
+
+- `wazuh/certs/` and `wazuh/ca/`: its own CA and leafs, gitignored. The CA's
+  key stays in `wazuh/ca/` and never in a container.
+- `wazuh/credentials/`: templates for the three Docker secrets 5.0 reads its
+  passwords from. `render-config.sh` fills them from
+  `secrets/scratch.sops.yaml` into `.rendered/`, gitignored.
+- `wazuh/certs.yml` and `wazuh/certs-tool/`: the 5.0 cert tool's input, and
+  the tool itself, vendored at one sha256 (ADR-0094's rule).
 - `velociraptor/etc/`: its own Velociraptor CA, gitignored.
-- `wazuh/indexer/internal_users.yml`: the one copied file.
-  `render-config.sh` renders the template under the deploying stack's own
-  `wazuh/`, so this copy has to be kept in step with soc's.
 
 ## What is absent, and why each absence is the point
 
@@ -85,5 +100,6 @@ different question. Only three things here belong to this guest:
 [ADR-0012]: ../../docs/adr/0012-publish-only-ports-with-an-off-host-consumer.md
 [ADR-0020]: ../../docs/adr/0020-run-the-lab-stack-in-a-guest-with-its-own-prometheus.md
 [ADR-0071]: ../../docs/adr/0071-run-disposable-investigations-on-a-guest-that-is-destroyed.md
+[ADR-0219]: ../../docs/adr/0219-re-platform-the-soc-onto-wazuh-5-starting-with-scratch.md
 [#438]: https://github.com/Gerrrt/HomeLab/issues/438
 [`run-a-scratch-investigation.md`]: ../../docs/runbooks/run-a-scratch-investigation.md
