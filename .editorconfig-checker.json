@@ -33,10 +33,12 @@
     "trailing spaces upstream. ansible/verify.yml compares each guest's Sysmon",
     "ConfigHash with its sha256, so a whitespace fix would fail every guest.",
     "",
-    "stacks/soc/wazuh/certs-tool/wazuh-certs-tool.sh is EXCLUDED for the same",
-    "reason: Wazuh's cert tool vendored byte-for-byte (ADR-0094), with trailing",
-    "spaces upstream. scripts/wazuh-certs-mint.sh refuses to run it unless its",
-    "sha256 is the one VENDORED pins, so a whitespace fix would refuse every mint.",
+    "stacks/{soc,scratch}/wazuh/certs-tool/wazuh-certs-tool.sh are EXCLUDED for",
+    "the same reason: Wazuh's cert tool vendored byte-for-byte (ADR-0094), 4.14",
+    "in soc and 5.0 in scratch (ADR-0219), with trailing spaces and tabs",
+    "upstream. scripts/wazuh-certs-mint.sh and wazuh5-certs-mint.sh refuse to run",
+    "one unless its sha256 is the one its VENDORED pins, so a whitespace fix",
+    "would refuse every mint.",
     "",
     "atomics/vendor/ is EXCLUDED for the same reason: Red Canary's Atomic Red",
     "Team technique files vendored byte-for-byte (ADR-0189), with trailing spaces",
@@ -49,7 +51,7 @@
   "Exclude": [
     "^stacks/sensor/zeek/ja4/",
     "^ansible/roles/sysmon/files/sysmonconfig\\.xml$",
-    "^stacks/soc/wazuh/certs-tool/wazuh-certs-tool\\.sh$",
+    "^stacks/(soc|scratch)/wazuh/certs-tool/wazuh-certs-tool\\.sh$",
     "^atomics/vendor/"
   ]
 }
