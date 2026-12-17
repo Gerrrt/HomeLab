@@ -1,0 +1,13 @@
+{
+  "category": "system-activity",
+  "enabled": true,
+  "metadata": {
+    "title": "homelab",
+    "author": "HomeLab",
+    "description": "The lab's own detections (ADR-0219): the AD weaknesses and honey account soc's local_rules.xml watched, and the Atomic Red Team behaviours the 5.0 stock rules do not cover.",
+    "documentation": "stacks/scratch/README.md",
+    "references": [
+      "https://github.com/Gerrrt/HomeLab"
+    ]
+  }
+}

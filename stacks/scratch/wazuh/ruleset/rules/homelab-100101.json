@@ -1,0 +1,53 @@
+{
+  "sigma_id": "homelab-100101",
+  "enabled": true,
+  "status": "stable",
+  "level": "high",
+  "metadata": {
+    "title": "Unconstrained delegation enabled on {{user.target.name}}",
+    "author": "HomeLab",
+    "description": "A 4738 or 4742 turned on 'Trusted For Delegation' (SAM 0x2000, logged as %%2093): the account keeps the TGT of anyone who authenticates to it. Ported from soc's rule 100101.",
+    "references": [
+      "https://attack.mitre.org/techniques/T1558/"
+    ]
+  },
+  "logsource": {
+    "product": "homelab"
+  },
+  "detection": {
+    "condition": "selection",
+    "selection": {
+      "event.dataset": "homelab-ad",
+      "event.code": [
+        "4738",
+        "4742"
+      ],
+      "event.reason|contains": "%%2093"
+    }
+  },
+  "falsepositives": [
+    "A new domain controller, which has the flag by design."
+  ],
+  "tags": [
+    "attack.credential-access",
+    "attack.t1558"
+  ],
+  "mitre": {
+    "tactic": {
+      "id": [
+        "TA0006"
+      ],
+      "name": [
+        "Credential Access"
+      ]
+    },
+    "technique": {
+      "id": [
+        "T1558"
+      ],
+      "name": [
+        "Steal or Forge Kerberos Tickets"
+      ]
+    }
+  }
+}

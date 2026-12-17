@@ -1,0 +1,62 @@
+{
+  "sigma_id": "homelab-100100",
+  "enabled": true,
+  "status": "stable",
+  "level": "high",
+  "metadata": {
+    "title": "Kerberos pre-authentication disabled on {{user.target.name}}: AS-REP roastable",
+    "author": "HomeLab",
+    "description": "A 4738 or 4742 turned on 'Don't Require Preauth' (SAM 0x10000, logged as %%2096): anyone can ask for an AS-REP for this account and crack it offline. Ported from soc's rule 100100.",
+    "references": [
+      "https://attack.mitre.org/techniques/T1558/004/"
+    ]
+  },
+  "logsource": {
+    "product": "homelab"
+  },
+  "detection": {
+    "condition": "selection",
+    "selection": {
+      "event.dataset": "homelab-ad",
+      "event.code": [
+        "4738",
+        "4742"
+      ],
+      "event.reason|contains": "%%2096"
+    }
+  },
+  "falsepositives": [
+    "An administrator turning the flag on for a legacy application; there is none in the lab."
+  ],
+  "tags": [
+    "attack.credential-access",
+    "attack.t1558",
+    "attack.t1558.004"
+  ],
+  "mitre": {
+    "tactic": {
+      "id": [
+        "TA0006"
+      ],
+      "name": [
+        "Credential Access"
+      ]
+    },
+    "technique": {
+      "id": [
+        "T1558"
+      ],
+      "name": [
+        "Steal or Forge Kerberos Tickets"
+      ]
+    },
+    "subtechnique": {
+      "id": [
+        "T1558.004"
+      ],
+      "name": [
+        "AS-REP Roasting"
+      ]
+    }
+  }
+}

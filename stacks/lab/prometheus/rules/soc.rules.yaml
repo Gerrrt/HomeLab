@@ -174,6 +174,12 @@ groups:
       # that is missing entirely (the exporter's per-index stats off, or the
       # relabel dropping too much) also fires. That is loud on purpose: it is
       # the one way this rule could otherwise go blind.
+      #
+      # 4.x only. Wazuh 5.0 writes no alerts file and has no filebeat: the
+      # engine indexes every event itself and the indexer's detectors raise
+      # findings (ADR-0219). The collector writes no alerts_written there, so
+      # this stays quiet, and the engine's own count of events its indexer
+      # connector dropped goes into WazuhEventsDropped instead.
       - alert: WazuhAlertsNotIndexed
         expr: |
           sum by (instance) (increase(homelab_wazuh_analysisd_alerts_written_total{job="odin-metrics"}[1h])) > 0
@@ -210,9 +216,12 @@ groups:
 
   # --- The manager, read off its own state (#1038) ------------------------
   #
-  # scripts/collect-wazuh-manager-state.sh on odin reads the manager's
-  # analysisd and remoted state files and `agent_control -l -j`, by `docker
-  # exec`, into a textfile odin's Alloy pushes here (job odin-metrics). The
+  # scripts/collect-wazuh-manager-state.sh on odin reads the manager, by
+  # `docker exec`, into a textfile odin's Alloy pushes here (job
+  # odin-metrics). On 4.x that is the analysisd and remoted state files and
+  # `agent_control -l -j`; on 5.0 (ADR-0219) it is the engine's metrics,
+  # remoted's stats and wazuh-db's agent list, over the manager's own
+  # sockets, written as the same series where they mean the same thing. The
   # indexer rules above see a SIEM that stops being written to; these say why,
   # one layer earlier. Same limit: nothing here pages (ADR-0020). Whether the
   # manager is RUNNING at all is the estate's GuestServiceUnhealthy (#858).
@@ -282,13 +291,14 @@ groups:
           description: >-
             A guest is up (windows_exporter answers on a domain guest, or
             garuda's Alloy reports) and the manager has no Active agent for it,
-            so the guest is invisible to the SOC. On odin:
-            `docker exec soc-wazuh-manager /var/ossec/bin/agent_control -l`
-            gives each agent's status; on a domain guest, `Get-Service
-            WazuhSvc`; on garuda, `systemctl status wazuh-agent`.
+            so the guest is invisible to the SOC. On odin,
+            `scripts/collect-wazuh-manager-state.sh --print` gives each agent's
+            status; on a domain guest, `Get-Service WazuhSvc`; on garuda,
+            `systemctl status wazuh-agent`.
 
       # A queue inside analysisd nearly full. The value is a 0..1 fraction
-      # (queue_op.c: elements / (size - 1)). A full queue drops events, which
+      # (queue_op.c: elements / (size - 1)); on 5.0, the engine's router and
+      # indexer queues, its percent divided by 100. A full queue drops events, which
       # the next rule counts; this is the warning before it.
       - alert: WazuhAnalysisdQueueFilling
         expr: |
@@ -307,7 +317,9 @@ groups:
             writes.
 
       # Events the manager received and threw away. A counter that resets
-      # when the manager restarts, which increase() allows for.
+      # when the manager restarts, which increase() allows for. On 5.0 it is
+      # the engine's router drops plus its indexer connector's: an event the
+      # indexer never took is one no detector ran on.
       - alert: WazuhEventsDropped
         expr: |
           increase(homelab_wazuh_analysisd_events_dropped_total[30m]) > 0
@@ -321,9 +333,10 @@ groups:
             Those events never reached a rule or the indexer, so the SOC did
             not see them. WazuhAnalysisdQueueFilling usually fires first.
 
-      # A source the collector could not read. Both state files say "THIS
-      # FILE WILL BE DEPRECATED IN FUTURE VERSIONS", so the day an upgrade
-      # removes one is this alert, not a quiet absence of series.
+      # A source the collector could not read. Both 4.x state files say
+      # "THIS FILE WILL BE DEPRECATED IN FUTURE VERSIONS", and 5.0 removed
+      # them, so the day an upgrade changes a source is this alert, not a
+      # quiet absence of series.
       - alert: WazuhManagerStateUnreadable
         expr: |
           homelab_wazuh_manager_source_ok == 0
@@ -336,8 +349,9 @@ groups:
           summary: "The Wazuh manager's {{ $labels.source }} state could not be read"
           description: >-
             scripts/collect-wazuh-manager-state.sh --print on odin shows what
-            it got. After a Wazuh upgrade, check whether the state file still
-            exists, or whether `agent_control -l -j` changed its shape.
+            it got. After a Wazuh upgrade, check whether the source it reads
+            (a 4.x state file or `agent_control`, a 5.0 socket under
+            /var/wazuh-manager/queue/sockets) still exists and keeps its shape.
 
       # The collector stopped writing: its timer died, or the manager is not
       # running (it writes nothing rather than a row of false zeros).
@@ -356,6 +370,28 @@ groups:
             homelab-wazuh-manager-state` on odin says why; "is not running" in
             it means the manager is down, which the estate's
             GuestServiceUnhealthy reports too.
+
+      # 5.0 only (ADR-0219): the certificate remoted serves agents on 1517.
+      # Every 5.0 agent pins the CA and checks this leaf, so an expired one
+      # disconnects all of them at once. The 4.x manager has no such listener
+      # and the collector writes no series there, so this is quiet on 4.x.
+      # Three weeks gives a weekend and then some to re-mint
+      # (scripts/vendor-wazuh-certs-tool.sh's tool, `-days 3650`).
+      - alert: WazuhRemotedCertificateExpiring
+        expr: |
+          homelab_wazuh_remoted_tls_cert_expiry_days < 21
+        for: 1h
+        labels:
+          component: soc
+          severity: warning
+          category: availability
+        annotations:
+          summary: "The Wazuh manager's agent certificate expires in {{ $value | printf \"%.0f\" }} days"
+          description: >-
+            remoted's HTTPS listener, which every 5.0 agent connects to, serves
+            a certificate that runs out in under three weeks. When it does, no
+            agent can connect. Mint a new leaf with the vendored certs tool and
+            restart the manager.
 
   # --- Posture: SCA scores and open vulnerabilities -----------------------
   #

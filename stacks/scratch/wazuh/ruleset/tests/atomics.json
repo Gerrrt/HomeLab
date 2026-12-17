@@ -1,0 +1,154 @@
+{
+  "about": "ADR-0189, on Wazuh 5.0 (ADR-0219). The events the eight Atomic Red Team tests in atomics/catalogue.yaml produce on carbuncle, as in soc's stacks/soc/wazuh/manager/tests/atomics.json. 5.0's stock rules raise two of them (expect_standard names the stock rule by its id); the other six have a rule of ours because the stock set has none.",
+  "cases": [
+    {
+      "name": "T1087.002: net user /domain from cmd /c raises homelab-net-domain-discovery",
+      "atomic": "6fbc9e68-5ad7-444a-bd11-8bf3136c477e",
+      "event": 1,
+      "channel": "Microsoft-Windows-Sysmon/Operational",
+      "computer": "carbuncle",
+      "data": {
+        "Image": "C:\\Windows\\System32\\net.exe",
+        "OriginalFileName": "net.exe",
+        "CommandLine": "net user /domain",
+        "CurrentDirectory": "C:\\Users\\Administrator\\",
+        "User": "CARBUNCLE\\Administrator",
+        "IntegrityLevel": "High",
+        "ParentImage": "C:\\Windows\\System32\\cmd.exe",
+        "ParentCommandLine": "\"cmd.exe\" /c net user /domain"
+      },
+      "expect": "homelab-net-domain-discovery"
+    },
+    {
+      "name": "T1069.002: net group \"domain admins\" /domain from cmd /c raises homelab-net-domain-discovery",
+      "atomic": "dd66d77d-8998-48c0-8024-df263dc2ce5d",
+      "event": 1,
+      "channel": "Microsoft-Windows-Sysmon/Operational",
+      "computer": "carbuncle",
+      "data": {
+        "Image": "C:\\Windows\\System32\\net.exe",
+        "OriginalFileName": "net.exe",
+        "CommandLine": "net group \"domain admins\" /domain",
+        "CurrentDirectory": "C:\\Users\\Administrator\\",
+        "User": "CARBUNCLE\\Administrator",
+        "IntegrityLevel": "High",
+        "ParentImage": "C:\\Windows\\System32\\cmd.exe",
+        "ParentCommandLine": "\"cmd.exe\" /c net group \"domain admins\" /domain"
+      },
+      "expect": "homelab-net-domain-discovery"
+    },
+    {
+      "name": "T1018: net group /domain \"Domain controllers\" from cmd /c raises homelab-net-domain-discovery",
+      "atomic": "5843529a-5056-4bc1-9c13-a311e2af4ca0",
+      "event": 1,
+      "channel": "Microsoft-Windows-Sysmon/Operational",
+      "computer": "carbuncle",
+      "data": {
+        "Image": "C:\\Windows\\System32\\net.exe",
+        "OriginalFileName": "net.exe",
+        "CommandLine": "net group /domain \"Domain controllers\"",
+        "CurrentDirectory": "C:\\Users\\Administrator\\",
+        "User": "CARBUNCLE\\Administrator",
+        "IntegrityLevel": "High",
+        "ParentImage": "C:\\Windows\\System32\\cmd.exe",
+        "ParentCommandLine": "\"cmd.exe\" /c net group /domain \"Domain controllers\""
+      },
+      "expect": "homelab-net-domain-discovery"
+    },
+    {
+      "name": "T1482: nltest /domain_trusts from cmd /c raises homelab-nltest-domain-trusts",
+      "atomic": "2e22641d-0498-48d2-b9ff-c71e496ccdbe",
+      "event": 1,
+      "channel": "Microsoft-Windows-Sysmon/Operational",
+      "computer": "carbuncle",
+      "data": {
+        "Image": "C:\\Windows\\System32\\nltest.exe",
+        "OriginalFileName": "nltestrk.exe",
+        "CommandLine": "nltest /domain_trusts",
+        "CurrentDirectory": "C:\\Users\\Administrator\\",
+        "User": "CARBUNCLE\\Administrator",
+        "IntegrityLevel": "High",
+        "ParentImage": "C:\\Windows\\System32\\cmd.exe",
+        "ParentCommandLine": "\"cmd.exe\" /c nltest /domain_trusts"
+      },
+      "expect": "homelab-nltest-domain-trusts"
+    },
+    {
+      "name": "T1053.005: schtasks /create from cmd /c raises stock windows-sysmon",
+      "atomic": "42f53695-ad4a-4546-abb6-7d837f644a71",
+      "event": 1,
+      "channel": "Microsoft-Windows-Sysmon/Operational",
+      "computer": "carbuncle",
+      "data": {
+        "Image": "C:\\Windows\\System32\\schtasks.exe",
+        "OriginalFileName": "schtasks.exe",
+        "CommandLine": "SCHTASKS /Create /SC ONCE /TN spawn /TR C:\\windows\\system32\\cmd.exe /ST 20:10",
+        "CurrentDirectory": "C:\\Users\\Administrator\\",
+        "User": "CARBUNCLE\\Administrator",
+        "IntegrityLevel": "High",
+        "ParentImage": "C:\\Windows\\System32\\cmd.exe",
+        "ParentCommandLine": "\"cmd.exe\" /c SCHTASKS /Create /SC ONCE /TN spawn /TR C:\\windows\\system32\\cmd.exe /ST 20:10"
+      },
+      "expect": null,
+      "expect_standard": [
+        {
+          "integration": "windows-sysmon",
+          "rule": "e2643007-d130-58a2-a54d-1f42826abfd5"
+        }
+      ]
+    },
+    {
+      "name": "T1547.001: reg.exe setting a Run value raises stock windows-sysmon",
+      "atomic": "e55be3fd-3521-4610-9d1a-e210e42dcf05",
+      "event": 13,
+      "channel": "Microsoft-Windows-Sysmon/Operational",
+      "computer": "carbuncle",
+      "data": {
+        "EventType": "SetValue",
+        "Image": "C:\\Windows\\system32\\reg.exe",
+        "TargetObject": "HKU\\S-1-5-21-1004336348-1177238915-682003330-500\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run\\Atomic Red Team",
+        "Details": "C:\\Path\\AtomicRedTeam.exe",
+        "User": "CARBUNCLE\\Administrator"
+      },
+      "expect": null,
+      "expect_standard": [
+        {
+          "integration": "windows-sysmon",
+          "rule": "e7dab51d-f393-5402-b943-bd293ac8cf7a"
+        }
+      ]
+    },
+    {
+      "name": "T1136.001: the 4720 for the new local account raises homelab-user-created",
+      "atomic": "6657864e-0323-4206-9344-ac9cd7265a4f",
+      "event": 4720,
+      "outcome": "success",
+      "computer": "carbuncle",
+      "data": {
+        "TargetUserName": "T1136.001_CMD",
+        "TargetDomainName": "CARBUNCLE",
+        "SubjectUserName": "Administrator",
+        "SubjectDomainName": "CARBUNCLE"
+      },
+      "expect": "homelab-user-created"
+    },
+    {
+      "name": "T1136.001: net user /add from cmd /c raises homelab-net-user-add",
+      "atomic": "6657864e-0323-4206-9344-ac9cd7265a4f",
+      "event": 1,
+      "channel": "Microsoft-Windows-Sysmon/Operational",
+      "computer": "carbuncle",
+      "data": {
+        "Image": "C:\\Windows\\System32\\net.exe",
+        "OriginalFileName": "net.exe",
+        "CommandLine": "net user /add \"T1136.001_CMD\" \"<random>\"",
+        "CurrentDirectory": "C:\\Users\\Administrator\\",
+        "User": "CARBUNCLE\\Administrator",
+        "IntegrityLevel": "High",
+        "ParentImage": "C:\\Windows\\System32\\cmd.exe",
+        "ParentCommandLine": "\"cmd.exe\" /c net user /add \"T1136.001_CMD\" \"<random>\""
+      },
+      "expect": "homelab-net-user-add"
+    }
+  ]
+}

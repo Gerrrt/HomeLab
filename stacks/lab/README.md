@@ -73,10 +73,12 @@ prometheus/
                            state, two for whether fenrir is still an
                            appliance (#1577) and four for the lab's own
                            leaf
-  rules/soc.rules.yaml     17 rules — the SOC's indexer on odin, whose health is
+  rules/soc.rules.yaml     18 rules — the SOC's indexer on odin, whose health is
                            pushed here by stacks/soc's Alloy (ADR-0030); the
                            manager's agents, queues and drops, from odin's
-                           wazuh-manager-state collector; each agent's SCA
+                           wazuh-manager-state collector, and on Wazuh 5.0
+                           the days left on its agent certificate
+                           (ADR-0219); each agent's SCA
                            score and High and Critical vulnerability count,
                            from its wazuh-posture-state collector; and Zeek's
                            conn stream, from fenrir's Alloy (#1038)

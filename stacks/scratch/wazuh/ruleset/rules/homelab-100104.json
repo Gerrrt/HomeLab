@@ -1,0 +1,56 @@
+{
+  "sigma_id": "homelab-100104",
+  "enabled": true,
+  "status": "stable",
+  "level": "high",
+  "metadata": {
+    "title": "Resource-based constrained delegation set on a directory object",
+    "author": "HomeLab",
+    "description": "A 5136 added msDS-AllowedToActOnBehalfOfOtherIdentity: the object will accept delegated tickets from the principal named in it. Ported from soc's rule 100104.",
+    "references": [
+      "https://attack.mitre.org/techniques/T1134/"
+    ]
+  },
+  "logsource": {
+    "product": "homelab"
+  },
+  "detection": {
+    "condition": "selection",
+    "selection": {
+      "event.dataset": "homelab-ad",
+      "event.code": "5136",
+      "event.reason|contains|all": [
+        ";AttributeLDAPDisplayName=msDS-AllowedToActOnBehalfOfOtherIdentity;",
+        ";OperationType=%%14674;"
+      ]
+    }
+  },
+  "falsepositives": [
+    "None in the lab."
+  ],
+  "tags": [
+    "attack.privilege-escalation",
+    "attack.defense-evasion",
+    "attack.t1134"
+  ],
+  "mitre": {
+    "tactic": {
+      "id": [
+        "TA0004",
+        "TA0005"
+      ],
+      "name": [
+        "Privilege Escalation",
+        "Defense Evasion"
+      ]
+    },
+    "technique": {
+      "id": [
+        "T1134"
+      ],
+      "name": [
+        "Access Token Manipulation"
+      ]
+    }
+  }
+}

@@ -57,9 +57,9 @@ Scratch is where the SOC's move to Wazuh 5.0 is proved before `odin` takes it
 (`/etc/wazuh-manager`), new config, the rules move into the indexer as Sigma,
 and Filebeat and the cert-generator image are gone. So for Wazuh, scratch no
 longer mounts soc's configuration. It runs the 5.0 images' defaults with this
-guest's credentials and certificates, and soc's detections come across in
-ADR-0219's phase 2. Until then a scratch investigation sees what stock 5.0
-raises, not what `odin` would.
+guest's credentials and certificates. soc's detections come across as Sigma
+rules in [`wazuh/ruleset/`](wazuh/ruleset), loaded into the indexer after it
+starts (below), so a scratch investigation sees what `odin` would raise.
 
 Velociraptor is unchanged: its image and digest are soc's, and its
 `init.vql` is soc's, mounted (`compose.yaml`, DIFFERENCE 1). Dependabot opens a
@@ -77,6 +77,44 @@ What belongs to this guest alone:
 - `wazuh/certs.yml` and `wazuh/certs-tool/`: the 5.0 cert tool's input, and
   the tool itself, vendored at one sha256 (ADR-0094's rule).
 - `velociraptor/etc/`: its own Velociraptor CA, gitignored.
+
+## The lab's detections, on 5.0
+
+On 4.x a rule is XML the manager mounts. On 5.0 it is a Sigma document in the
+indexer, put there through the indexer's Content Manager API, and a detector
+turns its matches into findings in `wazuh-findings-v5-*`. Nothing on the host
+reads a rule file, so [`scripts/wazuh5_ruleset.py`](../../scripts/wazuh5_ruleset.py)
+is the bridge. [`wazuh/ruleset/`](wazuh/ruleset) is the source:
+
+| Path | What it is |
+| --- | --- |
+| `integration.json` | The `homelab` integration every rule belongs to |
+| `decoders/homelab-ad.json` | The custom space's root decoder. The standard Windows decoder drops the directory-service fields 5136, 4662, 4738 and 4742 carry, so this one keeps them, as `event.reason` |
+| `rules/*.json` | One Sigma rule per file, named for its `sigma_id`: nine of soc's ten rules (100110 only quieted a 4.x stock rule that 5.0 does not have), and five 4.x stock rules soc's atomics cases rely on that 5.0 does not raise |
+| `tests/*.json` | Replay cases, soc's format: each event, and the rule it must fire or none |
+
+```bash
+python3 scripts/wazuh5_ruleset.py load    # from the repository root, on diabolos, once the stack is up
+```
+
+`load` makes the indexer's draft space match the files, promotes it to the
+test space, replays every case there, and only when all pass promotes to the
+custom space and points the `homelab` detector at the rules. It is idempotent:
+a second run changes nothing. `check`, which needs no indexer, runs in CI inside
+`check_detection_config.sh`. Two of soc's atomics cases are now raised by 5.0's
+own rules (`schtasks /create` and a `Run` key), and their cases say so.
+
+The rule engine does not read a regex the way Python does. Measured on 5.0.0,
+each one is a check `check` makes:
+
+- Matching is a search, `^` and `$` anchor, and case matters: `(?i)` never
+  matches, so case is spelled with classes, `[sS][vV][cC]`.
+- A `/` never matches, however it is written (`[/]`, `\/`, `\x2f`). A
+  command-line switch is "one character that is not a letter or digit".
+- `@`, `#`, `~`, `&`, `<` and `>` are operators: `^svc-veeam(@.*)?$` matched
+  `svc-veeam2`. Inside a class they are literals.
+- A backslash outside a class does not mean what it means to Python. A path
+  separator is `[\\]`.
 
 ## What is absent, and why each absence is the point
 

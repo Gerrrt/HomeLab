@@ -1,0 +1,1013 @@
+#!/usr/bin/env python3
+"""Load the lab's own Wazuh 5.0 detections into an indexer, and prove them by replay.
+
+On 4.x the lab's rules were a file the manager mounted. On 5.0 (ADR-0219) a
+rule is a Sigma document in the indexer, created through its Content Manager
+API in a draft space and promoted to test, where logtest runs it, then to
+custom, where a detector turns matches into findings. Nothing on the host
+reads a file. This script is the bridge: stacks/scratch/wazuh/ruleset/ is the
+source, and the indexer is made to hold exactly that.
+
+    ruleset/integration.json   the integration every rule belongs to; its
+                               title is each rule's logsource.product
+    ruleset/decoders/*.json    custom-space decoders; the first is the root
+    ruleset/rules/*.json       one Sigma rule per file, named for its sigma_id
+    ruleset/tests/*.json       replay cases, the format of soc's 4.x cases
+
+Commands:
+
+  check    Static, no indexer: the files parse, every rule names the
+           integration, the regexes are ones the 5.0 rule engine runs as
+           written, every rule has a case that must fire it, and the honey
+           rules watch the account ansible makes (ADR-0188).
+  load     Make the draft space match the files (create, update, delete),
+           point the draft policy's root decoder at ours, promote draft to
+           test, replay every case, and only if all pass promote test to
+           custom and point the detector at the custom rules.
+  replay   The replay alone, against what the test space holds now.
+
+How a case is replayed. Each is wrapped in the XML a Windows agent sends
+(scripts/wazuh_rule_cases.py's event_xml) and normalized twice, as the
+manager does with every event: by the standard space, and by the test space,
+whose root decoder keeps only the directory events the standard decoder
+strips. Each normalized event that comes out is run through detection with
+this integration's rules. A case passes when the set of our rules that fire
+is exactly its "expect" (a sigma_id, a list of them, or null for none), and
+every rule in "expect_standard" ({"integration": title, "rule": id}) fires
+from the standard integration of that title. The indexer's logtest and its
+detectors were measured to match regexes the same way (a search, anchors
+honoured, no inline flags; stacks/scratch/README.md), so a case that passes
+here is a finding there.
+
+Transport. Every call runs curl inside the indexer container as the admin
+certificate the stack mounts, so no password is read, typed or printed:
+
+  docker exec -i CONTAINER curl ... --cert admin.pem --key admin-key.pem
+
+Usage:
+  scripts/wazuh5_ruleset.py check
+  scripts/wazuh5_ruleset.py load   [--container NAME] [--ruleset DIR]
+  scripts/wazuh5_ruleset.py replay [--container NAME] [--ruleset DIR]
+  scripts/wazuh5_ruleset.py --self-test
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import pathlib
+import re
+import subprocess
+import sys
+from collections.abc import Callable
+
+REPO = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO / "scripts"))
+from wazuh_rule_cases import event_xml
+
+RULESET = REPO / "stacks/scratch/wazuh/ruleset"
+GROUP_VARS = REPO / "ansible/inventory/group_vars/all.yaml"
+CONTAINER = "scratch-wazuh-indexer"
+CERTS = "/usr/share/wazuh-indexer/config/certs"
+CM = "/_plugins/_content_manager"
+SAP = "/_plugins/_security_analytics"
+LEVELS = {"informational", "low", "medium", "high", "critical"}
+STATUSES = {"stable", "experimental", "test", "deprecated", "unsupported"}
+CATEGORIES = {
+    "access-management",
+    "applications",
+    "cloud-services",
+    "network-activity",
+    "other",
+    "security",
+    "system-activity",
+    "unclassified",
+}
+# A detector holds at most this many rules unless the cluster setting is raised.
+DETECTOR_MAX = 50
+
+Api = Callable[[str, str, object], tuple[int, object]]
+
+
+class Failed(Exception):
+    pass
+
+
+# ---------------------------------------------------------------- the files
+
+
+def read_ruleset(root: pathlib.Path) -> dict:
+    def load(p: pathlib.Path) -> object:
+        try:
+            return json.loads(p.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as e:
+            raise Failed(f"{p}: {e}") from e
+
+    return {
+        "integration": load(root / "integration.json"),
+        "decoders": [load(p) for p in sorted((root / "decoders").glob("*.json"))],
+        "rules": {p.stem: load(p) for p in sorted((root / "rules").glob("*.json"))},
+        "tests": {p.name: load(p) for p in sorted((root / "tests").glob("*.json"))},
+    }
+
+
+def expected(case: dict) -> set[str]:
+    e = case.get("expect")
+    if e is None:
+        return set()
+    return {e} if isinstance(e, str) else set(e)
+
+
+def regexes(detection: dict) -> list[str]:
+    out = []
+    for block in detection.values():
+        if not isinstance(block, dict):
+            continue
+        for key, val in block.items():
+            if "|re" in key:
+                out += val if isinstance(val, list) else [val]
+    return out
+
+
+# Characters the 5.0 rule engine reads as operators where Python reads a
+# literal (Lucene's regex syntax: "@" is any string, "#" the empty language,
+# "~" a complement, "&" an intersection, "<1-9>" a number range).
+LUCENE_OPERATORS = set('@#~&<>"')
+
+
+def engine_problem(rx: str) -> str | None:
+    """Why the 5.0 rule engine would not run rx as Python does, or None.
+
+    Every reason here was measured on 5.0.0 (stacks/scratch/README.md): an
+    inline flag never matches; "/" never matches, however it is spelled;
+    "@" matched "svc-veeam2" against "^svc-veeam(@.*)?$"; a backslash escape
+    outside a character class matched what Python would not. Inside a class
+    each of these is a literal to both, except "/".
+    """
+    if "(?" in rx:
+        return "uses an inline flag or group option, which the 5.0 rule engine does not run (spell case with classes like [aA])"
+    if "/" in rx:
+        return 'has a "/", which the 5.0 rule engine never matches: use [^a-zA-Z0-9] or . for a switch'
+    in_class = False
+    i = 0
+    while i < len(rx):
+        ch = rx[i]
+        if in_class:
+            if ch == "\\":
+                i += 1
+            elif ch == "]":
+                in_class = False
+        elif ch == "[":
+            in_class = True
+            if rx[i + 1 : i + 2] == "]" or rx[i + 1 : i + 3] == "^]":
+                i += 1 if rx[i + 1] == "]" else 2
+        elif ch == "\\":
+            return "has a backslash escape outside a character class, which the 5.0 rule engine reads differently: write [\\\\] or [.]"
+        elif ch in LUCENE_OPERATORS:
+            return f"has {ch!r} outside a character class, an operator to the 5.0 rule engine: write [{ch}]"
+        i += 1
+    return None
+
+
+def compiles(rx: str) -> bool:
+    try:
+        re.compile(rx)
+    except re.error:
+        return False
+    return True
+
+
+def honey_account(path: pathlib.Path) -> str | None:
+    try:
+        m = re.search(r"^lab_honey_account:\s*(\S+)\s*$", path.read_text(encoding="utf-8"), re.MULTILINE)
+    except OSError:
+        return None
+    return m.group(1) if m else None
+
+
+def check(rs: dict, honey: str | None) -> list[str]:
+    problems: list[str] = []
+    integ = rs["integration"]
+    title = integ.get("metadata", {}).get("title", "")
+    if not re.fullmatch(r"[A-Za-z0-9._-]+", title):
+        problems.append(f"integration.json: title {title!r} is not a name the engine accepts")
+    if integ.get("category") not in CATEGORIES:
+        problems.append(f"integration.json: category {integ.get('category')!r} is not one of {sorted(CATEGORIES)}")
+    if not rs["decoders"]:
+        problems.append("decoders/: no decoder, so the custom space has no root")
+    for d in rs["decoders"]:
+        if not re.fullmatch(r"decoder/[a-z0-9_-]+/\d+", d.get("name", "")):
+            problems.append(f"decoders/: {d.get('name')!r} is not a decoder/<name>/<version> name")
+    if rs["decoders"] and rs["decoders"][0].get("parents"):
+        problems.append("decoders/: the first decoder is the custom space's root and must have no parents")
+
+    titles: dict[str, str] = {}
+    for stem, r in rs["rules"].items():
+        where = f"rules/{stem}.json"
+        if r.get("sigma_id") != stem:
+            problems.append(f"{where}: sigma_id {r.get('sigma_id')!r} is not the file's name")
+        if r.get("logsource", {}).get("product") != title:
+            problems.append(f"{where}: logsource.product is not the integration's title {title!r}")
+        if r.get("level") not in LEVELS:
+            problems.append(f"{where}: level {r.get('level')!r} is not one of {sorted(LEVELS)}")
+        if r.get("status") not in STATUSES:
+            problems.append(f"{where}: status {r.get('status')!r} is not one of {sorted(STATUSES)}")
+        t = r.get("metadata", {}).get("title", "")
+        if not t:
+            problems.append(f"{where}: no metadata.title")
+        elif t in titles:
+            problems.append(f"{where}: title also used by rules/{titles[t]}.json; replay maps titles back to rules")
+        titles[t] = stem
+        det = r.get("detection", {})
+        if not isinstance(det.get("condition"), str):
+            problems.append(f"{where}: detection has no condition")
+        for rx in regexes(det):
+            bad = engine_problem(rx)
+            if bad:
+                problems.append(f"{where}: {rx!r} {bad}")
+            else:
+                try:
+                    re.compile(rx)
+                except re.error as e:
+                    problems.append(f"{where}: {rx!r} is not a regex ({e})")
+        if not r.get("mitre", {}).get("technique", {}).get("id"):
+            problems.append(f"{where}: no mitre.technique")
+    if len(rs["rules"]) > DETECTOR_MAX:
+        problems.append(f"rules/: {len(rs['rules'])} rules, more than one detector holds ({DETECTOR_MAX})")
+
+    fired: set[str] = set()
+    for name, f in rs["tests"].items():
+        for c in f.get("cases", []):
+            for e in expected(c):
+                if e not in rs["rules"]:
+                    problems.append(f"tests/{name}: {c.get('name')!r} expects {e!r}, which is not in rules/")
+                fired.add(e)
+            for key in ("name", "event", "data"):
+                if key not in c:
+                    problems.append(f"tests/{name}: a case has no {key!r}")
+    for stem in rs["rules"]:
+        if stem not in fired:
+            problems.append(f"rules/{stem}.json: no case in tests/ expects it to fire")
+
+    # ADR-0188: the honey rules must watch the account roles/honey_credentials makes.
+    honey_rules = [s for s, r in rs["rules"].items() if "honey account" in r.get("metadata", {}).get("title", "")]
+    if honey is None:
+        problems.append(f"{GROUP_VARS.relative_to(REPO)}: no lab_honey_account")
+    elif not honey_rules:
+        problems.append("rules/: no rule about the honey account")
+    for s in honey_rules if honey else []:
+        rxs = [rx for rx in regexes(rs["rules"][s].get("detection", {})) if compiles(rx)]
+        if not any(
+            re.search(rx, honey) and re.search(rx, honey.upper()) and not re.search(rx, honey + "2") for rx in rxs
+        ):
+            problems.append(f"rules/{s}.json: its regex is not the honey account {honey!r} in any case, and only it")
+    return problems
+
+
+# ---------------------------------------------------------------- the indexer
+
+
+def docker_api(container: str) -> Api:
+    def call(method: str, path: str, body: object = None) -> tuple[int, object]:
+        cmd = [
+            "docker",
+            "exec",
+            "-i",
+            container,
+            "curl",
+            "-sS",
+            "--cacert",
+            f"{CERTS}/root-ca.pem",
+            "--cert",
+            f"{CERTS}/admin.pem",
+            "--key",
+            f"{CERTS}/admin-key.pem",
+            "--resolve",
+            "wazuh.indexer:9200:127.0.0.1",
+            "-X",
+            method,
+            "-H",
+            "Content-Type: application/json",
+            "-w",
+            "\n%{http_code}",
+        ]
+        data = None
+        if body is not None:
+            cmd += ["--data-binary", "@-"]
+            data = json.dumps(body)
+        cmd.append(f"https://wazuh.indexer:9200{path}")
+        p = subprocess.run(cmd, input=data, capture_output=True, text=True, check=False)
+        if p.returncode != 0:
+            raise Failed(f"{method} {path}: curl in {container} failed: {p.stderr.strip()}")
+        text, _, code = p.stdout.rpartition("\n")
+        try:
+            return int(code), json.loads(text) if text.strip() else None
+        except ValueError:
+            return int(code) if code.isdigit() else 0, text
+
+    return call
+
+
+def ok(api: Api, method: str, path: str, body: object = None) -> object:
+    code, out = api(method, path, body)
+    if not 200 <= code < 300:
+        raise Failed(f"{method} {path}: {code} {json.dumps(out)[:600]}")
+    return out
+
+
+def search(api: Api, index: str, space: str, field: str, value: str) -> list[dict]:
+    q = {"size": 500, "query": {"bool": {"filter": [{"term": {"space.name": space}}, {"term": {field: value}}]}}}
+    out = ok(api, "POST", f"/{index}/_search", q)
+    return [h["_source"]["document"] for h in out["hits"]["hits"]]
+
+
+def same(want: dict, have: dict) -> bool:
+    """True when every field the file sets is already what the indexer holds."""
+    return all(have.get(k) == v for k, v in want.items() if k != "metadata") and all(
+        have.get("metadata", {}).get(k) == v for k, v in want.get("metadata", {}).items()
+    )
+
+
+def sync_draft(api: Api, rs: dict, log: Callable[[str], None]) -> None:
+    integ = rs["integration"]
+    title = integ["metadata"]["title"]
+    have = search(api, "wazuh-threatintel-integrations*", "draft", "document.metadata.title", title)
+    if have:
+        iid = have[0]["id"]
+        if not same(integ, have[0]):
+            ok(
+                api,
+                "PUT",
+                f"{CM}/integrations/{iid}",
+                {
+                    "resource": {
+                        **integ,
+                        "rules": have[0].get("rules", []),
+                        "decoders": have[0].get("decoders", []),
+                        "kvdbs": have[0].get("kvdbs", []),
+                    }
+                },
+            )
+            log(f"updated integration {title}")
+    else:
+        iid = ok(api, "POST", f"{CM}/integrations", {"resource": integ})["message"]
+        log(f"created integration {title}")
+
+    root = None
+    for d in rs["decoders"]:
+        found = search(api, "wazuh-threatintel-decoders*", "draft", "document.name", d["name"])
+        if found:
+            did = found[0]["id"]
+            if not same(d, found[0]):
+                ok(api, "PUT", f"{CM}/decoders/{did}", {"resource": d})
+                log(f"updated {d['name']}")
+        else:
+            did = ok(api, "POST", f"{CM}/decoders", {"integration": iid, "resource": d})["message"]
+            log(f"created {d['name']}")
+        root = root or did
+
+    current = {
+        r.get("sigma_id"): r
+        for r in search(api, "wazuh-threatintel-rules*", "draft", "document.logsource.product", title)
+    }
+    for stem, r in rs["rules"].items():
+        if stem in current:
+            if not same(r, current[stem]):
+                ok(api, "PUT", f"{CM}/rules/{current[stem]['id']}", {"resource": r})
+                log(f"updated rule {stem}")
+        else:
+            ok(api, "POST", f"{CM}/rules", {"integration": iid, "resource": r})
+            log(f"created rule {stem}")
+    for stem, r in current.items():
+        if stem not in rs["rules"]:
+            ok(api, "DELETE", f"{CM}/rules/{r['id']}")
+            log(f"deleted rule {stem}, which rules/ no longer has")
+
+    policy = search(api, "wazuh-threatintel-policies*", "draft", "space.name", "draft")
+    if not policy or policy[0].get("root_decoder") != root:
+        ok(
+            api,
+            "PUT",
+            f"{CM}/policy/draft",
+            {
+                "resource": {
+                    "metadata": {
+                        "title": "HomeLab",
+                        "author": "HomeLab",
+                        "description": "The lab's own detections (ADR-0219)",
+                        "documentation": "stacks/scratch/README.md",
+                        "references": [],
+                    },
+                    "root_decoder": root,
+                    "enabled": True,
+                    "index_unclassified_events": False,
+                    "index_discarded_events": False,
+                }
+            },
+        )
+        log("pointed the draft policy's root decoder at ours")
+
+
+NEXT_SPACE = {"draft": "test", "test": "custom"}
+
+
+def owned(api: Api, rs: dict, space: str) -> set[str]:
+    """The ids of this ruleset's integration, decoders and rules in a space."""
+    title = rs["integration"]["metadata"]["title"]
+    ids = {d["id"] for d in search(api, "wazuh-threatintel-integrations*", space, "document.metadata.title", title)}
+    for d in rs["decoders"]:
+        ids |= {x["id"] for x in search(api, "wazuh-threatintel-decoders*", space, "document.name", d["name"])}
+    ids |= {r["id"] for r in search(api, "wazuh-threatintel-rules*", space, "document.logsource.product", title)}
+    return ids
+
+
+def promote(api: Api, rs: dict, space: str, log: Callable[[str], None]) -> None:
+    """Promote this ruleset's changes, and the policy's, from space to the next.
+
+    A promotion offers every change in the space. Anything else someone has
+    left in draft or test (an experiment, another integration) stays where it is.
+    """
+    mine = owned(api, rs, space) | owned(api, rs, NEXT_SPACE[space])
+    offered = ok(api, "GET", f"{CM}/promote?space={space}")["changes"]
+    changes = {k: [c for c in v if k == "policy" or c.get("id") in mine] for k, v in offered.items()}
+    left = sum(len(v) for v in offered.values()) - sum(len(v) for v in changes.values())
+    if left:
+        log(f"{space}: left {left} other change{'s' * (left != 1)} where {'they are' if left != 1 else 'it is'}")
+    if not any(changes.values()):
+        log(f"{space}: nothing to promote")
+        return
+    ok(api, "POST", f"{CM}/promote", {"space": space, "changes": changes})
+    n = sum(len(v) for v in changes.values())
+    log(f"promoted {n} change{'s' * (n != 1)} from {space}")
+
+
+def integration_ids(api: Api, space: str) -> dict[str, str]:
+    q = {"size": 1000, "_source": ["document.id", "document.metadata.title"], "query": {"term": {"space.name": space}}}
+    hits = ok(api, "POST", "/wazuh-threatintel-integrations*/_search", q)["hits"]["hits"]
+    return {h["_source"]["document"]["metadata"]["title"]: h["_source"]["document"]["id"] for h in hits}
+
+
+def replay(api: Api, rs: dict, log: Callable[[str], None]) -> int:
+    title = rs["integration"]["metadata"]["title"]
+    test = integration_ids(api, "test")
+    if title not in test:
+        raise Failed(f"the test space has no integration {title!r}: run load first")
+    standard = integration_ids(api, "standard")
+    by_title = {r["metadata"]["title"]: s for s, r in rs["rules"].items()}
+    failed = 0
+    record = 0
+    for fname, f in rs["tests"].items():
+        for c in f["cases"]:
+            record += 1
+            xml = event_xml(c, record)
+            docs = []
+            for space in ("standard", "test"):
+                n = ok(
+                    api,
+                    "POST",
+                    f"{CM}/logtest/normalization",
+                    {"space": space, "queue": 1, "location": "EventChannel", "event": xml, "trace_level": "NONE"},
+                )
+                out = n["message"]["output"]
+                w = out.get("wazuh", {})
+                if w.get("space", {}).get("event_discarded") or not w.get("integration", {}).get("name"):
+                    continue
+                docs.append(out)
+            ours: set[str] = set()
+            stock: set[tuple[str, str]] = set()
+            for doc in docs:
+                d = ok(
+                    api, "POST", f"{CM}/logtest/detection", {"space": "test", "integration": test[title], "input": doc}
+                )
+                ours |= {by_title.get(m["rule"]["title"], m["rule"]["title"]) for m in d["message"].get("matches", [])}
+            for want in c.get("expect_standard", []):
+                iid = standard.get(want["integration"])
+                if iid is None:
+                    continue
+                for doc in docs[:1]:
+                    d = ok(
+                        api, "POST", f"{CM}/logtest/detection", {"space": "standard", "integration": iid, "input": doc}
+                    )
+                    stock |= {(want["integration"], m["rule"]["id"]) for m in d["message"].get("matches", [])}
+            want_ours = expected(c)
+            want_stock = {(w["integration"], w["rule"]) for w in c.get("expect_standard", [])}
+            good = ours == want_ours and want_stock <= stock
+            got = ", ".join(sorted(ours)) or "none of ours"
+            if want_stock:
+                got += (
+                    "; stock "
+                    + ("raised" if want_stock <= stock else "did NOT raise")
+                    + " "
+                    + ", ".join(r for _, r in sorted(want_stock))
+                )
+            log(f"{'ok  ' if good else 'FAIL'} {fname}: {c['name']} ({got})")
+            failed += not good
+    return failed
+
+
+def point_detector(api: Api, rs: dict, log: Callable[[str], None]) -> None:
+    title = rs["integration"]["metadata"]["title"]
+    ids = [r["id"] for r in search(api, "wazuh-threatintel-rules*", "custom", "document.logsource.product", title)]
+    body = {
+        "type": "detector",
+        "name": title,
+        "detector_type": title,
+        "enabled": True,
+        "schedule": {"period": {"interval": 1, "unit": "MINUTES"}},
+        "inputs": [
+            {
+                "detector_input": {
+                    "description": "The lab's own detections (stacks/scratch/wazuh/ruleset)",
+                    "indices": [f"wazuh-events-v5-{rs['integration']['category']}"],
+                    "custom_rules": [{"id": i} for i in sorted(ids)],
+                    "pre_packaged_rules": [],
+                }
+            }
+        ],
+        "triggers": [],
+    }
+    # A detector keeps its name at the top of its document; filter here
+    # rather than trust how a query on it is analysed.
+    found = ok(api, "POST", f"{SAP}/detectors/_search", {"size": 1000, "query": {"match_all": {}}})
+    hits = [h for h in found.get("hits", {}).get("hits", []) if h["_source"].get("name") == title]
+    if len(hits) > 1:
+        raise Failed(
+            f"{len(hits)} detectors are named {title!r}; delete all but one ({', '.join(h['_id'] for h in hits)})"
+        )
+    if hits:
+        have = hits[0]["_source"]["inputs"][0]["detector_input"]
+        if sorted(r["id"] for r in have.get("custom_rules", [])) == sorted(ids) and hits[0]["_source"].get("enabled"):
+            log(f"detector {title}: already runs the {len(ids)} custom rules")
+            return
+        ok(api, "PUT", f"{SAP}/detectors/{hits[0]['_id']}", body)
+        log(f"detector {title}: updated to {len(ids)} rules")
+    else:
+        ok(api, "POST", f"{SAP}/detectors", body)
+        log(f"detector {title}: created with {len(ids)} rules")
+
+
+def load(api: Api, rs: dict, log: Callable[[str], None]) -> int:
+    sync_draft(api, rs, log)
+    promote(api, rs, "draft", log)
+    failed = replay(api, rs, log)
+    if failed:
+        log(f"FAIL {failed} case{'s' * (failed != 1)} failed: the test space keeps them, custom is unchanged")
+        return 1
+    promote(api, rs, "test", log)
+    point_detector(api, rs, log)
+    return 0
+
+
+# ---------------------------------------------------------------- self-test
+
+
+class FakeIndexer:
+    """Just enough of the Content Manager and logtest for load() to run against.
+
+    Like the real one, each space holds its own copy of every document, and a
+    promotion copies (or deletes) the documents that differ from the next space.
+    """
+
+    KINDS = ("integrations", "decoders", "rules", "policy")
+
+    def __init__(self, match: Callable[[dict, dict], bool]) -> None:
+        self.store: dict[str, dict[str, dict[str, dict]]] = {
+            sp: {k: {} for k in self.KINDS} for sp in ("standard", "draft", "test", "custom")
+        }
+        self.detectors: dict[str, dict] = {}
+        self.calls: list[str] = []
+        self.match = match
+        self.n = 0
+
+    def _id(self) -> str:
+        self.n += 1
+        return f"id{self.n}"
+
+    def _diff(self, sp: str) -> dict[str, list[str]]:
+        here, there = self.store[sp], self.store[NEXT_SPACE[sp]]
+        return {
+            k: [
+                {"operation": "add" if i not in there[k] else "remove" if i not in here[k] else "update", "id": i}
+                for i in sorted(set(here[k]) | set(there[k]))
+                if here[k].get(i) != there[k].get(i)
+            ]
+            for k in self.KINDS
+        }
+
+    def __call__(self, method: str, path: str, body: object = None) -> tuple[int, object]:
+        self.calls.append(f"{method} {path}")
+        b = body if isinstance(body, dict) else {}
+        kind = path.split("?")[0].split("/")[3] if path.startswith(CM) and len(path.split("/")) > 3 else ""
+        draft = self.store["draft"]
+        if path.endswith("/_search") and path.startswith("/wazuh-threatintel-"):
+            idx = path.split("/")[1].removeprefix("wazuh-threatintel-").rstrip("*")
+            idx = "policy" if idx == "policies" else idx
+            flt = b.get("query", {}).get("bool", {}).get("filter", [])
+            sp = flt[0]["term"]["space.name"] if flt else b["query"]["term"]["space.name"]
+            field, val = next(iter(flt[1]["term"].items())) if flt else (None, None)
+            hits = []
+            for d in self.store[sp][idx].values():
+                cur: object = {"document": d, "space": {"name": sp}}
+                for part in (field or "").split("."):
+                    cur = cur.get(part) if isinstance(cur, dict) else None
+                if field is None or cur == val:
+                    hits.append({"_source": {"document": d, "space": {"name": sp}}})
+            return 200, {"hits": {"hits": hits}}
+        if method == "POST" and kind in ("integrations", "decoders", "rules"):
+            i = self._id()
+            draft[kind][i] = {**b["resource"], "id": i}
+            return 201, {"message": i}
+        if method == "PUT" and kind in ("integrations", "decoders", "rules"):
+            i = path.rsplit("/", 1)[1]
+            draft[kind][i] = {**b["resource"], "id": i}
+            return 200, {"message": i}
+        if method == "DELETE" and kind == "rules":
+            draft["rules"].pop(path.rsplit("/", 1)[1])
+            return 200, {"message": "deleted"}
+        if method == "PUT" and kind == "policy":
+            draft["policy"]["p"] = {**b["resource"], "id": "p"}
+            return 200, {"message": "p"}
+        if kind == "promote" and method == "GET":
+            return 200, {"changes": self._diff(path.rsplit("=", 1)[1])}
+        if kind == "promote":
+            here, there = self.store[b["space"]], self.store[NEXT_SPACE[b["space"]]]
+            for k, entries in b["changes"].items():
+                for i in (e["id"] for e in entries):
+                    if i in here[k]:
+                        there[k][i] = dict(here[k][i])
+                    else:
+                        there[k].pop(i, None)
+            return 200, {"message": "Promotion completed successfully."}
+        if path == f"{CM}/logtest/normalization":
+            doc = {"wazuh": {"integration": {"name": "x"}}, "event": {"original": b["event"]}, "space": b["space"]}
+            if b["space"] == "test" and "4662" not in b["event"]:
+                doc["wazuh"]["space"] = {"event_discarded": True}
+            return 200, {"message": {"output": doc}}
+        if path == f"{CM}/logtest/detection":
+            rules = [
+                r for r in self.store["test"]["rules"].values() if b["space"] == "test" and self.match(r, b["input"])
+            ]
+            if b["space"] == "standard":
+                rules = (
+                    [{"id": "stock-1", "metadata": {"title": "stock"}}]
+                    if "4720" in b["input"]["event"]["original"]
+                    else []
+                )
+            return 200, {
+                "message": {"matches": [{"rule": {"id": r["id"], "title": r["metadata"]["title"]}} for r in rules]}
+            }
+        if path == f"{SAP}/detectors/_search":
+            return 200, {"hits": {"hits": [{"_id": k, "_source": v} for k, v in self.detectors.items()]}}
+        if path.startswith(f"{SAP}/detectors"):
+            k = path.rsplit("/", 1)[1] if method == "PUT" else self._id()
+            self.detectors[k] = b
+            return 200, {"_id": k}
+        return 404, {"error": path}
+
+
+def self_test() -> int:
+    results: list[tuple[bool, str]] = []
+
+    def t(cond: bool, name: str) -> None:
+        results.append((bool(cond), name))
+
+    honey = honey_account(GROUP_VARS)
+    real = read_ruleset(RULESET)
+    t(check(real, honey) == [], "the real ruleset passes check")
+    t(honey_account(REPO / "no-such-file") is None, "a missing group_vars reads as no honey account")
+
+    def broken(edit: Callable[[dict], None]) -> list[str]:
+        rs = json.loads(json.dumps(real))
+        edit(rs)
+        return check(rs, honey)
+
+    def has(problems: list[str], text: str) -> bool:
+        return any(text in p for p in problems)
+
+    first = next(iter(real["rules"]))
+    t(
+        has(broken(lambda rs: rs["rules"][first].update(sigma_id="other")), "is not the file's name"),
+        "a sigma_id that is not the file name fails",
+    )
+    t(
+        has(broken(lambda rs: rs["rules"][first]["logsource"].update(product="windows")), "logsource.product"),
+        "a rule of another integration fails",
+    )
+    t(has(broken(lambda rs: rs["rules"][first].update(level="severe")), "level 'severe'"), "an unknown level fails")
+    t(has(broken(lambda rs: rs["rules"][first].update(status="draft")), "status 'draft'"), "an unknown status fails")
+    t(
+        has(broken(lambda rs: rs["rules"][first]["metadata"].update(title="")), "no metadata.title"),
+        "a rule with no title fails",
+    )
+    t(
+        has(broken(lambda rs: rs["rules"][first]["detection"].pop("condition")), "no condition"),
+        "a detection with no condition fails",
+    )
+    t(
+        has(broken(lambda rs: rs["rules"][first].pop("mitre")), "no mitre.technique"),
+        "a rule with no ATT&CK technique fails",
+    )
+    second = list(real["rules"])[1]
+    t(
+        has(
+            broken(lambda rs: rs["rules"][second]["metadata"].update(title=rs["rules"][first]["metadata"]["title"])),
+            "title also used",
+        ),
+        "two rules with one title fail",
+    )
+    honey_rule = "homelab-100120"
+    t(
+        has(
+            broken(
+                lambda rs: rs["rules"][honey_rule]["detection"]["selection"].update(
+                    {"service.name|re": "(?i)^svc-veeam$"}
+                )
+            ),
+            "inline flag",
+        ),
+        "an inline (?i) fails: the engine does not run it",
+    )
+    t(
+        engine_problem("^svc-veeam(@.*)?$") and engine_problem("^svc-veeam([@].*)?$") is None,
+        "an @ is refused outside a class and allowed inside one",
+    )
+    t(
+        engine_problem("^/domain$")
+        and engine_problem("^[/]domain$")
+        and engine_problem("^[^a-zA-Z0-9]domain$") is None,
+        "a slash is refused even in a class",
+    )
+    t(
+        engine_problem("Temp\\\\Setup")
+        and engine_problem("Temp[\\\\]Setup") is None
+        and engine_problem("a[.]b") is None,
+        "a backslash escape is refused outside a class and allowed inside one",
+    )
+    t(
+        engine_problem("[]#]x") is None and engine_problem("[^]#]x") is None and engine_problem("[a]#") is not None,
+        "a ] first in a class is a literal, and the class ends at the next one",
+    )
+    t(
+        all(engine_problem(f"a{c}b") for c in '#~&<>"') and engine_problem("(?i)x") and engine_problem("a(?:b)"),
+        "every Lucene operator and every (? group is refused",
+    )
+    t(
+        has(
+            broken(
+                lambda rs: rs["rules"][honey_rule]["detection"]["selection"].update({"service.name|re": "^svc-veeam($"})
+            ),
+            "is not a regex",
+        ),
+        "a regex that does not compile fails",
+    )
+    t(
+        has(
+            broken(
+                lambda rs: rs["rules"][honey_rule]["detection"]["selection"].update(
+                    {"service.name|re": "^[sS][vV][cC]-[oO][tT][hH][eE][rR]$"}
+                )
+            ),
+            "not the honey account",
+        ),
+        "a honey rule watching another account fails",
+    )
+    t(
+        has(
+            broken(
+                lambda rs: rs["rules"][honey_rule]["detection"]["selection"].update({"service.name|re": "svc-veeam"})
+            ),
+            "not the honey account",
+        ),
+        "a honey rule that misses the account in capitals, or matches a longer name, fails",
+    )
+    t(has(check(real, None), "no lab_honey_account"), "no honey account in group_vars fails")
+    t(
+        has(
+            broken(lambda rs: [r["metadata"].update(title="x" + s) for s, r in rs["rules"].items()]),
+            "no rule about the honey account",
+        ),
+        "a ruleset with no honey rule fails",
+    )
+    t(
+        has(broken(lambda rs: rs["integration"]["metadata"].update(title="home lab")), "is not a name"),
+        "an integration title with a space fails",
+    )
+    t(
+        has(broken(lambda rs: rs["integration"].update(category="windows")), "category 'windows'"),
+        "an unknown category fails",
+    )
+    t(has(broken(lambda rs: rs.update(decoders=[])), "no decoder"), "no decoder fails")
+    t(
+        has(broken(lambda rs: rs["decoders"][0].update(parents=["decoder/windows-event/0"])), "must have no parents"),
+        "a root decoder with a parent fails: the standard space's decoders are not in custom",
+    )
+    t(
+        has(broken(lambda rs: rs["decoders"][0].update(name="homelab-ad")), "is not a decoder/"),
+        "a decoder name without its type fails",
+    )
+    t(
+        has(
+            broken(lambda rs: next(iter(rs["tests"].values()))["cases"][0].update(expect="homelab-nothing")),
+            "which is not in rules/",
+        ),
+        "a case expecting a rule that does not exist fails",
+    )
+    t(
+        has(broken(lambda rs: next(iter(rs["tests"].values()))["cases"][0].pop("data")), "has no 'data'"),
+        "a case with no data fails",
+    )
+    t(
+        has(
+            broken(
+                lambda rs: [
+                    c.update(expect=None) for f in rs["tests"].values() for c in f["cases"] if first in expected(c)
+                ]
+            ),
+            "no case in tests/ expects it",
+        ),
+        "a rule no case fires fails",
+    )
+    t(
+        has(
+            broken(lambda rs: rs["rules"].update({f"r{i}": {} for i in range(DETECTOR_MAX)})), "more than one detector"
+        ),
+        "more rules than a detector holds fails",
+    )
+    t(
+        expected({"expect": ["a", "b"]}) == {"a", "b"}
+        and expected({"expect": None}) == set()
+        and expected({"expect": "a"}) == {"a"},
+        "expect takes a name, a list or null",
+    )
+    t(
+        regexes({"condition": "x", "s": {"a|re": "x", "b|re": ["y", "z"], "c": "w"}}) == ["x", "y", "z"],
+        "regexes are read from every |re field",
+    )
+    t(
+        same({"a": 1, "metadata": {"t": 2}}, {"a": 1, "b": 9, "metadata": {"t": 2, "u": 3}}),
+        "fields the indexer adds are not a change",
+    )
+    t(not same({"a": 1, "metadata": {"t": 2}}, {"a": 1, "metadata": {"t": 3}}), "a changed metadata field is a change")
+    try:
+        read_ruleset(REPO / "no-such-ruleset")
+        t(False, "a missing ruleset fails to read")
+    except Failed:
+        t(True, "a missing ruleset fails to read")
+
+    # load(): a fake indexer whose detection fires a rule when the event's XML
+    # holds the case's event id, and whose 4662 alone survives the test space.
+    tiny = {
+        "integration": {"category": "system-activity", "metadata": {"title": "homelab"}},
+        "decoders": [{"name": "decoder/homelab-ad/0"}],
+        "rules": {
+            "r-4662": {
+                "sigma_id": "r-4662",
+                "metadata": {"title": "R 4662"},
+                "logsource": {"product": "homelab"},
+                "code": "4662",
+            },
+            "r-4769": {
+                "sigma_id": "r-4769",
+                "metadata": {"title": "R 4769"},
+                "logsource": {"product": "homelab"},
+                "code": "4769",
+            },
+        },
+        "tests": {
+            "t.json": {
+                "cases": [
+                    {"name": "a", "event": 4662, "data": {}, "expect": "r-4662"},
+                    {"name": "b", "event": 4769, "data": {}, "expect": ["r-4769"]},
+                    {
+                        "name": "c",
+                        "event": 4720,
+                        "data": {},
+                        "expect": None,
+                        "expect_standard": [{"integration": "windows-security", "rule": "stock-1"}],
+                    },
+                ]
+            }
+        },
+    }
+    fake = FakeIndexer(lambda r, doc: f"<EventID>{r.get('code')}</EventID>" in doc["event"]["original"])
+    fake.store["standard"]["integrations"]["std"] = {"id": "std", "metadata": {"title": "windows-security"}}
+    lines: list[str] = []
+    rc = load(fake, tiny, lines.append)
+    t(rc == 0, "load passes when every case does")
+    t(
+        any(line.startswith("ok   t.json: c") and "stock raised" in line for line in lines),
+        "a stock rule the case names is checked in the standard space",
+    )
+    t(sum("created rule" in line for line in lines) == 2, "load creates each rule")
+    t(
+        any("detector homelab: created with 2 rules" in line for line in lines),
+        "load points a new detector at the custom rules",
+    )
+    t(
+        fake.store["test"]["policy"]["p"]["root_decoder"] in fake.store["test"]["decoders"],
+        "the test policy's root is our decoder",
+    )
+    fake.store["draft"]["rules"]["stranger"] = {
+        "id": "stranger",
+        "metadata": {"title": "S"},
+        "logsource": {"product": "probe"},
+    }
+    lines.clear()
+    rc = load(fake, tiny, lines.append)
+    t(
+        "stranger" not in fake.store["test"]["rules"]
+        and any("draft: left 1 other change where it is" in line for line in lines),
+        "a rule that is not this ruleset's stays in draft",
+    )
+    t(
+        rc == 0
+        and not any(w in line for line in lines for w in ("created", "updated", "deleted"))
+        and any("nothing to promote" in line for line in lines),
+        "a second load changes nothing",
+    )
+    t(any("already runs the 2 custom rules" in line for line in lines), "an up-to-date detector is left alone")
+    smaller = json.loads(json.dumps(tiny))
+    del smaller["rules"]["r-4769"]
+    smaller["tests"]["t.json"]["cases"][1]["expect"] = None
+    smaller["rules"]["r-4662"]["metadata"]["description"] = "changed"
+    lines.clear()
+    rc = load(fake, smaller, lines.append)
+    t(rc == 0 and any("deleted rule r-4769" in line for line in lines), "a rule gone from rules/ is deleted")
+    t(any("updated rule r-4662" in line for line in lines), "a changed rule is updated")
+    t(any("updated to 1 rules" in line for line in lines), "the detector follows the rule set")
+    wrong = json.loads(json.dumps(smaller))
+    wrong["tests"]["t.json"]["cases"][0]["expect"] = None
+    wrong["rules"]["r-4662"]["metadata"]["description"] = "changed again"
+    lines.clear()
+    before = json.dumps(fake.store["custom"], sort_keys=True)
+    rc = load(fake, wrong, lines.append)
+    t(
+        rc == 1 and any(line.startswith("FAIL t.json: a") for line in lines),
+        "a case whose rule fires unexpected fails the load",
+    )
+    t(
+        json.dumps(fake.store["custom"], sort_keys=True) == before and fake._diff("test")["rules"],
+        "a failed replay promotes nothing to custom, and the test space keeps the change",
+    )
+    twin = next(iter(fake.detectors.values()))
+    fake.detectors["twin"] = twin
+    try:
+        point_detector(fake, tiny, lines.append)
+        t(False, "two detectors of one name stop the load")
+    except Failed as e:
+        t("2 detectors are named 'homelab'" in str(e), "two detectors of one name stop the load")
+    del fake.detectors["twin"]
+    missing = json.loads(json.dumps(tiny))
+    missing["tests"]["t.json"]["cases"][2]["expect_standard"][0]["rule"] = "stock-2"
+    lines.clear()
+    replay(fake, missing, lines.append)
+    t(
+        any(line.startswith("FAIL t.json: c") and "did NOT raise stock-2" in line for line in lines),
+        "a stock rule that does not fire fails the case",
+    )
+    try:
+        replay(FakeIndexer(lambda r, d: False), tiny, lines.append)
+        t(False, "replay before load fails")
+    except Failed:
+        t(True, "replay before load fails")
+    try:
+        ok(lambda m, p, b=None: (400, {"error": "x"}), "GET", "/x")
+        t(False, "an API error raises")
+    except Failed as e:
+        t("400" in str(e), "an API error raises, with its status")
+
+    for good, name in results:
+        print(f"{'PASS' if good else 'FAIL'} {name}")
+    return 0 if all(good for good, _ in results) else 1
+
+
+def main() -> int:
+    if "--self-test" in sys.argv[1:]:
+        return self_test()
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("command", choices=["check", "load", "replay"])
+    ap.add_argument("--container", default=CONTAINER, help=f"the indexer's container (default {CONTAINER})")
+    ap.add_argument("--ruleset", type=pathlib.Path, default=RULESET)
+    a = ap.parse_args()
+    try:
+        rs = read_ruleset(a.ruleset)
+        problems = check(rs, honey_account(GROUP_VARS))
+        for p in problems:
+            print(f"FAIL {p}")
+        if problems or a.command == "check":
+            if not problems:
+                print(
+                    f"PASS {len(rs['rules'])} rules, {sum(len(f['cases']) for f in rs['tests'].values())} replay cases"
+                )
+            return 1 if problems else 0
+        api = docker_api(a.container)
+        if a.command == "load":
+            return load(api, rs, print)
+        return 1 if replay(api, rs, print) else 0
+    except Failed as e:
+        print(f"FAIL {e}")
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

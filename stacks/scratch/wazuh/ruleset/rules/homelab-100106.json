@@ -1,0 +1,62 @@
+{
+  "sigma_id": "homelab-100106",
+  "enabled": true,
+  "status": "stable",
+  "level": "critical",
+  "metadata": {
+    "title": "Directory replication requested by {{user.name}}, not a domain controller: DCSync",
+    "author": "HomeLab",
+    "description": "A 4662 using DS-Replication-Get-Changes or -Get-Changes-All by an account that is not one of the two domain controllers in ansible/inventory/hosts.yaml (bahamut, leviathan). Not every name ending in $: a computer account an ordinary user can create, granted replication rights, is a known persistence path. Add a DC here when the inventory gains one. The decoder keeps only the 4662s that name these rights. Ported from soc's rule 100106.",
+    "references": [
+      "https://attack.mitre.org/techniques/T1003/006/"
+    ]
+  },
+  "logsource": {
+    "product": "homelab"
+  },
+  "detection": {
+    "condition": "selection and not filter_dc",
+    "selection": {
+      "event.dataset": "homelab-ad",
+      "event.code": "4662",
+      "event.reason|re": "1131[Ff]6[Aa][aAdD]-9[Cc]07-11[Dd]1-[Ff]79[Ff]-00[Cc]04[Ff][Cc]2[Dd][Cc][Dd]2"
+    },
+    "filter_dc": {
+      "user.name|re": "^([Bb][Aa][Hh][Aa][Mm][Uu][Tt]|[Ll][Ee][Vv][Ii][Aa][Tt][Hh][Aa][Nn])[$]$"
+    }
+  },
+  "falsepositives": [
+    "A new domain controller replicating before it is added to the filter."
+  ],
+  "tags": [
+    "attack.credential-access",
+    "attack.t1003",
+    "attack.t1003.006"
+  ],
+  "mitre": {
+    "tactic": {
+      "id": [
+        "TA0006"
+      ],
+      "name": [
+        "Credential Access"
+      ]
+    },
+    "technique": {
+      "id": [
+        "T1003"
+      ],
+      "name": [
+        "OS Credential Dumping"
+      ]
+    },
+    "subtechnique": {
+      "id": [
+        "T1003.006"
+      ],
+      "name": [
+        "DCSync"
+      ]
+    }
+  }
+}

@@ -1,0 +1,61 @@
+{
+  "sigma_id": "homelab-nltest-domain-trusts",
+  "enabled": true,
+  "status": "stable",
+  "level": "medium",
+  "metadata": {
+    "title": "Domain trusts or controllers listed with nltest: {{process.command_line}}",
+    "author": "HomeLab",
+    "description": "nltest asked for the domain's trusts or its domain controllers, the first step of mapping a forest. The 5.0 stock rules have no nltest rule. Ported from soc's replay of stock rule 92032, which atomics/catalogue.yaml expected (ADR-0189).",
+    "references": [
+      "https://attack.mitre.org/techniques/T1482/"
+    ]
+  },
+  "logsource": {
+    "product": "homelab"
+  },
+  "detection": {
+    "condition": "selection_source and (selection_name or selection_original_name) and selection_args",
+    "selection_source": {
+      "event.dataset": "sysmon",
+      "event.code": "1"
+    },
+    "selection_name": {
+      "process.name|re": "^[Nn][Ll][Tt][Ee][Ss][Tt][.][Ee][Xx][Ee]$"
+    },
+    "selection_original_name": {
+      "process.pe.original_file_name|re": "^[Nn][Ll][Tt][Ee][Ss][Tt][Rr][Kk][.][Ee][Xx][Ee]$"
+    },
+    "selection_args": {
+      "process.args|re": "^[^a-zA-Z0-9]([Dd][Oo][Mm][Aa][Ii][Nn]_[Tt][Rr][Uu][Ss][Tt][Ss]|[Tt][Rr][Uu][Ss][Tt][Ee][Dd]_[Dd][Oo][Mm][Aa][Ii][Nn][Ss]|[Dd][Cc][Ll][Ii][Ss][Tt](:.*)?)$"
+    }
+  },
+  "falsepositives": [
+    "An administrator troubleshooting a trust."
+  ],
+  "tags": [
+    "attack.discovery",
+    "attack.t1482",
+    "attack.t1018"
+  ],
+  "mitre": {
+    "tactic": {
+      "id": [
+        "TA0007"
+      ],
+      "name": [
+        "Discovery"
+      ]
+    },
+    "technique": {
+      "id": [
+        "T1482",
+        "T1018"
+      ],
+      "name": [
+        "Domain Trust Discovery",
+        "Remote System Discovery"
+      ]
+    }
+  }
+}

@@ -225,6 +225,28 @@ A weekend's investigation will not notice. A store kept longer would.
 **Do not apply `ism-wazuh-alerts.json`.** This store has no retention policy;
 teardown is the retention policy.
 
+### Load the lab's detections
+
+A fresh 5.0 raises only its stock rules. soc's detections are Sigma rules in
+`stacks/scratch/wazuh/ruleset/`, and they go into the indexer once it is
+healthy ([the stack's README](../../stacks/scratch/README.md#the-labs-detections-on-50)
+has what each file is). From the repository root:
+
+```zsh
+python3 scripts/wazuh5_ruleset.py load
+```
+
+It prints a `created` line for the integration, the decoder and each of the
+14 rules, an `ok` line for each of the 49 replay cases, then
+`promoted 17 changes from test` and `detector homelab: created with 14 rules`,
+and exits 0. A `FAIL` line names a case the indexer did not raise as expected:
+the run stops before the custom space, so nothing half-tested goes live. Keep
+the output for the case notes and stop there, because the investigation would
+be relying on a rule that does not fire.
+
+Run it a second time. It prints `nothing to promote` twice and
+`detector homelab: already runs the 14 custom rules`.
+
 ## 6. The investigation
 
 Open the dashboard at `https://10.0.30.61` and Velociraptor at
@@ -245,9 +267,10 @@ Open the dashboard at `https://10.0.30.61` and Velociraptor at
   report to `odin`.
 - **Velociraptor clients** are built from this guest's own config and pinned to
   this guest's own CA, for the same reason.
-- **What it detects** is stock 5.0, not `odin`'s rules: soc's detections come
-  to 5.0 in ADR-0219's phase 2. Say so in the case notes if it matters to the
-  case.
+- **What it detects** is stock 5.0 and the lab's own rules loaded in step 5.
+  Their findings are in the dashboard's Security Analytics, or in the
+  `wazuh-findings-v5-*` indices, each named by `wazuh.rule.sigma_id`
+  (`homelab-…` for the lab's).
 - **The sample does not run here.** This guest is the store; the range is where
   things detonate (ADR-0014, ADR-0017).
 

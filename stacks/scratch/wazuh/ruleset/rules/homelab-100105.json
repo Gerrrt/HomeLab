@@ -1,0 +1,68 @@
+{
+  "sigma_id": "homelab-100105",
+  "enabled": true,
+  "status": "stable",
+  "level": "high",
+  "metadata": {
+    "title": "Permissions on the domain head changed: check for replication (DCSync) rights",
+    "author": "HomeLab",
+    "description": "A 5136 on the domain head's nTSecurityDescriptor. The value is the whole new descriptor, which always holds the DCs' own replication rights, so this cannot tell a new DCSync grant from any other edit; it flags every edit, which on the domain head is rare enough to read. Ported from soc's rule 100105.",
+    "references": [
+      "https://attack.mitre.org/techniques/T1003/006/"
+    ]
+  },
+  "logsource": {
+    "product": "homelab"
+  },
+  "detection": {
+    "condition": "selection",
+    "selection": {
+      "event.dataset": "homelab-ad",
+      "event.code": "5136",
+      "event.reason|contains|all": [
+        ";AttributeLDAPDisplayName=nTSecurityDescriptor;",
+        ";ObjectClass=domainDNS;"
+      ]
+    }
+  },
+  "falsepositives": [
+    "Domain functional level raises and Exchange or AD CS installs edit the head's ACL."
+  ],
+  "tags": [
+    "attack.credential-access",
+    "attack.defense-evasion",
+    "attack.t1222",
+    "attack.t1003",
+    "attack.t1003.006"
+  ],
+  "mitre": {
+    "tactic": {
+      "id": [
+        "TA0006",
+        "TA0005"
+      ],
+      "name": [
+        "Credential Access",
+        "Defense Evasion"
+      ]
+    },
+    "technique": {
+      "id": [
+        "T1222",
+        "T1003"
+      ],
+      "name": [
+        "File and Directory Permissions Modification",
+        "OS Credential Dumping"
+      ]
+    },
+    "subtechnique": {
+      "id": [
+        "T1003.006"
+      ],
+      "name": [
+        "DCSync"
+      ]
+    }
+  }
+}
