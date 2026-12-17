@@ -513,7 +513,7 @@ services:
   # A failed copy leaves gui-ca.pem.tmp behind and the old gui-ca.pem alone.
   # ---------------------------------------------------------------------------
   velociraptor-ca:
-    image: caddy:2.11.9@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b
+    image: caddy:2.11.9@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7
     container_name: soc-velociraptor-ca
     restart: "no"
     logging: *default-logging
@@ -588,7 +588,7 @@ services:
   # ---------------------------------------------------------------------------
   caddy:
     <<: *service-defaults
-    image: caddy:2.11.9@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b
+    image: caddy:2.11.9@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7
     container_name: soc-agent-msi
     # 1000, not 65534, since #1139: the browser-facing leaf is the dashboard's
     # own from the Wazuh generator, which writes its key 0400 owned by 1000,
