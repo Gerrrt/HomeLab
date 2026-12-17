@@ -370,10 +370,10 @@ tests:
               description: >-
                 A guest is up (windows_exporter answers on a domain guest, or
                 garuda's Alloy reports) and the manager has no Active agent for it,
-                so the guest is invisible to the SOC. On odin:
-                `docker exec soc-wazuh-manager /var/ossec/bin/agent_control -l`
-                gives each agent's status; on a domain guest, `Get-Service
-                WazuhSvc`; on garuda, `systemctl status wazuh-agent`.
+                so the guest is invisible to the SOC. On odin,
+                `scripts/collect-wazuh-manager-state.sh --print` gives each agent's
+                status; on a domain guest, `Get-Service WazuhSvc`; on garuda,
+                `systemctl status wazuh-agent`.
 
   # --- WazuhAgentsNotConnected: garuda up, its agent not Active (ADR-0092) --
   # garuda has no windows_exporter; its Alloy's `up` stands in, and the join
@@ -405,10 +405,10 @@ tests:
               description: >-
                 A guest is up (windows_exporter answers on a domain guest, or
                 garuda's Alloy reports) and the manager has no Active agent for it,
-                so the guest is invisible to the SOC. On odin:
-                `docker exec soc-wazuh-manager /var/ossec/bin/agent_control -l`
-                gives each agent's status; on a domain guest, `Get-Service
-                WazuhSvc`; on garuda, `systemctl status wazuh-agent`.
+                so the guest is invisible to the SOC. On odin,
+                `scripts/collect-wazuh-manager-state.sh --print` gives each agent's
+                status; on a domain guest, `Get-Service WazuhSvc`; on garuda,
+                `systemctl status wazuh-agent`.
 
   # --- WazuhAgentsNotConnected: garuda up and Active is quiet ---------------
   - interval: 5m
@@ -472,10 +472,10 @@ tests:
               description: >-
                 A guest is up (windows_exporter answers on a domain guest, or
                 garuda's Alloy reports) and the manager has no Active agent for it,
-                so the guest is invisible to the SOC. On odin:
-                `docker exec soc-wazuh-manager /var/ossec/bin/agent_control -l`
-                gives each agent's status; on a domain guest, `Get-Service
-                WazuhSvc`; on garuda, `systemctl status wazuh-agent`.
+                so the guest is invisible to the SOC. On odin,
+                `scripts/collect-wazuh-manager-state.sh --print` gives each agent's
+                status; on a domain guest, `Get-Service WazuhSvc`; on garuda,
+                `systemctl status wazuh-agent`.
 
   # --- WazuhAgentsNotConnected: guests off between sessions -----------------
   # ADR-0079's on-demand guests: every one down, every agent Disconnected.
@@ -543,10 +543,10 @@ tests:
               description: >-
                 A guest is up (windows_exporter answers on a domain guest, or
                 garuda's Alloy reports) and the manager has no Active agent for it,
-                so the guest is invisible to the SOC. On odin:
-                `docker exec soc-wazuh-manager /var/ossec/bin/agent_control -l`
-                gives each agent's status; on a domain guest, `Get-Service
-                WazuhSvc`; on garuda, `systemctl status wazuh-agent`.
+                so the guest is invisible to the SOC. On odin,
+                `scripts/collect-wazuh-manager-state.sh --print` gives each agent's
+                status; on a domain guest, `Get-Service WazuhSvc`; on garuda,
+                `systemctl status wazuh-agent`.
 
   # --- WazuhAgentsNotConnected: no per-agent series, all guests reporting ---
   - interval: 5m
@@ -677,8 +677,46 @@ tests:
               summary: "The Wazuh manager's analysisd state could not be read"
               description: >-
                 scripts/collect-wazuh-manager-state.sh --print on odin shows what
-                it got. After a Wazuh upgrade, check whether the state file still
-                exists, or whether `agent_control -l -j` changed its shape.
+                it got. After a Wazuh upgrade, check whether the source it reads
+                (a 4.x state file or `agent_control`, a 5.0 socket under
+                /var/wazuh-manager/queue/sockets) still exists and keeps its shape.
+
+  # --- WazuhRemotedCertificateExpiring: 5.0's agent listener (ADR-0219) -----
+  # 20 days left fires after its hour; 400 days beside it does not.
+  - interval: 5m
+    input_series:
+      - series: 'homelab_wazuh_remoted_tls_cert_expiry_days{job="odin-metrics",instance="odin"}'
+        values: "20x20"
+    alert_rule_test:
+      - eval_time: 50m
+        alertname: WazuhRemotedCertificateExpiring
+        exp_alerts: []
+      - eval_time: 65m
+        alertname: WazuhRemotedCertificateExpiring
+        exp_alerts:
+          - exp_labels:
+              job: odin-metrics
+              instance: odin
+              component: soc
+              severity: warning
+              category: availability
+            exp_annotations:
+              summary: "The Wazuh manager's agent certificate expires in 20 days"
+              description: >-
+                remoted's HTTPS listener, which every 5.0 agent connects to, serves
+                a certificate that runs out in under three weeks. When it does, no
+                agent can connect. Mint a new leaf with the vendored certs tool and
+                restart the manager.
+
+  # --- WazuhRemotedCertificateExpiring: a long-lived leaf stays quiet -------
+  - interval: 5m
+    input_series:
+      - series: 'homelab_wazuh_remoted_tls_cert_expiry_days{job="odin-metrics",instance="odin"}'
+        values: "400x20"
+    alert_rule_test:
+      - eval_time: 90m
+        alertname: WazuhRemotedCertificateExpiring
+        exp_alerts: []
 
   # --- WazuhManagerStateStale: fires when the file stops moving -------------
   - interval: 5m
