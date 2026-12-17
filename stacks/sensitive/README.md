@@ -60,7 +60,7 @@ make up STACK=sensitive
 | mealie | `ghcr.io/mealie-recipes/mealie` | *internal* (9000) | The household's recipes, meal plans and shopping list at `https://recipes.matrix.elysium`. Beyond ADR-0008's nine, decided by its own ADR, and deployed 2026-09-29 ([#146], [ADR-0060]) |
 | linkding | `sissbruecker/linkding` | *internal* (9090) | The household's bookmarks, at `https://links.matrix.elysium`. One SQLite file, one account, no second factor. The fourth service beyond ADR-0008's nine ([ADR-0061], [#144]) |
 | actual | `actualbudget/actual-server` | *internal* (5006) | The household's budget at `https://actual.matrix.elysium`: the sync server for Actual's local-first clients, password login only, no bank sync. The fifth service beyond ADR-0008's nine, after Miniflux, Memos, Mealie and linkding, by [ADR-0062] ([#142]) |
-| wealthfolio | `wealthfolio/wealthfolio` | *internal* (8088) | The household's investments and net worth at `https://wealthfolio.matrix.elysium`: holdings, buy and sell activity, dividends and performance. One password, its database encrypted under a key kept with the backups, and Connect, the AI assistant, MCP, addons and custom price providers off. The seventh service beyond ADR-0008's nine, by [ADR-0177] ([#2059]) |
+| wealthfolio | `wealthfolio/wealthfolio` | *internal* (8088) | The household's investments and net worth at `https://wealthfolio.matrix.elysium`: holdings, buy and sell activity, dividends and performance. One password, its database encrypted under a key kept with the backups, Connect, the AI assistant, addons and custom price providers off, and MCP on for the household's own tools ([ADR-0220]). The seventh service beyond ADR-0008's nine, by [ADR-0177] ([#2059]) |
 | stirling-pdf | `stirlingtools/stirling-pdf` | *internal* (8080) | The household's PDF editor at `https://pdf.matrix.elysium`: merge, split, sign, OCR, convert, so that none of it goes through a website. Keeps nothing, and its documents live only in memory ([#143], [ADR-0063]) |
 | glance | `glanceapp/glance` | *internal* (8080) | The operator's start page at `https://start.matrix.elysium`, a page per subject: the estate's state as Prometheus sees it, maintenance, feeds, video, scores and markets. `https://home.matrix.elysium` serves the same Glance since [ADR-0217] retired the household's page. Keeps nothing ([ADR-0098], [ADR-0100]) |
 | mosquitto | `eclipse-mosquitto` | *`mqtt` network only* (1883) | The MQTT broker the Ring Alarm reaches Home Assistant through. On an internal network of its own that only Home Assistant and ring-mqtt join, two users, an ACL, nothing on disk ([ADR-0104]) |
@@ -1424,8 +1424,29 @@ service and what was measured. What has to be true around it is here.
   gets manual quotes. Wanting a custom provider is a new ADR.
 - **The cloud features stay off** ([ADR-0177] §7). Wealthfolio Connect is
   never signed in, so neither broker sync nor device sync runs: activity
-  comes in as CSV from the brokers' statements. No AI provider key is
-  entered. `WF_MCP_ENABLED` is `false`. No addon is installed.
+  comes in as CSV from the brokers' statements, or by StonkSmith's push
+  below. No AI provider key is entered. No addon is installed.
+- **MCP is on, for the household's own tools** ([ADR-0220], superseding the
+  MCP bullet of [ADR-0177] §7). `WF_MCP_ENABLED` is `true`,
+  `WF_MCP_ALLOWED_HOSTS` is `wealthfolio.matrix.elysium` and
+  `WF_MCP_AUDIT_ENABLED` is `true`. `/mcp` takes a Personal Access Token as a
+  bearer, and only a signed-in session can make one, in *Settings › AI agent
+  access*. The rules for a token:
+  - It is for a tool that runs on a household machine. StonkSmith's
+    `stonksmithdb wealthfolio --push` on the Mac is the first. A token is
+    never given to a hosted AI assistant or any service outside the house:
+    that is a new ADR.
+  - It gets only the scopes its tool needs, and an expiry. StonkSmith's push
+    needs Accounts (read), Holdings & value (read), Holdings (write), and
+    Market data (write) only for a fund Wealthfolio cannot price itself.
+  - It is named after its tool and machine (for example
+    `stonksmith-macbook`), so the audit log says whose a call was, and it is
+    kept in that machine's keyring.
+  - A lost or retired machine means revoking its token on the same page. That
+    needs no key rotation, unlike signing out a browser session.
+
+  A tool's calls show in the agent activity log on that page. The log is in
+  the encrypted database, so it is in the nightly archive too.
 - **First start: turn the update check off.** *Settings › General ›
   Automatic updates*. It is stored in the database, not the environment, so
   nothing in `compose.yaml` can set it. Left on, the server asks
@@ -1763,6 +1784,7 @@ it matters:
 [ADR-0062]: ../../docs/adr/0062-add-actual-to-the-sensitive-tier.md
 [ADR-0063]: ../../docs/adr/0063-add-stirling-pdf-to-the-sensitive-tier-and-keep-its-documents-in-memory.md
 [ADR-0177]: ../../docs/adr/0177-add-wealthfolio-to-the-sensitive-tier-for-investments.md
+[ADR-0220]: ../../docs/adr/0220-turn-on-wealthfolios-mcp-server-for-the-households-own-tools.md
 [ADR-0205]: ../../docs/adr/0205-make-the-household-page-a-family-page-with-a-shared-album.md
 [ADR-0217]: ../../docs/adr/0217-retire-the-household-and-garrett-pages-from-glance.md
 [ADR-0098]: ../../docs/adr/0098-add-glance-as-the-operators-start-page-beside-homepage.md

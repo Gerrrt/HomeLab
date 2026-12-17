@@ -2287,8 +2287,14 @@ services:
   # WF_SECRET_KEY_FILE and never holds it in its own environment. It is still
   # in the container's configuration, like every other secret in this file.
   #
-  # Off, and set rather than left to a default (ADR-0177 §7): the MCP server.
-  # Off by being absent: Wealthfolio Connect (never signed in), the AI
+  # On, for the household's own tools (ADR-0220, superseding that bullet of
+  # ADR-0177 §7): the MCP server at /mcp. Every call needs a Personal Access
+  # Token made in Settings > AI agent access, which only a signed-in session
+  # can mint. The Host header is pinned to the one name Caddy serves it under,
+  # and tool calls are audited, set rather than left to the default. The
+  # server itself refuses MCP on a non-loopback address without the password
+  # hash, so this cannot come up open.
+  # Off by being absent (ADR-0177 §7): Wealthfolio Connect (never signed in), the AI
   # assistant (no provider key), addons (none installed) and custom price
   # providers (a rule in README.md, because they reach private addresses on
   # purpose and no setting stops it, §6). The update check is a setting in the
@@ -2324,7 +2330,9 @@ services:
       WF_DB_REQUIRE_ENCRYPTION: "true"
       WF_CORS_ALLOW_ORIGINS: https://wealthfolio.matrix.elysium
       WF_COOKIE_SECURE: "true"
-      WF_MCP_ENABLED: "false"
+      WF_MCP_ENABLED: "true"
+      WF_MCP_ALLOWED_HOSTS: wealthfolio.matrix.elysium
+      WF_MCP_AUDIT_ENABLED: "true"
     command:
       - /bin/sh
       - -c
