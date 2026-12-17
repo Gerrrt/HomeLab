@@ -204,7 +204,7 @@ services:
   # ---------------------------------------------------------------------------
   prometheus:
     <<: *service-defaults
-    image: prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06
+    image: prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
     container_name: prometheus
     user: "65534:65534"
     # 5.2x the 198 MiB peak, the most generous multiplier of the seven, because
@@ -529,7 +529,7 @@ services:
   # client still speaks http.
   caddy:
     <<: *service-defaults
-    image: caddy:2.11.9@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b
+    image: caddy:2.11.9@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7
     container_name: ingest-proxy
     user: "65534:65534"
     group_add:
@@ -1513,7 +1513,7 @@ services:
     # reports its error to capture-screenshots.sh.
     labels:
       homelab.logs: "off"
-    image: grafana/grafana-image-renderer:v5.12.13@sha256:8863e2a1c8171d84be118239e3b5fbcb61ae10fbf9a3b01478d9615c9f30ec83
+    image: grafana/grafana-image-renderer:v5.12.14@sha256:fa29ddbfb898d8ad4383257a8652123e9b7de706793d6a3cee204b532d20040a
     container_name: renderer
     environment:
       # The renderer loads the dashboard in a headless Chromium, and Chromium

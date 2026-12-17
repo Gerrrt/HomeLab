@@ -426,7 +426,7 @@ services:
   # ---------------------------------------------------------------------------
   velociraptor:
     <<: *service-defaults
-    image: ghcr.io/velocidex/velociraptor-server:0.77.4@sha256:cc6b012eadea16d21b9e3ab9cc13dad81396f66be4e344aad3fe8efd53b20756
+    image: ghcr.io/velocidex/velociraptor-server:0.77.5@sha256:693d019def2f7d3d2f7ba66d7d2a7d17ad690980653e60a892a267894b4e6d89
     container_name: soc-velociraptor
     pids_limit: 1024
     # A single Go binary; ADR-0030 sizes it at "a few hundred megabytes of
@@ -513,7 +513,7 @@ services:
   # A failed copy leaves gui-ca.pem.tmp behind and the old gui-ca.pem alone.
   # ---------------------------------------------------------------------------
   velociraptor-ca:
-    image: caddy:2.11.9@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b
+    image: caddy:2.11.9@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7
     container_name: soc-velociraptor-ca
     restart: "no"
     logging: *default-logging
@@ -588,7 +588,7 @@ services:
   # ---------------------------------------------------------------------------
   caddy:
     <<: *service-defaults
-    image: caddy:2.11.9@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b
+    image: caddy:2.11.9@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7
     container_name: soc-agent-msi
     # 1000, not 65534, since #1139: the browser-facing leaf is the dashboard's
     # own from the Wazuh generator, which writes its key 0400 owned by 1000,
