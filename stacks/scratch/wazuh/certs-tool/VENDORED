@@ -1,0 +1,8 @@
+# Vendored by scripts/vendor-wazuh-certs-tool.sh. Do not edit the tool beside
+# this file by hand: re-vendor instead, so the diff is upstream's (ADR-0094).
+# The mint script (scripts/wazuh-certs-mint.sh for soc, scripts/wazuh5-certs-mint.sh
+# for scratch) refuses to run a tool whose sha256 is not this one.
+url: https://packages.wazuh.com/production/5.x/installation-assistant/wazuh-certs-tool-5.0.0.sh
+sha256: 087ad70b9a5e5801c9958e525f1a6b2b44b1f4d8b24ef291c4dc37426612de8a
+last-modified: Tue, 15 Dec 2026 09:38:48 GMT
+vendored: 2026-12-17

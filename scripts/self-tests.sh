@@ -71,6 +71,9 @@
 #   wazuh-certs-mint.sh       runs only inside the cert generator, on the rare day
 #                             the SOC's CA is minted; its refusal of an unpinned
 #                             tool can't wait for that day to be seen (#1008)
+#   wazuh5-certs-mint.sh      the same, for scratch's Wazuh 5.0 CA, minted once per
+#                             investigation; a CA key left beside the leafs is a
+#                             refusal no live mint would ever show (ADR-0219)
 #   collect_silences.py       `issue` is read only from a comment that BEGINS with
 #                             #NNN, and the fixture that fails otherwise is the
 #                             point (#575)

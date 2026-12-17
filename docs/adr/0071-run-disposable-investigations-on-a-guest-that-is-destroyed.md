@@ -2,6 +2,11 @@
 
 **Status:** Accepted · 2026-10
 
+> [!NOTE]
+> Amended by [ADR-0219](0219-re-platform-the-soc-onto-wazuh-5-starting-with-scratch.md):
+> scratch's Wazuh runs 5.0 while soc's runs 4.14, so for Wazuh it no longer
+> mounts soc's configuration until `odin` moves too. Velociraptor's still is.
+
 ## Context
 
 [ADR-0030](0030-give-the-security-tooling-its-own-guest-and-its-own-stack.md)

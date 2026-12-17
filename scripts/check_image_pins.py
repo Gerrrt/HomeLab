@@ -75,7 +75,7 @@ every compose-managed collector, because nothing that read shell looked.
 The shared-config rule
 ----------------------
 An image that mounts another stack's config must carry that stack's exact
-pin: scratch's wazuh/* against soc's, and every grafana/alloy against
+pin: scratch's velociraptor against soc's, and every grafana/alloy against
 observability's, because all of them mount ../observability/alloy/. CI's
 `alloy fmt` resolves only observability's pin, so a half-merged pair of
 Dependabot bumps would have validated the config on one release and run it on
@@ -841,7 +841,7 @@ def _bind_sources(svc: dict) -> Iterator[str]:
 def shared_config_pairs(stacks: dict[str, dict], root: pathlib.Path) -> tuple[list[str], int]:
     """Images that mount another stack's config must match that stack's pin.
 
-    stacks/scratch mounts ../soc/wazuh/…, and lab, sensor and soc all mount
+    stacks/scratch mounts ../soc/velociraptor/…, and lab, sensor and soc all mount
     ../observability/alloy/config.alloy. Config written for one release and run
     under another answers a different question, and until #848 only discipline
     kept the pairs together: Dependabot opens one PR per directory, and merging

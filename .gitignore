@@ -48,6 +48,9 @@ stacks/scratch/velociraptor/etc/*
 !stacks/scratch/velociraptor/etc/.gitkeep
 stacks/scratch/wazuh/certs/*
 !stacks/scratch/wazuh/certs/.gitkeep
+# The Wazuh 5.0 CA, key included, which the certs profile keeps beside the
+# leaves rather than among them (scripts/wazuh5-certs-mint.sh, ADR-0219).
+stacks/scratch/wazuh/ca/
 # Client installers repacked for GPO deployment are build artefacts.
 *.msi
 

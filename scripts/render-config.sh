@@ -334,8 +334,24 @@ fi
 # password. Driven by the directory existing, the way SNMP_SRC and AM_CONFIG
 # are above. The passwords the compose file interpolates are already in the
 # list from its guards; these three are the ones that go into files instead.
+#
+# A stack on Wazuh 5.0 (stacks/scratch, ADR-0219) is told apart by its
+# credentials/ directory: 5.0 takes its passwords as Docker secrets, one env
+# file per component, rendered from the templates there, and needs neither a
+# user database nor an enrolment password from us (the manager generates its
+# own authd.pass). Its keys are the names in those templates.
 WAZUH_DIR="${STACK_DIR}/wazuh"
-if [[ -d "${WAZUH_DIR}" ]]; then
+WAZUH_CRED_DIR="${WAZUH_DIR}/credentials"
+WAZUH5_KEYS=(
+  WAZUH_INDEXER_ADMIN_PASSWORD
+  WAZUH_INDEXER_KIBANASERVER_PASSWORD
+  WAZUH_INDEXER_MANAGER_PASSWORD
+  WAZUH_MANAGER_API_PASSWORD
+  WAZUH_MANAGER_WUI_PASSWORD
+)
+if [[ -d "${WAZUH_CRED_DIR}" ]]; then
+  REQUIRED+=("${WAZUH5_KEYS[@]}")
+elif [[ -d "${WAZUH_DIR}" ]]; then
   REQUIRED+=(
     INDEXER_ADMIN_HASH
     DASHBOARD_PASSWORD_HASH
@@ -529,7 +545,53 @@ fi
 # user Ubuntu creates — or the indexer cannot read its own user database and
 # fails its healthcheck with a permission error two layers down.
 # ---------------------------------------------------------------------------
-if [[ -d "${WAZUH_DIR}" ]]; then
+# ---------------------------------------------------------------------------
+# Wazuh 5.0's credentials (ADR-0219)
+#
+# Each value is checked against 5.0's rule for supplied passwords before it is
+# written, because the component checks it only at its first start, and a
+# refusal there is a container that exits naming the key: 12 to 64 characters,
+# only A-Z a-z 0-9 and . , _ + : @ % ^ = ~ -, with at least one of each class
+# and one symbol. `!` is not in the set, and gen-secret's output can carry it.
+#
+# The files are 0644 inside a 0700 directory, and that is measured, not loose.
+# Each image reads /run/secrets/wazuh-credentials as root with every capability
+# dropped but CHOWN, SETGID and SETUID, so root is held to file permissions: a
+# 0600 file owned by the deploying user is refused ("it has to be a regular file
+# that root can read"), and a 0644 one is read. Docker mounts the file itself,
+# so the 0700 directory is what keeps the host's other users out.
+# ---------------------------------------------------------------------------
+if [[ -d "${WAZUH_CRED_DIR}" ]]; then
+  for var in "${WAZUH5_KEYS[@]}"; do
+    value="${!var}"
+    ((${#value} >= 12 && ${#value} <= 64)) \
+      || die "${var} in ${SECRETS_FILE} is ${#value} characters; Wazuh 5.0 takes 12 to 64"
+    [[ "${value}" =~ ^[A-Za-z0-9.,_+:@%^=~-]+$ ]] \
+      || die "${var} in ${SECRETS_FILE} has a character Wazuh 5.0 refuses; it takes only A-Z a-z 0-9 and . , _ + : @ % ^ = ~ -"
+    [[ "${value}" =~ [A-Z] && "${value}" =~ [a-z] && "${value}" =~ [0-9] && "${value}" =~ [.,_+:@%^=~-] ]] \
+      || die "${var} in ${SECRETS_FILE} needs an upper-case letter, a lower-case letter, a digit and one of . , _ + : @ % ^ = ~ -"
+  done
+  unset value
+  info "rendering the Wazuh 5.0 credentials"
+  cred_out="${WAZUH_CRED_DIR}/.rendered"
+  mkdir -p "${cred_out}"
+  chmod 700 "${cred_out}"
+  shopt -u patsub_replacement 2>/dev/null || true
+  for tmpl in "${WAZUH_CRED_DIR}"/*.env; do
+    content="$(grep -v '^#' "${tmpl}")"
+    for var in "${WAZUH5_KEYS[@]}"; do
+      content="${content//\$\{${var}\}/${!var}}"
+    done
+    out="${cred_out}/$(basename "${tmpl}")"
+    ( umask 077; printf '%s\n' "${content}" > "${out}" )
+    chmod 644 "${out}"
+    # shellcheck disable=SC2016  # matching the literal text "${"
+    if grep -q '\${' "${out}"; then
+      die "unsubstituted placeholders remain in ${out#"${REPO_ROOT}/"}"
+    fi
+  done
+  unset content
+elif [[ -d "${WAZUH_DIR}" ]]; then
   if [[ "$(id -u)" != "1000" ]]; then
     die "rendering ${STACK} as uid $(id -u): the indexer image runs as uid 1000 and
 mounts the 0600 file this writes, so it has to be rendered by uid 1000. On odin

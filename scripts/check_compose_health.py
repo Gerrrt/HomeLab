@@ -779,11 +779,29 @@ _VELOCIRAPTOR_RO = (
     "the entrypoint writes the generated config into /etc/velociraptor on first start "
     "(DIFFERENCE 4 in stacks/soc/compose.yaml)"
 )
+# Wazuh 5.0, on scratch only until odin's cutover (ADR-0219). Each image starts
+# as root, resolves its credentials and certificates, and drops to uid 101 with
+# setpriv, which is why CHOWN, SETGID and SETUID are added back.
+_WAZUH5_ROOT = (
+    "the 5.0 image starts as root to read its credentials secret and certificates, "
+    "then runs the service as uid 101 (setpriv); measured 2026-12-17, see the comment "
+    "above the Wazuh services in stacks/scratch/compose.yaml (ADR-0219)"
+)
 HARDENING_EXEMPT: dict[tuple[str, str], dict[str, str]] = {
     ("soc", "wazuh.indexer"): {"read_only": _INDEXER_RO},
-    ("scratch", "wazuh.indexer"): {"read_only": _INDEXER_RO + ", whose DIFFERENCE 5 this copies"},
+    ("scratch", "wazuh.indexer"): {
+        "read_only": (
+            "the 5.0 start script writes config/ (the keystore and the security config "
+            "the credentials resolve into) and /var/log/wazuh-indexer; see stacks/scratch"
+        ),
+        "root": _WAZUH5_ROOT,
+    },
     ("soc", "wazuh.manager"): {"read_only": _MANAGER_RO},
-    ("scratch", "wazuh.manager"): {"read_only": _MANAGER_RO + ", whose DIFFERENCE 6 this copies"},
+    ("scratch", "wazuh.manager"): {
+        "read_only": "the 5.0 daemons write /etc/wazuh-manager and /var/wazuh-manager; see stacks/scratch",
+        "root": _WAZUH5_ROOT,
+    },
+    ("scratch", "wazuh.dashboard"): {"root": _WAZUH5_ROOT},
     ("soc", "velociraptor"): {"read_only": _VELOCIRAPTOR_RO},
     ("scratch", "velociraptor"): {"read_only": _VELOCIRAPTOR_RO + ", which this copies"},
     ("sensitive", "paperless"): {
@@ -833,7 +851,7 @@ _ROOT_EXEMPT: dict[tuple[str, str], str] = {
             "s6-overlay's /init and the manager's daemons run as root, measured (#845); see "
             "the comment above it in stacks/soc/compose.yaml"
         )
-        for stack in ("soc", "scratch")
+        for stack in ("soc",)
     },
     **{
         (stack, "velociraptor"): (
