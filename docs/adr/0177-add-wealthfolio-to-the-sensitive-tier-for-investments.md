@@ -7,6 +7,12 @@ the table [ADR-0022](0022-expire-the-sso-deferral-when-the-tier-holds-real-data.
 keeps; decides [#2059](https://github.com/Gerrrt/HomeLab/issues/2059)
 
 > [!NOTE]
+> The MCP bullet of §7 is superseded by
+> [ADR-0220](0220-turn-on-wealthfolios-mcp-server-for-the-households-own-tools.md):
+> the MCP server is on, for tools on the household's own machines, with each
+> token scoped and kept out of every third-party service. The rest of §7
+> stands.
+>
 > **How the key reaches the file, measured 2026-12-04.** Compose refuses a
 > secret sourced from the environment for a read-only service, so §3's file is
 > written at start: the key arrives in the container's environment, the
