@@ -1,0 +1,52 @@
+{
+  "sigma_id": "homelab-user-created",
+  "enabled": true,
+  "status": "stable",
+  "level": "medium",
+  "metadata": {
+    "title": "User account {{user.target.name}} created or enabled by {{user.name}}",
+    "author": "HomeLab",
+    "description": "A 4720 (created) or 4722 (enabled). The 5.0 stock windows-security rules have no rule for either. Ported from soc's replay of stock rule 60109, which atomics/catalogue.yaml expected (ADR-0189).",
+    "references": [
+      "https://attack.mitre.org/techniques/T1136/"
+    ]
+  },
+  "logsource": {
+    "product": "homelab"
+  },
+  "detection": {
+    "condition": "selection",
+    "selection": {
+      "event.dataset": "security",
+      "event.code": [
+        "4720",
+        "4722"
+      ]
+    }
+  },
+  "falsepositives": [
+    "Every account ansible makes; read who made it."
+  ],
+  "tags": [
+    "attack.persistence",
+    "attack.t1136"
+  ],
+  "mitre": {
+    "tactic": {
+      "id": [
+        "TA0003"
+      ],
+      "name": [
+        "Persistence"
+      ]
+    },
+    "technique": {
+      "id": [
+        "T1136"
+      ],
+      "name": [
+        "Create Account"
+      ]
+    }
+  }
+}

@@ -1,0 +1,63 @@
+{
+  "sigma_id": "homelab-100103",
+  "enabled": true,
+  "status": "stable",
+  "level": "high",
+  "metadata": {
+    "title": "SPN added to a user account: Kerberoastable",
+    "author": "HomeLab",
+    "description": "A 5136 added a servicePrincipalName to a user object. Computers get SPNs whenever they join; a person with one is a Kerberoast target. Needs roles/ds_audit's SACL and Directory Service Changes auditing on the DCs. Ported from soc's rule 100103.",
+    "references": [
+      "https://attack.mitre.org/techniques/T1558/003/"
+    ]
+  },
+  "logsource": {
+    "product": "homelab"
+  },
+  "detection": {
+    "condition": "selection",
+    "selection": {
+      "event.dataset": "homelab-ad",
+      "event.code": "5136",
+      "event.reason|contains|all": [
+        ";AttributeLDAPDisplayName=servicePrincipalName;",
+        ";ObjectClass=user;",
+        ";OperationType=%%14674;"
+      ]
+    }
+  },
+  "falsepositives": [
+    "A service account given its SPN on purpose."
+  ],
+  "tags": [
+    "attack.credential-access",
+    "attack.t1558",
+    "attack.t1558.003"
+  ],
+  "mitre": {
+    "tactic": {
+      "id": [
+        "TA0006"
+      ],
+      "name": [
+        "Credential Access"
+      ]
+    },
+    "technique": {
+      "id": [
+        "T1558"
+      ],
+      "name": [
+        "Steal or Forge Kerberos Tickets"
+      ]
+    },
+    "subtechnique": {
+      "id": [
+        "T1558.003"
+      ],
+      "name": [
+        "Kerberoasting"
+      ]
+    }
+  }
+}

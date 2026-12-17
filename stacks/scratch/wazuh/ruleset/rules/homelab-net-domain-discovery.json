@@ -1,0 +1,79 @@
+{
+  "sigma_id": "homelab-net-domain-discovery",
+  "enabled": true,
+  "status": "stable",
+  "level": "medium",
+  "metadata": {
+    "title": "Domain accounts or groups listed with net: {{process.command_line}}",
+    "author": "HomeLab",
+    "description": "net.exe or net1.exe asked a domain controller for its users or groups (net user /domain, net group ... /domain). The 5.0 stock rules leave /domain out; the Atomic Red Team tests for T1087.002, T1069.002 and T1018 run exactly this. Ported from soc's replay of stock rule 92036, which atomics/catalogue.yaml expected (ADR-0189).",
+    "references": [
+      "https://attack.mitre.org/techniques/T1087/002/"
+    ]
+  },
+  "logsource": {
+    "product": "homelab"
+  },
+  "detection": {
+    "condition": "selection_source and (selection_name or selection_original_name) and selection_verb and selection_domain",
+    "selection_source": {
+      "event.dataset": "sysmon",
+      "event.code": "1"
+    },
+    "selection_name": {
+      "process.name|re": "^[Nn][Ee][Tt]1?[.][Ee][Xx][Ee]$"
+    },
+    "selection_original_name": {
+      "process.pe.original_file_name|re": "^[Nn][Ee][Tt]1?[.][Ee][Xx][Ee]$"
+    },
+    "selection_verb": {
+      "process.args|re": "^([Uu][Ss][Ee][Rr]|[Gg][Rr][Oo][Uu][Pp])$"
+    },
+    "selection_domain": {
+      "process.args|re": "^[^a-zA-Z0-9][Dd][Oo][Mm][Aa][Ii][Nn]$"
+    }
+  },
+  "falsepositives": [
+    "Administrators and helpdesk scripts looking a user up; read who ran it and from where."
+  ],
+  "tags": [
+    "attack.discovery",
+    "attack.t1018",
+    "attack.t1087",
+    "attack.t1069",
+    "attack.t1087.002",
+    "attack.t1069.002"
+  ],
+  "mitre": {
+    "tactic": {
+      "id": [
+        "TA0007"
+      ],
+      "name": [
+        "Discovery"
+      ]
+    },
+    "technique": {
+      "id": [
+        "T1018",
+        "T1087",
+        "T1069"
+      ],
+      "name": [
+        "Remote System Discovery",
+        "Account Discovery",
+        "Permission Groups Discovery"
+      ]
+    },
+    "subtechnique": {
+      "id": [
+        "T1087.002",
+        "T1069.002"
+      ],
+      "name": [
+        "Domain Account",
+        "Domain Groups"
+      ]
+    }
+  }
+}

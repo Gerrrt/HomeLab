@@ -1,0 +1,89 @@
+{
+  "about": "Stock rule 92213 on 4.x, with rule 100110's carve-out: an executable or script written to a user's Temp folder fires homelab-temp-executable-dropped, except Windows PowerShell's own execution-policy probe file. The 5.0 stock rules flag no Temp drop at all, which made 100110 moot and this rule necessary.",
+  "cases": [
+    {
+      "name": "PowerShell's probe file does not fire",
+      "event": 11,
+      "channel": "Microsoft-Windows-Sysmon/Operational",
+      "computer": "carbuncle",
+      "data": {
+        "Image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "TargetFilename": "C:\\Users\\ansible\\AppData\\Local\\Temp\\__PSScriptPolicyTest_ab12cd34.x1y.ps1",
+        "User": "CARBUNCLE\\ansible"
+      },
+      "expect": null
+    },
+    {
+      "name": "the probe file from SysWOW64's PowerShell does not fire",
+      "event": 11,
+      "channel": "Microsoft-Windows-Sysmon/Operational",
+      "computer": "carbuncle",
+      "data": {
+        "Image": "C:\\Windows\\SysWOW64\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "TargetFilename": "C:\\Users\\ansible\\AppData\\Local\\Temp\\__PSScriptPolicyTest_0a1b2c3d.e4f.ps1",
+        "User": "CARBUNCLE\\ansible"
+      },
+      "expect": null
+    },
+    {
+      "name": "the probe's name written by another process fires homelab-temp-executable-dropped",
+      "event": 11,
+      "channel": "Microsoft-Windows-Sysmon/Operational",
+      "computer": "carbuncle",
+      "data": {
+        "Image": "C:\\Windows\\System32\\cmd.exe",
+        "TargetFilename": "C:\\Users\\ansible\\AppData\\Local\\Temp\\__PSScriptPolicyTest_ab12cd34.x1y.ps1",
+        "User": "CARBUNCLE\\ansible"
+      },
+      "expect": "homelab-temp-executable-dropped"
+    },
+    {
+      "name": "another script written by PowerShell fires homelab-temp-executable-dropped",
+      "event": 11,
+      "channel": "Microsoft-Windows-Sysmon/Operational",
+      "computer": "carbuncle",
+      "data": {
+        "Image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "TargetFilename": "C:\\Users\\ansible\\AppData\\Local\\Temp\\stage2.ps1",
+        "User": "CARBUNCLE\\ansible"
+      },
+      "expect": "homelab-temp-executable-dropped"
+    },
+    {
+      "name": "an executable written by a browser fires homelab-temp-executable-dropped",
+      "event": 11,
+      "channel": "Microsoft-Windows-Sysmon/Operational",
+      "computer": "carbuncle",
+      "data": {
+        "Image": "C:\\Program Files\\Mozilla Firefox\\firefox.exe",
+        "TargetFilename": "C:\\Users\\ansible\\AppData\\Local\\Temp\\Setup.EXE",
+        "User": "CARBUNCLE\\ansible"
+      },
+      "expect": "homelab-temp-executable-dropped"
+    },
+    {
+      "name": "a text file in Temp does not fire",
+      "event": 11,
+      "channel": "Microsoft-Windows-Sysmon/Operational",
+      "computer": "carbuncle",
+      "data": {
+        "Image": "C:\\Windows\\System32\\cmd.exe",
+        "TargetFilename": "C:\\Users\\ansible\\AppData\\Local\\Temp\\notes.txt",
+        "User": "CARBUNCLE\\ansible"
+      },
+      "expect": null
+    },
+    {
+      "name": "an executable outside Temp does not fire",
+      "event": 11,
+      "channel": "Microsoft-Windows-Sysmon/Operational",
+      "computer": "carbuncle",
+      "data": {
+        "Image": "C:\\Windows\\System32\\cmd.exe",
+        "TargetFilename": "C:\\Users\\ansible\\Downloads\\tool.exe",
+        "User": "CARBUNCLE\\ansible"
+      },
+      "expect": null
+    }
+  ]
+}

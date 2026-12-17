@@ -1,0 +1,56 @@
+{
+  "sigma_id": "homelab-temp-executable-dropped",
+  "enabled": true,
+  "status": "stable",
+  "level": "critical",
+  "metadata": {
+    "title": "Executable or script written to a user's Temp folder: {{file.path}}",
+    "author": "HomeLab",
+    "description": "Sysmon file creation of an executable or script under C:\\Users\\<user>\\AppData\\Local\\Temp, the folder droppers favour. Windows PowerShell's own execution-policy probe, __PSScriptPolicyTest_<random>.ps1, which it writes there on every start, does not fire: the filter wants both the name and powershell.exe as the writer, so any other process using the name still fires. Ported from soc's replay of stock rule 92213, with rule 100110's carve-out for the PowerShell probe.",
+    "references": [
+      "https://attack.mitre.org/techniques/T1105/"
+    ]
+  },
+  "logsource": {
+    "product": "homelab"
+  },
+  "detection": {
+    "condition": "selection and not (filter_probe_writer and filter_probe_name)",
+    "selection": {
+      "event.dataset": "sysmon",
+      "event.code": "11",
+      "file.path|re": "^[c-zC-Z]:[\\\\][Uu][Ss][Ee][Rr][Ss][\\\\].+[\\\\][Aa][Pp][Pp][Dd][Aa][Tt][Aa][\\\\][Ll][Oo][Cc][Aa][Ll][\\\\][Tt][Ee][Mm][Pp][\\\\].+[.]([Ee][Xx][Ee]|[Cc][Oo][Mm]|[Dd][Ll][Ll]|[Vv][Bb][Ss]|[Jj][Ss]|[Bb][Aa][Tt]|[Cc][Mm][Dd]|[Pp][Ii][Ff]|[Ww][Ss][Hh]|[Pp][Ss]1|[Mm][Ss][Ii]|[Vv][Bb][Ee])$"
+    },
+    "filter_probe_writer": {
+      "process.executable|re": "^[c-zC-Z]:[\\\\][Ww][Ii][Nn][Dd][Oo][Ww][Ss][\\\\]([Ss][Yy][Ss][Tt][Ee][Mm]32|[Ss][Yy][Ss][Ww][Oo][Ww]64)[\\\\][Ww][Ii][Nn][Dd][Oo][Ww][Ss][Pp][Oo][Ww][Ee][Rr][Ss][Hh][Ee][Ll][Ll][\\\\][Vv]1[.]0[\\\\][Pp][Oo][Ww][Ee][Rr][Ss][Hh][Ee][Ll][Ll][.][Ee][Xx][Ee]$"
+    },
+    "filter_probe_name": {
+      "file.name|re": "^__PSScriptPolicyTest_[a-z0-9]{8}[.][a-z0-9]{3}[.]ps1$"
+    }
+  },
+  "falsepositives": [
+    "Installers that unpack to Temp; read the writer and the parent."
+  ],
+  "tags": [
+    "attack.command-and-control",
+    "attack.t1105"
+  ],
+  "mitre": {
+    "tactic": {
+      "id": [
+        "TA0011"
+      ],
+      "name": [
+        "Command and Control"
+      ]
+    },
+    "technique": {
+      "id": [
+        "T1105"
+      ],
+      "name": [
+        "Ingress Tool Transfer"
+      ]
+    }
+  }
+}

@@ -1,0 +1,71 @@
+{
+  "sigma_id": "homelab-100121",
+  "enabled": true,
+  "status": "stable",
+  "level": "high",
+  "metadata": {
+    "title": "Authentication as the honey account svc-veeam (event {{event.code}}): credential use or guessing",
+    "author": "HomeLab",
+    "description": "ADR-0188: a 4768, 4771 or 4776 on a DC, or a 4624 or 4625 on any guest, naming the honey account: someone asked for its TGT, tried its lure password or signed in as it. 4771 and failed 4776 need the failure auditing roles/gpos sets on the DCs. Ported from soc's rule 100121.",
+    "references": [
+      "https://attack.mitre.org/techniques/T1078/002/"
+    ]
+  },
+  "logsource": {
+    "product": "homelab"
+  },
+  "detection": {
+    "condition": "selection",
+    "selection": {
+      "event.dataset": "security",
+      "event.code": [
+        "4768",
+        "4771",
+        "4776",
+        "4624",
+        "4625"
+      ],
+      "user.target.name|re": "^[Ss][Vv][Cc]-[Vv][Ee][Ee][Aa][Mm]([@].*)?$"
+    }
+  },
+  "falsepositives": [
+    "None: nothing uses the account."
+  ],
+  "tags": [
+    "attack.credential-access",
+    "attack.initial-access",
+    "attack.t1110",
+    "attack.t1078",
+    "attack.t1078.002"
+  ],
+  "mitre": {
+    "tactic": {
+      "id": [
+        "TA0006",
+        "TA0001"
+      ],
+      "name": [
+        "Credential Access",
+        "Initial Access"
+      ]
+    },
+    "technique": {
+      "id": [
+        "T1110",
+        "T1078"
+      ],
+      "name": [
+        "Brute Force",
+        "Valid Accounts"
+      ]
+    },
+    "subtechnique": {
+      "id": [
+        "T1078.002"
+      ],
+      "name": [
+        "Domain Accounts"
+      ]
+    }
+  }
+}

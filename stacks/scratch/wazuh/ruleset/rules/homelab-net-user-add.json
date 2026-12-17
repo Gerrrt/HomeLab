@@ -1,0 +1,73 @@
+{
+  "sigma_id": "homelab-net-user-add",
+  "enabled": true,
+  "status": "stable",
+  "level": "medium",
+  "metadata": {
+    "title": "Account created with net user /add: {{process.command_line}}",
+    "author": "HomeLab",
+    "description": "net.exe or net1.exe created an account. 4720 says an account appeared; this says which command made it. The 5.0 stock rules leave /add out. Ported from soc's replay of stock rule 92036, which atomics/catalogue.yaml expected (ADR-0189).",
+    "references": [
+      "https://attack.mitre.org/techniques/T1136/001/"
+    ]
+  },
+  "logsource": {
+    "product": "homelab"
+  },
+  "detection": {
+    "condition": "selection_source and (selection_name or selection_original_name) and selection_verb and selection_add",
+    "selection_source": {
+      "event.dataset": "sysmon",
+      "event.code": "1"
+    },
+    "selection_name": {
+      "process.name|re": "^[Nn][Ee][Tt]1?[.][Ee][Xx][Ee]$"
+    },
+    "selection_original_name": {
+      "process.pe.original_file_name|re": "^[Nn][Ee][Tt]1?[.][Ee][Xx][Ee]$"
+    },
+    "selection_verb": {
+      "process.args|re": "^[Uu][Ss][Ee][Rr]$"
+    },
+    "selection_add": {
+      "process.args|re": "^[^a-zA-Z0-9][Aa][Dd][Dd]$"
+    }
+  },
+  "falsepositives": [
+    "Provisioning scripts; the lab's accounts come from ansible, which does not use net.exe."
+  ],
+  "tags": [
+    "attack.persistence",
+    "attack.t1136",
+    "attack.t1136.001",
+    "attack.t1136.002"
+  ],
+  "mitre": {
+    "tactic": {
+      "id": [
+        "TA0003"
+      ],
+      "name": [
+        "Persistence"
+      ]
+    },
+    "technique": {
+      "id": [
+        "T1136"
+      ],
+      "name": [
+        "Create Account"
+      ]
+    },
+    "subtechnique": {
+      "id": [
+        "T1136.001",
+        "T1136.002"
+      ],
+      "name": [
+        "Local Account",
+        "Domain Account"
+      ]
+    }
+  }
+}

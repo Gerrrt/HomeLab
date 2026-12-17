@@ -34,7 +34,9 @@
 #     vendored ja4 mounted as stacks/sensor/compose.yaml mounts them.
 #
 # Also static: scripts/attack_layer.py --check, that docs/attack/'s ATT&CK
-# coverage map is the one the rules give (ADR-0190).
+# coverage map is the one the rules give (ADR-0190); and
+# scripts/wazuh5_ruleset.py check, the Wazuh 5.0 Sigma rules in
+# stacks/scratch/wazuh/ruleset (ADR-0219).
 #
 # Not covered: Velociraptor's init.vql (no offline parser) and the analyst's
 # scan0-egress.nft (nft -c needs CAP_NET_ADMIN).
@@ -249,6 +251,16 @@ if out="$(python3 "${REPO_ROOT}/scripts/atomic_plan.py" --check 2>&1)"; then
 else
   printf '%s\n' "${out}" | sed 's/^/        /'
   fail "Atomic Red Team catalogue, vendored tests or replay cases disagree"
+fi
+
+# ADR-0219: the lab's detections for Wazuh 5.0, as Sigma rules for the
+# indexer. Static and offline; they are replayed on a 5.0 indexer by
+# `scripts/wazuh5_ruleset.py load`, which promotes nothing that fails.
+if out="$(python3 "${REPO_ROOT}/scripts/wazuh5_ruleset.py" check 2>&1)"; then
+  pass "Wazuh 5.0 ruleset: $(printf '%s\n' "${out}" | tail -1 | sed 's/^PASS //')"
+else
+  printf '%s\n' "${out}" | sed 's/^/        /'
+  fail "Wazuh 5.0 ruleset in stacks/scratch/wazuh/ruleset does not check out"
 fi
 
 # --- in the pinned images -------------------------------------------------

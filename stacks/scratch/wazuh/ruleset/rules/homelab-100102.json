@@ -1,0 +1,60 @@
+{
+  "sigma_id": "homelab-100102",
+  "enabled": true,
+  "status": "stable",
+  "level": "high",
+  "metadata": {
+    "title": "Constrained delegation set on {{user.target.name}}",
+    "author": "HomeLab",
+    "description": "A 4738 or 4742 named a delegation target in msDS-AllowedToDelegateTo. The field reads - when unchanged and <value not set> when cleared, and neither fires. Ported from soc's rule 100102.",
+    "references": [
+      "https://attack.mitre.org/techniques/T1558/"
+    ]
+  },
+  "logsource": {
+    "product": "homelab"
+  },
+  "detection": {
+    "condition": "selection and not filter_unset",
+    "selection": {
+      "event.dataset": "homelab-ad",
+      "event.code": [
+        "4738",
+        "4742"
+      ],
+      "event.reason|contains": ";AllowedToDelegateTo="
+    },
+    "filter_unset": {
+      "event.reason|contains": [
+        ";AllowedToDelegateTo=;",
+        ";AllowedToDelegateTo=-;",
+        ";AllowedToDelegateTo=<value not set>;"
+      ]
+    }
+  },
+  "falsepositives": [
+    "A service account an administrator configures for delegation on purpose."
+  ],
+  "tags": [
+    "attack.credential-access",
+    "attack.t1558"
+  ],
+  "mitre": {
+    "tactic": {
+      "id": [
+        "TA0006"
+      ],
+      "name": [
+        "Credential Access"
+      ]
+    },
+    "technique": {
+      "id": [
+        "T1558"
+      ],
+      "name": [
+        "Steal or Forge Kerberos Tickets"
+      ]
+    }
+  }
+}

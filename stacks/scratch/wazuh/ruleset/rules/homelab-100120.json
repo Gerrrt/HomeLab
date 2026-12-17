@@ -1,0 +1,59 @@
+{
+  "sigma_id": "homelab-100120",
+  "enabled": true,
+  "status": "stable",
+  "level": "high",
+  "metadata": {
+    "title": "Kerberos service ticket requested for the honey account svc-veeam by {{user.name}}: Kerberoasting",
+    "author": "HomeLab",
+    "description": "ADR-0188: svc-veeam is made by ansible/roles/honey_credentials and nothing legitimate uses it, so one 4769 for its SPN, success or failure, is the signal: a Kerberoast enumeration asks for every account with an SPN. Ported from soc's rule 100120.",
+    "references": [
+      "https://attack.mitre.org/techniques/T1558/003/"
+    ]
+  },
+  "logsource": {
+    "product": "homelab"
+  },
+  "detection": {
+    "condition": "selection",
+    "selection": {
+      "event.dataset": "security",
+      "event.code": "4769",
+      "service.name|re": "^[Ss][Vv][Cc]-[Vv][Ee][Ee][Aa][Mm]$"
+    }
+  },
+  "falsepositives": [
+    "None: nothing uses the account."
+  ],
+  "tags": [
+    "attack.credential-access",
+    "attack.t1558",
+    "attack.t1558.003"
+  ],
+  "mitre": {
+    "tactic": {
+      "id": [
+        "TA0006"
+      ],
+      "name": [
+        "Credential Access"
+      ]
+    },
+    "technique": {
+      "id": [
+        "T1558"
+      ],
+      "name": [
+        "Steal or Forge Kerberos Tickets"
+      ]
+    },
+    "subtechnique": {
+      "id": [
+        "T1558.003"
+      ],
+      "name": [
+        "Kerberoasting"
+      ]
+    }
+  }
+}
