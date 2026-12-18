@@ -30,7 +30,7 @@
 <rect width="2400" height="1540" fill="url(#grid)"/>
 <g id="title-block">
 <text x="40" y="62"><tspan class="h1">matrix</tspan><tspan class="h1d">.elysium</tspan></text>
-<text x="40" y="90" class="lede">Home network · physical and logical topology · as of 2026-11-22</text>
+<text x="40" y="90" class="lede">Home network · physical and logical topology · as of 2026-12-18</text>
 </g>
 <g id="legend">
 <rect x="40" y="120" width="640" height="400" rx="12" class="box"/>
@@ -103,8 +103,8 @@
 <rect x="1030" y="146" width="300" height="46" rx="8" class="box"/>
 <text x="1180" y="166" class="hn" text-anchor="middle">Cable modem · Hitron CODA56</text>
 <text x="1180" y="183" class="sub" text-anchor="middle">modem only · no router, no Wi-Fi</text>
-<line x1="1180" y1="192" x2="1180" y2="226" stroke="#8b949e" stroke-width="3"/>
-<text x="1190" y="214" class="lbl">Cat6 → em0</text>
+<path d="M1330 169 H1646 V516" class="wire" stroke="#8b949e" stroke-width="3"/>
+<text x="1340" y="160" class="lbl">Cat6 2.5G → neo sfp-sfpplus2 · VLAN 2</text>
 <g id="morpheus">
 <rect x="790" y="226" width="780" height="196" rx="12" fill="#161b22" stroke="#8b949e" stroke-width="2"/>
 <text x="810" y="258" class="pname" fill="#f0f6fc">morpheus</text>
@@ -113,12 +113,12 @@
 <text x="1531.0" y="256" class="pill" fill="#8b949e" text-anchor="middle">SNMP</text>
 <rect x="810" y="282" width="52" height="44" rx="6" fill="#0d1117" stroke="#8b949e"/>
 <text x="836" y="309" class="mono" text-anchor="middle">em0</text>
-<text x="874" y="300" class="role">WAN · onboard I219-LM</text>
-<text x="874" y="318" class="sub">ISP-assigned address, withheld</text>
+<text x="874" y="300" class="role">unused · onboard I219-LM</text>
+<text x="874" y="318" class="sub">WAN until 2026-12-18, kept for rollback</text>
 <rect x="810" y="342" width="52" height="44" rx="6" fill="#0d1117" stroke="#8b949e"/>
 <text x="836" y="369" class="mono" text-anchor="middle">igc0</text>
-<text x="874" y="360" class="role">trunk · Intel I226-V 2.5 GbE (M.2)</text>
-<text x="874" y="378" class="sub">gateway .1 on every segment</text>
+<text x="874" y="360" class="role">trunk + WAN (igc0.2) · I226-V 2.5 GbE</text>
+<text x="874" y="378" class="sub">gateway .1 per segment · ISP address withheld</text>
 <text x="1170" y="290" class="h2">SERVICES</text>
 <circle cx="1174" cy="306" r="2.5" fill="#8b949e"/>
 <text x="1184" y="310" class="role">Kea DHCP on the six VLANs (none on LAN)</text>
@@ -138,7 +138,7 @@
 </g>
 <g id="neo">
 <path d="M836 386 V430 H710 V500" class="wire" stroke="#8b949e" stroke-width="7"/>
-<text x="724" y="470" class="lbl">802.1Q trunk: igc0 → port 1 · LAN untagged · VLANs 10, 20, 30, 40, 50, 99 tagged</text>
+<text x="724" y="470" class="lbl">802.1Q trunk, 2.5G: igc0 → sfp-sfpplus1 · LAN untagged · VLANs 2 (WAN), 10, 20, 30, 40, 50, 99 tagged</text>
 <rect x="640" y="500" width="1080" height="92" rx="10" fill="#161b22" stroke="#8b949e" stroke-width="2"/>
 <text x="660" y="530" class="pname" fill="#f0f6fc">neo</text>
 <text x="706" y="530" class="sub">MikroTik CRS326-24G-2S+RM · rack U21</text>
@@ -195,8 +195,8 @@
 <rect x="1535" y="566" width="12" height="5" fill="#30363d"/>
 <rect x="1566" y="550" width="30" height="24" rx="3" fill="#0d1117" stroke="#484f58"/>
 <rect x="1575" y="566" width="12" height="5" fill="#30363d"/>
-<rect x="1626" y="516" width="40" height="24" rx="3" fill="#0d1117" stroke="#484f58"/>
-<rect x="1626" y="550" width="40" height="24" rx="3" fill="#0d1117" stroke="#484f58"/>
+<rect x="1626" y="516" width="40" height="24" rx="3" fill="#0d1117" stroke="#8b949e"/>
+<rect x="1626" y="550" width="40" height="24" rx="3" fill="#0d1117" stroke="#8b949e"/>
 <text x="1646" y="586" class="lbl" text-anchor="middle">SFP</text>
 </g>
 <g id="rack">

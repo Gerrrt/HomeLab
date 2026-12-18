@@ -76,10 +76,11 @@ Closes when it is empty.
   off `em0`, through `neo`'s SFP+ cages at 2.5G.** Decided by
   [ADR-0131](adr/0131-carry-the-wan-through-neos-sfp-cages-at-2-5g.md);
   the procedure is
-  [`move-the-wan-onto-neo.md`](runbooks/move-the-wan-onto-neo.md). Gate:
-  `SwitchSfpModuleHot` deployed; the two S+RJ10s are in `neo` since
-  2026-12-17. Until it is built, the remedy for
-  `WanReceiveErrors` is rebooting `morpheus`.
+  [`move-the-wan-onto-neo.md`](runbooks/move-the-wan-onto-neo.md). Built
+  on 2026-12-18: the WAN is `igc0.2`, and `WanReceiveErrors` reads the new
+  path. Left: empty `neo`'s `ether1`, then close the issue after a week on
+  the new path with `WanReceiveErrors` quiet and both modules under
+  `SwitchSfpModuleHot`.
 
 The milestone has no order between its issues.
 

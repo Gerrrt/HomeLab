@@ -97,30 +97,35 @@ truth for what a box actually does.
 
 | Hostname | IP | MAC (OUI) | Device | OS | Location | Role |
 | --- | --- | --- | --- | --- | --- | --- |
-| morpheus | *(ISP-assigned)* | `80:e8:2c:xx:xx:xx` | HP ProDesk 600 G4 Mini | FreeBSD 16.0 | Rack U15 | pfSense |
+| morpheus | *(ISP-assigned)* | `02:26:26:xx:xx:xx` | HP ProDesk 600 G4 Mini | FreeBSD 16.0 | Rack U15 | pfSense |
 
 ### Notes
 
-- Cat6 from the cable modem[^modem] to the WAN interface of the ProDesk[^ProDesk]
-  (`em0`), in the modem's one Ethernet port, a 2.5G port that `em0`, a
-  1 Gbit I219, meets at 1000baseT. The modem is a Hitron CODA56, owned, since
-  2026-11-22 ([#1594](https://github.com/Gerrrt/HomeLab/issues/1594)); it
-  replaced a rented Xfinity XB7.
-- **`em0` itself is the known fault on this link.** From time to time it
-  starts taking inbound frames as CRC and fragment (length) errors, with
-  zero symbol, alignment and collision errors on a clean 1000baseT
-  full-duplex link, and downloads fall to a few Mbit/s while upload and
-  latency look normal. That shows up as `errs` in `netstat -I em0 -w 5`, and
-  as `WanReceiveErrors`. On 2026-11-22 it carried on across a new modem, a
-  re-plug at `em0` and a different cable, and stopped when `morpheus` was
-  rebooted. So **the remedy is rebooting `morpheus`**, not the modem or the
-  cable. The earlier incidents blamed on the XB7's ports (2026-11-01, 11-07,
-  11-18, 11-21) were cleared by re-plugging, which also reset `em0`'s link.
-  Taking the WAN off `em0` is the durable fix.
-  [ADR-0131](adr/0131-carry-the-wan-through-neos-sfp-cages-at-2-5g.md)
-  decided it on 2026-11-23: VLAN 2 through `neo`'s SFP+ cages to `igc0` at
-  2.5G. It is not built yet ([#1691](https://github.com/Gerrrt/HomeLab/issues/1691)),
-  so this link is still `em0`, and rebooting is still the remedy.
+- **The WAN is VLAN 2 on `neo`, since 2026-12-18**
+  ([ADR-0131](adr/0131-carry-the-wan-through-neos-sfp-cages-at-2-5g.md),
+  [#1691](https://github.com/Gerrrt/HomeLab/issues/1691)). Cat6 runs from the
+  cable modem[^modem]'s one Ethernet port, a 2.5G port, to a MikroTik S+RJ10 in
+  `neo`'s `sfp-sfpplus2`. That port is PVID 2, admits untagged frames only,
+  and is an edge port. `neo` carries VLAN 2 tagged to `sfp-sfpplus1` and
+  nowhere else, and `morpheus` takes it as `igc0.2` (802.1Q, a c-tag) on the
+  2.5G trunk below. Both copper links negotiate 2.5GBASE-T full duplex. The
+  WAN's MAC is therefore `igc0`'s, which is why it shares the LAN's
+  `02:26:26` prefix. The modem is a Hitron CODA56, owned, since 2026-11-22
+  ([#1594](https://github.com/Gerrrt/HomeLab/issues/1594)); it replaced a
+  rented Xfinity XB7.
+- **VLAN 2 is the internet, and it is on exactly two bridge ports:**
+  `sfp-sfpplus2` untagged and `sfp-sfpplus1` tagged. Not the bridge's own
+  interface, and no other port. A port given PVID 2, or tagged into VLAN 2,
+  gets a public DHCP lease from the ISP around the firewall;
+  `SwitchPortVlanChanged` fires on any PVID change.
+- **`em0`, the onboard I219, carries nothing and stays in the box,** cable-free
+  and unassigned, as the rollback: the modem's cable back into it, WAN
+  reassigned to it, and the modem power-cycled
+  ([`move-the-wan-onto-neo.md`](runbooks/move-the-wan-onto-neo.md), Rollback
+  B). It was the WAN until 2026-12-18 and the cause of the slow-internet
+  incidents before that: from time to time it took inbound frames as CRC and
+  fragment errors, which a reboot of `morpheus` cleared. `WanReceiveErrors`
+  now reads `neo`'s `sfp-sfpplus2` and `morpheus`'s `igc0` instead.
 - The modem is a modem only: no router and no Wi-Fi radio. All wireless is
   handled by eero units on tagged VLANs.
 - **One inbound pass, and one only** — the WireGuard endpoint decided by
@@ -154,14 +159,19 @@ truth for what a box actually does.
 
 ### Notes
 
-- Cat6 from the ProDesk's add-on NIC[^adapter] to port 1 of the switch (trunk).
+- Cat6 from the ProDesk's[^ProDesk] add-on NIC[^adapter] (`igc0`) to a MikroTik S+RJ10
+  in the switch's `sfp-sfpplus1`, the trunk, at 2.5GBASE-T full duplex since
+  2026-12-18. It carries the LAN, every segment VLAN tagged, and the WAN as
+  VLAN 2. Until then the trunk was port 1 (`ether1`) at 1G; `ether1` keeps its
+  configuration until it is emptied after the cutover has held, and
+  `sfp-sfpplus1` was given the same PVID, frame types and VLAN memberships.
 - **This interface is the way back into the switch, and it stays on purpose.**
   It was built because the MokerLink that was `neo` until 2026-11-05 would not
   bind its UI to a tagged interface. The CRS326 that replaced it would, and the
   LAN is kept anyway, for a different reason: the way an operator locks
   themself out of a RouterOS switch is a bridge VLAN-filtering commit, and an
-  untagged link from `igc0` to port 1 needs no tag to be right on either end.
-  It is **not** independent of the bridge: it rides port 1's PVID, its
+  untagged link from `igc0` to the trunk port needs no tag to be right on either end.
+  It is **not** independent of the bridge: it rides the trunk port's PVID, its
   frame-admission setting and the switch-LAN VLAN's membership, so a commit
   that changes any of those can still cut it. The recovery path that depends
   on none of that is the switch's serial console. [ADR-0041](adr/0041-run-the-crs326-on-routeros-and-keep-neo-and-its-switch-lan.md)
@@ -195,10 +205,11 @@ truth for what a box actually does.
   [`connect-the-switch-to-home-assistant.md`](runbooks/connect-the-switch-to-home-assistant.md).
 - **What else is configured on the switch**, so a rebuild knows it was
   deliberate:
-  - The switch LAN is internal VLAN 7 on the bridge: untagged on port 1 with
-    PVID 7, and tagged to the bridge's own interface, which admits tagged
-    frames only. The number is arbitrary. Any VID unused elsewhere works, but
-    port 1's PVID and the management interface must agree.
+  - The switch LAN is internal VLAN 7 on the bridge: untagged on the trunk
+    port (`sfp-sfpplus1`, and `ether1` until it is emptied) with PVID 7, and
+    tagged to the bridge's own interface, which admits tagged frames only. The
+    number is arbitrary. Any VID unused elsewhere works, but the trunk port's
+    PVID and the management interface must agree.
   - The switch has its own input filter, narrowed on 2026-11-23 to the same
     sources the morpheus rules above admit. It accepts replies and ICMP,
     admin from the address list `mgmt` (`10.7.7.0/24` and desktop-02 at
@@ -263,7 +274,7 @@ truth for what a box actually does.
 > Do not re-enable DHCP on this interface. It races the DHCP servers on every
 > tagged interface and takes the whole house offline.
 
-[^adapter]: [Intel I226 2.5 GbE card on an M.2 B+M-key adapter](https://a.co/d/dJ4BD2N) — in the G4's second M.2 slot, `igc0` to FreeBSD. It was labelled "USB NIC adapter" here until 2026-09-09, and the restore runbook and the shopping list had inherited the label.
+[^adapter]: [Intel I226 2.5 GbE card on an M.2 B+M-key adapter](https://a.co/d/dJ4BD2N) — in the G4's second M.2 slot, `igc0` to FreeBSD. It was labelled "USB NIC adapter" here until 2026-09-09, and the restore runbook and the shopping list had inherited the label. Since 2026-12-18 it carries the WAN as well, as `igc0.2`.
 [^CRS326]: [MikroTik CRS326-24G-2S+RM](https://mikrotik.com/product/CRS326-24G-2SplusRM)
 
 ---

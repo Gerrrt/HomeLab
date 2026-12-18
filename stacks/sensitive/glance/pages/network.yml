@@ -37,11 +37,12 @@
           template: |
             {{ $out := (.Subrequest "out").JSON.Array "data.result" }}
             <ul class="list list-gap-10">
-            {{/* Sorted by the hex name: em0 (WAN) sorts before igc0.10 … igc0.99. */}}
+            {{/* Sorted by the hex name, so the WAN (igc0.2, VLAN 2 since 2026-12-18) */}}
+            {{/* sorts between igc0.10 and igc0.20. */}}
             {{ range sortByString "metric.pfInterfacesIfDescr" "asc" (.JSON.Array "data.result") }}
               {{ $hex := .String "metric.pfInterfacesIfDescr" }}
               {{ $name := "" }}
-              {{ if eq $hex "0x656D30" }}{{ $name = "WAN" }}
+              {{ if eq $hex "0x696763302E32" }}{{ $name = "WAN" }}
               {{ else if eq $hex "0x696763302E3130" }}{{ $name = "Degens · 10" }}
               {{ else if eq $hex "0x696763302E3230" }}{{ $name = "Skids · 20" }}
               {{ else if eq $hex "0x696763302E3330" }}{{ $name = "ImaginationLAN · 30" }}
