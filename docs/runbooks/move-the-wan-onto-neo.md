@@ -203,6 +203,12 @@ LAN is down for as long as that takes.
 4. *Status → Interfaces*: WAN has an address, and the IPv6 prefix is
    delegated. Compare them with §1.1. *Status → Dynamic DNS* shows the
    record current with the address WAN now holds.
+   Then prove IPv6 carries traffic, not only that it has an address:
+   `ping -6 -c 3 2001:4860:4860::8888` on `morpheus` gets replies. On
+   2026-12-18 IPv6 kept its old address and default route after the modem's
+   power cycle, but nothing came back over it until a *Relinquish Lease* and
+   *Renew* on WAN there, three hours later, when `GatewayDown` fired for
+   `WAN_DHCP6`. IPv4 had carried everything in the meantime.
 5. Speed tests, as baselines: one from a wired host, and one from
    speedtest-tracker's UI. Each is a single gigabit client, `prometheus`
    included, so each should read about 940 down. Neither measures the new
