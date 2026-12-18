@@ -293,7 +293,7 @@ so a rebuilt laptop needs it again.
 | `prometheus` | Apple MacBook Pro (2012, Retina 13") | i5/i7 | 8 GB | 256 GB SSD | Ubuntu Server 26.04 LTS |
 | `oracle` | Dell Inspiron 15-3565 | AMD A6-9200 (2 cores) | 4 GB | 500 GB HDD | Ubuntu Server 26.04 LTS |
 | `trinity` | HP ProDesk 600 G4 DM | i5-8500T | 32 GB | 512 GB NVMe SSD (LUKS2, TPM unlock) + 2 TB USB HDD (LUKS2, photos) | Ubuntu Server 26.04 LTS |
-| `gandalf` | Lenovo ThinkCentre M80q (Tiny) | i7-10700T (8 cores) | 32 GB (2 × 16 GB DDR4 SO-DIMM, at 2666) | 256 GB NVMe SSD (boot) + 960 GB SATA SSD, ZFS `range` | Proxmox VE 9 |
+| `gandalf` | Lenovo ThinkCentre M80q (Tiny) | i7-10700T (8 cores) | 64 GB (2 × 32 GB DDR4 SO-DIMM, at 2933) | 256 GB NVMe SSD (boot) + 960 GB SATA SSD, ZFS `range` | Proxmox VE 9 |
 | `smaug` | Lenovo ThinkServer TS150 | Xeon E3-1225 v6 (4 cores) | 32 GB ECC | 240 GB SATA SSD (boot) + 2× 18 TB ZFS mirror `erebor` | TrueNAS 25.10 |
 
 The observability stack runs on a thirteen-year-old MacBook. It handles four
