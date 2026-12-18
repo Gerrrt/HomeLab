@@ -73,6 +73,13 @@ POWERNET_MIB_URL='https://raw.githubusercontent.com/pgmillon/observium/9064fa3ae
 # The Q-BRIDGE set for the switch's PVID table (#1387), from the same commit
 # again, for the same reason: net-snmp v5.9 does not ship these four.
 OBSERVIUM_MIBS_URL='https://raw.githubusercontent.com/pgmillon/observium/9064fa3ae1ae634709198decf99aca7380693351/mibs'
+# MikroTik's own MIB, for the S+RJ10 modules' temperature (#1691). The
+# observium commit above carries a 2013 MIKROTIK-MIB with no mtxrOpticalTable,
+# so it cannot serve. This is the URL snmp_exporter's generator Makefile uses: a
+# first-party path that names its RouterOS release, the same kind of pin as the
+# HPE URL below. Its imports (SNMPv2-SMI, -TC, -CONF, INET-ADDRESS-MIB) are all
+# fetched from net-snmp already.
+MIKROTIK_MIB_URL='https://download.mikrotik.com/routeros/7.22/mikrotik.mib'
 HPE_URL='https://downloads.hpe.com/pub/softlib2/software1/pubsw-linux/p1580676047/v229101/upd11.85mib.tar.gz'
 
 CURL_OPTS=(-L -sS --retry 3 --retry-delay 3 --fail --max-time 180)
@@ -146,6 +153,13 @@ done
 for m in Q-BRIDGE-MIB P-BRIDGE-MIB RMON2-MIB TOKEN-RING-RMON-MIB; do
   fetch "${m}" "${OBSERVIUM_MIBS_URL}/${m}"
 done
+
+# ---------------------------------------------------------------------------
+# MIKROTIK-MIB for the switch's SFP+ module temperature (mtxrOpticalTemperature,
+# #1691). The crs326 module walks one column of it.
+# ---------------------------------------------------------------------------
+info "MIKROTIK-MIB (switch SFP+ modules)"
+fetch MIKROTIK-MIB "${MIKROTIK_MIB_URL}"
 
 # ---------------------------------------------------------------------------
 # pfSense exposes pf through FreeBSD's bsnmpd. BEGEMOT-PF-MIB imports from
