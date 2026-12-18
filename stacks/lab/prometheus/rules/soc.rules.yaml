@@ -469,9 +469,12 @@ groups:
           summary: "The Wazuh {{ $labels.source }} posture could not be read"
           description: >-
             scripts/collect-wazuh-posture-state.sh --print on odin shows what
-            it got. sca turning 0 after an upgrade is the move to the indexer
-            that 5.0 makes (#1176); vulnerabilities turning 0 is the indexer
-            refusing the manager's credential or the index pattern changing.
+            it got. On 4.x, sca turning 0 is the manager's database losing its
+            table and vulnerabilities turning 0 is the indexer refusing the
+            manager's credential. On 5.0 both come from the indexer, asked
+            as its admin certificate inside soc-wazuh-indexer: a 0 there is
+            that certificate, the container's name, or a states index whose
+            fields or result values changed.
 
       # Hourly, with up to five minutes of jitter: three hours is two missed runs.
       - alert: WazuhPostureStateStale
