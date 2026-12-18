@@ -1338,6 +1338,13 @@
    "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#network-and-the-internet",
    "runbook_title": "Triage a warning › Network and the internet"
   },
+  "SwitchSfpModuleHot": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "Check airflow over neo; ADR-0131's fallback is one module, or none",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/move-the-wan-onto-neo.md",
+   "runbook_title": "Move the WAN onto neo"
+  },
   "SyslogTlsCertificateExpiringSoon": {
    "severity": "warning",
    "source": "prometheus",

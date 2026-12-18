@@ -61,7 +61,21 @@ decided the shape. This is how it gets there,
 ### 1.2 Seat the modules, read their heat, and scrape it
 
 Insert both S+RJ10s, `sfp-sfpplus1` and `sfp-sfpplus2`, with nothing
-plugged into them. Then:
+plugged into them. Push each in by its body with the bail closed until it
+latches; a latched module does not come out to a gentle tug. The module's
+RJ45 end stays well proud of the cage.
+
+The cages are disabled: the 2026-11-23 hardening turned off every unused
+port, and a disabled cage reads `sfp-module-present: no` with a module
+latched in it. Enable both. They are not bridge ports and have no cable, so
+this opens no path, and `SwitchInterfaceDown` stays quiet because neither
+has ever been up:
+
+```text
+/interface ethernet enable sfp-sfpplus1,sfp-sfpplus2
+```
+
+Then:
 
 ```text
 /interface ethernet monitor sfp-sfpplus1,sfp-sfpplus2 once
@@ -84,7 +98,12 @@ The steps:
 
 1. Walk both with `scripts/snmp-walk.sh` first, as `generator.yaml`'s other
    modules were measured. The temperature should return one row per
-   module.
+   module, indexed by the cage's ifIndex (26 and 27). A row reads 0 while
+   its cage is disabled, and for a few minutes after it is enabled.
+
+   Steps 2 and 3 were done on 2026-12-17 (#1691): the `crs326` module walks
+   both columns and `SwitchSfpModuleHot` is in `network.rules.yaml`. Read the
+   series in Prometheus (step 4) before going on.
 2. Add them to the `crs326` walk in
    `stacks/observability/snmp-exporter/generator.yaml`. Then run
    `make snmp-mibs` and `make snmp-generate`, so that the `snmp.yaml` the

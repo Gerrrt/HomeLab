@@ -191,6 +191,30 @@ groups:
             Record the change in docs/network.md's port map, or put the port
             back. Clears an hour after the change.
 
+      - alert: SwitchSfpModuleHot
+        # The two S+RJ10s in neo's SFP+ cages (ADR-0131, #1691). MikroTik's
+        # guidance warns against two side by side on a passive switch, which is
+        # what ADR-0131 does, so their heat is read before the WAN is trusted to
+        # them. The module is rated to reach 90 °C itself; 80 leaves room to act.
+        # Idle and uncabled on 2026-12-17 they read 51 and 56 °C after two
+        # hours. A cage that is disabled, or has no module, reads 0 and stays
+        # quiet. move-the-wan-onto-neo.md keeps this rule out of the cutover
+        # window's silence.
+        expr: mtxrOpticalTemperature >= 80
+        for: 10m
+        labels:
+          component: network
+          severity: warning
+          category: hardware
+        annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/move-the-wan-onto-neo.md"
+          first_step: "Check airflow over neo; ADR-0131's fallback is one module, or none"
+          summary: "The SFP+ module in {{ $labels.ifDescr }} on {{ $labels.device }} is at {{ $value }} °C"
+          description: >-
+            Two modules side by side on a passive switch run hot. Check the
+            vented blank at U22 and the room, and if it holds, fall back to one
+            module as ADR-0131 describes.
+
       # No counter-wrap rule. One stood here reading rate(ifInOctets[5m]) < 0,
       # and it could never fire: rate() treats a decrease as a counter reset,
       # never as a wrap, so it is never negative (#63 again — loaded, healthy,

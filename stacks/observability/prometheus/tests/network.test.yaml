@@ -988,3 +988,39 @@ tests:
       - eval_time: 95m
         alertname: SwitchPortVlanChanged
         exp_alerts: []
+
+  # SwitchSfpModuleHot: sfp-sfpplus2 climbs from 62 to 82 °C at 20m and fires
+  # ten minutes later; sfp-sfpplus1 holds at 79, one under the line, and the
+  # a disabled cage reads 0 and is not in the fixture. Labels are the crs326
+  # module's: the optical index is the ifIndex, 26 and 27 measured 2026-12-17.
+  - interval: 1m
+    input_series:
+      - series: 'mtxrOpticalTemperature{job="snmp",instance="10.7.7.2",device="neo",mtxrOpticalIndex="26",ifDescr="sfp-sfpplus1"}'
+        values: "79x60"
+      - series: 'mtxrOpticalTemperature{job="snmp",instance="10.7.7.2",device="neo",mtxrOpticalIndex="27",ifDescr="sfp-sfpplus2"}'
+        values: "62x20 82x40"
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: SwitchSfpModuleHot
+        exp_alerts: []
+      - eval_time: 31m
+        alertname: SwitchSfpModuleHot
+        exp_alerts:
+          - exp_labels:
+              alertname: SwitchSfpModuleHot
+              job: snmp
+              instance: 10.7.7.2
+              device: neo
+              mtxrOpticalIndex: 27
+              ifDescr: sfp-sfpplus2
+              component: network
+              severity: warning
+              category: hardware
+            exp_annotations:
+              summary: "The SFP+ module in sfp-sfpplus2 on neo is at 82 °C"
+              description: >-
+                Two modules side by side on a passive switch run hot. Check the
+                vented blank at U22 and the room, and if it holds, fall back to
+                one module as ADR-0131 describes.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/move-the-wan-onto-neo.md"
+              first_step: "Check airflow over neo; ADR-0131's fallback is one module, or none"
