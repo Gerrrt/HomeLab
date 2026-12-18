@@ -162,9 +162,9 @@ truth for what a box actually does.
 - Cat6 from the ProDesk's[^ProDesk] add-on NIC[^adapter] (`igc0`) to a MikroTik S+RJ10
   in the switch's `sfp-sfpplus1`, the trunk, at 2.5GBASE-T full duplex since
   2026-12-18. It carries the LAN, every segment VLAN tagged, and the WAN as
-  VLAN 2. Until then the trunk was port 1 (`ether1`) at 1G; `ether1` keeps its
-  configuration until it is emptied after the cutover has held, and
-  `sfp-sfpplus1` was given the same PVID, frame types and VLAN memberships.
+  VLAN 2. Until then the trunk was port 1 (`ether1`) at 1G. `sfp-sfpplus1` was
+  given its PVID, frame types and VLAN memberships, and `ether1` was emptied
+  and disabled the same day, like the switch's other unused ports.
 - **This interface is the way back into the switch, and it stays on purpose.**
   It was built because the MokerLink that was `neo` until 2026-11-05 would not
   bind its UI to a tagged interface. The CRS326 that replaced it would, and the
@@ -206,7 +206,7 @@ truth for what a box actually does.
 - **What else is configured on the switch**, so a rebuild knows it was
   deliberate:
   - The switch LAN is internal VLAN 7 on the bridge: untagged on the trunk
-    port (`sfp-sfpplus1`, and `ether1` until it is emptied) with PVID 7, and
+    port (`sfp-sfpplus1`) with PVID 7, and
     tagged to the bridge's own interface, which admits tagged frames only. The
     number is arbitrary. Any VID unused elsewhere works, but the trunk port's
     PVID and the management interface must agree.

@@ -78,7 +78,7 @@ Closes when it is empty.
   the procedure is
   [`move-the-wan-onto-neo.md`](runbooks/move-the-wan-onto-neo.md). Built
   on 2026-12-18: the WAN is `igc0.2`, and `WanReceiveErrors` reads the new
-  path. Left: empty `neo`'s `ether1`, then close the issue after a week on
+  path, and `neo`'s `ether1` is emptied. Left: close the issue after a week on
   the new path with `WanReceiveErrors` quiet and both modules under
   `SwitchSfpModuleHot`.
 

@@ -24,8 +24,9 @@ decided the shape. This is how it gets there,
 > 60 °C and 63 °C under load. What the run added is in the steps below:
 > VLAN 7's untagged list names the trunk port explicitly (§1.3), the VLAN's
 > tag type is the c-tag (§1.4), and the aggregate in §2.2 step 6 was not
-> measured, so Phase 3's capacity is the plan's figure. `ether1` is still
-> configured; emptying it is the last step of Phase 3.
+> measured, so Phase 3's capacity is the plan's figure. Phase 3 is done too:
+> `ether1` was emptied and disabled the same afternoon. Closing #1691 after
+> a quiet week is all that is left.
 
 ## Read this part first
 
@@ -254,7 +255,11 @@ In one PR, with the facts the window measured:
 
 Then empty `ether1`: remove it from the VLAN entries and from the bridge, in
 Safe Mode. `SwitchInterfaceDown` stays quiet, because the port has been down
-since the window.
+since the window. Disable it too, like the switch's other unused ports
+(`/interface ethernet disable ether1`). Before leaving Safe Mode, prove the
+trunk with `/ip arp print where address=10.7.7.1`, which should read
+`reachable`. Don't use a ping from `neo`: on 2026-12-18 it timed out even to
+`10.7.7.1` while the trunk was carrying the WebFig session.
 
 Close #1691 after a week on `igc0.2` with `WanReceiveErrors` quiet and both
 modules under the temperature alert.
