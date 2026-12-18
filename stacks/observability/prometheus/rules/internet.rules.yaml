@@ -11,23 +11,28 @@
 # and, as it turned out the day this was written, not necessarily beyond the
 # modem: see WanReceiveErrors.
 #
-# THE CEILING IS THE ROUTER, NOT THE PLAN. The plan is 2000/250 Mbit/s. morpheus's
-# WAN port em0 is an Intel I219-LM and negotiates 1000baseT, as does the LAN
-# trunk igc0 (`ifconfig em0` on 2026-10-05). Nothing in the house can see more
-# than ~940 Mbit/s down, so every download threshold below is measured against
-# that, not against the number on the bill.
+# THE CEILING IS ONE DEVICE, NOT THE LINK. The plan is 2000/250 Mbit/s. Since
+# 2026-12-18 the WAN reaches morpheus as VLAN 2 through neo's SFP+ cages
+# (ADR-0131, #1691): the modem meets an S+RJ10 at 2.5GBASE-T, and morpheus
+# takes it as igc0.2 on its 2.5G trunk, so the link itself can carry the
+# plan. Every client NIC in the house is gigabit, though, prometheus's
+# included, so any one device, and the speed test run from prometheus, still
+# sees at most ~940 Mbit/s down. The speed-test thresholds below are measured
+# against that; the saturation alert is measured against the plan.
 groups:
   - name: internet
     interval: 60s
     rules:
       - record: homelab_wan_bits_per_second
-        # Traffic on the WAN port, in bits per second. "In" on em0 is what
+        # Traffic on the WAN, in bits per second. "In" on igc0.2 is what
         # arrives from the internet, so receive is download. pf counts IPv4 and
         # IPv6 separately; both are summed. Pass counters only: blocked bytes
         # never reached anyone.
         #
         # The interface is matched by its pfInterfacesIfDescr, which the
-        # pfsense module exports hex-encoded — 0x656D30 is "em0". The join is
+        # pfsense module exports hex-encoded — 0x696763302E32 is "igc0.2", the
+        # VLAN 2 interface the WAN moved to on 2026-12-18; before that it was
+        # 0x656D30, "em0" (read from the exporter, not derived). The join is
         # on the name rather than pfInterfacesIfIndex = 2 because pf numbers
         # its interfaces in table order, and adding one would move the index
         # silently. A rate window of 3m is three SNMP scrapes at 60s.
@@ -35,7 +40,7 @@ groups:
           8 * sum(
             (rate(pfInterfacesIf4BytesInPass{job="snmp"}[3m]) + rate(pfInterfacesIf6BytesInPass{job="snmp"}[3m]))
             * on (instance, pfInterfacesIfIndex)
-            pfInterfacesIfDescr{job="snmp", pfInterfacesIfDescr="0x656D30"}
+            pfInterfacesIfDescr{job="snmp", pfInterfacesIfDescr="0x696763302E32"}
           )
         labels:
           direction: receive
@@ -45,18 +50,20 @@ groups:
           8 * sum(
             (rate(pfInterfacesIf4BytesOutPass{job="snmp"}[3m]) + rate(pfInterfacesIf6BytesOutPass{job="snmp"}[3m]))
             * on (instance, pfInterfacesIfIndex)
-            pfInterfacesIfDescr{job="snmp", pfInterfacesIfDescr="0x656D30"}
+            pfInterfacesIfDescr{job="snmp", pfInterfacesIfDescr="0x696763302E32"}
           )
         labels:
           direction: transmit
 
       - record: homelab_wan_capacity_bits_per_second
-        # What the link can carry each way: the lower of the plan and the port.
-        # Download is the 1000baseT port's usable TCP rate (~940), not the
-        # plan's 2000; upload is the plan's 250, which the port does not limit.
-        # Change these when either end changes — a 2.5G WAN NIC moves the first
-        # to the plan's figure.
-        expr: vector(940e6)
+        # What the link can carry each way: the plan, 2000 down and 250 up.
+        # Until 2026-12-18 the receive figure was ~940, the usable rate of
+        # em0's 1000baseT; the WAN now rides 2.5G ports end to end (modem to
+        # neo's sfp-sfpplus2, igc0 to sfp-sfpplus1), so the plan is the lower
+        # bound. ADR-0131 says the 2000 is reachable only in aggregate, since
+        # every client NIC is gigabit; the cutover did not measure that
+        # aggregate, so this is the plan's figure, not a measured one.
+        expr: vector(2000e6)
         labels:
           direction: receive
 
@@ -80,7 +87,8 @@ groups:
         # ids in the window must span three tests, so a fresh deploy whose
         # history holds one slow result cannot fire on it.
         #
-        # 400 is about 40% of the ~940 the port allows. WARNING, never critical:
+        # 400 is about 40% of the ~940 that prometheus's gigabit NIC, where the
+        # test runs, allows. WARNING, never critical:
         # slow is not down, and nobody should be woken for it.
         expr: |
           max(max_over_time(speedtest_tracker_download_bits{job="speedtest-tracker"}[65m])) < 400e6
@@ -102,7 +110,7 @@ groups:
           description: >-
             The best download across the last three tests was
             {{ $value | humanize }}bit/s. Open the Internet dashboard: if WAN
-            receive was near its ~940M ceiling while the tests ran, something
+            receive was near capacity while the tests ran, something
             in the house is using the link; if it was quiet, check WAN errors
             before blaming the ISP.
 
@@ -176,8 +184,19 @@ groups:
         # The broken link was averaging ~0.15/s across 45 days of uptime, about
         # 135 per fifteen minutes, and ~13/s under load. Every other interface
         # on morpheus read 0 the same day.
+        #
+        # WHICH PORTS. Since 2026-12-18 (#1691) em0 carries nothing, and a
+        # download crosses two copper links, each counted at its receiving
+        # end: the modem to neo's sfp-sfpplus2 (counted by neo), then neo's
+        # sfp-sfpplus1 to morpheus's igc0 (counted by morpheus). igc0.2 is a
+        # VLAN interface and counts no line errors of its own. igc0 is also
+        # the LAN trunk, so an error there is not necessarily the WAN's; the
+        # alert names the port either way. The device matchers keep a port
+        # of the same name on another device out.
         expr: |
-          increase(ifInErrors{job="snmp", ifDescr="em0"}[15m]) > 10
+          increase(ifInErrors{job="snmp", device="morpheus", ifDescr="igc0"}[15m]) > 10
+          or
+          increase(ifInErrors{job="snmp", device="neo", ifDescr="sfp-sfpplus2"}[15m]) > 10
         for: 15m
         labels:
           component: internet
@@ -185,18 +204,19 @@ groups:
           category: hardware
         annotations:
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#network-and-the-internet"
-          first_step: "ssh admin@10.0.99.1 sysctl dev.em.0.mac_stats | grep crc to name the cause"
-          summary: "morpheus's WAN port is counting receive errors"
+          first_step: "Read {{ $labels.ifDescr }}'s error breakdown on {{ $labels.device }} to name the cause"
+          summary: "{{ $labels.ifDescr }} on {{ $labels.device }}, on the WAN path, is counting receive errors"
           description: >-
-            em0 counted {{ $value | humanize }} receive errors in fifteen
-            minutes; a healthy wired link counts none. ifInErrors is the
-            generic counter, so name the cause before acting on it:
-            `ssh admin@10.0.99.1 sysctl dev.em.0.mac_stats | grep -E
-            'crc|align|symbol|jabber|fragment'`. If crc_errs climbs with
-            symbol_errors at 0, the signal decodes cleanly and the frames
-            arrive bad: reboot morpheus, which cleared it on 2026-11-22
-            when a new modem, a re-plug and a different cable did not.
-            If symbol_errors climb too, suspect the plug's seating.
+            {{ $labels.ifDescr }} on {{ $labels.device }} counted
+            {{ $value | humanize }} receive errors in fifteen minutes; a
+            healthy wired link counts none. ifInErrors is the generic
+            counter, so name the cause before acting on it. On morpheus:
+            `ssh admin@10.0.99.1 sysctl dev.igc.0.mac_stats | grep -E
+            'crc|symbol|length'`. On neo: `/interface ethernet print stats
+            where name=sfp-sfpplus2`, and read rx-fcs-error. CRC or FCS
+            errors with a clean link are the cable or a module: reseat the
+            S+RJ10 and the plug, then try another cable. The rollback to em0
+            is in docs/runbooks/move-the-wan-onto-neo.md.
 
       - alert: SpeedtestStale
         # No completed test for over 90 minutes, in either of two shapes:

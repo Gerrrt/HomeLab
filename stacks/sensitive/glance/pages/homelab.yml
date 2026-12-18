@@ -43,7 +43,7 @@
             query: >-
               rate(pfInterfacesIf4BytesInPass[5m]) * 8
               * on (pfInterfacesIfIndex) group_left (pfInterfacesIfDescr)
-              pfInterfacesIfDescr{pfInterfacesIfDescr="0x656D30"}
+              pfInterfacesIfDescr{pfInterfacesIfDescr="0x696763302E32"}
         ups:
           <<: *prometheus
           parameters:

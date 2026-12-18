@@ -23,8 +23,8 @@ below.
 | U25–U32 | ViewSonic N1700W on an 8U VESA rack mount | PDU outlet 9, by its 12 V brick | The very top. The console's height frees the middle of the rack for air between machines. Light, so high is fine |
 | U24 | 1U sliding keyboard and mouse shelf[^Drawer] | — | Directly under the screen, about 112 cm up. Front-mounted, 10.8" deep. It wobbles on its ear screws alone, so the KVM's shelf below it is mounted upside down with its flat top pressed against the drawer's underside, in place of the support rails the plan had |
 | U23 | MT-VIKI 8-port KVM[^KVM], on a 1U vented shelf | PDU outlet 10 | Beside the console, so its console cables are short. Its lead sets reach the DL360 20 units down. The shelf is because the KVM is sold as a half-U device: its ears take two of a unit's three holes, unevenly spaced, so it sits off centre whichever pair is used. The shelf takes all three |
-| U22 | Vented blank | — | Air over the CRS326. It is passive, and two S+RJ10s side by side need "additional cooling" ([MikroTik's guidance](https://help.mikrotik.com/docs/spaces/ROS/pages/240156916/S+RJ10+general+guidance)) when the 2.5G WAN is built ([ADR-0131](adr/0131-carry-the-wan-through-neos-sfp-cages-at-2-5g.md)). The two modules' temperatures are scraped and alerted on (`SwitchSfpModuleHot`, 80 °C) before the cutover |
-| U21 | MikroTik CRS326-24G-2S+RM[^CRS326] (`neo`) | PDU outlet 4 | Core switching, in place of the MokerLink[^MokerLink] that was at U9 of the 9U frame ([#444](https://github.com/Gerrrt/HomeLab/issues/444)). SFP+ 1–2 are the 2.5G path decided by [ADR-0131](adr/0131-carry-the-wan-through-neos-sfp-cages-at-2-5g.md). Its two S+RJ10s are seated and enabled since 2026-12-17, with no cables and outside the bridge until the cutover ([#1691](https://github.com/Gerrrt/HomeLab/issues/1691)) |
+| U22 | Vented blank | — | Air over the CRS326. It is passive, and two S+RJ10s side by side need "additional cooling" ([MikroTik's guidance](https://help.mikrotik.com/docs/spaces/ROS/pages/240156916/S+RJ10+general+guidance)) on the 2.5G WAN ([ADR-0131](adr/0131-carry-the-wan-through-neos-sfp-cages-at-2-5g.md)). The two modules' temperatures are scraped and alerted on (`SwitchSfpModuleHot`, 80 °C). They read 60 °C and 63 °C carrying the WAN on 2026-12-18, no warmer than idle |
+| U21 | MikroTik CRS326-24G-2S+RM[^CRS326] (`neo`) | PDU outlet 4 | Core switching, in place of the MokerLink[^MokerLink] that was at U9 of the 9U frame ([#444](https://github.com/Gerrrt/HomeLab/issues/444)). SFP+ 1–2 hold two MikroTik S+RJ10s and carry the 2.5G path decided by [ADR-0131](adr/0131-carry-the-wan-through-neos-sfp-cages-at-2-5g.md), since 2026-12-18 ([#1691](https://github.com/Gerrrt/HomeLab/issues/1691)): `sfp-sfpplus1` is the trunk to `morpheus`'s `igc0`, `sfp-sfpplus2` the modem ([`network.md`](network.md#wan)) |
 | U20 | 1U horizontal cable manager | — | Strain relief between switch and panel. A tugged hand-crimped WAN plug was the slow internet #914 traced (#923) |
 | U19 | Jadol 24-port patch panel[^Panel] | — | Next to the switch, so its patch cords stay short. The house's in-wall runs reach it |
 | U18 | Lenovo ThinkCentre M80q on a 1U Tiny mount[^Tinymount] (`gandalf`) | PDU outlet 8, by its brick | The offensive range (ADR-0007, ADR-0017), beside the other two 1-litre boxes. Proxmox VE 9 since 2026-11-07, on `neo`'s `ether20`. Always on (ADR-0125), and so is its attack VM (ADR-0209). Front-mounted, 6.6" deep, on support rails under its rear like the drawer |
@@ -324,9 +324,10 @@ reads *Part Number: NOT AVAILABLE*; a fitted stick's label, read the same day,
 is SK hynix `HMA82GR7AFR8N-UH`, 16 GB 2Rx8 PC4-2400T-R (date code 1716).
 
 `morpheus` has two wired interfaces, and the second is not part of the model:
-the onboard Intel I219-LM (`em0`, the WAN) and an Intel I226-V 2.5 GbE card on
+the onboard Intel I219-LM (`em0`, the WAN until 2026-12-18, kept unassigned
+and cable-free as the rollback) and an Intel I226-V 2.5 GbE card on
 an M.2 B+M-key adapter[^I226] in the G4's second M.2 slot (`igc0`, the
-switch-management LAN and every VLAN). The card is what a restore onto other
+switch-management LAN, every VLAN and, as `igc0.2`, the WAN). The card is what a restore onto other
 hardware depends on —
 [`restore-the-firewall.md`](runbooks/restore-the-firewall.md) §3 — and it was
 recorded as a USB NIC in four documents until 2026-09-09, when the box was
@@ -416,7 +417,7 @@ The link to the internet, outside the rack.
 
 | Part | What | Notes |
 | --- | --- | --- |
-| Modem | Hitron CODA56, DOCSIS 3.1, owned[^modem] | Installed 2026-11-22 in place of a rented Xfinity XB7 ([#1594](https://github.com/Gerrrt/HomeLab/issues/1594)). A modem only: no router, no Wi-Fi. One 2.5G Ethernet port, to `morpheus`'s `em0` at 1000baseT ([`network.md`](network.md)) |
+| Modem | Hitron CODA56, DOCSIS 3.1, owned[^modem] | Installed 2026-11-22 in place of a rented Xfinity XB7 ([#1594](https://github.com/Gerrrt/HomeLab/issues/1594)). A modem only: no router, no Wi-Fi. One 2.5G Ethernet port, to an S+RJ10 in `neo`'s `sfp-sfpplus2` at 2.5GBASE-T since 2026-12-18, and from there to `morpheus` as VLAN 2 ([`network.md`](network.md#wan)). Until then it met `morpheus`'s `em0` at 1000baseT |
 | Power | The CODA56's 12 V brick | PDU outlet 5, so on the UPS's group 1 with every host but the laptops ([the power map](#console-and-power-maps)). The XB7 was not on the UPS: a tripped breaker on 2026-11-21 cut it while `morpheus` stayed up |
 
 ## Wall display

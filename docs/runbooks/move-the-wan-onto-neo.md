@@ -19,6 +19,14 @@ decided the shape. This is how it gets there,
 | `neo` `ether1` | Empty, once the cutover has held | none |
 | `morpheus` `em0` | Unassigned, cable-free, kept for rollback | — |
 
+> **Run on 2026-12-17 and 2026-12-18.** Phases 1 and 2 are done: the WAN is
+> `igc0.2` since 2026-12-18, both cages at 2.5G, no errors, the modules at
+> 60 °C and 63 °C under load. What the run added is in the steps below:
+> VLAN 7's untagged list names the trunk port explicitly (§1.3), the VLAN's
+> tag type is the c-tag (§1.4), and the aggregate in §2.2 step 6 was not
+> measured, so Phase 3's capacity is the plan's figure. `ether1` is still
+> configured; emptying it is the last step of Phase 3.
+
 ## Read this part first
 
 1. **VLAN 2 is the internet.** If it reaches any port but the two above, a
@@ -99,7 +107,9 @@ The steps:
 1. Walk both with `scripts/snmp-walk.sh` first, as `generator.yaml`'s other
    modules were measured. The temperature should return one row per
    module, indexed by the cage's ifIndex (26 and 27). A row reads 0 while
-   its cage is disabled, and for a few minutes after it is enabled.
+   its cage is disabled, and for a few minutes after it is enabled. With
+   no cable in, an S+RJ10 keeps re-initialising its copper side and reads 0
+   between attempts (2026-12-18); once it has a link the reading holds.
 
    Steps 2 and 3 were done on 2026-12-17 (#1691): the `crs326` module walks
    both columns and `SwitchSfpModuleHot` is in `network.rules.yaml`. Read the
@@ -131,7 +141,10 @@ Nothing below changes a port with a link. In Safe Mode:
 
 2. Add `sfp-sfpplus1` to the bridge with `ether1`'s `pvid` (7),
    `frame-types` and `ingress-filtering`. Add it to the `tagged` list of
-   every VLAN entry where `ether1` is tagged.
+   every VLAN entry where `ether1` is tagged, and to VLAN 7's `untagged`
+   list beside `ether1`, which that entry names explicitly. Check with
+   `/interface bridge vlan print detail`: the plain print shows only the
+   *current* membership, which leaves out a port with no link.
 3. Add `sfp-sfpplus2`. `<bridge>` is the name `/interface bridge print`
    shows:
 
@@ -148,8 +161,9 @@ bridge ports before. Their `dot1qPvid` rows appear now, reading 7 and 2.
 
 ### 1.4 Prepare `morpheus`
 
-1. *Interfaces → Assignments → VLANs → Add*: parent `igc0`, tag `2`,
-   description `WAN`. Do not assign it yet.
+1. *Interfaces → Assignments → VLANs → Add*: parent `igc0`, tag `2`, tag
+   type **C-Tag** (plain 802.1Q; the S-Tag is QinQ's outer tag), priority
+   blank or 0, description `WAN`. Do not assign it yet.
 2. Read `igc0`'s Energy-Efficient Ethernet setting (`sysctl dev.igc.0 | grep
    -i eee`). If it is on, turn it off in a loader tunable, the way `em0`'s
    is, so it survives a reboot.
@@ -195,7 +209,10 @@ LAN is down for as long as that takes.
 6. **The aggregate:** start large downloads on three or more wired hosts on
    different switch ports at once, and read `homelab_wan_bits_per_second`
    for `receive` while they run. The highest figure that holds for a few
-   minutes is Phase 3's capacity.
+   minutes is Phase 3's capacity. On 2026-12-18 this was not measured:
+   Cloudflare's `__down` endpoint answers curl with `403`, and the lab
+   segments do not let plain HTTP out, so the downloads need an HTTPS
+   source.
 
 **Rollback B:** the modem's cable back into `em0`, WAN reassigned to `em0`,
 and the modem power-cycled again. Then Rollback A if the trunk is also
@@ -221,7 +238,8 @@ In one PR, with the facts the window measured:
   and on `sfp-sfpplus2` from `neo`, the series §1.2 added. Its description
   drops the reboot remedy and says which end counted. The receive figure in
   `homelab_wan_capacity_bits_per_second` becomes §2.2's aggregate, not a
-  single client's speed test. The comment at the top of the file stops
+  single client's speed test. Done 2026-12-18 with the plan's 2000, because
+  the aggregate was not measured. The comment at the top of the file stops
   calling the port the ceiling.
 - **The Internet dashboard and Glance's network page**, wherever they name
   `em0`.

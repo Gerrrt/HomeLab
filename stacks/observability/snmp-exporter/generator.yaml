@@ -307,7 +307,9 @@ modules:
       # 570,172 ifInErrors (CRC, `sysctl dev.em.0.mac_stats.crc_errs`) and was
       # still taking 0.6% of received packets as errors during a download,
       # which caps a single TCP stream at ~20 Mbit/s on a 2 Gbit/s plan.
-      # Every other interface read 0. WanReceiveErrors reads the em0 row.
+      # Every other interface read 0. WanReceiveErrors read the em0 row until
+      # 2026-12-18; since the WAN moved onto neo (#1691) it reads igc0 here
+      # and sfp-sfpplus2 in the crs326 module.
       #
       # Probed first with scripts/snmp-walk.sh, because the MokerLink switch that
       # was then at 10.7.7.2 made probing first the rule:

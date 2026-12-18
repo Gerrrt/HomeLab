@@ -1614,7 +1614,7 @@
   "WanReceiveErrors": {
    "severity": "warning",
    "source": "prometheus",
-   "first_step": "ssh admin@10.0.99.1 sysctl dev.em.0.mac_stats | grep crc to name the cause",
+   "first_step": "Read {{ $labels.ifDescr }}'s error breakdown on {{ $labels.device }} to name the cause",
    "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#network-and-the-internet",
    "runbook_title": "Triage a warning › Network and the internet"
   },

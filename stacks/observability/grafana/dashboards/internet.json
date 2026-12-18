@@ -48,7 +48,7 @@
       },
       "options": {
         "mode": "markdown",
-        "content": "**Slow test, WAN busy** → something in the house is filling the link; the Network dashboard's per-port throughput names it. **Slow test, WAN quiet** → beyond the house — but check **WAN receive errors** first: on 2026-10-05 a corrupting cable between the XB7 and morpheus cut downloads to ~2 Mbit/s while uploads ran at ~297 (#914). **Latency climbs only during tests** → bufferbloat. The download ceiling is ~940 Mbit/s, not the plan's 2000: morpheus's WAN port is 1000baseT."
+        "content": "**Slow test, WAN busy** → something in the house is filling the link; the Network dashboard's per-port throughput names it. **Slow test, WAN quiet** → beyond the house — but check **WAN receive errors** first: on 2026-10-05 a corrupting cable between the XB7 and morpheus cut downloads to ~2 Mbit/s while uploads ran at ~297 (#914). **Latency climbs only during tests** → bufferbloat. Since 2026-12-18 the WAN runs at 2.5G end to end (VLAN 2 through neo's SFP+ cages, #1691), so the link can carry the plan's 2000 down; any one device, the speed test included, still tops out near 940 Mbit/s, because every client NIC is gigabit."
       },
       "targets": []
     },
@@ -262,7 +262,7 @@
     {
       "type": "stat",
       "title": "WAN receive errors, last hour",
-      "description": "Frames em0 received corrupted. A healthy wired link counts zero; anything sustained is a cable, modem port or NIC fault (WanReceiveErrors).",
+      "description": "Frames corrupted on the WAN path: neo's sfp-sfpplus2 (the modem's link) and morpheus's igc0 (the trunk). A healthy wired link counts zero; anything sustained is a cable or module fault (WanReceiveErrors).",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -320,7 +320,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "sum(increase(ifInErrors{job=\"snmp\", ifDescr=\"em0\"}[1h]))",
+          "expr": "sum(increase(ifInErrors{job=\"snmp\", device=\"neo\", ifDescr=\"sfp-sfpplus2\"}[1h])) + sum(increase(ifInErrors{job=\"snmp\", device=\"morpheus\", ifDescr=\"igc0\"}[1h]))",
           "legendFormat": "__auto",
           "range": false,
           "instant": true,
@@ -331,7 +331,7 @@
     {
       "type": "timeseries",
       "title": "Speed tests",
-      "description": "Download and upload from each scheduled test, held until the next one. Dashed lines are what the link can carry: ~940 down (the 1000baseT port), 250 up (the plan).",
+      "description": "Download and upload from each scheduled test, held until the next one. Dashed lines are what the link can carry: the plan's 2000 down and 250 up. The test runs from one gigabit host, so its download tops out near 940.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -677,7 +677,7 @@
     {
       "type": "timeseries",
       "title": "WAN errors",
-      "description": "IF-MIB errors on em0, per second. Receive errors are frames that arrived corrupted and were dropped; each one is a TCP retransmit. Every other interface on morpheus reads zero.",
+      "description": "IF-MIB errors per second on the two ports the WAN crosses since 2026-12-18: neo's sfp-sfpplus2, where the modem plugs in, and morpheus's igc0, the 2.5G trunk. Receive errors are frames that arrived corrupted and were dropped; each one is a TCP retransmit.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -744,8 +744,8 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "rate(ifInErrors{job=\"snmp\", ifDescr=\"em0\"}[5m])",
-          "legendFormat": "receive errors/s",
+          "expr": "rate(ifInErrors{job=\"snmp\", device=~\"neo|morpheus\", ifDescr=~\"sfp-sfpplus2|igc0\"}[5m])",
+          "legendFormat": "{{device}} {{ifDescr}} receive errors/s",
           "range": true,
           "instant": false,
           "refId": "A"
@@ -756,8 +756,8 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "rate(ifOutErrors{job=\"snmp\", ifDescr=\"em0\"}[5m])",
-          "legendFormat": "transmit errors/s",
+          "expr": "rate(ifOutErrors{job=\"snmp\", device=~\"neo|morpheus\", ifDescr=~\"sfp-sfpplus2|igc0\"}[5m])",
+          "legendFormat": "{{device}} {{ifDescr}} transmit errors/s",
           "range": true,
           "instant": false,
           "refId": "B"

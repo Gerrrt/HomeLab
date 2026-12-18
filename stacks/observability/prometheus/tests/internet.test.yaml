@@ -4,12 +4,13 @@
 # Every firing case is paired with a quiet near-miss, per containers.test.yaml.
 # The speed-test fixtures are the first two results speedtest-tracker recorded
 # on 2026-10-05 (2,186,960 and 36,456,280 bit/s down; ~297 Mbit/s up); the
-# error fixture is em0's measured rate under load that day. So a green run
-# means these fire against the fault that motivated them.
+# error fixture is em0's measured rate under load that day, replayed on the
+# ports the WAN crosses since 2026-12-18 (#1691). So a green run means these
+# fire against the fault that motivated them.
 #
 # What these prove beyond `promtool check rules`:
 #   - the WAN recording rule joins on the interface NAME: a decoy interface
-#     carrying more traffic than em0 must not be what the alert sees;
+#     carrying more traffic than the WAN must not be what the alert sees;
 #   - the speed rules need three slow tests, not one: one good test in three
 #     keeps them quiet;
 #   - SpeedtestStale is one alert however many of its branches are true, and
@@ -45,7 +46,7 @@ tests:
               description: >-
                 The best download across the last three tests was
                 2.187Mbit/s. Open the Internet dashboard: if WAN
-                receive was near its ~940M ceiling while the tests ran, something
+                receive was near capacity while the tests ran, something
                 in the house is using the link; if it was quiet, check WAN errors
                 before blaming the ISP.
               runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#network-and-the-internet"
@@ -124,20 +125,21 @@ tests:
         alertname: InternetUploadSlow
         exp_alerts: []
 
-  # --- WanLinkSaturated: em0 at 92% of its ~940M, a busier decoy beside it --
-  # 6.5e9 bytes a minute is 866.7 Mbit/s. Index 3 (enc0) carries more than
-  # em0 does; if the join matched by position or not at all, the sum would
-  # include it and the value would be wrong.
+  # --- WanLinkSaturated: igc0.2 at 92% of the plan's 2000M, a busier decoy --
+  # 13.8e9 bytes a minute is 1840 Mbit/s. Index 3 (enc0) carries more than
+  # igc0.2 does; if the join matched by position or not at all, the sum would
+  # include it and the value would be wrong. The index is 7, as pf numbered
+  # igc0.2 on 2026-12-18.
   - interval: 1m
     input_series:
-      - series: 'pfInterfacesIf4BytesInPass{job="snmp",instance="10.0.99.1",pfInterfacesIfIndex="2"}'
-        values: "0+6500000000x30"
-      - series: 'pfInterfacesIf6BytesInPass{job="snmp",instance="10.0.99.1",pfInterfacesIfIndex="2"}'
+      - series: 'pfInterfacesIf4BytesInPass{job="snmp",instance="10.0.99.1",pfInterfacesIfIndex="7"}'
+        values: "0+13800000000x30"
+      - series: 'pfInterfacesIf6BytesInPass{job="snmp",instance="10.0.99.1",pfInterfacesIfIndex="7"}'
         values: "0+0x30"
-      - series: 'pfInterfacesIfDescr{job="snmp",instance="10.0.99.1",pfInterfacesIfIndex="2",pfInterfacesIfDescr="0x656D30"}'
+      - series: 'pfInterfacesIfDescr{job="snmp",instance="10.0.99.1",pfInterfacesIfIndex="7",pfInterfacesIfDescr="0x696763302E32"}'
         values: "1x30"
       - series: 'pfInterfacesIf4BytesInPass{job="snmp",instance="10.0.99.1",pfInterfacesIfIndex="3"}'
-        values: "0+9000000000x30"
+        values: "0+20000000000x30"
       - series: 'pfInterfacesIf6BytesInPass{job="snmp",instance="10.0.99.1",pfInterfacesIfIndex="3"}'
         values: "0+0x30"
       - series: 'pfInterfacesIfDescr{job="snmp",instance="10.0.99.1",pfInterfacesIfIndex="3",pfInterfacesIfDescr="0x656E6330"}'
@@ -154,33 +156,39 @@ tests:
             exp_annotations:
               summary: "The WAN receive direction has been over 85% full for ten minutes"
               description: >-
-                WAN receive is at 92.2%
+                WAN receive is at 92%
                 of capacity. Everything else on the link is competing with whatever
                 this is; the switch's per-port throughput on the Network dashboard
                 names the device.
 
-  # 5.5e9 bytes a minute is 733 Mbit/s, 78%: busy, and not saturated.
+  # 11.7e9 bytes a minute is 1560 Mbit/s, 78%: busy, and not saturated.
   - interval: 1m
     input_series:
-      - series: 'pfInterfacesIf4BytesInPass{job="snmp",instance="10.0.99.1",pfInterfacesIfIndex="2"}'
-        values: "0+5500000000x30"
-      - series: 'pfInterfacesIf6BytesInPass{job="snmp",instance="10.0.99.1",pfInterfacesIfIndex="2"}'
+      - series: 'pfInterfacesIf4BytesInPass{job="snmp",instance="10.0.99.1",pfInterfacesIfIndex="7"}'
+        values: "0+11700000000x30"
+      - series: 'pfInterfacesIf6BytesInPass{job="snmp",instance="10.0.99.1",pfInterfacesIfIndex="7"}'
         values: "0+0x30"
-      - series: 'pfInterfacesIfDescr{job="snmp",instance="10.0.99.1",pfInterfacesIfIndex="2",pfInterfacesIfDescr="0x656D30"}'
+      - series: 'pfInterfacesIfDescr{job="snmp",instance="10.0.99.1",pfInterfacesIfIndex="7",pfInterfacesIfDescr="0x696763302E32"}'
         values: "1x30"
     alert_rule_test:
       - eval_time: 20m
         alertname: WanLinkSaturated
         exp_alerts: []
 
-  # --- WanReceiveErrors: em0 as it read on 2026-10-05 ------------------------
-  # Ten errors a minute is 150 in fifteen minutes. igc0 beside it reads 0, as
-  # every other interface on morpheus did.
+  # --- WanReceiveErrors: the 2026-10-05 fault, on each port of the WAN path --
+  # Ten errors a minute is 150 in fifteen minutes. The modem's link first, at
+  # neo's sfp-sfpplus2. em0 counting the same beside it stays quiet: it has
+  # carried nothing since 2026-12-18. So does sfp-sfpplus2 on morpheus, a
+  # name only neo uses, which the device matcher keeps out.
   - interval: 1m
     input_series:
-      - series: 'ifInErrors{job="snmp",instance="10.0.99.1",ifIndex="2",ifDescr="em0"}'
+      - series: 'ifInErrors{job="snmp",instance="10.7.7.2",device="neo",ifIndex="27",ifDescr="sfp-sfpplus2"}'
         values: "570172+10x60"
-      - series: 'ifInErrors{job="snmp",instance="10.0.99.1",ifIndex="1",ifDescr="igc0"}'
+      - series: 'ifInErrors{job="snmp",instance="10.0.99.1",device="morpheus",ifIndex="2",ifDescr="em0"}'
+        values: "0+10x60"
+      - series: 'ifInErrors{job="snmp",instance="10.0.99.1",device="morpheus",ifIndex="9",ifDescr="sfp-sfpplus2"}'
+        values: "0+10x60"
+      - series: 'ifInErrors{job="snmp",instance="10.0.99.1",device="morpheus",ifIndex="1",ifDescr="igc0"}'
         values: "0x60"
     alert_rule_test:
       - eval_time: 40m
@@ -188,31 +196,67 @@ tests:
         exp_alerts:
           - exp_labels:
               job: snmp
-              instance: 10.0.99.1
-              ifIndex: "2"
-              ifDescr: em0
+              instance: 10.7.7.2
+              device: neo
+              ifIndex: "27"
+              ifDescr: sfp-sfpplus2
               component: internet
               severity: warning
               category: hardware
             exp_annotations:
-              summary: "morpheus's WAN port is counting receive errors"
+              summary: "sfp-sfpplus2 on neo, on the WAN path, is counting receive errors"
               description: >-
-                em0 counted 150 receive errors in fifteen
-                minutes; a healthy wired link counts none. ifInErrors is the
-                generic counter, so name the cause before acting on it:
-                `ssh admin@10.0.99.1 sysctl dev.em.0.mac_stats | grep -E
-                'crc|align|symbol|jabber|fragment'`. If crc_errs climbs with
-                symbol_errors at 0, the signal decodes cleanly and the frames
-                arrive bad: reboot morpheus, which cleared it on 2026-11-22
-                when a new modem, a re-plug and a different cable did not.
-                If symbol_errors climb too, suspect the plug's seating.
+                sfp-sfpplus2 on neo counted
+                150 receive errors in fifteen minutes; a
+                healthy wired link counts none. ifInErrors is the generic
+                counter, so name the cause before acting on it. On morpheus:
+                `ssh admin@10.0.99.1 sysctl dev.igc.0.mac_stats | grep -E
+                'crc|symbol|length'`. On neo: `/interface ethernet print stats
+                where name=sfp-sfpplus2`, and read rx-fcs-error. CRC or FCS
+                errors with a clean link are the cable or a module: reseat the
+                S+RJ10 and the plug, then try another cable. The rollback to em0
+                is in docs/runbooks/move-the-wan-onto-neo.md.
               runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#network-and-the-internet"
-              first_step: "ssh admin@10.0.99.1 sysctl dev.em.0.mac_stats | grep crc to name the cause"
+              first_step: "Read sfp-sfpplus2's error breakdown on neo to name the cause"
+
+  # Then the trunk, at morpheus's igc0.
+  - interval: 1m
+    input_series:
+      - series: 'ifInErrors{job="snmp",instance="10.0.99.1",device="morpheus",ifIndex="1",ifDescr="igc0"}'
+        values: "9+10x60"
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: WanReceiveErrors
+        exp_alerts:
+          - exp_labels:
+              job: snmp
+              instance: 10.0.99.1
+              device: morpheus
+              ifIndex: "1"
+              ifDescr: igc0
+              component: internet
+              severity: warning
+              category: hardware
+            exp_annotations:
+              summary: "igc0 on morpheus, on the WAN path, is counting receive errors"
+              description: >-
+                igc0 on morpheus counted
+                150 receive errors in fifteen minutes; a
+                healthy wired link counts none. ifInErrors is the generic
+                counter, so name the cause before acting on it. On morpheus:
+                `ssh admin@10.0.99.1 sysctl dev.igc.0.mac_stats | grep -E
+                'crc|symbol|length'`. On neo: `/interface ethernet print stats
+                where name=sfp-sfpplus2`, and read rx-fcs-error. CRC or FCS
+                errors with a clean link are the cable or a module: reseat the
+                S+RJ10 and the plug, then try another cable. The rollback to em0
+                is in docs/runbooks/move-the-wan-onto-neo.md.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#network-and-the-internet"
+              first_step: "Read igc0's error breakdown on morpheus to name the cause"
 
   # A stray error every two minutes, 7.5 in fifteen: under the line.
   - interval: 1m
     input_series:
-      - series: 'ifInErrors{job="snmp",instance="10.0.99.1",ifIndex="2",ifDescr="em0"}'
+      - series: 'ifInErrors{job="snmp",instance="10.7.7.2",device="neo",ifIndex="27",ifDescr="sfp-sfpplus2"}'
         values: "570172+0.5x60"
     alert_rule_test:
       - eval_time: 40m

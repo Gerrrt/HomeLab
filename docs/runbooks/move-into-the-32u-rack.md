@@ -51,6 +51,12 @@ and every part on the shopping list in [§0.1](#01-the-parts)
 > CODA56 replaced it, and the errors blamed on the XB7's ports were `em0`'s
 > own, cleared by rebooting `morpheus`
 > ([`network.md`](../network.md)). §6.1 says so.
+>
+> **2026-12-18: the WAN moved onto `neo`.** The modem plugs into the S+RJ10
+> in `neo`'s `sfp-sfpplus2` and reaches `morpheus` as VLAN 2 on the trunk,
+> which is now `sfp-sfpplus1`, not port 1
+> ([ADR-0131](../adr/0131-carry-the-wan-through-neos-sfp-cages-at-2-5g.md),
+> [#1691](https://github.com/Gerrrt/HomeLab/issues/1691)). §6.1 says so.
 
 **Do the sections in order. Each step says what to do, what you should see,
 and what to do if you see something else.** The reasoning is at the end,
@@ -418,7 +424,8 @@ units (§1.2), then the next one up.
 - **Velcro, not zip ties.** Zip ties crush cable and are cut, not undone.
 - Move the switch's leads by the captured port map, per
   [`swap-the-switch.md`](swap-the-switch.md) Phase 2, step 3. `morpheus`'s
-  `igc0` goes to port 1. `gandalf` goes to `ether20`, untagged VLAN 30, per
+  `igc0` goes to the S+RJ10 in `sfp-sfpplus1`, the trunk since 2026-12-18
+  ([`network.md`](../network.md#wan)). `gandalf` goes to `ether20`, untagged VLAN 30, per
   [`build-the-playground.md`](build-the-playground.md) §1. Not the MokerLink.
 - **`smaug`'s lead goes straight to the CRS326,** on the port that takes
   the MokerLink's port 15 role in the captured map: untagged, VLAN 40
@@ -427,12 +434,14 @@ units (§1.2), then the next one up.
 - **`trinity`'s 2 TB USB photo disk goes on `trinity`'s tray**, beside it,
   strapped down with velcro so it cannot slide off or hang by its cable. Plug
   it back in before `trinity` powers up in §7: it holds Immich's originals.
-- **The modem to `morpheus`'s `em0`:** Cat6, seated until the latch clicks,
-  in the CODA56's one Ethernet port. `em0` is a 1 Gbit I219 and meets the
-  port at 1000baseT. Afterwards `netstat -I em0 -w 5` should show `errs` at
-  0. If `errs` climbs with `sysctl dev.em.0.mac_stats` showing CRC and length
-  errors and zero symbol errors, reboot `morpheus`: on 2026-11-22 that
-  cleared it when a new modem, a re-plug and a different cable did not.
+- **The modem to `neo`'s `sfp-sfpplus2`:** Cat6, seated until the latch
+  clicks, from the CODA56's one Ethernet port to the S+RJ10 in the switch's
+  second SFP+ cage. Both ends are 2.5G and meet at 2.5GBASE-T. The WAN
+  reaches `morpheus` as VLAN 2 on the trunk, so `em0` gets no cable: it is
+  the rollback ([`move-the-wan-onto-neo.md`](move-the-wan-onto-neo.md)).
+  Afterwards `/interface ethernet monitor sfp-sfpplus1,sfp-sfpplus2 once` on
+  `neo` should read `rate: 2.5Gbps` on both, and `netstat -I igc0 -w 5` on
+  `morpheus` should show `errs` at 0.
 - KVM: one lead set each, **by the port map in
   [`hardware.md`](../hardware.md#console-and-power-maps)**: `morpheus` on 1,
   `trinity` on 2, `Saruman` on 3, `smaug` on 4 if the TS150's rear VGA is
