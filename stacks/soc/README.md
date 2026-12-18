@@ -99,7 +99,13 @@ Install it from the Mac, since VLAN 99 cannot reach VLAN 30 on port 22:
 Every hour it reads each agent's SCA score from the manager's own databases
 and its open vulnerabilities by severity from the indexer. The indexer query
 runs inside `soc-wazuh-manager`, with the credential compose.yaml already
-gives the manager, so it is never on odin's side. Only counts leave the SOC.
+gives the manager, so it is never on odin's side. On Wazuh 5.0
+([ADR-0219](../../docs/adr/0219-re-platform-the-soc-onto-wazuh-5-starting-with-scratch.md))
+both come from the indexer, whose state indices keep one document per check
+and per CVE: the score is rebuilt from the passed and failed checks, and the
+query runs inside `soc-wazuh-indexer` as the admin certificate mounted there,
+because the 5.0 manager keeps its credential in a keystore. Only counts leave
+the SOC.
 The rules say when a score falls five points under its week's best, when an
 agent's High or Critical count passes anything in the week before, and when a
 source stops being readable or the file stops being written. Install it the

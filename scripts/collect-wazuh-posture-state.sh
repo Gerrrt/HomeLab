@@ -26,7 +26,22 @@
 #       writes "Solved" and "Active" for every CVE again (765 and 764 on
 #       2026-11-30), so new alerts are not new vulnerabilities.
 #
-# THE CREDENTIAL never leaves the manager container. The query runs in the
+# ON WAZUH 5.0 (ADR-0219), told by wazuh-db's HTTP socket, agent_control and
+# the per-agent databases are gone and both counts live in the indexer:
+#   wdb-http.sock /v1/agents/all         agent ids and names, as the manager
+#       collector reads them.
+#   wazuh-states-sca-*                   one document per agent, policy and
+#       check, with check.result Passed, Failed, Not applicable or Not run.
+#       5.0 stores no score, so it is rebuilt as 4.x made it, passed * 100 //
+#       (passed + failed); the other two are 4.x's invalid. 5.0 keeps no scan
+#       end time, so that series is 4.x only.
+#   wazuh-states-vulnerabilities-*       the same count, by wazuh.agent.name.
+# The 5.0 manager keeps its indexer credential in a keystore, so those two
+# queries run inside the indexer's container (INDEXER_CONTAINER, default
+# soc-wazuh-indexer) as the admin certificate mounted there, as
+# scripts/wazuh5_ruleset.py does. Read off a 5.0.0 indexer, 2026-12-17.
+#
+# THE CREDENTIAL (4.x) never leaves the manager container. The query runs in the
 # container's own shell, from INDEXER_USERNAME and INDEXER_PASSWORD, which
 # compose.yaml already gives the manager, and reaches curl on stdin (-K -),
 # not on a command line. TLS is verified against the root CA the manager
@@ -53,7 +68,8 @@ die() { printf '\033[0;31merror:\033[0m %s\n' "$*" >&2; exit 1; }
 WORK_DIR="$(mktemp -d)"
 trap 'rm -rf "${WORK_DIR}"' EXIT
 
-# render DIR — the exposition, from DIR/{agents,sca,vulns}.{out,rc}.
+# render DIR — the exposition, from DIR/{agents,sca,vulns}.{out,rc}; DIR/wazuh5
+# marks a 5.0 manager's shapes.
 render() {
   MAX_BYTES="$MAX_BYTES" python3 - "$1" <<'PY'
 import json, os, re, sys
@@ -94,18 +110,66 @@ def count(v):
 
 
 ok, lines = {}, []
+# A 5.0 manager (ADR-0219), as the collection below found it.
+WAZUH5 = os.path.exists(f"{d}/wazuh5")
 
 doc = load("agents")
-agents = doc["data"] if isinstance(doc, dict) and doc.get("error") == 0 and isinstance(doc.get("data"), list) else None
+if WAZUH5:
+    # wazuh-db's list: a bare array, ids as numbers, 0 the manager.
+    agents = doc if isinstance(doc, list) else None
+else:
+    agents = doc["data"] if isinstance(doc, dict) and doc.get("error") == 0 and isinstance(doc.get("data"), list) else None
 ok["agents"] = int(agents is not None)
 names = {}
 for agent in agents or []:
-    if isinstance(agent, dict) and agent.get("id") not in (None, "000"):
+    if isinstance(agent, dict) and str(agent.get("id")).lstrip("0") not in ("", "None"):
         name = label(agent.get("name", ""))
         if name:
             names[str(agent["id"])] = name
 
-# SCA: a list of {"id", "policy", "pass", "fail", "invalid", "score", "end"}.
+
+def buckets(agg, key):
+    """agg[key]'s buckets, or None when it is not that shape or ran out of buckets."""
+    try:
+        b = agg[key]["buckets"]
+        return b if isinstance(b, list) and agg[key].get("sum_other_doc_count", 0) == 0 else None
+    except (TypeError, KeyError):
+        return None
+
+
+def sca5():
+    """5.0 keeps one document per check, not a score per scan. So the score is
+    rebuilt the way 4.x made it, passed * 100 // (passed + failed), from the
+    indexer's counts by agent, policy and result; Not applicable and Not run
+    are 4.x's invalid. An unknown result is a changed shape, so unreadable."""
+    v = load("sca")
+    top = buckets(v.get("aggregations") if isinstance(v, dict) else None, "a")
+    if top is None:
+        return None
+    known = set(names.values())
+    out = []
+    for a in top:
+        pols = buckets(a, "p") if isinstance(a, dict) else None
+        if pols is None:
+            return None
+        name = label(a.get("key", ""))
+        for p in pols:
+            results = buckets(p, "r") if isinstance(p, dict) else None
+            policy = label(p.get("key", "")) if isinstance(p, dict) else ""
+            if results is None or not policy:
+                return None
+            n = {"passed": 0, "failed": 0, "invalid": 0}
+            for r in results:
+                c = count(r.get("doc_count")) if isinstance(r, dict) else None
+                result = str(r.get("key", "")).lower() if isinstance(r, dict) else ""
+                if c is None or result not in ("passed", "failed", "not applicable", "not run"):
+                    return None
+                n[result if result in n else "invalid"] += c
+            if name in known:  # an agent removed since its scan is left out
+                out.append((name, policy, n["passed"], n["failed"], n["invalid"]))
+    return out
+
+# SCA on 4.x: a list of {"id", "policy", "pass", "fail", "invalid", "score", "end"}.
 # Unreadable when the list is not a list, or any row is not the shape: a
 # half-read table must not look like a lower score.
 rows = load("sca")
@@ -125,6 +189,18 @@ for row in rows if isinstance(rows, list) else []:
     if name:  # 000, and an agent removed since its scan, are left out
         sca.append((name, policy, *fields, score))
 ok["sca"] = int(bool(good))
+if WAZUH5:
+    sca5_rows = sca5() if ok["agents"] else None
+    ok["sca"] = int(sca5_rows is not None)
+    sca = []
+    for name, policy, passed, failed, invalid in sorted(sca5_rows or []):
+        lab = f'agent="{name}",policy="{policy}"'
+        # No check passed or failed is no score, not a score of 0: an agent
+        # mid-first-scan must not read as a regression.
+        if passed + failed:
+            lines.append(f"homelab_wazuh_sca_score_ratio{{{lab}}} {passed * 100 // (passed + failed) / 100}")
+        for result, n in (("pass", passed), ("fail", failed), ("invalid", invalid)):
+            lines.append(f'homelab_wazuh_sca_checks{{{lab},result="{result}"}} {n}')
 if ok["sca"]:
     for name, policy, passed, failed, invalid, end, score in sorted(sca):
         lab = f'agent="{name}",policy="{policy}"'
@@ -228,6 +304,37 @@ if [[ "${1:-}" == "--self-test" ]]; then
   put agents 0 "${agents}"
   out="$(MAX_BYTES=5 render "${WORK_DIR}")"
   has "an answer over the byte cap is a 0" 'homelab_wazuh_posture_source_ok{source="agents"} 0'
+
+  # Wazuh 5.0 (ADR-0219): wazuh-db's agent list and the indexer's
+  # aggregations, in the shapes a 5.0.0 indexer answered on 2026-12-17.
+  rm -f "${WORK_DIR}"/*.out "${WORK_DIR}"/*.rc
+  : > "${WORK_DIR}/wazuh5"
+  put agents 0 '[{"id":0,"name":"wazuh.manager","status":"active"},{"id":1,"name":"Titan","status":"active"},{"id":8,"name":"siren","status":"disconnected"}]'
+  sca5='{"aggregations":{"a":{"doc_count_error_upper_bound":0,"sum_other_doc_count":0,"buckets":[{"key":"Titan","doc_count":11,"p":{"doc_count_error_upper_bound":0,"sum_other_doc_count":0,"buckets":[{"key":"cis_win2025","doc_count":11,"r":{"doc_count_error_upper_bound":0,"sum_other_doc_count":0,"buckets":[{"key":"Failed","doc_count":5},{"key":"Passed","doc_count":3},{"key":"Not applicable","doc_count":2},{"key":"Not run","doc_count":1}]}}]}},{"key":"siren","doc_count":1,"p":{"doc_count_error_upper_bound":0,"sum_other_doc_count":0,"buckets":[{"key":"cis_win11_enterprise","doc_count":1,"r":{"doc_count_error_upper_bound":0,"sum_other_doc_count":0,"buckets":[{"key":"Not run","doc_count":1}]}}]}}]}}}'
+  put sca 0 "${sca5}"
+  put vulns 0 '{"aggregations":{"a":{"doc_count_error_upper_bound":0,"sum_other_doc_count":0,"buckets":[{"key":"Titan","doc_count":4,"s":{"doc_count_error_upper_bound":0,"sum_other_doc_count":0,"buckets":[{"key":"High","doc_count":2},{"key":"Critical","doc_count":1},{"key":"Medium","doc_count":1}]}}]}}}'
+  out="$(render "${WORK_DIR}")"
+  for s in agents sca vulnerabilities; do has "5.0: ${s} read" "homelab_wazuh_posture_source_ok{source=\"${s}\"} 1"; done
+  has "5.0: the score is passed over passed and failed, as 4.x made it" 'homelab_wazuh_sca_score_ratio{agent="titan",policy="cis_win2025"} 0.37'
+  has "5.0: failed checks" 'homelab_wazuh_sca_checks{agent="titan",policy="cis_win2025",result="fail"} 5'
+  has "5.0: Not applicable and Not run are 4.x's invalid" 'homelab_wazuh_sca_checks{agent="titan",policy="cis_win2025",result="invalid"} 3'
+  lacks "5.0: an agent with no check passed or failed has no score yet" 'score_ratio{agent="siren"'
+  has "5.0: but its checks are still counted" 'homelab_wazuh_sca_checks{agent="siren",policy="cis_win11_enterprise",result="invalid"} 1'
+  lacks "5.0: no scan end time, which 5.0 does not keep" 'sca_scan_end_timestamp_seconds'
+  has "5.0: vulnerabilities by agent, as before" 'homelab_wazuh_vulnerabilities{agent="titan",cve_severity="critical"} 1'
+  has "5.0: a severity with none is a 0" 'homelab_wazuh_vulnerabilities{agent="titan",cve_severity="low"} 0'
+  put sca 0 "${sca5/Not run/Skipped}"
+  out="$(render "${WORK_DIR}")"
+  has "5.0: a result this does not know makes SCA unreadable" 'homelab_wazuh_posture_source_ok{source="sca"} 0'
+  lacks "5.0: and writes no score" 'homelab_wazuh_sca_score_ratio'
+  put sca 0 "${sca5/\"sum_other_doc_count\":0,\"buckets\":[{\"key\":\"cis_win2025\"/\"sum_other_doc_count\":3,\"buckets\":[{\"key\":\"cis_win2025\"}"
+  out="$(render "${WORK_DIR}")"
+  has "5.0: policies past the bucket limit make SCA unreadable" 'homelab_wazuh_posture_source_ok{source="sca"} 0'
+  put sca 0 "${sca5}"
+  put agents 0 '{"error":0,"data":[]}'
+  out="$(render "${WORK_DIR}")"
+  has "5.0: a 4.x-shaped agent list is a 0" 'homelab_wazuh_posture_source_ok{source="agents"} 0'
+  has "5.0: and takes SCA with it" 'homelab_wazuh_posture_source_ok{source="sca"} 0'
   exit $fail
 fi
 
@@ -243,11 +350,58 @@ command -v python3 >/dev/null 2>&1 || die "no python3 to parse the manager's ans
 [[ "$(docker inspect --format '{{.State.Running}}' "${CONTAINER}" 2>/dev/null)" == "true" ]] \
   || die "${CONTAINER} is not running; nothing written."
 
-grab() {
-  timeout -k 5 "${EXEC_TIMEOUT}" docker exec -i "${CONTAINER}" "${@:2}" 2>/dev/null \
-    | head -c "$((MAX_BYTES + 1))" > "${WORK_DIR}/$1.out"
-  printf '%s' "${PIPESTATUS[0]}" > "${WORK_DIR}/$1.rc"
+write_prom() {
+  [[ -d "${TEXTFILE_DIR}" ]] || die "no ${TEXTFILE_DIR}"
+  local tmp="${PROM}.$$"
+  printf '%s\n' "$out" > "${tmp}" || { rm -f "${tmp}"; die "could not write ${tmp}"; }
+  chmod 0644 "${tmp}"
+  mv -f "${tmp}" "${PROM}"
+  printf 'wazuh-posture-state %s\n' "$(grep -o 'source="[a-z]*"} [01]' <<<"$out" | tr '\n' ' ')"
 }
+
+# Under set -e a failed read would end the run and write nothing, which reads
+# as WazuhPostureStateStale rather than the source that failed. `|| rc=` keeps
+# it going, with the command's own status.
+grab() {
+  local rc=0
+  timeout -k 5 "${EXEC_TIMEOUT}" docker exec -i "${CONTAINER}" "${@:2}" 2>/dev/null \
+    | head -c "$((MAX_BYTES + 1))" > "${WORK_DIR}/$1.out" || rc="${PIPESTATUS[0]}"
+  printf '%s' "${rc}" > "${WORK_DIR}/$1.rc"
+}
+
+# Wazuh 5.0 (ADR-0219), told by wazuh-db's HTTP socket: agent_control and the
+# per-agent databases are gone, SCA and vulnerabilities both live in the
+# indexer, and the manager keeps its indexer credential in a keystore no shell
+# can read. So the two counts are asked of the indexer from inside its own
+# container, as its admin certificate, the way scripts/wazuh5_ruleset.py does:
+# no password exists to leak, and the certificate never leaves the container.
+WDB=/var/wazuh-manager/queue/sockets/wdb-http.sock
+if docker exec "${CONTAINER}" test -S "${WDB}" 2>/dev/null; then
+  INDEXER_CONTAINER="${INDEXER_CONTAINER:-soc-wazuh-indexer}"
+  : > "${WORK_DIR}/wazuh5"
+  grab agents curl -sf --max-time 30 --unix-socket "${WDB}" http://localhost/v1/agents/all
+  certs=/usr/share/wazuh-indexer/config/certs
+  # search INDEX QUERY — an aggregation, run in the indexer's container.
+  search() {
+    timeout -k 5 "${EXEC_TIMEOUT}" docker exec -i "${INDEXER_CONTAINER}" curl -sS --fail --max-time 30 \
+      --cacert "${certs}/root-ca.pem" --cert "${certs}/admin.pem" --key "${certs}/admin-key.pem" \
+      --resolve wazuh.indexer:9200:127.0.0.1 -H "Content-Type: application/json" \
+      "https://wazuh.indexer:9200/$1/_search?filter_path=aggregations" -d "$2" 2>/dev/null
+  }
+  grab_search() {
+    local rc=0
+    search "$2" "$3" | head -c "$((MAX_BYTES + 1))" > "${WORK_DIR}/$1.out" || rc="${PIPESTATUS[0]}"
+    printf '%s' "${rc}" > "${WORK_DIR}/$1.rc"
+  }
+  grab_search sca 'wazuh-states-sca-*' \
+    '{"size":0,"aggs":{"a":{"terms":{"field":"wazuh.agent.name","size":500},"aggs":{"p":{"terms":{"field":"policy.id","size":50},"aggs":{"r":{"terms":{"field":"check.result","size":10}}}}}}}}'
+  grab_search vulns 'wazuh-states-vulnerabilities-*' \
+    '{"size":0,"aggs":{"a":{"terms":{"field":"wazuh.agent.name","size":500},"aggs":{"s":{"terms":{"field":"vulnerability.severity","size":10}}}}}}'
+  out="$(render "${WORK_DIR}")" || die "could not render the manager's answers."
+  if ((PRINT_ONLY)); then printf '%s\n' "$out"; exit 0; fi
+  write_prom
+  exit 0
+fi
 
 grab agents /var/ossec/bin/agent_control -l -j
 
@@ -279,10 +433,4 @@ printf "user = \"%s:%s\"\n" "$INDEXER_USERNAME" "$INDEXER_PASSWORD" |
 
 out="$(render "${WORK_DIR}")" || die "could not render the manager's answers."
 if ((PRINT_ONLY)); then printf '%s\n' "$out"; exit 0; fi
-
-[[ -d "${TEXTFILE_DIR}" ]] || die "no ${TEXTFILE_DIR}"
-tmp="${PROM}.$$"
-printf '%s\n' "$out" > "${tmp}" || { rm -f "${tmp}"; die "could not write ${tmp}"; }
-chmod 0644 "${tmp}"
-mv -f "${tmp}" "${PROM}"
-printf 'wazuh-posture-state %s\n' "$(grep -o 'source="[a-z]*"} [01]' <<<"$out" | tr '\n' ' ')"
+write_prom
