@@ -193,7 +193,42 @@ locals {
     })
   }
 
-  guests = merge(local.lab_domain, local.dotfiles, local.analyst, local.bloodhound, local.proof_guests)
+  # ADR-0216's offensive dev workstations, on Hicks (VLAN 50) and NOT the
+  # range. The operator's GitHub credentials and work-in-progress live on
+  # them, so they sit where a popped range target cannot reach them: morpheus
+  # passes Hicks into ImaginationLAN but drops ImaginationLAN into Hicks
+  # (docs/network.md, "Hicks"), so a dev box reaches a target while the target
+  # reaches nothing back. They attach to vmbr2, Saruman's untagged VLAN-50
+  # bridge fed by the orange wire from neo's ether8 (docs/network.md), so a
+  # guest on it takes a Hicks DHCP lease with no VLAN tag of its own. The MACs
+  # are fixed for morpheus's reservations, .30 and .31 below the pool, and come
+  # from var.guest_identities. On-demand: brought up to develop and shut down
+  # after, so HypervisorGuestStopped is meant to find them down (ADR-0079), and
+  # no `backup` tag, because the work lives in git and the box is a rebuildable
+  # environment, not the artefact. devbox-win carries Visual Studio, installed
+  # in-guest after the clone (not this tree's to make); it runs VirtIO GPU as
+  # dot-windows does (#1108). `gerrrt`, not the module's `operator`: Ubuntu
+  # ships an `operator` system group, and cloud-init's useradd failed on it on
+  # the dotfiles Linux guests (see `dotfiles` above).
+  dev_vms = {
+    for name, g in {
+      devbox-linux = { vm_id = 171, template = 901, cores = 4, memory_mib = 8192, disk_gib = 48, linux = true, username = "gerrrt" }
+      devbox-win   = { vm_id = 172, template = 911, cores = 4, memory_mib = 16384, disk_gib = 96, linux = false, vga = "virtio" }
+    } :
+    name => merge(g, {
+      pool        = "dev"
+      mac_address = var.guest_identities[name].mac_address
+      smbios_uuid = var.guest_identities[name].smbios_uuid
+      startup     = null
+      on_boot     = false
+      bridge      = "vmbr2"
+      tags        = ["dev", "on-demand"]
+      password    = null
+      username    = lookup(g, "username", "operator")
+    })
+  }
+
+  guests = merge(local.lab_domain, local.dotfiles, local.analyst, local.bloodhound, local.dev_vms, local.proof_guests)
 
   # A pool exists exactly while it groups a guest: it is derived from the
   # guests, not listed beside them, so the last guest leaving a pool takes the
@@ -232,7 +267,11 @@ module "guest" {
   # sets it.
   secure_boot = lookup(each.value, "secure_boot", true)
   # Absent means Proxmox's default. dot-windows runs VirtIO GPU (#1108).
-  vga      = lookup(each.value, "vga", null)
+  vga = lookup(each.value, "vga", null)
+  # Absent means vmbr0, which every guest here had before. The dev VMs
+  # (ADR-0216) are the first on another: vmbr2, Saruman's untagged VLAN-50
+  # bridge for Hicks.
+  bridge   = lookup(each.value, "bridge", "vmbr0")
   ssh_keys = each.value.linux ? concat([trimspace(file(pathexpand(var.ssh_public_key_file)))], lookup(each.value, "extra_keys", [])) : []
   # eden's shape (#1443). Absent means what every other guest has.
   datastore   = lookup(each.value, "datastore", "large_data")

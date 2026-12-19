@@ -498,6 +498,8 @@ though not the only one — ImaginationLAN has two host-scoped passes to
 | mobile-02 | pool | `fa:cc:aa:xx:xx:xx` | Google Pixel[^Pixel] | Android 13 | Roaming | Phone |
 | wearable-01 | `10.0.50.14` | `f6:b8:72:xx:xx:xx` | Apple Watch[^Watch10] | watchOS 26 | Roaming | Watch |
 | heimdall | `10.0.50.15` | `88:a2:9e:xx:xx:xx` | Raspberry Pi 5 | Raspberry Pi OS 13 | Basement | Wall dashboard |
+| devbox-linux | `10.0.50.30` | `bc:24:11:xx:xx:xx` | KVM guest on `Saruman` | Ubuntu 26.04 LTS | Rack U3 | Offensive dev workstation (Linux), on demand ([ADR-0216](adr/0216-put-the-offensive-dev-vms-on-hicks-not-the-range.md)) |
+| devbox-win | `10.0.50.31` | `bc:24:11:xx:xx:xx` | KVM guest on `Saruman` | Windows 11 | Rack U3 | Offensive dev workstation (Windows + Visual Studio), on demand ([ADR-0216](adr/0216-put-the-offensive-dev-vms-on-hicks-not-the-range.md)) |
 
 ### Notes
 
@@ -514,6 +516,18 @@ though not the only one — ImaginationLAN has two host-scoped passes to
   below it, since 2026-11-11.** It held `.114` by lease before that. The
   reservation is on the watch's private Wi-Fi address, so it holds only while
   the watch keeps that address *Fixed* rather than *Rotating* for this network.
+- **Two KVM guests on `Saruman` sit on this segment, not on ImaginationLAN
+  where the rest of its guests live**, since 2026-12-18
+  ([ADR-0216](adr/0216-put-the-offensive-dev-vms-on-hicks-not-the-range.md)):
+  `devbox-linux` (`.30`) and `devbox-win` (`.31`), the offensive dev
+  workstations. They reach the segment through a third bridge on `Saruman`,
+  `vmbr2`, carrying untagged VLAN-50 frames over an orange wire from `neo`'s
+  `ether8` (a PVID-50 access port) into `Saruman`'s `eno3`. `vmbr2` is a real
+  second segment on the host, unlike `vmbr1`, the port-less `fenrir` span
+  below — so these two take Kea reservations below the pool like every other
+  static. They are on Hicks deliberately: the operator's GitHub credentials
+  live on them, and Hicks reaches the range (ImaginationLAN) while the range
+  cannot reach Hicks, so a popped target never reaches the dev boxes.
 - **Three pool leases the audit of 2026-11-13 could not name were identified on
   2026-11-24.** `.101` was `mobile-02`, which held `.109` when its row was
   written; on 2026-12-01 Kea had it at `.102`, under the hostname `pixel-7`,

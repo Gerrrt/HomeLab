@@ -22,6 +22,8 @@ guest_identities = {
   dot-gentoo   = { mac_address = "BC:24:11:00:00:C4" }
   dot-nixos    = { mac_address = "BC:24:11:00:00:C5" }
   dot-windows  = { mac_address = "BC:24:11:00:00:C6" }
+  devbox-linux = { mac_address = "BC:24:11:00:00:AB" }
+  devbox-win   = { mac_address = "BC:24:11:00:00:AC" }
   garuda       = { mac_address = "BC:24:11:00:00:A2" }
   eden         = { mac_address = "BC:24:11:00:00:8D" }
   ragnarok     = { mac_address = "BC:24:11:00:00:82" }
