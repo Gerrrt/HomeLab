@@ -341,6 +341,26 @@ locals {
       dns_servers    = ["10.0.30.1"]
     }
   }
+
+  # ADR-0215's Defender-on Windows targets, on gandalf's vmbr1 and nowhere
+  # else. Clones of 911 (Windows 11 Pro) and 912 (Server 2025) with Microsoft
+  # Defender left ON: a loader either beats a live endpoint defence or it does
+  # not, and nothing watches the box, so the attacker noise never reaches the
+  # SOC baseline the lab domain feeds (ADR-0215, ADR-0029). On vmbr1 only, the
+  # portless routeless bridge the hand-built Linux targets (172.30.30.100-102)
+  # already sit on: no egress, no route off it, reachable only from ragnarok
+  # across the same bridge, so a popped target pivots nowhere (ADR-0014,
+  # ADR-0017). On demand and not backed up, the range's disposable posture:
+  # re-cloned from the template, not repaired (ADR-0017). vmbr1 runs no DHCP and
+  # a Windows clone honours no cloud-init network, so each target's static
+  # 172.30.30.<vmid> is set in-guest, not here (build-the-range-targets.md).
+  # VMID is the last octet, 103 up, beside the Linux targets' 100-102. Named for
+  # the monsters the range already names its guests after (ragnarok,
+  # fimbulwinter).
+  range_targets = {
+    grendel = { vm_id = 103, template = 911, cores = 2, memory_mib = 6144, disk_gib = 64 }
+    fafnir  = { vm_id = 104, template = 912, cores = 2, memory_mib = 8192, disk_gib = 60 }
+  }
 }
 
 module "range_guest" {
@@ -369,6 +389,41 @@ module "range_guest" {
   data_disks     = each.value.data_disks
   ipv4           = each.value.ipv4
   dns_servers    = each.value.dns_servers
+}
+
+# ADR-0215's Defender-on Windows targets, on gandalf's vmbr1. The same module
+# and provider as range_guest above, so the clone, EFI, TPM and agent are what
+# every Windows guest here gets; Windows, so linux is false, Secure Boot stays
+# on (911 and 912 carry Microsoft's shim) and the console is VirtIO GPU (#1108).
+# net0 is on vmbr1, the portless routeless bridge, and nowhere else: no estate
+# leg, so a popped target reaches nothing (ADR-0014). No pool, as the range
+# never uses one (ADR-0116). The static 172.30.30.<vmid> is set in-guest, not
+# written here: vmbr1 has no DHCP and a Windows clone honours no cloud-init
+# network (build-the-range-targets.md). On demand and not backed up (ADR-0017).
+module "range_target" {
+  source    = "./modules/guest"
+  for_each  = local.range_targets
+  providers = { proxmox = proxmox.gandalf }
+
+  name        = each.key
+  node        = "gandalf"
+  datastore   = "range"
+  vm_id       = each.value.vm_id
+  template    = each.value.template
+  cores       = each.value.cores
+  memory_mib  = each.value.memory_mib
+  disk_gib    = each.value.disk_gib
+  linux       = false
+  on_boot     = false
+  secure_boot = true
+  vga         = "virtio"
+  bridge      = "vmbr1"
+  tags        = ["target", "windows", "on-demand"]
+  username    = "operator" # unused: a Windows clone takes no cloud-init user
+  password    = null
+  ssh_keys    = []
+  mac_address = var.guest_identities[each.key].mac_address
+  smbios_uuid = var.guest_identities[each.key].smbios_uuid
 }
 
 output "startup_orders" {

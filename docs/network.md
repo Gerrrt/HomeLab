@@ -1119,9 +1119,16 @@ Where things get broken on purpose.
 - A second hypervisor, `gandalf`, carries the attack tooling and the
   deliberately-vulnerable targets. It is installed (Proxmox VE 9,
   2026-11-07). Its guests are the attack VM `ragnarok` (VMID 130, made
-  2026-11-09) and three targets, VMIDs 100–102 at `172.30.30.100`–`.102`
-  (made 2026-11-10). The targets are a working list kept in
-  [`build-the-playground.md`](runbooks/build-the-playground.md) §6. It sits on this segment single-homed, on
+  2026-11-09) and the targets on `vmbr1`: three hand-built Linux targets,
+  VMIDs 100–102 at `172.30.30.100`–`.102` (made 2026-11-10), a working list
+  kept in [`build-the-playground.md`](runbooks/build-the-playground.md) §6, and
+  the two Defender-on Windows targets `grendel` (103, Windows 11 Pro) and
+  `fafnir` (104, Server 2025) at `172.30.30.103`–`.104`, declared in
+  [`tofu/`](../tofu/README.md) and built by
+  [`build-the-range-targets.md`](runbooks/build-the-range-targets.md) with
+  Microsoft Defender left on
+  ([ADR-0215](adr/0215-add-defender-on-windows-targets-on-gandalfs-no-egress-bridge.md)).
+  It sits on this segment single-homed, on
   `neo`'s untagged `ether20`, at `10.0.30.30`: a static below `.100`, with a
   reservation. Its Intel AMT, which would be the name `ifrit`, is disabled
   ([ADR-0106](adr/0106-name-the-range-host-gandalf-and-leave-ifrit-to-its-disabled-amt.md)).
