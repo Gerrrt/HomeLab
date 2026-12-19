@@ -28,4 +28,6 @@ guest_identities = {
   eden         = { mac_address = "BC:24:11:00:00:8D" }
   ragnarok     = { mac_address = "BC:24:11:00:00:82" }
   fimbulwinter = { mac_address = "BC:24:11:00:00:83" }
+  grendel      = { mac_address = "BC:24:11:00:00:67" }
+  fafnir       = { mac_address = "BC:24:11:00:00:68" }
 }
