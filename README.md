@@ -155,7 +155,7 @@ documents for different readers.
 the core switch neo and the 32U rack across the top; below them one
 panel per VLAN in its patch-cable colour, holding every addressed host —
 Winterfell's monitoring, wiki and household hosts, Hicks' workstations by role,
-CasaBonita's NAS and screens, ImaginationLAN's hypervisor and its twenty-one guests,
+CasaBonita's NAS and screens, ImaginationLAN's hypervisor and its twenty-three guests,
 Skids' IoT by class, and the guest
 network.](docs/diagrams/current/network.svg)](docs/diagrams/current/network.svg)
 
