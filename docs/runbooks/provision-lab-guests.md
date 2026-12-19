@@ -150,6 +150,18 @@ Each later pool gets its own `acl modify` line here and a row below:
 | `/pool/bloodhound` | `PhoenixBuilder` | [ADR-0081](../adr/0081-run-bloodhound-ce-on-a-saruman-guest.md)'s `eden`, 141, brought into the pipeline by [#1443](https://github.com/Gerrrt/HomeLab/issues/1443). Its own pool, so a targeted destroy of the guest leaves the pool and this grant |
 | `/pool/dev` | `PhoenixBuilder` | [ADR-0216](../adr/0216-put-the-offensive-dev-vms-on-hicks-not-the-range.md)'s offensive dev workstations, `devbox-linux` (171) and `devbox-win` (172), on Hicks. Its own pool, so a targeted destroy of a guest leaves the pool and this grant |
 
+The dev VMs also need the token on their **bridge**. `vmbr2` is new — they are
+the first guests on it — and `build-the-jumpbox.md` §4 granted the token only
+`vmbr0`, so add it once, as root on `Saruman`. The `PhoenixBuilder` role already
+carries `SDN.Use`; only the per-bridge ACL is missing:
+
+```bash
+pveum acl modify /sdn/zones/localnetwork/vmbr2 --users phoenix@pve --roles PhoenixBuilder
+```
+
+Without it the clone succeeds and the NIC attach fails with
+`Permission check failed (/sdn/zones/localnetwork/vmbr2, SDN.Use)`.
+
 If an apply fails with `Permission check failed (/…, Some.Privilege)`, add that
 privilege to the role and record it here. This is ADR-0043's rule again.
 
