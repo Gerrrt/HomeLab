@@ -1,0 +1,13 @@
+# The site's pages, in reading order (ADR-0221). Every .md under site/pages/
+# must be listed here exactly once, and index.md first; the build fails
+# otherwise. The first path segment groups the sidebar: none is "Start",
+# guide/ is "User guide", reference/ is "Reference".
+index.md
+guide/tour.md
+guide/getting-started.md
+guide/operating.md
+guide/making-a-change.md
+guide/security-and-privacy.md
+reference/repository-layout.md
+reference/where-the-truth-lives.md
+reference/about-this-site.md

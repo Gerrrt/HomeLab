@@ -1,0 +1,95 @@
+---
+name: Pages
+
+# Builds the user guide from site/ and deploys it to GitHub Pages, served at
+# homelab.g3rt.com (ADR-0221). The pages live in the repository; there is no
+# wiki and no second copy.
+#
+# A pull request that touches the site, its builder or the inventory the
+# builder checks against gets the build and the check, so a page that names a
+# host fails before it merges. A push to main builds again and deploys.
+#
+# The check is scripts/build_site.py's own: it reads every file of the built
+# output and fails on an address, a host or segment name from docs/network.md
+# or docs/hardware.md or a guest in tofu/guests.tf, or anything shaped like a
+# credential. Those three files are in the paths below because a host added
+# to one of them can make a page that passed yesterday name it today.
+#
+# The custom domain and "Enforce HTTPS" are repository settings, not files:
+# with a workflow as the Pages source, GitHub ignores a CNAME file.
+on:
+  push:
+    branches: [main]
+    paths:
+      - site/**
+      - scripts/build_site.py
+      - scripts/requirements-site.txt
+      - docs/network.md
+      - docs/hardware.md
+      - tofu/guests.tf
+      - .github/workflows/pages.yml
+  pull_request:
+    paths:
+      - site/**
+      - scripts/build_site.py
+      - scripts/requirements-site.txt
+      - docs/network.md
+      - docs/hardware.md
+      - tofu/guests.tf
+      - .github/workflows/pages.yml
+  workflow_dispatch:
+
+permissions: {}
+
+# One deployment at a time, and never cancel one half way; a newer push waits.
+concurrency:
+  group: pages-${{ github.event_name == 'pull_request' && github.head_ref || 'deploy' }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build the site and refuse what it must not publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install the pinned Markdown parser
+        run: |
+          python3 -m pip install --quiet --no-deps --require-hashes \
+            --target "$RUNNER_TEMP/site-deps" -r scripts/requirements-site.txt
+
+      - name: Build and check
+        env:
+          PYTHONPATH: ${{ runner.temp }}/site-deps
+        run: python3 scripts/build_site.py --out _site
+
+      - name: Check the built output again, as it will be uploaded
+        run: python3 scripts/build_site.py --check _site
+
+      - name: Upload the site
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v5.0.1
+        with:
+          path: _site
+
+  deploy:
+    name: Deploy to GitHub Pages
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v5.0.1

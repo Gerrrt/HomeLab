@@ -6,6 +6,7 @@
   "scripts/attack_layer.py": 90,
   "scripts/bh_autoingest.py": 85,
   "scripts/bloodhound_paths.py": 85,
+  "scripts/build_site.py": 93,
   "scripts/capacity_report.py": 85,
   "scripts/check_alert_channels.py": 85,
   "scripts/check_close_keywords.py": 79,
@@ -63,5 +64,5 @@
   "scripts/wazuh5_ruleset.py": 90,
   "scripts/wazuh_rule_cases.py": 59,
   "scripts/wiki_watch.py": 72,
-  "TOTAL": 71
+  "TOTAL": 73
 }

@@ -150,3 +150,6 @@ docs/hardware/*.pdf
 
 # Private audit evidence before it is sealed (ADR-0185)
 /.audit-private/
+
+# The docs site, built by scripts/build_site.py (ADR-0221).
+_site/
