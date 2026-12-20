@@ -5,6 +5,7 @@
   "scripts/attack_layer.py": 72,
   "scripts/bh_autoingest.py": 56,
   "scripts/bloodhound_paths.py": 60,
+  "scripts/build_site.py": 46,
   "scripts/capacity_report.py": 69,
   "scripts/check_alert_channels.py": 54,
   "scripts/check_close_keywords.py": 55,

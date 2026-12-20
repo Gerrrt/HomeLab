@@ -436,6 +436,10 @@ docs-check: ## Fail if a GENERATED block in a README, or docs/attack/, is stale
 changelog-check: ## Fail on a docs/changelog.d/ entry file that would not fold
 	$(PYTHON) scripts/fold_changelog.py --check
 
+.PHONY: site
+site: ## Build the docs site into _site/, refusing any page that names a host, address or credential (ADR-0221)
+	$(PYTHON) scripts/build_site.py --out _site
+
 .PHONY: changelog-fold
 changelog-fold: ## Fold docs/changelog.d/ entry files into docs/changelog.md (the weekly workflow does this)
 	$(PYTHON) scripts/fold_changelog.py

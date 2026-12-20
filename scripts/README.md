@@ -259,6 +259,12 @@ They need the running estate, so CI cannot run them. Timers do.
 | --- | --- | --- |
 | `fold_changelog.py` | `changelog-fold`, `changelog-check` | Folds the entry files in `docs/changelog.d/` into `docs/changelog.md`, verbatim and newest first, rewriting only their relative links; `--check`, which CI and `validate.sh` run, fails a file that would not fold. The weekly `changelog-fold.yml` runs it and opens the pull request ([ADR-0169](../docs/adr/0169-write-each-changelog-entry-as-its-own-file.md)) |
 
+## The docs site
+
+| Script | `make` | Does |
+| --- | --- | --- |
+| `build_site.py` | `site` | Builds the user guide served at homelab.g3rt.com from `site/pages/`, in `site/nav.txt`'s order, then fails if any file of the output carries an IP or MAC address, a host or segment name read from `docs/network.md`, `docs/hardware.md` and `tofu/guests.tf`, or anything shaped like a credential; `--check DIR` checks a built tree and nothing else. Needs markdown-it-py from `requirements-site.txt`. `pages.yml` runs it on pull requests and deploys it from `main` ([ADR-0221](../docs/adr/0221-publish-a-curated-user-guide-on-github-pages.md)) |
+
 ## Adding a script
 
 - **Give it a `make` target** with a `##` comment, so `make help` lists it.
