@@ -848,6 +848,7 @@ Where things get broken on purpose.
 | gandalf | `10.0.30.30` | `90:2e:16:xx:xx:xx` | Lenovo ThinkCentre M80q | Proxmox VE 9 | Rack U18 | Range hypervisor, always on ([ADR-0125](adr/0125-keep-gandalf-on-and-stop-ragnarok-on-a-timer.md)), and so is its attack VM, a desktop reached over RDP from Hicks ([ADR-0209](adr/0209-keep-ragnarok-on-as-a-desktop-that-reaches-hackthebox.md)). Its Intel AMT, the name `ifrit`, is disabled ([ADR-0106](adr/0106-name-the-range-host-gandalf-and-leave-ifrit-to-its-disabled-amt.md)) |
 | fimbulwinter | `10.0.30.31` | `bc:24:11:xx:xx:xx` | KVM guest on `gandalf` | Ubuntu 26.04 LTS | Rack U18 | The range's BloodHound CE, always on, built 2026-12-15 ([ADR-0213](adr/0213-give-the-range-its-own-bloodhound-guest-and-ship-zips-to-it.md), [`build-fimbulwinter.md`](runbooks/build-fimbulwinter.md)) |
 | ragnarok | `10.0.30.32` | `bc:24:11:xx:xx:xx` | KVM guest on `gandalf` | Kali Linux Rolling | Rack U18 | Attack VM, a DHCP reservation so `fimbulwinter`'s filter can name it ([ADR-0213](adr/0213-give-the-range-its-own-bloodhound-guest-and-ship-zips-to-it.md)) |
+| gjallarhorn | `10.0.30.33` | `bc:24:11:xx:xx:xx` | KVM guest on `gandalf` | Ubuntu 26.04 LTS | Rack U18 | Durable Sliver C2, on demand, dials out over WireGuard to a disposable redirector ([ADR-0214](adr/0214-run-a-durable-sliver-team-server-behind-cloud-redirectors.md), [`build-gjallarhorn.md`](runbooks/build-gjallarhorn.md)) |
 | alexander | `10.0.30.40` | `bc:24:11:xx:xx:xx` | KVM guest on `Saruman` | Ubuntu 26.04 LTS | Rack U3 | Lab observability |
 | phoenix | `10.0.30.70` | `bc:24:11:xx:xx:xx` | KVM guest on `Saruman` | Ubuntu 26.04 LTS | Rack U3 | Deployment host |
 | golem | `10.0.30.80` | `bc:24:11:xx:xx:xx` | KVM guest on `Saruman` | Proxmox Backup Server 4 | Rack U3 | Backups (PBS) |
@@ -1150,6 +1151,15 @@ Where things get broken on purpose.
   HackTheBox's VPN through `tun0`, and RDP in from Hicks alone
   ([ADR-0209](adr/0209-keep-ragnarok-on-as-a-desktop-that-reaches-hackthebox.md)).
   The build is [`build-the-playground.md`](runbooks/build-the-playground.md).
+  A third range guest, `gjallarhorn` (VMID 132) at `10.0.30.33`, is the durable
+  Sliver team server ([ADR-0214](adr/0214-run-a-durable-sliver-team-server-behind-cloud-redirectors.md),
+  [`build-gjallarhorn.md`](runbooks/build-gjallarhorn.md)): on VLAN 30 only, not
+  on `vmbr1`, on demand rather than always on. It brings up an outbound
+  WireGuard tunnel to a disposable cloud redirector over this segment's
+  already-open egress, so implants reach the redirector's public `:443` and no
+  inbound hole opens on the house. That tunnel is the one sanctioned off-estate
+  C2 path, outbound only, and runs the opposite direction to the remote-access
+  path below, which it should not be confused with.
 
 - **The WireGuard peers live on `172.31.0.0/24`, and it is routed rather than
   translated**
