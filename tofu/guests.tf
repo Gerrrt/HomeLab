@@ -310,10 +310,24 @@ module "guest" {
 # always on, because ragnarok's watcher uploads whenever a box is worked.
 # VLAN 30 only: not on vmbr1, where the targets could reach it. `garnet` with
 # the operator's key beside phoenix's, as on eden.
+#
+# gjallarhorn (132), the durable Sliver team server (ADR-0214, which amends
+# ADR-0095; renamed here from the ADR's placeholder `thanatos`). On VLAN 30
+# like the others and NOT on vmbr1: it drives external implants through a
+# disposable cloud redirector, never the in-range targets, so the SOC baseline
+# ADR-0095 feeds stays intact. On demand, not always on, so on_boot is false
+# and it is tagged `on-demand`; durable, so it is not snapshot-reverted and its
+# state persists across reboots. Static 10.0.30.33, so the Hicks-only operator
+# console and the operator config have a stable address. The outbound WireGuard
+# tunnel to the redirector rides VLAN 30's already-open egress (ADR-0014), so no
+# inbound hole opens on the house (ADR-0042 holds). Sliver, the tunnel and the
+# per-exercise redirector are build-gjallarhorn.md's, not this tree's; here it
+# is only the guest.
 locals {
   range_guests = {
     ragnarok = {
       vm_id          = 130
+      on_boot        = true
       template       = 902
       cores          = 6
       memory_mib     = 12288
@@ -328,6 +342,7 @@ locals {
     }
     fimbulwinter = {
       vm_id          = 131
+      on_boot        = true
       template       = 901
       cores          = 4
       memory_mib     = 8192
@@ -338,6 +353,21 @@ locals {
       extra_networks = []
       data_disks     = [{ datastore = "range", size_gib = 32 }]
       ipv4           = { address = "10.0.30.31/24", gateway = "10.0.30.1" }
+      dns_servers    = ["10.0.30.1"]
+    }
+    gjallarhorn = {
+      vm_id          = 132
+      on_boot        = false
+      template       = 901
+      cores          = 2
+      memory_mib     = 6144
+      disk_gib       = 40
+      tags           = ["c2", "range", "on-demand"]
+      username       = "gerrrt"
+      ssh_keys       = [trimspace(file(pathexpand(var.ssh_public_key_file)))]
+      extra_networks = []
+      data_disks     = []
+      ipv4           = { address = "10.0.30.33/24", gateway = "10.0.30.1" }
       dns_servers    = ["10.0.30.1"]
     }
   }
@@ -377,7 +407,7 @@ module "range_guest" {
   memory_mib     = each.value.memory_mib
   disk_gib       = each.value.disk_gib
   linux          = true
-  on_boot        = true
+  on_boot        = each.value.on_boot
   secure_boot    = false
   tags           = each.value.tags
   username       = each.value.username
