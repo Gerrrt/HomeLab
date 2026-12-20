@@ -21,6 +21,11 @@ Commands are single lines, written for zsh. Run each where its heading says.
 Two Windows templates have to exist on `gandalf` first (§1), which is the long
 part: each is a Windows Setup that runs for the better part of an hour.
 
+> **Built 2026-12-20.** Templates 911 (33 min) and 912 (16 min) were built on
+> `gandalf`, both targets applied in about ten minutes each, and both verified
+> isolated with Defender on. The one thing that caught the run is in §2: the
+> apply's agent wait does not end on `vmbr1` until the static address is set.
+
 ## 0. What is decided, and why
 
 | What | Value | Why |
@@ -161,6 +166,14 @@ trusted on `phoenix`, and `gandalf.env` are already in place from those builds.
    The clone of a Windows template runs specialize and OOBE before its agent
    answers, so each apply waits a few minutes, as `devbox-win` did.
 
+   > On `vmbr1` that wait does not end on its own. The guest module gates on the
+   > agent reporting a routable address, and `vmbr1` has no DHCP, so the apply
+   > sits at *still creating* even after the agent is answering (about nine
+   > minutes in) and would taint the guest when it times out around fifteen. Set
+   > each target's static address (§3) **while the apply is still waiting** — the
+   > moment the agent reports it, the apply completes. Run §3 as soon as the
+   > agents are up, in a second shell, not after the apply returns.
+
 ## 3. The static address, in-guest on each target
 
 `vmbr1` has no DHCP and a Windows clone takes no cloud-init network, so each
@@ -226,16 +239,28 @@ treat the move as a round trip you finish in one sitting.
 
 ## 5. Verify
 
-1. **Isolation.** From `ragnarok`, the one host that shares `vmbr1`, each target
-   answers a ping; from anywhere else on the estate, nothing does. On
-   `ragnarok`:
+1. **Isolation.** Two sides: `ragnarok`, the one host that shares `vmbr1`, can
+   reach the targets at layer 2, and the targets reach nothing off the bridge.
+   From `ragnarok`:
 
    ```zsh
    ping -c 2 172.30.30.103 && ping -c 2 172.30.30.104
    ```
 
-   Both reply. The target itself can reach nothing off the bridge — confirm it
-   has no default route, as root in `gandalf`'s **Shell**:
+   A target fresh from the template sits on Windows Firewall's **Public**
+   profile, which blocks ICMPv4 echo, so by default this is 100% loss even
+   though the target is up and `ragnarok` resolves its MAC — expected, not a
+   fault. If a test wants the ping to answer, enable the rule per target and
+   leave it off otherwise (the blocked echo is a realistic target posture), as
+   root in `gandalf`'s **Shell**:
+
+   ```zsh
+   qm guest exec 103 -- powershell -NoProfile -Command "Enable-NetFirewallRule -Name FPS-ICMP4-ERQ-In"
+   ```
+
+   The isolation that matters is the other direction: the target can reach
+   nothing off the bridge — confirm it has no default route, as root in
+   `gandalf`'s **Shell**:
 
    ```zsh
    qm guest exec 103 -- powershell -NoProfile -Command "Get-NetRoute -DestinationPrefix 0.0.0.0/0 -ErrorAction SilentlyContinue"
