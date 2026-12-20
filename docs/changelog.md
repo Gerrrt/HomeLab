@@ -22,7 +22,403 @@ Since 2026-12-03 an entry is written as its own file in
 ([ADR-0169](adr/0169-write-each-changelog-entry-as-its-own-file.md)), so the
 newest entries may still be there.
 
+## 2026-12-19
+
+- **Defender-on Windows targets join the range.** `grendel` (VMID 103,
+  Windows 11 Pro) and `fafnir` (VMID 104, Windows Server 2025) join `tofu/` as
+  two on-demand `module.range_target` guests on `gandalf`, cloned from templates
+  911 and 912 onto the routeless internal bridge `vmbr1` (`172.30.30.103`/`.104`)
+  beside the hand-built Linux targets. Microsoft Defender is left on and nothing
+  watches them, so a loader built on `devbox-win` either beats a live endpoint
+  defence or does not, with no attacker noise reaching the SOC baseline the lab
+  domain feeds ([ADR-0215](adr/0215-add-defender-on-windows-targets-on-gandalfs-no-egress-bridge.md)).
+  They have no route off `vmbr1`, so a popped target reaches nothing. The build,
+  including the templates on `gandalf`, the in-guest static address and the
+  deliberate signature-refresh NIC move, is
+  [`build-the-range-targets.md`](runbooks/build-the-range-targets.md).
+
+- **Cloud environment verified at rev 8: 12 PASS, 0 FAIL, 0 NOT RUN.** The
+  scheduled run came from a fresh setup run provisioned
+  `2026-12-19T21:24:03Z`, the weekly cache rebuild of the rev 8 snapshot. Row
+  0 passed: `setup-sha256` equals `cloud-setup.sh --setup-sum origin/main`.
+  All 7 lint images were present at their pinned digests before any pull,
+  `lint.sh --require-all` and `self-tests.sh --require-all` (2635 fixtures
+  across 130 suites) were clean, there was no sops or age material, and 52G
+  was free. The rev is the one the runbook records; `get_environment` was not
+  available to the session.
+
+## 2026-12-18
+
+- **The offensive dev workstations land on Hicks, not the range.** `devbox-linux`
+  (VMID 171, Ubuntu 26.04) and `devbox-win` (VMID 172, Windows 11 + Visual Studio)
+  join `tofu/` as two on-demand guests on `Saruman`, attached to a new untagged
+  VLAN-50 bridge `vmbr2` fed by an orange wire from `neo`'s `ether8` into
+  `eno3`. They sit on Hicks (`10.0.50.30`/`.31`) so the operator's GitHub
+  credentials live where a popped range target cannot reach them: Hicks reaches
+  ImaginationLAN while ImaginationLAN cannot reach Hicks
+  ([ADR-0216](adr/0216-put-the-offensive-dev-vms-on-hicks-not-the-range.md)).
+  The module gained a `bridge` input for it, defaulting to `vmbr0` so every
+  other guest's plan is unchanged.
+
+- **`neo`'s `ether1` emptied and disabled** (Refs [#1691](https://github.com/Gerrrt/HomeLab/issues/1691)).
+  The old 1G trunk port came out of every VLAN entry and the bridge in Safe
+  Mode, then was disabled like the switch's other unused ports, which ends
+  Phase 3 of `move-the-wan-onto-neo.md`. A ping from `neo` timed out even to
+  `10.7.7.1` while the trunk was demonstrably carrying traffic, so the runbook
+  now proves the trunk with `neo`'s ARP entry for `morpheus` instead.
+- **IPv6 was out for three hours after the WAN cutover** (Refs
+  [#1691](https://github.com/Gerrrt/HomeLab/issues/1691)). From 12:20 PT,
+  `morpheus` kept its IPv6 address and a default route on `igc0.2`, and the
+  ISP's router announcements still arrived, but nothing sent over IPv6 got a
+  reply, not even a ping to the next hop's link-local address. IPv4 carried
+  everything. `GatewayDown` fired for `WAN_DHCP6` at about 14:40, and a
+  *Relinquish Lease* and *Renew* on WAN brought IPv6 back at 15:20. The
+  runbook's §2.2 now checks that IPv6 forwards after the modem's power cycle.
+
+- **`gandalf` goes to 64 GB.** The range host's two 16 GB SO-DIMMs come out for
+  a matched 2 × 32 GB DDR4 kit, the ceiling the M80q Gen 1 allows. The offensive
+  dev range made the case on 2026-12-14 — an always-on `ragnarok` and
+  `fimbulwinter`, the durable Sliver team server `gjallarhorn`
+  ([ADR-0214](adr/0214-run-a-durable-sliver-team-server-behind-cloud-redirectors.md),
+  which records the server under its placeholder name `thanatos`; `gjallarhorn`
+  is the name it was built under) and the Defender-on Windows targets
+  ([ADR-0215](adr/0215-add-defender-on-windows-targets-on-gandalfs-no-egress-bridge.md))
+  do not fit 32 GB. The kit was bought the same day; this records it fitted, and
+  amends [ADR-0017](adr/0017-buy-ifrit-for-iops-and-keep-the-range-disposable.md)'s
+  32 GB sizing.
+
+- **The WAN runs through `neo`'s SFP+ cages at 2.5G
+  ([#1691](https://github.com/Gerrrt/HomeLab/issues/1691)).** Phases 1 and 2
+  of [`move-the-wan-onto-neo.md`](runbooks/move-the-wan-onto-neo.md),
+  as [ADR-0131](adr/0131-carry-the-wan-through-neos-sfp-cages-at-2-5g.md)
+  decided. The CODA56 plugs into the S+RJ10 in `sfp-sfpplus2` (PVID 2,
+  untagged only, edge), `morpheus`'s `igc0` into the one in `sfp-sfpplus1`,
+  and the WAN is `igc0.2`, a C-Tag VLAN 2. Both links negotiate 2.5GBASE-T
+  full duplex. The trunk moved first, with the LAN down for about a minute;
+  the modem took a power cycle to hand the new MAC a lease. `igc0` counted no
+  errors and no drops across a minute of traffic afterwards, and the modules
+  read 60 °C and 63 °C carrying the WAN, no warmer than idle. `em0` stays in
+  the box unassigned, for the rollback; `ether1` keeps its configuration
+  until it is emptied. Energy-Efficient Ethernet was already off on both
+  NICs. Differences from the runbook, written back into it: VLAN 7's entry
+  names its untagged port explicitly, so `sfp-sfpplus1` was added there too;
+  an uncabled S+RJ10 reads 0 over SNMP between attempts to bring its copper
+  side up; and the aggregate download was not measured, because Cloudflare's
+  test endpoint now answers curl with 403 and the lab segments do not let
+  plain HTTP out. The first scheduled speed test afterwards read 517 Mbit/s
+  down and 300 up. `internet.rules.yaml` now matches the WAN as `igc0.2`
+  (`0x696763302E32`, read from the exporter), sets the receive capacity to
+  the plan's 2000 Mbit/s, and `WanReceiveErrors` reads `ifInErrors` on
+  `neo`'s `sfp-sfpplus2` and `morpheus`'s `igc0` instead of `em0`, with the
+  reboot remedy gone from its description. The Internet dashboard, Glance's
+  network and home pages, `network.md`, `hardware.md`, the 32U move's §6.1
+  and the diagram follow.
+
+## 2026-12-17
+
+- **The posture collector reads Wazuh 5.0.** On a 5.0 manager
+  ([ADR-0219](adr/0219-re-platform-the-soc-onto-wazuh-5-starting-with-scratch.md))
+  `scripts/collect-wazuh-posture-state.sh` takes agents from wazuh-db and both
+  SCA and vulnerabilities from the indexer's state indices, asked as the admin
+  certificate inside the indexer's container, because the 5.0 manager keeps
+  its own indexer credential in a keystore. 5.0 stores one document per check
+  and no score, so the score is rebuilt as 4.x made it from the passed and
+  failed checks; the series and the three posture alerts are unchanged, apart
+  from the scan-end time, which 5.0 does not keep. A failed read no longer
+  ends the run under `set -e` on either version: it is written as a 0 for its
+  source, so `WazuhPostureStateUnreadable` names it instead of
+  `WazuhPostureStateStale` firing. `odin` stays on 4.14; checked against a
+  5.0.0 indexer with sample state documents. Refs
+  [#1176](https://github.com/Gerrrt/HomeLab/issues/1176).
+
+- **The two S+RJ10s are in `neo`, and their temperature is scraped and
+  alerted on ([#1691](https://github.com/Gerrrt/HomeLab/issues/1691)).**
+  Phase 1 §1.2 of
+  [`move-the-wan-onto-neo.md`](runbooks/move-the-wan-onto-neo.md). Both
+  modules are genuine (MikroTik, S+RJ10, revision 3.17, EEPROM checksums good)
+  and seated in `sfp-sfpplus1` and `sfp-sfpplus2` with no cables, outside the
+  bridge. Seated, they read `sfp-module-present: no` at first: the
+  2026-11-23 hardening had disabled every unused port, the two cages
+  included, and the runbook had no step to enable them. It has one now.
+  Enabled, they read 54 and 49 °C within a minute, and 51 and 56 °C two hours
+  later, idle and uncabled; SNMP read 57 and 62 °C around the same time. The
+  `crs326` SNMP module gains `mtxrOpticalTemperature` (rows 26 and 27, the
+  cages' ifIndex) and `ifInErrors`, from a MIKROTIK-MIB fetched at
+  RouterOS 7.22's path, because the 2013 copy at the pinned observium commit
+  has no optical table. `SwitchSfpModuleHot` warns at 80 °C held for ten
+  minutes. The WAN is still on `em0`, and the cutover window waits for the
+  alert to be live.
+
+- **Wealthfolio's MCP server is on, for the household's own tools.**
+  [ADR-0220](adr/0220-turn-on-wealthfolios-mcp-server-for-the-households-own-tools.md)
+  supersedes the MCP bullet of ADR-0177 §7 so that StonkSmith's
+  `wealthfolio --push` can write each account's nightly snapshot into
+  Wealthfolio instead of a monthly CSV import. `/mcp` needs a Personal Access
+  Token made by a signed-in session, its `Host` is pinned to
+  `wealthfolio.matrix.elysium`, and tool calls are audited. A token stays on a
+  household machine with only the scopes its tool needs; Connect, the AI
+  assistant and addons stay off.
+
+- **The manager's monitoring reads Wazuh 5.0.** Phase 3 of
+  [ADR-0219](adr/0219-re-platform-the-soc-onto-wazuh-5-starting-with-scratch.md):
+  5.0 removed the analysisd and remoted state files and `agent_control` that
+  `scripts/collect-wazuh-manager-state.sh` read, so on a 5.0 manager it now
+  reads the engine's metrics, remoted's stats and wazuh-db's agent list over
+  the manager's own sockets, and writes the same series where they mean the
+  same thing. `WazuhAgentsNotConnected`, `WazuhAnalysisdQueueFilling`,
+  `WazuhEventsDropped` and the two state alerts carry across unchanged; on 5.0
+  the dropped count includes events the engine's indexer connector could not
+  index, which is what `WazuhAlertsNotIndexed` caught on 4.x. A new
+  `WazuhRemotedCertificateExpiring` warns three weeks before the certificate
+  5.0 agents connect to on 1517 runs out. On 4.x the collector behaves as
+  before, and `odin` stays on 4.14; checked against a 5.0.0 manager, where all
+  three sources read. `scripts/collect-wazuh-posture-state.sh` is still
+  4.x-only. Refs [#1176](https://github.com/Gerrrt/HomeLab/issues/1176).
+
+- **The lab's detections run on Wazuh 5.0.** Phase 2 of
+  [ADR-0219](adr/0219-re-platform-the-soc-onto-wazuh-5-starting-with-scratch.md):
+  soc's rules are now Sigma rules for the 5.0 indexer, in
+  `stacks/scratch/wazuh/ruleset/`, with a custom-space decoder that keeps the
+  directory-service fields the stock Windows decoder drops. Nine of soc's ten
+  rules come across (100110 only quieted a 4.x rule 5.0 does not have), and so
+  do five 4.x stock rules that soc's atomics cases rely on and 5.0 does not
+  raise. `scripts/wazuh5_ruleset.py load` puts them into the indexer, replays
+  49 cases on its test space and promotes nothing to the custom space unless
+  all pass; on a fresh 5.0.0 all 49 passed and the `homelab` detector raised
+  findings. `check` runs in CI and holds each regex to what the 5.0 engine
+  was measured to run: no `(?i)`, no `/` by any spelling, and `@`, `#`, `~`,
+  `&`, `<`, `>` and backslashes only inside a character class. `odin` stays on
+  4.14. Refs [#1176](https://github.com/Gerrrt/HomeLab/issues/1176).
+
+- **Scratch runs Wazuh 5.0, the first step of moving the SOC to it.**
+  [ADR-0219](adr/0219-re-platform-the-soc-onto-wazuh-5-starting-with-scratch.md)
+  decides that 5.0 is a re-platform, not an upgrade: new paths, Sigma rules in
+  the indexer, no Filebeat and no cert-generator image. It goes in phases, each
+  proved on the disposable `diabolos` stack first, and `odin` stays on 4.14
+  until `Saruman`'s RAM is in, because an empty 5.0 install already holds 102
+  shards. `stacks/scratch` now runs 5.0.0 with its own vendored 5.0 cert tool
+  (`scripts/wazuh5-certs-mint.sh`), five passwords rendered as Docker secrets
+  and checked against 5.0's rule, measured capabilities and a read-only
+  dashboard. Dependabot holds the `wazuh/*` major for both stacks, and the
+  scratch runbook covers 5.0's data directories, certificates and enrolment.
+  Refs [#1176](https://github.com/Gerrrt/HomeLab/issues/1176).
+
+## 2026-12-16
+
+- **Five sensitive-tier services lose the internet route they never used**
+  (#2190, ADR-0199). step-ca, Actual, Paperless and Stirling-PDF each move off
+  `sensitive` onto an internal network shared with Caddy alone, and Miniflux's
+  database onto one shared with Miniflux alone (DIFFERENCE 17 and 16 in
+  `compose.yaml`). Caddy carries its aliases on the CA's network too, because
+  step-ca validates tls-alpn-01 by dialling each served name. Memos keeps its
+  route instead: it fetches the page behind a link in a note for the preview
+  card (`internal/linkmeta` in 26.11.3), so `services.yaml` now declares that.
+  The privacy map's *Routes nothing needs* is down to `caddy`.
+
+- **Six images' CVE findings are answered with VEX** (ADR-0186), so their
+  issues close on the next weekly scan: Alloy (#2100), Prometheus (#1125),
+  snmp-exporter (#999), Alertmanager (#996), Trivy (#1118) and zizmor
+  (#2098). Each was checked before writing a statement. The `x/net/html`
+  finding needs its HTML parser, which `go tool nm` shows none of the four
+  Prometheus-family binaries links. The OTel collector finding needs an
+  `otelcol` receiver, and no Alloy config here declares one. The OpenSSL
+  QUIC findings in the two CI tools need `libssl`, which neither tool loads
+  (Trivy is a static binary; zizmor's ELF needs only libc and friends).
+  Every statement was proven with the pinned Trivy and `--vex`: all six
+  images scan clean. The AdGuard and ntfy statements, whose digests are no
+  longer pinned, are deleted, as `check_vex.py` asked.
+
+- **The lab domain's root hints stored in AD are removed by the DC role**
+  (#1822). The forest kept 13 root-hint records in the domain partition
+  (`DC=RootDNSServers,CN=MicrosoftDNS,CN=System`) after #1769 cleared the
+  loaded hints and `cache.dns`. They are inert while the service loads its
+  hints from `cache.dns`, but a boot-method change or a new DC would read them
+  back. `dns_forwarder` now deletes the live `dnsNode` records, idempotently and
+  read-only under `--check`. `verify.yml` asserts there are none, and an absent
+  container passes. `build-the-lab-domain.md`'s manual steps gain the same
+  one-liner.
+
+## 2026-12-15
+
+- **The lab's service accounts are AES-only now, not just by assumption.** The
+  first Kerberoasting exercise against the lab AD
+  ([`docs/exercises/2026-12-15-kerberoast.md`](exercises/2026-12-15-kerberoast.md),
+  T1558.003) proved the attack chain end to end and raised Wazuh rule 100120 on
+  the honey account — but found the service tickets came back **RC4**, not AES.
+  [ADR-0194](adr/0194-audit-failed-kerberos-service-tickets-on-the-dcs.md)'s
+  premise that "the lab's accounts are AES-only" was never enforced by any role.
+  [ADR-0218](adr/0218-make-the-lab-service-accounts-aes-only.md) fixes it:
+  `roles/honey_credentials` and the five weakness roles that create accounts now
+  set `msDS-SupportedEncryptionTypes` to AES128 | AES256 (`0x18`) from one shared
+  `lab_service_account_enctypes` var, and `verify.yml` asserts it on every
+  present service account. A default-RC4 roast is now refused as the failed 4769
+  that fires 100120, and an AES roast returns an AES hash — making ADR-0194's
+  premise and `build-the-lab-domain.md` §5a true in fact.
+
+- **Glance's Household and Garrett pages are gone** (ADR-0217, superseding
+  ADR-0205). They added two tabs to the start page and the Garrett page mostly
+  repeated the others, so the start page is back to nine tabs.
+  `home.matrix.elysium` still answers, with the tier's root certificate, and
+  now lands on Glance's Home page. The six keys the pages read leave the
+  render but stay in SOPS until the next sops edit unsets them; the Immich
+  key, the album's share link and the Paperless `homepage` token are still to
+  be revoked in their apps.
+
+- **`fimbulwinter` is built.** The range's BloodHound CE guest (VMID 131,
+  `10.0.30.31` on `gandalf`) is up and always on, running
+  [`stacks/bloodhound`](../stacks/bloodhound) as its own instance, and
+  `ragnarok`'s `bh-autoingest` ships every collector zip to it: a test run
+  cleared the graph, uploaded and ingested end to end
+  ([ADR-0213](adr/0213-give-the-range-its-own-bloodhound-guest-and-ship-zips-to-it.md),
+  [`build-fimbulwinter.md`](runbooks/build-fimbulwinter.md)). Found and
+  fixed on the way: `ragnarok` carried a stray `Docker` install that turned
+  forwarding back on at boot, which `finish-attack-vm.sh` refused until it was
+  purged.
+
+- **`build-fimbulwinter.md` §7 no longer assumes `ragnarok` has the
+  watcher.** The first build found no `~/.config/bh-autoingest` on a
+  `ragnarok` last finished before `finish-attack-vm.sh` learned to install it
+  on 2026-12-14, so the CA copy failed. §7 now reruns the script first.
+  §8's filter check now expects `301` from an admitted host, not `200`:
+  BloodHound redirects `/` to its UI, which is what `ragnarok` measured.
+
+- **`fimbulwinter` gets its own token at the lab's ingest proxy.**
+  `INGEST_TOKEN_FIMBULWINTER` joins the lab's Caddy map as `fimbulwinter
+  agent` on the relay's next two ports, 9107 and 3107, bound in
+  `ingest-relay/relay.alloy` with `bloodhound` as its extra job, as `eden`'s
+  is. Its age key, written by `make secrets-init` on the guest on
+  2026-12-15, replaces the placeholder in `.sops.yaml`.
+  [`build-fimbulwinter.md`](runbooks/build-fimbulwinter.md) §6 now says how
+  the two ciphertexts reach the branch, since the guest's clone cannot push.
+
+- **`build-fimbulwinter.md` §1 now expects the build's red ending.** The
+  first run of template 901 on `gandalf` made the template, then stopped on
+  `403 Permission check failed (/storage/local, Datastore.Allocate)` while
+  deleting its `cidata` seed. That privilege was revoked on `gandalf` by
+  decision, and the seed holds only `phoenix`'s public key, so the runbook
+  now has the template checked with `qm config 901` and the seed removed by
+  hand with `pvesm free`, in place of the step's earlier guess that the
+  build would stop on writing to `local`.
+- **`scripts/prepare-bloodhound-guest.sh`** does `build-the-bloodhound-guest.md`
+  §2's data disk and §3's installs in one re-runnable file, so
+  `build-fimbulwinter.md` §4 is two lines from `phoenix` instead of a pointer
+  to another guest's runbook. §4 also spells out the reboot that cloud-init's
+  first boot needs, and §2 reboots `ragnarok` to take its reservation rather
+  than releasing the lease under the session typing it.
+
+## 2026-12-14
+
+- **Garrett has a Glance page of his own.** The new Garrett tab gathers what he
+  checks each day (weather, his teams, the week's meals, his Google Calendar
+  framed from Google, and links to the budget, Wealthfolio, Mealie and
+  Navidrome) and a card per interest, each a set of YouTube channels and feeds.
+  The interests and the calendar's address are `GLANCE_GARRETT_INTERESTS` and
+  `GLANCE_GARRETT_CALENDAR` in SOPS (ADR-0100). The rest of the household gets
+  a page when they ask for one.
+
+- **Oracle's backup retention ranks a late-copied set by its stamp.** `homelab-backup-gate --retention` ([ADR-0204](adr/0204-let-the-backup-keys-add-to-oracle-and-never-delete.md)) ranked complete sets by when oracle wrote their MANIFEST. `volumes/observability/20261029T213621Z` arrived on 2026-11-08, after the 11-01 set, so on 2026-12-13 the eighth set it deleted was `20261101T033009Z`, which prometheus still held, and `verify-backups` failed every run after. An entry's age is now the earlier of its mtime and the stamp in its name: a late copy goes by when it was taken, and a stamp can only make an entry older, so the flood guarantee stands. Two self-test fixtures pin both halves. On oracle the gate needs reinstalling (`scripts/install-backup-gate.sh`), then `make backup ARGS=--copy-only` on prometheus restores the missing set, and oracle's next retention run removes the stray 10-29 set itself.
+
+- **`gandalf` is going to 64 GB, and the kit is bought.** The offensive dev
+  range needs more than the 32 GB
+  [ADR-0017](adr/0017-buy-ifrit-for-iops-and-keep-the-range-disposable.md)
+  sized it for: an always-on `ragnarok` and `fimbulwinter` are ~26 GiB before
+  a durable Sliver team server
+  ([ADR-0214](adr/0214-run-a-durable-sliver-team-server-behind-cloud-redirectors.md))
+  and a couple of Defender-on Windows targets
+  ([ADR-0215](adr/0215-add-defender-on-windows-targets-on-gandalfs-no-egress-bridge.md))
+  layer on. The M80q Gen 1 tops out at 64 GB over its two SO-DIMM slots
+  (Lenovo PSREF), so on 2026-12-14 a matched 2 × 32 GB DDR4 SO-DIMM kit was
+  bought — the two fitted 16 GB sticks come out as spares. DDR4 had spiked, so
+  a quality used kit was the fair-priced option over a ~$380–520 new one. It
+  arrives between the 17th and the 23rd; it left *Everything still to buy*'s
+  pending-decision list bought rather than dropped, and
+  [`hardware.md`](hardware.md) records it once it is fitted. The resize
+  amends ADR-0017's sizing.
+
+- **`fimbulwinter` is declared, not built.** ADR-0213's BloodHound guest for
+  the range is now in `tofu/guests.tf` (VMID 131 on `gandalf`, template 901,
+  a 32 GiB data disk on `range`, static `10.0.30.31`), with a runbook,
+  [`build-fimbulwinter.md`](runbooks/build-fimbulwinter.md), that builds
+  template 901 on `gandalf` first. It runs `stacks/bloodhound` as a second
+  *instance*: `make up STACK=bloodhound INSTANCE=fimbulwinter` reads
+  `secrets/fimbulwinter.sops.yaml` and lays
+  `stacks/bloodhound/instances/fimbulwinter.env` over `.env.example`, and
+  `check_sops_rules.py` now checks an instance's secrets path too. The
+  stack's Caddy takes its allow-list from `BLOODHOUND_ALLOWED_SOURCES`
+  (default Hicks's `10.0.50.0/24`, so `eden` is unchanged); `fimbulwinter`
+  adds `ragnarok`, which the runbook gives a reservation at `10.0.30.32`.
+  The lab ingest token and the real age key follow in a second pull request
+  once the guest exists.
+
+- **`ragnarok` gets the BloodHound zip watcher.** `scripts/bh_autoingest.py`
+  is the first build step of
+  [ADR-0213](adr/0213-give-the-range-its-own-bloodhound-guest-and-ship-zips-to-it.md).
+  It watches `~/labs` and `~/engagements` with `inotifywait`, and uploads
+  each zip written under a box's `loot/bloodhound/` through BloodHound CE's
+  file-upload API. It clears the graph first when the zip comes from a
+  different box, waits for the ingest to finish, and then sends a desktop
+  notification. Zips that are already on disk when it starts are marked as
+  seen, so a restart does not load an old box again. `finish-attack-vm.sh`
+  now installs inotify-tools, copies the script to `~kali/.local/bin`, turns
+  on lingering, and runs the watcher as `kali`'s systemd user service. It
+  also runs the watcher's self-test. The service starts only once
+  `~kali/.config/bh-autoingest/config` exists. That file holds the watcher's
+  login and is written by hand when `fimbulwinter` is built, which comes in
+  the next pull request. Until then nothing uploads.
+  [`build-the-playground.md`](runbooks/build-the-playground.md) §5 no
+  longer says the range is rebuilt rather than repaired, since
+  [ADR-0212](adr/0212-repair-ragnarok-in-place-and-rebuild-it-only-when-wrecked.md)
+  changed that.
+
+- **`ragnarok` is kept, its work is backed up, and the range gets its own
+  BloodHound, decided and not yet built.** The HackTheBox writeups, notes and
+  loot that `dotfiles-Offense` keeps under `~/labs` and `~/engagements` were
+  in no repository. `gandalf` backs the VM up to `golem` at `22:00`,
+  encrypted, into a `range` namespace kept for up to five years, so retired
+  boxes can be deleted locally
+  ([ADR-0211](adr/0211-back-up-ragnarok-for-the-work-in-its-home-directory.md),
+  [`back-up-the-attack-vm.md`](runbooks/back-up-the-attack-vm.md)).
+  Mounting `smaug` on the attack VM was refused under ADR-0209, and `smaug`
+  pulling was refused under ADR-0016. `ragnarok` is now repaired in place
+  and rebuilt only when wrecked
+  ([ADR-0212](adr/0212-repair-ragnarok-in-place-and-rebuild-it-only-when-wrecked.md)).
+  A second BloodHound CE guest, `fimbulwinter` on `gandalf`, takes range work,
+  and a watcher on `ragnarok` uploads each `bhce` zip to it as it is written,
+  so `eden`'s graph stays the lab domain's baseline
+  ([ADR-0213](adr/0213-give-the-range-its-own-bloodhound-guest-and-ship-zips-to-it.md)).
+
+- **Weekly docs audit, focus 3 (scripts, systemd, .github).** `systemd/README.md`'s *host/* row and `scripts/README.md`'s `install-host-units.sh` row did not name `homelab-host-firewall`, the nftables table [ADR-0203](adr/0203-fence-prometheus-with-an-nftables-table-of-its-own.md) added under `systemd/host/`; both do now, as installed but not started. Every script has a row in `scripts/README.md`, every agent timer's documented schedule matches its `OnCalendar`, and every flag a runbook gives a script exists. Four drifts in `.github/OVERVIEW.md`, which the audit never edits, are in the ledger for the owner: it says twelve hardened-boot services where `ci.yml` boots thirteen, five required checks where the ruleset lists six, and its `ci.yml` and `close-keywords.yml` rows omit the *Mutation score* and *Human read* jobs.
+
+- **`Saruman`'s memory runs at 2133 MT/s, not 2400.** `dmidecode -t memory`
+  reads *Configured Memory Speed: 2133 MT/s* on all eight RDIMMs. The
+  E5-2680 v3 supports DDR4 to 2133, so the "trained at 2400 MHz" in
+  `hardware.md`'s 2026-11-07 re-read was the sticks' rating as the iLO shows
+  it. `hardware.md` and the roadmap's RDIMM row now say so, and record that
+  HPE's QuickSpecs keep 2133 at two RDIMMs per channel on v3 CPUs, so the
+  eight more RDIMMs on the buy list cost no speed. A fitted stick's label
+  reads SK hynix `HMA82GR7AFR8N-UH`, 16 GB 2Rx8, so the buy list now names
+  that part.
+
 ## 2026-12-13
+
+- **The household photo says when it was taken.** Immich's timeline gives a
+  photo's date as local time with no zone (`2026-11-08T16:05:48.047`), which
+  the page read as RFC 3339, failed, and showed as January 1970. It reads the
+  date and time without a zone now.
+
+- **Playwright 1.66.0 for the probe, image and library together.**
+  Dependabot's #2224 moved the probe's base image to `v1.66.0-noble` alone,
+  and its CI failed on the runner's self-test "the image's Playwright is the
+  library's", as ADR-0163's note on Dependabot means it to. This bumps the
+  image's digest-pinned `FROM` and the `playwright` library in
+  `package.json` and its lockfile in one change, and supersedes #2224.
+
+- **The household page picks a real photo of the day.** Glance's `sub` turns
+  `now.Unix` into NaN, so the day number the page picked by was garbage and
+  matched no photo once the album held more than one. It counts days from
+  Pacific time's year and day of the year instead. Corrects the 2026-12-12
+  entry *The household page shows the photo it counted*, whose fix was right
+  but not the whole cause.
 
 - **The lab's Grafana has a dashboard.** It had none on purpose, so opening it
   showed an empty list and only Explore worked. Lab Overview
