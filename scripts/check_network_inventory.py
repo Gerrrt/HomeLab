@@ -377,7 +377,11 @@ def self_test() -> int:
             [("30", "10.0.30.120"), ("30", "10.0.30.20"), ("30", "10.0.30.33"), ("lan", "10.7.7.2")],
         ),
         ("config.xml: the WAN interface is read", wan, {"igc0.2"}),
-        ("config.xml with no WAN is refused, not guessed", wan_or_refuse(xml.replace("<wan><if>igc0.2</if></wan>", "")), set()),
+        (
+            "config.xml with no WAN is refused, not guessed",
+            wan_or_refuse(xml.replace("<wan><if>igc0.2</if></wan>", "")),
+            set(),
+        ),
         (
             "arp: a WAN that is a VLAN of the trunk is not segment 2",
             any(n.segment == "2" for n in seen),
