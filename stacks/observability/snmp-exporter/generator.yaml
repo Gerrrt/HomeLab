@@ -389,8 +389,9 @@ modules:
           values: ["^/"]
 
   # MikroTik CRS326-24G-2S+RM on RouterOS 7 (neo, 10.7.7.2), in service since
-  # 2026-11-05 (#444, ADR-0041) — IF-MIB, five columns plus sysDescr, and two
-  # bridge columns for each port's VLAN (#1387, below).
+  # 2026-11-05 (#444, ADR-0041) — IF-MIB, six columns plus sysDescr, two
+  # bridge columns for each port's VLAN (#1387, below), and MIKROTIK-MIB's
+  # module temperature for the S+RJ10s (#1691, below).
   #
   # It replaced a MokerLink whose management CPU wedged under exporter polling,
   # bricked once under a full walk, and returned a zero-length ifSpecific that
@@ -438,6 +439,12 @@ modules:
   #                         port-plus-one as IF-MIB. One overshoot, an OID.
   #   dot1qVlanStaticName   not implemented: 0 rows. So there are no VLAN names.
   #
+  # That was before the 2.5G WAN (ADR-0131, #1691). Since 2026-12-18 the two
+  # SFP+ cages are bridge ports, and ether1 is out of the bridge: a walk on
+  # 2026-12-21 read dot1qPvid 7 for sfp-sfpplus1 (the trunk), 2 for
+  # sfp-sfpplus2 (the WAN) and no row for ether1, as network.md has them. So
+  # SwitchPortVlanChanged sees a change to either cage's PVID.
+  #
   # The bridge port is not an ifIndex, so the two lookups chain: bridge port to
   # ifIndex, then ifIndex to ifDescr, and dot1qPvid carries the same port name
   # as every IF-MIB series. scripts/snmp-mibs.sh says why it takes seven MIBs.
@@ -451,8 +458,9 @@ modules:
   #                           few minutes after they were enabled. SwitchSfpModuleHot
   #                           reads it. The index is an ifIndex, so the same
   #                           ifDescr lookup names the cage.
-  #   ifInErrors              IF-MIB. Phase 3 of move-the-wan-onto-neo.md moves
-  #                           WanReceiveErrors onto sfp-sfpplus2's row.
+  #   ifInErrors              IF-MIB. WanReceiveErrors reads sfp-sfpplus2's
+  #                           row since 2026-12-18 (phase 3 of
+  #                           move-the-wan-onto-neo.md).
   crs326:
     walk:
       - 1.3.6.1.2.1.2.2.1.1        # ifIndex
@@ -463,7 +471,7 @@ modules:
       - 1.3.6.1.2.1.1.1            # sysDescr      (model and RouterOS release)
       - 1.3.6.1.2.1.17.7.1.4.5.1.1 # dot1qPvid     (SwitchPortVlanChanged)
       - 1.3.6.1.2.1.17.1.4.1.2     # dot1dBasePortIfIndex (the lookup below)
-      - 1.3.6.1.2.1.2.2.1.14       # ifInErrors    (WanReceiveErrors, after the cutover)
+      - 1.3.6.1.2.1.2.2.1.14       # ifInErrors    (WanReceiveErrors, sfp-sfpplus2)
       - 1.3.6.1.4.1.14988.1.1.19.1.1.6 # mtxrOpticalTemperature (SwitchSfpModuleHot)
     lookups:
       - source_indexes: [ifIndex]

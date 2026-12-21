@@ -66,8 +66,9 @@ network interface on save, typically for 30-60 seconds.
 > Losing its management address does not drop traffic — layer 2 keeps forwarding
 > — but you cannot reconfigure it until you get back in. The ways back in are
 > WinBox's *Neighbors* tab, which finds the switch by MAC, and the untagged
-> cable from `morpheus`'s `igc0` to port 1, which is why the switch LAN was
-> kept. The UI is `https://10.7.7.2/` only; plain `http` is off.
+> switch LAN on the cable from `morpheus`'s `igc0` to the S+RJ10 in
+> `sfp-sfpplus1`, the trunk since 2026-12-18 (port 1 before it), which is why
+> the switch LAN was kept. The UI is `https://10.7.7.2/` only; plain `http` is off.
 >
 > The monitoring host at `10.0.99.20` reaches `10.7.7.2` through two pfSense
 > rules, both recorded in

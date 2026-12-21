@@ -3,7 +3,7 @@
 [![drawn from docs/network.md](https://img.shields.io/badge/drawn%20from-docs%2Fnetwork.md-30363d?style=plastic)](../../docs/network.md)
 [![SVG](https://img.shields.io/badge/SVG-FFB13B?style=plastic&logo=svg&logoColor=white)](https://developer.mozilla.org/docs/Web/SVG)
 
-[![The home network: ISP gateway, the pfSense firewall morpheus, the core
+[![The home network: cable modem, the pfSense firewall morpheus, the core
 switch neo, the 32U rack, and one panel per VLAN with every addressed
 host.](current/network.svg)](current/network.svg)
 

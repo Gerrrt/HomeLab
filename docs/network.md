@@ -2,7 +2,9 @@
 
 Six VLANs behind a pfSense firewall, default-deny between segments — seven
 internal networks counting the untagged switch-management LAN, which the table
-below records with a dash because it carries no tag. Each
+below records with a dash because it carries no tag. The WAN has a dash too:
+it is not a segment, though since 2026-12-18 it reaches the firewall as VLAN 2
+on the trunk ([WAN](#wan)). Each
 section below lists the devices on a segment, how it is wired, and what it is
 allowed to reach.
 

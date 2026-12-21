@@ -160,21 +160,32 @@ def documented(text: str) -> dict[str, dict[str, set[str]]]:
 # --------------------------------------------------------------------------
 
 
-def segment_of(iface: str) -> str | None:
-    """igc0.30 -> "30", igc0 -> "lan"; anything else (the WAN) -> None."""
+def wan_interfaces(config_xml: str) -> set[str]:
+    """The interface config.xml assigns to the WAN: igc0.2 since 2026-12-18,
+    em0 before it and again on a rollback. Read, not named here, because the WAN
+    is now a VLAN on the same parent as the segments, and igc0.2 would
+    otherwise read as a segment "2" whose ISP gateway is undocumented."""
+    root = ET.fromstring(config_xml)
+    return {el.findtext("if") or "" for el in root.findall("./interfaces/wan")} - {""}
+
+
+def segment_of(iface: str, wan: frozenset[str] | set[str] = frozenset()) -> str | None:
+    """igc0.30 -> "30", igc0 -> "lan"; the WAN, or anything else -> None."""
+    if iface in wan:
+        return None
     m = re.fullmatch(r"igc0(?:\.(\d+))?", iface)
     if not m:
         return None
     return m.group(1) or "lan"
 
 
-def neighbours(arp_text: str) -> list[Neighbour]:
+def neighbours(arp_text: str, wan: frozenset[str] | set[str] = frozenset()) -> list[Neighbour]:
     out = []
     for line in arp_text.splitlines():
         m = ARP_RE.match(line.strip())
         if not m or m.group("mac") == "(incomplete)" or "permanent" in m.group("rest"):
             continue  # unresolved, or the firewall's own address
-        seg = segment_of(m.group("iface"))
+        seg = segment_of(m.group("iface"), wan)
         if seg is not None:
             out.append(Neighbour(seg, m.group("ip"), m.group("mac")[:8]))
     return out
@@ -184,9 +195,10 @@ def pools(config_xml: str) -> dict[str, list[tuple[ipaddress.IPv4Address, ipaddr
     """{segment: [(from, to), ...]} from config.xml's <dhcpd> ranges."""
     root = ET.fromstring(config_xml)
     iface_of = {el.tag: (el.findtext("if") or "") for el in root.findall("./interfaces/*")}
+    wan = wan_interfaces(config_xml)
     out: dict[str, list[tuple[ipaddress.IPv4Address, ipaddress.IPv4Address]]] = {}
     for el in root.findall("./dhcpd/*"):
-        seg = segment_of(iface_of.get(el.tag, ""))
+        seg = segment_of(iface_of.get(el.tag, ""), wan)
         if seg is None or el.find("enable") is None:
             continue
         for rng in el.iter("range"):
@@ -258,8 +270,13 @@ def gate(verb: str) -> str:
 
 def main() -> int:
     docs = documented(NETWORK_MD.read_text(encoding="utf-8"))
-    seen = neighbours(gate("arp-table"))
-    pool = pools(gate("config-xml"))
+    config_xml = gate("config-xml")
+    wan = wan_interfaces(config_xml)
+    if not wan:
+        print("config.xml names no WAN interface, so its neighbours cannot be told from a segment's", file=sys.stderr)
+        return 2
+    seen = neighbours(gate("arp-table"), wan)
+    pool = pools(config_xml)
     found = diff(docs, seen, pool)
     for kind in ("undocumented", "different", "absent"):
         for line in found[kind]:
@@ -305,12 +322,14 @@ def self_test() -> int:
 ? (10.0.30.120) at ce:2a:e8:01:02:03 on igc0.30 expires in 300 seconds [vlan]
 ? (10.0.30.33) at 3c:22:fb:01:02:03 on igc0.30 expires in 300 seconds [vlan]
 ? (10.0.30.44) at (incomplete) on igc0.30 expired [vlan]
-? (203.0.113.1) at 00:11:22:33:44:55 on em0 expires in 1000 seconds [ethernet]
+? (203.0.113.1) at 00:11:22:33:44:55 on igc0.2 expires in 1000 seconds [vlan]
+? (198.51.100.1) at 00:11:22:33:44:66 on em0 expires in 1000 seconds [ethernet]
 """
     arp_swapped = arp.replace("14:02:ec:aa:bb:cc", "00:50:56:aa:bb:cc")
     xml = """<?xml version="1.0"?>
 <pfsense>
   <interfaces>
+    <wan><if>igc0.2</if></wan>
     <lan><if>igc0</if></lan>
     <opt3><if>igc0.30</if></opt3>
     <opt4><if>igc0.50</if></opt4>
@@ -322,11 +341,12 @@ def self_test() -> int:
   </dhcpd>
 </pfsense>"""
     docs = documented(md)
-    seen = neighbours(arp)
+    wan = wan_interfaces(xml)
+    seen = neighbours(arp, wan)
     pool = pools(xml)
     found = diff(docs, seen, pool)
-    swapped = diff(docs, neighbours(arp_swapped), pool)
-    unknown_oui = diff({**docs, "30": {**docs["30"], "10.0.30.20": set()}}, neighbours(arp_swapped), pool)
+    swapped = diff(docs, neighbours(arp_swapped, wan), pool)
+    unknown_oui = diff({**docs, "30": {**docs["30"], "10.0.30.20": set()}}, neighbours(arp_swapped, wan), pool)
     cases = [
         ("network.md: LAN and VLAN tables, other headings ignored", sorted(docs), ["30", "lan"]),
         (
@@ -349,6 +369,13 @@ def self_test() -> int:
             sorted((n.segment, n.ip) for n in seen),
             [("30", "10.0.30.120"), ("30", "10.0.30.20"), ("30", "10.0.30.33"), ("lan", "10.7.7.2")],
         ),
+        ("config.xml: the WAN interface is read", wan, {"igc0.2"}),
+        (
+            "arp: a WAN that is a VLAN of the trunk is not segment 2",
+            any(n.segment == "2" for n in seen),
+            False,
+        ),
+        ("the ISP side is never printed", any("203.0.113" in line for v in found.values() for line in v), False),
         ("arp: only the OUI is kept", {n.oui for n in seen if n.ip == "10.0.30.20"}, {"14:02:ec"}),
         ("config.xml: only enabled pools", sorted(pool), ["30"]),
         (

@@ -197,9 +197,11 @@ The alert clears at the collector's next successful run.
    is using the link. If it was quiet, check WAN errors, then the modem's
    status page at `192.168.100.1` for upstream channels that have not locked
    ([`docs/network.md`](../network.md#wan)), then the ISP.
-3. **WAN errors.** Name the cause before acting:
-   `ssh admin@10.0.99.1 sysctl dev.em.0.mac_stats | grep -E 'crc|align|symbol'`.
-   The alert's description says how to read the counters.
+3. **WAN errors.** Name the cause before acting. The WAN path is `neo`'s
+   `sfp-sfpplus2` and `morpheus`'s `igc0` since 2026-12-18. On `morpheus`:
+   `ssh admin@10.0.99.1 sysctl dev.igc.0.mac_stats | grep -E 'crc|symbol|length'`.
+   On `neo`: `/interface ethernet print stats where name=sfp-sfpplus2`, and
+   read `rx-fcs-error`. The alert's description says how to read the counters.
 4. **The speed tests.** Open `https://speedtest.matrix.elysium:8443` and
    read the last result's status, then on `trinity`:
    `docker logs speedtest-tracker 2>&1 | tail -50`.
