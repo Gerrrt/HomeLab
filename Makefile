@@ -500,6 +500,10 @@ test-zeek-replay: ## Replay a built capture through the pinned Zeek and check ss
 check-syslog-senders: ## Send spoofed and real syslog through a scratch Alloy and Loki; only named senders are stored
 	./scripts/check_syslog_senders.sh
 
+.PHONY: check-decoy-redaction
+check-decoy-redaction: ## Feed the decoy's secret-carrying events through the pinned Alloy; every secret is blanked
+	./scripts/check_decoy_redaction.sh
+
 .PHONY: check-socket-proxy
 check-socket-proxy: ## Boot the pinned socket proxy on its config; Alloy's paths answer, archive/export/top are refused
 	./scripts/check_socket_proxy.sh

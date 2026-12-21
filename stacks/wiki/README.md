@@ -402,12 +402,19 @@ To put it back:
 
 1. **Onto the running cluster** (a bad edit, or a lost account). Bring the
    operator's key to `prometheus` for one run ([bring-key]), decrypt there,
-   and stream the dump across to `oracle`, so the plaintext never lands on a
-   disk:
+   and stream the dump to `oracle` **from the Mac**, so the plaintext never
+   lands on a disk. `prometheus`'s key on `oracle` reaches only the backup
+   gate, which has no restore verb
+   ([ADR-0204](../../docs/adr/0204-let-the-backup-keys-add-to-oracle-and-never-delete.md)),
+   so the stream passes through the Mac's two sessions, as the certificate
+   does in [TLS](#tls):
 
    ```bash
-   age -d -i /dev/shm/operator-age-key.txt backups/wiki/<STAMP>/wiki-db.tar.gz.age | gzip -dc | ssh atropos@10.0.99.30 docker exec -i wiki-db pg_restore -U wiki -d wiki --clean --if-exists --no-owner
-   shred -u /dev/shm/operator-age-key.txt
+   ssh prometheus 'age -d -i /dev/shm/operator-age-key.txt code/Gerrrt/HomeLab/backups/wiki/<STAMP>/wiki-db.tar.gz.age | gzip -dc' | ssh atropos@10.0.99.30 docker exec -i wiki-db pg_restore -U wiki -d wiki --clean --if-exists --no-owner
+   ```
+
+   ```bash
+   ssh prometheus shred -u /dev/shm/operator-age-key.txt
    ```
 
    Run `docker compose -f stacks/wiki/compose.yaml --env-file /opt/wiki/.env stop app` on `oracle` first and `start app` after, so

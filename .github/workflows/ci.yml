@@ -550,6 +550,13 @@ jobs:
       - name: Check the syslog sender allowlist
         run: ./scripts/require-no-skip.sh ./scripts/check_syslog_senders.sh
 
+      # The decoy records what a visitor typed. This feeds one event per field
+      # that carries a secret through docker.alloy's opencanary block on the
+      # pinned Alloy, and fails if any secret reaches the shipped line
+      # (ADR-0187).
+      - name: Check the decoy's secrets are redacted
+        run: ./scripts/require-no-skip.sh ./scripts/check_decoy_redaction.sh
+
       # The Docker socket proxies' HAProxy config: Alloy's three /containers
       # paths answer, and archive, export, top and the rest are refused by the
       # proxy itself (Tecnativa/docker-socket-proxy#182). It also fails when an
