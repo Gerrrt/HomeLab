@@ -47,7 +47,8 @@
 # restore-drill-checks.prom, and homelab_restore_drill_last_success_timestamp_
 # seconds moves only when all of them pass. RestoreDrillFailed and
 # RestoreDrillMissed (backup.rules.yaml) read them. The file is not
-# restore-drill.prom: run-scheduled.sh writes that one for the timer (#360).
+# restore-drill.prom: run-scheduled.sh writes that one for `make restore-drill`
+# (#360). There is no timer; the operator runs it (ADR-0206).
 #
 # Usage:
 #   scripts/restore-drill.sh              drill the newest observability set
@@ -334,7 +335,7 @@ in_volume() { # in_volume <volume> <sh script>, read-only, offline
 # ---------------------------------------------------------------------------
 # Refuse a leftover, then restore
 # ---------------------------------------------------------------------------
-# One drill at a time, timer or by hand: two would share volume names, and
+# One drill at a time, through make or by hand: two would share volume names, and
 # `docker volume create` hands an existing volume back rather than failing.
 LOCK="${OUT_DIR}/.restore-drill.lock"
 exec 9>"${LOCK}"

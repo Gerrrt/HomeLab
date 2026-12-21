@@ -83,37 +83,38 @@
 #
 # What lands on oracle is age ciphertext. The private key is NOT there and must
 # never be — a compromise of oracle yields nothing. The far side needs sshd and
-# coreutils: `ls`, `mkdir`, `cat`, `mv`, `rm`, `sha256sum`, `nice`. The proof
-# that a copy is a backup is a far-side sha256sum compared with the MANIFEST's
-# column, which was computed on the bytes verify() had just decrypted — the
+# scripts/backup-gate.sh installed as homelab-backup-gate (ADR-0204). The proof
+# that a copy is a backup is a far-side sha256 compared with the MANIFEST's
+# column, which was computed on the ciphertext whose plaintext was listed
+# in-stream on its way into age (and decrypted where the run holds a key) — the
 # same claim backup-firewall.sh makes by pulling the bytes back, without the
 # wire time (a set is close to a gigabyte on a 100 Mb/s link). The MANIFEST
-# itself is small, so it IS pulled back and compared. Known limit, stated
-# rather than engineered away: the key that writes there can also delete
-# there. Same trust as the firewall copy; append-only storage is a different
-# issue. And same room, so this is off-host and not offsite. A fire still
-# takes both.
+# itself is small, so it IS pulled back and compared. The key that writes there
+# cannot delete there: the gate has no verb that removes a file, and a set is
+# sealed once its MANIFEST lands. And same room, so this is off-host and not
+# offsite. A fire still takes both.
 #
-# One retention knob, KEEP, both sides — backup-firewall.sh:80-88 has the
-# argument. The far side keeps the newest KEEP complete sets, never the newest,
-# and never a set this host still holds: prune() below keeps an extra set when
-# the newest quiesced one is past KEEP, and without that clause the far side
-# would delete it weekly and the next copy would upload it again. Steady state
-# there is KEEP+1 sets, bounded. The far-side directory is per STACK, because
-# trinity runs this script as STACK=sensitive against the same oracle and one
-# host's prune must not be able to see the other host's sets.
+# One retention knob here, KEEP. prune() below keeps the newest KEEP complete
+# sets, and an extra one when the newest quiesced set is past KEEP, so a run of
+# --hot sets cannot evict the last one proven restorable. On oracle, retention
+# is its own timer, `homelab-backup-gate --retention` (ADR-0204): a complete set
+# goes once it is older than its area's days and at least its area's count of
+# complete sets are newer, and a set that died part way goes after two days.
+# Those numbers are fixed in backup-gate.sh's AREAS table, so changing KEEP here
+# does not change them there. The far-side directory is per STACK, because
+# trinity runs this script as STACK=sensitive against the same oracle, and the
+# gate lets each host's key reach only its own area.
 #
 # WHAT MAY BE SENT TO THE FAR SIDE
 #
-# Every remote command is handed to oracle's LOGIN SHELL, which is zsh with
-# `nomatch` on: a glob matching nothing is a fatal error, not the literal bash
-# would pass through, and a non-zero remote command fails the job. So nothing
-# sent from this file may contain a glob, and nothing may be bash-only — no
-# arrays, no [[ ]], no $( ). What crosses the wire is cd, ls, mkdir -p, chmod,
-# cat, mv, rm, nice, sha256sum and single-quoted literals, each literal a name
-# that passed is_stamp() or is_volume_name() first. That character class is the
-# point: no quote, space, newline, leading dash or glob metacharacter survives
-# it, so a validated name cannot break out of the quotes it is embedded in.
+# Verbs, never a shell command. Every request is `homelab-backup-gate VERB
+# ARGS`, which oracle's gate (scripts/backup-gate.sh, ADR-0204) runs whether or
+# not the key is pinned to it. This file sends list, manifests, sha256, get,
+# mkdir and put; there is no verb that deletes. Every argument is the far-side
+# directory or a name that passed is_stamp() or is_volume_name() first. That
+# character class is the point: no quote, space, newline, leading dash or glob
+# metacharacter survives it, so a validated name is one word to the gate and
+# cannot be read as a flag or a pattern. The gate checks every name again.
 # All the bash stays on this side. The helpers are deliberately a copy of the
 # firewall script's rather than a shared library: the unit of transfer differs
 # (a directory written MANIFEST-last, not a file) and a bug here must not be
@@ -144,14 +145,15 @@
 #   scripts/backup-volumes.sh --verify-only --decrypt [...]
 #                                                   and fail any set the key at
 #                                                   SOPS_AGE_KEY_FILE cannot open
-#   scripts/backup-volumes.sh --prune               apply retention only, both sides
+#   scripts/backup-volumes.sh --prune               apply retention here only; oracle's is its own timer
 #   scripts/backup-volumes.sh --self-test           back up, verify and refuse, against a
 #                                                   throwaway volume and keys (#854)
 #
 # Environment:
 #   STACK              default observability   selects stacks/<STACK>/compose.yaml
 #   COMPOSE_PROJECT_NAME   overrides the volume prefix, as it does for compose
-#   KEEP               default 7               complete sets to retain, here and there
+#   KEEP               default 7               complete sets to retain here (oracle's is
+#                                              fixed in backup-gate.sh AREAS)
 #   VOL_OFFHOST        default atropos@10.0.99.30:backups/volumes/<STACK> — user@host:dir,
 #                      the dir relative to that user's home unless absolute. The
 #                      weekly unit can override it in /etc/default/homelab-timers.
@@ -378,8 +380,8 @@ die()   { red "$*"; exit 1; }
 need() { command -v "$1" >/dev/null 2>&1 || die "missing dependency: $1"; }
 
 # ---------------------------------------------------------------------------
-# Configuration checks — before any mode is dispatched, because KEEP and
-# VOL_OFFHOST now reach `rm -rf` on another host.
+# Configuration checks — before any mode is dispatched, because KEEP reaches
+# `rm -rf` here and VOL_OFFHOST names the far side's directory.
 # ---------------------------------------------------------------------------
 
 # STACK names the far-side directory, so it is remote command text.
@@ -387,9 +389,8 @@ need() { command -v "$1" >/dev/null 2>&1 || die "missing dependency: $1"; }
   || die "STACK may only contain lowercase letters, digits and -, got '${STACK}'"
 
 # Rejected rather than clamped: a mistyped KEEP in an environment file is not a
-# request to delete every set on either side. Before this the local prune
-# survived KEEP="" only because \${sets[@]:KEEP} is a bash error; the far-side
-# prune would have compared against 0 and removed every set but the newest.
+# request to delete every set. Before this the local prune survived KEEP="" only
+# because \${sets[@]:KEEP} is a bash error.
 if ! [[ ${KEEP} =~ ^[0-9]+$ ]] || ((KEEP < 1)); then
   die "KEEP must be a positive integer, got '${KEEP}'"
 fi
@@ -964,11 +965,11 @@ manifest_bytes()   { awk -F'\t' 'NF == 5 && $1 !~ /^#/ { s += $4 } END { print s
 # ---------------------------------------------------------------------------
 # The far side — see WHAT MAY BE SENT TO THE FAR SIDE in the header.
 #
-# Nothing here needs more than sshd and coreutils on the target: no rsync, no
-# agent, no key. Files are streamed over ssh into a .part name and renamed, and
-# a set's MANIFEST goes last, so a copy that dies mid-transfer leaves a
-# directory with no MANIFEST — INCOMPLETE, by the same rule as here — and never
-# a plausible-looking set that is short.
+# Nothing here needs more than sshd and homelab-backup-gate on the target: no
+# rsync, no agent, no key. The gate's put streams each file into a .part name
+# and renames it, and a set's MANIFEST goes last, so a copy that dies
+# mid-transfer leaves a directory with no MANIFEST — INCOMPLETE, by the same
+# rule as here — and never a plausible-looking set that is short.
 # ---------------------------------------------------------------------------
 
 # stdin closed by default so a command that does not stream cannot eat the
@@ -976,8 +977,8 @@ manifest_bytes()   { awk -F'\t' 'NF == 5 && $1 !~ /^#/ { s += $4 } END { print s
 remote()       { "${SSH[@]}" "${OFFHOST_TARGET}" "$@" </dev/null; }
 remote_stdin() { "${SSH[@]}" "${OFFHOST_TARGET}" "$@"; }
 
-# The two predicates every name passes before it is embedded in a quoted remote
-# command. Stamps are what this script writes (date -u +%Y%m%dT%H%M%SZ);
+# The two predicates every name passes before it is sent to the gate as an
+# argument. Stamps are what this script writes (date -u +%Y%m%dT%H%M%SZ);
 # volume names come from compose.yaml, not from this file.
 is_stamp()       { [[ $1 =~ ^[0-9]{8}T[0-9]{6}Z$ ]]; }
 is_volume_name() { [[ $1 =~ ^[A-Za-z0-9._-]+$ ]]; }
@@ -987,8 +988,8 @@ is_volume_name() { [[ $1 =~ ^[A-Za-z0-9._-]+$ ]]; }
 # MANIFEST (newest first), and the top-level names that are not stamps —
 # counted and reported, never touched. Returns non-zero only when the host
 # could not be asked; an empty directory and a missing one are the same
-# finding. The MANIFEST probe names each directory explicitly: `ls */MANIFEST`
-# is a glob, and `find` is not something the far side is required to have.
+# finding. The MANIFEST probe is the gate's `manifests` verb, which names each
+# stamp explicitly and answers with S/MANIFEST for each set that has one.
 REMOTE_STAMPS=()
 REMOTE_COMPLETE=()
 REMOTE_STRAYS=()
@@ -1020,8 +1021,9 @@ remote_has_complete() {
 
 
 # The proof that a copy is a backup: the far side hashes what it holds and the
-# hashes must equal the MANIFEST's column, which was computed on the bytes
-# verify() had just decrypted. One round trip for every archive of every set
+# hashes must equal the MANIFEST's column, which was computed on the ciphertext
+# whose plaintext was listed in-stream (and decrypted where the run holds a
+# key). One round trip for every archive of every set
 # named — one handshake on that CPU instead of one per file. stdout is kept
 # whatever the exit status: sha256sum reports a missing name and hashes the
 # rest, so a partial answer is the finding, and only ssh's own 255 means the
@@ -1168,8 +1170,8 @@ copy_offhost() {
 # verb that deletes and seals a set once its MANIFEST lands. A compromised host
 # that holds the key can add sets but not remove or change one. oracle's timer
 # (`homelab-backup-gate --retention`) ages complete sets by the time it wrote
-# their MANIFEST, keeping KEEP's worth of days and never fewer than KEEP, and
-# clears sets that died part way after two days. prune_offhost stays so the
+# their MANIFEST, against the days and count in backup-gate.sh's AREAS table,
+# and clears sets that died part way after two days. prune_offhost stays so the
 # main path and --prune keep their shape, and says where the work went.
 # ---------------------------------------------------------------------------
 prune_offhost() {
@@ -1809,7 +1811,7 @@ case "${MODE}" in
       red "and this host's key authorised there — docs/runbooks/restore-the-stack.md §0"
       exit 1
     fi
-    prune_offhost || exit 1
+    prune_offhost
     exit 0
     ;;
 esac
@@ -1859,9 +1861,8 @@ case "${MODE}" in
     if ((LOCAL_ONLY)); then
       info "--local-only: retention was applied here; ${OFFHOST_TARGET} was not touched"
     else
-      need ssh
       printf '\n'
-      prune_offhost || exit 1
+      prune_offhost
     fi
     exit 0
     ;;
@@ -2013,9 +2014,9 @@ fi
   done
 } > "${SET_DIR}/MANIFEST"
 
-# Local retention before the copy: a set past KEEP here would be past it there
-# too, and copying it first would move a gigabyte that prune_offhost then
-# removes in the same run.
+# Local retention before the copy: copy_offhost sends every complete set here
+# that oracle lacks, so copying a set past KEEP first would move a gigabyte
+# that prune() then removes here in the same run.
 prune
 
 set_bytes=0
@@ -2040,14 +2041,8 @@ else
     red "host's key authorised there — docs/runbooks/restore-the-stack.md §0"
     exit 1
   fi
-  # Only once the copy has succeeded, so the far side is never shortened in a
-  # run that then re-uploads what it removed.
-  if ! prune_offhost; then
-    printf '\n'
-    red "wrote and copied ${STAMP} but retention on ${OFFHOST_TARGET} FAILED"
-    red "the backup is safe; the far side is growing unbounded"
-    exit 1
-  fi
+  # Says where the far side's retention went (ADR-0204); it cannot fail.
+  prune_offhost
   printf '\n'
   info "Copied to ${OFFHOST_TARGET}:${OFFHOST_DIR} — off-host, not offsite; a fire takes both. Offsite is make backup-offsite, on the medium's visit (ADR-0048)."
 fi

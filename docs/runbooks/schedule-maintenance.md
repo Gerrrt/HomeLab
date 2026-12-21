@@ -55,10 +55,14 @@ set, weekly, after the stack is back up
 keeps `SW_KEEP` exports, default thirty. And `verify-backups`
 asks `oracle` to hash what it holds every morning, so a copy that has stopped
 existing is that job's failure within a day. No rule names any of the three;
-the generic pair above carries them all. The same runs bound what accumulates on each
-side — `FW_KEEP`, default thirty, for the exports; `KEEP`, default seven, for
-the sets, on both sides — so none of them can fill either disk;
-[`restore-the-firewall.md`](restore-the-firewall.md) §0 and
+the generic pair above carries them all. The same runs bound what accumulates
+here — `FW_KEEP`, default thirty, for the exports; `KEEP`, default seven, for
+the sets — and nothing else: their key on `oracle` reaches only
+`homelab-backup-gate`, which cannot delete
+([ADR-0204](../adr/0204-let-the-backup-keys-add-to-oracle-and-never-delete.md)).
+`oracle`'s copies are aged out by its own `backup-retention` timer (below), with
+the numbers in `scripts/backup-gate.sh`; if that timer stops, `oracle`'s disk is
+what fills. [`restore-the-firewall.md`](restore-the-firewall.md) §0 and
 [`restore-the-stack.md`](restore-the-stack.md) §0 have the windows and how to
 change them. Both copies ride on one key exchange between the two laptops, in
 [`restore-the-firewall.md`](restore-the-firewall.md) §0, and fail on purpose
@@ -232,13 +236,15 @@ from `systemd/agent/homelab-prune-images.timer`. Nothing removed superseded
 images on an agent host before it, and on 2026-10-01 `odin`'s 30 GB root was at
 98%, 7.8 GB of it images no container used. It requires `/usr/bin/docker`, so
 it installs on `oracle`, `trinity`, `alexander`, `odin` and `fenrir`, and
-`Saruman` reports it as one it cannot run. Like `zeek-mirror` it writes no `.prom`. An
-agent host has no `homelab_job_*` metrics, so a failed run shows only in
+`Saruman` reports it as one it cannot run. Like `zeek-mirror` it writes no `.prom`. It
+is not wrapped in `run-scheduled.sh`, so it has no `homelab_job_*` metrics, and a failed run shows only in
 `journalctl -u homelab-prune-images`. What would show it is the disk: on the
 lab guests, the estate's `GuestDiskWillFillIn24h` and `GuestDiskCritical`,
 which page (below).
 
-**`zeek-archive-prune` is the one agent row with `homelab_job_*` metrics.** It
+**`zeek-archive-prune` and `backup-retention` are the agent rows with
+`homelab_job_*` metrics.** Both run through `run-scheduled.sh`, installed as
+`/usr/local/bin/homelab-run-scheduled`, which needs no checkout. `zeek-archive-prune`
 deletes files in `fenrir`'s `/srv/sensor-data/zeek/archive` older than the
 retention its unit sets, daily at 03:17, and it replaced a hand-typed
 `/etc/cron.d` line that reported nothing (#850). Its row's script is
@@ -248,6 +254,19 @@ and it requires the archive directory, so it installs on `fenrir` alone.
 it are the lab's own `ScheduledJobFailed`, `ScheduledJobStale` (three days) and
 `ScheduledJobNeverRan`. They page nobody; they are in the lab's `/alerts`.
 [`build-the-sensor-guest.md`](build-the-sensor-guest.md) §4 installs it.
+
+**`backup-retention` ages out `oracle`'s off-host copies**
+([ADR-0204](../adr/0204-let-the-backup-keys-add-to-oracle-and-never-delete.md)).
+The keys that push backups to `oracle` reach only `homelab-backup-gate`, which
+has no verb that deletes, so this runs `homelab-backup-gate --retention` as root
+on `oracle`, daily at 08:15 UTC. A complete set or export goes when it is older
+than its area's days and at least its area's count of complete ones are newer;
+a `.part` or a set that died part way goes after two days. The areas and their
+numbers are the `AREAS` table in `scripts/backup-gate.sh`, not the clients'
+`KEEP` knobs. It requires the gate, so it installs on `oracle` alone. `oracle`'s
+Alloy sends its `homelab_job_*` to this Prometheus, where `ScheduledJobFailed`
+fires on a failed run. No `JOBS` row declares a max age for it, so nothing
+fires if it stops running at all; `oracle`'s disk filling is what would show it.
 
 **`guest-disk-state` is how a lab guest's disk reaches a phone.** The lab
 Prometheus has its own `HostDiskWillFillIn24h` and `HostDiskCritical` for
@@ -498,8 +517,9 @@ file's mtime is its two-day cover. Patch state is deliberately not collected
 there — TrueNAS is an appliance with no `apt` to ask — and the ADR records
 the no.
 
-Those runs have no `homelab_job_*` metrics, because `run-scheduled.sh` needs a
-checkout and a Makefile that an agent host does not have. `PatchStateStopped`
+Those runs have no `homelab_job_*` metrics: they are not wrapped in
+`run-scheduled.sh`, as only `zeek-archive-prune` and `backup-retention` are on
+an agent host. `PatchStateStopped`
 covers them from the data side instead: it fires for a host that *was* reporting
 and has stopped, which is what separates a host with nothing to report from a
 host whose collector died. Two things made that rule necessary rather than
@@ -1043,6 +1063,7 @@ expected rather than a second fault.
 | --- | --- | --- |
 | `ScheduledJobNeverRan` right after install | The job has a threshold declared and has never reported a result | Expected for `verify-ca-key-backup` until you first verify the CA key, and for `offsite-copy` until the first visit makes the copy. For anything else, `systemctl start homelab-<job>.service` and read the journal |
 | `ScheduledJobStaleCritical` | A job has gone three of its own periods without a success — one and a half of the allowance in the `JOBS` table, which is twice the period; a weekly backup three weeks stale, a nightly one three nights, and never under a day for the hourly collectors — and the `ScheduledJobStale` warning for it has been repeating on the in-house channel unanswered | The same first look as the warning: `systemctl list-timers 'homelab-*'`, then `journalctl -u homelab-<job>.service`. The rows below name the usual cause per job. The page holds the warning back while it is up, so a job that recovers clears both at once |
+| `ScheduledJobFailed` for `backup-retention`, or `oracle`'s disk filling | `homelab-backup-gate --retention` failed on `oracle`, or has stopped running (no alert sees that) | On `oracle`: `systemctl list-timers homelab-backup-retention.timer`, then `journalctl -u homelab-backup-retention.service`. The backup runs cannot delete there, so nothing else frees that disk ([ADR-0204](../adr/0204-let-the-backup-keys-add-to-oracle-and-never-delete.md)) |
 | `OffsiteCopyStale` | Ninety days since the newest sets were last copied to the offsite drive, the spare `HOUSEHOLD` drive ([ADR-0132](../adr/0132-carry-the-offsite-copy-on-the-spare-drive.md)), and proved there | Bring it back, mount it and run `make backup-offsite DEST=…` — [`copy-the-backups-offsite.md`](copy-the-backups-offsite.md). `--list`, `--verify-only` and `--prune` do not clear it, on purpose |
 | `CaKeyBackupUnproven` | No offline copy of `certificates/ca-key.pem` has been proved in ninety days — or ever, or not since the CA was re-minted, which the fingerprint label tells apart | Mount the medium and `make certs-verify-backup KEY=…` ([`back-up-the-ca-key.md`](back-up-the-ca-key.md)). After a re-mint, copy the new key there first; the old copy is refused |
 | `ScheduledWorkflowDisabled` | GitHub stopped a workflow's schedule after 60 days with no repository activity, or someone turned it off | `gh workflow enable <file>`. Nothing ran in the gap, so run it once by hand too: `gh workflow run <file>` |

@@ -39,10 +39,11 @@ make backup ARGS=--list
 ```
 
 The output lands in `backups/volumes/<STAMP>/`, which is gitignored. Each
-archive is age-encrypted to every recipient of
-[`secrets/observability.sops.yaml`](../../secrets/observability.sops.yaml) —
-whoever can open the stack's secrets can open its volumes, and the manifest
-records which keys those were. A set is complete only when it has a
+archive is age-encrypted to the two keys of `.sops.yaml`'s backup rule, the
+operator's on `desktop-02` and the offline medium's, and not to
+`prometheus`'s own: this host writes the sets and cannot read them
+([ADR-0206](../adr/0206-encrypt-the-backups-to-keys-no-host-holds.md)). The
+manifest records which keys those were. A set is complete only when it has a
 `MANIFEST`; the backup writes that last, and a set without one is the wreckage
 of a failed run.
 
@@ -759,7 +760,7 @@ What it checks, each written to `restore-drill-checks.prom` as
 | Check | Passes when |
 | --- | --- |
 | `set/manifest` | every archive's sha256 matches the set's `MANIFEST`, as `restore-volumes.sh` demands |
-| `set/decrypts` | `backup-volumes.sh --verify-only` passes on the set, as the nightly job's does |
+| `set/decrypts` | `backup-volumes.sh --verify-only --decrypt` passes on the set with the key brought for the run. The nightly verify cannot do this: it holds no key that opens a set |
 | `host/space` | the docker volumes' filesystem has room for the archives' measured, decompressed size plus `RESTORE_DRILL_RESERVE_GB` (default 10) left free for the live stack |
 | `<volume>/restored` | the archive decrypted and extracted into its scratch volume |
 | `<volume>/nonempty` | files came back |
@@ -776,8 +777,10 @@ reminder to run the next one.
 **When it fails.** The drill printed a `FAIL` line for every failed check in
 the window you ran it from. The scratch volumes are already gone. Then:
 
-- `set/decrypts`: the set itself is bad. `make verify-backups` says which
-  archive, and §0 says what to do about a set that will not decrypt.
+- `set/decrypts`: the set itself is bad, or the key brought is not one of
+  its two. To see which archive fails, with the key still in `/dev/shm`:
+  `SOPS_AGE_KEY_FILE=/dev/shm/operator-age-key.txt make backup ARGS="--verify-only --decrypt --set <STAMP> --local-only"`.
+  §0 says what to do about a set that will not decrypt.
 - `host/space`: free room on the host, or the drill cannot run; nothing else
   is wrong.
 - `set/manifest`: an archive is not the one the set was written with. Treat
@@ -848,11 +851,16 @@ export COMPOSE_PROJECT_NAME=rehearse BIND_ADDR=127.0.0.1 INGEST_BIND_ADDR=127.0.
   GRAFANA_PORT=13000 ALLOY_PORT=12346 SYSLOG_TLS_PORT=16514 \
   ALLOY_HOSTNAME=rehearse-alloy
 
-./scripts/restore-volumes.sh --from <STAMP>
+SOPS_AGE_KEY_FILE=/dev/shm/operator-age-key.txt ./scripts/restore-volumes.sh --from <STAMP>
 docker compose -f stacks/observability/compose.yaml -f rehearse.yaml up -d
 # ... run section 4 against it with docker exec ...
 docker compose -f stacks/observability/compose.yaml -f rehearse.yaml down --volumes
 ```
+
+Bring the operator's key first, as
+[Bring the operator's key for one run](#bring-the-operators-key-for-one-run)
+says, and destroy it once the restore has run: without it the restore stops in
+phase 1, because `prometheus`'s own key opens none of the sets.
 
 Set `ALLOY_HOSTNAME` to something distinct. It is what lets you tell restored
 log lines from ones the rehearsal stack produced, which is the whole of check 6b.
@@ -860,10 +868,11 @@ log lines from ones the rehearsal stack produced, which is the whole of check 6b
 The cheap check, worth running whenever a set is written somewhere new:
 
 ```bash
-make restore ARGS="--dry-run --from latest"
+SOPS_AGE_KEY_FILE=/dev/shm/operator-age-key.txt make restore ARGS="--dry-run --from latest"
 ```
 
-That proves the key on this host decrypts every file in the set, that each
+With the operator's key brought for the run, that proves the key decrypts
+every file in the set, that each
 stream survives its gzip CRC end to end, that each unpacks to a complete tar
 holding the volume its filename claims, and that the set contains all five
 volumes rather than the four somebody noticed were missing later. It proves

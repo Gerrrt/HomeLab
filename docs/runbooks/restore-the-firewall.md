@@ -4,7 +4,8 @@
 **Time:** about 40 minutes onto the spare — 42 on the 2026-09-27 rehearsal,
 firmware surprises included; considerably longer without a spare
 **You will need:** a recent backup (on `prometheus`, or its copy on `oracle`),
-the age key (on `prometheus`, or its offline copy), the pfSense installer on
+one of the two keys the exports are encrypted to (the operator's, on
+`desktop-02`, or the offline medium's; `prometheus` holds neither), the pfSense installer on
 bootable media, and physical access to the rack
 
 > [!NOTE]
@@ -43,8 +44,11 @@ make backup-firewall ARGS=--list
 ```
 
 The output lands in `backups/firewall/`, which is gitignored. It is
-SOPS-encrypted with the same age recipient as everything else in
-[`.sops.yaml`](../../.sops.yaml).
+SOPS-encrypted to the two keys of [`.sops.yaml`](../../.sops.yaml)'s backup
+rule, the operator's on `desktop-02` and the offline medium's. `prometheus`
+writes the exports and cannot read them
+([ADR-0206](../adr/0206-encrypt-the-backups-to-keys-no-host-holds.md)): the run
+checks the config before it is encrypted, and the recipients after.
 
 **It lives somewhere other than the machine that made it.** A backup on
 `prometheus` protects against `morpheus` failing and nothing else, so the same
@@ -54,11 +58,16 @@ with no copy is reported as a failed job, not a partial success, so the nightly
 timer's `ScheduledJobFailed` is also the alarm for "the config has stopped
 leaving this host". `oracle` holds ciphertext only. The age key is not there and
 must never be put there; the copy is verified by pulling the bytes back and
-comparing them with the file that was just proven to decrypt.
+comparing them with the file that was just checked here.
 
 ```bash
-make backup-firewall ARGS=--verify-only   # newest export decrypts here, and is byte-identical there
+make backup-firewall ARGS=--verify-only   # newest export is sealed to the backup rule, and is byte-identical there
 ```
+
+Without a key that is all it can prove. To see the export decrypt, with its
+config version and rule count, bring the operator's key for the run
+([`restore-the-stack.md`](restore-the-stack.md#bring-the-operators-key-for-one-run))
+and name it: `SOPS_AGE_KEY_FILE=/dev/shm/operator-age-key.txt make backup-firewall ARGS=--verify-only`.
 
 That is off-host, not offsite. Both laptops share a shelf, a mains circuit and
 a roof. The copy beyond them is the newest export on the offsite
@@ -67,9 +76,14 @@ drive, refreshed every ninety days
 [`copy-the-backups-offsite.md`](copy-the-backups-offsite.md)); restoring from it starts by
 copying that one file back into `backups/firewall/`.
 
-**How far back you can reach.** The same run applies retention: the newest
-`FW_KEEP` exports survive on each side and the rest are removed, so a nightly
-job cannot grow without bound. The default is thirty, which at one export a
+**How far back you can reach.** The same run applies retention here: the
+newest `FW_KEEP` exports survive on `prometheus` and the rest are removed, so a
+nightly job cannot grow without bound. It cannot delete on `oracle`: its key
+there reaches only `homelab-backup-gate`, which has no verb that deletes
+([ADR-0204](../adr/0204-let-the-backup-keys-add-to-oracle-and-never-delete.md)).
+`oracle` ages its copies out itself, daily, with the numbers in
+`scripts/backup-gate.sh` (thirty days, at least thirty kept), so raising
+`FW_KEEP` here does not change what `oracle` keeps. The default is thirty, which at one export a
 night is about a month — long enough to reach back past a bad firewall change
 nobody noticed for a fortnight, which is the window that actually matters here.
 Raise it with `FW_KEEP` in `/etc/default/homelab-timers` if you want longer; an
@@ -77,14 +91,18 @@ export is a couple of hundred kilobytes, so this is cheap. `FW_KEEP` and not
 `KEEP`, because every unit reads that same file and `make backup` already uses
 `KEEP` for volume sets, which are measured in gigabytes.
 
-Retention never removes the newest export, never touches a file this script did
-not write, and on `oracle` also clears the `.part` fragments a copy that died
-mid-transfer leaves behind. `ARGS=--list` is its dry run — it marks exactly what
-the next run would remove — and `ARGS=--prune` applies it without taking a new
-export:
+Retention never removes the newest export and never touches a file this script
+did not write. On `oracle`, the gate's own retention clears the `.part`
+fragments a copy that died mid-transfer leaves behind, after two days.
+`ARGS=--list` is the local dry run — it marks exactly what the next run would
+remove here — and `ARGS=--prune` applies it without taking a new export:
 
 ```bash
 make backup-firewall ARGS=--list
+```
+
+```bash
+make backup-firewall ARGS=--prune
 ```
 
 The copy needs two things once, both done on `prometheus` as `robo`. Accept
@@ -174,14 +192,17 @@ Then fetch the one you chose, replacing `<STAMP>`:
 mkdir -p backups/firewall && ssh atropos@10.0.99.30 homelab-backup-gate get backups/firewall config-<STAMP>.sops.yaml > backups/firewall/config-<STAMP>.sops.yaml
 ```
 
-Decrypt the backup somewhere that has the age key. `--input-type yaml`, not
+Decrypt the backup with the operator's key brought for the run
+([`restore-the-stack.md`](restore-the-stack.md#bring-the-operators-key-for-one-run)),
+or on a machine that has the offline medium's. `--input-type yaml`, not
 `binary`: the file is a YAML document holding an encrypted blob, and the
 `binary` form this runbook carried until 2026-09-03 fails on the first byte
 with *Error unmarshalling input json*. `make backup-firewall` decrypts the same
-way on every run, which is how the runbook was found to disagree with it.
+way whenever it holds a key, which is how the runbook was found to disagree
+with it.
 
 ```bash
-sops --decrypt --input-type yaml --output-type binary \
+SOPS_AGE_KEY_FILE=/dev/shm/operator-age-key.txt sops --decrypt --input-type yaml --output-type binary \
   backups/firewall/config-<STAMP>.sops.yaml > /tmp/config.xml
 ```
 
@@ -544,7 +565,9 @@ To run it again:
    be undone. Windows setup's own shell (Shift+F10) answers all of it without
    finishing setup or touching a network.
 2. Take the newest export from `oracle`, not from `prometheus`, check
-   `make backup-firewall ARGS=--verify-only` for its rule count, and decrypt
+   `make backup-firewall ARGS=--verify-only` for its rule count with the
+   operator's key named by `SOPS_AGE_KEY_FILE` (without a key it proves only
+   the seal and the copy), and decrypt
    it per §2 only once the bench is ready.
 3. §3 steps 0–3 on the bench: firmware, install with the onboard port on a
    house network, **unplug it**, then restore from a laptop on the card's port.

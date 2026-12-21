@@ -153,7 +153,7 @@ in CI, through `self-tests.sh`. The two rows marked *via `lint`* run inside
 | --- | --- | --- |
 | `backup-volumes.sh` | `backup` | Quiesces the observability stack, archives, encrypts and verifies its volumes, and copies them to `oracle` |
 | `restore-volumes.sh` | `restore` | Puts a backup set back |
-| `restore-drill.sh` | `restore-drill`; timer | The monthly restore drill: the newest volume set is restored into scratch `restore-drill_*` volumes, checked offline for data that predates its stamp, removed, and the result written to `restore-drill-checks.prom`; never touches the live stack ([ADR-0176](../docs/adr/0176-drill-a-restore-of-the-newest-set-every-month.md)) |
+| `restore-drill.sh` | `restore-drill` | The monthly restore drill, run by the operator with `make restore-drill KEY=…` (no timer since [ADR-0206](../docs/adr/0206-encrypt-the-backups-to-keys-no-host-holds.md)): the newest volume set is restored into scratch `restore-drill_*` volumes, checked offline for data that predates its stamp, removed, and the result written to `restore-drill-checks.prom`; never touches the live stack ([ADR-0176](../docs/adr/0176-drill-a-restore-of-the-newest-set-every-month.md)) |
 | `backup-firewall.sh` | `backup-firewall`, `backup-switch` | `morpheus`'s pfSense config, and `neo`'s RouterOS export with `BACKUP_DEVICE=switch`, each encrypted at rest and copied off-host |
 | `backup-nas.sh` | `backup-nas` | The media tier's state, pulled from `smaug`'s newest snapshot ([ADR-0045](../docs/adr/0045-pull-jellyfins-state-from-a-snapshot-over-ssh.md)) |
 | `backup-wiki.sh` | `backup-wiki` | A dump of the wiki's database, pulled off `oracle` ([ADR-0065](../docs/adr/0065-pull-the-wikis-database-to-prometheus-as-a-dump.md)) |

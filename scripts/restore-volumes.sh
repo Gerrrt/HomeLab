@@ -465,8 +465,11 @@ if ((SAFETY)); then
   done
   # The snapshot gets a manifest of its own, in the same shape, so rolling back
   # is `--from .pre-restore-<STAMP>` rather than a hand-written docker command
-  # typed under pressure. The leading dot keeps it out of backup-volumes.sh's
-  # set listing and therefore out of retention: nothing prunes it but you.
+  # typed under pressure. backup-volumes.sh's set listing does see it (it has a
+  # MANIFEST), but nothing prunes it but you: prune() refuses any directory
+  # whose name does not start with a digit, and copy_offhost skips it as not a
+  # stamp. `--from latest` and the drill's newest set pass it over only because
+  # `sort -r` collates '.' below the digits, as it does byte-wise (the C locale).
   {
     printf '# pre-restore snapshot taken before restoring %s\n' "${STAMP}"
     printf 'stack\t%s\n' "${STACK}"

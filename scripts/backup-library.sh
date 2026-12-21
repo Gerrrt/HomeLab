@@ -57,17 +57,19 @@
 # The same reasons backup-nas.sh gives: one sentinel table (immich-library is
 # an ARCHIVE name there, like jellyfin-config), one verify(), one set layout,
 # and the far-side helpers #535 built — copy_offhost, the far-side sha256
-# check, prune_offhost. The sets are in backups/immich-library/, not
+# check, and prune_offhost, which since ADR-0204 only says that oracle's
+# retention is its own timer. The sets are in backups/immich-library/, not
 # backups/volumes/, so neither KEEP nor verify_set's volume list can see the
 # other kind.
 #
 # WHAT CROSSES THE WIRE
 #
-# Everything backup-volumes.sh sends, under its rules (oracle's login shell is
-# zsh with nomatch on), plus one command of this script's own, sent before any
-# tar runs:
+# Verbs, never a shell command. Every request is `homelab-backup-gate VERB
+# ARGS`, which oracle's gate (scripts/backup-gate.sh, ADR-0204) runs whether or
+# not the key is pinned: the list, mkdir and put that backup-volumes.sh sends,
+# plus one of this script's own, sent before any tar runs:
 #
-#   mkdir -p '<dir>' && df -Pk '<dir>'
+#   homelab-backup-gate df <dir>      mkdir -p <dir>, then df -Pk <dir>
 #
 # oracle's backups/ is on its ROOT logical volume, beside the volume, NAS and
 # firewall sets and beneath its own dead man's switch. A library that outgrows
@@ -79,10 +81,18 @@
 # WHY LIB_KEEP AND NOT KEEP
 #
 # Every unit reads /etc/default/homelab-timers and backup-volumes.sh owns KEEP
-# there, as backup-nas.sh owns NAS_KEEP. Two, not seven: each set is the whole
-# library, oracle's room is the constraint, and deletion is not what this copy
-# is for — Immich's own trash keeps a deleted asset thirty days. Two nights is
-# the window to notice that the disk under the newest set was already wrong.
+# there, as backup-nas.sh owns NAS_KEEP. LIB_KEEP is this host's retention.
+# Two, not seven: each set is the whole library, so room is the constraint,
+# and deletion is not what this copy is for — Immich's own trash keeps a
+# deleted asset thirty days. Two nights is the window to notice that
+# the disk under the newest set was already wrong.
+#
+# oracle keeps library sets by its own timer (ADR-0204): 14 days, and never
+# fewer than 2, which on a nightly run is about 14 whole sets. Those numbers
+# are fixed in backup-gate.sh's AREAS table, so changing LIB_KEEP here does not
+# change them there. Fourteen sets of the whole library is what oracle's room
+# must hold, so that room bounds how big the library can grow, and the df
+# preflight above refuses a run before oracle fills.
 #
 # --prove
 #
@@ -102,14 +112,14 @@
 #   scripts/backup-library.sh --verify-only          re-verify the newest set, here and there
 #   scripts/backup-library.sh --verify-only --all    re-verify every retained set, here and there
 #   scripts/backup-library.sh --verify-only --set <STAMP>
-#   scripts/backup-library.sh --prune                apply retention only, both sides
+#   scripts/backup-library.sh --prune                apply retention here only; oracle's is its own timer
 #   scripts/backup-library.sh --prove [--set <STAMP>]  hash every original in a set against immich-db
 #   scripts/backup-library.sh --self-test            the refusals, the set and the proof, against a throwaway tree
 #
 # Environment:
 #   LIB_SOURCE              default IMMICH_UPLOAD_LOCATION from stacks/sensitive/.env, else /srv/immich
 #   LIB_OFFHOST             default atropos@10.0.99.30:backups/immich-library
-#   LIB_KEEP                default 2          complete sets to retain, here and there
+#   LIB_KEEP                default 2          complete sets to retain here (oracle keeps 14 days)
 #   LIB_ATTEMPTS            default 3          reads of a library that keeps changing before the run fails
 #   LIB_OFFHOST_RESERVE_KB  default 15728640   KiB that must stay free on the far side after a set lands
 #   LIB_DB_CONTAINER        default sensitive-immich-db   where --prove reads the asset table
@@ -479,7 +489,7 @@ case "${MODE}" in
       red "and this host's key authorised there — docs/runbooks/restore-the-stack.md §0"
       exit 1
     fi
-    prune_offhost || exit 1
+    prune_offhost
     exit 0
     ;;
 esac
@@ -521,9 +531,8 @@ case "${MODE}" in
     if ((LOCAL_ONLY)); then
       info "--local-only: retention was applied here; ${OFFHOST_TARGET} was not touched"
     else
-      need ssh
       printf '\n'
-      prune_offhost || exit 1
+      prune_offhost
     fi
     exit 0
     ;;
@@ -714,12 +723,7 @@ else
     red "host's key authorised there — docs/runbooks/restore-the-stack.md §0"
     exit 1
   fi
-  if ! prune_offhost; then
-    printf '\n'
-    red "wrote and copied ${STAMP} but retention on ${OFFHOST_TARGET} FAILED"
-    red "the backup is safe; the far side is growing, and its reserve is what stops it"
-    exit 1
-  fi
+  prune_offhost
   printf '\n'
   info "Copied to ${OFFHOST_TARGET}:${OFFHOST_DIR} — off-host, NOT off-house (ADR-0064, ADR-0122)."
 fi

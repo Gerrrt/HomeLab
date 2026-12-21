@@ -25,8 +25,11 @@ encrypted exactly as it is here, on a drive kept outside the house.
 `HOUSEHOLD` drive, and it holds no key. Until 2026-11-24 the copy rode on the
 second age recipient's medium, which put the ciphertext beside a key that
 opens it. Now the drive alone opens nothing: a restore needs the drive and
-one of the two age keys, the second recipient's medium or the offline copy
-of the first. Losing the drive loses only ciphertext. Keep it out of the
+one of the two keys of `.sops.yaml`'s backup rule: the operator's, on
+`desktop-02` (or its offline copy), or the offline medium's. `prometheus`'s
+own key opens none of the sets
+([ADR-0206](../adr/0206-encrypt-the-backups-to-keys-no-host-holds.md)). Losing
+the drive loses only ciphertext. Keep it out of the
 house between visits.
 
 **One copy of record.** The proof below records one timestamp. If the sets are
@@ -156,8 +159,10 @@ Then [`restore-the-stack.md`](restore-the-stack.md) (`make restore
 ARGS="--from <STAMP>"`), [`restore-the-firewall.md`](restore-the-firewall.md),
 [`build-the-nas.md`](build-the-nas.md) §6 and
 [`stacks/wiki/README.md`](../../stacks/wiki/README.md) § Restore as written.
-None of it decrypts without an age key, and the drive holds none: bring the
-second recipient's medium, or the offline copy of the first key, as well.
+None of it decrypts without one of the backup rule's two keys, and the drive
+holds neither: bring the operator's key from `desktop-02`, as
+[`restore-the-stack.md`](restore-the-stack.md#bring-the-operators-key-for-one-run)
+says, or the offline medium, as well.
 
 ## If something goes wrong
 

@@ -310,7 +310,15 @@ it prompts, and it is recoverable from a backup set — see
 ```bash
 make backup                                 # quiesce, archive, encrypt, verify
 make backup ARGS=--list                     # the sets that exist
-make restore ARGS="--dry-run --from latest" # prove the newest one is readable
+```
+
+To prove the newest set is readable, bring the operator's key for the run
+([`restore-the-stack.md`](restore-the-stack.md#bring-the-operators-key-for-one-run)):
+`prometheus`'s own key opens none of the sets
+([ADR-0206](../adr/0206-encrypt-the-backups-to-keys-no-host-holds.md)).
+
+```bash
+SOPS_AGE_KEY_FILE=/dev/shm/operator-age-key.txt make restore ARGS="--dry-run --from latest"
 ```
 
 `make backup` stops the services for the length of the copy — about ninety

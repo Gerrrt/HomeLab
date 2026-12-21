@@ -10,11 +10,10 @@
 # the NAS set (backup-nas.sh, weekly) and the wiki's database
 # (backup-wiki.sh, nightly, since #251) — and every copy of each sits on the
 # same shelf: here, on oracle, or in the wiki's case here alone. ADR-0048 sends one copy of each beyond it,
-# on the offline medium that holds the second age recipient (ADR-0024, #294),
-# which is off-estate by construction and already owes this host a visit every
-# ninety days to prove that key. This script is what that visit runs against
-# the medium, and it is the third human job with a deadline and no timer, after
-# verify-key-backup and verify-ca-key-backup.
+# on the spare HOUSEHOLD drive since ADR-0132, kept out of the house and
+# brought back every ninety days; it holds no key. This script is what that
+# visit runs against the drive. It is one of the JOBS rows with a deadline and
+# no timer, beside restore-drill and verify-ca-key-backup.
 #
 # It moves nothing over a network. DEST is a mounted directory, and the whole
 # point is that it is a directory on a disk that will be somewhere else by
@@ -50,8 +49,9 @@
 #
 # Before it writes anything, a run re-verifies every complete set already on
 # the medium against that set's own MANIFEST — the hashes were computed on
-# bytes verify() had just decrypted, and the far-side check on oracle uses the
-# same column. That is the proof that LAST visit's bytes survived ninety days
+# the ciphertext whose plaintext was checked as it streamed into age (and
+# decrypted where the writing run held a key, which since ADR-0206 prometheus
+# does not), and the far-side check on oracle uses the same column. That is the proof that LAST visit's bytes survived ninety days
 # on the medium, and it is a stronger claim than hashing a copy the page cache
 # still holds. Then it copies, syncs, and hashes the new copy the same way. A
 # set that differs fails the run and is named with its repair; nothing is
@@ -60,7 +60,7 @@
 # The run is wrapped by run-scheduled.sh under the job name offsite-copy, so a
 # success is a timestamp Prometheus can read and OffsiteCopyStale fires when it
 # passes ninety days — the deadline lives in the JOBS table in
-# install-timers.sh, beside the two key proofs, and nowhere else. --list,
+# install-timers.sh, beside the other timerless rows, and nowhere else. --list,
 # --verify-only and --prune run unwrapped from the Makefile on purpose:
 # inspecting the medium is not the same as refreshing it, and must not reset
 # the clock. --prune still takes the `backups` lock itself, the one the wrapper
@@ -195,7 +195,7 @@ if [[ "${1:-}" == "--self-test" ]]; then
     set +e
     OUT="$(OFFSITE_SOURCE="${SRC_FOR_TEST:-${SRC}}" STACK=observability OFFSITE_KEEP="${KEEP_FOR_TEST:-1}" \
            OFFSITE_UNSAFE_SKIP_MEDIUM_CHECKS="${SKIP_MEDIUM-1}" HOMELAB_LOCK_DIR="${T}" \
-           OFFSITE_LOCK_WAIT="${LOCK_WAIT_FOR_TEST:-900}" OFFSITE_RECIPIENTS="${K1},${K2}" \
+           OFFSITE_LOCK_WAIT="${LOCK_WAIT_FOR_TEST:-900}" OFFSITE_RECIPIENTS="${RECIP_FOR_TEST-${K1},${K2}}" \
            "${BASH_SOURCE[0]}" "$@" 2>&1)"
     RC=$?
     set -e
@@ -444,6 +444,34 @@ if [[ "${1:-}" == "--self-test" ]]; then
   SRC_FOR_TEST="${SRC4}" run "${M4}"
   check "a set that records no recipients is not a proof" 1 "records no recipients"
 
+  # The real lookup, with no OFFSITE_RECIPIENTS: what prometheus writes is
+  # sealed to the .sops.yaml backup rule (ADR-0206), so a set sealed to those
+  # keys travels, and one sealed to the stack's secrets recipients (the
+  # catch-all, which holds prometheus's own key) does not.
+  BACKUP_KEYS="$("${REPO_ROOT}/scripts/key-recipients.sh" --list --backups | paste -sd, -)"
+  STACK_KEYS="$("${REPO_ROOT}/scripts/key-recipients.sh" --list --stack observability | paste -sd, -)"
+  if [[ -n ${BACKUP_KEYS} && -n ${STACK_KEYS} && ${BACKUP_KEYS} != "${STACK_KEYS}" ]]; then
+    SRC7="${T}/backups-realkeys"; M7="${T}/medium-realkeys"
+    mkdir -p "${SRC7}/volumes" "${SRC7}/nas" "${SRC7}/wiki" "${SRC7}/firewall" "${M7}"
+    SET_RECIPIENTS="${BACKUP_KEYS}" fake_set "${SRC7}/volumes" 20261212T033000Z backup-volumes.sh grafana-data
+    SET_RECIPIENTS="${BACKUP_KEYS}" fake_set "${SRC7}/nas" 20261212T033000Z backup-nas.sh jellyfin-config
+    SET_RECIPIENTS="${BACKUP_KEYS}" fake_set "${SRC7}/wiki" 20261212T044500Z backup-wiki.sh wiki-db
+    SET_RECIPIENTS="${BACKUP_KEYS}" fake_export "${SRC7}/firewall/config-20261212T043000Z.sops.yaml"
+    RECIP_FOR_TEST="" SRC_FOR_TEST="${SRC7}" run "${M7}"
+    check "sets sealed to the backup rule travel, read through key-recipients.sh" 0 "the medium holds the newest of each kind, proved"
+    SRC8="${T}/backups-stackkeys"; M8="${T}/medium-stackkeys"
+    mkdir -p "${SRC8}/volumes" "${SRC8}/nas" "${SRC8}/wiki" "${SRC8}/firewall" "${M8}"
+    SET_RECIPIENTS="${STACK_KEYS}" fake_set "${SRC8}/volumes" 20261212T033000Z backup-volumes.sh grafana-data
+    SET_RECIPIENTS="${BACKUP_KEYS}" fake_set "${SRC8}/nas" 20261212T033000Z backup-nas.sh jellyfin-config
+    SET_RECIPIENTS="${BACKUP_KEYS}" fake_set "${SRC8}/wiki" 20261212T044500Z backup-wiki.sh wiki-db
+    SET_RECIPIENTS="${BACKUP_KEYS}" fake_export "${SRC8}/firewall/config-20261212T043000Z.sops.yaml"
+    RECIP_FOR_TEST="" SRC_FOR_TEST="${SRC8}" run "${M8}"
+    check "a volume set sealed to the stack's secrets recipients, not the backup rule, does not travel" 1 "NOT held: volumes"
+  else
+    printf '\033[0;31m  FAIL\033[0m %s\n' "key-recipients.sh could not tell the backup rule from the stack's recipients"
+    fail=1
+  fi
+
   KEEP_FOR_TEST=0 run "${M}" --list; check "OFFSITE_KEEP=0 is rejected" 1 "OFFSITE_KEEP must be a positive integer"
   exit "${fail}"
 fi
@@ -555,19 +583,30 @@ is_export()    { [[ $1 =~ ^config-[0-9]{8}T[0-9]{6}Z\.sops\.yaml$ ]]; }
 # Both halves are read without decrypting anything. A set's MANIFEST carries a
 # `recipient` line, the comma-joined keys backup-volumes.sh and backup-nas.sh
 # encrypted to. An export's own `sops:` block lists its recipients in
-# plaintext, the same metadata key-recipients.sh reads. Against them: who can
-# open the stack's secrets now. A set is fit to travel when every one of those
-# opens it. A key it names that has since been removed does no harm, so the
-# test is "none missing", not "equal".
+# plaintext, the same metadata key-recipients.sh reads. Against them: the keys
+# the backup scripts encrypt that kind to now. A set is fit to travel when
+# every one of those opens it. A key it names that has since been removed does
+# no harm, so the test is "none missing", not "equal".
+#
+# Which keys, by ADR-0206: everything prometheus writes (its volume sets, the
+# NAS's, the wiki's and the firewall's exports) is sealed to the .sops.yaml
+# backup rule, the operator's key and the offline medium's, as
+# backup-volumes.sh's recipients() does. Only trinity's sensitive sets keep
+# their stack's own two. Reading the stack's secrets file instead, as this did
+# until 2026-12-21, wanted prometheus's own key in every set, and ADR-0206 put
+# it in none: every set written since would have been refused as unfit.
 #
 # OFFSITE_RECIPIENTS overrides the "now" list, comma-joined. Only the
-# self-test sets it, because its fake sets have no secrets file behind them.
+# self-test sets it, because its fake sets are sealed to fake keys.
 current_recipients() {  # <stack>
   if [[ -n ${OFFSITE_RECIPIENTS:-} ]]; then
     tr ',' '\n' <<<"${OFFSITE_RECIPIENTS}"
-  else
-    "${REPO_ROOT}/scripts/key-recipients.sh" --list --stack "$1" 2>/dev/null || true
+    return
   fi
+  case "$1" in
+    sensitive) "${REPO_ROOT}/scripts/key-recipients.sh" --list --stack "$1" 2>/dev/null || true ;;
+    *)         "${REPO_ROOT}/scripts/key-recipients.sh" --list --backups 2>/dev/null || true ;;
+  esac
 }
 set_recipients()    { manifest_field "$1" recipient | tr ',' '\n'; }
 export_recipients() { grep -oE 'recipient: age1[a-z0-9]+' "$1" 2>/dev/null | cut -d' ' -f2 || true; }
@@ -758,15 +797,14 @@ if [[ ${MODE} == list ]]; then
 fi
 
 # Who must be able to open what travels, read once for both paths below.
-# Volumes are the stack's; the NAS sets and the firewall export are encrypted to
-# the estate's catch-all rule, which observability's file carries
-# (backup-nas.sh's NAS_RECIPIENT_STACK, honoured here too). The wiki's sets are
-# the same catch-all's by default, and backup-wiki.sh's WIKI_RECIPIENT_STACK is
-# honoured the same way.
+# Volumes are sealed by the stack's rule in current_recipients(); the NAS and
+# wiki sets and the firewall export are always prometheus's, so always the
+# backup rule's (backup-nas.sh, backup-wiki.sh and backup-firewall.sh read
+# key-recipients.sh --list --backups).
 if [[ ${MODE} == verify || ${MODE} == copy ]]; then
   WANT_VOL="$(current_recipients "${STACK}")"
-  WANT_EST="$(current_recipients "${NAS_RECIPIENT_STACK:-observability}")"
-  WANT_WIKI="$(current_recipients "${WIKI_RECIPIENT_STACK:-observability}")"
+  WANT_EST="$(current_recipients observability)"
+  WANT_WIKI="${WANT_EST}"
   [[ -n ${WANT_VOL} && -n ${WANT_EST} && -n ${WANT_WIKI} ]] \
     || die "could not read who can open the secrets now (scripts/key-recipients.sh --list), so whether the sets open with the key on the medium cannot be checked"
 fi

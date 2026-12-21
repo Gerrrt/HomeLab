@@ -4,10 +4,13 @@ Documentation=file:///home/robo/code/Gerrrt/HomeLab/docs/adr/0204-let-the-backup
 
 [Timer]
 Unit=homelab-backup-retention.service
-# 08:15 UTC: after every push of the night has landed (the last, trinity's
-# library on Saturdays, starts 03:30 and takes hours over oracle's 100 Mb/s
-# link), so a set is never aged out while the copy that would replace it is
-# still running.
+# 08:15 UTC. Not every push has landed by then: trinity's library copy runs
+# daily at 05:15 house time and its sensitive sets at 04:30, which is after
+# 08:15 UTC, and the switch export lands at 09:45 UTC. That is safe without
+# ordering: the gate ages out a complete set or export only when it is older
+# than its area's days AND at least its area's count of complete ones are
+# newer, so a copy still in flight can never leave an area short, and a
+# `.part` is left two days.
 #
 # Persistent=true because oracle is a laptop and can be off at 08:15; a missed
 # run is caught up at the next boot.

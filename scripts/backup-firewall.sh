@@ -62,28 +62,26 @@
 # the second age recipient's medium, carried there on its ninety-day visit.
 #
 # The verification pulls the bytes BACK and compares them against the file that
-# was just checked — proving the remote holds a restorable backup
-# without the remote ever being able to read one. Known limit, stated rather
-# than engineered away: the ssh key that writes there can also delete there. A
-# rogue prometheus could clobber every copy on oracle. Retention below widens
-# that key's reach from overwrite to remove, which is the same trust in the
-# same key rather than a new exposure. Append-only storage is a different
-# mechanism and a different issue.
+# was just checked — proving the remote holds the backup this host wrote
+# without the remote ever being able to read one. The key that writes there
+# cannot delete or overwrite there (ADR-0204): it reaches only
+# homelab-backup-gate (scripts/backup-gate.sh), which takes verbs, never a
+# shell command, and has no verb that removes a file or replaces a finished
+# one. A rogue prometheus can add exports on oracle but not clobber one.
 #
 # WHAT RETENTION DELETES, AND WHAT IT REFUSES TO
 #
-# For its first day this script kept every export it had ever taken, on both
-# sides, forever. Nightly, that is unbounded. FW_KEEP bounds it: the newest
-# FW_KEEP exports survive here and on the far side, and nothing else is
-# touched. The newest is never evicted, a file this script did not write is
-# counted and reported but never deleted, and a name that fails validation is
-# refused rather than removed — the posture scripts/backup-volumes.sh prune()
-# already sets.
+# Here, FW_KEEP bounds it by count: the newest FW_KEEP exports survive and
+# nothing else is touched. The newest is never evicted, a file this script did
+# not write is counted and reported but never deleted, and a name that fails
+# validation is refused rather than removed — the posture
+# scripts/backup-volumes.sh prune() already sets.
 #
-# It is one knob for both sides on purpose. A smaller far-side bound would have
-# prune remove what the next run's copy step then re-uploads, nightly, forever;
-# a larger one cannot be expressed at all, because the delete list is derived
-# from a locally-computed picture of what the far side should be holding.
+# On oracle, retention is its own timer, `homelab-backup-gate --retention`
+# (ADR-0204): an export goes once it is 30 days old and at least 30 newer ones
+# remain, and a .part from a copy that died goes after two days. Those numbers
+# are fixed in backup-gate.sh's AREAS table, so changing FW_KEEP here does not
+# change them there.
 #
 # FW_KEEP and not KEEP: all four units read the same /etc/default/homelab-timers
 # and scripts/backup-volumes.sh already owns `KEEP` there. One line meant for
@@ -95,7 +93,7 @@
 #   scripts/backup-firewall.sh --local-only       the same without the copy — bench use
 #   scripts/backup-firewall.sh --verify-only      re-verify the newest backup, here and on the far side
 #   scripts/backup-firewall.sh --list             show what exists, here and on the far side
-#   scripts/backup-firewall.sh --prune            apply retention only, both sides
+#   scripts/backup-firewall.sh --prune            apply retention here only; oracle's is its own timer
 #   scripts/backup-firewall.sh --self-test        which keys an export is encrypted to, against fixtures
 #
 # Environment:
@@ -107,7 +105,8 @@
 #   FW_OFFHOST   default atropos@10.0.99.30:backups/firewall — user@host:dir,
 #                the dir relative to that user's home unless absolute. The
 #                nightly unit can override it in /etc/default/homelab-timers.
-#   FW_KEEP      default 30              exports to retain, here and there
+#   FW_KEEP      default 30              exports to retain here. oracle keeps its own
+#                30 days (backup-gate.sh AREAS), whatever this says
 #
 # THE SWITCH, THROUGH THE SAME SCRIPT
 #
@@ -337,10 +336,12 @@ verify() {
 # ---------------------------------------------------------------------------
 # The far side
 #
-# Nothing here needs more than sshd and coreutils on the target: no rsync, no
-# agent, no key. Files are streamed over ssh into a temp name and renamed, so a
-# copy that dies mid-transfer leaves a .part on the far side and never a
-# plausible-looking backup that is short.
+# The target needs sshd and homelab-backup-gate (ADR-0204), installed by
+# scripts/install-backup-gate.sh: no rsync, no agent, no key. Every request is a
+# gate verb. A file is streamed into the gate's put, which writes a temp name and
+# renames it, so a copy that dies mid-transfer leaves a .part on the far side
+# (aged out by the gate's retention) and never a plausible-looking backup that
+# is short.
 # ---------------------------------------------------------------------------
 OFFHOST_TARGET="${FW_OFFHOST%%:*}"
 OFFHOST_DIR="${FW_OFFHOST#*:}"
@@ -385,9 +386,10 @@ list_remote() {
 }
 
 # The regex above requires a .sops.yaml ending, so a .part left behind by a
-# copy that died mid-transfer is invisible to every other path in this file and
-# accumulates forever, up to 200 KB at a time. This is what makes them
-# visible. The grep runs here, not there — see the note on remote().
+# copy that died mid-transfer is invisible to every other path in this file.
+# oracle's retention clears them after two days; this is what makes them
+# visible to --list until then. The grep runs here, not there — see the note
+# on remote().
 list_remote_parts() {
   local out
   out="$(remote_ls)" || return 1
@@ -395,9 +397,10 @@ list_remote_parts() {
 }
 
 # The proof that a copy is a backup: pull the bytes back and compare them with
-# the file verify() already decrypted. Byte-identical to something proven to
-# decrypt IS proven to decrypt, and it costs one round trip instead of a second
-# decrypt — which oracle could not do anyway, and must not be able to.
+# the local file, whose plaintext was checked before it was encrypted and whose
+# recipient list verify() checked after (ADR-0206). Byte-identical to that file
+# is the same proof, for one round trip — and oracle never needs a key, which it
+# must not have.
 verify_remote() {
   local f="$1" name
   name="$(basename "$f")"
@@ -433,32 +436,24 @@ copy_offhost() {
 # ---------------------------------------------------------------------------
 # Retention
 #
-# ORDER: prune_local, then copy_offhost, then prune_offhost. Both boundaries
-# are forced, and getting either wrong is a loop rather than a wrong answer.
+# This script deletes only here. On oracle, retention is its own timer,
+# `homelab-backup-gate --retention` (ADR-0204): it ages each export by the time
+# oracle wrote it, against the days and count in backup-gate.sh's AREAS table,
+# and clears a .part after two days. This key has no verb that deletes there.
 #
-# prune_offhost AFTER the copy, because copy_offhost uploads every local file
-# the far side lacks. Prune the far side first and the copy in the SAME run
-# sees a directory it just shortened, re-uploads what was deleted, and verifies
-# it — then tomorrow deletes it again. That cycle is invisible except as
-# slightly longer runs.
+# prune_local runs BEFORE the copy, because copy_offhost uploads every local
+# file the far side lacks. A file past FW_KEEP here would otherwise be
+# transferred and verified, then pruned here in the same run. Pruning first
+# means the copy only ever moves bytes this host means to keep.
 #
-# prune_local BEFORE the copy, because a file outside the newest FW_KEEP here is
-# outside the newest FW_KEEP there too. Copying it first would transfer it,
-# spend a full verify round trip on it, and have prune_offhost delete it
-# seconds later in the same run. Pruning first means the copy only ever moves
-# bytes we intend to keep.
-#
-# Worst case — oracle unreachable for longer than FW_KEEP nights, so the two
-# sides share no file at all — the next successful run uploads the local set
-# and removes oracle's stale one. One run, converged, no state kept anywhere.
+# prune_offhost runs after the copy and only says where the far side's
+# retention went. It cannot fail.
 # ---------------------------------------------------------------------------
 
-# One predicate, used before anything is deleted on either side. The character
-# class is the point: no quote, backtick, $, space, newline, leading dash, and
-# no glob metacharacter can survive it. So a validated name cannot break out of
-# the single quotes it gets embedded in, cannot be read as a flag, and cannot
-# be a pattern for zsh's nomatch to fire on.
-is_backup_name() { [[ $1 =~ ^config-[0-9A-Za-z._-]+\.sops\.yaml(\.part)?$ ]]; }
+# One predicate: what prune_local may delete, and what --list counts as an
+# export rather than a stray. The character class is the point: no quote,
+# backtick, $, space, newline, leading dash or glob metacharacter survives it.
+is_backup_name() { [[ $1 =~ ^config-[0-9A-Za-z._-]+\.sops\.yaml$ ]]; }
 
 # Local retention. Runs on the strength of the local write, not the job's:
 # a night when oracle is unreachable still writes a file here, so if this hung
@@ -514,8 +509,10 @@ LOCAL_ONLY=0
 case "${1:-}" in
   --self-test)
     # recipients() against fixture policies. The first-key bug above passed
-    # every other check this script has, because an export encrypted to one
-    # key of two still decrypts with the live key, and verify() uses that.
+    # every other check this script had then, because an export encrypted to
+    # the first key of two still decrypts with that key, and verify() proved it
+    # that way. verify() now compares the recipient list with the rule's
+    # (ADR-0206).
     t="$(mktemp -d)"; trap 'rm -rf "$t"' EXIT
     fail=0
     A=age1yrdu996u5mhdh0qf93l7s8zz8stneqnqxpncrcarrmgxvsy264rqmkcs6x
@@ -620,18 +617,17 @@ case "${1:-}" in
       info "$n export(s) $side, keeping $FW_KEEP"
       ((n_strays == 0)) || warn "$n_strays file(s) $side not written by this script — never pruned, inspect by hand"
     done
-    # Counted, not classified: whether a given fragment is dead depends on the
-    # state prune_offhost computes, and a second copy of that rule here is a
+    # Counted, not classified: whether a given fragment is dead is oracle's
+    # retention's call (two days), and a second copy of that rule here is a
     # second thing to keep true.
     if remote_parts="$(list_remote_parts)" && [[ -n $remote_parts ]]; then
       warn "$(grep -c . <<<"$remote_parts") .part file(s) there from a copy that died mid-transfer — oracle's retention clears them after two days"
     fi
     exit 0 ;;
   --prune)
-    need ssh
     prune_local
     printf '\n'
-    prune_offhost || exit 1
+    prune_offhost
     exit 0 ;;
   --verify-only)
     need sops
@@ -716,10 +712,9 @@ fi
 verify "$DEST" "$AGE_RECIPIENT"
 green "wrote $DEST"
 
-# Local retention here, before the copy: a file past FW_KEEP here is past it
-# there too, so copying it first would transfer and verify bytes that
-# prune_offhost deletes seconds later in the same run. It sits ahead of the
-# --local-only exit deliberately, so a bench run is bounded as well.
+# Local retention here, before the copy: copying a file past FW_KEEP first
+# would transfer and verify bytes that are pruned here in the same run. It sits
+# ahead of the --local-only exit deliberately, so a bench run is bounded as well.
 prune_local
 
 if ((LOCAL_ONLY)); then
@@ -740,11 +735,5 @@ if ! copy_offhost; then
   exit 1
 fi
 
-# Only once the copy has succeeded, so the far side is never shortened in a run
-# that then re-uploads what it removed.
-if ! prune_offhost; then
-  printf '\n'
-  red "wrote and copied $DEST but retention on $OFFHOST_TARGET FAILED"
-  red "the backup is safe; the far side is growing unbounded — see docs/roadmap.md"
-  exit 1
-fi
+# Says where the far side's retention went (ADR-0204); it cannot fail.
+prune_offhost
