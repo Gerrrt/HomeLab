@@ -46,8 +46,9 @@ of the split is that the window is cabling and verification, not configuration.
 2. **Bridge VLAN filtering is one commit from a dead trunk.** On RouterOS the
    config that decides which ports carry which tags is the config the management
    path rides on. This is why ADR-0041 keeps the untagged `10.7.7.0/24` link
-   from `morpheus`'s `igc0` to port 1: no tag has to be right on either end. It
-   still rides port 1's PVID, frame admission and the switch-LAN VLAN's
+   from `morpheus`'s `igc0` to the trunk port, `sfp-sfpplus1` since 2026-12-18
+   (port 1 before it): no tag has to be right on either end. It
+   still rides that port's PVID, frame admission and the switch-LAN VLAN's
    membership, so a commit that touches those can cut it too; the serial
    console is the way back in that depends on none of it. Do not put
    management on a tagged VLAN "while you are in there".
@@ -238,7 +239,10 @@ means the window does not have to.
 ### 1.6 The port map, and mirroring stays off
 
 Build the bridge and its VLAN membership from the map captured in §1.1. Keep the
-management path untagged on port 1.
+management path untagged on the trunk, `sfp-sfpplus1`, and give `sfp-sfpplus2`
+the WAN's PVID 2, as [`network.md`](../network.md#wan) has them. Since
+2026-12-18 the switch carries the house's internet: a map that misses the cage
+the modem is in drops it.
 
 **Do not configure port mirroring.** The capability is why the CRS326 met #444's
 criteria, and [ADR-0006](../adr/0006-detect-at-the-chokepoint.md) decided the
@@ -258,8 +262,10 @@ and powered, until Phase 3 passes.
    `morpheus` it is *Allow HTTP to LAN Switch* on the Hicks interface, read
    from `pfctl -sr` on 2026-10-05. Copy it beside itself with the destination
    port set to HTTPS, rather than editing it.
-2. Rack the CRS326 (U21 of the 32U rack; it was racked there on 2026-10-12). Cat6 from `morpheus`'s `igc0` to **port 1**, the
-   trunk.
+2. Rack the CRS326 (U21 of the 32U rack; it was racked there on 2026-10-12). Move the two S+RJ10s across with it.
+   Cat6 from `morpheus`'s `igc0` to the S+RJ10 in **`sfp-sfpplus1`**, the
+   trunk, and the modem's to the one in **`sfp-sfpplus2`**, the WAN. Until
+   2026-12-18 the trunk was port 1 and the modem went to `morpheus` directly.
 3. Move the patch leads, following the §1.1 map.
 4. Verify **from the address before the name**: `https://10.7.7.2/` reaches the
    UI and the certificate validates. `neo.matrix.elysium` depends on Unbound on

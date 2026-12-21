@@ -95,11 +95,12 @@ part S+RJ10) and an `sfp-temperature`. Read it again after an hour. Write
 both readings, and the room's temperature, into #1691.
 
 Then put two things into the `crs326` module, the one
-`prometheus/targets/snmp.yaml` selects for `neo`. Its walk has neither today:
+`prometheus/targets/snmp.yaml` selects for `neo`. Its walk had neither until
+2026-12-17, when both were added (#1691):
 
 - **The modules' temperature**, MIKROTIK-MIB's `mtxrOpticalTemperature`,
-  under `1.3.6.1.4.1.14988.1.1.19.1`. Add MIKROTIK-MIB to
-  `scripts/snmp-mibs.sh`, which does not fetch it yet.
+  under `1.3.6.1.4.1.14988.1.1.19.1`. MIKROTIK-MIB was added to
+  `scripts/snmp-mibs.sh` for it.
 - **`ifInErrors`**, `1.3.6.1.2.1.2.2.1.14`, so that Phase 3's
   `WanReceiveErrors` can read the modem-facing port from the switch's side.
 

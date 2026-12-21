@@ -504,7 +504,7 @@
     {
       "type": "timeseries",
       "title": "WAN throughput",
-      "description": "Everything crossing morpheus's WAN port, from pf's own counters (3-minute rate, so a 20-second test shows as a short bump). Near its dashed ceiling — ~940 down, 250 up — at the time of a slow test means the house was using the link.",
+      "description": "Everything crossing morpheus's WAN port, from pf's own counters (3-minute rate, so a 20-second test shows as a short bump). Near its dashed ceiling — the plan's 2000 down, 250 up — at the time of a slow test means the house was using the link.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"

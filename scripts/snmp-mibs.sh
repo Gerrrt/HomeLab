@@ -37,8 +37,8 @@ FORCE=0
 command -v curl >/dev/null 2>&1 || die "curl not found"
 command -v tar  >/dev/null 2>&1 || die "tar not found"
 
-# Pinned refs. net-snmp and FreeBSD are tags; the HPE URL embeds its own
-# version; UPS-MIB is a commit.
+# Pinned refs. net-snmp and FreeBSD are tags; the HPE and MikroTik URLs embed
+# their own versions; UPS-MIB is a commit.
 #
 # The UPS-MIB pin is the one place this deliberately diverges from upstream.
 # snmp_exporter's generator Makefile fetches it from this mirror's master
@@ -55,7 +55,7 @@ command -v tar  >/dev/null 2>&1 || die "tar not found"
 # revert this to refs/heads/master when syncing the other sources against
 # upstream; upstream not pinning it is not a reason for us not to.
 #
-# The other three are pinned by tag and by vendor build path, which is weaker
+# The other four are pinned by tag and by vendor build path, which is weaker
 # than a commit — a tag can be moved too. Left as they are: they are first-party
 # refs on projects that do not move release tags, which is a different risk from
 # a branch on a third-party mirror. Nothing here is pinned by content.

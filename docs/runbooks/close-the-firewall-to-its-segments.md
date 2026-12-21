@@ -422,13 +422,21 @@ the rule it points at rather than the claims file.
 
 Then prove it with packets, from `prometheus`. The WAN address is read off the
 firewall and never typed or printed. It comes from the `ifconfig` half of the
-gate's `pf-rules` verb, the same read `make check-firewall` makes:
+gate's `pf-rules` verb, the same read `make check-firewall` makes. The WAN is
+`igc0.2`, VLAN 2 on the trunk, since 2026-12-18
+([`network.md`](../network.md#wan)); after a rollback to `em0`, match `em0`
+instead. An empty `$wan` would let both probes print the expected answer
+untested, so the block refuses to run them on one:
 
 ```bash
 wan="$(ssh root@10.0.99.1 pf-rules | sed -n '/^@@HOMELAB-IFCONFIG@@$/,$p' \
-  | awk '/^em0:/{f=1; next} /^[^[:space:]]/{f=0} f && /inet /{print $2; exit}')"
-curl -sk -m 5 -o /dev/null -w 'https %{http_code}\n' "https://${wan}/"
-timeout 5 bash -c "</dev/tcp/${wan}/22" && echo 'ssh OPEN' || echo 'ssh blocked'
+  | awk '/^igc0\.2:/{f=1; next} /^[^[:space:]]/{f=0} f && /inet /{print $2; exit}')"
+if [ -z "${wan}" ]; then
+  echo 'no WAN address read: the probes would test nothing'
+else
+  curl -sk -m 5 -o /dev/null -w 'https %{http_code}\n' "https://${wan}/"
+  timeout 5 bash -c "</dev/tcp/${wan}/22" && echo 'ssh OPEN' || echo 'ssh blocked'
+fi
 unset wan
 ```
 

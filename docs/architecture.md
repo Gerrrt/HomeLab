@@ -11,11 +11,13 @@ explains why the count was the wrong description.
 ```mermaid
 graph TB
     INET([Internet])
-    GW[ISP Gateway<br/>bridge mode]
+    GW[Cable modem<br/>Hitron CODA56]
     FW{{"morpheus<br/>pfSense · FreeBSD 16<br/>HP ProDesk 600 G4"}}
     SW[neo · MikroTik CRS326<br/>802.1Q trunk]
 
-    INET --- GW --- FW --- SW
+    INET --- GW
+    GW ---|"WAN · VLAN 2"| SW
+    FW ---|"trunk · 2.5G"| SW
 
     subgraph V99["VLAN 99 · Winterfell · Management"]
         MON["prometheus · 10.0.99.20<br/><b>observability stack</b>"]

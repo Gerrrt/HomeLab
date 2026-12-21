@@ -449,6 +449,13 @@ the runbook rather than backed up.
   SNMP and NUT show it with a filler day, as `08/15/2026`. Prometheus reads it,
   and `UpsBatteryPackAging` warns when the pack reaches three years, in August
   2029. APC rates the pack at three to five years
+- Two MikroTik S+RJ10 copper SFP+ modules for the CRS326, genuine (revision
+  3.17), ordered 2026-11-24 (Amazon item B07YJ38TPG) and seated in
+  `sfp-sfpplus1` and `sfp-sfpplus2` on 2026-12-17 ([#1691](https://github.com/Gerrrt/HomeLab/issues/1691)).
+  Since 2026-12-18 they carry the trunk to `morpheus` and the modem's link at
+  2.5GBASE-T ([ADR-0131](adr/0131-carry-the-wan-through-neos-sfp-cages-at-2-5g.md)).
+  Two side by side want airflow: the vented blank at U22 and
+  `SwitchSfpModuleHot` are for them
 - USB-to-RJ45 serial console cable for the CRS326's console port, on hand by
   2026-11-24: the way into `neo` when its UI and SSH are unreachable, which
   is the rollback case in [`swap-the-switch.md`](runbooks/swap-the-switch.md)
@@ -1112,7 +1119,8 @@ the runbook rather than backed up.
   configuration. It went to 6.49.22, then to 7.23.7, the long-term release
   that day, with the RouterBOOT firmware to match, and was then reset with
   no defaults. Its 24 copper ports cover every copper port in use on the
-  MokerLink, so no SFP+ copper module is needed.
+  MokerLink, so the swap needed no SFP+ copper module. Its two SFP+ cages
+  have held two since 2026-12-17, for the 2.5G WAN (the S+RJ10s, below).
 - USB stick holding the pfSense installer — **written 2026-09-27 and used
   for #92's rehearsal; it belongs in the rack beside the KVM.** It holds the
   **Netgate Installer**, which downloads the release during the install:
