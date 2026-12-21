@@ -65,6 +65,7 @@ in CI, through `self-tests.sh`. The two rows marked *via `lint`* run inside
 | `check_rule_tests.py` | `check-rules` | Every Prometheus alert has a promtool test that names it |
 | `check_loki_rules.sh` | `check-loki-rules` | The LogQL rules and dashboard queries, against a real Loki boot |
 | `test_loki_rules.py`, `loki_scratch_config.py` | `check-loki-rules` | Each Loki rule's own `expr` against fixture lines pushed to a pinned Loki, so a rule that matches nothing fails ([#843](https://github.com/Gerrrt/HomeLab/issues/843)); the second prints the scratch copy of the Loki config both scripts boot |
+| `check_decoy_redaction.sh` | `check-decoy-redaction` | What a visitor types into the decoy reaches Loki blanked: one event per secret-carrying OpenCanary field goes through `docker.alloy`'s opencanary block on the pinned Alloy (ADR-0187) |
 | `check_syslog_senders.sh` | `check-syslog-senders` | The syslog listener stores only the senders `syslog.alloy` names, and a message cannot choose its own `host` (#844) |
 | `check_gosu_skip.sh` | `check-gosu-skip` | Every image whose gosu the CVE scan skips (`gosu-skip.txt`) never runs gosu when started as `999:999`, with a root control proving the stand-in is on its path (#995, #980) |
 | `check_socket_proxy.sh` | `check-socket-proxy` | The Docker socket proxies allow what Alloy reads and refuse `archive`, `export` and `top`, and upstream's template is unchanged under the committed config (Tecnativa/docker-socket-proxy#182) |
