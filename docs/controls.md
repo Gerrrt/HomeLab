@@ -4,8 +4,8 @@
 
 Each control this estate claims, and what proves it is still true
 ([ADR-0154](adr/0154-keep-a-controls-catalogue-joined-to-existing-evidence.md)).
-A timer or a workflow proves its control each time it succeeds, and
-Prometheus records when it last did as
+A timer, a person's run against a deadline, or a workflow proves its
+control each time it succeeds, and Prometheus records when it last did as
 `homelab_control_last_proven_timestamp_seconds`. A required check proves
 its control on every merge, because `main` takes nothing that failed it.
 A proof metric is a person's proof, timed per thing proved.
@@ -18,8 +18,8 @@ A proof metric is a person's proof, timed per thing proved.
 | BKP-04 | The firewall's and the switch's configurations are exported, encrypted and copied off-host every day. | timer `backup-firewall`, timer `backup-switch` | 11.2 | PR.DS-11 |
 | BKP-05 | The sensitive tier's volumes and the photo library are backed up every night. | timer `backup-sensitive`, timer `backup-library` | 11.2 | PR.DS-11 |
 | BKP-06 | Every backup set is re-read and verified after it is written. | timer `verify-backups`, timer `verify-backups-sensitive` | 11.3 | PR.DS-11, RC.RP-03 |
-| BKP-08 | Every month the newest volume set is restored into scratch volumes and proved to hold data from before it was taken. | timer `restore-drill` | 11.5 | RC.RP-03 |
-| BKP-07 | An offsite copy of the backups is made at least every 90 days. | timer `offsite-copy` | 11.4 | PR.DS-11 |
+| BKP-08 | The newest volume set is restored into scratch volumes and proved to hold data from before it was taken, by a person, monthly: RestoreDrillMissed fires 36 days after the last drill that passed, and the control counts as proven for 70. | person's run `restore-drill` | 11.5 | RC.RP-03 |
+| BKP-07 | An offsite copy of the backups is made at least every 90 days. | person's run `offsite-copy` | 11.4 | PR.DS-11 |
 | ACC-01 | Every credential the estate holds is in one inventory that says where it is kept, what it grants and how it changes, and nothing is merged that adds a secret it does not name. | required check *Validate configs* | 5.1 | PR.AA-01 |
 | KEY-01 | The certificate authority's key backup is proven restorable at least every 90 days. | proof `homelab_ca_key_backup_last_proof_timestamp_seconds` | 11.3 | PR.DS-11 |
 | CHG-01 | Each host runs main as signed by GitHub and passed by CI, within hours of the merge. | timer `converge`, timer `converge-sensitive` | 4.1 | PR.PS-01 |

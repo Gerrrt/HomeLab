@@ -48,13 +48,13 @@
 #
 # WHAT CROSSES THE WIRE
 #
-# Three commands, each handed to oracle's login shell, which is zsh with
-# nomatch on — so no glob, no bash-only syntax, and every interpolated value is
-# the container name, held to a character class below:
+# Three gate verbs, with no arguments (ADR-0204). oracle's homelab-backup-gate
+# (scripts/backup-gate.sh) runs each as a fixed command in a container it names
+# itself, wiki-db; nothing this script sets reaches a shell or docker there:
 #
-#   docker exec '<container>' pg_isready -q -U wiki -d wiki
-#   docker exec '<container>' psql -U wiki -d wiki -Atqc '<the count query>'
-#   docker exec '<container>' pg_dump -U wiki -d wiki -Ft
+#   homelab-backup-gate wiki-ready     pg_isready in wiki-db
+#   homelab-backup-gate wiki-counts    the page and user counts from wiki-db
+#   homelab-backup-gate wiki-dump      pg_dump -Ft from wiki-db
 #
 # The count is recorded in the MANIFEST so that --prove has something to
 # compare a restore against. It is read before the dump, so a page saved in
@@ -88,7 +88,9 @@
 #
 # Environment:
 #   WIKI_SSH_TARGET        default atropos@10.0.99.30   the host the dump is pulled FROM
-#   WIKI_DB_CONTAINER      default wiki-db              the Postgres container there
+#   WIKI_DB_CONTAINER      default wiki-db              a label only: names the container in
+#                                                       messages and the MANIFEST. The gate's
+#                                                       own WIKI_DB_CONTAINER is the one dumped
 #   WIKI_KEEP              default 14                   complete sets to retain
 #   SOPS_AGE_KEY_FILE      default ~/.config/sops/age/keys.txt
 #   WIKI_UNSAFE_SELF_TEST  the self-test's, and nobody else's: it lets
@@ -288,7 +290,11 @@ if ! [[ ${WIKI_KEEP} =~ ^[0-9]+$ ]] || ((WIKI_KEEP < 1)); then
 fi
 KEEP="${WIKI_KEEP}"
 
-# Both reach the far side's shell, so the character classes are the control.
+# WIKI_SSH_TARGET is handed to ssh, so its class keeps it a user@host and never
+# a flag. WIKI_DB_CONTAINER reaches nothing on oracle: it is the label in the
+# messages and the MANIFEST's `source` line, held to a container name's shape
+# so that line stays one tab-separated field. Setting it does not change which
+# container is dumped.
 [[ ${WIKI_SSH_TARGET} =~ ^[a-z_][a-z0-9_.-]*@[A-Za-z0-9.-]+$ ]] \
   || die "WIKI_SSH_TARGET must be user@host, got '${WIKI_SSH_TARGET}'"
 [[ ${WIKI_DB_CONTAINER} =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*$ ]] \

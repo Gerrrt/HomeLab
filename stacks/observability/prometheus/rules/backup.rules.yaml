@@ -492,11 +492,13 @@ groups:
         # No restore drill has passed in 36 days: a missed month, whether
         # nobody ran it, the run failed, or a check failed. Since ADR-0206
         # the drill has no timer, because it decrypts with the operator's
-        # key, and this alert IS the monthly reminder to run it. The generic
-        # ScheduledJobStale for restore-drill is held to twice the period,
-        # seventy days, like every job; this is the month ADR-0176 promises.
+        # key, and this alert IS the monthly reminder to run it: no generic
+        # staleness rule covers restore-drill, which both ScheduledJobStale
+        # rules exclude as a human run. This is the month ADR-0176 promises.
         # Before the first run there is no series, and ScheduledJobNeverRan
-        # reports that instead.
+        # reports that instead. The 70-day max age in install-timers.sh's
+        # JOBS row is read by ScheduledJobNeverRan and by BKP-08's control
+        # window, not by a staleness alert.
         expr: (time() - homelab_restore_drill_last_success_timestamp_seconds) > 36 * 86400
         for: 1h
         labels:

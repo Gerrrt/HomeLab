@@ -65,8 +65,10 @@ controls:
 
   - id: BKP-08
     claim: >-
-      Every month the newest volume set is restored into scratch volumes and
-      proved to hold data from before it was taken.
+      The newest volume set is restored into scratch volumes and proved to
+      hold data from before it was taken, by a person, monthly:
+      RestoreDrillMissed fires 36 days after the last drill that passed, and
+      the control counts as proven for 70.
     evidence: [{job: restore-drill}]
     cis: ["11.5"]
     csf: [RC.RP-03]

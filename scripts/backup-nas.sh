@@ -115,7 +115,10 @@
 #
 # Every unit reads /etc/default/homelab-timers and backup-volumes.sh owns KEEP
 # there; FW_KEEP is the precedent. A line meant for this weekly set must not
-# also reset the retention on the observability sets.
+# also reset the retention on the observability sets. NAS_KEEP is this host's
+# retention only: oracle keeps NAS sets by its own timer (ADR-0204), with the
+# days and count fixed in backup-gate.sh's AREAS table, so changing NAS_KEEP
+# here does not change them there.
 #
 # WHERE IT GOES AFTER THIS
 #
@@ -123,11 +126,12 @@
 # the volume sets: #535 built ADR-0015's copy into backup-volumes.sh — a step
 # of the job, after the set is written and verified, failing the run if it
 # fails — and everything it needs (read_remote, copy_offhost, the far-side
-# verify and prune, take_lock) is above that script's source guard. The far
-# side is backups/nas on oracle, beside backups/volumes/<stack>, and it is set
-# BEFORE the source line because backup-volumes.sh reads VOL_OFFHOST as it
-# loads; the value the volume unit puts in /etc/default/homelab-timers is
-# deliberately not inherited, since it names the wrong directory. Same shelf,
+# verify, prune_offhost's notice, take_lock) is above that script's source
+# guard. The far side is backups/nas on oracle, beside backups/volumes/<stack>,
+# and it is set BEFORE the source line because backup-volumes.sh reads
+# VOL_OFFHOST as it loads; the value the volume unit puts in
+# /etc/default/homelab-timers is deliberately not inherited, since it names
+# the wrong directory. Same shelf,
 # same room, not offsite. A fire takes all three; the copy beyond them is
 # scripts/backup-offsite.sh, on the second recipient's medium (ADR-0048).
 #
@@ -140,7 +144,7 @@
 #   scripts/backup-nas.sh --verify-only --all    re-verify every retained set, here and there
 #   scripts/backup-nas.sh --verify-only --set <STAMP>
 #   scripts/backup-nas.sh --verify-only --decrypt  and fail a set SOPS_AGE_KEY_FILE cannot open
-#   scripts/backup-nas.sh --prune                apply retention only, both sides
+#   scripts/backup-nas.sh --prune                apply retention here only; oracle's is its own timer
 #
 # Environment:
 #   NAS_SSH_TARGET        default frodo@10.0.40.30   the host the state is pulled FROM
@@ -148,7 +152,7 @@
 #   NAS_SNAPSHOT_ROOT     default /mnt/erebor/apps/.zfs/snapshot
 #   NAS_SNAPSHOT_TZ       default America/Los_Angeles  the zone the names are in
 #   NAS_SNAPSHOT_MAX_AGE  default 172800               seconds; older fails the run
-#   NAS_KEEP              default 7                    complete sets to retain
+#   NAS_KEEP              default 7                    complete sets to retain here
 #   SOPS_AGE_KEY_FILE     default ~/.config/sops/age/keys.txt
 set -euo pipefail
 
@@ -365,7 +369,7 @@ case "${MODE}" in
       red "and this host's key authorised there — docs/runbooks/restore-the-stack.md §0"
       exit 1
     fi
-    prune_offhost || exit 1
+    prune_offhost
     exit 0
     ;;
 esac
@@ -419,9 +423,8 @@ case "${MODE}" in
     if ((LOCAL_ONLY)); then
       info "--local-only: retention was applied here; ${OFFHOST_TARGET} was not touched"
     else
-      need ssh
       printf '\n'
-      prune_offhost || exit 1
+      prune_offhost
     fi
     exit 0
     ;;
@@ -590,9 +593,8 @@ done
   done
 } > "${SET_DIR}/MANIFEST"
 
-# Local retention before the copy, for backup-volumes.sh's reason: a set past
-# KEEP here is past it there, and copying it first moves what prune_offhost
-# then removes.
+# Local retention before the copy, for backup-volumes.sh's reason: copying a
+# set past KEEP first would move and verify what is pruned here in the same run.
 prune
 
 printf '\n'
@@ -613,12 +615,7 @@ else
     red "host's key authorised there — docs/runbooks/restore-the-stack.md §0"
     exit 1
   fi
-  if ! prune_offhost; then
-    printf '\n'
-    red "wrote and copied ${STAMP} but retention on ${OFFHOST_TARGET} FAILED"
-    red "the backup is safe; the far side is growing unbounded"
-    exit 1
-  fi
+  prune_offhost
   printf '\n'
   info "Copied to ${OFFHOST_TARGET}:${OFFHOST_DIR} — off-host, not offsite; a fire takes all three. Offsite is make backup-offsite, on the medium's visit (ADR-0048)."
 fi

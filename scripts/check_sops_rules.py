@@ -86,7 +86,8 @@ POLICY = REPO / ".sops.yaml"
 # odin's key costs an evening, not a vault. The lab WAS in that position until
 # #485 put golem's PBS encryption key in its file (#671).
 SECOND_RECIPIENT_REQUIRED = {
-    "secrets/observability.sops.yaml": "the estate's key also encrypts its volume backups (backup-volumes.sh)",
+    "secrets/observability.sops.yaml": "the estate's own secrets keep ADR-0024's second, offline recipient, "
+    "though its volume backups are no longer encrypted to this key (ADR-0206)",
     "secrets/sensitive.sops.yaml": "trinity's key also encrypts the tier's volume backups, Vaultwarden's "
     "among them (backup-volumes.sh STACK=sensitive)",
     "secrets/tofu.sops.yaml": "the state passphrase: without it the encrypted OpenTofu state is unreadable (ADR-0076)",

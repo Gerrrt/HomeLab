@@ -163,7 +163,8 @@ cannot_open() {  # <have, newline-separated> <want, newline-separated>
 # ---------------------------------------------------------------------------
 # Proof: every archive of a set hashes to its MANIFEST
 # ---------------------------------------------------------------------------
-# The MANIFEST column was computed on bytes verify() had just decrypted, and
+# The MANIFEST column was computed on the ciphertext whose plaintext was listed
+# in-stream on its way into age (and decrypted where the run held a key), and
 # the far-side check on oracle compares against the same column — so the
 # medium is held to exactly the standard oracle is. Named with the repair on
 # failure; nothing is deleted here.

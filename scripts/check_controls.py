@@ -85,6 +85,17 @@ def parse_jobs(timers_text: str) -> set[str]:
     return jobs
 
 
+def parse_timerless(timers_text: str) -> set[str]:
+    """Jobs whose unit column is `-`: a person runs them, against a deadline."""
+    out: set[str] = set()
+    for block in re.finditer(r"^(?:SENSITIVE_)?JOBS=\((.*?)^\)", timers_text, re.DOTALL | re.MULTILINE):
+        for row in re.finditer(r'^\s*"([^"]+)"', block.group(1), re.MULTILINE):
+            cols = row.group(1).split()
+            if len(cols) > 1 and cols[1] == "-":
+                out.add(cols[0])
+    return out
+
+
 def parse_workflows(state_text: str) -> set[str]:
     """Keys of WORKFLOWS in collect-workflow-state.py."""
     m = re.search(r"^WORKFLOWS[^=]*=\s*\{(.*?)^\}", state_text, re.DOTALL | re.MULTILINE)
@@ -225,13 +236,14 @@ def problems(
 
 PROVEN_BY = {
     "job": "timer `{}`",
+    "person": "person's run `{}`",
     "workflow": "workflow `{}`",
     "ci": "required check *{}*",
     "metric": "proof `{}`",
 }
 
 
-def render_md(cat: dict) -> str:
+def render_md(cat: dict, timerless: frozenset[str] | set[str] = frozenset()) -> str:
     lines = [
         "# Controls",
         "",
@@ -239,8 +251,8 @@ def render_md(cat: dict) -> str:
         "",
         "Each control this estate claims, and what proves it is still true",
         "([ADR-0154](adr/0154-keep-a-controls-catalogue-joined-to-existing-evidence.md)).",
-        "A timer or a workflow proves its control each time it succeeds, and",
-        "Prometheus records when it last did as",
+        "A timer, a person's run against a deadline, or a workflow proves its",
+        "control each time it succeeds, and Prometheus records when it last did as",
         "`homelab_control_last_proven_timestamp_seconds`. A required check proves",
         "its control on every merge, because `main` takes nothing that failed it.",
         "A proof metric is a person's proof, timed per thing proved.",
@@ -249,7 +261,10 @@ def render_md(cat: dict) -> str:
         "| --- | --- | --- | --- | --- |",
     ]
     for c in cat["controls"]:
-        proven = ", ".join(PROVEN_BY[k].format(n) for k, n in map(evidence_of, c["evidence"]))
+        proven = ", ".join(
+            PROVEN_BY["person" if k == "job" and n in timerless else k].format(n)
+            for k, n in map(evidence_of, c["evidence"])
+        )
         lines.append(
             f"| {c['id']} | {c['claim'].strip()} | {proven} | "
             f"{', '.join(c['cis']) or '—'} | {', '.join(c['csf']) or '—'} |"
@@ -400,7 +415,7 @@ def main(argv: list[str]) -> int:
         for p in found:
             print(f"controls: {p}", file=sys.stderr)
         return 1
-    md = render_md(cat)
+    md = render_md(cat, parse_timerless(TIMERS.read_text()))
     trust_text = TRUST.read_text() if TRUST.exists() else ""
     if TRUST_BEGIN not in trust_text or TRUST_END not in trust_text:
         print(f"controls: {TRUST.name} has no controls-table markers", file=sys.stderr)
@@ -559,6 +574,17 @@ SENSITIVE_JOBS=(
         ("prom: no series for a CI check", 'kind="ci"' in prom, False),
         ("md: one row per control", render_md(good).count("\n| BKP-01 |") + render_md(good).count("\n| VUL-01 |"), 2),
         ("md: lists the exemption", "- `prune-images`: Housekeeping." in render_md(good), True),
+        (
+            "timerless: a `-` unit is a person's job, a named unit is not",
+            sorted(parse_timerless(timers + 'JOBS=(\n  "drill  -  6048000  restore-drill"\n)\n')),
+            ["drill"],
+        ),
+        (
+            "md: a person's job is not called a timer",
+            "person's run `converge`" in render_md(good, {"converge"})
+            and "timer `converge`" not in render_md(good, {"converge"}),
+            True,
+        ),
         (
             "trust: a control with a timer is inside the house, though its other evidence is public",
             "| BKP-01 | Backed up. | Inside the house" in render_trust(good),

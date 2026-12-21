@@ -1167,8 +1167,8 @@ verify-backups: ## Re-verify every retained set of every kind: volume, NAS and w
 
 .PHONY: backup-offsite
 backup-offsite: ## Copy the newest set of each kind to the offline medium and prove it (DEST=/path/to/the/medium)
-	@# The third human job with a deadline and no timer, after
-	@# secrets-verify-backup and certs-verify-backup, and for the same reason:
+	@# A human job with a deadline and no timer, like restore-drill and
+	@# certs-verify-backup, and for the same reason:
 	@# the destination is the offsite drive (ADR-0048, ADR-0132), kept outside
 	@# the house and brought back every ninety days. No timer can mount it. What a
 	@# timer CAN do is notice that nobody has: a successful run records
