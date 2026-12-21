@@ -169,6 +169,14 @@ def wan_interfaces(config_xml: str) -> set[str]:
     return {el.findtext("if") or "" for el in root.findall("./interfaces/wan")} - {""}
 
 
+def wan_or_refuse(config_xml: str) -> set[str]:
+    """The WAN interfaces, or an empty set after saying why the run stops."""
+    wan = wan_interfaces(config_xml)
+    if not wan:
+        print("config.xml names no WAN interface, so its neighbours cannot be told from a segment's", file=sys.stderr)
+    return wan
+
+
 def segment_of(iface: str, wan: frozenset[str] | set[str] = frozenset()) -> str | None:
     """igc0.30 -> "30", igc0 -> "lan"; the WAN, or anything else -> None."""
     if iface in wan:
@@ -271,9 +279,8 @@ def gate(verb: str) -> str:
 def main() -> int:
     docs = documented(NETWORK_MD.read_text(encoding="utf-8"))
     config_xml = gate("config-xml")
-    wan = wan_interfaces(config_xml)
+    wan = wan_or_refuse(config_xml)
     if not wan:
-        print("config.xml names no WAN interface, so its neighbours cannot be told from a segment's", file=sys.stderr)
         return 2
     seen = neighbours(gate("arp-table"), wan)
     pool = pools(config_xml)
@@ -370,6 +377,7 @@ def self_test() -> int:
             [("30", "10.0.30.120"), ("30", "10.0.30.20"), ("30", "10.0.30.33"), ("lan", "10.7.7.2")],
         ),
         ("config.xml: the WAN interface is read", wan, {"igc0.2"}),
+        ("config.xml with no WAN is refused, not guessed", wan_or_refuse(xml.replace("<wan><if>igc0.2</if></wan>", "")), set()),
         (
             "arp: a WAN that is a VLAN of the trunk is not segment 2",
             any(n.segment == "2" for n in seen),
