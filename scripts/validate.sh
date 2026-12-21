@@ -578,6 +578,20 @@ SKIPPED=$((SKIPPED + $(wc -l < "${SYSLOG_SKIPS}")))
 rm -f "${SYSLOG_SKIPS}"
 
 # ---------------------------------------------------------------------------
+head_ "Decoy redaction"
+# ---------------------------------------------------------------------------
+# What a visitor types into the decoy must not reach Loki: each field that
+# carries a secret (MSSQL's Password and VNC's response among them) is fed
+# through docker.alloy's opencanary block on the pinned Alloy (ADR-0187).
+# Same skips contract.
+DECOY_SKIPS="$(mktemp)"
+if ! ./scripts/check_decoy_redaction.sh --skips-file "${DECOY_SKIPS}"; then
+  FAILED=1
+fi
+SKIPPED=$((SKIPPED + $(wc -l < "${DECOY_SKIPS}")))
+rm -f "${DECOY_SKIPS}"
+
+# ---------------------------------------------------------------------------
 head_ "Docker socket proxy"
 # ---------------------------------------------------------------------------
 # CONTAINERS=1 must allow what Alloy reads and not archive, export or top,

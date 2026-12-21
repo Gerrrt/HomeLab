@@ -7,5 +7,6 @@
 # todo:  no suite yet; a follow-up, not a decision. This list only shrinks.
 #
 # Written 2026-11-29 from each script's header.
+check_decoy_redaction.sh    probe  boots the pinned Alloy and feeds the decoy's secret-carrying events, which must reach the shipped line blanked
 check_socket_proxy.sh       probe  sends the archive, export and create calls the proxies must answer 403, against the pinned proxy
 check_syslog_senders.sh     probe  boots the pinned Loki and Alloy and sends forged and unauthenticated lines that must not be stored

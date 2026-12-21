@@ -179,9 +179,15 @@ loki.process "dockerlogs_filter" {
 	// event is the alert; the password is not needed for it and must not sit
 	// in Loki for its retention. So the values go before the line leaves this
 	// host: OpenCanary's PASSWORD field (FTP, telnet, SSH, the web login,
-	// MySQL), Redis's AUTH and HELLO arguments, and an NTLM response, which is
-	// a crackable hash. The username, source and port stay, and are what the
-	// alert reads. OpenCanary writes its keys sorted, so ARGS comes before CMD.
+	// MySQL), MSSQL's SQL-login Password (mixed case, so the PASSWORD stage
+	// misses it), VNC's Client Response (a DES response, crackable offline
+	// with the challenge logged beside it) and VNC Password (the typed one,
+	// when it is a common one), Redis's AUTH and HELLO arguments, and an NTLM
+	// response, which is a crackable hash. The username, source and port stay,
+	// and are what the alert reads. OpenCanary writes its keys sorted, so ARGS
+	// comes before CMD. scripts/check_decoy_redaction.sh feeds one event per
+	// field through this block on the pinned Alloy: a module that logs a
+	// secret under a new key needs a stage here and a case there.
 	stage.match {
 		selector = `{service_name="opencanary"}`
 
@@ -197,6 +203,11 @@ loki.process "dockerlogs_filter" {
 
 		stage.replace {
 			expression = `"NTLM": "((?:[^"\\]|\\.)*)"`
+			replace    = "<redacted>"
+		}
+
+		stage.replace {
+			expression = `"(?:Password|VNC Client Response|VNC Password)": "((?:[^"\\]|\\.)*)"`
 			replace    = "<redacted>"
 		}
 	}

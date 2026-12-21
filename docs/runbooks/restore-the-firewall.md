@@ -211,8 +211,8 @@ happening. What `morpheus` actually has, read off the box on 2026-09-09:
 
 | Device | Hardware | Carries |
 | --- | --- | --- |
-| `em0` | The onboard Intel I219-LM | WAN |
-| `igc0` | An Intel I226-V 2.5 GbE card on an M.2 B+M-key adapter, in the G4's second M.2 slot ([`network.md`](../network.md#lan)) | The untagged switch-management LAN, and every VLAN (`igc0.10` … `igc0.99`) |
+| `em0` | The onboard Intel I219-LM | Nothing: unassigned and cable-free, kept for the WAN rollback ([`move-the-wan-onto-neo.md`](move-the-wan-onto-neo.md), Rollback B). It was the WAN until 2026-12-18 |
+| `igc0` | An Intel I226-V 2.5 GbE card on an M.2 B+M-key adapter, in the G4's second M.2 slot ([`network.md`](../network.md#lan)) | The trunk to `neo`'s `sfp-sfpplus1`: the untagged switch-management LAN, every VLAN (`igc0.10` … `igc0.99`), and the WAN as VLAN 2 (`igc0.2`) |
 
 There is no USB NIC. This runbook said there was until 2026-09-09, borrowing
 the label from the footnote in `network.md` that called the M.2 card a "USB
@@ -225,10 +225,12 @@ the part that makes the restore go straight through; the box only has to
 have a slot for it. Any card the `igc` driver claims (an I225 or I226) will
 do, because a single such card is `igc0` whichever slot it sits in.
 
-The same model does not give you the WAN MAC. Nothing in the config pins a
-MAC to any interface, so the spare presents its own onboard MAC to the ISP;
-if the lease `morpheus` held is tied to it, expect to power-cycle the modem
-and expect a different public address.
+The same model does not give you the WAN MAC. The WAN is `igc0.2`, and
+pfSense does not give a VLAN interface a MAC of its own, so the WAN presents
+`igc0`'s ([`move-the-wan-onto-neo.md`](move-the-wan-onto-neo.md), item 4 of
+its cautions). Unless the config sets `igc0`'s MAC, the spare's card presents
+a different one: expect to power-cycle the modem and expect a different
+public address, which the dynamic DNS client follows.
 
 **The spare is the sensitive tier's host**, by
 [ADR-0034](../adr/0034-run-the-sensitive-tier-on-the-prodesk-and-make-it-the-spare-hardware.md):
@@ -281,21 +283,29 @@ worked, not the ones that were expected to.
    and `em0 (active)`: choose **WAN = `em0`, LAN = `igc0`**, keep DHCP on
    WAN and `192.168.1.1/24` on LAN, choose **Install CE**, the release, and
    ZFS on GPT across the one disk (`nda0`). Do not configure VLANs — the
-   restore supplies all of it.
+   restore supplies all of it. `em0` as WAN is for the install only: the
+   restored config moves the WAN to `igc0.2`, and `em0` is unplugged before
+   the restore.
 3. Restore per §2. The UI path works: a laptop on the card's port gets a
    `192.168.1.x` lease from the fresh install, and
    `https://192.168.1.1/diag_backup.php` takes the file (area *All*, not
    encrypted). On the rehearsal the box rebooted **straight to the console
-   menu with every interface assigned — no assignment prompt** — WAN on `em0`,
-   LAN on `igc0` at `10.7.7.1`, and all six VLANs on `igc0.10` … `igc0.99`.
+   menu with every interface assigned — no assignment prompt** — LAN on `igc0`
+   at `10.7.7.1` and all six VLANs on `igc0.10` … `igc0.99`. The WAN was on
+   `em0` then; a config exported since 2026-12-18 restores it as `igc0.2`
+   (VLAN 2 on the card), and `em0` comes back unassigned.
    Since 2026-11-23 the config password protects the console menu, so after
    the restore the console asks for a login first: `admin` and the web UI's
    password, the one in the backup, not the fresh install's.
    It then tries to reinstall the config's packages in the background, which
    needs the WAN; on a bench with the WAN unplugged it cannot, and a package
    the rules depend on is worth checking once the WAN is back.
-4. Move the cables — there are two: ISP gateway to the onboard port (`em0`,
-   WAN), and the trunk from switch port 1 to the I226 card's port (`igc0`).
+4. Move the one cable: the trunk from the S+RJ10 in `neo`'s `sfp-sfpplus1` to
+   the I226 card's port (`igc0`). It carries the LAN, the VLANs and the WAN.
+   The modem stays where it is, on the S+RJ10 in `sfp-sfpplus2`, and reaches
+   the firewall as VLAN 2 ([`network.md`](../network.md)). The onboard port
+   (`em0`) stays empty; switch port 1 (`ether1`) is disabled and carries
+   nothing.
 
 ---
 
@@ -501,7 +511,11 @@ answers are written back into §3, and this is the record.
 | Export | `config-20260926T043704Z.sops.yaml`, **taken from `oracle`**, byte-identical to `prometheus`'s; schema `24.6`, 112 rules |
 | Release | pfSense CE **2.9.0-RELEASE**, build `20260925-1514`, from the Netgate Installer |
 | Time | **42 minutes** from power-on to verified, including finding the two firmware problems below |
-| Result | Booted straight to the console menu — **no interface-assignment prompt** — with every interface where `morpheus` has it |
+| Result | Booted straight to the console menu — **no interface-assignment prompt** — with every interface where `morpheus` had it that day |
+
+This record is of 2026-09-27, when the WAN was `em0` and the trunk was switch
+port 1. Since 2026-12-18 the WAN is `igc0.2` through `neo`; §3 gives the
+cabling and the interfaces as they are now.
 
 What it asked, in order, that §3 had not said:
 
@@ -548,7 +562,8 @@ To run it again:
    it per §2 only once the bench is ready.
 3. §3 steps 0–3 on the bench: firmware, install with the onboard port on a
    house network, **unplug it**, then restore from a laptop on the card's port.
-4. The checks in the table above, then shred every plaintext copy
+4. The checks in the table above, with the WAN expected on `igc0.2` and
+   `em0` unassigned (the table predates the 2026-12-18 move), then shred every plaintext copy
    (`shred -u`, or `rm -P` on macOS) and halt the box.
 5. Write the date, the release, the stamp, the time and whatever asked a
    question into [`roadmap.md`](../roadmap.md) and into this section.
