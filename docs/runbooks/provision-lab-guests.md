@@ -43,7 +43,7 @@ decided for [#445](https://github.com/Gerrrt/HomeLab/issues/445). The HCL is in
 | State location | `tofu/state/lab.tfstate`, gitignored and asserted untracked | `git add -f` walks past `.gitignore`, and `check-tracked-artefacts.sh` does not |
 | Clones | Full, written into the module | `packer build -force` rebuilds a template in place (ADR-0074) |
 | Pools | Derived from the guests | A pool is created with its first guest and destroyed with its last |
-| The six domain guests | Not managed here | Hand-built, two of them DCs. #448 or an evaluation rebuild brings them in |
+| The six domain guests | Managed here, 150–155 in `tofu/guests.tf` | Built by hand first, two of them DCs, then imported by #448. A rebuild destroys and applies with a `-target` per guest (`build-the-lab-domain.md`) |
 
 ## 1. OpenTofu, on `phoenix`
 
