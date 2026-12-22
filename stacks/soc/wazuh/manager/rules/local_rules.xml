@@ -19,7 +19,7 @@
        anyone can request an AS-REP for this account and crack it offline. -->
   <rule id="100100" level="10">
     <if_sid>60110, 60121</if_sid>
-    <field name="win.eventdata.userAccountControl" type="pcre2">%%20(96|64)</field>
+    <field name="win.eventdata.userAccountControl" type="pcre2">%%2095</field>
     <description>Kerberos pre-authentication disabled on $(win.eventdata.targetUserName): AS-REP roastable</description>
     <mitre>
       <id>T1558.004</id>
@@ -30,7 +30,7 @@
        account keeps the TGT of anyone who authenticates to it. -->
   <rule id="100101" level="12">
     <if_sid>60110, 60121</if_sid>
-    <field name="win.eventdata.userAccountControl" type="pcre2">%%2093</field>
+    <field name="win.eventdata.userAccountControl" type="pcre2">%%2064</field>
     <description>Unconstrained delegation enabled on $(win.eventdata.targetUserName)</description>
     <mitre>
       <id>T1558</id>
@@ -41,7 +41,7 @@
        field reads "-" when unchanged and "<value not set>" when cleared. -->
   <rule id="100102" level="10">
     <if_sid>60110, 60121</if_sid>
-    <field name="win.eventdata.allowedToDelegateTo" type="pcre2">\S</field>
+    <field name="win.eventdata.allowedToDelegateTo" type="pcre2">^(?!\s*(-|&lt;value not set&gt;)\s*$)\s*\S</field>
     <description>Constrained delegation set on $(win.eventdata.targetUserName): $(win.eventdata.allowedToDelegateTo)</description>
     <mitre>
       <id>T1558</id>
@@ -53,6 +53,7 @@
        SACL entry, and Directory Service Changes on the DCs. -->
   <rule id="100103" level="10">
     <if_sid>60229</if_sid>
+    <field name="win.eventdata.attributeLDAPDisplayName">^servicePrincipalName$</field>
     <field name="win.eventdata.objectClass">^user$</field>
     <field name="win.eventdata.operationType">%%14674</field>
     <description>SPN $(win.eventdata.attributeValue) added to user $(win.eventdata.objectDN): Kerberoastable</description>
@@ -66,6 +67,7 @@
   <rule id="100104" level="12">
     <if_sid>60229</if_sid>
     <field name="win.eventdata.attributeLDAPDisplayName">^msDS-AllowedToActOnBehalfOfOtherIdentity$</field>
+    <field name="win.eventdata.operationType">%%14674</field>
     <description>Resource-based constrained delegation set on $(win.eventdata.objectDN)</description>
     <mitre>
       <id>T1134</id>
@@ -78,6 +80,7 @@
        domain head is rare enough to read. -->
   <rule id="100105" level="12">
     <if_sid>60229</if_sid>
+    <field name="win.eventdata.attributeLDAPDisplayName">^nTSecurityDescriptor$</field>
     <field name="win.eventdata.objectClass">^domainDNS$</field>
     <description>Permissions on the domain head $(win.eventdata.objectDN) changed: check for replication (DCSync) rights</description>
     <mitre>
@@ -100,6 +103,7 @@
        all, so this was dropped until now. -->
   <rule id="100106" level="14">
     <if_sid>60103</if_sid>
+    <field name="win.system.eventID">^4662$</field>
     <field name="win.eventdata.properties" type="pcre2">(?i)1131f6a[ad]-9c07-11d1-f79f-00c04fc2dcd2</field>
     <field name="win.eventdata.subjectUserName" type="pcre2" negate="yes">(?i)^(BAHAMUT|LEVIATHAN)\$$</field>
     <description>Directory replication requested by $(win.eventdata.subjectUserName), not a domain controller: DCSync</description>
