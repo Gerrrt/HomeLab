@@ -871,7 +871,7 @@ STUB
     "$(head_of "${T}/deploy") $(prom unapplied) $(prom ci_fallback) $(prom frozen)" "$(at 1) 1 0 1"
   rm -f "${T}/make-fails"
   converge
-  expect "then the next run, frozen, reaches no make" 0 "frozen after a failed deploy" 0
+  expect "then the next run, frozen, reaches no make" 0 "is frozen, so this run applies nothing" 0
   check "  and still records frozen and unapplied" "$(prom frozen) $(prom unapplied)" "1 1"
   converge --unfreeze
   expect "unfrozen, it re-applies that commit" 0 "now deployed" 1
@@ -1263,7 +1263,9 @@ apply_stack() {
 write_freeze() {
   local tmp="${FREEZE_FILE}.$$"
   {
-    printf '# A deploy of %s failed, and converge.sh froze it (ADR-0164).\n' "${DEPLOY_STACK}"
+    # Neutral on purpose: a failed deploy and `--freeze` both write here, and
+    # the reason line below says which (ADR-0164).
+    printf '# converge.sh froze %s (ADR-0164); the reason line says why.\n' "${DEPLOY_STACK}"
     printf '# Find the cause, fix it forward on main, then unfreeze (docs/runbooks/converge-the-host.md).\n'
     printf 'revision=%s\n' "$(git rev-parse HEAD)"
     printf 'at=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
@@ -1881,7 +1883,7 @@ fi
 if [[ -f "${FREEZE_FILE}" ]]; then
   FROZEN=1
   DRY_RUN=1
-  warn "${DEPLOY_STACK} is frozen after a failed deploy, so this run applies nothing:"
+  warn "${DEPLOY_STACK} is frozen, so this run applies nothing (the reason line says why):"
   grep -v '^#' "${FREEZE_FILE}" | sed 's/^/     /' >&2 || :
   warn "fix it forward on ${BRANCH}, then: make converge-unfreeze STACK=${DEPLOY_STACK}"
 fi

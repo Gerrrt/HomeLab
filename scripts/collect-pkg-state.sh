@@ -133,14 +133,27 @@ pfSense-repoc-20260807.184806      <   needs updating (remote has 20260827.17243
   # trigger the system flag unless it is a system package.
   check "locally newer package still counts as drift" "1 0" \
 "some-pkg-9.9                       >   succeeds index (index has 1.0)"
+  # Arguments, through the real parser. timeout turns an endless loop on a
+  # trailing flag into 124, which is a FAIL here rather than a hung suite.
+  for flag in --ssh --host; do
+    timeout 5 "${BASH_SOURCE[0]}" --print "${flag}" >/dev/null 2>&1; rc=$?
+    if ((rc != 0 && rc != 124)); then
+      printf '\033[0;32m  PASS\033[0m %s\n' "a trailing ${flag} with no value is refused"
+    else
+      printf '\033[0;31m  FAIL\033[0m %s\n' "a trailing ${flag} with no value is refused (exit ${rc})"; fail=1
+    fi
+  done
   exit $fail
 fi
 
+# A flag given last with no value would make `shift 2` fail without moving,
+# and with no errexit the loop would never end.
+need_value() { [[ $2 -ge 2 && -n "$1" ]] || die "$3 needs a value"; }
 while (($#)); do
   case "$1" in
     --print) PRINT_ONLY=1; shift ;;
-    --ssh)   SSH_TARGET="${2:-}"; shift 2 ;;
-    --host)  HOST_LABEL="${2:-}"; shift 2 ;;
+    --ssh)   need_value "${2:-}" $# "$1"; SSH_TARGET="$2"; shift 2 ;;
+    --host)  need_value "${2:-}" $# "$1"; HOST_LABEL="$2"; shift 2 ;;
     -h|--help) sed -n '/^# Usage:/,/^set -/p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//;/^set -/d'; exit 0 ;;
     *) die "unknown argument $1" ;;
   esac

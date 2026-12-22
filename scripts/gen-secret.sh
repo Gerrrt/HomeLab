@@ -34,7 +34,7 @@ while (($#)); do
     --length) LENGTH="${2:?--length needs a value}"; shift 2 ;;
     --count)  COUNT="${2:?--count needs a value}";   shift 2 ;;
     --snmp)   SNMP=1; shift ;;
-    -h|--help) sed -n '2,25p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '/^# Usage:/,/^set -/p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//;/^set -/d'; exit 0 ;;
     *) die "unknown argument: $1" ;;
   esac
 done

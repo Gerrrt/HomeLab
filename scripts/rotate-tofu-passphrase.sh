@@ -40,7 +40,8 @@
 #   - the two writes; then proves the new passphrase reads it and the old one
 #     does not;
 #   - replaces TF_VAR_state_passphrase in phoenix.env, keeping a 0600 copy of
-#     the old file until the escrow is written;
+#     the old file until the escrow is written; a re-run reads the old
+#     passphrase from that copy, since phoenix.env may already hold the new one;
 #   - writes secrets/tofu.sops.yaml to the recipients .sops.yaml gives it, and
 #     checks they are scripts/key-recipients.sh --list --backups's two;
 #   - removes the old state copies, the old phoenix.env and the .next file,
@@ -111,11 +112,36 @@ rotate() {  # <runner> <state file> <old> <new>
   [[ "$(stage_of "${state}")" == phoenix ]] || die "write 2 did not leave the state written as 'phoenix'"
 }
 
+# The passphrase the state is under before the rotation: <phoenix.env> <the
+# copy of it the run keeps>. A run that stopped after replacing phoenix.env
+# left that copy, and phoenix.env then holds the NEW passphrase, which read as
+# the old one would make the resume die on "the old passphrase still opens".
+old_passphrase() {
+  local from="$1"
+  [[ -f "$2" ]] && from="$2"
+  # shellcheck source=/dev/null  # phoenix.env, on the host only
+  (set -a; . "${from}"; printf '%s' "${TF_VAR_state_passphrase:-}")
+}
+
 # ---------------------------------------------------------------------------
 # --self-test
 # ---------------------------------------------------------------------------
 if [[ "${1:-}" == "--self-test" ]]; then
-  have python3 || { skip "python3 not installed"; exit 0; }
+  T="$(mktemp -d)"
+  trap 'rm -rf "${T}"' EXIT
+  # The resume after phoenix.env was replaced: no tofu needed, so it runs first.
+  printf 'PM_API=x\nTF_VAR_state_passphrase=oldpass\n' > "${T}/phoenix.env"
+  if [[ "$(old_passphrase "${T}/phoenix.env" "${T}/phoenix.env.before-rotation")" == oldpass ]]; then
+    pass "a first run reads the old passphrase from phoenix.env"
+  else fail "a first run should read the old passphrase from phoenix.env"; fi
+  cp "${T}/phoenix.env" "${T}/phoenix.env.before-rotation"
+  printf 'PM_API=x\nTF_VAR_state_passphrase=newpass\n' > "${T}/phoenix.env"
+  if [[ "$(old_passphrase "${T}/phoenix.env" "${T}/phoenix.env.before-rotation")" == oldpass ]]; then
+    pass "a run that stopped after phoenix.env was replaced reads the old passphrase from its copy"
+  else fail "a re-run after phoenix.env was replaced should read the old passphrase from phoenix.env.before-rotation"; fi
+  rm -f "${T}/phoenix.env" "${T}/phoenix.env.before-rotation"
+
+  have python3 || { skip "python3 not installed"; exit "${FAILED}"; }
   if have tofu; then
     MODE=binary
   elif have docker && docker info >/dev/null 2>&1; then
@@ -123,10 +149,8 @@ if [[ "${1:-}" == "--self-test" ]]; then
     IMAGE="$("${REPO_ROOT}/scripts/image-for.sh" tofu)"
   else
     skip "tofu: no binary and no docker daemon, so no state can be rotated"
-    exit 0
+    exit "${FAILED}"
   fi
-  T="$(mktemp -d)"
-  trap 'rm -rf "${T}"' EXIT
   W="${T}/w"
   mkdir -p "${W}"
   cp "${REPO_ROOT}/tofu/encryption.tf" "${W}/"
@@ -188,8 +212,9 @@ for t in tofu sops python3 openssl git; do have "${t}" || die "${t} is not insta
 [[ -s tofu/identities.auto.tfvars ]] || die "no tofu/identities.auto.tfvars: the escrow needs it (provision-lab-guests.md §3)"
 umask 077
 
-# shellcheck source=/dev/null  # phoenix.env, on the host only
-OLD="$(set -a; . "${ENV_FILE}"; printf '%s' "${TF_VAR_state_passphrase:-}")"
+OLD_ENV="${ENV_FILE}.before-rotation"
+[[ -f "${OLD_ENV}" ]] && info "an earlier run left ${OLD_ENV}: the old passphrase is read from it"
+OLD="$(old_passphrase "${ENV_FILE}" "${OLD_ENV}")"
 [[ -n "${OLD}" ]] || die "phoenix.env has no TF_VAR_state_passphrase"
 
 # The escrow's recipients, from the rule on this checkout, before anything moves.
@@ -221,7 +246,6 @@ if tofu_run "${OLD}" "" state list >/dev/null 2>&1; then die "the old passphrase
 info "the state opens with the new passphrase and not the old one"
 
 if ! grep -q "^TF_VAR_state_passphrase=" "${ENV_FILE}"; then die "phoenix.env has no TF_VAR_state_passphrase= line to replace"; fi
-OLD_ENV="${ENV_FILE}.before-rotation"
 [[ -f "${OLD_ENV}" ]] || cp -p "${ENV_FILE}" "${OLD_ENV}"
 python3 - "${ENV_FILE}" "${NEXT_FILE}" <<'PY'
 import os, sys

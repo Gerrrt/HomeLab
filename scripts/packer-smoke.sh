@@ -28,7 +28,8 @@
 #            (build-the-lab-templates.md §7).
 #
 # WHAT IT NEEDS. phoenix.env sourced (PROXMOX_URL, PROXMOX_TOKEN_ID,
-# PROXMOX_TOKEN_SECRET), curl and jq, and PhoenixBuilder holding VM.Clone,
+# PROXMOX_TOKEN_SECRET), curl, jq and ssh, an SSH key pair at SSH_KEY and
+# SSH_KEY.pub (default ~/.ssh/id_ed25519), and PhoenixBuilder holding VM.Clone,
 # VM.Allocate, VM.Config.Cloudinit, VM.Config.Options (the tag below),
 # VM.PowerMgmt, VM.Audit and, on PVE 9, VM.GuestAgent.Audit for the agent
 # reads.
@@ -68,6 +69,13 @@ command -v jq >/dev/null || die "jq is required (apt install jq)"
 
 NODE="${PROXMOX_NODE:-Saruman}"
 SSH_KEY="${SSH_KEY:-${HOME}/.ssh/id_ed25519}"
+# Checked here, before anything is cloned: the public half is read inside a
+# nested substitution below, where a failed cat does not stop the script, and
+# the clone would boot with no key and fail three minutes later as a login
+# that never came.
+command -v ssh >/dev/null || die "ssh is required"
+[[ -r "${SSH_KEY}" && -r "${SSH_KEY}.pub" ]] \
+  || die "no readable SSH key pair at ${SSH_KEY} and ${SSH_KEY}.pub — set SSH_KEY"
 
 # Verified TLS, as packer/variables.pkr.hcl does: the token rides in a header,
 # and a guest on VLAN 30 that answered for Saruman would otherwise collect it.

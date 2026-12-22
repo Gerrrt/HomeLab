@@ -907,9 +907,12 @@ print_inventory() {
 
 # A set is complete when its MANIFEST exists; the manifest is written last.
 # Sorted by name, not mtime — mtime can be touched, and the stamp is UTC
-# ISO-8601 basic form, so a name sort IS a chronological sort.
+# ISO-8601 basic form, so a name sort IS a chronological sort. A byte sort
+# (LC_ALL=C), so restore-volumes.sh's `.pre-restore-<STAMP>` snapshot, which has
+# a MANIFEST too, sorts below every stamp: in a glibc locale the '.' is ignored
+# and `pre…` sorts above them, and the snapshot would be the newest set.
 complete_sets() {
-  find "${OUT_DIR}" -mindepth 2 -maxdepth 2 -name MANIFEST -printf '%h\n' 2>/dev/null | sort -r
+  find "${OUT_DIR}" -mindepth 2 -maxdepth 2 -name MANIFEST -printf '%h\n' 2>/dev/null | LC_ALL=C sort -r
 }
 
 all_sets() {

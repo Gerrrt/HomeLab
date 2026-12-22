@@ -160,7 +160,10 @@ case "${outcome}/${state}" in
   present/UNTRUSTED)
     printf '\033[0;33mwarning:\033[0m %s\n' "${VOLUME}: .storage/http is present but does NOT trust ${PROXY} (${rest})." >&2
     printf '         Every request through Caddy will get 400. Stop Home Assistant, then: %s --force\n' "$0" >&2
-    [[ ${MODE} == check ]] && exit 1 ;;
+    # Only --check fails on it. In seed mode it is a warning: `make up` goes
+    # on, as the header says. Written as `&& exit 1`, the false test was the
+    # script's last status and stopped `make up` all the same.
+    if [[ ${MODE} == check ]]; then exit 1; fi ;;
   absent/*)
     die "${VOLUME}: no .storage/http. Run $0 before Home Assistant's first start" ;;
   *)

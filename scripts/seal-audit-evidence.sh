@@ -53,13 +53,22 @@ is_private_row() {
 seal() {
   local src="$1" out="$2" rfile="$3" ledger="$4" rcpt f name id bad=0 n=0 seen=0
   [[ -d "${src}" ]] || return 0
+  src="${src%/}"
   rcpt="$(recipient_of "${rfile}")"
   mkdir -p "${out}"
   while IFS= read -r -d '' f; do
     name="$(basename "${f}")"
     id="${name%.md}"
     seen=1
-    if [[ -z "${rcpt}" ]]; then
+    # A directory, or anything inside one, is refused and left for the rm -rf
+    # below: `rm -f` on a directory fails, and under errexit that failure once
+    # ended the run with the plain text still on disk.
+    if [[ -d "${f}" ]]; then
+      [[ -z "${rcpt}" ]] || { err "refused a directory in the private evidence"; bad=1; }
+      continue
+    elif [[ "$(dirname "${f}")" != "${src}" ]]; then
+      [[ -z "${rcpt}" ]] || { err "refused a private evidence file inside a directory"; bad=1; }
+    elif [[ -z "${rcpt}" ]]; then
       :
     elif [[ ! "${name}" =~ ^[0-9a-f]{10}\.md$ ]]; then
       err "refused a private evidence file that is not named <10-hex id>.md"
@@ -75,12 +84,12 @@ seal() {
       rm -f -- "${out}/${id}.md.age"
       bad=1
     fi
-    shred -u -- "${f}" 2>/dev/null || rm -f -- "${f}"
+    shred -u -- "${f}" 2>/dev/null || rm -f -- "${f}" || bad=1
   done < <(find "${src}" -mindepth 1 -print0)
   if [[ -z "${rcpt}" ]] && ((seen)); then
     warn "no age recipient in ${rfile}; private evidence was dropped, not sealed"
   fi
-  # A directory left inside (find lists it, but rm -f skips it) goes here.
+  # The directories skipped above, and what is in them, go here.
   rm -rf -- "${src}"
   [[ ! -e "${src}" ]] || { err "${src} is still there"; bad=1; }
   echo "sealed ${n} private evidence file(s)"
@@ -148,6 +157,24 @@ MD
     ok "a file not named <id>.md is refused"
   fi
   expect "a nested directory is removed too" "a nested directory survived" test ! -e "${d}/src"
+
+  # As the workflow runs it: a child process under errexit, not a call inside
+  # `if`, where errexit is off and the cases above cannot see it stop early.
+  # find lists aaa, then sub, then sub's file, then zzz.
+  fresh
+  printf 'a\n' >"${d}/src/aaa.md"
+  mkdir "${d}/src/sub" && printf 'the secret detail\n' >"${d}/src/sub/0123456789.md"
+  printf 'the secret detail\n' >"${d}/src/0123456789.md"
+  printf 'z\n' >"${d}/src/zzz.md"
+  if "${BASH_SOURCE[0]}" "${d}/src" "${d}/out" "${d}/recipient" "${d}/ledger.md" >/dev/null 2>&1; then
+    bad "a subdirectory in the evidence was accepted"
+  else
+    ok "a subdirectory in the evidence is refused"
+  fi
+  expect "run as a child, a subdirectory still leaves no plain text" "plain text left behind by a child run" \
+    test ! -e "${d}/src"
+  expect "  and the file beside it is still sealed" "the file beside a subdirectory was not sealed" \
+    test "$(age -d -i "${d}/key" "${d}/out/0123456789.md.age" 2>/dev/null)" = "the secret detail"
 
   fresh
   printf 'the secret detail\n' >"${d}/src/0123456789.md"

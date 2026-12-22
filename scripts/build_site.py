@@ -117,8 +117,14 @@ def names_from_tables(text: str, header: str) -> set[str]:
         if not in_table or set(cells[0]) <= set("-: "):
             continue
         name = re.sub(r"[`*\[\]]", "", cells[0]).split("(")[0].strip()
-        # "camera-01…09" and "monitor-01…02" are ranges; keep the stem, which
-        # the word-boundary match below then holds against every member.
+        # "camera-01…09" and "monitor-01…02" are ranges. The match below is
+        # whole-word, so the first member alone would let camera-05 through:
+        # add every member, padded as the first one is.
+        rng = re.fullmatch(r"(.*?)(\d+)\s*(?:…|\.\.\.)\s*(\d+)", name)
+        if rng:
+            stem, first, last = rng.group(1), rng.group(2), int(rng.group(3))
+            names.update(f"{stem}{n:0{len(first)}d}" for n in range(int(first), max(int(first), last) + 1))
+            continue
         name = re.split(r"[…]|\.\.\.", name)[0].strip()
         if name and name != "—":
             names.add(name)
@@ -476,7 +482,8 @@ def self_test() -> int:
             print(f"FAIL {label}")
 
     names = names_from_tables(NETWORK_FIXTURE, "Hostname") | names_from_tables(HARDWARE_FIXTURE, "Host")
-    expect("table names read", names == {"morpheus", "trinity", "camera-01", "prometheus", "Saruman"})
+    cameras = {f"camera-0{n}" for n in range(1, 10)}
+    expect("table names read", names == {"morpheus", "trinity", "prometheus", "Saruman"} | cameras)
     expect("a header-only table yields nothing", names_from_tables("| Hostname |\n| --- |\n", "Hostname") == set())
     pat = name_pattern(names | set(EXTRA_NAMES))
 
@@ -495,6 +502,8 @@ def self_test() -> int:
         "host, other case": "MORPHEUS rebooted",
         "host in code": "<code>trinity</code>",
         "range member": "camera-01 sees the door",
+        "range member, not the first": "camera-05 sees the door",
+        "range member, the last": "camera-09 sees the door",
         "hardware host": "Saruman runs the lab",
         "segment": "the Winterfell segment",
         "BMC": "iLO answers as shiva",

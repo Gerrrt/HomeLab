@@ -21,7 +21,9 @@ WHAT IT WRITES. Two gauges per live (active or pending) silence:
 
   alert   the value of the silence's `alertname` matcher, verbatim whether
           it is an equality or a regex; omitted when there is no such
-          matcher. Named `alert` and NOT `alertname`, because Prometheus
+          matcher. A negative matcher keeps its operator in front, `!=Foo`
+          or `!~Foo.*`, since that silence covers every alert BUT Foo and a
+          bare `Foo` would say the opposite. Named `alert` and NOT `alertname`, because Prometheus
           sets `alertname` on every alert to the rule's own name, and a
           series label of that name would be overwritten in the
           notification — the one fact the page exists to carry.
@@ -124,7 +126,10 @@ def issue_of(comment: str | None) -> str:
 def alert_of(matchers: list[dict]) -> str:
     for matcher in matchers:
         if matcher.get("name") == "alertname":
-            return str(matcher.get("value", ""))
+            value = str(matcher.get("value", ""))
+            if matcher.get("isEqual", True) is False:
+                return ("!~" if matcher.get("isRegex") else "!=") + value
+            return value
     return ""
 
 
@@ -248,6 +253,18 @@ def self_test() -> int:
         "regex matcher value is escaped",
         'alert="Ilo\\\\w+|Ilo\\"Write\\"",issue="531"',
         labels_of(regex).rsplit(",", 1)[0],
+    )
+    # 7b. A negative matcher covers every alert but the one it names, so the
+    #     label keeps the operator rather than naming that alert bare.
+    check(
+        "a negative alertname matcher keeps its operator",
+        ['alert="!=Foo"', 'alert="!~Ilo.*"'],
+        [
+            labels_of(_silence(matchers=[{"name": "alertname", "value": v, "isRegex": r, "isEqual": False}])).split(
+                ","
+            )[0]
+            for v, r in (("Foo", False), ("Ilo.*", True))
+        ],
     )
     # 8. No alertname matcher: no alert label, rather than alert="".
     check(

@@ -521,6 +521,10 @@ def socket_reach(args: list[str]) -> str | None:
     The same three shapes check_compose_health.py refuses (#836 review): the
     socket under either spelling, its directory, or the host's / without a
     --tmpfs over <target>/run. A read-only mount does not stop connect().
+
+    `--mount` is read in every spelling Docker takes: as its own token or as
+    `--mount=`, with source/src and target/destination/dst, in any order. A
+    mount that names a type other than bind cannot reach a host path.
     """
     tmpfs = set()
     for i, a in enumerate(args):
@@ -534,9 +538,13 @@ def socket_reach(args: list[str]) -> str | None:
             spec = args[i + 1].split(":")
         elif a.startswith("--volume="):
             spec = a.split("=", 1)[1].split(":")
-        elif a.startswith("type=bind") or "source=" in a and "target=" in a:
-            kv = dict(p.split("=", 1) for p in a.split(",") if "=" in p)
-            spec = [kv.get("source", kv.get("src", "")), kv.get("target", kv.get("dst", ""))]
+        elif a == "--mount" and i + 1 < len(args) or a.startswith("--mount="):
+            mount = args[i + 1] if a == "--mount" else a.split("=", 1)[1]
+            kv = dict(p.split("=", 1) for p in mount.split(",") if "=" in p)
+            if kv.get("type", "bind") == "bind":
+                source = kv.get("source", kv.get("src", ""))
+                target = kv.get("target", kv.get("destination", kv.get("dst", "")))
+                spec = [source, target] if source else None
         if not spec:
             continue
         source = spec[0].rstrip("/") or "/"
@@ -962,6 +970,21 @@ def self_test() -> int:
             "the --mount form fails the same way",
             1,
             (img, 'docker run -d --mount type=bind,source=/var/run/docker.sock,target=/s "$IMAGE"'),
+        ),
+        (
+            "and as one --mount= token with src and dst",
+            1,
+            (img, 'docker run -d --mount=type=bind,src=/var/run/docker.sock,dst=/s "$IMAGE"'),
+        ),
+        (
+            "and with the type last and destination spelled out",
+            1,
+            (img, 'docker run -d --mount src=/run/docker.sock,destination=/s,type=bind "$IMAGE"'),
+        ),
+        (
+            "a tmpfs --mount is not a bind of anything",
+            0,
+            (img, 'docker run -d --mount type=tmpfs,destination=/var/run "$IMAGE"'),
         ),
         (
             "the proxy, traced by service, may hold it",

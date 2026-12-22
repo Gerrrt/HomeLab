@@ -79,7 +79,7 @@ FW_HOST     ?= 10.0.99.1
 FW_USER     ?= root
 STACK_DIR   := stacks/$(STACK)
 COMPOSE     := docker compose -f $(STACK_DIR)/compose.yaml
-SECRETS     := secrets/$(STACK).sops.yaml
+SECRETS     := secrets/$(SECRETS_NAME).sops.yaml
 
 .PHONY: help
 help: ## Show this help

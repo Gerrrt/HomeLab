@@ -117,7 +117,12 @@ parse_guest_list() {
       }
       if (status == "") next
       name = ""
-      for (i = 2; i < status_at; i++) name = name (name == "" ? "" : " ") $i
+      if (kind == "lxc") {
+        # pct list puts NAME last, after STATUS and a LOCK that is often blank.
+        if (NF > status_at) name = $NF
+      } else {
+        for (i = 2; i < status_at; i++) name = name (name == "" ? "" : " ") $i
+      }
       if (name == "") name = "vmid-" vmid
       printf "%s %s %s %s\n", kind, vmid, name, status
     }

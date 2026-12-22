@@ -143,7 +143,7 @@ If it holds real values you want to keep, encrypt it in place:
   sops --encrypt --in-place $(printf '%q' "${SECRETS_FILE}")
 
 If it is junk from a failed run, remove it and re-run:
-  rm -- $(printf '%q' "${SECRETS_FILE}") && make secrets-init"
+  rm -- $(printf '%q' "${SECRETS_FILE}") && make secrets-init STACK=${STACK}"
 
 else
   # Absent, or an empty file left by a failed run. An empty file carries no
@@ -194,13 +194,13 @@ Check that .sops.yaml lists a valid age recipient:
   trap - EXIT INT TERM
 
   warn "It still contains the placeholder values. Edit it now:"
-  warn "  make secrets-edit"
+  warn "  make secrets-edit STACK=${STACK}"
 fi
 
 cat <<EOF
 
 Next steps:
-  1. make secrets-edit     # replace every change-me value
+  1. make secrets-edit STACK=${STACK}     # replace every change-me value
   2. make validate         # confirm the configs are sound
   3. make up               # render config and start the stack
 

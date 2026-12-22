@@ -127,6 +127,17 @@ if [[ "${1:-}" == "--self-test" ]]; then
   expect "rolls back from the snapshot" 0 "restored 1 volume(s)"
   check "  to exactly what was replaced" "$(vf_fingerprint "${B}")" "${CHANGED}"
 
+  # The snapshot has a MANIFEST, so `--from latest` sees it. In a glibc locale
+  # `sort -r` ignores its '.' and puts `pre…` above every stamp; the byte sort
+  # must pass it over there too. Only where such a locale is installed.
+  loc="$(grep -m1 -E '^[a-z]{2}_[A-Z]{2}\.(utf8|UTF-8)$' < <(locale -a 2>/dev/null) || true)"
+  if [[ -n ${loc} ]]; then
+    vf_run "${INTO_B[@]}" LC_ALL="${loc}" SOPS_AGE_KEY_FILE="${VF_K2}" -- restore-volumes.sh --from latest --dry-run
+    expect "--from latest passes over the snapshot in ${loc}" 0 "--from latest resolves to ${STAMP}"
+  else
+    printf '  note: no glibc UTF-8 locale installed, so --from latest was not tried in one\n'
+  fi
+
   exit "${fail}"
 fi
 
@@ -273,7 +284,7 @@ need sha256sum
 docker info >/dev/null 2>&1 || die "cannot reach the docker daemon"
 [[ -f ${AGE_IDENTITY} ]] || die "no age identity at ${AGE_IDENTITY} — the archives cannot be read without it"
 
-[[ -n ${FROM} ]] || die "--from is required. Run --list to see the sets, and read docs/runbooks/restore-the-stack.md before picking the newest one by reflex."
+[[ -n ${FROM} ]] || die "--from is required. Run --list to see the sets, and read ${RUNBOOK} before picking the newest one by reflex."
 
 # ---------------------------------------------------------------------------
 # Inventory, from backup-volumes.sh rather than restated here
@@ -304,7 +315,8 @@ fi
 # Resolve the set
 # ---------------------------------------------------------------------------
 if [[ ${FROM} == latest ]]; then
-  SET_DIR="$(find "${OUT_DIR}" -mindepth 2 -maxdepth 2 -name MANIFEST -printf '%h\n' 2>/dev/null | sort -r | head -1)"
+  # LC_ALL=C: see the pre-restore snapshot's note below.
+  SET_DIR="$(find "${OUT_DIR}" -mindepth 2 -maxdepth 2 -name MANIFEST -printf '%h\n' 2>/dev/null | LC_ALL=C sort -r | head -1)"
   [[ -n ${SET_DIR} ]] || die "no complete sets in ${OUT_DIR}"
   STAMP="$(basename "${SET_DIR}")"
   info "--from latest resolves to ${STAMP}"
@@ -468,8 +480,11 @@ if ((SAFETY)); then
   # typed under pressure. backup-volumes.sh's set listing does see it (it has a
   # MANIFEST), but nothing prunes it but you: prune() refuses any directory
   # whose name does not start with a digit, and copy_offhost skips it as not a
-  # stamp. `--from latest` and the drill's newest set pass it over only because
-  # `sort -r` collates '.' below the digits, as it does byte-wise (the C locale).
+  # stamp. `--from latest` and the drill's newest set pass it over because
+  # their `sort -r` runs under LC_ALL=C, where '.' sorts byte-wise below the
+  # digits. Not in a glibc locale such as en_US.UTF-8: there punctuation is
+  # ignored at the first level, `.pre-restore-…` collates as `prerestore…`,
+  # letters come after digits, and the snapshot would be the newest set.
   {
     printf '# pre-restore snapshot taken before restoring %s\n' "${STAMP}"
     printf 'stack\t%s\n' "${STACK}"
@@ -555,8 +570,10 @@ case "${STACK}" in
     warn "  Grafana's admin password now comes from the restored grafana.db, not .env —"
     warn "  GF_SECURITY_ADMIN_PASSWORD only applies when the admin user is created."
     warn "  Silences live at ${STAMP} are back and are suppressing alerts nobody remembers silencing."
-    warn "  Prometheus ages restored blocks from their own timestamps, so 30d of retention"
-    warn "  against a 20-day-old set is 10 days of history, shrinking."
+    # No figure for the retention: it is each stack's own (PROMETHEUS_RETENTION,
+    # with a different default per compose file), and this runs for all of them.
+    warn "  Prometheus ages restored blocks from their own timestamps: a set N days old"
+    warn "  brings back N days less history than this stack's retention keeps, shrinking."
     warn "  Alloy's log positions went back to their old offsets — expect either duplicate"
     warn "  lines in Loki, or a silent gap where the files have since rotated."
     ;;

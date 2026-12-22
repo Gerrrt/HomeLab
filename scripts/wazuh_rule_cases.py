@@ -13,6 +13,13 @@ So each case is wrapped in the XML an agent's logcollector sends, as
 socket as an EventChannel message. Each gets its own EventRecordID; once
 every one is in archives.json, alerts.json says which rule each raised.
 
+That analysisd writes an event's alert no later than its archive line is not
+something this script can see, so alerts.json is not read the moment the
+archive is complete. It is re-read until every case that expects a rule has
+its alert, for at most ALERT_WAIT seconds, and then, when any case expects
+none, once more ALERT_GRACE seconds later: an absence passes only after a
+late alert has had that long to land.
+
 A case passes when its "expect" rule id is among the alerts for its event,
 or, for "expect": null, when no alert for it names a rule in this file's
 range (100100-100199). The stock rules may alert on it either way.
@@ -35,6 +42,10 @@ QUEUE = "/var/ossec/queue/sockets/queue"
 ALERTS = "/var/ossec/logs/alerts/alerts.json"
 ARCHIVES = "/var/ossec/logs/archives/archives.json"
 FIRST_RECORD = 900000
+# Seconds: how long alerts.json may trail archives.json before a case that
+# expects a rule fails, and how long a case that expects none waits after.
+ALERT_WAIT = 10
+ALERT_GRACE = 2
 # The audit keywords Windows sets: success 0x8020..., failure 0x8010....
 # Operational channels such as Sysmon's carry no audit bit: 0x8000....
 KEYWORDS = {
@@ -94,6 +105,24 @@ def records_in(path: str) -> dict[str, list[dict]]:
     return seen
 
 
+def read_alerts(
+    path: str, positives: dict[str, str], wait: float = ALERT_WAIT, grace: float = ALERT_GRACE
+) -> dict[str, list[dict]]:
+    """alerts.json, once every record in POSITIVES has its expected rule (or WAIT
+    seconds pass), and then once more GRACE seconds later if GRACE is not 0."""
+    deadline = time.monotonic() + wait
+    alerts = records_in(path)
+    while time.monotonic() < deadline and not all(
+        rule in [a["rule"]["id"] for a in alerts.get(rec, [])] for rec, rule in positives.items()
+    ):
+        time.sleep(0.5)
+        alerts = records_in(path)
+    if grace:
+        time.sleep(grace)
+        alerts = records_in(path)
+    return alerts
+
+
 def run(paths: list[str]) -> int:
     cases = []
     for p in paths:
@@ -118,7 +147,9 @@ def run(paths: list[str]) -> int:
     while not want <= set(records_in(ARCHIVES)) and time.monotonic() < deadline:
         time.sleep(1)
     archived = records_in(ARCHIVES)
-    alerts = records_in(ALERTS)
+    positives = {str(FIRST_RECORD + i): c["expect"] for i, (_, c) in enumerate(cases) if c["expect"] is not None}
+    any_null = any(c["expect"] is None for _, c in cases)
+    alerts = read_alerts(ALERTS, positives, grace=ALERT_GRACE if any_null else 0)
     failed = 0
     for i, (src, case) in enumerate(cases):
         rec = str(FIRST_RECORD + i)
@@ -173,6 +204,27 @@ def self_test() -> int:
         (set(seen) == {"7"}, "lines without a record, or not JSON, ignored"),
         (records_in(f.name) == {}, "a missing file reads as empty"),
     ]
+    # An alert that lands after the first read is still seen: by the wait when
+    # a case expects it, and by the grace re-read when the case expects none.
+    import threading
+
+    with tempfile.TemporaryDirectory() as d:
+        late = os.path.join(d, "alerts.json")
+
+        def land(rec: str, rule: str) -> None:
+            with open(late, "a", encoding="utf-8") as out:
+                out.write(
+                    json.dumps({"data": {"win": {"system": {"eventRecordID": rec}}}, "rule": {"id": rule}}) + "\n"
+                )
+
+        threading.Timer(0.2, land, ("8", "100121")).start()
+        waited = read_alerts(late, {"8": "100121"}, wait=5, grace=0)
+        threading.Timer(0.2, land, ("9", "100122")).start()
+        graced = read_alerts(late, {}, wait=0, grace=1)
+        checks += [
+            ([a["rule"]["id"] for a in waited.get("8", [])] == ["100121"], "an expected alert is waited for"),
+            ("9" in graced, "an alert after the first read is seen before a null case passes"),
+        ]
     # One PASS line per check: scripts/self-tests.sh counts them.
     for ok, n in checks:
         print(f"{'PASS' if ok else 'FAIL'} {n}")

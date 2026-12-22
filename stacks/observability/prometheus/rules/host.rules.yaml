@@ -689,9 +689,10 @@ groups:
         # checker already reports that itself, as an issue on the wiki. Exit 2
         # is a claim it could not read (#312's shape: two weeks of UNREADABLE
         # rows after the ingest proxy took a token). Anything above 2 means the
-        # checker did not run: a fetch, a login or the checkout failed under it,
-        # or, at 3, the collector refused tools no signature vouches for
-        # (ADR-0210). Neither of those files an issue.
+        # checker did not run: at 3, the collector refused tools no signature
+        # vouches for (ADR-0210); at 4, the wiki fetch or the read of that
+        # commit failed; above 4, a login or the checkout failed under it. None
+        # of those files an issue.
         #
         # The gauge holds its value until the next daily run, so `for: 30m`
         # waits out nothing but the scrape. A failure clears on the next run
@@ -714,8 +715,10 @@ groups:
             atropos. At 3, the newest change to the wiki's .claude/tools is
             not signed by GitHub: a push straight to main, or a wiki-side
             edit. Merge it again through a pull request; the log names the
-            commit. Above 3, it is the wiki fetch or the gh login in
-            /home/atropos/code/Gerrrt/Lemmiwinks; a one-off clears itself at
+            commit. At 4, the wiki fetch or the read of that commit failed,
+            and the log has git's error. Above 4, the checker or its worktree
+            failed under it, often the gh login in
+            /home/atropos/code/Gerrrt/Lemmiwinks. A one-off clears itself at
             the next run, at 06:30 UTC.
       # --- SMART, for the disks the iLO cannot see (#351) -------------------
       #

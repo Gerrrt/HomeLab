@@ -27,8 +27,10 @@ WHAT IS REMOVED. A local image is removed only if all three hold:
 That makes this strictly narrower than the weekly `docker image prune -a`,
 which stays as the backstop for anything else.
 
-A removal that fails is reported and does not fail the deploy: the stack is
-already up and healthy, and the weekly prune will try again.
+Nothing here fails the deploy. A removal that fails, or a stack list or image
+list that cannot be read, is reported and exits 0: the stack is already up
+and healthy, `make up` still has record-applied.sh to run after this, and the
+weekly prune will try again.
 
 Usage: scripts/prune_superseded_images.py <stack> [--dry-run]
        scripts/prune_superseded_images.py --self-test
@@ -36,6 +38,8 @@ Usage: scripts/prune_superseded_images.py <stack> [--dry-run]
 
 from __future__ import annotations
 
+import contextlib
+import io
 import pathlib
 import subprocess
 import sys
@@ -150,8 +154,12 @@ def main(argv: list[str]) -> int:
         all_refs = [ref for p in stack_compose_paths() for ref in compose_refs(p)]
     except (OSError, subprocess.CalledProcessError) as exc:
         err = (getattr(exc, "stderr", "") or str(exc)).strip()
-        print(f"{RED}error:{OFF} could not list the stacks, so removing nothing: {err}", file=sys.stderr)
-        return 1
+        print(
+            f"{YELLOW}warning:{OFF} could not list the stacks, so removing nothing: {err} "
+            f"— the weekly prune will try again",
+            file=sys.stderr,
+        )
+        return 0
 
     try:
         local = [
@@ -162,8 +170,12 @@ def main(argv: list[str]) -> int:
         containers = docker("ps", "-aq").split()
         used = set(docker("inspect", "--format", "{{.Image}}", *containers).split()) if containers else set()
     except (OSError, subprocess.CalledProcessError) as exc:
-        print(f"{RED}error:{OFF} could not read the image list: {exc}", file=sys.stderr)
-        return 1
+        print(
+            f"{YELLOW}warning:{OFF} could not read the image list, so removing nothing: {exc} "
+            f"— the weekly prune will try again",
+            file=sys.stderr,
+        )
+        return 0
 
     pinned = set()
     for ref in set(all_refs):
@@ -279,6 +291,24 @@ def self_test() -> int:
             set(),
         ),
     )
+
+    # A list or read that fails is a warning, not a failed deploy: `make up`
+    # runs record-applied.sh after this, and a non-zero exit here would skip it.
+    def broken(*_args: object) -> object:
+        raise subprocess.CalledProcessError(1, "docker", stderr="Cannot connect to the Docker daemon")
+
+    saved = globals()["stack_compose_paths"], globals()["docker"]
+    try:
+        with contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
+            globals()["stack_compose_paths"] = broken
+            listing = main(["observability"])
+            globals()["stack_compose_paths"] = list
+            globals()["docker"] = broken
+            reading = main(["observability"])
+    finally:
+        globals()["stack_compose_paths"], globals()["docker"] = saved
+    check("a stack list that cannot be read exits 0, removing nothing", 0, listing)
+    check("an image list that cannot be read exits 0, removing nothing", 0, reading)
     return failed
 
 

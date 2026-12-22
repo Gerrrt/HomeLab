@@ -286,10 +286,15 @@ def fetch() -> tuple[list[dict], list[dict]]:
 
     def with_gh(endpoint: str) -> list[dict] | None:
         # One object per line from `--jq '.[]'`, which works on any gh; --slurp
-        # is newer than some hosts' gh.
-        proc = subprocess.run(
-            ["gh", "api", "--paginate", "--jq", ".[]", endpoint], text=True, capture_output=True, check=False
-        )
+        # is newer than some hosts' gh. No gh at all is a refusal too: a run
+        # from a checkout without it is the tokenless case this falls back for.
+        try:
+            proc = subprocess.run(
+                ["gh", "api", "--paginate", "--jq", ".[]", endpoint], text=True, capture_output=True, check=False
+            )
+        except OSError as e:
+            print(f"gh api {endpoint} could not run ({e}); trying without a token", file=sys.stderr)
+            return None
         if proc.returncode != 0:
             print(f"gh api {endpoint} refused ({proc.stderr.strip()}); trying without a token", file=sys.stderr)
             return None
@@ -534,6 +539,30 @@ def self_test() -> int:
 
     text = COMPOSE.read_text() if COMPOSE.exists() else ""
     check("the pin is read from stacks/wiki/compose.yaml", bool(PIN.search(text)), True)
+
+    # No gh installed: fetch falls back to the tokenless API rather than raising.
+    import contextlib
+    import io
+    from unittest import mock
+
+    asked: list[str] = []
+
+    def no_gh(*_a, **_k):
+        raise FileNotFoundError("gh")
+
+    def api(req, timeout=0):
+        asked.append(req.full_url)
+        return io.BytesIO(b'[{"n": 1}]')
+
+    with (
+        mock.patch.object(subprocess, "run", no_gh),
+        mock.patch.object(urllib.request, "urlopen", api),
+        contextlib.redirect_stderr(io.StringIO()),
+    ):
+        got = fetch()
+    check(
+        "with no gh installed, both lists come from the tokenless API", (got, len(asked)), (([{"n": 1}], [{"n": 1}]), 2)
+    )
 
     print(f"{fail} failed" if fail else "all cases held")
     return 1 if fail else 0

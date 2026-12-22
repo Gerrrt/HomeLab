@@ -105,15 +105,20 @@ die() { printf '\033[0;31merror:\033[0m %s\n' "$*" >&2; exit 1; }
 STDERR_FILE="$(mktemp)"
 trap 'rm -f "${STDERR_FILE}"' EXIT
 
-# `qm list` and `pct list` print a header and then fixed columns:
+# `qm list` and `pct list` print a header and then fixed columns, in a
+# different order:
 #
 #       VMID NAME          STATUS     MEM(MB)  BOOTDISK(GB) PID
 #        100 alexander     running    4096            32.00 1234
 #
+#       VMID       Status     Lock         Name
+#       200        running                 wazuh
+#
 # Parsed by shape rather than by column position, for the reason the gateway
 # collector learned: a row without a PID, or a name containing a space, shifts
-# every position-based field. VMID is the leading integer, STATUS is the field
-# that IS a status, and NAME is what sits between them.
+# every position-based field. VMID is the leading integer and STATUS is the
+# field that IS a status. For qm, NAME is what sits between them; for pct it is
+# the last field, after a LOCK that is blank unless the container is locked.
 # shared-block: parse_guest_list
 parse_guest_list() {
   local kind="$1"
@@ -129,7 +134,12 @@ parse_guest_list() {
       }
       if (status == "") next
       name = ""
-      for (i = 2; i < status_at; i++) name = name (name == "" ? "" : " ") $i
+      if (kind == "lxc") {
+        # pct list puts NAME last, after STATUS and a LOCK that is often blank.
+        if (NF > status_at) name = $NF
+      } else {
+        for (i = 2; i < status_at; i++) name = name (name == "" ? "" : " ") $i
+      }
       if (name == "") name = "vmid-" vmid
       printf "%s %s %s %s\n", kind, vmid, name, status
     }
@@ -252,9 +262,15 @@ if [[ "${1:-}" == "--self-test" ]]; then
 "      VMID NAME       STATUS     MEM(MB)    BOOTDISK(GB) PID
        100 alexander  running    4096              32.00 1234
        101 winsrv     stopped    8192              64.00"
+  # pct list's real order, PVE::CLI::pct's "%-10s %-10s %-12s %-20s":
+  # VMID, Status, Lock, Name. A name read from before the status would be
+  # empty here, and every container would be labelled vmid-<N>.
   check "containers are labelled lxc" lxc "lxc 200 wazuh running;" \
-"      VMID  STATUS     LOCK         NAME
-       200 wazuh      running"
+"VMID       Status     Lock         Name
+200        running                 wazuh"
+  check "a locked container keeps its name" lxc "lxc 201 vault stopped;" \
+"VMID       Status     Lock         Name
+201        stopped    backup       vault"
   check "header alone yields nothing" qemu "" \
 "      VMID NAME                 STATUS     MEM(MB)    BOOTDISK(GB) PID"
   check "empty input yields nothing" qemu "" ""

@@ -103,9 +103,18 @@ load_secrets "${STACK}"
 # The address too: since #2192 Grafana publishes on BIND_ADDR (default
 # 10.0.99.20, as compose.yaml has it), not on every address, so localhost
 # reaches nothing and every daily check failed as "could not fetch".
+# That default is observability's alone. Another stack's compose.yaml has its
+# own (the lab's is 0.0.0.0), and falling back to the estate's address would
+# send that stack's Grafana password to the estate's Grafana, so with no
+# BIND_ADDR to read, any other stack stops here.
 PORT="$(grep -E '^GRAFANA_PORT=' "${STACK_DIR}/.env" 2>/dev/null | tail -1 | cut -d= -f2-)"
 ADDR="$(grep -E '^BIND_ADDR=' "${STACK_DIR}/.env" 2>/dev/null | tail -1 | cut -d= -f2-)"
-BASE="https://${ADDR:-10.0.99.20}:${PORT:-3000}"
+if [[ -z "${ADDR}" ]]; then
+  [[ "${STACK}" == observability ]] || die "no BIND_ADDR= in stacks/${STACK}/.env, so the address ${STACK}'s Grafana publishes on cannot be read.
+The 10.0.99.20 default is observability's. Render it ('make render STACK=${STACK}'), or set BIND_ADDR there."
+  ADDR=10.0.99.20
+fi
+BASE="https://${ADDR}:${PORT:-3000}"
 
 CURL_CONFIG="$(mktemp)"
 FETCHED="$(mktemp -d)"

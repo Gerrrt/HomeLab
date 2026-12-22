@@ -113,6 +113,23 @@ tc filter add dev vmbr0 egress pref 437 matchall action mirred egress mirror dev
     "$(plan_port vmbr0 egress "")"
   check "the sensor's own taps are never mirrored" "eno1 tap140i0" \
     "$(printf 'eno1\ntap140i0\ntap190i0\ntap190i1\n' | select_ports | paste -sd' ' -)"
+  # --dry-run with the sensor absent, through the real script: a fake tc that
+  # shows a filter everywhere, and a bridge with one port and no capture tap.
+  # What was only printed is counted as would_remove, never as removed. It
+  # needs GNU find's -printf, as the script does, so it is skipped without it.
+  if find /dev/null -maxdepth 0 -printf '' 2>/dev/null; then
+    st="$(mktemp -d)"
+    mkdir -p "${st}/bin" "${st}/net/vmbr0/brif/tap150i0"
+    # shellcheck disable=SC2016  # $2 belongs to the fake tc
+    printf '#!/bin/sh\n[ "$2" = show ] && echo "filter protocol all matchall chain 0"\nexit 0\n' >"${st}/bin/tc"
+    chmod +x "${st}/bin/tc"
+    got="$(PATH="${st}/bin:${PATH}" SYSNET="${st}/net" "${BASH_SOURCE[0]}" --dry-run | tail -1)"
+    rm -rf "${st}"
+    check "a dry run with no sensor counts what it would remove, not removed" \
+      "zeek-mirror bridge=vmbr0 capture=tap190i1 sensor=absent would_remove=2" "$got"
+  else
+    printf '\033[0;33m  SKIP\033[0m %s\n' "the dry-run summary: this find has no -printf"
+  fi
   exit $fail
 fi
 
@@ -126,6 +143,10 @@ targets() {
   find "${SYSNET}/${BRIDGE}/brif/" -mindepth 1 -maxdepth 1 -printf '%f\n' | sort | select_ports | sed 's/$/ ingress/'
   printf '%s egress\n' "$BRIDGE"
 }
+
+# A dry run changes nothing, so its summary counts what it would have done
+# under its own names; removed= and applied= mean done, as the runbooks read them.
+if ((DRY_RUN)); then removed_key=would_remove; applied_key=planned; else removed_key=removed; applied_key=applied; fi
 
 # One planned line, split into words and run. Nothing in it is quoted or can
 # contain a space: device names, a direction, numbers and tc's keywords.
@@ -146,7 +167,7 @@ if [[ ! -e "${SYSNET}/${CAPTURE}" ]]; then
       run "tc filter del dev ${dev} ${dir} pref ${PREF}" && removed=$((removed + 1))
     fi
   done < <(targets)
-  printf 'zeek-mirror bridge=%s capture=%s sensor=absent removed=%s\n' "$BRIDGE" "$CAPTURE" "$removed"
+  printf 'zeek-mirror bridge=%s capture=%s sensor=absent %s=%s\n' "$BRIDGE" "$CAPTURE" "$removed_key" "$removed"
   exit 0
 fi
 
@@ -162,6 +183,6 @@ while read -r dev dir; do
   if ((ok)); then applied=$((applied + 1)); else failed=$((failed + 1)); bad+=("${dev}:${dir}"); fi
 done < <(targets)
 
-printf 'zeek-mirror bridge=%s capture=%s targets=%s already=%s applied=%s failed=%s%s\n' \
-  "$BRIDGE" "$CAPTURE" "$total" "$already" "$applied" "$failed" "${bad[*]:+ bad=${bad[*]}}"
+printf 'zeek-mirror bridge=%s capture=%s targets=%s already=%s %s=%s failed=%s%s\n' \
+  "$BRIDGE" "$CAPTURE" "$total" "$already" "$applied_key" "$applied" "$failed" "${bad[*]:+ bad=${bad[*]}}"
 ((failed == 0))

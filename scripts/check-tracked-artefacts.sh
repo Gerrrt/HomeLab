@@ -150,6 +150,8 @@ if [[ "${1:-}" == "--self-test" ]]; then
     modules/y/.terraform/terraform.tfstate
     ansible/.ansible/collections/ansible_collections/ansible/windows/tests/root-key.pem
     ansible/.collections/ansible_collections/ansible/windows/tests/cert.pfx
+    certificates/x.env.example
+    backups/y.env.example
   )
   i=0
   for f in "${OFFENDERS[@]}"; do
@@ -173,13 +175,17 @@ cd "${ROOT}"
 
 # .env.example is the documented template and is meant to be tracked. It is the
 # only exception, and it is spelled out rather than pattern-matched so that a
-# second exception has to be argued for in a diff.
+# second exception has to be argued for in a diff. It is an exception to the
+# `\.env` pattern alone, and only for a file named exactly .env.example: a
+# certificates/x.env.example or backups/y.env.example is still an artefact.
 tracked="$(git ls-files)"
 fail=0
 for pattern in "${PATTERNS[@]}"; do
+  except='^$'
+  [[ "${pattern}" == '\.env' ]] && except='(^|/)\.env\.example$'
   hits="$(printf '%s\n' "${tracked}" \
           | grep -E "(^|/)${pattern}" \
-          | grep -v '\.env\.example$' || true)"
+          | grep -Ev "${except}" || true)"
   if [[ -n "${hits}" ]]; then
     printf 'tracked artefact(s) matching %s — these must be gitignored:\n' "${pattern}" >&2
     printf '%s\n' "${hits}" | sed 's/^/  /' >&2

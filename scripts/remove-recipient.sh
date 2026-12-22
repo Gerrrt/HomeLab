@@ -52,19 +52,37 @@ info() { printf '\033[0;34m--\033[0m %s\n' "$*"; }
 # A key that is the only line of its rule is refused: a rule with no
 # recipients is not a removal, it is a broken file.
 #
-# Exactly one line must match. Two means the key covers two creation_rules,
-# which add-recipient.sh refuses to create for ADR-0020's reason, and which this
-# will not guess its way through.
-drop_recipient_line() {  # <sops config> <age1 key>
-  python3 - "$1" "$2" <<'PY'
+# Which line: the one in the creation_rule that governs the stack's file. A
+# key can be on several rules — ADR-0024's technical second is on the estate,
+# sensitive and lab rules on purpose (#835, #671) — so the key alone does not
+# say which. The third argument is an anchor, a key listed in exactly one rule,
+# found the way add-recipient.sh finds its own; the key comes out of that
+# rule's list and every other rule keeps it. With no anchor, exactly one line
+# must match: two would be a guess, and this will not guess.
+drop_recipient_line() {  # <sops config> <age1 key> [anchor key]
+  python3 - "$1" "$2" "${3:-}" <<'PY'
 import re, sys
-path, key = sys.argv[1], sys.argv[2]
+path, key, anchor = sys.argv[1], sys.argv[2], sys.argv[3]
 lines = open(path).read().split("\n")
-hits = [i for i, l in enumerate(lines) if l.strip().rstrip(",").strip() == key]
-if len(hits) != 1:
-    sys.exit(f"{key} appears on {len(hits)} lines of .sops.yaml, not 1")
-i = hits[0]
 is_key = lambda l: re.fullmatch(r"\s+age1[a-z0-9]+,?\s*", l) is not None
+listed = lambda k: [i for i, l in enumerate(lines) if l.strip().rstrip(",").strip() == k]
+hits = listed(key)
+where = ".sops.yaml"
+if anchor:
+    at = listed(anchor)
+    if len(at) != 1:
+        sys.exit(f"{anchor} appears on {len(at)} lines of .sops.yaml, not 1, so it names no one rule")
+    # The rule's list is the run of key lines around the anchor.
+    lo = hi = at[0]
+    while lo > 0 and is_key(lines[lo - 1]):
+        lo -= 1
+    while hi + 1 < len(lines) and is_key(lines[hi + 1]):
+        hi += 1
+    hits = [i for i in hits if lo <= i <= hi]
+    where = f"the rule that lists {anchor}"
+if len(hits) != 1:
+    sys.exit(f"{key} appears on {len(hits)} lines of {where}, not 1")
+i = hits[0]
 prev_is_key = i > 0 and is_key(lines[i - 1])
 next_is_key = i + 1 < len(lines) and is_key(lines[i + 1])
 if not prev_is_key and not next_is_key:
@@ -119,14 +137,43 @@ if [[ "${1:-}" == "--self-test" ]]; then
   check "the first key goes" "$(rule "${B}" "${C}")" "${A}" "${A}" "${B}" "${C}"
   check "a key that is not there is refused, file untouched" FAIL "${B}" "${A}" "${C}"
   check "the only key of a rule is refused, file untouched" FAIL "${A}" "${A}"
-  # ADR-0020's collapse: one key in two rules. Built by hand, since rule()
-  # writes one rule.
+  # One key in two rules and no anchor to say which: refused, not guessed.
+  # Built by hand, since rule() writes one rule.
   { rule "${A}" "${B}"; printf '  - path_regex: secrets/lab.*\n    age: >-\n      %s,\n      %s\n' "${B}" "${C}"; } > "${T}/sops.yaml"
   before="$(cat "${T}/sops.yaml")"
   if ! drop_recipient_line "${T}/sops.yaml" "${B}" 2>/dev/null && [[ "$(cat "${T}/sops.yaml")" == "${before}" ]]; then
     printf '\033[0;32m  PASS\033[0m %s\n' "a key in two rules is refused, file untouched"
   else
     printf '\033[0;31m  FAIL\033[0m %s\n' "a key in two rules is refused, file untouched"; fail=1
+  fi
+  # The technical second's case: one key on several rules. With an anchor from
+  # one rule, it leaves that rule and every other rule keeps it.
+  D=age1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq
+  shared() {  # <keys of the lab rule...> — B on the catch-all, the lab rule and a third
+    rule "${A}" "${B}"
+    printf '  - path_regex: secrets/lab.*\n    age: >-\n'
+    local k n=$#
+    for k in "$@"; do
+      n=$((n - 1))
+      if ((n)); then printf '      %s,\n' "${k}"; else printf '      %s\n' "${k}"; fi
+    done
+    printf '  - path_regex: secrets/tofu.*\n    age: >-\n      %s,\n      %s\n' "${D}" "${B}"
+  }
+  shared "${C}" "${B}" "${D}" > "${T}/sops.yaml"
+  if drop_recipient_line "${T}/sops.yaml" "${B}" "${C}" 2>/dev/null \
+      && [[ "$(cat "${T}/sops.yaml")" == "$(shared "${C}" "${D}")" ]]; then
+    printf '\033[0;32m  PASS\033[0m %s\n' "a key on three rules leaves the anchor's rule only, and the others keep it"
+  else
+    printf '\033[0;31m  FAIL\033[0m %s\n' "a key on three rules leaves the anchor's rule only, and the others keep it"
+    diff <(shared "${C}" "${D}") "${T}/sops.yaml" | sed 's/^/       /'
+    fail=1
+  fi
+  shared "${C}" "${D}" > "${T}/sops.yaml"
+  before="$(cat "${T}/sops.yaml")"
+  if ! drop_recipient_line "${T}/sops.yaml" "${B}" "${C}" 2>/dev/null && [[ "$(cat "${T}/sops.yaml")" == "${before}" ]]; then
+    printf '\033[0;32m  PASS\033[0m %s\n' "a key the anchor's rule does not list is refused, though other rules hold it"
+  else
+    printf '\033[0;31m  FAIL\033[0m %s\n' "a key the anchor's rule does not list is refused, though other rules hold it"; fail=1
   fi
   exit "${fail}"
 fi
@@ -240,7 +287,21 @@ cp "${SOPS_CONFIG}" "${BACKUP}"
 restore() { cp "${BACKUP}" "${SOPS_CONFIG}"; }
 trap 'restore; rm -f "${BACKUP}"' EXIT INT TERM
 
-drop_recipient_line "${SOPS_CONFIG}" "${PUBKEY}" || die "could not edit .sops.yaml — rolled back, nothing changed"
+# The rule this file uses, found as add-recipient.sh finds it: by the first of
+# the file's recipients that is listed in exactly one rule. Not by re-implementing
+# sops' path_regex matching, and not by the key itself, which may be shared.
+ANCHOR=""
+for key in "${CURRENT[@]}"; do
+  if (($(grep -cE "^[[:space:]]+${key},?[[:space:]]*$" "${SOPS_CONFIG}") == 1)); then
+    ANCHOR="${key}"
+    break
+  fi
+done
+[[ -n "${ANCHOR}" ]] || die "every recipient of secrets/${STACK}.sops.yaml appears in more than one
+creation_rule in .sops.yaml, so no rule is this file's own. Untangle .sops.yaml
+by hand first — add-recipient.sh refuses the same thing."
+
+drop_recipient_line "${SOPS_CONFIG}" "${PUBKEY}" "${ANCHOR}" || die "could not edit .sops.yaml — rolled back, nothing changed"
 info "removed ${PUBKEY} from .sops.yaml"
 
 info "re-keying secrets/${STACK}.sops.yaml"

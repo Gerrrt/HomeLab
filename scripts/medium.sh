@@ -150,8 +150,9 @@ ${runbook}"
 # not a set even with a MANIFEST in it: copy_set writes the MANIFEST before
 # the rename, so a copy that died between the two left exactly that, and
 # counting it here made verify_medium refuse its name and wedge every later
-# visit until someone deleted it by hand (#613).
-sets_in()      { find "$1" -mindepth 2 -maxdepth 2 -name MANIFEST -not -path '*.part/MANIFEST' -printf '%h\n' 2>/dev/null | sort -r; }
+# visit until someone deleted it by hand (#613). A byte sort, as
+# complete_sets() says why: no dot-named directory may sort above a stamp.
+sets_in()      { find "$1" -mindepth 2 -maxdepth 2 -name MANIFEST -not -path '*.part/MANIFEST' -printf '%h\n' 2>/dev/null | LC_ALL=C sort -r; }
 all_dirs_in()  { find "$1" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' 2>/dev/null | sort -r; }
 
 # The keys in <want> that <have> does not include, one per line. Empty means
