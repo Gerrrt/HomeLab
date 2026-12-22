@@ -4,7 +4,7 @@ variable "name" {
 
 variable "vm_id" {
   type        = number
-  description = "The last octet of the guest's address, where it has one (build-the-lab-domain.md §1)."
+  description = "Proxmox's VMID. For the six domain guests and the range targets it is also the last octet of the guest's address (build-the-lab-domain.md §1); eden, fimbulwinter, gjallarhorn and ragnarok do not follow that."
 
   validation {
     condition     = var.vm_id >= 100 && var.vm_id < 1000 && !(var.vm_id >= 900 && var.vm_id < 990)
@@ -14,7 +14,7 @@ variable "vm_id" {
 
 variable "template" {
   type        = number
-  description = "Template VMID: 901 Ubuntu, 902 Kali, 903 Debian, 904 Fedora, 905 openSUSE Tumbleweed, 906 Arch, 907 Alpine, 908 Gentoo, 909 NixOS, 910 Kali on Saruman, 911 Windows 11, 912 Server 2025 (ADR-0074 §2, ADR-0090, ADR-0091)."
+  description = "Template VMID: 901 Ubuntu, 902 Kali, 903 Debian, 904 Fedora, 905 openSUSE Tumbleweed, 906 Arch, 907 Alpine, 908 Gentoo, 909 NixOS, 910 Kali on Saruman, 911 Windows 11, 912 Server 2025 (ADR-0074 §2, ADR-0090, ADR-0091). gandalf has its own templates at 901, 902, 911 and 912."
 
   validation {
     condition     = contains([901, 902, 903, 904, 905, 906, 907, 908, 909, 910, 911, 912], var.template)
@@ -62,7 +62,7 @@ variable "smbios_uuid" {
 
 variable "cores" {
   type        = number
-  description = "vCPUs. host CPU type, so each is a real thread on Saruman."
+  description = "vCPUs. host CPU type, so each is a real thread on the node, Saruman or gandalf."
 
   validation {
     condition     = var.cores >= 1 && floor(var.cores) == var.cores
@@ -164,7 +164,7 @@ variable "data_disks" {
     size_gib  = number
   }))
   default     = []
-  description = "Disks after scsi0, as scsi1, scsi2 and on, each with discard, iothread and ssd. eden's Postgres disk is the one so far (ADR-0081: 32 GiB on large_data)."
+  description = "Disks after scsi0, as scsi1, scsi2 and on, each with discard, iothread and ssd. eden's Postgres disk (ADR-0081: 32 GiB on large_data) and fimbulwinter's (ADR-0213: 32 GiB on range)."
 }
 
 variable "ipv4" {

@@ -6,8 +6,8 @@ this is what a session gets wrong without being told.
 ## Before you push
 
 - Run `make validate`, the local validation suite. It is not all of CI: CI
-  also runs the hardened boots, the secret scan and the close-keyword check,
-  and runs lint with `--require-all`, where a local run counts an unavailable
+  also runs the hardened boots, the close-keyword check, the mutation score
+  and the re-fetch of vendored files, and runs lint with `--require-all`, where a local run counts an unavailable
   tool as a skip. A skipped check has not passed, so say which were skipped.
   When the change is docs only, run `python3 scripts/check_docs.py` and
   `./scripts/lint.sh` at least.
@@ -55,9 +55,10 @@ Two kinds of document, edited differently:
   is a new file.
 - **Current-state documents** must stay true: `README.md`,
   `docs/hardware.md`, `docs/network.md`, `docs/architecture.md`,
-  `docs/security.md`, `docs/roadmap.md`, `docs/runbooks/` and
-  `docs/diagrams/`. When a fact changes, grep for every
-  current-state document that states it and change them all in one PR.
+  `docs/security.md`, `docs/roadmap.md`, `docs/assurance-case.md`,
+  `.bestpractices.json`, `docs/runbooks/` and `docs/diagrams/`. When a fact
+  changes, grep for every current-state document that states it and change
+  them all in one PR.
 
 `docs/roadmap.md` states its own rules at the top. Two that bite:
 
@@ -122,7 +123,8 @@ not room for `make validate`.
   start from a snapshot of the result. A change to `cloud-setup.sh` on `main` does not rebuild that
   snapshot: only an edit to the environment's setup script or allowed hosts does, or the cache
   expiring after about seven days. When a PR changes `cloud-setup.sh` or a pin file it reads
-  (`scripts/requirements*.txt`, `ansible/requirements*.txt`, `ansible/requirements.yml`), say in it
+  (`scripts/requirements.txt`, `scripts/requirements-lint.txt`, `ansible/requirements*.txt`,
+  `ansible/requirements.yml`), say in it
   that the user must bump the `rev` line in the environment's setup script once it merges. A
   rebuild after a bump can take about an hour, so a session started sooner can still read
   "Snapshot stale": wait, re-check in a brand-new session, and never bump again to chase it. The
@@ -145,7 +147,8 @@ not room for `make validate`.
   checks below). The rest are invoked by name only: `/ship`, `/docs-only`, `/new-adr`,
   `/fixture`, `/verify-cloud` (the runbook's prompt), `/sync` (rebase on main), `/host-handoff`
   (a paste-ready block for an SSH session on a lab host) and `/correct` (a correcting changelog
-  entry plus the current-state fixes).
+  entry plus the current-state fixes). Two slash commands sit in `.claude/commands/`:
+  `weekly-audit` (the prompt `weekly-audit.yml` runs) and `wall-critique`.
 - PRs: `gh pr`/`gh issue` fail (GraphQL blocked). Use the GitHub tool or `gh api repos/Gerrrt/HomeLab/...`.
 - Never print environment variables wholesale (`env`, `printenv`, `set`). Name the one you need.
 - Checks by path (run the matching rows; `verify` does this):

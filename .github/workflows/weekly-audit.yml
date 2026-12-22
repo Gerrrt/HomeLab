@@ -19,7 +19,7 @@ on:
   workflow_dispatch:
     inputs:
       focus:
-        description: "Focus area 0-5 (blank = ISO week mod 6)"
+        description: "Focus area 0-5 (blank = epoch week mod 6)"
         required: false
         default: ""
 
@@ -57,15 +57,19 @@ jobs:
           if [[ "$INPUT_FOCUS" =~ ^[0-5]$ ]]; then
             focus="$INPUT_FOCUS"
           else
-            focus=$(( 10#$(date -u +%V) % 6 ))
+            # Epoch weeks, the counter the ADR window's cycle uses below, not
+            # the ISO week: that restarts at 1 each January and skips a focus
+            # area or two at every year's end.
+            focus=$(( $(date -u +%s) / 604800 % 6 ))
           fi
           echo "week=$week" >> "$GITHUB_OUTPUT"
           echo "focus=$focus" >> "$GITHUB_OUTPUT"
           # Focus 0 checks the Decision of the 15 newest ADRs against the
           # code, and of 15 older ones that rotate. The window moves 15 ADRs
           # every six weeks, one focus-0 cycle, so every older ADR gets the
-          # same check about once a year. It is picked here so the prompt
-          # does no arithmetic.
+          # same check once per (older ADRs / 15) cycles: about every 19
+          # months in December 2026, and less often as ADRs are added. It is
+          # picked here so the prompt does no arithmetic.
           # A glob sorts, and the numbers are zero-padded, so oldest first.
           adrs=(docs/adr/[0-9][0-9][0-9][0-9]-*.md)
           n=$(( ${#adrs[@]} > 15 ? ${#adrs[@]} - 15 : 0 ))
@@ -501,10 +505,10 @@ jobs:
             printf '%s\n' "$bad"
             exit 1
           fi
-          if printf '%s\n' "$files" | grep -qiE '\.(png|jpe?g|gif|webp)$'; then
+          if grep -qiE '\.(png|jpe?g|gif|webp)$' <<<"$files"; then
             echo "::error::Patch contains raster images"; exit 1
           fi
-          if printf '%s\n' "$files" | grep -q '^docs/diagrams/previous/'; then
+          if grep -q '^docs/diagrams/previous/' <<<"$files"; then
             echo "::error::Patch edits the diagram archive"; exit 1
           fi
           n="$(printf '%s\n' "$files" | grep -c . || true)"

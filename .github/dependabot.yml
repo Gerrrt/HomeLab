@@ -137,11 +137,12 @@ updates:
       prefix: "chore(deps)"
     labels: ["dependencies", "media"]
 
-  # stacks/media/cdrip: the CD ripper's base, the one image this repository
+  # stacks/media/cdrip: the CD ripper's base, the first image this repository
   # builds rather than pulls (ADR-0147). Its FROM is pinned by digest like an
   # image: line, and the docker-compose entry above does not read Dockerfiles,
-  # so without this the base would never move. A bump reaches smaug only when
-  # the Dockerfile is fetched there and the image rebuilt (rip-a-disc.md).
+  # so without this the base would never move. A merged bump reaches smaug at
+  # its next hourly converge, whose scripts/smaug-up.sh rebuilds cdrip on every
+  # deploy (ADR-0148).
   - package-ecosystem: docker
     directory: /stacks/media/cdrip
     schedule:
@@ -224,8 +225,8 @@ updates:
     labels: ["dependencies"]
 
   # stacks/wiki (#251): Wiki.js and its Postgres on oracle, deployed by hand
-  # from main the way stacks/media is, so a bump merged here reaches the host
-  # only when README.md's fetch is run there. Postgres is held to 17 by
+  # from main, so a bump merged here reaches the host only when README.md's
+  # fetch is run there. Postgres is held to 17 by
   # ignoring majors: a major is a dump and a restore (ADR-0065), never a
   # digest bump.
   - package-ecosystem: docker-compose
@@ -267,6 +268,8 @@ updates:
   #     requirements-mutation.txt, which scripts/check_mutation.py installs on
   #     a CI runner (ADR-0197). A bump of one may need its dependencies
   #     re-compiled by hand: `uv pip compile --generate-hashes --universal`.
+  #   - markdown-it-py, with its hashes, in requirements-site.txt, which
+  #     .github/workflows/pages.yml installs on a CI runner (ADR-0221).
   - package-ecosystem: pip
     directory: /scripts
     schedule:

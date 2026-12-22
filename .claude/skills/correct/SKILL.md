@@ -9,7 +9,8 @@ argument-hint: "<what was wrong>"
 2. Add a new entry file, docs/changelog.d/<today>-<slug>.md (its README says how), that names the
    one it corrects by date and its first words, says what was wrong and what is true.
 3. Grep the current-state documents CLAUDE.md lists (README.md, docs/hardware.md, docs/network.md,
-   docs/architecture.md, docs/security.md, docs/roadmap.md, docs/runbooks/, docs/diagrams/) for
+   docs/architecture.md, docs/security.md, docs/roadmap.md, docs/assurance-case.md,
+   .bestpractices.json, docs/runbooks/, docs/diagrams/) for
    the same wrong fact, and fix every one. An accepted ADR is not edited; a changed decision is a
    new ADR (/new-adr).
 4. If an SVG under docs/diagrams/current/ changed, re-render its PNG (CLAUDE.md says how).

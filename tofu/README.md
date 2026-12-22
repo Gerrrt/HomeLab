@@ -6,7 +6,8 @@
 [![Proxmox VE](https://img.shields.io/badge/Proxmox%20VE-E57000?style=plastic&logo=proxmox&logoColor=white)](https://www.proxmox.com/en/proxmox-virtual-environment)
 
 The lab's guests, cloned from [`packer/`](../packer/README.md)'s templates
-through `Saruman`'s API, from `phoenix` ([ADR-0076]). How to run it is
+through `Saruman`'s API, and `gandalf`'s for the range's guests, from
+`phoenix` ([ADR-0076]). How to run it is
 [`provision-lab-guests.md`][runbook]. This page is the map.
 
 ```bash
@@ -60,7 +61,9 @@ tofu -chdir=tofu apply next.tfplan && rm tofu/next.tfplan
 - **Full clones only**, because `packer build -force` rebuilds a template at
   the same VMID (ADR-0074).
 - **The six domain guests keep their MACs and SMBIOS UUIDs.** `morpheus`'s
-  reservations are keyed by MAC, and the endpoints' activation by the UUID.
+  reservations are keyed by MAC. The UUID does not carry the endpoints'
+  Windows activation (measured 2026-10-10); it is kept so a rebuilt guest
+  differs in nothing that need not change.
   A rebuild is
   [`build-the-lab-domain.md`'s](../docs/runbooks/build-the-lab-domain.md#rebuild-from-the-pipeline),
   and it destroys and applies with a `-target` per domain guest, so the
