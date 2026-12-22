@@ -193,7 +193,22 @@ tunnel out and runs its HTTPS implant listener bound to the tunnel address.
    through the firewall. Keep the name `wg-c2`, though `redteam-c2-infra`'s
    example says `wg0`: §4's fence admits the implant listener by that name, and
    nothing on any other. **Load §4's fence before the tunnel first comes up.**
-   Then:
+
+   Clear any older tunnel first. A `wg0` raised by hand was still up on
+   2026-12-22, and it holds the address and route `wg-c2` needs. On
+   `gjallarhorn`:
+
+   ```zsh
+   ip -br link show type wireguard
+   ```
+
+   If that lists `wg0`, remove it. The keys in `/etc/wireguard` stay:
+
+   ```zsh
+   sudo ip link delete wg0
+   ```
+
+   Then, from `phoenix`:
 
    ```zsh
    ssh gerrrt@10.0.30.33 'sudo systemctl enable --now wg-quick@wg-c2'
@@ -264,7 +279,7 @@ Nothing unplanned has to reach `gjallarhorn`, so this table drops by default:
 | Hicks, `10.0.50.0/24` | `22/tcp`, `31337/tcp` | The operator's shell, and Sliver's console |
 | `phoenix`, `10.0.30.70` | `22/tcp` | This runbook's commands |
 | The redirector, on `wg-c2` | `8443/tcp` over IPv4 | The implant listener. The port is `redteam-c2-infra`'s `teamserver_listener_port`; change both together |
-| VLAN 30, on `eth0` | ping, and IPv6 neighbour discovery | Diagnosis. No other IPv6 is admitted, router advertisements included |
+| Anything arriving on `eth0` | ping, and IPv6 neighbour discovery | Diagnosis. Ping is from any address, so Hicks can too. No other IPv6 is admitted, router advertisements included |
 
 Nothing else needs in. The guest has no exporter that anything scrapes,
 Proxmox's guest agent does not use the network, and the WireGuard tunnel is
@@ -310,7 +325,7 @@ NFT
    ```
 
    It is live now, but not yet at boot. Keep this session open until step 3.
-2. Test it from three places. Each command prints one number: `0` is
+2. Test it from three places. Each command but the `nc` one prints one number: `0` is
    connected, `1` is refused because nothing listens there (or the guest is
    off), and `124` is no answer in five seconds, which is the fence. A failed
    `ssh` prints `255`.
@@ -322,6 +337,16 @@ NFT
    ```
 
    From `phoenix`, the same command. Both print `0`.
+
+   From the same Mac, the console:
+
+   ```zsh
+   nc -vz -G 5 10.0.30.33 31337
+   ```
+
+   `succeeded`, or `Connection refused` while no Sliver server is running:
+   either means the fence let Hicks through. `Operation timed out` means it did
+   not, so stop and check the Hicks rule.
 
    From `alexander`, another host on VLAN 30, `sshd` and then the console:
 
@@ -337,8 +362,15 @@ NFT
    service. With the guest up, a `0` or a `1` means the packet got through: stop,
    the fence is not holding. Before the fence, `alexander` gets `0` on `22`.
 
-   If a login from Hicks or `phoenix` fails, reboot the guest from `phoenix`
-   with `ssh gandalf 'qm reboot 132'`. It comes back without the ruleset.
+   If a login from Hicks or `phoenix` fails, reboot the guest from the Mac
+   (`phoenix` cannot reach `gandalf` over SSH) with `ssh gandalf 'qm reboot 132'`. It comes back without the ruleset, until
+   step 3 has enabled it at boot. After that, turn it off through the guest
+   agent, which needs no network:
+
+   ```zsh
+   ssh gandalf 'qm guest exec 132 -- systemctl disable --now nftables.service'
+   ```
+
 3. Only when all of those hold, have it load at boot, then reboot once and
    repeat step 2:
 
@@ -365,7 +397,7 @@ From the Hicks workstation, connect with the `gerrrt.cfg` operator config from �
 ## 5. Verify
 
 1. **The guest is where it should be.** On demand, VLAN 30 only, no `vmbr1` leg,
-   from `phoenix`:
+   from the Mac:
 
    ```zsh
    ssh gandalf 'qm config 132 | grep -E "^(net|onboot|tags)"'
