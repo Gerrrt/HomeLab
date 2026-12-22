@@ -11,7 +11,7 @@
 # input, the second proves it does not produce one for the input production
 # actually supplies.
 #
-# All thirty-four rules in lab.rules.yaml are covered here. Since #843 that
+# All thirty-five rules in lab.rules.yaml are covered here. Since #843 that
 # is every stack's rule, not a lab peculiarity: scripts/check_rule_tests.py
 # fails an alert with no test anywhere in the repository.
 #
@@ -224,6 +224,55 @@ tests:
         exp_alerts: []
       - eval_time: 170m
         alertname: LogEntriesDropped
+        exp_alerts: []
+
+  # --- AlloyDown: garuda's agent stops (X191) -------------------------------
+  # analyst-alloy pushes garuda's self-scrape here and then stops: the series
+  # goes absent, never 0, so InstanceDown is quiet and this fires. odin's keeps
+  # reporting and is not named.
+  - interval: 1m
+    input_series:
+      - series: 'up{job="garuda-alloy",instance="garuda"}'
+        values: "1x30"
+      - series: 'up{job="odin-alloy",instance="odin"}'
+        values: "1x90"
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: AlloyDown
+        exp_alerts: []
+      - eval_time: 60m
+        alertname: AlloyDown
+        exp_alerts:
+          - exp_labels:
+              instance: garuda
+              component: lab
+              severity: warning
+              category: availability
+            exp_annotations:
+              summary: "Alloy on garuda has stopped reporting to the lab"
+              description: >-
+                Nothing from garuda's Alloy has arrived for over ten minutes,
+                so its metrics and its logs are not reaching alexander. If the
+                guest is off, nothing is wrong with Alloy. Otherwise, on the
+                guest, run `docker ps -a --filter name=alloy`. Exited means
+                something stopped it: check `docker inspect` for FinishedAt
+                and OOMKilled, then start it. If it is running, it cannot reach
+                alexander's ingest relay; its metrics wait in its write-ahead
+                log for a bounded time.
+      - eval_time: 60m
+        alertname: InstanceDown
+        exp_alerts: []
+
+  # --- AlloyDown: quiet when on-demand eden is shut down ---------------------
+  # eden is off between sessions (ADR-0079), so its agent going quiet at the
+  # end of one is the normal case, and the rule leaves eden out.
+  - interval: 1m
+    input_series:
+      - series: 'up{job="eden-alloy",instance="eden"}'
+        values: "1x30"
+    alert_rule_test:
+      - eval_time: 90m
+        alertname: AlloyDown
         exp_alerts: []
 
   # --- InstanceDown, for a guest that is off on purpose ---------------------
