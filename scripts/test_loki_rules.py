@@ -22,7 +22,9 @@ from its expr, and a case whose rule reaches further than GAP must either
 declare `window` at least that long (the absence rules: 30m, 2h, 9h) or say
 `isolated_by:` how it stays apart. The new-device rules look back 7 days and
 say `isolated_by: mac`, because a week each would not fit in what Loki
-accepts.
+accepts. That is checked too: the label has to be one the rule extracts or the
+case's streams carry, and no two isolated cases of rules reading the same
+stream may use one of its values (isolation()).
 
 WHAT THIS DOES NOT TEST
   `for:`. An instant query is the expression, not the alert's pending period.
@@ -212,6 +214,74 @@ def layout(tests: list[dict], base: int, rules: dict | None = None) -> tuple[lis
             )
         plan.append((t, at, entries))
     return plan, problems
+
+
+# `{host="morpheus", app="kea-dhcp4"}`, and not the `{17}` of a regexp's
+# repetition count, which is why a matcher has to follow the brace.
+_SELECTOR = re.compile(r"\{\s*[A-Za-z_]\w*\s*(?:=~|!~|!=|=)[^{}]*\}")
+_REGEXP = re.compile(r'\|\s*regexp\s+(`[^`]*`|"(?:[^"\\]|\\.)*")')
+
+
+def isolation(rules: dict[str, dict], tests: list[dict]) -> list[str]:
+    """`isolated_by: <label>` is a promise that no other isolated case of a rule
+    reading the same stream uses that label's value. It was a declaration the
+    runner only checked for presence, and the uniqueness was kept by hand: a
+    seven-day rule whose quiet case reused another case's MAC would see that
+    case's lead and fail with nothing pointing at the cause.
+
+    Each case's values are the label's values in its expected series and in
+    its stream labels, and what the rule's own `regexp` stage extracts into that
+    label from its lines. The regexp is applied without the rule's line
+    filters, so a value is counted if it could be extracted at all: stricter
+    than Loki, never looser. Two cases conflict when their rules share a stream
+    selector, they are isolated by the same label, and a value is in both."""
+    problems: list[str] = []
+    cases = []
+    for t in tests:
+        label = t.get("isolated_by")
+        if not label or t.get("alert") not in rules:
+            continue
+        expr = rules[t["alert"]]["expr"]
+        selectors = {re.sub(r"\s+", "", s) for s in _SELECTOR.findall(expr)}
+        patterns = []
+        for raw in _REGEXP.findall(expr):
+            body = raw[1:-1] if raw.startswith("`") else raw[1:-1].replace('\\"', '"').replace("\\\\", "\\")
+            try:
+                compiled = re.compile(body)
+            except re.error as e:
+                problems.append(f"{t['name']}: cannot read {t['alert']}'s regexp {body!r}: {e}")
+                continue
+            if label in compiled.groupindex:
+                patterns.append(compiled)
+        values = {str(s[label]) for s in t.get("expect") or [] if label in s}
+        stream_label = False
+        for stream in t.get("streams") or []:
+            labels = stream.get("labels") or {}
+            if label in labels:
+                stream_label = True
+                values.add(str(labels[label]))
+            for entry in stream.get("entries") or []:
+                for pattern in patterns:
+                    m = pattern.search(str(entry.get("line", "")))
+                    if m and m.group(label) is not None:
+                        values.add(m.group(label))
+        if not patterns and not stream_label:
+            problems.append(
+                f"{t['name']}: isolated_by: {label}, but {t['alert']} extracts no '{label}' "
+                f"and none of the case's streams carries it, so nothing keeps it apart"
+            )
+            continue
+        cases.append((t, label, selectors, values))
+    for i, (a, label, sel_a, val_a) in enumerate(cases):
+        for b, other, sel_b, val_b in cases[i + 1 :]:
+            shared = val_a & val_b
+            if label == other and sel_a & sel_b and shared:
+                problems.append(
+                    f"'{a['name']}' and '{b['name']}' are both isolated_by {label} on the same "
+                    f"stream, and both use {', '.join(sorted(shared))}. Give one of them a value "
+                    f"no other case uses"
+                )
+    return problems
 
 
 def load_rules(rules_dir: pathlib.Path) -> dict[str, dict]:
@@ -438,7 +508,7 @@ def run(stack_name: str, skips_file: str | None) -> int:
         return 0
     rules, tests = load_rules(rules_dir), load_tests(tests_dir)
 
-    problems = coverage(rules, tests)
+    problems = coverage(rules, tests) + isolation(rules, tests)
     base = (int(time.time()) // 60) * 60 - 300
     plan, laid_out = layout(tests, base, rules)
     problems += laid_out
@@ -502,6 +572,27 @@ def run(stack_name: str, skips_file: str | None) -> int:
 
 
 def self_test() -> int:
+    mac_expr = 'sum by (mac) (count_over_time({app="kea"} | regexp `hwtype=1 (?P<mac>[0-9a-f:]{17})` [7d]))'
+    iso_rules = {
+        "A": {"expr": mac_expr},
+        "B": {"expr": mac_expr.replace("[7d]", "[7d] offset 10m")},
+        "C": {"expr": mac_expr.replace('app="kea"', 'app="other"')},
+        "Unit": {"expr": '{app="j"} | regexp "^(?P<unit>[^ :]+): Failed" [48h]'},
+    }
+
+    def mac_case(name: str, mac: str, alert: str = "A") -> dict:
+        line = f"DHCP4_LEASE_ALLOC [hwtype=1 {mac}], lease 10.0.99.5"
+        return {
+            "alert": alert,
+            "name": name,
+            "isolated_by": "mac",
+            "streams": [{"labels": {"app": "kea"}, "entries": [{"before": "3m", "line": line}]}],
+            "expect": [],
+        }
+
+    def unit_stream(line: str) -> dict:
+        return {"labels": {"app": "j"}, "entries": [{"before": "3m", "line": line}]}
+
     rules = {
         "Crit": {"expr": "x", "severity": "critical"},
         "Warn": {"expr": "x", "severity": "warning"},
@@ -646,6 +737,77 @@ def self_test() -> int:
         (
             "a test naming no rule fails coverage",
             any("no rule" in p for p in coverage(rules, both + [{"alert": "Gone", "name": "g", "expect": []}])),
+        ),
+        (
+            "isolated cases of rules on one stream with distinct values pass",
+            isolation(iso_rules, [mac_case("one", "02:00:5e:00:00:01"), mac_case("two", "02:00:5e:00:00:02")]) == [],
+        ),
+        (
+            "two isolated cases reusing a value fail, read from the line by the rule's regexp",
+            any(
+                "both use 02:00:5e:00:00:01" in p
+                for p in isolation(
+                    iso_rules, [mac_case("one", "02:00:5e:00:00:01"), mac_case("two", "02:00:5e:00:00:01", "B")]
+                )
+            ),
+        ),
+        (
+            "and read from an expected series too",
+            any(
+                "both use aa" in p
+                for p in isolation(
+                    iso_rules,
+                    [
+                        {**mac_case("one", "02:00:5e:00:00:01"), "expect": [{"mac": "aa"}]},
+                        {**mac_case("two", "02:00:5e:00:00:02", "B"), "expect": [{"mac": "aa"}]},
+                    ],
+                )
+            ),
+        ),
+        (
+            "rules on different streams may share a value",
+            isolation(iso_rules, [mac_case("one", "02:00:5e:00:00:01"), mac_case("two", "02:00:5e:00:00:01", "C")])
+            == [],
+        ),
+        (
+            "a double-quoted regexp is read too, and a stream label counts as the value",
+            any(
+                "both use x.service" in p
+                for p in isolation(
+                    iso_rules,
+                    [
+                        {
+                            "alert": "Unit",
+                            "name": "u1",
+                            "isolated_by": "unit",
+                            "streams": [unit_stream("x.service: Failed")],
+                        },
+                        {
+                            "alert": "Unit",
+                            "name": "u2",
+                            "isolated_by": "unit",
+                            "streams": [{"labels": {"app": "j", "unit": "x.service"}, "entries": []}],
+                        },
+                    ],
+                )
+            ),
+        ),
+        (
+            "isolated_by naming a label nothing carries is refused",
+            any(
+                "extracts no 'vlan_id'" in p
+                for p in isolation(iso_rules, [{**mac_case("one", "02:00:5e:00:00:01"), "isolated_by": "vlan_id"}])
+            ),
+        ),
+        (
+            "a regexp Python cannot compile is reported, not skipped",
+            any(
+                "cannot read" in p
+                for p in isolation(
+                    {"Bad": {"expr": '{a="b"} | regexp `(?P<x>[`'}},
+                    [{"alert": "Bad", "name": "bad", "isolated_by": "x", "streams": []}],
+                )
+            ),
         ),
     ]
     failed = 0

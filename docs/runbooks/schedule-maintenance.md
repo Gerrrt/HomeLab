@@ -265,8 +265,10 @@ a `.part` or a set that died part way goes after two days. The areas and their
 numbers are the `AREAS` table in `scripts/backup-gate.sh`, not the clients'
 `KEEP` knobs. It requires the gate, so it installs on `oracle` alone. `oracle`'s
 Alloy sends its `homelab_job_*` to this Prometheus, where `ScheduledJobFailed`
-fires on a failed run. No `JOBS` row declares a max age for it, so nothing
-fires if it stops running at all; `oracle`'s disk filling is what would show it.
+fires on a failed run. No `JOBS` row declares a max age for it, so
+`BackupRetentionStale` watches it instead: no success for two days. It cannot
+see a rebuilt `oracle` where the installer never ran, since then there is no
+series at all; `oracle`'s disk filling is what would show that.
 
 **`guest-disk-state` is how a lab guest's disk reaches a phone.** The lab
 Prometheus has its own `HostDiskWillFillIn24h` and `HostDiskCritical` for
@@ -1063,7 +1065,7 @@ expected rather than a second fault.
 | --- | --- | --- |
 | `ScheduledJobNeverRan` right after install | The job has a threshold declared and has never reported a result | Expected for `verify-ca-key-backup` until you first verify the CA key, and for `offsite-copy` until the first visit makes the copy. For anything else, `systemctl start homelab-<job>.service` and read the journal |
 | `ScheduledJobStaleCritical` | A job has gone three of its own periods without a success — one and a half of the allowance in the `JOBS` table, which is twice the period; a weekly backup three weeks stale, a nightly one three nights, and never under a day for the hourly collectors — and the `ScheduledJobStale` warning for it has been repeating on the in-house channel unanswered | The same first look as the warning: `systemctl list-timers 'homelab-*'`, then `journalctl -u homelab-<job>.service`. The rows below name the usual cause per job. The page holds the warning back while it is up, so a job that recovers clears both at once |
-| `ScheduledJobFailed` for `backup-retention`, or `oracle`'s disk filling | `homelab-backup-gate --retention` failed on `oracle`, or has stopped running (no alert sees that) | On `oracle`: `systemctl list-timers homelab-backup-retention.timer`, then `journalctl -u homelab-backup-retention.service`. The backup runs cannot delete there, so nothing else frees that disk ([ADR-0204](../adr/0204-let-the-backup-keys-add-to-oracle-and-never-delete.md)) |
+| `ScheduledJobFailed` or `BackupRetentionStale` for `backup-retention`, or `oracle`'s disk filling | `homelab-backup-gate --retention` failed on `oracle`, or has stopped running | On `oracle`: `systemctl list-timers homelab-backup-retention.timer`, then `journalctl -u homelab-backup-retention.service`. The backup runs cannot delete there, so nothing else frees that disk ([ADR-0204](../adr/0204-let-the-backup-keys-add-to-oracle-and-never-delete.md)) |
 | `OffsiteCopyStale` | Ninety days since the newest sets were last copied to the offsite drive, the spare `HOUSEHOLD` drive ([ADR-0132](../adr/0132-carry-the-offsite-copy-on-the-spare-drive.md)), and proved there | Bring it back, mount it and run `make backup-offsite DEST=…` — [`copy-the-backups-offsite.md`](copy-the-backups-offsite.md). `--list`, `--verify-only` and `--prune` do not clear it, on purpose |
 | `CaKeyBackupUnproven` | No offline copy of `certificates/ca-key.pem` has been proved in ninety days — or ever, or not since the CA was re-minted, which the fingerprint label tells apart | Mount the medium and `make certs-verify-backup KEY=…` ([`back-up-the-ca-key.md`](back-up-the-ca-key.md)). After a re-mint, copy the new key there first; the old copy is refused |
 | `ScheduledWorkflowDisabled` | GitHub stopped a workflow's schedule after 60 days with no repository activity, or someone turned it off | `gh workflow enable <file>`. Nothing ran in the gap, so run it once by hand too: `gh workflow run <file>` |

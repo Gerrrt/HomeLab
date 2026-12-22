@@ -146,11 +146,14 @@ route:
         - severity = "info"
 
 inhibit_rules:
-  # If a host is down, don't also complain about its disks and its scrape.
+  # A critical mutes the warning of the same alertname on the same instance.
+  # No rule defines one alertname at both severities today, so this matches
+  # nothing yet; it is kept for the first rule that does.
   - source_matchers: [severity = "critical"]
     target_matchers: [severity = "warning"]
     equal: ["alertname", "instance"]
 
+  # If a host is down, don't also complain about its disks and its scrape.
   - source_matchers: [alertname = "InstanceDown"]
     target_matchers: [severity =~ "warning|critical"]
     equal: ["instance"]

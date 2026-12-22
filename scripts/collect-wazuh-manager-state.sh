@@ -190,7 +190,9 @@ def wazuh5():
         lines.append(f"homelab_wazuh_analysisd_events_dropped_total {int(dropped)}")
         # 5.0 writes no alerts: every event is indexed and the indexer's
         # detectors raise findings. So there is no alerts_written, and these
-        # two say what WazuhAlertsNotIndexed said about filebeat.
+        # two carry what WazuhAlertsNotIndexed read about filebeat. No rule
+        # reads them: on 5.0 only the summed drop counter above is alerted on,
+        # through WazuhEventsDropped, and these two are for reading by hand.
         lines.append(f"homelab_wazuh_engine_events_processed_total {int(g['router.events.processed'])}")
         lines.append(f"homelab_wazuh_engine_indexer_events_dropped_total {int(g['indexer.events.dropped'])}")
 

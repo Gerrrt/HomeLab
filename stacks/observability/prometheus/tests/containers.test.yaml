@@ -699,12 +699,75 @@ tests:
             exp_annotations:
               summary: "media container state is 45m 0s old"
               description: >-
-                collect-container-state.sh has stopped running, so ContainerNotRunning
-                cannot see this stack. Check the cron job in TrueNAS (System →
-                Advanced Settings → Cron Jobs) and run its command by hand with
-                --print.
+                collect-container-state.sh has stopped running on smaug. On smaug,
+                ContainerNotRunning and MediaContainerGone cannot see the media
+                stack: check the cron job in TrueNAS (System → Advanced Settings →
+                Cron Jobs) and run its command by hand with --print. On oracle it
+                runs --created-only for the wiki, so what is stale is Glance's
+                Deploys card: check `systemctl status
+                homelab-container-state.timer` and its journal.
               runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing"
-              first_step: "Check collect-container-state.sh's cron job in TrueNAS on smaug"
+              first_step: "smaug: its TrueNAS cron job; oracle: systemctl status homelab-container-state.timer"
+
+  # --- MediaContainerGone: removed, not stopped ------------------------------
+  #
+  # audiobookshelf's series ends at 20m, as `docker compose rm` leaves it:
+  # no 0, just nothing. jellyfin keeps running and the collector keeps
+  # writing. Gone from about 25m, so pending at 40m and firing by 50m; the
+  # 40m read is what holds `for: 20m`. ContainerNotRunning never sees it.
+  - interval: 1m
+    input_series:
+      - series: 'homelab_container_running{project="media",name="audiobookshelf",instance="smaug"}'
+        values: "1x20"
+      - series: 'homelab_container_running{project="media",name="jellyfin",instance="smaug"}'
+        values: "1x60"
+      - series: 'homelab_container_state_timestamp_seconds{project="media",instance="smaug"}'
+        values: "0+60x60"
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: MediaContainerGone
+        exp_alerts: []
+      - eval_time: 50m
+        alertname: ContainerNotRunning
+        exp_alerts: []
+      - eval_time: 50m
+        alertname: MediaContainerGone
+        exp_alerts:
+          - exp_labels:
+              alertname: MediaContainerGone
+              project: media
+              name: audiobookshelf
+              instance: smaug
+              component: containers
+              severity: warning
+              category: availability
+            exp_annotations:
+              summary: "Container audiobookshelf (media) on smaug is gone"
+              description: >-
+                It existed within the last week and `docker ps -a` no longer lists
+                it, so it was removed rather than stopped. `docker compose up -d`
+                from the stack's directory on the pool creates it again
+                (docs/runbooks/build-the-nas.md). If it was removed on purpose,
+                silence this with the issue that removed it: it stops on its own
+                seven days after the container was last seen.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#containers"
+              first_step: "In smaug's shell: docker compose up -d in the media stack's directory"
+
+  # smaug down: every media series ends at 20m, the timestamp with them. That
+  # is InstanceDown's to say; without the freshness guard both containers
+  # would fire here.
+  - interval: 1m
+    input_series:
+      - series: 'homelab_container_running{project="media",name="audiobookshelf",instance="smaug"}'
+        values: "1x20"
+      - series: 'homelab_container_running{project="media",name="jellyfin",instance="smaug"}'
+        values: "1x20"
+      - series: 'homelab_container_state_timestamp_seconds{project="media",instance="smaug"}'
+        values: "0+60x20"
+    alert_rule_test:
+      - eval_time: 50m
+        alertname: MediaContainerGone
+        exp_alerts: []
 
   # --- ContainerNetworkingMissing (ADR-0105) ---------------------------------
   #

@@ -981,10 +981,11 @@ tests:
             exp_annotations:
               summary: "ether9 on neo changed its PVID; it is now VLAN 99"
               description: >-
-                Record the change in docs/network.md's port map, or put the
-                port back. Clears an hour after the change.
+                Record the change in the port map on the wiki's
+                infrastructure/switching page, or put the port back. Clears an
+                hour after the change.
               runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#network-and-the-internet"
-              first_step: "Record it in network.md's port map, or put ether9 back"
+              first_step: "Record it in the wiki's infrastructure/switching port map, or put ether9 back"
       - eval_time: 95m
         alertname: SwitchPortVlanChanged
         exp_alerts: []

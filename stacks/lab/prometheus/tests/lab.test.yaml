@@ -350,6 +350,93 @@ tests:
         alertname: LabWindowsEvaluationExpiring
         exp_alerts: []
 
+  # --- LabWindowsLicenceClockStale -----------------------------------------
+  # titan's task stopped: licence.prom was last written at t0 and the gauge
+  # still reads 150, so the rule above would stay quiet to the end. It fires
+  # once the file is eight days old plus `for: 1h`, and not at 190h, inside
+  # the eight days. ramuh's task ran again on day seven: quiet. leviathan
+  # answers scrapes with no licence.prom read at all: fires after its hour,
+  # not at 30m. carbuncle, an endpoint, has no licence.prom by design: quiet.
+  - interval: 1m
+    input_series:
+      - series: 'windows_textfile_mtime_seconds{instance="titan",job="windows",role="member",file="C:\\ProgramData\\windows_exporter\\textfile\\licence.prom"}'
+        values: "0x11800"
+      - series: 'up{instance="titan",job="windows",role="member"}'
+        values: "1x11800"
+      - series: 'windows_textfile_mtime_seconds{instance="ramuh",job="windows",role="member",file="C:\\ProgramData\\windows_exporter\\textfile\\licence.prom"}'
+        values: "0x10079 604800x1720"
+      - series: 'up{instance="ramuh",job="windows",role="member"}'
+        values: "1x11800"
+      - series: 'up{instance="leviathan",job="windows",role="dc"}'
+        values: "1x11800"
+      - series: 'up{instance="carbuncle",job="windows",role="endpoint"}'
+        values: "1x11800"
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: LabWindowsLicenceClockStale
+        exp_alerts: []
+      - eval_time: 190h
+        alertname: LabWindowsLicenceClockStale
+        exp_alerts:
+          - exp_labels:
+              instance: leviathan
+              job: windows
+              role: dc
+              component: domain
+              severity: warning
+              category: correctness
+            exp_annotations:
+              summary: "leviathan has stopped recording its evaluation clock"
+              description: >-
+                licence.prom on leviathan has not been rewritten in
+                eight days, or windows_exporter is not reading it at all, so
+                LabWindowsEvaluationExpiring is reading a number nobody has checked
+                since, or nothing. The licence-clock scheduled task (Monday 06:00,
+                as SYSTEM) writes it: read its last run result in Task Scheduler,
+                or run C:\ProgramData\lab\licence-clock.ps1 by hand and read the
+                error. Re-running ansible/roles/licence_clock puts both back.
+              first_step: "On leviathan: Get-ScheduledTaskInfo licence-clock"
+      - eval_time: 195h
+        alertname: LabWindowsLicenceClockStale
+        exp_alerts:
+          - exp_labels:
+              instance: leviathan
+              job: windows
+              role: dc
+              component: domain
+              severity: warning
+              category: correctness
+            exp_annotations:
+              summary: "leviathan has stopped recording its evaluation clock"
+              description: >-
+                licence.prom on leviathan has not been rewritten in
+                eight days, or windows_exporter is not reading it at all, so
+                LabWindowsEvaluationExpiring is reading a number nobody has checked
+                since, or nothing. The licence-clock scheduled task (Monday 06:00,
+                as SYSTEM) writes it: read its last run result in Task Scheduler,
+                or run C:\ProgramData\lab\licence-clock.ps1 by hand and read the
+                error. Re-running ansible/roles/licence_clock puts both back.
+              first_step: "On leviathan: Get-ScheduledTaskInfo licence-clock"
+          - exp_labels:
+              instance: titan
+              job: windows
+              role: member
+              file: 'C:\ProgramData\windows_exporter\textfile\licence.prom'
+              component: domain
+              severity: warning
+              category: correctness
+            exp_annotations:
+              summary: "titan has stopped recording its evaluation clock"
+              description: >-
+                licence.prom on titan has not been rewritten in
+                eight days, or windows_exporter is not reading it at all, so
+                LabWindowsEvaluationExpiring is reading a number nobody has checked
+                since, or nothing. The licence-clock scheduled task (Monday 06:00,
+                as SYSTEM) writes it: read its last run result in Task Scheduler,
+                or run C:\ProgramData\lab\licence-clock.ps1 by hand and read the
+                error. Re-running ansible/roles/licence_clock puts both back.
+              first_step: "On titan: Get-ScheduledTaskInfo licence-clock"
+
   # --- HostDiskCritical ------------------------------------------------------
   # odin's root as it was found on 2026-10-01: 622 MB free of 30 GB. Fires after
   # its 15 minutes. The data disk beside it, 78 GB free of 94, stays quiet, and
@@ -1377,7 +1464,11 @@ tests:
                 homelab-lab-cert-expiry ran but completed no handshake with
                 lab-grafana, so its expiry is not being watched. Run
                 `sudo systemctl start homelab-lab-cert-expiry` on alexander and read
-                its journal. If the service itself is down, InstanceDown says so.
+                its journal. If the service itself is down: for lab-grafana,
+                InstanceDown says so; nothing scrapes the ingest proxy behind
+                lab-ingest, so for it this alert is the first word, and
+                PatchStateStopped for every guest that pushes through it the
+                second, about six hours later.
 
   # --- TlsCertificateUnchecked: quiet while the handshake succeeds -------
   - interval: 5m

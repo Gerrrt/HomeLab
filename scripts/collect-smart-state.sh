@@ -364,7 +364,9 @@ for d in docs:
         # The drive's OWN thermal verdict rather than a threshold chosen here.
         # morpheus idles at 62C with an operational limit of 100C, so any fixed
         # number would be wrong for some drive in the estate; these counters are
-        # the manufacturer saying it went too hot, in seconds.
+        # the manufacturer saying it went too hot, in seconds. Recorded for
+        # reading by hand: no rule or dashboard reads these three yet, so a
+        # drive that runs hot, or raises its critical warning, pages nobody.
         add("homelab_smart_warning_temp_seconds",
             "Seconds spent above the drive's own warning temperature.",
             plain, nvme.get("warning_temp_time"))

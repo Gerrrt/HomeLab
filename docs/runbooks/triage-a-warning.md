@@ -208,8 +208,9 @@ The alert clears at the collector's next successful run.
 5. **An eero.** Check its power and the eero app. If every eero fires at
    once, the cause is the firewall pass to the `eeros` alias, not the units.
 6. **A switch port.** Check the cable and the device on that port. For a
-   changed VLAN, either record it in `docs/network.md`'s port map or put the
-   port back.
+   changed VLAN, either record it in the port map on the wiki's
+   `infrastructure/switching` page, the map's authority
+   ([`swap-the-switch.md`](swap-the-switch.md) §1.1), or put the port back.
 7. **DNS.** For a name that does not resolve, check its host override in
    Unbound on `morpheus` ([`add-a-host-override.md`](add-a-host-override.md)).
    For AdGuard not filtering, open **Filters → DNS blocklists** in AdGuard

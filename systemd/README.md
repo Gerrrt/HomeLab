@@ -105,8 +105,11 @@ root, because the photo disk's enclosure passes no SMART data.
 
 An agent host has no checkout, so these units emit no `homelab_job_*` metrics.
 Each collector's own output is watched instead: an alert fires when a host that
-*was* reporting stops. `install-agent-collectors.sh` installs only the
-collectors a host can run, and reports the rest as skipped.
+*was* reporting stops, mostly a `*StateStale` rule on the age of its `.prom`.
+`homelab-zeek-mirror` and `homelab-prune-images` write no `.prom` and are not
+collectors: `zeek-mirror-state` reports on the first, and nothing watches the
+second. `install-agent-collectors.sh` installs only the collectors a host can
+run, and reports the rest as skipped.
 
 Three agent units share a name with the monitoring host's: `homelab-patch-state`,
 `homelab-smart-state` and `homelab-prune-images`. Both installers write the same
@@ -119,7 +122,8 @@ The two exceptions are `homelab-zeek-archive-prune` on `fenrir` (#850) and
 `run-scheduled.sh` with each as `/usr/local/bin/homelab-run-scheduled`.
 `fenrir`'s outcome goes to the lab's Prometheus, which has `ScheduledJob*`
 rules for it in `stacks/lab/prometheus/rules/lab.rules.yaml`, and `oracle`'s
-to the estate's, where `ScheduledJobFailed` reads its exit code.
+to the estate's, where `ScheduledJobFailed` reads its exit code and
+`BackupRetentionStale` its last success.
 
 | Unit | When | Where it runs | Reports |
 | --- | --- | --- | --- |

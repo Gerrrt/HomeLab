@@ -16,8 +16,8 @@ All three are written by `scripts/attack_layer.py`. Do not edit them.
 In the [ATT&CK Navigator](https://mitre-attack.github.io/attack-navigator/),
 choose *Open Existing Layer*, then *Upload from local* with `layer.json`, or
 *Load from URL* with its raw GitHub URL on `main`. Techniques are coloured by
-score, highest first in each tactic, and hovering one shows which rules gave
-it the score.
+score, highest first in each tactic, and hovering one shows which rules or
+exercises gave it the score.
 
 ## What a score means
 

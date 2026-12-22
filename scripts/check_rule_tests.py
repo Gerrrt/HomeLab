@@ -45,13 +45,41 @@ def untested(rules_text: list[str], tests_text: list[str]) -> list[str]:
     return sorted({a for a in alerts if a not in tested})
 
 
+def review(missing_by_stack: dict[str, list[str]], allowed: dict[tuple[str, str], str]) -> list[str]:
+    """Problems with the untested rules and the ALLOWED entries.
+
+    missing_by_stack holds every stack that has rule files, each with the alert
+    names no test selects. An ALLOWED entry is checked against it: an entry
+    whose stack is not there (misspelt, or a stack with no rules) can never
+    excuse anything, so it is reported rather than skipped.
+    """
+    problems: list[str] = []
+    for stack, missing in missing_by_stack.items():
+        for name in missing:
+            if allowed.get((stack, name), "").strip():
+                continue
+            problems.append(
+                f"stacks/{stack}: alert {name} has no promtool test. Add a firing "
+                f"case and a quiet near-miss to prometheus/tests/, or an entry in "
+                f"ALLOWED in this script saying why not (#63, #843)"
+            )
+    for (s, name), reason in allowed.items():
+        if not reason.strip():
+            problems.append(f"ALLOWED names {s}/{name} with no reason: an exception needs one")
+        elif s not in missing_by_stack:
+            problems.append(f"ALLOWED names {s}/{name}, but stacks/{s} has no rule files: fix or remove the entry")
+        elif name not in missing_by_stack[s]:
+            problems.append(f"ALLOWED names {s}/{name}, which is tested now (or gone): remove the entry")
+    return problems
+
+
 def stacks() -> list[str]:
     out = subprocess.run([str(REPO / "scripts/stacks.sh")], capture_output=True, text=True, check=True)
     return out.stdout.split()
 
 
 def main() -> int:
-    problems: list[str] = []
+    missing_by_stack: dict[str, list[str]] = {}
     checked = 0
     for stack in stacks():
         prom = REPO / "stacks" / stack / "prometheus"
@@ -62,23 +90,11 @@ def main() -> int:
         if not rules:
             continue
         tests = sorted((prom / "tests").glob("*.test.yaml"))
-        missing = untested(
+        missing_by_stack[stack] = untested(
             [r.read_text(encoding="utf-8") for r in rules], [t.read_text(encoding="utf-8") for t in tests]
         )
         checked += len([m for r in rules for m in ALERT.findall(r.read_text(encoding="utf-8"))])
-        for name in missing:
-            if ALLOWED.get((stack, name), "").strip():
-                continue
-            problems.append(
-                f"stacks/{stack}: alert {name} has no promtool test. Add a firing "
-                f"case and a quiet near-miss to prometheus/tests/, or an entry in "
-                f"ALLOWED in this script saying why not (#63, #843)"
-            )
-        for (s, name), reason in ALLOWED.items():
-            if s == stack and not reason.strip():
-                problems.append(f"ALLOWED names {s}/{name} with no reason: an exception needs one")
-            elif s == stack and name not in missing:
-                problems.append(f"ALLOWED names {s}/{name}, which is tested now (or gone): remove the entry")
+    problems = review(missing_by_stack, ALLOWED)
     for problem in problems:
         print(f"  {problem}", file=sys.stderr)
     if problems:
@@ -100,6 +116,19 @@ def self_test() -> int:
             ["B"],
         ),
         ("a record: rule is not an alert", untested(["      - record: x\n        expr: up\n"], []), []),
+        ("an untested rule with no ALLOWED entry fails", len(review({"obs": ["B"]}, {})), 1),
+        ("an untested rule ALLOWED with a reason passes", review({"obs": ["B"]}, {("obs", "B"): "why"}), []),
+        (
+            "an ALLOWED entry with no reason fails, and so does its rule",
+            len(review({"obs": ["B"]}, {("obs", "B"): "  "})),
+            2,
+        ),
+        ("an ALLOWED entry for a tested rule fails", len(review({"obs": []}, {("obs", "B"): "why"})), 1),
+        (
+            "an ALLOWED entry for a stack with no rules fails",
+            len(review({"obs": []}, {("obz", "B"): "why"})),
+            1,
+        ),
     ]
     failed = 0
     for name, got, want in cases:

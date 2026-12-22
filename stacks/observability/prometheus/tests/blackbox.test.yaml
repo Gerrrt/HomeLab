@@ -308,9 +308,11 @@ tests:
 
   # --- Expiry: 3 days out, and one already expired -------------------------
   # Both tiers fire at Prometheus for the 3-day one; alertmanager.yaml's
-  # inhibit rule is what keeps the warning off the phone. Nothing tests that
-  # inhibit: promtool cannot see Alertmanager, and amtool's `config routes
-  # test` in scripts/validate.sh checks routing, not inhibition. The expired
+  # inhibit rule is what keeps the warning off the phone. promtool cannot see
+  # Alertmanager, and amtool's `config routes test` in scripts/validate.sh
+  # checks routing, not inhibition. scripts/check_alert_channels.py checks the
+  # inhibit's text against the rules: both alerts exist and both carry `name`,
+  # its `equal` label. Nothing runs an Alertmanager to show it holds. The expired
   # one has a negative day count, which the summary prints as-is: a
   # self-signed device keeps serving after expiry, so the metric keeps
   # arriving and the number keeps falling. 262800 = 3 × 86400 + 3600; -165600 = 7200 - 2 × 86400.

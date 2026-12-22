@@ -64,6 +64,13 @@
    "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/respond-to-a-security-alert.md#backupgaterefusedrequest",
    "runbook_title": "Respond to a security alert › BackupGateRefusedRequest"
   },
+  "BackupRetentionStale": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "On {{ $labels.instance }}: systemctl list-timers homelab-backup-retention.timer",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/schedule-maintenance.md#if-something-goes-wrong",
+   "runbook_title": "Put the maintenance jobs on a timer › If something goes wrong"
+  },
   "BlackboxExporterDown": {
    "severity": "critical",
    "source": "prometheus",
@@ -137,7 +144,7 @@
   "ContainerStateStale": {
    "severity": "warning",
    "source": "prometheus",
-   "first_step": "Check collect-container-state.sh's cron job in TrueNAS on smaug",
+   "first_step": "smaug: its TrueNAS cron job; oracle: systemctl status homelab-container-state.timer",
    "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing",
    "runbook_title": "Triage a warning › A collector stopped writing"
   },
@@ -813,6 +820,13 @@
    "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#security-warnings",
    "runbook_title": "Triage a warning › Security warnings"
   },
+  "MediaContainerGone": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "In smaug's shell: docker compose up -d in the media stack's directory",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#containers",
+   "runbook_title": "Triage a warning › Containers"
+  },
   "NasOomKill": {
    "severity": "warning",
    "source": "prometheus",
@@ -883,6 +897,13 @@
    "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing",
    "runbook_title": "Triage a warning › A collector stopped writing"
   },
+  "PfHygieneStateStale": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "On prometheus: journalctl -u homelab-pf-hygiene; is the textfile directory writable?",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing",
+   "runbook_title": "Triage a warning › A collector stopped writing"
+  },
   "PfMemoryDropsIncreasing": {
    "severity": "warning",
    "source": "prometheus",
@@ -910,6 +931,13 @@
    "first_step": "pfSense: Diagnostics → States; find the source holding most of them",
    "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-firewall",
    "runbook_title": "Triage a warning › The firewall"
+  },
+  "PiThrottleStateStale": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "On {{ $labels.instance }}: journalctl -u homelab-pi-throttle",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing",
+   "runbook_title": "Triage a warning › A collector stopped writing"
   },
   "PrometheusConfigReloadFailed": {
    "severity": "critical",
@@ -973,6 +1001,13 @@
    "first_step": "Restore host.fw's rules on {{ $labels.instance }}; don't switch to ACCEPT",
    "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-the-playground.md#4-close-the-management-plane",
    "runbook_title": "Build the playground on gandalf › 4. Close the management plane"
+  },
+  "PveVersionStateStale": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "On {{ $labels.instance }}: journalctl -u homelab-pve-version",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing",
+   "runbook_title": "Triage a warning › A collector stopped writing"
   },
   "RackAmbientTemperatureAlarm": {
    "severity": "warning",
@@ -1334,7 +1369,7 @@
   "SwitchPortVlanChanged": {
    "severity": "warning",
    "source": "prometheus",
-   "first_step": "Record it in network.md's port map, or put {{ $labels.ifDescr }} back",
+   "first_step": "Record it in the wiki's infrastructure/switching port map, or put {{ $labels.ifDescr }} back",
    "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#network-and-the-internet",
    "runbook_title": "Triage a warning › Network and the internet"
   },
@@ -1617,6 +1652,13 @@
    "first_step": "Read {{ $labels.ifDescr }}'s error breakdown on {{ $labels.device }} to name the cause",
    "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#network-and-the-internet",
    "runbook_title": "Triage a warning › Network and the internet"
+  },
+  "WifiSignalStateStale": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "On {{ $labels.instance }}: journalctl -u homelab-wifi-signal",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing",
+   "runbook_title": "Triage a warning › A collector stopped writing"
   },
   "ZeekMirrorInactive": {
    "severity": "warning",

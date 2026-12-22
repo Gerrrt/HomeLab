@@ -51,6 +51,10 @@ tests:
                 biweekly in the NMC; see docs/runbooks/fit-the-ups-battery.md.
               runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/fit-the-ups-battery.md#6-enable-scheduled-self-tests"
               first_step: "Set the self-test schedule back to biweekly in the NMC"
+      # A minute inside `for: 15m`: pending, not firing.
+      - eval_time: 14m
+        alertname: UpsSelfTestScheduleOff
+        exp_alerts: []
 
   # --- UpsSelfTestScheduleOff: fires on atTurnOn(4) too ---------------------
   # Not a duplicate of the case above. The rule is three `or`ed comparisons
@@ -76,6 +80,34 @@ tests:
               summary: "mjolnir is no longer scheduled to self-test"
               description: >-
                 The card's automatic battery test schedule reads 4 — unknown,
+                at-turn-on or never — so no recurring test is coming.
+                upsTestResultsSummary will hold its last result indefinitely and
+                every other rule in this file will stay quiet. Set it back to
+                biweekly in the NMC; see docs/runbooks/fit-the-ups-battery.md.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/fit-the-ups-battery.md#6-enable-scheduled-self-tests"
+              first_step: "Set the self-test schedule back to biweekly in the NMC"
+
+  # --- UpsSelfTestScheduleOff: fires on unknown(1), the third arm ---------
+  # Each arm can be wrong on its own, so each has its own case.
+  - interval: 1m
+    input_series:
+      - series: 'upsAdvTestDiagnosticSchedule{device="mjolnir",instance="10.0.99.10",job="snmp"}'
+        values: "1x30"
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: UpsSelfTestScheduleOff
+        exp_alerts:
+          - exp_labels:
+              device: mjolnir
+              instance: 10.0.99.10
+              job: snmp
+              component: ups
+              severity: warning
+              category: power
+            exp_annotations:
+              summary: "mjolnir is no longer scheduled to self-test"
+              description: >-
+                The card's automatic battery test schedule reads 1 — unknown,
                 at-turn-on or never — so no recurring test is coming.
                 upsTestResultsSummary will hold its last result indefinitely and
                 every other rule in this file will stay quiet. Set it back to

@@ -463,6 +463,8 @@ groups:
       # homelab_ddns_record_checked pattern: an unread leaf has no expiry
       # sample, so without this a refused handshake would make both rules above
       # quietly impossible. Six hours, so a restart is not worth a word.
+      # For lab-ingest it is also the only alert on a stopped ingest proxy:
+      # Caddy runs with `admin off` and no metrics, and no job scrapes it.
       - alert: TlsCertificateUnchecked
         expr: homelab_cert_checked == 0
         for: 6h
@@ -476,7 +478,11 @@ groups:
             homelab-lab-cert-expiry ran but completed no handshake with
             {{ $labels.endpoint }}, so its expiry is not being watched. Run
             `sudo systemctl start homelab-lab-cert-expiry` on alexander and read
-            its journal. If the service itself is down, InstanceDown says so.
+            its journal. If the service itself is down: for lab-grafana,
+            InstanceDown says so; nothing scrapes the ingest proxy behind
+            lab-ingest, so for it this alert is the first word, and
+            PatchStateStopped for every guest that pushes through it the
+            second, about six hours later.
 
       # The collector stopped: its series went absent, or its file stopped being
       # rewritten and Alloy re-serves the last dates forever. PatchStateStopped's
@@ -593,6 +599,42 @@ groups:
             Rebuild it from a freshly built template (build-the-lab-domain.md
             §7). Rearming is not an option: a clone of a generalised image has
             no rearm left.
+
+      # The rule above reads a gauge a weekly task writes. A task that is
+      # disabled or failing leaves licence.prom as it was, and windows_exporter
+      # re-serves the last value, above 30, until the licence runs out with
+      # nothing said; a file deleted or unreadable takes the gauge away, and the
+      # rule above with it. So, as the textfile collectors on the Linux guests
+      # each have a staleness rule: the file's mtime older than eight days (a
+      # missed Monday and a day of grace), or a server answering scrapes with no
+      # mtime for licence.prom at all. windows_exporter publishes the mtime only
+      # for files it read successfully, so a file it cannot parse lands in the
+      # second branch. The same server scope as above, for the same reason.
+      - alert: LabWindowsLicenceClockStale
+        expr: >-
+          time() - windows_textfile_mtime_seconds{role=~"dc|member",file=~".*licence\\.prom"} > 8 * 86400
+          or
+          (
+            up{job="windows",role=~"dc|member"} == 1
+            unless on (instance)
+            windows_textfile_mtime_seconds{file=~".*licence\\.prom"}
+          )
+        for: 1h
+        labels:
+          component: domain
+          severity: warning
+          category: correctness
+        annotations:
+          summary: "{{ $labels.instance }} has stopped recording its evaluation clock"
+          description: >-
+            licence.prom on {{ $labels.instance }} has not been rewritten in
+            eight days, or windows_exporter is not reading it at all, so
+            LabWindowsEvaluationExpiring is reading a number nobody has checked
+            since, or nothing. The licence-clock scheduled task (Monday 06:00,
+            as SYSTEM) writes it: read its last run result in Task Scheduler,
+            or run C:\ProgramData\lab\licence-clock.ps1 by hand and read the
+            error. Re-running ansible/roles/licence_clock puts both back.
+          first_step: "On {{ $labels.instance }}: Get-ScheduledTaskInfo licence-clock"
 
       # --- golem's backups (ADR-0053, #485) ------------------------------------
       #

@@ -1,9 +1,13 @@
 ---
-# Unit tests for PfRuleShadowed and PfRuleUnused in network.rules.yaml
-# (ADR-0181). Series in the shape scripts/check_pf_hygiene.py writes.
+# Unit tests for PfRuleShadowed, PfHygieneStateStale and PfRuleUnused in
+# network.rules.yaml (ADR-0181). Series in the shape scripts/check_pf_hygiene.py
+# writes.
 #
 #   shadowed  a shadowed rule fires after its `for`, and a count of 0 with no
 #             series fires nothing.
+#   stale     a file whose mtime stops moving fires after its `for`, and so
+#             does a count that is absent; a fresh file with a count of 0
+#             fires nothing.
 #   unused    a rule with no packets for 31 days fires, and so does one whose
 #             count has sat at 1 since before the month; one that matched once
 #             in the month does not; a rule only ten days old does not, even
@@ -55,6 +59,85 @@ tests:
                 does the opposite.
               runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-firewall"
               first_step: "Run make pf-hygiene; move, narrow or delete the shadowed rule"
+
+  # A clean ruleset, read every quarter-hour: the count at 0 and no
+  # homelab_pf_rule_shadowed series at all. Nothing fires.
+  - interval: 1h
+    input_series:
+      - series: 'homelab_pf_hygiene_shadowed_rules{instance="prometheus"}'
+        values: "0x12"
+      - series: 'node_textfile_mtime_seconds{instance="prometheus", file="homelab-pf-hygiene.prom"}'
+        values: "0+3600x12"
+    alert_rule_test:
+      - eval_time: 10h
+        alertname: PfRuleShadowed
+        exp_alerts: []
+      - eval_time: 10h
+        alertname: PfHygieneStateStale
+        exp_alerts: []
+
+  # The job keeps succeeding and the file stops moving: the mtime holds at 0
+  # while the count is still re-served. Past 90 minutes at the 2h evaluation,
+  # so pending there and firing at 3h.
+  - interval: 1h
+    input_series:
+      - series: 'homelab_pf_hygiene_shadowed_rules{instance="prometheus"}'
+        values: "0x6"
+      - series: 'node_textfile_mtime_seconds{instance="prometheus", file="homelab-pf-hygiene.prom"}'
+        values: "0x6"
+    alert_rule_test:
+      - eval_time: 2h
+        alertname: PfHygieneStateStale
+        exp_alerts: []
+      - eval_time: 3h
+        alertname: PfHygieneStateStale
+        exp_alerts:
+          - exp_labels:
+              alertname: PfHygieneStateStale
+              component: network
+              severity: warning
+              category: correctness
+              instance: prometheus
+              file: homelab-pf-hygiene.prom
+            exp_annotations:
+              summary: "homelab-pf-hygiene.prom is not being rewritten"
+              description: >-
+                PfRuleShadowed and PfRuleUnused are reading an old ruleset, or
+                none. Check `journalctl -u homelab-pf-hygiene` on the monitoring
+                host and that /var/lib/node_exporter/textfile_collector is
+                writable by the job: `--write-prom` writes nothing, and exits 0,
+                when it is not.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing"
+              first_step: "On prometheus: journalctl -u homelab-pf-hygiene; is the textfile directory writable?"
+
+  # No file at all: no count and no mtime. Pending at the first evaluation,
+  # firing at the next.
+  - interval: 1h
+    input_series:
+      - series: 'homelab_pf_rule_packets{iface="igc0.50", tracker="20", rule="Unrelated", instance="p"}'
+        values: "0x3"
+    alert_rule_test:
+      - eval_time: 0m
+        alertname: PfHygieneStateStale
+        exp_alerts: []
+      - eval_time: 1h
+        alertname: PfHygieneStateStale
+        exp_alerts:
+          - exp_labels:
+              alertname: PfHygieneStateStale
+              component: network
+              severity: warning
+              category: correctness
+            exp_annotations:
+              summary: "homelab-pf-hygiene.prom is not being rewritten"
+              description: >-
+                PfRuleShadowed and PfRuleUnused are reading an old ruleset, or
+                none. Check `journalctl -u homelab-pf-hygiene` on the monitoring
+                host and that /var/lib/node_exporter/textfile_collector is
+                writable by the job: `--write-prom` writes nothing, and exits 0,
+                when it is not.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing"
+              first_step: "On prometheus: journalctl -u homelab-pf-hygiene; is the textfile directory writable?"
 
   - interval: 1h
     input_series:
