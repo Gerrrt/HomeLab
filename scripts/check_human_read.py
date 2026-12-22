@@ -54,6 +54,12 @@ RISKY = (
     "scripts/lint.sh",
     "scripts/validate.sh",
     "scripts/self-tests.sh",
+    # The floors the coverage and mutation gates hold to: lowering one is
+    # loosening a gate.
+    "scripts/coverage-floors.json",
+    "scripts/mutation-floors.json",
+    # Runs as root in every cloud session.
+    "scripts/cloud-setup.sh",
     # Secrets and who can read them.
     "secrets/**",
     ".sops.yaml",
@@ -61,6 +67,9 @@ RISKY = (
     "ansible/**",
     "tofu/**",
 )
+# Left off on purpose: the Makefile and systemd/. Both reach hosts, but
+# through converge.sh and the install scripts, and ADR-0175 lets ordinary
+# scripts merge on green; the owner decided this on 2026-12-22.
 
 
 def is_risky(path: str) -> bool:
@@ -224,6 +233,10 @@ def self_test() -> int:
         ("the SOPS rules are risky", is_risky(".sops.yaml"), True),
         ("a gitleaks config is risky", is_risky(".gitleaks-audit.toml"), True),
         ("this checker is risky", is_risky("scripts/check_human_read.py"), True),
+        ("the coverage floors are risky", is_risky("scripts/coverage-floors.json"), True),
+        ("the mutation floors are risky", is_risky("scripts/mutation-floors.json"), True),
+        ("the cloud setup script is risky", is_risky("scripts/cloud-setup.sh"), True),
+        ("the Makefile is not risky, on purpose", is_risky("Makefile"), False),
         ("an ansible role is risky", is_risky("ansible/roles/x/tasks/main.yml"), True),
         ("a doc is not risky", is_risky("docs/runbooks/restore-the-stack.md"), False),
         ("a compose file is not risky", is_risky("stacks/observability/compose.yaml"), False),

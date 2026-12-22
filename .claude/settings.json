@@ -54,7 +54,27 @@
       "Bash(make * down *)",
       "Bash(make * down)",
       "Bash(make * converge *)",
-      "Bash(make * converge)"
+      "Bash(make * converge)",
+      "Bash(make validate)",
+      "Bash(./scripts/validate.sh)",
+      "Bash(tofu apply)",
+      "Bash(tofu destroy)",
+      "Bash(make restart)",
+      "Bash(make restart *)",
+      "Bash(make * restart)",
+      "Bash(make * restart *)",
+      "Bash(make restore)",
+      "Bash(make restore *)",
+      "Bash(make * restore)",
+      "Bash(make * restore *)",
+      "Bash(make _up)",
+      "Bash(make _up *)",
+      "Bash(make converge-*)",
+      "Bash(make * converge-*)",
+      "Bash(python3 scripts/check_*.py *--write*)",
+      "Bash(python3 scripts/check_*.py *--update*)",
+      "Bash(python3 scripts/check_*.py *--fix*)",
+      "Bash(python3 scripts/check_*.py *--sync-issue*)"
     ],
     "deny": [
       "Bash(env)",
@@ -82,7 +102,18 @@
       "Bash(make * nuke)",
       "Bash(gh api *human-read*)",
       "Bash(gh * --add-label *human-read*)",
-      "Bash(gh * --label *human-read*)"
+      "Bash(gh * --label *human-read*)",
+      "Bash(make secrets-edit)",
+      "Bash(make secrets-show)",
+      "Bash(make secrets-show *)",
+      "Bash(make * secrets-show)",
+      "Bash(make * secrets-show *)",
+      "Bash(make secrets-get)",
+      "Bash(make secrets-get *)",
+      "Bash(make * secrets-get)",
+      "Bash(make * secrets-get *)",
+      "Bash(git push *--force-with-lease*)",
+      "Bash(git push *--force-if-includes*)"
     ]
   },
   "hooks": {
