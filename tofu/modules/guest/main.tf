@@ -2,7 +2,7 @@
 #
 # The flags mirror the as-run `qm create` in build-the-lab-domain.md §1 and
 # build-the-jumpbox.md §1: host CPU, no balloon, virtio-scsi-single, the disk on
-# large_data with discard, iothread and ssd, vmbr0 untagged, the agent on, q35
+# large_data (`range` on gandalf) with discard, iothread and ssd, vmbr0 untagged, the agent on, q35
 # and OVMF with an EFI disk, and for Windows a TPM. A guest built here and a
 # guest built by hand should be indistinguishable in `qm config`, apart from
 # the pool.
@@ -91,8 +91,9 @@ resource "proxmox_virtual_environment_vm" "this" {
   }
 
   # A data disk is created empty: the guest formats and mounts it (eden's is
-  # build-the-bloodhound-guest.md §2). It is part of the VM, so a destroy or
-  # a replace takes it, which ADR-0081 accepts for eden: its graph is derived
+  # build-the-bloodhound-guest.md §2, fimbulwinter's build-fimbulwinter.md §4).
+  # It is part of the VM, so a destroy or a replace takes it, which ADR-0081
+  # accepts for eden and ADR-0213 for fimbulwinter: the graph is derived
   # data, one collection run from rebuilt.
   dynamic "disk" {
     for_each = var.data_disks

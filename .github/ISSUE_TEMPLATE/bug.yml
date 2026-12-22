@@ -13,8 +13,14 @@ body:
         - Loki / log collection
         - Alloy agent
         - SNMP / network devices
+        - Sensitive tier (stacks/sensitive)
+        - Media (stacks/media)
+        - SOC / sensor / BloodHound / analyst
+        - Wiki (stacks/wiki)
+        - Lab provisioning (ansible, tofu, packer)
         - Deployment (compose, secrets, scripts)
         - Documentation
+        - Other
     validations:
       required: true
 

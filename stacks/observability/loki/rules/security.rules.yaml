@@ -1298,9 +1298,9 @@ groups:
         # Something connected to the OpenCanary decoy on prometheus's
         # management address (ADR-0187): FTP 21, telnet 23, HTTP 80, MSSQL
         # 1433, SSH 2222, MySQL 3306, RDP 3389, VNC 5900 or Redis 6379. No
-        # service, probe, job or runbook in this repository connects to any
-        # of them, so there is no benign count to sit under: one event is the
-        # alert. An event is not the same as a connection: telnet, SSH and
+        # service, probe or scheduled job connects to any of them; only game
+        # day GD-04 does, on purpose and by hand. So there is no benign count
+        # to sit under: one event is the alert. An event is not the same as a connection: telnet, SSH and
         # MySQL log a bare TCP connect, while FTP, HTTP, MSSQL and the rest log
         # only a login or a request, so `nc -z` on 21 raises nothing. What it
         # means is that something on Winterfell, or something the firewall

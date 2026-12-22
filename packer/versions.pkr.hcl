@@ -9,8 +9,9 @@
 #
 # Packer itself is pinned to the minor release CI lints with, the `packer`
 # image in stacks/observability/compose.yaml. phoenix installs that exact
-# release (build-the-lab-templates.md §1). A bump moves the image, this line and
-# the runbook's V= together; until they do, `packer init` refuses to run.
+# release (build-the-lab-templates.md §1). A bump moves the image and this line
+# together, and the runbook's V= reads the image's tag; until the two agree,
+# `packer init` refuses to run.
 packer {
   required_version = "~> 1.16.0"
   required_plugins {

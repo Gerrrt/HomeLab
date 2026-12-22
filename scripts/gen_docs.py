@@ -206,7 +206,7 @@ def privacy(root: pathlib.Path) -> str:
     out = [
         (
             f"{len(rows)} services. {len(routed)} have a route off their host, {len(sending)} of them send "
-            f"something out of the house, and {len(unneeded)} have a route nothing they do needs."
+            f"something out of the house, and {len(unneeded)} {'has' if len(unneeded) == 1 else 'have'} a route nothing they do needs."
         ),
         "",
         "| Service | Holds | Class | Kept | Route off the host | Sends out of the house |",
@@ -594,7 +594,7 @@ def self_test() -> int:
             ("the map counts routes, senders and unneeded routes", mapped.startswith("3 services. 2 have a route")),
             (
                 "one sender and one unneeded route are counted",
-                "1 of them send something out" in mapped and "1 have" in mapped,
+                "1 of them send something out" in mapped and "1 has a route" in mapped,
             ),
             ("a pipe in a cell is escaped", "a \\| b" in mapped),
             ("several destinations share a cell", "| one<br>two |" in mapped),

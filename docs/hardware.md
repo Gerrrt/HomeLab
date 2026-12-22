@@ -919,8 +919,7 @@ the runbook rather than backed up.
   double-sided tape to mount it were bought 2026-09-11**, alongside the drive,
   and both landed with it on 2026-09-15. The bracket is a 5.25"-to-2.5" adapter
   and does fit both the drive and the bay — an assumption until it was fitted.
-  It and the tape are still unnamed here, which is a naming this document owes
-  rather than one it is waiting on.
+  Neither's make nor model is recorded.
   **Fitted 2026-09-16 and detected:** the BIOS summary reads
   `SATA Drive 5 Hard Disk INTEL SSDSC2BB240G7`, and the `G7` suffix is the
   S3520 generation — so the part is what the listing said, on the port the

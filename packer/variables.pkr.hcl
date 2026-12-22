@@ -115,7 +115,7 @@ variable "build_password" {
 # (ADR-0072), and each is checked daily against the list in
 # scripts/collect-iso-store-state.sh, because Packer does not check an ISO it
 # is handed from storage. A name here and a name in that list are the same
-# file, so change both together (build-the-lab-templates.md §1).
+# file, so change both together (build-the-lab-templates.md §2b).
 variable "ubuntu_iso_file" {
   type    = string
   default = "smaug-iso:iso/ubuntu-26.04.1-live-server-amd64.iso"
@@ -177,7 +177,7 @@ variable "kali_saruman_iso_file" {
 
 variable "kali_node" {
   type        = string
-  description = "gandalf, the range host. Saruman only to prove the preseed."
+  description = "902's node: gandalf, the range host. 910 (kali-saruman) builds on var.node."
   default     = "gandalf"
 }
 

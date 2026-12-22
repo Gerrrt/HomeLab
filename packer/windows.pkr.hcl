@@ -68,7 +68,8 @@ locals {
   })
 
   # Each source's VMID, for wait-for-sysprep.sh, which runs on phoenix and asks
-  # the API about the guest by number. Must match vm_id in the sources below.
+  # the API about the guest by number. The sources below read vm_id from here,
+  # so there is one copy.
   vmids = {
     "win11-pro"   = 911
     "ws2025-eval" = 912
@@ -82,7 +83,7 @@ source "proxmox-iso" "win11-pro" {
   insecure_skip_tls_verify = var.proxmox_insecure_skip_tls_verify
   node                     = var.node
 
-  vm_id                = 911
+  vm_id                = local.vmids["win11-pro"]
   vm_name              = "tpl-win11-pro"
   template_name        = "tpl-win11-pro"
   template_description = "Windows 11 Pro, sysprep-generalised, built by packer/windows.pkr.hcl on ${timestamp()}. Full clones only (ADR-0074)."
@@ -177,7 +178,7 @@ source "proxmox-iso" "ws2025-eval" {
   insecure_skip_tls_verify = var.proxmox_insecure_skip_tls_verify
   node                     = var.node
 
-  vm_id                = 912
+  vm_id                = local.vmids["ws2025-eval"]
   vm_name              = "tpl-ws2025-eval"
   template_name        = "tpl-ws2025-eval"
   template_description = "Windows Server 2025 Standard evaluation (Desktop Experience), sysprep-generalised, built by packer/windows.pkr.hcl on ${timestamp()}. Full clones only (ADR-0074)."

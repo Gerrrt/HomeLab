@@ -13,6 +13,12 @@
 #   ci: <check>        a required status check in .github/rulesets/main.json.
 #                      Proven by every merge, since main takes nothing that
 #                      failed it; it has no timestamp.
+#   metric: <name>, max_age: <seconds>
+#                      a homelab_..._last_proof_timestamp_seconds metric that
+#                      a script under scripts/ writes when a person proves
+#                      something, one series per thing proved. Proven at that
+#                      timestamp, stale after max_age, which the entry itself
+#                      declares because no other source does.
 #
 # A control with several pieces of evidence is as fresh as the oldest.
 #
@@ -59,7 +65,14 @@ controls:
 
   - id: BKP-06
     claim: Every backup set is re-read and verified after it is written.
-    evidence: [{job: verify-backups}, {job: verify-backups-sensitive}]
+    # The firewall's and the switch's exports are verified in the run that
+    # writes them (backup-firewall.sh), not by verify-backups, so their own
+    # jobs are this control's evidence too.
+    evidence:
+      - {job: verify-backups}
+      - {job: verify-backups-sensitive}
+      - {job: backup-firewall}
+      - {job: backup-switch}
     cis: ["11.3"]
     csf: [PR.DS-11, RC.RP-03]
 
@@ -244,7 +257,8 @@ controls:
   - id: DET-02
     claim: >-
       A decoy on the management segment answers on nine service ports, and
-      any connection to it raises a critical alert naming the source.
+      a bare connection to telnet, SSH or MySQL, or a login or request on any
+      of the other six, raises a critical alert naming the source.
     evidence: [{ci: Validate configs}]
     cis: ["13.1"]
     csf: [DE.CM-01]
@@ -274,7 +288,7 @@ controls:
     csf: [DE.CM-09]
 
   - id: MON-01
-    claim: Every SNMP device answers to its community every week.
+    claim: Every SNMP device answers to its credential every week, a community or an SNMPv3 user.
     evidence: [{job: snmp-verify}]
     cis: []
     csf: [DE.CM-01]

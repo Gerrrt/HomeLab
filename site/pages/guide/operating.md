@@ -5,7 +5,8 @@ remembering them, and the unusual things fail loudly.
 
 ## How a merge reaches a host
 
-Nobody deploys over SSH. Each host runs a timer that, every hour:
+Nobody deploys the observability stack, the household tier or the media
+stack over SSH. Each of their hosts runs a timer that, every hour:
 
 1. fetches `main`;
 2. refuses it unless the tip commit carries GitHub's signature;
@@ -16,6 +17,10 @@ Nobody deploys over SSH. Each host runs a timer that, every hour:
 A host is installed in a dry mode that fetches, verifies and reports what it
 *would* deploy without applying it. A runbook step turns application on.
 Until then, a merge reaches that host only when someone runs `make up` there.
+
+The wiki and the lab's own stacks have no such timer. They are deployed by
+hand with `make up`, the wiki from a checkout whose signature is verified
+first.
 
 Two controls sit on top:
 
@@ -53,8 +58,8 @@ safely be switched off.
 ## Keeping current
 
 - **Dependabot** proposes image, action and package bumps weekly or
-  monthly. An image bump changes only `compose.yaml`, because that is the
-  only place a version may be written.
+  monthly. An image bump changes only `compose.yaml`, or a built image's
+  Dockerfile, because those are the only places a version may be written.
 - **A weekly scan** checks every pinned image for fixable high and critical
   vulnerabilities, and keeps one issue open per affected image until a scan
   finds it clean. A finding that does not apply is answered with a VEX
