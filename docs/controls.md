@@ -17,7 +17,7 @@ A proof metric is a person's proof, timed per thing proved.
 | BKP-03 | The household wiki is backed up every day. | timer `backup-wiki` | 11.2 | PR.DS-11 |
 | BKP-04 | The firewall's and the switch's configurations are exported, encrypted and copied off-host every day. | timer `backup-firewall`, timer `backup-switch` | 11.2 | PR.DS-11 |
 | BKP-05 | The sensitive tier's volumes and the photo library are backed up every night. | timer `backup-sensitive`, timer `backup-library` | 11.2 | PR.DS-11 |
-| BKP-06 | Every backup set is re-read and verified after it is written. | timer `verify-backups`, timer `verify-backups-sensitive` | 11.3 | PR.DS-11, RC.RP-03 |
+| BKP-06 | Every backup set is re-read and verified after it is written. | timer `verify-backups`, timer `verify-backups-sensitive`, timer `backup-firewall`, timer `backup-switch` | 11.3 | PR.DS-11, RC.RP-03 |
 | BKP-08 | The newest volume set is restored into scratch volumes and proved to hold data from before it was taken, by a person, monthly: RestoreDrillMissed fires 36 days after the last drill that passed, and the control counts as proven for 70. | person's run `restore-drill` | 11.5 | RC.RP-03 |
 | BKP-07 | An offsite copy of the backups is made at least every 90 days. | person's run `offsite-copy` | 11.4 | PR.DS-11 |
 | ACC-01 | Every credential the estate holds is in one inventory that says where it is kept, what it grants and how it changes, and nothing is merged that adds a secret it does not name. | required check *Validate configs* | 5.1 | PR.AA-01 |
@@ -42,11 +42,11 @@ A proof metric is a person's proof, timed per thing proved.
 | SUP-04 | Every pinned image whose publisher signs it with Sigstore was signed by the publisher's own release workflow. | required check *Validate configs* | — | — |
 | DOC-01 | The documentation is audited against the code every week. | workflow `weekly-audit.yml` | — | ID.IM-01 |
 | DET-01 | Every Loki alert rule fires on its fixture lines and stays quiet on a near-miss, and Zeek writes the JA4 a replayed capture should produce. | required check *Validate configs* | — | DE.CM-01 |
-| DET-02 | A decoy on the management segment answers on nine service ports, and any connection to it raises a critical alert naming the source. | required check *Validate configs* | 13.1 | DE.CM-01 |
+| DET-02 | A decoy on the management segment answers on nine service ports, and a bare connection to telnet, SSH or MySQL, or a login or request on any of the other six, raises a critical alert naming the source. | required check *Validate configs* | 13.1 | DE.CM-01 |
 | DET-03 | A Kerberos ticket for the lab domain's honey account, or any sign-in or password tried as it, raises a level-12 Wazuh alert, proved on replayed events in the pinned manager. | required check *Validate configs* | — | DE.CM-03 |
 | DET-04 | Each Atomic Red Team test the lab runs is vendored unmodified and sha256-pinned, and every Wazuh rule it is expected to raise fires on replayed copies of its events in the pinned manager. | required check *Validate configs* | — | ID.IM-02 |
 | HW-01 | SMART health of the monitoring host's, the firewall's and trinity's disks is read every day. | timer `smart-state`, timer `smart-state-remote`, timer `smart-state-sensitive` | — | DE.CM-09 |
-| MON-01 | Every SNMP device answers to its community every week. | timer `snmp-verify` | — | DE.CM-01 |
+| MON-01 | Every SNMP device answers to its credential every week, a community or an SNMPv3 user. | timer `snmp-verify` | — | DE.CM-01 |
 | MON-02 | The firewall's uplinks, the DDNS record, the UPS and certificate expiry are read every 15 minutes. | timer `gateway-state` | — | DE.CM-01, DE.CM-09 |
 | MON-03 | Every Alertmanager silence is visible with its start and end. | timer `silence-state` | — | — |
 | AUD-01 | Every scheduled workflow is watched, so an audit that stopped running is noticed. | timer `workflow-state` | — | — |

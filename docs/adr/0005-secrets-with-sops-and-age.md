@@ -2,6 +2,14 @@
 
 **Status:** Accepted · 2025-11
 
+> [!NOTE]
+> **Two of these devices left communities, 2026-09.** Under
+> [ADR-0036](0036-poll-the-ilo-and-the-ups-card-over-snmpv3-and-keep-the-firewall-on-bsnmpd.md)
+> the iLO and the UPS card answer SNMPv3 users instead, so "four values to
+> rotate" below no longer describes the estate. What each device holds now is in
+> [`controls/credentials.yaml`](../../controls/credentials.yaml). The decision
+> to keep secrets in SOPS is unchanged.
+
 ## Context
 
 The repository committed a plaintext SNMP community string shared across the

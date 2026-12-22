@@ -53,8 +53,8 @@ same script with `--require-all`, where a missing tool is a failure.
   top-level directory holds.
 - [Where the truth lives](../reference/where-the-truth-lives.md) says which
   document is the authority for which fact.
-- Every directory with more in it than its name says has a README of its
-  own, and the scripts directory's README lists every script by purpose with
+- Most directories with more in them than their name says have a README of
+  their own, and the scripts directory's README lists every script by purpose with
   the `make` target that runs it.
 
 ## Building the first deploy

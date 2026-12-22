@@ -1,11 +1,13 @@
 # Repository layout
 
-What each top-level directory holds. Every directory with more in it than its
-name says has a README of its own, linked below.
+What each top-level directory holds. Most directories with more in them than
+their name says have a README of their own, which GitHub shows under the link
+below. The catalogues (`controls/`, `slo/`, `capacity/`, `atomics/`,
+`gamedays/`) explain themselves in the header comment of their files instead.
 
 | Path | What it holds |
 | --- | --- |
-| [`stacks/`](https://github.com/Gerrrt/HomeLab/tree/main/stacks) | One directory per Docker Compose stack: the observability stack, the household tier, the media stack, the wiki, the lab's own stack, the SIEM, the network sensor and the attack-path graph. Each README covers its services and what it deliberately leaves out. |
+| [`stacks/`](https://github.com/Gerrrt/HomeLab/tree/main/stacks) | One directory per Docker Compose stack: the observability stack, the household tier, the media stack, the wiki, the lab's own stack, the SIEM, a disposable scratch copy of it, the network sensor, the attack-path graph and the analyst workstation's collector. Each README covers its services and what it deliberately leaves out. |
 | [`packer/`](https://github.com/Gerrrt/HomeLab/tree/main/packer), [`tofu/`](https://github.com/Gerrrt/HomeLab/tree/main/tofu), [`ansible/`](https://github.com/Gerrrt/HomeLab/tree/main/ansible) | The lab: VM templates, the guests cloned from them, and the Active Directory domain's configuration. |
 | [`secrets/`](https://github.com/Gerrrt/HomeLab/tree/main/secrets) | SOPS-encrypted secrets, and how to work with them. |
 | [`scripts/`](https://github.com/Gerrrt/HomeLab/tree/main/scripts) | Bootstrap, render, validate and every checker, each listed by purpose with the `make` target that runs it. |

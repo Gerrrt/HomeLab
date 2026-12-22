@@ -18,7 +18,9 @@ rem unattend-oobe.xml and packer-sysprep.cmd were never deleted, and neither
 rem sshd nor the agent was started.
 rem
 rem EVERY STEP IS LOGGED, BEFORE IT RUNS, to %WINDIR%\Temp\SetupComplete.log,
-rem with each command's output and exit code. A script that stops partway
+rem with its commands' output. Most steps log an exit code after them, and it
+rem is the last command's: of a pair of sc.exe calls, only the second's, and
+rem the del and schtasks steps log none. A script that stops partway
 rem then says where, which this one could not. It holds nothing secret, and it
 rem stays on the clone. Nothing here may prompt either, because it runs with
 rem no console: PowerShell gets -NonInteractive and the WSMan settings -Force.

@@ -41,7 +41,7 @@ A control is as public as its least public piece of evidence.
 | CHG-03 | A pull request that changes a merge gate, Claude's rules, a secret or infrastructure that converges onto hosts merges only after the owner reads it and labels it human-read, and a later push takes the label off. | Public, every merge: [close-keywords.yml](https://github.com/Gerrrt/HomeLab/actions/workflows/close-keywords.yml) |
 | CHG-04 | No pull request lowers the line coverage the Python self-tests reach under scripts/ below its recorded floor, file by file. | Public, every merge: [ci.yml](https://github.com/Gerrrt/HomeLab/actions/workflows/ci.yml) |
 | DET-01 | Every Loki alert rule fires on its fixture lines and stays quiet on a near-miss, and Zeek writes the JA4 a replayed capture should produce. | Public, every merge: [ci.yml](https://github.com/Gerrrt/HomeLab/actions/workflows/ci.yml) |
-| DET-02 | A decoy on the management segment answers on nine service ports, and any connection to it raises a critical alert naming the source. | Public, every merge: [ci.yml](https://github.com/Gerrrt/HomeLab/actions/workflows/ci.yml) |
+| DET-02 | A decoy on the management segment answers on nine service ports, and a bare connection to telnet, SSH or MySQL, or a login or request on any of the other six, raises a critical alert naming the source. | Public, every merge: [ci.yml](https://github.com/Gerrrt/HomeLab/actions/workflows/ci.yml) |
 | DET-03 | A Kerberos ticket for the lab domain's honey account, or any sign-in or password tried as it, raises a level-12 Wazuh alert, proved on replayed events in the pinned manager. | Public, every merge: [ci.yml](https://github.com/Gerrrt/HomeLab/actions/workflows/ci.yml) |
 | DET-04 | Each Atomic Red Team test the lab runs is vendored unmodified and sha256-pinned, and every Wazuh rule it is expected to raise fires on replayed copies of its events in the pinned manager. | Public, every merge: [ci.yml](https://github.com/Gerrrt/HomeLab/actions/workflows/ci.yml) |
 | SUP-04 | Every pinned image whose publisher signs it with Sigstore was signed by the publisher's own release workflow. | Public, every merge: [ci.yml](https://github.com/Gerrrt/HomeLab/actions/workflows/ci.yml) |
@@ -70,7 +70,7 @@ A control is as public as its least public piece of evidence.
 | INV-02 | Every device the firewall sees outside a DHCP pool is in network.md, on the hardware network.md names. | Inside the house: its freshness in Prometheus |
 | KEY-01 | The certificate authority's key backup is proven restorable at least every 90 days. | Inside the house: its freshness in Prometheus |
 | LOG-01 | No log alert rule is blind to a host whose logs it should match. | Inside the house: its freshness in Prometheus |
-| MON-01 | Every SNMP device answers to its community every week. | Inside the house: its freshness in Prometheus |
+| MON-01 | Every SNMP device answers to its credential every week, a community or an SNMPv3 user. | Inside the house: its freshness in Prometheus |
 | MON-02 | The firewall's uplinks, the DDNS record, the UPS and certificate expiry are read every 15 minutes. | Inside the house: its freshness in Prometheus |
 | MON-03 | Every Alertmanager silence is visible with its start and end. | Inside the house: its freshness in Prometheus |
 | VUL-01 | Pending package updates and required reboots are measured every day on the monitoring host and the firewall. | Inside the house: its freshness in Prometheus |

@@ -16,7 +16,7 @@ they agree.
 | Why something was chosen | [`docs/adr/`](https://github.com/Gerrrt/HomeLab/tree/main/docs/adr), the decision records |
 | How to do an operation | [`docs/runbooks/`](https://github.com/Gerrrt/HomeLab/tree/main/docs/runbooks) |
 | What an exercise found | [`docs/exercises/`](https://github.com/Gerrrt/HomeLab/tree/main/docs/exercises) |
-| An image's version | its stack's `compose.yaml`, and nowhere else |
+| An image's version | its stack's `compose.yaml`, and for an image built here, the digest-pinned `FROM` of its Dockerfile; nowhere else |
 
 ## Generated blocks
 
@@ -28,5 +28,5 @@ generated block is stale.
 ## The network diagram
 
 The diagram is hand-written SVG drawn from the network and hardware
-documents, with a PNG rendered from it. Both are committed, and CI checks the
-PNG against the SVG.
+documents, with a PNG rendered from it. Both are committed, and CI fails when
+one is changed without the other.

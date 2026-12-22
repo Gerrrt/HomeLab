@@ -54,8 +54,8 @@ explains the check that enforces it.
 
 ## The supply chain
 
-- Every image is pinned by tag **and** digest, and the one image built here
-  builds from a base pinned the same way.
+- Every image is pinned by tag **and** digest, and the few images built here
+  build from bases pinned the same way.
 - Every `docker run` in the repository resolves its image from
   `compose.yaml`, so an image that is not pinned there cannot be run at all.
 - GitHub Actions are locked to verified commits by a lockfile that CI checks
