@@ -426,7 +426,7 @@ services:
   # ---------------------------------------------------------------------------
   velociraptor:
     <<: *service-defaults
-    image: ghcr.io/velocidex/velociraptor-server:0.77.5@sha256:693d019def2f7d3d2f7ba66d7d2a7d17ad690980653e60a892a267894b4e6d89
+    image: ghcr.io/velocidex/velociraptor-server:0.77.6@sha256:579b8ed287ac03aaffc0e356e3f6a57bb667e6bd0256824d4f9b270bef64b088
     container_name: soc-velociraptor
     pids_limit: 1024
     # A single Go binary; ADR-0030 sizes it at "a few hundred megabytes of
