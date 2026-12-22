@@ -143,6 +143,20 @@ creation_rules:
     age: >-
       age1ag6g9pa6ytd6pnynkzwsg5yelsexdmlkgyhd3gq8hz2lkeungejsd79yaa
 
+  # The durable Sliver team server, gjallarhorn (ADR-0214), for soc's reason
+  # turned round: it is an attacker's tool with a tunnel to an internet-facing
+  # redirector, so its key opens secrets/gjallarhorn.sops.yaml, its operator
+  # config and WireGuard key, and nothing else. Without this rule the file
+  # falls to the catch-all and prometheus's key opens the C2. `make
+  # secrets-init STACK=gjallarhorn`, run ON gjallarhorn, fills the placeholder
+  # in (build-gjallarhorn.md §2); until then sops refuses to encrypt the file.
+  # It is not a stack: check_sops_rules.py knows it by its example file. One
+  # recipient and no backup, by eden's reasoning: a rebuilt server refuses the
+  # old operator config, and the WireGuard key is made again.
+  - path_regex: secrets/gjallarhorn(\..+)?\.sops\.ya?ml$
+    age: >-
+      REPLACE_WITH_GJALLARHORN_AGE_PUBLIC_KEY
+
   # The analyst workstation, garuda (#921, ADR-0091), for soc's reason: it
   # holds the case notes on what the lab's attackers did. Its key opens
   # secrets/analyst.sops.yaml, its ingest token, and nothing else. garuda's

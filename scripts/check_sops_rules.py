@@ -53,7 +53,8 @@ What this asserts
    Which stacks need two is a list, below, with the reason for each.
 
 The paths are derived, not listed: the stacks come from scripts/stacks.sh, the
-one definition of what a stack is, and the firewall backup path is the shape
+one definition of what a stack is, a secrets file that belongs to no stack
+(tofu, gjallarhorn) is known by its committed secrets/<name>.example.yaml, and the firewall backup path is the shape
 scripts/backup-firewall.sh actually writes. A hand-kept list here would be the
 fourth copy of something and would rot the same way.
 
@@ -160,6 +161,16 @@ def instances() -> list[str]:
     An instance is declared by stacks/<stack>/instances/<instance>.env, the
     same file render-config.sh reads, so this is not a second list of them."""
     return sorted(p.stem for p in (REPO / "stacks").glob("*/instances/*.env"))
+
+
+def templates(names: list[str]) -> list[str]:
+    """The secrets files the example templates stand for, by file name.
+
+    A host that runs no stack still has a secrets file and a rule: gjallarhorn's
+    is one (ADR-0214). Its template is committed before the encrypted file
+    exists, so the rule is checked before anything is encrypted under it."""
+    suffix = ".example.yaml"
+    return sorted(n[: -len(suffix)] for n in names if n.endswith(suffix) and n != suffix)
 
 
 def stacks() -> list[str]:
@@ -460,6 +471,24 @@ def self_test() -> int:
         ok = len(got) == want
         failed += not ok
         print(f"  {'PASS' if ok else 'FAIL'} {name}" + ("" if ok else f" (got {got})"))
+
+    # A secrets file with no stack behind it (gjallarhorn): its template is what
+    # makes its rule live, and what shows the file landing on the catch-all.
+    c2 = [f"secrets/{n}.sops.yaml" for n in templates(["c2.example.yaml", "c2.sops.yaml", "README.md"])]
+    c2_rule, rest = r"secrets/c2(\..+)?\.sops\.ya?ml$", r"secrets/.*\.sops\.ya?ml$"
+    estate = "secrets/observability.sops.yaml"
+    _, fell = match_rules(rules_for(rest), [estate, *c2])
+    standalone = [
+        ("a template names its secrets file, and nothing else does", c2 == ["secrets/c2.sops.yaml"]),
+        ("a rule whose only file has a template and no stack is live", not match_rules(rules_for(c2_rule), c2)[0]),
+        (
+            "a template's file with no rule of its own is caught on the catch-all",
+            len(check_separation([{"path_regex": rest, "age": "age1estate"}], fell, lambda p: True)) == 1,
+        ),
+    ]
+    for name, ok in standalone:
+        failed += not ok
+        print(f"  {'PASS' if ok else 'FAIL'} {name}")
     return 1 if failed else 0
 
 
@@ -489,7 +518,9 @@ def main() -> int:
     # The paths sops is actually asked to encrypt. Stack secrets files, plus one
     # firewall export and one switch export: the stamp is arbitrary, so any
     # well-formed name stands in for the whole class.
-    paths = [f"secrets/{name}.sops.yaml" for name in (*stacks(), *instances())]
+    examples = templates([p.name for p in (REPO / "secrets").iterdir()])
+    names = dict.fromkeys((*stacks(), *instances(), *examples))
+    paths = [f"secrets/{name}.sops.yaml" for name in names]
     paths.append("backups/firewall/config-20260101T000000Z.sops.yaml")
     paths.append("backups/switch/config-20260101T000000Z.sops.yaml")
 
