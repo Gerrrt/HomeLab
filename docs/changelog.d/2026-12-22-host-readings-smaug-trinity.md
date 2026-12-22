@@ -6,4 +6,4 @@
   2 GiB ceiling, Audiobookshelf at 99 MiB and Navidrome at 127 MiB of 1 GiB;
   no reading under a scan is recorded yet. The Actual image running on
   `trinity` has body-parser 2.4.0, the release that fixes CVE-2026-111181;
-  the 415 rule for compressed bodies in front of it is unchanged here.
+  so the 415 rule for compressed bodies in front of it is removed.
