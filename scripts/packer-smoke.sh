@@ -276,10 +276,11 @@ else
   ok "phoenix's key opens Administrator@${addr}"
   # #1099: Setup caches the answer files (with the build/AutoLogon password in
   # plaintext) in Panther, readable by Users. SetupComplete.cmd deletes them and
-  # refuses to start the agent if either survives, so reaching here already means
-  # they are gone; assert it over SSH anyway, so a scrub regression cannot ship a
-  # usable template silently.
-  leak="$(ssh_run Administrator 'powershell -NoProfile -Command "if ((Test-Path C:\Windows\Panther\unattend.xml) -or (Test-Path C:\Windows\Panther\unattend-original.xml)) { Write-Output LEAK }"')"
+  # refuses to start the agent if any of the three survives (unattend-oobe.xml,
+  # which sysprep.ps1 uploads, holds the same password), so reaching here
+  # already means they are gone; assert it over SSH anyway, so a scrub
+  # regression cannot ship a usable template silently.
+  leak="$(ssh_run Administrator 'powershell -NoProfile -Command "if ((Test-Path C:\Windows\Panther\unattend.xml) -or (Test-Path C:\Windows\Panther\unattend-original.xml) -or (Test-Path C:\Windows\Panther\unattend-oobe.xml)) { Write-Output LEAK }"')"
   [[ -z "${leak}" ]] || die "Panther answer files still present on ${addr} (#1099): the plaintext build password is readable by Users"
   ok "Panther answer files scrubbed (#1099)"
 fi

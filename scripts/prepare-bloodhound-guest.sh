@@ -23,9 +23,17 @@ set -euo pipefail
 
 DATA=/srv/bloodhound-data
 LABEL=bloodhound-data
-# What prometheus runs (build-the-sensitive-tier-host.md §4). The release's
-# checksums.txt covers the bare binary, so the binary is what is installed.
+# What prometheus runs (`sops --version` there). This is the one place the
+# estate's sops version is kept: build-the-sensitive-tier-host.md,
+# build-the-bloodhound-guest.md and build-the-analyst-workstation.md read these
+# two lines rather than repeating them. SOPS_SHA256 is the linux.amd64 binary's
+# line in the release's own sops-v<version>.checksums.txt, copied here, so a
+# download is held to a hash this repository records and not to a checksum
+# file fetched from the same place as the binary. That file covers the bare
+# binary and not the .deb, so the binary is what is installed. Change both
+# lines together.
 SOPS_VERSION=3.9.4
+SOPS_SHA256=5488e32bc471de7982ad895dd054bbab3ab91c417a118426134551e9626e4e85
 REPO_URL=https://github.com/Gerrrt/HomeLab.git
 
 step() { printf '\n-- %s\n' "$*"; }
@@ -110,9 +118,8 @@ else
   trap 'rm -rf "${tmp}"' EXIT
   base="https://github.com/getsops/sops/releases/download/v${SOPS_VERSION}"
   curl -fsSL -o "${tmp}/sops-v${SOPS_VERSION}.linux.amd64" "${base}/sops-v${SOPS_VERSION}.linux.amd64"
-  curl -fsSL -o "${tmp}/checksums.txt" "${base}/sops-v${SOPS_VERSION}.checksums.txt"
-  (cd "${tmp}" && grep " sops-v${SOPS_VERSION}.linux.amd64\$" checksums.txt | sha256sum -c -) \
-    || die "sops checksum did not match"
+  (cd "${tmp}" && printf '%s  %s\n' "${SOPS_SHA256}" "sops-v${SOPS_VERSION}.linux.amd64" | sha256sum -c -) \
+    || die "sops-v${SOPS_VERSION}.linux.amd64 is not the sha256 this script pins (SOPS_SHA256); not installing it"
   install -m 0755 "${tmp}/sops-v${SOPS_VERSION}.linux.amd64" /usr/local/bin/sops
 fi
 sops --version | head -1

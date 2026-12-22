@@ -182,7 +182,8 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 #   - a host with neither key writes a set, checks its plaintext in-stream,
 #     and re-verifies it sealed (ADR-0206);
 #   - a flipped byte, an archive without its sentinel, an archive carrying
-#     another volume's, and a project whose volume does not exist all refuse;
+#     another volume's, a MANIFEST with no recipient, and a project whose
+#     volume does not exist all refuse;
 #   - --copy-only refuses a set whose MANIFEST names another stack, before
 #     ssh (2026-11-08).
 # ---------------------------------------------------------------------------
@@ -237,6 +238,13 @@ if [[ ${BASH_SOURCE[0]} == "$0" && "${1:-}" == "--self-test" ]]; then
   vf_run "${ENV[@]}" SOPS_AGE_KEY_FILE="${VF_K3}" -- backup-volumes.sh --verify-only --set 20000104T000000Z --local-only
   expect "an archive sealed to fewer keys than its MANIFEST names fails" 1 "is sealed to 2 X25519 recipient(s); its set names 3"
   rm -rf "${VF_REPO}/backups/volumes/20000104T000000Z"
+
+  # A set whose MANIFEST records no recipient is not called sealed.
+  cp -a "${SET}" "${VF_REPO}/backups/volumes/20000105T000000Z"
+  sed -i '/^recipient\t/d' "${VF_REPO}/backups/volumes/20000105T000000Z/MANIFEST"
+  vf_run "${ENV[@]}" SOPS_AGE_KEY_FILE="${VF_K3}" -- backup-volumes.sh --verify-only --set 20000105T000000Z --local-only
+  expect "a set whose MANIFEST records no recipient fails" 1 "its MANIFEST records no recipient"
+  rm -rf "${VF_REPO}/backups/volumes/20000105T000000Z"
 
   # The monitoring host's own case: it writes a set with a key that is not a
   # recipient, and the plaintext is checked in-stream.
@@ -1525,6 +1533,14 @@ verify_set() {
   # against, and what decides whether this run can open it (ADR-0206).
   local SET_RECIPIENTS want_sha
   SET_RECIPIENTS="$(manifest_field "${d}" recipient)"
+  # A MANIFEST with no recipient line says nothing about who opens the set,
+  # and nothing is not a yes (backup-offsite.sh holds the medium to the same).
+  # Without this, verify() fell back to this run's AGE_RECIPIENT, or to no
+  # list at all, skipped the age-header count, and called the set sealed.
+  if [[ -z ${SET_RECIPIENTS//[[:space:]]/} ]]; then
+    red "$(basename "${d}"): its MANIFEST records no recipient, so which keys open it is unknown and its archives cannot be held to their age headers"
+    return 1
+  fi
   info "verifying $(basename "${d}")"
   for vol in "${want[@]}"; do
     if [[ ! -f ${d}/${vol}.tar.gz.age ]]; then

@@ -262,12 +262,20 @@ echo '{ "features": { "containerd-snapshotter": false } }' | sudo tee /etc/docke
 sudo apt-get update
 sudo apt-get install -y docker-ce docker-ce-cli containerd.io docker-compose-plugin
 sudo usermod -aG docker "$USER"
-curl -fsSLo /tmp/sops.deb https://github.com/getsops/sops/releases/download/v3.9.4/sops_3.9.4_amd64.deb
-sudo apt-get install -y /tmp/sops.deb && rm /tmp/sops.deb
+pins="$(curl -fsSL https://raw.githubusercontent.com/Gerrrt/HomeLab/main/scripts/prepare-bloodhound-guest.sh)"
+V="$(sed -n 's/^SOPS_VERSION=//p' <<<"$pins")"; SHA="$(sed -n 's/^SOPS_SHA256=//p' <<<"$pins")"
+curl -fsSLo /tmp/sops "https://github.com/getsops/sops/releases/download/v$V/sops-v$V.linux.amd64"
+echo "$SHA  /tmp/sops" | sha256sum -c - && sudo install -m 0755 /tmp/sops /usr/local/bin/sops
+rm -f /tmp/sops
 ```
 
-`sops` is `3.9.4` because that is what `prometheus` runs (`sops --version`
-there). Take whatever it says on the day.
+`sops`'s version and its sha256 are `SOPS_VERSION` and `SOPS_SHA256` in
+[`scripts/prepare-bloodhound-guest.sh`](../../scripts/prepare-bloodhound-guest.sh),
+the one place the repository keeps them; the block reads them from `main`.
+They are what `prometheus` runs. The release binary is installed, not the
+`.deb`, because the release's `checksums.txt` covers the binary only, and
+`sha256sum -c` refuses a download that is not the pinned one. If
+`prometheus`'s `sops --version` has moved, change both lines there first.
 
 **`daemon.json` comes before Docker, on purpose.** A fresh Docker 29 stores
 images through containerd (`docker info` says `overlayfs`). The Alloy

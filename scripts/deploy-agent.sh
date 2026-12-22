@@ -51,7 +51,8 @@
 #         rewrite. No apt repository, deliberately: a repository installs
 #         whatever is newest, and the version would then live in two places.
 #         A Dependabot bump reaches a native host the same way it reaches a
-#         Docker host — by running this again.
+#         Docker host — by running this again, once the bump's .deb sha256s
+#         are in stacks/observability/alloy/alloy-deb.sha256 (below).
 #
 # What ships where
 # ----------------
@@ -157,6 +158,18 @@ tag="$("${REPO_ROOT}/scripts/image-for.sh" --tag-only alloy)"
 VERSION="${tag##*:v}"
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "could not read a version out of '${tag}'"
 
+# The native runtime's .deb is held to a sha256 committed here, as the docker
+# runtime is held to the image digest: TLS to github.com proves only where the
+# bytes came from, and a checksum file fetched from the same release proves
+# only that they arrived whole. The lines are copied from the release's own
+# SHA256SUMS asset, for the architectures the estate runs. A version with no
+# line is refused before anything on the host changes; after an alloy bump,
+# add the new version's lines (amd64 and arm64) from
+# https://github.com/grafana/alloy/releases/download/v<version>/SHA256SUMS.
+DEB_SUMS_FILE="${ALLOY_DIR}/alloy-deb.sha256"
+[[ -f "${DEB_SUMS_FILE}" ]] || die "no ${DEB_SUMS_FILE#"${REPO_ROOT}/"} — it is committed; is this checkout current?"
+DEB_SUMS="$(grep -E "^[0-9a-f]{64}  alloy-${VERSION//./\\.}-1\.[a-z0-9]+\.deb\$" "${DEB_SUMS_FILE}" || true)"
+
 # Both proxies serve https under the estate CA: the estate's on 9090 and 3100
 # (#764), the lab's on 9443 and 13100 (#1430), whose plain ports were closed on
 # 2026-11-12. CURL_CA is what every curl below adds to reach the
@@ -218,6 +231,10 @@ fi
 [[ -f "${ALLOY_DIR}/ingest-ca.pem" ]] || die "no ingest-ca.pem under ${ALLOY_DIR} — it is committed; is this checkout current?"
 FILES+=(ingest-ca.pem)
 INGEST_CA_FILE="/etc/alloy/ingest-ca.pem"
+
+if [[ "$RUNTIME" == native && -z "${DEB_SUMS}" ]]; then
+  die "no sha256 for alloy ${VERSION}'s .deb in ${DEB_SUMS_FILE#"${REPO_ROOT}/"}: copy the .deb lines from https://github.com/grafana/alloy/releases/download/v${VERSION}/SHA256SUMS into it; nothing was changed"
+fi
 
 pass "target ${HOST} · runtime ${RUNTIME} · alloy ${VERSION} · files ${FILES[*]}"
 
@@ -536,10 +553,20 @@ native)
     pass "alloy ${VERSION} already installed"
   else
     arch="$(dpkg --print-architecture)"
-    url="https://github.com/grafana/alloy/releases/download/v${VERSION}/alloy-${VERSION}-1.${arch}.deb"
+    deb="alloy-${VERSION}-1.${arch}.deb"
+    want="$(printf '%s\n' "${DEB_SUMS}" | awk -v f="${deb}" '$2 == f { print $1 }')"
+    [[ "$want" =~ ^[0-9a-f]{64}$ ]] \
+      || die "no committed sha256 for ${deb} (stacks/observability/alloy/alloy-deb.sha256 has: ${DEB_SUMS//$'\n'/, }); nothing was changed"
+    url="https://github.com/grafana/alloy/releases/download/v${VERSION}/${deb}"
     info "installing alloy ${VERSION} (${installed:-not installed}) from ${url}"
     curl -fsSL --retry 3 -o "${STAGE}/alloy.deb" "$url" \
       || die "download failed — check the release page for the asset name; nothing was changed"
+    got="$(sha256sum "${STAGE}/alloy.deb" | awk '{ print $1 }')"
+    if [[ "$got" != "$want" ]]; then
+      rm -f "${STAGE}/alloy.deb"
+      die "${deb} has sha256 ${got}, not the committed ${want}; refusing to install it, nothing was changed"
+    fi
+    pass "${deb} matches its committed sha256"
     # --force-confold: /etc/default/alloy is the package's conffile, and this
     # script rewrites it below, so on an upgrade dpkg finds it modified and asks
     # whether to keep it. There is no terminal on this side of ssh, so the
@@ -611,7 +638,7 @@ DEFAULTS
   ;;
 esac
 REMOTE
-} | "${SSH[@]}" "IMAGE='${IMAGE}' PROXY_IMAGE='${PROXY_IMAGE}' VERSION='${VERSION}' STAGE='${STAGE}' PROXY_STAGE='${PROXY_STAGE}' RUNTIME='${RUNTIME}' LOKI_URL='${LOKI_URL}' PROMETHEUS_REMOTE_WRITE_URL='${PROMETHEUS_REMOTE_WRITE_URL}' INGEST_CA_FILE='${INGEST_CA_FILE}' bash -s"
+} | "${SSH[@]}" "IMAGE='${IMAGE}' PROXY_IMAGE='${PROXY_IMAGE}' VERSION='${VERSION}' DEB_SUMS='${DEB_SUMS}' STAGE='${STAGE}' PROXY_STAGE='${PROXY_STAGE}' RUNTIME='${RUNTIME}' LOKI_URL='${LOKI_URL}' PROMETHEUS_REMOTE_WRITE_URL='${PROMETHEUS_REMOTE_WRITE_URL}' INGEST_CA_FILE='${INGEST_CA_FILE}' bash -s"
 
 # ---------------------------------------------------------------------------
 # Did it arrive? Asked of the monitoring host, not the agent.

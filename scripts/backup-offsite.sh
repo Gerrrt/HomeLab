@@ -447,6 +447,20 @@ if [[ "${1:-}" == "--self-test" ]]; then
   SRC_FOR_TEST="${SRC4}" run "${M4}"
   check "a set that records no recipients is not a proof" 1 "records no recipients"
 
+  # The newest volume set under backups/volumes is another stack's: it is not
+  # filed under this STACK's directory on the medium.
+  SRC9="${T}/backups-foreign"; M9="${T}/medium-foreign"
+  mkdir -p "${SRC9}/volumes" "${SRC9}/nas" "${SRC9}/wiki" "${SRC9}/firewall" "${M9}"
+  fake_set "${SRC9}/volumes" 20260924T000000Z backup-volumes.sh vaultwarden-data
+  sed -i 's/^stack\tobservability$/stack\tsensitive/' "${SRC9}/volumes/20260924T000000Z/MANIFEST"
+  fake_set "${SRC9}/nas" 20260924T000000Z backup-nas.sh jellyfin-config
+  fake_set "${SRC9}/wiki" 20260924T044500Z backup-wiki.sh wiki-db
+  fake_export "${SRC9}/firewall/config-20260924T000000Z.sops.yaml"
+  SRC_FOR_TEST="${SRC9}" run "${M9}"
+  check "another stack's volume set is not filed under this STACK, and not a proof" 1 \
+    "NOT held: volumes — 20260924T000000Z's MANIFEST names stack 'sensitive', not observability"
+  assert "it was not copied" '[[ ! -e "${M9}/backups/volumes/observability/20260924T000000Z" ]]'
+
   # The real lookup, with no OFFSITE_RECIPIENTS: what prometheus writes is
   # sealed to the .sops.yaml backup rule (ADR-0206), so a set sealed to those
   # keys travels, and one sealed to the stack's secrets recipients (the
@@ -619,8 +633,23 @@ export_recipients() { grep -oE 'recipient: age1[a-z0-9]+' "$1" 2>/dev/null | cut
 # One sentence naming why a set or export is unfit to travel, or nothing when
 # every current recipient opens it. WANT_VOL, WANT_EST and WANT_WIKI are read
 # once, below, before either path that calls this.
+#
+# A volume set must also be STACK's: backups/volumes is one directory for every
+# stack on the host, and the newest set in it is filed under volumes/${STACK}
+# on the medium, so a run under the wrong STACK would file another stack's set
+# there, and with OFFSITE_KEEP=1 evict the right one. Its MANIFEST names its
+# stack (refuse_foreign_sets in backup-volumes.sh holds the off-host copy to
+# the same line).
 unfit() {  # <volumes|nas|wiki|firewall> <set dir or export file>
-  local kind="$1" p="$2" have want missing
+  local kind="$1" p="$2" have want missing stack
+  if [[ ${kind} == volumes ]]; then
+    stack="$(manifest_field "${p}" stack)"
+    if [[ ${stack} != "${STACK}" ]]; then
+      printf "%s's MANIFEST names stack '%s', not %s, so it is not filed under volumes/%s\n" \
+        "$(basename "${p}")" "${stack:-<none>}" "${STACK}" "${STACK}"
+      return
+    fi
+  fi
   case "${kind}" in
     volumes)  have="$(set_recipients "${p}")";    want="${WANT_VOL}" ;;
     nas)      have="$(set_recipients "${p}")";    want="${WANT_EST}" ;;
