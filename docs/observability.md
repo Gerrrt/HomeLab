@@ -896,8 +896,9 @@ alone, the warning-severity half of that list arrived in the default channel on
 a 12-hour repeat, indistinguishable from a disk filling up. `category=power`
 was the precedent.
 
-**First match wins and nothing sets `continue`, so the order of those rows is
-the design.** A category route moved below the bare `severity` rows silently
+**First match wins and none of these rows sets `continue` (the tree's one
+`continue: true` is the heartbeat's `Watchdog` route, above them), so the
+order of those rows is the design.** A category route moved below the bare `severity` rows silently
 stops matching, and `amtool check-config` still reports SUCCESS — that mutation
 was tried. `scripts/validate.sh` and CI therefore assert the table itself with
 `amtool config routes test --verify.receivers`, one assertion per row.

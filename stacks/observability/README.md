@@ -98,6 +98,8 @@ alloy/                     the agent config — Alloy loads the directory
   docker.alloy             hosts with a Docker socket
   syslog.alloy             this host only: the listener morpheus sends to
   ingest-ca.pem            the lab CA the agents verify the ingest proxy against
+  alloy-deb.sha256         the Alloy .deb checksums scripts/deploy-agent.sh installs
+                           a native host's package against; not config
 ingest-relay/
   relay.alloy              binds each agent token to its host (ADR-0149); not in
                            alloy/, which the host agent loads whole
