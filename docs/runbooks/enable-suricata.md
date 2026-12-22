@@ -665,11 +665,16 @@ on `igc0.10`, two of them `2210044` and one other `stream-events` signature
 (`2210027`), from two of the four devices holding VLAN 10 leases at the time —
 a phone and a laptop. Skids produced three in the same window. All priority 3.
 Ten minutes is a sample of nothing; the "watch it, by interface" query above
-is the one to run after a day, and its numbers belong here when they exist.
+is the one to run after a day.
 
-**Revisit `2210044` on 2026-09-16**, a fortnight in: compare its share on
-`igc0.10` against Skids' 79% with the §5 query, and only then decide whether
-it is the stream engine's view of Wi-Fi or the Skids devices.
+**Read 2026-12-22, over 24 hours:** the "watch it, by interface" query
+returned `igc0.10` (Degens) **3** alerts and `igc0.20` (Skids) **282**, every
+one classified `Generic Protocol Command Decode`. That query groups by
+classification, not signature, so it does not give `2210044`'s share on
+Degens: the comparison against Skids' 79% is still unmade. It needs the §5
+query run per interface, and until then the question of whether `2210044` is
+the stream engine's view of Wi-Fi or something about the Skids devices stays
+open.
 
 ---
 

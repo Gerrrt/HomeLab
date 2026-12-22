@@ -420,7 +420,13 @@ groups:
       # first branch fires six hours after every session ends. The lab cannot
       # read Saruman's `on-demand` tag, so the guests are named here, as
       # `role="endpoint"` names the domain's in prometheus.yaml: add a Linux
-      # guest here when it gets the tag and the collector. "Off" is "none of
+      # guest here when it gets the tag and the collector. Checked against the
+      # tag on Saruman on 2026-12-22: it is on 141 eden, 154 carbuncle,
+      # 155 siren, 171 devbox-linux, 172 devbox-win and 191-198 dot-*. Only
+      # eden belongs here. devbox-linux has no homelab-patch-state.timer;
+      # carbuncle, siren and devbox-win are Windows, with no apt; the dot-*
+      # guests were stopped and not read, and none is known to run the
+      # collector. "Off" is "none of
       # its node metrics have arrived in an hour", read from
       # node_boot_time_seconds, which every guest's Alloy pushes; a window, not
       # an instant, so a late push does not count as a shutdown, and an hour

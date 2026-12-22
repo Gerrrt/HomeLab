@@ -154,7 +154,7 @@ neighbours, so they sit together at the high-numbered end.
 | Outlet | Device |
 | --- | --- |
 | 1 | DL360, supply 1 |
-| 2 | DL360, supply 2 if fitted, else spare |
+| 2 | DL360, supply 2 |
 | 3 | `smaug` |
 | 4 | CRS326 |
 | 5 | The CODA56's 12 V brick (the modem, outside the rack; [WAN](#wan)) |
@@ -166,10 +166,11 @@ neighbours, so they sit together at the high-numbered end.
 
 **Both laptops' chargers are on the UPS's own outlets, beside the MokerLink
 that feeds them**, not on the PDU. The runbook's §1.7 counts them as 0 on
-the PDU for the same reason: with two DL360 supplies the PDU is full, and
-the laptops carry their own cells, so they need its outlets least. Putting
-them on the UPS in either case keeps the map the same whatever the DL360
-turns out to have. Outlet 5, the spare that
+the PDU for the same reason: with both DL360 supplies on it the PDU is full,
+and the laptops carry their own cells, so they need its outlets least. **The
+DL360 has two supplies** (read 2026-12-22, `shiva`'s iLO over SNMP,
+`cpqHeFltTolPowerSupply*`): bays 1 and 2, both HPE `720478-B21` 500 W,
+condition OK, redundant. Outlet 5, the spare that
 left, went to the cable modem on 2026-11-22.
 
 **The UPS's outlet groups, read at the rack on 2026-11-07:** the PDU is on
@@ -297,7 +298,7 @@ so a rebuilt laptop needs it again.
 | --- | --- | --- | --- | --- | --- |
 | `morpheus` | HP ProDesk 600 G4 Mini | i5-8500T | 32 GB | 1 TB NVMe SSD | FreeBSD 16.0 (pfSense) |
 | `Saruman` | HPE ProLiant DL360 Gen9 | 2× Xeon E5-2680 v3 (48 threads) | 128 GB | 2× 1 TB SATA HDD, RAID 1 (`pve`); 2× 960 GB SATA SSD, RAID 1, LVM-thin `large_data` | Proxmox VE 9 |
-| `prometheus` | Apple MacBook Pro (2012, Retina 13") | i5/i7 | 8 GB | 256 GB SSD | Ubuntu Server 26.04 LTS |
+| `prometheus` | Apple MacBook Pro (2012, Retina 13") | Intel Core i5-3210M, 2.50 GHz | 8 GB | 256 GB SSD | Ubuntu Server 26.04 LTS |
 | `oracle` | Dell Inspiron 15-3565 | AMD A6-9200 (2 cores) | 4 GB | 500 GB HDD | Ubuntu Server 26.04 LTS |
 | `trinity` | HP ProDesk 600 G4 DM | i5-8500T | 32 GB | 512 GB NVMe SSD (LUKS2, TPM unlock) + 2 TB USB HDD (LUKS2, photos) | Ubuntu Server 26.04 LTS |
 | `gandalf` | Lenovo ThinkCentre M80q (Tiny) | i7-10700T (8 cores) | 64 GB (2 × 32 GB DDR4 SO-DIMM, at 2933) | 256 GB NVMe SSD (boot) + 960 GB SATA SSD, ZFS `range` | Proxmox VE 9 |
@@ -1014,7 +1015,9 @@ the runbook rather than backed up.
   2026-09-11, fitted 2026-09-18 in bays 3 and 4 of the ProLiant, and **since
   2026-09-19 the P440ar's logical drive 2: RAID 1, `915683` MB, carrying the
   LVM-thin pool `large_data`** (volume group, pool and Proxmox storage id are
-  all that one word). Bought against the number every sizing decision on
+  all that one word). Their sizes differ: the volume group is 894.22 GiB and
+  the thin pool inside it 876.21 GiB, 56.6% of its data and 2.0% of its
+  metadata used (`vgs` and `lvs`, read 2026-12-22). Bought against the number every sizing decision on
   `Saruman` starts from: a 7.2K mirror serving about ninety random write IOPS
   ([ADR-0029](adr/0029-size-the-lab-domain-and-separate-its-namespace-and-clock.md)).
   **Measured 2026-09-20** (fit runbook step 8: 4 KiB random write, queue

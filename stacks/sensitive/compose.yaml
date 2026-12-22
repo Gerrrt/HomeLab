@@ -1770,6 +1770,9 @@ services:
   # response cap, and 96m was killed by the OOM killer on the first load: all
   # eight pages loaded at once from cold peaked at 157 MiB and settled at 85.
   # 256m is that peak with room, and still a ceiling for a leak, not a size.
+  # Read 2026-12-22, with nine pages: 38 MiB at rest, and the cgroup's
+  # memory.peak since the container started was 167 MiB. The limit is
+  # unchanged.
   #
   # TRUST. A static Go binary, so Go's own rules: the image's
   # /etc/ssl/certs/ca-certificates.crt is still read for the public roots

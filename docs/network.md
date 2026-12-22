@@ -875,7 +875,7 @@ Where things get broken on purpose.
 | dot-fedora | `10.0.30.92` | `bc:24:11:xx:xx:xx` | KVM guest on `Saruman` | Fedora Server 44 | Rack U3 | Dotfiles test VM, on demand |
 | dot-opensuse | `10.0.30.93` | `bc:24:11:xx:xx:xx` | KVM guest on `Saruman` | openSUSE Tumbleweed | Rack U3 | Dotfiles test VM, on demand |
 | dot-arch | `10.0.30.94` | `bc:24:11:xx:xx:xx` | KVM guest on `Saruman` | Arch Linux | Rack U3 | Dotfiles test VM, on demand |
-| dot-alpine | `10.0.30.95` | `bc:24:11:xx:xx:xx` | KVM guest on `Saruman` | Alpine Linux 3.24 | Rack U3 | Dotfiles test VM, on demand |
+| dot-alpine | `10.0.30.95` | `bc:24:11:xx:xx:xx` | KVM guest on `Saruman` | Alpine Linux 3.24, until template 907 is rebuilt | Rack U3 | Dotfiles test VM, on demand |
 | dot-gentoo | `10.0.30.96` | `bc:24:11:xx:xx:xx` | KVM guest on `Saruman` | Gentoo Linux (systemd) | Rack U3 | Dotfiles test VM, on demand |
 | dot-nixos | `10.0.30.97` | `bc:24:11:xx:xx:xx` | KVM guest on `Saruman` | NixOS 26.05 | Rack U3 | Dotfiles test VM, on demand |
 | dot-windows | `10.0.30.98` | `bc:24:11:xx:xx:xx` | KVM guest on `Saruman` | Windows 11 Pro (unactivated) | Rack U3 | Dotfiles test VM, on demand |
@@ -1011,6 +1011,11 @@ Where things get broken on purpose.
   `dot-opensuse`, `.94` `dot-arch`, `.95` `dot-alpine`, `.96` `dot-gentoo`,
   `.97` `dot-nixos`, `.98` `dot-windows`. `.91`, `.92` and `.98` were built
   on 2026-10-08 and `.93`–`.97` on 2026-10-09, and are in the table above.
+  `dot-alpine` runs Alpine Linux 3.24: the descriptions of template 907
+  (`tpl-alpine`) and of guest 195 both read "Alpine Linux 3.24, built ...
+  2026-10-09" (read 2026-12-22). `packer/alpine.pkr.hcl` has since moved its
+  image pin, so the guest stays on 3.24 until 907 is rebuilt from the current
+  pin and 195 re-cloned ([`packer/README.md`](../packer/README.md)).
   They are off-decade for `diabolos`'s reason,
   in `fenrir`'s decade because it is the one with eight free addresses. Each
   is a Kea reservation by the MAC `tofu/` pins. They are off

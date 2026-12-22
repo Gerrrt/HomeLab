@@ -124,10 +124,11 @@ services:
     logging: *default-logging
     init: true
     pids_limit: 1024
-    # A bound, not a measurement: fenrir's, whose Alloy runs these three
-    # configs plus a fourth and peaked at 293 MiB (stacks/sensor). Re-derive
-    # from process_resident_memory_bytes{job="garuda-alloy"} in the lab's
-    # Prometheus after a fortnight.
+    # First set as a bound, not a measurement: fenrir's, whose Alloy runs
+    # these three configs plus a fourth and peaked at 293 MiB (stacks/sensor).
+    # Measured since: max_over_time(process_resident_memory_bytes
+    # {job="garuda-alloy"}[14d]) in the lab's Prometheus read 397 MiB on
+    # 2026-12-22, against this 1024m. The limit is unchanged.
     mem_limit: 1024m
     memswap_limit: 1024m
     networks: [analyst]
