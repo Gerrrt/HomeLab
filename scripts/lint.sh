@@ -457,10 +457,10 @@ fi
 # underline, and a hunk cannot be resolved halfway without leaving one of the
 # other three behind.
 #
-# --text, not -I: -I goes by attributes as well as content, so it also skips a
-# text file that .gitattributes marks binary or -diff (snmp-exporter/snmp.yaml
-# was, until 2026-12). The only binaries tracked are PNGs; one matching would
-# fail loudly, where -I fails silently. git grep exits 1 for no match and above 1 for
+# --text, not -I: -I goes by attributes, not content, so it also skips
+# snmp-exporter/snmp.yaml, which .gitattributes marks -diff and which is text
+# git can merge. The only binaries tracked are PNGs; one matching would fail
+# loudly, where -I fails silently. git grep exits 1 for no match and above 1 for
 # an error, which must not read as a pass.
 # A --only run stops before the whole-tree checks (see Usage); the matching fi
 # is after the callers' self-check.
