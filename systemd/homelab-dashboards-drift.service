@@ -35,7 +35,7 @@ Environment=STACK=observability
 Environment=SOPS_AGE_KEY_FILE=/home/robo/.config/sops/age/keys.txt
 EnvironmentFile=-/etc/default/homelab-timers
 ExecStart=/home/robo/code/Gerrrt/HomeLab/scripts/run-scheduled.sh --job dashboards-drift --lock dashboards --lock-wait 300 -- /usr/bin/make -C /home/robo/code/Gerrrt/HomeLab dashboards-export ARGS=--check
-TimeoutStartSec=300
+TimeoutStartSec=600
 Restart=no
 Nice=10
 ProtectHome=false

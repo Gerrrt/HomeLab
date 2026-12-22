@@ -17,7 +17,7 @@
 #                          Assistant builds every client SSL context from
 #                          REQUESTS_CA_BUNDLE when it is set and certifi
 #                          otherwise (homeassistant/util/ssl.py, read on the
-#                          pinned 2026.9.4 image), and the bundle REPLACES
+#                          image pinned in September 2026), and the bundle REPLACES
 #                          certifi, so it must still hold the public roots its
 #                          cloud integrations need. The host's are Ubuntu's
 #                          ca-certificates, which unattended-upgrades keeps
@@ -27,9 +27,9 @@
 # because trinity's checkout has no certificates/ca.pem (check_ingest_ca.sh
 # keeps the two the same).
 #
-# A CHANGED BUNDLE GETS A NEW INODE, AND AN UNCHANGED ONE IS LEFT ALONE. Node
-# reads NODE_EXTRA_CA_CERTS once at startup, Go loads the system pool once per
-# process and Home Assistant builds its contexts once, so a bundle rewritten in place (`>`, which keeps the inode)
+# A CHANGED BUNDLE GETS A NEW INODE, AND AN UNCHANGED ONE IS LEFT ALONE. Go
+# loads the system pool once per process and Home Assistant builds its contexts
+# once, so a bundle rewritten in place (`>`, which keeps the inode)
 # would be read by nobody until something else recreated the containers.
 # Written to a temporary file and renamed over the old one, the running
 # container keeps the old inode, check_mounted_config.py --fix — which `make
@@ -44,7 +44,10 @@
 # Usage: scripts/render-trust-bundles.sh <out-dir> [--home-assistant-only]
 #
 #   --home-assistant-only  skip glance-ca.pem, which needs
-#                          certificates/tier-ca.pem (absent in CI)
+#                          certificates/tier-ca.pem. No caller passes it today:
+#                          CI sets TIER_CA to a throwaway CA instead
+#                          (check_hardened_boot.sh), and render-config.sh
+#                          builds both bundles.
 
 set -euo pipefail
 

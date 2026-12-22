@@ -240,12 +240,12 @@ def check(root: pathlib.Path, today: datetime.date) -> tuple[list[str], list[str
                 f"{where}: state is volumes, but none of its named volumes is archived "
                 f"({sorted(vols) or 'it has none'})"
             )
-        if state == "disposable" and (not vols or archived):
+        if state == "disposable" and not vols:
+            problems.append(f"{where}: state is disposable, but it has no named volume")
+        elif state == "disposable" and archived:
             problems.append(
-                f"{where}: state is disposable, but {sorted(archived) or 'it has no named volume'} "
+                f"{where}: state is disposable, but {sorted(archived)} "
                 f"{'is' if len(archived) == 1 else 'are'} not in {BACKUP}'s DISPOSABLE"
-                if archived
-                else f"{where}: state is disposable, but it has no named volume"
             )
         if state in {"library", "none"} and vols:
             problems.append(f"{where}: state is {state}, but it mounts named volumes {sorted(vols)}")

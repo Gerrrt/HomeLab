@@ -105,8 +105,9 @@
 #
 # `frodo`: one ssh key, no password, no SMB, no sudo, and read access to
 # erebor/apps and nothing else — build-the-nas.md §6.2 creates it and proves
-# the read with the same tar, to /dev/null. The key is this host's operator
-# key, the one that already reaches morpheus and oracle. Known limit, stated
+# the read with the same tar, to /dev/null. The key is the jobs key,
+# ~/.ssh/id_ed25519_jobs, which install-jobs-key.sh points this login at and
+# which is authorised only on the jobs' own logins (ADR-0152). Known limit, stated
 # rather than engineered away: whoever holds that key can read Jellyfin's and
 # Audiobookshelf's state, which includes their users' password hashes; what
 # lands here is ciphertext to the same two recipients that can open grafana.db.

@@ -34,9 +34,10 @@
 # level. A failed read is retried once at SECLEVEL=0. That weakens nothing:
 # nothing is sent and nothing read is trusted except a date.
 #
-# THE PROBE SCRIPT IS POSIX sh and runs wherever the endpoint is — locally, or
-# on morpheus over ssh, where the login shell is not bash and `date` is not GNU.
-# It prints one line per probe and the date arithmetic happens here, on Linux.
+# THE PROBE SCRIPT IS POSIX sh and runs locally only. Over --ssh (morpheus) it
+# is never shipped: the key there runs only the firewall gate (ADR-0150), whose
+# `cert-enddate ADDR:PORT` does the handshake, one call per probe. Either way
+# one line comes back per probe and the date arithmetic happens here, on Linux.
 #
 # "Could not read" is kept apart from "expiring". A probe that fails writes
 # homelab_cert_checked 0 and no expiry sample, the homelab_ddns_record_checked
@@ -199,6 +200,10 @@ if [[ "${1:-}" == "--self-test" ]]; then
     chmod 0755 "${ro}"; rm -rf "${ro}"
     if ((rc != 0 && rc != 124)); then ok "an unwritable textfile directory fails the run, not exit 0"
     else bad "an unwritable textfile directory fails the run, not exit 0 (exit ${rc})"; fi
+  else
+    # Root writes through 0555, so the case cannot be staged. Said, so that
+    # self-tests.sh --require-all sees it did not run.
+    printf '\033[0;33m  SKIP\033[0m %s\n' "an unwritable textfile directory: running as root, which writes through 0555"
   fi
 
   if probe_script "pfsense-ui 127.0.0.1:443" "ilo-ui 10.0.30.10:443" | sh -n 2>/dev/null; then

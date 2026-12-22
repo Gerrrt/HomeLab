@@ -2,8 +2,8 @@
 #
 # SMART health for the disks the iLO cannot see, as metrics.
 #
-# WHAT #151 ALREADY COVERED, so this does not do it again. `Saruman`'s two SAS
-# drives sit behind an HPE Smart Array and the `ilo` SNMP module already walks
+# WHAT #151 ALREADY COVERED, so this does not do it again. `Saruman`'s two SATA
+# spindles sit behind an HPE Smart Array and the `ilo` SNMP module already walks
 # `cpqDaPhyDrvSmartStatus` — SMART's own predictive verdict, per drive, needing
 # no collection at all. `IloDrivePredictiveFailure` and `IloDriveSmartUnreadable`
 # are armed on it. That is the RAID 1 mirror #151 was most worried about, and it
@@ -28,12 +28,12 @@
 #                       privilege — the same path homelab_job_* already arrives
 #                       by, so the plumbing is proven.
 #
-# TWO COLLECTION MODES, AND ONE UNIT EACH. The estate has two shapes of host and
-# they need OPPOSITE privileges, which is why there are two timers rather than
-# one job doing both.
+# THREE COLLECTION MODES. The agent hosts and the firewall need OPPOSITE
+# privileges, which is why local and --ssh are two timers rather than one job
+# doing both; `smaug`, which can run neither, is a cron job.
 #
-#   local     Linux hosts running Alloy with a textfile directory: `prometheus`
-#             and `oracle`. Disks are enumerated from /sys and smartctl is run
+#   local     Any agent host with smartctl, Alloy and a textfile directory
+#             (on `Saruman`, the SSDs only). Disks are enumerated from /sys and smartctl is run
 #             against each. NEEDS ROOT: smartctl issues ATA and NVMe
 #             pass-through ioctls and no group membership substitutes.
 #             homelab-smart-state.service, User=root.
@@ -115,14 +115,13 @@
 # by-path name — the SSH mode, or a host without udev — `slot` is the device
 # label itself, which is no worse than before.
 #
-# Usage: scripts/collect-smart-state.sh [--print]
+# Usage: scripts/collect-smart-state.sh [--print] [--host NAME]
 #        scripts/collect-smart-state.sh --ssh USER@HOST --host NAME
 #                                       --device TYPE:/dev/NODE [...]
 #        scripts/collect-smart-state.sh --self-test
 set -uo pipefail
 
 TEXTFILE_DIR="${TEXTFILE_DIR:-/var/lib/node_exporter/textfile_collector}"
-PROM="${TEXTFILE_DIR}/smart-state.prom"
 
 PRINT_ONLY=0
 SELF_TEST=0
@@ -604,7 +603,7 @@ if ((SELF_TEST)); then
     2 '^homelab_smart_reallocated_sectors\{host="fixture",device="/dev/sd(a|c)",slot="/dev/sd(a|c)"\} [04]$'
 
   # 6a. Saruman through its P440ar (#529). Four readings through one logical
-  #     drive: the two SM863a SSDs, a SAS spindle the iLO already watches, and
+  #     drive: the two SM863a SSDs, a SATA spindle the iLO already watches, and
   #     an empty index. The SSDs must come out as two series, not one, and
   #     nothing else may be counted. The wear figures are the first `--print`
   #     on Saruman, 2026-09-23: 6 % and 4 % used, so normalised 94 and 96. The

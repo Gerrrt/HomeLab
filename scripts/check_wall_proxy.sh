@@ -157,7 +157,7 @@ for i, line in enumerate(lines):
         continue
     m = re.match(r"\s*handle (/api/\S*) \{", line)
     if not m:
-        # Only two other shapes are understood: the page's own `handle {`.
+        # Only one other shape is understood: the page's own `handle {`.
         # Anything else (a named matcher, a path outside /api/) could reach
         # an upstream with a token and never be asked about, so it fails.
         if not re.fullmatch(r"\s*handle \{", line):
@@ -205,7 +205,7 @@ for snippet, count in (("wall_prometheus", len(questions) + len(alerts)), ("wall
 if re.search(r"^\s*reverse_proxy\b", site, re.M):
     problems.append("the wall's site block has a reverse_proxy of its own, outside the two snippets")
 
-# What wall.js asks: the names in QUESTIONS and HA, the two lists poll() maps
+# What wall.js asks: the names in QUESTIONS, HA and AM, the three lists poll() maps
 # over, resolved through the lists they spread. Only the shapes wall.js uses
 # are understood: a string, `...LIST`, and `...PAIRS.map((x) => x[0])`. Any
 # other element fails rather than being read past.

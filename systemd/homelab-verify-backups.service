@@ -1,6 +1,6 @@
 # Daily read-only verification of the existing backup sets.
 #
-# roadmap.md #77 names this as the cheap job to put on a timer: it is what
+# #77 names this as the cheap job to put on a timer: it is what
 # catches bit-rot in a set nobody has touched for a week. It never stops the
 # stack, so unlike the weekly backup it is safe to run every night. Since
 # ADR-0206 it cannot decrypt the sets: they are encrypted to the operator's key
@@ -14,10 +14,11 @@
 # That is ssh as robo with the key backup-firewall uses; ProtectHome=false
 # below is what lets it read ~/.ssh.
 #
-# Since #484 there are two kinds of set on this host, in two directories:
-# the volume sets in backups/volumes/ and the NAS set in backups/nas/. The
-# make target walks both, so one timer proves both; a second unit would be
-# one more lock and one more threshold saying the same thing.
+# Since #484 and #251 there are three kinds of set on this host, in three
+# directories: the volume sets in backups/volumes/, the NAS set in
+# backups/nas/ and the wiki sets in backups/wiki/. The make target walks all
+# three, so one timer proves them all; another unit would be one more lock and
+# one more threshold saying the same thing.
 #
 # See homelab-backup-volumes.service for why each directive below is set.
 [Unit]

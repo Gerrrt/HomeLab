@@ -5,11 +5,13 @@
 # `${VAR:?message}` in compose.yaml IS the declaration that a service cannot
 # start without VAR, so anything that needs to know what a stack requires reads
 # it from there rather than keeping a second list that can only drift from it.
-# Two callers do: scripts/seed-validation-env.sh, which must satisfy every guard
-# to get `docker compose config` past them, and scripts/render-config.sh, which
-# must ask SOPS for every guarded secret. They used to hold a copy each of the
-# same grep, which is one copy too many for a derivation both of them describe
-# as "the same one the other uses".
+# Three callers do: scripts/seed-validation-env.sh, which must satisfy every
+# guard to get `docker compose config` past them, scripts/render-config.sh,
+# which must ask SOPS for every guarded secret, and scripts/verify-key-backup.sh,
+# which checks that what the backed-up key decrypts holds every guarded name.
+# The first two used to
+# hold a copy each of the same grep, which is one copy too many for a
+# derivation both of them describe as "the same one the other uses".
 #
 # That grep read the raw file, so it read comments as well as YAML: a comment in
 # compose.yaml that *mentioned* the guard syntax — explaining what one does, for
@@ -27,8 +29,8 @@
 #
 # Exit status is what callers must check: a stack whose compose.yaml genuinely
 # guards nothing prints nothing and exits 0, which is indistinguishable in the
-# output alone from this script having failed. Both callers read it through
-# command substitution for that reason.
+# output alone from this script having failed. All three callers read it
+# through command substitution for that reason.
 
 set -euo pipefail
 

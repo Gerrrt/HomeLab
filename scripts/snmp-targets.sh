@@ -14,7 +14,8 @@
 # and the auths the generator copies into snmp.yaml. Every new tool reads it
 # from here instead of adding a sixth — scripts/snmp-generate.sh derives its -e
 # flags from this output, so it is a reader, not a copy — and --check asserts
-# the other copies still agree.
+# that every device in it is in the other copies. One way only: an auth block
+# or a key left behind by a device removed from the inventory is not caught.
 #
 # The secret key names are derived, not stored: auth_pfsense -> SNMP_COMMUNITY_PFSENSE,
 # and for a v3 device auth_ilo -> SNMP_AUTHPASS_ILO,SNMP_PRIVPASS_ILO. Which of

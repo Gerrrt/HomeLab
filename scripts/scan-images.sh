@@ -259,8 +259,7 @@ for f in "${OUT}"/*; do
   [[ "${f##*/}" =~ ^(images\.(tsv|complete)|vex\.openvex\.json|[0-9]{3,}\.(json|err))$ ]] && rm -f -- "${f}"
 done
 
-# reference -> comma-separated stacks, in first-seen order. Same awk as
-# pin-digests.sh, quote stripping included.
+# reference -> comma-separated stacks, in first-seen order.
 declare -A stacks_of=()
 declare -a order=()
 add() {

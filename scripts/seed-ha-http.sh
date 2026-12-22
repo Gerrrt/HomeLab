@@ -21,8 +21,9 @@
 # So the config is written here, as the *stable* slot, with `pending` empty and
 # `yaml_migration_done` set. Home Assistant then runs it as-is: no trial, no
 # revert, nothing to promote. That was read from
-# homeassistant/components/http/config.py (async_activate_config) in the
-# pinned image, 2026.9.4.
+# homeassistant/components/http/config.py (async_activate_config) in
+# 2026.9.4, the image pinned when this was written (2026-09-29); nothing has
+# re-read it against a later pin.
 #
 # The file is built INSIDE the pinned image, from Home Assistant's own
 # HTTP_STORAGE_SCHEMA and STORAGE_VERSION constants, not from a JSON blob here.

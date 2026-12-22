@@ -242,8 +242,9 @@ that is what you mean."
     >"${TMP}/prov.log" 2>&1 || { cat "${TMP}/prov.log" >&2; die "step ca provisioner add failed"; }
 
   # ---- Prove the result before reporting it ------------------------------
-  # The chain builds, the root is a CA, the provisioner carries exactly the
-  # claims above, and ca.json never mentions the root key. Each of these is
+  # The chain builds, the root is a CA, the provisioner carries the challenge
+  # and the default and maximum leaf lifetimes above (the minimum is passed but
+  # not read back), and ca.json never mentions the root key. Each of these is
   # a thing that would otherwise surface as a trust error on trinity.
   openssl verify -CAfile "${TREE}/certs/root_ca.crt" "${TREE}/certs/intermediate_ca.crt" >/dev/null 2>&1 \
     || die "the intermediate does not verify against the root — refusing to report success"

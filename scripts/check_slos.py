@@ -46,7 +46,7 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
-from check_controls import parse_jobs  # one parser of install-timers.sh's tables
+from check_controls import parse_jobs  # the job names; job_periods() re-reads the tables for periods
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 SLOS = REPO / "slo" / "slos.yaml"
@@ -295,7 +295,7 @@ JOBS=(
             True,
         ),
         ("a window the rules do not implement fails", bad(doc(window_days=7), "must be 28"), True),
-        ("a window past retention fails", bad(doc(window_days=31), "must be 28"), True),
+        ("any window other than 28 days fails", bad(doc(window_days=31), "must be 28"), True),
         (
             "a non-backup job fails",
             bad(doc(slos={**good["slos"], "notes": {**row, "backup": ["converge"]}}), "not a backup job"),

@@ -262,7 +262,8 @@ def report(day: dict, record: dict) -> tuple[str, int]:
 
 
 def self_test() -> int:
-    import shutil
+    # Every fixture tree goes under one directory, removed when the run ends.
+    scratch = tempfile.TemporaryDirectory()
 
     rule_file = """groups:
   - name: g
@@ -296,7 +297,7 @@ def self_test() -> int:
 """
 
     def tree(cat: str = catalogue, rb: str = "# RB\n\n## Fast alert\n", rf: str = rule_file) -> pathlib.Path:
-        root = pathlib.Path(tempfile.mkdtemp())
+        root = pathlib.Path(tempfile.mkdtemp(dir=scratch.name))
         for rel, text in (
             (CATALOGUE, cat),
             ("stacks/x/prometheus/rules/x.rules.yaml", rf),
@@ -304,8 +305,6 @@ def self_test() -> int:
         ):
             (root / rel).parent.mkdir(parents=True, exist_ok=True)
             (root / rel).write_text(text, encoding="utf-8")
-        (root / "scripts").mkdir()
-        shutil.copy(pathlib.Path(__file__).resolve().parent / "_deps.py", root / "scripts" / "_deps.py")
         return root
 
     def fails(needle: str, **kw: str) -> bool:
@@ -380,6 +379,7 @@ def self_test() -> int:
         failed += not ok
         print(f"  {'PASS' if ok else 'FAIL'} {name}")
     print(f"{len(cases) - failed}/{len(cases)} fixtures passed")
+    scratch.cleanup()
     return 1 if failed else 0
 
 

@@ -186,6 +186,9 @@ command -v docker >/dev/null 2>&1 || die "no docker — this check boots a conta
 docker info >/dev/null 2>&1 || die "docker is installed but the daemon is not answering"
 
 WORK="$(mktemp -d)"
+# Until cleanup() replaces it below: a die before the boot must not leave the
+# stand-in CA key behind.
+trap 'rm -rf "${WORK}"' EXIT
 PROJECT="hardened-boot-${SERVICE}-$$"
 ENV_FILE="${WORK}/.env"
 OVERRIDE="${WORK}/internal.yaml"

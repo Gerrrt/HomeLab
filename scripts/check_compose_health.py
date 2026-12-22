@@ -45,18 +45,20 @@ and the pair is strictly stronger than the single check it replaces:
     That is what still catches an array naming a service nothing has, which is
     the case the old "not defined" message existed for.
 
-Four checks here are about hardening rather than health, because this is the
+Five checks here are about hardening rather than health, because this is the
 script that already parses every service: no path to the Docker socket except
-through the proxy (#836), no long-running service without
+through the proxy (#836), no socket proxy that is not running the repository's
+HAProxy config, no long-running service without
 `no-new-privileges` unless NNP_EXEMPT records why (#845), no official
 postgres that starts as anyone but 999:999, which the CVE scan's gosu skip
 stands on (#995), and no long-running service without `cap_drop: [ALL]`, a
 read-only root and a non-root user unless HARDENING_EXEMPT records why. The
 user of an image with no `user:` in compose is read under --probe only.
 
-The completeness half is only claimed when this script discovered the stacks
-itself, which it does when given no paths. Explicit paths mean the caller chose
-the scope, and no claim about the whole repository can follow from a subset.
+The completeness half is --cross-stack, the one mode that discovers the stacks
+itself. Every other run checks one compose file: the path given, or
+stacks/observability/compose.yaml when none is, and no claim about the whole
+repository can follow from one stack.
 
 Usage: scripts/check_compose_health.py [--probe] [--proof-cache <path>] [compose.yaml]
        scripts/check_compose_health.py --self-test
@@ -1749,8 +1751,8 @@ def main() -> int:
     # The reload script's copy of these ports, checked against the originals.
     # Runs for EVERY stack now, not just the default one: it is scoped to the
     # entries this file declares, so it is meaningful against any of them. The
-    # matching "no stack declares this entry at all" half is --reload-completeness
-    # below, which is the only mode that looks at every stack at once.
+    # matching "no stack declares this entry at all" half is --cross-stack
+    # above, which is the only mode that looks at every stack at once.
     problems += reload_probe_problems(services, path.name)
 
     # Every healthcheck the compose file declares, decoded to the one binary the

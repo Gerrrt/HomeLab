@@ -12,10 +12,11 @@
 # as a timer rather than as another service with a web UI: #152 priced both and
 # said "a four-host estate probably wants the exporter, not another web UI".
 #
-# COVERS THIS HOST ALONE, which is the honest limit. `oracle` is Ubuntu and would
-# need this shipped by deploy-agent.sh; `Saruman` is Proxmox and the same;
-# `morpheus` is FreeBSD and has no apt at all. The rules that read these metrics
-# are written so a host with no data is visible rather than silently fine.
+# COVERS THE MONITORING HOST. The other apt hosts run
+# systemd/agent/homelab-patch-state.service, which install-agent-collectors.sh
+# installs, and `morpheus`, FreeBSD with no apt at all, is
+# homelab-pkg-state.service's. The rules that read these metrics are written so
+# a host that stops reporting is visible rather than silently fine.
 #
 # Failure here is a collection fault, not an outage. Nothing is broken when it
 # exits non-zero; the estate simply stops knowing its own patch state.

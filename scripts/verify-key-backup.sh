@@ -218,7 +218,7 @@ if ! plaintext="$(env -u SOPS_AGE_KEY -u XDG_CONFIG_HOME \
 sops said:
 $(sed 's/^/  /' "${TMP_HOME}/sops.err")
 
-The public half matched .sops.yaml, so the secret half is damaged or truncated —
+The public half is a recipient of the file, so the secret half is damaged or truncated —
 the usual cause is a partial copy or a mis-transcribed line."
 fi
 
@@ -229,56 +229,62 @@ fi
 # indistinguishable from the caller's side, and this is the one check standing
 # between a lost key and a lost network.
 #
-# This mirrors the observability half of render-config.sh's REQUIRED array, and
-# it is the copy nothing asserts. snmp-targets.sh --check holds the device
-# inventory against render-config.sh by name (its note says so) and does not
-# know this array exists, so an SNMPv3 migration updated that one and left this
-# one naming keys that had been deliberately removed. A device polled over
-# SNMPv2c is one line, its community; a device moved to SNMPv3 (ADR-0036) is
-# two, SNMP_AUTHPASS_<X> and SNMP_PRIVPASS_<X>. Keep the one-name-per-line
-# shape and the same order as render-config.sh, so the two read as the diff
-# they are.
+# The names come the way render-config.sh's REQUIRED array is built. First, for
+# every stack, the stack's compose guards, less the four it skips because they
+# are not secrets. compose-guards.sh failing is fatal rather than an empty
+# list, for the reason render-config.sh gives: an empty REQUIRED would pass
+# anything. Then, for observability alone, the SNMP and Alertmanager names
+# render-config.sh adds because that stack has an snmp.yaml and an
+# alertmanager.yaml; any other stack — sensitive, on trinity — has neither, and
+# holding its file to those names failed every proof after the key had already
+# decrypted it.
 #
-# That list is the observability stack's alone. Any other stack — sensitive,
-# on trinity — has no Grafana, no Alertmanager and no SNMP devices, so holding
-# its file to those names failed every proof after the key had already
-# decrypted it, and the per-recipient proof below was never recorded. For
-# those stacks the names come the way render-config.sh's base list does: from
-# the stack's compose guards, less the three it skips because they are not
-# secrets. compose-guards.sh failing is fatal rather than an empty list, for
-# the reason render-config.sh gives: an empty REQUIRED would pass anything.
+# Those two lists are written out, and they are the copy nothing asserts.
+# snmp-targets.sh --check holds the device inventory against render-config.sh
+# by name (its note says so) and does not know this array exists, so an SNMPv3
+# migration updated that one and left this one naming keys that had been
+# deliberately removed. Until 2026-12-21 this branch was a hand-kept list of
+# twelve names, missing the guards and three Alertmanager names. A
+# device polled over SNMPv2c is one line, its community; a device moved to
+# SNMPv3 (ADR-0036) is two, SNMP_AUTHPASS_<X> and SNMP_PRIVPASS_<X>. Keep the
+# one-name-per-line shape and the same order as render-config.sh, so the two
+# read as the diff they are. What render-config.sh adds for soc and scratch
+# beyond their guards is not held here.
 REQUIRED=()
-if [[ "${STACK}" != observability ]]; then
-  if ! GUARDS="$("${REPO_ROOT}/scripts/compose-guards.sh" "${REPO_ROOT}/stacks/${STACK}/compose.yaml")"; then
-    die "could not read the guards from stacks/${STACK}/compose.yaml — see above"
-  fi
-  while read -r var; do
-    [[ -n "${var}" ]] || continue
-    case "${var}" in
-      RENDER_UID | RENDER_GID | LOG_READ_GID | DOCKER_GID) continue ;;
-      # Guarded in compose.yaml but written by render-config.sh, reshaped
-      # from GLANCE_PODCASTS: SOPS holds the source, so require that.
-      GLANCE_PODCAST_SHOWS) var=GLANCE_PODCASTS ;;
-    esac
-    REQUIRED+=("${var}")
-  done <<< "${GUARDS}"
-  ((${#REQUIRED[@]})) || die "stacks/${STACK}/compose.yaml guards no secrets, so there is nothing to hold the decrypted file to"
-else
-REQUIRED=(
-  GRAFANA_ADMIN_PASSWORD
-  ALERTMANAGER_WEBHOOK_URL
-  ALERTMANAGER_URGENT_WEBHOOK_URL
-  ALERTMANAGER_SECURITY_WEBHOOK_URL
-  ALERTMANAGER_HEARTBEAT_URL
-  SNMP_COMMUNITY_PFSENSE
-  SNMP_AUTHPASS_APC
-  SNMP_PRIVPASS_APC
-  SNMP_AUTHPASS_ILO
-  SNMP_PRIVPASS_ILO
-  SNMP_AUTHPASS_NEO
-  SNMP_PRIVPASS_NEO
-)
+if ! GUARDS="$("${REPO_ROOT}/scripts/compose-guards.sh" "${REPO_ROOT}/stacks/${STACK}/compose.yaml")"; then
+  die "could not read the guards from stacks/${STACK}/compose.yaml — see above"
 fi
+while read -r var; do
+  [[ -n "${var}" ]] || continue
+  case "${var}" in
+    RENDER_UID | RENDER_GID | LOG_READ_GID | DOCKER_GID) continue ;;
+    # Guarded in compose.yaml but written by render-config.sh, reshaped
+    # from GLANCE_PODCASTS: SOPS holds the source, so require that.
+    GLANCE_PODCAST_SHOWS) var=GLANCE_PODCASTS ;;
+  esac
+  REQUIRED+=("${var}")
+done <<< "${GUARDS}"
+if [[ "${STACK}" == observability ]]; then
+  REQUIRED+=(
+    SNMP_COMMUNITY_PFSENSE
+    SNMP_AUTHPASS_APC
+    SNMP_PRIVPASS_APC
+    SNMP_AUTHPASS_ILO
+    SNMP_PRIVPASS_ILO
+    SNMP_AUTHPASS_NEO
+    SNMP_PRIVPASS_NEO
+  )
+  REQUIRED+=(
+    ALERTMANAGER_WEBHOOK_URL
+    ALERTMANAGER_URGENT_WEBHOOK_URL
+    ALERTMANAGER_SECURITY_WEBHOOK_URL
+    ALERTMANAGER_HEARTBEAT_URL
+    ALERTMANAGER_URGENT_EXTERNAL_URL
+    ALERTMANAGER_SECURITY_EXTERNAL_URL
+    ALERTMANAGER_NTFY_TOKEN
+  )
+fi
+((${#REQUIRED[@]})) || die "stacks/${STACK}/compose.yaml guards no secrets, so there is nothing to hold the decrypted file to"
 found=0
 missing=()
 for var in "${REQUIRED[@]}"; do
@@ -325,7 +331,7 @@ fi
 
 printf '\033[0;32mok\033[0m — %s decrypts secrets/%s.sops.yaml (%d/%d keys)\n' \
   "$(basename "${BACKUP}")" "${STACK}" "${found}" "${#REQUIRED[@]}"
-printf '   Proven: this key, on its own, recovers every secret in the repo.\n'
+printf '   Proven: this key, on its own, recovers every secret in %s.\n' "secrets/${STACK}.sops.yaml"
 
 # With more than one recipient, a run proves exactly one of them.
 if ((${#RECIPIENTS[@]} > 1)); then

@@ -83,7 +83,7 @@
 # are fixed in backup-gate.sh's AREAS table, so changing FW_KEEP here does not
 # change them there.
 #
-# FW_KEEP and not KEEP: all four units read the same /etc/default/homelab-timers
+# FW_KEEP and not KEEP: every unit reads the same /etc/default/homelab-timers
 # and scripts/backup-volumes.sh already owns `KEEP` there. One line meant for
 # nightly exports would otherwise also reset the retention on weekly volume
 # sets, which are measured in gigabytes.
@@ -97,7 +97,7 @@
 #   scripts/backup-firewall.sh --self-test        which keys an export is encrypted to, against fixtures
 #
 # Environment:
-#   FW_HOST      default morpheus.matrix.elysium (falls back to 10.0.99.1)
+#   FW_HOST      default 10.0.99.1
 #   FW_USER      default root. The key that logs in runs only the forced
 #                command on the firewall (scripts/firewall-gate.sh, ADR-0150),
 #                so the pull asks for the verb `config-xml`, which reads
@@ -164,7 +164,7 @@ esac
 # unit sets WorkingDirectory=${DEPLOY_ROOT}. Run by hand from a worktree or
 # from ${HOME}, the export landed somewhere the offsite copy does not read,
 # and the ninety-day visit then carried two kinds while reporting three.
-# backup-volumes.sh:158 and backup-nas.sh:155 were already absolute; this is
+# backup-volumes.sh's and backup-nas.sh's OUT_DIR were already absolute; this is
 # the odd one out being brought into line.
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT_DIR="${REPO_ROOT}/backups/${BACKUP_DEVICE}"

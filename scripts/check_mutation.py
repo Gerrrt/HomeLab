@@ -17,8 +17,9 @@ scripts/mutation-floors.json:
 
   - a suite under its floor fails: a change added code the fixtures cannot
     tell from a broken version of itself, or took a fixture away;
-  - a suite two or more points over its floor fails as a stale floor, until
-    `make mutation-floor` records the gain;
+  - a suite whose score would now record a floor two or more above the one
+    recorded (a score at least three points over its floor) fails as a stale
+    floor, until `make mutation-floor` records the gain;
   - a suite with no floor, or a floor with no suite, fails, and this one is
     checked on every run, mutated or not.
 
@@ -29,7 +30,8 @@ calls in-process, which counts against the score: it is code nothing checks.
 WHICH SUITES A RUN MUTATES
 
 Mutating every suite makes about 54,000 mutants and takes about an hour
-on four cores, more than a two-core CI runner can finish, so a pull request
+on four cores, more than a CI job can finish (the first full run was killed
+at 64 minutes), so a pull request
 mutates only the suites it changes (--base REF). A change to this script or
 its pins mutates this script's own suite, which proves the machinery end to
 end in minutes; it does not re-measure the rest. `--all` mutates every

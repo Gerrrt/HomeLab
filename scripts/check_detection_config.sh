@@ -13,7 +13,7 @@
 #     top-level elements, so each is read inside a wrapper);
 #   - every rule id in local_rules.xml is unique and inside the range the
 #     file's header gives itself, 100100-100199;
-#   - the indexer's two JSON files parse;
+#   - the indexer's JSON files parse;
 #   - ossec.conf keeps <sca> and <vulnerability-detection> enabled, which
 #     scripts/collect-wazuh-posture-state.sh and its alerts depend on.
 #
@@ -51,7 +51,8 @@
 #                 duplicate rule id, an id outside the range, XML that is not
 #                 well-formed, indexer JSON that does not parse, an
 #                 ossec.conf element the manager refuses, a Zeek script that
-#                 does not parse, a honey rule watching another account, and
+#                 does not parse, a honey rule watching another account,
+#                 SCA turned off, vulnerability detection turned off, and
 #                 a replay case its rule no longer satisfies. It needs docker,
 #                 as the check does.
 #   --root DIR    read stacks/soc/wazuh and stacks/sensor/zeek under DIR
@@ -69,7 +70,7 @@ while (($#)); do
     --skips-file) SKIPS_FILE="${2:?--skips-file needs a path}"; shift 2 ;;
     --root) ROOT="${2:?--root needs a directory}"; shift 2 ;;
     --self-test) SELF_TEST=1; shift ;;
-    *) printf 'usage: %s [--skips-file PATH] [--self-test]\n' "$0" >&2; exit 2 ;;
+    *) printf 'usage: %s [--skips-file PATH] [--root DIR] [--self-test]\n' "$0" >&2; exit 2 ;;
   esac
 done
 ROOT="${ROOT:-${REPO_ROOT}}"
@@ -343,6 +344,10 @@ if [[ -n "${manager:-}" ]] && compgen -G "${ROOT}/${WAZUH}/manager/tests/*.json"
     printf '%s\n' "${out}" | grep -v '^ok' | tail -20 | sed 's/^/        /'
     fail "Wazuh rules on replayed events: a case failed (${manager%%@*})"
   fi
+elif [[ -n "${manager:-}" ]]; then
+  # A moved or emptied tests/ would otherwise turn the replay off with a
+  # green run, though the header promises it.
+  fail "Wazuh rules on replayed events: no case files at ${WAZUH}/manager/tests/*.json"
 fi
 
 # The same guard as the manager's: an image that cannot be resolved is a

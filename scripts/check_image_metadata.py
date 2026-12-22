@@ -16,8 +16,8 @@ every file. Both were stripped in the same PR. Git history still holds the
 old bytes.
 
 So this does not try to recognise sensitive metadata, which would be a list
-that is never finished. It allows only what a rendered image needs and fails
-everything else:
+that is never finished. For PNG it allows only what a rendered image needs and
+fails everything else; JPEG is still the weaker denylist below:
 
   PNG   the critical chunks, plus the ancillary chunks that describe how to
         draw the pixels (colour space, gamma, background, physical size,
@@ -25,9 +25,14 @@ everything else:
         chunk except a `Software` keyword, no chunk this list does not name,
         and nothing after IEND.
   JPEG  no APP1 (EXIF or XMP), APP13 (Photoshop/IPTC) or COM segment, and
-        nothing after the end-of-image marker.
-  other image types are refused outright: none is tracked, and a new format
-        should arrive with its own rules here rather than unchecked.
+        the file must end on an end-of-image marker. That is a denylist, and
+        the end test only reads the last two bytes, so appended data that
+        itself ends in FF D9 passes. No JPEG is tracked.
+  other raster types in IMAGE_SUFFIXES are refused outright: none is
+        tracked, and a new format should arrive with its own rules here
+        rather than unchecked.
+  SVG is not in IMAGE_SUFFIXES, so it is neither checked nor refused; 49 are
+        tracked on 2026-12-21.
 
 It reads the files git tracks, so an untracked scratch image never fails it.
 It needs only the standard library, so the lint job runs it with no image or

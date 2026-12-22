@@ -33,7 +33,8 @@
 # caching by either would let a replaced ISO through until something else
 # changed. The first four installers were about 15 GB, #920's Debian and
 # Fedora netinsts add under 2 GB and its Tumbleweed NET and Arch ISOs about
-# 2 GB more, read once a day over NFS from the mirror at
+# 2 GB more; the Kali installer and the NixOS minimal ISO in EXPECTED are not
+# in those figures. All ten are read once a day over NFS from the mirror at
 # idle priority: minutes, not hours.
 #
 # Usage: scripts/collect-iso-store-state.sh [--print]

@@ -113,7 +113,17 @@ not pinned by anything. What is pinned is the base. Every `FROM` in a
 Dockerfile under stacks/ must carry a digest, as an `image:` must, because
 that line is what Dependabot bumps and what scan-images.sh scans. The packages
 the Dockerfile installs on top are outside every check here, which ADR-0147
-accepts and says why.
+accepts and says why. The FROM lines read are those of every file named
+`Dockerfile` under stacks/ and of every file a `build:` names as its
+`dockerfile:`, whatever it is called.
+
+The Wazuh agent rule
+--------------------
+An agent may not be newer than its manager. stacks/soc/linux-agents.yaml pins
+the .deb garuda installs, and its own header says the version is the
+manager's; a bump of that pin past the `wazuh/wazuh-manager` tag in
+stacks/soc/compose.yaml fails here. Level, or older while an upgrade waits, is
+allowed.
 
 Usage: scripts/check_image_pins.py
 """
@@ -803,6 +813,7 @@ def built_image_problems(stacks_root: pathlib.Path | None = None) -> list[str]:
     """A built service has build: and no image:, and every FROM under stacks/ has a digest."""
     root = stacks_root or REPO / "stacks"
     problems = []
+    dockerfiles = set(root.glob("**/Dockerfile"))
     for cf in sorted(root.glob("*/compose.yaml")):
         doc = yaml.safe_load(cf.read_text(encoding="utf-8")) or {}
         rel = cf.relative_to(root.parent)
@@ -819,7 +830,9 @@ def built_image_problems(stacks_root: pathlib.Path | None = None) -> list[str]:
             dockerfile = "Dockerfile" if isinstance(build, str) else (build or {}).get("dockerfile", "Dockerfile")
             if not (cf.parent / context / dockerfile).is_file():
                 problems.append(f"{rel}: {name} builds from {context}/{dockerfile}, which does not exist")
-    for df in sorted(root.glob("**/Dockerfile")):
+            else:
+                dockerfiles.add(cf.parent / context / dockerfile)
+    for df in sorted({d.resolve(): d for d in sorted(dockerfiles)}.values()):
         rel = df.relative_to(root.parent)
         for n, ref in _from_refs(df.read_text(encoding="utf-8")):
             if "@sha256:" not in ref:
@@ -849,7 +862,7 @@ def _bind_sources(svc: dict) -> Iterator[str]:
 def shared_config_pairs(stacks: dict[str, dict], root: pathlib.Path) -> tuple[list[str], int]:
     """Images that mount another stack's config must match that stack's pin.
 
-    stacks/scratch mounts ../soc/velociraptor/…, and lab, sensor and soc all mount
+    stacks/scratch mounts ../soc/velociraptor/…, and other stacks' Alloys mount
     ../observability/alloy/config.alloy. Config written for one release and run
     under another answers a different question, and until #848 only discipline
     kept the pairs together: Dependabot opens one PR per directory, and merging
@@ -905,10 +918,50 @@ def shared_config_problems() -> tuple[list[str], int]:
     }
     problems, pairs = shared_config_pairs(stacks, REPO / "stacks")
     if not pairs:
-        # Alloy alone is mounted across four stacks today. Zero means the
-        # parser stopped seeing mounts, not that the estate stopped sharing.
+        # Alloy's config alone is mounted across several stacks today. Zero
+        # means the parser stopped seeing mounts, not that the estate stopped
+        # sharing.
         problems.append("no cross-stack shared-config image pairs found — this check has stopped checking")
     return problems, pairs
+
+
+MANAGER_REPO = "wazuh/wazuh-manager"
+AGENT_PIN = "wazuh_agent_deb_version"
+
+
+def _version(text: str) -> tuple[int, ...] | None:
+    m = re.match(r"^v?(\d+(?:\.\d+)*)", text.strip())
+    return tuple(int(x) for x in m.group(1).split(".")) if m else None
+
+
+def wazuh_agent_problems(stacks_root: pathlib.Path | None = None) -> list[str]:
+    """The Wazuh agent .deb pin is not newer than the manager compose.yaml runs."""
+    soc = (stacks_root or REPO / "stacks") / "soc"
+    agents, compose = soc / "linux-agents.yaml", soc / "compose.yaml"
+    if not agents.is_file():
+        return []
+    rel = f"stacks/soc/{agents.name}"
+    agent = _version(str((yaml.safe_load(agents.read_text(encoding="utf-8")) or {}).get(AGENT_PIN, "")))
+    if agent is None:
+        return [f"{rel}: {AGENT_PIN} is missing or not a version"]
+    managers = []
+    if compose.is_file():
+        doc = yaml.safe_load(compose.read_text(encoding="utf-8")) or {}
+        for svc in (doc.get("services") or {}).values():
+            image = str((svc or {}).get("image") or "")
+            if _repository(image) == MANAGER_REPO:
+                managers.append(_version(image.partition("@")[0].rpartition(":")[2]))
+    if not managers or None in managers:
+        return [f"{rel}: no {MANAGER_REPO} tag in stacks/soc/compose.yaml to hold the agent pin against"]
+    manager = min(managers)
+    if agent > manager:
+        msg = (
+            f"{rel}: the agent pin {'.'.join(map(str, agent))} is newer than the "
+            f"{MANAGER_REPO} tag {'.'.join(map(str, manager))} — an agent may not be "
+            f"newer than its manager"
+        )
+        return [msg]
+    return []
 
 
 def main() -> int:
@@ -917,6 +970,7 @@ def main() -> int:
     problems.extend(digest_problems())
     problems.extend(arch_tag_problems())
     problems.extend(built_image_problems())
+    problems.extend(wazuh_agent_problems())
     shared, pairs = shared_config_problems()
     problems.extend(shared)
     for rel, lines in sources():
@@ -935,7 +989,8 @@ def main() -> int:
             f"not stating its --network, or "
             f"a compose image or Dockerfile FROM without a digest, on a "
             f"single-architecture tag, a built service that also names an image, "
-            f"or apart from the stack whose config it mounts",
+            f"apart from the stack whose config it mounts, or a Wazuh agent pin "
+            f"newer than its manager",
             file=sys.stderr,
         )
         return 1
@@ -952,7 +1007,7 @@ def main() -> int:
 
 
 def self_test() -> int:
-    """The socket and network rules against fixture shell; the image rule is CI's own run."""
+    """The image, socket and network rules against fixture shell, and the file rules on fixture trees."""
 
     def problems(*text: str, rule: str = "socket proxy") -> int:
         lines = [Line(i + 1, t, "") for i, t in enumerate(text)]
@@ -1064,6 +1119,28 @@ def self_test() -> int:
         ("docker pull has no container to attach", 0, (img, 'docker pull "$IMAGE"')),
         ("docker compose run reads compose.yaml and is not checked", 0, ("docker compose run --rm alloy",)),
     ]
+    # The image rule (#65): an image must trace to image-for.sh.
+    untraced = "does not come from compose.yaml"
+    image_cases = [
+        ("a bare image fails", 1, ("docker run --rm --network none alpine true",)),
+        ("a variable that is not traced fails", 1, ("IMG=alpine", 'docker run --rm --network none "$IMG" true')),
+        ("a traced variable passes", 0, (img, 'docker run --rm --network none "$IMAGE" true')),
+        ("an inline image-for.sh passes", 0, ('docker run --rm --network none "$(./scripts/image-for.sh alloy)"',)),
+        ("docker pull of a bare image fails", 1, ("docker pull alpine",)),
+    ]
+    for name, want, text in image_cases:
+        got = problems(*text, rule=untraced)
+        ok = got == want
+        failed += not ok
+        print(f"  {'PASS' if ok else 'FAIL'} {name}" + ("" if ok else f" (got {got}, expected {want})"))
+    fenced = "Run:\n\n```bash\ndocker run --rm --network none alpine true\n```\n\nnot `docker run alpine` in prose\n"
+    got = sum(untraced in p for p in check_file("fixture.md", markdown_lines(fenced))[0])
+    failed += got != 1
+    print(
+        f"  {'PASS' if got == 1 else 'FAIL'} a fenced block is read and prose is not"
+        + ("" if got == 1 else f" (got {got})")
+    )
+
     for name, want, text in network_cases:
         got = problems(*text, rule="--network")
         ok = got == want
@@ -1136,13 +1213,46 @@ def self_test() -> int:
         ),
         ("a lowercase unpinned from fails", 1, {"build": "./tool"}, "from alpine:3\n"),
     ]
+    built_cases.append(
+        (
+            "an unpinned FROM in a dockerfile: of another name fails",
+            1,
+            {"build": {"context": "./tool", "dockerfile": "Dockerfile.x"}},
+            "FROM alpine:3\n",
+        )
+    )
     for name, want, svc, dockerfile in built_cases:
         with tempfile.TemporaryDirectory() as tmp:
             st = pathlib.Path(tmp) / "stacks" / "demo"
             (st / "tool").mkdir(parents=True)
-            (st / "tool" / "Dockerfile").write_text(dockerfile, encoding="utf-8")
+            named = svc["build"].get("dockerfile") if isinstance(svc["build"], dict) else None
+            (st / "tool" / ("Dockerfile.x" if named == "Dockerfile.x" else "Dockerfile")).write_text(
+                dockerfile, encoding="utf-8"
+            )
             (st / "compose.yaml").write_text(yaml.safe_dump({"services": {"tool": svc}}), encoding="utf-8")
             got = len(built_image_problems(st.parent))
+        ok = got == want
+        failed += not ok
+        print(f"  {'PASS' if ok else 'FAIL'} {name}" + ("" if ok else f" (got {got}, expected {want})"))
+
+    # The Wazuh agent rule, on fixture trees.
+    def manager(tag: str) -> dict:
+        return {"services": {"wazuh-manager": {"image": f"wazuh/wazuh-manager:{tag}@sha256:" + "a" * 64}}}
+
+    wazuh_cases = [
+        ("an agent level with its manager passes", 0, "4.14.11", manager("4.14.11")),
+        ("an agent older than its manager passes", 0, "4.14.10", manager("4.14.11")),
+        ("an agent newer than its manager fails", 1, "4.14.12", manager("4.14.11")),
+        ("versions compare as numbers, not text", 1, "4.14.10", manager("4.14.9")),
+        ("no manager to compare with fails", 1, "4.14.10", {"services": {}}),
+    ]
+    for name, want, agent, compose in wazuh_cases:
+        with tempfile.TemporaryDirectory() as tmp:
+            soc = pathlib.Path(tmp) / "stacks" / "soc"
+            soc.mkdir(parents=True)
+            (soc / "linux-agents.yaml").write_text(f'wazuh_agent_deb_version: "{agent}"\n', encoding="utf-8")
+            (soc / "compose.yaml").write_text(yaml.safe_dump(compose), encoding="utf-8")
+            got = len(wazuh_agent_problems(soc.parent))
         ok = got == want
         failed += not ok
         print(f"  {'PASS' if ok else 'FAIL'} {name}" + ("" if ok else f" (got {got}, expected {want})"))

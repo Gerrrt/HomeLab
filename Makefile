@@ -272,7 +272,7 @@ logs: ## Tail logs (SERVICE=grafana to narrow)
 	$(COMPOSE) logs -f --tail=100 $(SERVICE)
 
 .PHONY: reload
-reload: ## Hot-reload Prometheus, Alertmanager and snmp-exporter (no restart)
+reload: ## Reload Prometheus, Alertmanager and the exporters; restart Alloy, the relay, the socket proxy and Home Assistant
 	@# `make up` runs this too. It stays a separate target because a config-only
 	@# change — an SNMP community rotation, an Alertmanager route edit — needs
 	@# only `make render && make reload`, with no compose round trip.
@@ -293,7 +293,7 @@ secrets-init: ## Generate an age keypair and create the encrypted secrets file
 	./scripts/bootstrap.sh $(SECRETS_NAME)
 
 .PHONY: secrets-edit
-secrets-edit: ## Edit the encrypted secrets in $$EDITOR
+secrets-edit: ## Edit the encrypted secrets in $EDITOR
 	@# Not a bare `sops $(SECRETS)`. sops decrypts to a temp file and opens
 	@# $$EDITOR on it, and a vim or neovim with `undofile` set then writes that
 	@# buffer — the decrypted secrets — into a permanent undodir. sops shreds
@@ -446,7 +446,7 @@ changelog-fold: ## Fold docs/changelog.d/ entry files into docs/changelog.md (th
 
 .PHONY: check-dashboards
 check-dashboards: ## Validate dashboard JSON and datasource references
-	$(PYTHON) scripts/check_dashboards.py
+	$(PYTHON) scripts/check_dashboards.py --stack $(STACK)
 
 .PHONY: check-rules
 check-rules: ## Validate and unit-test Prometheus rules and config
@@ -456,14 +456,15 @@ check-rules: ## Validate and unit-test Prometheus rules and config
 	$(PYTHON) scripts/check_rule_tests.py
 
 .PHONY: check-compose-health
-check-compose-health: ## Verify health deps are satisfiable, probe the images (needs docker)
+check-compose-health: ## Verify one STACK's health deps are satisfiable, probe its images (needs docker)
 	@# --probe unconditionally, like check-rules above needs promtool. It execs
 	@# each healthcheck's binary inside that service's pinned image, which is
 	@# the only way to know an image has not moved to a distroless base under a
 	@# Dependabot bump (#79). Without a docker daemon this fails and says to
 	@# drop the flag, rather than handing back a green run it did not earn.
 	@# `make validate` is the graceful path — it skips the probe and says so.
-	$(PYTHON) scripts/check_compose_health.py --probe
+	@# One stack, STACK; validate.sh and CI loop every stack and add --cross-stack.
+	$(PYTHON) scripts/check_compose_health.py --probe $(STACK_DIR)/compose.yaml
 
 .PHONY: check-hardened-boot
 check-hardened-boot: ## Boot Home Assistant under its hardening and throw it away (needs docker)
@@ -485,8 +486,8 @@ check-container-health: ## Ask the RUNNING stack whether its healthchecks pass (
 
 .PHONY: check-loki-rules
 check-loki-rules: ## Validate Loki (LogQL) rules and panel queries, and behaviour-test the rules
-	./scripts/check_loki_rules.sh
-	$(PYTHON) scripts/test_loki_rules.py
+	./scripts/check_loki_rules.sh --stack $(STACK)
+	$(PYTHON) scripts/test_loki_rules.py --stack $(STACK)
 
 .PHONY: verify-image-signatures
 verify-image-signatures: ## Verify the Sigstore signer of every pinned image whose publisher signs (needs cosign)
@@ -723,7 +724,7 @@ check-loki-coverage: ## Ask the LIVE Loki whether any rule is blind to a host (d
 	@# gives in its own header: that script boots the pinned image against a
 	@# throwaway config with no data and asks whether the rules PARSE. This asks
 	@# whether they can SEE, which only a Loki holding real logs can answer, and
-	@# CI has no log store at all (#327). WINDOW=24h to narrow it.
+	@# CI has no log store at all (#327). WINDOW=7d to widen it.
 	$(PYTHON) scripts/check_loki_coverage.py $(STACK) --window $(WINDOW)
 
 .PHONY: check-firewall

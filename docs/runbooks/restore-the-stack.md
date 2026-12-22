@@ -475,7 +475,7 @@ sudo nft list table inet homelab_host | grep -A1 'log prefix'
 Both `log prefix` lines are followed by `accept`, not `drop`.
 
 From a **second** Hicks machine, or a phone on the trusted Wi-Fi, open
-`https://10.0.99.20:3000` once. It loads, because log mode refuses nothing.
+`https://10.0.99.20:3000` once. It loads, because log mode drops nothing but INVALID packets.
 Within a minute the kernel logs it:
 
 ```bash

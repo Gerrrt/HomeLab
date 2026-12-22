@@ -12,9 +12,11 @@ Unit=homelab-converge.service
 # it renders anything when the checkout is already at the fetched tip, so almost
 # every one of these 24 daily runs touches no container at all.
 #
-# :25 rather than :00 or :30 because every other unit here is on one of those
-# two marks, and the three that share the `backups` lock should not queue behind
-# each other by default when they could simply not collide.
+# :25 because no daily or weekly unit here starts on it. The units that share
+# the `backups` lock with this one (backup-volumes, backup-nas, backup-wiki,
+# verify-backups and prune-images) start on other marks, and should not queue
+# behind each other by default when they could simply not collide. The
+# 15-minute port-state collector also fires at :25; it takes no lock.
 OnCalendar=*-*-* *:25:00
 # Five minutes, not the fifteen the other timers use. Jitter here spreads load
 # on GitHub rather than on this host, one fetch is not load worth spreading, and

@@ -341,7 +341,7 @@ $ make help
   up               Render config and start the stack
   converge         Fetch main, verify it, fast-forward and deploy (ARGS=--dry-run)
   down             Stop the stack (volumes are preserved)
-  reload           Hot-reload Prometheus, Alertmanager and snmp-exporter (no restart)
+  reload           Reload Prometheus, Alertmanager and the exporters; restart Alloy, the relay, the socket proxy and Home Assistant
   secrets-init     Generate an age keypair and create the encrypted secrets file
   secrets-edit     Edit the encrypted secrets in $EDITOR
   validate         Run the local validation suite (not all of CI: see CLAUDE.md)

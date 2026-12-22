@@ -69,11 +69,14 @@
 #
 # ONE COPY OF RECORD. ADR-0024's argument applies to sets as much as to keys:
 # nothing records a copy, so two media would share one timestamp and proving
-# either would vouch for the other. The medium of record is the second
-# recipient's. A copy anywhere else is a convenience nothing here can see.
+# either would vouch for the other. The medium of record is the spare
+# HOUSEHOLD drive (ADR-0132). A copy anywhere else is a convenience nothing
+# here can see.
 #
 # Usage:
-#   scripts/backup-offsite.sh <DEST>                 re-verify, copy the newest of each kind, prove, prune
+#   make backup-offsite DEST=<DEST>                  re-verify, copy the newest of each kind, prove, prune;
+#                                                    the make target, never the script bare: it holds the
+#                                                    `backups` lock and records the offsite-copy timestamp
 #   scripts/backup-offsite.sh <DEST> --list          what is here and what is on the medium
 #   scripts/backup-offsite.sh <DEST> --verify-only   re-verify every complete set on the medium; writes nothing
 #   scripts/backup-offsite.sh <DEST> --prune         apply OFFSITE_KEEP on the medium only
@@ -148,7 +151,7 @@ if [[ "${1:-}" == "--self-test" ]]; then
   #
   # The `recipient` line is the comma-joined list backup-volumes.sh and
   # backup-nas.sh record: the keys the archives were encrypted to. K1 and K2
-  # are the recipients now, the way age1yrdu996… and age19mkg76v0… are;
+  # stand for the backup rule's two recipients in .sops.yaml now;
   # SET_RECIPIENTS makes a set from before K2 was added.
   K1=age1fixtureonefixtureonefixtureonefixtureonefixtureonefixtureo
   K2=age1fixturetwofixturetwofixturetwofixturetwofixturetwofixturet
@@ -545,7 +548,7 @@ DEST_ABS="$(cd "${DEST}" && pwd -P)"
 # not have — and asserts each refusal with it unset.
 medium_refuse "${DEST_ABS}" "${SOURCE_ROOT}" "$([[ -n ${OFFSITE_UNSAFE_SKIP_MEDIUM_CHECKS:-} ]] && echo 1 || echo 0)" \
   OffsiteCopyStale docs/runbooks/copy-the-backups-offsite.md \
-  "the one the second age recipient lives on (ADR-0048)"
+  "the spare HOUSEHOLD drive that carries the offsite copy (ADR-0132)"
 
 # ---------------------------------------------------------------------------
 # The four kinds
@@ -567,8 +570,9 @@ is_export()    { [[ $1 =~ ^config-[0-9]{8}T[0-9]{6}Z\.sops\.yaml$ ]]; }
 # Who can open what travels
 # ---------------------------------------------------------------------------
 # A hash proves the bytes on the medium are the bytes that were written. It
-# does not prove the key beside them opens them, and ADR-0048 put the sets on
-# this medium because of that key. Each archive is encrypted to the recipients
+# does not prove the keys that must open them can. Since ADR-0132 the drive
+# holds no key, and a restore from it needs one of the recipients of
+# .sops.yaml's backup rule. Each archive is encrypted to the recipients
 # its stack's secrets file listed WHEN THE BACKUP RAN. So a set made before a
 # recipient was added cannot be opened by that recipient, however well it
 # hashes.

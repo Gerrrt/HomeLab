@@ -249,7 +249,7 @@ rows="$(printf '%s\n' "$raw" | parse_gatewaystatus)"
 [[ -n "$rows" ]] || die "gatewaystatus returned no gateways — the output format may have changed"
 
 # The independent question, asked once per family that has a gateway. `-c 2` and
-# a short deadline: this runs daily and is a liveness question, not a latency
+# a short deadline: this runs every 15 minutes and is a liveness question, not a latency
 # one — #166's blackbox probes own latency.
 probe_family() {
   local fam="$1" verb target

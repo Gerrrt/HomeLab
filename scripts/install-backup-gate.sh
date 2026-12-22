@@ -89,10 +89,15 @@ fi
 
 # Copied to a temporary name and moved into place by sudo, so a dropped
 # connection never leaves a half-written gate that every backup would run.
-tmp="/tmp/homelab-backup-gate.$$"
+# Staged in a directory of the login's own (mktemp -d, mode 0700), not at a
+# predictable name in /tmp, where another local user could swap the file
+# between the copy and the root install.
+stage="$("${SSH[@]}" "${TARGET}" 'mktemp -d' </dev/null)" && [[ ${stage} == /* ]] \
+  || die "could not make a staging directory on ${TARGET}"
+tmp="${stage}/homelab-backup-gate"
 "${SSH[@]}" "${TARGET}" "cat > ${tmp}" < "${GATE}" || die "could not copy the gate to ${TARGET}"
 ssh -t -o ConnectTimeout=10 "${TARGET}" \
-  "sudo install -o root -g root -m 0755 ${tmp} ${REMOTE}.new && sudo mv -f ${REMOTE}.new ${REMOTE}; rm -f ${tmp}" \
+  "sudo install -o root -g root -m 0755 ${tmp} ${REMOTE}.new && sudo mv -f ${REMOTE}.new ${REMOTE}; rm -rf ${stage}" \
   || die "could not install ${REMOTE} on ${TARGET}"
 got="$("${SSH[@]}" "${TARGET}" "sha256sum ${REMOTE}" </dev/null | cut -d' ' -f1)" || die "could not read back ${REMOTE}"
 [[ ${got} == "${want}" ]] || die "${REMOTE} on ${TARGET} is ${got} after the copy, expected ${want}"

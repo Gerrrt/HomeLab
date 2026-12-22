@@ -4,8 +4,8 @@ Documentation=file:///home/robo/code/Gerrrt/HomeLab/docs/runbooks/schedule-maint
 
 [Timer]
 Unit=homelab-loki-coverage.service
-# 07:45 daily, a quarter-hour after dashboards-drift and last in the morning
-# run. Both read the live stack rather than the repository, so keeping them
+# 07:45 daily, a quarter-hour after dashboards-drift (nominally: each has
+# fifteen minutes of jitter). Both read the live stack rather than the repository, so keeping them
 # adjacent means a morning where the stack is unreachable shows up as two
 # neighbouring failures rather than two unrelated ones — the same argument
 # check-versions makes for sitting behind snmp-verify.

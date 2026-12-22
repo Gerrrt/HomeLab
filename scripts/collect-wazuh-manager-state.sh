@@ -27,7 +27,8 @@
 #       series per agent, homelab_wazuh_agent_active{agent="<name>"} 1 or 0,
 #       which WazuhAgentsNotConnected joins to each guest's windows_exporter
 #       by name.
-# Keys and formats read from the 4.14.8 source the stack pins.
+# Keys and formats read from the 4.14.8 source, when the stack ran it; the
+# version it runs now is in stacks/soc/compose.yaml alone.
 #
 # ON WAZUH 5.0 (ADR-0219) those files and agent_control are gone, and the
 # manager lives under /var/wazuh-manager. It is told apart by its engine's

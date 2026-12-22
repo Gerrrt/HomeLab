@@ -1,8 +1,8 @@
 # Daily check that GitHub is still running this repository's scheduled
 # workflows, and how long the weekly audit's Claude token has left.
 #
-# cve-scan, digests, the weekly docs audit, wiki-watch and Scorecard run on
-# GitHub's runners, not here, so nothing on this host ran them and nothing on
+# The workflows listed in the collector's WORKFLOWS run on GitHub's runners,
+# not here, so nothing on this host ran them and nothing on
 # this host noticed when a schedule stopped. GitHub disables a public
 # repository's schedules after 60 days with no activity and tells nobody.
 # scripts/collect-workflow-state.py asks the public API for each workflow's
@@ -12,7 +12,8 @@
 #
 # Needs the network (api.github.com, anonymously) and no secret, no lock and
 # no docker. GITHUB_TOKEN in /etc/default/homelab-timers is used if present,
-# but the anonymous limit is far above the ten calls this makes a day.
+# but the anonymous limit is far above the two calls per workflow this makes a
+# day.
 #
 # See homelab-backup-volumes.service for why each directive below is set.
 [Unit]

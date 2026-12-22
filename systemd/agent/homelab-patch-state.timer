@@ -13,7 +13,7 @@ Unit=homelab-patch-state.service
 # Persistent=true matters more here than on the monitoring host: an agent host
 # can be off overnight, and the whole value of the metric is that it keeps
 # reporting. A missed run is collected at the next boot rather than skipped,
-# which is what keeps PatchStateMissing meaning "this host stopped reporting"
+# which is what keeps PatchStateStopped meaning "this host stopped reporting"
 # instead of "this host was asleep at 08:00".
 OnCalendar=*-*-* 08:00:00
 # OnBootSec: a reboot is what clears /var/run/reboot-required, and until this

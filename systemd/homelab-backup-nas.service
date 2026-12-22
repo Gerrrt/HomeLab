@@ -6,8 +6,9 @@
 # daemon. This one stops nothing and touches no daemon: it reads a directory on
 # another machine over ssh — in the pull direction ADR-0016 requires of
 # CasaBonita, since nothing there may initiate upward — and encrypts what
-# arrives. Different privileges (the operator key and the age identity, no
-# docker group), different timer reasoning (see the .timer), and a failure that
+# arrives. Different privileges (the jobs key `id_ed25519_jobs`, ADR-0152,
+# and the age identity, no docker group), different timer reasoning (see the
+# .timer), and a failure that
 # means "smaug could not be read" rather than "the stack did not come back".
 # homelab-smart-state-remote.service is the precedent for a job that needs a
 # key and a network path and nothing else; this one adds the age identity,

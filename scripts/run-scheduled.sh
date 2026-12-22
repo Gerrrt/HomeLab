@@ -257,13 +257,17 @@ trap 'record "${RC:-1}"' EXIT
 # could not get its lock inside that is a genuine finding rather than noise, so
 # it is recorded as EX_TEMPFAIL (75) instead of being swallowed.
 #
-# This does NOT duplicate backup-volumes.sh's own flock. That one is taken only
-# on its main path — the case block handling --verify-only, --list, --inventory
-# and --prune returns before reaching it — so today a `--verify-only --all` run
-# and a real backup can overlap, and the backup's prune can delete a set the
-# verifier is mid-read on. Sharing a lock NAME between those two jobs is what
-# actually closes that. Different file and different fd from the inner lock, so
-# the two nest without deadlocking.
+# This does NOT duplicate backup-volumes.sh's own flock. That one now covers
+# every mode that reads or changes a set (its take_lock), but its main path
+# refuses at once rather than waiting. When it was taken on the main path only,
+# a `--verify-only --all` run and a real backup could overlap, and sharing a
+# lock NAME between those jobs here is what closed that. What the shared name
+# still adds is the queue: a timer run waits up to --lock-wait for the other
+# job instead of meeting the inner lock's refusal, and jobs that are not
+# backup-volumes.sh (the wiki, NAS and library sets, converge, image pruning)
+# queue on it too. Different
+# file and different fd from the inner lock, so the two nest without
+# deadlocking.
 #
 # Note also that `After=` and `Conflicts=` between the units would NOT do this.
 # Timers do not queue their units into a common transaction, so ordering

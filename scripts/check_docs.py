@@ -62,8 +62,8 @@ Fourteen assertions, each comparing prose against something machine-readable:
 
 Only present-tense documents are checked for their claims — the relative-link
 assertion (12) is the exception, and scans every tracked file including the
-records, because a dead link is a structural fault, not a claim. `docs/changelog.md`,
-`docs/roadmap.md` and `docs/adr/` record what was true when the work landed —
+records, because a dead link is a structural fault, not a claim. `docs/changelog.md`
+and `docs/adr/` record what was true when the work landed —
 `changelog.md` still says "(34 rules)" in a 2026-08 entry, and that is correct
 as written, and its *claims* are not checked here.
 Failing on those would need an
@@ -80,7 +80,7 @@ log-based", and left "five dashboards" in docs/images/README.md unguarded in a
 file that was not in scope at all. Both were correct, and both would have gone
 stale silently — the exact failure #72 is about, surviving inside its own fix.
 
-Usage: scripts/check_docs.py
+Usage: scripts/check_docs.py [--self-test]
 """
 
 from __future__ import annotations
@@ -108,9 +108,10 @@ ARCH_MD = REPO / "docs/architecture.md"
 HARDWARE_MD = REPO / "docs/hardware.md"
 ROADMAP_MD = REPO / "docs/roadmap.md"
 
-# Present-tense documents. See the module docstring for why roadmap.md,
-# changelog.md and adr/ are deliberately absent — they are records, not claims
-# about now.
+# Present-tense documents. See the module docstring for why changelog.md and
+# adr/ are deliberately absent — they are records, not claims about now.
+# roadmap.md is current-state (CLAUDE.md): an entry leaves when its issue
+# closes, so its counts and image names are claims about now as well.
 PROSE = (
     "README.md",
     "SECURITY.md",
@@ -119,6 +120,7 @@ PROSE = (
     "docs/images/README.md",
     "docs/network.md",
     "docs/observability.md",
+    "docs/roadmap.md",
     "docs/security.md",
     # Every stack's README, globbed rather than listed. This was the single
     # literal "stacks/observability/README.md", so stacks/lab's README was
@@ -277,7 +279,7 @@ def strip_md(cell: str) -> str:
     """Reduce a table cell to its plain text: no backticks, links or emphasis."""
     cell = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", cell)  # links
     cell = re.sub(r"\[\^[^\]]*\]", "", cell)  # footnote refs
-    cell = cell.replace("`", "").replace("*", "").replace("**", "")
+    cell = cell.replace("`", "").replace("*", "")
     return cell.strip()
 
 
@@ -676,6 +678,9 @@ def check_counts(f: dict) -> list[str]:
     for rel in PROSE:
         path = REPO / rel
         if not path.exists():
+            # A renamed or deleted entry would otherwise leave every claim
+            # check without a word; the image-version check relies on this.
+            problems.append(f"{rel}: listed in PROSE but does not exist — follow the rename in check_docs.py")
             continue
         text = path.read_text(encoding="utf-8")
         # Whether this file could possibly hold an unreadable count, asked once
@@ -1069,17 +1074,19 @@ def check_image_versions() -> list[str]:
     prose.
     """
     pinned = set()
-    doc = yaml.safe_load(COMPOSE.read_text(encoding="utf-8"))
-    for svc in (doc.get("services") or {}).values():
-        image = str((svc or {}).get("image", ""))
-        if image:
-            pinned.add(image.partition("@")[0].rpartition(":")[0])
+    for compose in sorted((REPO / "stacks").glob("*/compose.yaml")):
+        doc = yaml.safe_load(compose.read_text(encoding="utf-8")) or {}
+        for svc in (doc.get("services") or {}).values():
+            image = str((svc or {}).get("image", ""))
+            if image:
+                pinned.add(image.partition("@")[0].rpartition(":")[0])
 
-    # Only inline code spans, and only a repository compose.yaml actually
-    # pins. An OS version in a hardware table is not an image pin, and neither
-    # is a registry path mentioned without a tag — naming the image is fine,
-    # naming its version is what goes stale.
-    span = re.compile(r"`([a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*):([^`\s]+)`")
+    # Only inline code spans, and only a repository some stack's compose.yaml
+    # actually pins: bare (`caddy`), two-part (`grafana/alloy`) or behind a
+    # registry (`ghcr.io/...`). An OS version in a hardware table is not an
+    # image pin, and neither is a registry path mentioned without a tag —
+    # naming the image is fine, naming its version is what goes stale.
+    span = re.compile(r"`((?:[a-z0-9][a-z0-9._-]*/)*[a-z0-9][a-z0-9._-]*):([^`\s]+)`")
     problems = []
     for rel in PROSE:
         path = REPO / rel
@@ -1323,8 +1330,8 @@ def check_firewall_posture() -> list[str]:
 def check_buy_list() -> list[str]:
     """README's count of outstanding purchases against the roadmap's table.
 
-    `roadmap.md` is a record and not checked as prose — see the module
-    docstring. This assertion reads it as a *source* instead: the buy table is
+    `roadmap.md` is checked as prose like any current-state document; this
+    assertion also reads it as a *source*: the buy table is
     the one place a purchase is allowed to enter or leave, by that section's
     own rule, so it is the only thing README's count can honestly be checked
     against.

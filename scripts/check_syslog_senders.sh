@@ -199,10 +199,10 @@ wait_for "http://${LOKI_IP}:3100/ready" 90 || {
   docker logs --tail 20 "${TAG}-loki" 2>&1 | sed 's/^/        /'
   die "scratch Loki never became ready"
 }
-# What has to be up is the UDP listener, so wait for its own metric rather
-# than /-/ready: on a busy daemon /-/ready once took past 60s while the log
-# already said "syslog listening". A UDP line sent before the listener exists
-# is lost without an error, so this is a hard wait, not a sleep.
+# What has to be up is the TLS listener on 6514, so wait for the syslog
+# source's own metric rather than /-/ready: on a busy daemon /-/ready once took
+# past 60s while the log already said "syslog listening". A line sent before
+# the listener exists never arrives, so this is a hard wait, not a sleep.
 alloy_up=0
 for ((i = 0; i < 120; i++)); do
   # Not `curl | grep -q`: grep -q exits at the first match, curl takes a

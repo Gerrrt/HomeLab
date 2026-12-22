@@ -29,8 +29,8 @@
 #   scripts/gen-certs.sh --host <fqdn> [--ip IP] [--dns NAME]
 #   scripts/gen-certs.sh --list                   show what exists, and when it expires
 #
-#   --ip <addr>     add an IP SAN; repeatable. Internal DNS is unresolved in
-#                   this lab (docs/roadmap.md), so most leaves want one.
+#   --ip <addr>     add an IP SAN; repeatable. Most leaves want one: much of
+#                   the estate reaches its services by address, not by name.
 #   --dns <name>    add an extra DNS SAN; repeatable. A service reached under
 #                   more than one name — its FQDN from a browser and its compose
 #                   service name from inside the network — needs every one of

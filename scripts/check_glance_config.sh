@@ -84,7 +84,10 @@ sed -i -E "s/^(GLANCE_[A-Z_]+)='(.*)'$/\1=\2/" "${env_file}"
 # caller and read-only: the image would otherwise run as root over a mount of
 # the checkout. The directory, so the pages' $include paths resolve.
 validate() {
-  docker run --rm --network none --user "$(id -u):$(id -g)"     --env-file "${env_file}"     -v "$1:/app/config:ro"     "${image}" config:validate
+  docker run --rm --network none --user "$(id -u):$(id -g)" \
+    --env-file "${env_file}" \
+    -v "$1:/app/config:ro" \
+    "${image}" config:validate
 }
 
 if ((SELF_TEST)); then

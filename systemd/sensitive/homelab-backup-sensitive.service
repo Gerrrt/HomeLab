@@ -35,9 +35,10 @@ Environment=STACK=sensitive
 Environment=SOPS_AGE_KEY_FILE=@RUN_HOME@/.config/sops/age/keys.txt
 EnvironmentFile=-/etc/default/homelab-timers
 ExecStart=@DEPLOY_ROOT@/scripts/run-scheduled.sh --job backup-sensitive --lock backups --lock-wait 900 -- /usr/bin/make -C @DEPLOY_ROOT@ backup
-# Vaultwarden, Memos, Home Assistant, Immich, Paperless-ngx, Miniflux,
-# linkding, Actual and Wealthfolio are down for the length of the archive;
-# AdGuard is skipped by name and keeps answering the house's DNS
+# Every service that owns an archived volume is down for the length of the
+# archive: Caddy and step-ca, so the tier's front door with them, Vaultwarden,
+# Memos, Home Assistant, Immich and Miniflux (their databases), Paperless-ngx,
+# Mealie, linkding, Actual and Wealthfolio. AdGuard is skipped by name and keeps answering the house's DNS
 # (stacks/sensitive/README.md). The ceiling is the monitoring host's, for
 # the same reason: a hang has no exit path, and the trap only restarts the
 # stack on one.

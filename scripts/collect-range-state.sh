@@ -10,7 +10,7 @@
 # (ADR-0125), the per-session read-back is a gap of days, so this emits those
 # controls as metrics and the range rules alert on them. The attack VM's stop
 # timer was one of them until ADR-0209 kept `ragnarok` on and retired it;
-# `GuestStopped` reports the VM now.
+# `HypervisorGuestStopped` reports the VM now.
 #
 # HOST ONLY. Every fact here is read on `gandalf` itself — `nft`, `sysctl` and
 # `sshd -T`. None is read from inside a guest, so this stays the ADR-0028 class
