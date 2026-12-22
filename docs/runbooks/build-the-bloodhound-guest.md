@@ -38,7 +38,7 @@ same, this runbook points there and does not keep a second copy that drifts.
 | VMID | `141` | The last octet, legible from `qm list` |
 | Tags | `on-demand` | Off between sessions, and `HypervisorGuestStopped` knows it ([ADR-0079](../adr/0079-tag-on-demand-guests-and-leave-them-out-of-the-stopped-guest-alert.md)) |
 | `onboot` | `0` | For the same reason. A `Saruman` reboot does not bring it back, and should not |
-| vCPU / RAM | 4 / 8 GiB | The stack's limits add up to about 5.5 GiB: BloodHound's 3 and Postgres's 2. The rest is the kernel, Docker and page cache |
+| vCPU / RAM | 4 / 8 GiB | The stack's limits add up to about 5.1 GiB: BloodHound's 3, Postgres's 2, and 64 MiB each for the UI's Caddy and the socket proxy. Alloy sets none. The rest is the kernel, Docker and page cache |
 | OS disk | 48 GB on `local-lvm` | `phoenix`'s choice of `local-lvm`: an OS disk does almost no I/O, and `large_data` is already allocated past its size (ADR-0081). ADR-0081 sized it at 32; the hand-built guest was grown to 48, and the rebuild under #1443 keeps 48 |
 | Data disk | 32 GB on `large_data` | Postgres holds the graph too (ADR-0081), and its random reads are what the SSDs are for. A domain of tens of objects is megabytes of graph |
 | Backup | **None** | The graph is one collection run from rebuilt, and the guest is rebuilt from this repository. It stays out of `golem`'s job |
@@ -141,9 +141,14 @@ and the secrets file.
 
 ## 2. First boot, and the data disk
 
-```bash
-qm start 141
-```
+The apply has already started the guest: the provider starts a guest when it
+creates it, so there is no `qm start` here (on a running VM it errors).
+
+[`scripts/prepare-bloodhound-guest.sh`](../../scripts/prepare-bloodhound-guest.sh)
+is this section's data disk and §3's installs as one file, written for
+[`build-fimbulwinter.md`](build-fimbulwinter.md) §4 and run there the same
+way. It does not do the initramfs drop-in below. The steps here are what it
+runs.
 
 **Cloud-init's first boot leaves the guest on DHCP. Reboot once.** Its netplan
 renames the NIC to `eth0` by MAC, and on the first boot the rename fails with
@@ -352,14 +357,18 @@ render.
    make secrets-edit STACK=lab
    ```
 
-2. **In the same branch**, add `INGEST_TOKEN_EDEN` in the five places golem's
+2. **In the same branch**, add `INGEST_TOKEN_EDEN` in the places golem's
    was added:
-   - the `ingest_auth` map in `stacks/lab/Caddyfile`, as `eden agent`, and the
-     client list in its header comment;
+   - the `ingest_auth` map in `stacks/lab/Caddyfile`, as `eden agent` with
+     the next two ports (`9105 3105` on the first build), and the client list
+     in its header comment;
+   - a `bound_metrics "eden"` and a `bound_logs "eden"` block on those two
+     ports in `stacks/lab/ingest-relay/relay.alloy` (ADR-0149);
    - the `caddy` service's environment in `stacks/lab/compose.yaml`;
    - `COMPOSE_VARS` in `scripts/render-config.sh`;
    - `scripts/seed-validation-env.sh`;
-   - `secrets/lab.example.yaml`, with where its other copy goes.
+   - `secrets/lab.example.yaml`, with where its other copy goes;
+   - its entry in `controls/credentials.yaml`.
 
    Then update the client count in `stacks/lab/README.md`.
 3. **On `eden`**, set `INGEST_TOKEN` to the same value with
@@ -375,9 +384,12 @@ make up STACK=bloodhound
 docker compose -f stacks/bloodhound/compose.yaml ps
 ```
 
-`app-db` must be `healthy`, and `bloodhound` and `alloy`
-`running`. `bloodhound` has no health check; ADR-0081 and its compose comment
-say why.
+All five must be up: `app-db` and `caddy` `healthy`, and `bloodhound`,
+`docker-socket-proxy` and `alloy` `running`. `bloodhound` has no health check;
+ADR-0081 and its compose comment say why. `caddy` is the UI's fence on `8443`:
+it answers Hicks's `10.0.50.0/24` and returns `403` to the rest of VLAN 30
+([#1428](https://github.com/Gerrrt/HomeLab/issues/1428),
+[`stacks/bloodhound/README.md`](../../stacks/bloodhound/README.md)).
 
 **Three things in this stack were reasoned, not booted, when it was written.**
 Check each one now:
@@ -425,6 +437,11 @@ It must end with `apt-patch-state.prom written, mode 644`. The timer is
 boot. `PatchStateStopped` names `eden` as on-demand and leaves it out while
 none of its node metrics arrive (ADR-0079's reasoning), so shutting it down is
 not an alert; a dead collector on a running `eden` still is.
+
+**Join its patch ring.** `scripts/configure-patching.sh` puts `eden` on ring 1,
+and a rebuilt guest has none of it until the script installs it again, as
+[`patch-the-hosts.md`](patch-the-hosts.md) describes (`--install`, then
+`--check`).
 
 Then shut it down cleanly. That is what "off between sessions" means, and the
 first session should start from it:
@@ -555,7 +572,9 @@ On the same day, in one pull request with §5's lab changes:
   note in the past tense. `scripts/check_docs.py` fails until both are done.
   The Alloy-agent count in `docs/hardware.md` rises by one in the same run.
 - A `docs/changelog.md` entry with §7's results.
-- In `docs/roadmap.md`, mark #451 done. That closes the automation milestone.
+- In `docs/roadmap.md`, remove #451's entry: a closed issue's entry leaves,
+  and anything worth keeping goes to the changelog. That closes the automation
+  milestone.
 - The pull request's description says "Closes #451." as its own sentence.
 
 ## 10. Take it out
@@ -566,7 +585,8 @@ On the same day, in one pull request with §5's lab changes:
    `bloodhound` pool, and nothing else.
 2. Remove the `bloodhound` rule from `.sops.yaml`, then
    `secrets/bloodhound.sops.yaml`. On `alexander`, remove `INGEST_TOKEN_EDEN`
-   from the five places §5 added it.
+   from every place §5 added it, the map line's two ports and the relay's
+   two `eden` blocks included.
 3. Remove `stacks/bloodhound/`, its Dependabot entry and its line in
    `ABSENT_BINARIES`. Then let `scripts/check_docs.py` say which sentences are
    left.

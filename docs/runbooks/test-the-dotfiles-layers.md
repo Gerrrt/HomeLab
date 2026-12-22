@@ -9,8 +9,10 @@ rollback, a bootstrap and a read: minutes, plus however long the layer takes
 to install its packages.
 
 **You will need:** a shell on `phoenix`, with `phoenix.env` sourced, and a
-root shell on `Saruman` once, for the pool grant. A browser on Hicks is only
-needed for Kea.
+root shell on `Saruman`: once for the pool grant, and again for every
+`dot-windows` bake, which runs through the guest agent (§3). A browser on
+Hicks for Kea, and for a Windows run a Hicks workstation with a Remote
+Desktop client, or the Proxmox console in its place.
 
 **Before this:**
 
@@ -99,7 +101,8 @@ machine-id. Then shut the guest down and snapshot it **stopped**:
 
 ```bash
 id=191
-task /nodes/Saruman/qemu/$id/status/start
+# The apply started it. Only for a guest found stopped:
+#   task /nodes/Saruman/qemu/$id/status/start
 # Linux: wait until `ssh tester@10.0.30.91 true` succeeds, then:
 task /nodes/Saruman/qemu/$id/status/shutdown
 task /nodes/Saruman/qemu/$id/snapshot -d snapname=clean -d 'description=first boot, before any dotfiles (#920)'

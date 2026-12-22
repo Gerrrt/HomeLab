@@ -263,9 +263,15 @@ button on a hypervisor with running guests.
    ```bash
    cd ~/code/Gerrrt/HomeLab
    make ps
-   make ps STACK=sensitive
    make check-firewall
    curl -sG http://localhost:9090/api/v1/query --data-urlencode 'query=up == 0'
+   ```
+
+   And on `trinity`, where the sensitive stack runs (`make ps` reads only the
+   local Docker, so on `prometheus` it prints an empty table):
+
+   ```bash
+   cd ~/code/Gerrrt/HomeLab && make ps STACK=sensitive
    ```
 
    Every container is healthy, no target is down, and the only alerts are

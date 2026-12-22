@@ -151,8 +151,10 @@ source and the reason, for example `an interactive login` or
 - **Did a deploy just change a job?** A job script newer than the gate it
   calls asks for a verb the gate does not know yet. The `request from` line
   just before the refusal names that verb. If it is a verb the repository's
-  `firewall-gate.sh` now has, re-run the gate's installer from `prometheus`.
-  The alert should clear within ten minutes.
+  `firewall-gate.sh` now has, reinstall the gate: `make firewall-gate` from a
+  Hicks workstation (the job key cannot replace itself — see
+  `scripts/install-firewall-gate.sh`), then `make firewall-gate ARGS=--check`
+  on `prometheus`. The alert should clear within ten minutes.
 - **Otherwise someone holds the job key and is trying to do more than read.**
   An `interactive login` or a shell command (`sh`, `cat`, `id`) is that
   someone. Treat `prometheus` as compromised: take the key off morpheus by
@@ -255,8 +257,11 @@ Read the lines in Grafana's Explore, Loki. The `PATH` lines at the same
 second name the file:
 
 ```logql
-{host="prometheus", transport="audit"} |~ "homelab_|PATH"
+{host="<host>", transport="audit"} |~ "homelab_|PATH"
 ```
+
+Use the host from the alert's labels: this rule fires on `prometheus`,
+`trinity` or `oracle`.
 
 - **Was it you?** Pinning a key on `oracle`, adding your own key, or
   `scripts/bootstrap.sh` reading the age key, all within the last ten
@@ -468,8 +473,11 @@ the packet was forwarded out by a guest that should not forward. Either
 ```
 
 - **Unless [`build-the-playground.md`](build-the-playground.md) §9 is being
-  run on purpose right now, contain first.** Power `gandalf` off. It is off
-  between sessions anyway (§7), and nothing on it is kept.
+  run on purpose right now, contain first.** `gandalf` and `ragnarok` now stay
+  on between sessions ([ADR-0125](../adr/0125-keep-gandalf-on-and-stop-ragnarok-on-a-timer.md),
+  [ADR-0209](../adr/0209-keep-ragnarok-on-as-a-desktop-that-reaches-hackthebox.md)), so powering the
+  hypervisor off drops a kept desktop. Prefer the narrower containment below —
+  stop the leaking guest or its targets — over a full power-off.
 - **Then find which guest.** The source address names the target. On
   `ragnarok`, run §8's third check: forwarding, and NAT in either table.
   Docker resets `ip_forward` at every daemon start. On `gandalf`, run
@@ -557,8 +565,9 @@ enforced, so every segment can reach every other.
 
 ## The rest
 
-Three more critical security-category alerts have their own runbooks, which
-their `runbook_url`s point at:
+Three more of the main stack's critical security-category alerts have their
+own runbooks, which their `runbook_url`s point at (the lab's own Prometheus on
+`alexander` is out of this page's scope):
 
 - `PveFirewallDisabled` and `PveFirewallPolicyAccept`:
   [`build-the-playground.md`](build-the-playground.md) §4.

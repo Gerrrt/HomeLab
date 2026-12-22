@@ -190,8 +190,7 @@ The audit found these in `/root`, none of them in use:
   [`build-the-lab-templates.md`](build-the-lab-templates.md) makes.
 - `cluster.fw.new`, which is identical to the live firewall file.
 
-Read each one before you delete it. Keep `pre-421-s3/` only if it is still
-wanted.
+Read each one before you delete it.
 
 Removed kernels left `rc` packages behind: six on 2026-11-24. One more,
 `proxmox-kernel-6.8.12-9-pve-signed`, is still installed, and

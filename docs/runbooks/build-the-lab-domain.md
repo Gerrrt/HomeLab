@@ -1,12 +1,14 @@
 # Runbook: Build the lab domain on `Saruman`
 
 **Target:** six Windows guests on `Saruman`, ImaginationLAN (VLAN 30)
-**Time:** a day. Most of it is six Windows installers against a 7.2K mirror,
-which is a real number and not pessimism — see §0
+**Time:** a day. Most of it is six Windows installers. It was first priced
+against a 7.2K mirror's ninety IOPS (§0); the six went on the SSD pool instead,
+measured at 7,952 against the mirror's 741 (§1)
 **You will need:** the Proxmox web UI on `Saruman` (or a shell on it through the
 KVM or `shiva`), a Windows Server 2025 evaluation ISO, a Windows 11 ISO, **the
 virtio-win ISO**, two purchased Windows 11 Pro keys, and the pfSense UI on
-`morpheus` for four DHCP reservations
+`morpheus` for six DHCP reservations (the four members', and the two DCs' for
+their first boot: *Run it from `phoenix`*)
 
 This builds what [ADR-0007](../adr/0007-defensive-estate-and-offensive-range.md)
 called "a small Windows domain, realistic endpoints" and
@@ -21,8 +23,10 @@ only reach a domain sharing their broadcast domain.
 
 **Since [ADR-0077](../adr/0077-configure-the-lab-domain-with-ansible-from-phoenix.md),
 this page is the explanation, and [`ansible/`](../../ansible/README.md) is the
-procedure.** §2–§4 and §7 are applied by `ansible-playbook lab-domain.yml`
-from `phoenix`, and §9's checks by `ansible-playbook verify.yml`. The commands
+procedure.** §2–§7, §5a and §11's agent deployment are applied by
+`ansible-playbook lab-domain.yml` from `phoenix`, tag by tag as the table in
+*Run it from `phoenix`* maps them, and §9's checks by
+`ansible-playbook verify.yml`. The commands
 under each section still say *what* the role does and *why*. When the two
 disagree, the role is what runs and this page is what is wrong. See
 [*Run it from `phoenix`*](#run-it-from-phoenix) below
@@ -41,13 +45,13 @@ anything for it to watch.
 | | Decision | Why this and not the obvious alternative |
 | --- | --- | --- |
 | How many | **Six** — two DCs, two member servers, two endpoints | Derived twice. NTLM relay needs a destination that is not the origin, and since Windows 11 24H2 requires inbound SMB signing where Server 2025 requires only outbound, the sole relayable host in a DC-plus-workstations domain is the DC itself. A member server is derived, not chosen |
-| Duty cycle | Servers continuous, **endpoints per session** | A 7.2K mirror serves ~90 random write IOPS for the whole machine. Four idle servers are ~40 of them; six would be most of the budget before anything useful happened |
+| Duty cycle | Servers continuous, **endpoints per session** | Priced on a 7.2K mirror's ~90 random write IOPS for the whole machine: four idle servers were ~40 of them, and six would have been most of the budget before anything useful happened. The six were built on the SSD pool instead (§1), measured at 7,952 against the mirror's 741, so the budget no longer binds. The endpoints stay per session (ADR-0029) |
 | Server edition | Server 2025 Standard, **Desktop Experience** | Core saves ~15 GiB and capacity is not what binds. What it costs is every hour of #266 and #267 spent in Event Viewer and the GPMC |
 | Licences | Endpoints **bought** (Win 11 Pro), servers **evaluated** | Client evaluation is 90 days and then shuts the machine down hourly, which is what actually kills a lab. Server evaluation is 180 days and a server rebuild is scriptable |
 | Addresses | DCs static; the other four **DHCP with reservations** | Rogue DHCP is one of the five techniques this segment exists for, and a statically-addressed estate cannot be lied to by DHCP |
 | DNS | Members → the DCs → `10.0.30.1`. No delegation on Unbound | A domain override would put a nameserver living on the attackers' segment into the house resolver's path |
 | Clock | The DCs sync from `morpheus`, `10.0.30.1` | "Time is broken" and "the segment is broken" become one event and never two |
-| Namespace | `ad.matrix.elysium`, NetBIOS `AD` | Collides with none of Unbound's six host overrides, and resolves to NXDOMAIN for anyone outside the domain |
+| Namespace | `ad.matrix.elysium`, NetBIOS `AD` | Collides with none of Unbound's host overrides, and resolves to NXDOMAIN for anyone outside the domain |
 | Telemetry | `windows_exporter`, **scraped** by `alexander` | Publishing a remote-write receiver would hand an unauthenticated delete-series API to the segment that exists to hold attackers |
 
 The full arguments are in ADR-0029. Two of them are worth repeating here,
@@ -514,8 +518,9 @@ skips step 4.
      labels;
    - Wazuh and Velociraptor list all six;
    - each endpoint reads *activated*. Install its retail key and activate it
-     as below. **Never put the key on a command line.** Sysmon records every
-     process's command line and Wazuh forwards it, so `slmgr /ipk <key>`
+     as below. **Never put the key on a command line.** Sysmon records the
+     command line of every process its config's include rules match, `slmgr`
+     among them, and Wazuh forwards it, so `slmgr /ipk <key>`
      writes the key into the endpoint's Sysmon log and `odin`'s alerts.
      That happened on 2026-10-10. Instead, the key travels on the guest
      agent's stdin, typed without echo, and Windows' licensing API installs
@@ -659,9 +664,12 @@ Six of those flags are worth knowing rather than copying.
   guest guide puts the driver ISO on IDE 0 for this reason. This one fails
   loudly, which is the only good thing about it — the two ISOs plus a TPM and an
   EFI disk is exactly the shape that runs out of slots.
-- **`--net0 ... bridge=vmbr0`, and no `tag=`.** `Saruman` is single-homed on
-  VLAN 30 with no trunk and no VLAN-aware bridge (ADR-0007), so `vmbr0` *is*
-  ImaginationLAN, untagged. A `tag=` here puts the guest on a VLAN the switch
+- **`--net0 ... bridge=vmbr0`, and no `tag=`.** `vmbr0` *is*
+  ImaginationLAN, untagged, with no trunk and no VLAN-aware bridge (ADR-0007).
+  `Saruman`'s third bridge, `vmbr2` on `eno3`, carries Hicks untagged for the
+  two dev VMs since 2026-12-18
+  ([ADR-0216](../adr/0216-put-the-offensive-dev-vms-on-hicks-not-the-range.md));
+  the domain's guests are not on it. A `tag=` here puts the guest on a VLAN the switch
   port does not carry, and it simply has no network. Identical to
   [`build-the-lab-guest.md`](build-the-lab-guest.md) §1, and identically easy to
   get wrong.
@@ -677,7 +685,9 @@ Six of those flags are worth knowing rather than copying.
   machine that comes back by itself is a machine that is not on demand.
 - **`iothread=1` with `virtio-scsi-single`.** They pair, and `iothread` does
   nothing without the `-single` controller. It matters more here than it did for
-  `alexander`, because this is four times the write load on the same spindles.
+  `alexander`, because this is four times the write load on the same storage
+  (the SSD pool since the hand build; this was first written against the
+  spindles).
 
 Leave the disk cache at the Proxmox default. ~~The Smart Array cache is enabled
 and battery-backed again since the pack was fitted on 2026-09-02
@@ -734,8 +744,10 @@ Nothing unusual once the driver is loaded. During each installer:
   setting the address is the exact reflex §0 forbids — it is the one thing that
   disables mitm6. Leave the IPv6 box checked; you are only editing IPv4.
 
-Then four reservations on `morpheus`, under *Services → DHCP Server →
-ImaginationLAN*, mapping each guest's MAC to its address.
+Then the reservations on `morpheus`, under *Services → DHCP Server →
+ImaginationLAN*, mapping each guest's MAC to its address: these four, and the
+two DCs as well, which a rebuilt DC first boots from (*Run it from
+`phoenix`*). The hand build made only the four.
 
 > [!IMPORTANT]
 > **The reservation is not what protects an address below `.100`.** The pool is
@@ -842,7 +854,10 @@ too. If you find yourself writing a rule, something has been misunderstood.
 
 > **Applied by `--tags replica`** ([`roles/dc_replica`](../../ansible/roles/dc_replica/tasks/main.yml),
 > then [`roles/dc_resolvers`](../../ansible/roles/dc_resolvers/tasks/main.yml)).
-> `verify.yml` runs the replication check below as `dcdiag /test:Replications`.
+> `verify.yml` checks replication with `Get-ADReplicationPartnerMetadata` on
+> each DC, not `dcdiag /test:Replications`: `dcdiag` binds to the partner DC,
+> and an SSH key logon carries no network credentials, so it fails with
+> *Access is denied* however healthy replication is.
 
 ```powershell
 # On leviathan, after joining it to the domain.
@@ -887,9 +902,10 @@ dcdiag /test:Replications
 > ([`roles/population`](../../ansible/roles/population/tasks/main.yml)): forty
 > people drawn by `scripts/gen_population.py` into a committed
 > [`population.yaml`](../../ansible/population/population.yaml), in place of
-> "five or so". The rest of this section is still
-> [#449](https://github.com/Gerrrt/HomeLab/issues/449)'s and still done by
-> hand.
+> "five or so". The rest of this section is applied by tags too: the tiers by
+> `tiers`, the GPOs by `gpos`, the audit entries by `audit` and the shares by
+> `shares` (the table in *Run it from `phoenix`*). Nothing in §5 is done by
+> hand any more; what follows is what those roles do, and why.
 
 Join `titan`, `ramuh`, `carbuncle` and `siren`. Then build the structure that
 makes an intrusion *legible* — three tiers, one admin account each, five or so
@@ -1220,7 +1236,7 @@ $d = (Get-CimInstance SoftwareLicensingProduct |
     "C:\ProgramData\windows_exporter\textfile\licence.prom"
 ```
 
-And read the number this ADR deliberately did not write down:
+And read the number ADR-0029 deliberately did not write down:
 
 ```powershell
 slmgr /dlv     # "Remaining Windows rearm count" — record it in §11
@@ -1262,9 +1278,13 @@ two commands, and the pcapng lands on `phoenix`.
 
 ## 8. Turn on the scrape
 
-On `alexander`, uncomment the `windows` job in
-[`stacks/lab/prometheus/prometheus.yaml`](../../stacks/lab/prometheus/prometheus.yaml)
-— the file names the exact lines — and reload:
+> **Done.** The `windows` job is live in the tracked
+> [`stacks/lab/prometheus/prometheus.yaml`](../../stacks/lab/prometheus/prometheus.yaml),
+> since this section turned it on. After a rebuild there is nothing to
+> uncomment: reload, and if the job does not appear, see the note below.
+
+On `alexander`, the step as first run was to uncomment the `windows` job in
+that file — the file named the exact lines — and reload:
 
 ```bash
 make reload STACK=lab
@@ -1299,9 +1319,8 @@ checklist at the end of this section. It is read-only, so run it whenever you
 like. It does not see the boundary, the tripwire or Prometheus, which are below
 and still yours.
 
-```bash
-make validate     # on alexander; checks both stacks and names which is which
-```
+Do not run `make validate` on `alexander`: it pulls every stack's images,
+about 38 GB, and filled `eden`'s OS disk on 2026-11-13. CI runs it.
 
 **The clock, read from the side that tells the truth.** On each DC:
 
@@ -1370,9 +1389,10 @@ be read as description rather than as a test:
   existing means someone "fixed" the GlobalQueryBlockList.
 - `Get-SmbServerConfiguration` on `titan` — `RequireSecuritySignature: False`.
 
-**The tripwire has logged nothing.** ADR-0014's ImaginationLAN rule
-([#234](https://github.com/Gerrrt/HomeLab/issues/234)), or until it lands the
-interface's block log, should hold no line sourced from `10.0.30.5x`. This build
+**The tripwire has logged nothing.** ADR-0014's ImaginationLAN rule,
+`Lab_Tripwire` ([#234](https://github.com/Gerrrt/HomeLab/issues/234)), should
+hold no line sourced from `10.0.30.5x`, and
+`LabSegmentReachedInternalNetwork` should not have fired. This build
 reaches no other segment and adds no rule, which makes that checkable rather
 than merely intended.
 
@@ -1444,7 +1464,7 @@ if you forget:
   address clashes with nothing; once `network.md` names it, leaving the marker
   fails and says the marker is stale.
 - `stacks/lab/prometheus/prometheus.yaml` — the `windows` job uncommented, as
-  §8 did on the guest.
+  §8 did on the guest. Done: the tracked file has it live.
 - `docs/roadmap.md` and `docs/security.md` — the build record, and the `9182`
   residual.
 - **The rearm count from §7, as a number.** ADR-0029 deliberately wrote none,

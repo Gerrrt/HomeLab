@@ -22,18 +22,24 @@ make secrets-edit     # replace every change-me value
 
 # TLS. Grafana serves https from this leaf and Prometheus verifies it with the
 # CA — see generate-certificates.md. All of them are required before the stack
-# starts; the last is the ingest proxy's, on 9090 and 3100 (#764).
+# starts: the ingest proxy's is on 9090 and 3100 (#764), the syslog listener's
+# and the firewall's client certificate are ship-firewall-logs.md §1's, and the
+# tier CA is build-the-tier-ca.md's, whose root Alertmanager, blackbox-exporter
+# and the probe mount.
 make certs ARGS=--ca
 make certs ARGS="--host grafana.matrix.elysium --ip 10.0.99.20 --dns grafana"
 make certs ARGS="--host speedtest.matrix.elysium --ip 10.0.99.20 --dns speedtest-tracker"
 make certs ARGS="--host prometheus.matrix.elysium --ip 10.0.99.20 --dns caddy"
+make certs ARGS="--host syslog.matrix.elysium --ip 10.0.99.20"
+make certs ARGS="--host morpheus.matrix.elysium --ip 10.0.99.1 --client"
+make tier-ca ARGS=--mint
 
 make validate         # confirm the configs are sound before starting anything
 make up
 ```
 
-`make up` renders the decrypted config and starts the ten services outside a profile. Give it a
-minute — Grafana waits on Prometheus and Loki reporting healthy.
+`make up` renders the decrypted config and starts the twelve services outside a profile. Give it a
+minute — Grafana waits on Prometheus reporting healthy and on Loki having started.
 
 It then asserts on its own result: every service that declares a healthcheck
 must reach `healthy`, and `make up` fails naming the service and the probe's
@@ -92,7 +98,7 @@ after 15 minutes (#914):
 ## Verify
 
 ```bash
-make ps                                     # all ten services healthy
+make ps                                     # all twelve services up, healthy where they have a check
 curl -s localhost:9090/-/healthy            # Prometheus
 curl -s localhost:3100/ready                # Loki
 curl -s localhost:9093/-/healthy            # Alertmanager
@@ -115,13 +121,15 @@ take is the thing they exist to defend against, and nothing in the stack would
 report it (#71):
 
 ```bash
-for c in prometheus alertmanager loki grafana snmp-exporter blackbox-exporter alloy; do
+for c in prometheus alertmanager loki ingest-proxy ingest-relay snmp-exporter blackbox-exporter \
+         opencanary speedtest-tracker grafana docker-socket-proxy alloy; do
   docker inspect "$c" --format '{{.Name}} init={{.HostConfig.Init}} pids={{.HostConfig.PidsLimit}}'
 done
 ```
 
-Every service should read `init=true`, and `pids=512` except `alloy`, which is
-`1024`. That reads back what Docker was *asked* for, so confirm the kernel
+Every service should read `init=true` except `speedtest-tracker`, whose image
+brings its own init and sets `init: false`, and `pids=512` except `alloy`, which
+is `1024`. That reads back what Docker was *asked* for, so confirm the kernel
 agrees — a stale cgroup directory will happily show you the old ceiling:
 
 ```bash
@@ -241,11 +249,13 @@ within two hours.
 
 `make up` recreates a container only when its *service definition* changes — a
 changed bind-mounted config file is invisible to `docker compose up -d`. So
-`make up` finishes by reloading Prometheus, Alertmanager and snmp-exporter from
-disk, and fails if any of them will not take the new config.
+`make up` finishes by reloading Prometheus, Alertmanager, snmp-exporter and
+blackbox-exporter from disk, and fails if any of them will not take the new
+config. Alloy, the ingest relay and the socket proxy have no reload endpoint, so
+it restarts them.
 
 Before that reload it checks something the reload cannot: that each container is
-actually mounting the file the repository has. `compose.yaml` bind-mounts four
+actually mounting the file the repository has. `compose.yaml` bind-mounts seven
 config files individually, and a single-file bind mount is pinned to the
 **inode** — `git merge` writes a temporary file and renames it over the target,
 so the container keeps the old inode and `/-/reload` returns 200 having
@@ -297,7 +307,7 @@ it prompts, and it is recoverable from a backup set — see
 | `GRAFANA_ADMIN_PASSWORD: unset` | `.env` not rendered | `make render` |
 | `unsubstituted placeholders remain` | An `SNMP_*` credential key is missing from the secrets file | `make secrets-edit` |
 | `compose.yaml mounts these certificates, which are missing or empty` | `make certs` was never run | [`generate-certificates.md`](generate-certificates.md) |
-| `a previous run of the stack created these as directories` | A `make up` predating the guard bind-mounted the absent certificates and Docker created directories | `rmdir` the paths it lists, then issue the certificates |
+| `these are directories, not certificates:` | A `make up` predating the guard bind-mounted the absent certificates and Docker created directories | `rmdir` the paths it lists, then issue the certificates |
 | SNMP targets `DOWN` | Community mismatch, or the device is not reachable from VLAN 99 | `make snmp-verify` (keeps the community out of your shell history) |
 | Grafana panels empty, no error | Datasource UID mismatch | `make check-dashboards` |
 | Loki `ready` returns 503, `waiting for 15s after being ready` | The 15 seconds start at the first request to `/ready`, so on a stack where nothing asks it, the first check after a start always sees this | Ask again after 15 seconds; once it says `ready` it stays ready until Loki restarts |

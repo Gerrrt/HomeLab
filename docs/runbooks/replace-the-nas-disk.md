@@ -1,8 +1,9 @@
 # Runbook: Replace a disk in `erebor`
 
 **One faulted Exos, two trays and no spare, and a dataset that had no copy
-anywhere else — so the copy came first, on 2026-09-20, and the tray waits
-for the copy, the wipe and the return label.**
+anywhere else — so the copy came first, on 2026-09-20, and the tray waited
+for the copy, the wipe and the return label. Done 2026-09-29; the steps
+below are what a second fault would follow, read as step 1's note says.**
 
 > **Status — 2026-09-29: done. `erebor` is a whole mirror again, on the
 > chipset, with the MegaRAID out.** The replacement is `ZVTLQEZ7`, a
@@ -12,9 +13,10 @@ for the copy, the wipe and the return label.**
 > `DEGRADED`, as it had been on the card. Then Replace resilvered 1.99 GiB in
 > 23 s and the scrub repaired 0 B with 0 errors, at 13:52 and 13:56 PDT.
 > Every line of step 6 reads true. The readings are in the *Done* note under
-> step 5. The long self-test on the new disk is still to run. It waits for
-> `smaug`'s memory to go in, so that no shutdown aborts it, and its result
-> is a line in [`hardware.md`](../hardware.md).
+> step 5. The long self-test on the new disk waited for `smaug`'s memory to
+> go in, so that no shutdown aborted it. The memory went in the same day,
+> 2026-09-29, but no result of the test is recorded yet: its result is a
+> line in [`hardware.md`](../hardware.md), which still reads *not yet read*.
 >
 > **Status — 2026-09-22: steps 1–4 are done and the runbook waits for a
 > drive.** Step 4 ran on 2026-09-22: `ZVTBSDL3` was offlined, wiped by the
@@ -81,8 +83,9 @@ for the copy, the wipe and the return label.**
 > on one disk.** The only thing that noticed is TrueNAS's own alert — and it
 > reached further than the web UI, which this block said until 2026-09-20:
 > TrueNAS Connect emailed it to the operator's mailbox at 03:55:49 UTC, 37 s
-> after it fired, and it was read there the next day. Whether a mailbox is a
-> phone channel is in *What is still open*.
+> after it fired, and it was read there the next day. That mailbox path is
+> gone: TrueNAS Connect was turned off on 2026-11-25
+> ([ADR-0133](../adr/0133-turn-truenas-connect-off-on-smaug.md)).
 
 `smaug` is the TrueNAS host at `10.0.40.30` on CasaBonita, which is terminal
 outward ([ADR-0016](../adr/0016-open-casabonita-inward-and-keep-it-terminal-outward.md)):
@@ -90,8 +93,10 @@ the monitoring host reaches `9100` and, since §6.2 was done on 2026-09-20,
 `22`, and nothing else. So the console steps below are done **at the machine** (option 8, *Open
 Linux Shell*) or in the TrueNAS UI at `https://10.0.40.30` from a Hicks
 workstation, and the monitoring host's part is reading the result. The pool
-is a mirror of two Seagate Exos X20 18 TB in the TS150's two 3.5" trays;
-`sda` is `ZVTBS4NL` and `sdb` is `ZVTBSDL3`, but **the serial on the drive
+is a mirror of two Seagate Exos X20 18 TB in the TS150's two 3.5" trays,
+on the chipset's SATA ports since 2026-09-29: `ZVTLQEZ7` and `ZVTBS4NL`, read
+as `sda` and `sdb` that day. During the 2026-09 fault, on the MegaRAID, `sda`
+was `ZVTBS4NL` and `sdb` the failed `ZVTBSDL3`: **the serial on the drive
 label settles which tray is which, not the letter** — letters are assigned
 at enumeration and a reboot can swap them.
 
@@ -110,9 +115,16 @@ decision (§4 of the build runbook), and with two trays and no spare there is
 nothing that can be done today that adds redundancy — the pool runs on
 `ZVTBS4NL` alone until a replacement drive is in the house, whatever the
 order of the steps. That is the argument for doing the copy carefully rather
-than the swap quickly.
+than the swap quickly. (The return clock and the dates above are the 2026-09
+fault's.)
 
 ## 1. Triage at the console, and get the exporter back
+
+> **The steps below are written around the 2026-09 fault**: `ZVTBSDL3` on
+> `sdb`, the MegaRAID and an eBay return. For a new fault, read each for
+> whichever leaf `zpool status` shows not `ONLINE`, find its device by
+> serial, and skip what was about the card: the pool has been on the
+> chipset's AHCI ports since 2026-09-29, and the card is on the shelf.
 
 At the console, before anything else, and every reading goes into the
 status block above:
@@ -560,8 +572,10 @@ same port still inherits the old one's readings until the file is rewritten.
   paged in five minutes, and the leaf rule correctly stood down. A synthetic
   faulted leaf under an ONLINE pool, this fault's own shape, then paged
   `ZpoolVdevNotOnline` in under two minutes (§6.8 step 5b).
-  TrueNAS's own alert service stays where it is, a mailbox and the web UI,
-  by decision rather than by default: the ADR declines it as the paging path.
+  TrueNAS's own alerts stay in its web UI alone, by decision: TrueNAS
+  Connect, which mailed them, was turned off on 2026-11-25
+  ([ADR-0133](../adr/0133-turn-truenas-connect-off-on-smaug.md)), and
+  Prometheus is this host's only paging path.
 - **The exporter's hang was the fault, not a habit.** It came back on a
   restart within seven minutes of the console session, so `InstanceDown` is
   the NAS disk alert only while the device is still timing out I/O. The

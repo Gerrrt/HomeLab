@@ -150,7 +150,12 @@ Check it reads back as a key file. This must print `{"kdf":`:
 sops -d --extract '["PBS_ENCRYPTION_KEY_GANDALF"]' secrets/lab.sops.yaml | head -c 7; echo
 ```
 
-Commit the re-encrypted file. Then, on `gandalf`, the paper copy. Print it and
+Commit the re-encrypted file, and in the same commit name the new key in the
+two places `scripts/check_credentials.py` holds the file to, or that check
+fails: a row in `controls/credentials.yaml` beside `golem-backup-key`
+(`{sops: lab, keys: [PBS_ENCRYPTION_KEY_GANDALF]}`, the working copy held at
+`/etc/pve/priv/storage/golem.enc` on `gandalf`), and a placeholder line in
+`secrets/lab.example.yaml` beside `PBS_ENCRYPTION_KEY`. Then, on `gandalf`, the paper copy. Print it and
 keep it beside the age key's backup ([`back-up-the-age-key.md`](back-up-the-age-key.md)):
 
 ```bash

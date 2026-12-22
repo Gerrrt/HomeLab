@@ -980,8 +980,10 @@ above.
 > that, a reused connection skips the check.
 
 - **Its disk on `range`**, the SATA SSD's pool from §1, like every guest here.
-- **`net0` on `vmbr0`** — ImaginationLAN, DHCP from the pool. Nothing points at
-  this address, so it does not get a reservation.
+- **`net0` on `vmbr0`** — ImaginationLAN, by DHCP, with a reservation for
+  `10.0.30.32` so `fimbulwinter`'s filter can name it
+  ([ADR-0213](../adr/0213-give-the-range-its-own-bloodhound-guest-and-ship-zips-to-it.md);
+  [`network.md`](../network.md) has the address).
 - **`net1` on `vmbr1`** — `172.30.30.10/24`, **no gateway**.
 
 Forwarding off, persistently. `/etc/sysctl.d/99-no-forward.conf`:
@@ -1351,7 +1353,7 @@ Then boot it, run §8's check four on it, power it off and take the snapshot
 `gandalf` stays on ([ADR-0125](../adr/0125-keep-gandalf-on-and-stop-ragnarok-on-a-timer.md),
 which superseded ADR-0124's host power-off), and so does the attack VM,
 `ragnarok`, since [ADR-0209](../adr/0209-keep-ragnarok-on-as-a-desktop-that-reaches-hackthebox.md). It starts with the host, and
-`GuestStopped` reports it when it is down. ADR-0125's stop timer, which shut it
+`HypervisorGuestStopped` reports it when it is down. ADR-0125's stop timer, which shut it
 down six hours after it started, is retired (*Retiring the attack VM's timer*,
 below). The targets still stop and revert between sessions:
 

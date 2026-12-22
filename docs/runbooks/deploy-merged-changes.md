@@ -20,6 +20,7 @@ linked from its section, and that page wins where the two differ.
 | `odin` | `stacks/soc` | by hand: `git pull`, `make up STACK=soc` |
 | `fenrir` | `stacks/sensor` | by hand: `git pull`, `make up STACK=sensor` |
 | `eden` | `stacks/bloodhound` | by hand: `git pull`, `make up STACK=bloodhound` |
+| `fimbulwinter` | `stacks/bloodhound`, as an instance | by hand: `git pull`, `make up STACK=bloodhound INSTANCE=fimbulwinter` ([`build-fimbulwinter.md`](build-fimbulwinter.md)) |
 | `garuda` | `stacks/analyst` | by hand: `git pull`, `make up STACK=analyst` |
 | `phoenix` | `tofu/` | by hand: `git pull`, then plan and apply ([`provision-lab-guests.md`](provision-lab-guests.md)) |
 | `smaug` | `stacks/media`, its root-run collectors | itself, hourly (`converge-the-host.md`, §On smaug) |
@@ -33,8 +34,11 @@ Three rules decide the order:
   before any lab agent, and the estate's on `prometheus` before `oracle`'s
   and `Saruman`'s agents.
 - **`phoenix` plans only with `gandalf` up.** The tree's second provider reads
-  `gandalf`, so every `tofu plan` needs it powered on
+  `gandalf`, so every `tofu plan` needs it up
   ([ADR-0116](../adr/0116-build-the-range-attack-vm-with-opentofu-and-prove-it-with-a-script.md)).
+  It is always on since
+  [ADR-0125](../adr/0125-keep-gandalf-on-and-stop-ragnarok-on-a-timer.md), so
+  this matters only when it is down.
 - **A runbook's own order beats this page's.** When a change comes with
   steps of its own (a TLS move, a rebuild), do them in the order that
   runbook gives.
@@ -120,8 +124,8 @@ README gives a proof for the change, run it before moving on.
 
 ## 5. The lab guests
 
-On `odin`, `fenrir`, `eden` and `garuda`: `git pull`, then
-`make up STACK=<stack>` from the table. `eden` is on demand, so a change can
+On `odin`, `fenrir`, `eden`, `fimbulwinter` and `garuda`: `git pull`, then
+the `make up` from the table (`fimbulwinter`'s names its `INSTANCE`). `eden` is on demand, so a change can
 wait for its next start. Then check the guest's newest data in the lab's
 Grafana is minutes old.
 
@@ -129,8 +133,13 @@ Grafana is minutes old.
 
 From the Mac, after `git pull`:
 
-- **The Alloy agent.** `make deploy-agent ARGS="<user>@<host>"` for `oracle`
-  and `Saruman`, which push to `prometheus`. For `oracle`, run it from the
+- **The Alloy agent.** `make deploy-agent ARGS="<user>@<host>"` for `oracle`,
+  `Saruman` and `trinity`, which push to `prometheus`; `trinity`'s from a
+  Hicks workstation, since it does not take `prometheus`'s key
+  ([`build-the-sensitive-tier-host.md`](build-the-sensitive-tier-host.md)).
+  `gandalf` pushes there too, metrics only, from a Hicks workstation:
+  `scripts/deploy-agent.sh --metrics-only --runtime native root@10.0.30.30`
+  ([`build-the-playground.md`](build-the-playground.md)). For `oracle`, run it from the
   Mac with the agent's two tokens exported from the password manager, as
   [`add-monitored-device.md`](add-monitored-device.md) shows. Not from
   `prometheus`: its key on `oracle` reaches only the backup gate
@@ -140,7 +149,8 @@ From the Mac, after `git pull`:
   push to the lab, add `--monitoring-host 10.0.30.40`.
   - **Tokens.** For a lab host, nothing is decrypted on the Mac: export
     `INGEST_TOKEN` and `INGEST_TOKEN_READER` from `secrets/lab.sops.yaml` on
-    `alexander` first. For `Saruman`, export them from the password manager.
+    `alexander` first. For `Saruman`, `trinity` and `gandalf`, export them
+    from the password manager.
     Header comments in `scripts/deploy-agent.sh` give the reason.
   - **Arrival check.** The script checks that the agent's data arrives. A
     missing or refused reader token, or a proxy it cannot reach, makes it
@@ -158,7 +168,7 @@ From the Mac, after `git pull`:
 ## 7. `phoenix`
 
 1. `git pull` in its checkout.
-2. Power `gandalf` on, and source `phoenix.env` as
+2. Check `gandalf` is up (it is always on, ADR-0125), and source `phoenix.env` as
    [`provision-lab-guests.md`](provision-lab-guests.md) does.
 3. `tofu -chdir=tofu plan`. Read every line: the plan must touch only the
    guests the change meant to touch. Anything else is a stop, not an apply.

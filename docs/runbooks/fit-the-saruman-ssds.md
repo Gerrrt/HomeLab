@@ -96,7 +96,9 @@ both arrays — not assumed from either.**
 > **The layout is the second logical drive, and the documents are flipped.**
 > The SSDs are logical drive 2 on the P440ar, RAID 1, Smart Path; the two
 > 7.2K disks — **SATA, not SAS**, which step 3 settled — keep Proxmox, the
-> ISOs and `local-lvm`, now empty. "Flipping the documents" below records
+> ISOs and `local-lvm`. That is not empty: `phoenix` (170) was created on it
+> (step 9), and `tofu/guests.tf` puts `eden`'s OS disk there;
+> `pvesm list local-lvm` on `Saruman` says what sits on it today. "Flipping the documents" below records
 > what moved on 2026-09-20 and where. The 2026-09-17 baseline in step 0 is
 > still the *Before* column of every table here.
 
@@ -123,7 +125,8 @@ reconnect.
 The SFF bays are hot-plug and `qm move-disk` on a running guest is an online
 operation, so **no guest stops and no alert needs to be scheduled around**.
 [`schedule-maintenance.md`](schedule-maintenance.md) is not the shape of this
-job. Two alerts still get silenced in step 1, not because anything is going
+job. One alert, `IloHardwareDegraded`, still gets two silences in step 1,
+scoped to the new logical-drive and physical-drive indexes, not because anything is going
 down but because a freshly created logical drive may legitimately report
 `degraded` while the controller syncs it, and `IloHardwareDegraded` is
 `severity: critical` with a ten-second `group_wait` on the `urgent` receiver.
@@ -207,7 +210,7 @@ reading `other` rather than `enabled`. Four independent columns agreeing that
 nothing is allocated is much weaker support for "the iLO simply does not
 populate the ratio" than one column was. Step 6 is where that gets settled.
 
-## 1. Silence the two alerts a new array legitimately trips — on `prometheus`
+## 1. Silence the one alert a new array legitimately trips, twice — on `prometheus`
 
 The repo documents *deleting* a silence
 ([`fit-the-ups-battery.md`](fit-the-ups-battery.md) §3), and
@@ -251,10 +254,12 @@ curl -sS http://localhost:9093/api/v2/silences | python3 -c 'import json,sys; [p
 
 **Three properties, each of which this repository already argues for somewhere.**
 
-**Narrower than the precedent.** The battery silence on 2026-08-31 could only
-manage `alertname` + `device`, and for five weeks a power-supply fault on the
-same box would have been suppressed with the battery.
-`IloHardwareDegraded`'s expression is an `or` of six series, so the firing
+**Narrower than the precedent.** The battery silence on 2026-08-31 matched
+`alertname` + `device` (`IloBatteryCondition` and `IloWriteCacheDisabled` on
+`shiva`), and stood two days. It could not have hidden a power-supply fault,
+which fires `IloHardwareDegraded`; but on this job the alert to silence *is*
+`IloHardwareDegraded`, and a matcher on `alertname` + `device` would hide every
+fault it covers. `IloHardwareDegraded`'s expression is an `or` of six series, so the firing
 alert inherits the labels of whichever series matched — which means the
 matcher can name `cpqDaLogDrvIndex` or `cpqDaPhyDrvIndex` and leave
 temperature, supplies, the controller and the *existing* mirror completely
@@ -816,7 +821,7 @@ qm move-disk 140 scsi0 large_data
 `drive-mirror`: the guest keeps running throughout, with a brief pivot at the
 end. `HypervisorGuestStopped` needs a full hour of `homelab_guest_running == 0`
 and never sees anything. The honest cost is that copying the disk *off* a
-90-IOPS mirror saturates it for the duration — the disk is 64 GiB as built
+90-IOPS mirror saturates it for the duration — the disk is 100 GiB as built
 ([`build-the-lab-guest.md`](build-the-lab-guest.md) §1; confirm with
 `qm config 140`, it may have grown), and the copy is sequential, so likely ten
 to twenty minutes — and the guest is slow while it runs. `--bwlimit` is there
@@ -981,7 +986,7 @@ comfortably under 30 s.
 | Symptom | Cause | Fix |
 | --- | --- | --- |
 | `ssacli` will not install | ~~No trixie suite from HPE's MCP SDR~~ The suite exists since 2026-09-08, so it is the keyring or the network | Path 2 in step 2, then path 3 — with the three silences step 2 names. Record which one worked |
-| `ssacli` installs, `ctrl all show` finds no controller | The binary cannot reach the P440ar through `hpsa` on this kernel — item 1 of "What this runbook does not know", the part that is still open | Path 3, with the silences. Record the exact error |
+| `ssacli` installs, `ctrl all show` finds no controller | The binary cannot reach the P440ar through `hpsa` on this kernel. It could on 2026-09-19 (item 1 of "What this runbook does not know"), so suspect a kernel or `ssacli` upgrade since | Path 3, with the silences. Record the exact error and the two versions |
 | `lvcreate -L` refuses for lack of free extents | The volume group is all thin pool: `pvesh ... lvmthin` gives it everything but the metadata | The `-V ... -T` form in step 8 |
 | `ctrl all show` prints a slot other than 0 | This chassis is not wired as assumed | Stop. Every `slot=0` in this runbook is wrong; re-derive them all |
 | Drives do not seat in the bays | No HPE SmartDrive carriers | Stop at step 4. This is a purchase, and a purchase edits the roadmap's buy table |
@@ -1052,8 +1057,9 @@ Written down rather than asserted, in the shape of
 settling it is most of the value of doing the fit carefully.
 
 1. **Whether `ssacli` can be installed on Proxmox VE 9 at all.** Debian 13
-   trixie; HPE's MCP SDR is not known to publish a trixie suite; nothing in this
-   repository is evidence it has ever run here. Three paths in step 2. *Still
+   trixie; HPE's MCP SDR was not then known to publish a trixie suite (it
+   does, below); nothing in this repository was evidence it had ever run
+   here. Three paths in step 2. *Still
    open after 2026-09-19:* path 3 was used and neither `ssacli` path was
    attempted, so this is exactly as unknown as it was, and steps 3 and 6 are
    waiting on it. *Narrowed the same evening:* the SDR does publish a

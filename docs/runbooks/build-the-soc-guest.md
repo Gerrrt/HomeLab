@@ -7,10 +7,9 @@ second evening
 the KVM or `shiva`), an Ubuntu Server ISO, a shell on `alexander` for §7 and
 §9, and a domain admin on `bahamut` for §11
 **Before this:** the domain — [#414](https://github.com/Gerrrt/HomeLab/issues/414),
-[`build-the-lab-domain.md`](build-the-lab-domain.md). Everything up to §10 can
-be done without it, and §10's checks will pass on a SIEM with nothing to say;
-"an agentless Wazuh still has nothing to say" is why #266 waits on #414 and why
-this runbook does not close either issue by itself.
+[`build-the-lab-domain.md`](build-the-lab-domain.md), built 2026-09-25.
+Everything up to §10 can be done without it, but §10's checks will pass on a
+SIEM with nothing to say: an agentless Wazuh still has nothing to say.
 
 This builds the host [ADR-0030](../adr/0030-give-the-security-tooling-its-own-guest-and-its-own-stack.md)
 called for: Wazuh and Velociraptor in one stack on a guest of their own,
@@ -40,27 +39,15 @@ than carrying a second copy that drifts.
 | First user | **uid 1000** | The indexer image runs as uid 1000 and mounts the 0600 user database `make render` writes; `render-config.sh` refuses any other uid. The first user the installer creates is 1000 — do not create a second one to deploy from |
 
 > [!IMPORTANT]
-> **`odin` holds the evidence, and has revert rather than backup.**
-> [ADR-0027](../adr/0027-defer-proxmox-backup-server-until-there-is-somewhere-to-send-it.md)
-> deferred PBS until `smaug` answered on `10.0.40.30`, and `smaug` has answered
-> since 2026-09-16 — so what stands between this guest and a backup is no
-> longer the NAS existing. It is that ADR-0027's sync job was designed against
-> a Linux host and `smaug` runs TrueNAS
-> ([#485](https://github.com/Gerrrt/HomeLab/issues/485) carries the re-read),
-> and that `erebor` was one disk until
-> [#558](https://github.com/Gerrrt/HomeLab/issues/558) — answered
-> 2026-09-29, when the mirror resilvered. Until both are answered, a lost mirrored pair loses the record of what the estate saw, which
-> cannot be rebuilt from a runbook the way a domain controller can. Snapshot
-> the guest in Proxmox before each exercise, and treat the store as practice
-> rather than evidence. **Decided 2026-09-23, not yet built:**
-> [ADR-0053](../adr/0053-run-pbs-on-saruman-with-its-datastore-on-smaug-over-nfs.md)
-> backs `odin` up, every disk, to PBS with its datastore on `erebor`. Until
-> that is built, this note stands.
->
-> **History since 2026-10-03.** `golem` is built
+> **`odin` holds the evidence, and it is backed up.** `golem`
 > ([`build-the-backup-guest.md`](build-the-backup-guest.md),
-> [#485](https://github.com/Gerrrt/HomeLab/issues/485)), and `odin` is in its
-> nightly 21:00 job. `odin` has backup as well as revert from that night.
+> [#485](https://github.com/Gerrrt/HomeLab/issues/485)) takes it, every disk,
+> in its nightly 21:00 job to PBS with its datastore on `erebor`
+> ([ADR-0053](../adr/0053-run-pbs-on-saruman-with-its-datastore-on-smaug-over-nfs.md)),
+> since 2026-10-03. Before that it had revert and no backup
+> ([ADR-0027](../adr/0027-defer-proxmox-backup-server-until-there-is-somewhere-to-send-it.md)).
+> A backup is not a revert point for an exercise: snapshot the guest in
+> Proxmox before each one, so an exercise can be undone without a restore.
 
 ## 1. Create the VM
 
@@ -90,9 +77,8 @@ whose gap nobody sees until the next exercise.
 **`large_data`, not `local-lvm`.** The SSD pool exists since 2026-09-19 and
 `alexander` has lived on it since 2026-09-20; `odin` joins it rather than
 being the one guest left on the spindles. `ssd=1` makes the guest see a
-non-rotational disk. The pool is shared with `alexander`'s 100 GiB and, once
-[#414](https://github.com/Gerrrt/HomeLab/issues/414) builds, the domain's six
-— check `pvesm status` and `lvs large_data` for room before creating the disk.
+non-rotational disk. The pool is shared with `alexander`'s 100 GiB and the
+domain's six ([#414](https://github.com/Gerrrt/HomeLab/issues/414)) — check `pvesm status` and `lvs large_data` for room before creating the disk.
 Leave the cache at the Proxmox default; `alexander`'s §1 explains why that is
 right on this array too (SSD Smart Path, no controller cache, capacitor-backed
 drives).
@@ -206,7 +192,7 @@ otherwise write the evidence store onto the OS disk and fill `/`.
 `nofail` lets the guest boot, and be reached over SSH, when the disk is
 missing. The stack still stays down.
 
-Then the three directories, owned by the users that write them:
+Then the four directories, owned by the users that write them:
 
 ```bash
 sudo install -d -m 0750 -o 1000 -g 1000 /srv/soc-data/indexer
@@ -330,7 +316,7 @@ sysctl vm.max_map_count
 The last line must print `262144`. A file under `sysctl.d` survives a reboot,
 which is why it is not `sysctl -w` alone.
 
-## 5. Its own age key, and the seven secrets
+## 5. Its own age key, and the eight secrets
 
 **On `odin`, never on the monitoring host** — `alexander`'s §4 explains why
 `bootstrap.sh` refuses when the key it would write already belongs to another
@@ -341,7 +327,7 @@ cd ~/code/Gerrrt/HomeLab
 make secrets-init STACK=soc
 ```
 
-Two of the seven values are bcrypt hashes, made with the indexer image's own
+Two of the eight values are bcrypt hashes, made with the indexer image's own
 tool. It prompts for the password and prints the hash, so nothing lands in
 shell history; run it twice, once for `INDEXER_PASSWORD` and once for
 `DASHBOARD_PASSWORD`, and paste each hash into the matching `*_HASH` key:
@@ -483,7 +469,7 @@ datastore on 2026-10-10) — that is the outbound connection you will see, and i
 healthy is normal.
 
 If the indexer or Velociraptor fails at once with *failed to mount local
-volume … no such file or directory*, the data disk is not mounted, or its two
+volume … no such file or directory*, the data disk is not mounted, or §2's four
 directories were never made. That is §2's guard working. `findmnt
 /srv/soc-data` says which; do not create the directories anywhere else to
 get past it.
@@ -592,16 +578,13 @@ docker compose -f stacks/soc/compose.yaml exec -T wazuh.indexer \
 re-derivation ADR-0030 asks for after a fortnight: an index that never left
 the `hot` state means the delete has never fired.
 
-Then **on `alexander`**, uncomment the `velociraptor` job at the foot of
-`stacks/lab/prometheus/prometheus.yaml` and apply it:
-
-```bash
-make up STACK=lab
-```
-
-It landed commented for the reason the `windows` job did: a scrape of an
-address that does not exist yet is `InstanceDown` firing from the day the
-file deploys. Commit that too.
+Then **on `alexander`**, check the lab's Prometheus scrapes it. The
+`velociraptor` job at the foot of `stacks/lab/prometheus/prometheus.yaml` is
+live in the tracked file; it landed commented, for the reason the `windows`
+job did (a scrape of an address that does not exist yet is `InstanceDown`
+firing from the day the file deploys), and was uncommented once `odin` was
+built. If `alexander`'s checkout is behind that, `make up STACK=lab`. Then
+`up{job="velociraptor"}` must be 1 in the lab's Prometheus.
 
 > [!NOTE]
 > **If the indexer was ever started with the wrong user database** — a first
@@ -621,12 +604,17 @@ file deploys. Commit that too.
 
 ## 10. Verify — including the things that fail quietly
 
+On `odin`, the checks for this stack alone:
+
 ```bash
-make validate
+docker compose -f stacks/soc/compose.yaml config -q
+make ps STACK=soc
+make check-container-health STACK=soc
 ```
 
-Checks all three stacks and names which is which on every line. Then the
-things `make validate` cannot see:
+Not `make validate`: it pulls the images of every stack in the repository,
+about 38 GB, onto a 48 GB OS disk. Leave the full suite to CI or a host with
+the room. Then the things those checks cannot see:
 
 **The two UIs, from Hicks.** `https://10.0.30.60/` is the Wazuh dashboard
 (`admin`, `INDEXER_PASSWORD`); `https://10.0.30.60:8889/` is Velociraptor
@@ -841,7 +829,7 @@ has a step below:
 
 | What | Where | Why it matters |
 | --- | --- | --- |
-| The client, as a service | The six domain machines, from the GPO in §11 | An enrolled client keeps dialling `10.0.30.60:8000` and obeys whichever server answers with the right CA |
+| The client, as a service | The six domain machines, by the pipeline's `soc_agents` role or the GPO in §11, and `garuda`, by the `.deb` §11 stages | An enrolled client keeps dialling `10.0.30.60:8000` and obeys whichever server answers with the right CA |
 | The server config, **including the CA's private key** | `stacks/soc/velociraptor/etc/` in the checkout on `odin` (gitignored) | Whoever holds it can stand up a server every orphaned client trusts |
 | The datastore | `/srv/soc-data/velociraptor` on the data disk | Every collection: the evidence, and a map of every host |
 
@@ -851,10 +839,24 @@ is installed on `odin` outside those three places.
 
 ### 1. The clients, first, while the server can still see them
 
-Remove the MSI assignment from the GPO §11 created: *Computer
-Configuration → Policies → Software Settings → Software installation →*
-the Velociraptor package → *All Tasks → Remove → Immediately uninstall*.
-Each machine uninstalls at its next boot. Then check on each of the six:
+How a client leaves depends on how it came:
+
+- **A `tofu`-built domain** has no GPO to remove: the pipeline's
+  [`soc_agents`](../../ansible/roles/soc_agents/) role installed the MSI by
+  product code (`soc_agents_velociraptor_product_id` in its defaults). On each
+  of the six, as an administrator, `msiexec /x <that product code> /qn`, and
+  take Velociraptor out of the role in the same change, or the next pipeline
+  run puts it back.
+- **The hand-built domain:** remove the MSI assignment from the GPO §11
+  created: *Computer Configuration → Policies → Software Settings → Software
+  installation →* the Velociraptor package → *All Tasks → Remove →
+  Immediately uninstall*. Each machine uninstalls at its next boot.
+- **`garuda`**, and any other Linux host enrolled from the staged `.deb`:
+  `sudo dpkg --purge velociraptor-client`, then
+  `systemctl status velociraptor_client` must say the unit is not found.
+  Delete any client config the purge left behind, for the reason below.
+
+Then check on each of the six:
 
 ```powershell
 Get-Service Velociraptor -ErrorAction SilentlyContinue
@@ -910,9 +912,9 @@ sudo rm -rf /srv/soc-data/velociraptor
 
 ### 4. Close what it opened, and check
 
-- The lab's Prometheus scrapes `10.0.30.60:8003` once §9 has uncommented
-  that job in `stacks/lab/prometheus/prometheus.yaml`. Comment it back out
-  in the same change, or it becomes a target that is down forever.
+- The lab's Prometheus scrapes `10.0.30.60:8003` through the `velociraptor`
+  job in `stacks/lab/prometheus/prometheus.yaml`. Comment it back out in the
+  same change, or it becomes a target that is down forever.
 - From `alexander`, prove the three ports are closed:
 
   ```bash
@@ -921,15 +923,24 @@ sudo rm -rf /srv/soc-data/velociraptor
 
   Since #1139, `8889` is published by the stack's `caddy`, not by
   Velociraptor, so with Velociraptor gone the first run still shows
-  `8889 OPEN`: that is Caddy's listener, with nothing behind it. Remove
-  the `:8889` site from `stacks/soc/Caddyfile` and the `8889` line from
-  `caddy`'s `ports:`, `make up STACK=soc`, and run the loop again. Now all
-  three `closed`.
-- The MSI on SYSVOL: delete it. It carries the client config inside it.
+  `8889 OPEN`: that is Caddy's listener, with nothing behind it. Closing it
+  is a change to the repository first, not just to this guest. `make up`
+  brings up every service `compose.yaml` defines, so while `velociraptor` and
+  `velociraptor-ca` are in it, it would either recreate Velociraptor (a new
+  CA and an empty datastore) or fail on the bind paths step 3 emptied; and
+  `caddy` cannot start without `velociraptor-ca` finishing and the
+  `gui-ca.pem` it mounts. So in one PR take out of `compose.yaml` (or put
+  behind a profile) the `velociraptor` and `velociraptor-ca` services,
+  `caddy`'s `depends_on` on `velociraptor-ca` and its `gui-ca.pem` mount, and
+  the `8889` line from `caddy`'s `ports:`, and remove the `:8889` site from
+  `stacks/soc/Caddyfile`. Once it merges, `make up STACK=soc` and run the
+  loop again. Now all three `closed`.
+- The staged clients: delete the Velociraptor MSI on SYSVOL, if the GPO
+  route was used, and the Velociraptor MSI and `.deb` under
+  `${SOC_DATA_DIR}/agent-msi`. Each carries the client config inside it.
 - `docs/network.md`, `stacks/soc/README.md` and ADR-0030's port table stop
-  listing 8000, 8889 and 8003 on `odin`. If the service leaves the
-  repository rather than just this guest, that is a change to
-  `compose.yaml` and to ADR-0030, made as its own PR.
+  listing 8000, 8889 and 8003 on `odin`. A removal meant to last is also a
+  change to ADR-0030, which is a new ADR that supersedes it.
 
 Reinstalling after this is a fresh first start: a new CA, a new MSI, and the
 §11 rollout again. That is the point. Nothing from the removed install can

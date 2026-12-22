@@ -7,14 +7,16 @@ under `backups/` on the monitoring host (10.0.99.20)
 ([ADR-0132](../adr/0132-carry-the-offsite-copy-on-the-spare-drive.md), [`hardware.md`](../hardware.md)), brought back to
 the monitoring host and mounted, with a few gigabytes free
 
-This is the third of the ninety-day proofs, and the only one that is not a
-key.
+This is one of the two ninety-day proofs, beside the CA key's, and the only
+one that is not a key. The age keys' proofs have had no deadline since
+[ADR-0120](../adr/0120-drop-the-age-key-proof-deadline.md).
 
 ## Why
 
 Three things leave this host on their own — `make backup-firewall` nightly,
 `make backup` and `make backup-nas` weekly — and each copies itself to
-`oracle` and fails if it cannot. That is off-host. It is not offsite: both
+`oracle` and fails if it cannot. A fourth, the wiki's database set
+(`make backup-wiki`, nightly), stays on this host alone. That is off-host. It is not offsite: both
 laptops share a shelf, a switch, a circuit and a roof, and `verify-backups`
 proving every morning that `oracle` still holds every byte says nothing about
 the room. [ADR-0048](../adr/0048-carry-the-estates-backup-sets-with-the-second-recipient.md)
@@ -76,6 +78,7 @@ Expect:
 -- first visit — nothing on the medium to re-verify
 copied 20260920T033007Z to /path/to/the/medium/backups/volumes/observability — every archive hashes to its MANIFEST entry
 copied 20260920T060234Z to /path/to/the/medium/backups/nas — every archive hashes to its MANIFEST entry
+copied 20260920T044500Z to /path/to/the/medium/backups/wiki — every archive hashes to its MANIFEST entry
 copied config-20260920T051013Z.sops.yaml to /path/to/the/medium/backups/firewall — byte-identical, sha256 recorded beside it
 the medium holds the newest of each kind, proved — offsite, not just off-host. Keep it out of the house.
 ```
@@ -131,8 +134,8 @@ started in a second terminal while a copy is running waits for the copy
 rather than sweeping it away mid-write.
 
 Before the first visit the deadline is declared and nothing has succeeded, so
-`ScheduledJobNeverRan` names `offsite-copy` — the same state the key proofs
-start in, and the honest reading of a copy nobody has made.
+`ScheduledJobNeverRan` names `offsite-copy` — the same state the CA key proof
+starts in, and the honest reading of a copy nobody has made.
 
 ## Restoring from the medium
 

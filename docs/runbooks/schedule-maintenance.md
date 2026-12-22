@@ -55,7 +55,7 @@ set, weekly, after the stack is back up
 keeps `SW_KEEP` exports, default thirty. And `verify-backups`
 asks `oracle` to hash what it holds every morning, so a copy that has stopped
 existing is that job's failure within a day. No rule names any of the three;
-the generic pair above carries them all. The same runs bound what accumulates
+the generic pair, `ScheduledJobFailed` and `ScheduledJobStale`, carries them all. The same runs bound what accumulates
 here — `FW_KEEP`, default thirty, for the exports; `KEEP`, default seven, for
 the sets — and nothing else: their key on `oracle` reaches only
 `homelab-backup-gate`, which cannot delete
@@ -124,6 +124,7 @@ the host.
 | `gateway-state` | `make gateway-state` | every 15 minutes | 90 minutes |
 | `pf-hygiene` | `make pf-hygiene-state` | every 15 minutes, from :07 | 90 minutes |
 | `silence-state` | `make silence-state` | every 15 minutes | 90 minutes |
+| `port-state` | `make port-state` | every 15 minutes, from :10 | 90 minutes |
 | `prune-images` | `make prune-images` | Mondays 04:00 | 14 days |
 | `workflow-state` | `make workflow-state` | daily 10:00 | 2 days |
 | `restore-drill` | **you**, `make restore-drill KEY=…` from `desktop-02`, as [`restore-the-stack.md`](restore-the-stack.md#the-monthly-restore-drill) says | no timer; monthly | 70 days (`RestoreDrillMissed` at 36) |
@@ -132,10 +133,12 @@ the host.
 | `neo`'s HTTPS leaf | **you**, `make certs ARGS="--host neo.matrix.elysium --ip 10.7.7.2 --force"`, then import it on the switch | no timer; once, before **2029-01-06** | **nothing alerts** |
 | `mjolnir`'s card HTTPS leaf | **you**, [`generate-certificates.md`](generate-certificates.md) *The APC card's leaf*, steps 1 to 5 | no timer; once, before **2029-02-26** | `TlsCertificateExpiringSoon` at 30 days, `TlsCertificateExpiryImminent` at 7 |
 
-Thresholds are roughly twice the period, never once: a threshold equal to the
+Thresholds are at least twice the period, never once: a threshold equal to the
 period fires on every run that slips past its jitter window, whereas twice
-tolerates one missed run and not two. `converge` is the one exception at three
-times, because it shares the `backups` lock and a run that queues behind the
+tolerates one missed run and not two. Several are wider: three days for the
+daily `verify-backups`, `backup-firewall` and `backup-switch`, and ninety
+minutes for the jobs that run every fifteen. `converge` is at three times
+because it shares the `backups` lock and a run that queues behind the
 weekly archive can legitimately spend its full 900-second wait and then be an
 hour late. Being late for a reason is not the finding.
 
@@ -182,9 +185,10 @@ window that avoids working hours: every VLAN crosses this switch, and silence
 `component=~"internet|network"` under the upgrade's issue first.
 
 `dashboards-drift`, `check-versions` and `loki-coverage` are the odd ones out,
-and worth reading as a different kind of job. Every other row here proves that
-something *happened* — an archive was written, a device answered. These three
-prove that nothing *diverged*. `dashboards-drift` runs `make dashboards-export
+and worth reading as a different kind of job. Most rows here prove that
+something *happened* — an archive was written, a device answered. These three,
+like `firewall-claims` and `network-inventory` below, prove that nothing
+*diverged*. `dashboards-drift` runs `make dashboards-export
 ARGS=--check`, which writes nothing and exits non-zero when the running Grafana
 holds a dashboard edit that git does not. `check-versions` asks Prometheus what
 OS each host is actually running and exits non-zero when a document disagrees —
@@ -207,10 +211,10 @@ at all.
 **Agent hosts run these collectors too, and not through this table.** A host that
 runs Alloy but has no checkout of this repository — `oracle` — gets the
 collectors and their own timers installed directly, by `make
-install-agent-collectors AGENT=user@host`. It ships every collector the script's
-`COLLECTORS` table names — `patch-state`, `smart-state`, `pve-version`, `cert-expiry`,
-`guest-state`, `thin-pool-state`, `guest-disk-state`, `guest-service-state`, `pve-firewall-state`, `iso-store-state`, `zeek-mirror-state`, `pbs-task-state`, `drift-check`, `appliance-state`, `hardening-state` and `container-state`, plus the two
-rows that collect nothing, `zeek-mirror` and `prune-images`, and one scheduled job, `zeek-archive-prune` — and checks each host's requirements **per
+install-agent-collectors AGENT=user@host`. It ships every row of the script's
+`COLLECTORS` table, which is the list — the collectors, the two rows that
+collect nothing, `zeek-mirror` and `prune-images`, and two scheduled jobs,
+`zeek-archive-prune` and `backup-retention` — and checks each host's requirements **per
 collector**, so a host without apt still gets SMART and the one it cannot have
 is reported rather than skipped silently. `ARGS='--only smart-state'` narrows
 it.
@@ -223,7 +227,7 @@ writes no `.prom`. Every minute it puts the `tc` mirror back on every port of
 each lose it. `zeek-mirror-state` reads the same kernel state without touching
 it, every five minutes, and publishes `homelab_zeek_mirror_active`: 1 only while
 the sensor runs, every port mirrors to its tap by name, and packets arrive.
-`ZeekMirrorInactive` pages on 0 after ten minutes. The two are separate so that
+`ZeekMirrorInactive` warns on 0 after ten minutes. The two are separate so that
 disabling the first proves the second, which is
 [`build-the-sensor-guest.md`](build-the-sensor-guest.md) §7. Both require `qm`,
 so they install on the hypervisor and nowhere else.
@@ -532,9 +536,9 @@ outcome metrics to the same filename ([#360](https://github.com/Gerrrt/HomeLab/i
 The collector's file is now `apt-patch-state.prom`, and the wrapper refuses to
 overwrite a `.prom` it did not write.
 
-`firewall-claims` is the only job here that watches something this repository
-does not change. Every other row watches this estate's own configuration; the
-firewall's ruleset lives in `Gerrrt/Lemmiwinks` and in the pfSense web UI, so
+`firewall-claims` is one of the jobs here that watch something this repository
+does not change, with `network-inventory`, `pkg-state` and `workflow-state`.
+Most rows watch this estate's own configuration; the firewall's ruleset lives in `Gerrrt/Lemmiwinks` and in the pfSense web UI, so
 the drift it hunts opens on days when nothing here was deployed. That is exactly
 how it went unnoticed three times on 2026-09-06 — ADR-0013's default-deny claim
 four days stale ([#344](https://github.com/Gerrrt/HomeLab/issues/344)), its
@@ -557,7 +561,7 @@ right.
 | job | user | needs | reads |
 | --- | --- | --- | --- |
 | `smart-state` | **root** | raw device access for `smartctl` | this host's disks, and the baseline table |
-| `smart-state-remote` | `robo` | the operator SSH key | `morpheus` |
+| `smart-state-remote` | `robo` | the jobs key ([ADR-0152](../adr/0152-give-prometheuss-jobs-a-key-of-their-own.md)) | `morpheus` |
 
 `smart-state` is the only job in this table that runs as root: `smartctl` issues
 ATA and NVMe pass-through ioctls and no group membership substitutes. A root unit
@@ -568,10 +572,10 @@ not need instead: `ProtectSystem=strict`, one `ReadWritePaths`, `PrivateNetwork`
 and every kernel-surface toggle.
 
 `smart-state-remote` needs the opposite thing — a *credential*, not a privilege.
-The key at `/home/robo/.ssh/id_ed25519` is `robo`'s, is what `backup-firewall`
-has used since [#92](https://github.com/Gerrrt/HomeLab/issues/92) and
-`backup-volumes` and `verify-backups` since
-[#535](https://github.com/Gerrrt/HomeLab/issues/535), and root does not have it.
+The key at `/home/robo/.ssh/id_ed25519_jobs` is `robo`'s jobs key, the one
+`backup-firewall`, `backup-volumes` and `verify-backups` use since
+[ADR-0152](../adr/0152-give-prometheuss-jobs-a-key-of-their-own.md) took the
+default key off those logins, and root does not have it.
 
 **One unit tried to be both users and failed twice**, each time in the gap
 between "works by hand as `robo`" and "works as the unit". As root it could not
@@ -682,7 +686,7 @@ hour and is comfortably present at that window. The window is `WINDOW` in the
 Makefile, and the unit deliberately sets none of its own, so there is one
 number in one place.
 
-It exists because of a trade made in
+`dashboards-drift` exists because of a trade made in
 [#100](https://github.com/Gerrrt/HomeLab/issues/100). `allowUiUpdates` was
 `false`, which meant a UI edit could never be saved at all — and so the
 committed JSON and the running dashboard could not disagree. That also meant
@@ -692,7 +696,7 @@ committed JSON and the running dashboard could not disagree. That also meant
 run `make dashboards-export`. Fix it by running that, reviewing `git diff` and
 committing — not by silencing the job.
 
-Both halves of that table live in one place. The cadence is in the `.timer`
+Both halves of the [What runs, and when](#what-runs-and-when) table live in one place. The cadence is in the `.timer`
 files, the threshold is in the `JOBS` table in
 [`install-timers.sh`](../../scripts/install-timers.sh), and `make check-timers`
 derives each timer's real period from `systemd-analyze calendar` and refuses to
@@ -803,9 +807,9 @@ it. Both checks then apply to it, with nothing else to change.
 
 ### The workflows GitHub runs, and the audit's token
 
-Seven workflows run on GitHub's schedule rather than on a timer here:
+Eight workflows run on GitHub's schedule rather than on a timer here:
 `cve-scan`, `digests`, `weekly-audit`, `wiki-watch`, `eol-watch`,
-`scorecard` and `changelog-fold`. A failed
+`scorecard` and `changelog-fold` weekly, and `state-report` quarterly. A failed
 run is its own notification, because GitHub emails it. A schedule that has
 stopped firing sends nothing, and GitHub stops a public repository's schedules
 after 60 days with no activity. `workflow-state` asks the public API every day
@@ -1046,8 +1050,8 @@ grep downtime backups/volumes/*/MANIFEST | tail -1
 > The normal run is about ninety seconds against a fifteen-minute grace, which is
 > comfortable — but check the `downtime` field above against your own monitor's
 > grace rather than trusting that sentence. This is the reason
-> `homelab-backup-volumes.timer` is the one timer here with
-> `RandomizedDelaySec=0`: a randomised start would make the expected gap
+> `homelab-backup-volumes.timer` sets
+> `RandomizedDelaySec=0` (as `trinity`'s backup and verify timers do): a randomised start would make the expected gap
 > unstateable.
 
 Two more things that look alarming and are not. `InstanceDown` does **not** fire
@@ -1064,12 +1068,12 @@ expected rather than a second fault.
 | Symptom | Cause | Fix |
 | --- | --- | --- |
 | `ScheduledJobNeverRan` right after install | The job has a threshold declared and has never reported a result | Expected for `verify-ca-key-backup` until you first verify the CA key, and for `offsite-copy` until the first visit makes the copy. For anything else, `systemctl start homelab-<job>.service` and read the journal |
-| `ScheduledJobStaleCritical` | A job has gone three of its own periods without a success — one and a half of the allowance in the `JOBS` table, which is twice the period; a weekly backup three weeks stale, a nightly one three nights, and never under a day for the hourly collectors — and the `ScheduledJobStale` warning for it has been repeating on the in-house channel unanswered | The same first look as the warning: `systemctl list-timers 'homelab-*'`, then `journalctl -u homelab-<job>.service`. The rows below name the usual cause per job. The page holds the warning back while it is up, so a job that recovers clears both at once |
+| `ScheduledJobStaleCritical` | A job has gone one and a half of its allowance in the `JOBS` table without a success, and never under a day — for a job whose allowance is twice the period, such as a weekly backup, that is three periods — and the `ScheduledJobStale` warning for it has been repeating on the in-house channel unanswered | The same first look as the warning: `systemctl list-timers 'homelab-*'`, then `journalctl -u homelab-<job>.service`. The rows below name the usual cause per job. The page holds the warning back while it is up, so a job that recovers clears both at once |
 | `ScheduledJobFailed` or `BackupRetentionStale` for `backup-retention`, or `oracle`'s disk filling | `homelab-backup-gate --retention` failed on `oracle`, or has stopped running | On `oracle`: `systemctl list-timers homelab-backup-retention.timer`, then `journalctl -u homelab-backup-retention.service`. The backup runs cannot delete there, so nothing else frees that disk ([ADR-0204](../adr/0204-let-the-backup-keys-add-to-oracle-and-never-delete.md)) |
 | `OffsiteCopyStale` | Ninety days since the newest sets were last copied to the offsite drive, the spare `HOUSEHOLD` drive ([ADR-0132](../adr/0132-carry-the-offsite-copy-on-the-spare-drive.md)), and proved there | Bring it back, mount it and run `make backup-offsite DEST=…` — [`copy-the-backups-offsite.md`](copy-the-backups-offsite.md). `--list`, `--verify-only` and `--prune` do not clear it, on purpose |
 | `CaKeyBackupUnproven` | No offline copy of `certificates/ca-key.pem` has been proved in ninety days — or ever, or not since the CA was re-minted, which the fingerprint label tells apart | Mount the medium and `make certs-verify-backup KEY=…` ([`back-up-the-ca-key.md`](back-up-the-ca-key.md)). After a re-mint, copy the new key there first; the old copy is refused |
 | `ScheduledWorkflowDisabled` | GitHub stopped a workflow's schedule after 60 days with no repository activity, or someone turned it off | `gh workflow enable <file>`. Nothing ran in the gap, so run it once by hand too: `gh workflow run <file>` |
-| `ScheduledWorkflowStale` | The workflow is enabled but no scheduled run has finished in nine days | Open its page under Actions. A run stuck *queued* is a GitHub Actions incident; no runs at all means the `cron:` line has changed or gone. A failing run does not cause this alert |
+| `ScheduledWorkflowStale` | The workflow is enabled but no scheduled run has finished within its allowance: nine days for a weekly one, ninety-four for `state-report` | Open its page under Actions. A run stuck *queued* is a GitHub Actions incident; no runs at all means the `cron:` line has changed or gone. A failing run does not cause this alert |
 | `AuditTokenExpiringSoon` | `CLAUDE_CODE_OAUTH_TOKEN` is within 30 days of its one-year expiry, or past it | Rotate it as [The workflows GitHub runs, and the audit's token](#the-workflows-github-runs-and-the-audits-token) says. The alert clears only once the date in `collect-workflow-state.py` changes |
 | `ScheduledJobMetricsAbsent` | Nothing from the textfile directory has reached Prometheus in six hours | This is the whole directory, not one file — check Alloy is up and the directory still exists. A single malformed file shows as `node_textfile_scrape_error 1` and costs only that file |
 | One job's series missing, `node_textfile_scrape_error` is 1 | That job's `.prom` failed to parse — a truncated write, or something wrote it without the temp-then-rename | The other files are unaffected. Re-run the job; if it recurs, something is writing the file directly instead of through `run-scheduled.sh` |
@@ -1088,7 +1092,7 @@ expected rather than a second fault.
 | `network-inventory` exits 1 | A device the firewall sees is not where `docs/network.md` says: *undocumented* is an address outside every DHCP pool that no row holds, and *different* is a documented address answered by another vendor's hardware | Not an outage. Read the line in the journal (`journalctl -u homelab-network-inventory`): it names the segment, the address and the OUI. A device that belongs gets its row in `network.md`, with the OUI only ([`security.md`](../security.md#what-this-repository-deliberately-does-not-publish)). One that does not belong is the finding. Exit 2 means the gate refused `arp-table`: install the current gate with `make firewall-gate` ([ADR-0157](../adr/0157-diff-the-firewalls-neighbours-against-network-md.md)) |
 | `smart-state` exits 1 | A local disk failed SMART, or smartctl could not read one | `SmartDriveUnhealthy` is the firmware's own verdict and means replace the drive, not investigate a counter. `SmartDriveSpareLow` compares against the threshold the drive publishes for itself. A `SKIP` line is not a failure — it means smartctl is absent, or a human ran a root job by hand |
 | `smart-state-remote` exits 1 | `morpheus` could not be read over SSH | The warning line carries ssh's own message — `Permission denied (publickey)` means the key or the user is wrong, `No route to host` means the firewall is unreachable. This job runs as `robo` and uses the same key as `backup-firewall`, so if that job is also failing the cause is shared |
-| `pkg-state` exits 1 | `morpheus` could not be read, or its catalogue fetch failed | The message carries ssh's or pkg's own words. A catalogue fetch needs the firewall to reach its update servers, so a WAN outage looks exactly like this and is not a fault in the collector — check `BlackboxProbeFailed` for the gateway before investigating. It runs as `robo` with the same key as `backup-firewall`, so if that is failing too the cause is shared |
+| `pkg-state` exits 1 | `morpheus` could not be read, or its catalogue fetch failed | The message carries ssh's or pkg's own words. A catalogue fetch needs the firewall to reach its update servers, so a WAN outage looks exactly like this and is not a fault in the collector — check `GatewayDown` before investigating. It runs as `robo` with the same key as `backup-firewall`, so if that is failing too the cause is shared |
 | `silence-state` exits 1 | Alertmanager could not be read on loopback, or answered something that is not a silence list | The previous `alertmanager-silences.prom` is left in place, so the last known silences stay served and a silence deleted during the outage looks alive until the next successful run — by design, because an empty file would read as "no silences". `docker ps` for the container, then `make silence-state` by hand |
 | `prune-images` exits non-zero | `docker image prune` or `docker volume prune` failed, or the `backups` lock was held for the whole 900s wait | The journal line says which. A lock timeout means a backup or converge ran long, and the next week's run catches up. Anything else, run `make prune-images` by hand and read Docker's error. Until it runs, unused images accumulate at a few gigabytes a week, and `HostDiskWillFillIn24h` and `HostDiskCritical` are the backstop |
 | `check-versions` exits 1 | A document names an OS version the host is not running | Not an outage — nothing is broken. Read the FAIL lines: each names the document, the cell and what the host reports. Correct the document; the box is the source of truth. A `SKIP` for `morpheus` instead means `sysDescr` is not reaching Prometheus, which is a collection fault rather than a clean bill of health |

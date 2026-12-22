@@ -19,10 +19,11 @@ minutes of waiting for each Windows one.
 
 - a shell on `phoenix` as the user that owns `~/.config/proxmox/phoenix.env`;
 - a root shell on `Saruman`, for §2 and §2b only;
-- the installer ISOs that [`build-the-lab-domain.md`](build-the-lab-domain.md)
-  §1 uploaded to `local:iso/`, which §2b copies onto `smaug-iso` and lists:
-  `windows-server-2025-eval.iso`, the VirtIO disc, and the Ubuntu 26.04
-  live-server ISO. Windows 11 is downloaded again as 26H2, because the
+- the installer ISOs already on `local:iso/`, which §2b copies onto
+  `smaug-iso` and lists: `windows-server-2025-eval.iso` and the VirtIO disc
+  from [`build-the-lab-domain.md`](build-the-lab-domain.md) §1, and the Ubuntu
+  26.04 live-server ISO from
+  [`build-the-lab-guest.md`](build-the-lab-guest.md) §1. Windows 11 is downloaded again as 26H2, because the
   March ISO's hash is no longer published. The Debian 13 netinst, the
   Fedora Server 44 netinst, the Tumbleweed NET ISO and the Arch ISO are
   fetched from their publishers in §2b;
@@ -200,8 +201,11 @@ Found on the first build (fill in):
 
 `packer/variables.pkr.hcl` names the installers on `smaug-iso`, the ISO store
 [ADR-0072](../adr/0072-put-the-iso-store-on-smaug-over-nfs-to-saruman-alone.md)
-put on `erebor/iso`, and not on `local`. Kali is the exception: it builds on
-`gandalf`, which the store does not admit. The store's export trusts an
+put on `erebor/iso`, and not on `local`. Kali is only a partial exception:
+template 902 builds on `gandalf`, which the store does not admit, so 902's
+installer is placed on `gandalf` (§5). Template 910's Kali build runs on
+`Saruman` from `smaug-iso` like the rest, so its installer is on the store,
+placed and checked in §2b below. The store's export trusts an
 address, and Packer does not check an ISO it is handed from storage, so every
 file on it is hashed once a day against the list in
 [`scripts/collect-iso-store-state.sh`](../../scripts/collect-iso-store-state.sh),
@@ -209,8 +213,9 @@ and `IsoChecksumMismatch` pages if one changes. A build from the store is only
 as trustworthy as that list, so the list is written here, once, with care.
 
 1. **Copy them onto the share**, as root on `Saruman`. They were uploaded to
-   `local` for `build-the-lab-domain.md` §1, and the copies there stay until a
-   build from the store has worked:
+   `local` for `build-the-lab-domain.md` §1 (the Windows and VirtIO discs) and
+   `build-the-lab-guest.md` §1 (the Ubuntu live-server ISO), and the copies
+   there stay until a build from the store has worked:
 
    ```bash
    cd /var/lib/vz/template/iso && cp -n ubuntu-26.04.1-live-server-amd64.iso windows-server-2025-eval.iso /mnt/smaug-iso/template/iso/
@@ -227,9 +232,9 @@ as trustworthy as that list, so the list is written here, once, with care.
    cd /mnt/smaug-iso/template/iso && mv -n Win11_*English_x64*.iso windows-11-26h2.iso && sha256sum windows-11-26h2.iso
    ```
 
-   The templates then carry a newer Windows than `carbuncle` and `siren`,
-   which were built from the March ISO. That is expected, and it resolves
-   when #448 rebuilds them from the templates.
+   The templates then carried a newer Windows than `carbuncle` and `siren`,
+   which were built from the March ISO. That was expected, and it resolved
+   when #448 re-cloned them from 911 on 2026-10-10.
 
    **The dotfiles installers are fetched straight onto the share** (#920).
    Nothing on `local` holds them, and the list carries the publishers' own
@@ -241,8 +246,12 @@ as trustworthy as that list, so the list is written here, once, with care.
      wget -nc https://dl.fedoraproject.org/pub/fedora/linux/releases/44/Server/x86_64/iso/Fedora-Server-netinst-x86_64-44-1.7.iso && \
      wget -nc https://download.opensuse.org/tumbleweed/iso/openSUSE-Tumbleweed-NET-x86_64-Snapshot20261007-Media.iso && \
      wget -nc https://geo.mirror.pkgbuild.com/iso/2026.10.01/archlinux-2026.10.01-x86_64.iso && \
-     wget -nc https://releases.nixos.org/nixos/26.05/nixos-26.05.11576.7c8764b7c7b0/nixos-minimal-26.05.11576.7c8764b7c7b0-x86_64-linux.iso
+     wget -nc https://releases.nixos.org/nixos/26.05/nixos-26.05.11576.7c8764b7c7b0/nixos-minimal-26.05.11576.7c8764b7c7b0-x86_64-linux.iso && \
+     wget -nc https://cdimage.kali.org/current/kali-linux-2026.2-installer-amd64.iso
    ```
+
+   The last is template 910's Kali installer (§5b). Template 902's copy on
+   `gandalf` is separate and is placed there in §5.
 
    Tumbleweed's snapshot ISOs leave the mirror within days, so the copy on
    the share is the only one of that snapshot. A rebuild that wants it again
@@ -276,6 +285,7 @@ as trustworthy as that list, so the list is written here, once, with care.
    | `openSUSE-Tumbleweed-NET-x86_64-Snapshot20261007-Media.iso` | The `.sha256` beside it, with its `.sha256.asc` signed by the openSUSE Project Signing Key `AD48 5664 … 29B7 00A4`. Check that fingerprint against the key `build.opensuse.org` publishes for `openSUSE:Factory`, not only against the keys on the ISO |
    | `archlinux-2026.10.01-x86_64.iso` | `sha256sums.txt`, and the ISO's own detached `.sig` from the release key `3E80 CA1A … 5444 9A5C`, which is the fingerprint `archlinux.org/download` publishes. Fetch the key by WKD (`gpg --locate-external-key pierre@archlinux.org`) |
    | `nixos-minimal-26.05.11576.7c8764b7c7b0-x86_64-linux.iso` | NixOS publishes no signature for its ISOs, only a SHA-256 over HTTPS. Check that `channels.nixos.org`'s `latest-…iso.sha256` and the release's own `.sha256` on `releases.nixos.org` agree, and that the download matches both |
+   | `kali-linux-2026.2-installer-amd64.iso` | `SHA256SUMS` on `cdimage.kali.org/current`, signed by the Kali Linux Archive Automatic Signing Key. Check that key's fingerprint against the one kali.org's download docs publish |
 
    **A hash that disagrees with its source does not go in the list.**
    Download the ISO again instead. Each line's comment in the list names
@@ -327,7 +337,7 @@ the daily check says before the list is updated depends on the file's name:
 - **The same name, overwritten**, reads `mismatch`, and `IsoChecksumMismatch`
   pages, critical. A deliberate replacement under the old name looks
   exactly like a tampered one, and that is intended. Put new versions under
-  new names, as the four here are, and this case is only ever tampering.
+  new names, as the ones here are, and this case is only ever tampering.
 
 ## 3. The build password, on `phoenix`
 
@@ -654,9 +664,10 @@ and 910 with this section and §5b to clear it.
 
 ## 5b. Kali on `Saruman`, for `garuda`
 
-910 is §5's build with three things changed, all in `kali.pkr.hcl`'s
-`kali-saruman` source: the node is `Saruman`, the ISO is on `smaug-iso`, and
-the boot waits 20s, as Debian's does. The preseed is the same file. It is
+910 is §5's build with four things changed, all in `kali.pkr.hcl`'s
+`kali-saruman` source: the node is `Saruman`, the ISO is on `smaug-iso`, the
+boot waits 20s, as Debian's does, and the preseed's `extra_packages` is empty,
+so 910 carries no desktop (unlike 902 — above). The preseed is the same file. It is
 [#921](https://github.com/Gerrrt/HomeLab/issues/921)'s template, and a
 template belongs to one node, so 902 stays `gandalf`'s
 ([ADR-0091](../adr/0091-put-a-kali-purple-analyst-workstation-on-saruman.md)).
@@ -748,8 +759,9 @@ scripts/packer-smoke.sh 912
 Then do the same for 901 and 911.
 
 **When `LabWindowsEvaluationExpiring` fires,** this is the first half of the
-answer. Rebuild 912, then rebuild the server from it as `build-the-lab-domain.md`
-§2 onwards describes. On build day, record the new guest's `slmgr /dlv`
+answer. Rebuild 912, then rebuild the server from it as `build-the-lab-domain.md`'s
+'Rebuild from the pipeline' section describes (it replaces §1 and the install
+half of §2). On build day, record the new guest's `slmgr /dlv`
 rearm count there, per ADR-0029. Sysprep's generalise spends a rearm on the
 image, so the count a clone reports is the one to write down. The template's
 count is not.
@@ -765,8 +777,9 @@ On the day of the first successful build:
 
 ## 10. Take it out
 
-In the Proxmox UI, or from `phoenix`, destroy VMIDs 901, 903–909, 911 and
-912, and the staging templates 917 and 918, after the dotfiles guests
+In the Proxmox UI, or from `phoenix`, destroy VMIDs 901 and 903–912 (910, the
+`garuda` Kali template on `Saruman`, included), and the staging templates 917
+and 918, after the dotfiles guests
 cloned from 903–909 if they go too
 ([`test-the-dotfiles-layers.md`](test-the-dotfiles-layers.md)). No guest
 depends on a template once cloned, because every clone is full. Then remove

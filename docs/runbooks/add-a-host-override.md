@@ -159,9 +159,7 @@ The same steps. Two things worth doing at the same time:
 
 - Add it to the blackbox probe targets so the name is watched from the moment it
   exists — `stacks/observability/prometheus/targets/blackbox.yaml`, hot-reloaded,
-  no restart. (That file arrives with
-  [#168](https://github.com/Gerrrt/HomeLab/pull/168); skip this step until it
-  has merged.)
+  no restart.
 - Write it down in `docs/network.md` if it is a host that belongs in the
   inventory. A name that only exists in the firewall's configuration is a name
   nobody will find when it stops working.
@@ -188,6 +186,12 @@ override for a host that does not answer moves the failure from *no such host*
 to *no route*, and a name on the break-glass card is the one thing
 [ADR-0023](../adr/0023-keep-the-household-recovery-path-outside-the-estate.md)
 says these must never be. Add `trinity` first, for the reverse entry.
+
+That is how the list began, not the whole of it. The names `trinity` carries
+now, `adguard`, `immich`, `paperless`, `memos`, `ntfy`, `miniflux`, `recipes`
+and `wall` among them, are the `Caddyfile`'s site names, and
+[`build-the-sensitive-tier-host.md`](build-the-sensitive-tier-host.md) §8
+lists them all.
 
 Reaching the switch's management interface by name
 ([#97](https://github.com/Gerrrt/HomeLab/issues/97)) is this procedure and

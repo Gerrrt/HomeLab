@@ -121,7 +121,7 @@ A set that has never been decrypted is a set you are hoping about.
 Run `make ps` and `docker volume ls` before anything else. A stack that looks
 like it lost its data is far more often a container that failed to start than a
 volume that is gone, and the first five rows above cost one volume where §3
-costs five.
+costs six.
 
 Check the volume name carefully. This host has carried volumes under two compose
 project prefixes, and `prometheus_grafana-data` is not
@@ -211,15 +211,26 @@ Same, without `--only`. On a rebuilt host, do it in this order:
 
    No line may say `FAILED`, and the directory must hold a `MANIFEST`.
 
-2. Restore the host's own age key and run `make render`, or nothing will
+2. Put back `certificates/`, which is gitignored and so is not in the
+   clone. `make render` refuses without the CA, the three leaves and the
+   tier's root, and its error text names `make certs ARGS=--ca`, which on a
+   rebuilt host would mint a second CA that nothing trusts. Instead:
+   `ca-key.pem` from the offline medium, as
+   [`back-up-the-ca-key.md`](back-up-the-ca-key.md#restoring-on-a-rebuilt-host)
+   says, and `ca.pem` from wherever it was distributed; then re-issue the
+   `grafana`, `speedtest` and `prometheus` leaves under it with the three
+   `make certs ARGS="--host …"` lines render prints; and `tier-ca.pem`, the
+   sensitive tier's public root, copied from `trinity`'s checkout
+   ([`build-the-tier-ca.md`](build-the-tier-ca.md)).
+3. Restore the host's own age key and run `make render`, or nothing will
    start. That key opens the stack's secrets, not the backups.
-3. `SOPS_AGE_KEY_FILE=/dev/shm/operator-age-key.txt make backup ARGS="--verify-only --decrypt --set <STAMP> --local-only"`
+4. `SOPS_AGE_KEY_FILE=/dev/shm/operator-age-key.txt make backup ARGS="--verify-only --decrypt --set <STAMP> --local-only"`
    — the set decrypts here with the key you brought, and `oracle` is not
    asked about it.
-4. `SOPS_AGE_KEY_FILE=/dev/shm/operator-age-key.txt make restore ARGS="--from <STAMP>"`
+5. `SOPS_AGE_KEY_FILE=/dev/shm/operator-age-key.txt make restore ARGS="--from <STAMP>"`
    — volumes that do not exist yet are created rather than replaced, so a
    bare host is a valid target.
-5. `shred -u /dev/shm/operator-age-key.txt`, then `make up`.
+6. `shred -u /dev/shm/operator-age-key.txt`, then `make up`.
 
 > [!CAUTION]
 > On a rebuilt host, restore **before** the first `make up`, not after. Starting
@@ -228,15 +239,9 @@ Same, without `--only`. On a rebuilt host, do it in this order:
 > then restoring an older TSDB over it interleaves two sets of blocks, which is
 > not.
 
-One more thing bites only on a rebuilt host, and it is not about the volumes.
-
-> [!CAUTION]
-> **Grafana will not start if the host has no internet.** `GF_INSTALL_PLUGINS`
-> makes its background installer contact `grafana.com` on every start, and a
-> failure there is fatal — it crash-loops, even though both plugins are already
-> in the volume you just restored. If the uplink is part of what you are
-> recovering from, start Grafana with that variable emptied and put it back
-> once the network is up. Every other service starts offline.
+Every service starts offline, Grafana included. Until the plugin declaration
+was removed, `GF_INSTALL_PLUGINS` made Grafana crash-loop on a host with no
+internet; *What it found* below has that history.
 
 ---
 
@@ -818,13 +823,16 @@ services:
   prometheus: { container_name: rehearse-prometheus }
   alertmanager: { container_name: rehearse-alertmanager }
   loki: { container_name: rehearse-loki }
+  caddy: { container_name: rehearse-ingest-proxy }
+  ingest-relay: { container_name: rehearse-ingest-relay }
   snmp-exporter: { container_name: rehearse-snmp-exporter }
+  blackbox-exporter: { container_name: rehearse-blackbox-exporter }
+  opencanary: { container_name: rehearse-opencanary }
+  speedtest-tracker: { container_name: rehearse-speedtest-tracker }
+  grafana: { container_name: rehearse-grafana }
+  docker-socket-proxy: { container_name: rehearse-docker-socket-proxy }
   alloy: { container_name: rehearse-alloy }
   renderer: { container_name: rehearse-renderer }
-  grafana:
-    container_name: rehearse-grafana
-    environment:
-      GF_INSTALL_PLUGINS: ""
 networks:
   observability:
     internal: true
@@ -834,13 +842,16 @@ networks:
 Alertmanager sends to the real notification channels and pings the real
 dead-man's-switch heartbeat, and the rehearsal snmp-exporter polls production
 devices. It also means published ports do not route, so reach the services with
-`docker exec` rather than from the host — and it is why `GF_INSTALL_PLUGINS`
-has to be emptied above.
+`docker exec` rather than from the host. Every service `up -d` starts needs a
+line above; check the list against the `container_name:` lines in
+`compose.yaml` before each rehearsal, because a service added since this was
+written collides with its live twin.
 
 `BIND_ADDR=127.0.0.1` in the export below is belt-and-braces on top of that. It
-covers the rehearsal Grafana and syslog receiver. Alertmanager, Prometheus and
+covers the rehearsal Grafana and speedtest-tracker. Alertmanager, Prometheus and
 Loki are pinned to loopback in `compose.yaml` and ignore it (#70, #182).
-`INGEST_BIND_ADDR=127.0.0.2` is the ingest proxy's. It must not be
+`INGEST_BIND_ADDR=127.0.0.2` covers the ingest proxy, Alloy's syslog listener
+and the decoy's ports. It must not be
 `127.0.0.1`, where the rehearsal Prometheus and Loki already hold the same port
 numbers, and it must not be left at its `10.0.99.20` default, which would put
 a rehearsal proxy on the production address.
@@ -874,6 +885,6 @@ SOPS_AGE_KEY_FILE=/dev/shm/operator-age-key.txt make restore ARGS="--dry-run --f
 With the operator's key brought for the run, that proves the key decrypts
 every file in the set, that each
 stream survives its gzip CRC end to end, that each unpacks to a complete tar
-holding the volume its filename claims, and that the set contains all five
-volumes rather than the four somebody noticed were missing later. It proves
+holding the volume its filename claims, and that the set contains every
+volume rather than all but one, which somebody noticed only later. It proves
 nothing about whether the stack runs on the result — for that, rehearse.

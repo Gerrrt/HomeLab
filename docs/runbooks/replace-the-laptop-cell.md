@@ -99,8 +99,9 @@ different questions and only one of them is measured.
 
 **Availability.** `prometheus` is the observability stack. Its cell is the last
 link of the mains-cut path that [#93](https://github.com/Gerrrt/HomeLab/issues/93)
-and [#110](https://github.com/Gerrrt/HomeLab/issues/110) built — the TP-Link in
-U4 is on UPS power so the laptops stay *reachable* through a cut, and the cell
+and [#110](https://github.com/Gerrrt/HomeLab/issues/110) built — the switch the
+laptops hang off, the MokerLink at U14, is on UPS outlet group 3
+([`hardware.md`](../hardware.md)) so the laptops stay *reachable* through a cut, and the cell
 is what keeps this one *running* through it. That half was never tested from
 the day the machine was commissioned until step 8 ran on 2026-09-19.
 
@@ -214,14 +215,19 @@ table of [`../hardware.md`](../hardware.md), and the pack is a Dell M5Y1K —
 
 **It is not the monitoring host, and that changes the shape of the window.**
 The stack keeps running and every rule keeps evaluating. What goes quiet is
-`oracle`'s own work: the wiki and its Postgres; the drift check
-(`homelab-drift-check.timer`, about 06:40 daily) and the two collectors that
-follow it; and `oracle`'s Alloy, whose metrics arrive by remote write from a
-WAL that retries — step 6's `oracle-metrics` query measures whether the
-minutes came back. It is also the copy target of `backup-firewall` at 04:30,
-which **fails if it cannot copy**, so a `ScheduledJobFailed` for that job the
-morning after is the window and not the export. Stay clear of 04:30 and of
-06:30–07:00. The `for:` reset applies as before — `HostBatteryHealthLow`
+`oracle`'s own work: the wiki (`wiki-caddy`, `wiki-app`, `wiki-db`); its
+agent timers, the drift check (06:30 plus up to fifteen minutes) and the
+collectors from 08:00 to about 08:45 (`patch-state`, `backup-retention`,
+`cert-expiry`, `smart-state`); and `oracle`'s Alloy, whose metrics arrive by
+remote write from a WAL that retries — step 6's `oracle-metrics` query
+measures whether the minutes came back. Other hosts' jobs reach it too:
+`backup-firewall` at 04:30, which **fails if it cannot copy**, `backup-wiki`
+at 04:45, which pulls from it, `verify-backups` at 05:30, which reads the
+copies on it, `backup-switch` at 09:45, the weekend volume and NAS sets, and
+`trinity`'s nightly sets from 04:30. A `ScheduledJobFailed` for one of those
+the morning after is the window and not the job. The times change;
+[`schedule-maintenance.md`](schedule-maintenance.md#what-runs-and-when) has
+them now. Pick a window clear of all of them. The `for:` reset applies as before — `HostBatteryHealthLow`
 needs a fresh hour after the host returns — and the off-host healthcheck
 watches the stack, not this host, so nothing external notices; `InstanceDown`
 does, from the stack that is still up. Budget half an hour, not an evening:
@@ -347,8 +353,8 @@ measurement, and step 8's record says what it read afterwards.
 **Steps 4 and 6 are `oracle`'s own commands.** There is no `make backup` and
 no `make down` for this host — those are the stack's. Note the time, take any
 pending reboot for free as before, then `sudo systemctl poweroff` on
-`oracle`. On the way back, `docker ps` there shows `wiki-app`, `wiki-db` and `alloy`
-up, and from the stack the target and alert checks in step 6 read as written;
+`oracle`. On the way back, `docker ps` there shows `wiki-caddy`, `wiki-app`, `wiki-db`
+and `alloy` up, and from the stack the target and alert checks in step 6 read as written;
 the hole query's `oracle-metrics` line is the one that matters, and `snmp` is
 a control that should show no hole at all.
 

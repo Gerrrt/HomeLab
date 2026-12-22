@@ -162,8 +162,17 @@ to hand before you start. Leave the protocols as they are: **SHA** and **AES**.
 **APC Smart-UPS** (`mjolnir`, 10.0.99.10) — Network Management Card web UI,
 **Configuration → Network → SNMPv3 → User Profiles**, the `prometheus`
 profile: the authentication passphrase, then the privacy passphrase. Its
-access-control entry for `10.0.99.20` does not change. The card restarts its
-network interface on save, per *Before you start*.
+access-control entries, `10.0.99.20` for the exporter and `10.0.99.1` for the
+NUT driver on `morpheus`, do not change. The card restarts its network
+interface on save, per *Before you start*.
+
+**The NUT driver on `morpheus` holds the same pair**
+([ADR-0049](../adr/0049-shut-down-on-the-ups-from-a-nut-server-on-the-firewall.md)),
+and stops reading the card the moment it saves. In the same sitting, in the
+pfSense UI, **Services → UPS → UPS Settings**, replace `authPassword=` and
+`privPassword=` in **Extra Arguments to driver** with the new pair, as
+[`shut-down-on-the-ups.md`](shut-down-on-the-ups.md) 1.3 set them, and save.
+§2.4 checks it.
 
 **The switch** (`neo`, 10.7.7.2) — RouterOS keeps v3 users under
 `/snmp/community`, with `security=private`; the row named `prometheus` is the
@@ -271,6 +280,10 @@ up{job="snmp"}
 
 The target should return within 60 seconds. The `SnmpTargetUnreachable` alert
 fires after 10 minutes, so a mistake here announces itself.
+
+For `mjolnir`, confirm the NUT driver took the new pair too:
+`ssh admin@10.0.99.1 'upsc mjolnir@localhost ups.status'` reads `OL`, and
+`NutUpsUnreadable` stays clear.
 
 If a device fails here, establish whether you broke it before you roll anything
 back — `max_over_time(up{job="snmp",instance="<ip>"}[30d])`. `1` means it was
@@ -636,7 +649,7 @@ care how many times you write it.
 | `unsubstituted placeholders remain` | An `SNMP_*` credential key is missing from the secrets file — after a move to v3, usually the second of the two | `make secrets-edit` |
 | `error: snmp-exporter is not running` | The container is stopped or crash-looping | `make ps`, then `make up` |
 | `error: snmp-exporter refused the reload` | The rendered `snmp.yaml` does not parse; it is **still serving the old config** | `make snmp-generate` output is bad — inspect it, or `git checkout --` it |
-| Target `UP` but every metric missing | The community works; the module does not match the device | `curl -s 'localhost:9116/snmp?target=<ip>&module=<m>&auth=auth_<m>'` |
+| Target `UP` but every metric missing | The community works; the module does not match the device | `docker exec snmp-exporter wget -qO- 'http://localhost:9116/snmp?target=<ip>&module=<module>&auth=<auth>'`, with `module` and `auth` from the device's block in `prometheus/targets/snmp.yaml` (the exporter publishes no port on the host) |
 | iLO unreachable after saving | The management processor reset | Wait 2 minutes, then `hponcfg` from the host OS, or the rack |
 | The UPS card stops responding on save | The NMC restarted its NIC | Wait 60s. The UPS is still supplying power |
 

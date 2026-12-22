@@ -160,10 +160,12 @@ five rows in this order:
 `make check-firewall` fails on Winterfell's `other` row until the block is
 there. It does not count DNS and NTP on the gateway, ICMP, or a host-scoped
 pass, so a missing pass reads `PASS` while something breaks. Prove the four
-from `prometheus`:
+from `prometheus` (the NTP pass with `sntp`, or `chronyc sources` if `sntp`
+is not installed there):
 
 ```bash
 dig +short @10.0.99.1 example.com                   # an address
+sntp 10.0.99.1                                      # an offset, not a timeout
 ping -c 2 10.0.99.1                                 # two replies
 ssh root@10.0.99.1 version && echo prometheus-ok    # the gate, unchanged
 curl -s localhost:9090/api/v1/query \
@@ -224,6 +226,7 @@ a laptop on `neo` ready, as above. Then, from a Hicks workstation:
 ssh admin@10.0.99.1 true && echo ssh-ok
 curl -sk -m 5 -o /dev/null -w 'ui %{http_code}\n' https://10.0.99.1/
 dig +short @10.0.50.1 example.com     # an address
+sntp 10.0.50.1                        # an offset, not a timeout
 ping -c 2 10.0.50.1                   # two replies
 nc -z -G 4 10.0.30.1 53; case $? in 0) echo OPEN ;; 1) echo blocked ;; *) echo 'NOT RUN' ;; esac
 ```
@@ -351,6 +354,7 @@ host there with a shell:
 
 ```bash
 dig +short @10.0.40.1 example.com     # an address
+sntp 10.0.40.1                        # an offset, not a timeout
 ping -c 2 10.0.40.1                   # two replies
 upsc mjolnir@10.0.40.1 ups.status     # OL, or OB on battery
 ```
@@ -412,8 +416,8 @@ From `prometheus`, in a checkout of this branch or of `main` after it merges:
 make check-firewall
 ```
 
-**You should see** every line `PASS`, including the three `firewall` lines per
-interface. Winterfell, CasaBonita, ImaginationLAN, Skids and Degens reach none
+**You should see** every line `PASS`, including the four `firewall` lines per
+interface (ssh, http, https and other ports). Winterfell, CasaBonita, ImaginationLAN, Skids and Degens reach none
 of the firewall's addresses. Hicks reaches `Winterfell` on ssh and https, and
 on other ports only `Winterfell`, for the resolver and NTP there. The
 switch LAN reaches its own address and its link-local, through the anti-lockout
@@ -443,10 +447,11 @@ unset wan
 **You should see** `https 000` and `ssh blocked`. On 2026-11-13 the same two
 read `https 200` and an open port.
 
-And that passwords are gone:
+And that passwords are gone, from a Hicks workstation: `prometheus`'s key
+runs only the gate's verbs, and the gate refuses anything else with exit 126:
 
 ```bash
-ssh root@10.0.99.1 "sshd -T | grep -E '^(passwordauthentication|kbdinteractiveauthentication|permitrootlogin) '"
+ssh admin@10.0.99.1 "sshd -T | grep -E '^(passwordauthentication|kbdinteractiveauthentication|permitrootlogin) '"
 ssh -o PreferredAuthentications=password -o PubkeyAuthentication=no admin@10.0.99.1 true
 ```
 
@@ -454,13 +459,15 @@ ssh -o PreferredAuthentications=password -o PubkeyAuthentication=no admin@10.0.9
 no` and `permitrootlogin yes` from the first, and `Permission denied
 (publickey)` from the second.
 
-Last, from a Hicks workstation: the UI at `https://10.0.99.1` loads, and
+Last, from Hicks still: the UI at `https://10.0.99.1` loads, and
 `ssh admin@10.0.99.1` logs in without asking for a password.
 
 ## Rollback
 
-- **One rule wrong:** fix it in the UI from Hicks, or from `prometheus` over
-  SSH if it is the Hicks tab that broke.
+- **One rule wrong:** fix it in the UI from Hicks. If it is the Hicks tab
+  that broke, use one of the two ways back below. `prometheus`'s key cannot
+  help: it runs only the gate, whose verbs only read
+  ([ADR-0150](../adr/0150-hold-the-job-key-to-a-forced-command-on-the-firewall-and-off-trinity.md)).
 - **The UI unreachable from Hicks:** the console at the rack, logged in as
   `admin`, **15) Restore
   recent configuration**, and choose the one saved just before the change.

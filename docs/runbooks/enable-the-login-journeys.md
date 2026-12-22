@@ -111,7 +111,8 @@ gives:
   selector or the landing page in `probe/journeys/<app>.mjs` is not what this
   version of the app serves. The journeys were written against the apps'
   current login pages and had not run against these instances when this
-  runbook was written. Fix the journey in a pull request;
+  runbook was written. Fix the journey in a pull request, then rebuild and
+  restart the probe as *After a change merges* says;
 - `login did not reach /photos; the page is at /auth/change-password` (or
   any path other than the one expected) means login worked and the app sent
   the account somewhere first. Log in as it in a browser and finish that
@@ -121,13 +122,34 @@ gives:
   `timed out after 60s` means the steps each finished but the whole journey
   did not;
 - `ERR_CERT_AUTHORITY_INVALID` means the tier CA mounted is not the one that
-  signed the site's leaf: `make tier-ca ARGS=--check`.
+  signed the site's leaf. `make tier-ca ARGS=--list` shows the root here and
+  its expiry. Compare its fingerprint,
+  `openssl x509 -in certificates/tier-ca.pem -noout -sha256 -fingerprint`, with
+  the root `trinity` serves at `https://home.matrix.elysium/tier-ca.crt`
+  ([`build-the-tier-ca.md`](build-the-tier-ca.md)).
 
 Run the journeys from a fresh round rather than reading a round that a
 `docker restart` cut short: a SIGTERM closes the browser mid-journey, and the
 journey running then fails with `Target page, context or browser has been
 closed`. After a restart, wait for the next round's whole output:
 `sleep 300; docker logs --since 5m probe | grep -E '^(PASS|FAIL|skip)'`.
+
+## After a change merges
+
+Nothing redeploys the probe on its own. It is behind the `journeys` profile,
+and neither `make up` nor converge passes that profile, so a merged change
+under `stacks/observability/probe/` (a journey, `runner.mjs`, `package.json`,
+or a bump of the Dockerfile's base image) never reaches the running
+container. The runner also imports each journey once and keeps it, so even a
+journey-only change needs a restart. On `prometheus`, once converge has
+pulled the merge, run §3's last two lines again:
+
+```bash
+docker compose -f stacks/observability/compose.yaml --profile journeys build probe
+docker compose -f stacks/observability/compose.yaml --profile journeys up -d probe
+```
+
+Then read the next round's whole output, as §4 says.
 
 ## 5. As run
 

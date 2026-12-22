@@ -3,7 +3,7 @@
 **Target:** every segment but the switch LAN, one probe run from a host on each
 **Time:** about an hour, most of it moving a laptop between Wi-Fi networks and a cable
 **You will need:** the Mac with this repository checked out, `desktop-02`
-with a checkout and Python 3.11 or later, a shell on `oracle` and on `phoenix`
+with a checkout and Python 3.12 or later, a shell on `oracle` and on `phoenix`
 from the Mac, the Degens and Skids Wi-Fi passwords, a USB network adapter for
 the CasaBonita cable, and Grafana open to watch the alerts
 
@@ -34,7 +34,8 @@ the first Degens run on 2026-12-07 did. `probe` now asks the route for every
 target and refuses when any leaves from another address, but turn the other
 interface off before each run anyway.
 
-The probe needs only `python3` and `docs/segment-proof.json`. Where there is
+The probe needs only `python3`, 3.12 or later (an older one fails to parse
+it), and `docs/segment-proof.json`. Where there is
 no checkout, copy both and pass `--decl`. Never run it with a port changed in
 the JSON: `--check` keeps the canaries off the decoy's ports, and a hand edit
 would not be checked.

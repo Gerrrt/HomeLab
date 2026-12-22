@@ -155,9 +155,9 @@ trusted on `phoenix`, and `gandalf.env` are already in place from those builds.
    ```
 
    The plan must **create** two VMs and touch nothing else.
-   `module.range_guest["ragnarok"]` and `["fimbulwinter"]` must not appear: this
-   pull request adds a sibling local and leaves theirs untouched. If the plan
-   would replace 130 or 131, stop.
+   `module.range_guest["ragnarok"]`, `["fimbulwinter"]` and `["gjallarhorn"]`
+   must not appear: this pull request adds a sibling local and leaves theirs
+   untouched. If the plan would replace 130, 131 or 132, stop.
 
    ```zsh
    tofu -chdir=tofu apply targets.tfplan && rm tofu/targets.tfplan
@@ -214,11 +214,15 @@ With no egress, `AntivirusSignatureLastUpdated` will fall behind. For most
 evasion practice that is fine — the engine and its behavioural defences are the
 target, not a signature race. **When a specific test needs current signatures,**
 move the NIC to `vmbr0` long enough to update, then return it to `vmbr1`. This
-is a deliberate, logged step, never a standing connection. From `phoenix` with
-the env loaded, move `grendel`'s NIC to `vmbr0`:
+is a deliberate, logged step, never a standing connection. As root in
+`gandalf`'s **Shell** (`qm` is not on `phoenix`), move `grendel`'s NIC to
+`vmbr0`. Change only the bridge: `qm set` replaces the whole option, and a value
+without the MAC makes Proxmox mint a new one, which the next `tofu plan` reads
+as drift against the MAC `tofu/guests.tf` pins
+([`build-the-playground.md`](build-the-playground.md) §4 has the same warning):
 
 ```zsh
-qm set 103 --net0 virtio,bridge=vmbr0,firewall=0
+cur=$(qm config 103 | sed -n 's/^net0: //p'); qm set 103 --net0 "$(printf '%s' "$cur" | sed 's/bridge=vmbr1/bridge=vmbr0/')"
 ```
 
 In the guest, give it a temporary DHCP lease, update, then re-seal:
@@ -231,8 +235,12 @@ Return the NIC to `vmbr1` and restore the static address (§3) the moment the
 update finishes:
 
 ```zsh
-qm set 103 --net0 virtio,bridge=vmbr1,firewall=0
+cur=$(qm config 103 | sed -n 's/^net0: //p'); qm set 103 --net0 "$(printf '%s' "$cur" | sed 's/bridge=vmbr0/bridge=vmbr1/')"
+qm config 103 | grep '^net0:'
 ```
+
+The line it prints must carry the same `virtio=<MAC>` as before the move, with
+`bridge=vmbr1`.
 
 Leaving a target on `vmbr0` is the one way its isolation fails (ADR-0014), so
 treat the move as a round trip you finish in one sitting.

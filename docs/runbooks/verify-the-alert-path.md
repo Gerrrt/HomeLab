@@ -63,9 +63,11 @@ see both. Pick a quiet hour.
 
 **The checkout stays clean.** The override goes in a file under `/tmp`, never
 in the deployment checkout, because converge refuses a checkout that is not a
-clean `main`. Converge runs at :25 past the hour and does nothing when no new
-commit has merged. But if one has, its `make up` restores Loki mid-test without
-telling you. So start just after :25, or pause it for the test:
+clean `main`. Converge starts between :25 and :30 past the hour (`:25` plus up
+to five minutes of random delay) and does nothing when no new commit has
+merged. But if one has, its `make up` restores Loki mid-test without telling
+you. So start after :30, once the run is in the journal, or pause it for the
+test:
 
 ```bash
 sudo systemctl stop homelab-converge.timer
@@ -226,7 +228,7 @@ what makes the next one mean anything.
 > cutover, which is evidence for the first but not a drill.
 
 1. **Secrets on `trinity`.** Run `make secrets-edit STACK=sensitive` and set
-   the six `NTFY_*` keys, as `secrets/sensitive.example.yaml` describes them.
+   the `NTFY_*` keys, as `secrets/sensitive.example.yaml` describes them.
    New keys are new lines at the bottom of the file; the template is not
    merged in. Keep the `phone` password in the password manager. The edit
    leaves the tracked, encrypted file modified. Commit it through a pull
@@ -362,7 +364,7 @@ every `repeat_interval`. The heartbeat route uses `group_wait: 0s`,
 
   ```bash
   curl -s --data-urlencode \
-    'query=600 / increase(alertmanager_notifications_total{integration="webhook"}[6h])' \
+    'query=21600 / increase(alertmanager_notifications_total{integration="webhook"}[6h])' \
     http://localhost:9090/api/v1/query
   ```
 
@@ -380,8 +382,10 @@ every `repeat_interval`. The heartbeat route uses `group_wait: 0s`,
   that outruns the grace pages you at 03:31 for a backup that worked. The run is
   normally about ninety seconds against a 15m grace — check yours with
   `grep downtime backups/volumes/*/MANIFEST | tail -1` rather than assuming.
-  This is why that timer is the only one with `RandomizedDelaySec=0`: a
-  randomised start would make the expected gap unstateable. See
+  This is why that timer is the only one on this host with
+  `RandomizedDelaySec=0`: a randomised start would make the expected gap
+  unstateable. (`trinity`'s backup and verify timers set it too, for their own
+  reasons.) See
   [`schedule-maintenance.md`](schedule-maintenance.md).
 
 Change `repeat_interval` in `alertmanager/alertmanager.yaml` and the external
@@ -432,10 +436,17 @@ To confirm the daily half without waiting a day, temporarily lower
 notification arrives on your normal alert channel:
 
 ```bash
-amtool alert query --alertmanager.url=http://localhost:9093 alertname=Watchdog
+docker exec alertmanager amtool alert query --alertmanager.url=http://localhost:9093 alertname=Watchdog
 ```
 
-Put it back to `24h` afterwards.
+Put it back to `24h` afterwards, and `make reload` again. Both times, confirm
+the container sees the edit before trusting the reload:
+`docker exec alertmanager grep repeat_interval /etc/alertmanager/alertmanager.yaml`.
+The file is bind-mounted on its own, not its directory, so an editor that
+saves by writing a new file and renaming it leaves the container reading the
+old one: the test shows nothing, or the lowered interval stays in force while
+the checkout says `24h`. If the container's copy is stale, recreate it
+(`make up`) rather than reloading.
 
 ## Reading the failure
 
@@ -444,9 +455,9 @@ Put it back to `24h` afterwards.
 | External check DOWN, daily heartbeat still arriving | The heartbeat URL is wrong or that specific destination is unreachable. The alert path itself is fine. |
 | External check UP, daily heartbeat stopped | The **real alert channel** is broken — since #136 the in-house ntfy: a token that no longer matches, a topic renamed on one host and not the other, the phone's subscription or password. This is #67's original failure. Pages still reach you over the ntfy.sh copies; nothing else does. |
 | `EndpointUnreachable` for `ntfy` on the ntfy.sh topic | The in-house ntfy, Caddy, or `trinity` itself. Warnings sent meanwhile reached no one — `default` has no second route — so read what fired in Alertmanager once it is back, on `prometheus` with `docker exec alertmanager amtool alert query --alertmanager.url=http://localhost:9093`. |
-| Both stopped | Prometheus, Alertmanager, or this host. Start with `docker compose ps` and `curl -s localhost:9093/-/healthy`. |
+| Both stopped | Prometheus, Alertmanager, or this host. Start with `make ps` and `curl -s localhost:9093/-/healthy`. |
 | `LokiRulerSilent` or `LokiRulerNotificationsFailing` | The heartbeat is fine and Loki's ruler is not: every log-based alert, the security ones among them, is silent. `docker logs loki 2>&1 \| grep -i ruler`. |
-| Both fine, but you expected an alert about something else | Not this runbook. The path works; check the rule, then the routing tree with `amtool config routes test`. |
+| Both fine, but you expected an alert about something else | Not this runbook. The path works; check the rule, then the routing tree with `docker exec alertmanager amtool config routes test`. |
 
 The second row is the one this whole arrangement exists for, and it is the one
 that looks like nothing is wrong.

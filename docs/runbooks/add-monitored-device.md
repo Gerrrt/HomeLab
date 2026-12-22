@@ -178,7 +178,9 @@ rather than a list.
 ### Firewall
 
 The host must reach `10.0.99.20` on 9090 and 3100. From VLAN 99 that is
-already true. Hicks (50) reaches `10.0.99.20` on 3000 only, since 2026-09-02.
+already true. From Hicks (50), only the admin workstations reach `10.0.99.20`,
+on 3000 and 8443, since 2026-12-10: the pass's source is the
+`Admin_Workstations` alias, not the segment ([`network.md`](../network.md)).
 From anywhere else it is a rule you have to add, and one worth
 thinking about before you do — `security.md` names "a lab VM escaping into the
 house" as a threat, and the control is that VLAN 30 is reachable only *from*
@@ -534,11 +536,14 @@ past.
 
 A resolver is the one thing here that can be *asked a question*, so it is
 monitored by what it answers rather than by whether the port is open. That
-distinction is the whole reason this section exists:
-[ADR-0010](../adr/0010-keep-the-resolver-on-the-gateway.md) puts AdGuard Home
-behind Unbound with the public upstreams listed alongside it, so when it dies
-the house keeps resolving and nothing reports anything. (Neither the filter nor
-the forwarding is deployed yet — the targets ship disabled, see below.)
+distinction is the whole reason this section exists. Under
+[ADR-0010](../adr/0010-keep-the-resolver-on-the-gateway.md) Unbound listed the
+public upstreams alongside AdGuard Home, so when AdGuard died the house kept
+resolving and nothing reported anything.
+[ADR-0055](../adr/0055-forward-to-adguard-alone.md) made AdGuard on
+`10.0.99.40` the only forwarder, so its death now costs every outside name, and
+`AdGuardNotAnswering` pages. Its targets in `targets/blackbox-dns.yaml` are
+live.
 
 **Aim the probe at the resolver itself, never through the normal path.** A
 query to pfSense is answered by whichever forwarder is alive and passes
@@ -563,9 +568,10 @@ docker exec blackbox-exporter wget -qO- \
 ```
 
 Then append both blocks to `prometheus/targets/blackbox-dns.yaml` — a separate
-file from `targets/blackbox.yaml`, and a separate scrape job, so that
-`EndpointUnreachable` does not page `urgent` for a filter the design lets fail
-open:
+file from `targets/blackbox.yaml`, and a separate scrape job, so that the
+resolver's own rules in `rules/dns.rules.yaml` decide what pages, not
+`EndpointUnreachable`, and `EndpointNameNotResolving`'s join is never applied
+to a target that is itself a resolver:
 
 ```yaml
 - targets: ["<resolver>:53"]

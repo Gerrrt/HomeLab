@@ -321,6 +321,14 @@ worked, not the ones that were expected to.
    It then tries to reinstall the config's packages in the background, which
    needs the WAN; on a bench with the WAN unplugged it cannot, and a package
    the rules depend on is worth checking once the WAN is back.
+   **It needs DNS as well, and on this path there is none.** The restored
+   config forwards every outside lookup to AdGuard on `10.0.99.40`, its only
+   forwarder ([ADR-0055](../adr/0055-forward-to-adguard-alone.md)), and that
+   is `trinity`, the box step 0 wiped. `morpheus`'s own lookups, the package
+   reinstall and the dynamic DNS update among them, fail with the house's.
+   As soon as the WAN is up, apply ADR-0055's workaround: add `1.1.1.1` under
+   *System → General Setup*, unfiltered but resolving. Take it out again once
+   a rebuilt sensitive tier's AdGuard answers.
 4. Move the one cable: the trunk from the S+RJ10 in `neo`'s `sfp-sfpplus1` to
    the I226 card's port (`igc0`). It carries the LAN, the VLANs and the WAN.
    The modem stays where it is, on the S+RJ10 in `sfp-sfpplus2`, and reaches
@@ -337,6 +345,11 @@ Work down this list. Each step depends on the one above it.
 ```bash
 # 1. Does it route at all?
 ping -c3 10.0.99.1
+
+# 1b. Does it resolve outside names? An empty answer or SERVFAIL means the
+#     forwarder is down: after a rebuild onto the spare, §3 step 3's
+#     public resolver is not in yet.
+dig +short @10.0.99.1 example.com
 
 # 2. Do the tagged interfaces exist? Expect a .1 on each VLAN.
 for v in 10 20 30 40 50 99; do ping -c1 -W1 10.0.$v.1 >/dev/null \
@@ -497,7 +510,9 @@ And once the denials are verified, verify the thing that watches them.
 - Take a fresh backup from the restored box — the old one is now historical.
 - If the spare was consumed, order another ProDesk the same day. Since ADR-0034
   the spare is the sensitive tier's host, so consuming it took the password
-  manager, the photo library and Home Assistant down with the firewall, and
+  manager, the photo library, Home Assistant, AdGuard (the house's only DNS
+  forwarder, so the workaround in §3 stands until it is back) and the
+  in-house ntfy receiver down with the firewall, and
   they stay down until the replacement is built. A spare used once and not
   replaced is a spare you no longer have — and here it is also a tier you no
   longer have.
@@ -585,8 +600,11 @@ To run it again:
    it per §2 only once the bench is ready.
 3. §3 steps 0–3 on the bench: firmware, install with the onboard port on a
    house network, **unplug it**, then restore from a laptop on the card's port.
-4. The checks in the table above, with the WAN expected on `igc0.2` and
-   `em0` unassigned (the table predates the 2026-12-18 move), then shred every plaintext copy
+4. The checks in the table above, but with the expected counts §4 gives
+   now, not the table's: its Expected column is as of 2026-09-27 (4
+   tripwires and 12 `Tunnel_Peers` rules then; §4 expects more since), and
+   the WAN is expected on `igc0.2` with `em0` unassigned (the table predates
+   the 2026-12-18 move). Then shred every plaintext copy
    (`shred -u`, or `rm -P` on macOS) and halt the box.
 5. Write the date, the release, the stamp, the time and whatever asked a
    question into [`roadmap.md`](../roadmap.md) and into this section.

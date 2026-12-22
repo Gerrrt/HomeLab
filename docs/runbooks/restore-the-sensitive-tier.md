@@ -1,6 +1,6 @@
 # Runbook: Restore the sensitive tier
 
-**Target:** the eighteen Docker data volumes on `trinity` (10.0.99.40), VLAN 99 — fifteen of which the backup archives
+**Target:** the twenty-one Docker data volumes on `trinity` (10.0.99.40), VLAN 99 — sixteen of which the backup archives
 **Time:** ten minutes for one volume; half an hour for the set on a rebuilt host
 **You will need:** a backup set, an age identity the set was encrypted to —
 `trinity`'s own key, or the technical second's — and the stack stopped; the
@@ -9,9 +9,9 @@ restore script stops it for you
 [`restore-the-stack.md`](restore-the-stack.md) is the model for this one and is
 not repeated here: the scripts are the same, the phases are the same, and the
 reasons a restore is verified before anything is destroyed are argued there.
-What is different is what the volumes hold. On the observability host, four of
-five volumes are a *record* — metrics and logs that refill on their own. Here,
-most are rebuildable or re-fetched from somewhere else and nine are not:
+What is different is what the volumes hold. On the observability host, five of
+six volumes are a *record* — metrics and logs that refill on their own. Here,
+most are rebuildable or re-fetched from somewhere else and eleven are not:
 
 | Volume | What it holds | If it is lost |
 | --- | --- | --- |
@@ -20,21 +20,24 @@ most are rebuildable or re-fetched from somewhere else and nine are not:
 | `home-assistant-config` | Home Assistant's own store: every login, every device credential a config flow produced, the recorder's history. `configuration.yaml` is the repository's and is mounted over it | **Lost**, and re-created by hand: every integration paired again, every credential re-issued by its vendor. ADR-0035 says why these live here and not in SOPS |
 | `immich-db` | Immich's metadata: every album, face, tag and the path of every original. The originals are on the USB disk, outside these volumes | **Lost**, unless Immich's own nightly dump beside the originals is intact — [Restore Immich](#restore-immich) below has that route, and it is the one to prefer for a database older than the library |
 | `immich-model-cache` | Downloaded ML models | Re-fetched on first use. **Not archived at all** — skipped by name in `backup-volumes.sh`, so it is never in a set and `make up` creates it empty |
-| `paperless-media` | Every scanned original, its PDF/A copy and thumbnail | **Lost.** The stack README's Paperless section has the exporter, which is the version-portable second route |
-| `paperless-db-data` | Paperless-ngx's metadata: tags, correspondents, every document's fields | **Lost**, unless an export is intact — an export carries the metadata beside the files |
+| `paperless-media` | Every scanned original, its PDF/A copy and thumbnail | **Lost**, unless an export is intact. The stack README's Paperless section has the exporter, which is the version-portable second route. Nothing runs it on a schedule: an export exists only if someone ran it by hand, it lands in `stacks/sensitive/export/` on `trinity`'s own disk, and no backup set holds that directory |
+| `paperless-db-data` | Paperless-ngx's metadata: tags, correspondents, every document's fields | **Lost**, unless an export is intact (the row above says where one would be) — an export carries the metadata beside the files |
 | `linkding-data` | linkding's database, WAL mode, and `secretkey.txt`, which signs its sessions | **Lost**, unless a Netscape HTML export from linkding's settings is intact. It imports into linkding or any browser. A missing `secretkey.txt` alone costs a login and nothing else |
 | `paperless-data` | The search index and the classifier | Rebuilt at the next start; the index is re-derived from the documents |
 | `paperless-broker-data` | Valkey's task queue | Nothing. Archived because it exists, worth nothing back |
 | `miniflux-db-data` | Miniflux's database: every subscription and category, read and starred state, and the entries not yet archived ([#147](https://github.com/Gerrrt/HomeLab/issues/147)) | **Lost**, unless an OPML export is at hand — the stack README's Miniflux section has it — and then the subscriptions come back and the read state and stars do not. Nothing else on the tier depends on it |
+| `mealie-data` | Mealie's `mealie.db`, the `.secret` and `.session_secret` that sign its tokens, and each recipe's files under `./recipes` | **Lost.** Nothing schedules Mealie's own export, and none is made. A restore without the two secrets logs everyone out and costs nothing else |
 | `actual-data` | Actual's server: `account.sqlite` (the password hash and the one session) and every budget's file and sync messages | **Lost** as a server copy. Each client holds the whole budget and can upload it again, which covers losing the server and not a bad sync. A lost `account.sqlite` alone costs a re-claim: `make up` seeds the SOPS password into an empty volume |
-| `wealthfolio-data` | Wealthfolio's `profiles.json` and each profile's database, every account, activity and quote, encrypted under `WEALTHFOLIO_SECRET_KEY` | **Lost**, unless an export from its *Export & Backup* settings is at hand, or the brokers' statements are re-imported by hand. **An archive restores only with the key it was written under**: if SOPS no longer holds that key, take it from the password manager before step 1 ([ADR-0177](../adr/0177-add-wealthfolio-to-the-sensitive-tier-for-investments.md) §4) |
-| `step-ca-data` | The intermediate CA's tree | Re-minted on the monitoring host from the lab CA's key — [#404](https://github.com/Gerrrt/HomeLab/issues/404)'s procedure. Costs a runbook step, not data |
+| `wealthfolio-data` | Wealthfolio's `profiles.json` and each profile's database, every account, activity and quote, encrypted under `WEALTHFOLIO_SECRET_KEY` | **Lost**, unless an export from its *Settings › Backup & Export › Backup & Restore* is at hand, restored offline as the stack README's Wealthfolio section says (the web UI cannot restore), or the brokers' statements are re-imported by hand. **An archive restores only with the key it was written under**: if SOPS no longer holds that key, take it from the password manager before step 1 ([ADR-0177](../adr/0177-add-wealthfolio-to-the-sensitive-tier-for-investments.md) §4) |
+| `step-ca-data` | The tier CA's tree: its intermediate, and step-ca's database of ACME accounts and issued leaves | Re-installed from the bundle still on `prometheus`, [`build-the-tier-ca.md`](build-the-tier-ca.md) step 4. Costs a runbook step, not data: the leaves are re-issued within a week regardless. **Do not re-mint**: `make tier-ca ARGS="--mint --force"` replaces the root ([ADR-0037](../adr/0037-give-the-sensitive-tier-its-own-root-and-issue-beneath-it-over-acme.md)), and every device has to trust it again |
 | `caddy-data` | Caddy's storage: `instance.uuid`, the lock directory, later the ACME state | Recreated on the next start. Nothing here is worth a restore until step-ca issues leaves into it |
 | `caddy-config` | `autosave.json`, Caddy's copy of its last loaded config | Recreated on the next start from the `Caddyfile` |
+| `stirling-pdf-configs` | Stirling-PDF's settings and its admin account | Nothing. **Not archived at all**: the admin is rebuilt from `STIRLING_ADMIN_PASSWORD` in SOPS and the settings from the environment, and documents are never on it |
+| `ring-mqtt-data` | ring-mqtt's state, chiefly the Ring refresh token | Nothing worth keeping. **Not archived at all**: Ring rotates the token in use, so an archived one goes stale. A rebuild is one sign-in, by [`connect-the-ring-alarm.md`](connect-the-ring-alarm.md) |
 | `ntfy-data` | ntfy's `user.db` and twelve hours of message cache | Nothing. **Not archived at all** ([#136](https://github.com/Gerrrt/HomeLab/issues/136)): the users, access list and token are re-provisioned from `secrets/sensitive.sops.yaml` on every start, and the cache is notifications already delivered. `make up` creates it empty and ntfy fills it |
 | `adguard-work` | AdGuard's blocklists, query log, statistics and UI sessions | Re-downloaded and re-accumulated. **Not archived at all since 2026-09-28**: archiving it meant stopping AdGuard, which since that day is the house's only DNS forwarder, and the query log is the household's browsing history. The settings are `adguard/AdGuardHome.yaml`, in git |
 
-So this runbook is mostly about those nine, and [#131](https://github.com/Gerrrt/HomeLab/issues/131)
+So this runbook is mostly about those eleven, and [#131](https://github.com/Gerrrt/HomeLab/issues/131)
 said why it had to exist before that volume held anything: *"a password vault
 is the one service here where 'it is running' and 'it is recoverable' are
 entirely different claims, and only the second one counts on the day it
@@ -124,8 +127,8 @@ Run `make ps STACK=sensitive` and `docker volume ls` first. A vault that looks
 like it lost its data is far more often a container that failed to start.
 
 Restore the volume you lost, not the set it came in. Restoring `vaultwarden-data`
-alone costs every item added since the stamp; restoring all four costs that plus
-a CA tree and a Caddy state that were fine.
+alone costs every item added since the stamp; restoring the whole set costs
+that plus every other volume's changes since the stamp, which were fine.
 
 ---
 
@@ -148,11 +151,13 @@ It stops the stack, snapshots the current contents to
 archive into it. It asks you to type the stamp, and it needs a terminal to ask
 — it will not run from a script or a timer, deliberately. It then reports the
 owning uid against the one the service needs: `0` for `vaultwarden-data`,
-`home-assistant-config`, `caddy-data` and `caddy-config`, because those
-services run as root for the reasons `compose.yaml` measures; `1000` for
-`step-ca-data`; `10001` for `memos-data`; `65534` for `adguard-work`; `999` for `immich-db`,
-`paperless-db-data`, `paperless-broker-data` and `miniflux-db-data`; `33` for
-`linkding-data`, which linkding's own start chowns back to 33 anyway.
+`home-assistant-config`, `mealie-data`, `caddy-data` and `caddy-config`,
+because those services run as root for the reasons `compose.yaml` measures;
+`1000` for `step-ca-data` and `wealthfolio-data`; `1001` for `actual-data`;
+`10001` for `memos-data`; `999` for `immich-db`, `paperless-db-data`,
+`paperless-broker-data` and `miniflux-db-data`; `33` for `linkding-data`, which
+linkding's own start chowns back to 33 anyway. (The script also knows
+`adguard-work`'s `65534`, but no set since 2026-09-28 holds it.)
 Paperless's other two belong
 to whoever ran `make up`, which is not a constant the script can check, so
 look at those yourself. A mismatch is
@@ -174,6 +179,22 @@ Same, without `--only`. On a rebuilt host, in this order:
    rule from a machine that holds the second recipient — and run
    `make render STACK=sensitive`. The certificates travel from the monitoring
    host as `build-the-lab-guest.md` §5 does it.
+   **A new key opens the secrets, not the old sets.** Every set already taken
+   is sealed to `trinity`'s old key and the technical second's (§0). If the
+   old key is gone, bring the second's key for the run, into `/dev/shm` as
+   [`restore-the-stack.md`](restore-the-stack.md#bring-the-operators-key-for-one-run)
+   does it, and name it on step 2's command with
+   `SOPS_AGE_KEY_FILE=/dev/shm/<file>`; `shred -u` it after. Without that, the
+   restore reads the new key from `keys.txt`, and refuses in its first phase
+   with nothing touched.
+   **On a rebuilt host the set is not on it.** Take it from `oracle`, where
+   §0's copy lands under `backups/volumes/sensitive`, through `oracle`'s gate,
+   as [`restore-the-stack.md`](restore-the-stack.md) §3 step 1 does for the
+   observability host's, with that directory in place of
+   `backups/volumes/observability`. The host's new SSH key has to be on
+   `atropos` first, as
+   [`build-the-sensitive-tier-host.md`](build-the-sensitive-tier-host.md) §12
+   puts it there.
 2. `make restore STACK=sensitive ARGS="--from <STAMP>"` — volumes that do not
    exist yet are created, so a bare host is a valid target.
 3. `make up STACK=sensitive`.
@@ -194,10 +215,12 @@ Same, without `--only`. On a rebuilt host, in this order:
 > `scripts/seed-ha-http.sh`, which `make up` runs on the empty volume. Either
 > way, §4 step 6 checks them.
 
-`step-ca-data` has a second route: re-mint the intermediate on the monitoring
-host and populate the volume by hand, as the build does. Prefer that over a set
-older than the certificates in circulation — a CA restored from before a leaf
-was issued has no record of it.
+`step-ca-data` has a second route: re-install the bundle still on `prometheus`,
+[`build-the-tier-ca.md`](build-the-tier-ca.md) step 4, as the build does.
+Prefer that over a set older than the certificates in circulation — a CA
+restored from before a leaf was issued has no record of it. Never re-mint for
+this: `--mint --force` replaces the root, and every device trusts it again by
+hand.
 
 ---
 
@@ -401,8 +424,9 @@ make up STACK=sensitive
   migrate back. Restore on the version that wrote the dump when you can.
 
 **Before `make up` if you can, not after.** Upstream calls restoring into a
-database the server has never touched a hard rule. It is not one on v3.2.2 —
-see below — but a server started on an empty `immich-db` answers
+database the server has never touched a hard rule. It was not one on v3.2.2 —
+see below; that was measured there and has not been re-measured on the major
+version `compose.yaml` pins now, so neither has the verify SQL below — but a server started on an empty `immich-db` answers
 `isInitialized: false` and serves *create the first admin* on VLAN 99 to
 whoever reaches it first, and a phone that reconnects in that window is
 talking to a different, empty Immich. Keep the order.
