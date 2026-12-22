@@ -947,9 +947,21 @@ services:
     ports:
       - "${BIND_ADDR:-10.0.99.20}:${SPEEDTEST_PORT:-8443}:443"
     healthcheck:
-      # curl ships in the image; check_compose_health.py --probe proves it.
-      # /api/healthcheck answers 200 without a login, on plain HTTP.
-      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost/api/healthcheck"]
+      # /api/healthcheck answers without a login, on plain HTTP, with the
+      # app's own JSON: {"message":"Speedtest Tracker is running!"}
+      # (routes/api.php upstream). The test reads that body, not only the
+      # status. 1.15.3-ls188, deployed 2026-12-20, shipped without /app/www:
+      # nginx then served its default "Welcome to our server" page with a
+      # 200 on every path, so a status-only curl stayed healthy for 39 hours
+      # while no test ran and the /prometheus scrape read HTML. With no app
+      # the body is not the app's and grep fails.
+      #
+      # A shell test, so --probe proves /bin/sh and not curl or grep; both
+      # are in the image (curl was probed under the CMD form this replaced),
+      # and a missing one fails the check rather than passing it.
+      test:
+        - CMD-SHELL
+        - curl -fsS http://localhost/api/healthcheck | grep -q 'Speedtest Tracker is running'
       interval: 60s
       timeout: 10s
       retries: 3
