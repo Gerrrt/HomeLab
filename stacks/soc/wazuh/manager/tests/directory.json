@@ -1,0 +1,400 @@
+{
+  "about": "Rules 100100 to 100106 against the events that switching on each of #449's AD weaknesses, or a DCSync, produces, and near misses that must stay quiet. Between them the cases reach every parent and every field of each rule, so a rule that stops matching and a rule that is loosened both fail. stacks/scratch/wazuh/ruleset/tests/directory.json holds the same cases for Wazuh 5.0: change both.",
+  "cases": [
+    {
+      "name": "4738 turning off pre-authentication fires 100100",
+      "event": 4738,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "SubjectUserName": "Administrator",
+        "SubjectDomainName": "AD",
+        "TargetUserName": "svc-sql",
+        "TargetDomainName": "AD",
+        "AllowedToDelegateTo": "-",
+        "UserAccountControl": "\r\n\t\t%%2096"
+      },
+      "expect": "100100"
+    },
+    {
+      "name": "the flag among others in one 4738 still fires 100100",
+      "event": 4738,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "SubjectUserName": "Administrator",
+        "SubjectDomainName": "AD",
+        "TargetUserName": "svc-sql",
+        "TargetDomainName": "AD",
+        "AllowedToDelegateTo": "-",
+        "UserAccountControl": "\r\n\t\t%%2089\r\n\t\t%%2096"
+      },
+      "expect": "100100"
+    },
+    {
+      "name": "4742 turning off pre-authentication on a computer fires 100100",
+      "event": 4742,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "SubjectUserName": "Administrator",
+        "SubjectDomainName": "AD",
+        "TargetUserName": "IFRIT$",
+        "TargetDomainName": "AD",
+        "AllowedToDelegateTo": "-",
+        "UserAccountControl": "\r\n\t\t%%2096"
+      },
+      "expect": "100100"
+    },
+    {
+      "name": "4738 turning pre-authentication back on does not",
+      "event": 4738,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "SubjectUserName": "Administrator",
+        "SubjectDomainName": "AD",
+        "TargetUserName": "svc-sql",
+        "TargetDomainName": "AD",
+        "AllowedToDelegateTo": "-",
+        "UserAccountControl": "\r\n\t\t%%2064"
+      },
+      "expect": null
+    },
+    {
+      "name": "a password reset's 4738 does not",
+      "event": 4738,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "SubjectUserName": "Administrator",
+        "SubjectDomainName": "AD",
+        "TargetUserName": "svc-sql",
+        "TargetDomainName": "AD",
+        "AllowedToDelegateTo": "-",
+        "UserAccountControl": "-"
+      },
+      "expect": null
+    },
+    {
+      "name": "4742 trusting a computer for delegation fires 100101",
+      "event": 4742,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "SubjectUserName": "Administrator",
+        "SubjectDomainName": "AD",
+        "TargetUserName": "IFRIT$",
+        "TargetDomainName": "AD",
+        "AllowedToDelegateTo": "-",
+        "UserAccountControl": "\r\n\t\t%%2093"
+      },
+      "expect": "100101"
+    },
+    {
+      "name": "4738 trusting a user for delegation fires 100101",
+      "event": 4738,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "SubjectUserName": "Administrator",
+        "SubjectDomainName": "AD",
+        "TargetUserName": "svc-sql",
+        "TargetDomainName": "AD",
+        "AllowedToDelegateTo": "-",
+        "UserAccountControl": "\r\n\t\t%%2093"
+      },
+      "expect": "100101"
+    },
+    {
+      "name": "4742 setting msDS-AllowedToDelegateTo fires 100102",
+      "event": 4742,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "SubjectUserName": "Administrator",
+        "SubjectDomainName": "AD",
+        "TargetUserName": "IFRIT$",
+        "TargetDomainName": "AD",
+        "AllowedToDelegateTo": "cifs/odin.ad.matrix.elysium",
+        "UserAccountControl": "-"
+      },
+      "expect": "100102"
+    },
+    {
+      "name": "4738 setting msDS-AllowedToDelegateTo fires 100102",
+      "event": 4738,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "SubjectUserName": "Administrator",
+        "SubjectDomainName": "AD",
+        "TargetUserName": "svc-sql",
+        "TargetDomainName": "AD",
+        "AllowedToDelegateTo": "cifs/odin.ad.matrix.elysium",
+        "UserAccountControl": "-"
+      },
+      "expect": "100102"
+    },
+    {
+      "name": "4738 clearing msDS-AllowedToDelegateTo does not",
+      "event": 4738,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "SubjectUserName": "Administrator",
+        "SubjectDomainName": "AD",
+        "TargetUserName": "svc-sql",
+        "TargetDomainName": "AD",
+        "AllowedToDelegateTo": "<value not set>",
+        "UserAccountControl": "-"
+      },
+      "expect": null
+    },
+    {
+      "name": "4742 that leaves delegation alone does not",
+      "event": 4742,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "SubjectUserName": "Administrator",
+        "SubjectDomainName": "AD",
+        "TargetUserName": "IFRIT$",
+        "TargetDomainName": "AD",
+        "AllowedToDelegateTo": "-",
+        "UserAccountControl": "-"
+      },
+      "expect": null
+    },
+    {
+      "name": "5136 adding an SPN to a user fires 100103",
+      "event": 5136,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "SubjectUserName": "mallory",
+        "SubjectDomainName": "AD",
+        "ObjectDN": "CN=svc-sql,CN=Users,DC=ad,DC=matrix,DC=elysium",
+        "ObjectClass": "user",
+        "AttributeLDAPDisplayName": "servicePrincipalName",
+        "AttributeValue": "MSSQLSvc/ifrit.ad.matrix.elysium:1433",
+        "OperationType": "%%14674"
+      },
+      "expect": "100103"
+    },
+    {
+      "name": "5136 adding an SPN to a computer does not",
+      "event": 5136,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "SubjectUserName": "mallory",
+        "SubjectDomainName": "AD",
+        "ObjectDN": "CN=IFRIT,CN=Computers,DC=ad,DC=matrix,DC=elysium",
+        "ObjectClass": "computer",
+        "AttributeLDAPDisplayName": "servicePrincipalName",
+        "AttributeValue": "MSSQLSvc/ifrit.ad.matrix.elysium:1433",
+        "OperationType": "%%14674"
+      },
+      "expect": null
+    },
+    {
+      "name": "5136 removing a user's SPN does not",
+      "event": 5136,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "SubjectUserName": "mallory",
+        "SubjectDomainName": "AD",
+        "ObjectDN": "CN=svc-sql,CN=Users,DC=ad,DC=matrix,DC=elysium",
+        "ObjectClass": "user",
+        "AttributeLDAPDisplayName": "servicePrincipalName",
+        "AttributeValue": "MSSQLSvc/ifrit.ad.matrix.elysium:1433",
+        "OperationType": "%%14675"
+      },
+      "expect": null
+    },
+    {
+      "name": "5136 adding a description to a user does not",
+      "event": 5136,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "SubjectUserName": "mallory",
+        "SubjectDomainName": "AD",
+        "ObjectDN": "CN=svc-sql,CN=Users,DC=ad,DC=matrix,DC=elysium",
+        "ObjectClass": "user",
+        "AttributeLDAPDisplayName": "description",
+        "AttributeValue": "SQL service account",
+        "OperationType": "%%14674"
+      },
+      "expect": null
+    },
+    {
+      "name": "5136 adding RBCD to a computer fires 100104",
+      "event": 5136,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "SubjectUserName": "mallory",
+        "SubjectDomainName": "AD",
+        "ObjectDN": "CN=IFRIT,CN=Computers,DC=ad,DC=matrix,DC=elysium",
+        "ObjectClass": "computer",
+        "AttributeLDAPDisplayName": "msDS-AllowedToActOnBehalfOfOtherIdentity",
+        "AttributeValue": "O:BAD:(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;S-1-5-21-1-2-3-1105)",
+        "OperationType": "%%14674"
+      },
+      "expect": "100104"
+    },
+    {
+      "name": "5136 removing RBCD does not",
+      "event": 5136,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "SubjectUserName": "mallory",
+        "SubjectDomainName": "AD",
+        "ObjectDN": "CN=IFRIT,CN=Computers,DC=ad,DC=matrix,DC=elysium",
+        "ObjectClass": "computer",
+        "AttributeLDAPDisplayName": "msDS-AllowedToActOnBehalfOfOtherIdentity",
+        "AttributeValue": "O:BAD:(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;S-1-5-21-1-2-3-1105)",
+        "OperationType": "%%14675"
+      },
+      "expect": null
+    },
+    {
+      "name": "5136 on the domain head's ACL fires 100105",
+      "event": 5136,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "SubjectUserName": "mallory",
+        "SubjectDomainName": "AD",
+        "ObjectDN": "DC=ad,DC=matrix,DC=elysium",
+        "ObjectClass": "domainDNS",
+        "AttributeLDAPDisplayName": "nTSecurityDescriptor",
+        "AttributeValue": "O:BAG:BAD:AI(OA;;CR;1131f6aa-9c07-11d1-f79f-00c04fc2dcd2;;S-1-5-21-1-2-3-1105)",
+        "OperationType": "%%14674"
+      },
+      "expect": "100105"
+    },
+    {
+      "name": "5136 on an OU's ACL does not",
+      "event": 5136,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "SubjectUserName": "mallory",
+        "SubjectDomainName": "AD",
+        "ObjectDN": "OU=Lab,DC=ad,DC=matrix,DC=elysium",
+        "ObjectClass": "organizationalUnit",
+        "AttributeLDAPDisplayName": "nTSecurityDescriptor",
+        "AttributeValue": "O:BAG:BAD:AI",
+        "OperationType": "%%14674"
+      },
+      "expect": null
+    },
+    {
+      "name": "5136 linking a GPO to the domain head does not",
+      "event": 5136,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "SubjectUserName": "mallory",
+        "SubjectDomainName": "AD",
+        "ObjectDN": "DC=ad,DC=matrix,DC=elysium",
+        "ObjectClass": "domainDNS",
+        "AttributeLDAPDisplayName": "gPLink",
+        "AttributeValue": "[LDAP://cn={31B2F340-016D-11D2-945F-00C04FB984F9},cn=policies,cn=system,DC=ad,DC=matrix,DC=elysium;0]",
+        "OperationType": "%%14674"
+      },
+      "expect": null
+    },
+    {
+      "name": "4662 replication by a user fires 100106",
+      "event": 4662,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "SubjectUserName": "mallory",
+        "SubjectDomainName": "AD",
+        "ObjectServer": "DS",
+        "ObjectType": "%{19195a5b-6da0-11d0-afd3-00c04fd930c9}",
+        "ObjectName": "%{2a7e3e57-0e7d-4c4b-9ef8-3a1c0a2f0d9c}",
+        "AccessMask": "0x100",
+        "Properties": "%%7688\r\n\t\t{1131f6aa-9c07-11d1-f79f-00c04fc2dcd2}\r\n\t{19195a5b-6da0-11d0-afd3-00c04fd930c9}"
+      },
+      "expect": "100106"
+    },
+    {
+      "name": "4662 Get-Changes-All by a computer account a user made fires 100106",
+      "event": 4662,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "SubjectUserName": "EVIL$",
+        "SubjectDomainName": "AD",
+        "ObjectServer": "DS",
+        "AccessMask": "0x100",
+        "Properties": "%%7688\r\n\t\t{1131F6AD-9C07-11D1-F79F-00C04FC2DCD2}"
+      },
+      "expect": "100106"
+    },
+    {
+      "name": "4662 replication by a domain controller does not",
+      "event": 4662,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "SubjectUserName": "LEVIATHAN$",
+        "SubjectDomainName": "AD",
+        "ObjectServer": "DS",
+        "AccessMask": "0x100",
+        "Properties": "%%7688\r\n\t\t{1131f6aa-9c07-11d1-f79f-00c04fc2dcd2}"
+      },
+      "expect": null
+    },
+    {
+      "name": "4662 replication by the other domain controller does not",
+      "event": 4662,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "SubjectUserName": "BAHAMUT$",
+        "SubjectDomainName": "AD",
+        "ObjectServer": "DS",
+        "AccessMask": "0x100",
+        "Properties": "%%7688\r\n\t\t{1131f6aa-9c07-11d1-f79f-00c04fc2dcd2}"
+      },
+      "expect": null
+    },
+    {
+      "name": "4662 reading some other property does not",
+      "event": 4662,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "SubjectUserName": "mallory",
+        "SubjectDomainName": "AD",
+        "ObjectServer": "DS",
+        "AccessMask": "0x10",
+        "Properties": "%%7684\r\n\t\t{bf9679c0-0de6-11d0-a285-00aa003049e2}"
+      },
+      "expect": null
+    },
+    {
+      "name": "4661 naming the replication right does not",
+      "event": 4661,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "SubjectUserName": "mallory",
+        "SubjectDomainName": "AD",
+        "ObjectServer": "DS",
+        "AccessMask": "0x100",
+        "Properties": "%%7688\r\n\t\t{1131f6aa-9c07-11d1-f79f-00c04fc2dcd2}"
+      },
+      "expect": null
+    }
+  ]
+}

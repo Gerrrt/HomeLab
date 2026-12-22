@@ -18,8 +18,8 @@
   "techniques": [
     {
       "techniqueID": "T1003.006",
-      "score": 1,
-      "comment": "Wazuh 100105 (configured): Permissions on the domain head $(win.eventdata.objectDN) changed: check for replication (DCSync) rights; Wazuh 100106 (configured): Directory replication requested by $(win.eventdata.subjectUserName), not a domain controller: DCSync",
+      "score": 2,
+      "comment": "Wazuh 100105 (proved in CI): Permissions on the domain head $(win.eventdata.objectDN) changed: check for replication (DCSync) rights; Wazuh 100106 (proved in CI): Directory replication requested by $(win.eventdata.subjectUserName), not a domain controller: DCSync",
       "enabled": true,
       "showSubtechniques": false
     },
@@ -102,8 +102,8 @@
     },
     {
       "techniqueID": "T1134",
-      "score": 1,
-      "comment": "Wazuh 100104 (configured): Resource-based constrained delegation set on $(win.eventdata.objectDN)",
+      "score": 2,
+      "comment": "Wazuh 100104 (proved in CI): Resource-based constrained delegation set on $(win.eventdata.objectDN)",
       "enabled": true,
       "showSubtechniques": false
     },
@@ -130,8 +130,8 @@
     },
     {
       "techniqueID": "T1222",
-      "score": 1,
-      "comment": "Wazuh 100105 (configured): Permissions on the domain head $(win.eventdata.objectDN) changed: check for replication (DCSync) rights",
+      "score": 2,
+      "comment": "Wazuh 100105 (proved in CI): Permissions on the domain head $(win.eventdata.objectDN) changed: check for replication (DCSync) rights",
       "enabled": true,
       "showSubtechniques": false
     },
@@ -180,21 +180,21 @@
     {
       "techniqueID": "T1558",
       "score": 2,
-      "comment": "Wazuh 100101 (configured): Unconstrained delegation enabled on $(win.eventdata.targetUserName); Wazuh 100102 (configured): Constrained delegation set on $(win.eventdata.targetUserName): $(win.eventdata.allowedToDelegateTo); Wazuh 100124 (proved in CI): Delegated ticket to $(win.eventdata.serviceName) through $(win.eventdata.transmittedServices), requested from $(win.eventdata.ipAddress), account $(win.eventdata.targetUserName): S4U delegation",
+      "comment": "Wazuh 100101 (proved in CI): Unconstrained delegation enabled on $(win.eventdata.targetUserName); Wazuh 100102 (proved in CI): Constrained delegation set on $(win.eventdata.targetUserName): $(win.eventdata.allowedToDelegateTo); Wazuh 100124 (proved in CI): Delegated ticket to $(win.eventdata.serviceName) through $(win.eventdata.transmittedServices), requested from $(win.eventdata.ipAddress), account $(win.eventdata.targetUserName): S4U delegation",
       "enabled": true,
       "showSubtechniques": false
     },
     {
       "techniqueID": "T1558.003",
       "score": 3,
-      "comment": "Wazuh 100103 (configured): SPN $(win.eventdata.attributeValue) added to user $(win.eventdata.objectDN): Kerberoastable; Wazuh 100120 (proved in CI): Kerberos service ticket requested for the honey account svc-veeam by $(win.eventdata.targetUserName) from $(win.eventdata.ipAddress): Kerberoasting; Wazuh 100123 (proved in CI): Service ticket for the user account $(win.eventdata.serviceName) requested by $(win.eventdata.targetUserName) from $(win.eventdata.ipAddress): possible Kerberoasting; exercise 2026-12-15 (seen on the lab): Chain proven and Wazuh 100120 fired; the lab was issuing RC4, now enforced AES-only (ADR-0218)",
+      "comment": "Wazuh 100103 (proved in CI): SPN $(win.eventdata.attributeValue) added to user $(win.eventdata.objectDN): Kerberoastable; Wazuh 100120 (proved in CI): Kerberos service ticket requested for the honey account svc-veeam by $(win.eventdata.targetUserName) from $(win.eventdata.ipAddress): Kerberoasting; Wazuh 100123 (proved in CI): Service ticket for the user account $(win.eventdata.serviceName) requested by $(win.eventdata.targetUserName) from $(win.eventdata.ipAddress): possible Kerberoasting; exercise 2026-12-15 (seen on the lab): Chain proven and Wazuh 100120 fired; the lab was issuing RC4, now enforced AES-only (ADR-0218)",
       "enabled": true,
       "showSubtechniques": false
     },
     {
       "techniqueID": "T1558.004",
       "score": 2,
-      "comment": "Wazuh 100100 (configured): Kerberos pre-authentication disabled on $(win.eventdata.targetUserName): AS-REP roastable; Wazuh 100122 (proved in CI): TGT for $(win.eventdata.targetUserName) issued without pre-authentication to $(win.eventdata.ipAddress): AS-REP roasting",
+      "comment": "Wazuh 100100 (proved in CI): Kerberos pre-authentication disabled on $(win.eventdata.targetUserName): AS-REP roastable; Wazuh 100122 (proved in CI): TGT for $(win.eventdata.targetUserName) issued without pre-authentication to $(win.eventdata.ipAddress): AS-REP roasting",
       "enabled": true,
       "showSubtechniques": false
     },

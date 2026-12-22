@@ -32,13 +32,23 @@ Written before the run, so the result cannot shape the expectation.
 
 | # | Source | Expected rule or signal |
 | --- | --- | --- |
-| 1 | Wazuh / Zeek / Suricata / Velociraptor / Loki | Rule ID or query, and what it should show |
+| 1 | Wazuh / Velociraptor / Loki | Rule ID or query, and what it should show |
+| 2 | Zeek (`fenrir`) | **Network-evidence row — always present.** The log and the line it should hold (e.g. `kerberos.log`, `conn.log`), or Loki `{host="fenrir",job="zeek"}`. Fill it even when the expectation is that Zeek shows nothing |
+| 3 | Suricata (`morpheus`) | **Network-evidence row — always present.** The alert (SID / signature), or pfSense *Services → Suricata → Alerts*. Suricata is alert-only. Fill it even when the expectation is that Suricata shows nothing |
 
 ## Observed
 
 | # | Detected? | Where, and how long after the step | Notes |
 | --- | --- | --- | --- |
 | 1 | Yes / Partly / No | Source and delay | Alert text summarised, not pasted with secrets |
+
+The network sensors each get their own row below, even when nothing fired: a
+blank here is a gap in the exercise, not a clean result. "No" is an answer.
+
+| Source | Saw it? | Where, and how long after the step | Notes |
+| --- | --- | --- | --- |
+| Zeek (`fenrir`) | Yes / No | `fenrir` log or Loki, and delay | What the line showed, or that none did |
+| Suricata (`morpheus`) | Yes / No | `morpheus` alert or pfSense, and delay | What the alert showed, or that none did |
 
 ## Gaps and fixes
 
