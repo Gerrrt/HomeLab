@@ -69,8 +69,10 @@ stacks/*/snmp-exporter/mibs/
 # what would land here is ciphertext. It is ignored anyway: encrypted state
 # under a passphrase that sits on one host is still nothing a public repository
 # should carry, and the day encryption.tf is broken is the day this line is the
-# only thing left. scripts/check-tracked-artefacts.sh asserts the same patterns
-# are untracked, because `git add -f` walks straight past this file.
+# only thing left. scripts/check-tracked-artefacts.sh asserts that nothing
+# matching the state, plan, variable-file and .terraform/ patterns is tracked
+# (which covers tofu/state/, whose files are *.tfstate), because `git add -f`
+# walks straight past this file.
 #
 # Unanchored, like the rest: a state file one directory down is no safer.
 *.tfstate

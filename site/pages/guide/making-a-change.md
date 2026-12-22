@@ -37,7 +37,8 @@ secret scan, and the close-keyword check.
 - **True documents.** A fact that changes is changed in every current-state
   document that states it, in the same pull request.
 - **No secrets** outside the encrypted files.
-- **Pinned versions** only in `compose.yaml`; prose never pins one.
+- **Pinned versions** only in `compose.yaml`, and in a built image's
+  Dockerfile `FROM`; prose never pins one.
 
 ## Records are never rewritten
 

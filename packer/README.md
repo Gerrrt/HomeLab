@@ -6,23 +6,25 @@
 [![Proxmox VE](https://img.shields.io/badge/Proxmox%20VE-E57000?style=plastic&logo=proxmox&logoColor=white)](https://www.proxmox.com/en/proxmox-virtual-environment)
 
 The lab's VM templates, built from `phoenix` through `Saruman`'s API, and
-902 through `gandalf`'s ([ADR-0074]). How to run them is [`build-the-lab-templates.md`][runbook]; this
+902, and `gandalf`'s own copies of 901, 911 and 912, through `gandalf`'s
+([ADR-0074]; [`build-fimbulwinter.md`](../docs/runbooks/build-fimbulwinter.md),
+[`build-the-range-targets.md`](../docs/runbooks/build-the-range-targets.md)). How to run them is [`build-the-lab-templates.md`][runbook]; this
 page is the map.
 
 | VMID | Template | Source | Installer driven by | Node, and status |
 | --- | --- | --- | --- | --- |
-| 901 | `tpl-ubuntu-2604` | `ubuntu.pkr.hcl` | autoinstall, `cidata` disc | `Saruman`, built and usable |
+| 901 | `tpl-ubuntu-2604` | `ubuntu.pkr.hcl` | autoinstall, `cidata` disc | `Saruman`, built and usable; also on `gandalf`, first built 2026-12-14, the base of fimbulwinter and gjallarhorn ([`build-fimbulwinter.md`](../docs/runbooks/build-fimbulwinter.md)) |
 | 902 | `tpl-kali` | `kali.pkr.hcl` | Debian preseed, Packer HTTP | `gandalf`, built twice and smoke-tested, 2026-11-09, through `gandalf`'s own API ([#790](https://github.com/Gerrrt/HomeLab/issues/790)); the attack VM's base, with the XFCE desktop and `xrdp` since [ADR-0209](../docs/adr/0209-keep-ragnarok-on-as-a-desktop-that-reaches-hackthebox.md), not yet rebuilt with them |
 | 903 | `tpl-debian-13` | `debian.pkr.hcl` | Debian preseed, Packer HTTP | `Saruman`, built twice and smoke-tested, 2026-10-08 ([#920](https://github.com/Gerrrt/HomeLab/issues/920)) |
 | 904 | `tpl-fedora-server` | `fedora.pkr.hcl` | Kickstart, `OEMDRV` disc | `Saruman`, built twice and smoke-tested, 2026-10-08 ([#920](https://github.com/Gerrrt/HomeLab/issues/920)) |
 | 905 | `tpl-opensuse-tw` | `opensuse.pkr.hcl` | AutoYaST, `OEMDRV` disc | `Saruman`, built twice and smoke-tested, 2026-10-09 ([#920](https://github.com/Gerrrt/HomeLab/issues/920)) |
 | 906 | `tpl-arch` | `arch.pkr.hcl` | the live ISO's cloud-init on `cidata`, then `arch/install.sh` over SSH | `Saruman`, built twice and smoke-tested, 2026-10-09 ([#920](https://github.com/Gerrrt/HomeLab/issues/920)) |
-| 907 | `tpl-alpine` | `alpine.pkr.hcl` | Alpine's cloud image, imported as 917 and cloned (`proxmox-clone`) | `Saruman`, built twice and smoke-tested, 2026-10-09 ([#920](https://github.com/Gerrrt/HomeLab/issues/920)) |
+| 907 | `tpl-alpine` | `alpine.pkr.hcl` | Alpine's cloud image, imported as 917 and cloned (`proxmox-clone`) | `Saruman`, built twice and smoke-tested, 2026-10-09 ([#920](https://github.com/Gerrrt/HomeLab/issues/920)), from Alpine 3.24; the image pin moved to 3.25 on 2026-12-10, and no import and rebuild from it is recorded yet |
 | 908 | `tpl-gentoo` | `gentoo.pkr.hcl` | Gentoo's cloud image, imported as 918 and cloned (`proxmox-clone`) | `Saruman`, built twice and smoke-tested, 2026-10-09 ([#920](https://github.com/Gerrrt/HomeLab/issues/920)) |
 | 909 | `tpl-nixos` | `nixos.pkr.hcl` | the minimal ISO, a typed boot command, then `nixos/install.sh` over SSH | `Saruman`, built twice and smoke-tested, 2026-10-09 ([#920](https://github.com/Gerrrt/HomeLab/issues/920)) |
-| 910 | `tpl-kali-saruman` | `kali.pkr.hcl` (`kali-saruman`) | Debian preseed, Packer HTTP: 902's build on `Saruman`, without the desktop | `Saruman`, written; garuda's base ([#921](https://github.com/Gerrrt/HomeLab/issues/921), [ADR-0091](../docs/adr/0091-put-a-kali-purple-analyst-workstation-on-saruman.md)) |
-| 911 | `tpl-win11-pro` | `windows.pkr.hcl` | Autounattend, `ANSWERS` disc | `Saruman`, built and smoke-tested (rebuilt 2026-10-07, #846); also the base for `dot-windows` |
-| 912 | `tpl-ws2025-eval` | `windows.pkr.hcl` | Autounattend, `ANSWERS` disc | `Saruman`, built and smoke-tested (rebuilt 2026-10-07 with the `SetupComplete.cmd` fix, #846) |
+| 910 | `tpl-kali-saruman` | `kali.pkr.hcl` (`kali-saruman`) | Debian preseed, Packer HTTP: 902's build on `Saruman`, without the desktop | `Saruman`, built and smoke-tested, rebuilt 2026-10-14 ([#1194](https://github.com/Gerrrt/HomeLab/issues/1194)); garuda's base ([#921](https://github.com/Gerrrt/HomeLab/issues/921), [ADR-0091](../docs/adr/0091-put-a-kali-purple-analyst-workstation-on-saruman.md)) |
+| 911 | `tpl-win11-pro` | `windows.pkr.hcl` | Autounattend, `ANSWERS` disc | `Saruman`, built and smoke-tested (rebuilt 2026-10-07, #846); also the base for `dot-windows`. Also on `gandalf`, built by 2026-12-20, grendel's base ([`build-the-range-targets.md`](../docs/runbooks/build-the-range-targets.md)) |
+| 912 | `tpl-ws2025-eval` | `windows.pkr.hcl` | Autounattend, `ANSWERS` disc | `Saruman`, built and smoke-tested (rebuilt 2026-10-07 with the `SetupComplete.cmd` fix, #846). Also on `gandalf`, built by 2026-12-20, fafnir's base ([`build-the-range-targets.md`](../docs/runbooks/build-the-range-targets.md)) |
 
 ```bash
 set -a; . ~/.config/proxmox/phoenix.env; set +a
@@ -61,11 +63,14 @@ scripts/packer-smoke.sh 912
   on `Saruman`, from the project's signed cloud image (917, 918). It adds the
   guest agent and what the dotfiles layer needs, and deletes the image's
   default user. The images carry no agent, so the build gives its clone a
-  fixed address, `cloud_image_build_address`, and the two builds take turns.
+  fixed address, `cloud_image_build_address`. The NixOS build (909) uses the
+  same address, so the three builds take turns.
 - `arch/user-data.pkrtpl` and `arch/install.sh`: Arch has no installer to
   answer. The first lets Packer into the live ISO, and the second installs
-  the disk over that session. Secure Boot is off for Arch, the one template
-  so far without a Microsoft-signed shim.
+  the disk over that session. Secure Boot is off for Arch, which has no
+  Microsoft-signed shim. It is off as well for Kali (902, 910), NixOS,
+  Alpine and Gentoo, none of which is built with pre-enrolled keys (the last
+  two through their staging templates' EFI disks).
 - `windows/autounattend.xml.pkrtpl`: one file for both editions, rendered
   with the image name, the VirtIO driver folder and the product key.
 - `windows/unattend-oobe.xml.pkrtpl`: the answer file a clone's OOBE reads

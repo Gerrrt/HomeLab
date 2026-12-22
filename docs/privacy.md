@@ -31,7 +31,7 @@ need that logging first (ADR-0199, *Alternatives*).
 ## The map
 
 <!-- BEGIN GENERATED privacy (make docs; edit stacks/sensitive/services.yaml, not this block) -->
-24 services. 14 have a route off their host, 13 of them send something out of the house, and 1 have a route nothing they do needs.
+24 services. 14 have a route off their host, 13 of them send something out of the house, and 1 has a route nothing they do needs.
 
 | Service | Holds | Class | Kept | Route off the host | Sends out of the house |
 | --- | --- | --- | --- | --- | --- |

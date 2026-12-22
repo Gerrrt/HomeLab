@@ -70,28 +70,7 @@
    "lapses_unix": 1812240000
   },
   {
-   "image": "speedtest-tracker",
-   "cve": "CVE-2026-140044",
-   "dated": "2026-12-08",
-   "lapses": "2027-06-06",
-   "lapses_unix": 1812240000
-  },
-  {
    "image": "alertmanager",
-   "cve": "CVE-2026-78661",
-   "dated": "2026-12-16",
-   "lapses": "2027-06-14",
-   "lapses_unix": 1812931200
-  },
-  {
-   "image": "alloy",
-   "cve": "GHSA-vf52-ppm4-c35w",
-   "dated": "2026-12-16",
-   "lapses": "2027-06-14",
-   "lapses_unix": 1812931200
-  },
-  {
-   "image": "prometheus",
    "cve": "CVE-2026-78661",
    "dated": "2026-12-16",
    "lapses": "2027-06-14",

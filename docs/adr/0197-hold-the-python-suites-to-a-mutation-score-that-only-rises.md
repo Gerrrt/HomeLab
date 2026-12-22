@@ -2,6 +2,11 @@
 
 **Status:** Accepted · 2026-12
 
+> [!NOTE]
+> **The repository is public, not private, 2026-12.** The run times below
+> stand as measured; the runner's core count was not recorded. The decision is
+> unchanged.
+
 ## Context
 
 [ADR-0179](0179-hold-python-test-coverage-to-a-floor-that-only-rises.md)

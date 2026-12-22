@@ -1,5 +1,5 @@
-# tpl-ubuntu-2604, VMID 901: the base for alexander, odin, fenrir and whatever
-# Linux guest comes next (ADR-0074).
+# tpl-ubuntu-2604, VMID 901: the base for eden, devbox-linux, fimbulwinter,
+# gjallarhorn and whatever Linux guest comes next (ADR-0074).
 #
 # The installer is driven by autoinstall from a disc labelled `cidata`, which
 # cloud-init's NoCloud datasource finds by label. No Packer HTTP server, so

@@ -52,9 +52,10 @@ source "proxmox-clone" "gentoo" {
 
   cloud_init              = true
   cloud_init_storage_pool = var.disk_storage
-  # Proxmox's user-data asks for a package upgrade on first boot, which then
-  # holds the package database while the provisioner wants it. The
-  # provisioner upgrades, after waiting for cloud-init to finish.
+  # Proxmox's user-data asks for a package upgrade on first boot, which would
+  # hold the package database while the provisioner wants it. Nothing in this
+  # build upgrades: the provisioner waits for cloud-init, syncs the tree and
+  # installs only what is missing (--noreplace).
   cloud_init_disable_upgrade_packages = true
   ipconfig {
     ip      = "${var.cloud_image_build_address}/24"

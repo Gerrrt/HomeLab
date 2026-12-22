@@ -17,8 +17,8 @@ line-length = 120
 # ruff's default, double, because 94% of the string literals already were;
 # "preserve" would have spared 16 lines of the first reformat.
 [format]
-# ruff 0.16 also formats Python fences inside Markdown, and walks all 155 .md
-# files here to find none. A snippet in a runbook illustrates; it is not code
+# ruff, since 0.16, also formats Python fences inside Markdown, and walks every
+# .md file here to find none. A snippet in a runbook illustrates; it is not code
 # this repository runs, so its spacing is not a reason for Lint to fail.
 exclude = ["*.md"]
 

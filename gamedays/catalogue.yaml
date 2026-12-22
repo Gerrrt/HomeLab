@@ -65,8 +65,11 @@ gamedays:
         within: 20
     recover: 15
     note: >-
-      ContainerGone carries no runbook_url, so the page has no link to
-      follow. The first run records what the responder did without one.
+      ContainerGone's page links triage-a-warning.md#containers. Stopping
+      stirling-pdf also fails its household probe, so SiteDown, which is
+      critical, pages too after ten minutes, with triage-a-critical-alert.md:
+      two pages for one cause. The first run records which one the responder
+      followed.
 
   - id: GD-03
     title: The prober dies, and every endpoint check goes blind with it

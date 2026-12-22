@@ -8,11 +8,12 @@
 # attack VM, ragnarok, is cloned from it by tofu/ and finished by
 # scripts/finish-attack-vm.sh (ADR-0116).
 #
-# The one source here that uses Packer's HTTP server. Debian's installer reads
-# a preseed from the install medium or from a URL, not from a second disc, so
-# the seed is served from phoenix for the few seconds the installer fetches it.
-# If phoenix's own firewall is on, it must admit the guest's DHCP address on
-# the port below; build-the-lab-templates.md §5 says how.
+# One of the three sources that use Packer's HTTP server, all of them Debian's
+# installer: this, kali-saruman below and debian.pkr.hcl. Debian's installer
+# reads a preseed from the install medium or from a URL, not from a second
+# disc, so the seed is served from phoenix for the few seconds the installer
+# fetches it. If phoenix's own firewall is on, it must admit the guest's DHCP
+# address on the port below; build-the-lab-templates.md §5 says how.
 
 source "proxmox-iso" "kali" {
   proxmox_url              = var.proxmox_url

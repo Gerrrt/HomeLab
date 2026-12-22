@@ -2,6 +2,13 @@
 
 **Status:** Accepted · 2026-12
 
+> [!NOTE]
+> **A cloud session cannot regenerate the lock, 2026-12.** The extension needs
+> GitHub's GraphQL API, which a cloud session cannot reach, so the consequence
+> below that cloud sessions install it and regenerate `actions.lock` does not
+> hold. [`CLAUDE.md`](../../CLAUDE.md) hands that step to a workstation. The
+> decision is unchanged.
+
 ## Context
 
 Every `uses:` in `.github/workflows/` is pinned to a full commit SHA with the
