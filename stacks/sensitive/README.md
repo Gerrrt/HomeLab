@@ -1352,8 +1352,8 @@ What has to be true around it is here.
   `sensitive`, which Actual left in #2258, so every login counted as Caddy's.
 - **Compressed request bodies are refused, until the image is fixed.** Caddy
   answers 415 to any request to `actual.matrix.elysium` that carries a
-  `Content-Encoding` header. 26.11.0 shipped body-parser 2.3.0 (the pinned
-  26.12.0 is not yet checked), and Actual
+  `Content-Encoding` header. 26.11.0 shipped body-parser 2.3.0; the image
+  running on 2026-12-22 has body-parser 2.4.0, the fixed release, and Actual
   parses every body before routing and login. So one compressed body with
   trailing bytes, sent by anyone on Hicks, crashes the server
   (CVE-2026-111181, [#970]). Actual's clients never compress what they send.

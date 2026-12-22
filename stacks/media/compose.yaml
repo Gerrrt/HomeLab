@@ -135,11 +135,11 @@ services:
     # transcode ran through VAAPI and h264_qsv at about five times real time.
     devices:
       - /dev/dri:/dev/dri
-    # A ceiling to catch a leak, not a measurement — the same position
-    # stacks/sensitive takes, and #114's method replaces it once this tier has
-    # run for a fortnight. The number it is a ceiling OVER is 65 MiB idle; the
-    # headroom is for a library scan and for transcode buffers, which is the
-    # work this service exists to do and the only work that will move it.
+    # A ceiling to catch a leak, not a measurement. Idle it was 65 MiB at
+    # first and 420 MiB on 2026-12-22 (`docker stats`, with Audiobookshelf at
+    # 99 MiB of 1g and Navidrome at 127 MiB of 1g). No reading under a library
+    # scan or a transcode is recorded yet; the headroom is for those, the work
+    # this service exists to do and the only work that will move it.
     mem_limit: 2g
     memswap_limit: 2g
     cap_drop: [ALL]
