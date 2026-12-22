@@ -297,8 +297,15 @@ def docker_unavailable() -> str | None:
     )
 
 
-# Pauses, in seconds, between pull attempts when the registry answers
-# `toomanyrequests`. Three retries, 85 s in all, is bounded enough for CI and
+# What a registry says when it throttles a pull. ghcr.io words it two ways:
+# `toomanyrequests: retry-after: …, allowed: N/minute`, and the same tail
+# without the word (2026-12-22). The second needs both halves of the tail, so
+# no other registry error matches. check_gosu_skip.sh's throttled() is the same
+# test in bash; change both together.
+THROTTLE_RE = re.compile(r"toomanyrequests|retry-after: [^,\n]+, allowed: \d+/minute", re.IGNORECASE)
+
+# Pauses, in seconds, between pull attempts when the registry throttles, as
+# THROTTLE_RE reads it. Three retries, 85 s in all, is bounded enough for CI and
 # long enough to outlast a per-minute throttle.
 PULL_RETRY_PAUSES = (5, 20, 60)
 
@@ -398,8 +405,8 @@ def ensure_image(
     failure. The probe itself then runs with --pull never, which makes every
     non-zero exit attributable to the binary rather than to the network.
 
-    A registry answering `toomanyrequests` is retried after a pause before it
-    is reported. ghcr.io throttles a GitHub runner's shared egress by the
+    A registry that throttles the pull (THROTTLE_RE) is retried after a pause
+    before it is reported. ghcr.io throttles a GitHub runner's shared egress by the
     minute — one image in the sensitive stack failed that way on a docs-only
     PR, twice, eight minutes apart, while the same manifest fetched clean from
     anywhere else — so one attempt is not a verdict on the healthcheck the
@@ -428,9 +435,9 @@ def ensure_image(
         output = (proc.stderr or proc.stdout or "").strip()
         detail = output.splitlines()
         last = detail[-1] if detail else f"docker pull exited {proc.returncode}"
-        if pause is None or "toomanyrequests" not in output.lower():
+        if pause is None or not THROTTLE_RE.search(output):
             return last
-        note(f"{image}: registry said toomanyrequests, retrying in {pause}s")
+        note(f"{image}: throttled by the registry, retrying in {pause}s")
         sleep(pause)
     return last  # not reached: the final attempt returns above
 
@@ -1222,6 +1229,9 @@ SELF_TEST_IMAGE = "example.invalid/self-test"
 # What ghcr.io said on 2026-09-21, shortened.
 THROTTLED = "toomanyrequests: retry-after: 694.632us, allowed: 44000/minute"
 
+# What it said on 2026-12-22, whole: the same limit without the word.
+THROTTLED_BARE = "Error response from daemon: error from registry: retry-after: 972.27µs, allowed: 44000/minute"
+
 
 def _completed(returncode: int, stdout: str = "", stderr: str = "") -> subprocess.CompletedProcess:
     """What subprocess.run actually returns, not a look-alike.
@@ -1231,7 +1241,7 @@ def _completed(returncode: int, stdout: str = "", stderr: str = "") -> subproces
     production call passes text=True, so both streams are str and neither is
     ever None. These fixtures only ever pass str, so they would NOT catch
     text=True being dropped — that turns the streams to bytes and makes the
-    `toomanyrequests` test raise TypeError rather than miss.
+    THROTTLE_RE search raise TypeError rather than miss.
     """
     return subprocess.CompletedProcess(args=["docker"], returncode=returncode, stdout=stdout, stderr=stderr)
 
@@ -1260,7 +1270,7 @@ def _ensure(
             if not remaining:
                 # Said plainly, because the shape this catches is a retry that
                 # has started retrying things it must report at once — drop the
-                # `toomanyrequests` guard and fixture 5 lands here. An IndexError
+                # THROTTLE_RE guard and fixture 5 lands here. An IndexError
                 # off the end of the list would be true but would not say so.
                 raise AssertionError(
                     f"ensure_image pulled {len(pulls)} time(s) for "
@@ -1304,6 +1314,14 @@ def self_test() -> int:
         _ensure(attempts=(_completed(1, stderr=THROTTLED), _completed(0))),
     )
 
+    #    ghcr.io's other wording of the same limit, which has no
+    #    `toomanyrequests` in it and failed an unrelated PR on 2026-12-22.
+    check(
+        "a throttle without the word toomanyrequests is retried too",
+        (None, 2, [5]),
+        _ensure(attempts=(_completed(1, stderr=THROTTLED_BARE), _completed(0))),
+    )
+
     # 4. 2026-09-21, the run #602 is about: every attempt throttled. Four
     #    attempts, three pauses — nothing sleeps after the last — on the 5/20/60
     #    the constant declares. Read this as the retry's cost and shape, NOT as
@@ -1329,8 +1347,13 @@ def self_test() -> int:
         _ensure(attempts=(_completed(1, stderr=unknown),)),
     )
 
+    #    Nor is half of the bare wording enough: a retry-after with no rate
+    #    beside it, or a rate with no retry-after, is some other error.
+    for half in ("error from registry: retry-after: 30s", "error from registry: denied, allowed: 5/minute"):
+        check(f"not a throttle: {half}", (half, 1, []), _ensure(attempts=(_completed(1, stderr=half),)))
+
     # 6. The registry's casing is the registry's business. The match is on the
-    #    lowered output, so a day when ghcr.io shouts is still a retry.
+    #    output in any case, so a day when ghcr.io shouts is still a retry.
     check(
         "TOOMANYREQUESTS in any casing still retries",
         (None, 2, [5]),
