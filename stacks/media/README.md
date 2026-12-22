@@ -179,6 +179,18 @@ unauthenticated by [ADR-0012], so centralising this host's logs would mean a
 `40 → 99:3100` rule that lets anything reaching the NAS write to the log store.
 The NAS gets metrics and no logs; [#255] is where that residual lives.
 
+Nor does it buy the servers' own health. Jellyfin, Audiobookshelf and
+Navidrome each have a healthcheck, but nothing reads it: no rule or probe
+targets their ports, and `ContainerNotRunning` (from the host's
+`homelab_container_running`) fires on a container that has stopped, not on
+one that is running and `unhealthy` or not answering. Docker only marks the
+container; `restart: unless-stopped` acts on exit, not on health. So a server
+that hangs while its container runs is found by someone in the house who
+cannot play anything. Whether to close that is open: a blackbox probe
+from `10.0.99.20` would need a firewall pass per port, which [ADR-0016] may
+rule out, and exporting the health status from the container collector is the
+other way in.
+
 ## SMART, and why it is a cron job on the host
 
 The exporter above reads nothing a drive says: it is uid 65534, read-only and

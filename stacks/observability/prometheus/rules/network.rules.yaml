@@ -114,6 +114,40 @@ groups:
             `make pf-hygiene` lists every one, and says whether the rule above
             does the opposite.
 
+      - alert: PfHygieneStateStale
+        # The file both rules above read has stopped moving. PfRuleShadowed
+        # reads `== 1` and the .prom is re-served on every scrape, so a file
+        # that stops being rewritten goes quiet, not red, and PfRuleUnused
+        # reads a counter that no longer moves as a rule nobody uses. The job
+        # can succeed and still write nothing: --write-prom returns quietly
+        # when the textfile directory is not writable. So two branches. The
+        # mtime past 90 minutes, the pf-hygiene row's allowance in
+        # install-timers.sh (six missed quarter-hours); if the timer itself
+        # stopped, ScheduledJobStale says so too. And the count, which the
+        # script writes on every run, 0 included, so that it is never absent
+        # while the file is there: absent for six hours, as
+        # ScheduledJobMetricsAbsent reads its own, is a file that was removed
+        # or never written, which leaves no mtime to be old.
+        expr: |
+          time() - node_textfile_mtime_seconds{file=~".*homelab-pf-hygiene\\.prom"} > 5400
+          or
+          absent_over_time(homelab_pf_hygiene_shadowed_rules[6h])
+        for: 30m
+        labels:
+          component: network
+          severity: warning
+          category: correctness
+        annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing"
+          first_step: "On prometheus: journalctl -u homelab-pf-hygiene; is the textfile directory writable?"
+          summary: "homelab-pf-hygiene.prom is not being rewritten"
+          description: >-
+            PfRuleShadowed and PfRuleUnused are reading an old ruleset, or
+            none. Check `journalctl -u homelab-pf-hygiene` on the monitoring
+            host and that /var/lib/node_exporter/textfile_collector is
+            writable by the job: `--write-prom` writes nothing, and exits 0,
+            when it is not.
+
       - alert: PfRuleUnused
         # The counter did not rise in 30 days (increase() reads a filter
         # reload's reset as a reset, so a count held at 1 since last month is
@@ -167,11 +201,12 @@ groups:
       - alert: SwitchPortVlanChanged
         # dot1qPvid is a port's untagged VLAN (#1387). Any change fires, wanted
         # or not, and the alert clears an hour later on its own. Its job is the
-        # prompt to write the change into network.md's port map, so an
-        # unrecorded move like #481 is noticed the hour it happens, not at the
-        # next walk of the switch. Whether the switch matches the port map is
-        # Lemmiwinks' drift check, which reads this same series; that is not
-        # this rule's job.
+        # prompt to write the change into the port map, which is the wiki's
+        # infrastructure/switching page and not a table in this repository
+        # (swap-the-switch.md §1.1, ADR-0026), so an unrecorded move like #481
+        # is noticed the hour it happens, not at the next walk of the switch.
+        # Whether the switch matches the port map is Lemmiwinks' drift check,
+        # which reads this same series; that is not this rule's job.
         #
         # The `and` keeps the current PVID as the value; changes() alone would
         # give the number of changes. A port that leaves the bridge takes its
@@ -185,11 +220,12 @@ groups:
           category: config
         annotations:
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#network-and-the-internet"
-          first_step: "Record it in network.md's port map, or put {{ $labels.ifDescr }} back"
+          first_step: "Record it in the wiki's infrastructure/switching port map, or put {{ $labels.ifDescr }} back"
           summary: "{{ $labels.ifDescr }} on {{ $labels.device }} changed its PVID; it is now VLAN {{ $value }}"
           description: >-
-            Record the change in docs/network.md's port map, or put the port
-            back. Clears an hour after the change.
+            Record the change in the port map on the wiki's
+            infrastructure/switching page, or put the port back. Clears an
+            hour after the change.
 
       - alert: SwitchSfpModuleHot
         # The two S+RJ10s in neo's SFP+ cages (ADR-0131, #1691). MikroTik's
@@ -244,6 +280,16 @@ groups:
       # unalerted — it is named in IloWriteCacheDisabled's description, because
       # a real occurrence would also degrade the logical drives that
       # IloHardwareDegraded already watches.
+      #
+      # Nor are the fans, the memory or the overall thermal state, though
+      # snmp.yaml walks them: cpqHeFltTolFanCondition, cpqHeThermalCondition,
+      # cpqHeResilientMemCondition, cpqHeResMem2ModuleCondition and the
+      # cpqHeMibCondition rollup. No rule or dashboard reads them, so a failed
+      # fan or a degraded DIMM on shiva pages nobody; a fan that fails hot
+      # shows only through cpqHeTemperatureCondition above. Nobody has read
+      # whether this iLO populates them, as the cache columns below were
+      # read, and whether they should page is the owner's call; until both
+      # are settled no rule is written on them.
       #
       # A RESIDUAL WORTH NAMING. IloBatteryCondition joins two columns of the
       # same SNMP table, so a partial walk that dropped cpqHeSysBatterySparePartNum

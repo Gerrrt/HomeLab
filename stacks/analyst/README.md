@@ -46,6 +46,18 @@ installs both, proves the fence and runs a scan.
 six share VLAN 30 with `garuda`, and nothing between them filters. The same
 step takes away cloud-init's passwordless `sudo`.
 
+## What nothing alerts on
+
+`docker-socket-proxy`. If it stops, Alloy's Docker discovery fails while Alloy
+itself stays healthy, and `garuda`'s container logs and cAdvisor series stop
+reaching `alexander`. No rule notices: the lab's Prometheus has no
+container-state rule, and the estate's `ContainerGone` and
+`ContainerNotRunning` never see `garuda`'s series, which go to the lab only
+([ADR-0007](../../docs/adr/0007-defensive-estate-and-offensive-range.md)). Its
+restart policy brings back a proxy that exits; one that stays down is found by
+someone missing `garuda`'s container logs in the lab's Grafana. Whether the lab
+should carry a container rule for the socket proxies on its guests is open.
+
 ## What is not here
 
 Kali Purple's SOC. Its SIEM and sensors stay off, because Wazuh on `odin`,

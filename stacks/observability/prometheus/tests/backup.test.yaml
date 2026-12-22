@@ -508,3 +508,51 @@ tests:
                 arriving. docs/runbooks/schedule-maintenance.md.
               runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/schedule-maintenance.md#if-something-goes-wrong"
               first_step: "On prometheus: ls -l /var/lib/node_exporter/textfile_collector"
+
+  # --- BackupRetentionStale: no success in two days -------------------------
+  # oracle's retention run has no JOBS row, so no max-age series: the inline
+  # threshold is the whole rule, and ScheduledJobStale must stay quiet. Past
+  # two days from 48h05m, so still pending at 48h30m and firing from 48h35m.
+  # zeek-archive-prune beside it is as old and must not join it.
+  - interval: 5m
+    input_series:
+      - series: 'homelab_job_last_success_timestamp_seconds{homelab_job="backup-retention", instance="oracle"}'
+        values: "0x620"
+      - series: 'homelab_job_last_success_timestamp_seconds{homelab_job="zeek-archive-prune", instance="fenrir"}'
+        values: "0x620"
+    alert_rule_test:
+      - eval_time: 48h30m
+        alertname: BackupRetentionStale
+        exp_alerts: []
+      - eval_time: 50h
+        alertname: ScheduledJobStale
+        exp_alerts: []
+      - eval_time: 50h
+        alertname: BackupRetentionStale
+        exp_alerts:
+          - exp_labels:
+              homelab_job: backup-retention
+              instance: oracle
+              component: backup
+              severity: warning
+              category: correctness
+            exp_annotations:
+              summary: "backup-retention on oracle: no success for 2d 2h 0m 0s"
+              description: >-
+                Nothing is ageing out the off-host copies on oracle, and the
+                backup keys cannot delete there, so its disk only fills. Check
+                `systemctl list-timers homelab-backup-retention.timer` and
+                `journalctl -u homelab-backup-retention.service` on the host
+                (ADR-0204).
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/schedule-maintenance.md#if-something-goes-wrong"
+              first_step: "On oracle: systemctl list-timers homelab-backup-retention.timer"
+
+  # --- BackupRetentionStale: quiet while it keeps succeeding ----------------
+  - interval: 5m
+    input_series:
+      - series: 'homelab_job_last_success_timestamp_seconds{homelab_job="backup-retention", instance="oracle"}'
+        values: "0+300x620"
+    alert_rule_test:
+      - eval_time: 50h
+        alertname: BackupRetentionStale
+        exp_alerts: []

@@ -75,7 +75,7 @@ That is what says *the SIEM stopped ingesting*, which is the #62/#63 failure
 this repository keeps paying for and the one thing worth alerting on across
 the boundary. The rules live where the series arrive:
 [`stacks/lab/prometheus/rules/soc.rules.yaml`](../lab/prometheus/rules/soc.rules.yaml),
-seventeen of them, each with a firing and a quiet promtool case.
+eighteen of them, each with a firing and a quiet promtool case.
 
 **The manager's own numbers** come from a collector on odin, not from Alloy:
 [`scripts/collect-wazuh-manager-state.sh`](../../scripts/collect-wazuh-manager-state.sh)
@@ -115,6 +115,25 @@ The file lives here and **not** in `stacks/observability/alloy/`, because the
 estate's Alloy mounts that whole directory and would load it on VLAN 99
 pointing at an OpenSearch that does not exist — a healthy exporter collecting
 nothing, one layer along.
+
+## What nothing alerts on
+
+Nothing alerts on the services below. The lab's Prometheus has no
+blackbox job and no container-state rule, and odin's guest-service check
+(`scripts/collect-guest-service-state.sh`, [ADR-0088]'s table) covers
+`soc-wazuh-manager` and `soc-velociraptor` only.
+
+- **`caddy`**, and the `velociraptor-ca` it waits on. A down `caddy`, or one
+  that never started because `velociraptor-ca` failed, takes the Wazuh
+  dashboard, the Velociraptor GUI and the agent packages with it. It is found
+  by a browser on Hicks, or by an agent install that cannot fetch its MSI.
+  Whether `caddy` belongs in ADR-0088's table is the owner's call.
+- **`docker-socket-proxy`**. If it stays down, Alloy's Docker discovery fails
+  and odin's container logs stop reaching the lab's Loki while Alloy stays
+  healthy. `LokiIngestionStalled` sums every line the lab's Loki receives, so
+  odin's journal keeps it quiet. Its healthcheck and restart policy bring back
+  a proxy that exits; one that stays down is found by someone missing odin's
+  container logs.
 
 ## Layout
 
@@ -260,6 +279,7 @@ it matters:
 [ADR-0020]: ../../docs/adr/0020-run-the-lab-stack-in-a-guest-with-its-own-prometheus.md
 [ADR-0027]: ../../docs/adr/0027-defer-proxmox-backup-server-until-there-is-somewhere-to-send-it.md
 [ADR-0030]: ../../docs/adr/0030-give-the-security-tooling-its-own-guest-and-its-own-stack.md
+[ADR-0088]: ../../docs/adr/0088-let-a-named-lab-services-health-cross-read-through-the-guest-agent.md
 [ADR-0118]: ../../docs/adr/0118-give-the-wazuh-indexer-three-gib-of-heap.md
 [#414]: https://github.com/Gerrrt/HomeLab/issues/414
 [#834]: https://github.com/Gerrrt/HomeLab/issues/834

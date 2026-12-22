@@ -153,7 +153,10 @@ tests:
   # `trinity` holds a code merge, free at 1796000000, and is one commit behind
   # for five hours of merges: DeployCodeHeld fires at once and DeployBehind
   # stays quiet. `oracle` holds nothing, with a stale hold time on record, so
-  # neither fires; the `and` is what keeps a leftover time from paging.
+  # DeployCodeHeld does not fire for it; the `and` is what keeps a leftover
+  # time from paging. oracle is behind too, and DeployBehind fires for it: a
+  # host not holding writes code_hold 0 on every run (scripts/converge.sh), so
+  # this pins the `== 1` that keeps a 0 from silencing DeployBehind everywhere.
   - interval: 1m
     input_series:
       - series: 'homelab_deploy_code_hold{instance="trinity"}'
@@ -167,7 +170,7 @@ tests:
       - series: 'homelab_deploy_hold_until_timestamp_seconds{instance="oracle"}'
         values: "1796000000+0x300"
       - series: 'homelab_deploy_behind_commits{instance="oracle"}'
-        values: "0+0x300"
+        values: "1+0x300"
     alert_rule_test:
       - eval_time: 1m
         alertname: DeployCodeHeld
@@ -194,7 +197,25 @@ tests:
               first_step: "Check main's merges, then make converge-release or converge-freeze on trinity"
       - eval_time: 4h
         alertname: DeployBehind
-        exp_alerts: []
+        exp_alerts:
+          - exp_labels:
+              alertname: DeployBehind
+              instance: oracle
+              component: deploy
+              severity: warning
+              category: correctness
+            exp_annotations:
+              summary: "The host is 1 commit(s) behind main"
+              description: >-
+                Convergence has run and has not applied what it fetched. Either
+                it is refusing — check `journalctl -u 'homelab-converge*' -n 50`
+                on oracle for a dirty tree, a signature that did not verify, or
+                a non-fast-forward — or nothing newer than what it runs has
+                passed CI in that time. If DeployApplyDisabled is firing too, it
+                is neither: the host is in report-only mode and this alert is
+                that mode's report. docs/runbooks/converge-the-host.md.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/converge-the-host.md#when-it-refuses"
+              first_step: "On oracle: journalctl -u 'homelab-converge*' -n 50"
 
   # --- DeployFrozen, and the two it stands in for (ADR-0164) --------------
   #

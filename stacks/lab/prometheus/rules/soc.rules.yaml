@@ -13,11 +13,11 @@
 #
 # NOTHING HERE PAGES. Same limit as lab.rules.yaml, same reason (ADR-0020).
 #
-# What this does NOT cover, and cannot: odin going away. Every series here
-# arrives by push, so a guest that stops pushing simply goes stale — no rule
-# reads absence, because before odin exists absence is the correct state and
-# an absent() rule would fire permanently from the day this file deploys, the
-# shape ADR-0017 refuses by name. ADR-0028 gives the estate odin's RUN STATE
+# What this does NOT cover, and cannot: odin going away. Every series odin
+# feeds arrives by push, so a guest that stops pushing simply goes stale — no
+# rule on odin's series reads absence, because before odin exists absence is
+# the correct state and an absent() rule would fire permanently from the day
+# this file deploys, the shape ADR-0017 refuses by name. ADR-0028 gives the estate odin's RUN STATE
 # from the hypervisor, which is what reports the guest itself stopping.
 #
 # Every label these key on is set by opensearch.alloy: `job="wazuh-indexer"`
@@ -26,7 +26,10 @@
 #
 # Since #1038 the file also holds two more groups, below the indexer's: the
 # manager's own state (soc-manager), and Zeek's conn stream (sensor). Their
-# series arrive the same way, by push, so the same limit on absence applies.
+# series arrive the same way, by push. soc-manager keeps the same limit on
+# absence. sensor does not: ZeekConnLogStopped has an absent_over_time branch
+# (its comment says why), so it fires when fenrir stops pushing, and fires
+# permanently on a lab with no fenrir.
 groups:
   - name: soc
     interval: 60s

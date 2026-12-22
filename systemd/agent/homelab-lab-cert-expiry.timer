@@ -5,7 +5,8 @@ Documentation=file:///home/garnet/code/Gerrrt/HomeLab/docs/runbooks/generate-cer
 [Timer]
 Unit=homelab-lab-cert-expiry.service
 # Daily, as homelab-cert-expiry. The warning is at 30 days, and
-# LabCertExpiryStateStale allows two days before calling the file stale.
+# the lab's CertExpiryStateStale (lab.rules.yaml) allows two days before
+# calling the file stale.
 #
 # Persistent=true so a guest that was off at 08:30 records on its next boot.
 OnCalendar=*-*-* 08:30:00

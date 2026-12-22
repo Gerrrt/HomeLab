@@ -30,13 +30,15 @@
 # Usage:
 #   scripts/snmp-targets.sh            print the inventory
 #   scripts/snmp-targets.sh --check    assert the other copies of the list agree
+#                                      and that snmp.yaml's modules are what
+#                                      generator.yaml generates (see below)
 
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TARGETS="${SNMP_TARGETS_FILE:-${REPO_ROOT}/stacks/observability/prometheus/targets/snmp.yaml}"
 GENERATOR="${SNMP_GENERATOR_FILE:-${REPO_ROOT}/stacks/observability/snmp-exporter/generator.yaml}"
-GENERATED="${REPO_ROOT}/stacks/observability/snmp-exporter/snmp.yaml"
+GENERATED="${SNMP_GENERATED_FILE:-${REPO_ROOT}/stacks/observability/snmp-exporter/snmp.yaml}"
 RENDER="${REPO_ROOT}/scripts/render-config.sh"
 EXAMPLE="${REPO_ROOT}/secrets/observability.example.yaml"
 
@@ -173,6 +175,138 @@ while IFS=$'\t' read -r ip auth dev version keys; do
     fi
   done
 done <<< "${inventory}"
+
+# ---------------------------------------------------------------------------
+# The modules: snmp.yaml is what generator.yaml generates
+#
+# The auth blocks above are not the only thing the generator copies. Each
+# module's walk list, lookups, ignore overrides and dynamic filters land in
+# snmp.yaml too, and nothing compared those: a walk added to generator.yaml and
+# committed without `make snmp-generate` passed CI, and snmp.yaml is `-diff`
+# in .gitattributes and ignored by yamllint, so review could not see a hand
+# edit to it either (the changelog records one, written without the generator).
+#
+# Regenerating and diffing would be the full answer, and it cannot run here:
+# the generator needs the vendor MIBs scripts/snmp-mibs.sh downloads, which are
+# gitignored. So this compares what can be read off both files without a MIB,
+# per module:
+#
+#   walk     generator.yaml's walk list against snmp.yaml's walk plus get. The
+#            generator turns a scalar into a GET of its .0 and keeps tables as
+#            walks; an OID under another walked OID is folded into it.
+#   lookups  each `source_indexes -> lookup` pair against the lookups snmp.yaml's
+#            metrics carry, both ways.
+#   ignore   an override with `ignore: true` names no metric in snmp.yaml.
+#   filters  the dynamic filters, which the generator copies verbatim.
+#
+# What it cannot see is anything the MIBs decide: which metrics a walk expands
+# to, their types, enum values and regex_extracts.
+# ---------------------------------------------------------------------------
+module_digest() {
+  # module_digest generator|generated <file>: one `<module> <kind> <value>`
+  # line per fact, tab-separated, in a form the two files share.
+  # The quote characters ride in as variables: a \x27 escape is not portable
+  # across the awks this runs under (mawk on the CI runner, BSD awk on a Mac).
+  awk -v shape="$1" -v quotes="[\"']" '
+    function emit(kind, value) { print mod "\t" kind "\t" value }
+    function flush_filter() {
+      if (f_oid != "") emit("filter", f_oid "|" f_targets "|" f_values)
+      f_oid = ""; f_targets = ""; f_values = ""; f_mode = ""
+    }
+    function flowlist(text,   out, n, i, parts, piece) {
+      sub(/^[^[]*\[/, "", text); sub(/\].*$/, "", text)
+      n = split(text, parts, ",")
+      out = ""
+      for (i = 1; i <= n; i++) {
+        piece = parts[i]; gsub(/^[[:space:]]+|[[:space:]]+$/, "", piece); gsub("^" quotes "|" quotes "$", "", piece)
+        out = out (out == "" ? "" : ",") piece
+      }
+      return out
+    }
+    function item(text) {
+      sub(/^[[:space:]]*-[[:space:]]*/, "", text); gsub("^" quotes "|" quotes "$", "", text)
+      return text
+    }
+    /^[[:space:]]*#/ { next }
+    { sub(/[[:space:]]+#.*$/, "") }
+    /^modules:/ { inmods = 1; next }
+    /^[^[:space:]]/ { flush_filter(); inmods = 0; next }
+    !inmods { next }
+    /^  [A-Za-z0-9_]+:[[:space:]]*$/ {
+      flush_filter(); mod = $1; sub(/:$/, "", mod); section = ""; next
+    }
+    /^    [A-Za-z_]+:/ { flush_filter(); section = $1; sub(/:$/, "", section); next }
+
+    shape == "generator" && section == "walk" && /^      - / { emit("walk", item($0)); next }
+    shape == "generator" && section == "lookups" && /source_indexes:/ { src = flowlist($0); next }
+    shape == "generator" && section == "lookups" && /^        lookup:/ { emit("lookup", src ">" $2); next }
+    shape == "generator" && section == "overrides" && /^      [A-Za-z0-9_]+:[[:space:]]*$/ {
+      ov = $1; sub(/:$/, "", ov); next
+    }
+    shape == "generator" && section == "overrides" && /^        ignore:[[:space:]]*true/ { emit("ignore", ov); next }
+    shape == "generator" && section == "filters" && /^      static:/ { emit("filter", "static"); next }
+    shape == "generator" && section == "filters" && /- oid:/ { flush_filter(); f_oid = $NF; next }
+    shape == "generator" && section == "filters" && /targets:/ { f_mode = "t"; next }
+    shape == "generator" && section == "filters" && /values:/ { f_values = flowlist($0); f_mode = ""; next }
+    shape == "generator" && section == "filters" && f_mode == "t" && /^[[:space:]]+- / {
+      f_targets = f_targets (f_targets == "" ? "" : ",") item($0); next
+    }
+
+    shape == "generated" && (section == "walk" || section == "get") && /^    - / {
+      oid = item($0); if (section == "get") sub(/\.0$/, "", oid); emit("walk", oid); next
+    }
+    shape == "generated" && section == "metrics" && /^    - name:/ { emit("metric", $3); inlk = 0; next }
+    shape == "generated" && section == "metrics" && /^      lookups:/ { inlk = 1; next }
+    shape == "generated" && section == "metrics" && /^      [A-Za-z_]+:/ { inlk = 0; next }
+    shape == "generated" && inlk && /^      - labels:/ { labels = ""; next }
+    shape == "generated" && inlk && /^        - / { labels = labels (labels == "" ? "" : ",") item($0); next }
+    shape == "generated" && inlk && /^        labelname:/ { emit("lookup", labels ">" $2); next }
+    shape == "generated" && section == "filters" && /^    - oid:/ { flush_filter(); f_oid = $NF; next }
+    shape == "generated" && section == "filters" && /^      targets:/ { f_mode = "t"; next }
+    shape == "generated" && section == "filters" && /^      values:/ { f_mode = "v"; next }
+    shape == "generated" && section == "filters" && /^      - / {
+      if (f_mode == "t") f_targets = f_targets (f_targets == "" ? "" : ",") item($0)
+      if (f_mode == "v") f_values = f_values (f_values == "" ? "" : ",") item($0)
+      next
+    }
+    END { flush_filter() }
+  ' "$2" | sort -u
+}
+
+if [[ -f "${GENERATED}" ]]; then
+  regen="generator.yaml was edited without 'make snmp-generate', or snmp.yaml by hand"
+  want="$(module_digest generator "${GENERATOR}")"
+  have="$(module_digest generated "${GENERATED}")"
+  [[ -n "${want}" && -n "${have}" ]] \
+    || die "no modules parsed out of $([[ -z "${want}" ]] && printf generator.yaml || printf snmp.yaml) — the parser no longer matches the file's shape"
+
+  # A walk OID that sits under another walked OID in the same module is folded
+  # into it by the generator, so it is not expected on its own.
+  want_walks="$(awk -F'\t' '$2 == "walk" { print $1 "\t" $3 }' <<< "${want}" | awk -F'\t' '
+    { mod[NR] = $1; oid[NR] = $2 }
+    END {
+      for (i = 1; i <= NR; i++) {
+        covered = 0
+        for (j = 1; j <= NR; j++)
+          if (i != j && mod[i] == mod[j] && index(oid[i], oid[j] ".") == 1) covered = 1
+        if (!covered) print mod[i] "\twalk\t" oid[i]
+      }
+    }' | sort -u)"
+  want_rest="$(awk -F'\t' '$2 == "lookup" || $2 == "filter"' <<< "${want}" | sort -u)"
+  have_rest="$(awk -F'\t' '$2 == "walk" || $2 == "lookup" || $2 == "filter"' <<< "${have}" | sort -u)"
+
+  while IFS=$'\t' read -r mod kind value; do
+    [[ -n "${mod}" ]] && note "${mod}: generator.yaml has ${kind} '${value}' and snmp.yaml does not — ${regen}"
+  done < <(comm -23 <(printf '%s\n%s\n' "${want_walks}" "${want_rest}" | sort -u) <(printf '%s\n' "${have_rest}"))
+  while IFS=$'\t' read -r mod kind value; do
+    [[ -n "${mod}" ]] && note "${mod}: snmp.yaml has ${kind} '${value}' and generator.yaml does not — ${regen}"
+  done < <(comm -13 <(printf '%s\n%s\n' "${want_walks}" "${want_rest}" | sort -u) <(printf '%s\n' "${have_rest}"))
+  while IFS=$'\t' read -r mod _ name; do
+    [[ -n "${mod}" ]] || continue
+    grep -qxF "${mod}"$'\t'"metric"$'\t'"${name}" <<< "${have}" \
+      && note "${mod}: generator.yaml ignores '${name}' and snmp.yaml still emits it — ${regen}"
+  done < <(awk -F'\t' '$2 == "ignore"' <<< "${want}")
+fi
 
 ((failed == 0)) || exit 1
 printf 'snmp inventory consistent (%s devices)\n' "$(printf '%s' "${inventory}" | grep -c .)"

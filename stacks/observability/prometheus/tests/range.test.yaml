@@ -1,6 +1,8 @@
 ---
 # Tests for range.rules.yaml (#1651, ADR-0126). Each alert gets a firing case
-# and a quiet near-miss, as scripts/check_rule_tests.py (#843) requires.
+# and a quiet near-miss, as the repository's convention asks: nothing enforces
+# the pairing, since scripts/check_rule_tests.py (#843) checks only that some
+# test names each alert.
 # promtool's time() counts from 0 at the first sample, so the deadline fixtures
 # below use small epochs, not real ones.
 

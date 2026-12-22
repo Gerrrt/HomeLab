@@ -100,7 +100,10 @@ groups:
         # textfile exporter keeps serving the last values, so a barrier that
         # fell afterwards reads healthy. PveFirewallStateStale watches only the
         # firewall file. Twenty-five minutes past a five-minute timer is five
-        # missed runs (ADR-0126 review).
+        # missed runs (ADR-0126 review). It is also what reports a control the
+        # collector could not read (`sshd -T` failing, a sysctl gone): the
+        # collector writes nothing then, rather than a file without that line,
+        # which the `== 1` rules above would read as a pass.
         expr: >-
           time() - node_textfile_mtime_seconds{file=~".*range-state\\.prom"} > 25 * 60
         for: 10m

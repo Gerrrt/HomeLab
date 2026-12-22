@@ -1644,7 +1644,10 @@ services:
   # NO HEALTHCHECK: a built service has no image: for check_compose_health to
   # run one in, as with cdrip. Liveness is the data instead:
   # homelab_journey_last_run_timestamp_seconds moves every round, and a runner
-  # that hangs stops moving it.
+  # that hangs stops moving it. Nothing reads it yet: no rule, dashboard or SLO
+  # watches homelab_journey_*, so a failing journey or a stopped runner is
+  # silent. ADR-0163 defers the SLI and the staleness alert until there is
+  # data to set them by.
   # ---------------------------------------------------------------------------
   probe:
     <<: *service-defaults

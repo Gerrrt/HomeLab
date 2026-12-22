@@ -26,7 +26,8 @@ Three checks, because the question has three different homes:
   static   Every `url_file` in alertmanager.yaml is rendered by render-config.sh
            and vice versa. Pure text, no secrets, so CI runs it — which is where
            "added a receiver, forgot AM_CHANNELS" should be caught, rather than
-           on the monitoring host at deploy time.
+           on the monitoring host at deploy time. The inhibit rules are read
+           here too, against the stack's rule files: see INHIBIT below.
 
   --files  Each rendered file exists and is NON-EMPTY on this host. The existing
            assertion in render-config.sh checks existence only, and an empty file
@@ -167,6 +168,153 @@ def declared(stack: str) -> tuple[set[str], set[str]]:
     return wanted, rendered
 
 
+# INHIBIT. The other way an alert fails to reach the phone without any error.
+# alertmanager.yaml's inhibit_rules name alerts and compare labels, and nothing
+# checked either against the rules that raise them: `amtool check-config`
+# parses them and `amtool config routes test` tests routing, not inhibition,
+# and promtool cannot see Alertmanager at all, which the tests that lean on
+# these rules (blackbox.test.yaml, cert-expiry.test.yaml) say. Two edits change
+# inhibition silently while the config still validates:
+#
+#   - a renamed alert. `alertname = "Old"` then matches nothing, and the pair
+#     it was written for both notify;
+#   - an `equal` label one side does not carry. Alertmanager compares a missing
+#     label as the empty string, so a source without it inhibits every target
+#     that also lacks it (empty equals empty), and a source with it never
+#     inhibits a target without it.
+#
+# What a rule "carries" is read from the rule, not evaluated: its static
+# labels, the labels its annotations template as `$labels.x`, and the labels
+# named in a `by (...)` or `on (...)` in its expression. A label a rule never
+# names anywhere counts as not carried — name it in the summary, where a reader
+# needs it anyway. A side chosen by severity rather than by alertname is broad
+# on purpose: InstanceDown inhibits every alert that carries its instance, and
+# one that does not is out of its scope, not broken. So only a side named by
+# alertname has to carry every `equal` label; a source always does, because a
+# source without it is the empty-equals-empty case. And where `equal` holds a
+# label both rules set statically (alertname, for the critical-over-warning
+# rule), only pairs that agree on it are compared, which is what Alertmanager
+# would do.
+MATCHER = re.compile(r'^\s*([A-Za-z_]\w*)\s*(=~|!~|!=|=)\s*"?(.*?)"?\s*$')
+ALERT_RULE_GLOBS = ("prometheus/rules/*.yaml", "loki/rules/**/*.yaml")
+BY_OR_ON = re.compile(r"\b(?:by|on)\s*\(([^)]*)\)")
+TEMPLATED = re.compile(r"\$labels\.(\w+)")
+
+
+def _yaml():
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+    from _deps import require_yaml
+
+    return require_yaml()
+
+
+def alert_rules(stack: str) -> dict[str, list[dict]]:
+    """Alert name -> its rules (one name can have several), from every rule file
+    the stack's Prometheus and Loki ruler load. Both send to this Alertmanager."""
+    yaml = _yaml()
+    rules: dict[str, list[dict]] = {}
+    base = REPO / "stacks" / stack
+    for pattern in ALERT_RULE_GLOBS:
+        for path in sorted(base.glob(pattern)):
+            for group in (yaml.safe_load(path.read_text(encoding="utf-8")) or {}).get("groups") or []:
+                for rule in group.get("rules") or []:
+                    if "alert" in rule:
+                        rules.setdefault(rule["alert"], []).append(rule)
+    return rules
+
+
+def static_labels(rule: dict) -> dict[str, str]:
+    return {**{k: str(v) for k, v in (rule.get("labels") or {}).items()}, "alertname": rule["alert"]}
+
+
+def carried(rule: dict) -> set[str]:
+    labels = set(static_labels(rule))
+    labels.update(TEMPLATED.findall(" ".join(str(v) for v in (rule.get("annotations") or {}).values())))
+    for group in BY_OR_ON.findall(str(rule.get("expr", ""))):
+        labels.update(name.strip() for name in group.split(",") if name.strip())
+    return labels
+
+
+def matches(matchers: list[tuple[str, str, str]], labels: dict[str, str]) -> bool:
+    """Alertmanager's semantics over the labels a rule sets statically. A matcher
+    on a label the rule does not set statically cannot be decided from the file,
+    so it does not exclude the rule."""
+    for name, op, value in matchers:
+        if name not in labels:
+            continue
+        got = labels[name]
+        hit = got == value if op in ("=", "!=") else re.fullmatch(value, got) is not None
+        if hit == op.startswith("!"):
+            return False
+    return True
+
+
+def agree(a: dict, b: dict, equal: list[str]) -> bool:
+    """Whether two rules can ever be an inhibit pair: they agree on every
+    `equal` label both set statically."""
+    la, lb = static_labels(a), static_labels(b)
+    return all(la[e] == lb[e] for e in equal if e in la and e in lb)
+
+
+def inhibit_problems(config: dict, rules: dict[str, list[dict]]) -> list[str]:
+    problems: list[str] = []
+    flat = [rule for named in rules.values() for rule in named]
+    for i, inhibit in enumerate(config.get("inhibit_rules") or [], 1):
+        where = f"inhibit rule {i}"
+        old = sorted(k for k in inhibit if k in ("source_match", "source_match_re", "target_match", "target_match_re"))
+        if old:
+            problems.append(f"{where} uses {', '.join(old)}, which this check does not read — use *_matchers")
+            continue
+        sides = {}
+        for side in ("source", "target"):
+            parsed = []
+            for raw in inhibit.get(f"{side}_matchers") or []:
+                m = MATCHER.match(str(raw))
+                if not m:
+                    problems.append(f"{where}: cannot read {side} matcher {raw!r}")
+                    continue
+                parsed.append((m.group(1), m.group(2), m.group(3)))
+            hit = [rule for rule in flat if matches(parsed, static_labels(rule))]
+            if not hit:
+                problems.append(
+                    f"{where}: {side}_matchers {inhibit.get(f'{side}_matchers')} match no alerting rule — "
+                    f"a renamed alert leaves the inhibit matching nothing, and amtool still passes it"
+                )
+            sides[side] = (hit, any(name == "alertname" for name, _, _ in parsed))
+        if len(sides) < 2 or not sides["source"][0] or not sides["target"][0]:
+            continue
+        equal = [str(label) for label in inhibit.get("equal") or []]
+
+        for side, other in (("source", "target"), ("target", "source")):
+            hit, named = sides[side]
+            if side == "target" and not named:
+                continue
+            for rule in hit:
+                if not any(agree(rule, peer, equal) for peer in sides[other][0] if peer is not rule):
+                    continue
+                for label in equal:
+                    if label not in carried(rule):
+                        problems.append(
+                            f"{where}: {side} {rule['alert']} does not carry '{label}', which the rule "
+                            f"compares with `equal` — a missing label compares as empty, so the "
+                            f"inhibit either never holds or holds for every {other} that lacks it too"
+                        )
+    return problems
+
+
+def check_inhibit_rules(stack: str) -> None:
+    config = REPO / "stacks" / stack / "alertmanager" / "alertmanager.yaml"
+    parsed = _yaml().safe_load(config.read_text(encoding="utf-8")) or {}
+    count = len(parsed.get("inhibit_rules") or [])
+    if not count:
+        return
+    problems = inhibit_problems(parsed, alert_rules(stack))
+    for problem in problems:
+        bad(problem)
+    if not problems:
+        ok(f"{count} inhibit rule(s) name alerts that exist, and both sides carry each `equal` label")
+
+
 def check_heartbeat_destination(container: str, name: str) -> None:
     """Whether the heartbeat points at something that watches for ABSENCE.
 
@@ -271,6 +419,9 @@ def main() -> int:
         bad(f"AM_CHANNELS renders {name}, which no receiver reads")
     if wanted == rendered:
         ok(f"{len(wanted)} secret file(s) declared and rendered: {', '.join(sorted(wanted))}")
+
+    # 1b. The inhibit rules against the rules they name. Text too, so CI runs it.
+    check_inhibit_rules(args.stack)
 
     out_dir = REPO / "stacks" / args.stack / "alertmanager" / ".rendered"
 
@@ -463,6 +614,113 @@ def self_test() -> int:
             check("a missing rendered file fails under --files", (1, 1, 0), run_main("--files", "est"))
 
             check("a stack with no alertmanager has nothing to check", (0, 0, 0), run_main("quiet"))
+
+            # The inhibit rules, against a rule file on disk.
+            rules_dir = REPO / "stacks/est/prometheus/rules"
+            rules_dir.mkdir(parents=True)
+            (rules_dir / "x.rules.yaml").write_text(
+                "groups:\n"
+                "  - name: x\n"
+                "    rules:\n"
+                "      - record: not:an:alert\n"
+                "        expr: up\n"
+                "      - alert: HostGone\n"
+                "        expr: up == 0\n"
+                "        labels: {severity: critical}\n"
+                '        annotations: {summary: "{{ $labels.instance }} is down"}\n'
+                "      - alert: CertSoon\n"
+                "        expr: max by (name) (x) < 30\n"
+                "        labels: {severity: warning}\n"
+                "      - alert: CertNow\n"
+                "        expr: max by (name) (x) < 7\n"
+                "        labels: {severity: critical}\n"
+                "      - alert: DiskFull\n"
+                "        expr: sum by (host) (y) > 0\n"
+                "        labels: {severity: warning}\n",
+                encoding="utf-8",
+            )
+            pair = (
+                '  - source_matchers: [alertname = "CertNow"]\n'
+                '    target_matchers: [alertname = "CertSoon"]\n'
+                '    equal: ["name"]\n'
+            )
+            am_yaml = am / "alertmanager.yaml"
+            am_yaml.write_text(yaml_two + "inhibit_rules:\n" + pair, encoding="utf-8")
+            check("inhibit rules that name real alerts, carrying `equal`, pass", (0, 0, 0), run_main("est"))
+            am_yaml.write_text(yaml_two + "inhibit_rules:\n" + pair.replace("CertSoon", "CertExpiringSoon"), "utf-8")
+            check("an inhibit rule naming a renamed alert fails", (1, 1, 0), run_main("est"))
+            reset()
+
+            rules = alert_rules("est")
+            check("records are not alerts", ["CertNow", "CertSoon", "DiskFull", "HostGone"], sorted(rules))
+
+            def inhibit(text: str) -> list[str]:
+                return inhibit_problems(_yaml().safe_load("inhibit_rules:\n" + text), rules)
+
+            missing = inhibit(pair.replace('"name"', '"name", "instance"'))
+            check(
+                "an `equal` label neither side carries fails, once per side",
+                [True, True],
+                [
+                    any(f"{side} {alert} does not carry 'instance'" in p for p in missing)
+                    for side, alert in (("source", "CertNow"), ("target", "CertSoon"))
+                ],
+            )
+            one_side = inhibit(
+                '  - source_matchers: [alertname = "CertNow"]\n'
+                '    target_matchers: [alertname = "DiskFull"]\n'
+                '    equal: ["name"]\n'
+            )
+            check(
+                "an `equal` label only the source carries fails on the target",
+                ["target DiskFull does not carry 'name'"],
+                [p.split(": ", 1)[1].split(",")[0] for p in one_side],
+            )
+            broad = (
+                '  - source_matchers: [alertname = "HostGone"]\n'
+                '    target_matchers: [severity =~ "warning|critical"]\n'
+                '    equal: ["instance"]\n'
+            )
+            check("a broad target need not carry the label: it is out of scope", [], inhibit(broad))
+            check(
+                "a source without the label fails even against a broad target",
+                True,
+                any(
+                    "source CertNow does not carry 'instance'" in p
+                    for p in inhibit(broad.replace("HostGone", "CertNow"))
+                ),
+            )
+            check(
+                "critical over warning compares only same-name pairs, and here there are none",
+                [],
+                inhibit(
+                    '  - source_matchers: [severity = "critical"]\n'
+                    '    target_matchers: [severity = "warning"]\n'
+                    '    equal: ["alertname", "instance"]\n'
+                ),
+            )
+            check(
+                "a != matcher excludes what it names",
+                True,
+                any(
+                    "match no alerting rule" in p
+                    for p in inhibit(
+                        '  - source_matchers: [alertname != "HostGone", severity = "critical", alertname =~ "Host.*"]\n'
+                        '    target_matchers: [severity = "warning"]\n'
+                    )
+                ),
+            )
+            check(
+                "the old match/match_re form is refused, not skipped",
+                True,
+                any("source_match" in p for p in inhibit("  - source_match: {alertname: HostGone}\n")),
+            )
+            check(
+                "an unreadable matcher is reported",
+                True,
+                any("cannot read" in p for p in inhibit("  - source_matchers: ['???']\n    target_matchers: []\n")),
+            )
+            am_yaml.write_text(yaml_two, encoding="utf-8")
             (am / "alertmanager.yaml").write_text("receivers:\n  - name: inline\n", encoding="utf-8")
             check("a config that names no url_file at all stops", 1, run_main("est")[0] != 0)
     finally:

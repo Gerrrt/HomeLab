@@ -554,6 +554,54 @@ groups:
             Check it is the official 27 W USB-C supply, plugged straight into
             the Pi (build-heimdall.md §0).
 
+      - alert: PiThrottleStateStale
+        # The throttle collector stopped, which is not the supply being fine.
+        # DisplayPowerShort reads `== 1`, and the .prom persists and is
+        # re-served on every scrape, so a dead timer leaves the last flags
+        # standing and the alert can never fire again. PveFirewallStateStale's
+        # shape and numbers: twenty-five minutes of mtime past a five-minute
+        # timer is five missed runs, and the 04:30 reboot is far shorter. A Pi
+        # that is off or off the Wi-Fi loses this series with everything else,
+        # so this stays quiet and DisplayDown speaks.
+        expr: >-
+          time() - node_textfile_mtime_seconds{file=~".*pi-throttle\\.prom"} > 25 * 60
+        for: 10m
+        labels:
+          component: host
+          severity: warning
+          category: availability
+        annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing"
+          first_step: "On {{ $labels.instance }}: journalctl -u homelab-pi-throttle"
+          summary: "{{ $labels.instance }} has not rewritten its throttle flags recently"
+          description: >-
+            The file is {{ $value | humanizeDuration }} old, so
+            DisplayPowerShort is reading an old answer. Check
+            homelab-pi-throttle.timer on the host and
+            `journalctl -u homelab-pi-throttle`.
+
+      - alert: WifiSignalStateStale
+        # The Wi-Fi collector stopped. PiThrottleStateStale's reasoning and
+        # numbers, for DisplayWifiPoor's signal half: its carrier-change half
+        # is node_exporter's own and keeps working, but the level is this
+        # file's, and a stale -45 dBm reads as a good link forever.
+        expr: >-
+          time() - node_textfile_mtime_seconds{file=~".*wifi-signal\\.prom"} > 25 * 60
+        for: 10m
+        labels:
+          component: host
+          severity: warning
+          category: availability
+        annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing"
+          first_step: "On {{ $labels.instance }}: journalctl -u homelab-wifi-signal"
+          summary: "{{ $labels.instance }} has not rewritten its Wi-Fi signal recently"
+          description: >-
+            The file is {{ $value | humanizeDuration }} old, so
+            DisplayWifiPoor's signal level is an old reading. Check
+            homelab-wifi-signal.timer on the host and
+            `journalctl -u homelab-wifi-signal`.
+
       - alert: PatchStateStopped
         # A host that WAS reporting patch state and no longer is.
         #
@@ -2763,3 +2811,27 @@ groups:
             (System → Advanced Settings → Cron Jobs; build-the-nas.md §6.10);
             on the monitoring host `make gateway-state`. Check the job still
             exists and that its last run wrote the file.
+
+      - alert: PveVersionStateStale
+        # The hypervisor's version record stopped being rewritten. No alert
+        # reads pve_version_info; scripts/check_versions.py does, comparing
+        # what the docs say against what Prometheus holds now, and the .prom
+        # is re-served on every scrape, so a dead timer leaves it vouching for
+        # the version of the day it stopped, through any upgrade since. Two
+        # days against the daily 08:15 timer, the estate's twice the period.
+        expr: >-
+          time() - node_textfile_mtime_seconds{file=~".*pve-version\\.prom"} > 2 * 86400
+        for: 30m
+        labels:
+          component: host
+          severity: warning
+          category: correctness
+        annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing"
+          first_step: "On {{ $labels.instance }}: journalctl -u homelab-pve-version"
+          summary: "{{ $labels.instance }} has not rewritten its Proxmox VE version in two days"
+          description: >-
+            The file is {{ $value | humanizeDuration }} old, so
+            check_versions.py is comparing the docs against an old reading.
+            Check homelab-pve-version.timer on the host and
+            `journalctl -u homelab-pve-version`.

@@ -254,7 +254,13 @@ groups:
         #   - compose project observability, sensitive, wiki, lab, soc or
         #     sensor — each stack's `name:`. Not scratch (disposable by
         #     ADR-0071) and not media (smaug has no cAdvisor; that is
-        #     ContainerNotRunning's). A new stack is added here.
+        #     ContainerNotRunning's and MediaContainerGone's). A new stack
+        #     whose Alloy writes to this Prometheus is added here. analyst
+        #     (garuda) and bloodhound (eden, on-demand, so off most of the
+        #     time) are not, because theirs write to the lab's Prometheus on
+        #     alexander, which loads only lab.rules.yaml and soc.rules.yaml.
+        #     So do lab's, soc's and sensor's: their clauses here match nothing
+        #     in this Prometheus as it is wired today.
         #   - and `alloy`, which deploy-agent.sh runs with `docker run`, outside
         #     any project, on every agent host. This clause cannot see Alloy
         #     itself stop: cAdvisor runs inside Alloy, so the host's container
@@ -295,7 +301,8 @@ groups:
       # Where cAdvisor is not: smaug's media stack, through
       # scripts/collect-container-state.sh in a TrueNAS cron job (ADR-0047's
       # shape). `docker ps -a` lists a stopped container, so this is a direct 0
-      # and needs no look-back.
+      # and needs no look-back. A container that is removed, not stopped, is
+      # not listed at all and never reads 0: that is MediaContainerGone's.
       - alert: ContainerNotRunning
         expr: homelab_container_running == 0
         for: 10m
@@ -313,10 +320,52 @@ groups:
             the stack's directory on the pool starts it
             (docs/runbooks/build-the-nas.md).
 
+      - alert: MediaContainerGone
+        # ContainerGone's look-back, for the media stack ContainerGone leaves
+        # out. `docker compose down`, or a `rm`, leaves no container for
+        # `docker ps -a` to list, so ContainerNotRunning's `== 0` never
+        # matches: the series just ends. Seen in the last seven days and not
+        # in the file now, for ContainerGone's reasons and with its cost: a
+        # service removed on purpose fires for up to a week.
+        #
+        # ONLY WHILE THE FILE IS FRESH. A collector that stopped leaves its
+        # last file standing, so nothing ends and this stays quiet, which is
+        # ContainerStateStale's to say. A smaug that is down loses every
+        # series at once, the timestamp with them, so this stays quiet there
+        # too and InstanceDown speaks. 20m, not ContainerGone's 10m: the file
+        # holds one run's answer for its 15 minutes, so a run that lands while
+        # compose is recreating a container must be followed by a second
+        # before it is a finding.
+        expr: |
+          max by (instance, project, name) (
+            max_over_time(homelab_container_running{project="media"}[7d])
+          )
+          unless on (instance, project, name)
+          homelab_container_running{project="media"}
+          and on (instance, project)
+          (time() - homelab_container_state_timestamp_seconds{project="media"} < 1800)
+        for: 20m
+        labels:
+          component: containers
+          severity: warning
+          category: availability
+        annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#containers"
+          first_step: "In smaug's shell: docker compose up -d in the media stack's directory"
+          summary: "Container {{ $labels.name }} ({{ $labels.project }}) on {{ $labels.instance }} is gone"
+          description: >-
+            It existed within the last week and `docker ps -a` no longer lists
+            it, so it was removed rather than stopped. `docker compose up -d`
+            from the stack's directory on the pool creates it again
+            (docs/runbooks/build-the-nas.md). If it was removed on purpose,
+            silence this with the issue that removed it: it stops on its own
+            seven days after the container was last seen.
+
       - alert: ContainerStateStale
-        # The collector itself stopping: a cron job deleted or failing, or the
-        # pool copy of the script gone. 30 minutes is two missed runs at the
-        # 15-minute schedule the runbook sets.
+        # The collector itself stopping: on smaug a cron job deleted or
+        # failing, or the pool copy of the script gone; on oracle
+        # homelab-container-state.timer, which runs it --created-only for the
+        # wiki on the same 15-minute schedule. 30 minutes is two missed runs.
         expr: time() - homelab_container_state_timestamp_seconds > 1800
         for: 10m
         labels:
@@ -325,13 +374,16 @@ groups:
           category: monitoring
         annotations:
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing"
-          first_step: "Check collect-container-state.sh's cron job in TrueNAS on smaug"
+          first_step: "smaug: its TrueNAS cron job; oracle: systemctl status homelab-container-state.timer"
           summary: "{{ $labels.project }} container state is {{ $value | humanizeDuration }} old"
           description: >-
-            collect-container-state.sh has stopped running, so ContainerNotRunning
-            cannot see this stack. Check the cron job in TrueNAS (System →
-            Advanced Settings → Cron Jobs) and run its command by hand with
-            --print.
+            collect-container-state.sh has stopped running on {{ $labels.instance }}.
+            On smaug, ContainerNotRunning and MediaContainerGone cannot see the
+            media stack: check the cron job in TrueNAS (System → Advanced
+            Settings → Cron Jobs) and run its command by hand with --print. On
+            oracle it runs --created-only for the wiki, so what is stale is
+            Glance's Deploys card: check `systemctl status
+            homelab-container-state.timer` and its journal.
 
       # A running container without the networking it was created with
       # (ADR-0105). On 2026-11-05 dockerd started before this host held

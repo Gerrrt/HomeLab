@@ -25,7 +25,7 @@ make up STACK=bloodhound
 | Service | Image | Port | Purpose |
 | --- | --- | --- | --- |
 | `bloodhound` | `specterops/bloodhound` | *internal* (https) | The API, the ingest workers and the UI. TLS on a leaf from the estate's CA. Serves the SharpHound and AzureHound release it was built with |
-| `caddy` | `caddy` | 8443 (https) | The UI's fence: answers Hicks's `10.0.50.0/24` only and refuses the rest of VLAN 30, the weak domain included, with BloodHound's own leaf ([#1428](https://github.com/Gerrrt/HomeLab/issues/1428)) |
+| `caddy` | `caddy` | 8443 (https) | The UI's fence: answers Hicks's `10.0.50.0/24` only and refuses the rest of VLAN 30, the weak domain included, with BloodHound's own leaf ([#1428](https://github.com/Gerrrt/HomeLab/issues/1428); [ADR-0213] records it, and why the range uploads go to its own guest rather than straight here as ADR-0081 first said) |
 | `app-db` | `postgres` | *internal* | Users, saved queries, upload jobs, audit log, **and the graph**: BloodHound's Postgres graph driver, not upstream's default Neo4j ([ADR-0081]) |
 | `alloy` | `grafana/alloy` | 12345 (localhost) | This guest's collector. Pushes to `alexander`, and scrapes BloodHound's metrics as `job="bloodhound"` |
 | `docker-socket-proxy` | `tecnativa/docker-socket-proxy` | *internal* | Holds the Docker socket so Alloy does not: GET-only, the estate's allowlist ([#836](https://github.com/Gerrrt/HomeLab/issues/836)) |
@@ -84,6 +84,17 @@ python3 scripts/bloodhound_paths.py diff <older snapshot> <newer snapshot>
 `paths.json` names the accounts the weakness roles make, and the script's
 self-test, in CI, fails if it and `group_vars/all.yaml` disagree.
 
+## What nothing alerts on
+
+`app-db`. It has a `pg_isready` healthcheck, but the lab's Prometheus has no
+container-state rule and Alloy scrapes only BloodHound's own metrics, so a
+dead or unhealthy `app-db` is read only through BloodHound failing with it:
+`InstanceDown` for `job="bloodhound"` if the app stops answering its scrape,
+or the UI erroring mid-session. Whether a lost database takes the scrape down
+with it depends on how BloodHound behaves, which nothing here has tested. A
+session is someone at the UI, so the cost is a session that finds it, not a
+silent loss.
+
 ## What it keeps, and what it does not
 
 - **The graph is a map of the lab's weaknesses.** It stays on the lab segment,
@@ -96,4 +107,5 @@ self-test, in CI, fails if it and `group_vars/all.yaml` disagree.
   in the UI cannot rewrite the graph it is reading.
 
 [ADR-0081]: ../../docs/adr/0081-run-bloodhound-ce-on-a-saruman-guest.md
+[ADR-0213]: ../../docs/adr/0213-give-the-range-its-own-bloodhound-guest-and-ship-zips-to-it.md
 [`build-the-bloodhound-guest.md`]: ../../docs/runbooks/build-the-bloodhound-guest.md

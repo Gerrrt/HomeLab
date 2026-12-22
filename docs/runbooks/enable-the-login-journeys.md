@@ -12,6 +12,15 @@ and records whether it worked
 is in `compose.yaml` behind the `journeys` profile, so `make up` does not
 start it, and it needs an account in each app before it can do anything.
 
+**Nothing alerts on it yet.** No rule, dashboard or SLO reads
+`homelab_journey_*`, so a journey that fails and a runner that has stopped
+are both silent: they show only in `docker logs probe` and in
+`homelab-journeys.prom` (§4).
+[ADR-0163](../adr/0163-prove-household-logins-with-a-browser-probe.md) leaves
+the journeys' SLI and a staleness alert on
+`homelab_journey_last_run_timestamp_seconds` until a few weeks of history can
+set them.
+
 ---
 
 ## 1. Make one account per app, for the probe alone

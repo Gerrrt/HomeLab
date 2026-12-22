@@ -26,7 +26,9 @@
 # the one exception, and they name the jobs that are not timers: the human
 # proofs — verify-ca-key-backup, whose deadline is applied to the CA key's
 # current fingerprint (#496), offsite-copy, the newest set of each kind carried
-# onto the offsite drive (ADR-0048, ADR-0132).
+# onto the offsite drive (ADR-0048, ADR-0132). BackupRetentionStale names one
+# that is a timer but not that table's: oracle's agent timer backup-retention
+# (ADR-0204), which install-timers.sh does not declare.
 #
 # The age-key proof is no longer one of them. ADR-0120 dropped its deadline:
 # verify-key-backup and verify-key-backup-sensitive are not declared any more,
@@ -514,3 +516,39 @@ groups:
             restores. The drill needs the operator's key, so it has no timer:
             run it from desktop-02 with the commands in
             docs/runbooks/restore-the-stack.md, The monthly restore drill.
+
+      - alert: BackupRetentionStale
+        # oracle's retention run (ADR-0204) has not succeeded in two days. It
+        # is an agent timer, installed by install-agent-collectors.sh, so
+        # install-timers.sh declares no JOBS row for it and no
+        # homelab_job_max_age_seconds exists to join: ScheduledJobStale cannot
+        # see it, and ScheduledJobFailed sees only a run that failed. The
+        # threshold is stated inline, as the lab's ScheduledJobStale states
+        # three days for fenrir's zeek-archive-prune. Two days against the
+        # daily 08:15 timer is the estate's twice the period. oracle is a
+        # laptop, but a laptop that is off sends nothing and the series goes
+        # quiet with it, and Persistent=true catches the run up at boot, so
+        # off is not stale. What this catches is the timer gone, or the run
+        # failing every day: run-scheduled.sh carries the last success
+        # forward across a failure, so it ages out here on schedule.
+        #
+        # A rebuilt oracle where nobody re-ran the installer has no series at
+        # all and is not caught here; oracle's disk filling is what shows it.
+        expr: |
+          time() - homelab_job_last_success_timestamp_seconds{homelab_job="backup-retention"}
+            > 2 * 86400
+        for: 30m
+        labels:
+          component: backup
+          severity: warning
+          category: correctness
+        annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/schedule-maintenance.md#if-something-goes-wrong"
+          first_step: "On {{ $labels.instance }}: systemctl list-timers homelab-backup-retention.timer"
+          summary: "backup-retention on {{ $labels.instance }}: no success for {{ $value | humanizeDuration }}"
+          description: >-
+            Nothing is ageing out the off-host copies on oracle, and the backup
+            keys cannot delete there, so its disk only fills. Check
+            `systemctl list-timers homelab-backup-retention.timer` and
+            `journalctl -u homelab-backup-retention.service` on the host
+            (ADR-0204).

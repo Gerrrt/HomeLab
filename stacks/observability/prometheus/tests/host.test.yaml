@@ -540,6 +540,75 @@ tests:
         alertname: DisplayPowerShort
         exp_alerts: []
 
+  # --- PiThrottleStateStale and WifiSignalStateStale: the timers stopped -----
+  # Both files' mtimes never move; Debian's exporter labels `file` with the
+  # full path, which the leading `.*` is for. Past 25 minutes from 30m, so
+  # pending at 35m and firing from 40m: the 35m read is what holds `for`.
+  - interval: 5m
+    input_series:
+      - series: 'node_textfile_mtime_seconds{instance="heimdall",job="node",file="/var/lib/prometheus/node-exporter/pi-throttle.prom"}'
+        values: "0x20"
+      - series: 'node_textfile_mtime_seconds{instance="heimdall",job="node",file="/var/lib/prometheus/node-exporter/wifi-signal.prom"}'
+        values: "0x20"
+    alert_rule_test:
+      - eval_time: 35m
+        alertname: PiThrottleStateStale
+        exp_alerts: []
+      - eval_time: 35m
+        alertname: WifiSignalStateStale
+        exp_alerts: []
+      - eval_time: 45m
+        alertname: PiThrottleStateStale
+        exp_alerts:
+          - exp_labels:
+              instance: heimdall
+              job: node
+              file: /var/lib/prometheus/node-exporter/pi-throttle.prom
+              component: host
+              severity: warning
+              category: availability
+            exp_annotations:
+              summary: "heimdall has not rewritten its throttle flags recently"
+              description: >-
+                The file is 45m 0s old, so DisplayPowerShort is reading an old
+                answer. Check homelab-pi-throttle.timer on the host and
+                `journalctl -u homelab-pi-throttle`.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing"
+              first_step: "On heimdall: journalctl -u homelab-pi-throttle"
+      - eval_time: 45m
+        alertname: WifiSignalStateStale
+        exp_alerts:
+          - exp_labels:
+              instance: heimdall
+              job: node
+              file: /var/lib/prometheus/node-exporter/wifi-signal.prom
+              component: host
+              severity: warning
+              category: availability
+            exp_annotations:
+              summary: "heimdall has not rewritten its Wi-Fi signal recently"
+              description: >-
+                The file is 45m 0s old, so DisplayWifiPoor's signal level is an
+                old reading. Check homelab-wifi-signal.timer on the host and
+                `journalctl -u homelab-wifi-signal`.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing"
+              first_step: "On heimdall: journalctl -u homelab-wifi-signal"
+
+  # --- PiThrottleStateStale and WifiSignalStateStale: quiet while rewritten --
+  - interval: 5m
+    input_series:
+      - series: 'node_textfile_mtime_seconds{instance="heimdall",job="node",file="/var/lib/prometheus/node-exporter/pi-throttle.prom"}'
+        values: "0+300x20"
+      - series: 'node_textfile_mtime_seconds{instance="heimdall",job="node",file="/var/lib/prometheus/node-exporter/wifi-signal.prom"}'
+        values: "0+300x20"
+    alert_rule_test:
+      - eval_time: 90m
+        alertname: PiThrottleStateStale
+        exp_alerts: []
+      - eval_time: 90m
+        alertname: WifiSignalStateStale
+        exp_alerts: []
+
   # --- InstanceDown: fires for a SCRAPED HOST, naming it rather than its port -
   # `smaug` is the estate's first scraped host (#256, ADR-0016): CasaBonita is
   # terminal-outward, so the NAS cannot push and Prometheus reaches in over
@@ -1179,6 +1248,36 @@ tests:
       - eval_time: 130h
         alertname: RebootRequired
         exp_alerts: []
+
+  # --- RebootRequired: fires when the flag outlasts three days --------------
+  # The other half of the pair above: the flag held from the start and never
+  # cleared. Pending from 0, so quiet at 71h and firing at 73h; the 71h read
+  # is what fails if `for: 3d` is shortened.
+  - interval: 5m
+    input_series:
+      - series: 'homelab_reboot_required{host="prometheus"}'
+        values: "1x900"
+    alert_rule_test:
+      - eval_time: 71h
+        alertname: RebootRequired
+        exp_alerts: []
+      - eval_time: 73h
+        alertname: RebootRequired
+        exp_alerts:
+          - exp_labels:
+              host: prometheus
+              component: host
+              severity: warning
+              category: security
+            exp_annotations:
+              summary: "prometheus has needed a reboot for three days"
+              description: >-
+                /var/run/reboot-required.pkgs names which packages asked, and
+                homelab_reboot_required_packages counts them. The running kernel is
+                older than the installed one until this happens. Pick a window —
+                rebooting the monitoring host blinds the estate for its duration.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/patch-the-hosts.md#the-rings"
+              first_step: "Reboot prometheus in its ring's window; cat /var/run/reboot-required.pkgs says why"
 
   # --- PatchStateStopped: fires for a host whose collector died --------------
   # 20 hours of reporting, then the series ends. `_` is a genuine gap in
@@ -2819,6 +2918,10 @@ tests:
       - series: 'homelab_iso_state{host="Saruman",file="windows-11.iso",state="mismatch"}'
         values: "1x12"
     alert_rule_test:
+      # Inside `for: 30m`: pending, not firing. A `for` cut to 0m fails here.
+      - eval_time: 15m
+        alertname: IsoStoreUnexpected
+        exp_alerts: []
       - eval_time: 35m
         alertname: IsoStoreUnexpected
         exp_alerts:
@@ -3329,6 +3432,40 @@ tests:
       - eval_time: 90m
         alertname: PveFirewallStateStale
         exp_alerts: []
+
+  # --- PveVersionStateStale: fires when two daily runs are missed -----------
+  # IsoStoreStateStale's fixture. Past two days from 48h05m, so still pending
+  # at 48h30m and firing from 48h35m. pve-firewall-state.prom beside it is as
+  # old and must not join it.
+  - interval: 5m
+    input_series:
+      - series: 'node_textfile_mtime_seconds{instance="Saruman",job="Saruman-metrics",file="pve-version.prom"}'
+        values: "0x620"
+      - series: 'node_textfile_mtime_seconds{instance="Saruman",job="Saruman-metrics",file="pve-firewall-state.prom"}'
+        values: "0x620"
+    alert_rule_test:
+      - eval_time: 48h30m
+        alertname: PveVersionStateStale
+        exp_alerts: []
+      - eval_time: 50h
+        alertname: PveVersionStateStale
+        exp_alerts:
+          - exp_labels:
+              instance: Saruman
+              job: Saruman-metrics
+              file: pve-version.prom
+              component: host
+              severity: warning
+              category: correctness
+            exp_annotations:
+              summary: "Saruman has not rewritten its Proxmox VE version in two days"
+              description: >-
+                The file is 2d 2h 0m 0s old, so check_versions.py is comparing
+                the docs against an old reading. Check
+                homelab-pve-version.timer on the host and
+                `journalctl -u homelab-pve-version`.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing"
+              first_step: "On Saruman: journalctl -u homelab-pve-version"
 
   # --- ZeekMirrorInactive: fires when the mirror stays down ----------------
   # #437's reboot proof as a fixture: active, then 0 from 10m (the ensurer

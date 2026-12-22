@@ -55,6 +55,22 @@ parse_sshd_flag() {
 
 is_uint() { [[ "$1" =~ ^[0-9]+$ ]]; }
 
+# The controls that could not be read, comma-separated, or nothing. The range
+# rules match `== 1`, so a series left out reads as a pass and nothing notices:
+# an `sshd -T` that fails on a bad drop-in, or a sysctl that cannot be read,
+# would rewrite the file without those lines and exit 0. Both forwarding
+# sysctls exist on `gandalf` (§2's read-back reads both), and `sshd -T` always
+# prints both keys, so an empty value is a failed read, never an absent control.
+unreadable_controls() {
+  local fwd4="$1" fwd6="$2" x11="$3" tcpf="$4" out=()
+  is_uint "$fwd4" || out+=("net.ipv4.conf.vmbr0.forwarding")
+  is_uint "$fwd6" || out+=("net.ipv6.conf.vmbr0.forwarding")
+  [[ "$x11" =~ ^[01]$ ]] || out+=("sshd -T x11forwarding")
+  [[ "$tcpf" =~ ^[01]$ ]] || out+=("sshd -T allowtcpforwarding")
+  local IFS=,
+  printf '%s' "${out[*]}"
+}
+
 if [[ "${1:-}" == "--self-test" ]]; then
   fail=0
   check() {
@@ -99,6 +115,14 @@ if [[ "${1:-}" == "--self-test" ]]; then
   check "the key matches the whole field, not a prefix" \
     "$(printf 'x11forwardingtrusted yes\nx11forwarding no\n' | parse_sshd_flag x11forwarding)" "0"
 
+  check "every control read is nothing unreadable" "$(unreadable_controls 0 0 0 0)" ""
+  # sshd -T exits non-zero on a bad drop-in and prints nothing, so both keys
+  # come back empty; the old collector wrote the file without them.
+  check "an empty sshd -T is two unreadable controls" \
+    "$(unreadable_controls 0 0 '' '')" "sshd -T x11forwarding,sshd -T allowtcpforwarding"
+  check "an unreadable sysctl is named" \
+    "$(unreadable_controls '' 0 1 0)" "net.ipv4.conf.vmbr0.forwarding"
+
   exit $fail
 fi
 
@@ -115,6 +139,12 @@ fwd6="$(sysctl -n net.ipv6.conf.vmbr0.forwarding 2>/dev/null || echo "")"
 sshd_out="$(sshd -T 2>/dev/null || true)"
 x11="$(printf '%s\n' "$sshd_out" | parse_sshd_flag x11forwarding)"
 tcpf="$(printf '%s\n' "$sshd_out" | parse_sshd_flag allowtcpforwarding)"
+
+# A control that could not be read writes nothing and fails the unit, as
+# collect-pve-firewall-state.sh does: the old file stands, RangeStateStale
+# fires on its age, and the journal says which read failed.
+bad="$(unreadable_controls "$fwd4" "$fwd6" "$x11" "$tcpf")"
+[[ -z "$bad" ]] || die "could not read ${bad}; writing nothing"
 
 emit() {
   printf '# HELP homelab_range_ingress_table_loaded 1 when vmbr1 drops what it sends the host (vmbr1_host_in, build-the-playground.md §2).\n'
