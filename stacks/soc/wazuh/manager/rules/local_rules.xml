@@ -8,6 +8,9 @@
   when the field that IS the weakness is there. Written from the events the
   #449 loop produced on 2026-10-08; the issue has the table.
 
+  Those see a weakness switched on. 100122-100125 see four of them used, and
+  like the honey account's rules hang off the whole `windows` group.
+
   IDs 100100-100199 are this file's. The event fields are as Wazuh decodes a
   Windows event channel record: win.system.*, win.eventdata.*. UAC changes in
   4738/4742 are SAM flags, logged as message IDs: %%20xx is "<flag> - Enabled"
@@ -154,6 +157,88 @@
     <mitre>
       <id>T1078.002</id>
       <id>T1110</id>
+    </mitre>
+  </rule>
+
+  <!-- The weaknesses in use, not switched on. Three things about the engine
+       shape these four (Wazuh 4.14, analysisd/rules.c and winevtchannel.c):
+
+       - Windows writes "-" in an unused field and the decoder drops it, and a
+         <field> on a missing field never matches, negate="yes" included. So
+         "transmittedServices is empty" cannot be written; 100124 has to win
+         over 100123 instead.
+       - if_group also matches this file's own rules, so a later rule here is
+         a child of each earlier one and wins when both match. 100124 comes
+         after 100123 for that reason. Keep the order.
+       - For the same reason 100122-100124 leave svc-veeam out by name: the
+         honey account's events belong to 100120 and 100121.
+
+       4768 granted with pre-authentication type 0: an AS-REP roast. Only an
+       account with pre-authentication disabled can produce one, so there is
+       no threshold. The encryption type is no help: the accounts are AES-only
+       (ADR-0218). tests/weakness-use.json has the cases for all four. -->
+  <rule id="100122" level="12">
+    <if_group>windows</if_group>
+    <field name="win.system.channel">^Security$</field>
+    <field name="win.system.eventID">^4768$</field>
+    <field name="win.eventdata.preAuthType">^0$</field>
+    <field name="win.eventdata.status">^0x0$</field>
+    <field name="win.eventdata.targetUserName" type="pcre2" negate="yes">(?i)(\$$|^svc-veeam(@.*)?$)</field>
+    <description>TGT for $(win.eventdata.targetUserName) issued without pre-authentication to $(win.eventdata.ipAddress): AS-REP roasting</description>
+    <mitre>
+      <id>T1558.004</id>
+    </mitre>
+  </rule>
+
+  <!-- 4769 for a service run by a user account: one is enough, since no such
+       service is really used in this domain. Tickets for computers (the
+       authentication generator's among them) end in $. Granted (0x0), or
+       refused for its encryption type (0xe), which is what a tool asking for
+       RC4 gets; not every failure, because a mistyped SPN is one too (0x7).
+       Level 10, under the others: a real client of a real service would look
+       the same. An S4U2Self ticket to a user account can also land here. -->
+  <rule id="100123" level="10">
+    <if_group>windows</if_group>
+    <field name="win.system.channel">^Security$</field>
+    <field name="win.system.eventID">^4769$</field>
+    <field name="win.eventdata.status" type="pcre2">(?i)^0x(0|e)$</field>
+    <field name="win.eventdata.serviceName" type="pcre2" negate="yes">(?i)(\$$|^krbtgt(/|$)|^svc-veeam$)</field>
+    <description>Service ticket for the user account $(win.eventdata.serviceName) requested by $(win.eventdata.targetUserName) from $(win.eventdata.ipAddress): possible Kerberoasting</description>
+    <mitre>
+      <id>T1558.003</id>
+    </mitre>
+  </rule>
+
+  <!-- 4769 granted with Transmitted Services filled in: S4U2Proxy, a service
+       getting a ticket to another service as somebody else. Constrained and
+       resource-based delegation both end here, and nothing in the domain
+       delegates unless a weakness is on. S4U2Self alone leaves the field
+       empty and is not seen. -->
+  <rule id="100124" level="12">
+    <if_group>windows</if_group>
+    <field name="win.system.channel">^Security$</field>
+    <field name="win.system.eventID">^4769$</field>
+    <field name="win.eventdata.status">^0x0$</field>
+    <field name="win.eventdata.transmittedServices" type="pcre2">[^\s-]</field>
+    <field name="win.eventdata.serviceName" type="pcre2" negate="yes">(?i)^svc-veeam$</field>
+    <description>Delegated ticket to $(win.eventdata.serviceName) through $(win.eventdata.transmittedServices), requested from $(win.eventdata.ipAddress), account $(win.eventdata.targetUserName): S4U delegation</description>
+    <mitre>
+      <id>T1558</id>
+    </mitre>
+  </rule>
+
+  <!-- 4741 by anyone but Administrator, who makes every join the build does
+       (ansible/roles/member and dc_replica, domain_admin_user): a computer
+       account made from ms-DS-MachineAccountQuota, the usual first step to
+       100104 and 100124. Add an account here if joins ever move to it. -->
+  <rule id="100125" level="12">
+    <if_group>windows</if_group>
+    <field name="win.system.channel">^Security$</field>
+    <field name="win.system.eventID">^4741$</field>
+    <field name="win.eventdata.subjectUserName" type="pcre2" negate="yes">(?i)^Administrator$</field>
+    <description>Computer account $(win.eventdata.targetUserName) created by $(win.eventdata.subjectUserName), who does not join machines here (privileges: $(win.eventdata.privilegeList)): machine account quota abuse</description>
+    <mitre>
+      <id>T1136.002</id>
     </mitre>
   </rule>
 

@@ -1,0 +1,320 @@
+{
+  "about": "The #449 and ADR-0141 weaknesses being USED, against rules 100122 to 100125, and near misses that must stay quiet: AS-REP roasting, a single-SPN Kerberoast, S4U2Proxy delegation and a computer account made from the quota. The events are built from Microsoft's field documentation, not captured on the lab. Windows writes - in an unused field and the manager's decoder drops it, so the cases carry the - as a DC would.",
+  "cases": [
+    {
+      "name": "a TGT without pre-authentication fires 100122",
+      "event": 4768,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "TargetUserName": "svc-backup",
+        "TargetDomainName": "AD.MATRIX.ELYSIUM",
+        "ServiceName": "krbtgt",
+        "Status": "0x0",
+        "TicketEncryptionType": "0x12",
+        "PreAuthType": "0",
+        "IpAddress": "::ffff:10.0.30.32"
+      },
+      "expect": "100122"
+    },
+    {
+      "name": "a TGT with a password's pre-authentication does not",
+      "event": 4768,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "TargetUserName": "svc-backup",
+        "TargetDomainName": "AD.MATRIX.ELYSIUM",
+        "ServiceName": "krbtgt",
+        "Status": "0x0",
+        "TicketEncryptionType": "0x12",
+        "PreAuthType": "2",
+        "IpAddress": "::ffff:10.0.30.32"
+      },
+      "expect": null
+    },
+    {
+      "name": "a refused TGT request, which logs no pre-authentication type, does not",
+      "event": 4768,
+      "outcome": "failure",
+      "computer": "bahamut",
+      "data": {
+        "TargetUserName": "svc-backup",
+        "TargetDomainName": "AD.MATRIX.ELYSIUM",
+        "ServiceName": "krbtgt",
+        "Status": "0x6",
+        "TicketEncryptionType": "0x12",
+        "PreAuthType": "-",
+        "IpAddress": "::ffff:10.0.30.32"
+      },
+      "expect": null
+    },
+    {
+      "name": "a computer's TGT without pre-authentication does not",
+      "event": 4768,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "TargetUserName": "TITAN$",
+        "TargetDomainName": "AD.MATRIX.ELYSIUM",
+        "ServiceName": "krbtgt",
+        "Status": "0x0",
+        "TicketEncryptionType": "0x12",
+        "PreAuthType": "0",
+        "IpAddress": "::ffff:10.0.30.32"
+      },
+      "expect": null
+    },
+    {
+      "name": "the honey account's TGT without pre-authentication stays with 100121",
+      "event": 4768,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "TargetUserName": "svc-veeam",
+        "TargetDomainName": "AD.MATRIX.ELYSIUM",
+        "ServiceName": "krbtgt",
+        "Status": "0x0",
+        "TicketEncryptionType": "0x12",
+        "PreAuthType": "0",
+        "IpAddress": "::ffff:10.0.30.32"
+      },
+      "expect": "100121"
+    },
+    {
+      "name": "an AES service ticket for a user account's SPN fires 100123",
+      "event": 4769,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "TargetUserName": "mallory@AD.MATRIX.ELYSIUM",
+        "TargetDomainName": "AD.MATRIX.ELYSIUM",
+        "ServiceName": "svc-sql",
+        "TicketEncryptionType": "0x12",
+        "IpAddress": "::ffff:10.0.30.32",
+        "Status": "0x0",
+        "TransmittedServices": "-"
+      },
+      "expect": "100123"
+    },
+    {
+      "name": "an RC4 request the KDC refuses for a user account's SPN fires 100123",
+      "event": 4769,
+      "outcome": "failure",
+      "computer": "bahamut",
+      "data": {
+        "TargetUserName": "mallory@AD.MATRIX.ELYSIUM",
+        "TargetDomainName": "AD.MATRIX.ELYSIUM",
+        "ServiceName": "svc-sql",
+        "TicketEncryptionType": "0xffffffff",
+        "IpAddress": "::ffff:10.0.30.32",
+        "Status": "0xe",
+        "TransmittedServices": "-"
+      },
+      "expect": "100123"
+    },
+    {
+      "name": "a request for an SPN nobody has (0x7) does not",
+      "event": 4769,
+      "outcome": "failure",
+      "computer": "bahamut",
+      "data": {
+        "TargetUserName": "jsmith@AD.MATRIX.ELYSIUM",
+        "TargetDomainName": "AD.MATRIX.ELYSIUM",
+        "ServiceName": "MSSQLSvc/typo.ad.matrix.elysium:1433",
+        "TicketEncryptionType": "0xffffffff",
+        "IpAddress": "::ffff:10.0.30.32",
+        "Status": "0x7",
+        "TransmittedServices": "-"
+      },
+      "expect": null
+    },
+    {
+      "name": "the authentication generator's ticket for titan's share does not",
+      "event": 4769,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "TargetUserName": "authgen@AD.MATRIX.ELYSIUM",
+        "TargetDomainName": "AD.MATRIX.ELYSIUM",
+        "ServiceName": "TITAN$",
+        "TicketEncryptionType": "0x12",
+        "IpAddress": "::ffff:10.0.30.32",
+        "Status": "0x0",
+        "TransmittedServices": "-"
+      },
+      "expect": null
+    },
+    {
+      "name": "a TGT renewal, a ticket for krbtgt, does not",
+      "event": 4769,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "TargetUserName": "jsmith@AD.MATRIX.ELYSIUM",
+        "TargetDomainName": "AD.MATRIX.ELYSIUM",
+        "ServiceName": "krbtgt",
+        "TicketEncryptionType": "0x12",
+        "IpAddress": "::ffff:10.0.30.32",
+        "Status": "0x0",
+        "TransmittedServices": "-"
+      },
+      "expect": null
+    },
+    {
+      "name": "the honey SPN stays with 100120",
+      "event": 4769,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "TargetUserName": "mallory@AD.MATRIX.ELYSIUM",
+        "TargetDomainName": "AD.MATRIX.ELYSIUM",
+        "ServiceName": "svc-veeam",
+        "TicketEncryptionType": "0x12",
+        "IpAddress": "::ffff:10.0.30.32",
+        "Status": "0x0",
+        "TransmittedServices": "-"
+      },
+      "expect": "100120"
+    },
+    {
+      "name": "a delegated ticket to a computer's service fires 100124",
+      "event": 4769,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "TargetUserName": "Administrator@AD.MATRIX.ELYSIUM",
+        "TargetDomainName": "AD.MATRIX.ELYSIUM",
+        "ServiceName": "TITAN$",
+        "TicketEncryptionType": "0x12",
+        "IpAddress": "::ffff:10.0.30.32",
+        "Status": "0x0",
+        "TransmittedServices": "svc-web@AD.MATRIX.ELYSIUM"
+      },
+      "expect": "100124"
+    },
+    {
+      "name": "a delegated ticket to a user account's service fires 100124, not 100123",
+      "event": 4769,
+      "outcome": "success",
+      "computer": "leviathan",
+      "data": {
+        "TargetUserName": "Administrator@AD.MATRIX.ELYSIUM",
+        "TargetDomainName": "AD.MATRIX.ELYSIUM",
+        "ServiceName": "svc-sql",
+        "TicketEncryptionType": "0x12",
+        "IpAddress": "::ffff:10.0.30.32",
+        "Status": "0x0",
+        "TransmittedServices": "svc-web@AD.MATRIX.ELYSIUM"
+      },
+      "expect": "100124"
+    },
+    {
+      "name": "a delegated ticket to the honey SPN stays with 100120",
+      "event": 4769,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "TargetUserName": "Administrator@AD.MATRIX.ELYSIUM",
+        "TargetDomainName": "AD.MATRIX.ELYSIUM",
+        "ServiceName": "svc-veeam",
+        "TicketEncryptionType": "0x12",
+        "IpAddress": "::ffff:10.0.30.32",
+        "Status": "0x0",
+        "TransmittedServices": "svc-web@AD.MATRIX.ELYSIUM"
+      },
+      "expect": "100120"
+    },
+    {
+      "name": "a refused delegation to a computer's service does not",
+      "event": 4769,
+      "outcome": "failure",
+      "computer": "bahamut",
+      "data": {
+        "TargetUserName": "Administrator@AD.MATRIX.ELYSIUM",
+        "TargetDomainName": "AD.MATRIX.ELYSIUM",
+        "ServiceName": "TITAN$",
+        "TicketEncryptionType": "0xffffffff",
+        "IpAddress": "::ffff:10.0.30.32",
+        "Status": "0xd",
+        "TransmittedServices": "svc-web@AD.MATRIX.ELYSIUM"
+      },
+      "expect": null
+    },
+    {
+      "name": "a computer account created by an ordinary user fires 100125",
+      "event": 4741,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "TargetUserName": "EVIL01$",
+        "TargetDomainName": "AD",
+        "SubjectUserName": "jsmith",
+        "SubjectDomainName": "AD",
+        "PrivilegeList": "-",
+        "SamAccountName": "EVIL01$"
+      },
+      "expect": "100125"
+    },
+    {
+      "name": "the same through the quota's privilege fires 100125",
+      "event": 4741,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "TargetUserName": "EVIL02$",
+        "TargetDomainName": "AD",
+        "SubjectUserName": "mallory",
+        "SubjectDomainName": "AD",
+        "PrivilegeList": "SeMachineAccountPrivilege",
+        "SamAccountName": "EVIL02$"
+      },
+      "expect": "100125"
+    },
+    {
+      "name": "a user whose name only starts like the joining account's fires 100125",
+      "event": 4741,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "TargetUserName": "EVIL03$",
+        "TargetDomainName": "AD",
+        "SubjectUserName": "Administrator2",
+        "SubjectDomainName": "AD",
+        "PrivilegeList": "-",
+        "SamAccountName": "EVIL03$"
+      },
+      "expect": "100125"
+    },
+    {
+      "name": "a build's domain join, as Administrator, does not",
+      "event": 4741,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "TargetUserName": "TITAN$",
+        "TargetDomainName": "AD",
+        "SubjectUserName": "Administrator",
+        "SubjectDomainName": "AD",
+        "PrivilegeList": "-",
+        "SamAccountName": "TITAN$"
+      },
+      "expect": null
+    },
+    {
+      "name": "a computer account changed by an ordinary user does not",
+      "event": 4742,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "TargetUserName": "EVIL01$",
+        "TargetDomainName": "AD",
+        "SubjectUserName": "jsmith",
+        "SubjectDomainName": "AD",
+        "PrivilegeList": "-",
+        "SamAccountName": "EVIL01$"
+      },
+      "expect": null
+    }
+  ]
+}

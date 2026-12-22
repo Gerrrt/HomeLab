@@ -1028,6 +1028,30 @@ The fixed identifiers — account names, SPNs, the delegation target and resourc
 one source of truth the roles set and `verify.yml` proves. `cd` ships
 Kerberos-only; the protocol-transition variant is an ADR-0083 note away.
 
+### What Wazuh says when a weakness is used
+
+Rules 100100 to 100106 mostly fire when a tag switches a weakness on. Four
+more fire when one is used, all from the DCs' Security log:
+
+| Rule | Level | Fires on | Weakness |
+| --- | --- | --- | --- |
+| 100122 | 12 | 4768 granted with pre-authentication type 0 | `asreproast` |
+| 100123 | 10 | 4769 for a user account's service, granted or refused for its encryption type | `kerberoast` |
+| 100124 | 12 | 4769 granted with *Transmitted Services* filled in | `cd`, `rbcd` |
+| 100125 | 12 | 4741 by anyone but `Administrator` | `maq` |
+
+They are proved on replayed events only
+(`stacks/soc/wazuh/manager/tests/weakness-use.json`), which were written from
+Microsoft's field documentation. None has been seen on the lab yet. Two limits:
+
+- S4U2Self on its own leaves *Transmitted Services* empty, so 100124 does not
+  see it; to a user account's service it can raise 100123.
+- Microsoft documents some refused 4769s as logged only with `KdcExtraLogLevel`
+  raised, so an RC4 request refused by the KDC may leave no event for 100123,
+  or for 100120 below. Check for the event on a DC before relying on it.
+
+`unsigned_ldap` and `spooler` have no rule for their use.
+
 ### The honey account, which is not a weakness
 
 `honey` makes `svc-veeam` ([ADR-0188](../adr/0188-plant-a-honey-account-in-the-lab-domain.md)). It
@@ -1043,7 +1067,7 @@ it, each at level 12. Nothing legitimate does any of those.
 To see it work, from `ragnarok` with any domain user's password:
 
 ```bash
-impacket-GetUserSPNs -request ad.matrix.elysium/<user>    # 100120, and svc-sql's if kerberoast is on
+impacket-GetUserSPNs -request ad.matrix.elysium/<user>    # 100120, and 100123 for svc-sql if kerberoast is on
 nxc smb 10.0.30.51 -u svc-veeam -p '<the lure>'           # 100121, from the 4771 or 4776
 ```
 

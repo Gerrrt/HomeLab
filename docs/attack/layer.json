@@ -115,6 +115,13 @@
       "showSubtechniques": false
     },
     {
+      "techniqueID": "T1136.002",
+      "score": 2,
+      "comment": "Wazuh 100125 (proved in CI): Computer account $(win.eventdata.targetUserName) created by $(win.eventdata.subjectUserName), who does not join machines here (privileges: $(win.eventdata.privilegeList)): machine account quota abuse",
+      "enabled": true,
+      "showSubtechniques": false
+    },
+    {
       "techniqueID": "T1200",
       "score": 2,
       "comment": "Loki UnknownDeviceOnTrustedSegment (proved in CI): {{ $labels.mac }} took a lease on Hicks (VLAN 50) for the first time in 7 days; Loki UnknownDeviceOnManagementSegment (proved in CI): {{ $labels.mac }} took a lease on Winterfell (VLAN 99) for the first time in 7 days",
@@ -173,21 +180,21 @@
     {
       "techniqueID": "T1558",
       "score": 2,
-      "comment": "Wazuh 100101 (proved in CI): Unconstrained delegation enabled on $(win.eventdata.targetUserName); Wazuh 100102 (proved in CI): Constrained delegation set on $(win.eventdata.targetUserName): $(win.eventdata.allowedToDelegateTo)",
+      "comment": "Wazuh 100101 (proved in CI): Unconstrained delegation enabled on $(win.eventdata.targetUserName); Wazuh 100102 (proved in CI): Constrained delegation set on $(win.eventdata.targetUserName): $(win.eventdata.allowedToDelegateTo); Wazuh 100124 (proved in CI): Delegated ticket to $(win.eventdata.serviceName) through $(win.eventdata.transmittedServices), requested from $(win.eventdata.ipAddress), account $(win.eventdata.targetUserName): S4U delegation",
       "enabled": true,
       "showSubtechniques": false
     },
     {
       "techniqueID": "T1558.003",
       "score": 3,
-      "comment": "Wazuh 100103 (proved in CI): SPN $(win.eventdata.attributeValue) added to user $(win.eventdata.objectDN): Kerberoastable; Wazuh 100120 (proved in CI): Kerberos service ticket requested for the honey account svc-veeam by $(win.eventdata.targetUserName) from $(win.eventdata.ipAddress): Kerberoasting; exercise 2026-12-15 (seen on the lab): Chain proven and Wazuh 100120 fired; the lab was issuing RC4, now enforced AES-only (ADR-0218)",
+      "comment": "Wazuh 100103 (proved in CI): SPN $(win.eventdata.attributeValue) added to user $(win.eventdata.objectDN): Kerberoastable; Wazuh 100120 (proved in CI): Kerberos service ticket requested for the honey account svc-veeam by $(win.eventdata.targetUserName) from $(win.eventdata.ipAddress): Kerberoasting; Wazuh 100123 (proved in CI): Service ticket for the user account $(win.eventdata.serviceName) requested by $(win.eventdata.targetUserName) from $(win.eventdata.ipAddress): possible Kerberoasting; exercise 2026-12-15 (seen on the lab): Chain proven and Wazuh 100120 fired; the lab was issuing RC4, now enforced AES-only (ADR-0218)",
       "enabled": true,
       "showSubtechniques": false
     },
     {
       "techniqueID": "T1558.004",
       "score": 2,
-      "comment": "Wazuh 100100 (proved in CI): Kerberos pre-authentication disabled on $(win.eventdata.targetUserName): AS-REP roastable",
+      "comment": "Wazuh 100100 (proved in CI): Kerberos pre-authentication disabled on $(win.eventdata.targetUserName): AS-REP roastable; Wazuh 100122 (proved in CI): TGT for $(win.eventdata.targetUserName) issued without pre-authentication to $(win.eventdata.ipAddress): AS-REP roasting",
       "enabled": true,
       "showSubtechniques": false
     },
