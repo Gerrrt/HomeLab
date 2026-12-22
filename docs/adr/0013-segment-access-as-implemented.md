@@ -20,7 +20,7 @@
 > was written: `30 | 10.0.30.110 → 10.0.99.20:9090,3100/tcp | Saruman's Alloy
 > agent`, added for [#88](https://github.com/Gerrrt/HomeLab/issues/88) and
 > recorded in `network.md`. The text here is left as written, per ADR-0001.
-
+>
 > [!NOTE]
 > More rows joined the table of passes later, each in the ADR that added it:
 > [ADR-0016](0016-open-casabonita-inward-and-keep-it-terminal-outward.md),

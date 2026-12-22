@@ -25,7 +25,7 @@
 > [ADR-0133](0133-turn-truenas-connect-off-on-smaug.md) turns TrueNAS Connect
 > off on `smaug`, so the second, informational channel decision 4 describes
 > goes away, and TrueNAS's own alerts stay in the web UI.
-
+>
 > [!NOTE]
 > [ADR-0148](0148-converge-smaug-from-a-root-owned-checkout-on-the-pool.md)
 > (2026-11) runs the collector from `smaug`'s converge checkout and retires

@@ -79,7 +79,7 @@
 > ([#421](https://github.com/Gerrrt/HomeLab/issues/421)). Each rule, export,
 > alias and command below that names `.110` now names `.20`, and the decision
 > is unchanged. The text below is left as written, per ADR-0001.
-
+>
 > [!NOTE]
 > **`ragnarok` is always on.**
 > [ADR-0209](0209-keep-ragnarok-on-as-a-desktop-that-reaches-hackthebox.md)
