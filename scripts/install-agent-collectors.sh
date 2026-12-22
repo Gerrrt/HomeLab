@@ -386,7 +386,10 @@ verify_one() {
     fail "${target}/${name}: ${prom} is mode ${mode}, not 644 — Alloy cannot read it"
   else
     local samples
-    samples="$(ssh_q "$target" "grep -c '^homelab_' ${prom}" | tr -d '\r')"
+    # Every line that is not a # comment or blank: a collector's metrics are
+    # not all homelab_ (pve-version writes pve_version_info), and counting only
+    # those read a working file as empty.
+    samples="$(ssh_q "$target" "grep -cv -e '^#' -e '^\$' ${prom}" | tr -d '\r')"
     pass "${target}/${name}: ${prom##*/} written, mode 644, ${samples} sample(s)"
     # The closing message names these, read from the file rather than written
     # into it: a fixed list named apt and SMART after every run, --only
