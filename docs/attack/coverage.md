@@ -6,7 +6,7 @@
 Against Enterprise ATT&CK 20.1. What a score means, and how to open
 [`layer.json`](layer.json) in the Navigator, is in [README.md](README.md).
 
-27 techniques: 5 configured, 12 proved in CI, 10 seen on the lab.
+26 techniques: 5 configured, 13 proved in CI, 8 seen on the lab.
 
 | Technique | Name | Tactics | Score | Evidence |
 | --- | --- | --- | --- | --- |
@@ -18,11 +18,10 @@ Against Enterprise ATT&CK 20.1. What a score means, and how to open
 | T1053.005 | Scheduled Task | execution, persistence, privilege-escalation | 3 | exercise 2026-12-08, seen on the lab<br>exercise 2026-12-07, seen on the lab |
 | T1069.002 | Domain Groups | discovery | 3 | exercise 2026-12-08, seen on the lab<br>exercise 2026-12-07, seen on the lab |
 | T1078 | Valid Accounts | stealth, persistence, privilege-escalation, initial-access | 2 | Loki SshLoginOutsideExpectedSet, proved in CI<br>Loki SwitchLoginFromUnexpectedSource, proved in CI |
-| T1078.002 | Domain Accounts | stealth, persistence, privilege-escalation, initial-access | 3 | Wazuh 100121, proved in CI<br>exercise 2026-12-15, seen on the lab |
+| T1078.002 | Domain Accounts | stealth, persistence, privilege-escalation, initial-access | 2 | Wazuh 100121, proved in CI |
 | T1087.002 | Domain Account | discovery | 3 | exercise 2026-12-08, seen on the lab<br>exercise 2026-12-07, seen on the lab |
 | T1098.004 | SSH Authorized Keys | persistence, privilege-escalation | 2 | Loki HostCredentialTouched, proved in CI |
 | T1110 | Brute Force | credential-access | 2 | Wazuh 100121, proved in CI<br>Loki SshBruteForce, proved in CI<br>Loki SshBruteForceSevere, proved in CI |
-| T1110.002 | Password Cracking | credential-access | 3 | exercise 2026-12-15, seen on the lab |
 | T1134 | Access Token Manipulation | stealth, privilege-escalation | 1 | Wazuh 100104, configured |
 | T1136.001 | Local Account | persistence | 3 | Loki NewUserOrGroupCreated, proved in CI<br>Loki HostPersistenceChanged, proved in CI<br>exercise 2026-12-08, seen on the lab<br>exercise 2026-12-07, seen on the lab |
 | T1200 | Hardware Additions | initial-access | 2 | Loki UnknownDeviceOnTrustedSegment, proved in CI<br>Loki UnknownDeviceOnManagementSegment, proved in CI |

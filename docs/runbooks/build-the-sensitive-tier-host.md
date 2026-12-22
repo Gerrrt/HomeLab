@@ -755,6 +755,13 @@ for `nvme0n1`. The photo disk has none: its enclosure passes no SMART through
 is read from it. Any other disk plugged in, such as the spare WD Elements,
 gets a row of its own while it is attached.
 
+Then the kernel audit rules
+([ADR-0208](../adr/0208-audit-the-key-hosts-into-loki.md)). They are installed
+by hand and nothing alerts when a host lacks them, so a build that skips this
+leaves `HostCredentialTouched` silent on `trinity`. Run
+[`respond-to-a-security-alert.md`, *Install the audit rules*](respond-to-a-security-alert.md#install-the-audit-rules), the
+`trinity` line, ending in its `--check`.
+
 ## 13. Before the first real photo, document or vault item
 
 These four are the gate on the data, not on the containers, and each is

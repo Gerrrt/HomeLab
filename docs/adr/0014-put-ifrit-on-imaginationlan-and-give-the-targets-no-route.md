@@ -51,6 +51,16 @@
 > `443/tcp`, `1337/udp` and HackTheBox's VPN through `tun0`, besides
 > `10.0.30.0/24` and the target subnet below. The targets still have no
 > route, and every other constraint here still holds.
+>
+> ---
+>
+> **"The same way `Saruman` is" is amended by
+> [ADR-0224](0224-accept-sarumans-hicks-leg-and-what-it-gives-a-lab-escape.md),
+> 2026-12.** `Saruman` is no longer single-homed: since 2026-12-18 it also
+> carries Hicks on its own NIC for the dev VMs of
+> [ADR-0216](0216-put-the-offensive-dev-vms-on-hicks-not-the-range.md). The
+> constraint on `ifrit`, now `gandalf`, is unchanged: one NIC on VLAN 30. The
+> text is left as written, per ADR-0001.
 
 ## Context
 

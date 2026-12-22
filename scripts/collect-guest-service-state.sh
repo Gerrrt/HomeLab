@@ -241,6 +241,8 @@ family("homelab_guest_service_checked",
        "1 when the guest agent ran the health check to completion this run.", checked)
 family("homelab_guest_lab_alerts_unattended",
        "1 when a warning or critical lab alert has been firing for six hours (ADR-0151).", unattended)
+# Informational: no rule or dashboard reads it. It is for a person asking
+# whether the collector saw any guests at all (audit 2026-12-21, F0677).
 family("homelab_guest_service_guests_queried",
        "Running VMs this hypervisor asked about a named service.",
        [f'homelab_guest_service_guests_queried{{host="{host}"}} {len(guests)}'])

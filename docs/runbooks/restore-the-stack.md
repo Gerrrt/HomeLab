@@ -345,6 +345,12 @@ curl -sG http://localhost:9090/api/v1/query \
 - If the cause was `make nuke`, the confirmation worked and someone typed it.
   Record it in [`roadmap.md`](../roadmap.md) if the design should have made that
   harder.
+- **On a rebuilt `prometheus`, put the kernel audit rules back.** They are
+  installed by hand and nothing alerts when they are missing
+  ([ADR-0208](../adr/0208-audit-the-key-hosts-into-loki.md)), so a rebuilt host
+  loses `HostCredentialTouched` silently. Run
+  [`respond-to-a-security-alert.md`, *Install the audit rules*](respond-to-a-security-alert.md#install-the-audit-rules),
+  ending in its `--check`.
 
 ---
 

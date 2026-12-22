@@ -2,6 +2,16 @@
 
 **Status:** Accepted · 2026-10
 
+> [!NOTE]
+> **The lab followed.** "Whether the lab follows is its own question"
+> (Consequences, below) was answered without an ADR: the lab's ingest proxy
+> on `alexander` serves its ports over TLS under the estate CA too, on `9443`
+> and `13100`, reusing the lab Grafana's leaf, which already carries the
+> address every lab agent dials
+> ([#1430](https://github.com/Gerrrt/HomeLab/issues/1430), `stacks/lab/Caddyfile`,
+> and the changelog's entry for it). Recorded after the audit of 2026-12-21
+> (F0129). The text below is left as written, per ADR-0001 and ADR-0115.
+
 ## Context
 
 [ADR-0067](0067-authenticate-the-ingest-ports-with-a-token-per-client.md) put

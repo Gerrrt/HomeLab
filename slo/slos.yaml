@@ -12,7 +12,9 @@
 #               back, in minutes. restore-the-sensitive-tier.md: half an hour
 #               for the set on a rebuilt host.
 #   rpo         how much data a restore may lose, in hours: the period of the
-#               backup jobs that hold it, which must exist in SENSITIVE_JOBS.
+#               backup jobs that hold it. They belong in SENSITIVE_JOBS;
+#               check_slos.py checks only that each is a backup job in JOBS
+#               or SENSITIVE_JOBS, so an estate job here would pass.
 #   backup      those jobs. Immich needs two: its database and its library.
 #
 # The objectives were set on 2026-12-01 as starting values: 99.5% for what

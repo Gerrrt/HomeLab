@@ -237,6 +237,8 @@ family("homelab_guest_filesystem_used_bytes",
        "Bytes used on a guest filesystem as its guest agent reports it.", used)
 family("homelab_guest_agent_up",
        "1 when a running guest's agent answered get-fsinfo this run.", agent_up)
+# Informational: no rule or dashboard reads it. It is for a person asking
+# whether the collector saw any guests at all (audit 2026-12-21, F0676).
 family("homelab_guest_disk_guests_queried",
        "Running VMs this hypervisor asked for filesystem usage.",
        [f'homelab_guest_disk_guests_queried{{host="{host}"}} {queried}'])
