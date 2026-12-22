@@ -1341,7 +1341,10 @@ What has to be true around it is here.
   and the image trusts every private range by default. OpenID would be
   [ADR-0022]'s decision. Logins and the first-run claim allow five failures per
   client per fifteen minutes, and `ACTUAL_TRUSTED_PROXIES` names Caddy alone,
-  so the client counted is the phone rather than the proxy.
+  so the client counted is the phone rather than the proxy. It names
+  `actual-front`'s fixed subnet, `172.28.98.0/24`, whose only members are
+  Caddy and Actual. Until 2026-12-22 it named Caddy's `172.28.99.2` on
+  `sensitive`, which Actual left in #2258, so every login counted as Caddy's.
 - **Compressed request bodies are refused, until the image is fixed.** Caddy
   answers 415 to any request to `actual.matrix.elysium` that carries a
   `Content-Encoding` header. 26.11.0 shipped body-parser 2.3.0 (the pinned

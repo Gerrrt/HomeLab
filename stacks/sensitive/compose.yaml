@@ -2216,10 +2216,16 @@ services:
   # image. The two lines make that a setting rather than a property of the
   # database. OpenID is a decision for ADR-0022, not a variable.
   #
-  # ACTUAL_TRUSTED_PROXIES is Caddy's fixed address alone, which is the second
-  # reader of the pin DIFFERENCE 4 argues. /account/login and /bootstrap
+  # ACTUAL_TRUSTED_PROXIES is `actual-front`'s fixed subnet, whose only other
+  # member is Caddy, so it names Caddy alone. /account/login and /bootstrap
   # allow five failures per client per fifteen minutes (measured: the sixth
   # got 429). With the proxy named, "client" is the phone on Hicks, not Caddy.
+  # Until 2026-12-22 this named Caddy's 172.28.99.2, its address on
+  # `sensitive`, which Actual left in #2258: no request came from it, so every
+  # login counted as Caddy's, and five wrong passwords from any one device
+  # locked the whole household out for fifteen minutes. Pinning Caddy on
+  # `actual-front` too would add a second ipv4_address, which
+  # seed-ha-http.sh refuses; trusting the subnet needs none.
   #
   # Bank sync is off by what is absent: GoCardless and SimpleFIN need
   # credentials entered in the app, and without them the server reaches out
@@ -2256,7 +2262,7 @@ services:
     environment:
       ACTUAL_LOGIN_METHOD: password
       ACTUAL_ALLOWED_LOGIN_METHODS: password
-      ACTUAL_TRUSTED_PROXIES: 172.28.99.2/32
+      ACTUAL_TRUSTED_PROXIES: 172.28.98.0/24
     volumes:
       - actual-data:/data
     expose:
@@ -2426,9 +2432,15 @@ networks:
   tier-ca:
     driver: bridge
     internal: true
+  # Its subnet is fixed for one reader, Actual's ACTUAL_TRUSTED_PROXIES: a
+  # network whose members are Caddy and Actual alone, so trusting the subnet
+  # is trusting Caddy. A service added here is trusted by Actual too.
   actual-front:
     driver: bridge
     internal: true
+    ipam:
+      config:
+        - subnet: 172.28.98.0/24
   paperless-front:
     driver: bridge
     internal: true
