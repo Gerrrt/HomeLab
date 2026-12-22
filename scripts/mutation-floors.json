@@ -60,6 +60,6 @@
   "scripts/test_zeek_replay.py": 52,
   "scripts/verify_image_signatures.py": 46,
   "scripts/wazuh5_ruleset.py": 70,
-  "scripts/wazuh_rule_cases.py": 50,
+  "scripts/wazuh_rule_cases.py": 56,
   "scripts/wiki_watch.py": 55
 }
