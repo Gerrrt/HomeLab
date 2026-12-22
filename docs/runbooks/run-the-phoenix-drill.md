@@ -90,6 +90,15 @@ It prints the phase table and a row for §5 below. In the same PR:
 - **Open an issue for each step done by hand,** and link it from the row.
 - **A changelog entry** with the phase table.
 
+Once that PR is merged, record the run on the monitoring host, so that the
+100-day deadline restarts and `ScheduledJobStale` stays quiet:
+
+```bash
+make phoenix-drill-record
+```
+
+It succeeds only when §5 on `main` has a row from the last 14 days.
+
 ## 4. If the rebuild fails part-way
 
 Stop the clock with `finish`, so the time to the failure is recorded. Then

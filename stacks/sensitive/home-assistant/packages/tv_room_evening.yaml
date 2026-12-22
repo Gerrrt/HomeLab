@@ -15,7 +15,8 @@
 #
 # Show time works with movie mode (movie_mode.yaml): it snapshots the room
 # and marks movie mode on, so turning the TV off puts the room back, and the
-# sunset lights skip the TV room while movie mode holds it.
+# sunset lights skip the TV room while movie mode holds it. If the TV does not
+# come on within two minutes, show time stops there and leaves the room alone.
 
 input_boolean:
   # On skips both, for a night the TV should stay off. It is not turned back
@@ -38,11 +39,18 @@ script:
       - wait_template: "{{ is_state('media_player.tv_room_lg_webos_tv_oled', 'on') }}"
         timeout: "00:02:00"
         continue_on_timeout: true
+      # Nothing more unless the TV answered. A TV that stayed off leaves the
+      # room as it was: dimming it and marking movie mode on would hold the
+      # room in Mood with no TV to turn off and put it back.
+      - condition: template
+        value_template: "{{ is_state('media_player.tv_room_lg_webos_tv_oled', 'on') }}"
       # Movie mode may already have dimmed the room, if its lights were on
-      # when the TV came on. If not, show time does the same: snapshot the
-      # room, go to Mood, and mark movie mode on. Then turning the TV off
-      # puts the room back, and the sunset lights leave the room alone
-      # (lighting.yaml).
+      # when the TV came on. The pause gives it time to, so the room is not
+      # snapshotted twice, the second time half-way to Mood. If it did not,
+      # show time does the same: snapshot the room, go to Mood, and mark
+      # movie mode on. Then turning the TV off puts the room back, and the
+      # sunset lights leave the room alone (lighting.yaml).
+      - delay: 5
       - if:
           - condition: state
             entity_id: input_boolean.movie_mode
@@ -66,16 +74,13 @@ script:
           - action: input_boolean.turn_on
             target:
               entity_id: input_boolean.movie_mode
-      - if: "{{ is_state('media_player.tv_room_lg_webos_tv_oled', 'on') }}"
-        then:
-          - delay: 5
-          - action: webostv.command
-            continue_on_error: true
-            data:
-              entity_id: media_player.tv_room_lg_webos_tv_oled
-              command: system.launcher/launch
-              payload:
-                id: amazon
+      - action: webostv.command
+        continue_on_error: true
+        data:
+          entity_id: media_player.tv_room_lg_webos_tv_oled
+          command: system.launcher/launch
+          payload:
+            id: amazon
 
 automation:
   - id: tv_room_show_time

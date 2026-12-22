@@ -239,17 +239,18 @@ Then delete the copy, if you made one.
 Install Docker, `age`, `git` and `make` as `alexander`'s §3 describes, and add
 `garnet` to the `docker` group.
 
-**`sops` is the release binary, not the `.deb`.** Match the version to
-`alexander`'s (`sops --version` there; 3.9.4 on 2026-10-06). The release's
+**`sops` is the release binary, not the `.deb`.** The release's
 `checksums.txt` covers the bare binaries and not the `.deb`, so the binary is
-the one that can be verified:
+the one that can be verified. Its version and sha256 are `SOPS_VERSION` and
+`SOPS_SHA256` in `scripts/prepare-bloodhound-guest.sh`, the one place they are
+kept, and this reads them from `main`:
 
 ```bash
-V=3.9.4
-curl -fsSLO https://github.com/getsops/sops/releases/download/v$V/sops-v$V.linux.amd64
-curl -fsSL https://github.com/getsops/sops/releases/download/v$V/sops-v$V.checksums.txt \
-  | grep " sops-v$V.linux.amd64$" | sha256sum -c -
-sudo install -m 0755 sops-v$V.linux.amd64 /usr/local/bin/sops && rm sops-v$V.linux.amd64
+pins="$(curl -fsSL https://raw.githubusercontent.com/Gerrrt/HomeLab/main/scripts/prepare-bloodhound-guest.sh)"
+V="$(sed -n 's/^SOPS_VERSION=//p' <<<"$pins")"; SHA="$(sed -n 's/^SOPS_SHA256=//p' <<<"$pins")"
+curl -fsSLo /tmp/sops "https://github.com/getsops/sops/releases/download/v$V/sops-v$V.linux.amd64"
+echo "$SHA  /tmp/sops" | sha256sum -c - && sudo install -m 0755 /tmp/sops /usr/local/bin/sops
+rm -f /tmp/sops
 ```
 
 Clone the repository as `garnet` to `~/code/Gerrrt/HomeLab`. **Do not run

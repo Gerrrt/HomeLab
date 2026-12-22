@@ -82,6 +82,14 @@ Closes when it is empty.
   path, and `neo`'s `ether1` is emptied. Left: close the issue after a week on
   the new path with `WanReceiveErrors` quiet and both modules under
   `SwitchSfpModuleHot`.
+- **Review the sensitive tier's services, and prove their restores** ([#2366](https://github.com/Gerrrt/HomeLab/issues/2366);
+  audit 2026-12-21, F1140 and F1188). The readiness
+  table in [`stacks/sensitive/README.md`](../stacks/sensitive/README.md#readiness),
+  written from [`services.yaml`](../stacks/sensitive/services.yaml), is
+  accurate: no service has had its hand review (MFA, sign-up closed, default
+  credentials), and only Immich's restore is on record as proven. Left: do the
+  reviews and the restores, and fill `review` and `restore_proven` with their
+  dates. No gate.
 
 The milestone has no order between its issues.
 

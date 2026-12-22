@@ -19,9 +19,14 @@ Type=oneshot
 User=robo
 Group=robo
 # The Docker socket is srw-rw---- root:docker and robo's primary group is robo.
-# A login shell picks the docker group up from /etc/group; a systemd unit does
-# not. Without this the preflight `docker info` in backup-volumes.sh fails and
-# the backup never runs — a failure that does not reproduce interactively.
+# An earlier comment here said a systemd unit, unlike a login shell, does not
+# pick the docker group up from /etc/group. That is very likely wrong: systemd
+# applies User='s groups from /etc/group, and homelab-port-state and
+# homelab-dashboards-drift run docker as robo with no such line (audit
+# 2026-12-21, F1243; not yet confirmed on the host). The line stays as belt and
+# braces: it states the unit's need, and holds if robo leaves the docker group.
+# Without the group the preflight `docker info` in backup-volumes.sh fails and
+# the backup never runs.
 SupplementaryGroups=docker
 # Same directive everywhere so the units cannot disagree about where the
 # repository is. It was load-bearing on the firewall unit while

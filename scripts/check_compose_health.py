@@ -45,10 +45,11 @@ and the pair is strictly stronger than the single check it replaces:
     That is what still catches an array naming a service nothing has, which is
     the case the old "not defined" message existed for.
 
-Five checks here are about hardening rather than health, because this is the
+Six checks here are about hardening rather than health, because this is the
 script that already parses every service: no path to the Docker socket except
 through the proxy (#836), no socket proxy that is not running the repository's
-HAProxy config, no long-running service without
+HAProxy config, no socket proxy that shares a network with any service but
+Alloy, no long-running service without
 `no-new-privileges` unless NNP_EXEMPT records why (#845), no official
 postgres that starts as anyone but 999:999, which the CVE scan's gosu skip
 stands on (#995), and no long-running service without `cap_drop: [ALL]`, a
@@ -686,6 +687,84 @@ def socket_proxy_config_problems(compose_path: pathlib.Path, services: dict) -> 
                 f"{name} has command {svc.get('command')!r}, not {SOCKET_PROXY_COMMAND!r}. "
                 f"Without it haproxy reads the image's template, whatever is mounted"
             )
+    return problems
+
+
+# The proxy's one client. Both the name and the image, so neither a second
+# Alloy (stacks/lab's ingest-relay is one, and it is published) nor another
+# image renamed `alloy` counts as the collector the proxy is there for.
+SOCKET_PROXY_CLIENT = "alloy"
+SOCKET_PROXY_CLIENT_IMAGE = "grafana/alloy:"
+
+
+def _network_namespaces(name: str, svc: dict) -> set[str]:
+    """The namespaces a service can reach peers in, as comparable keys.
+
+    A `networks:` list or mapping is its networks; neither, and no
+    `network_mode`, is compose's `default`. `network_mode: service:<x>` (or
+    `container:<x>`) is x's own namespace, which is a network shared with x
+    in all but name, so every service also carries a key for its own.
+    `host` is kept as a key, `none` reaches nothing.
+    """
+    keys = {f"service:{name}"}
+    mode = str(svc.get("network_mode") or "")
+    if mode:
+        kind, _, target = mode.partition(":")
+        if kind in {"service", "container"}:
+            keys.add(f"service:{target}")
+        elif kind == "host":
+            keys.add("host")
+        return keys
+    networks = svc.get("networks")
+    if networks is None:
+        keys.add("network:default")
+    else:
+        keys.update(f"network:{n}" for n in networks)
+    return keys
+
+
+def socket_proxy_network_problems(services: dict) -> list[str]:
+    """A socket proxy reachable from any service but Alloy.
+
+    The proxy is GET-only, but GET /containers/{id}/json is on its allowlist
+    (docker.alloy's discovery needs it) and returns the container's whole
+    `Config.Env`. So every service that can open a connection to it can read
+    every secret this host passes as an environment variable: in soc, the
+    indexer's password and the ingest token. Until 2026-12-21 the soc and
+    bloodhound proxies shared their stack's one network with every service;
+    stacks/lab and stacks/observability already put the proxy alone with Alloy
+    on an internal network.
+
+    The rule is sharing, not the network's name or `internal:`, because sharing
+    is the exposure. Keyed on the image, like the two checks above, so a
+    renamed proxy is still checked.
+    """
+    problems = []
+    for proxy, psvc in services.items():
+        psvc = psvc or {}
+        if not str(psvc.get("image", "")).startswith(SOCKET_PROXY_IMAGE):
+            continue
+        reach = _network_namespaces(proxy, psvc)
+        if "host" in reach:
+            problems.append(
+                f"{proxy} runs with network_mode: host, so its API listens on the "
+                f"host's interfaces, where every container and the network reach it. "
+                f"Give it an `internal: true` network shared with Alloy alone"
+            )
+            reach.discard("host")
+        for name, svc in services.items():
+            svc = svc or {}
+            if name == proxy:
+                continue
+            if name == SOCKET_PROXY_CLIENT and str(svc.get("image", "")).startswith(SOCKET_PROXY_CLIENT_IMAGE):
+                continue
+            for shared in sorted(reach & _network_namespaces(name, svc)):
+                problems.append(
+                    f"{name} shares {shared} with {proxy}, the Docker socket proxy, "
+                    f"which serves /containers/{{id}}/json and so every container's "
+                    f"environment. Put the proxy alone with Alloy on an "
+                    f"`internal: true` network, as stacks/lab/compose.yaml does"
+                )
     return problems
 
 
@@ -1474,6 +1553,74 @@ def self_test() -> int:
         ),
     )
 
+    # 22f-22n. The proxy shares a network with Alloy and nothing else. The
+    #          first fixture is soc as it stood until 2026-12-21: one network
+    #          for everything, the proxy included.
+    alloy = {"image": "grafana/alloy:fixture", "networks": ["soc", "socket-proxy"]}
+    isolated = {"docker-socket-proxy": {"image": proxy, "networks": ["socket-proxy"]}, "alloy": alloy}
+    check(
+        "a proxy on the stack's one network is reachable by everything on it",
+        ["wazuh.indexer shares network:soc with docker-socket-proxy"],
+        [
+            p.split(", the Docker")[0]
+            for p in socket_proxy_network_problems(
+                {
+                    "docker-socket-proxy": {"image": proxy, "networks": ["soc"]},
+                    "alloy": {**alloy, "networks": ["soc"]},
+                    "wazuh.indexer": {"networks": ["soc"]},
+                }
+            )
+        ],
+    )
+    check(
+        "a proxy alone with Alloy passes",
+        [],
+        socket_proxy_network_problems({**isolated, "wazuh.indexer": {"networks": ["soc"]}}),
+    )
+    check(
+        "the mapping form of networks is the same membership",
+        1,
+        len(socket_proxy_network_problems({**isolated, "x": {"networks": {"socket-proxy": {"aliases": ["y"]}}}})),
+    )
+    check(
+        "no networks key is compose's default, shared with a proxy that has none",
+        1,
+        len(
+            socket_proxy_network_problems(
+                {"docker-socket-proxy": {"image": proxy}, "alloy": {**alloy, "networks": None}, "x": {}}
+            )
+        ),
+    )
+    check(
+        "another image named alloy is not the collector",
+        1,
+        len(
+            socket_proxy_network_problems(
+                {**isolated, "alloy": {"image": "example.invalid/alloy", "networks": ["socket-proxy"]}}
+            )
+        ),
+    )
+    check(
+        "a second Alloy under another name is not the collector either",
+        1,
+        len(socket_proxy_network_problems({**isolated, "ingest-relay": {**alloy, "networks": ["socket-proxy"]}})),
+    )
+    check(
+        "joining the proxy's namespace is sharing its network",
+        1,
+        len(socket_proxy_network_problems({**isolated, "x": {"network_mode": "service:docker-socket-proxy"}})),
+    )
+    check(
+        "a proxy on the host's network is reachable from everywhere",
+        1,
+        len(socket_proxy_network_problems({"p": {"image": proxy, "network_mode": "host"}, "alloy": alloy})),
+    )
+    check(
+        "a host-network service does not share a bridge with the proxy",
+        [],
+        socket_proxy_network_problems({**isolated, "zeek": {"network_mode": "host"}}),
+    )
+
     # 23-28. The no-new-privileges guard (#845). Keyed on the restart policy,
     #        so a profile is no way past it and a one-shot tool is not caught.
     nnp = ["no-new-privileges:true"]
@@ -1723,6 +1870,7 @@ def main() -> int:
     problems += bind_source_problems(path, services)
     problems += socket_mount_problems(services)
     problems += socket_proxy_config_problems(path, services)
+    problems += socket_proxy_network_problems(services)
     problems += privilege_problems(services, path.resolve().parent.name)
     problems += hardening_problems(services, path.resolve().parent.name)
     problems += gosu_skip_user_problems(services)

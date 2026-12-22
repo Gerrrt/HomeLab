@@ -20,11 +20,15 @@
 # The first real run on Saruman reported ZERO guests on a hypervisor running
 # `alexander`. So both are dropped here.
 #
-# This is a hypothesis, not a measurement: VLAN 99 cannot reach VLAN 30 and the
-# command cannot be run from where this was written. It is stated that way rather
-# than as a finding — if the next run works, the two directives can be
-# reintroduced one at a time with evidence, and the collector now fails loudly
-# enough to say which one broke it.
+# That the namespace was the cause was a hypothesis when this was written: VLAN
+# 99 cannot reach VLAN 30 and the command could not be run from here. What
+# followed: the lighter unit does report guests (later runbooks read
+# homelab_guest_running as 1 for a running guest, build-the-analyst-workstation.md),
+# and the sibling units now cite this as found. What did not follow: which of the
+# two directives hid pmxcfs was never tested, and neither has been reintroduced
+# (audit 2026-12-21, F1234). One at a time, on Saruman, with a run to prove
+# each, is still the way back; the collector fails loudly enough to say which
+# one broke it.
 #
 # EVERY REMAINING DIRECTIVE IS ONE THAT DOES NOT CREATE A MOUNT NAMESPACE.
 # ProtectSystem, ProtectHome, PrivateTmp, ReadWritePaths and the ProtectKernel*

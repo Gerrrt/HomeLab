@@ -83,7 +83,11 @@ services:
   # which would undo every pin here the day it worked.
   #
   # MEASURED 2026-11-09, on 3.3.0, in a scratch project on oracle with this
-  # service's hardening (#1339). Re-check them when a bump lands:
+  # service's hardening (#1339). Re-check them when a bump lands. Nothing does
+  # that yet: items 1-4 and 6 were not re-measured on the pin below, and CI's
+  # hardened boot (scripts/check_hardened_boot.sh) runs the sensitive and soc
+  # stacks only, not this one (audit 2026-12-21, F1226). Only item 5 has a
+  # later date. The items, as measured:
   #   1. It runs as `node`, uid 1000 — the same number as the operator's
   #      account on oracle, which is why the secret below can be 0400 and
   #      owned by that account rather than world-readable.
@@ -115,7 +119,7 @@ services:
   #      which the postgres image below ships.
   app:
     <<: *service-defaults
-    image: ghcr.io/requarks/wiki:3.10.2@sha256:a6b0712436ce9e6c9f74a006442bc30d7cfc68b0697e6633e5b30975724ae23c
+    image: ghcr.io/requarks/wiki:3.11.0@sha256:53daa310bf686f42f4fb9802226947b5d991af15c7a78be45c7650ed184a9ebf
     container_name: wiki-app
     user: "1000:1000"
     mem_limit: 1g

@@ -13,6 +13,13 @@ when the two disagree, in both directions:
   - every job and every scheduled workflow must back a control, or be listed
     under `not_a_control` with the reason. A new timer cannot arrive without
     someone saying what it proves.
+  - ids run in order within each family (BKP-07 before BKP-08), and an id
+    that is no longer used is listed under `retired` with the reason, so a
+    gap in the numbers says what it is. A retired id is never reused.
+  - `not_yet_a_control` names a proof that exists but backs no control yet
+    (one a person runs by hand, with no evidence the catalogue can watch),
+    with the reason. It is for what is not a job or a scheduled workflow;
+    those go under `not_a_control`.
 
 It also writes the three things made from the catalogue:
 
@@ -162,12 +169,16 @@ def problems(
     out: list[str] = []
     controls = cat.get("controls") or []
     exempt = cat.get("not_a_control") or {}
+    retired = cat.get("retired") or {}
+    not_yet = cat.get("not_yet_a_control") or {}
     if not isinstance(controls, list) or not controls:
         return ["no controls"]
-    if not isinstance(exempt, dict):
-        return ["not_a_control must map a name to its reason"]
+    for key, val in (("not_a_control", exempt), ("retired", retired), ("not_yet_a_control", not_yet)):
+        if not isinstance(val, dict):
+            return [f"{key} must map a name to its reason"]
 
     seen: set[str] = set()
+    last: dict[str, str] = {}
     used: dict[str, set[str]] = {k: set() for k in KINDS}
     for i, c in enumerate(controls):
         cid = c.get("id") if isinstance(c, dict) else None
@@ -183,6 +194,10 @@ def problems(
         elif cid in seen:
             out.append(f"{where}: duplicate id")
         else:
+            family, num = cid.split("-")
+            if num < last.get(family, ""):
+                out.append(f"{where}: out of order, after {family}-{last[family]}")
+            last[family] = max(num, last.get(family, ""))
             seen.add(cid)
         claim = c.get("claim")
         if not isinstance(claim, str) or not claim.strip() or "|" in claim:
@@ -225,6 +240,18 @@ def problems(
             out.append(f"not_a_control: {name} is neither a job nor a scheduled workflow")
         if name in used["job"] | used["workflow"]:
             out.append(f"not_a_control: {name} backs a control, so it cannot be exempt")
+    for rid, reason in retired.items():
+        if not isinstance(rid, str) or not ID_RE.match(rid):
+            out.append(f"retired: {rid!r} is not an id like ABC-01")
+        elif rid in seen:
+            out.append(f"retired: {rid} is still a control's id")
+        if not isinstance(reason, str) or not reason.strip():
+            out.append(f"retired: {rid} has no reason")
+    for name, reason in not_yet.items():
+        if not isinstance(reason, str) or not reason.strip():
+            out.append(f"not_yet_a_control: {name} has no reason")
+        if name in jobs | workflows:
+            out.append(f"not_yet_a_control: {name} is a job or a scheduled workflow; list it under not_a_control")
     for name in sorted(jobs - used["job"] - set(exempt)):
         out.append(f"job {name} backs no control and is not under not_a_control")
     for name in sorted(workflows - used["workflow"] - set(exempt)):
@@ -274,6 +301,14 @@ def render_md(cat: dict, timerless: frozenset[str] | set[str] = frozenset()) -> 
     lines += ["", "## Not controls", "", "Jobs and scheduled workflows that back no control, and why.", ""]
     for name, reason in sorted((cat.get("not_a_control") or {}).items()):
         lines.append(f"- `{name}`: {reason.strip()}")
+    if cat.get("not_yet_a_control"):
+        lines += ["", "## Not controls yet", "", "Proofs that exist but back no control yet, and why.", ""]
+        for name, reason in sorted(cat["not_yet_a_control"].items()):
+            lines.append(f"- `{name}`: {reason.strip()}")
+    if cat.get("retired"):
+        lines += ["", "## Retired ids", "", "Ids no longer used, and why. An id is never reused.", ""]
+        for rid, reason in sorted(cat["retired"].items()):
+            lines.append(f"- {rid}: {reason.strip()}")
     lines += [
         "",
         f"{len(cat['controls'])} controls.",
@@ -542,6 +577,46 @@ SENSITIVE_JOBS=(
         ),
         ("an exemption without a reason fails", bad(cat(not_a_control={"prune-images": ""}), "no reason"), True),
         ("a duplicate id fails", bad(cat(controls=[one, one, cat()["controls"][1]]), "duplicate id"), True),
+        (
+            "ids out of order within a family fail",
+            bad(cat(controls=[{**one, "id": "BKP-02"}, one, cat()["controls"][1]]), "out of order, after BKP-02"),
+            True,
+        ),
+        (
+            "families may interleave, in order within each",
+            problems(
+                cat(controls=[one, cat()["controls"][1], {**one, "id": "BKP-02", "evidence": [{"job": "converge"}]}]),
+                jobs,
+                wfs,
+                req,
+            ),
+            [],
+        ),
+        ("a retired id with its reason passes", problems(cat(retired={"VUL-02": "Folded in."}), jobs, wfs, req), []),
+        ("a retired id still in use fails", bad(cat(retired={"VUL-01": "x"}), "still a control's id"), True),
+        ("a retired id without a reason fails", bad(cat(retired={"VUL-02": " "}), "VUL-02 has no reason"), True),
+        ("a malformed retired id fails", bad(cat(retired={"vul2": "x"}), "is not an id"), True),
+        ("retired must be a mapping", bad(cat(retired=["VUL-02"]), "retired must map"), True),
+        (
+            "not yet a control, with its reason, passes",
+            problems(cat(not_yet_a_control={"segment-proof": "By hand."}), jobs, wfs, req),
+            [],
+        ),
+        ("not yet a control without a reason fails", bad(cat(not_yet_a_control={"x": ""}), "x has no reason"), True),
+        (
+            "a job is never 'not yet a control'",
+            bad(cat(not_yet_a_control={"prune-images": "y"}), "list it under not_a_control"),
+            True,
+        ),
+        (
+            "md: lists retired ids and what is not a control yet",
+            [
+                "- VUL-02: Folded in." in render_md(cat(retired={"VUL-02": "Folded in."})),
+                "- `segment-proof`: By hand." in render_md(cat(not_yet_a_control={"segment-proof": "By hand."})),
+                "## Retired ids" in render_md(good) or "## Not controls yet" in render_md(good),
+            ],
+            [True, True, False],
+        ),
         ("a malformed id fails", bad(cat(controls=[{**one, "id": "bkp1"}, cat()["controls"][1]]), "id must"), True),
         ("a bad CSF id fails", bad(cat(controls=[{**one, "csf": ["PR.DS11"]}, cat()["controls"][1]]), "csf"), True),
         ("a bad CIS id fails", bad(cat(controls=[{**one, "cis": ["11"]}, cat()["controls"][1]]), "cis"), True),

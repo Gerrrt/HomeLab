@@ -2,6 +2,16 @@
 
 **Status:** Accepted · 2026-11
 
+> [!NOTE]
+> **One reason below has weakened.** The Consequences reject moving agent
+> work to `prometheus` partly because `prometheus`'s key logs in to
+> `trinity`'s operator account. That key came off `trinity` on 2026-11-30
+> ([ADR-0150](0150-hold-the-job-key-to-a-forced-command-on-the-firewall-and-off-trinity.md),
+> `security.md`). The decision stands until the owner revisits it, but that
+> argument against `prometheus` no longer holds as written. Recorded after the
+> audit of 2026-12-21 (X040). The text below is left as written, per ADR-0001
+> and ADR-0115.
+
 ## Context
 
 `trinity` holds the sensitive tier: the household's photographs, documents,

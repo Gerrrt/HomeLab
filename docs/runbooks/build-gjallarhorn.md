@@ -35,6 +35,7 @@ one sanctioned ingress is unchanged.
 | Address | `10.0.30.33`, static via cloud-init | A durable server with a Hicks-only console and a stable operator config wants a fixed address (as `fimbulwinter` does); an Ubuntu clone honours the cloud-init network, so no in-guest step |
 | Size | 2 cores, 6 GiB, 40 GiB on `range` | A Sliver team server is light; the headroom is `gandalf`'s 64 GB |
 | Power | On demand, tagged `c2`, `range`, `on-demand`; `on_boot` false, **not** snapshot-reverted | Durable state (operator config, profiles, listeners, loot) persists across reboots; it is powered on to develop or exercise, not 24/7 |
+| Backup | None, by decision: its state is accepted as losable (2026-12-22, ADR-0017's note) | A lost guest is rebuilt from this runbook and `secrets/gjallarhorn.sops.yaml`; loot and profiles made since are lost. Unlike `ragnarok`, it has no PBS job ([ADR-0211](../adr/0211-back-up-ragnarok-for-the-work-in-its-home-directory.md)) |
 | Pool | None | The range uses no pool; `gandalf`'s token holds no pool grant (ADR-0116) |
 | Secrets | `secrets/gjallarhorn.sops.yaml` — operator config and the WireGuard key | Its own, never in `redteam-c2-infra`, never rendered to a tracked file (ADR-0214) |
 | Redirector | A disposable hourly VPS, IaC in `redteam-c2-infra`, one per exercise | Reached outbound; stood up for a session and destroyed after it, so no standing internet-exposed host between sessions |
@@ -89,9 +90,13 @@ Install the team server as a durable service, on `gjallarhorn` over SSH from
    ssh gerrrt@10.0.30.33 'sudo install -m0755 /dev/stdin /usr/local/bin/sliver-server < sliver-server_linux'
    ```
 
-2. Enable it as a systemd service so its state survives a reboot (Sliver ships
-   `sliver-server daemon`; run it under a dedicated unit, data under
-   `/var/lib/sliver`):
+2. **Not yet done: the systemd service.** The server is meant to run as a
+   dedicated unit so its state survives a reboot (Sliver ships
+   `sliver-server daemon`; data under `/var/lib/sliver`), but no unit file is
+   written here yet, and nothing below enables one. Until a step that writes
+   the unit and runs `systemctl enable --now` lands, nothing here makes the
+   server come back after a reboot. The one command this step has today makes
+   the operator config:
 
    ```zsh
    ssh gerrrt@10.0.30.33 'sudo sliver-server operator --name gerrrt --lhost 10.0.30.33 --save /tmp/gerrrt.cfg'

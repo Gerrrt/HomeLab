@@ -397,8 +397,9 @@ make snmp-generate
 ```
 
 `snmp-generate` reports the metric count before and after and warns if the total
-dropped — `snmp.yaml` is marked `-diff` in `.gitattributes`, so a regression is
-not something you can eyeball in a diff.
+dropped. `snmp.yaml` is thousands of generated lines, and GitHub collapses it as
+generated (`linguist-generated` in `.gitattributes`), so a regression is not
+something you can eyeball in a diff.
 
 ### 2. Add the credential
 

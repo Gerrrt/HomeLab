@@ -26,9 +26,11 @@ would be served, and fails on
   - anything shaped like a credential: a private key, an age secret key, a
     GitHub, Slack or AWS token, or `password=`/`token:` with a value.
 
-It fails closed. No host names read from the inventory is an error, not an
-empty deny-list, and the build runs the check on its own output before it
-says it succeeded.
+It fails closed only all the way: no host names read from the inventory is
+an error, not an empty deny-list. One source missing, or yielding nothing (a
+renamed `Hostname` header, a moved file), is not caught; the other two still
+fill the list, which is then shorter. The build runs the check on its own
+output before it says it succeeded.
 
 Product names that are also host names (the observability host is named for
 the metrics server it runs) are refused only in the host's own lower-case

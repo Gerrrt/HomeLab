@@ -107,6 +107,10 @@ root, because the photo disk's enclosure passes no SMART data.
 ## On agent hosts
 
 An agent host has no checkout, so these units emit no `homelab_job_*` metrics.
+For the same reason their `Documentation=` lines do not resolve there: each is
+a `file://` path into a checkout under `/home/robo`, `/home/atreus` or
+`/home/garnet` that the agent host does not have. Read the part after
+`HomeLab/` as a path in this repository (audit 2026-12-21, F1232).
 Each collector's own output is watched instead: an alert fires when a host that
 *was* reporting stops, mostly a `*StateStale` rule on the age of its `.prom`.
 `homelab-zeek-mirror` and `homelab-prune-images` write no `.prom` and are not

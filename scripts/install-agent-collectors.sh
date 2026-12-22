@@ -95,6 +95,21 @@
 # and nowhere else. It required the attack VM's stop helper until ADR-0209
 # retired it. Each unit's ConditionPathExists names the same path.
 #
+# SARUMAN'S ROWS. gandalf is a Proxmox VE host too (network.md), so pveproxy
+# and qm are on both hypervisors, and a full run against gandalf would have put
+# Saruman's iLO probe (cert-expiry's unit names shiva), its guest disk and
+# service collectors and the Zeek mirror there. cert-expiry, guest-disk-state,
+# guest-service-state, zeek-mirror and zeek-mirror-state therefore require
+# /etc/systemd/system/nut-monitor.service.d, the drop-in directory ADR-0107
+# adds on Saruman and no other host, as hardening-state does. Their units keep
+# their own conditions: only the installer decides where a row lands.
+#
+# wifi-signal's requirement is vcgencmd, as pi-throttle's is: the collector
+# reads only /proc/net/wireless, which any host with a wireless card has, and
+# it was gated on nmcli, which any NetworkManager host has. heimdall is the
+# Raspberry Pi with the Wi-Fi link this reports on, and the only host with
+# vcgencmd.
+#
 # lab-cert-expiry is cert-expiry's script under a second name, for alexander:
 # the lab's leaf, read off its own handshakes, with the lab's rules reading the
 # result. Its requirement is a marker directory, /etc/homelab/lab-guest, made
@@ -113,8 +128,9 @@
 # way, to the same host, as a script and a unit pair; what differs is where the
 # script lands (/usr/local/bin/homelab-zeek-mirror, not homelab-collect-*, since
 # it collects nothing) and what verifying it means (the service's last run
-# succeeded, not a file exists). Both zeek rows require qm, so they land on the
-# hypervisor and nowhere else even though tc is everywhere.
+# succeeded, not a file exists). Both zeek rows require Saruman's marker
+# (below), so they land on that hypervisor and nowhere else even though tc is
+# everywhere.
 #
 # prune-images is the other one. It removes Docker images no container uses,
 # weekly, because nothing did on an agent host and odin's root reached 98% on
@@ -157,19 +173,19 @@ COLLECTORS=(
   "patch-state scripts/collect-patch-state.sh   apt-patch-state.prom   /usr/bin/apt-get"
   "smart-state scripts/collect-smart-state.sh   smart-state-HOST.prom  /usr/sbin/smartctl"
   "pve-version scripts/collect-pve-version.sh   pve-version.prom       /usr/bin/pveversion"
-  "cert-expiry scripts/collect-cert-expiry.sh   cert-expiry-HOST.prom  /usr/bin/pveproxy"
+  "cert-expiry scripts/collect-cert-expiry.sh   cert-expiry-HOST.prom  /etc/systemd/system/nut-monitor.service.d"
   "lab-cert-expiry scripts/collect-cert-expiry.sh cert-expiry-HOST.prom /etc/homelab/lab-guest"
   "guest-state scripts/collect-guest-state.sh   guest-state.prom       /usr/sbin/qm"
   "thin-pool-state scripts/collect-thin-pool-state.sh thin-pool-state.prom /usr/bin/pveversion"
-  "guest-disk-state scripts/collect-guest-disk-state.sh guest-disk-state.prom /usr/sbin/qm"
-  "guest-service-state scripts/collect-guest-service-state.sh guest-service-state.prom /usr/sbin/qm"
+  "guest-disk-state scripts/collect-guest-disk-state.sh guest-disk-state.prom /etc/systemd/system/nut-monitor.service.d"
+  "guest-service-state scripts/collect-guest-service-state.sh guest-service-state.prom /etc/systemd/system/nut-monitor.service.d"
   "wazuh-manager-state scripts/collect-wazuh-manager-state.sh wazuh-manager-state.prom /srv/soc-data"
   "wazuh-posture-state scripts/collect-wazuh-posture-state.sh wazuh-posture-state.prom /srv/soc-data"
   "pve-firewall-state scripts/collect-pve-firewall-state.sh pve-firewall-state.prom /usr/sbin/pve-firewall"
   "range-state scripts/collect-range-state.sh range-state.prom /etc/homelab/range-host"
   "iso-store-state scripts/collect-iso-store-state.sh iso-store-state.prom /mnt/smaug-iso"
-  "zeek-mirror scripts/zeek-mirror.sh           -                      /usr/sbin/qm"
-  "zeek-mirror-state scripts/collect-zeek-mirror-state.sh zeek-mirror-state.prom /usr/sbin/qm"
+  "zeek-mirror scripts/zeek-mirror.sh           -                      /etc/systemd/system/nut-monitor.service.d"
+  "zeek-mirror-state scripts/collect-zeek-mirror-state.sh zeek-mirror-state.prom /etc/systemd/system/nut-monitor.service.d"
   "pbs-task-state scripts/collect-pbs-task-state.py pbs-task-state.prom /usr/sbin/proxmox-backup-debug"
   "drift-check scripts/collect-drift-check.sh   wiki-drift-check.prom  /home/atropos/code/Gerrrt/Lemmiwinks/.claude/tools/safe-post"
   "prune-images scripts/prune-images.sh         -                      /usr/bin/docker"
@@ -179,7 +195,7 @@ COLLECTORS=(
   "hardening-state scripts/collect-hardening-state.sh hardening-state.prom /etc/systemd/system/nut-monitor.service.d"
   "container-state scripts/collect-container-state.sh homelab-containers-wiki.prom /opt/wiki/HomeLab"
   "pi-throttle scripts/collect-pi-throttle.sh pi-throttle.prom /usr/bin/vcgencmd"
-  "wifi-signal scripts/collect-wifi-signal.sh wifi-signal.prom /usr/bin/nmcli"
+  "wifi-signal scripts/collect-wifi-signal.sh wifi-signal.prom /usr/bin/vcgencmd"
 )
 
 GREEN=$'\033[0;32m'; RED=$'\033[0;31m'; YELLOW=$'\033[0;33m'

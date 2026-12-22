@@ -1,14 +1,15 @@
 ---
 # The lab stack watching itself.
 #
-# Thirty-four rules, and the number is still the point. The estate has far
+# Thirty-five rules, and the number is still the point. The estate has far
 # more; ADR-0007 names giving up "Loki, the dashboards and 40 alert rules" as
 # the price of keeping lab telemetry out of the estate, and this file does not
-# pretend to replace them. Six cover this stack's own working, its agents' log
-# shipping and the ingest relay included — the things that would make every
-# other signal here silently wrong. Two cover the disks of the guests that
-# push here, in the detail only their own node_exporter has; the estate pages on
-# the same disks, read another way (ADR-0070). Four cover the domain ADR-0029
+# pretend to replace them. Seven cover this stack's own working, its agents'
+# log shipping, their Alloy stopping and the ingest relay included — the
+# things that would make every other signal here silently wrong. Two cover
+# the disks of the guests that push here, in the detail only their own
+# node_exporter has; the estate pages on the same disks, read another way
+# (ADR-0070). Four cover the domain ADR-0029
 # sized, its clocks and its evaluation licences, and they are here rather than
 # in a stack of their own because this Prometheus is the only thing on the
 # segment that scrapes it. Eight cover golem's backups (ADR-0053), because a
@@ -175,6 +176,50 @@ groups:
             is applying with `sum by (reason) (loki_discarded_samples_total)`.
             An entry older than 168 hours means an agent is re-sending old
             lines: a Docker log follow that keeps reconnecting does that (#1552).
+
+      # The estate's rule of the same name (stack.rules.yaml), for the guests
+      # whose Alloy pushes here: garuda's analyst-alloy, odin's, fenrir's and
+      # fimbulwinter's. Each pushes its own self-scrape as job="<host>-alloy"
+      # (config.alloy), so nothing scrapes it, and InstanceDown cannot see it
+      # stop: a pushed `up` goes absent, never 0. Until this rule, garuda's
+      # agent dying showed only as PatchStateStopped six and a half hours
+      # later, pointing at the patch-state timer, and WazuhAgentsNotConnected
+      # dropped garuda without a word. The shape is the estate's: a job seen in
+      # the last day and not now. The estate's 24h window comes with its cost:
+      # a guest that stays away longer resolves this at 24h, and a guest
+      # retired on purpose fires for a day, which from six hours in also holds
+      # the estate's LabAlertsUnattended (ADR-0151, header).
+      #
+      # `eden` IS LEFT OUT, and that is a gap, not a cure. It is off between
+      # sessions (ADR-0079), and off pushes nothing, so without this the rule
+      # fires after every session. PatchStateStopped reads "off" from
+      # node_boot_time_seconds, but that arrives through the same Alloy, so
+      # here a dead agent on a running `eden` reads exactly as `eden` being
+      # off. Nothing this Prometheus holds tells the two apart; only the
+      # estate's run state, read from `qm` (ADR-0028), knows `eden` is on, and
+      # ADR-0007 keeps that out of here. Add an on-demand guest to the list
+      # when it gets the tag and an Alloy.
+      - alert: AlloyDown
+        expr: |
+          count by (instance) (count_over_time(up{job=~".+-alloy", instance!~"eden"}[24h]))
+          unless
+          count by (instance) (up{job=~".+-alloy"})
+        for: 10m
+        labels:
+          component: lab
+          severity: warning
+          category: availability
+        annotations:
+          summary: "Alloy on {{ $labels.instance }} has stopped reporting to the lab"
+          description: >-
+            Nothing from {{ $labels.instance }}'s Alloy has arrived for over ten
+            minutes, so its metrics and its logs are not reaching alexander. If
+            the guest is off, nothing is wrong with Alloy. Otherwise, on the
+            guest, run `docker ps -a --filter name=alloy`. Exited means
+            something stopped it: check `docker inspect` for FinishedAt and
+            OOMKilled, then start it. If it is running, it cannot reach
+            alexander's ingest relay; its metrics wait in its write-ahead log
+            for a bounded time.
 
       # The estate's rule of the same name (stack.rules.yaml), on the lab's
       # relay: a token's pushes named a job that is not its host's own. On

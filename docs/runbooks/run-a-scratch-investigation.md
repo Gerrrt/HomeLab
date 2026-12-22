@@ -86,8 +86,9 @@ Follow soc's §2 to §4 with these values:
 | Gateway, DNS | `10.0.30.1` |
 | Data disk mountpoint | `/srv/scratch-data` (`SCRATCH_DATA_DIR`), labelled `scratch-data` |
 
-Apply the same `chattr +i` guard on the empty mountpoint. Run the same
-`id -u` check, which must print `1000`. Set the same `vm.max_map_count`.
+Apply the same `chattr +i` guard on the empty mountpoint. Skip soc's `id -u`
+check: uid 1000 is a Wazuh 4.x need, and `render-config.sh` applies it only to
+that stack, not to 5.0's. Set the same `vm.max_map_count`.
 
 The data directories are **not** soc's. Wazuh 5.0's images run as uid and gid
 `101`, and 5.0 has no `manager-tmp`. Make these three, one command each:

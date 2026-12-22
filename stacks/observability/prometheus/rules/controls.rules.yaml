@@ -8,11 +8,15 @@
 #
 #   kind="job"       homelab_job_last_success_timestamp_seconds and
 #                    homelab_job_max_age_seconds, joined on homelab_job
-#   kind="workflow"  homelab_workflow_last_run_timestamp_seconds and
-#                    homelab_workflow_max_age_seconds, joined on workflow, and
-#                    only while homelab_workflow_has_run is 1: before a first
-#                    scheduled run, last_run is the workflow's creation time,
-#                    which is a grace period and not a proof
+#   kind="workflow"  homelab_workflow_last_success_timestamp_seconds and
+#                    homelab_workflow_max_age_seconds, joined on workflow.
+#                    The newest SUCCESSFUL scheduled run, not the newest
+#                    finished one: a scan that fails every week still runs,
+#                    and ScheduledWorkflowStale rightly stays quiet on it, but
+#                    it proves nothing. The collector writes 0 for a workflow
+#                    with no successful run, and 0 is dropped here, so such a
+#                    workflow counts as never proven. A creation time is never
+#                    a proof.
 #   kind="metric"    a person's proof, homelab_*_last_proof_timestamp_seconds,
 #                    joined on its name, against the window the catalogue
 #                    declares (homelab_control_evidence_declared_max_age_seconds).
@@ -47,10 +51,7 @@ groups:
           or
           homelab_control_evidence_info{kind="workflow"}
             * on(workflow) group_left()
-              max by (workflow) (
-                homelab_workflow_last_run_timestamp_seconds
-                and on(workflow, instance) homelab_workflow_has_run == 1
-              )
+              max by (workflow) (homelab_workflow_last_success_timestamp_seconds > 0)
           or
           homelab_control_evidence_info{kind="metric"}
             * on(metric) group_left()

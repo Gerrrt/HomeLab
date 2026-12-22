@@ -58,3 +58,9 @@ MITRE publishes two a year. `scripts/attack_layer.py --refresh <version>`
 rewrites the technique list from MITRE's STIX bundle for that release, with
 the bundle's sha256 in its header. Then run the script: an ID MITRE revoked or
 deprecated fails, and the fix is the rule's mapping, in the same PR.
+
+That sha256 records which bundle the list came from. It is not a hash of the
+list, and `--check` neither re-derives the list nor hashes it, so a row added
+to `enterprise-techniques.tsv` by hand is not caught: *do not edit* is a
+convention there, not a check. Nothing says when the list falls behind MITRE's
+current release either; a refresh is a person's job.
