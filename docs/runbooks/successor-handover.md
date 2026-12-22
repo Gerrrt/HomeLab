@@ -2,8 +2,11 @@
 
 **Target:** whoever is now responsible for this network and did not build it
 **Time:** an hour to read, a day to verify
-**You will need:** a machine on Hicks (VLAN 50), shell access to `prometheus`
-(10.0.99.20), and the age private key — the last one is the item without which
+**You will need:** a machine on Hicks (VLAN 50) that the firewall lets through
+— Grafana answers only the `Admin_Workstations` alias on `morpheus`, and the
+UPS card only `desktop-02`, so use `desktop-02` or add your own machine to that
+alias first — shell access to `prometheus` (10.0.99.20), and the age private
+key — the last one is the item without which
 none of the rest is worth starting
 
 Every other document here assumes you already know what this estate is. This one
@@ -61,12 +64,24 @@ as a written constraint and not as a running system.
 A pfSense firewall called `morpheus` (an HP ProDesk 600 G4 Mini, rack U15) with
 every segment terminating on it: six numbered VLANs plus an untagged
 switch-management LAN, default deny between them, all trunked over one managed
-switch called `neo`. One compose stack — Prometheus, Alertmanager, Loki, Grafana,
-`snmp-exporter`, `blackbox-exporter` and a Grafana Alloy agent — runs on
-`prometheus`, a 2012 MacBook Pro on the shelf at U10, and watches the estate
-two ways: Alloy agents push metrics and logs from the Linux hosts, and `snmp-exporter`
-polls the four devices that cannot run an agent (firewall, switch, UPS, iLO).
-A second stack exists for the lab (`stacks/lab`) and is not deployed.
+switch called `neo`. Each host that runs services runs one compose stack from
+[`stacks/`](../../stacks), and [`architecture.md`](../architecture.md#host-and-stack-mapping)
+has the full table. The ones a successor meets first:
+
+- `prometheus`, a 2012 MacBook Pro on the shelf at U10, runs
+  `stacks/observability` — Prometheus, Alertmanager, Loki, Grafana,
+  `snmp-exporter`, `blackbox-exporter` and a Grafana Alloy agent — and watches
+  the estate two ways: Alloy agents push metrics and logs from the Linux hosts,
+  and `snmp-exporter` polls the four devices that cannot run an agent
+  (firewall, switch, UPS, iLO).
+- `trinity` runs `stacks/sensitive`: the household's own data, photographs
+  included, and AdGuard, the one DNS filter behind `morpheus`'s resolver.
+- `smaug` runs `stacks/media`, the film, audiobook and music servers, and
+  `oracle` runs `stacks/wiki` and holds the off-host copy of the backups.
+- `Saruman` hosts the lab's guests: `alexander` runs `stacks/lab`, the lab's
+  own observability, and `odin`, `fenrir`, `eden` and `garuda` run the SOC,
+  the Zeek sensor, BloodHound and the analyst workstation. `gandalf` is the
+  offensive range. Nothing in the lab writes to VLAN 99.
 
 Four facts that reorder everything else:
 
@@ -120,8 +135,10 @@ make secrets-edit
 That opens the decrypted file in a hardened `$EDITOR` — hardened because a vim
 or neovim with `undofile` set writes the plaintext into a permanent undodir that
 `sops` does not shred, which is how three live SNMP communities once came to be
-sitting on this host's unencrypted disk. Read the four Alertmanager URLs,
-confirm you own each destination, and re-point any you do not. Then prove the
+sitting on this host's unencrypted disk. Read every
+`ALERTMANAGER_*_URL` key and `ALERTMANAGER_NTFY_TOKEN` — the external ntfy.sh
+destinations as well as the webhooks — confirm you own each destination, and
+re-point any you do not. Then prove the
 path end to end with
 [`verify-the-alert-path.md`](verify-the-alert-path.md) — including stopping
 Alertmanager and watching the external check actually go red. A dead man's
@@ -152,8 +169,12 @@ systemctl list-timers 'homelab-*'
 make validate
 ```
 
-`make validate` runs everything CI runs, plus one check that is about *this
-host*: whether the stack runs here while no `homelab-*` units are installed. The
+`make validate` is the local suite, plus one check that is about *this host*:
+whether the stack runs here while no `homelab-*` units are installed. It is not
+all of CI: the hardened boots, the secret scan and the close-keyword check run
+only there, and CI's lint counts a missing tool as a failure where a local run
+skips it. It also pulls every stack's images, about 38 GB, so check `df -h /`
+first. The
 schedule covers convergence, the volume backups, the pull of the media tier's state
 off `smaug`, the firewall export, the SNMP verification and the dashboard
 drift check —
@@ -162,7 +183,8 @@ staleness threshold on each.
 
 ### 5. Look at what is firing
 
-Grafana on `https://10.0.99.20:3000`, signed by the lab's own CA, so a browser
+Grafana on `https://10.0.99.20:3000`, from a machine in the
+`Admin_Workstations` alias (see *You will need*), signed by the lab's own CA, so a browser
 warns until you trust `certificates/ca.pem` — step 4 of
 [`generate-certificates.md`](generate-certificates.md). Alertmanager binds to
 loopback and has no login of its own: on `prometheus`, `docker exec alertmanager
@@ -214,7 +236,7 @@ inherits without knowing.
 | **Grafana's leaf certificate** | 825 days from issue; the APC card's own certificate expires on its own clock | `TlsCertificateExpiringSoon` at 30 days, `TlsCertificateExpiryImminent` at 7 — read off the served handshake by `blackbox-exporter`, not off a file. Let it lapse and `up{job="grafana"}` goes to 0 as well |
 | **The sensitive tier's certificates** on `trinity` | Two to seven days after step-ca stops answering Caddy, usually about five — every leaf there lives a week and is renewed automatically at about 56 hours left, so a leaf near renewal when the CA fails lasts only two more days ([ADR-0037](../adr/0037-give-the-sensitive-tier-its-own-root-and-issue-beneath-it-over-acme.md)) | `TlsAcmeRenewalLate` at 48 hours left and `TlsAcmeRenewalStalled`, critical, at 36, read off the served handshake by `blackbox-exporter` for every target labelled `renewal: acme` (#718 and [#426](https://github.com/Gerrrt/HomeLab/issues/426)). Caddy renews at about 56 hours, so a healthy leaf never reaches either. The day-sized rules above leave these leaves out |
 | **The UPS battery pack** | A pack was fitted 2026-08-28 and passed its self-test; packs are consumables and this one is on a biweekly test schedule | `UpsSelfTestFailed` and `UpsBatteryUnproven` key on the self-test result, which is the single honest signal this card emits — every charge, runtime and alarm value it reports was fabricated while the bay was empty. `UpsSelfTestScheduleOff` and `UpsSelfTestStale` watch the test schedule ([#249](https://github.com/Gerrrt/HomeLab/issues/249)). The card's *Last Battery Replacement* holds August 2026, the fit month: it stores a month and year only, and SNMP shows it with a filler day as `08/15/2026` |
-| **Mains power to the monitoring path** | Any cut | The rack is on the UPS; the switch carrying `prometheus` and `oracle` is not, so both laptops keep running and go deaf. Stated in [`security.md`](../security.md#threat-model) |
+| **Mains power to the monitoring path** | When a cut outlasts the UPS pack | The rack is on the UPS, and so is the MokerLink carrying `prometheus` and `oracle` (outlet group 3, [`hardware.md`](../hardware.md)); the laptops ride on their own cells. The path holds until the pack is empty, and `HostBatteryRuntimeLow` pages before the laptops' cells run out. Stated in [`security.md`](../security.md#threat-model) |
 | **Container images going stale** | Continuously, once nobody merges | Dependabot proposes bumps and CI validates them, and convergence deploys a merge within the hour. An unattended estate simply stops receiving updates — nothing alerts on it |
 | **The switch's HTTPS leaf certificate** | 2029-01-06 23:51 UTC, read off the switch on 2026-11-06 (issued 2026-10-05). The switch cannot renew it ([ADR-0041](../adr/0041-run-the-crs326-on-routeros-and-keep-neo-and-its-switch-lan.md)) | **Nothing pages on it, by decision.** There is no probe of the switch UI — the switch LAN is closed to VLAN 99 apart from SNMP from `prometheus` and Home Assistant's `api-ssl` ([ADR-0111](../adr/0111-read-the-switch-from-home-assistant-over-api-ssl.md)), and adding one was decided against on 2026-09-23 ([`swap-the-switch.md`](swap-the-switch.md)) — so no expiry rule sees this leaf. You find out when a browser on Hicks refuses `https://10.7.7.2/`. Reissue from the main checkout with `make certs ARGS="--host neo.matrix.elysium --ip 10.7.7.2 --force"`, then import it on the switch and bind `www-ssl` to it as [`swap-the-switch.md`](swap-the-switch.md) §1.4 does. Bind `api-ssl` to it too (`/ip/service/set api-ssl certificate=neo.matrix.elysium`) and rerun [`connect-the-switch-to-home-assistant.md`](connect-the-switch-to-home-assistant.md) §5, because Home Assistant does not verify the certificate and would not notice a lapsed one. In the diary at [`schedule-maintenance.md`](schedule-maintenance.md#what-runs-and-when) |
 
@@ -245,17 +267,19 @@ entry cannot be removed, so it is there and disabled.
 
 | What | Where | In git? |
 | --- | --- | --- |
-| The encrypted values | `secrets/observability.sops.yaml` | Yes, as ciphertext. Key names are left in plaintext on purpose, so the required set is discoverable without a key |
+| The encrypted values | `secrets/*.sops.yaml`, one file per stack that has secrets (observability, sensitive, lab, soc, sensor, analyst, bloodhound and its `fimbulwinter` instance) plus `tofu` | Yes, as ciphertext. Key names are left in plaintext on purpose, so the required set is discoverable without a key |
 | The public recipients | [`.sops.yaml`](../../.sops.yaml) | Yes. It can only encrypt |
 | The list of every credential: where each is kept, what it grants and how it changes | [`controls/credentials.yaml`](../../controls/credentials.yaml), reviewed quarterly with [`review-the-credentials.md`](review-the-credentials.md) | Yes. It names credentials and holds none |
 | **The private key** | `~/.config/sops/age/keys.txt` on `prometheus`, mode 600, plus one offline copy | **Never.** Nothing in this repository or any backup of it can recover the private half |
 | **The estate CA's private key** | `certificates/ca-key.pem` on `prometheus`, mode 600, plus one offline copy on the same medium, proved with `make certs-verify-backup` ([`back-up-the-ca-key.md`](back-up-the-ca-key.md)) | **Never.** It was, once, and was purged; `certificates/` is gitignored and CI asserts it |
 | **The backup sets** — the firewall export, the volume sets, the NAS set | `backups/` on `prometheus`; the same on `oracle`, hashed there every morning; and the newest of each kind on the offsite drive, which holds no key: opening it takes that drive and one of the two age keys, the second recipient's medium or the offline copy of the first ([ADR-0132](../adr/0132-carry-the-offsite-copy-on-the-spare-drive.md), [ADR-0048](../adr/0048-carry-the-estates-backup-sets-with-the-second-recipient.md), [`copy-the-backups-offsite.md`](copy-the-backups-offsite.md)) | **Never.** Ciphertext to the estate's age recipients everywhere it exists; `backups/` is gitignored and CI asserts it |
 
-The encrypted file holds the Grafana admin login and renderer token, the SNMP
-credentials — a community for pfSense, and an SNMPv3 user's two passphrases for
-each of the APC card, the switch and the iLO — and the four Alertmanager URLs. Details in
-[`secrets/README.md`](../../secrets/README.md).
+The observability file holds the Grafana admin login and renderer token, the
+SNMP credentials — a community for pfSense, and an SNMPv3 user's two
+passphrases for each of the APC card, the switch and the iLO — every
+`ALERTMANAGER_*` URL and the ntfy token, the speedtest app key and the ingest
+tokens the agents push with. The other files hold their own stacks' logins and
+keys. Details in [`secrets/README.md`](../../secrets/README.md).
 
 **What it does not hold**, and what you will therefore have to obtain from the
 outgoing operator directly:
@@ -305,9 +329,11 @@ outgoing operator directly:
 Say so out loud before anything else. This is
 [#106](https://github.com/Gerrrt/HomeLab/issues/106). Without the key every
 encrypted value in this repository and its history is permanently undecryptable,
-and the recovery path is re-deriving each credential from the device it belongs
-to: four SNMP rotations on hardware, one of which cannot persist a community
-deletion and needs the switch rebooted to change.
+and the recovery path is re-deriving each credential from the device or service
+it belongs to: the pfSense community and the three SNMPv3 users on hardware,
+and every other value in the `secrets/*.sops.yaml` files — ingest tokens, alert
+URLs, and each stack's own logins and keys.
+[`controls/credentials.yaml`](../../controls/credentials.yaml) is the list.
 
 Check first whether it is actually gone. The secrets may be encrypted to more
 than one recipient — [ADR-0024](../adr/0024-hold-a-second-age-recipient-and-prove-each-one-separately.md)
@@ -318,8 +344,9 @@ you were handed. Ask the ciphertext, which needs no key to read:
 ./scripts/key-recipients.sh --list     # every key that can open the secrets
 ```
 
-That reads the recipients out of `secrets/observability.sops.yaml` itself, which
-is the only list that decides anything. `.sops.yaml` says which keys *future*
+That reads the recipients out of `secrets/observability.sops.yaml` itself;
+`--stack <name>` reads any other file's. The files themselves are the only list
+that decides anything, and each stack's can differ. `.sops.yaml` says which keys *future*
 encryptions will use, and the two can disagree — a key added there by hand
 without a re-key opens nothing. Compare them if you want to know whether that
 has happened:
@@ -375,7 +402,7 @@ new keypair whose public half matches nothing.
 | Thing | What you lose |
 | --- | --- |
 | The whole observability stack (`make down`) | The record, and only the record. Nothing in the house depends on it, dashboards and alert rules are in git, and metrics and logs re-accumulate. `grafana-data` is the exception — users, annotations and any un-exported dashboard edit live only there |
-| `stacks/lab` | Nothing. It is committed and deployable and has never been deployed |
+| `stacks/lab` on `alexander` | The lab's own record: its metrics, logs and alert rules, and the ingest endpoint `odin`, `fenrir` and the lab guests push to, so their telemetry is lost while it is down. Nothing in the house depends on it |
 | `stacks/media` | Film night, the audiobooks and the music, and the watch and listening positions and playlists if `/mnt/erebor/apps` goes with it. Nothing else depends on it, and [ADR-0008](../adr/0008-place-services-by-data-trust.md) already ruled the library replaceable |
 | `homelab-converge.timer` | Automatic deployment. The host stays on whatever revision it is on until someone runs `make up`, which is exactly how it worked before |
 | `dashboards-drift` | The daily proof that Grafana holds no uncommitted dashboard edit |
@@ -429,7 +456,9 @@ new keypair whose public half matches nothing.
    path, which is also the rebuild path.
 7. [`restore-the-firewall.md`](restore-the-firewall.md) then
    [`restore-the-stack.md`](restore-the-stack.md) — in that order, because one
-   of them is the house and the other is the record.
+   of them is the house and the other is the record — and
+   [`restore-the-sensitive-tier.md`](restore-the-sensitive-tier.md), because it
+   is the household's own data.
 8. [`security.md`](../security.md) and [`SECURITY.md`](../../SECURITY.md) — the
    threat model, and every residual accepted rather than fixed. Read these
    before concluding that something here is an oversight.
@@ -439,20 +468,13 @@ new keypair whose public half matches nothing.
    tracking itself is in [Issues](https://github.com/Gerrrt/HomeLab/issues),
    and what happened, dated, is [`changelog.md`](../changelog.md).
 
-The remaining runbooks are task-shaped and are best read when you have the task:
-[`deploy-merged-changes.md`](deploy-merged-changes.md),
-[`add-monitored-device.md`](add-monitored-device.md),
-[`add-a-host-override.md`](add-a-host-override.md),
-[`rotate-snmp-community.md`](rotate-snmp-community.md),
-[`ship-firewall-logs.md`](ship-firewall-logs.md),
-[`fit-the-ups-battery.md`](fit-the-ups-battery.md),
-[`update-the-ups-firmware.md`](update-the-ups-firmware.md),
-[`replace-the-smart-storage-battery.md`](replace-the-smart-storage-battery.md),
-[`enable-suricata.md`](enable-suricata.md),
-[`build-the-lab-guest.md`](build-the-lab-guest.md),
-[`build-the-playground.md`](build-the-playground.md),
-[`purge-git-history.md`](purge-git-history.md) and
-[`verify-the-cloud-environment.md`](verify-the-cloud-environment.md).
+The remaining runbooks, in [`docs/runbooks/`](../runbooks), are task-shaped
+and are best read when you have the task. Know that these exist before you need
+them: [`triage-a-critical-alert.md`](triage-a-critical-alert.md),
+[`triage-a-warning.md`](triage-a-warning.md),
+[`respond-to-a-security-alert.md`](respond-to-a-security-alert.md),
+[`shut-down-on-the-ups.md`](shut-down-on-the-ups.md) and
+[`patch-the-hosts.md`](patch-the-hosts.md).
 
 ---
 
