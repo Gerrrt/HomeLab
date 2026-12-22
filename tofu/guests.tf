@@ -12,6 +12,14 @@
 # #921's garuda (162), Defense's always-on analyst workstation, in the
 # `analyst` pool (ADR-0091).
 #
+# #451's eden (141), the BloodHound guest, in the `bloodhound` pool
+# (ADR-0081), and ADR-0216's dev workstations devbox-linux and devbox-win
+# (171, 172), in the `dev` pool.
+#
+# On gandalf, through its provider alias and in no pool: the range's
+# ragnarok (130), fimbulwinter (131) and gjallarhorn (132), and ADR-0215's
+# Windows targets grendel (103) and fafnir (104). Each block below says more.
+#
 # Beside them is the proof guest, declared only under -var proof=true. It
 # exists to put a real secret, a cloud-init password, into real state, so the
 # runbook can grep for it and find nothing.
@@ -140,7 +148,7 @@ locals {
   # not a domain member, so that whoever takes the domain does not also take
   # the case notes. No startup order: nothing waits for it, as it waits for
   # nothing. Secure Boot is off, as its template's is. `analyst`, not the
-  # module's `operator`, for the reason the dotfiles VMs give below.
+  # module's `operator`, for the reason the dotfiles VMs give above.
   analyst = {
     for name, g in {
       garuda = { vm_id = 162, template = 910, cores = 4, memory_mib = 8192, disk_gib = 120 }

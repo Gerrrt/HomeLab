@@ -39,6 +39,8 @@ lab_prefix_length: 24
 # before anything joins; everything else stays on NT5DS (§3, §4).
 lab_ntp_peers: "10.0.30.1,0x8"
 lab_dns_forwarder: 10.0.30.1
+# The same two addresses are the DCs' ansible_host in inventory/hosts.yaml;
+# nothing checks they agree, so readdress a DC in both.
 lab_dc_addresses: [10.0.30.50, 10.0.30.51]
 lab_functional_level: WinThreshold
 
@@ -76,6 +78,9 @@ windows_exporter_sha256: 0aadce6afb20182b678bfca9e8f2e8464ef48c469b28b4cf02e99d8
 # it moves with the version: a bump that leaves it stale reinstalls nothing.
 windows_exporter_product_id: "{130B5CF0-5B4F-4E85-AE10-3B9CB3FAB69B}"
 windows_exporter_collectors: cpu,logical_disk,memory,net,os,service,system,time,textfile
+# roles/licence_clock/files/licence-clock.ps1 and verify.yml write this path
+# literally rather than from the variable: change it in all three, or the
+# gauge lands where the collector no longer reads.
 windows_exporter_textfile_dir: C:\ProgramData\windows_exporter\textfile
 # The port the exporter listens on, and the one its firewall rule opens.
 windows_exporter_port: 9182

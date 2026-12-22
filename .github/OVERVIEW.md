@@ -17,8 +17,8 @@ standard as the rest, and linted by `actionlint` and `zizmor` in
 
 | Workflow | Runs on | Jobs |
 | --- | --- | --- |
-| [`ci.yml`](workflows/ci.yml) — **CI** | pushes to `main`, every pull request, by hand | **Lint**: [`scripts/lint.sh`](../scripts/lint.sh). **Validate configs**: the checks [`scripts/validate.sh`](../scripts/validate.sh) runs for `make validate`, as individual steps calling the same scripts rather than the wrapper. **Boot hardened services**: starts twelve services under their real hardening and waits for each to be healthy: from the sensitive tier Home Assistant, ntfy, linkding, Stirling-PDF, Actual, Mosquitto, ring-mqtt, Vaultwarden, AdGuard Home, Memos and Glance, and soc's MSI server. **Secret scan**: gitleaks over the whole history |
-| [`close-keywords.yml`](workflows/close-keywords.yml) — **Close keywords** | every pull request | **No close keyword in prose**: fails a title, body or commit whose `Closes #N` would close an issue the sentence says stays open ([`check_close_keywords.py`](../scripts/check_close_keywords.py)) |
+| [`ci.yml`](workflows/ci.yml) — **CI** | pushes to `main`, every pull request, by hand | **Lint**: [`scripts/lint.sh`](../scripts/lint.sh). **Validate configs**: the checks [`scripts/validate.sh`](../scripts/validate.sh) runs for `make validate`, as individual steps calling the same scripts rather than the wrapper. **Boot hardened services**: starts thirteen services under their real hardening and waits for each to be healthy: from the sensitive tier Home Assistant, ntfy, linkding, Stirling-PDF, Actual, Wealthfolio, Mosquitto, ring-mqtt, Vaultwarden, AdGuard Home, Memos and Glance, and soc's MSI server. **Secret scan**: gitleaks over the whole history. **Mutation score**: mutates the Python self-test suites the change touched and holds each to its floor in `scripts/mutation-floors.json`; not a required check ([ADR-0197](../docs/adr/0197-hold-the-python-suites-to-a-mutation-score-that-only-rises.md)) |
+| [`close-keywords.yml`](workflows/close-keywords.yml) — **Close keywords** | every pull request, and a label added or removed | **No close keyword in prose**: fails a title, body or commit whose `Closes #N` would close an issue the sentence says stays open ([`check_close_keywords.py`](../scripts/check_close_keywords.py)). **Human read**: fails a pull request that changes a risky path until it carries the owner's `human-read` label; a push removes the label, and the checker, [`check_human_read.py`](../scripts/check_human_read.py), is fetched from the base commit ([ADR-0175](../docs/adr/0175-hold-risky-pull-requests-for-the-owners-human-read-label.md)) |
 | [`deploy-ping.yml`](workflows/deploy-ping.yml) — **Deploy ping** | when CI finishes on a push to `main` | **Ping the converging hosts**: posts the SHA CI passed to the ntfy.sh topic named by the `DEPLOY_PING_TOPIC` secret, so `prometheus` and `trinity` converge within minutes. No permissions, no checkout, and it carries no authority: converge checks the signature and CI itself. Without the secret it says so and succeeds ([ADR-0159](../docs/adr/0159-kick-converge-from-a-ci-green-ping.md)) |
 | [`digests.yml`](workflows/digests.yml) — **Digest drift** | Mondays 07:00 UTC, by hand | **Pinned digests still match the registry**: catches a tag moved under a pin. **Pinned tool versions are current**: says when the Packer plugin, a Galaxy collection, or the Alpine or Gentoo cloud image in [`import-cloud-template.sh`](../scripts/import-cloud-template.sh) has a newer release, the pins Dependabot cannot read. **The ruleset on main matches `rulesets/main.json`**: catches a ruleset edited in the UI |
 | [`cve-scan.yml`](workflows/cve-scan.yml) — **CVE scan** | Mondays 08:00 UTC, by hand | **Pinned images carry no fixable HIGH or CRITICAL CVE without an issue**: scans every pinned digest ([`scan-images.sh`](../scripts/scan-images.sh), [`cve_report.py`](../scripts/cve_report.py); `make scan-images` locally) and keeps one `security` issue per image repository, closed by the scan that finds it clean. A finding does not fail the run; an image that could not be scanned does |
@@ -32,8 +32,9 @@ standard as the rest, and linted by `actionlint` and `zizmor` in
 
 Every workflow names its actions by exact release tag, and
 [`workflows/actions.lock`](workflows/actions.lock) pins each one, and the
-actions they call, to a commit (ADR-0170). CI fails a stale lockfile. Each starts from `contents: read`, or from no
-permissions at all (`permissions: {}`) where its jobs grant their own or, like
+actions they call, to a commit (ADR-0170). CI fails a stale lockfile. Each starts from `contents: read`, with other
+scopes only read (`packages` in `ci.yml`, `pull-requests` and `issues` in
+`close-keywords.yml`), or from no permissions at all (`permissions: {}`) where its jobs grant their own or, like
 `deploy-ping.yml`, need none. Every checkout uses `persist-credentials: false`. Images come from the stacks' `compose.yaml`
 through [`scripts/image-for.sh`](../scripts/image-for.sh), never from a tag
 written in the workflow.
@@ -52,13 +53,15 @@ difference made in the UI.
 - **Changes arrive by pull request, squash-merged.** No approving review is
   required, because this is a one-maintainer repository, but every review
   thread must be resolved.
-- **Five checks must pass:** *Lint*, *Validate configs*, *Boot hardened
-  services*, *Secret scan* and *No close keyword in prose*. Since
+- **Six checks must pass:** *Lint*, *Validate configs*, *Boot hardened
+  services*, *Secret scan*, *No close keyword in prose* and *Human read*
+  ([ADR-0175](../docs/adr/0175-hold-risky-pull-requests-for-the-owners-human-read-label.md)). Since
   [#862](https://github.com/Gerrrt/HomeLab/pull/862), auto-merge waits for
   them. Since [#876](https://github.com/Gerrrt/HomeLab/pull/876), a branch
   need not be up to date with `main` first.
-- [`scripts/converge.sh`](../scripts/converge.sh) reads the same check runs
-  before it deploys a commit, so a merge that went red never deploys.
+- [`scripts/converge.sh`](../scripts/converge.sh) reads the first four of
+  those check runs, CI's, before it deploys a commit, so a merge that went
+  red never deploys.
 
 ## Dependabot
 
@@ -69,7 +72,8 @@ difference made in the UI.
   [`scripts/check_docs.py`](../scripts/check_docs.py) bans image versions in
   prose, so `compose.yaml` stays the only place a version is written.
 - **`ansible/`'s and `scripts/`'s Python pins, monthly.** `scripts/` holds
-  PyYAML, hash-pinned, and yamllint.
+  PyYAML, hash-pinned, and the pins in its other `requirements-*.txt` files:
+  yamllint, ruff, coverage.py, mutmut and pytest, and the site's markdown-it-py.
 - **The images built here, weekly.** The digest-pinned base in the
   `Dockerfile` of `stacks/media/cdrip`, `stacks/observability/probe` and
   `stacks/observability/opencanary` (ADR-0147), the probe's npm lockfile and

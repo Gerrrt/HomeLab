@@ -6,8 +6,8 @@
     "the PingCastle rules it raises when on. A tag PingCastle's free rules do",
     "not see is listed under not_rated, with the reason, rather than left out.",
     "accepted: rules present with every tag off that are kept, each with why.",
-    "It starts empty: the first run with the tags off lists every rule, and",
-    "each is fixed in the role that owns it or accepted here in a pull request.",
+    "It started empty and the first run with the tags off filled it; a rule that",
+    "appears later is fixed in the role that owns it or accepted here in a pull request.",
     "scripts/pingcastle_report.py --check holds the tag names to ansible/roles."
   ],
   "release": {
