@@ -409,6 +409,17 @@ five times real time — read off the ffmpeg command line in
 `/config/log/FFmpeg.Transcode-*.log`, not off the dashboard. [ADR-0040]'s
 reopen condition is closed; the stack stays here.
 
+**Hardware deinterlacing is set in Jellyfin, not here.** A transcode on 2026-12-22 of a
+film with a picture subtitle track still encoded with `h264_qsv`, but decoded
+in software and deinterlaced with `yadif` on the CPU, at about 260%: a picture
+subtitle has to be drawn into the frames, so the decode cannot stay on the
+GPU. Hardware deinterlacing was turned on the same day (*Dashboard → Playback
+→ Transcoding*), and the same film played again still ran `yadif` on the CPU
+at about 260%: the GPU deinterlacer is used only when the decode is on the GPU
+too, which a picture subtitle prevents. Nothing in this repository sets it; a
+Jellyfin rebuilt without its `/config` needs hardware deinterlacing turned on
+again. A text subtitle track, or none, keeps the whole transcode on the GPU.
+
 [ADR-0008]: ../../docs/adr/0008-place-services-by-data-trust.md
 [ADR-0012]: ../../docs/adr/0012-publish-only-ports-with-an-off-host-consumer.md
 [ADR-0016]: ../../docs/adr/0016-open-casabonita-inward-and-keep-it-terminal-outward.md

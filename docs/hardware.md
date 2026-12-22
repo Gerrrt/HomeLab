@@ -265,13 +265,12 @@ running host on 2026-11-07 (machine type 11DN, BIOS `M2WKT5AA`):
   usual workaround for its transmit hang
   ([`build-the-playground.md`](runbooks/build-the-playground.md) §2).
 
-**A VGA card for optional port 1 was ordered on 2026-10-14** from Amazon:
-Lenovo FRU `01AJ935` (also sold as `5C50W00901`). It replaces the
+**A VGA card is in optional port 1**: Lenovo FRU `01AJ935` (also sold as
+`5C50W00901`), ordered on 2026-10-14 from Amazon. It replaced the
 DisplayPort card that `gandalf` shipped with in that slot, so `gandalf` plugs
-straight into the VGA KVM. The listings name the M70q/M80q/M90q, and the
-FRU fits Tinys back to the M720q. Before fitting it, check that its ribbon
-cable and plug match the DP card's. Lenovo's M80q PSREF shows this slot
-with a VGA card fitted.
+straight into the VGA KVM: KVM port 4 shows `gandalf`'s console (read at the
+rack 2026-12-22). The date it was fitted was not recorded. Lenovo's M80q
+PSREF shows this slot with a VGA card fitted.
 
 It runs from an external power brick, like the ProDesks, on PDU outlet 8.
 Its port goes to the switch on ImaginationLAN (ADR-0014). The build is #421.
@@ -905,8 +904,9 @@ the runbook rather than backed up.
     the scrub came back clean
     ([`replace-the-nas-disk.md`](runbooks/replace-the-nas-disk.md) step 5).
     The pool is whole again.
-  - **Its extended self-test (an estimated 1,658 minutes) is not yet
-    read.** Its result is this entry's next line.
+  - **Its extended self-test completed without error** (read 2026-12-22,
+    `smartctl -l selftest`: *Extended offline, Completed without error*, at
+    28 lifetime hours). The date it ran was not recorded.
 - Intel DC S3520 240 GB, 2.5" SATA 6 Gb/s enterprise SSD with power-loss
   protection — bought 2026-09-11, **in hand since 2026-09-15**. `smaug`'s boot
   disk, carrying TrueNAS and the media stack it launches

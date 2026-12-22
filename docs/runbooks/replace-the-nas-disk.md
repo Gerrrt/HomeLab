@@ -15,8 +15,8 @@ below are what a second fault would follow, read as step 1's note says.**
 > Every line of step 6 reads true. The readings are in the *Done* note under
 > step 5. The long self-test on the new disk waited for `smaug`'s memory to
 > go in, so that no shutdown aborted it. The memory went in the same day,
-> 2026-09-29, but no result of the test is recorded yet: its result is a
-> line in [`hardware.md`](../hardware.md), which still reads *not yet read*.
+> 2026-09-29. The test completed without error (read 2026-12-22, at 28
+> lifetime hours); [`hardware.md`](../hardware.md) has the line.
 >
 > **Status — 2026-09-22: steps 1–4 are done and the runbook waits for a
 > drive.** Step 4 ran on 2026-09-22: `ZVTBSDL3` was offlined, wiped by the
