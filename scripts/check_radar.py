@@ -182,7 +182,11 @@ def sync(age: int | None, reviewed: str, dry_run: bool = False) -> str:
 def self_test() -> int:
     import tempfile
 
-    tmp = pathlib.Path(tempfile.mkdtemp(prefix="radar-"))
+    with tempfile.TemporaryDirectory(prefix="radar-") as tmp:
+        return _self_test_in(pathlib.Path(tmp))
+
+
+def _self_test_in(tmp: pathlib.Path) -> int:
     adrs = tmp / "docs" / "adr"
     adrs.mkdir(parents=True)
     (adrs / "0001-record.md").write_text("# ADR-0001\n")

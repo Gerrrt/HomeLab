@@ -5,8 +5,9 @@
 #
 # WHAT TOFU MAKES (tofu/guests.tf, module.range_guest). A full clone of 902
 # (tpl-kali) at VMID 130 on `range`, with:
-#   net0  vmbr0, ImaginationLAN, DHCP from the pool. Its MAC is pinned, but
-#         nothing points at it, so morpheus holds no reservation (§5).
+#   net0  vmbr0, ImaginationLAN, DHCP. Its MAC is pinned, and morpheus holds
+#         a reservation for it at 10.0.30.32 so that fimbulwinter's filter can
+#         name it (ADR-0213).
 #   net1  vmbr1, the range bridge, 172.30.30.10/24 and NO gateway.
 # Both with the guest firewall flag off. Cloud-init user `kali`, phoenix's key.
 #
@@ -178,8 +179,9 @@ for _ in $(seq 1 60); do
 done
 agent_read /var/lib/cloud/instance/boot-finished >/dev/null \
   || die "cloud-init on ${NAME} has not finished after 10 minutes"
-read -r ktype kblob _ <<<"$(agent_read /etc/ssh/ssh_host_ed25519_key.pub)" \
+hostkey="$(agent_read /etc/ssh/ssh_host_ed25519_key.pub)" \
   || die "agent/file-read of ${NAME}'s host key failed"
+read -r ktype kblob _ <<<"${hostkey}"
 [[ "${ktype}" == ssh-ed25519 && "${kblob}" =~ ^[A-Za-z0-9+/]{68}$ ]] \
   || die "${NAME}'s /etc/ssh/ssh_host_ed25519_key.pub is not an ed25519 public key"
 KNOWN_HOSTS="$(mktemp)"

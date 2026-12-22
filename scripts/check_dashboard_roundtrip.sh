@@ -11,7 +11,7 @@
 #      it sorts keys alphabetically, HTML-escapes `&` to `\u0026`, and
 #      migrates old schema versions — so the committed JSON has to already be
 #      in the form the export writes. Without this, the first real export
-#      after any drift rewrites all seven files and the diff that matters is
+#      after any drift rewrites every file and the diff that matters is
 #      buried in one that does not.
 #
 #   2. UI SAVES ARE ACCEPTED. This is the load-bearing one. While

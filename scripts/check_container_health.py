@@ -55,16 +55,16 @@ margin picked by hand is the thing that gets raised each time it trips.
 What it does NOT cover, and says so
 -----------------------------------
 A service that declares no healthcheck cannot fail this check, because there is
-nothing to fail. loki and alloy are both in that position today. They are
-listed in the output rather than passed over silently: the count of what this
+nothing to fail. In the observability stack today those are loki and
+opencanary. They are listed in the output rather than passed over silently: the count of what this
 check could not speak for is part of what the check reports, or a stack that
 quietly lost a healthcheck would show as a cleaner run rather than a thinner
 one.
 
-Services behind a compose profile are skipped. `renderer`, `archiver`,
-`gitleaks`, `actionlint`, `editorconfig-checker`, `packer` and `tofu` are not part of a deploy —
-`make up` neither starts nor pulls them — so their absence is correct rather
-than a fault.
+Services behind a compose profile are skipped: the renderer, the archiver, the
+login probe and the lint and scan tools are not part of a deploy — `make up`
+neither starts nor pulls them — so their absence is correct rather than a
+fault.
 
 Usage: scripts/check_container_health.py [STACK]      (default: observability)
        scripts/check_container_health.py --no-wait    (snapshot, do not poll)
@@ -148,7 +148,7 @@ def compose_healthchecks(
     healthcheck, services behind a profile).
 
     The project name is read from the file's `name:` rather than assumed to be
-    the directory name. Both stacks set it and both currently agree, but the
+    the directory name. Every stack sets it and all currently agree, but the
     daemon is queried by that label — so a stack that set a different `name:`
     would make this script find no containers and say the stack is not up,
     which is the wrong answer given confidently. Falling back to the directory

@@ -5,7 +5,7 @@
 #
 #   sudo scripts/configure-patching.sh --install [--ring N]   write the config on this host
 #   scripts/configure-patching.sh --check [--ring N]          does this host match its ring?
-#   scripts/configure-patching.sh --print [--ring N]          the four files, on stdout
+#   scripts/configure-patching.sh --print [--ring N]          the five files, on stdout
 #   scripts/configure-patching.sh --self-test                 the fixtures below
 #
 # WHY THIS EXISTS

@@ -1,5 +1,5 @@
 [Unit]
-Description=HomeLab: weekly removal of unused Docker images
+Description=HomeLab: weekly removal of unused Docker images and anonymous volumes
 Documentation=file:///home/robo/code/Gerrrt/HomeLab/docs/runbooks/schedule-maintenance.md
 
 [Timer]

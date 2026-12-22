@@ -19,7 +19,7 @@
 #   /var/ossec/queue/db/<id>.db           each agent's sca_scan_info rows (the
 #       last scan of each policy: pass, fail, invalid, score, end time), read
 #       read-only by the manager's own Python. 4.x keeps SCA here; 5.0 moves it
-#       to the indexer (#1176), which is the day this source turns 0.
+#       to the indexer (#1176), where it is read instead (below).
 #   wazuh-states-vulnerabilities-*        the indexer's current vulnerability
 #       state, one document per agent and CVE, counted by agent and severity.
 #       The alert stream is no use for this: a manager upgrade re-scans and
@@ -267,7 +267,7 @@ if [[ "${1:-}" == "--self-test" ]]; then
   has "when the scan ended" 'homelab_wazuh_sca_scan_end_timestamp_seconds{agent="titan",policy="cis_win2025"} 1796044443'
   has "a disconnected agent's last score is still its score" 'homelab_wazuh_sca_score_ratio{agent="siren",policy="cis_win11_enterprise"} 0.25'
   lacks "the manager's own container is not an agent" 'cis_amazon_linux_2023'
-  lacks "an agent removed since its scan is left out" 'score_ratio{agent="",'
+  lacks "an agent removed since its scan is left out" 'policy="cis_win2025"} 0.5'
   has "critical vulnerabilities by agent" 'homelab_wazuh_vulnerabilities{agent="titan",cve_severity="critical"} 110'
   has "high" 'homelab_wazuh_vulnerabilities{agent="titan",cve_severity="high"} 2220'
   has "a severity the agent has none of is a 0" 'homelab_wazuh_vulnerabilities{agent="siren",cve_severity="critical"} 0'

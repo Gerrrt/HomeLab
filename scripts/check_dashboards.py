@@ -271,6 +271,12 @@ def check_level_vocabulary(dashboards: dict[str, dict]) -> list[str]:
                 continue
             offered = {v.strip() for v in variable.get("query", "").split(",") if v.strip()}
             if not emitted:
+                # Files that parse to nothing (a template moved out of
+                # backticks, `.level_lower` renamed) must not pass silently.
+                problems.append(
+                    f"{name}: could not read any level value out of alloy/*.alloy, "
+                    f"so the Level picker cannot be checked against the agent"
+                )
                 continue
             for value in sorted(offered - emitted):
                 problems.append(
@@ -471,6 +477,13 @@ def self_test() -> int:
                 True,
                 any("capture group" in p for p in check_level_vocabulary({"logs.json": picker})),
             )
+            (ALLOY_DIR / "a.alloy").write_text('template = "no backticks"\n', encoding="utf-8")
+            (ALLOY_DIR / "b.alloy").write_text("", encoding="utf-8")
+            check(
+                "alloy files that yield no level value fail rather than pass silently",
+                True,
+                any("could not read any level value" in p for p in check_level_vocabulary({"logs.json": picker})),
+            )
         finally:
             DATASOURCES, ALLOY_DIR = saved_ds, saved_alloy
 
@@ -478,8 +491,6 @@ def self_test() -> int:
 
 
 def main() -> int:
-    if sys.argv[1:] == ["--self-test"]:
-        return self_test()
     parser = argparse.ArgumentParser()
     parser.add_argument("--self-test", action="store_true", help="run the fixtures and exit")
     emit = parser.add_mutually_exclusive_group()
@@ -491,6 +502,8 @@ def main() -> int:
         "--stack", default="observability", help="stack under stacks/ to check (default: observability)"
     )
     args = parser.parse_args()
+    if args.self_test:
+        return self_test()
 
     global DASHBOARDS, DATASOURCES
     stack_dir = REPO / "stacks" / args.stack
@@ -501,8 +514,8 @@ def main() -> int:
     DATASOURCES = stack_dir / "grafana/provisioning/datasources/datasources.yaml"
 
     # ALLOY_DIR is deliberately NOT stack-relative. The agent config is one
-    # directory shared by every stack — stacks/lab mounts config.alloy and
-    # docker.alloy straight out of stacks/observability/alloy/ rather than
+    # directory shared by every stack — stacks/lab mounts config.alloy,
+    # logs.alloy and docker.alloy straight out of stacks/observability/alloy/ rather than
     # copying them (ADR-0007's "reused unchanged") — so the level vocabulary it
     # defines is a property of the repository, not of whichever stack is being
     # checked. Making it stack-relative would look tidier and would check the
@@ -512,13 +525,13 @@ def main() -> int:
     files = sorted(DASHBOARDS.glob("*.json"))
     if not files:
         # Not an error. `stacks/lab` shipped none until Lab Overview — copying
-        # the estate's seven would render four rows of empty panels, and an
+        # the estate's would render rows of empty panels, and an
         # empty panel is indistinguishable from a broken collector. A stack is
         # allowed to have none.
         #
         # This does not weaken the guard against the estate's dashboards
         # disappearing: check_docs.py counts them and asserts the count against
-        # the prose that claims seven, so observability reaching zero fails
+        # the prose that states it, so observability reaching zero fails
         # there, in the check that owns that claim.
         # The emit paths stay STRICT, and that is the half that matters. Their
         # callers hand the output to promtool or to Loki's ruler as the file

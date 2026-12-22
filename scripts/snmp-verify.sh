@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
-# Check that every SNMP device answers to the community currently in SOPS,
-# that it refuses the stock communities `public` and `private` — and, with
+# Check that every SNMP device answers to the credential currently in SOPS
+# (a v2c community, or a v3 user's passphrases; see below), that it refuses the stock communities `public` and `private` — and, with
 # --old, that it no longer answers to the previous one.
 #
 # This replaces the hand-typed snmpwalk block that used to be step 3 of
@@ -116,8 +116,8 @@ command -v snmpget >/dev/null 2>&1 || die "snmpget not found. Install the net-sn
 # /dev/shm is preferred because it is tmpfs: the plaintext never reaches a
 # block device, so it cannot be recovered from unallocated space afterwards.
 # TMPDIR is the fallback and is usually disk-backed — worth knowing, not worth
-# refusing to run over, and no worse than .rendered/snmp.yaml, which holds all
-# four of these at 0600 permanently.
+# refusing to run over, and no worse than .rendered/snmp.yaml, which holds
+# every SNMP credential at 0600 permanently.
 #
 # Residual risk, stated plainly: for the duration of this run the communities
 # exist as 0600 files in a 0700 directory. root can read them, as can anything

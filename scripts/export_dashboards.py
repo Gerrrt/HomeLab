@@ -16,22 +16,21 @@ CI passing over a round trip the real export does differently.
 WHY A NAIVE WRITE-BACK IS UNUSABLE
 
 Grafana does not hand back what it was given. Three transformations sit between
-the file and the API response, and all three were measured against this stack
-(Grafana 13.0.2) rather than assumed:
+the file and the API response, and all three were measured against this
+stack's pinned Grafana rather than assumed:
 
   * Keys come back sorted alphabetically at every level, because Grafana
     marshals a `map[string]interface{}`. The committed files put `uid`, `title`
     and `description` first and a panel's `type` and `title` first. Writing the
-    API's order back would reorder every key in all seven files — thousands of
+    API's order back would reorder every key in every committed file — thousands of
     lines saying nothing. So the committed order is preserved (see reorder()).
 
   * `&` arrives as `\u0026`, because Go's encoding/json HTML-escapes it. A
     byte comparison against the API response is therefore impossible;
     everything here goes through json.loads and is re-serialised.
 
-  * The committed files disagree with each other about non-ASCII — three
-    escape their em dashes and four do not, and observability-stack.json does
-    both. CANONICAL below settles it as literal UTF-8, matching .editorconfig.
+  * Non-ASCII is written as literal UTF-8 (CANONICAL below), matching
+    .editorconfig, so an escaped em dash never comes back as a diff.
 
 WHAT IS DROPPED AND WHAT IS KEPT
 
@@ -63,7 +62,7 @@ DASHBOARDS = REPO / "stacks/observability/grafana/dashboards"
 VOLATILE_TOP = ("id", "version", "iteration")
 
 # Panels get an `id` assigned when Grafana first saves a dashboard. Not one of
-# the seven committed dashboards carries one, which is the evidence that they
+# the committed dashboards carries one, which is the evidence that they
 # are not needed: Grafana has been serving these for the life of the repository
 # and assigns ids at load. Keeping them would add one churning line per panel —
 # and they renumber when a panel is deleted, so the churn is not even confined

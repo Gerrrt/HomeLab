@@ -174,8 +174,8 @@ with open(sys.argv[1], encoding="utf-8") as fh:
         base = f'host="{host}",guest="{guest}",vmid="{vmid}"'
         doc = None
         # One render covers every guest, so nothing one guest sends may raise
-        # out of here. Too big is refused before it is read, and RecursionError
-        # is what json raises for a valid answer nested thousands deep.
+        # out of here. Too big is refused before it is read, and too_deep()
+        # refuses a valid answer nested thousands deep before json sees it.
         if rc == "0":
             try:
                 if os.path.getsize(path) <= MAX_BYTES:
@@ -302,8 +302,8 @@ if [[ "${1:-}" == "--self-test" ]]; then
   ]'
   # An agent that answers, with nothing to report.
   guest 180 empty 0 '[]'
-  # Valid JSON, nested past python's recursion limit: json.load raises
-  # RecursionError, which must cost this guest and not the whole run.
+  # Valid JSON, nested past python's recursion limit: too_deep() refuses it,
+  # which must cost this guest and not the whole run.
   guest 181 deep 0 "$(printf '%0.s[' $(seq 1 100000))$(printf '%0.s]' $(seq 1 100000))"
 
   out="$(render "${WORK_DIR}/manifest")"

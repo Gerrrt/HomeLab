@@ -129,7 +129,8 @@ if [[ "${1:-}" == "--self-test" ]]; then
       fail=1
     fi
   }
-  # #294's own case, on the rule as it reads on main: the middle one of three.
+  # #294's own case, on the catch-all rule as it read on main in 2026-09 (it has
+  # since changed): the middle one of three.
   check "the middle key of three goes, and the commas stay right" "$(rule "${A}" "${C}")" "${B}" "${A}" "${B}" "${C}"
   # The trailing comma is the failure a hand-edit makes: sops reads it as an
   # empty recipient and refuses the file.

@@ -4,7 +4,7 @@ Documentation=file:///home/robo/code/Gerrrt/HomeLab/docs/runbooks/schedule-maint
 
 [Timer]
 Unit=homelab-pkg-state.service
-# 09:00, last in the morning run and a quarter-hour after smart-state-remote.
+# 09:00, a quarter-hour after smart-state-remote.
 # Both reach the firewall over SSH, so keeping them adjacent means a morning
 # where morpheus is unreachable shows up as two neighbouring failures rather
 # than two unrelated ones — the argument every job in this block makes for its

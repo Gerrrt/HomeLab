@@ -198,19 +198,24 @@ def latest_galaxy(fqcn: str) -> str:
     return fetch(url)["highest_version"]["version"]
 
 
+def pins_missing(packer: list, galaxy: list, images: list) -> bool:
+    """True when any of the three sources yielded nothing: the check has stopped checking it."""
+    return not packer or not galaxy or len(images) != 2
+
+
 def main() -> int:
     yaml = require_yaml()
-    checks = [
+    packer = [
         (label, pinned, lambda r=repo: latest_github(r), newer)
         for label, repo, pinned in packer_pins(PACKER.read_text(encoding="utf-8"))
     ]
-    checks += [
+    galaxy = [
         (f"galaxy collection {fqcn}", pinned, lambda f=fqcn: latest_galaxy(f), newer)
         for fqcn, pinned in galaxy_pins(yaml.safe_load(GALAXY.read_text(encoding="utf-8")))
     ]
     images = image_checks(IMPORT.read_text(encoding="utf-8"))
-    checks += images
-    if not checks or len(images) != 2:
+    checks = packer + galaxy + images
+    if pins_missing(packer, galaxy, images):
         print(
             "pins missing from packer/versions.pkr.hcl, ansible/requirements.yml or "
             "scripts/import-cloud-template.sh — this check has stopped checking",
@@ -269,6 +274,10 @@ def self_test() -> int:
             galaxy_pins({"collections": [{"name": "microsoft.ad", "version": "1.12.1"}]}),
             [("microsoft.ad", "1.12.1")],
         ),
+        ("all three sources yielding pins is not missing", pins_missing([1], [1], [1, 2]), False),
+        ("a requirements.yml that yields no collection is missing", pins_missing([1], [], [1, 2]), True),
+        ("a versions.pkr.hcl that yields no plugin is missing", pins_missing([], [1], [1, 2]), True),
+        ("one image pin of two is missing", pins_missing([1], [1], [1]), True),
         ("1.10.0 is newer than 1.9.9, not older", version_key("1.10.0") > version_key("1.9.9"), True),
         ("a v prefix does not change the answer", version_key("v1.2.4") == version_key("1.2.4"), True),
         (

@@ -215,6 +215,9 @@ stamp_age() {
 # the one whose tree was populated by hand; a restore that hands it back
 # root-owned is a CA that cannot open its own key. Home Assistant's image has
 # no non-root mode at all (DIFFERENCE 6 there), so its volume is root's too.
+#
+# An archived volume with no row here is restored but its ownership is not
+# checked: today alertmanager-data, alloy-data and speedtest-data.
 declare -A EXPECT_UID=(
   [prometheus-data]=65534
   [loki-data]=10001
@@ -226,8 +229,6 @@ declare -A EXPECT_UID=(
   # Memos runs as the image's own 10001, which owns /var/opt/memos in it.
   [memos-data]=10001
   [home-assistant-config]=0
-  # AdGuard runs as nobody and its work directory is nobody's in the image.
-  [adguard-work]=65534
   # Postgres, as the image's own postgres user.
   [immich-db]=999
   # Paperless-ngx's Postgres and Valkey run as 999 too. Its other two volumes
@@ -520,7 +521,7 @@ for v in "${TARGETS[@]}"; do
   # above, not pretending the window is closed.
   #
   # Extracted as root, with --numeric-owner, so tar can put back the uids the
-  # services run as (65534, 10001, 472) rather than remapping them.
+  # services run as (EXPECT_UID's, above) rather than remapping them.
   age --decrypt -i "${AGE_IDENTITY}" "${SET_DIR}/${v}.tar.gz.age" \
     | docker run --rm -i --network none --log-driver none --label homelab.logs=off \
         -v "${PROJECT}_${v}:/data" "${ARCHIVER}" \

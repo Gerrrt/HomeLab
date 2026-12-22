@@ -2,8 +2,9 @@
 # Its variables are the sourcing suite's to read, so shellcheck sees them unused:
 # shellcheck disable=SC2034
 #
-# The fixture behind `backup-volumes.sh --self-test` and
-# `restore-volumes.sh --self-test` (#854). Sourced, never run: it has no
+# The fixture behind `backup-volumes.sh --self-test`,
+# `restore-volumes.sh --self-test` (#854) and `restore-drill.sh --self-test`.
+# Sourced, never run: it has no
 # dispatch of its own, so scripts/self-tests.sh does not count it as a suite.
 #
 # WHAT IT BUILDS, AND WHY NOTHING IS STUBBED

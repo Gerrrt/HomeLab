@@ -1215,7 +1215,7 @@ after being converted to query parameters, so they never become metric labels.
 make up                    # render secrets, start everything
 make ps                    # container status
 make logs SERVICE=grafana  # tail one service
-make reload                # hot-reload Prometheus, Alertmanager, snmp-exporter
+make reload                # reload Prometheus, Alertmanager, exporters; restart Alloy, relay, proxy, HA
 make validate              # the local validation suite: CI's checks, less those that need its runners
 make backup                # quiesce, archive, encrypt and verify the data volumes
 make restore ARGS=--list   # the backup sets that exist

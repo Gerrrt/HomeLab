@@ -14,7 +14,8 @@
 # logged to the firewall's syslog, which morpheus ships to Loki.
 #
 #   verb                       what runs                                   used by
-#   config-xml                 cat /cf/conf/config.xml                     make backup-firewall
+#   config-xml                 cat /cf/conf/config.xml                     make backup-firewall,
+#                                                                          check-network-inventory
 #   gateway-status             pfSsh.php playback gatewaystatus            make gateway-state
 #   ping4 ADDR | ping6 ADDR    ping -c 2 -t 5 ADDR, exit status only       make gateway-state
 #   ddns-state RESOLVER        the DDNS record check below, one word       make gateway-state

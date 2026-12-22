@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 #
 # Decrypt secrets and render the config files that cannot take environment
-# variables at runtime.
+# variables at runtime, and the stack's .env. Beside snmp_exporter's config,
+# the original case below, it writes Alertmanager's channel files, the trust
+# bundles, the SOC's Wazuh credentials and the login probe's accounts, each
+# for the stacks that have them.
 #
 # snmp_exporter reads its config once at startup and does no variable
 # expansion, so the community strings have to be substituted into a real file.
@@ -54,9 +57,10 @@ info() { printf '\033[0;34m--\033[0m %s\n' "$*"; }
 #
 # The list is scraped from compose.yaml rather than repeated here so the two
 # cannot drift — the same trick seed-validation-env.sh uses for the ${VAR:?}
-# guards. Anchored on the mount-list item, not on the path fragment: two
-# comments in compose.yaml contain the string "certificates/" and a looser
-# pattern reports them as missing files. That exact mistake is recorded in the
+# guards. Anchored on the mount-list item, short form (`- ../../certificates/
+# x.pem:...`) or long form (`source: ../../certificates/x.pem`), not on the path
+# fragment: two comments in compose.yaml contain the string "certificates/" and
+# a looser pattern reports them as missing files. That exact mistake is recorded in the
 # alertmanager url_file cross-check below, where a bare `secrets/[a-z_]+`
 # matched this script's own header comment.
 # ---------------------------------------------------------------------------
@@ -76,9 +80,9 @@ while read -r cert; do
   else
     absent+=("${cert}")
   fi
-done < <(grep -oE '^[[:space:]]*-[[:space:]]*\.\./\.\./certificates/[^:]+:' \
+done < <(grep -oE '^[[:space:]]*(-|source:)[[:space:]]*\.\./\.\./certificates/[^:[:space:]]+' \
            "${STACK_DIR}/compose.yaml" 2>/dev/null \
-         | sed 's|^[^.]*\.\./\.\./||; s|:$||' | sort -u)
+         | sed 's|^[^.]*\.\./\.\./||' | sort -u)
 # Reported with die's multi-line form rather than a heredoc: the repo's
 # .editorconfig rejects tabs, and <<- strips only tabs. gen-certs.sh already
 # reports its clobber guards this way.
@@ -122,16 +126,27 @@ Full procedure in docs/runbooks/build-the-tier-ca.md." ;;
 $(printf '  %s\n' "${absent[@]}")
 
 Grafana serves https from the leaf and Prometheus verifies it with the CA, so
-the stack cannot start without them. Generate them with:
+the stack cannot start without them.
+
+If ca.pem is listed and this is a REBUILT host, the CA already exists: restore
+it from the offline medium (docs/runbooks/back-up-the-ca-key.md, \"Restoring on
+a rebuilt host\") and do NOT run \`make certs ARGS=--ca\`, which mints a second
+CA no client trusts. Only a first-ever build creates it:
 
   make certs ARGS=--ca
+
+Then issue each leaf listed above:
+
   make certs ARGS=\"--host grafana.matrix.elysium --ip 10.0.99.20 --dns grafana\"
   make certs ARGS=\"--host speedtest.matrix.elysium --ip 10.0.99.20 --dns speedtest-tracker\"
   make certs ARGS=\"--host prometheus.matrix.elysium --ip 10.0.99.20 --dns caddy\"
+  make certs ARGS=\"--host syslog.matrix.elysium --ip 10.0.99.20\"
+  make certs ARGS=\"--host morpheus.matrix.elysium --ip 10.0.99.1 --client\"
 
-The speedtest leaf serves speedtest-tracker's UI (#914), and the prometheus
-leaf the ingest proxy on 9090 and 3100 (#764). Where the CA already exists,
-skip the first line: a second CA is one no client trusts.
+The speedtest leaf serves speedtest-tracker's UI (#914), the prometheus leaf
+the ingest proxy on 9090 and 3100 (#764), and the syslog leaf Alloy's TLS
+syslog listener, which accepts only morpheus's client certificate (#1049,
+docs/runbooks/ship-firewall-logs.md §1).
 
 Full procedure in docs/runbooks/generate-certificates.md.
 
@@ -263,13 +278,15 @@ AM_CONFIG="${STACK_DIR}/alertmanager/alertmanager.yaml"
 # YAML: a comment mentioning a guard sent this to SOPS for a key no stack has
 # (#107).
 #
-# The three excluded names are the ones THIS script writes into .env further
+# The four skipped names are the ones THIS script writes into .env further
 # down — they are guarded in compose.yaml but they are not secrets, and asking
-# SOPS for them would fail every render.
+# SOPS for them would fail every render. A fifth, GLANCE_PODCAST_SHOWS, is also
+# written here, reshaped from GLANCE_PODCASTS, so that source is required.
 #
-# For `stacks/observability` this produces the identical ten names the flat
-# array held, which is the property that makes the change safe: the two Grafana
-# keys come from its compose guards, and both conditionals below are true.
+# When the flat array was replaced, this produced for `stacks/observability`
+# the identical ten names it held, which is the property that made the change
+# safe: the two Grafana keys come from its compose guards, and both
+# conditionals below are true. Keys added since are required the same way.
 # ---------------------------------------------------------------------------
 # Command substitution rather than a process substitution feeding the loop: a
 # process substitution's exit status is not the loop's, so compose-guards.sh
@@ -369,15 +386,16 @@ done
 # compares the whole Authorization header against "Bearer <token>", so a short
 # token is a guessable credential, and two equal tokens make two hosts one:
 # revoking either revokes both, and the proxy's map refuses the duplicate key
-# at start anyway. 32 characters is the floor, and `openssl rand -hex 32` (64)
-# is what secrets/observability.example.yaml says to use.
+# at start anyway. 32 characters is the floor, and
+# `make gen-secret ARGS="--length 48 --count 4"` is what
+# secrets/observability.example.yaml says to use.
 ingest_tokens=()
 for var in "${REQUIRED[@]}"; do
   # INGEST_TOKEN alone is a client's own copy (stacks/soc, stacks/sensor,
   # #834), held to the same floor as the proxy's.
   [[ "${var}" == INGEST_TOKEN || "${var}" == INGEST_TOKEN_* ]] || continue
   value="${!var}"
-  ((${#value} >= 32)) || die "${var} in ${SECRETS_FILE} is ${#value} characters; the floor is 32 (openssl rand -hex 32)"
+  ((${#value} >= 32)) || die "${var} in ${SECRETS_FILE} is ${#value} characters; the floor is 32 (make gen-secret ARGS=\"--length 48\")"
   for seen in "${ingest_tokens[@]}"; do
     [[ "${!seen}" != "${value}" ]] || die "${var} and ${seen} in ${SECRETS_FILE} are the same token; each client needs its own"
   done
@@ -533,26 +551,15 @@ if [[ -f "${AM_CONFIG}" ]]; then
 fi
 
 # ---------------------------------------------------------------------------
-# Render the SOC stack's two files
-#
-# internal_users.yml is the indexer's user database and carries the bcrypt
-# hash of two passwords; the tracked copy keeps ${PLACEHOLDERS} for the same
-# reason snmp.yaml does. authd.pass is what an agent presents to enrol
-# (ossec.conf: <use_password>yes) — the manager reads the first line of the
-# file, and nothing else does. Both are 0600, like everything else rendered
-# here, and the containers that mount them run as this uid: the indexer image
-# runs as 1000, so the deploying user on odin must be uid 1000 — the first
-# user Ubuntu creates — or the indexer cannot read its own user database and
-# fails its healthcheck with a permission error two layers down.
-# ---------------------------------------------------------------------------
-# ---------------------------------------------------------------------------
 # Wazuh 5.0's credentials (ADR-0219)
 #
 # Each value is checked against 5.0's rule for supplied passwords before it is
 # written, because the component checks it only at its first start, and a
 # refusal there is a container that exits naming the key: 12 to 64 characters,
 # only A-Z a-z 0-9 and . , _ + : @ % ^ = ~ -, with at least one of each class
-# and one symbol. `!` is not in the set, and gen-secret's output can carry it.
+# and one symbol. gen-secret's output is letters and digits only, so it has no
+# symbol and fails the last of those checks: add one from the set by hand, and
+# not `!`, which the BloodHound examples append and this set refuses.
 #
 # The files are 0644 inside a 0700 directory, and that is measured, not loose.
 # Each image reads /run/secrets/wazuh-credentials as root with every capability
@@ -592,6 +599,17 @@ if [[ -d "${WAZUH_CRED_DIR}" ]]; then
   done
   unset content
 elif [[ -d "${WAZUH_DIR}" ]]; then
+  # Render the SOC stack's two files
+  #
+  # internal_users.yml is the indexer's user database and carries the bcrypt
+  # hash of two passwords; the tracked copy keeps ${PLACEHOLDERS} for the same
+  # reason snmp.yaml does. authd.pass is what an agent presents to enrol
+  # (ossec.conf: <use_password>yes) — the manager reads the first line of the
+  # file, and nothing else does. Both are 0600, like everything else rendered
+  # here, and the containers that mount them run as this uid: the indexer image
+  # runs as 1000, so the deploying user on odin must be uid 1000 — the first
+  # user Ubuntu creates — or the indexer cannot read its own user database and
+  # fails its healthcheck with a permission error two layers down.
   if [[ "$(id -u)" != "1000" ]]; then
     die "rendering ${STACK} as uid $(id -u): the indexer image runs as uid 1000 and
 mounts the 0600 file this writes, so it has to be rendered by uid 1000. On odin
@@ -620,22 +638,6 @@ that is the first user the installer created; run this as that user."
 fi
 
 # ---------------------------------------------------------------------------
-# Write .env for compose interpolation
-#
-# Only the values compose actually interpolates are written here. The SNMP
-# communities go into the rendered snmp.yaml and the receiver URLs into their
-# own files under alertmanager/.rendered; copying them into .env as well would
-# spread the same secret across two files for no benefit.
-# ---------------------------------------------------------------------------
-# The union across stacks, not a per-stack list: a name absent from this
-# stack's SOPS file is simply not written (the loop below skips unset names),
-# so the estate's render never sees STEPCA_PASSWORD and the sensitive tier's
-# never sees the Grafana values. A new `${VAR:?}` guard in any compose.yaml
-# that names a SOPS value has to be added here, or render passes and `make up`
-# then dies on the unset variable — the guard and this list are two copies of
-# one fact, and scripts/seed-validation-env.sh is the third.
-# scripts/check_compose_vars.py holds the three together in CI: #1566 added
-# WALL_HA_TOKEN's guard and stand-in but not this line, and only trinity saw it.
 # The login probe's accounts (ADR-0163), into probe/.rendered/credentials.json.
 # Optional, unlike every block above: the probe stays off (its compose profile)
 # until these keys exist, and a journey whose keys are absent is skipped. So
@@ -680,6 +682,23 @@ os.replace(tmp, path)' \
   fi
 fi
 
+# ---------------------------------------------------------------------------
+# Write .env for compose interpolation
+#
+# Only the values compose actually interpolates are written here. The SNMP
+# communities go into the rendered snmp.yaml and the receiver URLs into their
+# own files under alertmanager/.rendered; copying them into .env as well would
+# spread the same secret across two files for no benefit.
+# ---------------------------------------------------------------------------
+# The union across stacks, not a per-stack list: a name absent from this
+# stack's SOPS file is simply not written (the loop below skips unset names),
+# so the estate's render never sees STEPCA_PASSWORD and the sensitive tier's
+# never sees the Grafana values. A new `${VAR:?}` guard in any compose.yaml
+# that names a SOPS value has to be added here, or render passes and `make up`
+# then dies on the unset variable — the guard and this list are two copies of
+# one fact, and scripts/seed-validation-env.sh is the third.
+# scripts/check_compose_vars.py holds the three together in CI: #1566 added
+# WALL_HA_TOKEN's guard and stand-in but not this line, and only trinity saw it.
 COMPOSE_VARS=(
   GRAFANA_ADMIN_USER
   GRAFANA_ADMIN_PASSWORD

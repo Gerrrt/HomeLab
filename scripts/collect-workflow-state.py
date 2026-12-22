@@ -3,8 +3,7 @@
 
 WHY THIS EXISTS
 
-Four workflows run only on a schedule: cve-scan, digests, the weekly docs
-audit and wiki-watch, and the Scorecard workflow too once it lands. Each one's
+The workflows in WORKFLOWS below run only on a schedule. Each one's
 failure is its notification: GitHub emails a failed run. A schedule that has
 stopped firing sends nothing at all, and that silence looks exactly like a
 quiet week. GitHub stops a public repository's schedules silently after 60
@@ -33,14 +32,15 @@ API:
   /actions/workflows/<file>                                  its state
   /actions/workflows/<file>/runs?event=schedule&status=completed&per_page=1
                                                              its newest finished scheduled run
-The repository is public, so no token is needed, and the job makes about ten
-calls a day against an anonymous limit of 60 an hour. GITHUB_TOKEN is used if
+The repository is public, so no token is needed, and the job makes two calls
+per workflow, once a day, against an anonymous limit of 60 an hour. GITHUB_TOKEN is used if
 set, as check-ruleset.sh uses it, and is sent as a header, never in an
 argument.
 
 A workflow that has never had a scheduled run is counted from the day the
 workflow was created, not from 0. A newly added workflow is not stale before
-its first Monday, but one whose schedule never fires still ages out.
+its first scheduled run is due, but one whose schedule never fires still ages
+out.
 
 WHERE THE OUTPUT GOES
 
@@ -159,8 +159,8 @@ def token_expiry(issued: str, days: int = TOKEN_LIFETIME_DAYS) -> int:
     return int((start + dt.timedelta(days=days)).timestamp())
 
 
-def workflow_state(name: str, get=fetch) -> tuple[int, int] | None:
-    """(active 0/1, last scheduled run Unix time) for one workflow, or None if absent."""
+def workflow_state(name: str, get=fetch) -> tuple[int, int, int] | None:
+    """(active 0/1, last scheduled run Unix time, has_run 0/1) for one workflow, or None if absent."""
     try:
         wf = get(f"/repos/{REPO}/actions/workflows/{name}")
     except NotFound:

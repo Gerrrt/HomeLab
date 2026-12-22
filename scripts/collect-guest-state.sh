@@ -215,10 +215,10 @@ parse_backup_jobs() {
   '
 }
 
-# Expands parse_backup_jobs' lines into the selected VMIDs, one per line.
-# `$1` is every guest's VMID, space-separated, for `all`; user.cfg on stdin's
-# second half is not used: pool members come from USER_CFG directly. A pool
-# line in user.cfg is `pool:<name>:<comment>:<vmid,vmid,...>:<storage...>`.
+# Expands parse_backup_jobs' lines, on stdin, into the selected VMIDs, one per
+# line. `$1` is every guest's VMID, space-separated, for `all`; `$2` is the
+# contents of user.cfg, where pool members come from. A pool line in user.cfg
+# is `pool:<name>:<comment>:<vmid,vmid,...>:<storage...>`.
 expand_backup_selection() {
   local all_vmids="$1" user_cfg="$2" kind arg v
   while read -r kind arg; do

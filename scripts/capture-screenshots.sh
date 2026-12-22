@@ -9,8 +9,9 @@
 # profile, renders, and stops it again. Nothing is left running.
 #
 # The Grafana password is read in-process via scripts/secrets-env.sh and passed
-# to curl on stdin through --config, never in argv: everything in argv is
-# visible in `ps` to every user on the host for the life of the request.
+# to curl through --config, in a 0600 mktemp file the EXIT trap removes, never
+# in argv: everything in argv is visible in `ps` to every user on the host for
+# the life of the request.
 #
 # Usage: scripts/capture-screenshots.sh [stack]          (default: observability)
 #        scripts/capture-screenshots.sh --check [stack]  heights only: no docker,

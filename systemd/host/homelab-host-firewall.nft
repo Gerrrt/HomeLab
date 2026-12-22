@@ -2,9 +2,11 @@
 # prometheus's host firewall (ADR-0203). Installed as
 # /etc/homelab/host-firewall.nft and loaded by homelab-host-firewall.service,
 # which replaces @VERDICT@ with `accept` (MODE=log) or `drop` (MODE=enforce)
-# from /etc/default/homelab-host-firewall. In log mode nothing is refused, and
-# every packet enforce mode would refuse is logged with the same prefix, so a
-# week of log mode is the measurement that enforce mode is safe.
+# from /etc/default/homelab-host-firewall. In log mode nothing is refused but
+# a conntrack-INVALID packet to the host itself, which input drops in both
+# modes and does not log; every packet enforce mode would refuse beyond that
+# is logged with the same prefix, so a week of log mode is the measurement
+# that enforce mode is safe.
 #
 # ITS OWN TABLE. Docker writes `ip filter`, `ip nat` and DOCKER-USER through
 # iptables-nft and never touches a table it did not make, so this one
@@ -59,6 +61,7 @@ table inet homelab_host {
         type filter hook input priority filter; policy accept;
         iif lo accept
         ct state established,related accept
+        # In both modes, unlogged: not part of the log-mode measurement.
         ct state invalid drop
         iifname { "docker0", "br-*", "veth*" } accept
         meta l4proto { icmp, ipv6-icmp } accept

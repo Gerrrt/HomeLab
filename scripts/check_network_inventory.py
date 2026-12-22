@@ -192,7 +192,10 @@ def neighbours(arp_text: str, wan: frozenset[str] | set[str] = frozenset()) -> l
     for line in arp_text.splitlines():
         m = ARP_RE.match(line.strip())
         if not m or m.group("mac") == "(incomplete)" or "permanent" in m.group("rest"):
-            continue  # unresolved, or the firewall's own address
+            # Unresolved, or the firewall's own address. A DHCP static mapping
+            # with Static ARP ticked also prints `permanent`, so such a host
+            # would be dropped here too and could only ever read as absent.
+            continue
         seg = segment_of(m.group("iface"), wan)
         if seg is not None:
             out.append(Neighbour(seg, m.group("ip"), m.group("mac")[:8]))

@@ -4,8 +4,9 @@
 [![installed by](https://img.shields.io/badge/installed%20by-make%20install--timers-30363d?style=plastic)](../scripts/install-timers.sh)
 [![checked by](https://img.shields.io/badge/checked%20by-make%20check--timers-30363d?style=plastic)](../scripts/install-timers.sh)
 
-The schedule. Every unit here is a `.service` and `.timer` pair, and they are
-what stop backups, proofs and deployment being things someone has to remember
+The schedule. Every unit in `systemd/`, `sensitive/` and `agent/` is a
+`.service` and `.timer` pair (`host/` and `kick/`, below, are not schedules),
+and they are what stop backups, proofs and deployment being things someone has to remember
 ([#77](https://github.com/Gerrrt/HomeLab/issues/77)). Two rules make that hold:
 
 - **A job that stops running pages.** On the monitoring host and `trinity`,
@@ -17,7 +18,9 @@ what stop backups, proofs and deployment being things someone has to remember
   [`scripts/install-timers.sh`](../scripts/install-timers.sh), with each
   job's staleness threshold beside it. `make check-timers` fails when a unit
   exists without a row, a row without a unit, or a threshold is less than
-  twice its timer's period, so one late run never pages.
+  twice its timer's period, so one late run never pages. That table and
+  check cover `systemd/` and `sensitive/`; agent units are rows in
+  `install-agent-collectors.sh` instead, which `make check-timers` does not read.
 
 Times are the host's local time. That is UTC on the monitoring host and
 the Packer-built guests, and Pacific on `Saruman`, whose agent units below
@@ -32,7 +35,7 @@ job goes stale, is
 | Directory | Host | Installed by | Runs through |
 | --- | --- | --- | --- |
 | `systemd/` | `prometheus`, the monitoring host | `make install-timers` | `scripts/run-scheduled.sh`, from the deployment checkout |
-| [`sensitive/`](sensitive) | `trinity` | `make install-timers ARGS="--profile sensitive"` | the same, with `@DEPLOY_ROOT@` and `@RUN_USER@` filled in at install |
+| [`sensitive/`](sensitive) | `trinity` | `make install-timers PROFILE=sensitive` | the same, with `@DEPLOY_ROOT@` and `@RUN_USER@` filled in at install |
 | [`agent/`](agent) | each agent host, by what it can run | `make install-agent-collectors AGENT=user@host` | a collector copied to `/usr/local/bin`; an agent host has no checkout |
 | [`host/`](host) | `prometheus`, and `trinity` for one unit | `make install-host-units` (`PROFILE=sensitive` on `trinity`) | nothing: not a schedule. On `prometheus`, Docker waits for `10.0.99.20` ([ADR-0105](../docs/adr/0105-hold-docker-until-the-monitoring-hosts-address-exists.md)). On both, `DOCKER-USER` drops conntrack-INVALID packets after every Docker start ([ADR-0153](../docs/adr/0153-drop-conntrack-invalid-packets-in-docker-user.md)). On `prometheus` alone, `homelab-host-firewall` loads an nftables table of its own, `inet homelab_host`, from `homelab-host-firewall.nft`: installed but not started, and in log mode until `MODE=enforce` ([ADR-0203](../docs/adr/0203-fence-prometheus-with-an-nftables-table-of-its-own.md), [`restore-the-stack.md`](../docs/runbooks/restore-the-stack.md#fence-the-host)) |
 | [`kick/`](kick) | `prometheus`, and `trinity` | `scripts/install-deploy-kick.sh --install` (`--profile sensitive` on `trinity`) | nothing: not a schedule. A listener holds the deploy-ping subscription and touches a file; a path unit then starts the host's own converge unit two minutes later ([ADR-0159](../docs/adr/0159-kick-converge-from-a-ci-green-ping.md)) |
@@ -109,7 +112,9 @@ Each collector's own output is watched instead: an alert fires when a host that
 `homelab-zeek-mirror` and `homelab-prune-images` write no `.prom` and are not
 collectors: `zeek-mirror-state` reports on the first, and nothing watches the
 second. `install-agent-collectors.sh` installs only the collectors a host can
-run, and reports the rest as skipped.
+run. Each one it cannot run is a FAIL and the run exits 1, so a run without
+`--only` ends red on every host; the runbooks install each collector by name
+with `--only`.
 
 Three agent units share a name with the monitoring host's: `homelab-patch-state`,
 `homelab-smart-state` and `homelab-prune-images`. Both installers write the same
@@ -133,11 +138,11 @@ to the estate's, where `ScheduledJobFailed` reads its exit code and
 | `homelab-drift-check` | daily 06:30 | `oracle` | The wiki's drift check |
 | `homelab-backup-retention` | daily 08:15 | `oracle` | Ages out the off-host copies the backup keys cannot delete ([ADR-0204](../docs/adr/0204-let-the-backup-keys-add-to-oracle-and-never-delete.md)); `homelab_job_*` to the estate |
 | `homelab-container-state` | every 15 min | `oracle` | When each wiki container was created, which is the stack's last deploy |
-| `homelab-pve-version` | daily 08:15 | `Saruman` | The Proxmox VE version |
+| `homelab-pve-version` | daily 08:15 | `Saruman`, `gandalf` | The Proxmox VE version |
 | `homelab-cert-expiry` | daily 08:30 | `Saruman` | When its own `:8006` certificate and the iLO's expire ([#857](https://github.com/Gerrrt/HomeLab/issues/857)) |
 | `homelab-lab-cert-expiry` | daily 08:30 | `alexander` | When the lab's leaf expires, as Grafana and the ingest proxy serve it |
-| `homelab-pve-firewall-state` | every 5 min | `Saruman` | Whether the Proxmox firewall is on |
-| `homelab-guest-state` | every 10 min | `Saruman` | Which guests are running |
+| `homelab-pve-firewall-state` | every 5 min | `Saruman`, `gandalf` | Whether the Proxmox firewall is on |
+| `homelab-guest-state` | every 10 min | `Saruman`, `gandalf` | Which guests are running |
 | `homelab-guest-disk-state` | every 10 min | `Saruman` | How full the guests' filesystems are |
 | `homelab-wazuh-manager-state` | every 5 min | `odin` | The Wazuh manager's agents, queues and dropped events ([#1038](https://github.com/Gerrrt/HomeLab/issues/1038)) |
 | `homelab-guest-service-state` | every 5 min | `Saruman` | Whether the named lab services are healthy ([#858](https://github.com/Gerrrt/HomeLab/issues/858)), and whether a lab alert has gone unattended (ADR-0151) |
@@ -161,7 +166,9 @@ to the estate's, where `ScheduledJobFailed` reads its exit code and
    An estate service's `ExecStart` goes through `run-scheduled.sh`.
 3. Add its row, with a staleness threshold, to `install-timers.sh` (or a
    collector row to `install-agent-collectors.sh`).
-4. Run `make docs`. The tables above are written from each timer's
-   `OnCalendar=` and its service's `Description=`, so that line is what the
-   README says the job does; `make docs-check` fails until they agree.
+4. Run `make docs`. The monitoring host's and `trinity`'s tables above are
+   written from each timer's `OnCalendar=` and its service's `Description=`,
+   so that line is what the README says the job does; `make docs-check` fails
+   until they agree. The agent table is written by hand: `make docs-check`
+   fails only when a unit is missing from it, so add its row yourself.
 5. Run `make check-timers`, then install it on the host.

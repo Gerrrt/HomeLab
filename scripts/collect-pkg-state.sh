@@ -191,7 +191,8 @@ read -r behind system_update <<<"$(printf '%s\n' "$raw" | parse_pkg_version)"
 # "behind" readable as a proportion rather than a bare number.
 installed="$(ssh -o BatchMode=yes -o ConnectTimeout=10 "$SSH_TARGET" \
   pkg-count 2>/dev/null | tr -d ' \r')"
-[[ "$installed" =~ ^[0-9]+$ ]] || installed=0
+# Unread is left out of the file, not written as 0: the header's rule.
+[[ "$installed" =~ ^[0-9]+$ ]] || installed=""
 
 emit() {
   cat <<EOF
@@ -201,6 +202,9 @@ homelab_pkg_upgrades_pending{host="${HOST_LABEL}"} ${behind}
 # HELP homelab_pkg_system_update_available 1 when a pfSense system package is behind the repository.
 # TYPE homelab_pkg_system_update_available gauge
 homelab_pkg_system_update_available{host="${HOST_LABEL}"} ${system_update}
+EOF
+  [[ -n "${installed}" ]] || return 0
+  cat <<EOF
 # HELP homelab_pkg_installed_total Packages installed on this host.
 # TYPE homelab_pkg_installed_total gauge
 homelab_pkg_installed_total{host="${HOST_LABEL}"} ${installed}
@@ -226,4 +230,4 @@ chmod 0644 "${tmp}"
 mv -f "${tmp}" "${PROM}"
 
 printf 'pkg-state host=%s behind=%s system_update=%s installed=%s\n' \
-  "${HOST_LABEL}" "${behind}" "${system_update}" "${installed}"
+  "${HOST_LABEL}" "${behind}" "${system_update}" "${installed:-unread}"

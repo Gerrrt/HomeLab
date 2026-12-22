@@ -91,8 +91,8 @@ SECOND_RECIPIENT_REQUIRED = {
     "secrets/sensitive.sops.yaml": "trinity's key also encrypts the tier's volume backups, Vaultwarden's "
     "among them (backup-volumes.sh STACK=sensitive)",
     "secrets/tofu.sops.yaml": "the state passphrase: without it the encrypted OpenTofu state is unreadable (ADR-0076)",
-    "secrets/lab.sops.yaml": "PBS_ENCRYPTION_KEY, the only key that reads Saruman's backups on golem, and alexander's "
-    "own backup is encrypted with it, so its key cannot be the only way in (#671)",
+    "secrets/lab.sops.yaml": "PBS_ENCRYPTION_KEY, the only key that reads Saruman's backups on golem, so the "
+    "lab key cannot be the only way in (#671)",
 }
 
 
@@ -242,6 +242,32 @@ def check_recipients(
                 f"{path} opens with {len(have)} key — {reason}, so losing that key loses data (ADR-0024). {how}"
             )
     return problems
+
+
+def match_rules(patterns: list[tuple[str, re.Pattern[str]]], paths: list[str]) -> tuple[list[str], dict[str, str]]:
+    """Each path's first matching rule, as sops picks it, and the problems: a
+    path no rule matches, and a rule no path reaches."""
+    problems: list[str] = []
+    matched_by: dict[str, str] = {}
+    used: set[str] = set()
+    for path in paths:
+        hit = next((raw for raw, pat in patterns if pat.search(path)), None)
+        if hit is None:
+            problems.append(f"{path} matches no creation_rule in {POLICY.name} — sops will refuse to encrypt it")
+            continue
+        matched_by[path] = hit
+        used.add(hit)
+
+    # The assertion that would have caught the lab rule.
+    for raw, _pat in patterns:
+        if raw not in used:
+            problems.append(
+                f"creation_rule {raw!r} matches none of the files this "
+                f"repository encrypts — sops does not warn about a dead rule, "
+                f"it silently uses the next one, so the recipient separation "
+                f"this rule was added for is not in effect (ADR-0020)"
+            )
+    return problems, matched_by
 
 
 def self_test() -> int:
@@ -412,6 +438,28 @@ def self_test() -> int:
         ok = len(got) == want
         failed += not ok
         print(f"  {'PASS' if ok else 'FAIL'} {name}" + ("" if ok else f" (got {got})"))
+
+    # The dead-rule assertion, the one the script exists for: the lab rule as
+    # first written could never match, and sops used the next rule silently.
+    def rules_for(*raw: str) -> list[tuple[str, re.Pattern[str]]]:
+        return [(r, re.compile(r)) for r in raw]
+
+    paths = ["secrets/lab.sops.yaml", "secrets/observability.sops.yaml"]
+    dead = [
+        ("a rule for each path passes", rules_for(r"secrets/lab\.sops\.yaml$", r"secrets/.*\.sops\.yaml$"), paths, 0),
+        (
+            "the original lab regex, which matches nothing, fails",
+            rules_for(r"secrets/lab\..*\.sops\.ya?ml$", r"secrets/.*\.sops\.yaml$"),
+            paths,
+            1,
+        ),
+        ("a path no rule matches fails", rules_for(r"secrets/lab\.sops\.yaml$"), paths, 1),
+    ]
+    for name, patterns, where, want in dead:
+        got, _ = match_rules(patterns, where)
+        ok = len(got) == want
+        failed += not ok
+        print(f"  {'PASS' if ok else 'FAIL'} {name}" + ("" if ok else f" (got {got})"))
     return 1 if failed else 0
 
 
@@ -445,26 +493,8 @@ def main() -> int:
     paths.append("backups/firewall/config-20260101T000000Z.sops.yaml")
     paths.append("backups/switch/config-20260101T000000Z.sops.yaml")
 
-    matched_by: dict[str, str] = {}
-    used: set[str] = set()
-    for path in paths:
-        hit = next((raw for raw, pat in patterns if pat.search(path)), None)
-        if hit is None:
-            problems.append(f"{path} matches no creation_rule in {POLICY.name} — sops will refuse to encrypt it")
-            continue
-        matched_by[path] = hit
-        used.add(hit)
-
-    # The assertion that would have caught the lab rule.
-    for raw, _pat in patterns:
-        if raw not in used:
-            problems.append(
-                f"creation_rule {raw!r} matches none of the files this "
-                f"repository encrypts — sops does not warn about a dead rule, "
-                f"it silently uses the next one, so the recipient separation "
-                f"this rule was added for is not in effect (ADR-0020)"
-            )
-
+    found, matched_by = match_rules(patterns, paths)
+    problems.extend(found)
     problems.extend(check_separation(rules, matched_by))
 
     # Checks 4 and 5, over every committed secrets file, tofu's included.

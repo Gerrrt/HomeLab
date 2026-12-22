@@ -14,11 +14,13 @@ when the two disagree, in both directions:
     under `not_a_control` with the reason. A new timer cannot arrive without
     someone saying what it proves.
 
-It also writes the two things made from the catalogue:
+It also writes the three things made from the catalogue:
 
   - docs/controls.md, the readable table. Generated, so it cannot drift; the
     default run fails when the committed copy differs from what --write
     would write.
+  - TRUST.md's controls table, between its BEGIN and END markers, held the
+    same way: the default run fails on drift there too.
   - homelab_control_evidence_info, one series per (control, evidence), into
     the textfile collector's directory. `make up` writes it on the monitoring
     host, and stacks/observability/prometheus/rules/controls.rules.yaml
@@ -26,8 +28,8 @@ It also writes the two things made from the catalogue:
     their proof, and it has no timestamp.
 
 Usage:
-  scripts/check_controls.py               check the catalogue and docs/controls.md
-  scripts/check_controls.py --write       rewrite docs/controls.md
+  scripts/check_controls.py               check the catalogue, docs/controls.md and TRUST.md
+  scripts/check_controls.py --write       rewrite docs/controls.md and TRUST.md's table
   scripts/check_controls.py --print-prom  print the textfile
   scripts/check_controls.py --write-prom  write homelab-controls.prom into
                                           $TEXTFILE_DIR (default

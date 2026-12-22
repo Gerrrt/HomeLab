@@ -65,8 +65,8 @@ MAX_REPETITIONS=25
 TIMEOUT=5
 RETRIES=3
 # A hard ceiling on requests, so a device that answers with the same OID
-# forever cannot turn this into a loop. 200 requests at max-repetitions 5 is a
-# thousand varbinds, several times any column this was written for.
+# forever cannot turn this into a loop. 200 requests at max-repetitions 25 is
+# five thousand varbinds, several times any column this was written for.
 MAX_REQUESTS=200
 
 DRY_RUN=0

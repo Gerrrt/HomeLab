@@ -1,7 +1,6 @@
 # Weekly quiesced backup of the observability stack's volumes.
 #
-# This unit is the fully-commented one of the five; the others state only what
-# differs. Installed by scripts/install-timers.sh, which is also what asserts
+# This unit is the fully-commented one; the others state only what differs. Installed by scripts/install-timers.sh, which is also what asserts
 # that every ExecStart= here goes through run-scheduled.sh (#77).
 [Unit]
 Description=HomeLab: quiesce the observability stack and archive its volumes
@@ -24,10 +23,10 @@ Group=robo
 # not. Without this the preflight `docker info` in backup-volumes.sh fails and
 # the backup never runs — a failure that does not reproduce interactively.
 SupplementaryGroups=docker
-# Load-bearing, not tidiness. backup-firewall.sh resolves backups/firewall and
-# .sops.yaml RELATIVE to the process's directory, so on that unit this line is
-# the difference between a backup and a crash. Same directive everywhere so the
-# five units cannot disagree about where the repository is.
+# Same directive everywhere so the units cannot disagree about where the
+# repository is. It was load-bearing on the firewall unit while
+# backup-firewall.sh resolved its paths relative to the process's directory;
+# since #611 they are anchored to the script's own repository.
 WorkingDirectory=/home/robo/code/Gerrrt/HomeLab
 Environment=STACK=observability
 # Explicit even though User= already sets $HOME from the passwd entry: the

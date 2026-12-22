@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Watch ADR-0089's triggers for leaving Wiki.js 2.x, weekly, off-host.
+"""Read Wiki.js advisories against the pin, weekly, off-host (ADR-0089, ADR-0108).
 
 WHAT THIS IS FOR. ADR-0089 keeps the household wiki on Wiki.js 2.x until one
 of three triggers fires:
@@ -205,7 +205,7 @@ def assess(pin_text: str, advisories: list[dict], releases: list[dict], now: dt.
                 )
             else:
                 report.findings.append(Finding(**base, kind="fired" if age >= CLOCK_DAYS else "clock"))
-            break  # one finding per advisory
+            break  # a readable hit ends the advisory; unreadable entries above do not
     if pin[0] != 2:
         return report  # triggers 2 and 3 are about leaving 2.x, and are spent (ADR-0108)
     for r in releases:

@@ -1949,9 +1949,11 @@ fingerprint of a house is not. Withheld on purpose:
 - **Anything in an image besides its pixels.** EXIF from a phone photo carries
   a GPS fix and the camera's serial, and a draw.io PNG carries the whole
   editable diagram, labels and all, which can say more than the picture.
-  `scripts/check_image_metadata.py`, run by `lint.sh`, fails a tracked image
-  with any chunk or segment a renderer does not need, or with bytes after its
-  end marker. Until 2026-11-29 two diagrams under `docs/diagrams/previous/`
+  `scripts/check_image_metadata.py`, run by `lint.sh`, fails a tracked PNG
+  with any chunk a renderer does not need, or with bytes after its end marker.
+  A JPEG is held to a weaker denylist (no EXIF, XMP, IPTC or comment segment),
+  and none is tracked. SVG is neither checked nor refused, so a drawn SVG is
+  read by eye before it is committed. Until 2026-11-29 two diagrams under `docs/diagrams/previous/`
   had their draw.io source embedded, one of them 9.9 MB appended after IEND,
   naming devices by room. Both were stripped without changing a pixel, and
   git history still holds the old files.

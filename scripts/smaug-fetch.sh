@@ -26,7 +26,8 @@
 #   if it is missing (stacks/media/cdrip/Dockerfile:cdrip/Dockerfile).
 #   D defaults to /mnt/erebor/apps/stack. A .sh is made executable.
 #
-# It refuses a dirty tree, and a HEAD that is not on origin/main: the commit
+# It refuses uncommitted changes to a named file, and a HEAD that is not on
+# origin/main: the commit
 # has to be one GitHub serves and one that went through review, or the URL it
 # prints fetches something else or nothing.
 #

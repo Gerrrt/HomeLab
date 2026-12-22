@@ -105,7 +105,7 @@ check_one() {
   # `docker compose config` is checked with. A Caddyfile can read the
   # environment (`{$VAR}`), and the observability one builds its token map
   # from it (#182). Unset, every token would be empty and the map would hold
-  # four identical keys, which Caddy refuses. Seeded, they are distinct, so this
+  # identical keys, which Caddy refuses. Seeded, they are distinct, so this
   # proves the map provisions with the values it will really be given.
   "${REPO_ROOT}/scripts/seed-validation-env.sh" "${work}/env" "${stack}"
 

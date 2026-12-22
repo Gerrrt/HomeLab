@@ -8,9 +8,10 @@ each file's line coverage with its floor in scripts/coverage-floors.json:
 
   - a file below its floor fails: a change took tested lines away, or added
     untested ones;
-  - a file two or more points above its floor fails too, as a stale floor:
-    `make coverage-floor` raises it, so the gain is kept rather than left as
-    room to slip back into;
+  - a floor two or more points under the one --update would write fails too,
+    as a stale floor (with SLACK at 1, a file measured three or more points
+    above it): `make coverage-floor` raises it, so the gain is kept rather
+    than left as room to slip back into;
   - a .py file with no floor, or a floor with no file, fails until
     `make coverage-floor` brings the two into line;
   - the total over every file is held the same way.

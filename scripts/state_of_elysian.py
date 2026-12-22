@@ -15,11 +15,13 @@ exercised (the files added to docs/exercises/), how much changed (changelog
 entries, pull requests merged, issues opened and closed), and where the
 estate stands at the quarter's end against where it stood at its start
 (ADRs, runbooks, alert rules, controls, VEX statements, the coverage floor
-and, once it exists, the mutation floors).
+and the mutation floors, where that file existed at the commit).
 
 Every number is counted from git at two commits, the last before the quarter
 began and the last before it ended, and from GitHub's search API for the
-quarter's dates. Nothing is estimated and no model writes or edits a word:
+quarter's dates — except the changelog entries, which are read by date from
+the checkout's docs/changelog.md and docs/changelog.d/, so an uncommitted
+entry file in a local run is counted. Nothing is estimated and no model writes or edits a word:
 the prose around the numbers is fixed in this file. A report is a record
 (docs/state/README.md): once committed it is never rewritten, and a later
 correction is a new report or a changelog entry.
@@ -263,7 +265,8 @@ def render(f: dict, written: dt.date) -> str:
         "",
         (
             "Whether the controls stayed fresh, what the SLOs attained, and what paged. Those are in "
-            "Prometheus on `prometheus`, and `docs/controls.md` and `docs/slos.md` say where to read them."
+            "Prometheus on `prometheus`: `docs/controls.md` says where to read the controls, and the SLOs "
+            "are `homelab_slo_error_ratio` and `homelab_slo_error_budget_remaining_ratio`."
         ),
     ]
     return "\n".join(out) + "\n"

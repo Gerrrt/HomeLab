@@ -14,11 +14,17 @@
 # never seen: compose not `config`-checked, rules not `promtool`-tested, images
 # pinned by nothing (#263, #264).
 #
-# The fix is one list, not eight. Anything that iterates stacks reads it from
-# here, including the Python checkers — a second implementation in Python would
-# be a second definition, and two definitions of "what a stack is" drift the
-# same way two copies of a device list do. That is the argument snmp-targets.sh
-# makes about the SNMP inventory, applied one level up.
+# The fix is one list, not eight. validate.sh, CI and several Python checkers
+# (check_rule_tests.py, check_sops_rules.py, check_compose_health.py,
+# prune_superseded_images.py among them) read it from here — a second
+# implementation in Python would be a second definition, and two definitions of
+# "what a stack is" drift the same way two copies of a device list do. That is
+# the argument snmp-targets.sh makes about the SNMP inventory, applied one level
+# up. Not every iterator does yet: check_compose_vars.py, check_image_pins.py,
+# check_ingest_bind.py, check_loki_coverage.py, check_vex.py,
+# verify_image_signatures.py, attack_layer.py and gameday.py glob
+# stacks/*/compose.yaml themselves, which is the same definition while
+# validate.sh and CI run this first and fail on a malformed stack directory.
 #
 # What counts as a stack
 # ----------------------

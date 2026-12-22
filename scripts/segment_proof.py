@@ -339,7 +339,7 @@ def report(decl: dict, rows: list[dict], runs: list[dict], unreached: list[str],
     counts = {v: sum(1 for r in rows if r["verdict"] == v) for v in ("pass", "FAIL", "unproved")}
     lines += [
         "",
-        f"Runs: {', '.join(f'{r["source"]} at {r["started"]}' for r in runs)}.",
+        f"Runs: {', '.join('{} at {}'.format(r['source'], r['started']) for r in runs)}.",
         f"{counts['pass']} pass, {counts['FAIL']} fail, {counts['unproved']} unproved.",
     ]
     if missing:

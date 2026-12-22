@@ -64,9 +64,9 @@
 # WHY NOTHING IS COPIED ANYWHERE ELSE
 #
 # The set leaving oracle IS the off-host copy. Copying it back to oracle's
-# backups/ would put the backup on the disk it is a backup of. It is not yet
-# on the offline medium: scripts/backup-offsite.sh carries the volume, NAS and
-# firewall sets, and adding this kind to it is its own change.
+# backups/ would put the backup on the disk it is a backup of. The offline
+# medium is the one other place it goes: scripts/backup-offsite.sh carries the
+# newest wiki set there, beside the volume, NAS and firewall sets (#251).
 #
 # --prove
 #

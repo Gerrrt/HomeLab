@@ -27,23 +27,22 @@
 # Alloy deployment and owned by root, /usr/local/bin and /etc/systemd/system are
 # root-owned everywhere, and enabling a timer is a privileged operation. It is
 # the same one-off `sudo` that install-timers.sh asks for on the monitoring
-# host. A TTY is allocated so the sudo password prompt works; unlike every other
-# remote script here it therefore does NOT use BatchMode, and it is the one
-# script in this repository that is meant to be run by hand rather than by a
-# timer.
+# host. A TTY is allocated so the sudo password prompt works; it therefore does
+# NOT use BatchMode, and it is meant to be run by hand rather than by a timer.
 #
-# RUN-SCHEDULED.SH, FOR ONE ROW. An agent host has no checkout of this
+# RUN-SCHEDULED.SH, FOR TWO ROWS. An agent host has no checkout of this
 # repository and no Makefile, and the estate's ScheduledJob* rules key on a
-# declaration install-timers.sh writes on oracle, so the collectors here emit no
+# declaration install-timers.sh writes on the monitoring host, so the collectors here emit no
 # homelab_job_* outcome metrics — the unit headers say so at length.
 # `PatchStateStopped` covers that gap from the data side instead, alerting when a
 # host that WAS reporting stops.
 #
 # backup-retention (ADR-0204, oracle only: its requirement is the gate that
-# scripts/install-backup-gate.sh installs) runs the same way, and its
+# scripts/install-backup-gate.sh installs) runs through run-scheduled.sh, as
+# zeek-archive-prune does (below), and its
 # homelab_job_last_exit_code reaches ScheduledJobFailed through oracle's Alloy.
 #
-# zeek-archive-prune (#850) is the exception, because it can be watched where
+# zeek-archive-prune (#850) was the first such row, because it can be watched where
 # the others cannot: fenrir's Alloy writes to the lab's Prometheus, and
 # lab.rules.yaml carries its own ScheduledJob* rules for it. Its row's script is
 # run-scheduled.sh itself, installed as /usr/local/bin/homelab-run-scheduled
@@ -68,7 +67,9 @@
 # it on gandalf too, whose guests and sources are not harden-saruman.md's),
 # container-state (oracle only: its requirement is the wiki's checkout,
 # /opt/wiki/HomeLab, and its unit runs it --created-only for the wiki stack's
-# deploy times; smaug runs the same script from a TrueNAS cron job), plus
+# deploy times; smaug runs the same script from a TrueNAS cron job),
+# cert-expiry (the hypervisor's web UI and the iLO), lab-cert-expiry and range-state
+# (below), backup-retention (above), pi-throttle and wifi-signal (heimdall), plus
 # two rows that collect nothing (below) and zeek-archive-prune (#850), a
 # scheduled job rather than a collector (above). Its requirement is the archive
 # directory, so like iso-store-state's it exists on exactly one host: fenrir.
@@ -77,7 +78,7 @@
 # the ISO store's mountpoint, which exists on the one host that mounts it
 # (build-the-nas.md §5b). Every other host reports it cannot run this one.
 # Adding one is a row plus a unit under systemd/agent/, not a new script: the
-# first version of this was install-agent-collectors.sh and hardcoded one job,
+# first version of this was install-agent-patch-state.sh and hardcoded one job,
 # which lasted exactly as long as it took for the second collector to need
 # shipping.
 #
@@ -299,8 +300,7 @@ verify_one() {
   # without smartmontools still gets patch state. Reporting the one it cannot
   # have beats installing a unit that can only fail.
   if ! ssh_q "$target" "test -x ${need}"; then
-    fail "${target}/${name}: ${need} is missing — this host cannot run this collector.
-       patch-state needs apt; smart-state needs smartmontools."
+    fail "${target}/${name}: ${need} is missing — this host cannot run this collector."
     return
   fi
   pass "${target}/${name}: ${need} present"
@@ -505,7 +505,8 @@ for target in "${TARGETS[@]}"; do
   # run-scheduled.sh, with the agent's, which does not, and the job's
   # ScheduledJob* alerts would go stale with nothing broken to find. The
   # estate's units are recognisable by `run-scheduled.sh --job`; the agent's
-  # one run-scheduled unit calls /usr/local/bin/homelab-run-scheduled instead.
+  # run-scheduled units (zeek-archive-prune, backup-retention) call
+  # /usr/local/bin/homelab-run-scheduled instead.
   # So a host that already holds an estate unit of a selected name is refused.
   names=()
   for row in "${COLLECTORS[@]}"; do
