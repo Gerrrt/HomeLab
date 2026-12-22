@@ -1,5 +1,5 @@
 {
-  "about": "The AD weaknesses #449 switches on, against homelab-100100 to homelab-100106 on Wazuh 5.0 (ADR-0219), and near misses that must stay quiet. 4.x had no replay case for soc's rules 100100-100106; these are written from the event fields those rules read. They reach the rules through decoders/homelab-ad.json, the custom space's root decoder.",
+  "about": "The AD weaknesses #449 switches on, against homelab-100100 to homelab-100106 on Wazuh 5.0 (ADR-0219), and near misses that must stay quiet. soc's stacks/soc/wazuh/manager/tests/directory.json, case for case; the events are written from the fields those rules read. They reach the rules through decoders/homelab-ad.json, the custom space's root decoder.",
   "cases": [
     {
       "name": "4738 turning off pre-authentication fires homelab-100100",
@@ -28,6 +28,21 @@
         "TargetDomainName": "AD",
         "AllowedToDelegateTo": "-",
         "UserAccountControl": "\r\n\t\t%%2089\r\n\t\t%%2096"
+      },
+      "expect": "homelab-100100"
+    },
+    {
+      "name": "4742 turning off pre-authentication on a computer fires homelab-100100",
+      "event": 4742,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "SubjectUserName": "Administrator",
+        "SubjectDomainName": "AD",
+        "TargetUserName": "IFRIT$",
+        "TargetDomainName": "AD",
+        "AllowedToDelegateTo": "-",
+        "UserAccountControl": "\r\n\t\t%%2096"
       },
       "expect": "homelab-100100"
     },
@@ -77,6 +92,21 @@
       "expect": "homelab-100101"
     },
     {
+      "name": "4738 trusting a user for delegation fires homelab-100101",
+      "event": 4738,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "SubjectUserName": "Administrator",
+        "SubjectDomainName": "AD",
+        "TargetUserName": "svc-sql",
+        "TargetDomainName": "AD",
+        "AllowedToDelegateTo": "-",
+        "UserAccountControl": "\r\n\t\t%%2093"
+      },
+      "expect": "homelab-100101"
+    },
+    {
       "name": "4742 setting msDS-AllowedToDelegateTo fires homelab-100102",
       "event": 4742,
       "outcome": "success",
@@ -85,6 +115,21 @@
         "SubjectUserName": "Administrator",
         "SubjectDomainName": "AD",
         "TargetUserName": "IFRIT$",
+        "TargetDomainName": "AD",
+        "AllowedToDelegateTo": "cifs/odin.ad.matrix.elysium",
+        "UserAccountControl": "-"
+      },
+      "expect": "homelab-100102"
+    },
+    {
+      "name": "4738 setting msDS-AllowedToDelegateTo fires homelab-100102",
+      "event": 4738,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "SubjectUserName": "Administrator",
+        "SubjectDomainName": "AD",
+        "TargetUserName": "svc-sql",
         "TargetDomainName": "AD",
         "AllowedToDelegateTo": "cifs/odin.ad.matrix.elysium",
         "UserAccountControl": "-"
@@ -170,6 +215,22 @@
       "expect": null
     },
     {
+      "name": "5136 adding a description to a user does not",
+      "event": 5136,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "SubjectUserName": "mallory",
+        "SubjectDomainName": "AD",
+        "ObjectDN": "CN=svc-sql,CN=Users,DC=ad,DC=matrix,DC=elysium",
+        "ObjectClass": "user",
+        "AttributeLDAPDisplayName": "description",
+        "AttributeValue": "SQL service account",
+        "OperationType": "%%14674"
+      },
+      "expect": null
+    },
+    {
       "name": "5136 adding RBCD to a computer fires homelab-100104",
       "event": 5136,
       "outcome": "success",
@@ -234,6 +295,22 @@
       "expect": null
     },
     {
+      "name": "5136 linking a GPO to the domain head does not",
+      "event": 5136,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "SubjectUserName": "mallory",
+        "SubjectDomainName": "AD",
+        "ObjectDN": "DC=ad,DC=matrix,DC=elysium",
+        "ObjectClass": "domainDNS",
+        "AttributeLDAPDisplayName": "gPLink",
+        "AttributeValue": "[LDAP://cn={31B2F340-016D-11D2-945F-00C04FB984F9},cn=policies,cn=system,DC=ad,DC=matrix,DC=elysium;0]",
+        "OperationType": "%%14674"
+      },
+      "expect": null
+    },
+    {
       "name": "4662 replication by a user fires homelab-100106",
       "event": 4662,
       "outcome": "success",
@@ -278,6 +355,20 @@
       "expect": null
     },
     {
+      "name": "4662 replication by the other domain controller does not",
+      "event": 4662,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "SubjectUserName": "BAHAMUT$",
+        "SubjectDomainName": "AD",
+        "ObjectServer": "DS",
+        "AccessMask": "0x100",
+        "Properties": "%%7688\r\n\t\t{1131f6aa-9c07-11d1-f79f-00c04fc2dcd2}"
+      },
+      "expect": null
+    },
+    {
       "name": "4662 reading some other property does not",
       "event": 4662,
       "outcome": "success",
@@ -288,6 +379,20 @@
         "ObjectServer": "DS",
         "AccessMask": "0x10",
         "Properties": "%%7684\r\n\t\t{bf9679c0-0de6-11d0-a285-00aa003049e2}"
+      },
+      "expect": null
+    },
+    {
+      "name": "4661 naming the replication right does not",
+      "event": 4661,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "SubjectUserName": "mallory",
+        "SubjectDomainName": "AD",
+        "ObjectServer": "DS",
+        "AccessMask": "0x100",
+        "Properties": "%%7688\r\n\t\t{1131f6aa-9c07-11d1-f79f-00c04fc2dcd2}"
       },
       "expect": null
     }
