@@ -137,9 +137,10 @@ services:
       - /dev/dri:/dev/dri
     # A ceiling to catch a leak, not a measurement. Idle it was 65 MiB at
     # first and 420 MiB on 2026-12-22 (`docker stats`, with Audiobookshelf at
-    # 99 MiB of 1g and Navidrome at 127 MiB of 1g). No reading under a library
-    # scan or a transcode is recorded yet; the headroom is for those, the work
-    # this service exists to do and the only work that will move it.
+    # 99 MiB of 1g and Navidrome at 127 MiB of 1g). Transcoding one film to
+    # 720p it held at 621 MiB and about 260% CPU, and a library scan with
+    # nothing new moved nothing (both 2026-12-22). 2g is over three times the
+    # transcode; a second stream or a scan of new files is not yet measured.
     mem_limit: 2g
     memswap_limit: 2g
     cap_drop: [ALL]
