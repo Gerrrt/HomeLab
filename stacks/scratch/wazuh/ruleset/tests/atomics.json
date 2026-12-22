@@ -1,5 +1,5 @@
 {
-  "about": "ADR-0189, on Wazuh 5.0 (ADR-0219). The events the eight Atomic Red Team tests in atomics/catalogue.yaml produce on carbuncle, as in soc's stacks/soc/wazuh/manager/tests/atomics.json. 5.0's stock rules raise two of them (expect_standard names the stock rule by its id); the other six have a rule of ours because the stock set has none.",
+  "about": "ADR-0189, on Wazuh 5.0 (ADR-0219). Eight cases for the events the seven Atomic Red Team tests in atomics/catalogue.yaml produce on carbuncle (T1136.001 has two), as in soc's stacks/soc/wazuh/manager/tests/atomics.json. 5.0's stock rules raise two of the cases (expect_standard names the stock rule by its id); the other six have a rule of ours because the stock set has none.",
   "cases": [
     {
       "name": "T1087.002: net user /domain from cmd /c raises homelab-net-domain-discovery",

@@ -39,8 +39,20 @@ export default async ({ page }) => {
       null,
       { timeout: 40_000 },
     );
-  } catch {
-    throw new Error(`the status bar names sources behind: ${(await behind()).join("; ")}`);
+  } catch (err) {
+    // Only a timeout is the wall's answer; a closed page or browser keeps its
+    // own message.
+    if (err?.name !== "TimeoutError") throw err;
+    // A script error before the bar is drawn leaves no `.src` at all, so the
+    // console errors are the reason and come first.
+    if (errors.length) throw new Error(`console errors: ${errors.slice(0, 3).join(" | ")}`, { cause: err });
+    const names = await behind();
+    throw new Error(
+      names.length
+        ? `the status bar names sources behind: ${names.join("; ")}`
+        : "the status bar never named a source, and no console error says why",
+      { cause: err },
+    );
   }
 
   // The page and this process share the container's time zone, and the

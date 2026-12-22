@@ -20,11 +20,11 @@ template:
         unique_id: wall_alarm
         icon: mdi:shield-home
         state: >-
-          {% set panel = states.alarm_control_panel | map(attribute='entity_id') | sort | first %}
+          {% set panel = states.alarm_control_panel | map(attribute='entity_id') | sort | first | default('') %}
           {{ states(panel) if panel else 'unavailable' }}
         availability: >-
-          {% set panel = states.alarm_control_panel | map(attribute='entity_id') | sort | first %}
-          {{ panel is not none and has_value(panel) }}
+          {% set panel = states.alarm_control_panel | map(attribute='entity_id') | sort | first | default('') %}
+          {{ panel != '' and has_value(panel) }}
 
   # The Litter-Robot, for the wall's Home row: `ok`, or `attention` with
   # what, in `needs`. The

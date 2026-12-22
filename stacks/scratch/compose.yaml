@@ -45,8 +45,9 @@
 # a new manager config file, rules that are Sigma in the indexer rather than XML
 # in the manager, and no filebeat. None of soc's Wazuh config can be mounted into
 # it, so until odin moves (phase 4 of ADR-0219) this stack's Wazuh runs the
-# images' own defaults plus its credentials and certificates, and soc's
-# detections do not run here; carrying them across is phase 2. The scratch guest
+# images' own defaults plus its credentials and certificates. soc's detections
+# come across as Sigma rules instead, in wazuh/ruleset/, loaded into the
+# indexer after it starts with scripts/wazuh5_ruleset.py (README.md). The scratch guest
 # is where 5.0 is proved before odin is asked to run it, which is what a
 # disposable SIEM is for.
 #
@@ -464,9 +465,12 @@ networks:
     driver: bridge
 
 volumes:
-  # The things that grow live on the guest's second disk, for soc's reason
-  # (#439) — and here the second disk is also the thing teardown destroys, so
-  # nothing an investigation wrote survives on the OS volume either.
+  # Three volumes live on the guest's second disk, for soc's reason (#439):
+  # the indexer's data, the manager's queue and Velociraptor's datastore. The
+  # rest, manager-logs and manager-data among them, are default volumes on the
+  # OS disk, as soc's are;
+  # teardown destroys both disks (qm destroy --purge), so nothing an
+  # investigation wrote survives either way.
   indexer-data:
     driver: local
     driver_opts:

@@ -228,7 +228,8 @@ services:
       - "80:80"
       - "443:443"
     healthcheck:
-      # Through the TLS listener and the proxy to Wiki.js's own /healthz, so a
+      # Through the TLS listener and the proxy to /healthz, which the Caddyfile
+      # maps onto the app's favicon route (3.x has no health route), so a
       # missing key, a refused handshake or a dead upstream all fail it. By
       # name, through the alias above: dialled as 127.0.0.1 the SNI matches no
       # policy and the handshake is refused. The chain is not checked here —

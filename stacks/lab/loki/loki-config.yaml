@@ -7,8 +7,10 @@
 #
 #   retention_period   360h (15 days), not 720h. It tracks the Prometheus
 #                      retention in compose.yaml, which is a bound rather than
-#                      a measurement — this store shares two 7.2K spindles with
-#                      a Windows domain, Wazuh's indexer, Velociraptor and PBS.
+#                      a measurement. It was set when this store was to share
+#                      two 7.2K spindles with a Windows domain, Wazuh's
+#                      indexer, Velociraptor and PBS; since 2026-09-20 the
+#                      guest's disk is on Saruman's SSD pool, large_data.
 #                      Keep the two in step: a log store outliving the metrics
 #                      that explain it is half an investigation.
 #

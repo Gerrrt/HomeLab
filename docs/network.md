@@ -996,7 +996,8 @@ Where things get broken on purpose.
   `.50`–`.55`, from here and nothing else: while a scan runs, the scanner runs
   in a network namespace whose only interface to the segment is a macvlan at
   **`10.0.30.63`**, filtered by an nftables `netdev` egress rule that drops
-  every frame — IP, ARP or raw — to any other address
+  every frame — IP, ARP or raw — to any other address, except ARP replies,
+  which go to any host so the macvlan can answer for `.63`
   ([ADR-0093](adr/0093-run-openvas-on-garuda-on-demand-scoped-to-the-domain-by-nftables.md)).
   `.63` is below the DHCP pool and set statically, so morpheus needs no
   reservation; it answers ARP only while a scan is up. A scan that reached

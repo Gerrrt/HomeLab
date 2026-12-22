@@ -11,11 +11,9 @@
 # input, the second proves it does not produce one for the input production
 # actually supplies.
 #
-# All thirty rules in lab.rules.yaml are covered here. That is a deliberate
-# difference from the estate's tests, where four of the nine stack rules are
-# syntax-checked only: this file is small enough that "test the ones that were
-# hard" has no advantage over testing all of them, and a new stack has no
-# operational history to lean on when deciding which ones were hard.
+# All thirty-four rules in lab.rules.yaml are covered here. Since #843 that
+# is every stack's rule, not a lab peculiarity: scripts/check_rule_tests.py
+# fails an alert with no test anywhere in the repository.
 #
 # Three of the cases below are about ADR-0029's domain, and two of them exist
 # for a reason worth naming: they prove a rule stays quiet for a state that is
@@ -49,14 +47,46 @@ tests:
             exp_annotations:
               summary: "loki target loki:3100 is down in the lab stack"
               description: >-
-                The lab's Prometheus has failed to scrape loki:3100 (loki) for
-                5 minutes. ADR-0028 lets the estate see that a guest stopped,
+                The scrape of loki:3100 (loki) has failed for 5 minutes: the
+                lab's Prometheus's own, or for a job a guest's Alloy scrapes and
+                pushes here (bloodhound), that Alloy's. ADR-0028 lets the estate see that a guest stopped,
                 never that something inside one did, so for a container this
                 alert is the only thing that reports it.
       # Quiet while the target is up, including inside the `for:` window.
       - eval_time: 4m
         alertname: InstanceDown
         exp_alerts: []
+
+  # A pushed `up`: eden's Alloy scrapes BloodHound and remote-writes the
+  # result, so a 0 here is BloodHound failing that scrape, and fires. The
+  # second series is a session ending: the guest shuts down, the series goes
+  # stale, and nothing fires.
+  - interval: 1m
+    input_series:
+      - series: 'up{instance="eden",job="bloodhound",host="eden"}'
+        values: "1+0x5 0+0x20"
+      - series: 'up{instance="fimbulwinter",job="bloodhound",host="fimbulwinter"}'
+        values: "1+0x5 stale"
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: InstanceDown
+        exp_alerts:
+          - exp_labels:
+              alertname: InstanceDown
+              instance: eden
+              job: bloodhound
+              host: eden
+              component: lab
+              severity: critical
+              category: availability
+            exp_annotations:
+              summary: "bloodhound target eden is down in the lab stack"
+              description: >-
+                The scrape of eden (bloodhound) has failed for 5 minutes: the
+                lab's Prometheus's own, or for a job a guest's Alloy scrapes and
+                pushes here (bloodhound), that Alloy's. ADR-0028 lets the estate
+                see that a guest stopped, never that something inside one did,
+                so for a container this alert is the only thing that reports it.
 
   # --- PrometheusConfigReloadFailed ----------------------------------------
   - interval: 1m
@@ -229,8 +259,9 @@ tests:
             exp_annotations:
               summary: "windows target bahamut is down in the lab stack"
               description: >-
-                The lab's Prometheus has failed to scrape bahamut (windows) for
-                5 minutes. ADR-0028 lets the estate see that a guest stopped,
+                The scrape of bahamut (windows) has failed for 5 minutes: the
+                lab's Prometheus's own, or for a job a guest's Alloy scrapes and
+                pushes here (bloodhound), that Alloy's. ADR-0028 lets the estate see that a guest stopped,
                 never that something inside one did, so for a container this
                 alert is the only thing that reports it.
 
@@ -1081,8 +1112,9 @@ tests:
               summary: "odin has stopped reporting patch state"
               description: >-
                 Its patch state has gone absent, or apt-patch-state.prom has not
-                been rewritten in two days, so SecurityUpdatesPending and
-                RebootRequired are reading stale or no data for it. Check
+                been rewritten in two days, so SecurityUpdatesPending,
+                SecurityUpdatesMissed, PatchRingRunOverdue and RebootRequired are
+                reading stale or no data for it. Check
                 `systemctl status homelab-patch-state.timer` on the guest, and that
                 /var/lib/node_exporter/textfile_collector/apt-patch-state.prom is
                 being written and is world-readable.
@@ -1109,8 +1141,9 @@ tests:
               summary: "odin has stopped reporting patch state"
               description: >-
                 Its patch state has gone absent, or apt-patch-state.prom has not
-                been rewritten in two days, so SecurityUpdatesPending and
-                RebootRequired are reading stale or no data for it. Check
+                been rewritten in two days, so SecurityUpdatesPending,
+                SecurityUpdatesMissed, PatchRingRunOverdue and RebootRequired are
+                reading stale or no data for it. Check
                 `systemctl status homelab-patch-state.timer` on the guest, and that
                 /var/lib/node_exporter/textfile_collector/apt-patch-state.prom is
                 being written and is world-readable.
@@ -1126,8 +1159,9 @@ tests:
               summary: "odin has stopped reporting patch state"
               description: >-
                 Its patch state has gone absent, or apt-patch-state.prom has not
-                been rewritten in two days, so SecurityUpdatesPending and
-                RebootRequired are reading stale or no data for it. Check
+                been rewritten in two days, so SecurityUpdatesPending,
+                SecurityUpdatesMissed, PatchRingRunOverdue and RebootRequired are
+                reading stale or no data for it. Check
                 `systemctl status homelab-patch-state.timer` on the guest, and that
                 /var/lib/node_exporter/textfile_collector/apt-patch-state.prom is
                 being written and is world-readable.
@@ -1175,8 +1209,9 @@ tests:
               summary: "eden has stopped reporting patch state"
               description: >-
                 Its patch state has gone absent, or apt-patch-state.prom has not
-                been rewritten in two days, so SecurityUpdatesPending and
-                RebootRequired are reading stale or no data for it. Check
+                been rewritten in two days, so SecurityUpdatesPending,
+                SecurityUpdatesMissed, PatchRingRunOverdue and RebootRequired are
+                reading stale or no data for it. Check
                 `systemctl status homelab-patch-state.timer` on the guest, and that
                 /var/lib/node_exporter/textfile_collector/apt-patch-state.prom is
                 being written and is world-readable.
@@ -1215,8 +1250,9 @@ tests:
               summary: "odin has stopped reporting patch state"
               description: >-
                 Its patch state has gone absent, or apt-patch-state.prom has not
-                been rewritten in two days, so SecurityUpdatesPending and
-                RebootRequired are reading stale or no data for it. Check
+                been rewritten in two days, so SecurityUpdatesPending,
+                SecurityUpdatesMissed, PatchRingRunOverdue and RebootRequired are
+                reading stale or no data for it. Check
                 `systemctl status homelab-patch-state.timer` on the guest, and that
                 /var/lib/node_exporter/textfile_collector/apt-patch-state.prom is
                 being written and is world-readable.

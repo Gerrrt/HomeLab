@@ -176,8 +176,6 @@
 	import loki_routes
 }
 
-# The container's own healthcheck, as on the estate: not published, and it
-# answers without touching an upstream.
 # Grafana, answering Hicks only (#1428). It was published on all of VLAN 30,
 # which holds the deliberately weak domain; pfSense never sees traffic inside
 # the VLAN, so the source filter has to be here, as soc's is (#1139). Grafana's
@@ -198,6 +196,8 @@
 	respond 403
 }
 
+# The container's own healthcheck, as on the estate: not published, and it
+# answers without touching an upstream.
 :2020 {
 	respond /healthz 200
 }

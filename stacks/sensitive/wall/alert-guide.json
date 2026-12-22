@@ -368,7 +368,7 @@
   "FirewallLogsStopped": {
    "severity": "warning",
    "source": "loki",
-   "first_step": "pfSense: Status → System Logs → Settings; is alloy publishing UDP 1514?",
+   "first_step": "On morpheus, is syslog-ng still sending TLS to 6514? Is alloy publishing 6514/tcp?",
    "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/ship-firewall-logs.md#5-confirm-it-is-actually-sending",
    "runbook_title": "Ship the firewall's logs to Loki › 5. Confirm it is actually sending"
   },
@@ -599,7 +599,7 @@
   "HostOnBattery": {
    "severity": "critical",
    "source": "prometheus",
-   "first_step": "Check the UPS and the laptops' power strip; is the shelf out of mains?",
+   "first_step": "Check the UPS and its outlet group 2, the laptops' chargers; is the shelf out of mains?",
    "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-critical-alert.md#hostonbattery",
    "runbook_title": "Triage a critical alert › HostOnBattery"
   },

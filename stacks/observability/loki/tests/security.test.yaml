@@ -16,8 +16,10 @@
 # src,dst,...), Kea's lease line as ADR-0019 quotes it, and smartd's messages
 # as smartmontools' smartd.cpp prints them.
 #
-# Every critical rule needs a case that fires and one that does not; the
-# runner refuses to start otherwise.
+# Every rule needs a case that fires and one that does not, unless the
+# runner's EXEMPT or FIRES_ONLY says why not; it refuses to start otherwise.
+# The divider below once split critical rules from warnings. Rules have changed
+# severity since, so it is no longer a severity line: read each rule's own.
 tests:
   # --- DecoyTouched: any visitor event from the OpenCanary decoy ----------
   - alert: DecoyTouched
@@ -980,8 +982,8 @@ tests:
     expect: []
 
   # ===========================================================================
-  # Warning-level rules. Same contract: a case that fires and one that does
-  # not. The three "logs stopped" rules assert an absence, so each case
+  # More rules. Same contract: a case that fires and one that does
+  # not. The four "logs stopped" rules assert an absence, so each case
   # declares the rule's range as `window` and the runner keeps every other
   # case's lines out of it.
   # ===========================================================================

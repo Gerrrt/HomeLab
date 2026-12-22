@@ -84,6 +84,25 @@ python3 scripts/bloodhound_paths.py diff <older snapshot> <newer snapshot>
 `paths.json` names the accounts the weakness roles make, and the script's
 self-test, in CI, fails if it and `group_vars/all.yaml` disagree.
 
+## The second instance: `fimbulwinter`
+
+The same stack runs on `fimbulwinter` (`10.0.30.31`, VMID 131 on `gandalf`),
+the range's BloodHound CE, **built 2026-12-15** ([ADR-0213]). It differs from
+`eden` in four ways:
+
+- **Always on**, not `on-demand`: `ragnarok`'s `bh-autoingest` uploads every
+  collector zip to it whenever a box is worked.
+- **Deployed as an instance**: `make up STACK=bloodhound INSTANCE=fimbulwinter`.
+  [`instances/fimbulwinter.env`](instances/fimbulwinter.env) overrides
+  `.env.example`: the address BloodHound puts in its links, Alloy's host name,
+  and Caddy's allow-list, which admits `ragnarok` at `10.0.30.32` as well as
+  Hicks.
+- **Its own secrets**, `secrets/fimbulwinter.sops.yaml`, with its own key.
+- **Its own ingest token** for the lab, `INGEST_TOKEN_FIMBULWINTER`.
+
+[`build-fimbulwinter.md`](../../docs/runbooks/build-fimbulwinter.md) is the
+build. *A session* above is `eden`'s; what follows holds for both.
+
 ## What nothing alerts on
 
 `app-db`. It has a `pg_isready` healthcheck, but the lab's Prometheus has no
@@ -94,6 +113,11 @@ or the UI erroring mid-session. Whether a lost database takes the scrape down
 with it depends on how BloodHound behaves, which nothing here has tested. A
 session is someone at the UI, so the cost is a session that finds it, not a
 silent loss.
+
+`caddy`, the UI's fence. Its healthcheck is read by nothing: the lab has no
+blackbox prober, and `up{job="bloodhound"}` is scraped from the app's own
+metrics port, past Caddy. A dead or mis-filtering proxy is found by whoever
+next opens the UI, and on `fimbulwinter` by `bh-autoingest`'s uploads failing.
 
 ## What it keeps, and what it does not
 

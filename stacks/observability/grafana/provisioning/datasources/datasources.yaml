@@ -33,11 +33,16 @@ datasources:
     editable: false
     jsonData:
       maxLines: 2000
-      # Clicking a hostname in a log line jumps to that host's metrics rather
-      # than making you retype it into a new query.
+      # A log line's `host` label links to that host's metrics rather than
+      # making you retype it into a new query. matcherType: label reads the
+      # stream label; the default (regex) would read the line's text, which
+      # rarely says host="...". With an internal link the url IS the query, so
+      # it has to be a PromQL selector, not the bare name. `$$` keeps
+      # provisioning's own ${} interpolation off it.
       derivedFields:
         - name: host
-          matcherRegex: 'host="([^"]+)"'
+          matcherType: label
+          matcherRegex: host
           datasourceUid: prometheus
-          url: '$${__value.raw}'
+          url: 'up{host="$${__value.raw}"}'
           urlDisplayLabel: "View host metrics"

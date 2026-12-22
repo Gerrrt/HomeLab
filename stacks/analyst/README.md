@@ -31,12 +31,12 @@ lab domain's six at layer 2 ([ADR-0093]):
 | File | Installed as | Does |
 | --- | --- | --- |
 | `gvm/gvm-scan-netns.sh`, `gvm/gvm-scan-netns.service` | `/opt/gvm-scan/`, `/etc/systemd/system/` | Build the `gvmscan` network namespace: `scan0`, a macvlan at `10.0.30.63`, and a veth for MQTT |
-| `gvm/scan0-egress.nft` | `/opt/gvm-scan/` | The `netdev` egress filter on `scan0`: drops every frame — IP, ARP, raw — except to `10.0.30.50`–`.55` |
+| `gvm/scan0-egress.nft` | `/opt/gvm-scan/` | The `netdev` egress filter on `scan0`: drops every frame — IP, ARP, raw — except to `10.0.30.50`–`.55`, and ARP replies (the macvlan answering for its own `.63`), which go to any address |
 | `gvm/ospd-openvas-netns.conf` | `/etc/systemd/system/ospd-openvas.service.d/netns.conf` | Runs the scanner in the namespace (`NetworkNamespacePath`), after the namespace exists |
-| `gvm/mosquitto-gvm.conf`, `gvm/mosquitto-netns-order.conf` | `/etc/mosquitto/conf.d/`, `/etc/systemd/system/` | A second MQTT listener on the veth, for the namespaced scanner, ordered after the namespace |
+| `gvm/mosquitto-gvm.conf`, `gvm/mosquitto-netns-order.conf` | `/etc/mosquitto/conf.d/gvm.conf`, `/etc/systemd/system/mosquitto.service.d/netns.conf` | A second MQTT listener on the veth, for the namespaced scanner, ordered after the namespace |
 
 [`scan-the-lab-with-openvas.md`](../../docs/runbooks/scan-the-lab-with-openvas.md)
-installs both, proves the fence and runs a scan.
+installs them, proves the fence and runs a scan.
 
 ## SSH: `ssh/`
 

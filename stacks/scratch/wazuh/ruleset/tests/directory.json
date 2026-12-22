@@ -193,10 +193,10 @@
       "data": {
         "SubjectUserName": "mallory",
         "SubjectDomainName": "AD",
-        "ObjectDN": "CN=svc-sql,CN=Users,DC=ad,DC=matrix,DC=elysium",
+        "ObjectDN": "CN=IFRIT,CN=Computers,DC=ad,DC=matrix,DC=elysium",
         "ObjectClass": "computer",
         "AttributeLDAPDisplayName": "msDS-AllowedToActOnBehalfOfOtherIdentity",
-        "AttributeValue": "MSSQLSvc/ifrit.ad.matrix.elysium:1433",
+        "AttributeValue": "O:BAD:(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;S-1-5-21-1-2-3-1105)",
         "OperationType": "%%14675"
       },
       "expect": null

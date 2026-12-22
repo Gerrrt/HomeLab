@@ -40,6 +40,11 @@ die() { printf 'gvm-scan-netns: %s\n' "$*" >&2; exit 1; }
 
 up() {
   [[ -f "${RULES}" ]] || die "no ${RULES}"
+  # A step that fails part-way leaves the namespace half built, and systemd
+  # runs no ExecStop for a oneshot whose ExecStart failed, so the next start
+  # would die at `ip netns add`. Tear down here instead; set -e still exits
+  # non-zero, so ospd-openvas (Requires=) stays down.
+  trap down ERR
   ip netns add "${NS}"
 
   # The scanner's interface: a macvlan on eth0, moved into the namespace.
@@ -64,8 +69,8 @@ up() {
 }
 
 down() {
-  # Order and `|| true`: tear down whatever is present, so a partial up still
-  # cleans. Deleting the namespace takes scan0 and gvmn with it.
+  # Order and `|| true`: tear down whatever is present, so a partial up (up's
+  # ERR trap) still cleans. Deleting the namespace takes scan0 and gvmn with it.
   ip link del gvmh 2>/dev/null || true
   ip netns del "${NS}" 2>/dev/null || true
 }

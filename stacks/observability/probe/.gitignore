@@ -1,3 +1,5 @@
 .rendered/
+# Nothing in the probe writes a screenshot. The line stays so that one taken
+# while debugging, of a household page, can never be committed.
 screenshots/
 node_modules/

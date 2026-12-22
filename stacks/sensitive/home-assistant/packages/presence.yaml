@@ -30,7 +30,9 @@
 # babysitter with the child, a guest), "Someone else is home" stops the
 # everyone's-left actions, and turning it on ends an away already set. It does not change the cameras:
 # with the adults out, motion alerts are often what they want. It is not
-# turned back off automatically.
+# turned back off automatically, and turning it off while no phone is home
+# does not by itself run the everyone's-left actions: they wait for the next
+# departure, a restart or an automation reload.
 #
 # The thermostat's away is the Honeywell integration's: a permanent hold at
 # the away temperatures set in the integration's options (61 °F heat by

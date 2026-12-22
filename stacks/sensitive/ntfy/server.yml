@@ -14,9 +14,12 @@ base-url: "https://ntfy.matrix.elysium"
 # Plain HTTP on the compose network; TLS ends at Caddy, like every service here.
 listen-http: ":8080"
 
-# Caddy is the only thing that can reach 8080, so X-Forwarded-For is the
-# client's address on Hicks or Winterfell, and the per-visitor rate limits
-# count phones rather than the proxy.
+# Requests come through Caddy, so X-Forwarded-For is the client's address on
+# Hicks or Winterfell, and the per-visitor rate limits count phones rather
+# than the proxy. Caddy is not the only thing that can reach 8080: every
+# service on the `sensitive` network can, and could set that header itself.
+# Auth (deny-all) holds regardless; only which visitor a request counts
+# against could be wrong.
 behind-proxy: true
 
 # Messages survive a restart for the default twelve hours, so a phone that was

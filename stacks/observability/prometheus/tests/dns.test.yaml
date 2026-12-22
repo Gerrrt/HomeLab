@@ -7,8 +7,9 @@
 # can never fire. That is #63, and blackbox.test.yaml was written for the same
 # hazard in EndpointNameNotResolving.
 #
-# The four cases below are the four states measured against a real AdGuard Home
-# on 2026-09-04, before either rule was written:
+# The three AdGuard cases below cover the four states measured against a real
+# AdGuard Home on 2026-09-04, before either AdGuard rule was written; the two
+# middle rows read the same to the probes, so one case serves both:
 #
 #                                     liveness   filtering   expected alert
 #   healthy, default blocking mode        1           1       none
@@ -19,6 +20,8 @@
 # The last row is the one the join is for: both probes fail, and only the
 # liveness alert may fire. A test that only asserted firing would have passed
 # against a rule with no join at all.
+#
+# UnboundNotAnswering's cases (#841) follow at the end.
 #
 # `instance` here is 10.0.99.40:53, matching the live targets in
 # targets/blackbox-dns.yaml (trinity, since 2026-09-28). They are written the

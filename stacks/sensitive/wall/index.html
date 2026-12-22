@@ -5,8 +5,10 @@
 
   Static on purpose: no build step, no framework, nothing fetched from
   anywhere but this site. Every number comes from /api/q/NAME, a fixed
-  Prometheus question, or /api/ha/NAME, one Home Assistant entity's state.
-  The Caddyfile writes each one out and adds its token, so this page holds no
+  Prometheus question, /api/ha/NAME, one Home Assistant entity's state, or
+  /api/am/NAME, Alertmanager's alert list (ADR-0202); and each alert's first
+  step from the static alert-guide.json served beside the page. The Caddyfile
+  writes each question out and adds its token, so this page holds no
   credential.
 
   It is laid out on a fixed 1920x1080 stage, the television's native size,

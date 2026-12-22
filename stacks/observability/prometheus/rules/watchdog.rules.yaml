@@ -1,7 +1,7 @@
 ---
 # A dead man's switch on the notification path.
 #
-# AlertmanagerNotificationsFailing (containers.rules.yaml) catches delivery
+# AlertmanagerNotificationsFailing (stack.rules.yaml) catches delivery
 # ERRORS — a refused connection, a 5xx. It cannot catch a webhook URL that is
 # well-formed, reachable, and pointed at nothing: a 200 into a deleted ntfy
 # topic is a successful notification by every measure Alertmanager has.
@@ -47,7 +47,8 @@ groups:
           #    the "null" receiver; with `warning` or `critical` it would page.
           #    Its own routes match on alertname and sit above all of them.
           #
-          # 2. It keeps the alert out of both inhibit_rules. The second matches
+          # 2. It keeps the alert out of the inhibit_rules that target by
+          #    severity (the rest target by alertname). InstanceDown's matches
           #    target_matchers: [severity =~ "warning|critical"] with
           #    equal: ["instance"] — and Alertmanager treats absent == absent as
           #    equal, so a Watchdog carrying a warning severity and no instance

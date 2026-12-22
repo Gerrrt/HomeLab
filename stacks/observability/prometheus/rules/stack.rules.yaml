@@ -1,16 +1,16 @@
 ---
 # The observability stack watching itself.
 #
-# These five rules were in containers.rules.yaml until #81, where they carried
-# `component: containers` alongside the cAdvisor rules. That label is what the
-# dashboards filter on, so a Prometheus config-reload failure appeared under
-# "Container alerts" on the Docker dashboard — a true alert filed under a
+# The first five rules here (PrometheusConfigReloadFailed through
+# LokiIngestionStalled) were in containers.rules.yaml until #81, where they
+# carried `component: containers` alongside the cAdvisor rules. That label is
+# what the dashboards filter on, so a Prometheus config-reload failure appeared
+# under "Container alerts" on the Docker dashboard — a true alert filed under a
 # heading that sends you looking at the wrong thing.
 #
-# They are the same rules with `component: stack`. Nothing else changed:
-# expressions, `for:`, severities, categories and annotations are byte-for-byte
-# what they were, so the split is a relabel and not a rewrite. `homelab-stack`
-# is the dashboard behind them.
+# #81 moved them with `component: stack` and changed nothing else: a relabel,
+# not a rewrite. They have been edited since, like the rules added after them.
+# `homelab-stack` is the dashboard behind them.
 #
 # WHAT THESE COVER AND WHAT THEY DO NOT. Every rule here reads a metric the
 # component publishes about its own working — a reload that was rejected, an
@@ -65,7 +65,8 @@ groups:
       - alert: PrometheusSizeRetentionActive
         # --storage.tsdb.retention.size is a ceiling that, when it engages,
         # silently shortens retention from the 30 days everything else in this
-        # repository claims to whatever fits in 4 GiB. Nothing else would say
+        # repository claims to whatever fits in PROMETHEUS_RETENTION_SIZE
+        # (compose.yaml and .env.example set it). Nothing else would say
         # so: the store keeps working, the dashboards keep drawing, and you find
         # out when a query over last month comes back short. Prometheus counts
         # size-based eviction separately from time-based eviction, which is the
@@ -74,8 +75,9 @@ groups:
         # here, it increments constantly and by design.
         #
         # Firing means one of two things and both want a human: the series
-        # budget grew past what 4 GiB holds for 30 days, or something is pushing
-        # volume into the open remote-write receiver. Either way the documented
+        # budget grew past what that ceiling holds for 30 days, or something is
+        # pushing volume into the remote-write receiver (token-gated since
+        # #182, so a holder of an agent token). Either way the documented
         # retention is no longer true.
         expr: increase(prometheus_tsdb_size_retentions_total[1h]) > 0
         labels:
@@ -148,7 +150,8 @@ groups:
       # --- The Loki ruler (#837) --------------------------------------------
       #
       # Every security alert is evaluated by Loki's ruler, not by Prometheus
-      # (loki/rules/security.rules.yaml), and the Watchdog above proves only
+      # (loki/rules/security.rules.yaml), and the Watchdog in
+      # watchdog.rules.yaml proves only
       # Prometheus's path. These three watch the ruler from here, so a ruler
       # that stops is reported by the path the heartbeat already proves.
       # The observability dashboard charted the first metric for months; no
@@ -269,8 +272,12 @@ groups:
         # The selector matches the job names config.alloy builds —
         # `<hostname>-metrics`, `<hostname>-alloy`, and cAdvisor's
         # `integrations/cadvisor` — so a new agent is covered on the day it is
-        # deployed, with nothing to remember to add here. Every directly scraped
-        # job is deliberately excluded: those have `up == 0` and InstanceDown.
+        # deployed, with nothing to remember to add here. Directly scraped jobs
+        # are meant to be outside it: those have `up == 0` and InstanceDown.
+        # One matches anyway, ingest-relay-alloy (prometheus.yaml), and is
+        # harmless here: a dead relay leaves its `up` present at 0, so the
+        # `unless` below removes it and InstanceDown is what fires. AlloyDown
+        # has the same shape and the same exception.
         #
         # Do not put {{ $value }} in the annotations. `count by` returns the
         # number of samples in the window, which is a number like 1440 and means

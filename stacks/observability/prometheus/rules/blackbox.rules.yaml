@@ -13,10 +13,12 @@
 # confidently is worse than no copy". It was right, and this is the check that
 # would have caught it.
 #
-# The two expiry rules at the bottom are the other half of #91. Until they
-# existed, docs/runbooks/generate-certificates.md said in as many words that
-# expiry was something you found out about from a browser warning — and the
-# lab CA's leaves are capped at 825 days, which is long enough to forget.
+# The certificate expiry rules (TlsCertificateExpiringSoon and
+# TlsCertificateExpiryImminent, then the ACME pair) are the other half of #91.
+# Until the first two existed, docs/runbooks/generate-certificates.md said in
+# as many words that expiry was something you found out about from a browser
+# warning — and the lab CA's leaves are capped at 825 days, which is long
+# enough to forget.
 groups:
   - name: blackbox
     interval: 60s
@@ -66,7 +68,7 @@ groups:
             this endpoint is also firing, the service is down; if only the `dns`
             one is, the service is up and its name is not resolving. For an
             https target, a certificate that no longer verifies looks exactly
-            like this — `make certs ARGS=--list` shows what is being served.
+            like this — the runbook's openssl s_client check shows what is being served.
 
       # A household service behind trinity's Caddy is not answering (#855).
       # The same question as EndpointUnreachable, for the targets labelled
@@ -82,9 +84,9 @@ groups:
       # exactly one probe, so per site it changes nothing; what it changes is
       # Alertmanager's grouping, which is by alertname and instance. Without
       # `instance`, every SiteDown lands in one group, and a dead Caddy is one
-      # notification listing every site rather than eleven. ntfy's own
+      # notification listing every site rather than one per site. ntfy's own
       # EndpointUnreachable fires alongside it, which is how that case is told
-      # apart from eleven services failing at once.
+      # apart from every service failing at once.
       #
       # Critical and `availability`, so it reaches `urgent` like the rest of
       # the tier's pages — validate.sh pins that route.

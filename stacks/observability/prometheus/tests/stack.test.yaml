@@ -1,11 +1,9 @@
 ---
 # Unit tests for stack.rules.yaml.
 #
-# These two cases moved out of containers.test.yaml with the rule they cover,
-# when #81 split the stack rules onto `component: stack`. They are unchanged
-# apart from that label — the fixtures, the eval times and the expected
-# annotations are what they were, so a green run here means the same thing it
-# meant there.
+# The first two cases moved out of containers.test.yaml with the rule they
+# cover, when #81 split the stack rules onto `component: stack`, unchanged
+# apart from that label. Every case after them was written here.
 #
 # The pairing is the point, and it is the same argument containers.test.yaml
 # makes at length: a case that only ever expects silence would pass against a
@@ -13,11 +11,11 @@
 # alert for a real input; the quiet case proves it does not produce one for the
 # input production actually supplies.
 #
-# What these do NOT prove: three rules in stack.rules.yaml have no unit test.
-# PrometheusConfigReloadFailed, PrometheusRuleEvaluationFailures and
-# LokiIngestionStalled are validated for syntax only, which is exactly the
-# standing #63 had. AlertmanagerNotificationsFailing gained its test the day
-# after it fired for real with a reason nobody had expected (#407).
+# Every rule in stack.rules.yaml has a case here. PrometheusConfigReloadFailed,
+# PrometheusRuleEvaluationFailures and LokiIngestionStalled were syntax-only,
+# the standing #63 had, until #843 (below). AlertmanagerNotificationsFailing
+# gained its test the day after it fired for real with a reason nobody had
+# expected (#407).
 #
 # RemoteWriteJobStale is tested below and needs to be, because the obvious way
 # to write it cannot fire for any input. `time() - timestamp(up) > 300` reads
@@ -418,8 +416,8 @@ tests:
   # which the counter is flat. rate() over 15m is positive for fifteen minutes
   # and no longer, so `for: 1h` cannot be satisfied by it.
   #
-  # The fixture is a single large jump followed by three hours of flat, which is
-  # exactly the shape the live counter had. An earlier version of this rule used
+  # The fixture is that jump spread over six minutes, then three hours of flat
+  # (below says why not one step). An earlier version of this rule used
   # `for: 15m` and excluded too_far_behind by name; that silenced one flavour of
   # this event and left the other two to page after every deploy.
   #

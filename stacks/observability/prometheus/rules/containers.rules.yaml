@@ -87,7 +87,7 @@ groups:
 
       - alert: ContainerHighMemory
         # Measured against the host, not against a limit, and it stays that way
-        # now that #114 has set mem_limit on all seven services. The limit-based
+        # now that #114 has set mem_limit on every service. The limit-based
         # form this replaces could not fire: it divided by
         # container_spec_memory_limit_bytes and guarded on that being > 0, and
         # at the time no service in compose.yaml set a memory limit, so cAdvisor
@@ -104,17 +104,20 @@ groups:
         # no series at all: machine_memory_bytes carries boot_id, machine_id and
         # system_uuid, the container series carry name, id and image, so nothing
         # matches and the rule silently goes unfireable again. The on(instance)
-        # join is what makes it work, and group_left is mandatory — six
+        # join is what makes it work, and group_left is mandatory — many
         # containers to one machine series is many-to-one, and Prometheus
         # rejects that as an error unless the grouping is explicit.
         #
+        # The rule has no host matcher, so it covers every host cAdvisor
+        # reports from, trinity included. The arithmetic in this paragraph
+        # and the next is the monitoring host's, as measured for #114.
         # 0.40 of 7.6 GiB is ~3 GB in one container, against a whole-stack
         # working set of ~790 MB. HostMemoryPressure in host.rules.yaml already
         # catches the host running out; this one fires earlier and, unlike that
         # rule, names which container is responsible.
         #
-        # Note what the limits do NOT do for this rule. loki's is the largest
-        # at 1536M, which is 0.20 of this host — half the threshold below — so
+        # Note what the limits do NOT do for this rule. loki's was the largest
+        # at 1536M, which is 0.20 of that host — half the threshold below — so
         # after #114 every service can be OOM-killed by its own limit without
         # this rule ever crossing 0.40. That is not a fault in the number: this
         # rule asks "is one container eating the host", and the limits make the
@@ -178,18 +181,24 @@ groups:
             Anonymous memory, so page cache is not inflating it. The container
             is OOM-killed if this reaches 100%.
 
-      # INERT BY DESIGN, and deliberately so — see #185.
+      # LIVE FOR TWO SERVICES, inert for the rest — see #185.
       #
-      # CFS accounting only exists when a CPU quota exists. No service in any
-      # stack sets `cpus` or `deploy.resources`, so the cgroup reports
-      # nr_periods=0 and nr_throttled=0 forever, both rates are 0, and the
-      # numerator can never be non-zero. `promtool check rules` passes it —
-      # it parses PromQL and never asks whether an expression can be true —
-      # and it shows loaded and healthy on the Prometheus status page. That is
-      # #63 exactly, one rule up in this same file.
+      # CFS accounting only exists when a CPU quota exists. Two services set
+      # one, both in the sensitive stack on trinity: paperless (`cpus: 4`) and
+      # stirling-pdf (`cpus: 2`), DIFFERENCE 10 in stacks/sensitive/compose.yaml.
+      # Every other container reports nr_periods=0 and nr_throttled=0 forever,
+      # both rates are 0, and the numerator can never be non-zero for it.
+      # `promtool check rules` cannot tell the two apart — it parses PromQL and
+      # never asks whether an expression can be true — which is #63 exactly,
+      # one rule up in this same file.
       #
-      # The tempting fix is the wrong one. Adding `cpus:` would make this live
-      # and should not be done: the whole stack peaks at ~0.4 of 4 cores, and
+      # It is severity info, which alertmanager.yaml routes to the `null`
+      # receiver: throttling shows on the Alerts page and the dashboards and
+      # notifies nobody.
+      #
+      # The tempting fix for the rest is the wrong one. Adding `cpus:` to the
+      # monitoring stack would make this live there and should not be done:
+      # the whole stack peaks at ~0.4 of 4 cores, and
       # HostHighLoad already fires at load15 > 2 x cores. There is no saturation
       # to prevent, and CPU degrades gracefully anyway — CFS fair-shares, so a
       # runaway produces slowness rather than death. Meanwhile a 0.20-core-
@@ -198,13 +207,12 @@ groups:
       # the alert fatigue this repository avoids, to justify a control that
       # prevents nothing.
       #
-      # So it is kept, unfireable, against the day a quota is set for some other
-      # reason — a noisy-neighbour guest, a service that genuinely needs
-      # bounding. What has to change for it to become live: any service gains
-      # `cpus:` or `deploy.resources.limits.cpus`. Nothing else. The unit tests
-      # in containers.test.yaml assert it CAN fire against synthetic non-zero
-      # CFS series, so its correctness is checked even while production cannot
-      # produce the input — which is the whole lesson of #63.
+      # A service is covered when it gains `cpus:` or
+      # `deploy.resources.limits.cpus`, as the two OCR workloads did because
+      # they genuinely need bounding. Nothing else. The unit tests in
+      # containers.test.yaml assert it CAN fire against synthetic non-zero CFS
+      # series, so its correctness is checked whatever production produces —
+      # which is the whole lesson of #63.
       - alert: ContainerCpuThrottled
         expr: |
           rate(container_cpu_cfs_throttled_periods_total{name!=""}[15m])

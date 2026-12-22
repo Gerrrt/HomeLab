@@ -41,14 +41,17 @@ bash /mnt/erebor/apps/converge/HomeLab/scripts/smaug-converge.sh; tail -n 15 /mn
 `.env.example` names `JELLYFIN_CONFIG_PATH`, `AUDIOBOOKSHELF_STATE_PATH` and
 `NAVIDROME_DATA_PATH`, directories on `erebor/apps` that have to exist, owned
 by `65534:65534`, before the first `up` — §6 and §6.5 of the runbook create
-them, and say why they are bind mounts and not volumes.
+them, and say why they are bind mounts and not volumes. It names three more:
+`SMART_TEXTFILE_PATH` (`root`-owned, §6.4) before the first `up`, and
+`MAKEMKV_CONFIG_PATH` and `CDRIP_CONFIG_PATH` before the first rip (§6.11).
+`.env.example` is the full list, with the owner and section for each.
 
 | Service | Image | Port | Purpose |
 | --- | --- | --- | --- |
 | jellyfin | `jellyfin/jellyfin` | 8096 (http), on the segment | The media server the televisions reach directly, with Quick Sync hardware transcoding on the E3-1225 v6's HD P630 ([#138], [ADR-0016]) |
 | audiobookshelf | `ghcr.io/advplyr/audiobookshelf` | 13378 (http), to Hicks through the 13378 pass | Audiobooks, with listening progress that syncs between a person's devices ([#140], [ADR-0050]). **Deployed 2026-09-29** — [`build-the-nas.md`] §6.5 |
 | navidrome | `deluan/navidrome` | 4533 (http), to Hicks through the 4533 pass | The music server, over the Subsonic API, for the apps on the phones ([#141]). **Deployed 2026-09-30** — [`build-the-nas.md`] §6.6 |
-| node-exporter | `prom/node-exporter` | 9100 (http), to `10.0.99.20` only | How this host is monitored at all — Prometheus scrapes it, because nothing on this segment may push ([#256], [ADR-0016]); it also serves the SMART textfile a root cron job on the host writes ([#483], [ADR-0047]) |
+| node-exporter | `prom/node-exporter` | 9100 (http), on the segment, and to `10.0.99.20` through the 9100 pass | How this host is monitored at all — Prometheus scrapes it, because nothing on this segment may push ([#256], [ADR-0016]); it also serves the SMART textfile a root cron job on the host writes ([#483], [ADR-0047]) |
 
 Four services, and three of them are the tier. `node-exporter` is here
 because of the section below.
@@ -141,15 +144,16 @@ case for publishing to the segment was that its clients live there, and
 Audiobookshelf's and Navidrome's do not.
 
 No published port is private to its consumer, and the reason is the same
-for all three: everything already on CasaBonita shares this broadcast domain
+for all five: everything already on CasaBonita shares this broadcast domain
 and reaches them without the firewall seeing a packet. For 8096 that is the
 whole point. For 13378 and 4533 it costs nothing, because nothing there
 answers without a login. For 9100 it is a residual — an unauthenticated read
-of this host's filesystems, uptime and load, by the televisions — and
-`docs/security.md` records it rather than the firewall rule being mistaken
-for a boundary it is not.
+of this host's filesystems, uptime and load, by the televisions. For 5800,
+MakeMKV's GUI, published only while a rip session runs, it is the larger
+residual: it has no login and can write rips. `docs/security.md` records both
+rather than the firewall rules being mistaken for a boundary they are not.
 
-The NFS exports on `2049` are not among those three media ports, and they
+The NFS exports on `2049` are not among those ports, and they
 differ in kind. A device on CasaBonita can open the port, but each export
 admits one address, `10.0.30.20` for the ISO store and `10.0.30.80` for
 `erebor/pbs`, so each share answers only `Saruman` or only `golem`. The
@@ -228,6 +232,8 @@ volume layout rather than in a policy document:
 | `jellyfin-cache` | transcode scratch, image caches | no — regenerable |
 | `${NAVIDROME_DATA_PATH}` → `/data` | Navidrome's database — **users, playlists, favourites, play counts** — and extracted artwork | **yes** — the same pull, the same snapshot, archive `navidrome-data`; `required` since §6.6 ran on 2026-09-30, so a missing directory fails the pull by name |
 | `/cache` (tmpfs) | Navidrome's transcodes and resized artwork | no — regenerable, and gone on restart |
+| `${MAKEMKV_CONFIG_PATH}` → `/config` | MakeMKV's settings and its fetched beta key | no — nothing in it would be missed |
+| `${CDRIP_CONFIG_PATH}` → `/config` | whipper's drive offset and audio-cache result | no — the two commands that wrote it ([`build-the-nas.md`] §6.14) rebuild it in minutes |
 | `${MEDIA_PATH}` → `/media`, `${AUDIOBOOKS_PATH}` → `/audiobooks`, `${MUSIC_PATH}` → `/music` | the library itself | no — see below |
 
 [ADR-0008] already ruled the library replaceable and its loss *"annoying rather
@@ -253,13 +259,13 @@ anything, which is the terminal property [ADR-0016] keeps.
 
 **What is not backed up, on purpose:** `erebor/media`, the library;
 `jellyfin-cache`, which `scripts/backup-volumes.sh` lists as disposable by
-name; Navidrome's `/cache`, a tmpfs; and `erebor/ix-apps`, Docker's images and that cache volume. And
+name; Navidrome's `/cache`, a tmpfs; MakeMKV's and cdrip's `/config`; and `erebor/ix-apps`, Docker's images and that cache volume. And
 `scripts/backup-volumes.sh` does not run against this stack at all —
 `STACK=media` reports nothing to archive, which is the true answer here.
 
-The library is mounted **read-only**, into both servers. Jellyfin keeps
-metadata in `/config` by default and Navidrome in its database, so neither has
-any need to write there — and a media server on the segment
+The library is mounted **read-only**, into all three servers. Jellyfin keeps
+metadata in `/config` by default, Audiobookshelf in `/metadata` and Navidrome
+in its database, so none has any need to write there — and a media server on the segment
 with the game consoles should not be able to delete the thing it serves.
 
 ## Where the admin credential lives, and why there is no secrets file
@@ -267,7 +273,7 @@ with the game consoles should not be able to delete the thing it serves.
 Every other tier has a `secrets/<stack>.example.yaml` and a `.sops.yaml` rule
 of its own. This one has neither, and [#528] decided that rather than let it
 happen: **Jellyfin's `admin` is created by its own setup wizard and kept as a
-hash in `jellyfin.db` inside `jellyfin-config`**. No environment variable or
+hash in `jellyfin.db` under `JELLYFIN_CONFIG_PATH`**. No environment variable or
 rendered file is a way to hand it in, so a value in a secrets file would
 reach nothing — and `make secrets-init STACK=media` has to run on the stack's
 host, which ships neither `make` nor `sops`. The plaintext is in the
@@ -281,7 +287,7 @@ run by the hourly converge on `smaug`, never by `make up`.
 
 **Nobody needs the password to get back in.** From a workstation on Hicks,
 *Forgot Password* on `http://10.0.40.30:8096` writes a PIN file into the
-config volume; the login page then takes the PIN and sets a new password. The
+config directory; the login page then takes the PIN and sets a new password. The
 file is read from a TrueNAS shell:
 
 ```bash
@@ -331,7 +337,7 @@ Every non-obvious line in `compose.yaml` came off the pinned image, not off
 upstream's documentation. Jellyfin's on 2026-09-16:
 
 - **It declares no user**, so it would run as root unless told otherwise.
-  Nothing else in this estate does, and neither does this.
+  This one does not: it runs as `65534`, as this stack's other servers do.
 - **`/config` and `/cache` are mode `777`**, which is what lets it run as
   `65534` with no chown sidecar — the dance `stacks/sensitive` documents for
   Caddy is not needed here.

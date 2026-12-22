@@ -423,6 +423,22 @@
                       | replaceAll "{{ $labels.homelab_job }}" (.String "metric.homelab_job")
                       | replaceAll "{{ $labels.workflow }}" (.String "metric.workflow")
                       | replaceAll "{{ $labels.id }}" (.String "metric.id")
+                      | replaceAll "{{ $labels.check }}" (.String "metric.check")
+                      | replaceAll "{{ $labels.dev }}" (.String "metric.dev")
+                      | replaceAll "{{ $labels.failed_unit }}" (.String "metric.failed_unit")
+                      | replaceAll "{{ $labels.fw_src }}" (.String "metric.fw_src")
+                      | replaceAll "{{ $labels.gateway }}" (.String "metric.gateway")
+                      | replaceAll "{{ $labels.ifDescr }}" (.String "metric.ifDescr")
+                      | replaceAll "{{ $labels.interface }}" (.String "metric.interface")
+                      | replaceAll "{{ $labels.job }}" (.String "metric.job")
+                      | replaceAll "{{ $labels.key }}" (.String "metric.key")
+                      | replaceAll "{{ $labels.mac }}" (.String "metric.mac")
+                      | replaceAll "{{ $labels.oom_unit }}" (.String "metric.oom_unit")
+                      | replaceAll "{{ $labels.src_host }}" (.String "metric.src_host")
+                      | replaceAll "{{ $labels.stack }}" (.String "metric.stack")
+                      | replaceAll "{{ $labels.token }}" (.String "metric.token")
+                      | replaceAll "{{ $labels.vg }}" (.String "metric.vg")
+                      | replaceAll "{{ $labels.zpool }}" (.String "metric.zpool")
                       | replaceMatches "\\{\\{[^}]*\\}\\}" "…" }}
                   {{ end }}
                   <li>
@@ -739,7 +755,9 @@
               </li>
               <li>
                 <p class="size-h6">SILENCES ENDING THIS WEEK</p>
-                {{ if $sil }}
+                {{ if ne (.Subrequest "silences").Response.StatusCode 200 }}
+                  <span class="color-negative">no data</span>
+                {{ else if $sil }}
                   <ul class="list-horizontal-text">
                   {{ range sortByFloat "value.1" "asc" $sil }}
                     <li class="color-highlight">
@@ -758,7 +776,9 @@
               </li>
               <li>
                 <p class="size-h6">SCHEDULED WORKFLOWS</p>
-                {{ if $wf }}
+                {{ if ne (.Subrequest "workflows").Response.StatusCode 200 }}
+                  <span class="color-negative">no data</span>
+                {{ else if $wf }}
                   <ul class="list-horizontal-text">
                   {{ range $wf }}
                     <li class="color-negative">{{ .String "metric.workflow" }}</li>
@@ -945,7 +965,8 @@
         # everything else off the card. So it asks for 50 commits and shows
         # the first 12 that are not bumps. GitHub's API with
         # GLANCE_GITHUB_TOKEN, a token with no permissions, as the Maintenance
-        # page's GitHub widgets send it.
+        # page's Glance card and releases list send it (its Security issues
+        # card asks GitHub's search API with no token).
         - type: custom-api
           title: Recent changes
           title-url: https://github.com/Gerrrt/HomeLab/pulls?q=is%3Apr+is%3Amerged+-author%3Aapp%2Fdependabot

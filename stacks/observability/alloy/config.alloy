@@ -15,7 +15,8 @@
 //   docker.alloy   cAdvisor and container stdout. Needs /var/run/docker.sock,
 //                  so only hosts that have one. Its log components forward to
 //                  logs.alloy's, so it rides with logs.alloy, never alone.
-//   syslog.alloy   the UDP listener morpheus sends to. Monitoring host only.
+//   syslog.alloy   the TLS syslog listener on 6514/tcp that morpheus sends to.
+//                  Monitoring host only.
 //
 // A file that is not present is simply not loaded, which is the whole reason
 // for the split: a component whose socket or port is absent does not go quiet,

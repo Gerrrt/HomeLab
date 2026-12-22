@@ -1,5 +1,6 @@
 ---
-# Unit tests for the iLO rules in network.rules.yaml.
+# Unit tests for network.rules.yaml. The iLO rules came first, and this header
+# is mostly theirs.
 #
 # These exist because of #76. IloBatteryCondition fired continuously for the
 # entire retention window and was correct to, and it still could not be acted
@@ -22,9 +23,11 @@
 # 2026-09-02 after the pack was replaced — so both sides of that pair are
 # measured.
 #
-# Scope: IloBatteryCondition, IloWriteCacheDisabled and IloHardwareDegraded.
-# The pf, switch and snmp rules in the same file are still syntax-only, which
-# is the standing they had before this file existed.
+# Scope: every rule in network.rules.yaml but three. The iLO rules
+# (IloBatteryCondition, IloWriteCacheDisabled, IloHardwareDegraded and the
+# IloDrive* pair), the Gateway* and Ddns* rules, and the Snmp*, Pf* and
+# Switch* rules (most of those since #843). PfRuleShadowed, PfRuleUnused and
+# PfHygieneStateStale are in pf-hygiene.test.yaml.
 #
 # What these do NOT prove: nothing here notices if the iLO stops exporting
 # these OIDs or if snmp-exporter renames a label. They guard the expressions,
@@ -758,7 +761,7 @@ tests:
   # and does not. The exporter itself is up, so this is the device's failure.
   - interval: 1m
     input_series:
-      - series: 'up{job="snmp",instance="10.0.99.2",device="neo",role="switch",vlan="1"}'
+      - series: 'up{job="snmp",instance="10.7.7.2",device="neo",role="switch",vlan="lan"}'
         values: "0x15"
       - series: 'up{job="snmp",instance="10.0.99.10",device="mjolnir",role="ups",vlan="99"}'
         values: "1x15"
@@ -772,17 +775,17 @@ tests:
           - exp_labels:
               alertname: SnmpTargetUnreachable
               job: snmp
-              instance: 10.0.99.2
+              instance: 10.7.7.2
               device: neo
               role: switch
-              vlan: 1
+              vlan: lan
               component: network
               severity: warning
               category: availability
             exp_annotations:
-              summary: "SNMP device neo (10.0.99.2) is not responding"
+              summary: "SNMP device neo (10.7.7.2) is not responding"
               description: >-
-                Role switch on VLAN 1. Check the device is up and that its SNMP
+                Role switch on VLAN lan. Check the device is up and that its SNMP
                 community still matches the one in secrets/observability.sops.yaml.
               runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/rotate-snmp-community.md"
               first_step: "Is neo up? Then check its SNMP community matches the secrets"
@@ -793,7 +796,7 @@ tests:
     input_series:
       - series: 'scrape_duration_seconds{job="snmp",instance="10.0.99.1",device="morpheus"}'
         values: "35x20"
-      - series: 'scrape_duration_seconds{job="snmp",instance="10.0.99.2",device="neo"}'
+      - series: 'scrape_duration_seconds{job="snmp",instance="10.7.7.2",device="neo"}'
         values: "20x20"
     alert_rule_test:
       - eval_time: 12m
@@ -893,7 +896,7 @@ tests:
     input_series:
       - series: 'pfCounterMemDrop{job="snmp",instance="10.0.99.1",device="morpheus"}'
         values: "0+3x40"
-      - series: 'pfCounterMemDrop{job="snmp",instance="10.0.99.2",device="neo"}'
+      - series: 'pfCounterMemDrop{job="snmp",instance="10.7.7.2",device="neo"}'
         values: "7+0x40"
     alert_rule_test:
       - eval_time: 10m
@@ -923,9 +926,9 @@ tests:
   # illustrative only: RouterOS does not number ifIndex by front-panel port.
   - interval: 1m
     input_series:
-      - series: 'ifOperStatus{job="snmp",instance="10.0.99.2",device="neo",ifIndex="15",ifDescr="ether15"}'
+      - series: 'ifOperStatus{job="snmp",instance="10.7.7.2",device="neo",ifIndex="15",ifDescr="ether15"}'
         values: "1x30 2x30"
-      - series: 'ifOperStatus{job="snmp",instance="10.0.99.2",device="neo",ifIndex="20",ifDescr="ether20"}'
+      - series: 'ifOperStatus{job="snmp",instance="10.7.7.2",device="neo",ifIndex="20",ifDescr="ether20"}'
         values: "2x60"
     alert_rule_test:
       - eval_time: 33m
@@ -937,7 +940,7 @@ tests:
           - exp_labels:
               alertname: SwitchInterfaceDown
               job: snmp
-              instance: 10.0.99.2
+              instance: 10.7.7.2
               device: neo
               ifIndex: 15
               ifDescr: ether15

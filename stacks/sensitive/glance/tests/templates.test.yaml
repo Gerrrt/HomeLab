@@ -303,6 +303,34 @@ tests:
     expect: ["immich 98%", "every control proven", "last passed 3 days ago", "every one on schedule"]
     absent: ["Do:", "unproven"]
 
+  - widget: Assurance
+    name: a refused silences or workflows query is no data, not good news
+    reply:
+      body: {status: success, data: {result: [{metric: {name: immich}, value: [1765000000, "0.98"]}]}}
+    subrequests:
+      controls: {body: {status: success, data: {result: []}}}
+      drill: {body: {status: success, data: {result: [{metric: {}, value: [1765000000, "3.1"]}]}}}
+      silences: {status: 503, body: {status: error, error: "unavailable"}}
+      workflows: {status: 401, body: {status: error, error: "unauthorized"}}
+    expect: ["SILENCES ENDING THIS WEEK", "SCHEDULED WORKFLOWS", "no data"]
+    absent: ["every one on schedule", ">none<"]
+
+  # --- Maintenance: certificates -----------------------------------------
+  - widget: Certificates
+    name: a refused query says so rather than an empty list
+    reply: {status: 503, body: {status: error, error: "unavailable"}}
+    subrequests:
+      consoles: {body: {status: success, data: {result: []}}}
+    expect: ["Prometheus answered 503."]
+
+  - widget: Certificates
+    name: no probed certificate is no data
+    reply:
+      body: {status: success, data: {result: []}}
+    subrequests:
+      consoles: {body: {status: success, data: {result: []}}}
+    expect: ["No data: Prometheus returned no probed certificates."]
+
   # --- Maintenance: patch rings and what is due --------------------------
   - widget: Updates
     name: each host names its patch ring and when it runs
@@ -467,6 +495,17 @@ tests:
       hours: {body: {status: success, data: {resultType: vector, result: []}}}
     expect: ["No data: Prometheus returned no drives."]
 
+  # --- UPS: no reading is said, not shown as bare units -----------------
+  - widget: UPS · mjolnir
+    name: an empty answer is no data
+    reply:
+      body: {status: success, data: {resultType: vector, result: []}}
+    subrequests:
+      runtime: {body: {status: success, data: {resultType: vector, result: []}}}
+      load: {body: {status: success, data: {resultType: vector, result: []}}}
+    expect: ["No data: Prometheus has no UPS reading from mjolnir."]
+    absent: ["CHARGE"]
+
   # --- Virtual machines: one card per hypervisor ------------------------
   - widget: Virtual machines · gandalf
     name: gandalf's card counts its own guests
@@ -484,4 +523,4 @@ tests:
       body: {status: success, data: {resultType: vector, result: []}}
     subrequests:
       seen: {body: {status: success, data: {resultType: vector, result: [{metric: {}, value: [1765000000, "7200"]}]}}}
-    expect: ["Saruman is not reporting: last heard from", "2"]
+    expect: ["Saruman is not reporting: last heard from 2 hours ago."]

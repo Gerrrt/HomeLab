@@ -107,7 +107,8 @@ tests:
         exp_alerts: []
 
   # ==========================================================================
-  # The remaining six rules — added for #320.
+  # The rules #320 added cases for (six then; the mutation list below has
+  # grown to eight).
   #
   # Nothing below was broken when these were written (checked 2026-09-05: every
   # input series exists on all three hosts). This is coverage, not repair. The
@@ -122,7 +123,9 @@ tests:
   # once before being applied. #189's other trap was a mutation that silently
   # failed to apply and looked identical to a rule that could not be broken.
   #
-  # All 14 were killed. If you change a rule here, re-run them:
+  # The list covers only the rules it names, not every rule this file now
+  # tests. Every mutation in it was killed when it was added (the first run
+  # killed fourteen). If you change one of these rules, re-run them:
   #
   #   InstanceDown        up == 0 -> up == 1;  for: 5m -> 0m;
   #                       job!= -> job=  (the speedtest-tracker case below);
@@ -215,7 +218,7 @@ tests:
 
   # --- DisplayWifiPoor: a weak signal ------------------------------------
   # -82 dBm for an hour fires once 30 minutes have passed; the same Pi at
-  # -50 dBm with a steady carrier count, the second case, is quiet.
+  # -50 dBm with a steady carrier count, the third case, is quiet.
   - interval: 1m
     input_series:
       - series: 'homelab_wifi_signal_dbm{instance="heimdall",job="node",role="display",vlan="50",device="wlan0"}'
@@ -288,6 +291,7 @@ tests:
     alert_rule_test:
       - eval_time: 120m
         alertname: DisplayWifiPoor
+        exp_alerts: []
 
   # --- DisplayMemoryFalling: a leak, and a steady Pi ----------------------
   # 2 GB, 1.2 GB available, falling by 5 MB a minute: at two hours 600 MB is
@@ -438,7 +442,7 @@ tests:
 
   # --- DisplayUnitFailed: a failed unit for longer than 15 minutes ----------
   # openipmi.service failed at every boot on the first build (2026-11-17).
-  # The pair is the same unit inactive, the state it reports when fine.
+  # The pair is another unit whose failed-state series reads 0.
   - interval: 5m
     input_series:
       - series: 'node_systemd_unit_state{instance="heimdall",job="node",role="display",vlan="50",name="openipmi.service",state="failed",type="oneshot"}'
@@ -1620,6 +1624,8 @@ tests:
     alert_rule_test:
       - eval_time: 30h
         alertname: PatchStateStopped
+        exp_alerts: []
+
   # --- SmartDriveUnhealthy: fires when the drive's own verdict is failure ----
   - interval: 1m
     input_series:
@@ -2229,7 +2235,7 @@ tests:
   # --- HypervisorGuestStopped: fires an hour after a guest goes down --------
   - interval: 1m
     input_series:
-      - series: 'homelab_guest_running{host="Saruman",guest="alexander",vmid="100",type="qemu"}'
+      - series: 'homelab_guest_running{host="Saruman",guest="alexander",vmid="140",type="qemu"}'
         values: "1x30 0x120"
     alert_rule_test:
       - eval_time: 130m
@@ -2238,7 +2244,7 @@ tests:
           - exp_labels:
               host: Saruman
               guest: alexander
-              vmid: "100"
+              vmid: "140"
               type: qemu
               component: host
               severity: warning
@@ -2253,12 +2259,12 @@ tests:
                 and anything inside it, including the lab stack on `alexander`,
                 is down with it.
               runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#guests-on-saruman"
-              first_step: "If nobody stopped alexander: qm start 100 on Saruman"
+              first_step: "If nobody stopped alexander: qm start 140 on Saruman"
 
   # --- HypervisorGuestStopped: quiet for a running guest -------------------
   - interval: 1m
     input_series:
-      - series: 'homelab_guest_running{host="Saruman",guest="alexander",vmid="100",type="qemu"}'
+      - series: 'homelab_guest_running{host="Saruman",guest="alexander",vmid="140",type="qemu"}'
         values: "1x150"
     alert_rule_test:
       - eval_time: 130m
@@ -2270,7 +2276,7 @@ tests:
   # keeps `for: 1h` honest — without it the duration could be deleted.
   - interval: 1m
     input_series:
-      - series: 'homelab_guest_running{host="Saruman",guest="alexander",vmid="100",type="qemu"}'
+      - series: 'homelab_guest_running{host="Saruman",guest="alexander",vmid="140",type="qemu"}'
         values: "1x30 0x20 1x100"
     alert_rule_test:
       - eval_time: 130m
@@ -4156,11 +4162,12 @@ tests:
               summary: "prometheus is running on its own battery"
               description: >-
                 The mains adapter (ADP1) reports no input. Either the shelf has
-                lost power — check UpsOnBattery, and the TP-Link the laptops
-                hang off — or this host's brick has failed.
+                lost power — check UpsOnBattery, and UPS outlet group 2, which
+                the laptops' chargers hang off — or this host's brick has
+                failed.
                 node_power_supply_capacity says how much runtime is left; the
                 monitoring host going dark is the estate going blind.
-              first_step: "Check the UPS and the laptops' power strip; is the shelf out of mains?"
+              first_step: "Check the UPS and its outlet group 2, the laptops' chargers; is the shelf out of mains?"
 
   # --- HostOnBattery: the Dell spells its adapter AC, and fires the same ----
   - interval: 1m
@@ -4185,11 +4192,12 @@ tests:
               summary: "oracle is running on its own battery"
               description: >-
                 The mains adapter (AC) reports no input. Either the shelf has
-                lost power — check UpsOnBattery, and the TP-Link the laptops
-                hang off — or this host's brick has failed.
+                lost power — check UpsOnBattery, and UPS outlet group 2, which
+                the laptops' chargers hang off — or this host's brick has
+                failed.
                 node_power_supply_capacity says how much runtime is left; the
                 monitoring host going dark is the estate going blind.
-              first_step: "Check the UPS and the laptops' power strip; is the shelf out of mains?"
+              first_step: "Check the UPS and its outlet group 2, the laptops' chargers; is the shelf out of mains?"
 
   # --- HostOnBattery: quiet on mains, and quiet for a non-Mains supply -------
   # A battery series with online=0 must not fire: only type="Mains" joins.
@@ -4374,7 +4382,7 @@ tests:
         values: "1x30"
       - series: 'up{instance="oracle",job="oracle-metrics"}'
         values: "0x30"
-      - series: 'up{instance="Saruman",job="saruman-metrics"}'
+      - series: 'up{instance="Saruman",job="Saruman-metrics"}'
         values: "1x30"
     alert_rule_test:
       - eval_time: 20m
@@ -4594,7 +4602,7 @@ tests:
         values: "1x200"
       - series: 'node_power_supply_temp_celsius{instance="prometheus",job="prometheus-metrics",power_supply="BAT0"}'
         values: "32.7+0.1x60 38.7-0.1x60 32.7+0.1x60"
-      - series: 'up{instance="Saruman",job="saruman-metrics"}'
+      - series: 'up{instance="Saruman",job="Saruman-metrics"}'
         values: "1x200"
     alert_rule_test:
       - eval_time: 120m

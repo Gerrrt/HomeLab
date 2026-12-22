@@ -21,10 +21,11 @@
 //   instance  always the token's host
 //   host      the token's host, unless the series names one of the hosts that
 //             token reports on (Saruman collects shiva's iLO certificate), or
-//             an address, with or without a port, which names no host:
-//             Alloy's own loki_write_* `host` label for its endpoint, and the
-//             Elasticsearch exporter's node address on odin
-//   job       must be the host's own (`<host>-metrics`, `<host>-alloy`),
+//             a bare address, or anything of the form `<name>:<port>`, which
+//             names no host: Alloy's own loki_write_* `host` label for its
+//             endpoint, and the Elasticsearch exporter's node address on odin
+//   job       must start with the host's own prefix (`<host>-`, as in
+//             `<host>-metrics` and `<host>-alloy`),
 //             integrations/cadvisor, or one the token's block names in
 //             `also_jobs` (odin's wazuh-indexer); any other is dropped,
 //             and counted (alloy_prometheus_relabel_metrics_processed minus

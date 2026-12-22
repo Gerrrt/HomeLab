@@ -43,7 +43,7 @@ changes when an investigation starts or ends.
 | Service | Image | Port | Purpose |
 | --- | --- | --- | --- |
 | `wazuh.indexer` | `wazuh/wazuh-indexer` 5.0 | *internal* (9200) | OpenSearch: the store, and in 5.0 where the rules run. A 2 GiB heap, the one `odin` had until ADR-0118, and no delete policy |
-| `wazuh.manager` | `wazuh/wazuh-manager` 5.0 | 1514, 1515, 1517 | For the agents of whatever is under investigation: 4.x agents on 1514 and 1515, 5.0 agents on 1517. Enrolment needs the password the manager generates on its first start, this guest's own |
+| `wazuh.manager` | `wazuh/wazuh-manager` 5.0 | 1514, 1515, 1517 | For the agents of whatever is under investigation: 4.x agents on 1514 and 1515, 5.0 agents on 1517. A 4.x agent enrols on 1515 with the password the manager generates on its first start, this guest's own; a 5.0 agent enrols on 1517 with a token made in the dashboard |
 | `wazuh.dashboard` | `wazuh/wazuh-dashboard` 5.0 | *internal*, through caddy's 443 | Query it hard. Read-only root filesystem |
 | `velociraptor` | `ghcr.io/velocidex/velociraptor-server` | 8000; 8889 through caddy | Collection from the endpoints involved, with a CA that dies with the guest |
 | `velociraptor-ca` | `caddy` | *none* (one-shot) | soc's: copies this guest's Velociraptor CA certificate for `caddy` to verify the GUI against ([ADR-0183](../../docs/adr/0183-verify-the-velociraptor-gui-against-its-own-ca.md)) |
@@ -90,7 +90,7 @@ is the bridge. [`wazuh/ruleset/`](wazuh/ruleset) is the source:
 | --- | --- |
 | `integration.json` | The `homelab` integration every rule belongs to |
 | `decoders/homelab-ad.json` | The custom space's root decoder. The standard Windows decoder drops the directory-service fields 5136, 4662, 4738 and 4742 carry, so this one keeps them, as `event.reason` |
-| `rules/*.json` | One Sigma rule per file, named for its `sigma_id`: nine of soc's ten rules (100110 only quieted a 4.x stock rule that 5.0 does not have), and five 4.x stock rules soc's atomics cases rely on that 5.0 does not raise |
+| `rules/*.json` | One Sigma rule per file, named for its `sigma_id`: nine of soc's ten rules (100110 only quieted a 4.x stock rule that 5.0 does not have), four for the three 4.x stock rules soc's atomics cases rely on that 5.0 does not raise (92036 twice, 92032, 60109), and one for stock rule 92213 with rule 100110's carve-out, whose cases are `tests/temp-drops.json` |
 | `tests/*.json` | Replay cases, soc's format: each event, and the rule it must fire or none |
 
 ```bash

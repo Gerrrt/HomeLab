@@ -39,9 +39,10 @@
 # What these do NOT prove: the fixtures are synthetic, so nothing here notices
 # if cAdvisor renames or drops a label. They guard the expression, not the data
 # feeding it. A green run means the rule is still able to fire, not that it is
-# still wired to anything. Two of the four rules in this file turned out to be
-# unfireable and both were found by accident rather than by these tests, which
-# is the argument for the other 29 in the repo getting cases of their own.
+# still wired to anything. When this file held four rules, two of them turned
+# out to be unfireable and both were found by accident rather than by these
+# tests, which was the argument for every rule in the repo getting cases of
+# its own. scripts/check_rule_tests.py now enforces that.
 rule_files:
   - ../rules/containers.rules.yaml
 
@@ -264,6 +265,8 @@ tests:
     alert_rule_test:
       - eval_time: 20m
         alertname: ContainerNearMemoryLimit
+        exp_alerts: []
+
   # --- ContainerRestartLoop: fires ------------------------------------------
   # A crash loop as cAdvisor actually renders one. Docker restarts the same
   # container in place, so `id` is constant and only the synthesised

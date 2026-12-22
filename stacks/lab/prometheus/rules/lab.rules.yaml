@@ -1,31 +1,38 @@
 ---
 # The lab stack watching itself.
 #
-# Thirty rules, and the number is still the point. The estate has 48;
-# ADR-0007 names giving up "Loki, the dashboards and 40 alert rules" as the
-# price of keeping lab telemetry out of the estate, and this file does not
-# pretend to replace them. Five cover this stack's own working, its agents'
-# log shipping included — the things that would make every other signal here
-# silently wrong. Two cover the disks of the guests that
+# Thirty-four rules, and the number is still the point. The estate has far
+# more; ADR-0007 names giving up "Loki, the dashboards and 40 alert rules" as
+# the price of keeping lab telemetry out of the estate, and this file does not
+# pretend to replace them. Six cover this stack's own working, its agents' log
+# shipping and the ingest relay included — the things that would make every
+# other signal here silently wrong. Two cover the disks of the guests that
 # push here, in the detail only their own node_exporter has; the estate pages on
-# the same disks, read another way (ADR-0070). Three cover the domain ADR-0029 sized,
-# and they are here rather than in a stack of their own because this Prometheus
-# is the only thing on the segment that scrapes it. Seven cover golem's backups
-# (ADR-0053), because a verify nobody watches is a green check with nothing
-# behind it, and this is where the lab looks. Three cover fenrir's Zeek archive
-# prune (#850), the one run-scheduled.sh job whose outcome lands here. Three
-# cover the guests' patch state, which their own patch-state timers write and
-# which no estate rule can see, because these guests push here and not there.
-# Two cover whether fenrir is still the appliance its runbook leaves (#1577),
-# which nothing else checks at all. Four cover the lab's own leaf, whose expiry
-# would stop every agent's pushes at once and which no estate probe can reach.
+# the same disks, read another way (ADR-0070). Four cover the domain ADR-0029
+# sized, its clocks and its evaluation licences, and they are here rather than
+# in a stack of their own because this Prometheus is the only thing on the
+# segment that scrapes it. Eight cover golem's backups (ADR-0053), because a
+# verify nobody watches is a green check with nothing behind it, and this is
+# where the lab looks. Three cover fenrir's Zeek archive prune (#850), the one
+# run-scheduled.sh job whose outcome lands here. Five cover the guests' patch
+# state, which their own patch-state timers write and which no estate rule can
+# see, because these guests push here and not there. Two cover whether fenrir
+# is still the appliance its runbook leaves (#1577), which nothing else checks
+# at all. Four cover the lab's own leaf, whose expiry would stop every agent's
+# pushes at once and which no estate probe can reach.
 #
-# NOTHING HERE PAGES. There is no Alertmanager in this stack (ADR-0020), so a
-# firing alert is visible in Prometheus's /alerts and in Grafana and nowhere
-# else. That is a deliberate limit, not an oversight, and it is why these are
+# NOTHING HERE PAGES BY NAME. There is no Alertmanager in this stack
+# (ADR-0020), so a firing alert is visible in Prometheus's /alerts and in
+# Grafana, and which alert it is stays there. One bit crosses (ADR-0151): a
+# warning or critical alert here that has been firing for six hours raises the
+# estate's LabAlertsUnattended, which pages, without its name. So `severity`
+# and `for` on a rule here decide whether it can reach the phone, and one
+# long-firing warning holds that bit at 1 and hides every other one behind it.
+# That is a deliberate limit, not an oversight, and it is why these are
 # scoped to "the collector is broken" rather than to anything about the estate
-# being defended: an alert nobody is notified of is only useful to someone who
-# is already looking, and someone already looking is looking at the lab.
+# being defended: an alert nobody is notified of by name is only useful to
+# someone who is already looking, and someone already looking is looking at
+# the lab.
 #
 # The names deliberately match the estate's rules for the same conditions.
 # `external_labels: monitor: imaginationlan` in prometheus.yaml is what
@@ -47,7 +54,12 @@ groups:
     interval: 60s
     rules:
       # Covers every target in prometheus.yaml — itself, loki, grafana, alloy,
-      # and since ADR-0029 the domain's servers. `up` is the only one of these
+      # ingest-relay-alloy, odin's velociraptor, and since ADR-0029 the domain's
+      # servers — and every `up` an agent pushes for a job its own Alloy
+      # scrapes: bloodhound on eden and fimbulwinter (alloy/bloodhound.alloy),
+      # whose only liveness alert this is. A pushed `up` that goes stale (the
+      # guest shut down) is absent, not 0, so it does not fire; nor does a dead
+      # agent, which sends no 0 at all. `up` is the only one of these
       # that sees a component which has stopped publishing altogether; the
       # others read a metric the component emits about its own working, which
       # requires it to be working enough to emit.
@@ -58,7 +70,7 @@ groups:
       # A bare `up == 0` would fire against them continuously — the permanently
       # firing shape ADR-0017 refuses on `gandalf`, arriving here instead — and an
       # alert that is always firing is one nobody reads when it means something.
-      # The label is absent on this stack's own four services, and an absent
+      # The label is absent on this stack's own five services, and an absent
       # label matches `!=`, so their behaviour is unchanged.
       #
       # What this gives up, stated rather than hidden: nothing notices an
@@ -75,8 +87,9 @@ groups:
         annotations:
           summary: "{{ $labels.job }} target {{ $labels.instance }} is down in the lab stack"
           description: >-
-            The lab's Prometheus has failed to scrape {{ $labels.instance }}
-            ({{ $labels.job }}) for 5 minutes. ADR-0028 lets the estate see that
+            The scrape of {{ $labels.instance }} ({{ $labels.job }}) has failed
+            for 5 minutes: the lab's Prometheus's own, or for a job a guest's
+            Alloy scrapes and pushes here (bloodhound), that Alloy's. ADR-0028 lets the estate see that
             a guest stopped, never that something inside one did, so for a
             container this alert is the only thing that reports it.
 
@@ -167,7 +180,8 @@ groups:
       # relay: a token's pushes named a job that is not its host's own. On
       # this segment that is the likelier of its two causes to matter, since
       # every client is on the VLAN that holds the deliberately weak domain.
-      # Visible here and in Grafana; nothing pages (ADR-0020).
+      # Visible here and in Grafana; nothing pages by name (ADR-0020), and
+      # held six hours it raises the estate's one bit (ADR-0151, header).
       - alert: IngestRelayDroppingSeries
         expr: |
           label_replace(
@@ -202,7 +216,9 @@ groups:
       #
       # Same names and same expressions as the estate's pair, per the header.
       # The forecast is the one that would have caught odin, filling slowly
-      # for weeks; the threshold is the backstop. Neither pages (ADR-0020).
+      # for weeks; the threshold is the backstop. Neither pages by name
+      # (ADR-0020); held six hours, either raises the estate's one bit
+      # (ADR-0151, header).
       # What pages is the estate's GuestDiskCritical and GuestDiskWillFillIn24h,
       # on the same disks read by Saruman through each guest's agent
       # (ADR-0070, #778). These stay as the lab's own view, with the detail
@@ -241,7 +257,7 @@ groups:
       # The guests' patch state. homelab-patch-state writes
       # apt-patch-state.prom daily on odin (and on any lab guest that installs
       # it), and its Alloy ships the textfile directory here. The estate has
-      # these three rules in stacks/observability's host.rules.yaml, but they
+      # these rules in stacks/observability's host.rules.yaml, but they
       # never see a lab guest: odin and alexander push to this Prometheus, not
       # to that one. Until 2026-11-16 the series arrived and nothing read them,
       # so odin carried a pending reboot from a libc6 upgrade with nothing
@@ -331,7 +347,7 @@ groups:
             docs/runbooks/build-the-soc-guest.md §10.
 
       # A guest that was reporting patch state and has stopped. Without it, a
-      # dead collector silences both rules above in the way that looks
+      # dead collector silences the four rules above in the way that looks
       # healthiest. Two ways to stop, so two branches:
       #
       # - The series vanished: Alloy or the textfile directory went. Stopped,
@@ -341,8 +357,10 @@ groups:
       #   nothing recovered (review of ApplianceStateStopped, #1580). A guest
       #   retired on purpose fires for two weeks. This stack has no
       #   Alertmanager (ADR-0020), so there is nothing to silence: it shows in
-      #   this Prometheus's /alerts and in Grafana until it ages out, and is
-      #   expected there.
+      #   this Prometheus's /alerts and in Grafana until it ages out. It is a
+      #   warning, so from six hours in it also holds the estate's
+      #   LabAlertsUnattended up for those two weeks (ADR-0151), and any other
+      #   lab alert in that time arrives behind it unseen.
       # - The file stopped being rewritten. A collector that dies leaves
       #   apt-patch-state.prom in place and Alloy re-serves its last values on
       #   every scrape, so the series never goes absent and the first branch
@@ -362,7 +380,9 @@ groups:
       # node_boot_time_seconds, which every guest's Alloy pushes; a window, not
       # an instant, so a late push does not count as a shutdown, and an hour
       # is well inside the six hours the branch waits anyway. While the guest is up it is treated like any
-      # other, so a dead collector on a running `eden` still fires. Only the
+      # other, so a dead patch-state timer on a running `eden` still fires. A
+      # dead Alloy does not: it stops node_boot_time_seconds too, and reads
+      # here exactly as `eden` being off. Only the
       # first branch needs this: an off guest's mtime series goes with it, and
       # at boot Persistent=true collects within the timer's 15 minutes of jitter,
       # inside `for: 30m`.
@@ -395,8 +415,9 @@ groups:
           summary: "{{ $labels.host }} has stopped reporting patch state"
           description: >-
             Its patch state has gone absent, or apt-patch-state.prom has not
-            been rewritten in two days, so SecurityUpdatesPending and
-            RebootRequired are reading stale or no data for it. Check
+            been rewritten in two days, so SecurityUpdatesPending,
+            SecurityUpdatesMissed, PatchRingRunOverdue and RebootRequired are
+            reading stale or no data for it. Check
             `systemctl status homelab-patch-state.timer` on the guest, and that
             /var/lib/node_exporter/textfile_collector/apt-patch-state.prom is
             being written and is world-readable.
@@ -642,8 +663,9 @@ groups:
       # lab already looks; PBS keeps it in its own task log on golem.
       # scripts/collect-pbs-task-state.py publishes it hourly from golem's
       # textfile directory, and these eight read it. Like everything in this
-      # file they page nobody: they are in /alerts and Grafana for whoever is
-      # looking at the lab.
+      # file they page nobody by name: they are in /alerts and Grafana for
+      # whoever is looking at the lab, and one held six hours raises the
+      # estate's one bit (ADR-0151, header).
 
       # Any verify, prune or garbage collection whose last run did not end
       # `OK`, `WARNINGS: n` included. The state stays until the job's next

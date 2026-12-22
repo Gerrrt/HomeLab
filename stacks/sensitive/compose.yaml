@@ -44,6 +44,10 @@
 # (#978), and that is DIFFERENCE 15. Paperless's database and broker
 # followed onto a network shared with Paperless alone, and that is
 # DIFFERENCE 16; Immich's did the same.
+# Glance is the operator's start page (ADR-0098, ADR-0100), and since
+# ADR-0217 the page at home.matrix.elysium too. Wealthfolio (#2059) is the
+# household's investments, decided by ADR-0177. services.yaml is the
+# complete list, and scripts/check_services.py keeps it so.
 #
 # ---------------------------------------------------------------------------
 # On the comments in this file
@@ -171,14 +175,14 @@ services:
     cap_drop: [ALL]
     cap_add: [NET_BIND_SERVICE]
     # The operator's gid as a supplementary group, the way the estate's Grafana
-    # gets it. gen-certs.sh writes the leaf's key 0640, owned by whoever ran
-    # it, on purpose — its comment says why — and root in this container is
-    # not exempt from that mode: with CAP_DAC_OVERRIDE dropped, uid 0 is
-    # subject to the permission bits like any other uid. Without this line the
-    # first start on trinity ends in `open /etc/caddy/tls/key.pem: permission
-    # denied`, measured against the pinned image and a 0640 key before the
-    # line was added (#131). RENDER_GID is written by render-config.sh from
-    # `id -g` for every stack, so it is set wherever `make up` runs.
+    # gets it. It was added (#131) when Caddy read a leaf key that gen-certs.sh
+    # writes 0640: with CAP_DAC_OVERRIDE dropped, uid 0 here is subject to the
+    # permission bits like any other uid, and the first start on trinity ended
+    # in `open /etc/caddy/tls/key.pem: permission denied`. No leaf or key is
+    # mounted now (below), and whether anything Caddy still reads needs the
+    # group has not been re-measured, so the line stays until it is.
+    # RENDER_GID is written by render-config.sh from `id -g` for every stack,
+    # so it is set wherever `make up` runs.
     group_add:
       - "${RENDER_GID:?run make render}"
     security_opt:
@@ -338,10 +342,11 @@ services:
   # pinning, the objection roadmap.md records against Nextcloud's app store.
   # Anything an add-on would have supplied — an MQTT broker, a Zigbee bridge —
   # arrives as its own pinned service in this file, on the day a device needs
-  # it. None does today: Ring is cloud, the Hue bridge is its own radio, the
-  # speakers are Wi-Fi (roadmap.md, "Everything still to buy"). So there is no
-  # `devices:` line, no USB coordinator, and where trinity physically sits is
-  # not constrained by this service — the question ADR-0034 left to #404,
+  # it. The broker did: Mosquitto and ring-mqtt carry the Ring Alarm in
+  # (ADR-0104). Nothing needs a radio on this host: Ring is cloud, the Hue
+  # bridge is its own radio, the speakers are Wi-Fi (roadmap.md, "Everything
+  # still to buy"). So there is no `devices:` line, no USB coordinator, and
+  # where trinity physically sits is not constrained by this service — the question ADR-0034 left to #404,
   # answered for #134's part: a rack in a closet is fine.
   #
   # Upstream's compose example is `network_mode: host` and `privileged: true`.
@@ -393,8 +398,9 @@ services:
   # store, protected by #404's disk-encryption decision and by the volume
   # backup, not by SOPS. ADR-0035 records that. A long-lived access token
   # minted in the UI for another service to use is that service's secret and
-  # goes in ITS SOPS file. None exists yet, and ADR-0019 declined #98's
-  # would-be consumer.
+  # goes in ITS SOPS file. One exists: the `wall` user's token, WALL_HA_TOKEN,
+  # Caddy's for the wall page (ADR-0119), in this stack's file because Caddy
+  # is in this stack. ADR-0019 declined #98's would-be consumer.
   #
   # What this file does hold is one credential: HA_PROMETHEUS_AUTHORIZATION,
   # the estate's Prometheus reader token for the rack-power sensor in
@@ -924,12 +930,14 @@ services:
   # `make up`, and the volume holds nothing that is not re-derived from here,
   # which is why scripts/backup-volumes.sh skips it by name.
   #
-  # Two users, each able to do one thing. `alertmanager` may WRITE the three
+  # Three users, each able to do one thing. `alertmanager` may WRITE the three
   # topics and nothing else, by token; `phone` may READ them and nothing else,
-  # by password — its bcrypt hash is what SOPS holds (`make hash-password`).
-  # Measured with this exact list: anonymous publish and read 403, the token
-  # publishing 200 and reading 403, `phone` reading 200 and publishing 403,
-  # either against a topic outside the list 403, sign-up refused.
+  # by password — its bcrypt hash is what SOPS holds (`make hash-password`);
+  # `reader` (2026-12-05) may READ them and nothing else, by token, for the
+  # operator's MacBook. Measured with the first two users' list, before
+  # `reader` was added: anonymous publish and read 403, the token publishing
+  # 200 and reading 403, `phone` reading 200 and publishing 403, either
+  # against a topic outside the list 403, sign-up refused.
   #
   # The topic names come from SOPS too. With auth on, a name is not a
   # credential the way it is on ntfy.sh (docs/security.md, the rotation of
@@ -1046,13 +1054,14 @@ services:
   # lives on the 2 TB USB disk docs/hardware.md assigns to it, not on the
   # 512 GB SSD beside the database. That has a consequence for
   # scripts/backup-volumes.sh, which archives NAMED volumes and would not fit
-  # this one on the SSD if it did: the library is protected by ADR-0023's
-  # off-estate copy and by nothing on this host. Immich writes its own nightly
-  # database dump into the library tree (`backups/`, fourteen kept), so the
-  # disk carries the metadata beside the originals and the off-estate copy of
-  # the disk is a copy of both. The `immich-db` volume is the second route to
-  # the metadata, for `make backup STACK=sensitive` once that script has
-  # sentinels for this stack's volumes and picks the tier's recipient (#428).
+  # this one on the SSD if it did: the library is protected instead by
+  # scripts/backup-library.sh (`make backup-library`, ADR-0064), encrypted
+  # sets kept on trinity's SSD and on oracle, and by no copy off the estate,
+  # which ADR-0122 dropped. Immich writes its own nightly database dump into
+  # the library tree (`backups/`, fourteen kept), so each set carries the
+  # metadata beside the originals. The `immich-db` volume is the second route
+  # to the metadata: `make backup STACK=sensitive` archives it with the rest
+  # of this stack's volumes (#428).
   #
   # ON THE MEMORY LIMITS. Ceilings, not measurements — the same standing as
   # Caddy's 128m above and unlike the estate's, which #114 derived from a
@@ -1350,8 +1359,9 @@ services:
   # `cpus: 4` of the i5-8500T's six is the enforcement; TASK_WORKERS and
   # THREADS_PER_WORKER in .env.example are what Paperless is asked to use, and
   # their product (3) sits under the ceiling so the webserver, the scheduler
-  # and Postgres are not throttled by a consumer that is. Throttling is not
-  # silent: ContainerCpuThrottled reads the same cgroup counters. Measured on
+  # and Postgres are not throttled by a consumer that is. Throttling is
+  # recorded, not notified: ContainerCpuThrottled reads the same cgroup
+  # counters, and at severity info it reaches the Alerts page and nobody's phone. Measured on
   # trinity on 2026-09-28 under a synthetic 50-page 300 dpi backlog: 3.0
   # cores at the busiest minute, 9 throttled periods in 4 minutes (0.2 s),
   # and Vaultwarden through Caddy never slower than 19 ms. The product of 3
@@ -1525,8 +1535,8 @@ services:
   # ---------------------------------------------------------------------------
   # Valkey rather than Redis because upstream's compose moved to it; the
   # variable is still PAPERLESS_REDIS and the protocol is the same. It carries
-  # the Celery queue and the cache and nothing else, so it is the one volume in
-  # this stack whose loss costs nothing — a consume that was queued is found
+  # the Celery queue and the cache and nothing else, so it is the one archived
+  # volume in this stack whose loss costs nothing — a consume that was queued is found
   # again on the next start, because the consumer re-scans its directory.
   # `--save 60 1` keeps an RDB anyway, so that SIGTERM — which is what a
   # quiesced backup sends — leaves a dump.rdb for the archive's sentinel.
@@ -1909,9 +1919,10 @@ services:
       # The REST API authenticates with the admin's own password over basic
       # auth — measured: /v1/me answered 200 to it — so it is a second door
       # to the same account that nothing here uses. Off, it answers a redirect
-      # to the login page. The Fever and Google Reader APIs are separate,
-      # per-user, off until someone turns them on in Settings › Integrations,
-      # and ADR-0057 decision 5 is what turning them on means.
+      # to the login page. The Fever and Google Reader APIs are separate and
+      # per-user, turned on in Settings › Integrations under ADR-0057
+      # decision 5: Fever is on for the user `glance`, which Glance reads
+      # through (2026-10-21), and Google Reader is off.
       DISABLE_API: "1"
       # Stated rather than defaulted, because it is the property ADR-0057
       # decision 4 rests on: the fetcher refuses any address in a private,
@@ -1990,8 +2001,8 @@ services:
   # ---------------------------------------------------------------------------
   # Beyond ADR-0008's nine, so decided before it was authored, and a service
   # people other than the operator open on purpose, from a phone in the kitchen. Hence
-  # a name that says what it is for, https://recipes.matrix.elysium, the way
-  # the household's page is `home`. Vaultwarden's shape otherwise:
+  # a name that says what it is for, https://recipes.matrix.elysium.
+  # Vaultwarden's shape otherwise:
   # `expose:` and no `ports:`, reached from Hicks only through Caddy's 443.
   #
   # Root with EVERY capability dropped, for DIFFERENCE 2's measured reason: in
@@ -2178,7 +2189,7 @@ services:
   # Read off 26.9.0-alpine on 2026-09-29 with exactly these options:
   #   - read-only root, no capabilities, as 1001: it came up healthy, and
   #     `docker diff` showed nothing at all written outside /data. So there
-  #     is no tmpfs beyond the anchor's /tmp.
+  #     is no tmpfs beyond /tmp, which is declared below.
   #   - /data holds server-files/account.sqlite (the password hash and
   #     sessions) and user-files/ (one encrypted-or-not blob per budget, plus
   #     its sync messages). account.sqlite is in rollback-journal mode, not
@@ -2351,8 +2362,10 @@ services:
       retries: 3
       start_period: 20s
 
-# DIFFERENCE 4: one network, and it is the point. Every later service joins
-# `sensitive` with `expose:` only. Two members have `ports:` — Caddy, and
+# DIFFERENCE 4: one default network, and it is the point. Every service
+# joins `sensitive` from the anchor with `expose:` only, unless DIFFERENCES 14
+# to 17 take it off onto a smaller network, where it publishes nothing either.
+# Two services have `ports:` — Caddy, and
 # AdGuard for the reason DIFFERENCE 7 gives — and a third is undoing
 # ADR-0008's containment. The review question for every PR against this file
 # is that one line.
@@ -2428,16 +2441,20 @@ volumes:
   caddy-config:
   step-ca-data:
   home-assistant-config:
+  # ring-mqtt's state file, whose one thing of value is a Ring refresh token
+  # Ring rotates in use; scripts/backup-volumes.sh skips it by name.
   ring-mqtt-data:
+  # AdGuard's blocklists, stats and query log, which it rebuilds; skipped by
+  # name too, since archiving it would stop the house's only DNS forwarder.
   adguard-work:
   # Immich's metadata: every album, face, tag and the path of every original.
   # The originals are on the USB disk (DIFFERENCE 9); this is the SSD half.
   immich-db:
   # Downloaded ML models and huggingface_hub's chunk cache, about a gigabyte
-  # once CLIP and the face model have been fetched. Re-downloadable, so it is
-  # the one volume here whose loss costs a few minutes and an internet
-  # connection rather than anything — and the one scripts/backup-volumes.sh
-  # skips by name, for that reason.
+  # once CLIP and the face model have been fetched. Re-downloadable, so its
+  # loss costs a few minutes and an internet connection rather than anything,
+  # and it is one of the five volumes here scripts/backup-volumes.sh skips by
+  # name, for that reason.
   immich-model-cache:
   paperless-data:
   paperless-media:

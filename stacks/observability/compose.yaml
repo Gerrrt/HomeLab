@@ -75,9 +75,9 @@ x-service-defaults: &service-defaults
 # ---------------------------------------------------------------------------
 # On the mem_limit / memswap_limit pairs below (#114)
 # ---------------------------------------------------------------------------
-# Every running service carries both. The per-service lines say what each
-# number is; this says how all of them were derived, because the derivation is
-# the part that does not survive being restated seven times.
+# Every service a normal deploy runs carries both. The per-service lines say
+# what each number is; this says how all of them were derived, because the
+# derivation is the part that does not survive being restated seven times.
 #
 # SIZED FROM RSS, NOT WORKING SET. `mem_limit` becomes cgroup v2 `memory.max`,
 # which bounds `memory.current` — anonymous pages *plus* page cache. Under
@@ -92,7 +92,9 @@ x-service-defaults: &service-defaults
 # working set is 7600 MiB against 7816 MiB of RAM — the limits would sum to the
 # whole machine and bound nothing in aggregate. Read off RSS, with the
 # multiplier chosen per service instead of flat, the seven sum to 5120 MiB
-# (66% of RAM).
+# (66% of RAM). Five services have joined since, each with its own limit
+# (caddy, ingest-relay, opencanary, speedtest-tracker, docker-socket-proxy),
+# and the twelve sum to 6400 MiB (82%). The table below is the original seven.
 #
 # That sum is a ceiling and not a reservation, and it is worth saying what it
 # is not: it is not a claim that 5120 MiB is free. The figure that would have
@@ -171,7 +173,8 @@ x-service-defaults: &service-defaults
 # flood, and a fortnight without it does not exist until 2026-09-18. Re-derive
 # then, from `max_over_time(container_memory_rss{name="loki"}[14d])`; on the
 # nine quiet days in this window that peaked at 107-128 MiB, so expect roughly
-# 512M. Move the number and this paragraph together.
+# 512M. Move the number and this paragraph together. It had not been
+# re-derived by 2026-12-21, so 1536M is still the flood-era number.
 #
 # NO SWAP, DELIBERATELY. `memswap_limit` equals `mem_limit` on every service,
 # which sets `memory.swap.max` to 0. Left unset it defaults to 2x mem_limit,
@@ -192,10 +195,13 @@ x-service-defaults: &service-defaults
 # in containers.rules.yaml is the limit-relative complement these numbers make
 # possible, and it has its own promtool test for the same reason.
 #
-# Not set on renderer, archiver, gitleaks, trivy, actionlint, editorconfig-checker,
-# zizmor, packer or tofu: all nine sit behind profiles, none runs in a normal
-# deploy, and there is nothing running to measure. An unmeasured ceiling on a
-# headless Chromium is the guess this block exists to avoid.
+# Not set on the twelve services behind profiles: renderer, probe, archiver,
+# gitleaks, trivy, actionlint, editorconfig-checker, zizmor, markdownlint-cli2,
+# shellcheck, packer and tofu. Eleven of them never run in a normal deploy, and
+# there is nothing running to measure. An unmeasured ceiling on a headless
+# Chromium is the guess this block exists to avoid. `probe` is the exception:
+# once its `journeys` profile is on it runs indefinitely, and it has no ceiling
+# yet because none has been measured, so ContainerNearMemoryLimit cannot see it.
 
 services:
   # ---------------------------------------------------------------------------
@@ -278,7 +284,9 @@ services:
       # and the series count went 3,514 -> 24,005. Steady state at the current
       # rate is 30 x 72.9 + ~150 MiB of WAL and head chunks = 2.28 GiB, and
       # ~2.73 GiB once Saruman gets an agent (#88). So 12GB — powers-of-2, i.e.
-      # 12 GiB — is 5.3x today and 4.4x with #88, and 12% of the 98 GiB volume.
+      # 12 GiB — was 5.3x that day's rate and 4.4x with #88, and 12% of the
+      # 98 GiB volume. Saruman's, trinity's and gandalf's agents have pushed
+      # since, and the rate has not been re-measured with them.
       # 4 GiB looked generous against 1021 MiB and would have been 1.5x against
       # the estate that is already planned.
       #
@@ -315,8 +323,8 @@ services:
     ports:
       # Loopback only. Prometheus authenticates nothing: whatever reaches this
       # port can read every metric and inject more through the remote-write
-      # receiver. The off-host clients (the agents on oracle, trinity and
-      # Saruman, and Glance and Home Assistant on trinity) reach it
+      # receiver. The off-host clients (the agents on oracle, trinity,
+      # Saruman and gandalf, and Glance and Home Assistant on trinity) reach it
       # through `caddy` below, which holds the host's address on the same port
       # number and wants a token first (#182, ADR-0067). Loopback stays open for the
       # host's own timers and for the runbooks' `curl localhost:9090`. A local
@@ -385,11 +393,13 @@ services:
       - ../../certificates/tier-ca.pem:/etc/alertmanager/tls/tier-ca.pem:ro
       - alertmanager-data:/alertmanager
     ports:
-      # Loopback only, and the only one of the four that can be (#70). Anyone
+      # Loopback only (#70). Anyone
       # who can reach an unauthenticated Alertmanager can create a silence,
       # which switches off an alert using the same system that would otherwise
-      # have recorded the act. Unlike Prometheus and Loki above, nothing
-      # off-host talks to it: silences are made on this host, with amtool or
+      # have recorded the act. The one off-host read is its alert list, GET
+      # /api/v2/alerts, which `caddy` serves to the reader token for the wall
+      # and Glance (ADR-0202); nothing off-host can post to it or set a
+      # silence: silences are made on this host, with amtool or
       # curl against this loopback port, as the runbooks do. Grafana no longer
       # has an Alertmanager datasource and is not on this service's network,
       # so neither app published to Hicks can reach it.
@@ -732,14 +742,14 @@ services:
     memswap_limit: 128m
     # The one service in this stack where the drop takes something away today,
     # and the reason is that #187's table was wrong about this row. Measured
-    # 2026-09-06: this container runs as Uid 0 with CapEff 00000000a80425fb —
+    # 2026-09-06: this container ran as Uid 0 with CapEff 00000000a80425fb —
     # the full default set, effective rather than merely bounding — because
     # prom/blackbox-exporter:v0.28.0 sets no USER in its image config and
-    # nothing above sets `user:`. The issue asserted the image runs as `nobody`.
-    # It does not, so this line is here on its own merits rather than as a
-    # formality. Re-read on v0.29.0 (2026-10-07): still no USER, the same
-    # entrypoint and port, and busybox wget still present, so this block and
-    # the healthcheck stand as written.
+    # nothing here set `user:` yet (the `user:` above has, since #330). The
+    # issue asserted the image runs as `nobody`. It does not, so this line is
+    # here on its own merits rather than as a formality. Re-read on v0.29.0
+    # (2026-10-07): still no USER, the same entrypoint and port, and busybox
+    # wget still present, so this block and the healthcheck stand as written.
     #
     # Nothing in blackbox.yaml needs a capability, and the exporter binds only
     # 9115, above 1024. That includes `icmp_echo` (ADR-0112): as a non-root
@@ -757,9 +767,6 @@ services:
     # and from the live blackbox-exporter against the same targets, so those two
     # are properties of the targets and not of the drop. (dns_filters against
     # Unbound is the trap row the blackbox.yaml table already documents.)
-    #
-    # Giving this service a non-root `user:` as well is the obvious next step.
-    # It is a separate change with its own verification and is tracked in #330.
     cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
@@ -835,7 +842,9 @@ services:
       - ./opencanary/opencanary.conf:/etc/opencanaryd/opencanary.conf:ro
     # No healthcheck, like the probe: check_compose_health.py --probe runs a
     # healthcheck inside a pulled image, and a built one has none to run it in.
-    # A decoy that dies is ContainerNotRunning (containers.rules.yaml).
+    # A decoy that stops is ContainerGone (containers.rules.yaml, warning
+    # after 10m); ContainerNotRunning reads a series this host does not write.
+    #
     # Lets nobody bind 21, 23 and 80 with no capability at all. The sysctl is
     # per network namespace, so it changes nothing on the host or any other
     # container; it means the port on the alert is the port a visitor used.
@@ -1106,15 +1115,6 @@ services:
       start_period: 30s
 
   # ---------------------------------------------------------------------------
-  # Collection agent for this host: cAdvisor + node metrics, Docker/journal/
-  # syslog/auth logs. The config is the ./alloy DIRECTORY, not one file, and
-  # Alloy merges every *.alloy in it: config.alloy goes to every monitored host,
-  # docker.alloy to the ones with a Docker socket, syslog.alloy stays here
-  # because it is the listener morpheus sends to. scripts/deploy-agent.sh ships
-  # the right subset to a remote host with LOKI_URL / PROMETHEUS_REMOTE_WRITE_URL
-  # pointed back here; the header of alloy/config.alloy has the reasoning.
-  # ---------------------------------------------------------------------------
-  # ---------------------------------------------------------------------------
   # An allowlisting proxy in front of the Docker socket (#193).
   #
   # Alloy needs the Docker API for three things — cAdvisor's container names and
@@ -1250,6 +1250,16 @@ services:
       retries: 3
       start_period: 10s
 
+  # ---------------------------------------------------------------------------
+  # Collection agent for this host: cAdvisor + node metrics, Docker/journal/
+  # syslog/auth logs. The config is the ./alloy DIRECTORY, not one file, and
+  # Alloy merges every *.alloy in it: config.alloy goes to every monitored host,
+  # logs.alloy to every one but a metrics-only host, docker.alloy to the ones
+  # with a Docker socket, and syslog.alloy stays here because it is the
+  # listener morpheus sends to. scripts/deploy-agent.sh ships
+  # the right subset to a remote host with LOKI_URL / PROMETHEUS_REMOTE_WRITE_URL
+  # pointed back here; the header of alloy/config.alloy has the reasoning.
+  # ---------------------------------------------------------------------------
   alloy:
     <<: *service-defaults
     # No `hostname:` here, deliberately. Setting it is the only way to give
@@ -1378,10 +1388,10 @@ services:
       # deliberately obvious rather than plausible — a host="alloy" label means
       # render was skipped, which is easier to spot than a name that looks right.
       ALLOY_HOSTNAME: ${ALLOY_HOSTNAME:-alloy}
-      # Read by all three components in docker.alloy. Unset elsewhere — on
-      # `oracle` the agent still uses the socket directly, because it has no
-      # proxy yet, and the default in that file keeps it working rather than
-      # breaking collection on a host this change does not reach.
+      # Read by all three components in docker.alloy. scripts/deploy-agent.sh
+      # sets it on every agent host too, `oracle` included, to the
+      # `alloy-socket-proxy` it starts beside the agent; the socket default in
+      # docker.alloy is only a fallback for an agent started without it.
       DOCKER_API: tcp://docker-socket-proxy:2375
     command:
       - run
@@ -1389,8 +1399,8 @@ services:
       # No usage reports to Grafana Labs, as Grafana and Loki send none.
       - --disable-reporting
       - --storage.path=/var/lib/alloy/data
-      # The directory, so all three files load. Mounting one file here is how a
-      # host would silently lose its Docker or syslog collection.
+      # The directory, so all four files load. Mounting one file here is how a
+      # host would silently lose its Docker, log or syslog collection.
       - /etc/alloy
     volumes:
       - ./alloy:/etc/alloy:ro
@@ -1443,8 +1453,8 @@ services:
       # Network syslog for devices that cannot run an agent: morpheus today.
       # Unlike the debug UI above this must be reachable off-host, so it binds
       # to INGEST_BIND_ADDR, the management address senders already reach. It
-      # used to be BIND_ADDR, which is 0.0.0.0 and so took it to every interface
-      # this host has (#844).
+      # used to be BIND_ADDR, which was 0.0.0.0 then and so took it to every
+      # interface this host has (#844).
       #
       # Which senders are STORED is decided in alloy/syslog.alloy, not here.
       # Its loki.relabel.network_syslog lists them, and every other line is
@@ -1548,9 +1558,9 @@ services:
       # homelab-stack reached 4886px. 7000 is measured, on v5.12.5: that
       # digest, hardened as below, rendered 1600x7000 in its 1 GB /dev/shm at
       # about 22 MiB RSS. v5.12.6 (#987's security rebuild: Chromium, Go,
-      # golang.org/x/net and the Debian base) has not been re-measured at 7000.
-      # On 2026-10-10 it rendered all six dashboards at full height, the
-      # tallest homelab-stack at 1600x4926. It must equal MAX_HEIGHT in
+      # golang.org/x/net and the Debian base) has not been re-measured at 7000,
+      # and nor has any later pin. On 2026-10-10 it rendered all six
+      # dashboards at full height, the tallest homelab-stack at 1600x4926. It must equal MAX_HEIGHT in
       # capture-screenshots.sh, and `capture-screenshots.sh --check` (in CI)
       # fails if it does not, or if a captured dashboard has outgrown it.
       BROWSER_MAX_HEIGHT: 7000
@@ -1592,7 +1602,7 @@ services:
     # inspected as capdrop=[ALL] and no-new-privileges, rendered all five
     # dashboards, the tallest (homelab-stack) at 1600x4886 (#954). v5.12.6
     # keeps the same user (65532), entrypoint and port, read from its image
-    # config, but these runs have not been repeated on it.
+    # config, but these runs have not been repeated on it or on any later pin.
     cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
@@ -1845,7 +1855,7 @@ services:
     image: ghcr.io/opentofu/opentofu:1.13.12@sha256:3e0947935fed2fbb8c996e9b299634bb38975b210d53b0bacc7a31dd3db5dd73
     command: ["version"]
 
-# Five bridges, so that the two apps published to Hicks (Grafana and
+# Six bridges, so that the two apps published to Hicks (Grafana and
 # speedtest-tracker) share no network with Alertmanager or the socket proxy.
 # Until 2026-11-30 every service shared `observability`; now each service
 # joins only the networks of the peers it talks to.
@@ -1855,6 +1865,7 @@ services:
 #   grafana        grafana, prometheus, loki, renderer
 #   speedtest      speedtest-tracker, prometheus
 #   probe          probe alone: it talks to nothing in the stack
+#   decoy          opencanary alone: built to be attacked, it reaches nothing
 #   socket-proxy   docker-socket-proxy, alloy   (internal: no route out)
 #
 # Each member is there for a measured peer. Prometheus scrapes everything.

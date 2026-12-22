@@ -144,12 +144,12 @@ scrape_configs:
   # ADR-0030's SOC guest, `odin`. Two things arrive from it and only one is a
   # scrape. Its Alloy PUSHES — that guest's node and container telemetry, and
   # the Wazuh indexer's health from stacks/soc/alloy/opensearch.alloy — through
-  # the remote-write receiver above, which is why compose.yaml's `ports:` block
-  # opens on the day odin does. The rules that read those series are in
-  # rules/soc.rules.yaml. The scrape is Velociraptor's metrics listener, and it
-  # lands commented for the reason the windows job does: a target that does not
-  # exist yet is InstanceDown firing from the moment this deploys.
-  # build-the-soc-guest.md §9 uncomments it.
+  # the remote-write receiver above, through the ingest proxy (#834). The
+  # rules that read those series are in rules/soc.rules.yaml. The scrape is
+  # Velociraptor's metrics listener. It deployed commented for the reason the
+  # windows job did, a target that does not exist yet being InstanceDown firing
+  # from the moment this deploys, until build-the-soc-guest.md §9 uncommented
+  # it.
   #
   - job_name: velociraptor
     static_configs:

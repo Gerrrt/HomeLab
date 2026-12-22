@@ -197,7 +197,7 @@
     {
       "type": "stat",
       "title": "Lab services",
-      "description": "Every other scrape target of the lab's Prometheus: itself, Loki, Grafana, the two Alloys and Velociraptor on odin.",
+      "description": "Every up series but the domain's: the lab Prometheus's other scrape targets (itself, Loki, Grafana, the two Alloys and Velociraptor on odin), and the up an agent pushes for a job its own Alloy scrapes (BloodHound on eden and on fimbulwinter, hence the instance in each name).",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -217,7 +217,7 @@
           "editorMode": "code",
           "expr": "up{job!=\"windows\"}",
           "refId": "A",
-          "legendFormat": "{{job}}"
+          "legendFormat": "{{job}} {{instance}}"
         }
       ],
       "fieldConfig": {

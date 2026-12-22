@@ -48,7 +48,8 @@
         # Homelab page uses; the detail is there. A site that is down is
         # named under the figures, so the page says which without a click.
         # Under them, each host's fullest real disk: every one at 70% or more
-        # (where HostDiskFillingUp may fire), red from 90% (HostDiskCritical);
+        # (where the predictive HostDiskWillFillIn24h becomes eligible), red
+        # from 90% (HostDiskCritical);
         # below 70% only the fullest is named.
         - type: custom-api
           title: Estate

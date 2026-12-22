@@ -72,6 +72,20 @@ const REASON_CHARS = 160;
 // to round (a time, an error message).
 let streaks = new Map();
 
+// Glance passes Go's error through as it is: `Get "<url>": <cause>`. The URL
+// goes first and can be long, and a Sheets URL carries the sheet's id, which
+// is kept in SOPS. So every URL, quoted or not, is cut to its host, and a
+// reason still too long keeps its end, where the cause is. Applied here in
+// Node, not inside the page, so runner.mjs --self-test can exercise it.
+export function reason(text, chars = REASON_CHARS) {
+  const t = (text || "")
+    .replace(/\s+/g, " ")
+    .replace(/(https?:\/\/[^/\s"]+)[^\s"]*/g, "$1/…")
+    .trim();
+  if (!t) return "";
+  return `: ${t.length > chars ? `…${t.slice(-chars)}` : t}`;
+}
+
 export function budgetFor(slug) {
   return Object.hasOwn(SLOW_PAGES, slug) ? SLOW_PAGES[slug] : BUDGET_MS;
 }
@@ -107,7 +121,7 @@ export default async ({ page }) => {
 
   const problems = [];
   for (const slug of slugs) {
-    const found = await page.evaluate(async ([s, drawn, budget, chars]) => {
+    const found = await page.evaluate(async ([s, drawn, budget]) => {
       const started = performance.now();
       const res = await fetch(`/api/pages/${s}/content/`, { cache: "no-store" });
       const html = await res.text();
@@ -119,25 +133,14 @@ export default async ({ page }) => {
       for (const w of doc.querySelectorAll(".widget")) {
         if (w.querySelector(".widget")) continue;
         const title = w.querySelector(".widget-header h2")?.textContent.trim() || w.className;
-        // Glance passes Go's error through as it is: `Get "<url>": <cause>`.
-        // The URL goes first and can be long, and a Sheets URL carries the
-        // sheet's id, which is kept in SOPS. So each URL is cut to its host,
-        // and a reason still too long keeps its end, where the cause is.
-        const why = (text) => {
-          const t = (text || "")
-            .replace(/\s+/g, " ")
-            .replace(/"(https?:\/\/[^/"]+)[^"]*"/g, '"$1/…"')
-            .trim();
-          if (!t) return "";
-          return `: ${t.length > chars ? `…${t.slice(-chars)}` : t}`;
-        };
+        // The raw reason comes back to Node, which cuts it with reason().
         if (w.querySelector(".widget-error-header")) {
-          out.push({ key: `${title}|failing`, text: `${title} is in error${why(w.querySelector(".widget-content p.break-all")?.textContent)}` });
+          out.push({ key: `${title}|failing`, text: `${title} is in error`, raw: w.querySelector(".widget-content p.break-all")?.textContent });
           continue;
         }
         const stale = w.querySelector(".widget-header .notice-icon-major");
         if (stale) {
-          out.push({ key: `${title}|failing`, text: `${title} shows old data${why(stale.getAttribute("title"))}` });
+          out.push({ key: `${title}|failing`, text: `${title} shows old data`, raw: stale.getAttribute("title") });
           continue;
         }
         if (drawn.some((t) => w.classList.contains(`widget-type-${t}`))) continue;
@@ -147,8 +150,8 @@ export default async ({ page }) => {
         }
       }
       return out;
-    }, [slug, DRAWN_IN_BROWSER, budgetFor(slug), REASON_CHARS]);
-    problems.push(...found.map((f) => ({ key: `${slug}|${f.key}`, text: `${slug}: ${f.text}` })));
+    }, [slug, DRAWN_IN_BROWSER, budgetFor(slug)]);
+    problems.push(...found.map((f) => ({ key: `${slug}|${f.key}`, text: `${slug}: ${f.text}${reason(f.raw)}` })));
   }
   const verdict = judge(problems, before);
   streaks = verdict.streaks;

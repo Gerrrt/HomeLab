@@ -14,7 +14,7 @@
 # homelab-converge-sensitive (#533); smaug converges the media stack as root,
 # from /mnt/erebor/apps/converge/HomeLab, under TrueNAS's cron (ADR-0148).
 # Every rule here is per series, so each fires with the host's own `instance`
-# and the descriptions name both units rather than guess which one it is.
+# and the descriptions name each host's unit rather than guess which one it is.
 #
 # WHAT backup.rules.yaml ALREADY COVERS, AND IS NOT REPEATED HERE
 #
@@ -70,8 +70,9 @@ groups:
             host is frozen on whatever it was already running. The change is
             still there: `git status` and `git diff` in the deployment checkout
             (/home/robo/code/Gerrrt/HomeLab on prometheus, ~/code/Gerrrt/HomeLab
-            on trinity) show it. Commit it through a pull request or discard it
-            — docs/runbooks/converge-the-host.md.
+            on trinity, /mnt/erebor/apps/converge/HomeLab on smaug) show it.
+            Commit it through a pull request or discard it —
+            docs/runbooks/converge-the-host.md.
 
       - alert: DeployBehind
         # The host knows about commits it has not applied.
@@ -316,17 +317,20 @@ groups:
         # The host is deliberately not deploying.
         #
         # This is the only rule here that reports a CHOICE rather than a fault,
-        # and it exists because the choice is made in /etc/default/homelab-timers
-        # — a file outside this repository, which nothing tracks and which is
-        # exactly the kind of thing that is still set eighteen months later
-        # because everyone who knew forgot.
+        # and it exists because the choice is made outside this repository —
+        # /etc/default/homelab-timers, or on smaug the file
+        # /mnt/erebor/apps/converge/report-only — which nothing tracks and
+        # which is exactly the kind of thing that is still set eighteen months
+        # later because everyone who knew forgot.
         #
         # info, not warning: nothing is broken and nothing needs doing tonight.
-        # It routes to the info receiver alongside the other two info rules.
+        # alertmanager.yaml routes info to the `null` receiver, so this notifies
+        # nobody: it is seen on the Alerts page and the dashboards, or not at
+        # all.
         #
-        # It resolves by itself the moment the line is removed and the timer
-        # runs again, which is what makes it a better reminder than an issue —
-        # there is nothing to close, and no way to leave it stale.
+        # It resolves by itself the moment the setting is removed and converge
+        # runs again — there is nothing to close, and no way to leave it
+        # stale.
         #
         # `for: 6h` because a deliberate mode is not urgent and a six-hour floor
         # keeps it out of the way during the install itself, when converge is
@@ -346,7 +350,10 @@ groups:
             does. Intended as a temporary state while the agent is watched.
             Remove the line and restart the converge timer
             (homelab-converge-sensitive.timer on trinity) to let it act; this
-            resolves on the next run. docs/runbooks/converge-the-host.md.
+            resolves on the next run. On smaug the switch is the file
+            /mnt/erebor/apps/converge/report-only instead: remove it, and
+            TrueNAS's cron runs the next converge.
+            docs/runbooks/converge-the-host.md.
 
       - alert: DeployServiceRevived
         # Convergence found a stack service stopped and started it (ADR-0087).
@@ -409,13 +416,14 @@ groups:
         # ScheduledJobMetricsAbsent.
         #
         # That rule watches homelab_job_max_age_seconds, which
-        # scripts/install-timers.sh writes into homelab-jobs.prom. These three
-        # rules read homelab-deploy.prom, which scripts/converge.sh writes. Two
+        # scripts/install-timers.sh writes into homelab-jobs.prom. Every other
+        # rule in this file reads homelab-deploy.prom, which scripts/converge.sh
+        # writes. Two
         # files, and node_exporter's textfile collector fails them
         # independently: a malformed or deleted homelab-deploy.prom costs only
         # this file's series, leaves node_textfile_scrape_error at 1 with every
-        # backup rule still green, and takes DeployDrifted, DeployBehind and
-        # DeployUnverified silently with it. Absence looking healthy is the one
+        # backup rule still green, and takes DeployDrifted, DeployBehind,
+        # DeployUnverified and the rest silently with it. Absence looking healthy is the one
         # failure mode this repository keeps rebuilding the same guard against.
         #
         # revision_info is the series chosen because converge.sh writes it on

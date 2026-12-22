@@ -60,7 +60,7 @@ tests:
                 endpoint is also firing, the service is down; if only the `dns`
                 one is, the service is up and its name is not resolving. For an
                 https target, a certificate that no longer verifies looks exactly
-                like this — `make certs ARGS=--list` shows what is being served.
+                like this — the runbook's openssl s_client check shows what is being served.
               first_step: "Is the address probe firing too? Then the service is down; else its name"
           - exp_labels:
               alertname: EndpointUnreachable
@@ -82,7 +82,7 @@ tests:
                 endpoint is also firing, the service is down; if only the `dns`
                 one is, the service is up and its name is not resolving. For an
                 https target, a certificate that no longer verifies looks exactly
-                like this — `make certs ARGS=--list` shows what is being served.
+                like this — the runbook's openssl s_client check shows what is being served.
               first_step: "Is the address probe firing too? Then the service is down; else its name"
 
       # Silent, and this is the assertion that matters. A full outage must not
@@ -139,7 +139,8 @@ tests:
   # now for the one reason that matters — it would still pass, because these
   # series are synthetic, and a reader checking the premise against
   # targets/blackbox.yaml would find it false. ups-ui replaces it: the APC card
-  # is addressed by IP and has no name to be given.
+  # is probed by address only. Its leaf has carried a name since 2026-11-24,
+  # but the name does not resolve, so it has no `dns` twin.
   - interval: 1m
     input_series:
       - series: 'probe_success{job="blackbox", instance="https://10.0.99.10/",
@@ -175,7 +176,7 @@ tests:
                 endpoint is also firing, the service is down; if only the `dns`
                 one is, the service is up and its name is not resolving. For an
                 https target, a certificate that no longer verifies looks exactly
-                like this — `make certs ARGS=--list` shows what is being served.
+                like this — the runbook's openssl s_client check shows what is being served.
               first_step: "Is the address probe firing too? Then the service is down; else its name"
           - exp_labels:
               alertname: EndpointUnreachable
@@ -197,7 +198,7 @@ tests:
                 endpoint is also firing, the service is down; if only the `dns`
                 one is, the service is up and its name is not resolving. For an
                 https target, a certificate that no longer verifies looks exactly
-                like this — `make certs ARGS=--list` shows what is being served.
+                like this — the runbook's openssl s_client check shows what is being served.
               first_step: "Is the address probe firing too? Then the service is down; else its name"
       - eval_time: 11m
         alertname: EndpointNameNotResolving
@@ -251,9 +252,10 @@ tests:
               first_step: "On prometheus: docker ps -a --filter name=blackbox; start it"
 
   # --- Expiry: 20 days out, served on two URLs ----------------------------
-  # Grafana's leaf, probed by name and by address, with the APC card's
-  # self-signed certificate alongside at 400 days as the one that must stay
-  # quiet. 1735200 = 20 × 86400 + 7200, so at eval_time 2h the division comes
+  # Grafana's leaf, probed by name and by address, with a certificate on the
+  # APC card's address alongside at 400 days as the one that must stay quiet
+  # (written when the card's was self-signed; the value is synthetic). 1735200 = 20 × 86400 + 7200, so at
+  # eval_time 2h the division comes
   # out at exactly 20 and the summary is checkable to the character.
   - interval: 1m
     input_series:
@@ -827,7 +829,7 @@ tests:
                 endpoint is also firing, the service is down; if only the `dns`
                 one is, the service is up and its name is not resolving. For an
                 https target, a certificate that no longer verifies looks exactly
-                like this — `make certs ARGS=--list` shows what is being served.
+                like this — the runbook's openssl s_client check shows what is being served.
               first_step: "Is the address probe firing too? Then the service is down; else its name"
       - eval_time: 6m
         alertname: SiteDown
@@ -974,8 +976,8 @@ tests:
         exp_alerts: []
 
   # --- EeroUnreachable: quiet through a short reboot ------------------------
-  # Three missed probes, then answering again. Under `for: 5m` that is a unit
-  # restarting, not a unit down.
+  # Four missed probes (`0x3` is four values), then answering again. Under
+  # `for: 5m` that is a unit restarting, not a unit down.
   - interval: 1m
     input_series:
       - series: 'probe_success{job="blackbox-eero",instance="10.0.10.11",name="eero Degens 11",segment="Degens"}'

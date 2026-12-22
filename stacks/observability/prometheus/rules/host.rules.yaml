@@ -619,9 +619,9 @@ groups:
         # was looking for absence.
         #
         # STOPPED, NOT MISSING, and the distinction is deliberate. An absent()
-        # over the whole metric would fire for every apt host not yet covered —
-        # `Saruman` today — which is a known gap tracked in #360 rather than an
-        # alert. Comparing a day-long window against the last six hours asks
+        # over the whole metric would fire for every apt host not yet covered,
+        # which is a gap to close (#360) rather than an alert. Comparing a day-long window against the last
+        # six hours asks
         # only about hosts that were reporting and are not, so onboarding a host
         # is silent and losing one is not.
         #
@@ -655,7 +655,8 @@ groups:
         # `host`, so label_replace copies one into the other and both branches
         # alert under one label set. A host that is down loses its mtime
         # series with everything else, so this branch stays quiet and
-        # InstanceDown speaks.
+        # RemoteWriteJobStale speaks: these hosts push, and InstanceDown
+        # cannot see a pushing agent die (stack.rules.yaml).
         expr: >-
           (
             count by (host) (present_over_time(homelab_apt_upgrades_pending[14d] offset 6h))
@@ -704,7 +705,8 @@ groups:
         # only the timestamp stops moving. Twenty-six hours against a daily
         # timer with fifteen minutes of jitter tolerates a missed run caught up
         # at the next boot (Persistent=true) and not two. If oracle itself is
-        # down, InstanceDown says so and this stays quiet on absence.
+        # down, RemoteWriteJobStale says so (InstanceDown cannot see a pushing
+        # agent die) and this stays quiet on absence.
         expr: time() - homelab_drift_check_last_run_timestamp_seconds > 26 * 3600
         for: 30m
         labels:
@@ -1009,8 +1011,8 @@ groups:
       # degraded for its whole duration; the alert firing throughout is the
       # intended reading, not noise — the runbook says so where it happens.
       #
-      # for: 5m is five scrapes at the node job's 60s. Critical, on the
-      # hardware route: a two-disk mirror with a device out has no redundancy
+      # for: 5m is five scrapes at the node job's 60s. Critical, so `urgent`
+      # (category=hardware has no route of its own): a two-disk mirror with a device out has no redundancy
       # left, and erebor/apps is the dataset ADR-0008 calls irreplaceable.
       - alert: ZpoolNotOnline
         expr: node_zfs_zpool_state{state!="online"} == 1
@@ -1408,8 +1410,9 @@ groups:
         # days: this timer runs every ten minutes, so an hour is six missed
         # runs, which a reboot does not reach — ThinPoolStateStale's and
         # GuestDiskStateStale's window for their ten-minute timers. It is also
-        # HypervisorGuestStopped's own hour, so a frozen file is caught no
-        # later than the guest it hides would have been.
+        # HypervisorGuestStopped's own hour, but `for: 30m` comes on top, so a
+        # frozen file is caught about half an hour after the guest it hides
+        # would have been.
         expr: >-
           (
             count by (host) (present_over_time(homelab_guests_total[14d] offset 6h))
@@ -1464,8 +1467,9 @@ groups:
         # worse one to exhaust: a full data space stops writes, a full metadata
         # space can leave the pool needing `lvconvert --repair`. It also grows
         # with snapshots rather than with guest writes, and snapshots are the
-        # only rollback ADR-0027 gives the lab — so a lab that snapshots freely
-        # moves it faster than the data figure suggests.
+        # only rollback for a guest without the Proxmox `backup` tag (PBS on
+        # golem holds the tagged ones, ADR-0053) — so a lab that snapshots
+        # freely moves it faster than the data figure suggests.
         expr: >-
           label_replace(homelab_thin_pool_data_percent > 80, "space", "data", "", "")
           or
@@ -2262,9 +2266,9 @@ groups:
         #
         # ONE FILENAME PATTERN, NO HOST LIST. The collector writes
         # smart-state-<host>.prom everywhere, so this covers the monitoring
-        # host's two files, oracle's the day it collects, and smaug's, without
-        # naming any of them — and says nothing about a host that has never
-        # collected, which is a gap tracked elsewhere and not a fault. Keyed on
+        # host's two files, oracle's and smaug's, without naming any of them —
+        # and says nothing about a host that has never collected, which is a gap tracked elsewhere and not a
+        # fault. Keyed on
         # `instance`, not `host`: the mtime series is the exporter's, not the
         # script's, and carries no host label. The leading `.*` is because the
         # label may be a bare name or a full path depending on the exporter.
@@ -2441,13 +2445,14 @@ groups:
           severity: critical
           category: power
         annotations:
-          first_step: "Check the UPS and the laptops' power strip; is the shelf out of mains?"
+          first_step: "Check the UPS and its outlet group 2, the laptops' chargers; is the shelf out of mains?"
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-critical-alert.md#hostonbattery"
           summary: "{{ $labels.instance }} is running on its own battery"
           description: >-
             The mains adapter ({{ $labels.power_supply }}) reports no input.
-            Either the shelf has lost power — check UpsOnBattery, and the
-            TP-Link the laptops hang off — or this host's brick has failed.
+            Either the shelf has lost power — check UpsOnBattery, and UPS
+            outlet group 2, which the laptops' chargers hang off — or this
+            host's brick has failed.
             node_power_supply_capacity says how much runtime is left; the
             monitoring host going dark is the estate going blind.
 
@@ -2455,8 +2460,9 @@ groups:
         # ACPI exposes no verdict for a battery the way SMART does for a disk,
         # so this is the firmware's own measured full capacity against its own
         # design figure — the same two numbers Apple's "Service Recommended"
-        # reads, and 80 % is where it draws the line. Warning, an hour, the
-        # hardware route: the action is ordering a cell, not waking anyone.
+        # reads, and 80 % is where it draws the line. Warning, an hour, so
+        # `default` (category=hardware has no route of its own): the action
+        # is ordering a cell, not waking anyone.
         #
         # oracle read 72 % and fired the day this landed. That was the
         # finding, not a fault in the rule: #454 ranked prometheus first on
@@ -2492,7 +2498,8 @@ groups:
         # A laptop that should have a battery and reports none: the cell was
         # pulled, the kernel stopped seeing it, or the collector is gone. The
         # `up` on the left is what keeps this quiet for a host that is simply
-        # down — that is InstanceDown's job — and the job regex is the one
+        # down — that is RemoteWriteJobStale's job, since these agents push
+        # and InstanceDown cannot see them die — and the job regex is the one
         # place the fact "these two hosts are laptops" is written. A present=0
         # series fails the `== 1` and fires here too, on purpose.
         expr: >-
@@ -2526,7 +2533,8 @@ groups:
         # Five minutes and not one sample, per the runbook — a single reading
         # proves nothing; five consecutive ones at Alloy's 60 s push do.
         #
-        # Critical, the hardware route: a hot cell in an occupied room is the
+        # Critical, so `urgent` (category=hardware has no route of its own):
+        # a hot cell in an occupied room is the
         # one alert in this section that should wake someone. Not `power` —
         # that route is for the mains being out. No host selector: only a host
         # with a cell has the series, and the list of laptops stays written
@@ -2646,11 +2654,11 @@ groups:
 
       - alert: HostBatteryRuntimeLow
         # Thirty minutes: the last page before the estate goes blind, with time
-        # to act on it — a clean shutdown, or a generator lead. Both cells
-        # project four hours and more from full at the loads measured on
-        # 2026-09-08 (6.2 Ah at 1.35 A on prometheus, 1.9 Ah at 0.44 A on
-        # oracle), so a healthy pack never gets here and the runbook's bounded
-        # 50 % test does not either. Critical on the power route beside
+        # to act on it — a clean shutdown, or a generator lead. The replaced
+        # packs were measured once each from full: about 2.5 hours on
+        # prometheus (2026-09-19) and 5.2 on oracle (2026-09-29), per
+        # docs/hardware.md, so a healthy pack gets here only near the end of
+        # a long cut, and the runbook's bounded 50 % test does not. Critical on the power route beside
         # HostOnBattery, which is already firing by the time this can.
         expr: homelab_battery_runtime_seconds < 30 * 60
         for: 5m

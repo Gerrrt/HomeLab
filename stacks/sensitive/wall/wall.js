@@ -1,6 +1,7 @@
 // The Elysian Wall (ADR-0119). Every number here is the answer to a fixed
 // question: /api/q/NAME for Prometheus, /api/ha/NAME for one Home Assistant
-// entity's state, each written out in the sensitive tier's Caddyfile. The
+// entity's state, /api/am/NAME for Alertmanager's alert list (ADR-0202), each
+// written out in the sensitive tier's Caddyfile. The
 // page chooses WHICH question, never the query or the entity, and holds no
 // token.
 //
@@ -212,8 +213,10 @@
   // holds, the Loki ruler's (the security rules among them). Those come in
   // the shape ALERTS has, their labels as the metric, with when each started
   // under "__since" for sinceOf. An alert Prometheus also reports is taken
-  // from Prometheus alone, so nothing is counted twice; one that is silenced
-  // or inhibited never arrives, as the Caddyfile's question asks.
+  // from Prometheus alone, so nothing is counted twice. Alertmanager's list
+  // leaves out what is silenced or inhibited, as the Caddyfile's question
+  // asks, but ALERTS knows nothing of silences: a silenced alert from a
+  // Prometheus rule is still counted here, and can still take over.
   function firing() {
     const prom = answers.alerts || [];
     if (!fresh("am:alerts")) return prom;
@@ -690,6 +693,7 @@
     nowLine.replaceChildren();
     const said = !fresh("speedtest") ? "no speed test answer"
       : failed ? "last test failed"
+      : !fresh("speedtest_at") ? "test time unknown"
       : Number.isFinite(age) ? `tested ${ago(Math.max(60, age))} ago` : "no test in 3 h";
     nowLine.append(el("span", !fresh("speedtest") || failed || old ? "warn" : null, said));
     if (fresh("wan") && down && up) {
@@ -1031,8 +1035,9 @@
   // In order of precedence. The first whose `when` is true gets the card; the
   // others that are also true are named on its last line, so nothing that
   // matters is hidden without a word. The last entry always applies, so the
-  // card is never empty. Later cards (commute, Shabbat, trash, deliveries,
-  // now playing) slot in above it as their sources arrive.
+  // card is never empty. Each card's source is a wall_*.yaml package in Home
+  // Assistant, or /api/q/controls for the heat-map, and a card stays hidden
+  // while its source is unavailable.
   const MIN = 60_000;
   const attrs = (name) => (haFresh(name) && states[name].attributes) || {};
   const until = (t) => {

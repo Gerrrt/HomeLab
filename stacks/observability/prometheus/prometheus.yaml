@@ -53,9 +53,11 @@ scrape_configs:
       - targets: ["alloy:12345"]
 
   # The ingest relay (ADR-0149). `<name>-alloy`, as every agent's self-scrape
-  # is, so AlloyDown, AlloyRemoteWriteFailing and AlloyComponentUnhealthy
-  # cover it with no rule of its own, and IngestRelayDroppingSeries reads its
-  # relabel counters. The instance is the service name, not ingest-relay:12345,
+  # is, so AlloyRemoteWriteFailing and AlloyComponentUnhealthy cover it with
+  # no rule of its own, and IngestRelayDroppingSeries reads its relabel
+  # counters. A dead relay is InstanceDown's, not AlloyDown's: this job is
+  # scraped, so its `up` stays present at 0, and AlloyDown fires only on a
+  # series that has gone. The instance is the service name, not ingest-relay:12345,
   # so the alerts name it the way they name a host.
   - job_name: ingest-relay-alloy
     static_configs:
@@ -163,12 +165,30 @@ scrape_configs:
   #   target here sharing a `name` with one there would satisfy that join by
   #   accident — the failure mode blackbox.test.yaml exists to prevent.
   #
-  # Every target in the file is commented out today, because the box AdGuard
-  # runs on has not been built (#102) and Unbound is not forwarding to it yet
-  # (#123). The job is here anyway so that enabling them is a file_sd append,
-  # hot-reloaded, with no restart and no edit to this file at the moment it
-  # matters.
+  # The targets are live: AdGuard on trinity since 2026-09-28, and Unbound on
+  # morpheus since #841 (targets/blackbox-dns.yaml). They are a file_sd list,
+  # so adding one is hot-reloaded, with no restart and no edit to this file.
   # ---------------------------------------------------------------------------
+  - job_name: blackbox-dns
+    scrape_interval: 60s
+    scrape_timeout: 15s
+    metrics_path: /probe
+    file_sd_configs:
+      - files:
+          - /etc/prometheus/targets/blackbox-dns.yaml
+        refresh_interval: 5m
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - source_labels: [module]
+        target_label: __param_module
+      - regex: module
+        action: labeldrop
+      - target_label: __address__
+        replacement: blackbox-exporter:9115
+
   # ---------------------------------------------------------------------------
   # Latency probes — how long, not whether.
   #
@@ -189,26 +209,6 @@ scrape_configs:
     file_sd_configs:
       - files:
           - /etc/prometheus/targets/blackbox-latency.yaml
-        refresh_interval: 5m
-    relabel_configs:
-      - source_labels: [__address__]
-        target_label: __param_target
-      - source_labels: [__param_target]
-        target_label: instance
-      - source_labels: [module]
-        target_label: __param_module
-      - regex: module
-        action: labeldrop
-      - target_label: __address__
-        replacement: blackbox-exporter:9115
-
-  - job_name: blackbox-dns
-    scrape_interval: 60s
-    scrape_timeout: 15s
-    metrics_path: /probe
-    file_sd_configs:
-      - files:
-          - /etc/prometheus/targets/blackbox-dns.yaml
         refresh_interval: 5m
     relabel_configs:
       - source_labels: [__address__]

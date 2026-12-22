@@ -3,8 +3,8 @@
 # in-house receivers post to `?template=homelab`, and ntfy renders this file
 # against the webhook's JSON before it stores or pushes anything.
 #
-# Every rule in the estate carries a one-line `summary` and a `description`
-# that is a paragraph, written for someone at a keyboard. A phone wants the
+# Every rule in the estate carries a one-line `summary`, and most carry a
+# `description` that is a paragraph, written for someone at a keyboard. A phone wants the
 # first and a hint of the second:
 #
 #   title     a severity marker and the summary. For a group of several, the
@@ -16,8 +16,9 @@
 #             page is loud, a warning is ordinary and the daily Watchdog,
 #             whose severity is `none`, is quiet.
 #
-# Checked against every alerting rule's description when it was written. Four
-# first sentences run past 200 characters and are trimmed with an ellipsis,
+# Checked against every alerting rule's description when it was written:
+# four first sentences then ran past 200 characters, and more do now (nothing
+# keeps the count). Those are trimmed with an ellipsis,
 # and the rules with no description show severity and category instead,
 # because an empty message makes ntfy print "triggered". The full text is in
 # Alertmanager and Grafana. `.yml`, not `.yaml`: ntfy loads nothing else.

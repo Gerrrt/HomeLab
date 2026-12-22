@@ -8,8 +8,9 @@
 # that comparison and should not be leaned on: measured over the six days after
 # the fit it sat on exactly 63 — the fabricated value — for 744 of 764 samples,
 # leaving it only for excursions to 45, 60 and 137 under changing load. Every
-# rule here is deliberately loud and routed to the `urgent` receiver by
-# category=power in alertmanager.yaml.
+# rule here carries category=power. alertmanager.yaml routes the critical ones
+# to the `urgent` receiver on that; the warnings fall to the bare warning
+# route and `default`, like any other warning.
 #
 # WHY THE PRE-FIT BASELINE IS STILL RECORDED HERE.
 #
@@ -313,7 +314,7 @@ groups:
           or upsAdvTestDiagnosticSchedule == 5
         for: 15m
         labels:
-          component: ups
+          component: power
           severity: warning
           category: power
         annotations:
@@ -352,7 +353,7 @@ groups:
         # this: a dead exporter produces no new series either, and would
         # otherwise read as a card that stopped testing. `up` for the snmp job is
         # the discriminator, and it makes the rule silent about a fault
-        # SnmpTargetDown already owns.
+        # SnmpTargetUnreachable already owns.
         # AND GATED ON HAVING 21 DAYS OF HISTORY, which the first version of this
         # rule was not, and it fired the moment #249 deployed. A brand-new metric
         # has exactly one distinct value by construction — there was one sample
@@ -374,7 +375,7 @@ groups:
           and on(device) (up{job="snmp"} == 1)
           and on(device) present_over_time(upsAdvTestLastDiagnosticsDate[1d] offset 20d)
         labels:
-          component: ups
+          component: power
           severity: warning
           category: power
         annotations:
@@ -408,8 +409,9 @@ groups:
         # card reset or a restored configuration file puts it back to its
         # default without a word, and this is what says so.
         #
-        # Read on 2026-11-13 at 8, so this fires from the day it ships until
-        # §3.8 is done. That is the finding, not noise.
+        # Read on 2026-11-13 at 8, so this fired from the day it shipped until
+        # §3.8 set 16 on 2026-11-20; Prometheus read 16 after the card's
+        # firmware update too. Firing now means the card has been reset.
         expr: upsConfigLowBattTime < 16
         for: 15m
         labels:
@@ -433,7 +435,8 @@ groups:
         # and the halt starts. It is the runtime estimate less the low-battery
         # duration, so it falls when load grows, when the pack ages, and when
         # the duration above is raised — which is why it is a separate rule.
-        # Read on 2026-11-13 as 38 - 8 = 30, and 22 once §3.8 sets 16.
+        # Read on 2026-11-13 as 38 - 8 = 30; with §3.8's 16 since 2026-11-20,
+        # the same estimate gives 22.
         #
         # 15 is half of what ADR-0107 expected ("a little under half an hour
         # into a cut"): below it, an ordinary cut halts the rack.

@@ -29,10 +29,14 @@
 #
 # WHAT SAYS IT STOPPED. Not anything here. The lab's Loki has no ruler
 # (ADR-0020), so "Zeek went quiet" cannot be alerted where its logs land (#441).
-# homelab_zeek_mirror_active on the hypervisor is the check, and it proves the
-# mirror delivers packets to this guest — not that Zeek is reading them. A
-# crashed Zeek in a running guest shows as `restart: unless-stopped` doing its
-# job, or as the zeek log streams going flat in the lab's Grafana.
+# Three rules elsewhere do it, each proving something different (README.md):
+# ZeekMirrorInactive (estate) proves the mirror delivers packets to this
+# guest, not that Zeek reads them; GuestServiceUnhealthy (estate, ADR-0088)
+# reads this zeek service's healthcheck through Saruman; ZeekConnLogStopped
+# (the lab's Prometheus, soc.rules.yaml) reads Alloy's tailer metric for
+# conn.log. That last one keys on zeek.alloy's component name,
+# `loki.source.file "zeek"`, and the /zeek/logs mount path: rename either here
+# and the rule must follow.
 #
 # ---------------------------------------------------------------------------
 # On the comments in this file
@@ -201,8 +205,12 @@ services:
   # ---------------------------------------------------------------------------
   # Alloy — this guest's collector, and the thing that ships Zeek's logs.
   #
-  # config.alloy and docker.alloy are mounted from stacks/observability/alloy/
-  # unchanged, as stacks/soc does and for its reason. zeek.alloy is this
+  # config.alloy, logs.alloy and docker.alloy, and the ingest CA, are mounted
+  # from stacks/observability/alloy/ unchanged, as stacks/soc does and for its
+  # reason. zeek.alloy depends on logs.alloy: its forward_to names
+  # loki.write.grafana_loki, which only logs.alloy defines, so renaming or
+  # dropping that there breaks this stack at load time, and `alloy fmt` in CI
+  # checks syntax, not references. zeek.alloy is this
   # stack's own and lives HERE: the estate's Alloy mounts that whole directory,
   # and a copy there would tail a /zeek that does not exist on VLAN 99.
   #
@@ -210,8 +218,9 @@ services:
   # `adm` on Ubuntu, which owns /var/log/syslog, and ALLOY_HOSTNAME is fenrir,
   # since this stack has exactly one host. They date from when the stack had no
   # `make render`. Since #834 it has one, for INGEST_TOKEN below, and render
-  # writes both values anyway; the defaults are kept so a `docker compose`
-  # typed by hand still labels the host correctly.
+  # writes both values anyway. The defaults are now a fallback only: a
+  # `docker compose` typed by hand without the rendered .env already fails on
+  # DOCKER_GID and INGEST_TOKEN.
   # ---------------------------------------------------------------------------
   alloy:
     image: grafana/alloy:v1.23.0@sha256:b209f37fad4426ba7ce4bc9911a5b4db3d369502543558845c7d3699fd48fb74

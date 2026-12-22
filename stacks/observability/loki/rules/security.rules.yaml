@@ -274,7 +274,7 @@ groups:
             Expected during provisioning, worth a second look otherwise.
 
   # ---------------------------------------------------------------------------
-  # Who logs in to the four Winterfell hosts, and from where.
+  # Who logs in to the four Winterfell hosts and Saruman, and from where.
   #
   # SshLoginFromUnexpectedSubnet above asks only whether a login came from
   # VLAN 50 or 99. That passes every login made from one Winterfell host to
@@ -285,7 +285,8 @@ groups:
   # alert on any accepted login outside that set.
   #
   # The set was read off Loki for the 30 days to 2026-11-30. Every accepted
-  # login on these hosts in that time was one of:
+  # login on these hosts in that time was one of (Saruman, on VLAN 30, was
+  # added that day, when the coverage check found it unread):
   #
   #   morpheus    root     10.0.99.20     prometheus's job key, which runs only
   #                                       the forced command homelab-gate
@@ -299,6 +300,9 @@ groups:
   #   trinity     rabbit   Hicks workstations
   #   oracle      atropos  Hicks workstations; prometheus's and trinity's
   #                                       backup pushes, 10.0.99.20 and .40
+  #   Saruman     root     Hicks workstations
+  #   Saruman     root     10.0.30.20     Saruman's own address: the
+  #                                       hypervisor logging in to itself
   #
   # Some logins in that window are no longer expected and would now fire.
   # admin@morpheus came from oracle with a password before 2026-11-23, and
@@ -636,6 +640,10 @@ groups:
             audit configuration. The PATH lines with the same time name the
             file: {host="{{ $labels.host }}", transport="audit"}.
 
+  # KernelOomKill, FilesystemRemountedReadOnly and DiskIoErrors read
+  # log_type syslog|varlog only, so they do not see Saruman, which ships its
+  # journal and nothing else: its kernel lines arrive as log_type="journal",
+  # transport="kernel". Found by the 2026-12-21 audit; covering it is open.
   - name: system
     interval: 1m
     rules:
@@ -1119,9 +1127,10 @@ groups:
         # The segment blocks on igc0.10 have logged since 2026-11-30. Before
         # that a blocked probe left no line at all, so there is no baseline:
         # the week before the change holds no block from a 10.0.10.x source
-        # to an internal prefix. 10 in ten minutes is lower than the IoT
-        # rule's 20 because a guest has no reason to send even one, and it is
-        # to be re-read against the first weeks of the new lines.
+        # to an internal prefix. 10 lines in ten minutes, one arm only, is far
+        # below the IoT rule's volume arm of 200 and has no breadth arm,
+        # because a guest has no reason to send even one, and it is to be
+        # re-read against the first weeks of the new lines.
         #
         # Probes of the firewall itself (Block everything else to pfSense)
         # log too and are left out: a phone asks its gateway for NAT-PMP and
@@ -1274,13 +1283,60 @@ groups:
           category: monitoring
         annotations:
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/ship-firewall-logs.md#5-confirm-it-is-actually-sending"
-          first_step: "pfSense: Status → System Logs → Settings; is alloy publishing UDP 1514?"
+          first_step: "On morpheus, is syslog-ng still sending TLS to 6514? Is alloy publishing 6514/tcp?"
           summary: "No firewall logs received for 30 minutes"
           description: >-
             morpheus has stopped shipping filterlog to Loki, or Alloy has
-            stopped receiving it. Check Status → System Logs → Settings on
-            pfSense, and that UDP 1514 is still published by the alloy
-            container.
+            stopped receiving it. Check that morpheus's syslog-ng still sends
+            over TLS to 6514 (ship-firewall-logs.md §3), and that 6514/tcp is
+            still published by the alloy container.
+
+  - name: deception
+    interval: 1m
+    rules:
+      - alert: DecoyTouched
+        # Something connected to the OpenCanary decoy on prometheus's
+        # management address (ADR-0187): FTP 21, telnet 23, HTTP 80, MSSQL
+        # 1433, SSH 2222, MySQL 3306, RDP 3389, VNC 5900 or Redis 6379. No
+        # service, probe, job or runbook in this repository connects to any
+        # of them, so there is no benign count to sit under: one event is the
+        # alert. An event is not the same as a connection: telnet, SSH and
+        # MySQL log a bare TCP connect, while FTP, HTTP, MSSQL and the rest log
+        # only a login or a request, so `nc -z` on 21 raises nothing. What it
+        # means is that something on Winterfell, or something the firewall
+        # lets into it, is looking around.
+        #
+        # logtype below 2000 is OpenCanary describing itself (1001 is a
+        # message, such as "Canary running!!!" at every start); 2000 and up is
+        # a visitor. The selector names the container, never log_type="docker"
+        # alone, for the reason the authentication group gives: the ruler logs
+        # its own query text. Grouped by source and port so one scan is one
+        # alert per decoy it touched, with the address on the alert.
+        expr: |
+          sum by (src_host, dst_port) (
+            count_over_time(
+              {service_name="opencanary"}
+              |= `"logtype": `
+              | json src_host="src_host", dst_port="dst_port", logtype="logtype"
+              | logtype >= 2000
+              [15m]
+            )
+          ) > 0
+        for: 0s
+        labels:
+          component: logs
+          severity: critical
+          category: security
+        annotations:
+          first_step: "Identify {{ $labels.src_host }} and read what it tried"
+          attack: "T1046"
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/respond-to-a-security-alert.md#decoytouched"
+          summary: "{{ $labels.src_host }} connected to the decoy on port {{ $labels.dst_port }}"
+          description: >-
+            {{ $labels.src_host }} reached the OpenCanary decoy on prometheus,
+            port {{ $labels.dst_port }}. Nothing legitimate connects to it.
+            Identify the source in network.md or the Kea lease log, and read
+            its events in Loki for what it tried.
 
   # ---------------------------------------------------------------------------
   # DHCP. Kea on morpheus logs a line for every lease it offers, allocates,
@@ -1337,53 +1393,6 @@ groups:
   # and three on VLAN 99 — and docs/runbooks/ship-firewall-logs.md says to
   # expect it.
   # ---------------------------------------------------------------------------
-  - name: deception
-    interval: 1m
-    rules:
-      - alert: DecoyTouched
-        # Something connected to the OpenCanary decoy on prometheus's
-        # management address (ADR-0187): FTP 21, telnet 23, HTTP 80, MSSQL
-        # 1433, SSH 2222, MySQL 3306, RDP 3389, VNC 5900 or Redis 6379. No
-        # service, probe, job or runbook in this repository connects to any
-        # of them, so there is no benign count to sit under: one event is the
-        # alert. An event is not the same as a connection: telnet, SSH and
-        # MySQL log a bare TCP connect, while FTP, HTTP, MSSQL and the rest log
-        # only a login or a request, so `nc -z` on 21 raises nothing. What it
-        # means is that something on Winterfell, or something the firewall
-        # lets into it, is looking around.
-        #
-        # logtype below 2000 is OpenCanary describing itself (1001 is a
-        # message, such as "Canary running!!!" at every start); 2000 and up is
-        # a visitor. The selector names the container, never log_type="docker"
-        # alone, for the reason the authentication group gives: the ruler logs
-        # its own query text. Grouped by source and port so one scan is one
-        # alert per decoy it touched, with the address on the alert.
-        expr: |
-          sum by (src_host, dst_port) (
-            count_over_time(
-              {service_name="opencanary"}
-              |= `"logtype": `
-              | json src_host="src_host", dst_port="dst_port", logtype="logtype"
-              | logtype >= 2000
-              [15m]
-            )
-          ) > 0
-        for: 0s
-        labels:
-          component: logs
-          severity: critical
-          category: security
-        annotations:
-          first_step: "Identify {{ $labels.src_host }} and read what it tried"
-          attack: "T1046"
-          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/respond-to-a-security-alert.md#decoytouched"
-          summary: "{{ $labels.src_host }} connected to the decoy on port {{ $labels.dst_port }}"
-          description: >-
-            {{ $labels.src_host }} reached the OpenCanary decoy on prometheus,
-            port {{ $labels.dst_port }}. Nothing legitimate connects to it.
-            Identify the source in network.md or the Kea lease log, and read
-            its events in Loki for what it tried.
-
   - name: dhcp
     # 5m rather than the 1m used elsewhere in this file. Each evaluation reads
     # a 7-day range, and a device appearing on a segment is not a 60-second
@@ -1430,8 +1439,9 @@ groups:
 
       - alert: UnknownDeviceOnManagementSegment
         # The same rule on Winterfell, where it means something else entirely.
-        # Nothing joins 99 by accident: it holds the firewall, the UPS and the
-        # two monitoring hosts, all on reservations, and its only Wi-Fi path is
+        # Nothing joins 99 by accident: it holds the hosts docs/network.md lists
+        # for it (the firewall, the UPS, prometheus, oracle and trinity), all
+        # on reservations, and its only Wi-Fi path is
         # a device someone has moved onto the management VLAN by hand. Zero
         # first-seen events in 13 days of logs, so this is a tripwire rather
         # than a signal with a rate.
@@ -1534,7 +1544,7 @@ groups:
   # SuricataLogsStopped fires only when BOTH interfaces have been silent, and a
   # Degens-only silence is invisible to it by design.
   #
-  # RE-VERIFIED 2026-09-17, five weeks on and over a retention window that has
+  # RE-VERIFIED 2026-09-17, five days on and over a retention window that has
   # rolled forward: 27.7 days ending 2026-09-17 22:25 UTC, same five-minute
   # buckets. The worst aggregate silence is 80 minutes — five minutes longer
   # than the 2026-09-12 reading — six gaps exceeded an hour, none exceeded two,
@@ -1659,7 +1669,7 @@ groups:
             is not, Suricata is running and inspecting nothing: check which
             interfaces the processes are bound to on pfSense, that the last rule
             update left a non-empty set, and that syslog still leaves morpheus
-            for UDP 1514 (FirewallLogsStopped would be firing too if it did not).
+            for 6514/tcp (FirewallLogsStopped would be firing too if it did not).
 
   # ---------------------------------------------------------------------------
   # The core switch. neo's log reaches Loki through morpheus's syslog-ng
