@@ -209,7 +209,11 @@ locals {
   # in-guest after the clone (not this tree's to make); it runs VirtIO GPU as
   # dot-windows does (#1108). `gerrrt`, not the module's `operator`: Ubuntu
   # ships an `operator` system group, and cloud-init's useradd failed on it on
-  # the dotfiles Linux guests (see `dotfiles` above).
+  # the dotfiles Linux guests (see `dotfiles` above). The operator's own
+  # workstation keys go on devbox-linux beside phoenix's (var.dev_operator_key_files,
+  # the eden shape) so a rebuild keeps the operator's SSH access instead of a hand
+  # re-inject; devbox-win takes no cloud-init user, so build-the-dev-workstations.md
+  # §3 places its keys instead and the module ignores extra_keys for it.
   dev_vms = {
     for name, g in {
       devbox-linux = { vm_id = 171, template = 901, cores = 4, memory_mib = 8192, disk_gib = 48, linux = true, username = "gerrrt" }
@@ -225,6 +229,7 @@ locals {
       tags        = ["dev", "on-demand"]
       password    = null
       username    = lookup(g, "username", "operator")
+      extra_keys  = [for f in var.dev_operator_key_files : trimspace(file(pathexpand(f)))]
     })
   }
 

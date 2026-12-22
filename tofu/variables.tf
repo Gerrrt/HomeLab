@@ -16,6 +16,12 @@ variable "eden_operator_key_file" {
   description = "garnet's public key from alexander, which eden's operator logs in with beside phoenix's own (build-the-bloodhound-guest.md §1). A public key, but kept beside the credentials so the checkout stays the same on every host."
 }
 
+variable "dev_operator_key_files" {
+  type        = list(string)
+  default     = []
+  description = "The dev operator's own workstation public keys (laptop, desktop), each a file on the host that runs tofu, kept beside the credentials as eden_operator_key_file is. They go on devbox-linux beside phoenix's own (ADR-0216), so a cloud-init rebuild keeps the operator's SSH access rather than the toolchain having to re-inject it by hand. Empty, the default, leaves the dev box trusting only phoenix. devbox-win takes no cloud-init user (a Windows clone), so its keys are placed by build-the-dev-workstations.md §3 instead, not from here."
+}
+
 # Each guest's MAC and, for the six domain guests, the SMBIOS UUID the
 # hand-built one had. They are not in this repository: docs/security.md's
 # "What this repository deliberately does not publish" withholds full MACs,
