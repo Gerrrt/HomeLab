@@ -66,21 +66,39 @@ live in — add one line:
 dev_operator_key_files = ["~/.config/proxmox/dev-laptop.pub", "~/.config/proxmox/dev-desktop.pub"]
 ```
 
-Then apply just the one guest, with the environment loaded as
-[`provision-lab-guests.md`](provision-lab-guests.md) sets it:
+Editing that file leaves the sops escrow a line behind until you re-run it
+([`provision-lab-guests.md`](provision-lab-guests.md) §3); the box works
+without it.
+
+Then apply just the one guest. Load `phoenix`'s proxmox credentials with
+`set -a` so they reach `tofu` as environment variables — a plain `source`
+leaves them unexported and `tofu` cannot authenticate (a real snag, not a
+nicety):
 
 ```zsh
-tofu -chdir=tofu apply -target='module.guest["devbox-linux"]'
+cd /home/locke/code/Gerrrt/HomeLab && set -a; . ~/.config/proxmox/phoenix.env; set +a; tofu -chdir=tofu init -input=false && tofu -chdir=tofu plan -target='module.guest["devbox-linux"]'
 ```
 
-cloud-init rewrites `gerrrt`'s `authorized_keys` to `phoenix`'s key plus those
-two on every build, so the access now survives a rebuild. Confirm:
+The plan is an in-place change to that one guest — `0 to add, 1 to change, 0 to
+destroy`. If it would destroy or replace the VM, or touch any other guest, stop.
+Then re-run with `apply -auto-approve` in place of `plan`.
+
+The apply reboots the guest to re-run cloud-init, and it comes back with a **new
+SSH host key**, so the next login warns that the host identification changed.
+Clear the old entry on every workstation that has reached it before:
+
+```zsh
+ssh-keygen -R 10.0.50.30
+```
+
+cloud-init rewrites `gerrrt`'s `authorized_keys` to `phoenix`'s key plus your
+workstation keys on every build, so the access now survives a rebuild. Confirm:
 
 ```zsh
 ssh gerrrt@10.0.50.30 'wc -l ~/.ssh/authorized_keys'
 ```
 
-Three lines: `phoenix`, laptop, desktop.
+`phoenix` plus one line for each file in `dev_operator_key_files`.
 
 ## 3. `devbox-win` — place the keys, open SSH and RDP
 
