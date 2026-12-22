@@ -617,12 +617,19 @@ rm -f "${DECOY_SKIPS}"
 # CI's "The decoy image builds and its packages agree" runs the same two
 # commands (F1008).
 if have_docker; then
-  if docker build -q -t homelab-opencanary:validate stacks/observability/opencanary >/dev/null \
-      && docker run --rm --entrypoint pip homelab-opencanary:validate check >/dev/null; then
+  # Through compose, so the image is compose.yaml's (check_image_pins.py); a
+  # seeded env file, as above, so a checkout without a .env still interpolates.
+  DECOY_ENV="$(mktemp)"
+  if ./scripts/seed-validation-env.sh "${DECOY_ENV}" observability \
+      && docker compose --env-file "${DECOY_ENV}" -f stacks/observability/compose.yaml \
+        build -q opencanary >/dev/null \
+      && docker compose --env-file "${DECOY_ENV}" -f stacks/observability/compose.yaml \
+        run --rm --no-deps --entrypoint pip opencanary check >/dev/null; then
     pass "the decoy image builds, and pip check passes in it"
   else
     fail "the decoy image did not build, or pip check failed in it"
   fi
+  rm -f "${DECOY_ENV}"
 else
   skip "no docker: the decoy image not built"
 fi

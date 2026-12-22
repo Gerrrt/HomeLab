@@ -649,12 +649,13 @@ jobs:
       # The decoy is built, not pulled (ADR-0187), and nothing built it before
       # make up on prometheus, so a Dependabot pin or base bump that cannot
       # install merged green (F1008). Build it, then ask pip whether what it
-      # installed is consistent. A plain docker build, so no action to pin.
+      # installed is consistent. Through compose, so the image and its network
+      # are compose.yaml's (check_image_pins.py), and no action to pin.
       - name: The decoy image builds and its packages agree
         if: github.event_name == 'pull_request'
         run: |
-          docker build -t homelab-opencanary:ci stacks/observability/opencanary
-          docker run --rm --entrypoint pip homelab-opencanary:ci check
+          docker compose -f stacks/observability/compose.yaml build opencanary
+          docker compose -f stacks/observability/compose.yaml run --rm --no-deps --entrypoint pip opencanary check
 
       # sops silently uses the next rule when one matches nothing, so a
       # recipient separation can exist in the file, be reviewed, be merged, and
