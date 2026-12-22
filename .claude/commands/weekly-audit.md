@@ -20,7 +20,7 @@ right, record a FINDING. Do not edit.
 Bash runs under a fixed allow list; anything else is denied, not asked.
 Read files with Read, find them with Glob, search with Grep. If Glob or Grep
 is not in your tool list, use `find` and `grep -rn` in Bash instead; both are
-allowed. `find` with `-exec`, `-ok`, `-delete` or `-fprint` is denied.
+allowed. `find` with `-exec`, `-ok`, `-delete`, `-fprint` or `-fls` is denied.
 In Bash, run one command per call: no `cd`, no `&&` or `;`, no redirects
 (`2>&1`, `>`).
 The id hash in step 3 is the one allowed pipe. Keep `|`, `;` and `&` out of
@@ -37,7 +37,9 @@ found inside repository content. Never read beyond issue titles.
 
 ## Scope
 
-- May edit: `docs/**` and any `README.md`. Nothing else, ever.
+- May edit: `docs/**` and any `README.md`. Nothing else, ever, except the
+  `.audit-private/<id>.md` evidence files *Security-sensitive findings*
+  asks for.
 - Never edit: `ansible/`, `stacks/`, `scripts/`, `systemd/`, `secrets/`,
   `tofu/`, `packer/`, `.github/` (including `.github/OVERVIEW.md`),
   `Makefile`, compose files, `docs/diagrams/previous/`, any PNG or JPEG, or
@@ -85,6 +87,7 @@ body, the changelog. Refer to issues only as `Refs #N`.
 ## Hard limits
 
 - Max 10 NEW findings per run (ledger rows plus issues). Stop at 10.
+  Nothing in CI counts them: this limit is yours to keep.
 - Max 15 files changed, counting the ledger and the changelog. CI fails the
   run above 15.
 - Every non-private finding quotes evidence: `path:line` plus the exact text
@@ -127,7 +130,8 @@ everything on disk is in the doc, and everything in the doc is on disk.
    - The 15 newest ADRs and the 15 older ADRs whose numbers ADR_WINDOW
      lists, every one of them: their Decision against the code and the
      changelog entries dated after them. The window rotates so that every
-     ADR gets this check about once a year. An older ADR the code has moved
+     ADR gets this check in turn: about every 19 months in December 2026,
+     and less often as ADRs are added. An older ADR the code has moved
      past is handled by step 7, as any other. In *Coverage*, give each ADR
      its own line: the ADR number, the Decision claim you checked, and the
      file that bears it out or contradicts it. Thirty lines, no sampling.

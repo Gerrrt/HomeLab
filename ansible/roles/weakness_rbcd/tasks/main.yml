@@ -8,8 +8,8 @@
 #
 # svc-rbcd is dedicated, so disabling clears titan's attribute and deletes the
 # account; titan itself is never created or deleted. Order mirrors dcsync: on
-# enable, create then write titan's attribute; on disable, clear it while
-# svc-rbcd still exists, then delete it. Runs on the PDC emulator.
+# enable, create then write titan's attribute; on disable, clear it, then
+# delete svc-rbcd. Runs on the PDC emulator.
 
 - name: The toggle is a state this role understands
   ansible.builtin.assert:
@@ -51,8 +51,10 @@
   no_log: true
   when: weakness_rbcd_state == 'present'
 
-# Both directions, always run: on disable this clears titan's attribute while
-# svc-rbcd still exists (so its DN resolves), before the delete below.
+# Both directions, always run: on disable this clears titan's attribute before
+# the delete below. The clear looks no principal up, so it works whether or not
+# svc-rbcd still exists; the order is kept for symmetry with dcsync, which does
+# need the SID.
 # Compares first, and by SID, from the attribute itself: titan's
 # msDS-AllowedToActOnBehalfOfOtherIdentity is a security descriptor, and its
 # access rules are the principals it trusts. The AD module's

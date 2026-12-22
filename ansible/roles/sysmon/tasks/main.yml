@@ -120,8 +120,9 @@
 
 # Compare-first against what the driver last loaded, not against whether the
 # copy above changed: a config changed by hand on the guest (sysmon -c) is drift
-# too, and this puts the vendored one back. The file's own hash is read on the
-# guest, so a copy that has not landed (check mode) is compared as it will be.
+# too, and this puts the vendored one back. The wanted hash is VENDORED's
+# (sysmon_config_sha256), not one read from the file on the guest, so a copy
+# that has not landed (check mode) is compared as it will be.
 - name: Apply the config if the driver is running another
   ansible.windows.win_powershell:
     script: |

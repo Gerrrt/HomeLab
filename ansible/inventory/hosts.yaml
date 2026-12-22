@@ -5,9 +5,9 @@
 #
 # Addresses are the final ones. The DCs set theirs statically (roles/base); the
 # four others hold DHCP reservations on morpheus. A rebuilt guest reaches its
-# address before Ansible first connects because tofu/ pins each MAC once the
-# six are declared there, and the reservations are keyed by MAC (ADR-0077
-# decision 6).
+# address before Ansible first connects because tofu/ pins the six guests'
+# MACs (tofu/guests.tf, from var.guest_identities), and the reservations are
+# keyed by MAC (ADR-0077 decision 6).
 #
 # `lab_role` is the `role` label stacks/lab/prometheus/prometheus.yaml's
 # `windows` job puts on each target, so `role="dc"` means the same thing in a

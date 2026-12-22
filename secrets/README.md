@@ -20,6 +20,12 @@ has none because its one secret, the database role's password, lives in a
 file on `oracle` readable by uid 1000 alone, and never passes through SOPS:
 [its README](../stacks/wiki/README.md#the-one-secret) says where and why.
 
+One stack runs as two instances. `bloodhound.*` are `eden`'s, and
+`fimbulwinter.example.yaml` and `fimbulwinter.sops.yaml` are the second
+instance's, made with `make secrets-init STACK=bloodhound INSTANCE=fimbulwinter`
+([ADR-0213](../docs/adr/0213-give-the-range-its-own-bloodhound-guest-and-ship-zips-to-it.md)):
+a file named after `INSTANCE` takes the place of the stack's own name.
+
 **One encrypted file belongs to no stack: `tofu.sops.yaml`.** It is the escrow
 copy of `tofu/`'s state passphrase and its guest identities file
 ([ADR-0076](../docs/adr/0076-provision-lab-guests-with-opentofu-and-encrypt-its-state-from-the-first-apply.md)),
@@ -124,8 +130,9 @@ that stack needs:
 - `stacks/<stack>/.env`, with each value compose interpolates in that stack.
   The names are the script's `COMPOSE_VARS` list: the Grafana admin pair and
   the image renderer's token, the speedtest app key, the per-host
-  `INGEST_TOKEN_*` values, and the sensitive tier's service passwords, keys
-  and Glance settings. A name with no value in that stack's SOPS file is left
+  `INGEST_TOKEN_*` values, the sensitive tier's service passwords, keys
+  and Glance settings, the SOC stack's Wazuh and Velociraptor passwords, and
+  BloodHound's three keys. A name with no value in that stack's SOPS file is left
   out;
 - `snmp-exporter/.rendered/snmp.yaml`, from `snmp.yaml`'s `${SNMP_*}`
   credential placeholders, which is what the container mounts;
@@ -136,20 +143,27 @@ that stack needs:
   `url_file` or `credentials_file`;
 - `probe/.rendered/credentials.json`, the login probe's accounts (ADR-0163),
   only when their `PROBE_*` keys are present;
-- for the SOC stacks, `wazuh/indexer/.rendered/internal_users.yml` and
+- for the SOC stack, `wazuh/indexer/.rendered/internal_users.yml` and
   `wazuh/manager/.rendered/authd.pass`;
+- for the scratch stack on Wazuh 5.0
+  ([ADR-0219](../docs/adr/0219-re-platform-the-soc-onto-wazuh-5-starting-with-scratch.md)),
+  one file per component in `wazuh/credentials/.rendered/`: `dashboard.env`,
+  `indexer.env` and `manager.env`;
 - for the sensitive stack, the trust bundles in `.rendered/` that Glance and
   Home Assistant check the ingest proxy against. Those hold certificates, not
   secrets, and come from `scripts/render-trust-bundles.sh`.
 
-All of them are gitignored, and each secret is written to exactly one of them.
-Nothing writes a secret into a tracked file.
+All of them are gitignored, and each secret is written to exactly one of them,
+except that a Wazuh 5.0 password two components share is written to each of
+those components' files. Nothing writes a secret into a tracked file.
 
 ## Rotating
 
 See [`docs/runbooks/rotate-snmp-community.md`](../docs/runbooks/rotate-snmp-community.md).
-`make gen-secret` produces values safe for every consumer in this repo, and
-`make snmp-verify` confirms a rotation landed without putting the community into
+`make gen-secret` produces letters and digits, which every consumer in this
+repo accepts except three that also require a symbol, added by hand: the Wazuh
+API password, scratch's Wazuh 5.0 passwords and BloodHound's first admin
+password (the soc, scratch and bloodhound examples say which symbols). `make snmp-verify` confirms a rotation landed without putting the community into
 your shell history.
 
 Which devices are actually rotated is recorded in

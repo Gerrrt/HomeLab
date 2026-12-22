@@ -45,7 +45,10 @@ jobs:
           set -euo pipefail
           out="$(python3 scripts/state_of_elysian.py --write 2>&1)" || {
             echo "$out" >> "$GITHUB_STEP_SUMMARY"
-            echo "$out" | grep -q "exists" && { echo "changed=false" >> "$GITHUB_OUTPUT"; exit 0; }
+            # The one refusal that means "already written", matched whole: a
+            # traceback or another error that merely says "exists" fails.
+            grep -qF "exists, and a report is never rewritten" <<<"$out" \
+              && { echo "changed=false" >> "$GITHUB_OUTPUT"; exit 0; }
             exit 1
           }
           echo "$out" >> "$GITHUB_STEP_SUMMARY"
