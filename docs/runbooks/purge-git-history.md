@@ -130,6 +130,12 @@ git push --force --tags origin
   GitHub Support to run garbage collection on the repository. The request for
   the 2026-08-19 purge is tracked on
   [#2389](https://github.com/Gerrrt/HomeLab/issues/2389).
+- **Pull requests hold the old commits too, closed and merged ones included.**
+  GitHub keeps a reference for each, a force-push does not move it, and only
+  GitHub Support can remove it. One left anywhere blocks the collection. Ask in
+  the first message for the internal references to be deleted and the pull
+  requests kept: the comments stay and the diffs go. Then watch the ticket,
+  because one left waiting for your answer is archived with nothing purged.
 - **Forks keep their own copy of everything.** If the repository has been forked,
   the secrets are still public through the fork and no amount of rewriting your
   copy changes that. This is the single strongest argument for rotating first
