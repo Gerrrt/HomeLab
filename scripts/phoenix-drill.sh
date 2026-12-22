@@ -91,7 +91,7 @@ finish() {
   day="$(date -u -d "@${t0}" +%Y-%m-%d)"
   printf '\nAs-run row for docs/runbooks/run-the-phoenix-drill.md:\n\n'
   printf '| %s | %s | %s | <met / missed the RTO, and what broke> |\n' "${day}" "${scope}" "$(dur $((t - t0)))"
-  printf '\nOnce that row is on main, on the monitoring host: make phoenix-drill-record\n' 
+  printf '\nOnce that row is on main, on the monitoring host: make phoenix-drill-record\n'
   mv "${CURRENT}" "${STATE}/${day}-$(date -u -d "@${t0}" +%H%M).tsv"
 }
 
