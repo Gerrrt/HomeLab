@@ -110,8 +110,11 @@ pass()  { printf '\033[0;32m✓\033[0m %s\n' "$*" >&2; }
 warn()  { printf '\033[0;33m!\033[0m %s\n' "$*" >&2; }
 die()   { printf '\033[0;31m✗\033[0m %s\n' "$*" >&2; exit 1; }
 
+# The usage block in the header, from the command line to the first empty
+# comment line: bounded by the text, not by line numbers that go stale.
 usage() {
-  sed -n '3,7p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+  awk '/^#   \.\/scripts\/deploy-agent\.sh/ {on = 1} on && /^#$/ {exit}
+       on {sub(/^# ?/, ""); print}' "${BASH_SOURCE[0]}" >&2
   exit "${1:-1}"
 }
 

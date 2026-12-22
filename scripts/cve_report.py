@@ -27,6 +27,10 @@ WHAT EACH RUN DOES TO AN ISSUE
                                 `--extra` test image opened tidies itself away
                                 on the next scheduled run
   any of its tags failed scan   leave it alone: unknown is not clean
+  not in an incomplete index    leave it alone: scan-images.sh writes
+                                images.complete only once every image has its
+                                row, and a run that stopped short has not shown
+                                an image unpinned
 
 WHAT "NEW" IS MEASURED AGAINST. Not the rendered table: an oversized body drops
 rows, and trivy's IDs are not all CVEs — GHSA-, GO- and ALAS- IDs appear too.
@@ -286,6 +290,17 @@ def load(directory: pathlib.Path) -> list[Image]:
     return images
 
 
+def index_complete(directory: pathlib.Path) -> bool:
+    """Whether scan-images.sh finished its index: images.complete holds the row
+    count, written after the last image. A run that stopped short (a full disk,
+    a killed job) leaves an images.tsv that only looks like the whole list."""
+    marker = directory / "images.complete"
+    if not marker.is_file():
+        return False
+    rows = [line for line in (directory / "images.tsv").read_text(encoding="utf-8").splitlines() if line.strip()]
+    return marker.read_text(encoding="utf-8").strip() == str(len(rows))
+
+
 def status(image: Image) -> str:
     if image.findings is None:
         return "scan error"
@@ -451,41 +466,50 @@ def issue_body(repo: str, images: list[Image], url: str) -> str:
             "Written by `.github/workflows/cve-scan.yml`" + (f" in [this run]({url})." if url else "."),
         ]
     )
-    sections = []
-    for i in sorted(images, key=lambda i: i.name):
-        if not i.findings:
-            continue
-        sections.append(
+    fixable = [i for i in sorted(images, key=lambda i: i.name) if i.findings]
+
+    def render(limit: int | None, tables: bool = True) -> str:
+        sections = [
             ["", f"### `{i.name}`", "", f"Stacks: {', '.join(i.stacks)}. Digest: `{i.digest}`.", ""]
-            + findings_table(i.findings)
-        )
-    body = "\n".join(head + [line for s in sections for line in s] + foot)
+            + (
+                findings_table(i.findings or [], limit)
+                if tables
+                else [f"{len(i.findings or [])} fixable finding(s); the table is left out to fit the issue."]
+            )
+            for i in fixable
+        ]
+        return "\n".join(head + [line for s in sections for line in s] + foot)
+
+    body = render(None)
     if len(body) <= BODY_LIMIT:
         return body
-    # Too long for an issue: keep the counts, drop rows from the bottom up.
+    # Too long for an issue: keep the counts, drop rows from the bottom up, in
+    # the same order as above. A body still over the limit at three rows an
+    # image would make `gh issue create/edit` fail and stop the whole sync, so
+    # the last step drops the tables and keeps one count per image.
     limit = 200
     while limit > 5:
         limit //= 2
-        sections = [
-            ["", f"### `{i.name}`", "", f"Stacks: {', '.join(i.stacks)}. Digest: `{i.digest}`.", ""]
-            + findings_table(i.findings, limit)
-            for i in images
-            if i.findings
-        ]
-        body = "\n".join(head + [line for s in sections for line in s] + foot)
+        body = render(limit)
         if len(body) <= BODY_LIMIT:
-            break
-    return body
+            return body
+    return render(None, tables=False)
 
 
 def plan(
-    images: list[Image], existing: list[dict], known_labels: set[str], stack_names: set[str] | None = None
+    images: list[Image],
+    existing: list[dict],
+    known_labels: set[str],
+    stack_names: set[str] | None = None,
+    complete: bool = True,
 ) -> tuple[list[Action], list[str]]:
     """What to do to the issues, and the warnings to print. Pure, so the
     self-test can hold it to the table in the module docstring.
 
     `stack_names` is every stack scripts/stacks.sh lists; their labels are the
-    ones an edit may remove. It defaults to the stacks the images name."""
+    ones an edit may remove. It defaults to the stacks the images name.
+    `complete` is index_complete(): without it, an issue whose image is not in
+    the index is left open rather than closed as no longer pinned."""
     if stack_names is None:
         stack_names = {s for i in images for s in i.stacks}
     owned = {LABEL_FOR.get(s, s) for s in stack_names | PSEUDO_STACKS}
@@ -543,7 +567,9 @@ def plan(
         stale = tuple(sorted((current & owned) - set(labels)))
         actions.append(Action("edit", repo, issue["number"], title, body, tuple(labels), comment, stale))
     for repo, issue in sorted(open_issues.items()):
-        if repo not in by_repo:
+        if repo not in by_repo and not complete:
+            warnings.append(f"{repo}: not in the scan's index, which is incomplete; its issue is left as it is")
+        elif repo not in by_repo:
             actions.append(
                 Action(
                     "close", repo, issue["number"], comment=f"`{repo}` is no longer pinned in any stack's compose.yaml."
@@ -559,7 +585,7 @@ def gh(*args: str, stdin: str | None = None) -> str:
     return proc.stdout
 
 
-def sync(images: list[Image], dry_run: bool) -> int:
+def sync(images: list[Image], dry_run: bool, complete: bool = True) -> int:
     repo = repo_name()
     # Every open `security` issue, matched on the marker here rather than by
     # GitHub search: the marker is an HTML comment, and whether search indexes
@@ -584,7 +610,7 @@ def sync(images: list[Image], dry_run: bool) -> int:
     stacks = subprocess.run(
         [str(pathlib.Path(__file__).with_name("stacks.sh"))], capture_output=True, text=True, check=True
     ).stdout.split()
-    actions, warnings = plan(images, existing, known, set(stacks))
+    actions, warnings = plan(images, existing, known, set(stacks), complete)
     for w in warnings:
         print(f"{YELLOW}warning:{OFF} {w}", file=sys.stderr)
     for a in actions:
@@ -788,6 +814,10 @@ def self_test() -> int:
     check("vaultwarden: scan error leaves the issue alone", "vaultwarden/server" not in by)
     check("vaultwarden: and says so", any("vaultwarden/server" in w for w in warnings))
     check("gone/image: no longer pinned closes", by["gone/image"].kind == "close" and by["gone/image"].number == 13)
+    short, short_warnings = plan(images, existing, labels, complete=False)
+    check("gone/image: an incomplete index closes nothing as unpinned", all(a.repo != "gone/image" for a in short))
+    check("gone/image: and says so", any("gone/image" in w and "incomplete" in w for w in short_warnings))
+    check("an incomplete index still closes a clean image", any(a.repo == "caddy" for a in short))
     check(
         "python: --extra creates, labelled ci",
         by["python"].kind == "create" and by["python"].labels == ("security", "ci"),
@@ -813,6 +843,15 @@ def self_test() -> int:
     body = issue_body("big", [Image("big:1@sha256:aa", ["lab"], many)], "")
     check("an oversized body is cut under the issue limit", len(body) <= BODY_LIMIT and "more." in body)
     check("the cut body still records every finding ID", previous_ids(body) == {f.id for f in many})
+    wide = [Image(f"img{n:03}:1@sha256:aa", ["lab"], many[:3]) for n in range(400, 0, -1)]
+    body = issue_body("wide", wide, "")
+    check("a body too long even at three rows an image drops the tables", len(body) <= BODY_LIMIT)
+    check("and keeps a count per image", body.count("fixable finding(s); the table is left out") == 400)
+    check("and keeps the sections in name order", body.index("`img001:1`") < body.index("`img400:1`"))
+    deep = [Image(f"deep{n}:1@sha256:aa", ["lab"], many[:200]) for n in range(9, -1, -1)]
+    body = issue_body("deep", deep, "")
+    check("a cut body keeps its tables", len(body) <= BODY_LIMIT and "more." in body and "left out" not in body)
+    check("and the sections in name order, as an uncut one", body.index("`deep0:1`") < body.index("`deep9:1`"))
     actions, _ = plan([Image("big:1@sha256:aa", ["lab"], many)], [{"number": 20, "body": body}], labels | {"lab"})
     check("an unchanged oversized report announces nothing new", actions[0].comment == "")
 
@@ -934,6 +973,11 @@ def self_test() -> int:
         (d / "002.err").write_text("pull\ntimeout\n", encoding="utf-8")
         (d / "vex.openvex.json").write_text(json.dumps(emitted), encoding="utf-8")
         loaded = load(d)
+        check("index: no images.complete is incomplete", not index_complete(d))
+        (d / "images.complete").write_text("1\n", encoding="utf-8")
+        check("index: a count short of the rows is incomplete", not index_complete(d))
+        (d / "images.complete").write_text("2\n", encoding="utf-8")
+        check("index: the count of every row is complete", index_complete(d))
         check("load: a covered finding arrives with its reason", loaded[0].waived[0].reason.startswith("No httpd"))
         check(
             "load: a failed scan keeps its last error line", loaded[1].findings is None and loaded[1].error == "timeout"
@@ -959,7 +1003,7 @@ def main() -> int:
         ap.error("--dir is required")
     images = load(args.dir)
     if args.sync_issues:
-        return sync(images, args.dry_run)
+        return sync(images, args.dry_run, index_complete(args.dir))
     sys.stdout.write(summary(images))
     return 0
 

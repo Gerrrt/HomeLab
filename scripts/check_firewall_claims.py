@@ -529,39 +529,55 @@ def source_matches(spec: str, own_macro: str, own_nets: list, tables: dict, leni
     return lenient if cov == UNKNOWN else cov == ALL
 
 
-def destination_matches(spec: str, target: Address, addresses: list[Address], tables: dict, lenient: bool) -> bool:
+def destination_answer(spec: str, target: Address, addresses: list[Address], tables: dict) -> bool | None:
+    """Does `target` fall in a rule's destination? None when it cannot be worked out.
+
+    An unknown stays None through a negation: `! <unknown>` is as unknown as
+    `<unknown>`, and turning a lenient answer over would read a parser gap as
+    a closed path."""
     negated, spec = split_negation(spec)
 
-    def inner() -> bool:
+    def inner() -> bool | None:
         if spec in ("any", "all", "(self)", "self"):
             return True
         if spec == "no-route":
             return False
         if spec.startswith("{"):
-            return any(
-                destination_matches(s, target, addresses, tables, lenient)
-                for s in spec.strip("{} ").replace(",", " ").split()
-            )
+            answers = [
+                destination_answer(s, target, addresses, tables) for s in spec.strip("{} ").replace(",", " ").split()
+            ]
+            if True in answers:
+                return True
+            return None if None in answers else False
         if spec.startswith("("):
             name, _, modifier = spec.strip("()").partition(":")
             held = [a for a in addresses if a.iface == name]
             if not held:
-                return lenient
+                return None
             if modifier in ("network",):
                 return any(target.ip in a.net for a in held)
             return any(target.ip == a.ip for a in held)
         if spec.startswith("<"):
             name = spec.strip("<>")
             if name not in tables:
-                return lenient
+                return None
             return table_holds(tables[name], target.ip)
         try:
             net = ipaddress.ip_network(spec, strict=False)
         except ValueError:
-            return lenient
+            return None
         return target.ip in net
 
-    return (not inner()) if negated else inner()
+    answer = inner()
+    if answer is None:
+        return None
+    return (not answer) if negated else answer
+
+
+def destination_matches(spec: str, target: Address, addresses: list[Address], tables: dict, lenient: bool) -> bool:
+    """destination_answer, with what cannot be worked out answering `lenient`."""
+    answer = destination_answer(spec, target, addresses, tables)
+    return lenient if answer is None else answer
 
 
 def applicable(
@@ -1126,6 +1142,27 @@ FIXTURES: list[tuple[str, list[str], str, dict[str, list[str]]]] = [
             "block drop in quick on igc0.99 inet proto tcp from ! 10.0.99.0/25 to (self) port = ssh",
             "block drop in quick on igc0.99 inet proto tcp from ! 10.0.50.0/24 to (self) port = https",
             "block drop in quick on igc0.99 inet proto tcp from ! 10.0.50.0/24 to (self) port = http",
+            CATCH_ALL_99,
+        ],
+        "igc0.99",
+        {"ssh": OPEN_ALL, "http": [], "https": []},
+    ),
+    (
+        "a block to a negated unknown table closes nothing: the unknown is not turned over",
+        [
+            "block drop in quick on igc0.99 inet proto tcp from any to ! <no_such_table> port = ssh flags S/SA",
+            "block drop in quick on igc0.99 inet proto tcp from any to (self) port = https",
+            "block drop in quick on igc0.99 inet proto tcp from any to (self) port = http",
+            CATCH_ALL_99,
+        ],
+        "igc0.99",
+        {"ssh": OPEN_ALL, "http": [], "https": []},
+    ),
+    (
+        "a pass to a negated unknown table opens its port: the unknown is not turned over",
+        [
+            "pass in quick on igc0.99 inet proto tcp from any to ! <no_such_table> port = ssh flags S/SA keep state",
+            *_blocks("igc0.99", "(self)"),
             CATCH_ALL_99,
         ],
         "igc0.99",

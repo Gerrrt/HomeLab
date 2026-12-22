@@ -42,8 +42,9 @@
 #   scripts/run-scheduled.sh --job <name> [--lock <name>] [--lock-wait <secs>] -- <cmd> [args...]
 #
 # Environment:
-#   TEXTFILE_DIR   where the .prom files go
-#                  (default /var/lib/node_exporter/textfile_collector)
+#   TEXTFILE_DIR      where the .prom files go
+#                     (default /var/lib/node_exporter/textfile_collector)
+#   HOMELAB_LOCK_DIR  where the lock files go (default /run/lock)
 
 set -euo pipefail
 
@@ -65,11 +66,14 @@ JOB=""
 LOCK=""
 LOCK_WAIT=900
 
+# A flag's value is checked before the shift: under set -e a `shift 2` with
+# one argument left exited 1 with no message at all.
+need_value() { (($# >= 2)) || { usage >&2; die "$1 needs a value"; }; }
 while (($#)); do
   case "$1" in
-    --job)       JOB="${2:-}"; shift 2 ;;
-    --lock)      LOCK="${2:-}"; shift 2 ;;
-    --lock-wait) LOCK_WAIT="${2:-}"; shift 2 ;;
+    --job)       need_value "$@"; JOB="$2"; shift 2 ;;
+    --lock)      need_value "$@"; LOCK="$2"; shift 2 ;;
+    --lock-wait) need_value "$@"; LOCK_WAIT="$2"; shift 2 ;;
     --) shift; break ;;
     -h|--help) usage; exit 0 ;;
     *) usage >&2; die "unknown argument: $1" ;;
@@ -120,7 +124,7 @@ this wrapper exists to prevent. Fix the directory, then re-run:
 fi
 
 # ---------------------------------------------------------------------------
-# The previous success, read before anything can overwrite it
+# The previous success, read once the lock is held
 # ---------------------------------------------------------------------------
 #
 # A failed run rewrites the whole file — last_run, last_exit_code and duration
@@ -131,14 +135,23 @@ fi
 # 0 when there is no prior file. time() - 0 is about 1.8 billion seconds, which
 # exceeds every threshold, so "never succeeded" and "has not succeeded lately"
 # are the same alert. That is honest, and it is one rule instead of two.
-prior_success=0
-if [[ -r "${PROM}" ]]; then
+#
+# Read after flock, not at the top: a run of the same job (a timer and a hand
+# run) that succeeded while this one waited for the lock has written a newer
+# success, and a failure here would otherwise write back the one from before
+# the wait. Still before the command runs, which is what may overwrite it. A
+# run that never gets the lock reads it in record(), as late as it can.
+prior_success=""
+read_prior_success() {
+  local candidate
+  prior_success=0
+  [[ -r "${PROM}" ]] || return 0
   candidate="$(awk '
     $1 ~ /^homelab_job_last_success_timestamp_seconds\{/ { value = $NF }
     END { if (value != "") print value }
   ' "${PROM}" 2>/dev/null || true)"
-  [[ "${candidate}" =~ ^[0-9]+$ ]] && prior_success="${candidate}"
-fi
+  if [[ "${candidate}" =~ ^[0-9]+$ ]]; then prior_success="${candidate}"; fi
+}
 
 # ---------------------------------------------------------------------------
 # Recording
@@ -156,6 +169,7 @@ record() {
   recorded=1
   ((RECORD)) || return 0
 
+  [[ -n "${prior_success}" ]] || read_prior_success
   ended="$(date +%s)"
   started_ts="${STARTED:-${ended}}"
   if ((rc == 0)); then success="${ended}"; else success="${prior_success}"; fi
@@ -268,6 +282,7 @@ if ! flock -w "${LOCK_WAIT}" 9; then
   exit 75
 fi
 
+read_prior_success
 info "${JOB}: $*"
 STARTED="$(date +%s)"
 RC=0

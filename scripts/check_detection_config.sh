@@ -345,8 +345,12 @@ if [[ -n "${manager:-}" ]] && compgen -G "${ROOT}/${WAZUH}/manager/tests/*.json"
   fi
 fi
 
-zeek="$(COMPOSE_FILE="${REPO_ROOT}/stacks/sensor/compose.yaml" "${REPO_ROOT}/scripts/image-for.sh" zeek)"
-if out="$(docker run --rm --network none --entrypoint zeek -w /tmp \
+# The same guard as the manager's: an image that cannot be resolved is a
+# failure of the lookup, not an empty reference handed to docker and then
+# reported as a Zeek script that does not parse.
+if ! zeek="$(COMPOSE_FILE="${REPO_ROOT}/stacks/sensor/compose.yaml" "${REPO_ROOT}/scripts/image-for.sh" zeek)" || [[ -z "${zeek}" ]]; then
+  fail "could not resolve zeek's image from stacks/sensor/compose.yaml"
+elif out="$(docker run --rm --network none --entrypoint zeek -w /tmp \
       -v "${ROOT}/${ZEEK_LOCAL}:/zeek/site/local.zeek:ro" \
       -v "${ROOT}/${ZEEK_JA4}:/zeek/site/ja4:ro" \
       "${zeek}" --parse-only local /zeek/site/local.zeek 2>&1)"; then

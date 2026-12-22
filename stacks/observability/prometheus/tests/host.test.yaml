@@ -1501,7 +1501,9 @@ tests:
 
   # --- DriftCheckFailing: fires when the checker could not start ------------
   # 2026-11-15's shape: the wiki fetch failed, exit 128, and the timestamp kept
-  # moving, so DriftCheckStopped stayed quiet.
+  # moving, so DriftCheckStopped stayed quiet. Since 2026-12-21 the collector
+  # reports a failed fetch as exit 4; 128 here stands for any exit above that,
+  # the checker or its worktree failing.
   - interval: 5m
     input_series:
       - series: 'homelab_drift_check_last_exit_code{host="oracle"}'
@@ -1525,8 +1527,10 @@ tests:
                 atropos. At 3, the newest change to the wiki's .claude/tools is
                 not signed by GitHub: a push straight to main, or a wiki-side
                 edit. Merge it again through a pull request; the log names the
-                commit. Above 3, it is the wiki fetch or the gh login in
-                /home/atropos/code/Gerrrt/Lemmiwinks; a one-off clears itself at
+                commit. At 4, the wiki fetch or the read of that commit failed,
+                and the log has git's error. Above 4, the checker or its worktree
+                failed under it, often the gh login in
+                /home/atropos/code/Gerrrt/Lemmiwinks. A one-off clears itself at
                 the next run, at 06:30 UTC.
               runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-wiki-drift-check"
               first_step: "Read unit=\"homelab-drift-check.service\" in Loki; exit 2 is usually atropos's reader token"
@@ -1555,8 +1559,10 @@ tests:
                 atropos. At 3, the newest change to the wiki's .claude/tools is
                 not signed by GitHub: a push straight to main, or a wiki-side
                 edit. Merge it again through a pull request; the log names the
-                commit. Above 3, it is the wiki fetch or the gh login in
-                /home/atropos/code/Gerrrt/Lemmiwinks; a one-off clears itself at
+                commit. At 4, the wiki fetch or the read of that commit failed,
+                and the log has git's error. Above 4, the checker or its worktree
+                failed under it, often the gh login in
+                /home/atropos/code/Gerrrt/Lemmiwinks. A one-off clears itself at
                 the next run, at 06:30 UTC.
               runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-wiki-drift-check"
               first_step: "Read unit=\"homelab-drift-check.service\" in Loki; exit 2 is usually atropos's reader token"
@@ -1585,8 +1591,10 @@ tests:
                 atropos. At 3, the newest change to the wiki's .claude/tools is
                 not signed by GitHub: a push straight to main, or a wiki-side
                 edit. Merge it again through a pull request; the log names the
-                commit. Above 3, it is the wiki fetch or the gh login in
-                /home/atropos/code/Gerrrt/Lemmiwinks; a one-off clears itself at
+                commit. At 4, the wiki fetch or the read of that commit failed,
+                and the log has git's error. Above 4, the checker or its worktree
+                failed under it, often the gh login in
+                /home/atropos/code/Gerrrt/Lemmiwinks. A one-off clears itself at
                 the next run, at 06:30 UTC.
               runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#the-wiki-drift-check"
               first_step: "Read unit=\"homelab-drift-check.service\" in Loki; exit 2 is usually atropos's reader token"

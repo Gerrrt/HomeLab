@@ -181,6 +181,16 @@ if [[ "${1:-}" == "--self-test" ]]; then
     if ((rc != 0 && rc != 124)); then ok "a trailing ${flag} with no value is refused"
     else bad "a trailing ${flag} with no value is refused (exit ${rc})"; fi
   done
+  # No openssl in the local path fails the run rather than writing every
+  # endpoint checked 0 and exiting 0.
+  nossl="$(mktemp -d)"
+  for tool in bash sh cat mktemp hostname rm tr grep tail paste timeout; do
+    ln -s "$(type -P "${tool}")" "${nossl}/${tool}"
+  done
+  out="$(PATH="${nossl}" "$(type -P timeout)" 20 "$(type -P bash)" "${BASH_SOURCE[0]}" --print --probe dead=h=127.0.0.1:1 2>&1)"; rc=$?
+  rm -rf "${nossl}"
+  if ((rc != 0 && rc != 124)) && [[ "${out}" == *"no openssl"* ]]; then ok "a local run with no openssl fails, not exit 0"
+  else bad "a local run with no openssl fails, not exit 0 (exit ${rc})"; fi
   # A directory that refuses the write fails the run. (The chmod and mv after
   # it are checked the same way; a failure there cannot be staged portably.)
   if ((EUID != 0)); then
@@ -238,11 +248,18 @@ if ((${#PROBES[@]})); then
       [[ -n "$e" ]] && raw+="${pair%% *} ${e}"$'\n'
     done
   else
+    # The probe script prints a line per probe whether or not openssl ran, so a
+    # missing tool is refused here: it is the job failing, not every
+    # certificate being unreadable.
+    for tool in openssl timeout; do
+      command -v "${tool}" >/dev/null 2>&1 || die "no ${tool} on this host: the probes cannot run"
+    done
     raw="$(probe_script "${pairs[@]}" | sh -s 2>"${STDERR_FILE}")"
   fi
-  # No line at all means the probes never ran — ssh failed, or there is no
-  # openssl. That is the job failing, not every certificate being unreadable, so
-  # it exits non-zero and leaves the previous file for the staleness rules.
+  # No line at all means the probes never ran — ssh failed (a missing openssl
+  # here is refused above). That is the job failing, not every certificate
+  # being unreadable, so it exits non-zero and leaves the previous file for the
+  # staleness rules.
   if [[ -z "$raw" ]]; then
     detail="$(tr -d '\r' < "${STDERR_FILE}" | grep -v '^$' | tail -2 | paste -sd'; ' -)"
     die "the probes did not run${SSH_TARGET:+ on ${SSH_TARGET}}${detail:+ — ${detail}}"

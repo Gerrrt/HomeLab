@@ -28,6 +28,9 @@
 # Skips are recorded, not just printed, on the contract scripts/validate.sh
 # and scripts/check_loki_rules.sh share: without docker there is nothing to run
 # and the caller counts the skip rather than reading exit 0 as a pass (#68).
+# openssl is probed the same way, since the throwaway certificate below is made
+# with it: without it the check would otherwise end as "does not validate",
+# blaming the Caddyfile for a missing tool.
 #
 # Usage: scripts/check_caddyfile.sh [--stack NAME] [--skips-file PATH]
 #        scripts/check_caddyfile.sh --self-test
@@ -37,7 +40,8 @@
 # map keys built from one variable, a leaf certificate path nothing mounts,
 # and a line indented with spaces. The real file must pass both checks, and
 # each copy must fail the check named for it, so a check that stopped
-# refusing anything fails here. It needs docker as the check does.
+# refusing anything fails here. A last case puts a failing openssl on PATH,
+# which must be named as the cause. It needs docker as the check does.
 
 set -euo pipefail
 
@@ -60,6 +64,7 @@ fail() { printf '\033[0;31m  FAIL\033[0m %s\n' "$*"; }
 info() { printf '\033[0;34m--\033[0m %s\n' "$*"; }
 
 have_docker() { command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; }
+have_openssl() { command -v openssl >/dev/null 2>&1; }
 
 # check_one STACK CADDYFILE: both checks, against STACK's pinned image and
 # validation environment, over CADDYFILE. Returns 1 if either fails.
@@ -81,9 +86,18 @@ check_one() {
   # of the sensitive tier's one off-host upstream (the wall page, ADR-0119),
   # and as /etc/caddy/tls/velociraptor-ca.pem, the SOC proxies' trust pool for
   # the Velociraptor GUI (ADR-0183).
-  openssl req -x509 -newkey rsa:2048 -nodes -days 1 \
+  # Its output is shown only when it fails. check_one runs where errexit is
+  # off (`|| status=1`, `$(...) || true`), so a failure here must be reported
+  # and returned, not left to surface as a Caddyfile that does not validate.
+  local ssl_out
+  if ! ssl_out="$(openssl req -x509 -newkey rsa:2048 -nodes -days 1 \
     -subj '/CN=caddyfile-validation' \
-    -keyout "${work}/key.pem" -out "${work}/ca.pem" >/dev/null 2>&1
+    -keyout "${work}/key.pem" -out "${work}/ca.pem" 2>&1)"; then
+    printf '%s\n' "${ssl_out}" >&2
+    fail "${stack}: openssl could not make the throwaway certificate — Caddyfile unchecked"
+    rm -rf "${work}"
+    return 1
+  fi
   chmod 644 "${work}"/*.pem
   chmod 755 "${work}"
 
@@ -140,6 +154,10 @@ if ((SELF_TEST)); then
     printf '\033[0;33m  SKIP\033[0m %s\n' "check_caddyfile.sh --self-test: no docker daemon"
     exit 0
   fi
+  if ! have_openssl; then
+    printf '\033[0;33m  SKIP\033[0m %s\n' "check_caddyfile.sh --self-test: openssl not installed"
+    exit 0
+  fi
   tmp="$(mktemp -d)"
   trap 'rm -rf "${tmp}" 2>/dev/null || true' EXIT
   failed=0
@@ -175,6 +193,19 @@ if ((SELF_TEST)); then
   fixture "two map keys from one variable fail validate" validate "0,/INGEST_TOKEN_TRINITY/s//INGEST_TOKEN_ORACLE/"
   fixture "a leaf path nothing mounts fails validate" validate "0,/tls\/cert\.pem/s//tls\/absent.pem/"
   fixture "a line indented with spaces fails fmt" fmt "0,/^	admin off$/s//    admin off/"
+  # An openssl that fails must be named as the cause, not read as a Caddyfile
+  # that does not validate. A shim earlier on PATH stands in for a broken one.
+  mkdir -p "${tmp}/shim"
+  printf '#!/bin/sh\necho "openssl: simulated failure" >&2\nexit 1\n' >"${tmp}/shim/openssl"
+  chmod +x "${tmp}/shim/openssl"
+  out="$(PATH="${tmp}/shim:${PATH}" check_one observability "${REPO_ROOT}/stacks/observability/Caddyfile" 2>&1)" || true
+  if grep -q 'FAIL.*openssl could not' <<<"${out}" && ! grep -q 'does not validate' <<<"${out}"; then
+    pass "a failing openssl is reported as openssl, not as the Caddyfile"
+  else
+    fail "a failing openssl was not named as the cause:"
+    printf '%s\n' "${out}" | sed 's/^/       | /'
+    failed=1
+  fi
   exit "${failed}"
 fi
 
@@ -194,6 +225,12 @@ for stack in "${STACKS[@]}"; do
 
   if ! have_docker; then
     msg="${stack}: no docker daemon — Caddyfile unchecked"
+    printf '\033[0;33m  SKIP\033[0m %s\n' "${msg}"
+    [[ -n "${SKIPS_FILE}" ]] && printf '%s\n' "${msg}" >> "${SKIPS_FILE}"
+    continue
+  fi
+  if ! have_openssl; then
+    msg="${stack}: openssl not installed — Caddyfile unchecked"
     printf '\033[0;33m  SKIP\033[0m %s\n' "${msg}"
     [[ -n "${SKIPS_FILE}" ]] && printf '%s\n' "${msg}" >> "${SKIPS_FILE}"
     continue

@@ -79,7 +79,10 @@
 #
 # Writes DIR/images.tsv (index, reference, comma-separated stacks), per
 # image DIR/<index>.json or DIR/<index>.err, and DIR/vex.openvex.json when a
-# VEX statement is in force.
+# VEX statement is in force. DIR/images.complete, the row count, is written
+# only once every image has its row: cve_report.py closes an issue as "no
+# longer pinned" only against a complete index, since a run that stopped short
+# has not shown an image unpinned.
 
 set -euo pipefail
 
@@ -227,7 +230,7 @@ while (($#)); do
   case "$1" in
     --out) OUT="${2:?--out needs a directory}"; shift 2 ;;
     --cache) CACHE="${2:?--cache needs a directory}"; shift 2 ;;
-    --extra) EXTRA="${2:-}"; shift 2 ;;
+    --extra) [[ -n "${2:-}" ]] || die "--extra needs a value"; EXTRA="$2"; shift 2 ;;
     --self-test) self_test; exit $? ;;
     -h | --help) sed -n '71,82p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) die "unknown argument: $1" ;;
@@ -250,10 +253,10 @@ if [[ -d "${OUT}" && ! -e "${OUT}/${MARKER}" ]] && [[ -n "$(ls -A "${OUT}")" ]];
 fi
 mkdir -p "${OUT}" "${CACHE}"
 touch "${OUT}/${MARKER}"
-# Only the names this script writes: images.tsv, vex.openvex.json and
-# NNN.json / NNN.err.
+# Only the names this script writes: images.tsv, images.complete,
+# vex.openvex.json and NNN.json / NNN.err.
 for f in "${OUT}"/*; do
-  [[ "${f##*/}" =~ ^(images\.tsv|vex\.openvex\.json|[0-9]{3,}\.(json|err))$ ]] && rm -f -- "${f}"
+  [[ "${f##*/}" =~ ^(images\.(tsv|complete)|vex\.openvex\.json|[0-9]{3,}\.(json|err))$ ]] && rm -f -- "${f}"
 done
 
 # reference -> comma-separated stacks, in first-seen order. Same awk as
@@ -333,6 +336,8 @@ GOSU_SKIP="$(grep -vE '^[[:space:]]*(#|$)' "${REPO_ROOT}/scripts/gosu-skip.txt")
 
 failed=0
 i=0
+# One count across both loops, so the registry images' [i/total] ends at total.
+total=$((${#builds[@]} + ${#order[@]}))
 
 # The locally built images first: build, save, scan the tarball. trivy reads a
 # tarball with --input, so nothing here needs the daemon's socket.
@@ -368,7 +373,7 @@ for ref in "${order[@]}"; do
   i=$((i + 1))
   n="$(printf '%03d' "${i}")"
   printf '%s\t%s\t%s\n' "${n}" "${ref}" "${stacks_of[${ref}]}" >>"${OUT}/images.tsv"
-  info "[${i}/${#order[@]}] ${ref%%@*}"
+  info "[${i}/${total}] ${ref%%@*}"
   # The one skipped file: gosu, in a repository scripts/gosu-skip.txt lists
   # (#995, #980). That file states the rule: gosu runs only when the container
   # starts as root, and every service runs the image as 999:999.
@@ -396,5 +401,7 @@ for ref in "${order[@]}"; do
   rm -f "${OUT}/${n}.err"
 done
 
+# Every image has its row, scanned or not: the index is whole.
+printf '%s\n' "${i}" >"${OUT}/images.complete"
 info "scanned ${i} image(s) into ${OUT}"
 ((failed == 0)) || die "${failed} image(s) could not be scanned; see ${OUT}/*.err"

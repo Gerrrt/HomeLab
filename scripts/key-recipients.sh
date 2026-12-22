@@ -189,13 +189,15 @@ NOW="$(date +%s)"
 # Carry forward what is already there, exactly as run-scheduled.sh carries
 # forward prior_success: this file is rewritten in full on every run, so a
 # recipient's proof would otherwise be lost the moment a different one was
-# verified — which is the failure this whole file exists to prevent.
+# verified — which is the failure this whole file exists to prevent. The row
+# must be this stack's: one key can be a recipient of two stacks, and the
+# other stack's proof is not a proof of this file.
 prior_for() {
   local want="$1"
   [[ -r "${PROM}" ]] || { printf '0'; return; }
-  awk -v want="${want}" '
+  awk -v want="${want}" -v stack="${STACK}" '
     $0 ~ /^homelab_key_recipient_last_proof_timestamp_seconds\{/ {
-      if (index($0, "recipient=\"" want "\"")) value = $NF
+      if (index($0, "stack=\"" stack "\"") && index($0, "recipient=\"" want "\"")) value = $NF
     }
     END { print (value ~ /^[0-9]+$/) ? value : "0" }
   ' "${PROM}"

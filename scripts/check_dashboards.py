@@ -61,8 +61,12 @@ TARGETLESS_PANEL_TYPES = {"row", "text", "alertlist"}
 # write `level` — lives in syslog.alloy rather than config.alloy since #88.
 ALLOY_DIR = REPO / "stacks/observability/alloy"
 
-# Entries in datasources.yaml start at `- name:`; the keys that belong to one
-# sit at the indent two columns to the right of the dash.
+# Entries in datasources.yaml start at `- name:` in the list under the
+# top-level `datasources:` key; the keys that belong to one sit at the indent
+# two columns to the right of the dash. `deleteDatasources:` holds `- name:`
+# items too, and so does a `derivedFields` list nested inside an entry: neither
+# is a declaration.
+TOP_KEY = re.compile(r"^([A-Za-z]\w*):")
 ENTRY_START = re.compile(r"^(\s*)- name:")
 ENTRY_KEY = re.compile(r"^(\s*)([A-Za-z]\w*):\s*(.*)$")
 
@@ -70,9 +74,11 @@ ENTRY_KEY = re.compile(r"^(\s*)([A-Za-z]\w*):\s*(.*)$")
 def declared_datasources() -> dict[str, str]:
     """Map provisioned uid -> type, without requiring PyYAML.
 
-    Only keys at the entry's own indent are read. Anything deeper belongs to a
-    nested block — `jsonData:`, or the `derivedFields` list whose entries carry
-    a `datasourceUid` — and reading those would put values in this map that are
+    Only entries of the top-level `datasources:` list are read, at that list's
+    own indent, and only keys at the entry's own indent. Anything deeper belongs
+    to a nested block — `jsonData:`, or the `derivedFields` list whose entries
+    carry a `name` and a `datasourceUid` — and `deleteDatasources:` names
+    datasources to remove. Reading those would put values in this map that are
     not datasource declarations at all.
     """
     declared: dict[str, str] = {}
@@ -81,18 +87,29 @@ def declared_datasources() -> dict[str, str]:
 
     entry: dict[str, str] = {}
     key_indent = -1
+    in_list = False
+    list_indent: int | None = None
 
     def flush() -> None:
         if "uid" in entry:
             declared[entry["uid"]] = entry.get("type", "")
 
     for line in DATASOURCES.read_text(encoding="utf-8").splitlines():
+        top = TOP_KEY.match(line)
+        if top:
+            flush()
+            entry, key_indent, list_indent = {}, -1, None
+            in_list = top.group(1) == "datasources"
+            continue
+        if not in_list:
+            continue
         start = ENTRY_START.match(line)
-        if start:
+        if start and list_indent in (None, len(start.group(1))):
             flush()
             entry = {}
+            list_indent = len(start.group(1))
             # `- name:` — the dash and its space put the key two columns right.
-            key_indent = len(start.group(1)) + 2
+            key_indent = list_indent + 2
             continue
         key = ENTRY_KEY.match(line)
         if key and len(key.group(1)) == key_indent:
@@ -393,6 +410,28 @@ def self_test() -> int:
             )
             check(
                 "declared datasources are read, and a nested datasourceUid is not one",
+                {"prom": "prometheus", "loki": "loki"},
+                declared_datasources(),
+            )
+            DATASOURCES.write_text(
+                "deleteDatasources:\n"
+                "  - name: Old\n"
+                "    uid: old\n"
+                "datasources:\n"
+                "  - name: Prometheus\n"
+                "    type: prometheus\n"
+                "    uid: prom\n"
+                "  - name: Loki\n"
+                "    uid: loki\n"
+                "    jsonData:\n"
+                "      derivedFields:\n"
+                "        - name: host\n"
+                "          datasourceUid: prom\n"
+                "    type: loki\n",
+                encoding="utf-8",
+            )
+            check(
+                "a deleteDatasources item and a named derivedFields item are not entries",
                 {"prom": "prometheus", "loki": "loki"},
                 declared_datasources(),
             )

@@ -99,7 +99,9 @@ if [[ "${1:-}" == "--self-test" ]]; then
   # old fingerprint's proof and start the new one at 0 — the state ADR-0024
   # calls "never proved", said out loud rather than inherited.
   mint "${T}/live"
-  OUT="$(CA_CERT="${T}/live/ca.pem" TEXTFILE_DIR="${T}/textfile" "${REPO_ROOT}/scripts/ca-key-state.sh" --record 2>&1)"; RC=$?
+  # RC is taken with `|| RC=$?`, not a bare `; RC=$?`: under set -e a failing
+  # substitution in a plain assignment ends the suite before any FAIL line.
+  RC=0; OUT="$(CA_CERT="${T}/live/ca.pem" TEXTFILE_DIR="${T}/textfile" "${REPO_ROOT}/scripts/ca-key-state.sh" --record 2>&1)" || RC=$?
   fp2="$(CA_CERT="${T}/live/ca.pem" "${REPO_ROOT}/scripts/ca-key-state.sh" --fingerprint)"
   if [[ "${RC}" == 0 && "${OUT}" == *"re-minted"* ]] \
      && grep -qF "spki_sha256=\"${fp2}\"} 0" "${T}/textfile/ca-key-backup.prom" \
@@ -113,8 +115,12 @@ if [[ "${1:-}" == "--self-test" ]]; then
 
   # A host with no CA at all — a workstation, CI — is not a failure for the
   # daily record, or the timer would be red everywhere but one machine.
-  OUT="$(CA_CERT="${T}/nowhere.pem" TEXTFILE_DIR="${T}/textfile" "${REPO_ROOT}/scripts/ca-key-state.sh" --record 2>&1)"; RC=$?
+  RC=0; OUT="$(CA_CERT="${T}/nowhere.pem" TEXTFILE_DIR="${T}/textfile" "${REPO_ROOT}/scripts/ca-key-state.sh" --record 2>&1)" || RC=$?
   check "--record without a CA warns and exits 0" 0 "nothing to record"
+
+  # --proved given last, with no digest, says so rather than exiting silently.
+  RC=0; OUT="$(CA_CERT="${T}/live/ca.pem" TEXTFILE_DIR="${T}/textfile" "${REPO_ROOT}/scripts/ca-key-state.sh" --record --proved 2>&1)" || RC=$?
+  check "--proved with no value is refused with a reason" 1 "--proved needs a digest"
   exit "${fail}"
 fi
 

@@ -359,6 +359,8 @@ maintainer's user, `atropos`, every day at 06:30 UTC.
    The log names the commit. If it was a push straight to `main`, make the
    same change again through a pull request merged on GitHub. If every commit
    is refused, check that `atropos` has GitHub's key imported, as
-   [`stacks/wiki/README.md`](../../stacks/wiki/README.md) sets it up. A
-   higher exit is the wiki fetch or the `gh` login in that user's Lemmiwinks
-   checkout. A one-off clears itself at the next run.
+   [`stacks/wiki/README.md`](../../stacks/wiki/README.md) sets it up. Exit 4
+   is the wiki fetch, or the read of its newest commit, failing: the report
+   carries git's own error. A higher exit is the checker or its worktree, such
+   as the `gh` login in that user's Lemmiwinks checkout. A one-off clears
+   itself at the next run.

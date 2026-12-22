@@ -78,7 +78,7 @@ while (($#)); do
     --device)          ONLY_DEVICE="${2:?--device needs a name or IP}"; shift 2 ;;
     --max-repetitions) MAX_REPETITIONS="${2:?--max-repetitions needs a number}"; shift 2 ;;
     --dry-run)         DRY_RUN=1; shift ;;
-    -h|--help)         sed -n '2,42p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help)         sed -n '/^# Usage:/,/^set -/p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//;/^set -/d'; exit 0 ;;
     -*)                die "unknown argument: $1" ;;
     *)
       [[ -z "${ROOT}" ]] || die "only one OID may be given (got '${ROOT}' and '$1')"

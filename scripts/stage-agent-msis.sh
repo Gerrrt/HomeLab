@@ -77,6 +77,9 @@ VELO_CONTAINER="${VELO_CONTAINER:-soc-velociraptor}"
 command -v docker >/dev/null || die "docker is required, to build the Velociraptor .deb"
 command -v curl >/dev/null || die "curl is required"
 command -v sha256sum >/dev/null || die "sha256sum is required"
+# Checked here because the .deb check below hides its stderr: with no dpkg-deb
+# it would call a good package "not a Debian package".
+command -v dpkg-deb >/dev/null || die "dpkg-deb is required, to check the Velociraptor .deb"
 
 # A top-level `key: "value"` from a pins file (the role's defaults unless
 # named), quotes stripped.

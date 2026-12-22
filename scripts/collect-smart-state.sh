@@ -141,10 +141,10 @@ while (($#)); do
   case "$1" in
     --print)  PRINT_ONLY=1; shift ;;
     --self-test) SELF_TEST=1; shift ;;
-    --ssh)    SSH_TARGET="${2:-}"; shift 2 ;;
-    --host)   HOST_LABEL="${2:-}"; shift 2 ;;
-    --device) DEVICES+=("${2:-}"); shift 2 ;;
-    -h|--help) sed -n '/^# Usage:/,$p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//;/^set -/q' ; exit 0 ;;
+    --ssh)    [[ -n "${2:-}" ]] || die "--ssh needs a value"; SSH_TARGET="$2"; shift 2 ;;
+    --host)   [[ -n "${2:-}" ]] || die "--host needs a value"; HOST_LABEL="$2"; shift 2 ;;
+    --device) [[ -n "${2:-}" ]] || die "--device needs a value"; DEVICES+=("$2"); shift 2 ;;
+    -h|--help) sed -n '/^# Usage:/,/^set -/p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//;/^set -/d'; exit 0 ;;
     *) die "unknown argument $1" ;;
   esac
 done
@@ -681,6 +681,12 @@ if ((SELF_TEST)); then
   else
     check "no readable device: smartctl's own reason survives" 1 'Permission denied'
   fi
+
+  # 7. --help is the usage block and nothing after it: sed's q prints the line
+  #    it quits on, which once ended the help with `set -uo pipefail`.
+  out="$("${BASH_SOURCE[0]}" --help 2>&1)"
+  check "--help starts at the usage block" 1 '^Usage: scripts/collect-smart-state\.sh'
+  check "--help prints no code" 0 '^set -'
 
   exit $fail
 fi

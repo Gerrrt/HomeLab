@@ -386,21 +386,25 @@ while IFS=$'\t' read -r ip auth device version keys; do
     continue
   fi
 
-  accepted=""
+  accepted=""; errored=0
   for stock in "${STOCK_COMMUNITIES[@]}"; do
     # -r 0: a timeout is the expected outcome, so retrying only doubles the wait.
     probe "${ip}" "${WORK}/stock-${stock}" 0
     case "${PROBE_STATUS}" in
       ok|nosuchobject) accepted+="${stock} " ;;
       noresponse) ;;
-      *) fail "$(printf '%-10s %-12s %s' "${device}" "${ip}" "unexpected snmpget failure probing '${stock}' (${PROBE_DETAIL})")" ;;
+      *) fail "$(printf '%-10s %-12s %s' "${device}" "${ip}" "unexpected snmpget failure probing '${stock}' (${PROBE_DETAIL})")"
+         errored=1 ;;
     esac
   done
 
-  if [[ -z "${accepted}" ]]; then
-    pass "$(printf '%-10s %-12s %s' "${device}" "${ip}" "refuses ${STOCK_COMMUNITIES[*]}")"
-  else
+  # A probe that ended in an error has proved no refusal, so it gets no PASS
+  # line under the FAIL it already printed; the junk-community section above
+  # does the same with its `odd`.
+  if [[ -n "${accepted}" ]]; then
     fail "$(printf '%-10s %-12s %s' "${device}" "${ip}" "STOCK COMMUNITY ACCEPTED: ${accepted% } — delete the row (rotate-snmp-community.md §2.5)")"
+  elif ((errored == 0)); then
+    pass "$(printf '%-10s %-12s %s' "${device}" "${ip}" "refuses ${STOCK_COMMUNITIES[*]}")"
   fi
 done <<< "${INVENTORY}"
 
