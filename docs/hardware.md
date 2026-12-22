@@ -310,7 +310,8 @@ Ethernet, so it reaches the network over a USB NIC.
 DDR4 RDIMMs, dual-rank, rated 2400. The maker reads *UNKNOWN* and HPE
 SmartMemory is not set, so they are third-party. They sit in slots 1, 4, 9
 and 12 of each CPU, one per memory channel, so 16 of 24 slots are empty.
-**Eight more are to buy** ([roadmap](roadmap.md#everything-still-to-buy)),
+**Eight more are bought and waiting to be fitted**
+([ADR-0219](adr/0219-re-platform-the-soc-onto-wazuh-5-starting-with-scratch.md)),
 which takes it to 256 GB with every channel populated alike. That is
 headroom, decided 2026-10-13. It does not contradict
 [ADR-0007](adr/0007-defensive-estate-and-offensive-range.md)'s finding that

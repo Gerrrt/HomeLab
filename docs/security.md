@@ -93,6 +93,9 @@ session that a password change does not end.
 Wealthfolio is another, since 2026-12-04 ([ADR-0177](adr/0177-add-wealthfolio-to-the-sensitive-tier-for-investments.md)): one
 household password, OIDC as the only route to more, and sessions that a
 password change does not end either.
+[ADR-0222](adr/0222-re-accept-the-sso-deferral-for-wealthfolio-and-memos.md)
+answers ADR-0075's third reopen condition for Memos and Wealthfolio: the
+deferral is re-accepted, with both named beside Immich and Actual.
 **Every one of these is deployed and holds real data
 today**, which makes "no MFA" a standing property of the estate rather than a
 pending piece of work — for Grafana, Immich, AdGuard Home and the others with
@@ -1382,7 +1385,9 @@ from Home Assistant with *not enough permissions*.
   ([ADR-0202](adr/0202-let-the-reader-token-read-alertmanagers-alert-list.md)):
   the Loki ruler's alerts are only there. That is less than Glance's Homelab and
   Maintenance pages already show, and the page and the Pi hold no credential.
-  **Its household half reads nineteen Home Assistant entities the same way.**
+  **Its household half reads nineteen Home Assistant entities the same way**,
+  their IDs committed because none names a person
+  ([ADR-0223](adr/0223-publish-home-assistant-entity-ids-that-name-no-person.md)).
   Each `/api/ha/NAME` is one `GET /api/states/<entity>` written in the
   Caddyfile: the weather, today's forecast, the alarm's mode, four door
   contacts, two window contacts, whether the house is empty, the thermostat, the

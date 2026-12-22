@@ -147,7 +147,7 @@ documents for different readers.
   statement in `vex/`, bound to one digest and one package and expiring after
   180 days, and the issue quotes its reason
   ([ADR-0186](docs/adr/0186-answer-cve-findings-that-do-not-apply-with-vex.md)).
-- **Documented decisions and runbooks.** 221 ADRs covering what was chosen
+- **Documented decisions and runbooks.** 223 ADRs covering what was chosen
   and what was rejected — including the costs accepted knowingly; 73
   runbooks for the operations that are easy to get wrong at 1am, one of which
   is the handover page a successor reads first. Every warning and critical
@@ -261,7 +261,7 @@ inbound passes may still reach it. Data flow and the maintained Mermaid topology
 │   ├── assurance-case.md     # why the security requirements are met (OpenSSF Silver)
 │   ├── privacy.md            # the household data map: what each service holds and sends out
 │   ├── diagrams/             # the network diagram (SVG) and its predecessors
-│   ├── adr/                  # 221 ADRs — architecture decision records
+│   ├── adr/                  # 223 ADRs — architecture decision records
 │   ├── exercises/            # purple-team exercise records — see its README
 │   └── runbooks/             # 73 runbooks; successor-handover.md is the front door
 └── Makefile                  # make help
@@ -450,7 +450,7 @@ is [`docs/changelog.md`](docs/changelog.md), dated and never rewritten.
 
 **Every purchase still outstanding is in one place**, the roadmap's
 [*Everything still to buy*](docs/roadmap.md#everything-still-to-buy):
-10 items now, 0 later, and a rule that nothing joins them without a
+9 items now, 0 later, and a rule that nothing joins them without a
 decision. This sentence used to carry the list itself, name three purchases
 coupled to the UPS work and omit the tier's host entirely, which is how one
 ProDesk came to be bought for two jobs. It names no current item for the

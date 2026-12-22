@@ -6,6 +6,12 @@ gave a different Pi, superseded by
 [ADR-0109](0109-leave-the-vtech-monitor-out-of-home-assistant.md) and never
 bought
 
+> [!NOTE]
+> [ADR-0223](0223-publish-home-assistant-entity-ids-that-name-no-person.md)
+> (2026-12) narrows decision 3: entity IDs that name no person, room of a
+> person or place may be committed, as the wall page's Caddyfile does. The
+> text here is left as written, per ADR-0001 and ADR-0115.
+
 ## Context
 
 The office has a 40" 1080p television on its front wall, above the desk's

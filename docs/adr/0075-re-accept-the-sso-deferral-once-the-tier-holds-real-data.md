@@ -51,6 +51,12 @@
 > Decision requires, and not a note on this one. The text below is left as
 > written, per ADR-0001.
 
+> [!NOTE]
+> [ADR-0222](0222-re-accept-the-sso-deferral-for-wealthfolio-and-memos.md)
+> (2026-12) answers this record's third reopen condition for Memos and
+> Wealthfolio, re-accepting the deferral and naming both beside Immich and
+> Actual. The text here is left as written, per ADR-0001 and ADR-0115.
+
 ## Context
 
 [ADR-0022](0022-expire-the-sso-deferral-when-the-tier-holds-real-data.md)
