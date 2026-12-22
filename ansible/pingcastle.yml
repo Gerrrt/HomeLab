@@ -38,7 +38,7 @@
       delegate_to: localhost
       run_once: true
       # delegate_to localhost from a Windows host (dc_primary) otherwise inherits
-      # the DC's winrm connection and powershell shell, so this control-node task
+      # the DC's ssh connection and powershell shell, so this control-node task
       # runs `powershell` on phoenix (Linux) and fails with exit 127. Pin the
       # local connection and a POSIX shell. Same on the download task below.
       vars:

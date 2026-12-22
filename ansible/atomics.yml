@@ -10,13 +10,13 @@
 #   docker exec soc-wazuh-manager cat /var/ossec/logs/alerts/alerts.json \
 #     | python3 scripts/assert_atomics.py atomics-carbuncle-<stamp>.json -
 #
-# THIS DOES THINGS AN INTRUDER DOES, ON PURPOSE. It lists the domain's users
-# and admins, queries for trusts, makes a scheduled task, sets a Run key and
-# makes a local account, on the hosts the catalogue names (carbuncle). Each
-# test's own cleanup runs straight after it: the task, the Run value and the
-# account are gone by the end. Nothing is downloaded, and nothing runs that
-# scripts/atomic_plan.py has not checked against the vendored, sha256-pinned
-# file.
+# THIS DOES THINGS AN INTRUDER DOES, ON PURPOSE. It lists the domain's users,
+# admins and domain controllers, queries for trusts, makes a scheduled task,
+# sets a Run key and makes a local account, on the hosts the catalogue names
+# (carbuncle). Each test's own cleanup runs straight after it: the task, the
+# Run value and the account are gone by the end. Nothing is downloaded, and
+# nothing runs that scripts/atomic_plan.py has not checked against the
+# vendored, sha256-pinned file.
 #
 # The plan is made on the controller by scripts/atomic_plan.py. This playbook
 # interprets nothing in upstream's YAML: it runs the command lines it is

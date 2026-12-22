@@ -2,9 +2,9 @@
 # The SOC agents (ADR-0030, build-the-soc-guest.md section 11). Ansible installs
 # them directly rather than by GPO, taking the Wazuh enrolment password from
 # phoenix.env. A rebuilt domain therefore has no deploy GPO and no password in
-# SYSVOL. The hand-built domain still has both: the section 11 deploy GPOs
-# predate this role, and removing them is an operational step on the live
-# domain, not something this role does on a run that is a no-op there otherwise.
+# SYSVOL. The hand-built domain had both: the section 11 deploy GPOs predate
+# this role, which retires them and their SYSVOL payload on the primary DC
+# (soc_agents_deploy_gpos below); on a rebuilt domain that task is a no-op.
 #
 # The MSIs are binaries, not in the repo (*.msi is gitignored): the Velociraptor
 # one is repacked on odin by Server.Utils.CreateMSI with the client config

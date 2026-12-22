@@ -171,8 +171,8 @@ make validate
 
 `make validate` is the local suite, plus one check that is about *this host*:
 whether the stack runs here while no `homelab-*` units are installed. It is not
-all of CI: the hardened boots, the secret scan and the close-keyword check run
-only there, and CI's lint counts a missing tool as a failure where a local run
+all of CI: the hardened boots, the close-keyword check, the mutation score and
+the re-fetch of vendored files run only there, and CI's lint counts a missing tool as a failure where a local run
 skips it. It also pulls every stack's images, about 38 GB, so check `df -h /`
 first. The
 schedule covers convergence, the volume backups, the pull of the media tier's state

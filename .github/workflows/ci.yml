@@ -231,14 +231,14 @@ jobs:
       #
       # This matched only prom/ and grafana/ until #65, which is how
       # zricethezav/gitleaks sat pinned in this file's own env: block. Any
-      # repo/name:version fails now. The illustrative version in the header of
-      # scripts/pin-digests.sh is a comment and is filtered out below.
+      # repo/name:version fails now.
+      #
       # The three pattern checks that used to live here — version pins outside
       # compose.yaml, floating :latest, and every image digest-pinned — are now
       # in scripts/check_image_pins.py, which runs in both places (#175). They
       # were unrunnable locally, and they belong beside the parser whose
       # docstring explains why a grep cannot see a pin that is simply absent.
-      # The three checks above are all pattern matches, and #65 walked past all
+      # Those three checks were all pattern matches, and #65 walked past all
       # three: `make backup` ran a bare `alpine` — no `:latest` literal, no
       # prom/ or grafana/ prefix, and not an `image:` line in compose.yaml. A
       # grep cannot match a pin that is simply absent. This parses every docker
@@ -246,7 +246,7 @@ jobs:
       # runbooks, and requires each one's image to resolve through
       # scripts/image-for.sh — so an image that is not in compose.yaml cannot be
       # run at all, whatever it is called. That is also what makes the digest
-      # check above complete: it reads compose.yaml alone, and compose.yaml is
+      # check complete: it reads compose.yaml alone, and compose.yaml is
       # now the only place an image can come from.
       - name: Verify every docker image comes from compose.yaml
         run: python3 scripts/check_image_pins.py
@@ -656,14 +656,6 @@ jobs:
           docker build -t homelab-opencanary:ci stacks/observability/opencanary
           docker run --rm --entrypoint pip homelab-opencanary:ci check
 
-      # The device list is spread across snmp.yaml, generator.yaml,
-      # render-config.sh's REQUIRED array and the example secrets file. Drift
-      # between them is invisible until a poll goes out with an empty community,
-      # and the generator path fails *open*.
-      #
-      # This ran in scripts/validate.sh and nowhere else — it was the only check
-      # `make validate` had that CI did not, so it had never run on a pull
-      # request. That asymmetry is #68.
       # sops silently uses the next rule when one matches nothing, so a
       # recipient separation can exist in the file, be reviewed, be merged, and
       # not be real. That is exactly what happened to the stacks/lab rule
@@ -680,6 +672,14 @@ jobs:
       - name: Verify every guarded SOPS value is rendered into .env
         run: python3 scripts/check_compose_vars.py
 
+      # The device list is spread across snmp.yaml, generator.yaml,
+      # render-config.sh's REQUIRED array and the example secrets file. Drift
+      # between them is invisible until a poll goes out with an empty community,
+      # and the generator path fails *open*.
+      #
+      # This ran in scripts/validate.sh and nowhere else — it was the only check
+      # `make validate` had that CI did not, so it had never run on a pull
+      # request. That asymmetry is #68.
       - name: Verify the SNMP inventory agrees with itself
         run: ./scripts/snmp-targets.sh --check
 
@@ -773,8 +773,8 @@ jobs:
       # The step above reads the dashboard JSON; this one makes Grafana serve it
       # back. Grafana does not return what it was given — it sorts keys, HTML-
       # escapes `&` and migrates old schema versions — so without this the first
-      # real `make dashboards-export` rewrites all seven files and buries the one
-      # diff that matters.
+      # real `make dashboards-export` rewrites every dashboard file and buries
+      # the one diff that matters.
       #
       # It also asserts Grafana still accepts a save to a provisioned dashboard.
       # That is the condition the whole export depends on and the one it cannot
@@ -821,7 +821,7 @@ jobs:
   # ---------------------------------------------------------------------------
   # Home Assistant's hardening — read-only root, every capability dropped,
   # no-new-privileges — was proved by booting it once, against one digest, and
-  # Dependabot moves the digest monthly (#534). --probe above execs the
+  # Dependabot moves the digest weekly (#534). --probe above execs the
   # healthcheck's binary; it never starts the application. This does: the one
   # service from the real compose.yaml, on a network with no route out, until
   # its own healthcheck passes, and then asks the running container whether the

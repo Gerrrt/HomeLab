@@ -64,8 +64,9 @@ covered in the runbook's [*Run it from `phoenix`*][run] section.
   the pinned version with the vendored config.
 - `pktmon-start.yml` and `pktmon-stop.yml`: a packet capture on one guest,
   brought back to `phoenix`. See [Capture on demand](#capture-on-demand).
-- `atomics.yml` and `tasks/atomic.yml`: run the Atomic Red Team tests
-  `atomics/catalogue.yaml` names, on the hosts it names, and write a timeline
+- `atomics.yml`, `tasks/atomic.yml` and `tasks/atomic-run.yml`: run the
+  Atomic Red Team tests `atomics/catalogue.yaml` names, on the hosts it names,
+  and write a timeline
   to `~/atomics-runs/` on `phoenix` for `scripts/assert_atomics.py`. See
   [`run-the-atomic-tests.md`](../docs/runbooks/run-the-atomic-tests.md).
 - `population-credentials.yml`: prints the population's passwords on
@@ -87,11 +88,6 @@ covered in the runbook's [*Run it from `phoenix`*][run] section.
   - `member`: joins.
   - `endpoint_admin`: `labadmin`, the local administrator on the two
     endpoints, created when missing and never reset.
-  - `exporter`: `windows_exporter`, plus the 9182 rule admitting `alexander`.
-  - `licence_clock`: the evaluation gauge, on the four servers.
-  - `population`: the OUs, groups and users in `population/population.yaml`,
-    on `bahamut`. It reports accounts in `OU=People` that the file does not
-    name, and removes none.
   - `tiers`: the five tier OUs, the three tier admins, the `Tier 0 Admins`
     group, and the members placed in `Servers`/`Workstations` (#448).
   - `gpos`: the GPOs, ensured on `bahamut` compare-first, so a second run
@@ -107,8 +103,17 @@ covered in the runbook's [*Run it from `phoenix`*][run] section.
   - `ds_audit`: inherited audit entries on the domain head, so a write to an
     SPN or a delegation attribute on a user or computer logs a 5136 (#1077).
   - `shares`: `titan`'s `Public` and `Finance` shares, with the decoy (#448).
+  - `sysmon`: Sysmon at the pinned version, running sysmon-modular's balanced
+    config, with its channel sized to 256 MiB (#450, [ADR-0080]). The config
+    in `files/` is vendored byte for byte by
+    `scripts/vendor-sysmon-config.sh`. Do not edit it: re-vendor.
   - `soc_agents`: Wazuh and Velociraptor installed directly, by product code,
     in place of the deploy GPOs (#448).
+  - `exporter`: `windows_exporter`, plus the 9182 rule admitting `alexander`.
+  - `licence_clock`: the evaluation gauge, on the four servers.
+  - `population`: the OUs, groups and users in `population/population.yaml`,
+    on `bahamut`. It reports accounts in `OU=People` that the file does not
+    name, and removes none.
   - `authgen`: the authentication generator's batch right and scheduled task,
     on the two endpoints.
   - `honey_credentials`: `svc-veeam`, a service account nothing uses, with an
@@ -123,10 +128,6 @@ covered in the runbook's [*Run it from `phoenix`*][run] section.
   - `weakness_unsigned_ldap`, `weakness_maq`, `weakness_spooler`: the three
     more that switch the DCs' shipped defaults ([ADR-0141]). `unsigned_ldap`
     and `spooler` run on both DCs, `maq` on `bahamut`.
-  - `sysmon`: Sysmon at the pinned version, running sysmon-modular's balanced
-    config, with its channel sized to 256 MiB (#450, [ADR-0080]). The config
-    in `files/` is vendored byte for byte by
-    `scripts/vendor-sysmon-config.sh`. Do not edit it: re-vendor.
   - `dns_forwarder`: shared by both DC roles.
   - `dns_client`: a guest's IPv4 resolvers, set through `netsh interface ipv4`
     so the IPv6 ones (`::1` on a DC) are never touched. Used by `base`,
@@ -155,7 +156,7 @@ covered in the runbook's [*Run it from `phoenix`*][run] section.
 | `gpos` | Deny Tier 0 logon, and the audit policies of servers and DCs | §5 |
 | `audit` | The domain head's audit entries for attribute writes (`ds_audit`) | §5 |
 | `shares` | `titan`'s `Public` and `Finance`, with the decoy | §5 |
-| `soc` | Wazuh and Velociraptor, in place of the deploy GPOs | §11 |
+| `soc` | Wazuh and Velociraptor, in place of the deploy GPOs | [`build-the-soc-guest.md`](../docs/runbooks/build-the-soc-guest.md) §11 |
 | `kerberoast` | An SPN on a crackable account, `ramuh`'s target | §5a |
 | `asreproast` | Pre-auth disabled on a crackable account | §5a |
 | `dcsync` | Replication rights on a non-DA principal | §5a |
@@ -168,7 +169,7 @@ covered in the runbook's [*Run it from `phoenix`*][run] section.
 | `sysmon` | Sysmon and its config, on every guest | §7 |
 
 The `tiers`, `shares` and `soc` tags (#448) apply the rest of §5's skeleton and
-§11's agents. The nine from `kerberoast` to `spooler` are
+`build-the-soc-guest.md` §11's agents. The nine from `kerberoast` to `spooler` are
 [#449](https://github.com/Gerrrt/HomeLab/issues/449)'s deliberate weaknesses
 ([ADR-0083], and [ADR-0141] for the last three), each off until asked for:
 `weakness_<name>_state` is `absent` by default, so a plain run leaves none of
