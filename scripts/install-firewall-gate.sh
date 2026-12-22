@@ -32,7 +32,7 @@ ok()  { printf '\033[0;32m%s\033[0m\n' "$*"; }
 while (($#)); do
   case "$1" in
     --check)  MODE=check; shift ;;
-    --target) TARGET="${2:-}"; shift 2 ;;
+    --target) [[ -n "${2:-}" ]] || die "--target needs a value"; TARGET="$2"; shift 2 ;;
     *) die "unknown argument $1" ;;
   esac
 done

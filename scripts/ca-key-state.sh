@@ -63,7 +63,8 @@ while (($#)); do
   case "$1" in
     --fingerprint) MODE="fingerprint"; shift ;;
     --record)      MODE="record"; shift ;;
-    --proved)      PROVED="${2:-}"; shift 2 ;;
+    --proved)      (($# >= 2)) || { usage >&2; die "--proved needs a digest"; }
+                   PROVED="$2"; shift 2 ;;
     -h|--help)     usage; exit 0 ;;
     *) usage >&2; die "unknown argument: $1" ;;
   esac

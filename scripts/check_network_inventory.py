@@ -254,6 +254,22 @@ def diff(
     return found
 
 
+def gate_refusal(verb: str, detail: list[str]) -> str:
+    """What to say when the gate refuses VERB.
+
+    The install hint is for arp-table only: config-xml is the older verb, so a
+    gate that refuses it is not one that predates this checkout, and pointing
+    at the installer there would send the reader after the wrong cause.
+    """
+    message = f"cannot ask the firewall's gate for {verb}: {detail[-1] if detail else 'ssh failed'}"
+    if verb == "arp-table":
+        message += (
+            "\nA gate older than this checkout refuses arp-table: install it with"
+            " scripts/install-firewall-gate.sh (ADR-0157)."
+        )
+    return message
+
+
 def gate(verb: str) -> str:
     host = os.environ.get("FW_HOST", "10.0.99.1")
     user = os.environ.get("FW_USER", "root")
@@ -266,12 +282,7 @@ def gate(verb: str) -> str:
     )
     if result.returncode != 0:
         detail = (result.stderr or result.stdout).strip().splitlines()
-        print(
-            f"cannot ask the firewall's gate for {verb}: {detail[-1] if detail else 'ssh failed'}\n"
-            "A gate older than this checkout refuses arp-table: install it with"
-            " scripts/install-firewall-gate.sh (ADR-0157).",
-            file=sys.stderr,
-        )
+        print(gate_refusal(verb, detail), file=sys.stderr)
         sys.exit(2)
     return result.stdout
 
@@ -413,6 +424,16 @@ def self_test() -> int:
         ("no full MAC is ever printed", any(":aa:bb:cc" in line for v in swapped.values() for line in v), False),
         ("findings fail; absence alone does not", bool(found["undocumented"] or found["different"]), True),
         ("a clean network passes", diff(docs, [n for n in seen if n.ip != "10.0.30.33"], pool)["undocumented"], []),
+        (
+            "a refused arp-table names the gate installer",
+            "install-firewall-gate.sh" in gate_refusal("arp-table", []),
+            True,
+        ),
+        (
+            "a refused config-xml does not blame arp-table",
+            gate_refusal("config-xml", ["Permission denied"]),
+            "cannot ask the firewall's gate for config-xml: Permission denied",
+        ),
     ]
     failed = 0
     for name, got, want in cases:

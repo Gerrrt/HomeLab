@@ -134,15 +134,29 @@ def last_labeled(repo: str, pr: int) -> tuple[str, str]:
     return found
 
 
-def pushed_at(repo: str, sha: str) -> str:
-    """When the head commit reached GitHub: its earliest check suite.
+def push_time(suites: list[dict], branch: str) -> str:
+    """The push time of the head commit to this PR's branch.
 
-    A commit's own dates are whatever the pusher wrote; a check suite's
-    creation time is GitHub's.
+    A check suite's creation time is GitHub's, where a commit's own dates are
+    whatever the pusher wrote. The earliest suite for the commit is not enough:
+    a commit pushed to another branch first, then fast-forwarded onto the PR
+    branch after the label, would carry the side branch's older time and pass.
+    So the earliest suite on the PR's own branch is the push. With none on it,
+    the latest suite of all stands in. Either is never earlier than the
+    earliest suite overall, so this can only refuse a label the old reading
+    accepted, never accept one it refused.
     """
+    timed = [s for s in suites if s.get("created_at")]
+    own = [s["created_at"] for s in timed if s.get("head_branch") == branch]
+    if own:
+        return min(own)
+    return max((s["created_at"] for s in timed), default="")
+
+
+def pushed_at(repo: str, sha: str, branch: str) -> str:
+    """When the head commit reached GitHub on this PR's branch."""
     suites = _gh(f"repos/{repo}/commits/{sha}/check-suites?per_page=100")
-    times = [s["created_at"] for s in (suites or {}).get("check_suites", []) if s.get("created_at")]
-    return min(times) if times else ""
+    return push_time((suites or {}).get("check_suites", []), branch)
 
 
 def summary(lines: list[str]) -> None:
@@ -157,7 +171,7 @@ def check_pr(repo: str, pr: int) -> int:
     labels = [lab["name"] for lab in info.get("labels", [])]
     paths = pr_paths(repo, pr, int(info["changed_files"]))
     who, when = last_labeled(repo, pr) if LABEL in labels else ("", "")
-    pushed = pushed_at(repo, info["head"]["sha"]) if LABEL in labels else ""
+    pushed = pushed_at(repo, info["head"]["sha"], info["head"]["ref"]) if LABEL in labels else ""
     ok, risky, why = verdict(paths, labels, when, pushed)
     if not risky:
         print("human read: no risky path changed, no label needed")
@@ -187,7 +201,21 @@ def check_pr(repo: str, pr: int) -> int:
 
 def self_test() -> int:
     T1, T2 = "2026-12-04T18:00:00Z", "2026-12-04T18:05:00Z"
+    side = {"created_at": "2026-12-04T17:00:00Z", "head_branch": "elsewhere"}
+    own = {"created_at": T2, "head_branch": "pr-branch"}
     cases = [
+        ("push time: the PR branch's suite, not an earlier side branch's", push_time([side, own], "pr-branch"), T2),
+        (
+            "push time: with no suite on the PR branch, the latest of all",
+            push_time([side, {**own, "head_branch": "x"}], "pr-branch"),
+            T2,
+        ),
+        ("push time: nothing to read is empty, which fails the label", push_time([], "pr-branch"), ""),
+        (
+            "a label after a side-branch push but before the PR push fails",
+            verdict([".claude/x"], [LABEL], T1, push_time([side, own], "pr-branch"))[0],
+            False,
+        ),
         ("a workflow is risky", is_risky(".github/workflows/ci.yml"), True),
         ("the ruleset file is risky", is_risky(".github/rulesets/main.json"), True),
         ("Claude's settings are risky", is_risky(".claude/settings.json"), True),

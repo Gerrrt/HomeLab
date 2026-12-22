@@ -134,7 +134,9 @@ CANDIDATE_SELECTOR = '{log_type=~".+", log_type!="docker"}'
 # A rule is host-scoped if it aggregates by host. That is the marker every
 # host-scoped rule in this repository uses, and a rule that meant to be
 # host-scoped without it could not label an alert with the host it fired for.
-BY_HOST = re.compile(r"\bby\s*\(\s*host\b")
+# `host` may stand anywhere in the by-list, not only first: `by (login_user,
+# host)` aggregates by host as much as `by (host, login_user)` does.
+BY_HOST = re.compile(r"\bby\s*\(\s*(?:\w+\s*,\s*)*host\s*[,)]")
 
 # A selector that names exactly one host. `=~` is not this, even with a single
 # alternative, because a regex is how a rule says "these hosts", and it grows.
@@ -596,6 +598,20 @@ def self_test() -> int:
         positive_filters('|~ "Accepted" != "10.0.50." |= "ssh" !~ "10\\\\.0\\\\.99\\\\."'),
     )
     check("a `!` inside a filter's own regex is not a filter", '|~ "a!=b"', positive_filters('|~ "a!=b"'))
+    check(
+        "host is a by-label wherever it stands in the list",
+        [True, True, True, False, False],
+        [
+            bool(BY_HOST.search(e))
+            for e in (
+                "sum by (host) (x)",
+                "sum by (host, login_user) (x)",
+                "sum by (login_user, host) (x)",
+                "sum by (hostname) (x)",
+                "sum by (login_user, host_ip) (x)",
+            )
+        ],
+    )
 
     # #1894's SshLoginOutsideExpectedSet, cut down to one line of its set. The
     # old reducer split `| login_from != ""` at the `!=` and kept `| login_from`,

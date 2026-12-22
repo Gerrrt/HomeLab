@@ -61,8 +61,8 @@ done
 STACK="${STACK_DIR:-${REPO_ROOT}/stacks/${STACK_NAME}}"
 
 if ((SELF_TEST)); then
-  if ! command -v loki >/dev/null 2>&1 && ! { command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; }; then
-    printf '\033[0;33m  SKIP\033[0m %s\n' "check_loki_rules.sh --self-test: no loki binary and no docker daemon"
+  if ! { command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; }; then
+    printf '\033[0;33m  SKIP\033[0m %s\n' "check_loki_rules.sh --self-test: no docker daemon"
     exit 0
   fi
   tmp="$(mktemp -d)"
@@ -155,18 +155,19 @@ LOKI_IMAGE="$(COMPOSE_FILE="${STACK}/compose.yaml" "${REPO_ROOT}/scripts/image-f
 # run must say so. It must not fail, and it must not pass.
 #
 # Only availability is settled here. The docker command line needs ${WORK},
-# which does not exist yet, so the runner is named now and built below.
-if command -v loki >/dev/null 2>&1; then
-  RUNNER=loki
-elif command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
-  RUNNER=docker
-else
+# which does not exist yet, so it is built below.
+#
+# Docker only. A `loki` on PATH was once preferred, but nothing compared its
+# version with the pin above, so it validated against whatever Loki the host
+# happened to have, and its fixed ports could not hold the self-test's three
+# concurrent runs. Every other boot check needs docker too.
+if ! { command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; }; then
   # Recorded, not just printed. scripts/validate.sh counts the lines of this
   # file into its SKIPPED total; without it this exit 0 read as a pass and the
   # run could sign off with an unqualified "all checks passed" over rules that
   # were never validated (#68). Same contract as scripts/lint.sh and
   # scripts/seed-validation-env.sh: the caller owns the path and its lifetime.
-  msg="no loki binary and no docker daemon"
+  msg="no docker daemon"
   printf '\033[0;33m  SKIP\033[0m %s\n' "${msg}"
   [[ -n "${SKIPS_FILE}" ]] && printf '%s\n' "${msg}" >> "${SKIPS_FILE}"
   exit 0
@@ -251,14 +252,10 @@ if ((n_committed)); then
 fi
 info "checking ${n_rules} Loki rule(s) and ${n_dash} dashboard expression(s)"
 
-if [[ "${RUNNER}" == "loki" ]]; then
-  RUN=(loki)
-else
-  # --user: without it Loki writes as uid 10001 and the runner cannot delete
-  # the scratch directory afterwards, filling the log with rm errors.
-  RUN=(docker run --network none --rm --user "$(id -u):$(id -g)" \
-       -v "${WORK}:${WORK}" -w "${WORK}" --entrypoint loki "${LOKI_IMAGE}")
-fi
+# --user: without it Loki writes as uid 10001 and the runner cannot delete
+# the scratch directory afterwards, filling the log with rm errors.
+RUN=(docker run --network none --rm --user "$(id -u):$(id -g)" \
+     -v "${WORK}:${WORK}" -w "${WORK}" --entrypoint loki "${LOKI_IMAGE}")
 
 OUT="${WORK}/loki.log"
 # Re-apply after loki.yaml was generated above, so the container user can read

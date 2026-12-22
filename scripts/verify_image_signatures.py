@@ -165,7 +165,23 @@ def compose_docs() -> list[dict]:
     return [yaml.safe_load(p.read_text()) for p in sorted((REPO / "stacks").glob("*/compose.yaml"))]
 
 
+def skips_file_of(argv: list[str]) -> str | None:
+    """The path after --skips-file, or None without the flag.
+
+    The flag with no path after it is a usage error, exit 2, said before any
+    work rather than found as an IndexError when cosign turns out to be absent.
+    """
+    if "--skips-file" not in argv:
+        return None
+    i = argv.index("--skips-file")
+    if i + 1 == len(argv) or argv[i + 1].startswith("--"):
+        print("usage: verify_image_signatures.py [--skips-file PATH]: --skips-file needs a path", file=sys.stderr)
+        raise SystemExit(2)
+    return argv[i + 1]
+
+
 def main(argv: list[str]) -> int:
+    skips_file = skips_file_of(argv)
     signers = load_signers()
     images = pinned(compose_docs())
     found = problems(signers, images)
@@ -180,8 +196,8 @@ def main(argv: list[str]) -> int:
     if not shutil.which("cosign"):
         reason = "verify_image_signatures.py: no cosign on PATH, so no signature was verified"
         print(f"SKIP {reason}")
-        if "--skips-file" in argv:
-            with open(argv[argv.index("--skips-file") + 1], "a") as f:
+        if skips_file:
+            with open(skips_file, "a") as f:
                 f.write(reason + "\n")
         return 0
     failed = 0
@@ -216,6 +232,9 @@ def main(argv: list[str]) -> int:
 
 
 def self_test() -> int:
+    import contextlib
+    import io
+
     from _deps import require_yaml
 
     a, b, c, d, e = ("@sha256:" + ch * 64 for ch in "abcde")
@@ -294,6 +313,21 @@ services:
             bool(MISMATCH_RE.search("Get https://rekor.sigstore.dev: connection refused")),
             False,
         ),
+    ]
+
+    def usage_exit(argv: list[str]) -> int | None:
+        try:
+            with contextlib.redirect_stderr(io.StringIO()):
+                skips_file_of(argv)
+        except SystemExit as e:
+            return e.code
+        return None
+
+    cases += [
+        ("--skips-file PATH is read", skips_file_of(["--skips-file", "/tmp/s"]), "/tmp/s"),
+        ("no --skips-file is None", skips_file_of([]), None),
+        ("--skips-file last is a usage error", usage_exit(["--skips-file"]), 2),
+        ("--skips-file before another flag is too", usage_exit(["--skips-file", "--check"]), 2),
     ]
     failed = 0
     for name, got, want in cases:

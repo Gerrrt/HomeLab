@@ -213,9 +213,11 @@ vf_tty() {
 }
 
 # vf_newest_set: the stamp of the newest complete set in the fixture repository.
+# LC_ALL=C as in the scripts it tests: in a glibc locale a .pre-restore-*
+# snapshot would otherwise sort above every stamp.
 vf_newest_set() {
   find "${VF_REPO}/backups/volumes" -mindepth 2 -maxdepth 2 -name MANIFEST -printf '%h\n' 2>/dev/null \
-    | sort -r | head -1 | xargs -r basename
+    | LC_ALL=C sort -r | head -1 | xargs -r basename
 }
 
 # vf_new_second: wait until no set is named for the current second.

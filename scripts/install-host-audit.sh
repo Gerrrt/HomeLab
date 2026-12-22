@@ -124,7 +124,10 @@ generate() {
   done
 
   printf '\n## homelab_persist\n'
-  for f in /etc/systemd/system /etc/cron.d /etc/crontab /var/spool/cron /etc/ld.so.preload; do
+  # cron is every place it reads, run-parts directories included: a script
+  # dropped in /etc/cron.daily runs as root as surely as a cron.d line.
+  for f in /etc/systemd/system /etc/cron.d /etc/crontab /etc/cron.hourly /etc/cron.daily \
+      /etc/cron.weekly /etc/cron.monthly /var/spool/cron /etc/ld.so.preload; do
     printf -- '-w %s -p wa -k homelab_persist\n' "${f}"
   done
 
@@ -228,7 +231,12 @@ install_all() {
 
 remote() {
   local target="$1" mode="$2" tmp
-  tmp="/tmp/install-host-audit.$$.sh"
+  # The copy runs under sudo, so its name is made by mktemp on the far side:
+  # a fresh 0600 file with a name nobody could have guessed, which another
+  # account there cannot have made first or swap before the sudo run. A name
+  # from this side's $$ could be pre-created by any local user.
+  tmp="$(ssh -o ConnectTimeout=10 "${target}" 'mktemp /tmp/install-host-audit.XXXXXXXX' </dev/null | tr -d '\r')"
+  [[ "${tmp}" == /tmp/install-host-audit.* ]] || die "could not make a temporary file on ${target}"
   ssh -o ConnectTimeout=10 "${target}" "cat > ${tmp}" < "${BASH_SOURCE[0]}" || die "could not copy this script to ${target}"
   ssh -t -o ConnectTimeout=10 "${target}" "sudo bash ${tmp} ${mode}; rc=\$?; rm -f ${tmp}; exit \$rc"
 }
@@ -251,6 +259,9 @@ self_test() {
   t "moving .ssh aside is caught on both arches" \
     "$(twice '-S rename,renameat,renameat2,rmdir -F path=/home/robo/.ssh -k homelab_ssh')"
   t "a home with no .ssh has the directory watched" "$(has '-w /home/nokeys/.ssh -p wa -k homelab_ssh')"
+  for k in hourly daily weekly monthly; do
+    t "/etc/cron.${k} is watched as persistence" "$(has "-w /etc/cron.${k} -p wa -k homelab_persist")"
+  done
   t "the age key is watched for reads other than sops, on both arches" \
     "$(twice '-F dir=/home/robo/.config/sops/age -F perm=r -F exe!=/usr/local/bin/sops -k homelab_agekey')"
   t "a home with no age key gets no agekey rule" "$(hasnt 'nokeys/.config')"

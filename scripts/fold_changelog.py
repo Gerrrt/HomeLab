@@ -83,7 +83,23 @@ def problems_for(path: Path, today: dt.date) -> list[str]:
         return out + [f"{path.name}: empty"]
     if not lines[0].startswith("- "):
         out.append(f'{path.name}: must start with a top-level bullet ("- ")')
+    # A `#` line inside a fenced block is code (a shell comment, say), not a
+    # heading. Fences are tracked the way rebase_links tracks them.
+    fence: str | None = None
     for ln in lines:
+        m = FENCE_RE.match(ln)
+        if fence is not None:
+            if (
+                m
+                and m.group(1)[0] == fence[0]
+                and len(m.group(1)) >= len(fence)
+                and not ln.strip()[len(m.group(1)) :].strip()
+            ):
+                fence = None
+            continue
+        if m:
+            fence = m.group(1)
+            continue
         if ln.lstrip().startswith("#") and re.match(r"^\s*#{1,6} ", ln):
             out.append(f"{path.name}: has a heading ({ln.strip()!r}); the fold adds the date heading")
             break
@@ -298,6 +314,12 @@ def self_test() -> int:
         good = write("2026-12-04-tomorrow-is-allowed.md", "- **A.** Fine.\n  Second line.\n")
         case("--check accepts a well-formed entry dated tomorrow", not problems_for(good, today))
         good.unlink()
+        fenced = write("2026-12-03-fenced.md", "- **A.** Ran:\n\n  ```bash\n  # a shell comment\n  make docs\n  ```\n")
+        case("--check accepts a # comment inside a fenced block", not problems_for(fenced, today))
+        fenced.unlink()
+        after = write("2026-12-03-after-fence.md", "- **A.** Ran:\n\n  ```\n  x\n  ```\n\n## 2026-12-03\n")
+        case("--check still refuses a heading after a closed fence", bool(problems_for(after, today)))
+        after.unlink()
         write("README.md", "# not an entry\n")
         case("README.md is not an entry", entry_files(d) == [])
 

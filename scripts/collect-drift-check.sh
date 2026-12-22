@@ -40,7 +40,9 @@
 # and the wiki deploy's (ADR-0082). It runs from a detached worktree at that
 # commit, so safe-post, which it calls from its own checkout, is the verified
 # copy too. Pages are still read from origin/main: the checker only reads
-# them. A refusal exits 3, which DriftCheckFailing raises.
+# them. A refusal exits 3, which DriftCheckFailing raises. A fetch or a read of
+# that commit that fails exits 4, with git's error in the report, so it is never
+# mistaken for a refusal.
 #
 # Usage: scripts/collect-drift-check.sh [--print]
 #        --print writes to stdout instead of the textfile directory.
@@ -93,14 +95,22 @@ started="$(date -u +%s)"
 # The commit to run from: the newest on main's first-parent line that changed
 # the tools. A later commit that leaves them alone changes nothing that runs.
 verified=""
-signed="$(run "cd '${REPO}' && git fetch -q origin && c=\$(git log -1 --first-parent --format=%H origin/main -- ${TOOLS}) && printf '%s %s' \"\$c\" \"\$(git log -1 --format=%GF \"\$c\")\"" 2>/dev/null)"
-if [[ "${signed#* }" == "${SIGNING_FPR}" ]]; then
-  verified="${signed%% *}"
-fi
-if [[ -z "${verified}" ]]; then
+# A fetch or a read that fails is its own outcome, exit 4 with git's own error,
+# and never the unsigned refusal: on 2026-11-15 the fetch failed with exit 128,
+# and a refusal would have sent the operator looking for a push to main.
+errf="$(mktemp)"
+signed="$(run "cd '${REPO}' && git fetch -q origin && c=\$(git log -1 --first-parent --format=%H origin/main -- ${TOOLS}) && test -n \"\$c\" && printf '%s %s' \"\$c\" \"\$(git log -1 --format=%GF \"\$c\")\"" 2>"${errf}")"
+read_rc=$?
+read_err="$(tr '\n' ' ' < "${errf}" | sed 's/ *$//')"
+rm -f "${errf}"
+if ((read_rc != 0)) || [[ ! "${signed}" =~ ^[0-9a-f]+\  ]]; then
+  report="could not fetch the wiki or read the newest change to ${TOOLS} on its main (exit ${read_rc}): ${read_err:-no error output}. Nothing ran."
+  rc=4
+elif [[ "${signed#* }" != "${SIGNING_FPR}" ]]; then
   report="refused: the newest change to ${TOOLS} on the wiki's main (${signed%% *}) is not signed by GitHub's web-flow key ${SIGNING_FPR}, so nothing from it runs. Merge tool changes through a pull request on GitHub, or import the key for ${USER_NAME} (stacks/wiki/README.md)."
   rc=3
 else
+  verified="${signed%% *}"
   report="$(run "cd '${REPO}' && git worktree prune && d=\$(mktemp -d) && git worktree add -q --detach \"\$d\" ${verified} && (cd \"\$d\" && LEMMI_ROOT=\"\$d\" bash ${CHECKER} --file-issue); r=\$?; git worktree remove --force \"\$d\"; exit \$r" 2>&1)"
   rc=$?
 fi
@@ -125,7 +135,7 @@ emit() {
   printf '# HELP homelab_drift_check_last_run_timestamp_seconds Unix time the wiki drift check last ran on this host, whatever it found.\n'
   printf '# TYPE homelab_drift_check_last_run_timestamp_seconds gauge\n'
   printf 'homelab_drift_check_last_run_timestamp_seconds{host="%s"} %s\n' "${HOSTNAME_LABEL}" "${started}"
-  printf '# HELP homelab_drift_check_last_exit_code Exit status of the last run. 0 every claim passed, 1 drift or a missing anchor, 2 a claim could not be read.\n'
+  printf '# HELP homelab_drift_check_last_exit_code Exit status of the last run. 0 every claim passed, 1 drift or a missing anchor, 2 a claim could not be read, 3 refused because the newest change to the tools is not signed by GitHub, 4 the wiki fetch or the read of that change failed; any other value is a failure of the checker or its worktree.\n'
   printf '# TYPE homelab_drift_check_last_exit_code gauge\n'
   printf 'homelab_drift_check_last_exit_code{host="%s"} %s\n' "${HOSTNAME_LABEL}" "${rc}"
   if [[ -n "${claims}" ]]; then

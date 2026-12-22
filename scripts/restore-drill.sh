@@ -126,6 +126,14 @@ PY
   expect "refuses while another drill holds the lock" 1 "another restore drill holds"
   exec 8>&-
 
+  # A step that stops the script under set -u/-e after the lock: an unset
+  # name in the reserve's arithmetic. It used to exit with nothing recorded.
+  vf_run "${ENV[@]}" RESTORE_DRILL_RESERVE_GB=not_a_number RESTORE_DRILL_PROJECT="${DRILL}" -- restore-drill.sh
+  expect "a drill that stops on an error fails" 1 "FAIL the drill ran to its end"
+  check "  and records it" "$(grep -c 'check="drill/completed"} 0' "${PROM}")" 1
+  check "  and keeps the last pass's time" \
+    "$(awk '/^homelab_restore_drill_last_success/ { print $2 }' "${PROM}")" "${PASSED_AT}"
+
   vf_run "${ENV[@]}" RESTORE_DRILL_RESERVE_GB=999999 RESTORE_DRILL_PROJECT="${DRILL}" -- restore-drill.sh
   expect "refuses without room for the restore and the reserve" 1 "FAIL room for the restore"
   check "  and removes its probe" "$(vf_exists "${DRILL}_space-probe" && echo left || echo removed)" removed
@@ -196,8 +204,10 @@ done
 # ---------------------------------------------------------------------------
 # The set
 # ---------------------------------------------------------------------------
+# A byte sort, as complete_sets() in backup-volumes.sh says why: in a glibc
+# locale a `.pre-restore-<STAMP>` snapshot would sort above every stamp.
 NEWEST="$(find "${OUT_DIR}" -mindepth 2 -maxdepth 2 -name MANIFEST -printf '%h\n' 2>/dev/null \
-  | sort -r | head -1 | xargs -r basename)"
+  | LC_ALL=C sort -r | head -1 | xargs -r basename)"
 STAMP="${SET_ARG:-${NEWEST}}"
 [[ -n ${STAMP} ]] || die "no complete sets in ${OUT_DIR}"
 # Only a drill of the newest set is the monthly proof. Any other set is a
@@ -297,9 +307,35 @@ remove_created() {
   CREATED=()
   return "${left}"
 }
+# STARTED once the lock is held, FINISHED once finish() has the result in hand.
+# Between the two, a step that fails under set -e (a docker pull, an
+# age | gzip | wc, a volume create, a read from in_volume) or a die() would
+# otherwise exit with nothing recorded: the previous drill's checks stayed in
+# the .prom and no FAIL line said this one had stopped. The EXIT trap records
+# that as a failed check of its own and writes the .prom, as finish() would.
+STARTED=0
+FINISHED=0
+STOPPED_AT=""
+# The command set -e stopped on, for the failed check's line. Not inherited
+# by functions or subshells (no set -E), so it names the step in the script.
+trap 'STOPPED_AT="line ${LINENO}: ${BASH_COMMAND}"' ERR
 # shellcheck disable=SC2317,SC2329  # reached through the EXIT trap
 cleanup() {
   local rc=$?
+  if ((STARTED && !FINISHED)); then
+    FINISHED=1
+    ((rc)) || rc=1
+    if ((${#CREATED[@]})); then
+      if remove_created; then
+        record host/cleanup 1 "every scratch volume was removed"
+      else
+        record host/cleanup 0 "every scratch volume was removed"
+      fi
+    fi
+    record drill/completed 0 "the drill ran to its end${STOPPED_AT:+ (it stopped at ${STOPPED_AT})}"
+    write_prom 0 || :
+    red "restore drill FAILED on ${STAMP}: it stopped before its end; see docs/runbooks/restore-the-stack.md, The monthly restore drill"
+  fi
   remove_created || :
   exit "${rc}"
 }
@@ -309,6 +345,7 @@ trap cleanup EXIT INT TERM
 # pass that left a set's worth of data on the host's disk is not a pass.
 finish() {
   local ok=1 c
+  FINISHED=1
   if ((${#CREATED[@]})); then
     if remove_created; then
       record host/cleanup 1 "every scratch volume was removed"
@@ -340,6 +377,7 @@ in_volume() { # in_volume <volume> <sh script>, read-only, offline
 LOCK="${OUT_DIR}/.restore-drill.lock"
 exec 9>"${LOCK}"
 flock -n 9 || die "another restore drill holds ${LOCK}; wait for it to finish"
+STARTED=1
 
 for v in "${VOLUMES[@]}" space-probe; do
   if docker volume inspect "${PROJECT}_${v}" >/dev/null 2>&1; then

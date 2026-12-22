@@ -43,7 +43,9 @@
 # and was never installed, so it simply never ran and no alert could say so —
 # max_age is written by --install, so the rule for "declared but never ran" had
 # no series to fire on either. Check 6 compares the table against
-# `systemctl is-enabled` on the deployment host (#339).
+# `systemctl is-enabled` on the deployment host (#339), and the other way
+# round: a homelab-*.timer installed there that no row names any more fails,
+# with the commands that remove it. --install never removes one itself.
 #
 # It also asserts that every ExecStart= goes through run-scheduled.sh. That is
 # what guarantees a scheduled job records its outcome — and it is the mitigation
@@ -299,6 +301,48 @@ sensitive_served_here() {
     | grep . >/dev/null
 }
 
+# The homelab-*.timer units installed in SYSTEMD_DIR that no row of the given
+# table names, one per line. --install and --uninstall walk the table, so a row
+# that leaves it leaves its installed units behind, still enabled:
+# homelab-restore-drill.timer was installed, then dropped with its row's unit
+# by ADR-0206, and nothing disabled it. Checks 6 and 6b report these rather than
+# --install removing them, since a unit the table does not know about is not
+# one this script can be sure it put there.
+orphan_timers() {
+  local rows=("$@") f unit row known
+  for f in "${SYSTEMD_DIR}"/homelab-*.timer; do
+    [[ -e "${f}" ]] || continue
+    unit="$(basename "${f}" .timer)"
+    known=0
+    for row in "${rows[@]}"; do
+      [[ "$(job_unit "${row}")" == "${unit}" ]] && { known=1; break; }
+    done
+    ((known)) || printf '%s\n' "${unit}"
+  done
+}
+
+# Fail for each of them, with the commands that take one away by hand.
+report_orphans() {
+  local table="$1" unit
+  shift
+  local orphans=()
+  while IFS= read -r unit; do orphans+=("${unit}"); done < <(orphan_timers "$@")
+  if ((${#orphans[@]} == 0)); then
+    pass "no installed homelab timer is missing from the ${table} table"
+    return
+  fi
+  fail "installed here but in no row of the ${table} table: ${orphans[*]/%/.timer}"
+  printf '        The table no longer schedules them, so nothing re-installs or\n'
+  printf '        watches them, but systemd still runs them. If the row was removed\n'
+  printf '        on purpose, take each away by hand:\n'
+  for unit in "${orphans[@]}"; do
+    printf '          sudo systemctl disable --now %s.timer\n' "${unit}"
+    printf '          sudo rm -f %s/%s.timer %s/%s.service\n' \
+      "${SYSTEMD_DIR}" "${unit}" "${SYSTEMD_DIR}" "${unit}"
+  done
+  printf '          sudo systemctl daemon-reload\n'
+}
+
 # ---------------------------------------------------------------------------
 # list
 # ---------------------------------------------------------------------------
@@ -504,6 +548,7 @@ if [[ "${MODE}" == check ]]; then
       fail "installed but not as committed: ${stale[*]}"
       printf '        systemd is running an older copy. Fix with: sudo %s --install\n' "$0"
     fi
+    report_orphans estate "${JOBS[@]}"
   fi
 
   # 6b. The same question on trinity. "The deployment checkout" there is the
@@ -550,6 +595,7 @@ if [[ "${MODE}" == check ]]; then
       fail "installed but not as committed and rendered: ${stale[*]}"
       printf '        Fix with: make install-timers PROFILE=sensitive\n'
     fi
+    report_orphans sensitive "${SENSITIVE_JOBS[@]}"
   fi
 
   # 8. No job name in both tables. The alert rules join on(homelab_job) alone,
@@ -574,13 +620,16 @@ if [[ "${MODE}" == check ]]; then
   #    scripts/lint.sh asserts its own caller for the same reason and in the
   #    same direction: the check names the job that must run it, so deleting
   #    the step fails the check rather than silently narrowing coverage.
-  WORKFLOW=".github/workflows/ci.yml"
+  #    From REPO_ROOT, like every other path here: relative, it was resolved
+  #    against the caller's directory, and --check run from anywhere else
+  #    reported that nothing ran it in CI.
+  WORKFLOW="${REPO_ROOT}/.github/workflows/ci.yml"
   if [[ ! -f "${WORKFLOW}" ]]; then
-    fail "no ${WORKFLOW} — nothing is running this in CI"
+    fail "no ${WORKFLOW#"${REPO_ROOT}"/} — nothing is running this in CI"
   elif grep -qE '^[[:space:]]*run:[[:space:]]*\./scripts/install-timers\.sh --check --require-all[[:space:]]*$' "${WORKFLOW}"; then
     pass "ci.yml runs this check too"
   else
-    fail "${WORKFLOW} does not run './scripts/install-timers.sh --check --require-all'"
+    fail "${WORKFLOW#"${REPO_ROOT}"/} does not run './scripts/install-timers.sh --check --require-all'"
     printf '        Without it the schedule is guarded by make validate only,\n'
     printf '        which is the asymmetry #68 was about.\n'
   fi

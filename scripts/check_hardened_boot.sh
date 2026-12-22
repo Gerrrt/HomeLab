@@ -36,6 +36,9 @@
 # What a boot establishes is a claim about its inputs: the service as `docker
 # compose config` resolves it (image digest included), every file under the
 # service's config directory (smoke.sh included), and this script. The key is a hash of all three,
+# plus, for a service that mounts generated trust bundles, the script that
+# renders them and the committed estate CA they are built from (the tier CA is
+# a throwaway stand-in here, so its bytes would make every key new),
 # so a Dependabot bump — or any edit to the service, its config or this check —
 # misses and boots, and a docs-only diff pulls nothing. Nothing is skipped: a
 # missing proof is always a boot.
@@ -55,10 +58,10 @@
 # --self-test boots a probe service, the pinned SOC caddy image running a
 # shell with a file-based healthcheck, from a compose file of its own given
 # by --compose FILE (for the suite only). Hardened and healthy it must pass,
-# and then pass again from the proof cache without booting. Each of five
+# and then pass again from the proof cache without booting. Each of six
 # copies breaks one thing and must fail on it: read_only off, a capability
-# kept, no-new-privileges unset, a healthcheck that never passes, and a
-# smoke.sh that exits 1. Unlike the check itself, the suite says SKIP without
+# kept, no-new-privileges unset, no-new-privileges:false, a healthcheck that
+# never passes, and a smoke.sh that exits 1. Unlike the check itself, the suite says SKIP without
 # docker, which self-tests.sh --require-all fails in CI.
 set -uo pipefail
 
@@ -134,6 +137,7 @@ EOF
   probe writable 's/read_only: true/read_only: false/'
   probe caps 's/cap_drop: \[ALL\]/cap_drop: [NET_RAW]/'
   probe privs 's/no-new-privileges:true/apparmor:unconfined/'
+  probe privsfalse 's/no-new-privileges:true/no-new-privileges:false/'
   probe unhealthy 's/"test", "-f", "\/tmp\/ok"/"test", "-f", "\/tmp\/never"/'
   probe smoke
   printf '#!/usr/bin/env bash\nexit 1\n' > "${tmp}/smoke/probe/smoke.sh"
@@ -146,7 +150,7 @@ EOF
     echo "${rc}" > "${tmp}/${name}.rc"
   }
   run good --proof-cache "${tmp}/proofs" &
-  for f in writable caps privs unhealthy smoke; do
+  for f in writable caps privs privsfalse unhealthy smoke; do
     run "${f}" &
   done
   wait
@@ -171,6 +175,7 @@ EOF
   verdict "a writable root fails" writable 1 'FAIL.*root filesystem is not read-only'
   verdict "a kept capability fails" caps 1 'FAIL.*capabilities are not all dropped'
   verdict "no-new-privileges unset fails" privs 1 'FAIL.*no-new-privileges is not set'
+  verdict "no-new-privileges:false fails" privsfalse 1 'FAIL.*no-new-privileges is not set'
   verdict "a healthcheck that never passes fails" unhealthy 1 'FAIL.*not healthy within'
   verdict "a smoke.sh that exits 1 fails" smoke 1 'FAIL.*smoke.sh failed'
   exit "${st_failed}"
@@ -320,6 +325,12 @@ for v in sorted(svc.get("volumes") or [], key=lambda v: v.get("source") or ""):
             print(hashlib.sha256(f.read()).hexdigest(), os.path.relpath(real, root))
 ' "${SERVICE}" "${REPO_ROOT}"
   sha256sum "${BASH_SOURCE[0]}" | cut -d' ' -f1
+  # The trust bundles written above are mounted but sit outside the checkout,
+  # so the bind-file hash cannot see them. What decides their shape is the
+  # renderer and the estate CA it appends; a change to either must boot again.
+  if [[ -n "${missing}" ]]; then
+    (cd "${REPO_ROOT}" && sha256sum scripts/render-trust-bundles.sh stacks/observability/alloy/ingest-ca.pem)
+  fi
 } | sha256sum | cut -d' ' -f1)"
 proof="${STACK}/${SERVICE} ${key}"
 
@@ -361,7 +372,16 @@ caps="$(docker inspect -f '{{join .HostConfig.CapDrop ","}}' "${cid}")"
 secopt="$(docker inspect -f '{{join .HostConfig.SecurityOpt ","}}' "${cid}")"
 [[ "${ro}" == true ]] || { fail "root filesystem is not read-only (ReadonlyRootfs=${ro})"; bad=1; }
 [[ ",${caps}," == *,ALL,* ]] || { fail "capabilities are not all dropped (CapDrop=${caps:-none})"; bad=1; }
-[[ "${secopt}" == *no-new-privileges* ]] || { fail "no-new-privileges is not set (SecurityOpt=${secopt:-none})"; bad=1; }
+# By value, not by substring: `no-new-privileges:false` names the option and
+# turns it off. check_compose_health.py reads the file the same way.
+nnp=0
+IFS=',' read -ra opts <<<"${secopt}"
+for opt in "${opts[@]}"; do
+  case "${opt}" in
+    no-new-privileges | no-new-privileges:true | no-new-privileges=true) nnp=1 ;;
+  esac
+done
+((nnp)) || { fail "no-new-privileges is not set (SecurityOpt=${secopt:-none})"; bad=1; }
 ((bad)) && exit 1
 pass "${STACK}/${SERVICE}: ran read-only, CapDrop=ALL, no-new-privileges"
 

@@ -71,6 +71,19 @@ render() {
   return 0
 }
 
+# Where render reads from. A missing or unreadable /proc/net/wireless is a
+# failed read like any other: render then reads nothing and writes
+# homelab_wifi_read 0. A bare `< "${WIRELESS}"` fails before render runs and
+# would install an empty file instead.
+wireless_source() {
+  if [[ -r "${WIRELESS}" ]]; then
+    printf '%s' "${WIRELESS}"
+  else
+    printf 'cannot read %s\n' "${WIRELESS}" >&2
+    printf '/dev/null'
+  fi
+}
+
 self_test() {
   local fail=0 out header
   check() {
@@ -103,12 +116,19 @@ self_test() {
   fi
   out="$(printf '%s wlan0: 0000   garbage\n' "${header}" | render)"
   check "a line it cannot read is skipped, not guessed" "${out}" 'homelab_wifi_read 0'
+  # The whole run, as the unit does it, with no /proc/net/wireless at all.
+  local dir rc=0
+  dir="$(mktemp -d)"
+  WIRELESS="${dir}/absent" TEXTFILE_DIR="${dir}" "${BASH_SOURCE[0]}" 2>/dev/null || rc=$?
+  check "a missing /proc/net/wireless writes homelab_wifi_read 0" "$(cat "${dir}/wifi-signal.prom" 2>/dev/null)" 'homelab_wifi_read 0'
+  if ((rc != 0)); then printf '  PASS   and exits non-zero\n'; else printf '  FAIL   and exits non-zero\n'; fail=1; fi
+  rm -rf "${dir}"
   return "${fail}"
 }
 
 case "${1:-}" in
   --self-test) self_test; exit $? ;;
-  --print)     render < "${WIRELESS}"; exit $? ;;
+  --print)     render < "$(wireless_source)"; exit $? ;;
   '') ;;
   *) die "unknown argument: $1" ;;
 esac
@@ -116,7 +136,7 @@ esac
 [[ -d "${TEXTFILE_DIR}" ]] || die "no ${TEXTFILE_DIR}"
 tmp="$(mktemp "${TEXTFILE_DIR}/.wifi-signal.XXXXXX")" || die "cannot write in ${TEXTFILE_DIR}"
 rc=0
-render < "${WIRELESS}" > "${tmp}" || rc=$?
+render < "$(wireless_source)" > "${tmp}" || rc=$?
 chmod 0644 "${tmp}"
 mv -f "${tmp}" "${PROM}"
 exit "${rc}"

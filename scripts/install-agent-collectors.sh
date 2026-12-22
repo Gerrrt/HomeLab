@@ -196,7 +196,10 @@ TARGETS=()
 while (($#)); do
   case "$1" in
     --check) CHECK_ONLY=1; shift ;;
-    --only)  ONLY="${2:-}"; shift 2 ;;
+    # Checked before the shift: under -uo with no -e, a `shift 2` with one
+    # argument left shifts nothing and this loop never ended.
+    --only)  [[ -n "${2:-}" ]] || die "--only needs a collector name"
+             ONLY="$2"; shift 2 ;;
     -h|--help) sed -n '/^# Usage:/,/^#   --only/p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
     -*) die "unknown option $1" ;;
     *) TARGETS+=("$1"); shift ;;
@@ -467,11 +470,18 @@ for target in "${TARGETS[@]}"; do
   fi
 
   if ((NEEDS_TEXTFILE)); then
+    # Only for the collectors this host can run: the textfile directory is a
+    # collector's, and heimdall's two name a directory no Alloy host has. Checked
+    # for every selected row, a run without --only was refused on every host,
+    # the Alloy ones for heimdall's directory and heimdall for Alloy's. A row
+    # whose requirement is missing is skipped here and reported as one this host
+    # cannot run by install_one and verify_one below.
     missing_dirs=""
     for row in "${COLLECTORS[@]}"; do
-      read -r name _ prom _ <<<"$row"
+      read -r name _ prom need <<<"$row"
       [[ -n "$ONLY" && "$ONLY" != "$name" ]] && continue
       [[ "$prom" == - ]] && continue
+      ssh_q "$target" "test -x ${need}" || continue
       d="$(dir_for "$name")"
       ssh_q "$target" "test -d ${d}" || missing_dirs+=" ${name}:${d}"
     done
@@ -482,7 +492,7 @@ for target in "${TARGETS[@]}"; do
        package that creates it (prometheus-node-exporter on heimdall)"
       continue
     fi
-    pass "${target}: each collector's textfile directory exists, hostname ${remote_hostname}"
+    pass "${target}: the textfile directory of each collector it can run exists, hostname ${remote_hostname}"
   else
     pass "${target}: hostname ${remote_hostname}; no selected row writes a .prom, so no textfile directory needed"
   fi

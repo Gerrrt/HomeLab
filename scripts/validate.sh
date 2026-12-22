@@ -99,6 +99,15 @@ LOKI_SKIPS=""
 TIMER_SKIPS=""
 ROUNDTRIP_SKIPS=""
 DASH_EXPRS=""
+PROBE_SKIPS=""
+SYSLOG_SKIPS=""
+DECOY_SKIPS=""
+PROXY_SKIPS=""
+GOSU_SKIPS=""
+CADDY_SKIPS=""
+GLANCE_SKIPS=""
+WALL_SKIPS=""
+DETECTION_SKIPS=""
 cleanup() {
   [[ -n "${TMP_ENV}" ]] && rm -f "${TMP_ENV}"
   [[ -n "${SELFTEST_SKIPS}" ]] && rm -f "${SELFTEST_SKIPS}"
@@ -107,6 +116,15 @@ cleanup() {
   [[ -n "${TIMER_SKIPS}" ]] && rm -f "${TIMER_SKIPS}"
   [[ -n "${ROUNDTRIP_SKIPS}" ]] && rm -f "${ROUNDTRIP_SKIPS}"
   [[ -n "${DASH_EXPRS}" ]] && rm -f "${DASH_EXPRS}"
+  [[ -n "${PROBE_SKIPS}" ]] && rm -f "${PROBE_SKIPS}"
+  [[ -n "${SYSLOG_SKIPS}" ]] && rm -f "${SYSLOG_SKIPS}"
+  [[ -n "${DECOY_SKIPS}" ]] && rm -f "${DECOY_SKIPS}"
+  [[ -n "${PROXY_SKIPS}" ]] && rm -f "${PROXY_SKIPS}"
+  [[ -n "${GOSU_SKIPS}" ]] && rm -f "${GOSU_SKIPS}"
+  [[ -n "${CADDY_SKIPS}" ]] && rm -f "${CADDY_SKIPS}"
+  [[ -n "${GLANCE_SKIPS}" ]] && rm -f "${GLANCE_SKIPS}"
+  [[ -n "${WALL_SKIPS}" ]] && rm -f "${WALL_SKIPS}"
+  [[ -n "${DETECTION_SKIPS}" ]] && rm -f "${DETECTION_SKIPS}"
   return 0
 }
 trap cleanup EXIT
@@ -530,9 +548,10 @@ fi
 head_ "Loki rules and dashboard LogQL"
 # ---------------------------------------------------------------------------
 # The skips file is why this is not a bare call: check_loki_rules.sh prints its
-# own SKIP and exits 0 when there is no loki binary and no docker, which read as
-# a pass here and left SKIPPED untouched — so this script could sign off with an
-# unqualified "all checks passed" over rules it never validated (#68).
+# own SKIP and exits 0 when there is no docker (it no longer falls back to an
+# unpinned loki binary), which read as a pass here and left SKIPPED untouched —
+# so this script could sign off with an unqualified "all checks passed" over
+# rules it never validated (#68).
 LOKI_SKIPS="$(mktemp)"
 for stack in "${STACKS[@]}"; do
   if ./scripts/check_loki_rules.sh --stack "${stack}" --skips-file "${LOKI_SKIPS}"; then

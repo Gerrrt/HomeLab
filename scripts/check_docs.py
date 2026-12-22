@@ -868,14 +868,18 @@ def normalise_bind(bind: str) -> str:
 
     Loopback is written literally. An address that comes from a variable is
     written as that variable, `${BIND_ADDR}` or `${INGEST_BIND_ADDR}` (#182),
-    whatever default follows it in compose.yaml. Anything else is read as
-    `${BIND_ADDR}`, which is what every published port was before the ingest
-    proxy needed an address of its own.
+    whatever default follows it in compose.yaml. `0.0.0.0`, every interface,
+    is written literally too; published_ports gives it to a port published
+    with no host address at all. Anything else is read as `${BIND_ADDR}`,
+    which is what every published port was before the ingest proxy needed an
+    address of its own.
     """
     if "127.0.0.1" in bind:
         return "127.0.0.1"
     m = BIND_VAR.search(bind)
-    return f"${{{m.group(1)}}}" if m else "${BIND_ADDR}"
+    if m:
+        return f"${{{m.group(1)}}}"
+    return "0.0.0.0" if "0.0.0.0" in bind else "${BIND_ADDR}"
 
 
 def published_ports(services: dict) -> dict[str, list[tuple[str, str]]]:
@@ -886,7 +890,11 @@ def published_ports(services: dict) -> dict[str, list[tuple[str, str]]]:
             parts = str(spec).split(":")
             if len(parts) < 2:
                 continue  # "9116" — exposed to the compose network only
-            bind = normalise_bind(parts[0])
+            # "9090:9090" names no host address, so Docker binds every
+            # interface. parts[0] is the host port there, not an address, and
+            # must not read as ${BIND_ADDR}, which a ports-table row would
+            # then agree with.
+            bind = "0.0.0.0" if len(parts) == 2 else normalise_bind(parts[0])
             container = parts[-1]
             out.setdefault(name, []).append((bind, container))
     return out
@@ -1626,6 +1634,10 @@ def check_diagram_render() -> list[str]:
     dirty = {line[3:] for line in git("status", "--porcelain", "--", svg, png).splitlines()}
     if svg in dirty and png not in dirty:
         problems.append(f"{svg} is changed and {png} is not; re-render it (CLAUDE.md says how)")
+    if png in dirty and svg not in dirty:
+        problems.append(
+            f"{png} is changed and {svg} is not; the PNG is rendered from the SVG, so edit that and re-render"
+        )
     if dirty:
         return problems
     if git("rev-parse", "--is-shallow-repository") == "true":
@@ -1830,6 +1842,66 @@ def self_test() -> int:
         (stack / "other" / "rules").mkdir(parents=True)
         (stack / "other" / "rules" / "a.rules.yaml").write_text("groups: []\n")
         cases.append(("an ambiguous rule file is caught", "names 2 files" in stack_rules("rules/a.rules.yaml 3 rules")))
+
+    # Published ports. A spec with no host address binds every interface and
+    # must not agree with a ports-table row that says ${BIND_ADDR}.
+    ports = published_ports(
+        {
+            "all": {"ports": ["9090:9090"]},
+            "var": {"ports": ["${BIND_ADDR:?x}:9100:9100"]},
+            "lo": {"ports": ["127.0.0.1:3000:3000"]},
+            "internal": {"ports": ["9116"]},
+        }
+    )
+    cases += [
+        ("a port with no host address binds every interface", ports["all"] == [("0.0.0.0", "9090")]),
+        ("and does not read as ${BIND_ADDR}", ports["all"][0][0] != normalise_bind("`${BIND_ADDR}`")),
+        ("a variable address is read as the variable", ports["var"] == [("${BIND_ADDR}", "9100")]),
+        ("loopback is read as loopback", ports["lo"] == [("127.0.0.1", "3000")]),
+        ("a container-only port is not published", "internal" not in ports),
+        ("a table row of 0.0.0.0 agrees with it", normalise_bind("`0.0.0.0`") == "0.0.0.0"),
+    ]
+
+    # The diagram pairing, in a scratch repository: a change to either file
+    # without the other is caught, whichever of the two it is.
+    global REPO
+    saved_repo = REPO
+    with tempfile.TemporaryDirectory() as d:
+        REPO = pathlib.Path(d)
+        art = REPO / "docs" / "diagrams" / "current"
+        art.mkdir(parents=True)
+        svg_file, png_file = art / "network.svg", art / "network.png"
+        svg_file.write_text("<svg/>\n")
+        png_file.write_bytes(b"png\n")
+
+        def git(*args: str) -> None:
+            subprocess.run(
+                ["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", *args],
+                cwd=REPO,
+                capture_output=True,
+                check=True,
+            )
+
+        try:
+            git("init", "-q")
+            git("add", "-A")
+            git("commit", "-q", "-m", "both")
+            clean = check_diagram_render()
+            svg_file.write_text("<svg>changed</svg>\n")
+            svg_only = " | ".join(check_diagram_render())
+            git("checkout", "-q", "--", ".")
+            png_file.write_bytes(b"changed\n")
+            png_only = " | ".join(check_diagram_render())
+            svg_file.write_text("<svg>changed</svg>\n")
+            both = check_diagram_render()
+        finally:
+            REPO = saved_repo
+        cases += [
+            ("a diagram pair committed together passes", clean == []),
+            ("an SVG changed without its PNG is caught", "network.svg is changed" in svg_only),
+            ("a PNG changed without its SVG is caught", "network.png is changed" in png_only),
+            ("both changed together pass", both == []),
+        ]
 
     failed = 0
     for name, ok in cases:

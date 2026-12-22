@@ -6,7 +6,8 @@ rule is a Sigma document in the indexer, created through its Content Manager
 API in a draft space and promoted to test, where logtest runs it, then to
 custom, where a detector turns matches into findings. Nothing on the host
 reads a file. This script is the bridge: stacks/scratch/wazuh/ruleset/ is the
-source, and the indexer is made to hold exactly that.
+source, and the indexer is made to hold exactly that, but for decoders the
+files no longer name (load, below).
 
     ruleset/integration.json   the integration every rule belongs to; its
                                title is each rule's logsource.product
@@ -20,8 +21,11 @@ Commands:
            integration, the regexes are ones the 5.0 rule engine runs as
            written, every rule has a case that must fire it, and the honey
            rules watch the account ansible makes (ADR-0188).
-  load     Make the draft space match the files (create, update, delete),
-           point the draft policy's root decoder at ours, promote draft to
+  load     Make the draft space match the files: create and update
+           decoders and rules, and delete rules the files no longer name (a
+           decoder removed from decoders/ is not deleted, and stays in the
+           draft space until it is removed by hand), point the draft
+           policy's root decoder at ours, promote draft to
            test, replay every case, and only if all pass promote test to
            custom and point the detector at the custom rules.
   replay   The replay alone, against what the test space holds now.
@@ -536,7 +540,14 @@ def point_detector(api: Api, rs: dict, log: Callable[[str], None]) -> None:
         )
     if hits:
         have = hits[0]["_source"]["inputs"][0]["detector_input"]
-        if sorted(r["id"] for r in have.get("custom_rules", [])) == sorted(ids) and hits[0]["_source"].get("enabled"):
+        # The indices too: they come from the integration's category, so a
+        # changed category with the same rules would otherwise leave the
+        # detector reading the old index.
+        if (
+            sorted(r["id"] for r in have.get("custom_rules", [])) == sorted(ids)
+            and have.get("indices") == body["inputs"][0]["detector_input"]["indices"]
+            and hits[0]["_source"].get("enabled")
+        ):
             log(f"detector {title}: already runs the {len(ids)} custom rules")
             return
         ok(api, "PUT", f"{SAP}/detectors/{hits[0]['_id']}", body)
@@ -957,6 +968,16 @@ def self_test() -> int:
     except Failed as e:
         t("2 detectors are named 'homelab'" in str(e), "two detectors of one name stop the load")
     del fake.detectors["twin"]
+    moved = json.loads(json.dumps(smaller))
+    moved["integration"]["category"] = "elsewhere"
+    lines.clear()
+    point_detector(fake, moved, lines.append)
+    t(
+        any("updated to 1 rules" in line for line in lines)
+        and next(iter(fake.detectors.values()))["inputs"][0]["detector_input"]["indices"]
+        == ["wazuh-events-v5-elsewhere"],
+        "a changed integration category moves the detector to its index",
+    )
     missing = json.loads(json.dumps(tiny))
     missing["tests"]["t.json"]["cases"][2]["expect_standard"][0]["rule"] = "stock-2"
     lines.clear()
