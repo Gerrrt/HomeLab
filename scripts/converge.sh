@@ -3,7 +3,9 @@
 # Bring the deployment checkout to what `main` says, and record what is
 # deployed (#99).
 #
-#   scripts/converge.sh [--stack observability|sensitive|media] [--dry-run] [--allow-unsigned]
+#   scripts/converge.sh [--stack observability|sensitive|media] [--dry-run]
+#                       [--allow-unsigned] [--allow-red] [--unfreeze]
+#                       [--freeze REASON] [--release] [--self-test]
 #
 # WHY THIS EXISTS
 #
@@ -173,7 +175,14 @@
 #                            this host applies it (ADR-0207). Default 240; 0
 #                            turns the hold off. Recorded as
 #                            homelab_deploy_code_hold, which pages.
+#   HOMELAB_CONVERGE_WALK    how many commits below the tip the CI walk asks
+#                            about before it stops (default 10).
+#   HOMELAB_CONVERGE_LOCK_WAIT  seconds to wait for another deploy's lock before
+#                            leaving it alone and exiting 0 (default 600).
+#   HOMELAB_CONVERGE_REVIVE_GRACE  seconds a stopped service is left alone
+#                            before it is started again (default 1800).
 #   CONVERGE_EPOCH           the self-test's clock for the hold, in seconds.
+#   CONVERGE_NOW             the self-test's clock for the quiet window, HH:MM.
 #   CONVERGE_GITHUB_TOKEN    optional. A fine-grained token with no permissions,
 #                            as GLANCE_GITHUB_TOKEN is: it raises the CI ask from
 #                            60 an hour per address, shared with every other
@@ -234,19 +243,22 @@ usage() { sed -n '/^# Usage:/,/^$/p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//';
 # What is asked is the merge commit's OWN push run, not the pull request's:
 # the commit being deployed is the one that has to have passed.
 #
-# The four ci.yml jobs that run on a push to main. "No close keyword in prose"
-# is required by the ruleset but runs on pull_request only, so a merge commit
-# never carries it and requiring it here would hold every deploy forever.
+# The four required ci.yml jobs that run on a push to main (Mutation score
+# runs there too, but is not a required check, so it is not waited on). "No
+# close keyword in prose" is required by the ruleset but runs on pull_request
+# only, so a merge commit never carries it and requiring it here would hold
+# every deploy forever.
 # scripts/check-ruleset.sh asserts this list sits inside the ruleset's.
 REQUIRED_CHECKS=("Lint" "Validate configs" "Boot hardened services" "Secret scan")
 
 # Read-only, and anonymous unless CONVERGE_GITHUB_TOKEN is set. 60 requests an
-# hour per address is the anonymous limit, and both converging hosts and Glance
-# share the house's one address (#1796); this asks once per run, and only on
-# runs that have something to deploy. With a token the limit is the token's own
-# 5,000. The token is a no-permission fine-grained one: it reads what anybody
-# can read, so it adds no authority to this host, and it reaches curl through
-# --config on stdin so that `ps` on the host never shows it.
+# hour per address is the anonymous limit, and the three converging hosts
+# (prometheus, trinity, smaug) and Glance share the house's one address
+# (#1796); this asks once per run, and only on runs that have something to
+# deploy. With a token the limit is the token's own 5,000. The token is a
+# no-permission fine-grained one: it reads what anybody can read, so it adds
+# no authority to this host, and it reaches curl through --config on stdin
+# so that `ps` on the host never shows it.
 ci_fetch() {
   local url="https://api.github.com/repos/Gerrrt/HomeLab/commits/$1/check-runs?per_page=100&filter=latest"
   if [[ -n "${CONVERGE_GITHUB_TOKEN:-}" ]]; then
@@ -371,10 +383,11 @@ ci_verdict() {
 # deploy of the tip always was.
 #
 # What stops it. WALK_CAP candidates (HOMELAB_CONVERGE_WALK, default 10), because
-# ci_fetch is anonymous: 60 requests an hour per address, and both converging
-# hosts leave through the same WAN address. And an API failure: the likeliest
-# cause is that limit, and asking again only spends more of it — so it stops and
-# the host stays where it is, exactly as a failed ask about the tip does.
+# ci_fetch is anonymous: 60 requests an hour per address, and all three
+# converging hosts leave through the same WAN address. And an API failure: the
+# likeliest cause is that limit, and asking again only spends more of it — so
+# it stops and the host stays where it is, exactly as a failed ask about the
+# tip does.
 ci_newest_green() {
   local tip="$1" cap="$2" with_head="$3" cand short summary ok verdict looked=0
   while read -r cand; do
@@ -1690,6 +1703,14 @@ fi
 #     or recreating containers at that moment, so anything read here would
 #     describe a deploy in progress. If that deploy is converge, it records for
 #     itself; if it is a hand `make up`, the next run here records.
+#
+# Configuration refusals run earlier too and are not among the four: a bad
+# argument, a stack nothing converges, a malformed HOMELAB_CONVERGE_QUIET,
+# HOMELAB_CONVERGE_HOLD_MINUTES, HOMELAB_CONVERGE_WALK or
+# HOMELAB_CONVERGE_LOCK_WAIT, and a lock that could not be taken at all. Those
+# exit non-zero with nothing recorded, so a typo in /etc/default/homelab-timers
+# leaves the last homelab-deploy.prom in place; ScheduledJobFailed is what
+# reports it.
 #
 # So the claim is narrower than "before anything that can fail", and stating it
 # loosely was wrong: a maintainer reading the loose version would think the

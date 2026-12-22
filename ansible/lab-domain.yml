@@ -8,8 +8,9 @@
 #   ansible-playbook lab-domain.yml --check --diff  what would change
 #
 # Tags are stages, so one playbook serves a rebuild and a repair. #449's
-# population and authgen are the last two below; its deliberate weaknesses are
-# to be further tags on this same file, one each.
+# population and authgen come after the agents; then the honey account, and
+# last its deliberate weaknesses, each a tag on this same file (kerberoast to
+# spooler).
 #
 # NOTHING HERE HARDENS ANYTHING. LLMNR, NetBIOS over TCP/IP, IPv6, WPAD and the
 # DNS GlobalQueryBlockList are the exercises ADR-0014 built the segment for;

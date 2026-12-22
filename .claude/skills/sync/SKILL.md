@@ -13,5 +13,6 @@ disable-model-invocation: true
 3. Before each `git rebase --continue`, run `make docs`, then `python3 scripts/check_docs.py`,
    and fix every count it names. Stage the result.
 4. When the rebase finishes, run `python3 scripts/gen_docs.py --check` and `check_docs.py` again.
-5. A rebased branch that was already pushed needs a force-push. Never do it without asking;
-   the deny rules in .claude/settings.json block it anyway. Say so and stop.
+5. A rebased branch that was already pushed needs a force-push. Never do it without asking,
+   and do not count on the deny rules in .claude/settings.json: they block `--force` and `-f`,
+   not `--force-with-lease`. Say so and stop.

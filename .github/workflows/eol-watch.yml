@@ -51,8 +51,10 @@ jobs:
       # nothing new to lock (ADR-0198). It opens one issue when docs/radar.yaml
       # was last reviewed more than a quarter ago and closes it once the date
       # moves. A radar that breaks its own rules fails here and in CI's docs
-      # check alike.
+      # check alike. It runs even when the read above failed, so an
+      # endoflife.date outage does not also silence the review that week.
       - name: Say when the tech radar is due a review
+        if: ${{ !cancelled() }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/check_radar.py --sync-issue >> "$GITHUB_STEP_SUMMARY"
