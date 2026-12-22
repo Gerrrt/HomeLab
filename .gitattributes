@@ -1,7 +1,10 @@
 # The snmp_exporter config is machine-generated from snmp-exporter/generator.yaml.
 # Marking it as generated keeps thousands of lines of OID definitions out of
-# GitHub's language stats and collapses it by default in diffs.
-stacks/observability/snmp-exporter/snmp.yaml linguist-generated=true -diff
+# GitHub's language stats and collapses it by default in diffs. Not -diff: that
+# made git print "Binary files differ" for it, so the gitleaks history scan
+# (scripts/gitleaks-history.sh) could not read the one file its SNMP-community
+# rule exists for.
+stacks/observability/snmp-exporter/snmp.yaml linguist-generated=true
 
 # Grafana dashboard JSON is exported by Grafana, not hand-maintained line by line.
 stacks/observability/grafana/dashboards/*.json linguist-generated=true

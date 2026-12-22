@@ -104,7 +104,17 @@ git clone HomeLab-backup-<sha>.bundle HomeLab-restored
 ## Push
 
 `git-filter-repo` removes the remote deliberately, so a rewrite cannot be pushed
-by reflex. Re-add it and force-push:
+by reflex.
+
+**The repository ruleset refuses this push while it is active.**
+[`.github/rulesets/main.json`](../../.github/rulesets/main.json) blocks
+force-pushes to `main` (`non_fast_forward`) with no bypass actor, so the
+`--force` below is refused. **Only the owner switches the ruleset off**, on
+GitHub under *Settings → Rules*, for the push alone, and switches it back on
+straight after. No session, tool or automation does it, and nobody else is
+asked to. Until the ruleset is off, stop here.
+
+Re-add the remote and force-push:
 
 ```bash
 git remote add origin git@github.com:Gerrrt/HomeLab.git

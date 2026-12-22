@@ -16,6 +16,14 @@ fails on purpose whenever it finds drift, and on 2026-11-29 it had failed four
 Mondays running; a "last success" clock would page on it forever and say
 nothing GitHub's own failure emails had not.
 
+The controls catalogue (ADR-0154) asks a different question: has the
+workflow's check PASSED lately? A cve-scan that fails every Monday still fires,
+but it proves nothing. So the newest SUCCESSFUL scheduled run is recorded
+beside it, as homelab_workflow_last_success_timestamp_seconds, and
+controls.rules.yaml reads that one. It is 0 for a workflow with no successful
+scheduled run, never its creation time. The staleness alerts keep reading the
+newest completed run, for the reason above.
+
 The weekly audit has a second clock: CLAUDE_CODE_OAUTH_TOKEN comes from
 `claude setup-token`, which issues a token valid for one year. Nothing warned
 before it lapsed, and the audit would just start failing on the Monday after.
@@ -27,12 +35,14 @@ read them.
 
 WHAT IT ASKS
 
-For each workflow in WORKFLOWS, two anonymous calls to GitHub's public REST
+For each workflow in WORKFLOWS, three anonymous calls to GitHub's public REST
 API:
   /actions/workflows/<file>                                  its state
   /actions/workflows/<file>/runs?event=schedule&status=completed&per_page=1
                                                              its newest finished scheduled run
-The repository is public, so no token is needed, and the job makes two calls
+  /actions/workflows/<file>/runs?event=schedule&status=success&per_page=1
+                                                             its newest successful scheduled run
+The repository is public, so no token is needed, and the job makes three calls
 per workflow, once a day, against an anonymous limit of 60 an hour. GITHUB_TOKEN is used if
 set, as check-ruleset.sh uses it, and is sent as a header, never in an
 argument.
@@ -159,8 +169,11 @@ def token_expiry(issued: str, days: int = TOKEN_LIFETIME_DAYS) -> int:
     return int((start + dt.timedelta(days=days)).timestamp())
 
 
-def workflow_state(name: str, get=fetch) -> tuple[int, int, int] | None:
-    """(active 0/1, last scheduled run Unix time, has_run 0/1) for one workflow, or None if absent."""
+def workflow_state(name: str, get=fetch) -> tuple[int, int, int, int] | None:
+    """(active 0/1, last scheduled run Unix time, has_run 0/1, last success Unix time or 0) for one workflow.
+
+    None if GitHub has no such workflow.
+    """
     try:
         wf = get(f"/repos/{REPO}/actions/workflows/{name}")
     except NotFound:
@@ -172,21 +185,28 @@ def workflow_state(name: str, get=fetch) -> tuple[int, int, int] | None:
         )
         or []
     )
-    if runs:
-        return active, parse_time(runs[0]["updated_at"]), 1
-    # No finished scheduled run yet: the creation time starts the staleness
-    # clock, so a new workflow has its window to run once. has_run says which
-    # it was, because the controls catalogue (ADR-0154) must not count a
-    # creation time as a run.
-    return active, parse_time(wf["created_at"]), 0
+    if not runs:
+        # No finished scheduled run yet: the creation time starts the
+        # staleness clock, so a new workflow has its window to run once.
+        # has_run says which it was, and with no run there is no success.
+        return active, parse_time(wf["created_at"]), 0, 0
+    # A failed run is still a run, but it proves nothing: the controls
+    # catalogue (ADR-0154) reads only the newest successful one.
+    ok = (
+        get(f"/repos/{REPO}/actions/workflows/{name}/runs?event=schedule&status=success&per_page=1").get(
+            "workflow_runs"
+        )
+        or []
+    )
+    return active, parse_time(runs[0]["updated_at"]), 1, parse_time(ok[0]["updated_at"]) if ok else 0
 
 
-def render(states: dict[str, tuple[int, int, int]], ages: dict[str, int], expiry: int) -> str:
+def render(states: dict[str, tuple[int, int, int, int]], ages: dict[str, int], expiry: int) -> str:
     lines = [
         "# HELP homelab_workflow_active 1 when GitHub reports the workflow's state as active.",
         "# TYPE homelab_workflow_active gauge",
     ]
-    lines += [f'homelab_workflow_active{{workflow="{n}"}} {a}' for n, (a, _, _) in sorted(states.items())]
+    lines += [f'homelab_workflow_active{{workflow="{n}"}} {a}' for n, (a, _, _, _) in sorted(states.items())]
     lines += [
         (
             "# HELP homelab_workflow_last_run_timestamp_seconds Unix time the newest finished"
@@ -195,7 +215,8 @@ def render(states: dict[str, tuple[int, int, int]], ages: dict[str, int], expiry
         "# TYPE homelab_workflow_last_run_timestamp_seconds gauge",
     ]
     lines += [
-        f'homelab_workflow_last_run_timestamp_seconds{{workflow="{n}"}} {t}' for n, (_, t, _) in sorted(states.items())
+        f'homelab_workflow_last_run_timestamp_seconds{{workflow="{n}"}} {t}'
+        for n, (_, t, _, _) in sorted(states.items())
     ]
     lines += [
         (
@@ -204,7 +225,18 @@ def render(states: dict[str, tuple[int, int, int]], ages: dict[str, int], expiry
         ),
         "# TYPE homelab_workflow_has_run gauge",
     ]
-    lines += [f'homelab_workflow_has_run{{workflow="{n}"}} {r}' for n, (_, _, r) in sorted(states.items())]
+    lines += [f'homelab_workflow_has_run{{workflow="{n}"}} {r}' for n, (_, _, r, _) in sorted(states.items())]
+    lines += [
+        (
+            "# HELP homelab_workflow_last_success_timestamp_seconds Unix time of the newest successful"
+            " scheduled run, or 0 if it has none. The controls catalogue reads this one."
+        ),
+        "# TYPE homelab_workflow_last_success_timestamp_seconds gauge",
+    ]
+    lines += [
+        f'homelab_workflow_last_success_timestamp_seconds{{workflow="{n}"}} {s}'
+        for n, (_, _, _, s) in sorted(states.items())
+    ]
     lines += [
         "# HELP homelab_workflow_max_age_seconds How old the newest finished scheduled run may be.",
         "# TYPE homelab_workflow_max_age_seconds gauge",
@@ -222,7 +254,7 @@ def render(states: dict[str, tuple[int, int, int]], ages: dict[str, int], expiry
 
 
 def collect(get=fetch) -> str:
-    states: dict[str, tuple[int, int, int]] = {}
+    states: dict[str, tuple[int, int, int, int]] = {}
     for name in WORKFLOWS:
         got = workflow_state(name, get)
         if got is None:
@@ -280,9 +312,27 @@ def self_test() -> int:
 
     created = {"state": "active", "created_at": "2026-11-01T00:00:00Z"}
     green = {"workflow_runs": [{"updated_at": "2026-11-23T06:41:02Z"}]}
+    older = {"workflow_runs": [{"updated_at": "2026-11-16T06:40:00Z"}]}
+    none: dict = {"workflow_runs": []}
 
     got = workflow_state("a.yml", fake({"runs?": green, "workflows/a.yml": created}))
-    check("an active workflow with a finished run", got, (1, parse_time("2026-11-23T06:41:02Z"), 1))
+    check(
+        "an active workflow whose newest run passed",
+        got,
+        (1, parse_time("2026-11-23T06:41:02Z"), 1, parse_time("2026-11-23T06:41:02Z")),
+    )
+
+    got = workflow_state(
+        "a.yml", fake({"status=success": older, "status=completed": green, "workflows/a.yml": created})
+    )
+    check(
+        "a failed newest run is a run, but the success is the older one",
+        got,
+        (1, parse_time("2026-11-23T06:41:02Z"), 1, parse_time("2026-11-16T06:40:00Z")),
+    )
+
+    got = workflow_state("a.yml", fake({"status=success": none, "status=completed": green, "workflows/a.yml": created}))
+    check("a workflow that has only ever failed has no success", got[3] if got else None, 0)
 
     disabled = dict(created, state="disabled_inactivity")
     got = workflow_state("a.yml", fake({"runs?": green, "workflows/a.yml": disabled}))
@@ -292,11 +342,11 @@ def self_test() -> int:
     got = workflow_state("a.yml", fake({"runs?": green, "workflows/a.yml": manual}))
     check("disabled_manually is not active", got[0] if got else None, 0)
 
-    got = workflow_state("a.yml", fake({"runs?": {"workflow_runs": []}, "workflows/a.yml": created}))
+    got = workflow_state("a.yml", fake({"runs?": none, "workflows/a.yml": created}))
     check(
-        "no scheduled run yet counts from creation, and says it has not run",
+        "no scheduled run yet counts from creation, says it has not run, and has no success",
         got,
-        (1, parse_time("2026-11-01T00:00:00Z"), 0),
+        (1, parse_time("2026-11-01T00:00:00Z"), 0, 0),
     )
 
     got = workflow_state("gone.yml", fake({}))
@@ -322,7 +372,15 @@ def self_test() -> int:
         check("a malformed token date is refused", "ValueError", "ValueError")
     check("the declared token date parses", isinstance(token_expiry(CLAUDE_OAUTH_TOKEN_ISSUED), int), True)
 
-    text = render({"b.yml": (0, 20, 0), "a.yml": (1, 10, 1)}, {"a.yml": 5, "b.yml": 6}, 99)
+    text = render({"b.yml": (0, 20, 0, 0), "a.yml": (1, 10, 1, 8)}, {"a.yml": 5, "b.yml": 6}, 99)
+    check(
+        "last success per workflow, 0 when none",
+        [ln for ln in text.splitlines() if ln.startswith("homelab_workflow_last_success")],
+        [
+            'homelab_workflow_last_success_timestamp_seconds{workflow="a.yml"} 8',
+            'homelab_workflow_last_success_timestamp_seconds{workflow="b.yml"} 0',
+        ],
+    )
     check(
         "has_run per workflow",
         [ln for ln in text.splitlines() if ln.startswith("homelab_workflow_has_run")],

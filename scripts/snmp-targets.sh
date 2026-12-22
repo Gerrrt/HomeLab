@@ -183,9 +183,10 @@ done <<< "${inventory}"
 # The auth blocks above are not the only thing the generator copies. Each
 # module's walk list, lookups, ignore overrides and dynamic filters land in
 # snmp.yaml too, and nothing compared those: a walk added to generator.yaml and
-# committed without `make snmp-generate` passed CI, and snmp.yaml is `-diff`
-# in .gitattributes and ignored by yamllint, so review could not see a hand
-# edit to it either (the changelog records one, written without the generator).
+# committed without `make snmp-generate` passed CI, and snmp.yaml is collapsed
+# as generated on GitHub (it was -diff in .gitattributes until 2026-12) and
+# ignored by yamllint, so review did not see a hand edit to it either (the
+# changelog records one, written without the generator).
 #
 # Regenerating and diffing would be the full answer, and it cannot run here:
 # the generator needs the vendor MIBs scripts/snmp-mibs.sh downloads, which are

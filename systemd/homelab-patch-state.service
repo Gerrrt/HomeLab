@@ -6,9 +6,13 @@
 # host OS as an accepted, undefended threat — a reasonable position to hold
 # deliberately, and a much weaker one when nobody knows how far behind it is.
 #
-# Needs no root and no network. /usr/lib/update-notifier/apt-check runs
-# unprivileged, /var/run/reboot-required is a world-readable flag, and the
-# textfile directory is already owned by the user below. That is why this exists
+# Needs no root, and its work needs no network. /usr/lib/update-notifier/apt-check
+# runs unprivileged on the local package lists, /var/run/reboot-required is a
+# world-readable flag, and the textfile directory is already owned by the user
+# below. The unit still waits for network-online.target and does not set
+# PrivateNetwork=true, as homelab-recipient-state and homelab-ca-key-state do;
+# that stays until a run under PrivateNetwork=true on the host proves it
+# harmless (audit 2026-12-21, F1250). That is why this exists
 # as a timer rather than as another service with a web UI: #152 priced both and
 # said "a four-host estate probably wants the exporter, not another web UI".
 #

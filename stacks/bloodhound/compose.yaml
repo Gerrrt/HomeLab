@@ -261,7 +261,10 @@ services:
     restart: unless-stopped
     logging: *default-logging
     init: true
-    networks: [bloodhound]
+    # Alone with Alloy on an internal network, as stacks/lab has it: the proxy
+    # serves /containers/{id}/json, which returns each container's environment,
+    # and until 2026-12-21 it shared `bloodhound` with every service here.
+    networks: [socket-proxy]
     image: tecnativa/docker-socket-proxy:v0.5.0@sha256:1f5038b54f06c3e18422902cf00ba21803d1c97805aae032e5e6673d532d3459
     container_name: bloodhound-docker-socket-proxy
     # stacks/observability's HAProxy config, not the image's template, which
@@ -331,7 +334,9 @@ services:
     logging: *default-logging
     init: true
     pids_limit: 1024
-    networks: [bloodhound]
+    # `bloodhound` for BloodHound's metrics and the pushes off the host, and
+    # the private one for the socket proxy.
+    networks: [bloodhound, socket-proxy]
     cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
@@ -392,6 +397,10 @@ services:
 networks:
   bloodhound:
     driver: bridge
+  # The socket proxy and Alloy only; internal, so no route out.
+  socket-proxy:
+    driver: bridge
+    internal: true
 
 volumes:
   # The two stores live on eden's second disk, not the OS volume, the way

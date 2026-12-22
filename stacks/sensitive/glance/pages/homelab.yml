@@ -310,9 +310,13 @@
                 {{ end }}
               {{ end }}
               {{/* Alertmanager's alerts that Prometheus does not report: the
-                   Loki ruler's. Counted with the rest when active, listed
-                   apart; the silenced ones are named, not counted. An
-                   answer that is not a 200 says so and costs only these. */}}
+                   Loki ruler's. Counted with the rest unless suppressed
+                   (silenced or inhibited), listed apart. Only these drop out
+                   of the count when silenced: $faults above is Prometheus's
+                   ALERTS, which knows nothing of silences, so a silenced
+                   Prometheus alert is counted, listed under NEEDS YOU, and
+                   named under SILENCED too. An answer that is not a 200 says
+                   so and costs only these. */}}
               {{ $am := .Subrequest "am" }}
               {{ $amOK := eq $am.Response.StatusCode 200 }}
               {{ $amOnly := 0 }}{{ $silenced := 0 }}

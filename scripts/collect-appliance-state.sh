@@ -275,6 +275,11 @@ ubuntu.sources" subset_ok "${ALLOWED_APT_SOURCES}"
   # A directory where the file should be: grep exits 2 on it, and a read error
   # is not "no key".
   expect "root keys: a path that is not a regular file fails" 1 no_line_ok "${tmp}/root_dir" "${KEY_LINE}"
+  # authorized_keys2 is read by sshd too, and c_keys holds it to no key line,
+  # through the same parser: absent passes, a key in it fails.
+  printf 'ssh-ed25519 AAAA planted\n' > "${tmp}/keys2_planted"
+  expect "keys2: no file passes" 0 no_line_ok "${tmp}/keys2_absent" "${KEY_LINE}"
+  expect "keys2: a key in authorized_keys2 fails" 1 no_line_ok "${tmp}/keys2_planted" "${KEY_LINE}"
 
   # What fenrir's two source files held on 2026-11-19, concatenated as c_apt does.
   APT_GOOD="deb [arch=amd64 signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu resolute stable
@@ -362,10 +367,17 @@ home="$(getent passwd "${USER_NAME}" | cut -d: -f6)"
 # Each check's command is in a function so `record` runs it whole, pipes
 # included, and a failure anywhere in it is a 0.
 c_sshd()     { sshd -T 2>/dev/null | sshd_ok; }
+# sshd's default AuthorizedKeysFile is `.ssh/authorized_keys
+# .ssh/authorized_keys2`, and §3's drop-in does not narrow it, so a key in the
+# second file logs in as surely as one in the first. It is held to no key at
+# all: the runbook never writes one there.
 c_keys()     { [[ -r "${home}/.ssh/authorized_keys" ]] \
-                 && ssh-keygen -lf "${home}/.ssh/authorized_keys" 2>/dev/null | keys_ok "${KEYS_FILE}"; }
-# root has no key at all: no file, or a readable file with no key line in it.
-c_root_keys() { no_line_ok /root/.ssh/authorized_keys "${KEY_LINE}"; }
+                 && ssh-keygen -lf "${home}/.ssh/authorized_keys" 2>/dev/null | keys_ok "${KEYS_FILE}" \
+                 && no_line_ok "${home}/.ssh/authorized_keys2" "${KEY_LINE}"; }
+# root has no key at all: no file, or a readable file with no key line in it,
+# in either of the files sshd reads.
+c_root_keys() { no_line_ok /root/.ssh/authorized_keys "${KEY_LINE}" \
+                  && no_line_ok /root/.ssh/authorized_keys2 "${KEY_LINE}"; }
 # The distribution's sudoers.d holds a README and nothing else (#1574).
 c_sudoers()  { [[ "$(find /etc/sudoers.d -mindepth 1 -printf '%f\n' 2>/dev/null)" == README ]]; }
 c_users()    { getent passwd | users_ok; }

@@ -1392,7 +1392,7 @@ services:
   # --if-needed` the container runs before the webserver listens.
   paperless:
     <<: *service-defaults
-    image: ghcr.io/paperless-ngx/paperless-ngx:3.6.2@sha256:c73251886e7a45378371a3995a8dd29868e2e0473b02caf8c1da40f24df52628
+    image: ghcr.io/paperless-ngx/paperless-ngx:3.6.3@sha256:51992fd0d2b070a52c55b389025ee13d80991f05828f3c07b360e15d6a58b517
     container_name: sensitive-paperless
     # DIFFERENCE 5 again: s6-overlay as PID 1, and the same measured refusal
     # as home-assistant's — booted with the shared default, the container
@@ -2326,7 +2326,7 @@ services:
   # (ADR-0177 §1). No depends_on, for Vaultwarden's reason.
   wealthfolio:
     <<: *service-defaults
-    image: wealthfolio/wealthfolio:3.13.1@sha256:a51bf08440ec3c517b728e4d5a7d9134cc564e1749eec45bd4f0b7f39573336e
+    image: wealthfolio/wealthfolio:3.14.0@sha256:71874b5f061ef7ce3f99fb6140e47e689ff9097aed2cce5054e3f3134ece02a4
     container_name: sensitive-wealthfolio
     user: "1000:1000"
     mem_limit: 512m

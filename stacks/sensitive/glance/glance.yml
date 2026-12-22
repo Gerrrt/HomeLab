@@ -22,6 +22,11 @@
 # Followed feeds live in Miniflux under its user `glance`. The stack
 # README says how to edit both.
 #
+# Two personal details ARE in these files, also on purpose: the names of the
+# funds the operator holds (pages/markets.yml) and the city the weather is
+# for (pages/home.yml). The owner chose to publish both (audit 2026-12-21,
+# F1171); neither is on docs/security.md's list of what is never published.
+#
 # Every fetch is SERVER-SIDE, from trinity over Winterfell's existing *Allow
 # internet* egress (docs/network.md), except two the browser makes: the
 # search box, which sends a query only on Enter, YouTube thumbnails from

@@ -1,7 +1,8 @@
 # Runbook: Put a host on its patch ring
 
-Each Debian-family host in the estate takes its security updates
-unattended, on a schedule set by its **ring**
+Each Debian-family host in the estate, other than those *left out, on
+purpose* below, takes its security updates unattended, on a schedule set by
+its **ring**
 ([ADR-0160](../adr/0160-patch-the-estates-linux-hosts-on-three-rings.md)). `scripts/configure-patching.sh`
 writes that schedule. This page says which host is on which ring, how to put
 one there, and what stays manual.
@@ -79,6 +80,26 @@ until it is added (or `--ring` is passed).
   hand before an exercise.
 - **The lab domain's Windows guests.** Never patched in place
   ([ADR-0137](../adr/0137-leave-the-lab-domain-unpatched-and-refresh-it-by-rebuild.md)).
+- **`devbox-linux`** (Ubuntu, a dev VM on `Saruman`'s Hicks leg). On demand,
+  and rebuilt from the template at will
+  ([ADR-0216](../adr/0216-put-the-offensive-dev-vms-on-hicks-not-the-range.md)),
+  so it has not been given a ring.
+- **`fimbulwinter` and `gjallarhorn`** (Ubuntu, range guests on `gandalf`).
+  Range guests have not been given a ring; like `ragnarok`, they are kept up
+  by hand.
+- **`garuda`** (Kali Linux Rolling, the analyst workstation on `Saruman`). A
+  rolling release, like `ragnarok`, and the script's `-security` origins do
+  not fit one.
+- **The `dot-*` dotfiles test VMs on `Saruman`.** On demand, most of them not
+  Debian-family, and each one exists to test the dotfiles on a fresh install,
+  so it is rebuilt rather than kept up.
+
+None of these is on a ring, so neither ring alert covers them. The Ubuntu
+ones are clones of template 901, which keeps Ubuntu's stock
+unattended-upgrades, but whether that still runs on each, and whether
+anything reports its pending updates for `SecurityUpdatesPending`, has not
+been read off the hosts. Whether any of them should join a ring is the
+owner's call.
 
 ## Put a host on its ring
 

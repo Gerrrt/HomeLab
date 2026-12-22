@@ -556,6 +556,9 @@ def check_counts(f: dict) -> list[str]:
     claims = (
         (rf"{COUNT}" + WS + r"alert rules", {f["prometheus_rules"], f["total_rules"]}, "alert rules"),
         (rf"{COUNT}" + WS + r"rules in total", {f["total_rules"]}, "total rules"),
+        # Matches no checked document today (audit 2026-12-21, F0606), and the
+        # "are still validated" pattern below matches none either. Both are
+        # kept for a sentence that may come back; neither guards anything now.
         (rf"{COUNT}" + WS + r"rules loaded", {f["prometheus_rules"]}, "rules loaded"),
         (rf"{COUNT}" + WS + r"rules across", {f["prometheus_rules"]}, "Prometheus rules"),
         (rf"{COUNT}" + WS + r"metric-based", {f["prometheus_rules"]}, "metric-based rules"),
@@ -1450,6 +1453,10 @@ def check_runbook_urls() -> list[str]:
     runbook. `first_step` is the one line those screens print, so it is
     required beside the URL. A warning with no runbook of its own points at a
     section of docs/runbooks/triage-a-warning.md.
+
+    Only the estate stack's rules (STACK, stacks/observability) are read. The
+    lab's, under stacks/lab, are not, and most of them have neither
+    annotation (audit 2026-12-21, F0610).
     """
     problems = []
     anchors: dict[pathlib.Path, set[str]] = {}

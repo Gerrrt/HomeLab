@@ -7,10 +7,13 @@
 #           window and job e 10s old in a 50s window. Both hold, so the
 #           control holds. Comparing the oldest (500) with the smallest
 #           window (50) would have failed it (review of #1932).
-#   CTL-02  a workflow that has run is proven by its run.
+#   CTL-02  a workflow that has passed is proven by its newest success.
 #   CTL-06  A CREATION TIME IS NOT A RUN. A workflow with no finished
-#           scheduled run reports its creation as last_run, with has_run 0.
-#           It must read as never proven.
+#           scheduled run reports its creation as last_run, with has_run 0,
+#           and its last success as 0. It must read as never proven.
+#   CTL-09  A FAILED RUN IS NOT A PROOF. The newest run, 10s ago, failed; the
+#           last success is 300s old in a 100s window. Reading last_run
+#           would have kept the control proven.
 #   CTL-03  MISSING EVIDENCE IS NOT FRESH: a job that never succeeded beside
 #           one that did reads as proven at 0.
 #   CTL-04  a job past its window is unproven.
@@ -44,6 +47,8 @@ tests:
       - series: 'homelab_control_evidence_info{control="CTL-02", kind="workflow", workflow="w.yml", instance="p"}'
         values: "1+0x20"
       - series: 'homelab_control_evidence_info{control="CTL-06", kind="workflow", workflow="new.yml", instance="p"}'
+        values: "1+0x20"
+      - series: 'homelab_control_evidence_info{control="CTL-09", kind="workflow", workflow="red.yml", instance="p"}'
         values: "1+0x20"
       - series: 'homelab_control_evidence_info{control="CTL-03", kind="job", homelab_job="a", instance="p"}'
         values: "1+0x20"
@@ -105,6 +110,19 @@ tests:
         values: "0+0x20"
       - series: 'homelab_workflow_max_age_seconds{workflow="new.yml", instance="p"}'
         values: "100+0x20"
+      - series: 'homelab_workflow_last_success_timestamp_seconds{workflow="w.yml", instance="p"}'
+        values: "550+0x20"
+      - series: 'homelab_workflow_last_success_timestamp_seconds{workflow="new.yml", instance="p"}'
+        values: "0+0x20"
+      # red.yml ran 10s ago and failed; it last passed at 300.
+      - series: 'homelab_workflow_last_run_timestamp_seconds{workflow="red.yml", instance="p"}'
+        values: "590+0x20"
+      - series: 'homelab_workflow_has_run{workflow="red.yml", instance="p"}'
+        values: "1+0x20"
+      - series: 'homelab_workflow_last_success_timestamp_seconds{workflow="red.yml", instance="p"}'
+        values: "300+0x20"
+      - series: 'homelab_workflow_max_age_seconds{workflow="red.yml", instance="p"}'
+        values: "100+0x20"
       # Proof metrics. y is a key rotated a moment ago: its proof is 0.
       - series: 'homelab_x_last_proof_timestamp_seconds{ca="estate", instance="p"}'
         values: "500+0x20"
@@ -130,6 +148,8 @@ tests:
             value: 500
           - labels: 'homelab_control_last_proven_timestamp_seconds{control="CTL-08"}'
             value: 0
+          - labels: 'homelab_control_last_proven_timestamp_seconds{control="CTL-09"}'
+            value: 300
       - expr: homelab_control_proven
         eval_time: 10m
         exp_samples:
@@ -148,6 +168,8 @@ tests:
           - labels: 'homelab_control_proven{control="CTL-07"}'
             value: 1
           - labels: 'homelab_control_proven{control="CTL-08"}'
+            value: 0
+          - labels: 'homelab_control_proven{control="CTL-09"}'
             value: 0
       - expr: homelab_control_window_used_ratio
         eval_time: 10m
@@ -169,4 +191,7 @@ tests:
           - labels: 'homelab_control_window_used_ratio{control="CTL-07"}'
             value: 0.5
           - labels: 'homelab_control_window_used_ratio{control="CTL-08"}'
+            value: 3
+          # red.yml: 300s since its last success, in a 100s window.
+          - labels: 'homelab_control_window_used_ratio{control="CTL-09"}'
             value: 3

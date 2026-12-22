@@ -152,11 +152,17 @@ sops -d --extract '["PBS_ENCRYPTION_KEY_GANDALF"]' secrets/lab.sops.yaml | head 
 
 Commit the re-encrypted file, and in the same commit name the new key in the
 two places `scripts/check_credentials.py` holds the file to, or that check
-fails: a row in `controls/credentials.yaml` beside `golem-backup-key`
-(`{sops: lab, keys: [PBS_ENCRYPTION_KEY_GANDALF]}`, the working copy held at
-`/etc/pve/priv/storage/golem.enc` on `gandalf`), and a placeholder line in
-`secrets/lab.example.yaml` beside `PBS_ENCRYPTION_KEY`. Then, on `gandalf`, the paper copy. Print it and
-keep it beside the age key's backup ([`back-up-the-age-key.md`](back-up-the-age-key.md)):
+fails. In `controls/credentials.yaml`, the `gandalf-backup-key` row is already
+there: replace its first `in` entry, the `held` line that says "once
+back-up-the-attack-vm.md §4 adds it", with
+`{sops: lab, keys: [PBS_ENCRYPTION_KEY_GANDALF]}`. In
+`secrets/lab.example.yaml`, add a placeholder line beside
+`PBS_ENCRYPTION_KEY`.
+
+Then, on `gandalf`, the paper copy. It is not optional: like `Saruman`'s key,
+this one must have an offline second copy, and the inventory row names it.
+Print it and keep it beside the age key's backup
+([`back-up-the-age-key.md`](back-up-the-age-key.md)):
 
 ```bash
 proxmox-backup-client key paperkey /etc/pve/priv/storage/golem.enc --output-format text

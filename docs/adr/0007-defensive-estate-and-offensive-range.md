@@ -96,6 +96,15 @@
 > ([#421](https://github.com/Gerrrt/HomeLab/issues/421)). Each rule, export,
 > alias and command below that names `.110` now names `.20`, and the decision
 > is unchanged. The text below is left as written, per ADR-0001.
+>
+> **"Single-homed on VLAN 30" is amended by
+> [ADR-0224](0224-accept-sarumans-hicks-leg-and-what-it-gives-a-lab-escape.md),
+> 2026-12.** Since 2026-12-18 `Saruman` also has a VLAN-50 leg, `vmbr2` on
+> `eno3`, for the two dev VMs of
+> [ADR-0216](0216-put-the-offensive-dev-vms-on-hicks-not-the-range.md). There
+> is still no trunk and no VLAN-aware bridge. ADR-0224 says what the second
+> leg gives a guest that escapes into the hypervisor. The text below is left
+> as written, per ADR-0001.
 
 ## Context
 

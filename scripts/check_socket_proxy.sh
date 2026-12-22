@@ -34,8 +34,11 @@
 #            follow for 20s. A third proxy, on the same copy without the two
 #            #1552 lines, must close the same follow before then, so the test
 #            is shown able to fail. `/events` is followed too and its lifetime
-#            printed, for the record and not as a pass or fail: no client here
-#            uses it, and its behaviour is upstream's.
+#            printed, for the record and not as a pass or fail. A client here
+#            may use it: observability's compose.yaml sets EVENTS=1 as how
+#            Alloy's discovery.docker notices a new container (not yet read
+#            off the proxy's log on the host; audit 2026-12-21, F0653). The
+#            EVENTS=1 this script appends repeats that value.
 #
 # And it checks drift: it rebuilds upstream's template from this file by
 # undoing the marked differences, and requires the result to equal the

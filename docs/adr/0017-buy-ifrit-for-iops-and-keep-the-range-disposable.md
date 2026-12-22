@@ -87,6 +87,19 @@
 > `scripts/ragnarok-stop.sh` and `range-extend` are retired, so a note here
 > that says `ragnarok` stops at a deadline no longer holds. The text here is
 > left as written, per ADR-0001 and ADR-0115.
+>
+> [!NOTE]
+> **`gjallarhorn` keeps state too, and it is not backed up.**
+> [ADR-0214](0214-run-a-durable-sliver-team-server-behind-cloud-redirectors.md)
+> (2026-12) makes `gjallarhorn`, the durable Sliver team server on
+> `gandalf`, keep its operator config, profiles, listeners and loot across
+> reboots, unreverted: a second durable exception to "the range is
+> disposable", after `ragnarok`. Unlike `ragnarok`'s, its state has no
+> backup. On 2026-12-22 the owner accepted it as losable (audit 2026-12-21,
+> X084): *No backups* stands for it, and its operator config and WireGuard key
+> are kept in `secrets/gjallarhorn.sops.yaml`, so a lost guest is rebuilt
+> from [`build-gjallarhorn.md`](../runbooks/build-gjallarhorn.md), less its
+> loot. The text here is left as written, per ADR-0001 and ADR-0115.
 
 ## Context
 

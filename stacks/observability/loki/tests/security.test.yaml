@@ -171,6 +171,39 @@ tests:
               ED25519 SHA256:Zk3uQe9xJbm4lPp1YtR2vS0wN8aC7dF6gH5iJ4kL3mO
     expect: []
 
+  # Saruman logging in to itself is in SshLoginOutsideExpectedSet's set, so
+  # it must not page here either. The near misses: another user from the same
+  # address, and the same login landing on any other host.
+  - alert: SshLoginFromUnexpectedSubnet
+    name: Saruman's root login from its own address is expected
+    streams:
+      - labels: {log_type: journal, host: Saruman, unit: ssh.service}
+        entries:
+          - before: 2m
+            line: >-
+              Accepted publickey for root from 10.0.30.20 port 47684 ssh2:
+              RSA SHA256:Zk3uQe9xJbm4lPp1YtR2vS0wN8aC7dF6gH5iJ4kL3mO
+    expect: []
+
+  - alert: SshLoginFromUnexpectedSubnet
+    name: from Saruman's address, another user or another host still fires
+    streams:
+      - labels: {log_type: journal, host: Saruman, unit: ssh.service}
+        entries:
+          - before: 2m
+            line: >-
+              Accepted publickey for backup from 10.0.30.20 port 47690 ssh2:
+              RSA SHA256:Zk3uQe9xJbm4lPp1YtR2vS0wN8aC7dF6gH5iJ4kL3mO
+      - labels: {log_type: journal, host: trinity}
+        entries:
+          - before: 2m
+            line: >-
+              Accepted publickey for root from 10.0.30.20 port 47700 ssh2:
+              RSA SHA256:Zk3uQe9xJbm4lPp1YtR2vS0wN8aC7dF6gH5iJ4kL3mO
+    expect:
+      - {host: Saruman}
+      - {host: trinity}
+
   - alert: SshLoginFromUnexpectedSubnet
     name: a failed attempt from the lab is not an accepted login
     streams:
@@ -1456,11 +1489,157 @@ tests:
               10.0.20.15,1.1.1.1,50123,853,0,S,3520011235,,64240,,mss;sackOK;TS;nop;wscale"
     expect: []
 
+  # The firewall is .1 on every internal /24 it routes, and a probe of any of
+  # them is the box, not the house: neither arm counts it. Twelve pairs and
+  # 201 lines on the firewall's addresses stay quiet; the same pairs one
+  # digit off (.10, .11) are hosts, and fire.
+  - alert: IoTAttemptedLateralMovement
+    name: probes of the firewall's .1 on every segment do not fire, on breadth or volume
+    streams:
+      - labels: {app: filterlog, action: block, direction: in, reason: match,
+                 interface: igc0.20, host: morpheus}
+        entries:
+          - before: 8m
+            count: 2
+            every: 10s
+            line: "5,,,1796200000,igc0.20,match,block,in,4,0x0,,64,51235,0,DF,6,tcp,60,\
+              10.0.20.15,10.0.10.1,50123,53,0,S,3520011235,,64240,,mss;sackOK;TS;nop;wscale"
+          - before: 8m
+            count: 2
+            every: 10s
+            line: "5,,,1796200000,igc0.20,match,block,in,4,0x0,,64,51235,0,DF,6,tcp,60,\
+              10.0.20.15,10.0.10.1,50123,1900,0,S,3520011235,,64240,,mss;sackOK;TS;nop;wscale"
+          - before: 8m
+            count: 2
+            every: 10s
+            line: "5,,,1796200000,igc0.20,match,block,in,4,0x0,,64,51235,0,DF,6,tcp,60,\
+              10.0.20.15,10.0.30.1,50123,22,0,S,3520011235,,64240,,mss;sackOK;TS;nop;wscale"
+          - before: 8m
+            count: 2
+            every: 10s
+            line: "5,,,1796200000,igc0.20,match,block,in,4,0x0,,64,51235,0,DF,6,tcp,60,\
+              10.0.20.15,10.0.30.1,50123,443,0,S,3520011235,,64240,,mss;sackOK;TS;nop;wscale"
+          - before: 8m
+            count: 2
+            every: 10s
+            line: "5,,,1796200000,igc0.20,match,block,in,4,0x0,,64,51235,0,DF,6,tcp,60,\
+              10.0.20.15,10.0.40.1,50123,80,0,S,3520011235,,64240,,mss;sackOK;TS;nop;wscale"
+          - before: 8m
+            count: 2
+            every: 10s
+            line: "5,,,1796200000,igc0.20,match,block,in,4,0x0,,64,51235,0,DF,6,tcp,60,\
+              10.0.20.15,10.0.50.1,50123,443,0,S,3520011235,,64240,,mss;sackOK;TS;nop;wscale"
+          - before: 8m
+            count: 2
+            every: 10s
+            line: "5,,,1796200000,igc0.20,match,block,in,4,0x0,,64,51235,0,DF,6,tcp,60,\
+              10.0.20.15,10.0.99.1,50123,22,0,S,3520011235,,64240,,mss;sackOK;TS;nop;wscale"
+          - before: 8m
+            count: 2
+            every: 10s
+            line: "5,,,1796200000,igc0.20,match,block,in,4,0x0,,64,51235,0,DF,6,tcp,60,\
+              10.0.20.15,10.0.99.1,50123,80,0,S,3520011235,,64240,,mss;sackOK;TS;nop;wscale"
+          - before: 8m
+            count: 2
+            every: 10s
+            line: "5,,,1796200000,igc0.20,match,block,in,4,0x0,,64,51235,0,DF,6,tcp,60,\
+              10.0.20.15,10.0.99.1,50123,443,0,S,3520011235,,64240,,mss;sackOK;TS;nop;wscale"
+          - before: 8m
+            count: 2
+            every: 10s
+            line: "5,,,1796200000,igc0.20,match,block,in,4,0x0,,64,51235,0,DF,6,tcp,60,\
+              10.0.20.15,10.7.7.1,50123,53,0,S,3520011235,,64240,,mss;sackOK;TS;nop;wscale"
+          - before: 8m
+            count: 2
+            every: 10s
+            line: "5,,,1796200000,igc0.20,match,block,in,4,0x0,,64,51235,0,DF,6,tcp,60,\
+              10.0.20.15,10.7.7.1,50123,5351,0,S,3520011235,,64240,,mss;sackOK;TS;nop;wscale"
+          - before: 8m
+            count: 2
+            every: 10s
+            line: "5,,,1796200000,igc0.20,match,block,in,4,0x0,,64,51235,0,DF,6,tcp,60,\
+              10.0.20.15,10.0.30.1,50123,3493,0,S,3520011235,,64240,,mss;sackOK;TS;nop;wscale"
+          - before: 8m
+            count: 201
+            every: 2s
+            line: "5,,,1796200000,igc0.20,match,block,in,4,0x0,,64,51235,0,DF,6,tcp,60,\
+              10.0.20.15,10.0.99.1,50123,443,0,S,3520011235,,64240,,mss;sackOK;TS;nop;wscale"
+    expect: []
+
+  - alert: IoTAttemptedLateralMovement
+    name: the same pairs at hosts one digit off the firewall fire
+    streams:
+      - labels: {app: filterlog, action: block, direction: in, reason: match,
+                 interface: igc0.20, host: morpheus}
+        entries:
+          - before: 8m
+            count: 2
+            every: 10s
+            line: "5,,,1796200000,igc0.20,match,block,in,4,0x0,,64,51235,0,DF,6,tcp,60,\
+              10.0.20.15,10.0.10.11,50123,53,0,S,3520011235,,64240,,mss;sackOK;TS;nop;wscale"
+          - before: 8m
+            count: 2
+            every: 10s
+            line: "5,,,1796200000,igc0.20,match,block,in,4,0x0,,64,51235,0,DF,6,tcp,60,\
+              10.0.20.15,10.0.10.11,50123,1900,0,S,3520011235,,64240,,mss;sackOK;TS;nop;wscale"
+          - before: 8m
+            count: 2
+            every: 10s
+            line: "5,,,1796200000,igc0.20,match,block,in,4,0x0,,64,51235,0,DF,6,tcp,60,\
+              10.0.20.15,10.0.30.10,50123,22,0,S,3520011235,,64240,,mss;sackOK;TS;nop;wscale"
+          - before: 8m
+            count: 2
+            every: 10s
+            line: "5,,,1796200000,igc0.20,match,block,in,4,0x0,,64,51235,0,DF,6,tcp,60,\
+              10.0.20.15,10.0.30.10,50123,443,0,S,3520011235,,64240,,mss;sackOK;TS;nop;wscale"
+          - before: 8m
+            count: 2
+            every: 10s
+            line: "5,,,1796200000,igc0.20,match,block,in,4,0x0,,64,51235,0,DF,6,tcp,60,\
+              10.0.20.15,10.0.40.10,50123,80,0,S,3520011235,,64240,,mss;sackOK;TS;nop;wscale"
+          - before: 8m
+            count: 2
+            every: 10s
+            line: "5,,,1796200000,igc0.20,match,block,in,4,0x0,,64,51235,0,DF,6,tcp,60,\
+              10.0.20.15,10.0.50.11,50123,443,0,S,3520011235,,64240,,mss;sackOK;TS;nop;wscale"
+          - before: 8m
+            count: 2
+            every: 10s
+            line: "5,,,1796200000,igc0.20,match,block,in,4,0x0,,64,51235,0,DF,6,tcp,60,\
+              10.0.20.15,10.0.99.10,50123,22,0,S,3520011235,,64240,,mss;sackOK;TS;nop;wscale"
+          - before: 8m
+            count: 2
+            every: 10s
+            line: "5,,,1796200000,igc0.20,match,block,in,4,0x0,,64,51235,0,DF,6,tcp,60,\
+              10.0.20.15,10.0.99.10,50123,80,0,S,3520011235,,64240,,mss;sackOK;TS;nop;wscale"
+          - before: 8m
+            count: 2
+            every: 10s
+            line: "5,,,1796200000,igc0.20,match,block,in,4,0x0,,64,51235,0,DF,6,tcp,60,\
+              10.0.20.15,10.0.99.10,50123,443,0,S,3520011235,,64240,,mss;sackOK;TS;nop;wscale"
+          - before: 8m
+            count: 2
+            every: 10s
+            line: "5,,,1796200000,igc0.20,match,block,in,4,0x0,,64,51235,0,DF,6,tcp,60,\
+              10.0.20.15,10.7.7.10,50123,53,0,S,3520011235,,64240,,mss;sackOK;TS;nop;wscale"
+          - before: 8m
+            count: 2
+            every: 10s
+            line: "5,,,1796200000,igc0.20,match,block,in,4,0x0,,64,51235,0,DF,6,tcp,60,\
+              10.0.20.15,10.7.7.10,50123,5351,0,S,3520011235,,64240,,mss;sackOK;TS;nop;wscale"
+          - before: 8m
+            count: 2
+            every: 10s
+            line: "5,,,1796200000,igc0.20,match,block,in,4,0x0,,64,51235,0,DF,6,tcp,60,\
+              10.0.20.15,10.0.30.10,50123,3493,0,S,3520011235,,64240,,mss;sackOK;TS;nop;wscale"
+    expect:
+      - {interface: igc0.20}
+
   # The segment proof's run from Skids (ADR-0196), at one line per attempt.
   # Its canaries alone are six pairs, and the 2026-12-07 run did not fire
-  # (#2157). This rule does not drop the firewall's other addresses, so that
-  # run says the ssh, http and https blocks to the firewall leave no line;
-  # they are not counted here. The sweep on ports 7 and 9 makes eighteen.
+  # (#2157). The run's ssh, http and https probes of the firewall are not
+  # counted here: this rule drops every .1 the firewall answers on. The sweep
+  # on ports 7 and 9 makes eighteen.
   - alert: IoTAttemptedLateralMovement
     name: a segment-proof run with its sweep fires, six canaries on three ports each
     streams:
