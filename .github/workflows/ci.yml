@@ -135,6 +135,8 @@ jobs:
       # (2026-11-11) every PR's validate job went red before checking anything.
       # The module proxy and checksum database verify the source, so the
       # version is the only pin: the one the hosts' apt (26.04) installs.
+      # scripts/check_tool_versions.py, weekly in digests.yml, holds age to that
+      # package and says when upstream stops supporting the Go minor below.
       # No cache: a restored module cache is input this job did not verify.
       - uses: actions/setup-go@v7.1.0
         with:

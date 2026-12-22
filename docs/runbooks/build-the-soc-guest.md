@@ -729,7 +729,9 @@ builds with its config inside, whose sha256 it prints for `garuda`'s install to
 check against. Run it once after the first `make up`, and again after any
 bump of either pin. A Velociraptor upgrade that means a new client MSI is two
 steps: run *Server.Utils.CreateMSI*, then move the role's pins to what it
-built. The script never decides that for you. Check from a guest with
+built. The script never decides that for you. Until the pins follow a server
+bump, the weekly *Digest drift* run fails and names the agent
+(`scripts/check_tool_versions.py`). Check from a guest with
 `Invoke-WebRequest -Method Head http://10.0.30.60:8448/<file>`, which should
 give 200. From anywhere else it gives 403.
 

@@ -71,6 +71,7 @@ lab_domain_dn: "DC={{ lab_domain.split('.') | join(',DC=') }}"
 # collector list below is only known-good against this release: in 0.31.x `cs`
 # no longer exists and `--collectors.time.enabled` is not a flag, and either one
 # stops the service binding 9182. Re-read the collector names when this moves.
+# scripts/check_tool_versions.py says weekly when upstream has a newer one.
 windows_exporter_version: "0.31.8"
 windows_exporter_sha256: 0aadce6afb20182b678bfca9e8f2e8464ef48c469b28b4cf02e99d82158f5d40
 # The MSI's ProductCode for this release, read from Win32_Product on all six
@@ -193,7 +194,8 @@ lab_honey_description: "Veeam B&R service. Temp pw Veeam!Backup2026, rotate afte
 # day a new release ships. roles/sysmon then fails at the checksum, before
 # anything is installed; the fix is to read the new zip's version and sha256 and
 # move both here. A domain that already runs the pinned version never downloads,
-# so a stale pin only stops a rebuild or a new guest.
+# so a stale pin only stops a rebuild or a new guest. scripts/check_tool_versions.py
+# reads the version on Microsoft's page weekly and says when it has moved.
 sysmon_version: "15.22"
 sysmon_zip_sha256: 00ecf1b46aec99299d3ae0bca79dc621458bd014b20b509d7c5c8e8c8611aa54
 # The vendored config's sha256, read from VENDORED rather than written twice.
