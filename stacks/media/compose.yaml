@@ -138,7 +138,7 @@ services:
     # A ceiling to catch a leak, not a measurement. Idle it was 65 MiB at
     # first and 420 MiB on 2026-12-22 (`docker stats`, with Audiobookshelf at
     # 99 MiB of 1g and Navidrome at 127 MiB of 1g). Transcoding one film to
-    # 720p it held at 621 MiB and about 260% CPU, and a library scan with
+    # 720p it held at 621 to 643 MiB and about 260% CPU, and a library scan with
     # nothing new moved nothing (both 2026-12-22). That transcode encoded with
     # h264_qsv but decoded and deinterlaced (yadif) on the CPU, to burn in a
     # picture subtitle track, so it is near the heaviest single stream. 2g is
