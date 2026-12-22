@@ -144,6 +144,11 @@ groups:
         # base64 — no dots — so it cannot accidentally satisfy either exclusion.
         # Evaluated over the 7 days to 2026-09-05: no series, so widening added
         # visibility without adding a false positive.
+        # Saruman logging in to itself as root, from its own 10.0.30.20, is
+        # expected (SshLoginOutsideExpectedSet's set says so), so Saruman's
+        # journal is a branch of its own that drops that one login. It is
+        # keyed on the host as well as the address: the same source arriving
+        # on any other host is the hypervisor reaching out, and still fires.
         expr: |
           (
             sum by (host) (
@@ -158,10 +163,21 @@ groups:
             or
             sum by (host) (
               count_over_time(
-                {log_type="journal"}
+                {log_type="journal", host!="Saruman"}
                 |~ "Accepted (password|publickey)"
                 != "10.0.50."
                 != "10.0.99."
+                [10m]
+              )
+            )
+            or
+            sum by (host) (
+              count_over_time(
+                {log_type="journal", host="Saruman"}
+                |~ "Accepted (password|publickey)"
+                != "10.0.50."
+                != "10.0.99."
+                !~ `Accepted \S+ for root from 10\.0\.30\.20 port `
                 [10m]
               )
             )
@@ -1016,9 +1032,12 @@ groups:
         # source to an internal prefix. They log now, and the destinations are
         # every internal prefix but Skids' own and the WireGuard peers, as
         # GuestAttemptedLateralMovement reads them; until then they were 30,
-        # 50 and 99. Probes of the segment's own gateway, 10.0.20.1, are left
-        # out: they log under Block everything else to pfSense, and they are
-        # the box, not the house.
+        # 50 and 99. Probes of the firewall are left out: they log under Block
+        # everything else to pfSense, and they are the box, not the house. The
+        # firewall is .1 on every internal /24 it routes, not only on the
+        # segment's own 10.0.20.1, so both arms drop a destination of 10.0.x.1
+        # or 10.7.7.1, as the guest, lab and media rules do. Until 2026-12-22
+        # a probe of 10.0.99.1 or 10.0.30.1 still counted here.
         #
         # TWO ARMS, set from the first hour of the new lines (02:50 to 03:51
         # UTC on 1 December). Skids is not quiet: Apple devices and a Tuya
@@ -1042,6 +1061,7 @@ groups:
               count_over_time(
                 {host="morpheus", app="filterlog", action="block"}
                 |~ `,10\.0\.20\.[0-9]+,(10\.0\.(10|30|40|50|99)|10\.7\.7|172\.31\.0)\.[0-9]+,`
+                !~ `,10\.0\.20\.[0-9]+,(10\.0\.[0-9]+|10\.7\.7)\.1,`
                 | regexp `,10\.0\.20\.[0-9]+,(?P<dst>[0-9.]+),(?:[0-9]+,(?P<dport>[0-9]+),)?` [10m]
               )
             )
@@ -1050,7 +1070,8 @@ groups:
           sum by (interface) (
             count_over_time(
               {host="morpheus", app="filterlog", action="block"}
-              |~ `,10\.0\.20\.[0-9]+,(10\.0\.(10|30|40|50|99)|10\.7\.7|172\.31\.0)\.[0-9]+,` [10m]
+              |~ `,10\.0\.20\.[0-9]+,(10\.0\.(10|30|40|50|99)|10\.7\.7|172\.31\.0)\.[0-9]+,`
+              !~ `,10\.0\.20\.[0-9]+,(10\.0\.[0-9]+|10\.7\.7)\.1,` [10m]
             )
           ) > 200
         for: 5m

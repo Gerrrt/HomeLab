@@ -62,8 +62,10 @@ prometheus/
   prometheus.yaml          seven scrape jobs — this stack's five, the domain's
                            windows_exporter and odin's Velociraptor; no
                            alerting block, no file_sd
-  rules/lab.rules.yaml     34 rules — four for this stack watching itself,
+  rules/lab.rules.yaml     35 rules — four for this stack watching itself,
                            one for its agents dropping log lines (#1552),
+                           one for a guest's Alloy stopping (not
+                           on-demand eden's),
                            one for the ingest relay dropping a series
                            (ADR-0149),
                            two for the guests' disks, four for the domain
