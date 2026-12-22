@@ -3,7 +3,7 @@
 # WHY IT IS ITS OWN UNIT. homelab-backup-nas.service's reasons, one host over:
 # it stops nothing and touches no daemon on this host; it asks oracle's
 # Postgres for a dump over ssh and encrypts what arrives. It needs the
-# operator key, which oracle's `atropos` accepts, and the age identity,
+# jobs key (`id_ed25519_jobs`, ADR-0152), which oracle's `atropos` accepts, and the age identity,
 # because it verifies what it writes by decrypting it. No docker group here —
 # the `docker exec` runs on oracle, as `atropos`, who is in that host's.
 #
@@ -27,9 +27,12 @@ EnvironmentFile=-/etc/default/homelab-timers
 # which reads backups/wiki/ too: this run's prune must not remove a set that
 # is mid-read.
 ExecStart=/home/robo/code/Gerrrt/HomeLab/scripts/run-scheduled.sh --job backup-wiki --lock backups --lock-wait 900 -- /usr/bin/make -C /home/robo/code/Gerrrt/HomeLab backup-wiki
-# Nothing is down while this runs, so the ceiling only bounds a hung ssh
-# session. The dump took seconds at 18 MB of database.
-TimeoutStartSec=600
+# Nothing is down while this runs, so the ceiling bounds the lock wait and a
+# hung ssh session. It was 600 until 2026-12-21, under the 900 s wait above, so
+# a run still queued behind the Sunday volume backup was killed at 600 s
+# instead of waiting as the timer says. The dump took seconds at 18 MB of
+# database; 1800 is the siblings' figure for the same wait.
+TimeoutStartSec=1800
 Restart=no
 Nice=10
 IOSchedulingClass=idle

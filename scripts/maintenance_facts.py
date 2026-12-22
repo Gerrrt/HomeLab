@@ -37,7 +37,9 @@ import re
 import sys
 import tempfile
 
-import yaml
+# PyYAML from the one pinned bootstrap, scripts/_deps.py (#848).
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from _deps import require_yaml
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 PATCHING = "scripts/configure-patching.sh"
@@ -137,7 +139,7 @@ def quarter_end(day: dt.date, ahead: int = 0) -> dt.date:
 
 
 def gamedays(root: pathlib.Path) -> dict:
-    doc = yaml.safe_load(source(root, CATALOGUE)) or {}
+    doc = require_yaml().safe_load(source(root, CATALOGUE)) or {}
     runs = []
     for path in sorted((root / EXERCISES).glob("*.md")):
         m = GAMEDAY_FILE.match(path.name)

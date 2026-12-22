@@ -10,9 +10,10 @@
 # WHAT THAT COSTS, stated rather than discovered later: there are no
 # homelab_job_* metrics for this run, so `ScheduledJobFailed` and
 # `ScheduledJobStale` do not cover it. What covers it instead is the shape of the
-# data — a host that stops collecting stops producing homelab_apt_* series
-# entirely, and `PatchStateMissing` alerts on the absence. That is why the rule
-# was written around absence rather than around a staleness timestamp.
+# data — a host that stops collecting stops producing homelab_apt_* series,
+# and `PatchStateStopped` fires for a host that was reporting and no longer is.
+# It compares a long window against the last few hours rather than using
+# absent(), so a host not yet covered stays quiet and one that stops does not.
 #
 # RUNS AS ROOT, and only because of where it writes.
 # /var/lib/node_exporter/textfile_collector on an agent host is created by the

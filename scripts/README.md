@@ -13,7 +13,7 @@ interface (`make help` lists it), and the systemd units under
 deliberately does not do, and that header is the documentation. This page is
 the map.
 
-Two conventions hold across all of them:
+Three conventions hold across all of them:
 
 - **Images come from `compose.yaml`, by way of `image-for.sh`.** A `docker run`
   that names its image anywhere else fails `check_image_pins.py`, so a script
@@ -21,20 +21,24 @@ Two conventions hold across all of them:
 - **Python's one third-party module is PyYAML, and it is pinned.** Every
   script that needs it takes it from `_deps.py`: the host's `python3-yaml`, or
   on a CI runner the hash-pinned `requirements.txt`. A host never installs it
-  from PyPI. `compose-guards.sh` is the one exception, and installs nothing:
-  it uses PyYAML only if it is already importable, and approximates without it.
+  from PyPI. Three exceptions: `compose-guards.sh` installs nothing, and uses
+  PyYAML only if it is already importable, approximating without it;
+  `alert_guide.py` and `segment_proof.py` import it directly.
 - **A check that cannot run says SKIP, not PASS.** `validate.sh` counts the
   skips and prints them at the end, because a skipped check proves nothing.
 
 ## Validate: what CI runs
 
-`validate.sh` runs every row here but eight. `require-no-skip.sh` is CI's
+`validate.sh` runs every row here but fourteen. `require-no-skip.sh` is CI's
 wrapper for the docker-backed checks in its *Validate configs* job, and
 `check_hardened_boot.sh` is CI's *Boot hardened services* job.
 `check_close_keywords.py`, `check_tool_versions.py`, `scan-images.sh`,
-`wiki_watch.py` and `eol_watch.py` run in workflows of their own.
-`check-tofu-state-encryption.sh` runs on `phoenix`, and only its fixtures run
-in CI, through `self-tests.sh`. The two rows marked *via `lint`* run inside
+`wiki_watch.py` and `eol_watch.py` run in workflows of their own, and
+`check_human_read.py` in CI's *Human read* job. `check_coverage.py` and
+`check_mutation.py` are CI steps of their own and `make` targets.
+`prepare-audit-scan.sh` and `seal-audit-evidence.sh` run in the weekly audit.
+`check-tofu-state-encryption.sh` and `rotate-tofu-passphrase.sh` run on
+`phoenix`, and only their fixtures run in CI, through `self-tests.sh`. The two rows marked *via `lint`* run inside
 `lint.sh`, which `validate.sh` runs.
 
 | Script | `make` | Checks |
@@ -55,8 +59,8 @@ in CI, through `self-tests.sh`. The two rows marked *via `lint`* run inside
 | `check_radar.py` | `make docs` (through `gen_docs.py`); weekly (*End-of-life watch*) | `docs/radar.yaml`, the tech radar: every blip has a name, one of four rings and four quadrants, and cites ADRs that exist (a blip in adopt or trial must cite one; one in assess or hold may give a `why` instead); renders `docs/radar.md`'s tables for `gen_docs.py`; `--sync-issue` keeps one issue open while the last review is more than a quarter old ([ADR-0198](../docs/adr/0198-keep-a-quarterly-tech-radar-written-from-the-decisions.md)) |
 | `maintenance_facts.py` | `make docs` (through `gen_docs.py`) | Writes `stacks/sensitive/wall/maintenance.json` for Glance's Maintenance page: each host's patch ring from `configure-patching.sh`, each VEX statement's lapse date (`check_vex.py`'s `MAX_AGE_DAYS` after its timestamp), and the game days run and when the next is due |
 | `alert_guide.py` | `make docs` (through `gen_docs.py`) | Writes `stacks/sensitive/wall/alert-guide.json` from the alert rules: each warning and critical rule's `first_step`, `runbook_url` and its runbook's title, and each scrape address's host name, for the wall and Glance, which read `ALERTS` and so never see annotations; refuses a rule with no first step or runbook, or a runbook anchor with no heading |
-| `check_coverage.py` | `coverage`, `coverage-floor` | Runs every Python `--self-test` suite with coverage.py watching, children included, and holds each file under `scripts/`, and the total, to its floor in `coverage-floors.json`: under it fails, two points or more over it fails as a stale floor, and a file without a floor fails; `--update` writes each floor one point under the measure. coverage.py is pinned with hashes in `requirements-coverage.txt` ([ADR-0179](../docs/adr/0179-hold-python-test-coverage-to-a-floor-that-only-rises.md)) |
-| `check_mutation.py` | `mutation`, `mutation-floor`; CI (*Mutation score*) | Mutates each Python `--self-test` suite with mutmut, through a pytest shim that calls its `self_test()` in-process, in a scratch copy of the tree, and holds each suite's score (killed over killed, survived and untested) to its floor in `mutation-floors.json`: under it fails, two points or more over it fails as a stale floor, and a suite without a floor fails. `--base REF` mutates only the suites changed since REF, as CI does; `--all` mutates every one. mutmut and pytest are pinned with hashes in `requirements-mutation.txt` ([ADR-0197](../docs/adr/0197-hold-the-python-suites-to-a-mutation-score-that-only-rises.md)) |
+| `check_coverage.py` | `coverage`, `coverage-floor` | Runs every Python `--self-test` suite with coverage.py watching, children included, and holds each file under `scripts/`, and the total, to its floor in `coverage-floors.json`: under it fails, three points or more over it (a floor that could rise by two) fails as a stale floor, and a file without a floor fails; `--update` writes each floor one point under the measure. coverage.py is pinned with hashes in `requirements-coverage.txt` ([ADR-0179](../docs/adr/0179-hold-python-test-coverage-to-a-floor-that-only-rises.md)) |
+| `check_mutation.py` | `mutation`, `mutation-floor`; CI (*Mutation score*) | Mutates each Python `--self-test` suite with mutmut, through a pytest shim that calls its `self_test()` in-process, in a scratch copy of the tree, and holds each suite's score (killed over killed, survived and untested) to its floor in `mutation-floors.json`: under it fails, three points or more over it (a floor that could rise by two) fails as a stale floor, and a suite without a floor fails. `--base REF` mutates only the suites changed since REF, as CI does; `--all` mutates every one. mutmut and pytest are pinned with hashes in `requirements-mutation.txt` ([ADR-0197](../docs/adr/0197-hold-the-python-suites-to-a-mutation-score-that-only-rises.md)) |
 | `check_private_findings.py` | `check-private-findings` | `docs/audit/FINDINGS.md`: every `private` row names its issue in the private repository as `Lemmiwinks#N` and carries only the placeholder summary; `Lemmiwinks#pending`, which the weekly audit writes because its tokens cannot reach Lemmiwinks, is a warning ([ADR-0165](../docs/adr/0165-track-private-audit-findings-in-lemmiwinks.md)) |
 | `check_wall_css.py` | `check-wall-css` | `stacks/sensitive/wall/wall.css` at the distance it is read from: every font size in px and at least 20px, and every text colour at least 4.5:1 on each of the four surfaces ([ADR-0119](../docs/adr/0119-put-the-office-wall-dashboard-on-a-pi-5-on-hicks.md)) |
 | `verify_image_signatures.py` | `verify-image-signatures` | Every pinned image whose publisher signs keylessly, against the release workflow, caller repository and release ref `stacks/image-signers.yaml` names; then a foreign caller, which must be refused ([ADR-0161](../docs/adr/0161-verify-the-signer-of-every-signed-image-in-ci.md)) |
@@ -69,7 +73,7 @@ in CI, through `self-tests.sh`. The two rows marked *via `lint`* run inside
 | `check_syslog_senders.sh` | `check-syslog-senders` | The syslog listener stores only the senders `syslog.alloy` names, and a message cannot choose its own `host` (#844) |
 | `check_gosu_skip.sh` | `check-gosu-skip` | Every image whose gosu the CVE scan skips (`gosu-skip.txt`) never runs gosu when started as `999:999`, with a root control proving the stand-in is on its path (#995, #980) |
 | `check_socket_proxy.sh` | `check-socket-proxy` | The Docker socket proxies allow what Alloy reads and refuse `archive`, `export` and `top`, and upstream's template is unchanged under the committed config (Tecnativa/docker-socket-proxy#182) |
-| `check_compose_health.py` | `check-compose-health` | Every `depends_on: service_healthy` can actually be satisfied |
+| `check_compose_health.py` | `check-compose-health` | One `STACK`'s `depends_on: service_healthy` can all be satisfied; `validate.sh` and CI loop every stack and add `--cross-stack` |
 | `check_caddyfile.sh` | — | Every stack's Caddyfile, validated by the pinned Caddy |
 | `check_glance_config.sh` | — | `stacks/sensitive/glance/glance.yml`, validated by the pinned Glance |
 | `check_wall_proxy.sh` | — | The office wall's proxy, in the pinned Caddy against an echoing stand-in: each `/api/q/` question asks exactly the query its comment states, each `/api/ha/` name reads only its entity, POST and DELETE never reach upstream, nothing else under `/api/` answers, and wall.js asks exactly the handles ([ADR-0119](../docs/adr/0119-put-the-office-wall-dashboard-on-a-pi-5-on-hicks.md)) |
@@ -82,10 +86,10 @@ in CI, through `self-tests.sh`. The two rows marked *via `lint`* run inside
 | `check_compose_vars.py` | `check-compose-vars` | Every SOPS value a `compose.yaml` guards with `${VAR:?}` is in `render-config.sh`'s `COMPOSE_VARS` and has a stand-in in `seed-validation-env.sh`, and every `COMPOSE_VARS` entry is a SOPS key (#1570) |
 | `check_sops_rules.py`, `check-sops-encrypted.sh` | — | `.sops.yaml` matches its files, and every committed SOPS file is ciphertext, now and (`--history`) in every past revision |
 | `check-tracked-artefacts.sh` | — | Nothing rendered, decrypted or secret-bearing is tracked |
-| `gitleaks-history.sh` | — | The full-history secret scan CI and `validate.sh` both run, which fails a scan of zero commits because gitleaks exits 0 when git cannot read the repository; its fixtures run in `self-tests.sh` |
+| `gitleaks-history.sh` | `scan` | The full-history secret scan CI, `validate.sh` and `make scan` all run, which fails a scan of zero commits because gitleaks exits 0 when git cannot read the repository; its fixtures run in `self-tests.sh` |
 | `check_dashboard_roundtrip.sh` | `check-dashboard-roundtrip` | `make dashboards-export` still round-trips, without a live stack |
 | `self-tests.sh` | — | Every fixture suite embedded in the scripts above |
-| `volume-selftest-fixture.sh` | — | Sourced, not run: the throwaway repository, volumes and age keys that `backup-volumes.sh` and `restore-volumes.sh` round-trip in their fixtures |
+| `volume-selftest-fixture.sh` | — | Sourced, not run: the throwaway repository, volumes and age keys that `backup-volumes.sh`, `restore-volumes.sh` and `restore-drill.sh` round-trip in their fixtures |
 | `seed-validation-env.sh` | — | A throwaway `.env` that satisfies `${VAR:?}` guards, so `docker compose config` can run |
 | `require-no-skip.sh` | — | CI's wrapper for the docker-backed checks above: runs one with a skips file and fails if it skipped, because a skip in CI is a check nobody runs |
 | `check_hardened_boot.sh` | `check-hardened-boot` | Boots a service under its real hardening and waits for healthy — CI's *Boot hardened services* job |
@@ -98,7 +102,7 @@ in CI, through `self-tests.sh`. The two rows marked *via `lint`* run inside
 | `attack_layer.py` | `docs` | Writes `docs/attack/`'s ATT&CK coverage table and Navigator layer from the Wazuh rules' `<mitre>` ids, the Loki rules' `attack` annotations and the exercises index, scoring each technique by its evidence; `--check` (in `check_detection_config.sh`) fails on a stale map or a technique not current in ATT&CK; `--refresh` rewrites the technique list from MITRE ([ADR-0190](../docs/adr/0190-write-the-attack-coverage-map-from-the-rules.md)) |
 | `wazuh_rule_cases.py` | — | Run by `check_detection_config.sh` inside the pinned Wazuh manager: replays each case in `stacks/soc/wazuh/manager/tests/*.json` as the event a Windows agent sends, from the Security log or Sysmon, and checks the rule it raises ([ADR-0188](../docs/adr/0188-plant-a-honey-account-in-the-lab-domain.md), [ADR-0189](../docs/adr/0189-run-pinned-atomic-red-team-tests-and-assert-what-the-soc-raised.md)) |
 | `wazuh5_ruleset.py` | — | The lab's detections for Wazuh 5.0, `stacks/scratch/wazuh/ruleset/`: `check` (in `check_detection_config.sh`) holds each Sigma rule to what the 5.0 rule engine runs as written and to the honey account; `load` puts the ruleset into a 5.0 indexer through its Content Manager, replays every case in `tests/` and promotes nothing to the custom space unless all pass; `replay` runs the cases alone ([ADR-0219](../docs/adr/0219-re-platform-the-soc-onto-wazuh-5-starting-with-scratch.md)) |
-| `wiki_watch.py` | — | ADR-0089's three triggers for leaving Wiki.js 2.x, read off the project's advisories and releases — weekly in the *Wiki.js watch* workflow |
+| `wiki_watch.py` | — | Wiki.js advisories against the pin, and ADR-0089's triggers (2 and 3 spent since ADR-0108), read off the project's advisories and releases — weekly in the *Wiki.js watch* workflow |
 | `eol_watch.py` | — | Every release line in `docs/network.md`'s OS column against its end of life on endoflife.date, keeping one issue open while a line is past or near it — weekly in the *End-of-life watch* workflow ([ADR-0158](../docs/adr/0158-read-every-documented-release-line-against-its-end-of-life.md)) |
 | `check-tofu-state-encryption.sh` | — | `tofu/`'s state is encrypted, proved rather than assumed — run on `phoenix`; its fixtures run in `self-tests.sh` |
 | `rotate-tofu-passphrase.sh` | — | Changes `tofu/`'s state passphrase on `phoenix`, rewriting the state through OpenTofu's fallback, and writes the new escrow to the backup rule's keys ([`provision-lab-guests.md`](../docs/runbooks/provision-lab-guests.md#rotate-the-state-passphrase)); its fixtures rotate a canary state in `self-tests.sh` |
@@ -112,8 +116,8 @@ in CI, through `self-tests.sh`. The two rows marked *via `lint`* run inside
 | `converge.sh` | `converge` | Fetches `main`, refuses it unless GitHub signed it and CI passed, fast-forwards and runs `make up` ([ADR-0021](../docs/adr/0021-converge-on-a-timer-instead-of-deploying-over-ssh.md)) |
 | `record-applied.sh` | via `up` | Records the revision `make up` applied, so converge can tell a hand edit from a deploy |
 | `deploy-lock.sh` | via `up`, `converge` | One deploy of a stack at a time per checkout: `make up` waits for the holder, and converge leaves a held stack for its next run |
-| `reload-config.sh` | `reload` | Hot-reloads Prometheus, Alertmanager and snmp-exporter |
-| `check_mounted_config.py`, `check_container_health.py`, `check_alert_channels.py` | via `up` | After a deploy: each container runs the repo's config, its healthcheck passes, and Alertmanager can read every receiver URL |
+| `reload-config.sh` | `reload` | Reloads Prometheus, Alertmanager and the exporters; restarts Alloy, the ingest relay, the socket proxy and Home Assistant |
+| `check_mounted_config.py`, `check_container_health.py`, `check_alert_channels.py` | via `up`; also `check-alert-channels` | After a deploy: each container runs the repo's config, its healthcheck passes, and Alertmanager can read every receiver URL |
 | `seed-ha-http.sh`, `seed-actual-password.sh` | via `up` | First-start state for Home Assistant and Actual, written before anything can reach them |
 | `deploy-agent.sh` | `deploy-agent` | Deploys the Alloy agent on a monitored host, with no privilege on the target |
 | `deploy-listen.sh`, `install-deploy-kick.sh` | — | The deploy-ping listener and its installer: the listener holds the ntfy.sh subscription and touches a file per green SHA, as a dynamic user; the installer puts `systemd/kick/` and a copy of the listener on `prometheus` or `trinity`, and `--check`s that the units agree ([ADR-0159](../docs/adr/0159-kick-converge-from-a-ci-green-ping.md)) |
@@ -126,7 +130,7 @@ in CI, through `self-tests.sh`. The two rows marked *via `lint`* run inside
 | `run-scheduled.sh` | — | Runs a job under a lock and records its outcome as `homelab_job_*` metrics |
 | `stacks.sh`, `compose-guards.sh`, `image-for.sh` | — | The list of stacks, a stack's required variables, and a service's pinned image — each defined once |
 | `pin-digests.sh` | `pin-digests`, `check-digests` | Re-resolves every image digest, or checks they still match the registry |
-| `prune-images.sh` | `prune-images` | Removes Docker images no container uses |
+| `prune-images.sh` | — | Removes Docker images no container uses, weekly on the agent hosts, where `install-agent-collectors.sh` installs it as `/usr/local/bin/homelab-prune-images`; `make prune-images` does the same on the monitoring host inline |
 | `prune_superseded_images.py` | via `up` | Removes the images a deploy just superseded, once the new ones pass their health checks ([#1027](https://github.com/Gerrrt/HomeLab/issues/1027)) |
 | `ensure-textfile-dir.sh` | via `up` | Makes sure the node exporter's textfile directory exists on a host whose Alloy reads it, before the stack starts |
 | `render-trust-bundles.sh` | via `render` | Writes the sensitive tier's trust bundles, the estate CA appended to what Glance and Home Assistant already trust; called by `render-config.sh` (#764, [ADR-0098](../docs/adr/0098-add-glance-as-the-operators-start-page-beside-homepage.md)) |
@@ -152,7 +156,7 @@ in CI, through `self-tests.sh`. The two rows marked *via `lint`* run inside
 
 | Script | `make` | Does |
 | --- | --- | --- |
-| `backup-volumes.sh` | `backup` | Quiesces the observability stack, archives, encrypts and verifies its volumes, and copies them to `oracle` |
+| `backup-volumes.sh` | `backup` | Quiesces a stack (`STACK=`, observability or sensitive), archives, encrypts and verifies its volumes, and copies them to `oracle` |
 | `restore-volumes.sh` | `restore` | Puts a backup set back |
 | `restore-drill.sh` | `restore-drill` | The monthly restore drill, run by the operator with `make restore-drill KEY=…` (no timer since [ADR-0206](../docs/adr/0206-encrypt-the-backups-to-keys-no-host-holds.md)): the newest volume set is restored into scratch `restore-drill_*` volumes, checked offline for data that predates its stamp, removed, and the result written to `restore-drill-checks.prom`; never touches the live stack ([ADR-0176](../docs/adr/0176-drill-a-restore-of-the-newest-set-every-month.md)) |
 | `backup-firewall.sh` | `backup-firewall`, `backup-switch` | `morpheus`'s pfSense config, and `neo`'s RouterOS export with `BACKUP_DEVICE=switch`, each encrypted at rest and copied off-host |

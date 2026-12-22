@@ -8,8 +8,9 @@
 # --install writes it out as homelab_job_max_age_seconds, one sample per job,
 # into the same textfile directory run-scheduled.sh writes outcomes to. The
 # alert rules then JOIN against that series instead of naming jobs themselves,
-# which is what lets prometheus/rules/backup.rules.yaml cover six jobs in five
-# rules and cover a seventh with no edit at all.
+# which is what lets stacks/observability/prometheus/rules/backup.rules.yaml
+# cover every job in the tables below with a few rules, and cover a new one
+# with no edit at all.
 #
 # It is also what replaces absent(). "Declared but never ran" is
 # `max_age unless on(homelab_job) last_success` — a statement about the table,
@@ -96,7 +97,7 @@ DEPLOY_ROOT="/home/robo/code/Gerrrt/HomeLab"
 # ---------------------------------------------------------------------------
 #
 # max_age is how stale a job's last success may get before it is a finding. It
-# is roughly twice the period in every case, never once: a threshold equal to
+# is at least twice the period, never once: a threshold equal to
 # the period fires on every run that slips past its jitter window, whereas twice
 # tolerates one missed run and not two. That is the smallest window that
 # distinguishes unlucky from broken.
@@ -126,8 +127,11 @@ DEPLOY_ROOT="/home/robo/code/Gerrrt/HomeLab"
 # proof forward and setting none. No alert reads it since ADR-0120; it stays
 # because remove-recipient.sh and the runbooks read the recipient list from it.
 #
-# converge is the only hourly row, and the only one whose threshold is three
-# times its period rather than two. It shares the `backups` lock with the
+# Not every row is exactly two. verify-backups, backup-firewall and
+# backup-switch are daily at three times their period, the four 15-minute
+# collectors (gateway-state, pf-hygiene, silence-state, port-state) at six, and
+# the two hourly rows, converge and converge-sensitive, at three. converge's
+# reason is this: it shares the `backups` lock with the
 # backup jobs, so a run that collides with the weekly archive can legitimately
 # spend its whole 900s lock wait and then be an hour late; twice the period
 # would alert on that, and being late for a reason is not the finding.

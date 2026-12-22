@@ -4,7 +4,7 @@
 # homelab-host-firewall.nft, into a table of its own, `inet homelab_host`,
 # with @VERDICT@ replaced from MODE in /etc/default/homelab-host-firewall:
 #
-#   MODE=log      refuse nothing; log what enforce would refuse (the default)
+#   MODE=log      drop only INVALID; log what enforce would refuse (default)
 #   MODE=enforce  drop it
 #
 # Anything else refuses to start, so a typo cannot leave the host open while

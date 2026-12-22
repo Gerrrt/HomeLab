@@ -92,7 +92,7 @@ load_secrets() {
 
     # printf -v, deliberately not `export`. An exported secret is inherited by
     # every child process — and render-config.sh spawns mkdir, cat, grep, chmod
-    # and id after this point, each of which would carry four SNMP communities
+    # and id after this point, each of which would carry every SNMP credential
     # and the Grafana password in its environment for no reason. Nothing needs
     # it: callers read these in-process via ${!var}. It also keeps them out of
     # snmpget's /proc/<pid>/environ in snmp-verify.sh.

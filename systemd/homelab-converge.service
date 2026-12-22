@@ -8,9 +8,9 @@
 # the group up from /etc/group and a unit does not, so without it the failure
 # appears only under systemd and never by hand.
 #
-# The `backups` lock, shared with homelab-backup-volumes and
-# homelab-verify-backups. Not tidiness — homelab-backup-volumes STOPS the whole
-# stack for the length of its archive, and a convergence that ran `make up` in
+# The `backups` lock, shared with homelab-backup-volumes, homelab-backup-nas,
+# homelab-backup-wiki, homelab-verify-backups and homelab-prune-images. Not
+# tidiness — homelab-backup-volumes STOPS the whole stack for the length of its archive, and a convergence that ran `make up` in
 # that window would restart Prometheus, Loki and Grafana underneath a backup
 # that is mid-read. The result would be an archive nothing had quiesced, which
 # is exactly the kind of backup that looks fine until it is restored.

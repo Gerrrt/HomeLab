@@ -4,7 +4,7 @@ Documentation=file:///home/robo/code/Gerrrt/HomeLab/docs/runbooks/schedule-maint
 
 [Timer]
 Unit=homelab-smart-state-remote.service
-# 08:45, a quarter-hour after the local half and last in the morning run. It
+# 08:45, a quarter-hour after the local half. It
 # reaches the firewall over SSH like backup-firewall does, so it sits at the end
 # with the jobs that leave this host rather than with the ones that read it.
 #

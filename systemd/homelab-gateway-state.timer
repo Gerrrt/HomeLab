@@ -4,9 +4,9 @@ Documentation=file:///home/robo/code/Gerrrt/HomeLab/docs/runbooks/schedule-maint
 
 [Timer]
 Unit=homelab-gateway-state.service
-# Every 15 minutes, one of two jobs here that are not daily (silence-state is
-# the other). The rest collect facts that move over days — package versions,
-# disk endurance. A
+# Every 15 minutes, on the quarter-hour; silence-state, pf-hygiene and
+# port-state run as often, offset to :05, :07 and :10. Most of the rest collect
+# facts that move over days — package versions, disk endurance. A
 # gateway is an availability signal, and GatewayDown waits 10 minutes before
 # firing, so a daily sample would make that `for` meaningless: the alert would
 # be bounded by the collection interval rather than by the condition.

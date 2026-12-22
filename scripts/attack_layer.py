@@ -170,7 +170,12 @@ def loki(root: pathlib.Path, yaml) -> list[dict]:
 
 
 def exercises(root: pathlib.Path) -> list[dict]:
-    """Techniques in the exercises index, recovery drills left out."""
+    """Techniques in the exercises index, recovery drills left out.
+
+    The Techniques cell is split on `;`, and a part marked "(not detected)" is
+    left out: a technique the exercise ran but nothing caught is not evidence of
+    detection, so it must not score.
+    """
     index = root / "docs/exercises/README.md"
     if not index.is_file():
         return []
@@ -179,8 +184,11 @@ def exercises(root: pathlib.Path) -> list[dict]:
         cells = [c.strip() for c in line.strip().strip("|").split("|")]
         if len(cells) != 4 or not re.match(r"^\d{4}-\d{2}-\d{2}$", cells[0]) or "recovery" in cells[2].lower():
             continue
-        for tid in ANY_ID.findall(cells[2]):
-            out.append({"technique": tid, "source": f"exercise {cells[0]}", "what": cells[3], "score": 3})
+        for part in cells[2].split(";"):
+            if "not detected" in part.lower():
+                continue
+            for tid in ANY_ID.findall(part):
+                out.append({"technique": tid, "source": f"exercise {cells[0]}", "what": cells[3], "score": 3})
     return out
 
 
@@ -382,6 +390,8 @@ def self_test() -> int:
         expect(scores() == {"T1110": 1, "T1558.003": 1}, "a rule nothing proves scores 1")
         write(ex="| 2026-12-07 | [x](x.md) | T1558.003 | seen |\n| 2026-12-04 | [d](d.md) | T1110 (recovery) | ok |\n")
         expect(scores() == {"T1110": 2, "T1558.003": 3}, "an exercise scores 3; a recovery drill's row does not count")
+        write(cases=(), loki_fires=False, ex="| 2026-12-15 | [k](k.md) | T1558.003; T1110 (not detected) | x |\n")
+        expect(scores() == {"T1110": 1, "T1558.003": 3}, "a technique marked (not detected) after a ; does not count")
         write(loki_attack=None)
         expect(scores() == {"T1558.003": 2}, "a Loki rule with no annotation adds nothing")
         write(loki_attack="T1110, T1558.003")

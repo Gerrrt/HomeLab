@@ -53,8 +53,8 @@ The candidate selector, and why it is what it is
 ------------------------------------------------
     {log_type=~".+", log_type!="docker"}
 
-Every source in alloy/config.alloy stamps a `log_type` — journal, authlog,
-varlog, syslog — and alloy/docker.alloy stamps `log_type="docker"` on container
+Every source in alloy/logs.alloy and alloy/syslog.alloy stamps a `log_type` —
+journal, authlog, varlog, syslog — and alloy/docker.alloy stamps `log_type="docker"` on container
 logs. So this reads "every host log source Alloy defines, and no container
 logs". It is derived from how the estate is labelled rather than from a list
 kept here, which is the same argument as the paragraph above.
@@ -88,8 +88,8 @@ What is skipped, and named
 Rules that do not aggregate `by (host)` — the firewall, DHCP and IDS groups, and
 the `absent_over_time` watchdogs. They are scoped by `app` to a single device,
 so "which hosts should report" is not a question they have. They are listed in
-the output rather than passed over, because a check that silently examines four
-of sixteen rules is worse than one that says so.
+the output rather than passed over, because a check that silently examines a
+few of the rules is worse than one that says so.
 
 Rules whose every selector names one host by equality, `{host="morpheus", ...}`.
 FirewallRootSessionHeldOpen and FirewallGateRefusedRequest aggregate by host so
@@ -98,7 +98,7 @@ the difference they were judged blind to every other host, and failed on any
 host that happened to log the same words. A host-scoped rule names its hosts
 with `=~`, or not at all.
 
-Usage: scripts/check_loki_coverage.py [--window 7d] [--url http://...] [STACK]
+Usage: scripts/check_loki_coverage.py [--window 24h] [--url http://...] [STACK]
 """
 
 from __future__ import annotations
@@ -447,10 +447,10 @@ def main() -> int:
     ap.add_argument("--url", default="http://127.0.0.1:3100", help="live Loki")
     ap.add_argument(
         "--window",
-        default="7d",
-        help="how far back to look (default 7d). Long enough that a quiet host "
-        "is not mistaken for an unreachable one, short enough to stay "
-        "inside the current labelling — see the docstring.",
+        default="24h",
+        help="how far back to look (default 24h, the Makefile's WINDOW). The "
+        "window sets detection lag, so it is as short as the quietest host "
+        "allows — the Makefile's WINDOW comment says why (#335).",
     )
     args = ap.parse_args()
 

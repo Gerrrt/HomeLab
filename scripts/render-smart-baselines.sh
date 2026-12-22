@@ -79,12 +79,11 @@ PROM="${TEXTFILE_DIR}/smart-baselines.prom"
 #           collector predates #745 and emits no slot, so the row names the
 #           device label, which the rule falls back to; see above.
 # smaug     Intel DC S3520 boot disk (docs/hardware.md). Nothing pending or
-#           uncorrectable; normalised 099 against a threshold of 000. INERT
-#           until build-the-nas.md §6.4 runs the collector on smaug (#483,
-#           ADR-0047): the device label is whatever it emits, and /dev/sdc is
+#           uncorrectable; normalised 099 against a threshold of 000. The
+#           collector has run on smaug since build-the-nas.md §6.4 was done on
+#           2026-09-21 (#483, ADR-0047). The row first named /dev/sdc,
 #           node_disk_info's name for the one non-rotational disk there on
-#           2026-09-20. §6.4 step 1 confirms it and step 4 corrects this row.
-#           Moved to /dev/sdb on 2026-09-29 (#599). The pool went onto the
+#           2026-09-20, and moved to /dev/sdb on 2026-09-29 (#599). The pool went onto the
 #           chipset that day (ADR-0052), and after that the letters moved
 #           again on a boot that changed only the memory. So on smaug a
 #           letter is not stable across reboots, and since #745 the row names
@@ -95,7 +94,7 @@ PROM="${TEXTFILE_DIR}/smart-baselines.prom"
 #           since the audit of 2026-11-13, overall assessment passing, ~90%
 #           endurance left. The count surfaced only once gandalf began pushing
 #           metrics (#1651, ADR-0126); its collector emits the slot, so the row
-#           names the port, the S3510 on the chipset AHCI's ata1.
+#           names the port, the S3520 on the chipset AHCI's ata1.
 BASELINES=(
   "oracle   /dev/sda   32   2026-09-07   351"
   "smaug    pci-0000:00:17.0-ata-6    4   2026-09-16   483"

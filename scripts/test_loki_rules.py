@@ -19,7 +19,8 @@ lines therefore never fall inside another's window.
 That holds only if every rule's range fits in GAP or is declared, so it is
 checked rather than trusted: the runner reads each rule's longest [range]
 from its expr, and a case whose rule reaches further than GAP must either
-declare `window` at least that long (the absence rules: 30m, 2h, 9h) or say
+declare `window` at least that long (the four absence rules past GAP, two at
+30m, one at 2h and one at 9h) or say
 `isolated_by:` how it stays apart. The new-device rules look back 7 days and
 say `isolated_by: mac`, because a week each would not fit in what Loki
 accepts. That is checked too: the label has to be one the rule extracts or the
@@ -290,10 +291,7 @@ def load_rules(rules_dir: pathlib.Path) -> dict[str, dict]:
         for group in (yaml.safe_load(f.read_text(encoding="utf-8")) or {}).get("groups", []):
             for r in group.get("rules", []):
                 if "alert" in r:
-                    rules[r["alert"]] = {
-                        "expr": r["expr"],
-                        "severity": (r.get("labels") or {}).get("severity", ""),
-                    }
+                    rules[r["alert"]] = {"expr": r["expr"]}
     return rules
 
 
@@ -594,9 +592,9 @@ def self_test() -> int:
         return {"labels": {"app": "j"}, "entries": [{"before": "3m", "line": line}]}
 
     rules = {
-        "Crit": {"expr": "x", "severity": "critical"},
-        "Warn": {"expr": "x", "severity": "warning"},
-        "LokiRulerWatchdog": {"expr": "vector(1)", "severity": "none"},
+        "Crit": {"expr": "x"},
+        "Warn": {"expr": "x"},
+        "LokiRulerWatchdog": {"expr": "vector(1)"},
     }
     both = [
         {"alert": "Crit", "name": "a", "expect": [{"h": "x"}]},

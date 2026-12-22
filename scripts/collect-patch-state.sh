@@ -25,14 +25,14 @@
 # WHAT IT COVERS, as of #360. This script now runs on agent hosts too, installed
 # by scripts/install-agent-collectors.sh — it is shipped unchanged and needs no
 # per-host variant, because everything it reads is in the same place on every
-# apt system. `prometheus` and `oracle` are covered today.
+# apt system. It runs on every apt host install-agent-collectors.sh is pointed
+# at, `Saruman` and `gandalf` among them, as well as the monitoring host.
 #
-# WHAT IT STILL DOES NOT COVER. `morpheus` is FreeBSD and has no apt at all —
-# `pkg version -vRL=` is the equivalent and nothing here speaks it. That is the
-# gap that matters most, since docs/security.md names a pfSense vulnerability as
-# an accepted, undefended threat.
+# WHAT IT DOES NOT COVER. `morpheus` is FreeBSD and has no apt at all; its
+# packages are scripts/collect-pkg-state.sh's (#378), which speaks
+# `pkg version` instead.
 #
-# `Saruman` is now covered by the apt-get fallback above rather than blocked.
+# `Saruman` is covered by the apt-get fallback below rather than blocked.
 # #360 guessed it would need `update-notifier-common` installed; the truth is
 # worse and simpler — Proxmox VE 9 is Debian 13, where that package does not
 # exist at all. It is reachable only from the user's Mac, not from the
@@ -45,6 +45,7 @@
 # with nothing to report and a host whose collector died.
 #
 # Usage: scripts/collect-patch-state.sh [--print]
+#        scripts/collect-patch-state.sh --self-test
 #        --print writes to stdout instead of the textfile directory.
 set -uo pipefail
 

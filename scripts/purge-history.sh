@@ -6,7 +6,9 @@
 # earlier commit still contains it, and `git show <sha>:<path>` will hand it
 # straight back. This rewrites history so those blobs stop existing.
 #
-# What it removes:
+# This has been run once already (docs/runbooks/purge-git-history.md says what
+# it removed). What it removes, as written for that run — the SHA names a commit
+# from before the rewrite, which no longer exists:
 #   * certificates/           — TLS private keys deleted in commit 647d90a but
 #                               still reachable at 647d90a~1
 #   * the shared SNMP community string, wherever it appears

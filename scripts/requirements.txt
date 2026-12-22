@@ -4,9 +4,10 @@
 # never pip. Dependabot's pip entry for /scripts bumps the version and the
 # hashes together.
 #
-# Hashes for the sdist and the x86_64 manylinux wheels of the CPython versions a
-# runner or a host here plausibly has. pip needs the hash of whichever file it
-# picks, so a missing one fails closed rather than installing unchecked.
+# Hashes for every file the release publishes, the sdist and every wheel, the
+# set `uv pip compile --generate-hashes --universal` writes (as the mutation
+# lock does): keep the whole set on a bump. pip needs the hash of whichever
+# file it picks, so a missing one fails closed rather than installing unchecked.
 PyYAML==6.0.4 \
     --hash=sha256:070c22b6f490d6cc30912be9fb9ab1af9c752769b39b53616f6510c3f038ee6a \
     --hash=sha256:0a3a351f04dc124f9357512bdb80ac37cd1750cf1371da33e7cbb96d80ac865f \

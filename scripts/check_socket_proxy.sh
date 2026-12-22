@@ -16,7 +16,7 @@
 # environment read from stacks/observability/compose.yaml and the real socket
 # behind it, read-only. It makes every request from inside the proxy
 # container to its own listener, so no second image and no network are needed,
-# and then asserts on two things:
+# and then asserts on three things:
 #
 #   allowed  the paths docker.alloy's three components use answer 200. A
 #            too-narrow rule fails here and not as an agent that stays healthy

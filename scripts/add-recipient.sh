@@ -17,7 +17,7 @@
 #     the default outcome of doing this by hand and forgetting the second step.
 #
 # ONLY THE PUBLIC HALF EVER REACHES THIS SCRIPT. The private half of the key
-# being added must never exist on this host — see the guard in section 2, and
+# being added must never exist on this host — see the guard in section 3, and
 # docs/runbooks/back-up-the-age-key.md for where it should live instead.
 #
 # Usage: scripts/add-recipient.sh <age1-public-key> [stack]

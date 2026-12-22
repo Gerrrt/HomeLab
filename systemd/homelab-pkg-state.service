@@ -13,9 +13,9 @@
 # homelab-smart-state-remote.service, and for the same reason. Those series carry
 # instance="prometheus" as a consequence, which the collector states.
 #
-# RUNS AS robo, with no privilege at all. It needs the operator key that reaches
-# the firewall — the one backup-firewall.sh has used since #92 — and nothing
-# else. There is deliberately no root half here to split off: reading pkg status
+# RUNS AS robo, with no privilege at all. It needs the JOBS KEY that reaches
+# the firewall's gate, /home/robo/.ssh/id_ed25519_jobs (ADR-0152), the one
+# homelab-backup-firewall.service uses, and nothing else. There is deliberately no root half here to split off: reading pkg status
 # needs no privilege, unlike smartctl.
 #
 # IT WRITES TO THE FIREWALL, mildly: `pkg version -R` fetches the repository

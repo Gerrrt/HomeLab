@@ -7,7 +7,9 @@
 #   scripts/install-host-units.sh --check     assert the units are coherent (offline, no privilege)
 #   scripts/install-host-units.sh --install   install them and reload systemd (needs root)
 #   scripts/install-host-units.sh --install --profile sensitive   on trinity: the DOCKER-USER rule alone
-#   scripts/install-host-units.sh --status    show what systemd has loaded, and prove the ordering
+#   scripts/install-host-units.sh --status    show what systemd has loaded, docker's ordering included
+#   scripts/install-host-units.sh --prove-ordering   prove the waiter holds docker back, in the caller's
+#                                                    user manager (by hand only: no test or CI step runs it)
 #
 # WHY A SEPARATE INSTALLER
 #
@@ -50,9 +52,10 @@
 # systemd has loaded instead. The DOCKER-USER unit is started at once, because
 # docker is already up and the rule needs nothing else.
 #
-# --profile sensitive is `trinity`. It has no address waiter, because the
-# sensitive stack does not publish on an address the host may not yet hold, so
-# it gets the DOCKER-USER unit alone.
+# --profile sensitive is `trinity`. It gets the DOCKER-USER unit alone, with no
+# address waiter, although the sensitive stack does publish on a specific
+# address: AdGuard's port 53 on DNS_BIND_ADDR (10.0.99.40). ADR-0105 names that
+# as the same exposure and leaves extending the waiter to it as a follow-up.
 
 set -uo pipefail
 

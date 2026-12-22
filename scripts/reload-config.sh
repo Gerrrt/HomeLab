@@ -14,7 +14,7 @@
 # someone restarted the container by hand. The failure mode is the bad one: the
 # tool says done, and only the target tells you otherwise, minutes later.
 #
-# Reload rather than restart, for all three:
+# Reload rather than restart, for all four:
 #
 #   prometheus    POST /-/reload, gated behind --web.enable-lifecycle, which
 #                 compose.yaml sets. A restart would drop the TSDB head.
@@ -29,7 +29,7 @@
 #                 came back 400 "Unknown module" while `make up` reported
 #                 success. Adding a service with a mounted config means adding
 #                 it here, and nothing enforces that but this comment.
-#   snmp-exporter POST /-/reload. v0.30.1 serves this unconditionally — there
+#   snmp-exporter POST /-/reload. It serves this unconditionally — there
 #                 is no lifecycle flag to enable, unlike Prometheus. That is
 #                 what lets an SNMP community rotation be `make render && make
 #                 reload` rather than a container recreate.
@@ -279,7 +279,7 @@ reload_one() {
 # SIGHUP. The problem is verifying that the reload landed, which is the whole
 # point of this script:
 #
-#   * `compose exec ... wget` works for the three above because their images are
+#   * `compose exec ... wget` works for the four above because their images are
 #     Alpine/BusyBox based. grafana/alloy is not. There is no wget and no curl
 #     inside it to POST with.
 #   * SIGHUP needs nothing in-container, but it is silent. Alloy keeps serving
@@ -465,4 +465,4 @@ if grep -qx home-assistant <<<"${declared}"; then
   restart_home_assistant
 fi
 
-printf '\033[0;32mreloaded\033[0m — every service re-read its config from disk\n'
+printf '\033[0;32mreloaded\033[0m — each service this script handles re-read its config from disk\n'

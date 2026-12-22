@@ -27,6 +27,7 @@ the past, and must stay queryable from the ingester for the length of a run:
     and wider is harmless here.
 
 Usage: loki_scratch_config.py <loki-config.yaml> <work-dir> [--for-tests]
+       loki_scratch_config.py --self-test
 """
 
 import pathlib
@@ -69,7 +70,57 @@ def scratch(cfg: dict, work: str, for_tests: bool = False) -> dict:
     return cfg
 
 
+def self_test() -> int:
+    """scratch() on fixture configs, so a wrong key shows here rather than as a Loki boot failure."""
+    failed = 0
+
+    def check(name: str, ok: bool) -> None:
+        nonlocal failed
+        print(f"\033[0;32m  PASS\033[0m {name}" if ok else f"\033[0;31m  FAIL\033[0m {name}")
+        failed |= not ok
+
+    def base() -> dict:
+        return {
+            "common": {"path_prefix": "/loki", "storage": {"filesystem": {"chunks_directory": "/loki/chunks"}}},
+            "storage_config": {"tsdb_shipper": {}, "filesystem": {}},
+            "compactor": {"working_directory": "/loki/compactor"},
+            "ruler": {"storage": {"type": "local", "local": {"directory": "/etc/loki/rules"}}},
+        }
+
+    def paths(node: object) -> list[str]:
+        if isinstance(node, dict):
+            return [p for v in node.values() for p in paths(v)]
+        if isinstance(node, list):
+            return [p for v in node for p in paths(v)]
+        return [node] if isinstance(node, str) and node.startswith("/") else []
+
+    out = scratch(base(), "/w")
+    found = paths(out)
+    check("every path is under <work>", bool(found) and all(p.startswith("/w/") for p in found))
+    check("the ring advertises loopback", out["common"]["instance_addr"] == "127.0.0.1")
+    check("the ruler reads <work>/rules", out["ruler"]["storage"]["local"]["directory"] == "/w/rules")
+    check("without --for-tests no querier or ingester is added", "querier" not in out and "ingester" not in out)
+    tests = scratch(base(), "/w", for_tests=True)
+    check(
+        "--for-tests adds the three settings",
+        tests["querier"]["query_ingesters_within"] == "0"
+        and tests["ingester"]["max_chunk_age"] == "168h"
+        and tests["ingester"]["chunk_retain_period"] == "1h",
+    )
+    no_ruler = base()
+    del no_ruler["ruler"]
+    out = scratch(no_ruler, "/w")
+    check(
+        "a config with no ruler gains one",
+        out["ruler"]["storage"]["local"]["directory"] == "/w/rules"
+        and out["ruler"]["rule_path"] == "/w/data/rules-temp",
+    )
+    return failed
+
+
 def main(argv: list[str]) -> int:
+    if "--self-test" in argv:
+        return self_test()
     args = [a for a in argv if not a.startswith("--")]
     if len(args) != 2:
         print(__doc__, file=sys.stderr)

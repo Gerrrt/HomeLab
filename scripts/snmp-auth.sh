@@ -4,8 +4,8 @@
 # writer for the net-snmp snmp.conf that carries a device's credential.
 # Sourced, not executed.
 #
-# This exists because the estate is mixed on purpose (ADR-0036): two devices
-# are polled over SNMPv3 authPriv and two over SNMPv2c, and a device's shape —
+# This exists because the estate is mixed on purpose (ADR-0036): three devices
+# are polled over SNMPv3 authPriv and one over SNMPv2c, and a device's shape —
 # one community, or a user with two passphrases — is declared in exactly one
 # place, the auth block the exporter itself reads. Every tool that needs to
 # know derives it from there: snmp-targets.sh to name the secret keys,

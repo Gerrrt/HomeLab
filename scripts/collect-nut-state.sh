@@ -68,7 +68,7 @@ if [[ "${1:-}" == "--self-test" ]]; then
   same() { if [[ "$2" == "$3" ]]; then ok "$1"; else bad "$1"; printf '       got      %s\n       expected %s\n' "$2" "$3"; fi; }
 
   same "on line is readable"           "$(classify $'OL\nrc=0')"                          "1 OL"
-  same "on battery, charging is readable" "$(classify $'OB DISCHRG\nrc=0')"              "1 OB DISCHRG"
+  same "on battery, discharging is readable" "$(classify $'OB DISCHRG\nrc=0')"              "1 OB DISCHRG"
   same "stale data is not"             "$(classify $'Error: Data stale\nrc=1')"           "0 Data stale"
   same "a driver not connected is not" "$(classify $'Error: Driver not connected\nrc=1')" "0 Driver not connected"
   same "no answer at all is not"       "$(classify 'rc=255')"                             "0 no answer"

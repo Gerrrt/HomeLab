@@ -325,7 +325,7 @@ OUT_OF_BAND = (
         # matched and discarded deliberately: anchoring on it is what stops the
         # pattern latching onto the 4 when the firmware is absent.
         "running": re.compile(r"Integrated Lights-Out\s+\d+\s+(\d+\.\d+)"),
-        # network.md:273 gives shiva the OS cell "iLO 2.82".
+        # network.md gives shiva the OS cell "iLO 2.82".
         "documented": re.compile(r"^iLO\s+(\d+\.\d+(?:\.\d+)*)$"),
     },
     {
@@ -572,9 +572,11 @@ def self_test() -> int:
                     series(instance="saruman", pretty_name="Debian GNU/Linux 13 (trixie)"),
                 ],
                 "pve_version_info": [series(host="saruman", release="9", version="9.2.11")],
+                "truenas_version_info": [series(host="Smaug", release="25.10.7")],
                 "sysDescr": [
                     series(device="shiva", sysDescr="Integrated Lights-Out 4 2.82 Feb 06 2023"),
                     series(device="morpheus", sysDescr="pfSense morpheus 2.9.0-RELEASE FreeBSD 16.0-CURRENT amd64"),
+                    series(device="neo", sysDescr="RouterOS CRS326-24G-2S+ 7.24.6 (long-term)"),
                 ],
             }
         )
@@ -586,6 +588,11 @@ def self_test() -> int:
             running.get("saruman"),
         )
         check("sysDescr gives morpheus its FreeBSD half", ("FreeBSD 16.0-CURRENT", "sysDescr"), running.get("morpheus"))
+        check(
+            "truenas_version_info is read, host lower-cased",
+            ("TrueNAS 25.10.7", "truenas_version_info"),
+            running.get("smaug"),
+        )
 
         doc = "docs/hardware.md"
         check(
@@ -630,6 +637,18 @@ def self_test() -> int:
         check(
             "a documented cell it cannot read fails rather than passes",
             ["docs/network.md:shiva"],
+            quietly(check_out_of_band_versions, "fixture"),
+        )
+
+        def neo_says(cell: str):
+            return lambda device: {"neo": [("docs/network.md", cell)]}.get(device, [])
+
+        documented_cells = neo_says("RouterOS 7")
+        check("neo's RouterOS major release that matches passes", [], quietly(check_out_of_band_versions, "fixture"))
+        documented_cells = neo_says("RouterOS 6")
+        check(
+            "neo's RouterOS major release that moved fails",
+            ["docs/network.md:neo"],
             quietly(check_out_of_band_versions, "fixture"),
         )
 

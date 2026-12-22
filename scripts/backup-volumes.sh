@@ -127,8 +127,9 @@
 # and-quiesce shape cannot do, and it wants the same sentinel table, the same
 # verify() and the same set layout rather than a second copy of them.
 # scripts/backup-library.sh does the same on trinity for Immich's library, a
-# bind mount no volume set can hold (ADR-0064). The
-# guard just above the argument parsing returns to the caller, so everything
+# bind mount no volume set can hold (ADR-0064). scripts/backup-wiki.sh and
+# scripts/backup-offsite.sh source it too, for the tables, the set helpers and
+# the MANIFEST readers. The guard just above the argument parsing returns to the caller, so everything
 # above it is a library and everything below it is this script.
 #
 # Usage:
@@ -168,7 +169,7 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 #
 # The real script, run end to end with real age and real docker against a
 # throwaway repository, volume and keys — scripts/volume-selftest-fixture.sh
-# says what it builds. Only when RUN as --self-test: five scripts source this
+# says what it builds. Only when RUN as --self-test: four scripts source this
 # file, with their own arguments still in "$@", and one of them asking for its
 # own self-test must not get this one.
 #
@@ -654,6 +655,8 @@ declare -A SENTINEL=(
   [vaultwarden-data]="./db.sqlite3"
   [memos-data]="./memos_prod.db"
   [home-assistant-config]="./.HA_VERSION"
+  # DISPOSABLE, so never archived (ADR-0055). The row stays: listing_verdict
+  # reads every sentinel, so AdGuard's files inside another archive are named.
   [adguard-work]="./data/sessions.db"
   [immich-db]="./PG_VERSION"
   [paperless-data]="./index"
@@ -702,6 +705,7 @@ declare -A COMPANIONS=(
   [vaultwarden-data]="./rsa_key.pem ./db.sqlite3-wal ./attachments ./sends ./icon_cache"
   [memos-data]="./memos_prod.db-wal ./assets"
   [home-assistant-config]="./.storage ./home-assistant_v2.db"
+  # Read only while adguard-work is archived, which it is not (DISPOSABLE).
   [adguard-work]="./data/stats.db ./data/filters"
   [immich-db]="./base ./pg_wal ./postgresql.conf"
   [paperless-data]="./log ./celerybeat-schedule.db"
@@ -1287,7 +1291,8 @@ opens() {
 #
 # Whole-line comparison rather than $NF, and -tzf rather than -tzvf, because
 # Grafana's plugin and dashboard trees contain filenames with spaces. Matching
-# whole lines also means only top-level entries can satisfy a sentinel.
+# whole lines also means a sentinel is a full relative path, at any depth: a
+# nested one such as ./caddy/instance.uuid matches only that path.
 listing_verdict() {
   local vol="$1" companions all="" soft="" v
   companions="${COMPANIONS[$vol]:-}"
@@ -1485,8 +1490,7 @@ verify() {
 # compare as strings because is_stamp() fixes their shape.
 declare -A VOLUME_SINCE=(
   [speedtest-data]="20261006T000000Z"   # #915, deployed 2026-10-06 02:13Z
-  # #2059. Not deployed yet: the first nightly set after its first `make up`.
-  # If it lands later than this, move the stamp to that night's set.
+  # #2059, deployed on trinity 2026-12-04.
   [wealthfolio-data]="20261205T000000Z"
 )
 
@@ -1714,7 +1718,9 @@ prune() {
 # three tables, check_sentinel_table(), the set helpers, verify(), verify_set()
 # and prune() — and stops here, so one sentinel table and one set of
 # assertions cover the archives written on this host AND the one pulled off
-# smaug (ADR-0045). Nothing above this line may gain a side effect beyond
+# smaug (ADR-0045). backup-library.sh, backup-wiki.sh and backup-offsite.sh
+# source it the same way, so the rule binds all four: nothing above this line
+# may gain a side effect beyond
 # `set -euo pipefail`, `umask 077` and definitions: a sourcing caller has not
 # parsed its own arguments yet, and OUT_DIR, KEEP and VOLUMES are what it
 # overrides after this returns.

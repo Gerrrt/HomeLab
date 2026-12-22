@@ -331,12 +331,15 @@ main() {
       log "DEGRADED: apt install failed"; fi ) &
   local apt_pid=$!
 
-  ensure_pyyaml
-  local imgs; imgs=$(lint_images)
-  [ "$DRY" = 1 ] || printf '%s\n' "$imgs" >"$STATE/lint-images.txt"
+  # PyYAML from PyPI is network trouble like any other: without it the image
+  # list cannot be read, so the pulls are skipped rather than the run failed.
+  local imgs=''
+  if ensure_pyyaml; then imgs=$(lint_images)
+  else log "DEGRADED: PyYAML not installed; lint images not pulled"; fi
 
   # Docker: start, pull the lint images in parallel, stop cleanly for the snapshot
-  if [ "$DRY" = 1 ]; then printf '%s\n' "$imgs" | sed 's/^/would pull: /' >&2
+  if [ -z "$imgs" ]; then :
+  elif [ "$DRY" = 1 ]; then printf '%s\n' "$imgs" | sed 's/^/would pull: /' >&2
   elif start_dockerd; then
     printf '%s\n' "$imgs" | xargs -P 4 -I{} sh -c 'docker pull -q "{}" >/dev/null || echo "DEGRADED: pull {}" >&2'
     stop_dockerd
@@ -347,6 +350,9 @@ main() {
     run pipx run --spec "yamllint==$YL" yamllint --version || log "DEGRADED: yamllint"
     run pipx run --spec "ruff==$RF" ruff --version || log "DEGRADED: ruff"
     run pipx run --spec "ansible-lint==$AL" ansible-lint --version || log "DEGRADED: ansible-lint"
+    # This proves ansible/requirements.yml's pins resolve and warms the
+    # download cache. It installs to ~/.ansible/collections, not the
+    # ansible/.ansible/ that lint.sh's ansible-lint installs into for itself.
     run pipx run --spec "ansible-core==$AC" ansible-galaxy collection install \
         -r ansible/requirements.yml || log "DEGRADED: galaxy collections"
   else

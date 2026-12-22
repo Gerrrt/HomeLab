@@ -55,8 +55,9 @@
 #
 # What ships where
 # ----------------
-# config.alloy always; docker.alloy only to the docker runtime; syslog.alloy
-# never — it is the listener morpheus sends to, and it belongs on the
+# config.alloy always; logs.alloy too, except to a --metrics-only host;
+# docker.alloy only to the docker runtime, and never with --metrics-only;
+# syslog.alloy never — it is the listener morpheus sends to, and it belongs on the
 # monitoring host alone. The header of alloy/config.alloy has the reasoning.
 #
 # ingest-ca.pem, the estate CA's certificate, goes with them to every target,
@@ -441,8 +442,9 @@ docker)
     -c 'rm -f /dst/* && cp /src/haproxy.cfg /dst/ && chmod 0644 /dst/haproxy.cfg'
   # The user, group and filesystem are compose.yaml's docker-socket-proxy
   # (#1874): nobody plus the socket's group, a read-only root, and the two
-  # tmpfs its HAProxy writes, a pidfile in /run and scratch in /tmp. This
-  # script missed that change until trinity was found still running the old
+  # tmpfs its HAProxy writes, a pidfile in /run and scratch in /tmp. Not
+  # carried over: init and pids_limit 512, which compose's service defaults
+  # give it. This script missed that change until trinity was found still running the old
   # shape as root on 2026-11-30.
   docker run -d --name alloy-socket-proxy \
     --network alloy \
@@ -468,8 +470,10 @@ docker)
 
   info "recreating container alloy (log gid ${LOG_GID}, alloy gid ${ALLOY_GID}, host label ${HOSTNAME_LABEL})"
 
-  # compose.yaml's `alloy` service, flag for flag. Read that file's comments
-  # before changing anything here; each line below has a measured reason there.
+  # compose.yaml's `alloy` service, flag for flag but one: its mem_limit and
+  # memswap_limit (768m) are not set here, so a remote Alloy runs unbounded.
+  # Read that file's comments before changing anything here; each line below
+  # has a measured reason there.
   # No --hostname: ALLOY_HOSTNAME does the labelling, and a container hostname
   # registers a DNS name (config.alloy header). No /var/lib/docker/containers:
   # nothing reads it (#188). No syslog port is published: syslog.alloy is not
@@ -559,9 +563,7 @@ native)
   # The CA likewise: removed, then installed again below from this checkout.
   $SUDO find /etc/alloy -maxdepth 1 \( -name '*.alloy' -o -name '*.pem' \) -delete
   $SUDO install -m 0644 -o root -g root "${STAGE}"/*.alloy /etc/alloy/
-  if [[ -n "${INGEST_CA_FILE}" ]]; then
-    $SUDO install -m 0644 -o root -g root "${STAGE}/ingest-ca.pem" "${INGEST_CA_FILE}"
-  fi
+  $SUDO install -m 0644 -o root -g root "${STAGE}/ingest-ca.pem" "${INGEST_CA_FILE}"
 
   # The unit reads this as its EnvironmentFile, so every line reaches the
   # process — CONFIG_FILE and CUSTOM_ARGS are the package's own, the rest are
@@ -655,15 +657,15 @@ expected=2
 # on a command line.
 mon_curl() {
   printf 'header = "Authorization: Bearer %s"\n' "${INGEST_TOKEN_READER}" \
-    | curl -K - -fsS --max-time 10 ${CURL_CA[@]+"${CURL_CA[@]}"} "$@"
+    | curl -K - -fsS --max-time 10 "${CURL_CA[@]}" "$@"
 }
 
 arrival_failed=0
 if ((VERIFY)); then
   if [[ -z "${INGEST_TOKEN_READER:-}" ]]; then
     warn "no reader token (INGEST_TOKEN_READER) — skipping the arrival check; run it by hand with the queries below"
-  elif ! curl -fsS --max-time 5 ${CURL_CA[@]+"${CURL_CA[@]}"} "${MON_URL}:${PROM_PORT}/-/ready" >/dev/null 2>&1; then
-    warn "${MON_URL}:${PROM_PORT} is not reachable from here, or its certificate does not verify against ${CURL_CA[1]:-nothing}; skipping the arrival check"
+  elif ! curl -fsS --max-time 5 "${CURL_CA[@]}" "${MON_URL}:${PROM_PORT}/-/ready" >/dev/null 2>&1; then
+    warn "${MON_URL}:${PROM_PORT} is not reachable from here, or its certificate does not verify against ${CURL_CA[1]}; skipping the arrival check"
   elif ! mon_curl "${MON_URL}:${PROM_PORT}/api/v1/query" --data-urlencode "query=vector(1)" >/dev/null 2>&1; then
     warn "${MON}:${PROM_PORT} refused the reader token — is INGEST_TOKEN_READER the one in ${TOKEN_FILE}? Skipping the arrival check"
   else

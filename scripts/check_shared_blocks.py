@@ -2,7 +2,7 @@
 """Every copy of a marked shared block is identical.
 
 Usage:
-  scripts/check_shared_blocks.py               check every tracked file
+  scripts/check_shared_blocks.py               check every tracked .sh, .py and .bash file
   scripts/check_shared_blocks.py --self-test   fixtures
 
 Some code here is copied on purpose. The collectors install onto their hosts
@@ -19,7 +19,8 @@ A copy is marked, in a shell or Python comment, by a pair of lines:
   # end shared-block: <name>
 
 Everything between the two marker lines is compared byte for byte across
-every tracked file that carries the name. This fails when:
+every tracked .sh, .py and .bash file that carries the name; a marker in any
+other file is not read. This fails when:
 
   - two copies of one name differ;
   - a name appears only once, because a block with no second copy is a

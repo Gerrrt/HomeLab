@@ -26,8 +26,10 @@ password manager, never in this repository or SOPS (ADR-0209, ADR-0213).
 
 WHAT IT DOES NOT DO. Upload a zip that was already there when it started:
 those are marked as seen, so a restart does not reload an old box over the
-current one. Retry a failed upload: the zip stays on disk, the failure is in
-the journal, and touching the file (or copying it in again) sends it.
+current one. Retry a failed upload on a timer: the zip stays on disk and the
+failure is in the journal, and it is sent again on the next event in the same
+loot/bloodhound/ directory, whether that is touching the file, copying it in
+again, or another zip landing beside it.
 
 Usage:
   bh_autoingest.py                 watch, as the systemd user service runs it
@@ -276,7 +278,6 @@ def watch(bh: BloodHound) -> int:
         "%e %w%f",
         *map(str, ROOTS),
     ]
-    lock = threading.Lock()
     with subprocess.Popen(cmd, stdout=subprocess.PIPE, text=True) as proc:
         log(f"watching {', '.join(map(str, ROOTS))}")
         assert proc.stdout is not None
@@ -290,13 +291,12 @@ def watch(bh: BloodHound) -> int:
                 continue
             if "ISDIR" in events:
                 time.sleep(2)
-            with lock:
-                for z in unseen(directory, state):
-                    try:
-                        ingest(bh, z, state, STATE)
-                    except (OSError, ValueError, RuntimeError, KeyError, urllib.error.URLError) as e:
-                        log(f"FAILED {z}: {e}")
-                        notify(f"upload of {z.name} failed: see journalctl --user -u bh-autoingest")
+            for z in unseen(directory, state):
+                try:
+                    ingest(bh, z, state, STATE)
+                except (OSError, ValueError, RuntimeError, KeyError, urllib.error.URLError) as e:
+                    log(f"FAILED {z}: {e}")
+                    notify(f"upload of {z.name} failed: see journalctl --user -u bh-autoingest")
     return proc.returncode or 1
 
 

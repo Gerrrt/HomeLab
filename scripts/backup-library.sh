@@ -249,6 +249,11 @@ SHIM
   assert "and the refusal wrote no set" \
     '[[ $(find "${T}/out" -mindepth 1 -maxdepth 1 -type d -name "2*" | wc -l) -eq 1 ]]'
 
+  mklib "${T}/nothumbs"
+  rm "${T}/nothumbs/thumbs/.immich"
+  SRC_FOR_TEST="${T}/nothumbs" run --local-only
+  check "a source without a derived tree's marker is refused by name, not by du" 1 "no .immich marker in ${T}/nothumbs/thumbs"
+
   UNSAFE="" run --local-only
   check "a source that is not a mountpoint is refused outside the self-test" 1 "not a mountpoint"
 
@@ -378,7 +383,7 @@ check_sentinel_table
 
 # upload before library: see WHY NOTHING IS STOPPED.
 MEMBERS=(./upload ./library ./profile ./backups ./thumbs/.immich ./encoded-video/.immich)
-MARKERS=(library upload profile backups)
+MARKERS=(library upload profile backups thumbs encoded-video)
 
 # Whether a set of need_kb fits in avail_kb and still leaves reserve_kb free.
 # Pure, so the self-test calls it with numbers.

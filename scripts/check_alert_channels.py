@@ -82,10 +82,6 @@ URL_FILE = re.compile(r"(?:url|credentials)_file:\s*(/etc/alertmanager/secrets/(
 AM_CHANNEL = re.compile(r'^\s*"([A-Z_]+):([a-z_]+)"\s*$', re.MULTILINE)
 
 
-def failures() -> list[str]:
-    return _FAILURES
-
-
 _FAILURES: list[str] = []
 _WARNINGS: list[str] = []
 

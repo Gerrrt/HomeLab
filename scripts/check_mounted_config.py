@@ -10,8 +10,9 @@ Prometheus was running the previous config: the `blackbox-latency` job added by
     grep -c blackbox-latency  .../prometheus.yaml            2
     docker exec prometheus grep -c ... /etc/prometheus/...   0
 
-compose.yaml bind-mounts four config files INDIVIDUALLY, and a single-file bind
-mount is pinned to the inode. `git merge` and `git checkout` write a temporary
+compose.yaml bind-mounted four config files INDIVIDUALLY (in 2026-12 it
+bind-mounts twenty single files, six of them committed config), and a
+single-file bind mount is pinned to the inode. `git merge` and `git checkout` write a temporary
 file and rename it over the target, so the file gets a new inode and the
 container keeps pointing at the old one. `/-/reload` then returns 200 having
 faithfully re-read the pre-merge content.
@@ -72,7 +73,8 @@ Usage: scripts/check_mounted_config.py [--fix] [STACK]
        --fix force-recreates the services whose config has gone stale.
        scripts/check_mounted_config.py --self-test
        --self-test proves the reader sees a stale mount as stale, on a
-       throwaway container: the case `docker cp` passed for a year.
+       throwaway container: the case `docker cp` passed for its first
+       three weeks.
 """
 
 from __future__ import annotations
@@ -147,12 +149,12 @@ def single_file_mounts(stack: str) -> list[tuple[str, str, pathlib.Path | None, 
             if host.is_file():
                 found.append((service, container, host, target))
             elif not host.exists() and not host.is_dir():
-                # A declared mount whose source does not exist is not a skip.
+                # A declared mount whose source does not exist is not dropped.
                 # Docker CREATES a directory at a missing bind-mount source, so
                 # the container silently gets a directory where its config
                 # should be — which is the #69 failure, and reporting nothing
                 # here would be the same silence in a new place. Returned with
-                # host=None so the caller can say so.
+                # host=None so the caller can name it, and count it as skipped.
                 found.append((service, container, None, target))
     return found
 
@@ -477,6 +479,7 @@ def main() -> int:
 
     stale: list[str] = []
     checked = 0
+    skipped = 0
     # `docker ps` prints container names, and a stack that sets `container_name`
     # (stacks/lab prefixes every service with `lab-`) names its containers
     # differently from its services. Matching the service name against that
@@ -487,6 +490,7 @@ def main() -> int:
     for service, container, host, target in mounts:
         if container not in alive:
             print(f"{YELLOW}  SKIP{RESET} {service} is not running")
+            skipped += 1
             continue
         if host is None:
             # Certificates are gitignored, so from a worktree this is expected
@@ -497,6 +501,7 @@ def main() -> int:
                 f"{YELLOW}  SKIP{RESET} {service}: no host file for {target} — "
                 f"gitignored, or missing from this checkout"
             )
+            skipped += 1
             continue
         try:
             host_bytes = host.read_bytes()
@@ -511,6 +516,7 @@ def main() -> int:
                 f"{YELLOW}  SKIP{RESET} {service}: {host.name} is not readable here "
                 f"(generated cert, owned by the container's uid)"
             )
+            skipped += 1
             continue
         inside = container_copy(container, target)
         if inside is None:
@@ -525,7 +531,15 @@ def main() -> int:
             stale.append(service)
 
     if not stale:
-        print(f"\nmounted config OK — {checked} single-file mount(s) in {args.stack!r} match the repository")
+        # Skips are named, not hidden: a run that compared nothing is how the
+        # lab's name bug above passed as OK.
+        note = f"; {skipped} skipped, see SKIP above" if skipped else ""
+        if checked == 0:
+            print(
+                f"\nmounted config NOT COMPARED — 0 of {len(mounts)} single-file mount(s) in {args.stack!r} were read{note}"
+            )
+        else:
+            print(f"\nmounted config OK — {checked} single-file mount(s) in {args.stack!r} match the repository{note}")
         return 0
 
     if not args.fix:

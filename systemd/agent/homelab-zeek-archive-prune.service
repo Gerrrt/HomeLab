@@ -9,7 +9,7 @@
 # RETENTION IS RECORDED HERE AND ONLY HERE. ZEEK_ARCHIVE_RETENTION_DAYS is the
 # number; the runbook points at this file rather than repeating it.
 #
-# Wrapped in run-scheduled.sh, unlike every other agent unit, because this one
+# Wrapped in run-scheduled.sh, one of two agent units that are, because this one
 # CAN be watched: fenrir's Alloy (stacks/sensor) reads the textfile directory
 # and writes to the lab's Prometheus on alexander, where ScheduledJobFailed,
 # ScheduledJobStale and ScheduledJobNeverRan in lab.rules.yaml read the result.

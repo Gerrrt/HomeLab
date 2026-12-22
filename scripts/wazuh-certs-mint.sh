@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 #
-# The entrypoint of the wazuh.certs-generator service (stacks/soc, stacks/scratch):
+# The entrypoint of the wazuh.certs-generator service (stacks/soc; stacks/scratch
+# mints with wazuh5-certs-mint.sh, ADR-0219):
 # mint the SOC's mTLS CA and leaves with the VENDORED Wazuh cert tool, offline,
 # and refuse a tool whose sha256 is not the one VENDORED records (#1008, ADR-0094).
 #
@@ -105,7 +106,7 @@ cp /wazuh-certificates/* /certificates/ || die "could not copy into /certificate
 echo "Changing certificate permissions"
 # The one departure from upstream's steps. It runs `chmod -R 500 /certificates`
 # and then `chmod -R 400 /certificates/*`. That glob skips dotfiles, so the
-# tracked .gitkeep in stacks/soc/wazuh/certs/ (and stacks/scratch/'s) kept the
+# tracked .gitkeep in stacks/soc/wazuh/certs/ kept the
 # 500 from the first command: executable, a mode change in the deploy checkout
 # after every mint. The directory and the generated files get the same modes,
 # and .gitkeep keeps its own.

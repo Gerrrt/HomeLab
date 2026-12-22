@@ -90,9 +90,11 @@ check() {
   verdict "the listener runs the copy in ${LIB_DIR}" "${LISTEN}'s ExecStart must be ${LIB_DIR}/deploy-listen.sh" \
     grep -qx "ExecStart=${LIB_DIR}/deploy-listen.sh" "${SRC}/${LISTEN}"
   # The topic is a secret; a command line is not (ps, systemctl status).
+  # Exit 1 only, grep's clean no-match: a missing file is exit 2, which a bare
+  # `!` would have passed.
   verdict "the listener keeps the topic off curl's command line" \
-    "deploy-listen.sh must hand curl the topic on stdin (-K -), not as an argument" \
-    bash -c "! grep -E '^[^#]*curl .*DEPLOY_PING_TOPIC' '${REPO_ROOT}/scripts/deploy-listen.sh'"
+    "deploy-listen.sh must exist and hand curl the topic on stdin (-K -), not as an argument" \
+    bash -c "grep -qE '^[^#]*curl .*DEPLOY_PING_TOPIC' '${REPO_ROOT}/scripts/deploy-listen.sh'; test \$? -eq 1"
   return "${FAILED}"
 }
 
@@ -154,6 +156,17 @@ self_test() {
     fail "a path unit watching the wrong file passes --check"
   else
     pass "a path unit watching the wrong file fails --check"
+  fi
+  rm -rf "${T}"
+  # check() against a copy with no scripts/deploy-listen.sh: the topic check
+  # must fail, not read the missing file as "no curl line found".
+  T="$(mktemp -d)"
+  cp -R "${REPO_ROOT}/systemd" "${T}/"
+  out="$(REPO_ROOT="${T}" SRC="${T}/systemd/kick" check 2>/dev/null)" || true
+  if [[ "${out}" == *"FAIL"*"deploy-listen.sh must exist"* ]]; then
+    pass "a missing deploy-listen.sh fails --check"
+  else
+    fail "a missing deploy-listen.sh passes --check"
   fi
   rm -rf "${T}"
   if (check >/dev/null); then pass "the committed units pass --check"; else fail "the committed units fail --check"; fi
