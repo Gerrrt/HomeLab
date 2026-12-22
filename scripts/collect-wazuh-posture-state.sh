@@ -201,6 +201,9 @@ if WAZUH5:
             lines.append(f"homelab_wazuh_sca_score_ratio{{{lab}}} {passed * 100 // (passed + failed) / 100}")
         for result, n in (("pass", passed), ("fail", failed), ("invalid", invalid)):
             lines.append(f'homelab_wazuh_sca_checks{{{lab},result="{result}"}} {n}')
+# homelab_wazuh_sca_checks and homelab_wazuh_sca_scan_end_timestamp_seconds
+# are informational: no rule reads them, so nothing notices an agent whose SCA
+# stopped scanning, and its last score stands (audit 2026-12-21, F0703).
 if ok["sca"]:
     for name, policy, passed, failed, invalid, end, score in sorted(sca):
         lab = f'agent="{name}",policy="{policy}"'

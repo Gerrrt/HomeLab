@@ -714,8 +714,13 @@ is a file under `pages/`, an `$include` line in `glance.yml` and a mount in
   `glance.yml`,
   [ADR-0202](../../docs/adr/0202-let-the-reader-token-read-alertmanagers-alert-list.md)).
   They count in *Alerts firing* here, in the headline strip and on Home.
-  What a silence holds is named under *Silenced*. If Alertmanager does not
-  answer, the panel says so and shows the rest.
+  What a silence holds is named under *Silenced*. A silence takes only those
+  Loki-ruler alerts out of the count: the rest of the count is Prometheus's
+  `ALERTS`, which knows nothing of silences, so a silenced alert from a
+  Prometheus rule is still counted, still listed under *Needs you*, and also
+  named under *Silenced*. *Silenced* is Alertmanager's `suppressed`, which
+  takes in inhibited alerts too. If Alertmanager does not answer, the panel
+  says so and shows the rest.
 - **Assurance: whether the proofs still prove.** The *Assurance* card shows
   each SLO's error budget left over 28 days, any control that has used three
   quarters of its window or is unproven (ADR-0154), how long ago the restore

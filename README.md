@@ -147,7 +147,7 @@ documents for different readers.
   statement in `vex/`, bound to one digest and one package and expiring after
   180 days, and the issue quotes its reason
   ([ADR-0186](docs/adr/0186-answer-cve-findings-that-do-not-apply-with-vex.md)).
-- **Documented decisions and runbooks.** 223 ADRs covering what was chosen
+- **Documented decisions and runbooks.** 224 ADRs covering what was chosen
   and what was rejected — including the costs accepted knowingly; 74
   runbooks for the operations that are easy to get wrong at 1am, one of which
   is the handover page a successor reads first. Every warning and critical
@@ -261,7 +261,7 @@ inbound passes may still reach it. Data flow and the maintained Mermaid topology
 │   ├── assurance-case.md     # why the security requirements are met (OpenSSF Silver)
 │   ├── privacy.md            # the household data map: what each service holds and sends out
 │   ├── diagrams/             # the network diagram (SVG) and its predecessors
-│   ├── adr/                  # 223 ADRs — architecture decision records
+│   ├── adr/                  # 224 ADRs — architecture decision records
 │   ├── exercises/            # purple-team exercise records — see its README
 │   └── runbooks/             # 74 runbooks; successor-handover.md is the front door
 └── Makefile                  # make help
@@ -435,9 +435,11 @@ enforces it, and `make pin-digests` re-resolves them.
 `compose.yaml` is the only place an image may be named, including images no
 service runs — the tar that takes backups and the scanner CI runs are both
 profile-gated entries there. CI parses every `docker run`, `pull` and `create`
-in the repository and requires each to resolve its image through
-`scripts/image-for.sh`, because the pin that caused this rule was not a wrong
-one but a missing one, and no amount of grepping finds those.
+in `scripts/*.sh` and in the Markdown at the root and under `docs/`, and
+requires each to resolve its image through `scripts/image-for.sh`. A stack's
+own README and shell elsewhere are not scanned. The rule exists because the
+pin that caused it was not a wrong one but a missing one, and no amount of
+grepping finds those.
 
 ## Roadmap
 

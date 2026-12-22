@@ -725,8 +725,9 @@ groups:
 
       - alert: UpsOutletGroupDelayChanged
         # 90 s off and 0 s on, all three groups, read 2026-11-24. The off
-        # delay is how long morpheus has to halt after it tells the UPS to
-        # turn off: on 2026-10-29 the groups went off 90 s after the command.
+        # delay is the time between a turn-off command and the outlets going
+        # off. Nothing in the estate sends one (morpheus only reads the card):
+        # on 2026-10-29 a turn-off given by hand at the card took 90 s.
         expr: |
           max by (job, instance, device, upsOutletGroupConfigIndex, upsOutletGroupConfigName) (
               upsOutletGroupConfigPowerOffDelay{device="mjolnir"} != 90

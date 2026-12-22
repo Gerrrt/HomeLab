@@ -4,9 +4,9 @@
 # two directives below are load-bearing in a way they are not elsewhere.
 #
 # SupplementaryGroups=docker, because converge.sh ends in `make up` and that
-# talks to the daemon. Same reasoning as the backup units: a login shell picks
-# the group up from /etc/group and a unit does not, so without it the failure
-# appears only under systemd and never by hand.
+# talks to the daemon. systemd very likely gives robo the group from
+# /etc/group anyway, so this is belt and braces, as on the backup units
+# (homelab-backup-volumes.service says why).
 #
 # The `backups` lock, shared with homelab-backup-volumes, homelab-backup-nas,
 # homelab-backup-wiki, homelab-verify-backups and homelab-prune-images. Not

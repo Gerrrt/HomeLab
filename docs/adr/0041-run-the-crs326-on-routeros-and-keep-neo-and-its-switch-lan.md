@@ -3,6 +3,17 @@
 **Status:** Accepted · 2026-09 · supersedes the plain-HTTP clause of
 [ADR-0018](0018-name-the-switch-and-leave-its-ui-on-plain-http.md)
 
+> [!NOTE]
+> **The `switch-ui` probe this ADR moves to `https` did not exist, and none
+> was added.** The `switch-ui` probes were removed on 2026-09-06, when the
+> switch LAN was closed to VLAN 99, a week before this ADR
+> ([`swap-the-switch.md`](../runbooks/swap-the-switch.md) says so). So nothing
+> verifies `neo`'s certificate or alerts on its leaf, which expires on
+> 2029-01-06: [`schedule-maintenance.md`](../runbooks/schedule-maintenance.md)
+> carries it as a diary row that says *nothing alerts*. Recorded after the
+> audit of 2026-12-21 (F0121). The text below is left as written, per
+> ADR-0001 and ADR-0115.
+
 ## Context
 
 [ADR-0018](0018-name-the-switch-and-leave-its-ui-on-plain-http.md) closed #97's

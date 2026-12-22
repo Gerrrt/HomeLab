@@ -182,9 +182,12 @@ settings were read on 2026-11-24**, at the card and over SNMP:
   remaining and on overload is disabled outright. The two thresholds sit at
   32767 seconds and 0 seconds, the far ends of their ranges.
 - **A 90-second turn-off delay and a 0-second turn-on delay on each group.**
-  The turn-off delay is how long `morpheus` has to halt after it tells the
-  UPS to turn off. On 2026-10-29 the groups went off 90 seconds after the
-  command.
+  The turn-off delay is how long the hosts would have after a turn-off
+  command before their outlets go off. Nothing in the estate sends one:
+  `morpheus`'s NUT only reads the card, and no write credential on it exists
+  ([`shut-down-on-the-ups.md`](runbooks/shut-down-on-the-ups.md)). The
+  switch-off on 2026-10-29 was given by hand at the UPS card, and the groups
+  went off 90 seconds after it.
 
 Prometheus reads both tables from the card. `UpsOutletGroupLoadShedEnabled`
 and `UpsOutletGroupDelayChanged` warn if a setting moves from the values

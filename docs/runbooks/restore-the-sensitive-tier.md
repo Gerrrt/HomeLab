@@ -351,6 +351,11 @@ Then from a client on Hicks — the checks a shell cannot do:
   each needs the master password and the second factor again. Not data loss —
   but it is the moment a lost authenticator is discovered, so make sure the
   recovery codes are where the admin token is before doing this on purpose.
+- **On a rebuilt `trinity`, put the kernel audit rules back.** They are
+  installed by hand and nothing alerts when they are missing
+  ([ADR-0208](../adr/0208-audit-the-key-hosts-into-loki.md)). Run
+  [`respond-to-a-security-alert.md`, *Install the audit rules*](respond-to-a-security-alert.md#install-the-audit-rules),
+  ending in its `--check`.
 
 ---
 

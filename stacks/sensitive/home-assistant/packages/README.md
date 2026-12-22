@@ -56,7 +56,10 @@ has no YAML form, and what it produces lands in `/config/.storage`, which is
 state, not configuration — `compose.yaml` says where that leaves the
 credentials.
 
-Only the shared rooms are named in these files. [`docs/security.md`](../../../../docs/security.md#what-this-repository-deliberately-does-not-publish)
+Only the shared rooms and one more are named in these files. The one more is
+the adults' bedroom light, `light.bedroom_bedroom` in `bedtime.yaml`, which is
+published on purpose: the owner does not count it as owner-linked (audit
+2026-12-21, F1178). [`docs/security.md`](../../../../docs/security.md#what-this-repository-deliberately-does-not-publish)
 keeps owner-linked device names, a child's room and camera-to-room mapping out
 of the repository, so an automation that needs one of those is a UI-side
 setting (a label, an area or a helper) that a package here reads, not an
