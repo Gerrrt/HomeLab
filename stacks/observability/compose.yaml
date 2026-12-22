@@ -173,8 +173,9 @@ x-service-defaults: &service-defaults
 # flood, and a fortnight without it does not exist until 2026-09-18. Re-derive
 # then, from `max_over_time(container_memory_rss{name="loki"}[14d])`; on the
 # nine quiet days in this window that peaked at 107-128 MiB, so expect roughly
-# 512M. Move the number and this paragraph together. It had not been
-# re-derived by 2026-12-21, so 1536M is still the flood-era number.
+# 512M. Move the number and this paragraph together. Read 2026-12-22, that
+# query gives 276 MiB against the 1536M limit. 1536M is still the flood-era
+# number; moving it is the owner's call, and this reading is what to size from.
 #
 # NO SWAP, DELIBERATELY. `memswap_limit` equals `mem_limit` on every service,
 # which sets `memory.swap.max` to 0. Left unset it defaults to 2x mem_limit,

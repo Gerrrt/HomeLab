@@ -57,9 +57,11 @@ x-service-defaults: &service-defaults
 # `overlayfs`), cAdvisor's Docker factory cannot read that store and logs
 # "unable to create containerd client", and only the root cgroup is exported.
 # build-the-sensitive-tier-host.md §4 found the same on trinity; the lab-guest
-# runbook now carries its daemon.json step. Until alexander is moved to
-# overlay2, the sizes come from the services' own process_resident_memory_bytes,
-# scraped by this Prometheus. On 2026-11-25 that matched the cgroup's own
+# runbook now carries its daemon.json step. alexander has since been moved:
+# `docker info` reads overlay2 and daemon.json turns the containerd
+# snapshotter off (read 2026-12-22; when it moved is not recorded). The sizes
+# below predate that and come from the services' own
+# process_resident_memory_bytes, scraped by this Prometheus. On 2026-11-25 that matched the cgroup's own
 # anon + file_mapped for each single-process service (prometheus 313 against
 # 183 + 130 MiB, loki 193 against 108 + 85, alloy 279 against 99 + 168), so it
 # is RSS in the sense #114 means, slightly generous.

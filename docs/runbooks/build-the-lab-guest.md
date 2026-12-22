@@ -40,7 +40,7 @@ is already built and validated; what is missing is somewhere to run it.
 | Address | `10.0.30.40/24` | Statics on this segment live **below `.100`**; the pool is `.100–.200`. Continues the decade spacing — `shiva` .10, `Saruman` .20 (after #421), `gandalf` .30 |
 | Kind | **VM, not LXC** | `stacks/lab` uses `cgroup: host`, `cap_drop: [ALL]` and a Docker socket mount. Docker in an LXC needs nesting and keyctl workarounds, and those settings behave differently under one. A VM has no such asterisks |
 | OS | **Ubuntu Server LTS** — `alexander` runs 26.04 | See below. This is the one that would have bitten quietly |
-| Disk | 100 GiB, on `large_data` | Prometheus is capped at 4 GB and Loki keeps 15 days of a small estate, so this is room rather than need. It is the size the guest has actually had since it was built on 2026-09-04, now recorded rather than inherited ([#562](https://github.com/Gerrrt/HomeLab/issues/562)). The thin pool is 876 GiB, and a thin disk costs only what is written |
+| Disk | 100 GiB, on `large_data` | Prometheus is capped at 4 GB and Loki keeps 15 days of a small estate, so this is room rather than need. It is the size the guest has actually had since it was built on 2026-09-04, now recorded rather than inherited ([#562](https://github.com/Gerrrt/HomeLab/issues/562)). The thin pool `large_data` is 876.21 GiB, 56.6% of its data and 2.0% of its metadata used, inside the volume group `large_data` of 894.22 GiB (`lvs` and `vgs` on `Saruman`, read 2026-12-22), and a thin disk costs only what is written |
 | RAM | 8 GB | The estate's whole stack runs on a 2012 MacBook with 8 GB. This one is smaller and has headroom for the domain arriving |
 
 > [!IMPORTANT]
@@ -333,11 +333,14 @@ gives. A fresh Docker 29 stores images through containerd, and Alloy's
 cAdvisor cannot read that store: it logs `unable to create containerd client`
 and exports only the root cgroup, so there is no `container_memory_rss` or
 any other per-container series for this host. `alexander` was built without
-this step, and the last record of it, on 2026-11-27, says it had not been
-switched; nothing records a switch since. That is why the memory limits in
-`stacks/lab/compose.yaml` are sized from process RSS, read up to 2026-11-25,
-instead. `docker info --format '{{.Driver}}'` on `alexander` says which store
-it is on now.
+this step and has since been switched: `docker info` reports the driver
+`overlay2`, and `/etc/docker/daemon.json` holds
+`{ "features": { "containerd-snapshotter": false } }` (read 2026-12-22). No
+record says when the switch was made. The memory limits in
+`stacks/lab/compose.yaml` were sized from process RSS, read up to 2026-11-25,
+while it was still on the containerd store, and have not been re-derived from
+the per-container series since. `docker info --format '{{.Driver}}'` on
+`alexander` says which store it is on now.
 
 On a guest already running the containerd store, switching costs a
 `make down`, a Docker restart and every image downloaded again. The named

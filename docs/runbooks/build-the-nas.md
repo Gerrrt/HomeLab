@@ -2179,6 +2179,12 @@ Prometheus. Then stop one deliberately, for example
 within the scrape interval and firing ten minutes later. Start it again with
 `docker start media-navidrome`.
 
+> **Done, on a day that went unrecorded.** Read 2026-12-22 from the monitoring
+> side: `smaug`'s node exporter, `10.0.40.30:9100`, serves
+> `homelab_container_running` and `homelab_container_state_timestamp_seconds`,
+> so the cron job exists and runs. The deliberate stop of step 3 is not
+> recorded.
+
 ### §6.10 — Turn certificate expiry collection on
 
 The TrueNAS UI's certificate expires on its own schedule, and nothing on the
@@ -2229,6 +2235,11 @@ The expiry line, `homelab_cert_checked` at `1`, and `node_textfile_scrape_error`
 at `0`. **When the UI's certificate is reissued** (System → Certificates), the
 next day's file carries the new date; see
 [`generate-certificates.md`](generate-certificates.md#management-console-certificates).
+
+> **Done, on a day that went unrecorded.** Read 2026-12-22 from the monitoring
+> side: `smaug`'s node exporter, `10.0.40.30:9100`, serves
+> `homelab_cert_expiry_timestamp_seconds` and `homelab_cert_checked`, so the
+> cron job exists and runs.
 
 ### §6.11 — Add MakeMKV, the disc ripper
 

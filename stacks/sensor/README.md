@@ -61,6 +61,14 @@ FoxIO's default: all but JA4X.
 which is fine for this non-commercial use and not for monetisation.
 `zeek/ja4/NOTICE` is the statement of what covers what.
 
+**What the scripts cost was never measured, and now cannot be.** ADR-0069
+promised a comparison of `capture_loss.log`'s `percent_lost` and
+`stats.log`'s `pkts_dropped` across the week before and the week after
+JA4 went live on 2026-10-04. It was never made, and the logs it needed are
+gone: `fenrir`'s archive, `/srv/sensor-data/zeek/archive`, now begins on
+2026-12-07 (read 2026-12-22), so nothing from 2026-10-04 to 2026-10-11
+survives.
+
 **To update it**, re-vendor at a full commit SHA and review the diff, which is
 upstream's change and nothing else:
 

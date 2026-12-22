@@ -284,7 +284,7 @@ The PDU has ten outlets. Write down what will plug into it:
 | `morpheus` (brick) | 1 |
 | `trinity` (brick) | 1 |
 | `gandalf` (brick) | 1 |
-| DL360 (one per power supply fitted) | 1–2 |
+| DL360 (one per power supply; it has two) | 2 |
 | KVM | 1 |
 | CRS326 (DC adapter) | 1 |
 | N1700W (12 V brick) | 1 |
@@ -292,10 +292,10 @@ The PDU has ten outlets. Write down what will plug into it:
 | Cable modem, the CODA56 (12 V brick; outlet 5 since 2026-11-22) | 1 |
 | Both laptops' chargers | 0: on the UPS's own outlets, beside the TP-Link |
 
-That is **9–10 of 10**, by the outlet map in
+That is **10 of 10**, by the outlet map in
 [`hardware.md`](../hardware.md#console-and-power-maps). The laptops'
-chargers go on the UPS's own outlets in either case: with two DL360
-supplies the PDU is full, it would be at twelve with them, and the laptops carry their own
+chargers go on the UPS's own outlets: with both DL360
+supplies on it the PDU is full, it would be at twelve with them, and the laptops carry their own
 batteries, so they need its outlets least. Do not daisy-chain a power strip
 off the PDU.
 
