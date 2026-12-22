@@ -154,7 +154,8 @@ def single_file_mounts(stack: str) -> list[tuple[str, str, pathlib.Path | None, 
                 # the container silently gets a directory where its config
                 # should be — which is the #69 failure, and reporting nothing
                 # here would be the same silence in a new place. Returned with
-                # host=None so the caller can name it, and count it as skipped.
+                # host=None so the caller can name it, and fail it when the
+                # container is running.
                 found.append((service, container, None, target))
     return found
 
@@ -244,6 +245,21 @@ def summary(stack: str, checked: int, total: int, skipped: int) -> str:
     return f"mounted config OK — {checked} single-file mount(s) in {stack!r} match the repository{note}"
 
 
+def missing_line(stack: str, services: list[str]) -> str:
+    """The error for running containers whose single-file mount source is gone.
+
+    Not a skip: Docker creates an empty directory at a missing bind-mount
+    source, so the container runs with a directory where its config should be
+    (#69), and a recreate would only do that again. Nothing is recreated for
+    it; the file has to come back first."""
+    names = ", ".join(sorted(set(services)))
+    return (
+        f"{len(set(services))} running container(s) in {stack!r} with a single-file mount whose source "
+        f"is missing from this checkout: {names}. Restore the file (certificates/ is gitignored, so run "
+        f"this from the deployment checkout, not a worktree) and run it again."
+    )
+
+
 def self_test() -> int:
     """The failure this file exists for, reproduced, against container_copy.
 
@@ -294,6 +310,11 @@ def self_test() -> int:
     check("and counts the skips", "3 skipped" in summary("lab", 0, 3, 3))
     check("a run that compared some is OK", summary("lab", 2, 3, 1).startswith("mounted config OK — 2"))
     check("a clean run names no skips", "skipped" not in summary("lab", 3, 3, 0))
+    check(
+        "a missing mount source is named as an error, each service once",
+        missing_line("lab", ["grafana", "grafana", "loki"]).startswith("2 running container(s) in 'lab'")
+        and "grafana, loki" in missing_line("lab", ["loki", "grafana"]),
+    )
 
     # shutil.which first: with no docker binary at all, subprocess.run raises
     # FileNotFoundError rather than returning non-zero, and the self-test
@@ -493,6 +514,7 @@ def main() -> int:
     alive = set(running.stdout.split())
 
     stale: list[str] = []
+    missing: list[str] = []
     checked = 0
     skipped = 0
     # `docker ps` prints container names, and a stack that sets `container_name`
@@ -508,15 +530,16 @@ def main() -> int:
             skipped += 1
             continue
         if host is None:
-            # Certificates are gitignored, so from a worktree this is expected
-            # and says only that the check must be run where the stack runs.
-            # From the deployment checkout it means a mount source has gone
-            # missing, which Docker papers over with an empty directory.
+            # The container is running, so this is the checkout it runs from
+            # or should be: a mount source gone missing, which Docker papers
+            # over with an empty directory. Certificates are gitignored, so a
+            # worktree has none; there it says to run this where the stack
+            # runs. Either way it is not a pass, and the run fails for it.
             print(
-                f"{YELLOW}  SKIP{RESET} {service}: no host file for {target} — "
-                f"gitignored, or missing from this checkout"
+                f"{RED}  FAIL{RESET} {service}: no host file for {target} — "
+                f"missing from this checkout (gitignored, or deleted)"
             )
-            skipped += 1
+            missing.append(service)
             continue
         try:
             host_bytes = host.read_bytes()
@@ -545,7 +568,11 @@ def main() -> int:
             print(f"{RED}  FAIL{RESET} {service}: {host.name} on disk differs from what the container has at {target}")
             stale.append(service)
 
+    if missing:
+        print("\n" + missing_line(args.stack, missing), file=sys.stderr)
     if not stale:
+        if missing:
+            return 1
         print("\n" + summary(args.stack, checked, len(mounts), skipped))
         return 0
 
@@ -598,7 +625,7 @@ def main() -> int:
         print(f"\nstill stale after recreate: {', '.join(still)}", file=sys.stderr)
         return 1
     print(f"{GREEN}  PASS{RESET} recreated, and the config now matches")
-    return 0
+    return 1 if missing else 0
 
 
 if __name__ == "__main__":

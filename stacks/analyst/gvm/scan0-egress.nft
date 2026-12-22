@@ -13,10 +13,13 @@
 # interface, the veth gvmn, reaches only garuda's MQTT broker point to point,
 # so it carries no scan traffic and is not filtered here.
 #
-# WHAT IT ALLOWS, outgoing on scan0: ARP to resolve the six, ARP replies (the
-# macvlan answering for its own .63), and IP to the six. Everything else is
-# counted, logged (rate-limited) and dropped. Replies from the six arrive as
-# ingress, which this egress hook does not touch.
+# WHAT IT ALLOWS, outgoing on scan0: ARP requests to resolve the six, ARP
+# replies to the six (the macvlan answering them for its own .63), and IP to
+# the six. Everything else is counted, logged (rate-limited) and dropped: a
+# reply is owed only to a host the scanner talks to, so a reply, crafted or
+# gratuitous, to any other host on the segment is dropped like the rest.
+# Replies from the six arrive as ingress, which this egress hook does not
+# touch.
 
 table netdev gvm_scan
 delete table netdev gvm_scan
@@ -32,7 +35,7 @@ table netdev gvm_scan {
   chain egress {
     type filter hook egress device "scan0" priority 0; policy drop;
     arp operation request arp daddr ip @six accept
-    arp operation reply accept
+    arp operation reply arp daddr ip @six accept
     ip daddr @six accept
     counter
     limit rate 5/second burst 20 packets log prefix "gvm-scan drop: " level warn

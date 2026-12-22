@@ -283,17 +283,17 @@ procedure, with `GARUDA` for `EDEN`, `garuda agent` in the Caddyfile and
 1. **On `alexander`:** `openssl rand -hex 32`, then
    `make secrets-edit STACK=lab` to add it as `INGEST_TOKEN_GARUDA`.
 2. **On `garuda`:** first `age` and `sops`. Kali packages `age`, but not
-   `sops`, so take `sops`'s release binary at `alexander`'s version, as
-   [`build-the-bloodhound-guest.md`](build-the-bloodhound-guest.md) §3 does
-   (3.9.4 on 2026-10-10):
+   `sops`, so take `sops`'s release binary as
+   [`build-the-bloodhound-guest.md`](build-the-bloodhound-guest.md) §3 does,
+   at the version and sha256 `scripts/prepare-bloodhound-guest.sh` pins:
 
    ```bash
    sudo apt-get -y install age
-   V=3.9.4
-   curl -fsSLO https://github.com/getsops/sops/releases/download/v$V/sops-v$V.linux.amd64
-   curl -fsSL https://github.com/getsops/sops/releases/download/v$V/sops-v$V.checksums.txt \
-     | grep " sops-v$V.linux.amd64$" | sha256sum -c -
-   sudo install -m 0755 sops-v$V.linux.amd64 /usr/local/bin/sops
+   pins="$(curl -fsSL https://raw.githubusercontent.com/Gerrrt/HomeLab/main/scripts/prepare-bloodhound-guest.sh)"
+   V="$(sed -n 's/^SOPS_VERSION=//p' <<<"$pins")"; SHA="$(sed -n 's/^SOPS_SHA256=//p' <<<"$pins")"
+   curl -fsSLo /tmp/sops "https://github.com/getsops/sops/releases/download/v$V/sops-v$V.linux.amd64"
+   echo "$SHA  /tmp/sops" | sha256sum -c - && sudo install -m 0755 /tmp/sops /usr/local/bin/sops
+   rm -f /tmp/sops
    ```
 
    Then, as `analyst`:

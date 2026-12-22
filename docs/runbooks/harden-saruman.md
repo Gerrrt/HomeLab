@@ -125,7 +125,8 @@ This is what `Saruman` needs:
 Alloy, the native agent
 ([ADR-0020](../adr/0020-run-the-lab-stack-in-a-guest-with-its-own-prometheus.md)),
 needs no source: `deploy-agent.sh` installs a pinned `.deb` from Grafana's
-releases.
+releases, and refuses one whose sha256 is not the one committed in
+`stacks/observability/alloy/alloy-deb.sha256`.
 
 Anything else is a vendor running code as root on the host that holds every
 guest. The audit found three:
