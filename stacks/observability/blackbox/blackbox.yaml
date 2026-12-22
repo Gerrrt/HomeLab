@@ -8,14 +8,16 @@
 # here was ever looking from the outside.
 #
 # Modules are referenced by name from targets/blackbox.yaml, for the two
-# `dns` ones from targets/blackbox-dns.yaml, and for `icmp_echo` from
-# targets/blackbox-eero.yaml. Pick by what the endpoint actually
+# `dns` ones from targets/blackbox-dns.yaml, for `icmp_echo` from
+# targets/blackbox-eero.yaml, and for `tcp_connect` from
+# targets/blackbox-latency.yaml. Pick by what the endpoint actually
 # serves, not by what would be nice:
 #
 #   http_2xx_lab_ca       https, certificate issued by certificates/ca.pem
 #   http_2xx_tier_ca      https, certificate issued by the sensitive tier's step-ca
 #   http_2xx_self_signed  https, certificate the device made for itself
 #   http_2xx_plain        http, no TLS on offer
+#   http_401_ingest_refused  https, the ingest proxy, which must refuse
 #   tcp_connect           anything at all holding the port open
 #   icmp_echo             a device that serves nothing it can be asked on, only ping
 #   dns_answers           a resolver, asked whether it still answers at all
@@ -29,7 +31,7 @@
 # verifies the chain — blackbox reads it off the handshake, before deciding
 # whether to trust it — and blackbox.rules.yaml turns that into the 30-day and
 # 7-day expiry alerts. Verification is a separate question from expiry, and the
-# three https modules answer it differently on purpose.
+# four https modules answer it differently on purpose.
 
 modules:
   # An HTTPS endpoint whose certificate the lab's own CA issued — Grafana, and
@@ -83,9 +85,11 @@ modules:
         ca_file: /etc/blackbox_exporter/tls/tier-ca.pem
 
   # An HTTPS endpoint whose certificate nothing issued: the iLO's management
-  # interface presents one it generated for itself. The disabled pfSense
-  # target is written against this module too, though the GUI has served a
-  # leaf from the estate CA since 2026-11-23. The APC card did until
+  # interface presents one it generated for itself. No live target uses it
+  # today: the iLO and pfSense targets in targets/blackbox.yaml are both
+  # commented out, waiting on a firewall pass. The disabled pfSense
+  # target used this module until 2026-12-21 and now names http_2xx_lab_ca,
+  # because the GUI has served a leaf from the estate CA since 2026-11-23. The APC card did until
   # 2026-11-24, when its probe moved to http_2xx_lab_ca. insecure_skip_verify is not a shortcut
   # here: there is no chain to verify, and a module that demanded one would be
   # permanently red for a reason unrelated to whether the device answers. This
@@ -198,11 +202,12 @@ modules:
   # trade is right for a household whose runbook has no branch for "everything
   # is up and it still doesn't work", and this is what it costs (#126).
   #
-  # None of it is running yet. Unbound recurses from the root and forwards to
-  # nothing — read off `morpheus` on 2026-09-04 under #123, and appended to
-  # ADR-0010 — and AdGuard needs the mini PC #102 has not bought. So these
-  # modules are the detection written ahead of the thing detected, which is why
-  # targets/blackbox-dns.yaml ships with every target disabled.
+  # That was the design. What runs differs from it: AdGuard came up on trinity
+  # on 2026-09-28 (#404, #135), and Unbound forwards to AdGuard alone, with no
+  # public fallback (ADR-0055). Both AdGuard probes have been enabled since
+  # that day, and Unbound itself is asked dns_answers since #841
+  # (targets/blackbox-dns.yaml). The fallback paragraph above is the history
+  # these modules were written against.
   #
   # THE TRAP, and the reason this comment is long: a probe sent through the
   # normal resolver path always passes. Ask pfSense, get an answer, conclude
@@ -233,7 +238,8 @@ modules:
   # never about the name. Validating the answer rather than only the rcode is
   # what makes this more than a port check — a resolver returning NOERROR with
   # an empty answer section fails, which blackbox v0.28.0 was checked to do
-  # rather than passing vacuously over zero records.
+  # rather than passing vacuously over zero records. That check has not been
+  # repeated on a later pin, and nothing re-runs it.
   #
   # This does depend on AdGuard's own upstreams, and that is deliberate: a
   # filter that answers every query with SERVFAIL is as useless to the house as

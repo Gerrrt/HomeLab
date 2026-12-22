@@ -734,9 +734,9 @@ rule, where the older per-stack guard only refused a stack with no tests at
 all. Both numbers here are checked by `scripts/check_docs.py` — the sentence
 they replaced claimed six and named two, and had been wrong for weeks.
 
-`ContainerCpuThrottled` is the odd one in that list: it is
-inert in production and cannot fire against anything cAdvisor
-currently reports, because no service sets a CPU quota. Its tests are what make
+`ContainerCpuThrottled` is the odd one in that list: it is live only
+where a service sets a CPU quota, Paperless-ngx and Stirling-PDF on `trinity`,
+and at severity info it is routed to nobody. Its tests are what make
 the rule's correctness checkable anyway, which is the #63 lesson applied before
 rather than after the fact ([#185](https://github.com/Gerrrt/HomeLab/issues/185)).
 

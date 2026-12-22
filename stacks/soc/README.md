@@ -33,7 +33,7 @@ make up STACK=soc        # from the repository root, on odin
 | `caddy` | `caddy` | 8448, 443, 8889 | The two agent MSIs `ansible/roles/soc_agents` installs on the six, and the two `.deb`s `garuda` installs, staged by `scripts/stage-agent-msis.sh` and served to the six domain addresses and `garuda` only ([#1068](https://github.com/Gerrrt/HomeLab/issues/1068), [ADR-0092]); and the front door to the Wazuh dashboard (443) and the Velociraptor GUI (8889), answering Hicks's `10.0.50.0/24` only ([#1139](https://github.com/Gerrrt/HomeLab/issues/1139)) |
 | `wazuh.certs-generator` | `wazuh/wazuh-certs-generator` | — | Behind the `certs` profile: run once, before the first start, to issue the indexer/manager/dashboard mTLS material |
 
-Seven services, and what is absent is as deliberate as what is here:
+Eight services and a one-off generator, and what is absent is as deliberate as what is here:
 
 - **No Prometheus, Loki or Grafana.** They are on `alexander`, four hundred
   metres of copper away on the same segment, and this guest's Alloy pushes to
@@ -41,11 +41,11 @@ Seven services, and what is absent is as deliberate as what is here:
   `10.0.30.40`. `odin` was the first genuine off-host client the lab's
   stores had. [#834] puts them behind the lab's Caddy ingest proxy, which
   holds those two ports and wants a token per client. `odin`'s token is
-  `INGEST_TOKEN` in this stack's secrets. **That is authored, not yet
-  deployed.** Until the ordered rollout in
+  `INGEST_TOKEN` in this stack's secrets. The rollout in
   [`stacks/lab`'s README](../lab/README.md#the-ingest-proxy-and-the-order-it-goes-in)
-  has run and its `curl`s return 401, the stores still take unauthenticated
-  pushes from the segment.
+  has run: the lab's stores are on loopback, the proxy is the only way in,
+  and since 2026-11-12 ([#1430](https://github.com/Gerrrt/HomeLab/issues/1430))
+  it answers only over TLS, on `9443` and `13100`.
   Nothing here remote-writes to `10.0.99.20` ([ADR-0007]).
 - **No Grafana OpenSearch datasource on the lab's Grafana**, refused in
   [ADR-0030]: it is a plugin fetched unpinned at every start, and the Wazuh
@@ -56,8 +56,10 @@ Seven services, and what is absent is as deliberate as what is here:
   container logs, the way it holds `alexander`'s. Tailing `alerts.json` into
   Loki would put every alert in two stores with two retentions.
 - **No Alertmanager, here or on `alexander`.** Nothing in the lab pages
-  ([ADR-0020]). The twelve Wazuh rules in `soc.rules.yaml` that read this stack's health
-  are visible in the lab's Prometheus and Grafana and nowhere else.
+  ([ADR-0020]). The seventeen Wazuh rules in `soc.rules.yaml` that read this stack's health
+  are visible by name in the lab's Prometheus and Grafana and nowhere else;
+  one held six hours raises the estate's single `LabAlertsUnattended` bit
+  ([ADR-0151](../../docs/adr/0151-let-whether-a-lab-alert-has-gone-unattended-cross.md)).
 - **No syslog listener, no API port.** Upstream's single-node file publishes
   `514/udp` and `55000`; nothing off this host consumes either
   ([ADR-0012]), so neither is published.
@@ -65,7 +67,8 @@ Seven services, and what is absent is as deliberate as what is here:
 ## The one thing that crosses
 
 [`alloy/opensearch.alloy`](alloy/opensearch.alloy) is the file this stack adds
-to the two it mounts unchanged from `stacks/observability/alloy/`. It runs
+to the three it mounts unchanged from `stacks/observability/alloy/`
+(`config.alloy`, `logs.alloy` and `docker.alloy`, with the ingest CA). It runs
 Alloy's first-party `prometheus.exporter.elasticsearch` against the indexer —
 verified against the indexer's own root CA, signed in as `admin` — and pushes
 cluster status, heap, shard count and indexing rate to the lab's Prometheus,
@@ -138,13 +141,15 @@ blackbox job and no container-state rule, and odin's guest-service check
 ## Layout
 
 ```text
-compose.yaml                     seven services, one network, health-gated ordering
-Caddyfile                        the caddy service: the agent packages, to the six domain addresses and garuda only (#1068)
+compose.yaml                     eight services and the certs generator, one network, health-gated ordering
+Caddyfile                        the caddy service: the agent packages, to the six domain addresses and garuda only (#1068); the dashboard on 443 and the Velociraptor GUI on 8889, to Hicks only (#1139)
 .env.example                     non-sensitive tunables — edit this, not .env
+linux-agents.yaml                garuda's Wazuh agent .deb pin (ADR-0092), read by scripts/stage-agent-msis.sh
 alloy/opensearch.alloy           the indexer-health exporter (see above)
 wazuh/
   certs.yml                      input to the certs generator — service names, dots included
   certs/                         its output; gitignored, private keys
+  certs-tool/                    the vendored wazuh-certs-tool.sh, pinned in VENDORED (ADR-0094)
   indexer/opensearch.yml         upstream's single-node file, with ISM's history indices turned off
   indexer/internal_users.yml     TEMPLATE — two accounts, two ${HASH} placeholders;
                                  rendered to .rendered/ by scripts/render-config.sh
@@ -159,7 +164,9 @@ wazuh/
   dashboard/opensearch_dashboards.yml  upstream's file, verbatim
 velociraptor/
   init.vql                       the image's first-start VQL with two changes, marked inside
-  etc/                           the generated server config; gitignored — it holds a CA key
+  etc/                           the generated server config; gitignored — it holds a CA key. No
+                                 stripped example is tracked: ADR-0030's server.config.yaml.example
+                                 was never made
 ```
 
 Secrets are `secrets/soc.sops.yaml`, encrypted to this stack's own rule in
@@ -172,10 +179,11 @@ the lab CA are a named follow-up rather than a prerequisite.
 
 ## Things worth knowing before editing
 
-- **`indexer-data` and `velociraptor-datastore` are on `odin`'s second disk,
-  not in Docker's volume directory** ([#439]). Both are named volumes bound to
-  `${SOC_DATA_DIR}/indexer` and `${SOC_DATA_DIR}/velociraptor`
-  (`/srv/soc-data` by default). With that disk unmounted, `make up` fails on
+- **`indexer-data`, `velociraptor-datastore`, `manager-queue` and
+  `manager-tmp` are on `odin`'s second disk, not in Docker's volume
+  directory** ([#439]). All four are named volumes bound to directories under
+  `${SOC_DATA_DIR}` (`/srv/soc-data` by default): `indexer`, `velociraptor`,
+  `manager-queue` and `manager-tmp`. With that disk unmounted, `make up` fails on
   *no such file or directory* instead of filling the OS disk; the runbook's §2
   sets that up and says why.
 - **Velociraptor has a removal procedure, and it destroys the CA.** An
@@ -230,12 +238,19 @@ the lab CA are a named follow-up rather than a prerequisite.
 - **The Velociraptor CA cannot be reissued without redeploying every client.**
   `velociraptor/etc/server.config.yaml` holds it. Deleting that file makes the
   next start mint a new one and orphans every enrolled endpoint; back the
-  directory up with the guest, and remember that `odin` has revert, not backup
-  ([ADR-0027]).
-- **Agents go out by GPO**, because the domain is the exercise. Velociraptor's
-  repacked MSI by software installation assigned to the computer OU; Wazuh's
-  by startup script, because its MSI takes the manager address and the
-  enrolment password as properties. The runbook has both.
+  directory up with the guest. `odin` has revert ([ADR-0027]) and, since
+  2026-10-03, a nightly backup to `golem`'s PBS
+  ([ADR-0053](../../docs/adr/0053-run-pbs-on-saruman-with-its-datastore-on-smaug-over-nfs.md),
+  [`build-the-backup-guest.md`](../../docs/runbooks/build-the-backup-guest.md)).
+- **Agents go out from the lab pipeline, not by GPO** (since #448).
+  `ansible/roles/soc_agents` installs both MSIs, served by `caddy` on 8448,
+  on all six by product code, and takes the Wazuh enrolment password from
+  `phoenix.env` rather than leaving it readable in SYSVOL. The first build
+  pushed them by GPO: Velociraptor's repacked MSI by software installation
+  assigned to the computer OU, Wazuh's by startup script.
+  [`build-the-soc-guest.md`](../../docs/runbooks/build-the-soc-guest.md) keeps
+  that procedure as history, and those GPOs still stand on the hand-built
+  domain.
 - **The vendored cert tool is the one thing Dependabot cannot bump.** The
   certs generator mints offline with `wazuh/certs-tool/wazuh-certs-tool.sh`,
   pinned by its sha256 in `VENDORED`, and never downloads it
@@ -255,9 +270,11 @@ Every checker in `scripts/validate.sh` iterates `scripts/stacks.sh`, so this
 stack is covered by everything the estate's is: `docker compose config`, the
 image-pin and digest checks, `alloy fmt --test` on `opensearch.alloy`,
 `check_compose_health.py --probe` (which execs each healthcheck binary inside
-the pinned image — `curl` in the three Wazuh images, busybox `wget` in
-Velociraptor's), and `check_sops_rules.py` on the `soc` rule. The seven rules
-and their tests run under the lab stack's promtool step, because that is
+the pinned image — `/bin/sh` for the three Wazuh images, whose checks are
+`CMD-SHELL`, so a `curl` or `wazuh-control` dropped from one would not be
+caught statically; busybox `wget` in Velociraptor's), and
+`check_sops_rules.py` on the `soc` rule. The eighteen rules in
+`soc.rules.yaml` and their tests run under the lab stack's promtool step, because that is
 where they live.
 
 What `make validate` still does **not** prove about this stack, in the order

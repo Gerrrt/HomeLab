@@ -4,7 +4,7 @@
 #
 #   19:00  The room's Hue "sleep" scene comes on, then dims slowly to 25%
 #          over 45 minutes. The white-noise machine starts at 30% and rises
-#          to 80% over the same 45 minutes, with its night light green.
+#          to 80% over about 40 minutes, with its night light green.
 #   19:45  The room's lights go off, and the night light turns red.
 #
 # The noise and the red night light stay on through the night.
@@ -71,7 +71,9 @@ script:
           entity_id: light.smart_white_noise_machine
         data:
           hs_color: [120, 100]
-      # On up from 30% to 80%, five points every four and a half minutes.
+      # On up from 30% to 80%, five points every four and a half minutes:
+      # ten steps, the first at once and nine waits, so the noise reaches 80%
+      # at about 19:40, five minutes before lights out, not at 19:45.
       - repeat:
           for_each: [35, 40, 45, 50, 55, 60, 65, 70, 75, 80]
           sequence:
@@ -88,7 +90,7 @@ script:
 automation:
   - id: kid_bedtime_wind_down
     alias: Kid bedtime wind-down
-    description: At 19:00, the sleep scene dims to 25% and the white noise rises to 80% over 45 minutes.
+    description: At 19:00, the sleep scene dims to 25% and the white noise rises to 80% over about 40 minutes.
     mode: single
     triggers:
       - trigger: time

@@ -61,8 +61,10 @@ tests:
                 frozen on whatever it was already running. The change is still
                 there: `git status` and `git diff` in the deployment checkout
                 (/home/robo/code/Gerrrt/HomeLab on prometheus,
-                ~/code/Gerrrt/HomeLab on trinity) show it. Commit it through a
-                pull request or discard it — docs/runbooks/converge-the-host.md.
+                ~/code/Gerrrt/HomeLab on trinity,
+                /mnt/erebor/apps/converge/HomeLab on smaug) show it. Commit it
+                through a pull request or discard it —
+                docs/runbooks/converge-the-host.md.
               runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/converge-the-host.md#the-tree-is-dirty"
               first_step: "In the deploy checkout on prometheus: git status; PR it or discard it"
 
@@ -464,9 +466,11 @@ tests:
   # oracle never is. trinity is the case the two hours exist for: a hand pull
   # at 0m that the next converge deploys at 50m, which must page nobody.
   #
-  # Mutations this catches: dropping `for` (prometheus fires at 1h50m, and
-  # trinity fires at all), and a rule that fires on the series existing rather
-  # than its value (oracle fires).
+  # Mutations this catches: dropping `for` (prometheus fires at 1h50m), and a
+  # rule that fires on the series existing rather than its value (oracle
+  # fires). trinity is back at 0 by both evaluation times, so it asserts only
+  # that a cleared pull stays quiet once cleared; nothing evaluates inside its
+  # first 50 minutes.
   - interval: 1m
     input_series:
       - series: 'homelab_deploy_unapplied{instance="prometheus"}'
@@ -540,7 +544,9 @@ tests:
                 Intended as a temporary state while the agent is watched. Remove
                 the line and restart the converge timer
                 (homelab-converge-sensitive.timer on trinity) to let it act;
-                this resolves on the next run.
+                this resolves on the next run. On smaug the switch is the file
+                /mnt/erebor/apps/converge/report-only instead: remove it, and
+                TrueNAS's cron runs the next converge.
                 docs/runbooks/converge-the-host.md.
 
   # --- DeployServiceRevived: one started, none, and not measured ----------

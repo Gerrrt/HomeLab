@@ -1,7 +1,7 @@
 {
   "uid": "homelab-ups",
   "title": "UPS & Power",
-  "description": "APC Smart-UPS (mjolnir) via UPS-MIB. An APCRBC115 pack was fitted on 2026-08-28 and passed its self-test the same day, so the battery figures are measured — but anything before that date is fabricated. The card tests itself every fortnight, which nothing on this dashboard can show you: the schedule is a PowerNet OID and this module walks the standard UPS-MIB only. See docs/runbooks/fit-the-ups-battery.md.",
+  "description": "APC Smart-UPS (mjolnir) via UPS-MIB, and PowerNet-MIB's upsAdvTest subtree for the self-test. An APCRBC115 pack was fitted on 2026-08-28 and passed its self-test the same day, so the battery figures are measured — but anything before that date is fabricated. The card tests itself every fortnight; the module walks PowerNet's upsAdvTest subtree for the schedule and the results, and three alerts watch them (the text panel says which). See docs/runbooks/fit-the-ups-battery.md.",
   "tags": [
     "homelab",
     "power",
@@ -213,7 +213,7 @@
       },
       "options": {
         "mode": "markdown",
-        "content": "**The pack is fitted and proven.** An APCRBC115 went into `mjolnir` on 2026-08-28 and `upsTestResultsSummary` moved `4` (aborted) → `1` (donePass) at 22:45 UTC. `upsBatteryVoltage` left its fabricated `480` for a float reading that moves across `540`–`549` — the step 5 comparison a card cannot fake. Runtime is *not* that comparison. For weeks after the fit it sat on exactly `63`, the fabricated value. It has since moved with load, 29 to 45 minutes over the seven days to 2026-11-24, and it has never been calibrated (ADR-0121). Charge reads exactly `100`, which is what a pack at float voltage looks like.\n\n**Anything on these panels before 2026-08-28 is fabricated.** With an empty bay the card invented a flat 100%, 63 minutes and 48.0 V. The trend panels below cross that boundary — widen the time range with that in mind.\n\n**The card tests itself every fortnight, and alerts watch it.** `upsAdvTestDiagnosticSchedule` reads `8` (biweeklySinceLastTest). `UpsSelfTestScheduleOff` fires if the schedule is turned off, `UpsSelfTestStale` if no test has run for too long, and `UpsSelfTestFailed` if one fails. The last test, on 2026-11-18, passed."
+        "content": "**The pack is fitted and proven.** An APCRBC115 went into `mjolnir` on 2026-08-28 and `upsTestResultsSummary` moved `4` (aborted) → `1` (donePass) at 22:45 UTC. `upsBatteryVoltage` left its fabricated `480` for a float reading that moves across `540`–`549` — the step 5 comparison a card cannot fake. Runtime is *not* that comparison. For weeks after the fit it sat on exactly `63`, the fabricated value. It has since moved with load, 29 to 45 minutes over the seven days to 2026-11-24, and it has never been calibrated (ADR-0121). Charge reads exactly `100`, which is what a pack at float voltage looks like.\n\n**Anything on these panels before 2026-08-28 is fabricated.** With an empty bay the card invented a flat 100%, 63 minutes and 48.0 V. The trend panels below cross that boundary — widen the time range with that in mind.\n\n**The card tests itself every fortnight, and alerts watch it.** `upsAdvTestDiagnosticSchedule` reads `8` (biweeklySinceLastTest). `UpsSelfTestScheduleOff` fires if the schedule is turned off, `UpsSelfTestStale` if no test has run for too long, and `UpsSelfTestFailed` if one fails. Which test ran last, and whether it passed, is theirs to say, not this text's."
       }
     },
     {
@@ -980,18 +980,6 @@
           "range": true,
           "instant": false,
           "refId": "A"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "editorMode": "code",
-          "expr": "upsOutputPower",
-          "legendFormat": "output watts",
-          "range": true,
-          "instant": false,
-          "refId": "B"
         }
       ]
     },

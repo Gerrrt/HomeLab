@@ -5,9 +5,9 @@
 # (postlund/pyatv#2929, ADR-0113). A custom integration only loads when its
 # domain is in the configuration, and it takes no options.
 #
-# It loads at Home Assistant's start, and `make up` does not restart Home
-# Assistant when only a package or custom_components changed. After
-# deploying, restart it (`docker restart sensitive-home-assistant`) and look
+# It loads at Home Assistant's start, and `make up` restarts Home Assistant
+# on every deploy of this stack (scripts/reload-config.sh,
+# restart_home_assistant; README.md beside this file). After deploying, look
 # for Home Assistant's startup warning that it found the custom integration
 # pyatv_scan_guard, before adding a HomePod.
 #

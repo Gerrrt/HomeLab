@@ -1,7 +1,7 @@
 // =============================================================================
 // Grafana Alloy — the network syslog receiver.
 //
-// One of three files in this directory; Alloy is started on the DIRECTORY and
+// One of four files in this directory; Alloy is started on the DIRECTORY and
 // merges every *.alloy in it into a single configuration. The header of
 // config.alloy says which file goes where.
 //
@@ -42,8 +42,10 @@
 //
 //   - TCP, so a blindly forged source never completes a handshake and the
 //     allowlist's address means what it says.
-//   - TLS with ca_file set, which is what makes the pinned Alloy (v1.20.1,
-//     syslogtarget/transport.go) set ClientAuth = RequireAndVerifyClientCert.
+//   - TLS with ca_file set, which is what makes Alloy (syslogtarget/
+//     transport.go) set ClientAuth = RequireAndVerifyClientCert. Read on
+//     v1.20.1; scripts/check_syslog_senders.sh re-proves the refusals below on
+//     whatever image compose.yaml pins, and CI runs it with no skip allowed.
 //     A sender with no certificate, or one that does not chain to ca_file, is
 //     refused during the handshake, before a byte of syslog is read.
 //   - ca_file is MORPHEUS'S OWN CERTIFICATE, not the estate CA. Go accepts a
@@ -139,8 +141,8 @@ loki.relabel "network_syslog" {
 	// Why not a `keep` rule here, which is what relabelling normally uses:
 	// on loki.source.syslog's relabel_rules a failed `keep` does NOT drop. The
 	// listener ignores the drop result and sends the line anyway, with whatever
-	// labels it had when the keep stopped processing. Measured on the pinned
-	// v1.20.1 by scripts/check_syslog_senders.sh: a leading keep let a spoofed
+	// labels it had when the keep stopped processing. Measured on the
+	// then-pinned v1.20.1 by scripts/check_syslog_senders.sh: a leading keep let a spoofed
 	// line through as {log_type="syslog", source="network"}, and nothing was
 	// counted. (loki.relabel as a COMPONENT does drop an entry with no labels
 	// left, but this file only uses its .rules, applied inside the listener.)

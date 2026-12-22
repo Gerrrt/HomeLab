@@ -32,7 +32,7 @@ make up        # from the repository root
 | `alloy` | `grafana/alloy` | 12345 (localhost) | Metric and log collection |
 | `opencanary` | built from `opencanary/` | 21, 23, 80, 1433, 2222, 3306, 3389, 5900, 6379 (`INGEST_BIND_ADDR`) | The decoy: answers as an FTP, telnet, SSH, web, MSSQL, MySQL, RDP, VNC and Redis server on its own network, and nothing legitimate connects, so one event is the alert `DecoyTouched` ([ADR-0187](../../docs/adr/0187-put-an-opencanary-decoy-on-the-management-segment.md)) |
 | `speedtest-tracker` | `lscr.io/linuxserver/speedtest-tracker` | 8443 (https) | Ookla speed test every 30 minutes, its history UI, and the latest result for Prometheus (#914) |
-| `docker-socket-proxy` | `tecnativa/docker-socket-proxy` | *internal* | Holds the Docker socket so Alloy does not: GET-only, an allowlist of endpoints ([#836](https://github.com/Gerrrt/HomeLab/issues/836)) |
+| `docker-socket-proxy` | `tecnativa/docker-socket-proxy` | *internal* | Holds the Docker socket so Alloy does not: GET-only, an allowlist of endpoints ([#193](https://github.com/Gerrrt/HomeLab/issues/193)) |
 
 A thirteenth service, `renderer` (`grafana/grafana-image-renderer`), is in
 `compose.yaml` behind the `capture` profile. `make up` neither pulls nor starts
@@ -59,8 +59,10 @@ scan), and `actionlint`, `editorconfig-checker`, `zizmor`, `markdownlint-cli2`,
 
 "(localhost)" means bound to `127.0.0.1`: reachable from the monitoring host
 itself and over the compose network, and from no VLAN at all. A port is
-published only when something off-host uses it, and nothing off-host uses
-Alertmanager (#70). Prometheus and Loki are used off-host, but only through
+published only when something off-host uses it, and Alertmanager's port is
+not (#70): the one off-host read of it, its alert list for the wall and Glance,
+goes through `caddy` with the reader token (ADR-0202), and nothing off-host can
+post to it or set a silence. Prometheus and Loki are used off-host, but only through
 `caddy`, which holds the host's address on the same two ports, serves them
 over TLS (ADR-0086) and wants a token first (ADR-0067). Grafana binds to `BIND_ADDR`, and the Alloy syslog receiver,
 TLS-only on 6514/tcp since #1049, to `INGEST_BIND_ADDR`. Reasoning in
@@ -69,17 +71,18 @@ TLS-only on 6514/tcp since #1049, to `INGEST_BIND_ADDR`. Reasoning in
 ## Layout
 
 ```text
-compose.yaml               all twelve services, one network, health-gated ordering
+compose.yaml               all twelve services, six networks, health-gated ordering
 Caddyfile                  the ingest proxy's policy: which token may reach which path
 .env.example               non-sensitive tunables (ports, retention, bind address)
                            edit this, not .env — .env is regenerated on `make up`
 prometheus/
   prometheus.yaml          scrape config; SNMP via file_sd
   targets/snmp.yaml        SNMP targets — hot-reloaded, no restart needed
-  targets/node.yaml        node_exporter scrapes, for the host that runs no Alloy (smaug)
+  targets/node.yaml        node_exporter scrapes, for the hosts that run no Alloy (smaug, heimdall)
   targets/blackbox*.yaml   probe targets, http, dns and latency — hot-reloaded, no restart
   rules/*.rules.yaml       212 alert rules: host, network, ups, containers, blackbox,
-                           dns, backup, ids, deploy, stack, internet, slo, watchdog and range
+                           dns, backup, ids, deploy, stack, internet, slo, watchdog,
+                           range and controls
   tests/*.test.yaml        promtool unit tests — assert the rules can fire
 blackbox/blackbox.yaml     probe modules — reachability, and what a resolver said
 alertmanager/
@@ -87,15 +90,23 @@ alertmanager/
 loki/
   loki-config.yaml         single-binary, filesystem, 30-day retention
   rules/*.rules.yaml       41 LogQL rules, security, deception, display, watchdog and NUT, evaluated by Loki's ruler
+  tests/*.test.yaml        LogQL rule tests — a firing and a quiet case for every rule
 alloy/                     the agent config — Alloy loads the directory
   config.alloy             every monitored host: the metrics pipeline
   logs.alloy               the log pipeline, split out of config.alloy (ADR-0126);
                            every monitored host except a metrics-only one
   docker.alloy             hosts with a Docker socket
   syslog.alloy             this host only: the listener morpheus sends to
+  ingest-ca.pem            the lab CA the agents verify the ingest proxy against
 ingest-relay/
   relay.alloy              binds each agent token to its host (ADR-0149); not in
                            alloy/, which the host agent loads whole
+  bind.alloy               bound_metrics and bound_logs, the mechanism both stacks'
+                           relays load; relay.alloy is only the table of tokens
+docker-socket-proxy/
+  haproxy.cfg              the GET-only allowlist in front of the Docker socket (#193)
+opencanary/                the decoy's image: Dockerfile, hash-pinned requirements, config
+probe/                     the login-journey probe's image and journeys/ (ADR-0163)
 snmp-exporter/
   generator.yaml           source of truth — edit this
   snmp.yaml                generated, never hand-edited; ${PLACEHOLDER} communities
@@ -122,7 +133,8 @@ grafana/
 - **Rules and routes hot-reload** with `make reload`. No restart, no TSDB head
   block dropped.
 - **Adding an SNMP target needs no restart** — file_sd re-reads every 5 minutes.
-  Adding a *module* does, because snmp-exporter reads its config once.
+  Neither does adding a *module*: run `make snmp-generate`, then `make up`,
+  whose render and reload make snmp-exporter re-read the whole `snmp.yaml`.
 - **Image tags are pinned, and the versions are not repeated here.** Every image
   in `compose.yaml` carries a tag *and* a `sha256:` digest; CI fails on
   `:latest` and on any image missing a digest, and Dependabot proposes bumps.
@@ -140,5 +152,8 @@ make validate
 
 Runs `docker compose config`, `promtool check config`, `promtool check rules`,
 `promtool test rules`, `amtool check-config`, `alloy fmt --test`, the dashboard
-and documentation checks, every linter in `scripts/lint.sh`, and gitleaks. Same
-set CI runs — both call the same scripts, so the two cannot drift (#68).
+and documentation checks, every linter in `scripts/lint.sh`, and gitleaks. CI
+calls the same scripts, so the checks cannot drift (#68), but it is not all of
+CI: CI also runs the hardened boots, the secret scan and the close-keyword
+check, and runs lint with `--require-all`, where a local run counts a missing
+tool as a skip. A skipped check has not passed.

@@ -173,7 +173,9 @@ ntfy.matrix.elysium {
 # compose.yaml's BASE_URL is this name with https://, which is what Miniflux
 # builds its links and its cookies' Secure flag from. The REST API is off
 # (DISABLE_API), so everything under this name is the web UI and the two
-# per-user sync APIs the ADR keeps off until a client wants them.
+# per-user sync APIs ADR-0057 decision 5 turns on one client at a time. Fever
+# is on for the user `glance`, and Glance's requests to it come through here
+# by this name (Caddy's alias); Google Reader is off.
 miniflux.matrix.elysium {
 	reverse_proxy miniflux:8080
 
@@ -216,8 +218,8 @@ links.matrix.elysium {
 #
 # A request with any Content-Encoding is refused with 415, until the image
 # ships body-parser 2.4.0 (#970). Actual parses every body before routing and
-# auth, with inflation on, and 26.11.0's body-parser 2.3.0 lets one compressed
-# body with trailing bytes crash the process (CVE-2026-111181). Turning
+# auth, with inflation on, and body-parser 2.3.0, which 26.11.0 shipped, lets
+# one compressed body with trailing bytes crash the process (CVE-2026-111181). Turning
 # inflation off is the advisory's workaround, and Actual has no setting for
 # it. Actual's web client never compresses what it sends. Take this matcher
 # out in the bump that clears #970.
@@ -439,10 +441,10 @@ wall.matrix.elysium {
 			import wall_prometheus
 		}
 
-		# Mjolnir: charge, runtime, time on battery, load.
-		#   {__name__=~"upsEstimatedChargeRemaining|upsEstimatedMinutesRemaining|upsSecondsOnBattery|upsOutputPercentLoad",instance="10.0.99.10"}
+		# Mjolnir: charge, runtime, time on battery (the tile shows no load).
+		#   {__name__=~"upsEstimatedChargeRemaining|upsEstimatedMinutesRemaining|upsSecondsOnBattery",instance="10.0.99.10"}
 		handle /api/q/ups {
-			rewrite * /api/v1/query?query=%7B__name__%3D~%22upsEstimatedChargeRemaining%7CupsEstimatedMinutesRemaining%7CupsSecondsOnBattery%7CupsOutputPercentLoad%22%2Cinstance%3D%2210.0.99.10%22%7D
+			rewrite * /api/v1/query?query=%7B__name__%3D~%22upsEstimatedChargeRemaining%7CupsEstimatedMinutesRemaining%7CupsSecondsOnBattery%22%2Cinstance%3D%2210.0.99.10%22%7D
 			import wall_prometheus
 		}
 

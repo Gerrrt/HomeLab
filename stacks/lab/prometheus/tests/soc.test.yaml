@@ -4,15 +4,19 @@
 #
 # Firing case AND quiet case for every rule, for the reason lab.test.yaml
 # gives: a case that only ever expects silence passes against a rule that can
-# never fire (#63). All seventeen are covered; two of the quiet cases prove a rule
+# never fire (#63). All eighteen are covered; two of the quiet cases prove a rule
 # stays quiet for a state that is CORRECT rather than merely absent — a green
 # cluster is not yellow, and a heap that sawtooths under the line is a JVM
 # working as designed.
 #
-# The label set on every input series is the one opensearch.alloy produces:
-# job fixed to wazuh-indexer, instance from ALLOY_HOSTNAME, and the exporter's
-# own cluster label. host="odin" is the remote-write external label and is
-# omitted here because the rules never read it.
+# Each group's input series carry the labels their producer sets. The
+# indexer's (soc): opensearch.alloy's, job fixed to wazuh-indexer, instance
+# from ALLOY_HOSTNAME, and the exporter's own cluster label. The manager's and
+# posture's (soc-manager, soc-posture): odin's textfile collectors, as
+# job="odin-metrics", with windows_exporter's `up{job="windows"}` and the
+# other guests' Alloy jobs where a rule reads them. The sensor's: fenrir's
+# Alloy tailer, as job="fenrir-alloy". host="odin" is the remote-write
+# external label and is omitted where the rules never read it.
 rule_files:
   - ../rules/soc.rules.yaml
 
@@ -206,7 +210,9 @@ tests:
                 The cluster answers and its health is fine; it is simply not being
                 written to by anything: not filebeat, not the dashboard's
                 monitoring and statistics jobs. Check that the indexer accepts
-                writes (disk watermarks, a read-only block) before any one writer.
+                writes (a full data volume on odin, since opensearch.yml disables
+                the disk watermark; an index read-only block; a tripped circuit
+                breaker) before any one writer.
       - eval_time: 50m
         alertname: WazuhIngestionStalled
         exp_alerts: []

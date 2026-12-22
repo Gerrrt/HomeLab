@@ -218,7 +218,7 @@ function failedRounds(judge, rounds) {
 async function selfTest() {
   // Imported here, not at the top: a round loads each journey itself, and the
   // probe must start with whatever journeys directory is mounted.
-  const { judge, budgetFor } = await import(pathToFileURL(join(HERE, "journeys", "glance-render.mjs")).href);
+  const { judge, budgetFor, reason } = await import(pathToFileURL(join(HERE, "journeys", "glance-render.mjs")).href);
   const card = "markets|529|failing";
   const slow = "sports|budget";
   const text = renderProm([
@@ -243,6 +243,23 @@ async function selfTest() {
     ["glance-render: a slow page fails in its second round", failedRounds(judge, [[slow], [slow], [], [slow]]), "0100"],
     ["glance-render: an empty card fails in its second round", failedRounds(judge, [["a|b|empty"], ["a|b|empty"]]), "01"],
     ["glance-render: two different problems are not a streak", failedRounds(judge, [[slow], ["markets|budget"]]), "00"],
+    [
+      "glance-render: a quoted Sheets URL keeps its host and loses its id and key",
+      reason('Get "https://sheets.googleapis.com/v4/spreadsheets/SHEETID123/values/A1?key=KEY456": context deadline exceeded'),
+      ': Get "https://sheets.googleapis.com/…": context deadline exceeded',
+    ],
+    [
+      "glance-render: an unquoted URL is cut to its host too",
+      reason("fetch https://sheets.googleapis.com/v4/spreadsheets/SHEETID123?key=KEY456 failed"),
+      ": fetch https://sheets.googleapis.com/… failed",
+    ],
+    [
+      "glance-render: a long reason keeps its end, and the id is gone before the cut",
+      /SHEETID123|KEY456/.test(reason(`Get "https://sheets.googleapis.com/v4/spreadsheets/SHEETID123/values/A1?key=KEY456": ${"x".repeat(150)}`)),
+      false,
+    ],
+    ["glance-render: a long reason is cut to 160 characters and an ellipsis", reason("y".repeat(400)).length, 2 + 1 + 160],
+    ["glance-render: no reason, no colon", reason(undefined), ""],
     ["glance-render: sports has its own budget, other pages 2 s", [budgetFor("sports"), budgetFor("markets"), budgetFor("constructor")].join(), "6000,2000,2000"],
     ["a step's limit is shorter than the journey's, so its own error names the step", stepTimeoutMs(60), 45000],
     ["a short journey still gives a step 5 s", stepTimeoutMs(4), 5000],

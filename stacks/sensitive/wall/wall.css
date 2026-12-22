@@ -209,10 +209,6 @@ html, body {
 .node.battery .dot { background: var(--red); color: var(--red); }
 .node.battery .role, .node.battery .val { color: var(--red); }
 
-.kv { display: flex; flex-direction: column; gap: 10px; margin-top: 18px; }
-.kv div { display: flex; font: 400 28px/1.2 var(--sans); color: var(--fg-dim); }
-.kv b { margin-left: auto; font: 500 30px/1 var(--mono); color: var(--fg); font-variant-numeric: tabular-nums; }
-
 /* ---------- home row: one line, quiet unless something is open ---------- */
 .home { display: flex; gap: 48px; align-items: baseline; flex: 1; min-width: 0; }
 .home .item { font: 400 28px/1.2 var(--sans); color: var(--fg-dim); white-space: nowrap; }

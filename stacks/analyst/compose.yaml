@@ -21,8 +21,8 @@
 # ---------------------------------------------------------------------------
 # On the comments in this file
 # ---------------------------------------------------------------------------
-# Both services are stacks/sensor's, less Zeek: config.alloy and docker.alloy
-# from stacks/observability/alloy/ unchanged, behind the estate's socket
+# Both services are stacks/sensor's, less Zeek: config.alloy, logs.alloy and
+# docker.alloy from stacks/observability/alloy/ unchanged, behind the estate's socket
 # proxy. The reasoning is in those files and not repeated here.
 
 name: analyst
@@ -124,8 +124,8 @@ services:
     logging: *default-logging
     init: true
     pids_limit: 1024
-    # A bound, not a measurement: fenrir's, whose Alloy runs these two
-    # configs plus a third and peaked at 293 MiB (stacks/sensor). Re-derive
+    # A bound, not a measurement: fenrir's, whose Alloy runs these three
+    # configs plus a fourth and peaked at 293 MiB (stacks/sensor). Re-derive
     # from process_resident_memory_bytes{job="garuda-alloy"} in the lab's
     # Prometheus after a fortnight.
     mem_limit: 1024m

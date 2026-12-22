@@ -57,7 +57,7 @@ need that logging first (ADR-0199, *Alternatives*).
 | `ring-mqtt` | The Ring location owner's refresh token | secret | disposable | yes | Ring's cloud, for the alarm's state and commands |
 | `step-ca` | The tier CA's private keys and its issuance records | secret | volumes | no, internal networks only | nothing |
 | `stirling-pdf` | Documents in flight, in memory only; nothing kept | none | disposable | no, internal networks only | nothing |
-| `vaultwarden` | The family's password vaults, encrypted on the client, and the server's signing key | secret | volumes | yes | The website of each vault item, for its icon (the default icon service, never turned off) |
+| `vaultwarden` | The operator's vault and the household's shared collections, encrypted on the client, and the server's signing key | secret | volumes | yes | The website of each vault item, for its icon (the default icon service, never turned off) |
 | `wealthfolio` | Household investments: holdings, trades and net worth | personal | volumes | yes | Yahoo Finance, OpenFIGI, Börse Frankfurt and the US Treasury, for prices of the symbols held |
 
 Routes nothing needs:

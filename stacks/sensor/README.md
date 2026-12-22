@@ -80,7 +80,9 @@ that they write anything. `scripts/test_zeek_replay.py` builds a TLS client
 connection from a lab address, replays it through the pinned image with
 `local.zeek` and this package, and checks that `ssl.log`'s `ja4` equals the
 JA4 the script computes from the same ClientHello, independently of Zeek. It
-also checks that `conn.log` marks the client `local_orig`. A second replay
+also checks that `conn.log` marks the client `local_orig`. Those two fields,
+read from JSON logs, are all the replay proves: the table's other JA4+ fields
+and `local.zeek`'s other loads are proven to load, not to write. A second replay
 with an empty package must fail that check. CI runs it on every pull request,
 so a Zeek bump or a re-vendor that changes the output fails before it reaches
 `fenrir` ([ADR-0155](../../docs/adr/0155-prove-detections-by-replay.md)):
@@ -91,16 +93,25 @@ make test-zeek-replay
 
 ## What says it stopped
 
-Not anything in this stack. The lab's Loki has no ruler (ADR-0020). Instead,
-`homelab_zeek_mirror_active` on the hypervisor reads 1 only while:
+Not anything in this stack, and not the lab's Loki, which has no ruler
+(ADR-0020). Three rules elsewhere, each proving a different thing:
 
-- VM 190 runs;
-- every port of `vmbr0` mirrors to `tap190i1`;
-- packets arrive.
-
-`ZeekMirrorInactive` pages on the estate's Alertmanager when it reads 0. **That
-proves the mirror, not Zeek.** A Zeek that has crashed inside a running guest
-shows as the `job="zeek"` streams going flat in the lab's Grafana.
+- **`ZeekMirrorInactive`**, on the estate, pages when
+  `homelab_zeek_mirror_active` on the hypervisor reads 0. It reads 1 only
+  while VM 190 runs, every port of `vmbr0` mirrors to `tap190i1`, and packets
+  arrive. **That proves the mirror, not Zeek.**
+- **`GuestServiceUnhealthy`**, on the estate, pages when the `sensor-zeek`
+  container on `fenrir` is not `running healthy`, read on `Saruman` by
+  `scripts/collect-guest-service-state.sh` ([ADR-0088](../../docs/adr/0088-let-a-named-lab-services-health-cross-read-through-the-guest-agent.md)). Zeek's healthcheck is
+  `stats.log` freshness, so this sees a crashed or stalled Zeek in a running
+  guest.
+- **`ZeekConnLogStopped`**, in the lab's Prometheus
+  ([`soc.rules.yaml`](../lab/prometheus/rules/soc.rules.yaml)), fires when
+  this stack's Alloy has read nothing from `conn.log` for 45 minutes, or
+  stops pushing. It keys on the tailer's component name,
+  `loki.source.file "zeek"`, and the path `/zeek/logs/conn.log`, so a rename
+  in [`zeek.alloy`](alloy/zeek.alloy) or the mount must be mirrored in the
+  rule. Like every lab rule it pages nobody by name.
 
 ## Queries
 

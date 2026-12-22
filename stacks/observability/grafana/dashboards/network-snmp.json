@@ -1313,7 +1313,7 @@
     {
       "type": "timeseries",
       "title": "Interface throughput",
-      "description": "From the 64-bit IF-MIB ifXTable counters (ifHCInOctets/ifHCOutOctets), which do not wrap at any rate this switch can carry. Throughput before the 2026-09 cutover lives under the 32-bit ifInOctets/ifOutOctets series until retention ages it out.",
+      "description": "From the 64-bit IF-MIB ifXTable counters (ifHCInOctets/ifHCOutOctets), which do not wrap at any rate this switch can carry.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"

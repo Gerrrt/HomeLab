@@ -66,10 +66,10 @@ prometheus/
                            one for its agents dropping log lines (#1552),
                            one for the ingest relay dropping a series
                            (ADR-0149),
-                           two for the guests' disks, three for the domain
+                           two for the guests' disks, four for the domain
                            ADR-0029 sized, eight for golem's backups
                            (ADR-0053), three for fenrir's Zeek archive
-                           prune (#850), three for the guests' patch
+                           prune (#850), five for the guests' patch
                            state, two for whether fenrir is still an
                            appliance (#1577) and four for the lab's own
                            leaf
@@ -91,8 +91,8 @@ grafana/
   dashboards/              lab-overview.json, and the README on what it draws
 ```
 
-No `alloy/` directory, deliberately. `compose.yaml` mounts `config.alloy` and
-`docker.alloy` out of `../observability/alloy/` — ADR-0007 asks for the agent
+No `alloy/` directory, deliberately. `compose.yaml` mounts `config.alloy`,
+`logs.alloy` and `docker.alloy` out of `../observability/alloy/` — ADR-0007 asks for the agent
 config "reused unchanged", and a copy is reused-until-someone-edits-one.
 `scripts/deploy-agent.sh` exists because `oracle` drifted four separate ways
 from a hand-copied agent setup; its header states the rule as *"the fix is to
@@ -116,9 +116,10 @@ delete API, and any query without the reader token.
 token early loses nothing. A proxy that goes up before its clients refuses
 their pushes until each one catches up.
 
-1. **On `alexander`**, generate seven tokens with `openssl rand -hex 32` and add
+1. **On `alexander`**, generate eight tokens with `openssl rand -hex 32` and add
    them with `make secrets-edit STACK=lab`. The keys are `INGEST_TOKEN_ODIN`,
-   `_PHOENIX`, `_FENRIR`, `_GOLEM`, `_EDEN`, `_GARUDA` and `_READER`, and
+   `_PHOENIX`, `_FENRIR`, `_GOLEM`, `_EDEN`, `_GARUDA`, `_FIMBULWINTER` and
+   `_READER`, and
    [`secrets/lab.example.yaml`](../../secrets/lab.example.yaml) says where each
    one goes. Do not `make up` yet.
 2. **On `odin`**, set `INGEST_TOKEN` to `INGEST_TOKEN_ODIN` with `make
@@ -131,6 +132,11 @@ their pushes until each one catches up.
 4. **From the Mac**, export `INGEST_TOKEN` (phoenix's) and
    `INGEST_TOKEN_READER`, then re-run `deploy-agent.sh` for phoenix
    ([`build-the-jumpbox.md`](../../docs/runbooks/build-the-jumpbox.md) §6).
+   The other four clients take theirs in their own builds: `golem` in
+   [`build-the-backup-guest.md`](../../docs/runbooks/build-the-backup-guest.md),
+   `eden` in [`build-the-bloodhound-guest.md`](../../docs/runbooks/build-the-bloodhound-guest.md)
+   §5, `garuda` in [`build-the-analyst-workstation.md`](../../docs/runbooks/build-the-analyst-workstation.md)
+   and `fimbulwinter` in [`build-fimbulwinter.md`](../../docs/runbooks/build-fimbulwinter.md).
 5. **On `alexander`**, `make up STACK=lab`. The proxy is now in front.
 
 **Then prove it.** From any VLAN 30 address with a checkout, or on `alexander`
@@ -226,8 +232,9 @@ it.
   `validate.sh`, `ci.yml`, `pin-digests.sh` and the Python checkers all read it.
   What that does *not* cover is stated below.
 - **Nothing converges this stack, either.** [#99] replaced deploying over SSH
-  with `scripts/converge.sh` on an hourly timer, and that script runs a bare
-  `make up` — which is `STACK=observability`, on the monitoring host. This
+  with `scripts/converge.sh` on an hourly timer, and that script converges
+  only `observability`, `sensitive` and `media`, on their own hosts; it
+  refuses any other `--stack`, and no lab host runs it. This
   stack is deployed by hand, on this guest, and a commit that changes it
   reaches the lab when someone goes and applies it. Worth knowing before
   assuming a merged change is running.
@@ -257,25 +264,24 @@ it.
   [`secrets/lab.example.yaml`](../../secrets/lab.example.yaml) — running
   `make secrets-init STACK=lab` on the monitoring host would give one age key
   both stacks, and `bootstrap.sh` now refuses rather than doing it quietly.
-- **Prometheus and Loki are not published.** ADR-0012 publishes a port only
-  when something off-host uses it, and today only Alloy talks to them, over the
-  compose network. [#265] was expected to change that and did not:
+- **Prometheus and Loki are on loopback, and `caddy` is the only way in.**
+  ADR-0012 publishes a port only when something off-host uses it. [#265] was
+  expected to make the first such client and did not:
   [ADR-0029](../../docs/adr/0029-size-the-lab-domain-and-separate-its-namespace-and-clock.md)
   has this Prometheus **scrape** the Windows domain instead, so the connection
   travels outward and nothing new listens on the segment that exists to hold
-  attackers. That first client with no scrape alternative is now decided:
-  `odin`, [`stacks/soc`](../soc)'s guest
+  attackers. The first clients with no scrape alternative were `odin`,
+  [`stacks/soc`](../soc)'s guest
   ([ADR-0030](../../docs/adr/0030-give-the-security-tooling-its-own-guest-and-its-own-stack.md)),
-  whose Alloy pushes here — and `phoenix`, the deployment host
-  ([ADR-0043](../../docs/adr/0043-keep-the-ca-on-prometheus-and-build-phoenix-as-the-deployment-host.md)),
-  which was built first. The two `ports:` blocks in `compose.yaml` stayed
-  commented until then;
+  whose Alloy pushes here, and `phoenix`, the deployment host
+  ([ADR-0043](../../docs/adr/0043-keep-the-ca-on-prometheus-and-build-phoenix-as-the-deployment-host.md)).
   [`build-the-jumpbox.md`](../../docs/runbooks/build-the-jumpbox.md) §5
-  published them in 2026-09
-  ([#436](https://github.com/Gerrrt/HomeLab/issues/436)). [#834] hands them
-  to `caddy`, which wants a token from each client, once its rollout has run
-  ([*The ingest proxy*](#the-ingest-proxy-and-the-order-it-goes-in)). Until
-  then they are still published unauthenticated.
+  published the two plain ports for them in 2026-09
+  ([#436](https://github.com/Gerrrt/HomeLab/issues/436)); [#834] put `caddy`
+  and a token per client in front, and since 2026-11-12 the stores are on
+  `127.0.0.1` and the seven push clients reach them only through `caddy` on
+  `9443` and `13100`, over TLS
+  ([*The ingest proxy*](#the-ingest-proxy-and-the-order-it-goes-in)).
 - **Image tags are pinned here but bumped separately.** `.github/dependabot.yml`
   now watches this directory as well as the estate's, so the two do not drift.
   Versions are deliberately absent from the table above — Dependabot only edits
@@ -309,6 +315,7 @@ matters:
   measurement — see above.
 
 [#99]: https://github.com/Gerrrt/HomeLab/issues/99
+[#262]: https://github.com/Gerrrt/HomeLab/issues/262
 [#88]: https://github.com/Gerrrt/HomeLab/issues/88
 [#257]: https://github.com/Gerrrt/HomeLab/issues/257
 [#263]: https://github.com/Gerrrt/HomeLab/issues/263

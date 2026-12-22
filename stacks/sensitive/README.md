@@ -51,8 +51,8 @@ make up STACK=sensitive
 | immich-valkey | `valkey/valkey` | *internal* (6379) | Immich's job queue. Nothing durable — a tmpfs, rebuilt from the database on restart ([#132]) |
 | paperless | `ghcr.io/paperless-ngx/paperless-ngx` | *internal* (8000) | The document archive: scan, OCR, index. On this tier by content — tax returns, passports, medical records — and the service [ADR-0023] classes as *durable* ([#133]) |
 | paperless-db | `postgres` | *internal* (5432) | Paperless-ngx's own database. Metadata about documents; the documents themselves are files under `paperless-media` |
-| paperless-broker | `valkey/valkey` | *internal* (6379) | Paperless-ngx's task queue and cache — the one volume in this stack whose loss costs nothing |
-| vaultwarden | `vaultwarden/server` | *internal* (8080) | The household's password manager, at `https://vaultwarden.matrix.elysium` — Bitwarden's own clients and extensions, pointed at that URL ([#131]) |
+| paperless-broker | `valkey/valkey` | *internal* (6379) | Paperless-ngx's task queue and cache — the one archived volume in this stack whose loss costs nothing |
+| vaultwarden | `vaultwarden/server` | *internal* (8080) | The operator's password manager, with the household's shared collections beside it as a convenience copy (their recovery path is hosted Bitwarden, below), at `https://vaultwarden.matrix.elysium` — Bitwarden's own clients and extensions, pointed at that URL ([#131]) |
 | memos | `neosmemo/memos` | *internal* (5230) | The household's quick notes, at `https://memos.matrix.elysium`. Notes, not documentation — the second service beyond [ADR-0008]'s nine, by [ADR-0059] ([#145]) |
 | ntfy | `binwiederhier/ntfy` | *internal* (8080) | Where the estate's alerts arrive: Alertmanager on `prometheus` publishes to `https://ntfy.matrix.elysium` and the phones subscribe there. Deny-all, three declared users ([#136]) |
 | miniflux | `miniflux/miniflux` | *internal* (8080) | The household's feed reader at `https://miniflux.matrix.elysium`, and the tier's first service beyond ADR-0008's nine ([ADR-0057], [#147]). It polls every subscription on a timer, so it is a steady source of outbound traffic from VLAN 99 |
@@ -76,9 +76,9 @@ Miniflux, the first of the tier extras, decided by an ADR of its own before it
 was written here; Memos is the second; Mealie is the third, the one the
 household is meant to open for its own sake; linkding is the fourth; Actual
 is the household's budget, the fifth; and Stirling-PDF, the sixth, is the one
-that keeps nothing; Wealthfolio, the seventh, is the household's investments; Glance is two front pages, the operator's start page,
-the one place here that shows up and down ([ADR-0098]), and the household's
-page that tells them the rest exist ([ADR-0103]); and Mosquitto and ring-mqtt
+that keeps nothing; Wealthfolio, the seventh, is the household's investments; Glance is the operator's start page,
+the one place here that shows up and down ([ADR-0098]), served at the
+household's address too since [ADR-0217] retired their page; and Mosquitto and ring-mqtt
 are the Ring Alarm's way into Home Assistant ([ADR-0104]), the first service
 that is plumbing for another rather than something anyone opens. What is
 absent is as deliberate as what is here:
@@ -96,7 +96,7 @@ absent is as deliberate as what is here:
   [ADR-0059], [ADR-0060], [ADR-0061], [ADR-0062], [ADR-0063] and [ADR-0177]
   were for the last seven: a
   service with
-  `expose:`, a block in the `Caddyfile`, a name on the leaf and in the resolver,
+  `expose:`, a block in the `Caddyfile`, its name as an alias on Caddy and in the resolver,
   its credential in SOPS where it takes one from outside, and a sentinel for its
   volume in `scripts/backup-volumes.sh`. A service in this file with `ports:`
   of its own is the one thing a review of it should refuse — AdGuard is the
@@ -134,7 +134,7 @@ absent is as deliberate as what is here:
 ## Layout
 
 ```text
-compose.yaml               twenty-four services, seven networks, health-gated ordering;
+compose.yaml               twenty-four services, twelve networks, health-gated ordering;
                            Immich's machine learning sits behind the `ml` profile
 Caddyfile                  every route the tier serves; validated in CI
 home-assistant/            configuration.yaml, packages/ and custom_components/,
@@ -220,7 +220,7 @@ time and lives in Caddy's `/data` volume, never on disk here.
   `ca.pem`, which vouches for nothing here ([ADR-0037]) — goes onto each
   phone as a user-installed root before the app is pointed at the server.
   The phone downloads it from `https://home.matrix.elysium/tier-ca.crt`,
-  the `Caddyfile`'s one static route, past a one-time browser warning —
+  one of the `Caddyfile`'s two static routes (the wall is the other), past a one-time browser warning —
   which is why its SHA-256 fingerprint is compared on the phone against the
   operator's copy before anything is pointed at the tier;
   Android's Immich app honours a user root, iOS needs the profile installed
@@ -252,8 +252,8 @@ time and lives in Caddy's `/data` volume, never on disk here.
   network shared with immich-server alone, with no egress network because
   neither fetches anything ([#1377]).
 - **Machine learning is on, bounded, and one line from off.** `.env.example`
-  sets `COMPOSE_PROFILES=ml`; blank it and `make up` starts five services
-  instead of six. [#132] asked for the option because the ML is the most
+  sets `COMPOSE_PROFILES=ml`; blank it and `make up` starts twenty-three
+  services instead of twenty-four. [#132] asked for the option because the ML is the most
   memory-hungry thing that will run in the estate, and [ADR-0034] chose a
   32 GB host over an N100 partly so that it need not be taken. A 4 GiB
   ceiling is what makes running it before there is data acceptable. If it
@@ -294,7 +294,8 @@ time and lives in Caddy's `/data` volume, never on disk here.
   protected by [#404]'s disk-encryption decision and by the encrypted volume
   archive rather than by SOPS. [ADR-0035] records the deviation. A long-lived
   access token minted for another service goes in *that* service's SOPS file
-  — none exists yet — and TOTP is enrolled at first login, as [ADR-0022]'s
+  — the one that exists is `WALL_HA_TOKEN`, the `wall` user's, which Caddy
+  uses for the wall page (below) — and TOTP is enrolled at first login, as [ADR-0022]'s
   floor requires. It is enrolled on the owner account since 2026-09-28.
 - **Automations are YAML in `home-assistant/packages/`, not the UI editor.**
   `configuration.yaml` is mounted read-only from this directory and loads the
@@ -357,9 +358,11 @@ time and lives in Caddy's `/data` volume, never on disk here.
   verifies the merge's signature, fast-forwards the checkout on `trinity` and
   runs `make up STACK=sensitive`, so a merged Dependabot bump lands without
   anyone at a shell. It was installed report-only
-  (`HOMELAB_CONVERGE_APPLY=0`) and is let act by the step in
-  [`converge-the-host.md`](../../docs/runbooks/converge-the-host.md#on-trinity);
-  `DeployApplyDisabled` fires for `trinity` until then. By hand, it is
+  (`HOMELAB_CONVERGE_APPLY=0`) and let act by the step in
+  [`converge-the-host.md`](../../docs/runbooks/converge-the-host.md#on-trinity).
+  It was applying by 2026-12-02, when one of its `make up` runs failed and
+  froze the stack (the changelog of that day). `DeployApplyDisabled` fires for
+  `trinity` whenever that line is set again. By hand, it is
   `make converge STACK=sensitive`, not `git pull`. The timer is installed with
   the nightly backups by `make install-timers PROFILE=sensitive`, and
   `make validate` on `trinity` fails until both are.
@@ -384,11 +387,14 @@ time and lives in Caddy's `/data` volume, never on disk here.
   peaked at or under two-thirds of its limit (Immich's server 2046 of 3072,
   AdGuard 954 of 1536, the rest lower), and they stand; `compose.yaml` keeps
   the numbers beside each.
-- **Caddy joins the operator's group.** `gen-certs.sh` writes the leaf's key
-  `0640`, owned by whoever ran it, and root inside a container that has dropped
-  `CAP_DAC_OVERRIDE` is bound by that mode like any other uid — measured: the
+- **Caddy joins the operator's group.** It was added when Caddy read a leaf
+  key that `gen-certs.sh` writes `0640`: root inside a container that has
+  dropped `CAP_DAC_OVERRIDE` is bound by that mode like any other uid, and the
   pinned image died on `key.pem: permission denied` until `group_add` carried
-  `RENDER_GID`, the way the estate's Grafana already does ([#131]).
+  `RENDER_GID`, the way the estate's Grafana already does ([#131]). No leaf or
+  key is mounted now (leaves come from step-ca over ACME), and whether
+  anything Caddy still reads needs the group has not been re-measured, so it
+  stays until a boot without it says otherwise.
 
 ### Paperless-ngx in particular
 
@@ -598,8 +604,9 @@ The household's notes, and the second *Tier extras* service —
   (2026-10-22), all in the database and none in this file: public access
   off, so a signed-out visitor gets nothing; the content length limit at
   32768 bytes; a Space for the plan; *Protected* as both accounts' default
-  visibility. In Memos 0.31 only a memo's author or an instance admin can
-  edit a memo, which is why the household's second account is an admin.
+  visibility. In the image pinned then, only a memo's author or an instance
+  admin could edit a memo, which is why the household's second account is an
+  admin. That has not been re-checked on the image pinned now.
 
 ## The household's address
 
@@ -669,12 +676,14 @@ everything:
   (`scripts/maintenance_facts.py`), the wall's Caddy serves it with the
   page, and Glance fetches it inside each template, so without it the card
   says so and the rest still shows.
-  Both GitHub widgets, like Homelab's recent changes, send
+  The Glance release check and the releases list, like Homelab's recent
+  changes, send
   `GLANCE_GITHUB_TOKEN`, a token with no permissions, so they are not limited to the 60 requests an hour GitHub
   gives the house's address.
 
 `glance.yml` holds what they share: the server, the theme, and the
-`&prometheus`, `&fever` and `&hosts` anchors the pages merge in. A new page
+`&prometheus`, `&alertmanager`, `&fever`, `&hosts` and `&meals` anchors the
+pages merge in. A new page
 is a file under `pages/`, an `$include` line in `glance.yml` and a mount in
 `compose.yaml`.
 
@@ -774,7 +783,7 @@ is a file under `pages/`, an `$include` line in `glance.yml` and a mount in
   `trinity` over Winterfell's existing egress. The browser loads the page and
   YouTube's thumbnails from `i.ytimg.com`, and nothing else ([ADR-0100]).
   Icons are vendored under `glance/assets/icons` (Apache-2.0, see its
-  NOTICE, which also names the four drawn here) and served by Glance; add
+  NOTICE, which also names the three drawn here) and served by Glance; add
   an SVG there to use a new one. Following's feed icons are Miniflux's,
   inlined into the page as `data:` URLs, so they cost no fetch either.
 - **Status on the Homelab page is Prometheus's.** `trinity` cannot reach
@@ -792,8 +801,11 @@ is a file under `pages/`, an `$include` line in `glance.yml` and a mount in
   none shows a credential, and a login would sit in front of the household's
   page too. The Docker socket would be root on trinity behind a page with no
   login.
-- **Not booted in CI.** Its trust bundle holds the tier's root, which CI does
-  not have. CI instead runs Glance's own
+- **Booted in CI with a stand-in tier root.** Its trust bundle holds the
+  tier's root, which CI does not have, so CI's hardened-boot step
+  (`scripts/check_hardened_boot.sh --service glance`) makes a throwaway root
+  in its place: that proves Glance starts under its hardening, not that it
+  trusts the right CA. CI also runs Glance's own
   `config:validate` on the whole `glance/` directory
   (`scripts/check_glance_config.sh`), with the seeded validation values,
   which refuses a bad widget or a variable compose.yaml does not supply.
@@ -889,10 +901,12 @@ static files.
   still returns every firing alert, so the page sees Watchdog.
 - **It says when it does not know.** No answer from Prometheus, or a
   Watchdog that is not firing, is shown in red as exactly that, never as
-  "All quiet". Under a real "All quiet", two lines say how the lab stands:
+  "All quiet". Under a real "All quiet", three lines say how the lab stands:
   the backups, the restore test and the off-site copy, each by its most
-  overdue job against its own allowance (`/api/q/backups`), and the security
-  updates and reboots waiting (`/api/q/patches`). Overdue, failed, never
+  overdue job against its own allowance (`/api/q/backups`); the security
+  updates and reboots waiting (`/api/q/patches`); and how many of the
+  controls Prometheus can prove are unproven (`/api/q/controls`,
+  [ADR-0180]). Overdue, failed, never
   succeeded or waiting is amber. What no host reports is left out rather
   than shown as none, and with neither line, "Nothing is firing." stays
   ("Nothing that notifies is firing." while an info alert is). A host that stops reporting reads *no data*. The status bar
@@ -934,7 +948,9 @@ static files.
   ([ADR-0202](../../docs/adr/0202-let-the-reader-token-read-alertmanagers-alert-list.md)).
   It takes from that list only the alerts Prometheus does not report, so
   nothing counts twice, and they group, light tiles and take over like any
-  other. The status bar ages the list as `alertmanager`.
+  other. `ALERTS` knows nothing of silences, so a silenced alert from a
+  Prometheus rule stays on the wall; only the Loki ruler's leave it when
+  silenced. The status bar ages the list as `alertmanager`.
 - **The tiles.** Ten, five to a row: `morpheus`, `neo` and `mjolnir` by
   whether they answer SNMP (`/api/q/snmp`); `Saruman`, `gandalf`,
   `trinity`, `prometheus`, `oracle` and `smaug` by CPU (`/api/q/cpu`);
@@ -992,8 +1008,10 @@ static files.
   next event with an address, from an hour before it is time to leave
   (`/api/ha/commute`); Shabbat or Yom Tov, from six hours before candle
   lighting to havdalah (`/api/ha/shabbat`); the bins, from 16:00 the evening
-  before pickup to noon on the day (`/api/ha/trash`); packages to go and
-  get (`/api/ha/deliveries`); the open to-do items (`/api/ha/todo`); what is
+  before pickup to noon on the day (`/api/ha/trash`); the controls heat-map,
+  one square per provable control shaded by how much of its window it has
+  used, while any is unproven or past 90% of its window (`/api/q/controls`);
+  packages to go and get (`/api/ha/deliveries`); the open to-do items (`/api/ha/todo`); what is
   playing on the players labelled `wall_media` (`/api/ha/media`); and
   otherwise a Hebrew word of the day from a static list in the page. The
   others that also apply are named on the card's last line. Each source is a
@@ -1091,8 +1109,8 @@ here.
 - **A dead ntfy is reported through ntfy.sh.** A blackbox probe of
   `/v1/health`, verified against the tier's root, raises `EndpointUnreachable`,
   and the failed deliveries raise `AlertmanagerNotificationsFailing`. Both are
-  critical, so both route to `urgent` and its ntfy.sh copy. The probe is the
-  only HTTPS check any of this tier's sites has from outside.
+  critical, so both route to `urgent` and its ntfy.sh copy. The probe is one
+  of the blackbox probes `prometheus` makes of this tier's sites.
 - **Nothing to back up.** `ntfy-data` holds `user.db`, rebuilt from SOPS on
   every start, and `cache.db`, at most twelve hours of notifications that were
   already delivered. [ADR-0023] classes ntfy as unclassed for the same reason.
@@ -1154,8 +1172,9 @@ factor. `compose.yaml` has what was measured on the pinned image.
 - **The REST API is off.** It accepts the admin's own password over basic
   auth, which would be a second door to the account that nothing here uses.
   With it off, Glance reads it through the Fever endpoint instead.
-- **The sync APIs stay off until a phone wants them.** Fever and Google
-  Reader are what third-party mobile clients speak. Each is turned on per
+- **The sync APIs stay off until a client wants them.** Fever and Google
+  Reader are what third-party mobile clients speak. Fever is on for one
+  user, `glance`, since 2026-10-21 (above); Google Reader is off. Each is turned on per
   user under *Settings › Integrations*, with a username and password of its
   own that bypasses the login page. Turning one on is [ADR-0057]'s decision 5:
   use a generated password, keep it in the password manager, and record here
@@ -1325,7 +1344,8 @@ What has to be true around it is here.
   so the client counted is the phone rather than the proxy.
 - **Compressed request bodies are refused, until the image is fixed.** Caddy
   answers 415 to any request to `actual.matrix.elysium` that carries a
-  `Content-Encoding` header. 26.11.0 ships body-parser 2.3.0, and Actual
+  `Content-Encoding` header. 26.11.0 shipped body-parser 2.3.0 (the pinned
+  26.12.0 is not yet checked), and Actual
   parses every body before routing and login. So one compressed body with
   trailing bytes, sent by anyone on Hicks, crashes the server
   (CVE-2026-111181, [#970]). Actual's clients never compress what they send.
@@ -1618,18 +1638,22 @@ make restore STACK=sensitive ARGS="--dry-run --from latest"
 ```
 
 `backup-volumes.sh` derives the volume list from `compose.yaml` and refuses a
-volume it cannot verify, so each of the fifteen volumes it archives has a
+volume it cannot verify, so each of the sixteen volumes it archives has a
 sentinel entry there — `db.sqlite3` for Vaultwarden and `memos_prod.db` for
 Memos, each read off a boot of the pinned image, beside the entries [#133]
 read off boots of every other — and
 `restore-volumes.sh` knows the uid each must come back owned by where that
-uid is a constant. Three are skipped by name. `ntfy-data` is skipped because
+uid is a constant. Five are skipped by name. `ntfy-data` is skipped because
 ntfy rebuilds its users from SOPS on every start and its cache is notifications
 already delivered. `adguard-work` is skipped because
 archiving it would stop the house's only DNS forwarder, and nothing in it is
 worth restoring. `immich-model-cache` is skipped because a
 downloadable cache is not data, and a fresh host whose models have not been
-fetched yet would otherwise fail the whole run on an empty archive. Both
+fetched yet would otherwise fail the whole run on an empty archive.
+`stirling-pdf-configs` is skipped because its admin is rebuilt from SOPS and
+its settings from the environment, and no document is ever on it.
+`ring-mqtt-data` is skipped because its one thing of value is a Ring refresh
+token Ring rotates as it is used, so last night's copy is usually spent. Both
 scripts encrypt to **every recipient of
 `secrets/sensitive.sops.yaml`**, read from the file itself: `trinity`'s key,
 and the technical second's once it joins the rule. Until [#131] they took the
@@ -1710,7 +1734,8 @@ each healthcheck binary inside the pinned image — `wget` in Caddy's, `step` in
 step-ca's, `curl`, `pg_isready` and `valkey-cli` in Paperless-ngx's three), and
 `check_caddyfile.sh`, which runs `caddy validate` and
 `caddy fmt --diff` against the `Caddyfile` in the pinned image with a
-throwaway keypair where the real one will be mounted.
+throwaway certificate where the tier's root will be mounted (the issuer's
+`trusted_roots`); no leaf or key is mounted in this stack.
 
 What `make validate` still does **not** prove about this stack, in the order
 it matters:
@@ -1784,6 +1809,7 @@ it matters:
 [ADR-0062]: ../../docs/adr/0062-add-actual-to-the-sensitive-tier.md
 [ADR-0063]: ../../docs/adr/0063-add-stirling-pdf-to-the-sensitive-tier-and-keep-its-documents-in-memory.md
 [ADR-0177]: ../../docs/adr/0177-add-wealthfolio-to-the-sensitive-tier-for-investments.md
+[ADR-0180]: ../../docs/adr/0180-show-the-controls-heat-map-on-the-wall.md
 [ADR-0220]: ../../docs/adr/0220-turn-on-wealthfolios-mcp-server-for-the-households-own-tools.md
 [ADR-0205]: ../../docs/adr/0205-make-the-household-page-a-family-page-with-a-shared-album.md
 [ADR-0217]: ../../docs/adr/0217-retire-the-household-and-garrett-pages-from-glance.md

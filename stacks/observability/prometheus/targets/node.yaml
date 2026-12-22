@@ -114,10 +114,11 @@
 #
 # `role: display` is what keeps InstanceDown from paging for it
 # (rules/host.rules.yaml): a dead screen shows itself. The same label selects
-# the four Display* warnings there, on what the wall does not show: the SoC's
-# temperature, upgrades left pending, a failed unit, and two hours unscraped.
-# node_exporter does not report the throttle state. That is
-# `vcgencmd get_throttled`, read on the Pi.
+# the Display* warnings there, on what the wall does not show: the SoC's
+# temperature, upgrades left pending, a failed unit, Wi-Fi, memory, two hours
+# unscraped, and a short power supply. node_exporter does not report the
+# throttle state; scripts/collect-pi-throttle.sh reads it on the Pi
+# (`vcgencmd get_throttled`) into a textfile, and DisplayPowerShort reads that.
 
 - targets: ["10.0.50.15:9100"]
   labels:

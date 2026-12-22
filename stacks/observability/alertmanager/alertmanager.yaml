@@ -14,7 +14,9 @@
 # Since #136 the three real channels go to the sensitive tier's own ntfy, and
 # urgent and security go to ntfy.sh as well; the receivers section says why.
 #
-# There are four channels and four destinations. They used to be three names
+# There are four channels: three real ones and the heartbeat. Their six URLs
+# are three in-house ntfy topics, the ntfy.sh copies of urgent and security,
+# and the heartbeat's cron-monitor ping. The channels used to be three names
 # for one URL, which meant `urgent` and `default` differed only in how often
 # they repeated — a UPS on battery and a slow scrape landed in the same place
 # (#66). Point them at three separate topics on whatever receiver you use, so
@@ -32,7 +34,8 @@ route:
   # Don't re-nag every hour for something already known to be broken.
   repeat_interval: 12h
 
-  # FIRST MATCH WINS, and none of these set `continue`, so ORDER IS THE DESIGN.
+  # FIRST MATCH WINS, and only the first Watchdog route sets `continue`, so
+  # ORDER IS THE DESIGN.
   # Every category-specific route has to sit above the bare `severity` routes
   # at the bottom; move one below them and it silently stops matching while the
   # config still loads and still validates. scripts/validate.sh asserts the
@@ -106,11 +109,11 @@ route:
       group_wait: 0s
       repeat_interval: 30m
 
-    # Security gets its own destination at both severities. There are eleven
-    # rules labelled category=security across security.rules.yaml,
-    # network.rules.yaml and ids.rules.yaml — SSH brute force, a terminal
-    # segment reaching the internal network, IoT lateral movement, priority-1
-    # Suricata, Suricata not running. Routed on
+    # Security gets its own destination at both severities. Rules labelled
+    # category=security sit in several Prometheus and Loki rule files: SSH
+    # brute force, a terminal segment reaching the internal network, IoT
+    # lateral movement, priority-1 Suricata, Suricata not running, missed
+    # security updates, the range's barriers, host hardening state. Routed on
     # severity alone, the warning-severity half of that list arrived in the
     # default channel on a 12-hour repeat, indistinguishable from a disk
     # filling up. `category = "power"` above is the precedent.
@@ -197,7 +200,8 @@ inhibit_rules:
     target_matchers: [alertname = "ManagementCertificateExpiringSoon"]
     equal: ["endpoint"]
   # The backup pair. ScheduledJobStaleCritical is the same comparison as
-  # ScheduledJobStale at three periods, so from the moment it pages the
+  # ScheduledJobStale at one and a half times the allowance, so from the
+  # moment it pages the
   # warning says nothing the page does not; without this the in-house channel
   # keeps repeating the warning every twelve hours beside it. `homelab_job`
   # and `instance`: one job on one host is one stream, and a second stale job

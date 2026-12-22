@@ -1,25 +1,26 @@
 // =============================================================================
 // Grafana Alloy — the Docker half of the agent config.
 //
-// One of three files in this directory; Alloy is started on the DIRECTORY and
+// One of four files in this directory; Alloy is started on the DIRECTORY and
 // merges every *.alloy in it into a single configuration, so the components
-// here refer to log_processor and metrics_service in config.alloy as though
-// they were declared in the same file. The header of config.alloy says which
+// here refer to metrics_service in config.alloy and log_processor in logs.alloy
+// as though they were declared in the same file. The header of config.alloy says which
 // file goes where.
 //
 // WHERE THE DOCKER API COMES FROM (#193). All three components below read
 // DOCKER_API, defaulting to the socket itself. On the monitoring host
 // compose.yaml sets it to the read-only proxy and does not mount the socket at
-// all; anywhere the variable is unset — `oracle` today — the default keeps the
-// previous behaviour rather than breaking collection on a host that has no
-// proxy yet. One file, deployed identically, and the difference expressed as an
-// environment variable rather than as a second copy of this config.
+// all; on every host scripts/deploy-agent.sh deploys, `oracle` included, it
+// sets it to the `alloy-socket-proxy` it starts beside the agent. The socket
+// default is only a fallback, for an agent started without the variable. One
+// file, deployed identically, and the difference expressed as an environment
+// variable rather than as a second copy of this config.
 //
 // Everything in this file needs a Docker API. It is shipped only to
 // hosts that have one — the monitoring host by the compose bind mount, and a
 // Docker host by scripts/deploy-agent.sh when it detects the socket. A host
 // without Docker (Saruman, a Proxmox hypervisor running the native package)
-// never sees this file, because both components below log an error on every
+// never sees this file, because the components below log an error on every
 // refresh interval when the socket is absent, and "level=error is zero" is the
 // gate the deploy script uses to call a host done.
 // =============================================================================
@@ -228,7 +229,7 @@ loki.process "dockerlogs_filter" {
 	//
 	// log_processor forwards to loki.write.grafana_loki itself, so the
 	// destination is unchanged; only the hop is new. Referring to a component
-	// declared in config.alloy is fine — the directory is one configuration,
+	// declared in logs.alloy is fine — the directory is one configuration,
 	// and Alloy resolves the component graph, not the file order.
 	//
 	// Two consequences, both accepted knowingly, and both behaviours varlogs

@@ -4,14 +4,17 @@
 # These rules live HERE, in the lab's Prometheus on alexander, and not in
 # stacks/soc: the series they read are produced by odin's Alloy
 # (stacks/soc/alloy/opensearch.alloy) and remote-written to this Prometheus,
-# which is the only thing on the segment that evaluates rules. Seven rules, and
-# the reason there are seven rather than the estate's forty-odd is the same as
-# lab.rules.yaml's: an alert nobody is paged for is only useful to someone
+# which is the only thing on the segment that evaluates rules. Seven rules in
+# the indexer's group, and the reason there are so few rather than the
+# estate's hundreds is the same as lab.rules.yaml's: an alert nobody is paged
+# for by name is only useful to someone
 # already looking, so these are scoped to "the SIEM is not doing its one job"
 # — the #62/#63 shape, a store that quietly stops — and to the two numbers
 # ADR-0030 says will run out first, heap and shards.
 #
-# NOTHING HERE PAGES. Same limit as lab.rules.yaml, same reason (ADR-0020).
+# NOTHING HERE PAGES BY NAME. Same limit as lab.rules.yaml, same reason
+# (ADR-0020), and the same one bit crosses: a warning or critical here firing
+# for six hours raises the estate's LabAlertsUnattended (ADR-0151).
 #
 # What this does NOT cover, and cannot: odin going away. Every series odin
 # feeds arrives by push, so a guest that stops pushing simply goes stale — no
@@ -24,8 +27,9 @@
 # is fixed there deliberately, so a rebuilt guest under another hostname does
 # not silently orphan these rules.
 #
-# Since #1038 the file also holds two more groups, below the indexer's: the
-# manager's own state (soc-manager), and Zeek's conn stream (sensor). Their
+# Since #1038 the file also holds three more groups, below the indexer's: the
+# manager's own state (soc-manager), each agent's SCA score and vulnerability
+# counts (soc-posture), and Zeek's conn stream (sensor). Eighteen rules in all. Their
 # series arrive the same way, by push. soc-manager keeps the same limit on
 # absence. sensor does not: ZeekConnLogStopped has an absent_over_time branch
 # (its comment says why), so it fires when fenrir stops pushing, and fires
@@ -162,7 +166,9 @@ groups:
             The cluster answers and its health is fine; it is simply not being
             written to by anything: not filebeat, not the dashboard's
             monitoring and statistics jobs. Check that the indexer accepts
-            writes (disk watermarks, a read-only block) before any one writer.
+            writes (a full data volume on odin, since opensearch.yml disables
+            the disk watermark; an index read-only block; a tripped circuit
+            breaker) before any one writer.
 
       # Alerts produced and not indexed: the SIEM's one job, failing while the
       # indexer is still busy with everything else. The manager says how many

@@ -1,7 +1,7 @@
 ---
 # Source of truth for snmp.yaml.
 #
-# The committed snmp.yaml is 14k lines of expanded OID definitions produced from
+# The committed snmp.yaml is some 17k lines of expanded OID definitions produced from
 # this file by the snmp_exporter generator. Before this file existed, snmp.yaml
 # carried a "manual changes will be lost" warning with no way to regenerate it —
 # editing it was a trap.
@@ -113,7 +113,7 @@ modules:
       #
       # ONE SUBTREE, NOT THE ENTERPRISE ROOT. 1.3.6.1.4.1.318 is enormous and
       # walking it is the pfTablesAddrTable mistake one vendor along; the pfsense
-      # module above descends into .1.9 rather than taking it whole for exactly
+      # module below descends into .1.9 rather than taking it whole for exactly
       # this reason. .7.2 is the diagnostics group: 7 rows, 2 GETBULKs, 0.07s
       # measured against the live card on 2026-09-06.
       #
@@ -233,8 +233,8 @@ modules:
       - 1.3.6.1.4.1.12325.1.200.1.4   # pfSrcNodes
       - 1.3.6.1.4.1.12325.1.200.1.5   # pfLimits
       - 1.3.6.1.4.1.12325.1.200.1.6   # pfTimeouts
-      - 1.3.6.1.4.1.12325.1.200.1.7   # pfInterfaces
-      - 1.3.6.1.4.1.12325.1.200.1.8   # pfInterfaces (detail)
+      - 1.3.6.1.4.1.12325.1.200.1.7   # pfLogInterface
+      - 1.3.6.1.4.1.12325.1.200.1.8   # pfInterfaces
       # .1.9 is pfTables, and it holds two tables of very different cost, so it
       # is descended into rather than taken whole:
       - 1.3.6.1.4.1.12325.1.200.1.9.1 # pfTablesTblNumber   1 row
@@ -246,8 +246,8 @@ modules:
       # scrape_timeout, so pfSense reported down with "context deadline
       # exceeded" while its community was perfectly fine. It grows with every
       # blocklist added, and nothing queries the pfTablesAddr* metrics.
-      - 1.3.6.1.4.1.12325.1.200.1.10  # pfLabels
-      - 1.3.6.1.4.1.12325.1.200.1.11  # pfLabels (detail)
+      - 1.3.6.1.4.1.12325.1.200.1.10  # pfAltq
+      - 1.3.6.1.4.1.12325.1.200.1.11  # pfLabels
       # HOST-RESOURCES-MIB hrSWRunTable, three columns, for SuricataStopped
       # (#90). bsnmpd on morpheus loads snmp_hostres.so, so the table is served:
       # 94 rows, 0.04s for a full walk of every column, measured 2026-09-03 from
@@ -329,7 +329,7 @@ modules:
       # It is here because `morpheus` runs no node_exporter — it is the FreeBSD
       # appliance that cannot run Alloy — so its OS version had no live
       # counterpart, and the docs drifted a full release without anything able
-      # to notice. scripts/check-versions.sh reads it.
+      # to notice. scripts/check_versions.py reads it.
       #
       # Probed 2026-09-04 with scripts/snmp-walk.sh before being added here, per
       # the rule the MokerLink switch then at 10.7.7.2 set: 1 row, 1 request,
@@ -494,10 +494,12 @@ modules:
   ilo:
     walk:
       - 1.3.6.1.2.1.1        # SNMPv2-MIB::system
-      - 1.3.6.1.4.1.232.1    # cpqSystemInfo
-      - 1.3.6.1.4.1.232.2    # cpqDriveArray
-      - 1.3.6.1.4.1.232.3    # cpqSm2 / iLO
-      - 1.3.6.1.4.1.232.6    # cpqHealth
-      - 1.3.6.1.4.1.232.8    # cpqNic
-      - 1.3.6.1.4.1.232.9    # cpqIde
-      - 1.3.6.1.4.1.232.11   # cpqHost
+      # Names as the generated snmp.yaml has them. NIC (232.18) and IDE
+      # (232.14) are not walked.
+      - 1.3.6.1.4.1.232.1    # cpqStdEquipment (cpqSe*)
+      - 1.3.6.1.4.1.232.2    # cpqSystemInfo (cpqSi*)
+      - 1.3.6.1.4.1.232.3    # cpqDriveArray (cpqDa*)
+      - 1.3.6.1.4.1.232.6    # cpqHealth (cpqHe*)
+      - 1.3.6.1.4.1.232.8    # cpqStorageSys (cpqSs*)
+      - 1.3.6.1.4.1.232.9    # cpqSm2, the iLO itself (cpqSm2*)
+      - 1.3.6.1.4.1.232.11   # cpqHost (cpqHo*)

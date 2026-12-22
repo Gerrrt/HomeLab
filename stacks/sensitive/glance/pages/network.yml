@@ -198,6 +198,11 @@
               parameters:
                 query: upsOutputPercentLoad{instance="10.0.99.10"}
           template: |
+            {{ if ne .Response.StatusCode 200 }}
+              <p class="color-negative">Prometheus answered {{ .Response.StatusCode }}.</p>
+            {{ else if not (.JSON.Array "data.result") }}
+              <p class="color-negative">No data: Prometheus has no UPS reading from mjolnir.</p>
+            {{ else }}
             <div class="flex justify-between text-center">
               <div>
                 <div class="size-h3 color-highlight">{{ .JSON.String "data.result.0.value.1" }}%</div>
@@ -214,3 +219,4 @@
                 <div class="size-h6">LOAD</div>
               </div>
             </div>
+            {{ end }}

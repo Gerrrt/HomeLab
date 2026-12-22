@@ -5,7 +5,7 @@
 # Unbound on `morpheus` forwards to AdGuard Home with the public upstreams
 # listed alongside it, so an unresponsive AdGuard drops out of forwarder
 # selection and every client carries on resolving. The household never notices,
-# which is the point — and is exactly why these two rules exist. **The decision
+# which is the point — and is exactly why these rules exist. **The decision
 # converts a loud failure into a silent one, and an alert is the only thing that
 # distinguishes "AdGuard is fine and this site was never on a list" from
 # "AdGuard has been dead for three weeks" (#126, filed again as #123).**
@@ -23,9 +23,11 @@
 # Nothing already in this directory would catch it, and the near-misses are
 # worth naming so nobody writes one of them again:
 #
-#   containers.rules.yaml   ContainerRestartLoop and ContainerOomKilled need a
-#                           metrics agent on the mini PC. That is the #88
-#                           pattern and the box does not exist (ADR-0008, #102).
+#   containers.rules.yaml   ContainerRestartLoop, ContainerOomKilled and
+#                           ContainerGone do see AdGuard, a container in the
+#                           sensitive stack on trinity, but they say whether
+#                           the container runs, not whether it answers or
+#                           filters.
 #   host.rules.yaml         InstanceDown covers a host, not a container, and
 #                           only once the host is a scrape target at all.
 #   network.rules.yaml      touches pf, SNMP and the switch. Nothing about DNS.
@@ -34,9 +36,10 @@
 #
 # And the one that would have been written first and been worse than nothing:
 # **a probe through the normal resolver path always passes.** Query pfSense, get
-# an answer, mark AdGuard healthy — because the fallback is doing its job. Both
-# rules below read `job="blackbox-dns"`, whose targets are aimed at AdGuard's
-# own address on port 53. See targets/blackbox-dns.yaml, live since 2026-09-28
+# an answer, mark AdGuard healthy — because the fallback is doing its job. The
+# AdGuard rules below read `job="blackbox-dns"` targets aimed at AdGuard's own
+# address on port 53, and UnboundNotAnswering one aimed at Unbound's. See targets/blackbox-dns.yaml, live
+# since 2026-09-28
 # against trinity, and blackbox/blackbox.yaml for the two questions the probes
 # ask.
 #
@@ -46,7 +49,7 @@
 # routes warning to `default`.
 #
 # BlackboxExporterDown in blackbox.rules.yaml covers the prober for both jobs —
-# a dead exporter makes these two silent rather than red, which is the failure
+# a dead exporter makes these rules silent rather than red, which is the failure
 # mode that matters most and is alerted on there.
 groups:
   - name: dns

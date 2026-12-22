@@ -32,9 +32,11 @@
 # Over https and verified against the lab CA since #847 (ADR-0082): Caddy on
 # oracle terminates TLS with a leaf from it, and port 80 only redirects. So
 # these also read the leaf's expiry, and the `address` probe is what checks
-# it carries its IP SAN, as Grafana's does below. `/healthz` because it is
-# Wiki.js's own and answers without a session, so a 200 means Caddy, the
-# proxy and Wiki.js all answered.
+# it carries its IP SAN, as Grafana's does below. `/healthz` is not Wiki.js's
+# own: 3.x has none, and oracle's Caddy rewrites it to the site's favicon
+# route (stacks/wiki/Caddyfile). That answers without a session, so a 200
+# means Caddy, the proxy and Wiki.js all answered. It does not prove the
+# database.
 
 - targets: ["https://lemmiwinks.matrix.elysium/healthz"]
   labels:
@@ -387,9 +389,10 @@
 
 # --- Devices that otherwise only have SNMP ---------------------------------
 # An SNMP agent answering says nothing about the management UI a person would
-# reach for during an incident. These are the four devices in targets/snmp.yaml;
-# two of them can be probed from here and two cannot, and the difference is the
-# firewall, not the device.
+# reach for during an incident. These are the four devices in targets/snmp.yaml.
+# One is probed, the UPS card. The switch is not, by decision; the iLO and
+# pfSense are not because no pass rule lets this host reach them. The
+# difference is the firewall, not the device.
 
 # The switch's web UI WAS probed here, by name and by address, and both probes
 # were REMOVED on 2026-09-06. The premise they rested on is gone.
@@ -427,9 +430,12 @@
 #
 # and the same verify-before-enabling step the two probes below use.
 
-# The APC card is https only — port 80 is closed — with a certificate it made
-# for itself (subject `CN=.`, expires 2035-12-16). `/` is a 303 to /home.htm,
-# which is the login page and answers 200.
+# The APC card is https only — port 80 is closed. Since 2026-11-24 it serves a
+# leaf from the estate CA, named mjolnir.matrix.elysium with an IP SAN for its
+# address (generate-certificates.md); before that it served one it made for
+# itself. Hence http_2xx_lab_ca, and TlsCertificateExpiringSoon reads the
+# leaf's expiry. The name does not resolve, so the probe is by address. `/` is
+# a 303 to /home.htm, which is the login page and answers 200.
 
 - targets: ["https://10.0.99.10/"]
   labels:
@@ -456,9 +462,8 @@
 #            "Block HTTPS to pfSense" on igc0.99 is an explicit rule, not a
 #            default: the GUI is reachable from Hicks only. Opening it to the
 #            monitoring host gives the machine every agent pushes to a path
-#            to the firewall's login page. Worth having — the
-#            default GUI certificate is 398 days and nothing else watches it —
-#            but not worth having by accident.
+#            to the firewall's login page. Worth having, but not by
+#            accident.
 #
 # Their CERTIFICATES are watched without either pass (#857, ADR-0084):
 # scripts/collect-cert-expiry.sh reads pfSense's on the firewall over the ssh
@@ -480,9 +485,13 @@
 #     host: shiva
 #     via: address
 #
+# The GUI has served a leaf from the estate CA since 2026-11-23, so this one
+# verifies it (blackbox/blackbox.yaml), and the check above uses
+# module=http_2xx_lab_ca for it.
+#
 # - targets: ["https://10.0.99.1/"]
 #   labels:
-#     module: http_2xx_self_signed
+#     module: http_2xx_lab_ca
 #     name: pfsense-ui
 #     role: firewall
 #     host: morpheus

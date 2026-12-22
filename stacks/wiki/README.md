@@ -18,6 +18,7 @@ until this directory ([#251]).
 | caddy | `wiki-caddy` | 443 (https), and 80, which only redirects to it; to the segment and to Hicks | TLS in front of Wiki.js, at `https://lemmiwinks.matrix.elysium`, on a leaf from the estate's CA ([ADR-0082]) |
 | app | `wiki-app` | none (3000, to Caddy) | Wiki.js 3 ([ADR-0108]) |
 | db | `wiki-db` | none | Postgres 17, the wiki's only state |
+| bootstrap-guard | `wiki-bootstrap-guard` | none | One-shot: refuses to let `app` start on an empty database without the bootstrap admin ([#1435](https://github.com/Gerrrt/HomeLab/issues/1435)), then exits 0, so `docker ps -a` shows it exited |
 
 ## Deploying a change
 
@@ -83,6 +84,16 @@ that was not verified:
   through: a checkout already *ahead* of it, with a local commit nobody
   signed. The merge says "Already up to date" and succeeds, and only this
   test notices that what compose would run is not what was verified.
+
+**When the commit changed `stacks/wiki/Caddyfile`, recreate Caddy as well.**
+The Caddyfile is a single-file bind mount, the fast-forward replaced the file,
+and `up -d` leaves a container whose definition did not change running on the
+old inode, so the running Caddy keeps the old config. The estate's `make up`
+does this for its stacks ([#355](https://github.com/Gerrrt/HomeLab/issues/355)); here it is by hand:
+
+```bash
+cd /opt/wiki/HomeLab && docker compose -f stacks/wiki/compose.yaml --env-file /opt/wiki/.env up -d --force-recreate caddy
+```
 
 Until 2026-10-07 this was a `curl` of `compose.yaml` from
 `raw.githubusercontent.com`, which pinned the images by digest and pinned
@@ -376,7 +387,9 @@ set's MANIFEST recorded. Without the key it stops and says so.
 the database or from GitHub. `repo/` is the git target's working copy of
 `Gerrrt/Lemmiwinks`, on a tmpfs and re-cloned on a recreate, `secure/` holds
 the deploy key Wiki.js writes out of the database, and `cache/` holds the icon
-and file caches. `compose.yaml`'s header has the measurements. The pages are
+and file caches. The `wiki-pgsocket` volume, `db`'s socket directory shared
+with `bootstrap-guard`, holds nothing but the socket. `compose.yaml`'s header
+has the measurements. The pages are
 in GitHub regardless, so what the dump protects is everything else: accounts,
 history, navigation and settings.
 

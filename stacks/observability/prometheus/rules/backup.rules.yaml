@@ -112,7 +112,7 @@ groups:
             {{ $labels.instance }} — docs/runbooks/schedule-maintenance.md.
 
       - alert: ScheduledJobStaleCritical
-        # The same proof, three periods stale. ScheduledJobStale is a
+        # The same proof, further out. ScheduledJobStale is a
         # warning, and a warning goes to the in-house ntfy and nowhere else
         # (alertmanager.yaml): a backup that stopped running in week one was a
         # notification on a phone on the same network, repeated every twelve
@@ -121,13 +121,15 @@ groups:
         # comparison, further out, pages.
         #
         # How far out is written in terms of the allowance, because that is
-        # the series install-timers.sh publishes, and the allowance is twice
-        # the period in every case: "one missed run and not two", as the
-        # JOBS table says. So the warning already means two periods, and one
-        # and a half allowances is three — a weekly backup three weeks
-        # stale, a nightly one three nights. Two missed runs after the one
-        # the warning tolerated is a job that has stopped, not one that
-        # slipped.
+        # the series install-timers.sh publishes. For the daily and slower
+        # jobs the allowance is twice the period: "one missed run and not
+        # two", as the JOBS table says. So their warning already means two
+        # periods, and one and a half allowances is three — a weekly backup
+        # three weeks stale, a nightly one three nights. Two missed runs after
+        # the one the warning tolerated is a job that has stopped, not one
+        # that slipped. The sub-daily rows are not twice: converge's is three
+        # hours, the collectors' ninety minutes. They reach this rule only
+        # through the floor below.
         #
         # Never under a day, whatever the multiple says. The hourly
         # collectors have an allowance of ninety minutes, and a page at a
@@ -150,10 +152,12 @@ groups:
           category: correctness
         annotations:
           first_step: "On {{ $labels.instance }}: journalctl -u homelab-{{ $labels.homelab_job }}.service"
-          summary: "{{ $labels.homelab_job }} has not succeeded in {{ $value | humanizeDuration }} — three periods"
+          summary: "{{ $labels.homelab_job }} has not succeeded in {{ $value | humanizeDuration }} — 1.5
+            times its allowance"
           description: >-
-            This job has been stale for three of its own periods, and at least
-            a day. Either the timer is gone or every run since has failed, and
+            This job has been stale for one and a half times its allowance
+            (three periods for a daily or weekly job), and at least a day. Either the timer is gone or every
+            run since has failed, and
             the warning for it has been repeating on the in-house channel
             unanswered. Check
             `systemctl list-timers 'homelab-*'` and
@@ -221,7 +225,7 @@ groups:
         # The measuring apparatus itself. Every rule above reads the textfile
         # directory, INCLUDING the declaration series ScheduledJobNeverRan joins
         # against — so if that directory is wiped, the collector errors, or
-        # Alloy stops scraping, all three go quiet together and the schedule
+        # Alloy stops scraping, they all go quiet together and the schedule
         # looks perfect. This is the one unconditional statement, and it is here
         # for the same reason watchdog.rules.yaml exists at all.
         #
@@ -305,24 +309,26 @@ groups:
       - alert: OffsiteCopyStale
         # The estate's backup sets — the firewall export, the volume sets, the
         # NAS set and, since #251, the wiki's database — are off-host (on
-        # oracle, or off oracle for the wiki's) and offsite on the medium
-        # that holds the second age recipient (ADR-0048). That medium visits
-        # this host every ninety days to prove its key, and backup-offsite.sh
-        # runs against it on the same visit: it re-verifies what the medium
-        # already holds, copies the newest set of each kind, and hashes the
-        # copy. It refuses a destination on this host's own filesystem, on an
+        # oracle, or off oracle for the wiki's) and offsite on the spare
+        # drive labelled HOUSEHOLD (ADR-0132; until 2026-11 the medium that
+        # holds the second age recipient, ADR-0048). That drive visits this
+        # host at least every ninety days, and backup-offsite.sh runs against
+        # it on the visit: it re-verifies what the medium already holds,
+        # copies the newest set of each kind, and hashes the copy. It refuses a destination on this host's
+        # own filesystem, on an
         # in-memory one, or under the trees this host clears on boot, so a
         # recorded success means a real medium was mounted. No timer can do
         # that. What a timer CAN do is notice that nobody has.
         #
-        # ONE SERIES, keyed on homelab_job, unlike the two key proofs. There is
+        # ONE SERIES, keyed on homelab_job, unlike the CA key proof. There is
         # one copy of record — ADR-0024's "nothing records a copy" applies to
         # sets as it does to keys, and a second medium would share this
         # timestamp — so the wrapper's own job series is the honest count.
         # Excluded from ScheduledJobStale above so the advice is "mount the
         # medium" rather than "check the journal". The threshold is the
-        # offsite-copy row in install-timers.sh, the same ninety days as the
-        # key proofs, so one visit clears three alerts.
+        # offsite-copy row in install-timers.sh, ninety days. Since ADR-0120
+        # and ADR-0132 no key proof rides the same visit, so the visit clears
+        # this alert alone.
         #
         # ScheduledJobNeverRan covers the cold start: the row is declared at
         # install and no success series exists until the first visit, which

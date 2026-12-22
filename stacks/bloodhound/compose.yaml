@@ -7,6 +7,9 @@
 #              `Saruman`, VMID 141, tagged `on-demand`. Built 2026-10-07 from
 #              a full clone of template 901, by
 #              docs/runbooks/build-the-bloodhound-guest.md.
+#              Also fimbulwinter (10.0.30.31), the range's always-on instance
+#              on gandalf, built 2026-12-15 (ADR-0213): the same file with
+#              instances/fimbulwinter.env, by docs/runbooks/build-fimbulwinter.md.
 # Decided by:  docs/adr/0081-run-bloodhound-ce-on-a-saruman-guest.md — why
 #              Saruman and not gandalf, Winterfell or the domain itself, why the
 #              guest is off between sessions, and why nothing here is backed up.
@@ -113,14 +116,14 @@ services:
   # CA, the way alexander's Grafana does it: one CA, another leaf
   # (docs/runbooks/generate-certificates.md). Issue it on prometheus with
   #   make certs ARGS="--host bloodhound.matrix.elysium --ip 10.0.30.41 --dns bloodhound"
+  # and copy the leaf and its key to eden by name, as build-the-lab-guest.md
+  # §5 does for alexander. Over plain HTTP the login form's password, and the
+  # session token after it, would cross a segment built for ARP spoofing.
   # TLS covers the metrics port too: with a certificate set, BloodHound serves
   # its tools API on 2112 with ListenAndServeTLS as well (toolapi/api.go at the
   # pinned tag). The `bloodhound` DNS SAN is what lets alloy/bloodhound.alloy
   # verify that scrape against the compose service name, as the lab's
   # Prometheus does for its `grafana` SAN.
-  # and copy the leaf and its key to eden by name, as build-the-lab-guest.md
-  # §5 does for alexander. Over plain HTTP the login form's password, and the
-  # session token after it, would cross a segment built for ARP spoofing.
   #
   # ROOT, WITH NO CAPABILITIES. This ran as nobody until the first start on
   # eden (2026-10-07), which found what that cost. The image ships SharpHound's

@@ -13,9 +13,11 @@
 # because the production input is what a broken rule is most likely to be
 # accidentally right about.
 #
-# Only the two new rules are covered. The other nine are unchanged by #249 and
-# are still syntax-only — stated here rather than left for someone to discover,
-# the way stack.test.yaml names its own gaps.
+# At #249 only those two rules were covered. The nine older ones gained cases
+# in #843 (below), and every rule added since has its own, so every rule in
+# ups.rules.yaml is tested here except UpsBatteryUnproven, which is in
+# ups-unproven.test.yaml for its evaluation window. scripts/check_rule_tests.py
+# fails CI on a rule no test selects.
 rule_files:
   - ../rules/ups.rules.yaml
 
@@ -38,7 +40,7 @@ tests:
               device: mjolnir
               instance: 10.0.99.10
               job: snmp
-              component: ups
+              component: power
               severity: warning
               category: power
             exp_annotations:
@@ -73,7 +75,7 @@ tests:
               device: mjolnir
               instance: 10.0.99.10
               job: snmp
-              component: ups
+              component: power
               severity: warning
               category: power
             exp_annotations:
@@ -101,7 +103,7 @@ tests:
               device: mjolnir
               instance: 10.0.99.10
               job: snmp
-              component: ups
+              component: power
               severity: warning
               category: power
             exp_annotations:
@@ -163,7 +165,7 @@ tests:
         exp_alerts:
           - exp_labels:
               device: mjolnir
-              component: ups
+              component: power
               severity: warning
               category: power
             exp_annotations:
@@ -226,7 +228,7 @@ tests:
   # no new date series either, so without the `up` gate this rule would report a
   # card that stopped testing whenever the exporter stopped scraping — a true
   # alert about the wrong thing, raised against the wrong runbook.
-  # SnmpTargetDown owns that failure; this must stay silent for it.
+  # SnmpTargetUnreachable owns that failure; this must stay silent for it.
   - interval: 30m
     input_series:
       - series: 'upsAdvTestLastDiagnosticsDate{device="mjolnir",instance="10.0.99.10",job="snmp",

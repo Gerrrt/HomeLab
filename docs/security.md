@@ -187,8 +187,10 @@ it ([#437](https://github.com/Gerrrt/HomeLab/issues/437),
 logs stay on `alexander` and never reach `10.0.99.20`, which ADR-0007 requires
 and [ADR-0020](adr/0020-run-the-lab-stack-in-a-guest-with-its-own-prometheus.md)
 enforces by giving the lab no Alertmanager for a ruler to deliver to. So the
-absence rule this section describes has no Zeek equivalent and will not get one:
-whether that sensor is still running is answered on the hypervisor, as guest
+absence rule this section describes has no estate-side Zeek equivalent. The
+lab's own Prometheus has `ZeekConnLogStopped`, and the estate's
+`GuestServiceUnhealthy` reads the guest's services, but whether that sensor is
+still running is answered first on the hypervisor, as guest
 state crossing under
 [ADR-0028](adr/0028-let-guest-liveness-cross-but-not-guest-telemetry.md), by the
 `homelab_zeek_mirror_active` gauge #437 builds alongside the mirror. That mirror

@@ -74,7 +74,7 @@ the round trip deliberately cannot do for you.
 
 Key order is preserved against the committed file. Grafana serialises
 alphabetically at every level, so a naive write-back would reorder every key in
-all seven files and bury the change you actually made.
+all eight files and bury the change you actually made.
 
 ## The alert tables have fixed columns
 
@@ -106,7 +106,7 @@ Subject, never as a new column. Add the label to that panel's list.
 
 ## The alert tables do not know about silences
 
-Six of the seven carry an alert table at the top, querying `ALERTS`. Five filter
+Six of the eight carry an alert table at the top, querying `ALERTS`. Five filter
 on that dashboard's `component` label; the Security dashboard filters on
 `alertname` instead, because every Loki rule carries `component=logs` and most
 of them belong to the Logs dashboard rather than to it. **`ALERTS` is a series
@@ -165,7 +165,7 @@ string.
 
 ## Datasource UIDs are hardcoded
 
-`prometheus`, `loki` and `alertmanager`, matching
+`prometheus` and `loki`, matching
 [`provisioning/datasources/datasources.yaml`](../provisioning/datasources/datasources.yaml).
 There is no `${DS_*}` input variable. Grafana accepts a dashboard naming a
 datasource UID that does not exist and renders its panels empty, so
@@ -178,7 +178,7 @@ a target that names none of its own is what #78 was about.
 
 ## Screenshots
 
-Five of the seven are captured into `docs/images/` by `make screenshots`. Which
+Six of the eight are captured into `docs/images/` by `make screenshots`. Which
 files hold which dashboard, why `homelab-logs` and `homelab-security` are
 deliberately never captured, and what to check before publishing an image are
 all in [`docs/images/README.md`](../../../../docs/images/README.md).

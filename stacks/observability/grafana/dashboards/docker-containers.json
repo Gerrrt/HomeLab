@@ -58,10 +58,10 @@
           "uid": "prometheus"
         },
         "query": {
-          "query": "label_values(container_last_seen{name!=\"\"}, name)",
+          "query": "label_values(container_last_seen{host=~\"$host\", name!=\"\"}, name)",
           "refId": "container"
         },
-        "definition": "label_values(container_last_seen{name!=\"\"}, name)",
+        "definition": "label_values(container_last_seen{host=~\"$host\", name!=\"\"}, name)",
         "refresh": 1,
         "includeAll": true,
         "multi": true,
@@ -320,7 +320,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "count(count by (name) (container_last_seen{name!=\"\"}))",
+          "expr": "count(count by (host, name) (container_last_seen{host=~\"$host\", name!=\"\"}))",
           "legendFormat": "__auto",
           "range": false,
           "instant": true,
@@ -382,7 +382,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "sum(container_memory_working_set_bytes{name=~\"$container\"})",
+          "expr": "sum(container_memory_working_set_bytes{host=~\"$host\", name=~\"$container\"})",
           "legendFormat": "__auto",
           "range": false,
           "instant": true,
@@ -445,7 +445,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "sum(rate(container_cpu_usage_seconds_total{name=~\"$container\"}[5m]))",
+          "expr": "sum(rate(container_cpu_usage_seconds_total{host=~\"$host\", name=~\"$container\"}[5m]))",
           "legendFormat": "__auto",
           "range": false,
           "instant": true,
@@ -515,7 +515,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "sum(changes(container_start_time_seconds{name=~\"$container\"}[1h]))",
+          "expr": "sum(changes(container_start_time_seconds{host=~\"$host\", name=~\"$container\"}[1h]))",
           "legendFormat": "__auto",
           "range": false,
           "instant": true,
@@ -581,7 +581,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "sum(increase(container_oom_events_total{name=~\"$container\"}[24h]))",
+          "expr": "sum(increase(container_oom_events_total{host=~\"$host\", name=~\"$container\"}[24h]))",
           "legendFormat": "__auto",
           "range": false,
           "instant": true,
@@ -674,8 +674,8 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "rate(container_cpu_usage_seconds_total{name=~\"$container\"}[5m])",
-          "legendFormat": "{{name}}",
+          "expr": "rate(container_cpu_usage_seconds_total{host=~\"$host\", name=~\"$container\"}[5m])",
+          "legendFormat": "{{host}}/{{name}}",
           "range": true,
           "instant": false,
           "refId": "A"
@@ -755,8 +755,8 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "container_memory_working_set_bytes{name=~\"$container\"}",
-          "legendFormat": "{{name}}",
+          "expr": "container_memory_working_set_bytes{host=~\"$host\", name=~\"$container\"}",
+          "legendFormat": "{{host}}/{{name}}",
           "range": true,
           "instant": false,
           "refId": "A"
@@ -831,8 +831,8 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "rate(container_network_receive_bytes_total{name=~\"$container\"}[5m])",
-          "legendFormat": "{{name}} rx",
+          "expr": "rate(container_network_receive_bytes_total{host=~\"$host\", name=~\"$container\"}[5m])",
+          "legendFormat": "{{host}}/{{name}} rx",
           "range": true,
           "instant": false,
           "refId": "A"
@@ -843,8 +843,8 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "rate(container_network_transmit_bytes_total{name=~\"$container\"}[5m])",
-          "legendFormat": "{{name}} tx",
+          "expr": "rate(container_network_transmit_bytes_total{host=~\"$host\", name=~\"$container\"}[5m])",
+          "legendFormat": "{{host}}/{{name}} tx",
           "range": true,
           "instant": false,
           "refId": "B"
@@ -920,8 +920,8 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "rate(container_fs_writes_bytes_total{name=~\"$container\"}[5m])",
-          "legendFormat": "{{name}}",
+          "expr": "rate(container_fs_writes_bytes_total{host=~\"$host\", name=~\"$container\"}[5m])",
+          "legendFormat": "{{host}}/{{name}}",
           "range": true,
           "instant": false,
           "refId": "A"
@@ -1009,8 +1009,8 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "changes(container_start_time_seconds{name=~\"$container\"}[15m])",
-          "legendFormat": "{{name}}",
+          "expr": "changes(container_start_time_seconds{host=~\"$host\", name=~\"$container\"}[15m])",
+          "legendFormat": "{{host}}/{{name}}",
           "range": true,
           "instant": false,
           "refId": "A"
@@ -1086,8 +1086,8 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "rate(container_cpu_cfs_throttled_periods_total{name=~\"$container\"}[5m]) / clamp_min(rate(container_cpu_cfs_periods_total{name=~\"$container\"}[5m]), 1)",
-          "legendFormat": "{{name}}",
+          "expr": "rate(container_cpu_cfs_throttled_periods_total{host=~\"$host\", name=~\"$container\"}[5m]) / clamp_min(rate(container_cpu_cfs_periods_total{host=~\"$host\", name=~\"$container\"}[5m]), 1)",
+          "legendFormat": "{{host}}/{{name}}",
           "range": true,
           "instant": false,
           "refId": "A"
@@ -1160,7 +1160,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "time() - container_start_time_seconds{name=~\"$container\"}",
+          "expr": "time() - container_start_time_seconds{host=~\"$host\", name=~\"$container\"}",
           "legendFormat": "__auto",
           "range": false,
           "instant": true,

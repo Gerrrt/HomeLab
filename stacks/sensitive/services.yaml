@@ -128,9 +128,10 @@ services:
     open: []
 
   vaultwarden:
-    role: The family's password manager
+    role: The operator's password manager, and the household's shared collections
     data: secret
-    holds: "The family's password vaults, encrypted on the client, and the server's signing key"
+    holds: "The operator's vault and the household's shared collections, encrypted on the client, and the
+      server's signing key"
     egress:
       - "The website of each vault item, for its icon (the default icon service, never turned off)"
     state: volumes

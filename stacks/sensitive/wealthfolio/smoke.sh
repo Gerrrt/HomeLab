@@ -48,8 +48,17 @@ header="$(inside "head -c 15 '${db}'")"
 [[ "${header}" == "SQLite format 3" ]] && fail "${db} is plaintext: WF_DB_REQUIRE_ENCRYPTION did not take"
 
 inside 'test -s /run/wealthfolio/secret_key' || fail "the key file is missing or empty on the tmpfs"
-pid="$(inside 'pidof wealthfolio-server')" || fail "no wealthfolio-server process"
-inside "tr '\\0' '\\n' < /proc/${pid}/environ | grep -q '^WEALTHFOLIO_SECRET_KEY='" \
+pids="$(inside 'pidof wealthfolio-server')" || fail "no wealthfolio-server process"
+read -r -a pid_list <<<"${pids}"
+[[ "${#pid_list[@]}" -eq 1 ]] || fail "expected one wealthfolio-server process, found: ${pids}"
+pid="${pid_list[0]}"
+# Read the environment once, and prove the read worked before trusting an
+# absence in it: WF_LISTEN_ADDR is what the server listens by, so it is there.
+environ="$(inside "tr '\\0' '\\n' < /proc/${pid}/environ")" \
+  || fail "could not read the server's environment"
+grep -q '^WF_LISTEN_ADDR=' <<<"${environ}" \
+  || fail "the server's environment read back without WF_LISTEN_ADDR, so the read did not work"
+grep -q '^WEALTHFOLIO_SECRET_KEY=' <<<"${environ}" \
   && fail "the server's environment still holds WEALTHFOLIO_SECRET_KEY"
 
 echo "smoke: wealthfolio signs in with its hash, refuses a wrong password, encrypts its database, and keeps the key out of its environment"

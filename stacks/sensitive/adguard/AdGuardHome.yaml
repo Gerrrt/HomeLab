@@ -48,9 +48,9 @@ dns:
   # queries per second PER CLIENT ADDRESS, and under ADR-0010 there is exactly
   # one client: every query in the estate arrives from 10.0.99.1. Left at the
   # default, the whole household shares a 20 qps budget and anything over it is
-  # silently dropped — which Unbound reads as a slow forwarder and routes
-  # around, so the symptom is filtering quietly leaking rather than anything
-  # anyone would report. 0 disables the limit.
+  # silently dropped. Since ADR-0055 this is Unbound's only forwarder (below),
+  # so a dropped query is a failed lookup for the whole house, intermittent and
+  # hard to pin on anything. 0 disables the limit.
   ratelimit: 0
   refuse_any: true
 

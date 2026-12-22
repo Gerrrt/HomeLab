@@ -116,10 +116,11 @@ tests:
               severity: critical
               category: correctness
             exp_annotations:
-              summary: "job-stale has not succeeded in 1d 1h 0m 0s — three periods"
+              summary: "job-stale has not succeeded in 1d 1h 0m 0s — 1.5 times its allowance"
               description: >-
-                This job has been stale for three of its own periods, and at
-                least a day. Either the timer is gone or every run since has
+                This job has been stale for one and a half times its allowance
+                (three periods for a daily or weekly job), and at least a day. Either the timer is gone or
+                every run since has
                 failed, and the warning for it has been repeating on the
                 in-house channel unanswered. Check
                 `systemctl list-timers 'homelab-*'` and

@@ -79,11 +79,12 @@ x-service-defaults: &service-defaults
 #   alloy               288        300    768M        2.6x
 #   caddy                 -          -     64M     (set by #865)
 #   docker-socket-proxy   -          -     64M     (set by #867)
+#   ingest-relay          -          -    512M     (set by ADR-0149)
 #
 # prometheus rose from 332 to 372 across the fortnight as the head grew, so
 # it gets room to keep doing that. loki never spiked: the 354,000 old lines
 # rejected after alexander's restart on 2026-11-24 left it at 222. Together
-# the six ceilings are 4224 MiB of 7.75 GiB, and on the day the stack used
+# the seven ceilings are 4736 MiB of 7.75 GiB, and on the day the stack used
 # about 1.9 GiB. Like the sibling's, the sum is a ceiling, not a reservation.
 #
 # WHAT WOULD SEE A KILL. Nothing per container yet: ContainerNearMemoryLimit
@@ -123,11 +124,11 @@ services:
       - --config.file=/etc/prometheus/prometheus.yaml
       - --storage.tsdb.path=/prometheus
       # Deliberately NOT the estate's 30d/12GB, and deliberately not derived
-      # the way those were either — there is nothing to derive from yet. The
-      # estate's numbers came from measured per-block write rates over a
-      # retained window; this stack has never run, so any figure here is a
-      # bound rather than a measurement, and writing it as though it were
-      # measured would be the more dishonest choice.
+      # the way those were either. The estate's numbers came from measured
+      # per-block write rates over a retained window; this stack had not run
+      # when these were set, so the figure here is a bound rather than a
+      # measurement, and writing it as though it were measured would be the
+      # more dishonest choice.
       #
       # What IS known is the constraint. ADR-0007: "128 GB and 48 threads
       # against a single mirrored pair of 7.2K disks. The fleet is sized
@@ -161,17 +162,15 @@ services:
       #   prometheus_tsdb_time_retentions_total  (0 means it never has)
       #
       # If it has bound, retention is quietly shorter than the line above
-      # claims. That is the same failure the estate documents; unlike the
-      # estate, there is no PrometheusSizeRetentionActive rule here to say so
-      # yet, because there are no dashboards or rules beyond lab.rules.yaml.
+      # claims. That is the same failure the estate documents, and the same
+      # rule says so here: PrometheusSizeRetentionActive, in lab.rules.yaml.
       - --storage.tsdb.retention.time=${PROMETHEUS_RETENTION:-15d}
       - --storage.tsdb.retention.size=${PROMETHEUS_RETENTION_SIZE:-4GB}
-      # Enabled with nothing pushing to it yet, which is the one place this
-      # departs from ADR-0012's "publish only what has a consumer" — the flag
-      # is not a published port, and the receiver is reachable only from this
-      # compose network until the `ports:` block below is uncommented. It is on
-      # because Alloy in this same stack pushes through it: the agent uses
-      # remote_write, not a scrape, exactly as it does on the monitoring host.
+      # On because every agent pushes through it: this stack's Alloy over the
+      # compose network, and the lab's other push clients through the ingest
+      # proxy (`caddy`, below), which is the only way in from the segment. The
+      # agents use remote_write, not a scrape, exactly as on the monitoring
+      # host.
       - --web.enable-remote-write-receiver
       # Kept, because `make up` reloads through it (scripts/reload-config.sh,
       # `docker exec … wget localhost:9090/-/reload`, inside the container). It
@@ -188,7 +187,8 @@ services:
       # browser on Hicks to trust, for no gain.
       - ../../certificates/ca.pem:/etc/prometheus/tls/ca.pem:ro
       - prometheus-data:/prometheus
-    # No `ports:` — and #265 has now landed WITHOUT changing this, which is the
+    # Loopback only (the last paragraph below). Before that, this said "No
+    # `ports:`", and #265 landed WITHOUT changing it, which is the
     # opposite of what this comment used to predict. It said the Windows
     # endpoints would become off-host clients and push here. ADR-0029 decided
     # they are scraped instead: this Prometheus dials out to windows_exporter on
@@ -421,9 +421,10 @@ services:
         condition: service_started
 
   # ---------------------------------------------------------------------------
-  # Visualisation. The one service here a human opens, and the one this stack
-  # publishes: ADR-0007 says the lab's Grafana is reached from Hicks, over the
-  # 50 -> 30 rule that already exists. No new firewall rule anywhere.
+  # Visualisation. The one service here a human opens: ADR-0007 says the lab's
+  # Grafana is reached from Hicks, over the 50 -> 30 rule that already exists.
+  # No new firewall rule anywhere. Published through `caddy` on host port 3000,
+  # not by itself (#1428, below).
   # ---------------------------------------------------------------------------
   grafana:
     <<: *service-defaults
@@ -502,30 +503,6 @@ services:
       start_period: 30s
 
   # ---------------------------------------------------------------------------
-  # Collection agent for this guest.
-  #
-  # The config is MOUNTED FROM stacks/observability/alloy/, not copied into a
-  # stacks/lab/alloy/ of its own. ADR-0007 asks for config.alloy "reused
-  # unchanged"; a copy is reused-until-someone-edits-one, and this repository
-  # has already paid for that lesson — scripts/deploy-agent.sh exists because
-  # `oracle` drifted four separate ways from a hand-copied agent setup, and its
-  # header states the rule: "the fix is to not copy."
-  #
-  # Two files, not the directory, and that is the one place this departs from
-  # the sibling stack's `./alloy:/etc/alloy:ro`. Mounting the directory would
-  # bring syslog.alloy, which opens a UDP listener for the firewall's logs on
-  # the host's real interface — on VLAN 30, aimed at a stack that must not
-  # receive the estate's telemetry. Shipping config.alloy always, docker.alloy
-  # to hosts with a socket, and syslog.alloy never is exactly the subset
-  # deploy-agent.sh already ships to a remote Docker host.
-  #
-  # The cost, stated: a NEW *.alloy file added to that directory does not reach
-  # this stack without a line here. That is the same property deploy-agent.sh
-  # has, and the alternative — a symlinked directory — does not work at all,
-  # because a bind mount carries the symlink and not its target, and the target
-  # would have to resolve inside the container.
-  # ---------------------------------------------------------------------------
-  # ---------------------------------------------------------------------------
   # Docker socket proxy (#836). The estate's docker-socket-proxy (#193); its
   # comment in stacks/observability/compose.yaml is the reasoning. `:ro` on
   # the socket does not stop POST /containers/create, so a collector holding the
@@ -598,6 +575,30 @@ services:
       retries: 3
       start_period: 10s
 
+  # ---------------------------------------------------------------------------
+  # Collection agent for this guest.
+  #
+  # The config is MOUNTED FROM stacks/observability/alloy/, not copied into a
+  # stacks/lab/alloy/ of its own. ADR-0007 asks for config.alloy "reused
+  # unchanged"; a copy is reused-until-someone-edits-one, and this repository
+  # has already paid for that lesson — scripts/deploy-agent.sh exists because
+  # `oracle` drifted four separate ways from a hand-copied agent setup, and its
+  # header states the rule: "the fix is to not copy."
+  #
+  # Three files, not the directory, and that is the one place this departs
+  # from the sibling stack's `./alloy:/etc/alloy:ro`. Mounting the directory would
+  # bring syslog.alloy, which opens a UDP listener for the firewall's logs on
+  # the host's real interface — on VLAN 30, aimed at a stack that must not
+  # receive the estate's telemetry. Shipping config.alloy and logs.alloy always,
+  # docker.alloy to hosts with a socket, and syslog.alloy never is exactly the subset
+  # deploy-agent.sh already ships to a remote Docker host.
+  #
+  # The cost, stated: a NEW *.alloy file added to that directory does not reach
+  # this stack without a line here. That is the same property deploy-agent.sh
+  # has, and the alternative — a symlinked directory — does not work at all,
+  # because a bind mount carries the symlink and not its target, and the target
+  # would have to resolve inside the container.
+  # ---------------------------------------------------------------------------
   alloy:
     <<: *service-defaults
     image: grafana/alloy:v1.23.0@sha256:b209f37fad4426ba7ce4bc9911a5b4db3d369502543558845c7d3699fd48fb74
