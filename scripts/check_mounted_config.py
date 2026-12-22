@@ -235,6 +235,15 @@ def container_copy(container: str, target: str) -> bytes | None:
     return result.stdout
 
 
+def summary(stack: str, checked: int, total: int, skipped: int) -> str:
+    """The closing line of a run with nothing stale. Skips are named, not
+    hidden: a run that compared nothing is how the lab's name bug passed as OK."""
+    note = f"; {skipped} skipped, see SKIP above" if skipped else ""
+    if checked == 0:
+        return f"mounted config NOT COMPARED — 0 of {total} single-file mount(s) in {stack!r} were read{note}"
+    return f"mounted config OK — {checked} single-file mount(s) in {stack!r} match the repository{note}"
+
+
 def self_test() -> int:
     """The failure this file exists for, reproduced, against container_copy.
 
@@ -279,6 +288,12 @@ def self_test() -> int:
     )
     check("tmpfs is not", bind_source_target({"type": "tmpfs", "target": "/tmp"}) is None)
     check("a short form with no target is not", bind_source_target("./only") is None)
+
+    # The closing line. Pure, so these run without a daemon too.
+    check("a run that compared nothing says so", summary("lab", 0, 3, 3).startswith("mounted config NOT COMPARED"))
+    check("and counts the skips", "3 skipped" in summary("lab", 0, 3, 3))
+    check("a run that compared some is OK", summary("lab", 2, 3, 1).startswith("mounted config OK — 2"))
+    check("a clean run names no skips", "skipped" not in summary("lab", 3, 3, 0))
 
     # shutil.which first: with no docker binary at all, subprocess.run raises
     # FileNotFoundError rather than returning non-zero, and the self-test
@@ -531,15 +546,7 @@ def main() -> int:
             stale.append(service)
 
     if not stale:
-        # Skips are named, not hidden: a run that compared nothing is how the
-        # lab's name bug above passed as OK.
-        note = f"; {skipped} skipped, see SKIP above" if skipped else ""
-        if checked == 0:
-            print(
-                f"\nmounted config NOT COMPARED — 0 of {len(mounts)} single-file mount(s) in {args.stack!r} were read{note}"
-            )
-        else:
-            print(f"\nmounted config OK — {checked} single-file mount(s) in {args.stack!r} match the repository{note}")
+        print("\n" + summary(args.stack, checked, len(mounts), skipped))
         return 0
 
     if not args.fix:
