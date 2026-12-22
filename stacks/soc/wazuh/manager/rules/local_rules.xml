@@ -19,7 +19,7 @@
        anyone can request an AS-REP for this account and crack it offline. -->
   <rule id="100100" level="10">
     <if_sid>60110, 60121</if_sid>
-    <field name="win.eventdata.userAccountControl" type="pcre2">%%2095</field>
+    <field name="win.eventdata.userAccountControl" type="pcre2">%%2096</field>
     <description>Kerberos pre-authentication disabled on $(win.eventdata.targetUserName): AS-REP roastable</description>
     <mitre>
       <id>T1558.004</id>
@@ -30,7 +30,7 @@
        account keeps the TGT of anyone who authenticates to it. -->
   <rule id="100101" level="12">
     <if_sid>60110, 60121</if_sid>
-    <field name="win.eventdata.userAccountControl" type="pcre2">%%2064</field>
+    <field name="win.eventdata.userAccountControl" type="pcre2">%%2093</field>
     <description>Unconstrained delegation enabled on $(win.eventdata.targetUserName)</description>
     <mitre>
       <id>T1558</id>
