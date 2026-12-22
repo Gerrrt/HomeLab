@@ -34,7 +34,7 @@
   "scripts/check_services.py": 78,
   "scripts/check_shared_blocks.py": 42,
   "scripts/check_slos.py": 60,
-  "scripts/check_sops_rules.py": 38,
+  "scripts/check_sops_rules.py": 43,
   "scripts/check_tool_versions.py": 39,
   "scripts/check_versions.py": 49,
   "scripts/check_vex.py": 65,

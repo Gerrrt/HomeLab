@@ -26,14 +26,24 @@ instance's, made with `make secrets-init STACK=bloodhound INSTANCE=fimbulwinter`
 ([ADR-0213](../docs/adr/0213-give-the-range-its-own-bloodhound-guest-and-ship-zips-to-it.md)):
 a file named after `INSTANCE` takes the place of the stack's own name.
 
-**One encrypted file belongs to no stack: `tofu.sops.yaml`.** It is the escrow
+**Two files belong to no stack: `tofu.*` and `gjallarhorn.*`.** Nothing renders
+either.
+
+`tofu.sops.yaml` is the escrow
 copy of `tofu/`'s state passphrase and its guest identities file
 ([ADR-0076](../docs/adr/0076-provision-lab-guests-with-opentofu-and-encrypt-its-state-from-the-first-apply.md)),
 encrypted on `phoenix` to the backup rule's two keys, the operator's on
 `desktop-02` and the offline medium's ([ADR-0206](../docs/adr/0206-encrypt-the-backups-to-keys-no-host-holds.md)),
 so `prometheus`'s key does not open it. `phoenix` holds no
-age key, so it can write the file and cannot read it. Nothing renders it.
+age key, so it can write the file and cannot read it.
 `tofu.example.yaml` documents its two keys.
+
+`gjallarhorn.sops.yaml` holds the durable Sliver server's operator config and
+WireGuard key
+([ADR-0214](../docs/adr/0214-run-a-durable-sliver-team-server-behind-cloud-redirectors.md)).
+It is made on `gjallarhorn` with `make secrets-init STACK=gjallarhorn`, to that
+guest's key alone, and is not in the repository until that has been run
+([`build-gjallarhorn.md`](../docs/runbooks/build-gjallarhorn.md) §2).
 
 **One encrypted file is never committed: `scratch.sops.yaml`.** It is encrypted
 to the key of `diabolos`, a guest destroyed after every investigation
