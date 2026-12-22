@@ -9,7 +9,8 @@ follow the steps.**
 > [ADR-0049](../adr/0049-shut-down-on-the-ups-from-a-nut-server-on-the-firewall.md)
 > decides who shuts down on `mjolnir`'s signal and who does not. Nothing below
 > has been done. Steps 5 and 6 are what closes
-> [#574](https://github.com/Gerrrt/HomeLab/issues/574).
+> [#574](https://github.com/Gerrrt/HomeLab/issues/574) (superseded on
+> 2026-11-21, below: #574 closed on steps 0 to 4b).
 >
 > **Corrected 2026-09-22, still not built.** Step 1 named a v2c community that
 > [#85](https://github.com/Gerrrt/HomeLab/issues/85) had already retired, and
@@ -82,6 +83,36 @@ follow the steps.**
 | `neo`, `gandalf`, the console, the KVM, the MokerLink | Nothing. They lose power with the pack |
 | `prometheus`, `oracle` | Nothing. They ride the cut on their own cells |
 
+## When the UPS is on battery
+
+What the power alerts mean in a real cut, and what to do. Nothing here needs
+the steps below.
+
+- **`UpsOnBattery`**: the house is on the pack. Nothing halts yet. If mains
+  returns first, nothing halts at all and there is nothing to do. Watch
+  `upsEstimatedMinutesRemaining` on the UPS dashboard.
+- **`UpsBatteryLow`**: the card has declared low battery, at 16 minutes of
+  runtime left (3.8). That is the signal NUT on `morpheus` acts on: `Saruman`
+  (its guests, then itself), `smaug` and `trinity` halt first, and `morpheus`
+  waits up to `HOSTSYNC`, 600 s, for them before it halts last. The worst
+  case to `morpheus` down is about 10½ minutes (3.8). `prometheus` and
+  `oracle` ride on their own cells and watch it; `neo`, `gandalf`, the
+  console and the KVM go off with the pack. Confirm the halts began:
+  `InstanceDown` for those hosts within minutes is expected here, not a new
+  fault.
+- **`UpsRuntimeCritical`**: under 5 minutes left. If `Saruman` is still up,
+  NUT's shutdown has not reached it: halt it by hand from its iLO at
+  `10.0.30.10`, from a Hicks workstation, since it takes longest; then
+  `trinity` and `smaug`.
+- **`NutUpsUnreadable`**: NUT on `morpheus` cannot read the card, so a cut
+  now would halt nothing in order. Check the card answers at
+  `https://10.0.99.10`, then restart NUT under **Status → Services** on
+  pfSense, as *If something goes wrong* says for `NutDriverNotConnected`.
+
+**After mains returns**, power on whatever halted and is not back, in 5.4's
+order: `morpheus`, `trinity`, `Saruman`, `smaug`. Whether each host comes
+back by itself is not proved (*What this does not prove*).
+
 ## Before you start
 
 Tick all nine. Steps 1 to 6 assume every one of these is done.
@@ -120,7 +151,7 @@ Tick all nine. Steps 1 to 6 assume every one of these is done.
       Both keys are named for the auth label `auth_apc` in `generator.yaml`,
       which is where every tool derives them from — not for the device, so
       there is no `SNMP_AUTHPASS_MJOLNIR` to go looking for.
-- [ ] **A username and password you invent now** for the two subscribers to
+- [ ] **A username and password you invent now** for the three subscribers to
       log in with. Below they are written `<NUTUSER>` and `<NUTPASS>`. Put
       them in Apple Passwords before you start. `upsslave` is a fine username.
       For the password, on the Mac, generate one straight to the clipboard
@@ -138,7 +169,7 @@ Tick all nine. Steps 1 to 6 assume every one of these is done.
       at `https://10.0.40.30`. Use `desktop-02`: since 2026-11-30 it is the
       one Hicks host the firewall passes to the UPS card.
 
-Rendering the secrets, for the third box above:
+Rendering the secrets, for the passphrases box above:
 
 ```bash
 cd /home/robo/code/Gerrrt/HomeLab && make render
@@ -949,8 +980,9 @@ curl -sS -X POST http://localhost:9093/api/v2/silences -H 'Content-Type: applica
 **Both exclusions are load-bearing.**
 
 - **`category != power` keeps every UPS rule live**, which is the point. 6.2
-  needs `UpsOnBattery` to page within a minute, and that page is the proof the
-  card reported the transfer. It is also why the standing rule from
+  needs `UpsOnBattery` to page, within about three and a quarter minutes of
+  the cut (*If something goes wrong* works it out), and that page is the
+  proof the card reported the transfer. It is also why the standing rule from
   [`fit-the-ups-battery.md`](fit-the-ups-battery.md) §3 — delete a silence
   *before* the reading that proves the work — is satisfied here without
   deleting anything: the proving reading was never inside the silence.
@@ -998,8 +1030,8 @@ done | tee ~/ups-fsd-timing.log
 accepts the connection and then never answers when the NAS has a disk fault —
 a port check would read healthy while the host was not.
 
-`trinity` is checked on Caddy's 443, the one port it publishes to
-Winterfell. It is on the same segment as `prometheus`, so its column keeps
+`trinity` is checked on Caddy's 443, one of the two ports it publishes to
+Winterfell; AdGuard's 53 is the other. It is on the same segment as `prometheus`, so its column keeps
 working after `morpheus` goes. **It times Docker stopping, not the host
 halting**: 443 closes when the containers stop, a few seconds before the
 kernel does. After 5.4, read the halt itself from `trinity`'s previous boot
@@ -1144,7 +1176,8 @@ Write the five numbers down with the time.
 
 **Unplug the UPS itself from the wall.** Not a host, not the PDU — the UPS.
 
-`UpsOnBattery` should page within a minute. That is correct behaviour.
+`UpsOnBattery` should page within about three and a quarter minutes of the
+cut. That is correct behaviour.
 
 ### 6.3 Read it every two minutes
 
@@ -1226,10 +1259,11 @@ this work exists to catch.
 | [`fit-the-ups-battery.md`](fit-the-ups-battery.md) §5 | Whether the card's runtime series tracked your measurement |
 | §1.4 and §3.7 of this file | `HOSTSYNC` stays at 600 as long as 3.6's bound is 9½ minutes. Lower it only if the bound itself falls. A measured run shorter than the bound is not a reason to lower it |
 | [`hardware.md`](../hardware.md) outlet-group paragraph | The three groups' turn-off, turn-on and load-shedding settings read under *Before you start* |
-| [`network.md`](../network.md) Winterfell notes, and ADR-0013's accounting | The `trinity` → `10.0.99.1:3493` pass/block pair from 4b.1 |
+| [`network.md`](../network.md) Winterfell notes, and ADR-0013's accounting | The `trinity` → `10.0.99.1:3493` pass/block pair from 4b.1. Done when 4b was applied: `network.md` carries it |
 | [`architecture.md`](../architecture.md) `trinity` row | It is a NUT secondary of `morpheus` |
 
-Then close [#574](https://github.com/Gerrrt/HomeLab/issues/574).
+[#574](https://github.com/Gerrrt/HomeLab/issues/574) closed on steps 0 to
+4b (the status block), so nothing here closes an issue.
 
 ---
 
@@ -1295,7 +1329,7 @@ halt.** Run `journalctl -u nut-monitor -b -1` on `trinity`. A secondary that
 never logged in never saw the flag. Check 4b.5's `upsc -c` listing, and that
 4b.1's pass is above its block.
 
-**`UpsOnBattery` did not fire within a minute in 6.2.** It fires on the first
+**`UpsOnBattery` did not fire within about three minutes in 6.2.** It fires on the first
 scrape that reads more than 30 seconds on battery. That scrape starts at most
 90 seconds after the cut, because scrapes are 60 seconds apart. It can take up
 to 45 seconds to finish (the `snmp` job's `scrape_timeout`), and the next rule
@@ -1341,17 +1375,21 @@ minutes remain, and that signal is the starting gun: every subscriber begins
 halting there, and all of them have to finish before the pack is actually
 empty.
 
-Read on 2026-09-21, `upsAdvConfigLowBatteryRunTime` was **2 minutes**, APC's
-factory default, never changed on this card. The timings in 1.4 are 150
-seconds before `morpheus` even begins halting, against a 120-second window,
-before either guest is counted. Built against the factory value, the hosts
-would lose power part-way through the shutdown that exists to prevent exactly
-that.
+APC's usual factory default for `upsAdvConfigLowBatteryRunTime` is **2
+minutes**. That value was never read off this card: on 2026-09-23 it already
+read 8 (0.1). The timings in 1.4 are 150 seconds before `morpheus` even
+begins halting, against the factory 120-second window, before any guest is
+counted. Built against the factory value, the hosts would lose power
+part-way through the shutdown that exists to prevent exactly that.
 
-8 minutes in step 0 is chosen to be safely too large rather than right. At 21%
-load and about 47 claimed minutes it is roughly a sixth of the pack, spent
-buying margin on a sequence nobody has timed. Step 6.5 sets the real value
-once both unknowns are measured.
+8 minutes in step 0 was chosen to be safely too large rather than right.
+Thirteen guests then made the worst case to `morpheus` down about 10½
+minutes, and 3.8 raised the card to **16 minutes**, the bound plus half
+again. At 23 % load and about 44 claimed minutes, that still rides out the
+first half hour of a cut. 6.5 was to refine it after a measured run, and
+that run will not be made
+([ADR-0121](../adr/0121-accept-the-ups-shutdown-without-a-live-test.md)), so
+16 minutes stands.
 
 ### Why the firewall runs the server
 

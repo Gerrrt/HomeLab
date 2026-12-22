@@ -76,7 +76,7 @@ other's directory fails — `docker compose` with
 `no configuration file provided: not found`.
 
 ```bash
-cd ~/HomeLab
+cd ~/code/Gerrrt/HomeLab
 make render                        # Makefile is at the repo root
 
 cd stacks/observability            # compose.yaml is here
@@ -94,11 +94,11 @@ docker compose ps alloy                                    # expect 10.0.99.20:6
 ss -ltn | grep ':6514 '                                    # 10.0.99.20:6514, not 0.0.0.0
 ```
 
-A connection with no client certificate has to be refused. This one should
-end in `alert certificate required`:
+A connection with no client certificate has to be refused. This one, still
+from `stacks/observability`, should end in `alert certificate required`:
 
 ```bash
-openssl s_client -connect 10.0.99.20:6514 -CAfile certificates/ca.pem </dev/null 2>&1 | tail -3
+openssl s_client -connect 10.0.99.20:6514 -CAfile ../../certificates/ca.pem </dev/null 2>&1 | tail -3
 ```
 
 > [!IMPORTANT]
@@ -279,8 +279,8 @@ on the IoT VLAN is enough.
 Two things in that line cost an evening, and both are invisible from Loki:
 
 **There is no hostname.** RFC 3164 is `<PRI>TIMESTAMP HOSTNAME TAG:` — pfSense
-goes straight from timestamp to tag. That is why syslog-ng needs
-`flags(no-hostname)` (§3), and why `syslog.alloy` derives `host` from the
+goes straight from timestamp to tag. That is why §3 overwrites the hostname
+with the `r_host_morpheus` rewrite, and why `syslog.alloy` derives `host` from the
 connection address rather than from anything in the line.
 
 **The timestamp is local, and says so nowhere.** Compare it against the capture

@@ -74,7 +74,7 @@ Expect:
 -- recipient age1yrdu996…
 -- this file has 2 recipient(s); this run proves one of them
 -- decrypting observability.sops.yaml with the backup key only
-ok — keys.txt decrypts secrets/observability.sops.yaml (9/9 keys)
+ok — keys.txt decrypts secrets/observability.sops.yaml (12/12 keys)
    Proven: this key, on its own, recovers every secret in the repo.
    Not checked by this run: the other 1 recipient(s) of this file.
    Not proven: that where you keep it will still exist after a fire,
@@ -84,7 +84,7 @@ ok — keys.txt decrypts secrets/observability.sops.yaml (9/9 keys)
 What it proves: the key parses, its public half is one of the recipients the
 file is *actually* encrypted to — read out of the ciphertext rather than out of
 `.sops.yaml`, which can drift from it — it decrypts that ciphertext, and the
-result contains all nine keys `render-config.sh` requires. No secret value is
+result contains all twelve keys `render-config.sh` requires. No secret value is
 printed, written to a temporary file, or passed to another process.
 
 What it deliberately does not prove: that where you put the copy will still

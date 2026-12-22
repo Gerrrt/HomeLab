@@ -12,11 +12,12 @@ the box is right. Recorded as what the page was written against rather than
 pinned in *Target*, where it read `2.8.1` for a whole release after that stopped
 being true
 
-[`security.md`](../security.md) has said "There is no IDS/IPS" since this
-repository began. This closes that — on the firewall rather than the
+Suricata runs on `morpheus`, on Skids (VLAN 20) and Degens (VLAN 10), as
+[`security.md`](../security.md) records. This page is how it was enabled and
+how an interface is added. It runs on the firewall rather than the
 hypervisor, for the reasons in
-[ADR-0006](../adr/0006-detect-at-the-chokepoint.md): `Saruman` is single-homed
-on VLAN 30, so a sensor there sees `Saruman`. `morpheus` terminates every VLAN
+[ADR-0006](../adr/0006-detect-at-the-chokepoint.md): a sensor on `Saruman`
+sees `Saruman`'s own segments and no others. `morpheus` terminates every VLAN
 and is the only place that sees the nine cameras, the doorbell and the Tuya
 device.
 
@@ -145,7 +146,7 @@ Save.
 > ruleset is actually on disk **the Categories list below is empty**, which looks
 > exactly like a broken runbook rather than a missing download.
 >
-> It is roughly 60 MB, so on a 15 Mbps line give it a minute. Wait for the tab to
+> It is roughly 60 MB; give it a minute. Wait for the tab to
 > report a successful update before continuing.
 
 Then **Interfaces → Skids → Categories** and enable, to start:
@@ -433,15 +434,16 @@ has run for a fortnight.
 > [!CAUTION]
 > **Alert bodies contain raw packet bytes, including MAC addresses.**
 > `security.md` requires MACs truncated to their OUI anywhere in this repository,
-> and `roadmap.md` has an open item to capture dashboard screenshots for the
+> and `make screenshots` captures dashboards into `docs/images/` for the
 > README. A Suricata panel showing these lines would publish them. Crop or
 > redact before any screenshot leaves the machine.
 
 **Only consider Block Offenders after a fortnight of clean, understood alerts,
 and even then not on a segment the household depends on.** Blocking on VLAN 20
 means an auto-block can take out a camera, the alarm hub, or the baby monitor.
-`security.md` frames a broken DHCP server as a domestic incident; a blocked baby
-monitor is the same category of mistake.
+[ADR-0006](../adr/0006-detect-at-the-chokepoint.md) sets the standard: a
+firewall that drops the baby monitor is a domestic incident, and an auto-block
+is how it would happen.
 
 ---
 
@@ -562,8 +564,9 @@ Trigger from a device on the **guest** segment:
 http://homelab-ids-test.neverssl.com/homelab-ids-test
 ```
 
-Client isolation does not affect this: it stops guests reaching each other, and
-the test is egress. Expect the **DNS** rule to be the one that fires.
+Degens has no client isolation (guests reach each other, tested 2026-12-11,
+[`network.md`](../network.md)), and it would not matter here: the test is
+egress. Expect the **DNS** rule to be the one that fires.
 
 > [!WARNING]
 > **An iPhone with iCloud Private Relay fires neither rule.** Private Relay

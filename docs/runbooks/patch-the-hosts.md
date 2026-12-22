@@ -72,7 +72,11 @@ until it is added (or `--ring` is passed).
   apt.
 - **`heimdall`.** [`build-heimdall.md`](build-heimdall.md) §2 sets its own
   daily schedule and 04:30 reboot, and `DisplayUpdatesStalled` watches it.
-- **`gandalf`** (Kali rolling). Upgraded by hand before an exercise.
+- **`gandalf`** (Proxmox VE, the range hypervisor). The script refuses a
+  Proxmox host, as it does `Saruman`; it is updated by hand before an
+  exercise.
+- **`ragnarok`** (Kali Linux Rolling, a KVM guest on `gandalf`). Upgraded by
+  hand before an exercise.
 - **The lab domain's Windows guests.** Never patched in place
   ([ADR-0137](../adr/0137-leave-the-lab-domain-unpatched-and-refresh-it-by-rebuild.md)).
 

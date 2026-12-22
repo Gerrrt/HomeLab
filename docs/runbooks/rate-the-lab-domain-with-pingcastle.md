@@ -42,10 +42,12 @@ python3 ../scripts/pingcastle_report.py assert ~/pingcastle-runs/<report>.xml
 the report against the default tag states (every weakness off, the honey
 account on) and exits 1 on anything unexplained.
 
-## 2. The first run: decide every rule
+## 2. A new rule: decide it
 
-`accepted` in `pingcastle.json` starts empty, so the first run fails with one
-row per rule. For each one, either:
+`assert` fails with one row for each rule the run raises that is not under
+`accepted` in `pingcastle.json`. The rules the clean domain raises today are
+already there, each with its reason, so a failure is a rule that is new: a
+new release's, or a setting that drifted. For each one, either:
 
 - **fix it** in the role that owns the setting, if the domain is meant to be
   clean there and a role left it behind. Re-run §1 after the fix; or
@@ -78,8 +80,7 @@ tag turns out to raise belongs in that tag's `raises`, in a pull request.
 
 Add a changelog entry file, `docs/changelog.d/YYYY-MM-DD-pingcastle.md`, with
 the PingCastle version, the global score, the tags that were on and the
-result of `assert`. On the first clean run that passes, note that
-[#2136](https://github.com/Gerrrt/HomeLab/issues/2136) can close.
+result of `assert`.
 
 ## A new release
 

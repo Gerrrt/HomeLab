@@ -1,6 +1,6 @@
 # Runbook: Build `trinity`, the host that runs `stacks/sensitive`
 
-**Target:** the HP ProDesk 600 G4 Micro, `trinity`, at `10.0.99.40` on
+**Target:** the HP ProDesk 600 G4 DM, `trinity`, at `10.0.99.40` on
 Winterfell (VLAN 99)
 **Time:** an evening for §§1–9; the first logins and the forwarder are a
 second sitting
@@ -122,9 +122,12 @@ and that one is formatted in §5, not here.
 
 When it asks you to remove the stick, go back into **F10**: **Advanced →
 Boot Options**, untick USB storage boot, and leave the NVMe first. Rack the
-box on a UPS-fed outlet and cable its onboard port into the unmanaged switch
-on the U4 shelf. That switch hangs off `neo`'s port 3 and is untagged
-Winterfell, like `prometheus` and `oracle`, so the switch needs no change.
+box on its tray at U16, its brick on PDU outlet 7
+([`hardware.md`](../hardware.md)), and cable its onboard port to a port of
+`neo` that is untagged Winterfell (PVID 99), the VLAN `prometheus` and
+`oracle` are on. [`network.md`](../network.md) does not record which port
+`trinity` uses; read it from `neo`'s forwarding table once the box is up, and
+record it there.
 
 ## 3. First boot, the key, and the reservation
 
@@ -312,7 +315,7 @@ sudo reboot
 ```
 
 Do not touch the console. Within two minutes, `ssh <you>@10.0.99.40` from
-`prometheus` must answer. If the box sits at the passphrase prompt instead,
+a Hicks workstation must answer. If the box sits at the passphrase prompt instead,
 type the passphrase, and read *If something goes wrong* before going further.
 A box that needs the console after every reboot is ADR-0054's rejected
 option, arrived at by accident.
@@ -398,7 +401,7 @@ hands off again, and `df -h /srv/immich` must show about 1.8T on
 `/dev/mapper/immich`. That proves the `crypttab` and `fstab` lines together,
 before any photograph depends on them.
 
-## 6. Its own age key, and the twenty secrets
+## 6. Its own age key, and the secrets
 
 In your own terminal on `trinity`. None of this goes into a shared session.
 
@@ -460,7 +463,8 @@ make secrets-verify-backup STACK=sensitive KEY=/path/to/the/copy/keys.txt
 **Get the two files into git.** `.sops.yaml` and
 `secrets/sensitive.sops.yaml` hold a public key and ciphertext, and nothing
 else. The checkout on `trinity` has no push credentials, so copy both to a
-checkout that does (`scp` from `prometheus` is one hop), open a PR, and check
+checkout that does (`scp` from a Hicks workstation, whose key `trinity`
+takes; `prometheus`'s it does not, §3), open a PR, and check
 the rule matches:
 
 ```bash
@@ -506,7 +510,8 @@ describes. One entry, host `trinity`, domain `matrix.elysium`, address
 `10.0.99.40`. The other names go under *Additional Names for this Host*:
 
 `homeassistant`, `immich`, `paperless`, `vaultwarden`, `adguard`, `home`, `ntfy`,
-`miniflux`, `memos`, `recipes`, `links`, `actual`, `pdf`, `wealthfolio`
+`miniflux`, `memos`, `recipes`, `links`, `actual`, `pdf`, `wealthfolio`,
+`start`, `wall`
 
 These are exactly the `Caddyfile`'s site names and the `caddy` service's
 aliases in `compose.yaml`. A later service adds its name in all three places.
@@ -562,11 +567,11 @@ make ps STACK=sensitive
 make check-container-health STACK=sensitive
 ```
 
-All twenty services must be healthy, with the `ml` profile on as `.env.example` ships it.
+All twenty-four services must be healthy, with the `ml` profile on as `.env.example` ships it.
 Then the stack README's list, on the host it was written for:
 
 - **The CA tree and ACME.** [`build-the-tier-ca.md`](build-the-tier-ca.md)
-  §5, once for each of the thirteen names: `certificate obtained` in Caddy's log,
+  §5, once for each of the seventeen names (the sixteen above and `trinity`): `certificate obtained` in Caddy's log,
   and `Verify return code: 0` against `certificates/tier-ca.pem`.
 - **The library is on the USB disk.** `docker exec sensitive-immich-server df -h /data`
   shows the `/dev/mapper/immich` filesystem, not the root.
@@ -589,7 +594,12 @@ Then the stack README's list, on the host it was written for:
 - **The limits.** Nothing to do today. After a month, re-derive them from
   `container_memory_rss` the way the stack README's 2026-11-21 pass did.
 
-The agent, from `prometheus`:
+The agent, from a Hicks workstation, since `trinity` does not take
+`prometheus`'s key (§0). `deploy-agent.sh` decrypts `trinity`'s agent token
+only where the SOPS key is, so on Hicks export `INGEST_TOKEN` (the
+`INGEST_TOKEN_TRINITY` value) and `INGEST_TOKEN_READER` from the password
+manager first, as [`add-monitored-device.md`](add-monitored-device.md) says;
+it refuses with that advice otherwise:
 
 ```bash
 ./scripts/deploy-agent.sh <you>@10.0.99.40
@@ -672,10 +682,12 @@ make backup STACK=sensitive ARGS=--list
 make restore STACK=sensitive ARGS="--dry-run --from latest"
 ```
 
-Both sides must be listed, and the dry run must pass. Fifteen volumes are
-archived. `immich-model-cache`, `adguard-work` and `ntfy-data` are skipped by
-name, so AdGuard keeps answering the house's DNS, and ntfy keeps delivering,
-while the rest of the stack is stopped. On
+Both sides must be listed, and the dry run must pass. Sixteen volumes are
+archived. Five are skipped by name: `immich-model-cache`, `adguard-work`,
+`ntfy-data`, `stirling-pdf-configs` and `ring-mqtt-data` (`backup-volumes.sh`
+gives each one's reason). Skipping `adguard-work` and `ntfy-data` is what keeps
+AdGuard answering the house's DNS, and ntfy delivering, while the rest of the
+stack is stopped. On
 2026-09-28, 150 of 150 lookups through `morpheus` succeeded during a backup.
 [`restore-the-sensitive-tier.md`](restore-the-sensitive-tier.md) §0 is the
 rest of what must be true.
@@ -794,7 +806,7 @@ admin since 2026-09-29, and Vaultwarden and Paperless-ngx by 2026-10-02.
 For a service authored after this build, onto the running host. Miniflux, Memos and Mealie
 ([ADR-0060](../adr/0060-add-mealie-to-the-sensitive-tier-as-recipes.md),
 `recipes`) arrived this way. The service's PR has already added its name in the
-`Caddyfile`, in the `caddy` aliases and in §11's list. This section covers the
+`Caddyfile`, in the `caddy` aliases and in §8's list. This section covers the
 parts only the host and the firewall can do.
 
 1. **The name.** In pfSense, open `trinity`'s host override and add the new

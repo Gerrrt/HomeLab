@@ -225,11 +225,13 @@ each cabled port's binary sensor reads connected.
 
 ## 7. Afterwards
 
-- `make check-firewall` stays clean. The pass is narrow, and
-  `docs/firewall-claims.yaml` tracks only wholesale reach.
+- `make check-firewall` stays clean. The pass is host-scoped, one host to
+  one port on another segment's host, and `docs/firewall-claims.yaml` lists
+  no host-scoped pass; `network.md` names it.
 - In [`network.md`](../network.md) and [`security.md`](../security.md),
   move the pass from decided to in force, with the date and #1388.
 
 **To undo:** delete the integration in Home Assistant, then on the switch
-run `/ip/service/disable api-ssl`, `/user/remove homeassistant` and
+run `/ip/firewall/filter/remove [find comment="Home Assistant api-ssl"]`,
+`/ip/service/disable api-ssl`, `/user/remove homeassistant` and
 `/user/group/remove homeassistant`. Delete the pass on `morpheus` last.

@@ -80,7 +80,10 @@ inspection — check it before continuing:
 cd /tmp/<scratch>/repo
 git log --oneline | head
 while IFS= read -r s; do [ -n "$s" ] && git log --all -S "$s" --oneline; done \
-  < .purge-secrets.txt          # must print nothing
+  < ~/code/Gerrrt/HomeLab/.purge-secrets.txt   # from the real checkout: the
+                                               # list is gitignored, so it is
+                                               # not in this scratch clone.
+                                               # Must print nothing
 ```
 
 ## Execute
@@ -130,10 +133,10 @@ Two traps here, both of which made a failed purge look like a successful one:
 
 - **The verification is only as good as the literals.** It greps for each entry
   in `.purge-secrets.txt`, so an entry that never appeared in history reports
-  `PASS` having tested nothing. The Grafana line is
-  `REDACTED-ROTATED-CREDENTIAL`, with an equals sign — the colon form
-  passes verification and redacts nothing. Confirm each literal actually
-  matches something *before* trusting the result.
+  `PASS` having tested nothing. The Grafana entry must be the
+  environment-variable assignment form, with an equals sign, not the YAML
+  colon form — the colon form passes verification and redacts nothing. Confirm
+  each literal actually matches something *before* trusting the result.
 - **gitleaks matches the redaction placeholder.** `community: REDACTED-ROTATED-CREDENTIAL`
   still satisfies a rule looking for `community:\s*<anything>`, so a clean purge
   stays red. `.gitleaks.toml` allowlists `REDACTED-ROTATED-CREDENTIAL` for this

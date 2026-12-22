@@ -106,9 +106,9 @@ So the copy goes from a Hicks workstation that logs in to both, and `scp -3`
 streams it through that workstation without writing it there:
 
 ```bash
-ssh <you>@10.0.99.40 'mkdir -p HomeLab/certificates && chmod 700 HomeLab/certificates'
+ssh <you>@10.0.99.40 'mkdir -p code/Gerrrt/HomeLab/certificates && chmod 700 code/Gerrrt/HomeLab/certificates'
 scp -3 -p robo@10.0.99.20:code/Gerrrt/HomeLab/certificates/tier-ca-bundle.tar \
-  <you>@10.0.99.40:HomeLab/certificates/
+  <you>@10.0.99.40:code/Gerrrt/HomeLab/certificates/
 ```
 
 `-p` keeps the mode (`0600`). The bundle holds the intermediate's key,
@@ -204,8 +204,8 @@ Firefox keeps its own store: **Settings → Privacy & Security → Certificates 
 View Certificates → Authorities → Import**.
 
 A phone fetches the root itself. Caddy serves it as a download at
-`https://home.matrix.elysium/tier-ca.crt`, the one static route in the
-`Caddyfile`, so nothing is carried over by cable or mail. The browser warns
+`https://home.matrix.elysium/tier-ca.crt`, one of the two static routes in
+the `Caddyfile` (the wall page is the other), so nothing is carried over by cable or mail. The browser warns
 first, because the phone does not yet trust the very root it is fetching:
 proceed past that warning once, for this download and nothing else, and
 never again after the install.

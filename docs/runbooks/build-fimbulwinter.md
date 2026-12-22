@@ -352,8 +352,11 @@ make up STACK=bloodhound INSTANCE=fimbulwinter
 grep -E '^(BLOODHOUND_HOSTNAME|BLOODHOUND_ALLOWED_SOURCES|ALLOY_HOSTNAME)=' stacks/bloodhound/.env
 ```
 
-Each key prints twice: `eden`'s values from `.env.example`, then this
-instance's. Compose takes the second. Then
+`BLOODHOUND_HOSTNAME` and `BLOODHOUND_ALLOWED_SOURCES` print twice —
+`eden`'s values from `.env.example`, then this instance's — and `ALLOY_HOSTNAME`
+three times, because `render-config.sh` also writes it from `$(hostname)` last
+of all. Compose takes the last of each, so the instance file's `ALLOY_HOSTNAME`
+is the effective one only when the guest is itself named `fimbulwinter`. Then
 [`build-the-bloodhound-guest.md`](build-the-bloodhound-guest.md) §6's three
 checks, and its patch-state collector with `AGENT=garnet@10.0.30.31`.
 
@@ -428,7 +431,7 @@ The journal must say `watching /home/kali/labs, /home/kali/engagements`.
 3. **A box change.** Run `bhce` in a second box. The journal shows
    `new box …: clearing the graph` before the upload, and the first box's
    objects are gone from the UI.
-4. **GuestStopped and the patch state** name `fimbulwinter` once its Alloy has
+4. **`HypervisorGuestStopped` and the patch state** name `fimbulwinter` once its Alloy has
    pushed for a few minutes:
    `up{host="fimbulwinter"}` in the lab's Prometheus.
 

@@ -65,9 +65,9 @@ is already built and validated; what is missing is somewhere to run it.
 
 ## 1. Create the VM
 
-VMID `140`, so the last octet is legible from `qm list`. Storage is `local-lvm`
-on a stock Proxmox install — check `pvesm status` if yours differs, and the ISO
-name will be whatever you uploaded.
+VMID `140`, so the last octet is legible from `qm list`. Storage is
+`large_data`, the SSD pool (below) — check `pvesm status` if yours differs, and
+the ISO name will be whatever you uploaded.
 
 > **Since 2026-09-20 the built guest lives on `large_data`, not `local-lvm`.**
 > The SSD pool exists since 2026-09-19
@@ -94,15 +94,18 @@ qm create 140 \
   --net0 virtio,bridge=vmbr0 \
   --agent enabled=1 \
   --onboot 1 \
-  --ide2 local:iso/ubuntu-24.04-live-server-amd64.iso,media=cdrom \
+  --ide2 local:iso/ubuntu-26.04.1-live-server-amd64.iso,media=cdrom \
   --boot order='scsi0;ide2'
 ```
 
 Four of those are worth knowing rather than copying:
 
-- **`--net0 ... bridge=vmbr0`, and no VLAN tag.** `Saruman` is single-homed on
-  VLAN 30 with no trunk and no VLAN-aware bridge (ADR-0007), so `vmbr0` *is*
-  ImaginationLAN, untagged. A `tag=` here would put the guest on a VLAN the
+- **`--net0 ... bridge=vmbr0`, and no VLAN tag.** `vmbr0` carries VLAN 30
+  untagged, with no trunk and no VLAN-aware bridge (ADR-0007), so it *is*
+  ImaginationLAN. `Saruman` is no longer single-homed: since 2026-12-18 a
+  third bridge, `vmbr2` on `eno3`, carries Hicks (VLAN 50) untagged for the
+  two dev VMs ([ADR-0216](../adr/0216-put-the-offensive-dev-vms-on-hicks-not-the-range.md),
+  [`network.md`](../network.md)). This guest is not one of them. A `tag=` here would put the guest on a VLAN the
   switch port does not carry, and it would simply have no network.
 - **`--balloon 0`.** Ballooning on a 128 GB host with an 8 GB guest buys
   nothing, and it makes the guest's own memory metrics — which this VM exists
@@ -112,8 +115,10 @@ Four of those are worth knowing rather than copying:
   dies ([#257](https://github.com/Gerrrt/HomeLab/issues/257)). Coming back by
   itself after a `Saruman` reboot is the cheapest resilience available.
 - **`iothread=1` with `virtio-scsi-single`.** They pair; `iothread` does
-  nothing without the `-single` controller, and this is a spinning RAID 1 pair
-  that benefits from not serialising behind the emulator thread.
+  nothing without the `-single` controller, and a disk that benefits from not
+  serialising behind the emulator thread. It was written for the spinning
+  RAID 1 pair the guest was built on; `large_data`, the SSD pool, is no
+  different in that.
 
 **`--agent enabled=1` tells QEMU to expect a guest agent; it installs
 nothing.** This page never installed one either, which was found on
@@ -328,8 +333,11 @@ gives. A fresh Docker 29 stores images through containerd, and Alloy's
 cAdvisor cannot read that store: it logs `unable to create containerd client`
 and exports only the root cgroup, so there is no `container_memory_rss` or
 any other per-container series for this host. `alexander` was built without
-this step and ran that way until 2026-11-25, which is why the memory limits
-in `stacks/lab/compose.yaml` are sized from process RSS instead.
+this step, and the last record of it, on 2026-11-27, says it had not been
+switched; nothing records a switch since. That is why the memory limits in
+`stacks/lab/compose.yaml` are sized from process RSS, read up to 2026-11-25,
+instead. `docker info --format '{{.Driver}}'` on `alexander` says which store
+it is on now.
 
 On a guest already running the containerd store, switching costs a
 `make down`, a Docker restart and every image downloaded again. The named
@@ -359,8 +367,18 @@ You also need SOPS and age on this host for §4:
 sudo apt-get install -y age
 ```
 
-`sops` has no Ubuntu package — take the `.deb` from its GitHub releases page and
-match the version to whatever the monitoring host runs (`sops --version` there).
+`sops` has no Ubuntu package. Take the **release binary, not the `.deb`**:
+the release's `checksums.txt` covers the bare binaries and not the `.deb`, so
+the binary is the one that can be verified. Match the version to whatever the
+monitoring host runs (`sops --version` there):
+
+```bash
+V=<the version the monitoring host runs, without the v>
+curl -fsSLO https://github.com/getsops/sops/releases/download/v$V/sops-v$V.linux.amd64
+curl -fsSL https://github.com/getsops/sops/releases/download/v$V/sops-v$V.checksums.txt \
+  | grep " sops-v$V.linux.amd64$" | sha256sum -c -
+sudo install -m 0755 sops-v$V.linux.amd64 /usr/local/bin/sops && rm sops-v$V.linux.amd64
+```
 
 ## 4. Its own age key
 
@@ -380,10 +398,17 @@ exactly that, so `bootstrap.sh` refuses when the key it would write is already a
 recipient of another rule. If you see that refusal, you are on the wrong
 machine.
 
-`secrets-edit` wants one value, `GRAFANA_ADMIN_PASSWORD`. Generate it with
-`make gen-secret`. **Not the estate's password** — two Grafanas sharing one is
-one credential, and the whole reason there are two is that the lab is the one
-assumed to be compromised.
+`secrets/lab.example.yaml` is the authority for what `secrets-edit` wants;
+its comments say where each value's other copy goes. On 2026-12-21 that is
+`GRAFANA_ADMIN_PASSWORD`, the `INGEST_TOKEN_*` set (one per pushing host and
+the reader, each at least 32 characters and no two equal, or
+`render-config.sh` refuses them), and `PBS_ENCRYPTION_KEY`, which is set with
+`sops set` and not in the editor
+([`build-the-backup-guest.md`](build-the-backup-guest.md) §7). Generate the
+password with `make gen-secret` and each token with `openssl rand -hex 32`.
+**Not the estate's
+password** — two Grafanas sharing one is one credential, and the whole reason
+there are two is that the lab is the one assumed to be compromised.
 
 Commit and push `.sops.yaml` and `secrets/lab.sops.yaml` from here; the
 ciphertext belongs in the repository, the private key never does.
@@ -452,7 +477,8 @@ Three of the files there go to `alexander`:
 
 **`99 → 30` is closed.** An `scp` from `prometheus` to `alexander` does not
 work — there is no rule that would carry it, and the only passes on that
-interface are `Saruman`'s two agent ports into the monitoring host. Hicks
+interface are the two hypervisors' agent ports into the monitoring host,
+`Saruman`'s and `gandalf`'s ([`network.md`](../network.md)). Hicks
 reaches both segments, so the Mac is the only machine that can see both ends.
 
 From the Mac. The first command matters because `certificates/` is gitignored,
@@ -490,8 +516,9 @@ by everything on the host.
 
 > [!WARNING]
 > **Do not run `make certs ARGS=--ca` on `alexander`.** If the files are
-> missing, `render-config.sh` stops and its error names that command as the fix
-> — correct on a fresh clone with no CA, and wrong here. It would mint a
+> missing, `render-config.sh` stops and says to copy the leaf from the
+> monitoring host, not to run that command. The point stands for anyone
+> reaching for it anyway: it would mint a
 > *second* certificate authority, and this stack's Prometheus verifies Grafana
 > against the first one. Copy the leaf; do not issue a new root.
 
@@ -540,11 +567,10 @@ Two `homelab_cert_checked` lines reading `1` are the pass.
 
 ## 7. Verify — including the thing that fails quietly
 
-```bash
-make validate
-```
-
-Checks both stacks and names which is which on every line.
+**Not `make validate` on this guest.** It checks every stack, not just this
+one, and pulls every stack's images, about 38 GB; on 2026-11-13 that filled
+`eden`'s OS disk. CI runs the full suite. If you must run it here, check
+`df -h /` first.
 
 The two log sources §0 is about, which is the check worth actually doing:
 

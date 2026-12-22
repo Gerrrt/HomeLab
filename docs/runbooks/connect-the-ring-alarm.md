@@ -79,7 +79,7 @@ Read Home Assistant's broker password on `trinity`. It prints to your
 terminal only, so don't paste it anywhere else:
 
 ```bash
-sops -d --extract '["MQTT_HA_PASSWORD"]' secrets/sensitive.sops.yaml
+make secrets-get STACK=sensitive NAME=MQTT_HA_PASSWORD
 ```
 
 Then in Home Assistant: **Settings → Devices & services → + Add integration →

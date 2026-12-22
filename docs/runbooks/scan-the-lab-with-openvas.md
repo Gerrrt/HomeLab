@@ -144,11 +144,12 @@ is understood.
    otherwise. An authenticated scan takes a domain credential from
    `ansible/population/`'s seed, stored in GVM's credential store. It never
    goes on a command line.
-   - **Alive test: *Consider Alive*, or an ICMP/TCP test — never an ARP
-     one.** The six are known to exist, so *Consider Alive* is simplest. The
-     IP fence (ADR-0093) sees ICMP and TCP but not ARP, so an ARP-based alive
-     test is the one way a probe leaves the scanner's IP scope. The scope note
-     on the target covers the IP scan; this covers discovery.
+   - **Alive test: *Consider Alive*.** The six are known to exist, so it is
+     the simplest, and it sends no discovery traffic at all. An ICMP, TCP or
+     ARP test is held to the six as well: the namespace fence filters every
+     frame the scanner sends, ARP requests included, so an ARP test aimed past
+     the six fails closed at layer 2 rather than leaving the scope. The
+     cgroup fence it replaced was IP only, and did not see ARP.
 4. **Watch the SOC while it runs.** This is the purpose:
    - `odin`'s Wazuh, for what the six's agents and garuda's own raised;
    - Zeek on `fenrir`, in the lab's Grafana.

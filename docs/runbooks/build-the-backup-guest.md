@@ -14,7 +14,8 @@ backs up the Windows domain ([#414](https://github.com/Gerrrt/HomeLab/issues/414
 and `odin` ([`build-the-soc-guest.md`](build-the-soc-guest.md)), and on
 2026-09-23 neither exists. Built before them, `golem` has nothing to protect
 yet. §9 proves the path with a one-off backup of `phoenix` instead, and §8's
-job gains its guests as they are built. `erebor` was one disk when ADR-0053
+job gains its guests as they are built. **Both existed when it was built, on
+2026-10-03, and `phoenix` has been in the job since ADR-0143** (§8). `erebor` was one disk when ADR-0053
 was written, and ADR-0053 accepted that. **It has been a whole mirror again
 since 2026-09-29**
 ([#558](https://github.com/Gerrrt/HomeLab/issues/558)).
@@ -206,7 +207,7 @@ Then, in `golem`'s root shell, run it. It picks ring 1 from the host's name:
 ./configure-patching.sh --install && ./configure-patching.sh --check
 ```
 
-`--check` prints four `OK` lines.
+`--check` prints five `OK` lines, one per file.
 
 **Then quiet the boot.** systemd's SSH generator asks for a VM socket
 (`AF_VSOCK`) that `golem`'s VM does not have, and logs *Failed to query local
@@ -345,7 +346,8 @@ echo "10.0.40.30:/mnt/erebor/pbs /mnt/datastore/erebor nfs4 rw,hard,_netdev,nofa
 ```
 
 **No `noatime` in those options**, for §3's reason. `df` should show
-`10.0.40.30:/mnt/erebor/pbs` with the pool's free space.
+`10.0.40.30:/mnt/erebor/pbs` with §3's quota as its size: 4 TiB less the
+snapshots.
 
 Then the datastore:
 
@@ -466,13 +468,14 @@ Print it, and keep it where the age key's own backup lives
 On the day this is built, the selection may be empty. That is correct: ADR-0053
 backs up the domain and `odin`, and neither may exist yet. **On 2026-10-03,
 when it was built, both did**, and the job took all seven from that night. `alexander`,
-`gandalf` and `golem` itself are rebuilt from this repository and stay out.
+`gandalf` and `golem` itself are rebuilt from this repository and stay out,
+and so does `eden` (141), whose graph is one collection run from rebuilt
+([ADR-0081](../adr/0081-run-bloodhound-ce-on-a-saruman-guest.md)).
 `phoenix` is in since
 [ADR-0143](../adr/0143-back-up-phoenix-for-its-opentofu-state.md):
 the rest of it is rebuilt from this repository, but its OpenTofu state is
 not. It is hand-built, like `odin`, so `qm set 170 --tags` gives it the
-tag, keeping its existing ones. So does `eden` (141), whose graph is one collection run from rebuilt
-([ADR-0081](../adr/0081-run-bloodhound-ce-on-a-saruman-guest.md)). `garuda`
+tag, keeping its existing ones. `garuda`
 is in, because its case notes are in no repository
 ([ADR-0091](../adr/0091-put-a-kali-purple-analyst-workstation-on-saruman.md)).
 The job selects VMIDs, so a new guest stays out unless someone adds it.
@@ -682,5 +685,6 @@ snapshots all run on their own timers. These do not:
 | Monthly | `apt update && apt list --upgradable` on `golem`: what is left is Proxmox's, which §2's `unattended-upgrades` leaves alone. `apt full-upgrade -y` applies it. Not from 20:30 to the end of the 21:00 backup, and not in the Saturday or Sunday 03:00 jobs |
 | After a kernel upgrade | If `/run/reboot-required` exists, `reboot`, then `uname -r` and §10's collector's next run. Keep the running kernel and the one before it: `dpkg -l 'proxmox-kernel-*-pve-signed'`, then `apt purge` the older ones |
 | Weekly | Look at the lab Prometheus's `/alerts` for the `Pbs*` rules, `SecurityUpdatesPending` and `RebootRequired`. They page nobody (ADR-0020), so a failed job waits there until someone reads it |
-| Quarterly | §9's restore, from a nightly, and `df -h /mnt/datastore/erebor` against §3's 4 TiB quota |
+| Monthly | §9's restore, from a nightly: `PbsRestoreTestOverdue` fires at 35 days without one |
+| Quarterly | `df -h /mnt/datastore/erebor` against §3's 4 TiB quota |
 | When an address moves | §11's row for the `admin` set |

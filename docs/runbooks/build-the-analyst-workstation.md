@@ -44,7 +44,7 @@ Enrolling `garuda` in Wazuh and Velociraptor is §12, phase 2. OpenVAS, phase
 | VMID | `162` | The last octet, legible from `qm list` |
 | Template | `910`, `tpl-kali-saruman` | `902` is `gandalf`'s, and a template belongs to one node (ADR-0091) |
 | Declared in | `tofu/guests.tf`, pool `analyst` | Lab guests are OpenTofu's ([ADR-0076](../adr/0076-provision-lab-guests-with-opentofu-and-encrypt-its-state-from-the-first-apply.md)) |
-| Tags | `analyst`, **not** `on-demand` | Always on. `HypervisorGuestStopped` should find it stopped ([ADR-0079](../adr/0079-tag-on-demand-guests-and-leave-them-out-of-the-stopped-guest-alert.md)) |
+| Tags | `analyst` and `backup`, **not** `on-demand` | Always on. `HypervisorGuestStopped` should find it stopped ([ADR-0079](../adr/0079-tag-on-demand-guests-and-leave-them-out-of-the-stopped-guest-alert.md)). `backup` is what `GuestNotInBackupJob` reads ([`build-the-backup-guest.md`](build-the-backup-guest.md) §8) |
 | `onboot` | `1`, no startup order | Nothing waits for it, and it waits for nothing |
 | vCPU / RAM | 4 / 8 GiB | A desktop, Wireshark on a capture, and Defense's `siemup` lab during an exercise |
 | Disk | 120 GB on `large_data` | Captures, cases and scan results, and the OpenVAS database (ADR-0093), which alone was 24 GB on 2026-11-09. Built at 80, grown in place; the template's own disk is 64 |
@@ -104,7 +104,7 @@ api /nodes/Saruman/qemu/162/config | jq -c '.data | {name, tags, net0, onboot, e
 
 It must show:
 
-- `tags` as `analyst`
+- `tags` as `analyst;backup`
 - `onboot` as `1`
 - `efidisk0` with `pre-enrolled-keys=0`
 
@@ -142,9 +142,9 @@ and cloud-init replaces them. Read the key through the agent
 (`qm guest exec 162 -- cat /etc/ssh/ssh_host_ed25519_key.pub`), not on first
 use.
 
-**`/` should be about 79 GB of the 80.** A 910 built before
+**`/` should be about 119 GB of the 120.** A 910 built before
 [#1128](https://github.com/Gerrrt/HomeLab/issues/1128)'s fix put its swap
-partition after `/`, so growpart could not reach the clone's extra 16 GB, and
+partition after `/`, so growpart could not reach the clone's space past the template's 64 GB, and
 `/` stopped at about 60. A 910 built since lays out the ESP and then `/` to the
 end of the disk, with no swap partition, and growpart takes the rest. On a
 clone of an older 910, §11 has the in-place fix as run on 2026-10-10: snapshot
@@ -714,12 +714,19 @@ the Wazuh agent and the Velociraptor client, as Debian packages staged on
    is the pin; the Velociraptor hash is the one staging printed, read again
    from `odin` over SSH, not from the HTTP origin the file came from:
 
+   The version and hash come from `stacks/soc/linux-agents.yaml`, the one
+   copy of the pin, and the Velociraptor version from the file name staging
+   printed; this page does not repeat them:
+
    ```bash
+   wv='<wazuh_agent_deb_version>'   # stacks/soc/linux-agents.yaml
+   ws='<wazuh_agent_deb_sha256>'    # the same file
+   vv='<version>'                   # from velociraptor-client_<version>_amd64.deb, as staged
    d=$(mktemp -d) && cd "$d"
-   curl -fsSO http://10.0.30.60:8448/wazuh-agent_4.14.10_amd64.deb
-   curl -fsSO http://10.0.30.60:8448/velociraptor-client_0.77.3_amd64.deb
-   echo "873cfec3720a7d7a344afc2c646cf5895a04caa3e4dd7b5124987264f711db94  wazuh-agent_4.14.10_amd64.deb" | sha256sum -c -
-   sha256sum velociraptor-client_0.77.3_amd64.deb   # must equal staging's hash
+   curl -fsSO "http://10.0.30.60:8448/wazuh-agent_${wv}_amd64.deb"
+   curl -fsSO "http://10.0.30.60:8448/velociraptor-client_${vv}_amd64.deb"
+   echo "${ws}  wazuh-agent_${wv}_amd64.deb" | sha256sum -c -
+   sha256sum "velociraptor-client_${vv}_amd64.deb"   # must equal staging's hash
    ```
 
 3. **The Wazuh agent.** Install it pointed at `odin`, without the password.
@@ -730,7 +737,7 @@ the Wazuh agent and the Velociraptor client, as Debian packages staged on
 
    ```bash
    sudo WAZUH_MANAGER=10.0.30.60 WAZUH_AGENT_NAME=garuda WAZUH_AGENT_GROUP=default \
-     dpkg -i wazuh-agent_4.14.10_amd64.deb
+     dpkg -i "wazuh-agent_${wv}_amd64.deb"
    sudo sh -c 'umask 027; cat > /var/ossec/etc/authd.pass && chgrp wazuh /var/ossec/etc/authd.pass'   # paste, Enter, Ctrl-D
    sudo systemctl enable --now wazuh-agent && sudo systemctl restart wazuh-agent
    ```
@@ -748,7 +755,7 @@ the Wazuh agent and the Velociraptor client, as Debian packages staged on
    nonce, and installs and starts its own service:
 
    ```bash
-   sudo dpkg -i velociraptor-client_0.77.3_amd64.deb
+   sudo dpkg -i "velociraptor-client_${vv}_amd64.deb"
    systemctl is-active velociraptor_client
    ```
 

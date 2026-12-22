@@ -24,8 +24,9 @@ lid comes off — not after.**
 > expected non-zero, and `cpqDaAccelFailedBatteries` still reads `1`, as it has
 > for the whole retained window. Both were read again at 23:12 UTC, ten minutes
 > after the pack was first seen. Neither is alerted on, and the status code
-> says the controller believes it is caching. See "What is still open" at the
-> end.
+> says the controller believes it is caching. The first was settled on
+> 2026-09-19: the controller caches at `10/90`, and this iLO never populates
+> those columns. See "What is still open" at the end.
 
 `shiva` is the iLO, not the hypervisor. The host behind it is `Saruman` at
 `10.0.30.20`; see [`../hardware.md`](../hardware.md). The pack is internal to
@@ -73,7 +74,7 @@ and every value was unchanged at 23:12 UTC:
 | `cpqDaAccelErrCode` | `25` noCapacitorAttached | `1` other or `2` invalid | **`2`** |
 | `cpqDaAccelBattery` | `6` notPresent | `2` ok | **`2`** |
 | `cpqDaAccelBackupPowerSource` | `1` other | `4` smartbattery | **`4`** |
-| `cpqDaAccelWriteCachePercent` | `0` | non-zero | `0` — **did not move** |
+| `cpqDaAccelWriteCachePercent` | `0` | not readable on this iLO (settled 2026-09-19) | `0` — **did not move** |
 | `cpqDaAccelBadData` | `2` none | `2` none | `2` |
 | `cpqDaCntlrCondition` | `3` degraded | `2` ok | **`2`** |
 
@@ -137,9 +138,10 @@ reused and is not duplicated here. Two things carry over unchanged:
 The silence to remove is `bfdfff66-d9c3-4df4-9495-f1f38ebf93c1`, matching
 `alertname=~"IloBatteryCondition|IloWriteCacheDisabled"` and `device="shiva"`.
 
-Then update [`../roadmap.md`](../roadmap.md) and the section header comment in
-`stacks/observability/prometheus/rules/network.rules.yaml`, both of which record
-the silence by UUID and expiry.
+Then update the section header comment in
+`stacks/observability/prometheus/rules/network.rules.yaml`, which records the
+silence by UUID. That was done for this one, and the comment reads it as
+lifted; the roadmap no longer carries it.
 
 > **Since [#575](https://github.com/Gerrrt/HomeLab/issues/575)** a silence's comment begins with the
 > number of the open issue that owns its expiry, and `SilenceExpiresSoon`
@@ -151,10 +153,16 @@ the silence by UUID and expiry.
 ## What is still open
 
 Two values did not move when everything else did, and neither has an alert
-watching it, so this section is the only place they are recorded.
+watching it. The first is settled; the second is still open.
 
 - **`cpqDaAccelWriteCachePercent` / `cpqDaAccelReadCachePercent` read `0` /
-  `0`.** The controller says the cache is enabled and backed by the new pack,
+  `0`. Settled 2026-09-19:** `ssacli` on `Saruman` reports
+  `Cache Ratio: 10% Read / 90% Write`, battery backed, so the controller is
+  caching; the iLO's agentless view does not populate these columns on this
+  iLO 4, [#76](https://github.com/Gerrrt/HomeLab/issues/76) resolved as "not
+  readable on this hardware", and no `cacheratio` change is needed
+  ([`fit-the-saruman-ssds.md`](fit-the-saruman-ssds.md), step 6). What was
+  written before that reading: The controller says the cache is enabled and backed by the new pack,
   and reports no ratio. A P440ar with a 2 GB module normally reports something
   like `10` / `90` here. Either the iLO's agentless view refreshes this column
   more slowly than the status codes, the controller kept the ratio unset after
@@ -177,5 +185,6 @@ watching it, so this section is the only place they are recorded.
   a reset, or the iLO caches it, is not known. It is not alerted on, and it is
   listed here so the next reader does not have to rediscover it.
 
-Both are re-read with the step 1 query. The runbook is done when the first
-reads non-zero; the second is a curiosity until it disagrees with something.
+The second is re-read with the step 1 query, and is a curiosity until it
+disagrees with something. The first will read `0` on this hardware whatever
+the cache does, so it is not a test of anything.

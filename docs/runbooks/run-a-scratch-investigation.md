@@ -45,11 +45,12 @@ qm create 161 \
   --net0 virtio,bridge=vmbr0 \
   --agent enabled=1 \
   --onboot 0 \
-  --ide2 local:iso/ubuntu-24.04-live-server-amd64.iso,media=cdrom \
+  --ide2 local:iso/ubuntu-26.04.1-live-server-amd64.iso,media=cdrom \
   --boot order='scsi0;ide2'
 ```
 
-The numbers are `odin`'s, and soc's §1 explains each flag. Two of them differ,
+The numbers are `odin`'s, and soc's §1 explains each flag, except the root
+disk: 32 GiB here, 48 on `odin`, and nothing records why. Two flags differ,
 and they differ on purpose:
 
 - **`--tags disposable` is the lifecycle.** `collect-guest-state.sh` reads it
@@ -137,7 +138,9 @@ because `gen-secret` makes letters and digits only and 5.0 wants a symbol too:
 make gen-secret
 ```
 
-Then fill in the six values:
+Then fill in the six values: those five, and
+`VELOCIRAPTOR_INITIAL_ADMIN_PASSWORD`, a sixth `make gen-secret` that needs no
+symbol, since Wazuh's rule does not bind it:
 
 ```zsh
 make secrets-edit STACK=scratch

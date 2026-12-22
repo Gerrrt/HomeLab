@@ -266,8 +266,9 @@ first row here on ImaginationLAN. `golem`'s `2049` pass is ImaginationLAN's othe
 | ImaginationLAN (30) | `tcp` `10.0.30.20` → `10.0.40.30` port `2049` | `Allow NFS from Saruman to smaug` | **above** *Block access to CasaBonita* on `igc0.30` — §5b |
 | ImaginationLAN (30) | `tcp` `10.0.30.80` → `10.0.40.30` port `2049` | `Allow NFS from golem to smaug` | **above** *Block access to CasaBonita* on `igc0.30` — [`build-the-backup-guest.md`](build-the-backup-guest.md) §4 |
 | Hicks (50) | `tcp` `vlan50 net` → `10.0.40.30` port `5800` | `Allow 5800 to smaug` | **above** *Block access to CasaBonita* — §6.11, created 2026-11-28 |
+| Hicks (50) | `tcp` `10.0.50.90` (`desktop-02`) → `10.0.40.30` port `22` | as found on `morpheus`; this page does not have it | **above** *Block access to CasaBonita* — found by the audit of 2026-11-13, kept by the operator's decision of 2026-11-23 ([`network.md`](../network.md)) |
 
-**Four, where [ADR-0016](../adr/0016-open-casabonita-inward-and-keep-it-terminal-outward.md)
+**The first four, of 2026-09-16, where [ADR-0016](../adr/0016-open-casabonita-inward-and-keep-it-terminal-outward.md)
 wrote three.** The Hicks pass is one rule per port rather than one rule
 carrying a port list — functionally identical, and worth the extra row because
 the description is what §0.6 matches on and a description naming one port is
@@ -283,11 +284,12 @@ records the correction; it had originally claimed the rules were untouched by
 the operating-system change, and the ports were the part of them that was not.
 
 Port 22 stays on the Winterfell rule, which is `prometheus` pulling the
-metadata backup. **TrueNAS ships SSH disabled**, so that rule was inert from
+metadata backup, and on the host-scoped Hicks pass from `desktop-02`, where
+`smaug` is administered by hand as `gerrrt`, key-only, since 2026-11-13. **TrueNAS ships SSH disabled**, so that rule was inert from
 2026-09-16 until 2026-09-19, when **§6.2 switched the service on** — with the
 pull built, bench-tested and its user created first, per
 [ADR-0045](../adr/0045-pull-jellyfins-state-from-a-snapshot-over-ssh.md). Not
-before, and not for administration.
+before, and not, until the `desktop-02` pass, for administration.
 
 **The televisions need no rule at all.** They are on the same broadcast domain
 and the firewall never sees the packets. That is the whole of what ADR-0008
@@ -1107,8 +1109,8 @@ because a scrape aimed at a port with nothing behind it means `up == 0` and
 `InstanceDown` paging `urgent` every four hours until the drives arrive —
 [ADR-0017](../adr/0017-buy-ifrit-for-iops-and-keep-the-range-disposable.md)'s refusal.
 
-From the monitoring host, which can reach `9100` and nothing else on this
-segment:
+From the monitoring host, which can reach `9100`, and `22` once §6.2 has run,
+and nothing else on this segment:
 
 ```bash
 curl -s http://10.0.40.30:9100/metrics | grep -c '^node_filesystem_avail_bytes'
@@ -1119,8 +1121,10 @@ curl -s http://10.0.40.30:9100/metrics | grep -c '^node_filesystem_avail_bytes'
 reads 1 and the target shows green — so a zero here means every disk rule on
 this host is blind and nothing else will tell you.
 
-Then uncomment the four lines at the end of `prometheus/targets/node.yaml` and
-commit. That directory is a bind mount, so Prometheus re-reads it within five
+Then restore the `smaug` target in
+`stacks/observability/prometheus/targets/node.yaml` (five lines, the
+`10.0.40.30:9100` block; on a rebuild, comment it out while the host is down
+and restore it after the check above) and commit. That directory is a bind mount, so Prometheus re-reads it within five
 minutes: no restart, no deploy, no `--force-recreate`.
 
 > **Done 2026-09-19.** From the monitoring host: `9100` open, `443` and
@@ -1225,8 +1229,9 @@ is what makes step 7 safe.
 3. **Turn SSH on.** System → Services → SSH: **Start Automatically** on,
    then Configure — *Log in as Root with Password* **off**, *Allow Password
    Authentication* **off**, *Allow TCP Port Forwarding* **off** — and start
-   it. The firewall already scopes port 22 to `10.0.99.20`; this is the
-   service behind that rule and nothing else may reach it.
+   it. The firewall scopes port 22 to `10.0.99.20` (`frodo`'s pull) and to
+   `desktop-02` on Hicks (the administrator `gerrrt`, since 2026-11-13); this
+   is the service behind those two rules and nothing else may reach it.
 
 4. **Record the host key on the monitoring host.** `BatchMode` needs
    something to check against, so connect once by hand and accept the
@@ -1394,25 +1399,27 @@ read-only and cap-dropped, and its image has no `smartctl`. The estate's SMART
 collector needs root and is a systemd timer everywhere else; this host has an
 immutable root and no Alloy.
 [ADR-0047](../adr/0047-collect-smaug-smart-through-a-root-cron-and-the-textfile-collector.md)
-runs the same script from the copy §6 fetched, as a **root cron job in
+runs the same script from the converge checkout on the pool, as a **root cron job in
 TrueNAS's own UI**, writing into a directory the exporter bind-mounts
 read-only. Nothing here initiates anything: the file is local, and Prometheus
 reads it over the scrape that already exists.
 
 **The boot SSD's four static reallocated sectors are already recorded**, in
-`scripts/render-smart-baselines.sh` as `smaug /dev/sdc 4`
+`scripts/render-smart-baselines.sh` as `smaug pci-0000:00:17.0-ata-6 4`
 ([ADR-0046](../adr/0046-record-a-known-static-smart-count-as-a-baseline-not-a-silence.md)),
-and that row is live on the monitoring host — so `SmartDriveBadSectors` is
-quiet on that drive from the first scrape **if the letter is right**, and
-pages at `> 0` if it is not. The row took `sdc` from `node_disk_info`, and
-**that is confirmed at the console on 2026-09-21**: `smartctl -i /dev/sdc`
-reads `INTEL SSDSC2BB240G7`, serial `PHDV706401TM240AGN`, with `sda`
-(`ZVTBS4NL`) and `sdb` (`ZVTBSDL3`) the two Exos at 7200 rpm. The row is
-right and needs no edit. Step 1 below is still how it is checked, because a
-letter is assigned at enumeration and a reboot can move it. The faulted Exos will fire,
-and it gets **no row**: that alert is the first in the estate that covers
-the degraded mirror, and [#558](https://github.com/Gerrrt/HomeLab/issues/558)
-is what resolves it.
+keyed on the drive's port since
+[ADR-0066](../adr/0066-key-smart-series-on-the-port-not-the-letter.md), and
+that row is live on the monitoring host — so `SmartDriveBadSectors` is quiet
+on that drive from the first scrape **if the slot is right**, and pages at
+`> 0` if it is not. Step 4 below is how it is checked. When this section
+first ran, on 2026-09-21, the row was keyed on the letter, `smaug /dev/sdc 4`,
+and the console confirmed it: `smartctl -i /dev/sdc` read
+`INTEL SSDSC2BB240G7`, serial `PHDV706401TM240AGN`, with `sda` (`ZVTBS4NL`)
+and `sdb` (`ZVTBSDL3`) the two Exos at 7200 rpm. That day the faulted Exos,
+`ZVTBSDL3`, fired too, with **no row**: it was the first alert in the estate
+to cover the degraded mirror, and [#558](https://github.com/Gerrrt/HomeLab/issues/558)
+resolved it when `ZVTLQEZ7` replaced it on 2026-09-29 (§7). With the mirror
+whole, nothing on `smaug` should fire.
 
 > **This shell traces what it spawns, and the collector is written for it.**
 > TrueNAS's console shell runs under `sudo` with ptrace-based subcommand
@@ -1522,9 +1529,9 @@ curl -s http://10.0.40.30:9100/metrics | grep -E '^(homelab_smart_|node_textfile
 `node_textfile_scrape_error` is **0**, `node_textfile_mtime_seconds` for the
 file is minutes old, and `homelab_smart_devices{host="smaug"}` is **3**. Then,
 after the rule's thirty minutes,
-`ALERTS{alertname="SmartDriveBadSectors",host="smaug"}` shows the faulted
-Exos and nothing else — the boot SSD is quiet at its recorded 4, and if it
-is listed the letter in the row is wrong (step 4). `SmartStateStale` must be
+`ALERTS{alertname="SmartDriveBadSectors",host="smaug"}` is empty — the boot
+SSD is quiet at its recorded 4, and if it is listed the slot in the row is
+wrong (step 4). On 2026-09-21 it showed the faulted Exos, since replaced. `SmartStateStale` must be
 quiet on every file, and
 `homelab_smart_unsafe_shutdowns_total{host="smaug"}` reads the S3520's
 counter for [#574](https://github.com/Gerrrt/HomeLab/issues/574).
@@ -1585,8 +1592,8 @@ it counted. A clean TrueNAS shutdown does not move the counter; removing mains
 afterwards can. So unplugging for maintenance, or the UPS cutting its output
 after its halt, **pages once**, and the page says a clean power-off came first.
 
-From the console shell, as root, fetch the script next to the collector and
-prove it writes:
+From the console shell, as root, prove the script in the converge checkout
+(which the hourly converge keeps current) writes:
 
 ```bash
 /bin/bash /mnt/erebor/apps/converge/HomeLab/scripts/mark-clean-shutdown.sh --self-test
@@ -1646,7 +1653,7 @@ Until this section ran, `scripts/backup-nas.sh` carried
 was absent from the snapshot, so the weekly Jellyfin pull was not broken by a
 service that was not there yet. Step 8 is where that stopped being allowed.
 
-1. **Create the fifth rule** in §0.5's table, in the pfSense UI: Hicks (50),
+1. **Create `Allow 13378 to smaug`** from §0.5's table, in the pfSense UI: Hicks (50),
    `tcp`, `vlan50 net` → `10.0.40.30` port `13378`, description exactly
    **`Allow 13378 to smaug`**, **above** *Block access to CasaBonita*. Then
    read its position from `morpheus` with §0.6's command — `Allow 13378`
@@ -1871,8 +1878,9 @@ upgrade replacing the root touches neither of. It is **not** pulled over
 §6.2's SSH: that key and that pass are the backup's and nothing else's
 ([ADR-0045](../adr/0045-pull-jellyfins-state-from-a-snapshot-over-ssh.md)).
 
-**1. The script and a dry run**, from the console shell as root. The `curl`
-is idempotent; `--print` writes nothing:
+**1. The script and a dry run**, from the console shell as root. The script
+is the converge checkout's, kept current by the hourly converge; `--print`
+writes nothing:
 
 ```bash
 /bin/bash /mnt/erebor/apps/converge/HomeLab/scripts/collect-truenas-version.sh --print --host smaug
@@ -2133,7 +2141,7 @@ the same way as SMART, as a root cron job in TrueNAS's UI, and the scrape §6.1
 opened carries it. `ContainerNotRunning` fires on a 0, and `ContainerStateStale`
 fires if the job stops.
 
-**1. Fetch it and read one run**, in the TrueNAS shell:
+**1. Read one run** of the converge checkout's copy, in the TrueNAS shell:
 
 ```bash
 PATH=/usr/sbin:/usr/bin:/sbin:/bin /bin/bash /mnt/erebor/apps/converge/HomeLab/scripts/collect-container-state.sh --print --project media
@@ -2147,9 +2155,9 @@ not started from the `media` project. Check `docker ps -a` before going on.
 After those, one `homelab_container_created_timestamp_seconds` line per
 container: when Docker created it, which is when `docker compose up -d` last
 changed it. The newest is the media stack's last deploy, and Glance's Homelab
-page shows it. A copy on the pool fetched before 2026-11-29 writes only the
-running gauges; fetch it again with this block, and the cron job needs no
-change.
+page shows it. A copy fetched to the pool before 2026-11-29 wrote only the
+running gauges; the converge checkout's copy is current, and the cron job
+below runs it.
 
 **2. The cron job.** **System → Advanced Settings → Cron Jobs → Add**:
 
@@ -2162,7 +2170,7 @@ PATH=/usr/sbin:/usr/bin:/sbin:/bin TEXTFILE_DIR=/mnt/erebor/apps/textfile timeou
 | Description | `homelab container-state (#838)` | So the next person finds the decision from the job |
 | Command | the block above, exactly | `PATH` because cron's has no `/usr/sbin`; `TEXTFILE_DIR` is the directory node-exporter mounts; `timeout 60` because a wedged Docker daemon would otherwise hang the job |
 | Run As User | `root` | `docker ps` needs the socket |
-| Schedule | every 15 minutes | `ContainerStateStale` fires at 30 minutes, two missed runs |
+| Schedule | every 15 minutes | The file is stale at 30 minutes, two missed runs, and `ContainerStateStale` fires ten minutes after that |
 
 **3. Confirm.** After the first scheduled run,
 `homelab_container_running{instance="smaug"}` shows the four containers in
@@ -2174,7 +2182,7 @@ within the scrape interval and firing ten minutes later. Start it again with
 ### §6.10 — Turn certificate expiry collection on
 
 The TrueNAS UI's certificate expires on its own schedule, and nothing on the
-monitoring host can see it: 443 answers Hicks only, which §1 set up on purpose
+monitoring host can see it: 443 answers Hicks only, which §0.5 set up on purpose
 ([#857](https://github.com/Gerrrt/HomeLab/issues/857),
 [ADR-0084](../adr/0084-read-management-certificate-expiry-from-inside-each-segment.md)).
 `scripts/collect-cert-expiry.sh` makes the handshake from this host to its own
@@ -2183,7 +2191,7 @@ into the directory §6.4 made. It runs as a root cron job, like the other
 collectors in this section. `ManagementCertificateExpiringSoon` warns at 30
 days, and `CertExpiryStateStale` fires if the job stops.
 
-**1. Fetch it and read one run**, in the TrueNAS shell:
+**1. Read one run** of the converge checkout's copy, in the TrueNAS shell:
 
 ```bash
 PATH=/usr/sbin:/usr/bin:/sbin:/bin /bin/bash /mnt/erebor/apps/converge/HomeLab/scripts/collect-cert-expiry.sh --print --host smaug --probe truenas-ui=smaug=127.0.0.1:443
@@ -2650,14 +2658,13 @@ done first: it read the drive's nodes and made `rips/`.
   and — once §6.5 and §6.6 have run — a Hicks phone reaches
   `http://10.0.40.30:13378`, and plays a track through a Subsonic app pointed
   at `http://10.0.40.30:4533`
-- The monitoring host reaches `9100` and **nothing else**. Both halves are
-  checkable now: `443`, `8096`, `13378` and `4533` must be refused from the
-  monitoring host, and
+- The monitoring host reaches `9100`, and `22` for §6.2's pull, and **nothing
+  else**. Both halves are checkable now: `443`, `8096`, `13378`, `4533`,
+  `445`, `5800` and `2049` must be refused from the monitoring host, and
   `node_exporter` must be answering — §6.1 is what stands it up, and
   [#256](https://github.com/Gerrrt/HomeLab/issues/256) settled that it is
   `node_exporter` rather than TrueNAS's own endpoint. `up{job="node"}` should be
   `1`, labelled `instance="smaug"` rather than an address
-- The `igc0.40` tripwire counter is **still zero**
 - `make backup-nas ARGS=--list` on the monitoring host shows a **complete**
   set, and the nightly `verify-backups` has passed at least once since (§6.2)
 - `ether17` on the CRS326 reads PVID **40**, untagged, with `smaug`'s MAC learned on it
@@ -2669,8 +2676,9 @@ done first: it read the drive's nodes and made `rips/`.
 - Both Exos self-tests from §2 completed without error
 - `homelab_smart_devices{host="smaug"}` reads **3** from the monitoring host,
   and `SmartDriveBadSectors` is quiet on the boot SSD at its recorded 4
-  (§6.4) — **read 2026-09-21**, with `/dev/sdb`'s 850 pending sectors the one
-  thing firing
+  (§6.4), and nothing else on `smaug` fires. On 2026-09-21 `/dev/sdb`'s 850
+  pending sectors were the one thing firing; that disk was replaced on
+  2026-09-29
 
 ## §8 — What this leaves open
 

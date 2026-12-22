@@ -100,6 +100,11 @@ The same command installs `homelab-docker-drop-invalid.service`, which puts
 Docker starts it, so it starts now and after every Docker start. The install
 ends by printing `DOCKER-USER` with the rule in it.
 
+It also installs the host firewall's unit, `homelab-host-firewall.service`, and
+its ruleset, `/etc/homelab/host-firewall.nft`, but neither enables nor starts
+them. Starting it is
+[`restore-the-stack.md`](restore-the-stack.md#fence-the-host)'s.
+
 Then prove it:
 
 ```bash
@@ -134,10 +139,16 @@ scheduled job that needs docker fails, which `ScheduledJobStale` reports in
 time. Nothing can page during the wait anyway: with no address, nothing on
 this host reaches the network.
 
-If the address will not come back (a renumbering, say), change
-`HOMELAB_WAIT_ADDRESS` in `systemd/host/homelab-wait-address.service` and
-`INGEST_BIND_ADDR`'s default in `stacks/observability/compose.yaml` together,
-and reinstall. To start docker before that, as a one-off, make the waiter
+If the address will not come back (a renumbering, say), change every copy of
+it together: `HOMELAB_WAIT_ADDRESS` in
+`systemd/host/homelab-wait-address.service`; `BIND_ADDR`, `INGEST_BIND_ADDR`
+and `MONITORING_HOST` in `stacks/observability/.env.example`, which
+`make render` copies into `.env` on every `make up` and which override the
+compose defaults; and those defaults in `stacks/observability/compose.yaml`.
+Then reinstall. Changing the unit and the compose default alone is not
+enough: `--check` compares the waiter with the compose default only, so it
+passes, and `make up` still binds the old address from `.env`, which is the
+fault this page is about. To start docker before that, as a one-off, make the waiter
 finish at once with a runtime override:
 
 ```bash

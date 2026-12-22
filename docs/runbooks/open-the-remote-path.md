@@ -537,8 +537,12 @@ report itself. The tunnel gets the sibling, and for the same reason: routed
 mode means a peer's address appears on the wire, so a packet that escapes the
 lab carries a source that cannot be anything else.
 
-With the tunnel up, from the client, aim one packet at a segment the tunnel
-must not reach — `ping -c3 -W3 10.0.99.20` — and then, on the monitoring host:
+Widen `AllowedIPs` on the client first, as in *The negative check* above:
+`10.0.99.20` is outside the scoped `10.0.30.0/24`, so a correctly scoped client
+drops the packet before it reaches the tunnel. Then, with the tunnel up, from
+the client, aim one packet at a segment the tunnel must not reach —
+`ping -c3 -t3 10.0.99.20` on macOS (`-W3` on Linux) — and then, on the
+monitoring host:
 
 ```bash
 curl -sG http://localhost:3100/loki/api/v1/query \
@@ -589,7 +593,7 @@ and that the first lost device is when it stops being proportionate.
 | Every §8 negative check "passes" and the firewall counters are all zero | The packets never reached the firewall. Either the client is correctly scoped (so they never entered the tunnel) or forwarding is off | Widen the client per §8, and check the counters rather than the ping. Zero everywhere is *not* a pass |
 | Negative checks fail from a Mac in milliseconds | `ping -W` is milliseconds on macOS | `-t 3` instead. See §8's note |
 | A single `-c1` ping fails right after a server restart | WireGuard drops packets while re-handshaking | Sustained `ping -i 1`, not `-c1`. §8 |
-| The client reaches the lab but the firewall logs nothing at all | The blocks in §7 were copied without ticking **Log**, so the leak drill and `LabSegmentReachedInternalNetwork` are both blind | Re-check the Log column on all six. §7 |
+| The leak drill's block query returns nothing | The blocks in §7 were copied without ticking **Log**, so the drill (which reads `action="block"`) is blind. `LabSegmentReachedInternalNetwork` is not affected: it reads the tripwire's `action="pass"` log lines (§7 item 2), not the blocks | Re-check the Log column on the block rules. §7 |
 | The client reaches the whole internet through the house | `AllowedIPs = 0.0.0.0/0` on the client | §4. This is the wide-`AllowedIPs` failure, and it is silent |
 | The client reaches Winterfell | A block in §7 is missing or ordered below the catch-all | Check rule order on the ImaginationLAN interface. Treat as a live segmentation failure and read the tripwire log |
 | `LabSegmentReachedInternalNetwork` fires | Either a real breach, or the rule was widened without the blocks | Both are urgent. Read the `filterlog` line: a `172.31.0.x` source is a peer, a `10.0.30.x` source is the lab |

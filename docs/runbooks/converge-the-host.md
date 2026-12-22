@@ -20,8 +20,8 @@ it does not replace is [`deploy-stack.md`](deploy-stack.md).
 | `smaug` | `media` | TrueNAS cron, `scripts/smaug-converge.sh` | root, `/mnt/erebor/apps/converge/HomeLab` |
 
 `trinity` joined in #533 — before that the tier holding the household's real
-data was the one tier deployed by hand. `smaug` joined in ADR-0148, the last
-stack deployed by hand. Everything below applies to all three; the
+data was the one tier deployed by hand. `smaug` joined in ADR-0148. The other stacks are still deployed by hand
+([`deploy-merged-changes.md`](deploy-merged-changes.md)). Everything below applies to all three; the
 differences are in §On trinity and §On smaug. On each host it does five things:
 
 1. Fetches `main` from `https://github.com/Gerrrt/HomeLab.git` — anonymously,
@@ -34,16 +34,20 @@ differences are in §On trinity and §On smaug. On each host it does five things
    has no `make`, it runs `scripts/smaug-up.sh`, the same deploy without the
    render step.
 
-**A merged pull request is deployed within the hour.** That is the point of it.
-If you need it sooner, `make converge` on the host does it now
+**A merged pull request is deployed within the hour,** or, if it changes
+anything a deploy runs, once the four-hour [code hold](#when-code-is-held) has
+passed. That is the point of it. If you need it sooner, `make converge` on the host does it now
 (`make converge STACK=sensitive` on `trinity`).
 
 **Every refusal is loud and leaves the host where it was.** Nothing here ever
 overwrites a local edit, and nothing rolls the host backwards.
 
 > **This is not how `oracle` and `saruman` are deployed.** They run Alloy and
-> are pushed to with [`make deploy-agent`](../../scripts/deploy-agent.sh). They
-> have no repository checkout and no age key, and ADR-0021 §"Three things it
+> are pushed to with [`make deploy-agent`](../../scripts/deploy-agent.sh).
+> Neither converges or has an age key. `oracle` has a checkout,
+> `/opt/wiki/HomeLab`, used only for the wiki's hand-verified deploy
+> ([`stacks/wiki/README.md`](../../stacks/wiki/README.md#deploying-a-change));
+> `saruman` has none. ADR-0021 §"Three things it
 > deliberately does not do" is why that is not changing.
 
 ## Set it up
@@ -124,15 +128,19 @@ stays a thing a human does with `make up`.
 > polls its rule directory, so its rules DO arrive on their own, and seeing them
 > update is not evidence that Prometheus has.
 >
-> So while report-only is on, treat `make up` — or `make reload` for a
-> config-only change — as part of merging, not as an optional follow-up. The
-> check is one command:
+> So while report-only is on, a deploy by hand is part of merging, not an
+> optional follow-up. Report-only does not fast-forward, so unless you moved
+> the checkout yourself, a bare `make up` or `make reload` redeploys the old
+> revision: run `make converge` by hand instead, which reads the setting from
+> the timer's unit and not from your shell, so it verifies, fast-forwards and
+> applies ([`deploy-merged-changes.md`](deploy-merged-changes.md)). The check
+> is one command:
 >
 > ```bash
 > curl -s localhost:9090/api/v1/rules | jq '[.data.groups[].rules[] | select(.type=="alerting")] | length'
 > ```
 >
-> Compare it against `grep -c '^      - alert:' stacks/observability/prometheus/rules/*.rules.yaml`.
+> Compare it against `cat stacks/observability/prometheus/rules/*.rules.yaml | grep -c '^      - alert:'`.
 > Note the `jq` rather than a `grep -c` on the response: the API returns the
 > whole document on one line, so `grep -c` counts that line and answers `1`
 > however many rules are loaded.
@@ -226,7 +234,7 @@ step 4 simply re-runs the install.
    ```
 
 From then on a merged Dependabot bump to `stacks/sensitive` is on `trinity`
-within the hour, with nobody at a shell — the point of #533.
+once the [code hold](#when-code-is-held) has passed, with nobody at a shell — the point of #533.
 
 What differs from the monitoring host, and why:
 
@@ -367,7 +375,8 @@ so every path is written in full. Do the steps in order.
    ```
 
 From then on a merge that touches `stacks/media`, or a collector `smaug`
-runs, is on `smaug` within the hour. Ripping a disc starts from
+runs, is on `smaug` once the [code hold](#when-code-is-held) has passed, and
+a docs-only one within the hour. Ripping a disc starts from
 `/mnt/erebor/apps/converge/HomeLab/stacks/media`
 ([`rip-a-disc.md`](rip-a-disc.md)).
 
@@ -377,6 +386,12 @@ What differs from the other two hosts, and why:
   stack's `.env` from `.env.example`, builds `cdrip`, runs
   `docker compose up -d --remove-orphans` and records the revision. The
   stack has no secrets, so there is nothing to render.
+- **Nothing reads `/etc/default/homelab-timers` on `smaug`.**
+  `smaug-converge.sh` sets only `TEXTFILE_DIR`, `GNUPGHOME`, `PATH` and the
+  report-only switch below, so the quiet window, `CONVERGE_GITHUB_TOKEN` and
+  `HOMELAB_CONVERGE_HOLD_MINUTES` take `converge.sh`'s defaults there: no
+  window, anonymous, four hours. There is no deploy-ping listener either; the
+  hourly cron is the only trigger.
 - **Report-only is a file, not a line in `/etc/default/homelab-timers`:**
   `/mnt/erebor/apps/converge/report-only`. `touch` it to stop applying, `rm`
   it to start again. `DeployApplyDisabled` fires while it exists, as it does
@@ -499,8 +514,8 @@ the house is asleep. On `prometheus` it is optional.
 "Local time" is the host's zone. `trinity` keeps the house's,
 `America/Los_Angeles`, set on 2026-12-01 so that `21:30-06:30` means the
 household's night all year
-([ADR-0167](../adr/0167-keep-trinity-on-house-time.md)). `prometheus`, the
-other converging host, is UTC, where the same value would be 13:30 to 22:30
+([ADR-0167](../adr/0167-keep-trinity-on-house-time.md)). `prometheus` is
+UTC, where the same value would be 13:30 to 22:30
 in the house in winter. So on `prometheus`, write a window in UTC.
 
 > **Changing a host's zone fires every calendar timer at once.** When
@@ -515,14 +530,19 @@ in the house in winter. So on `prometheus`, write a window in UTC.
 > `systemctl list-timers 'homelab-*'` afterwards for the next run of each.
 
 **A token lifts the API limit.** The CI ask is anonymous by default, 60 an hour
-per address, shared by both converging hosts and Glance (#1796). Set
-`CONVERGE_GITHUB_TOKEN` in `/etc/default/homelab-timers` (mode `0600`, root's)
-to a fine-grained token with **no permissions**, like `GLANCE_GITHUB_TOKEN`, and
+per address, shared by the three converging hosts and Glance (#1796). Set
+`CONVERGE_GITHUB_TOKEN` in `/etc/default/homelab-timers` on `prometheus` or
+`trinity` to a fine-grained token with **no permissions**, like `GLANCE_GITHUB_TOKEN`, and
 the limit is the token's 5,000. It reads public data only and cannot push, so
 the host gains no authority over the repository
 ([ADR-0021](../adr/0021-converge-on-a-timer-instead-of-deploying-over-ssh.md)
 still holds). Convergence passes it to `curl` on stdin, never on a command line
-`ps` can show.
+`ps` can show. The `tee` in §Start in report-only mode creates that file
+readable by every user, so once the token is in it:
+
+```bash
+sudo chown root:root /etc/default/homelab-timers && sudo chmod 0600 /etc/default/homelab-timers
+```
 
 ## When another deploy is running
 
@@ -851,8 +871,9 @@ error: CI did not pass on <sha> (above).
 ```
 
 Before deploying a tip, convergence asks GitHub for the tip's own check-runs. These are
-the four `ci.yml` jobs that run on a push to `main`: Lint, Validate configs,
-Boot hardened services and Secret scan. It lists each with its state above the
+the four required `ci.yml` jobs that run on a push to `main`: Lint, Validate
+configs, Boot hardened services and Secret scan. Mutation score runs on the
+push too and is not waited on. It lists each with its state above the
 error ([#833](https://github.com/Gerrrt/HomeLab/issues/833)). It asks
 anonymously, and only on a run with something to deploy.
 
@@ -963,7 +984,7 @@ names `robo`'s checkout, which is not the one serving the tier.
 | A merged change is on disk but the stack does not have it | Report-only mode applies nothing, and Prometheus re-reads rule files only on reload | `make reload`, or `make up` if compose or a rendered file changed. Expected in this mode — §Start in report-only mode |
 | Prometheus has fewer alerting rules than the repository | The same thing: a rule file landed and nothing reloaded | `make reload`. Loki polls its rule directory and updates on its own, so Loki being current is not evidence that Prometheus is |
 | `DeployBehind` with `ScheduledJobFailed` | The refusal is real and recurring | The journal names it; every case is in §"When it refuses" |
-| `DeployRecordMissing` for one host | That host declares a converge job but its `homelab-deploy.prom` is not arriving, while the other host's is — so `DeployMetricsAbsent` stays quiet | The file on that host, then `journalctl -u 'homelab-converge*' -n 50` there. On `trinity` right after install, the priming run has not written it yet |
+| `DeployRecordMissing` for one host | That host declares a converge job but its `homelab-deploy.prom` is not arriving, while another host's is — so `DeployMetricsAbsent` stays quiet | The file on that host, then `journalctl -u 'homelab-converge*' -n 50` there. On `trinity` right after install, the priming run has not written it yet |
 | `DeployMetricsAbsent` | `homelab-deploy.prom` stopped arriving, while the backup metrics still do | Two separate files fail independently. Check `node_textfile_scrape_error`, then the file itself. If the timer was never installed, `make install-timers` |
 | `homelab_job_last_exit_code{homelab_job="converge"}` is 75 | It never started — the weekly backup held the `backups` lock for the full 900s | Expected at most once a week, on Sunday. Persistent means a backup is hanging: `systemctl list-units 'homelab-*'` |
 | `homelab_job_last_exit_code{homelab_job="converge-sensitive"}` is 75 | The 04:25 run waited out `homelab-backup-sensitive`'s hold on the `backups` lock | Expected occasionally. Every night means the backup is hanging |
@@ -974,7 +995,7 @@ names `robo`'s checkout, which is not the one serving the tier.
 ## Converge within minutes of a merge
 
 The hourly timer is the backstop. The *Deploy ping* workflow and a listener on
-each host make a green merge converge about two minutes after CI finishes
+`prometheus` and on `trinity` (not `smaug`) make a green merge converge about two minutes after CI finishes
 ([ADR-0159](../adr/0159-kick-converge-from-a-ci-green-ping.md)). The ping
 carries no authority: the host's own converge unit runs, with every gate above.
 

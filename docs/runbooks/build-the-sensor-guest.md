@@ -34,7 +34,7 @@ drifts.
 | | Decision | Why this and not the obvious alternative |
 | --- | --- | --- |
 | Name | `fenrir` | Continues the segment's summons |
-| Address | `10.0.30.90/24` | A static below `.100`, the next free decade after `golem`'s planned `.80` |
+| Address | `10.0.30.90/24` | A static below `.100`, the next free decade after `golem`'s `.80` |
 | VMID | `190` | The last octet is legible from `qm list`. `scripts/zeek-mirror.sh` and the collector default to it: the capture tap is `tap190i1` |
 | NICs | **Two.** `net0` on `vmbr0` and `net1` alone on `vmbr1` | `net0` is the guest's own traffic, including its log shipping to `alexander`. `net1` receives only the mirror's copies and reaches nothing (ADR-0068) |
 | Firewall | `firewall=0` on both | As on every guest here: the isolation is the bridge (`build-the-playground.md` §4). A Proxmox firewall bridge on `net1` would also put an `fwbr` between the tap and the mirror |
@@ -169,7 +169,8 @@ names it:
 - the netplan file above;
 - `capture-offloads.service` below: its `BindsTo=`, `After=` and `ExecStart=`
   lines, and the `ethtool -k` check after it;
-- `ZEEK_INTERFACE` in `stacks/sensor/.env`.
+- `ZEEK_INTERFACE` in `stacks/sensor/.env.example` (not `.env`, which
+  `make up STACK=sensor` regenerates from it).
 
 Missing the unit is the quiet failure. It fails to start, GRO stays on, Zeek
 still runs, and host-bound flows show gaps again (#782).
@@ -402,8 +403,9 @@ make up STACK=sensor
 docker compose -f stacks/sensor/compose.yaml ps
 ```
 
-Both containers should be running, and Zeek should be writing into
-`/srv/sensor-data/zeek`. With no mirror yet, it sees nothing: only
+All three containers should be running — `sensor-zeek`,
+`sensor-docker-socket-proxy` and `sensor-alloy` — and Zeek should be writing
+into `/srv/sensor-data/zeek`. With no mirror yet, it sees nothing: only
 `reporter.log` and `stats.log` appear.
 
 Once SSH crosses the lab's edge, `reporter.log` also carries
@@ -623,7 +625,9 @@ On the same day:
   done.
 - Add a `docs/changelog.md` entry with the §6 results and the §7 times, the
   gauge falling and the alert firing and resolving.
-- In `docs/roadmap.md`, mark #437 done. Close #437 with a link to that entry.
+- In `docs/roadmap.md`, remove #437's entry (the rule is that a closed issue's
+  entry leaves the roadmap — CLAUDE.md). The changelog line above means a
+  `docs/changelog.d/` file (ADR-0169). Close #437 with a link to that entry.
 
 ## 9. Take it out
 
@@ -639,6 +643,12 @@ that has already gone.
    `zeek-mirror-state.prom` from the textfile directory.
 3. `qm destroy 190`, then run `ifdown vmbr1` with §1's `PATH` and remove the
    `vmbr1` stanza. `ifdown` touches that bridge alone, as `ifup` did.
-4. Remove the two rules and their tests from `host.rules.yaml`, the rows from
-   `install-agent-collectors.sh`, and the stack. Then let
+4. Remove the two rules and their tests from `host.rules.yaml`, the `sensor`
+   rule group (`ZeekConnLogStopped`) and its test from
+   `stacks/lab/prometheus/rules/soc.rules.yaml` — it fires on absence, so it
+   would fire permanently once `fenrir` is gone — the `zeek-archive-prune` and
+   `zeek-mirror` rows and the agent zeek units, the rows from
+   `install-agent-collectors.sh`, `INGEST_TOKEN_FENRIR` from
+   `secrets/lab.sops.yaml` and the lab Caddyfile, `secrets/sensor.sops.yaml`
+   with its rule in `.sops.yaml`, and the stack. Then let
    `scripts/check_docs.py` say which sentences are left.

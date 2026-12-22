@@ -9,7 +9,7 @@
 >
 > | | The estate's CA (this runbook) | The sensitive tier's CA |
 > | --- | --- | --- |
-> | Issues for | Grafana on `prometheus` and on the lab guest, and the wiki's Caddy on `oracle` | Everything Caddy serves on `trinity` |
+> | Issues for | Grafana, speedtest-tracker, the ingest proxy and the syslog listener on `prometheus`; Grafana and the ingest proxy on the lab guest; the wiki's Caddy on `oracle`; the pfSense GUI and `morpheus`'s syslog client certificate; the APC card | Everything Caddy serves on `trinity` |
 > | Minted by | `make certs ARGS=--ca` — `openssl` | `make tier-ca ARGS=--mint` — step-ca, in its pinned image |
 > | Leaves issued by | You, by hand, with `make certs` | step-ca over ACME; Caddy asks and renews on its own |
 > | Leaf lifetime | 825 days | 7 days |
@@ -101,10 +101,12 @@ Every client dials the address, so the IP SAN is the one that is verified;
 `prometheus.matrix.elysium` is its name because that is what the address is.
 The clients that trust it are in the table under §4.
 
-Include `--ip` for anything reached by address. `docs/roadmap.md` still lists
-internal DNS as unresolved, so in practice most services here are reached by IP,
-and a certificate without a matching IP SAN will be rejected at the point you
-most want it to work.
+Include `--ip` for anything reached by address. Names under `matrix.elysium`
+resolve through host overrides on `morpheus`
+([`add-a-host-override.md`](add-a-host-override.md)), but not every name has
+one (the APC card's does not), and every client of the ingest proxy dials the
+address. A certificate without a matching IP SAN will be rejected at the point
+you most want it to work.
 
 `--dns grafana` is not decoration. Prometheus scrapes the `grafana` job over the
 compose network, where the service answers to its short name, so
@@ -176,9 +178,9 @@ the certificate somewhere and not recording it is how it goes stale
 | The Alloy agents on `oracle`, `trinity` and `Saruman` | `tls_config { ca_file }` in [`config.alloy`](../../stacks/observability/alloy/config.alloy), reading `INGEST_CA_FILE`. [`deploy-agent.sh`](../../scripts/deploy-agent.sh) ships the committed copy, [`ingest-ca.pem`](../../stacks/observability/alloy/ingest-ca.pem), to `/etc/alloy` (#764) | Copy the new `ca.pem` over `ingest-ca.pem` and commit it ([`check_ingest_ca.sh`](../../scripts/check_ingest_ca.sh) fails until you do), then rerun `deploy-agent.sh` for each host. Saruman's runs from the Mac |
 | Glance on `trinity` | `SSL_CERT_DIR`, a directory holding one file, `glance-ca.pem`: the tier's root and `ingest-ca.pem`, written by `render-config.sh` to `stacks/sensitive/.rendered/`. Go adds it to the image's public roots | `make up` on trinity once the commit above is pulled |
 | Home Assistant on `trinity` | `REQUESTS_CA_BUNDLE`, the host's public roots plus `ingest-ca.pem`, from the same render step | Same |
-| The lab's Alloy agents: `odin`, `fenrir`, `eden` and `garuda` in their stacks, and `phoenix` and `golem` through `deploy-agent.sh` | The same `INGEST_CA_FILE`, for the lab's ingest proxy on `alexander` ([#1430](https://github.com/Gerrrt/HomeLab/issues/1430)). The four stacks mount the committed `ingest-ca.pem` from the checkout; `deploy-agent.sh` ships it to `phoenix` and `golem` as for the estate's hosts | Once the commit above is pulled: `make up STACK=soc`, `sensor`, `bloodhound` and `analyst` on their guests, and `deploy-agent.sh --monitoring-host 10.0.30.40` for `phoenix` and `golem` |
+| The lab's Alloy agents: `odin`, `fenrir`, `eden`, `fimbulwinter` and `garuda` in their stacks, and `phoenix` and `golem` through `deploy-agent.sh` | The same `INGEST_CA_FILE`, for the lab's ingest proxy on `alexander` ([#1430](https://github.com/Gerrrt/HomeLab/issues/1430)). Their four stacks mount the committed `ingest-ca.pem` from the checkout; `deploy-agent.sh` ships it to `phoenix` and `golem` as for the estate's hosts | Once the commit above is pulled: `make up STACK=soc`, `sensor`, `bloodhound` and `analyst` on their guests, and `deploy-agent.sh --monitoring-host 10.0.30.40` for `phoenix` and `golem` |
 | [`deploy-agent.sh`](../../scripts/deploy-agent.sh)'s arrival check, wherever it runs | `curl --cacert` on the committed `ingest-ca.pem` | The commit above |
-| Prometheus and the ingest proxy on `alexander` (the lab guest) | `ca_file` on Prometheus, the copy carried there with the lab leaf by [`build-the-lab-guest.md`](build-the-lab-guest.md) §5. The proxy serves that leaf on the lab's TLS ingest ports (#1430) | Reissue the lab leaf and carry both files through the Mac again — `99 → 30` is closed. The six lab agents above then verify the new leaf against the new root |
+| Prometheus and the ingest proxy on `alexander` (the lab guest) | `ca_file` on Prometheus, the copy carried there with the lab leaf by [`build-the-lab-guest.md`](build-the-lab-guest.md) §5. The proxy serves that leaf on the lab's TLS ingest ports (#1430) | Reissue the lab leaf and carry both files through the Mac again — `99 → 30` is closed. The seven lab agents above then verify the new leaf against the new root |
 | The operator's Mac — system keychain | **Not imported.** Confirmed on the device 2026-09-20: not present in Keychain Access, and an import attempt that day was refused with an "invalid key" error. ADR-0037's "the Mac's system store, at least" was wrong; Safari and Chrome do not trust the estate's CA | Nothing |
 | The operator's Mac — Firefox | **Not imported.** Confirmed on the device 2026-09-20: not under Authorities. So no browser on the Mac trusts the estate's CA, and Grafana over `https` there warns until one does — which is a choice, not a defect, and importing it is the row you add here | Nothing |
 | The operator's Windows PC — the current user's store | Imported 2026-11-25 with `certutil -user -addstore Root`, next to the tier's root, after both fingerprints matched the copies on `prometheus` and `trinity` and the committed `ingest-ca.pem`. Edge and Chrome read this store. Every revisited warning had been a click-through: an exception covers one leaf, and the tier's leaves change about every five days | `certutil -user -delstore Root "Matrix Elysium Internal CA"`, then import the new `ca.pem` the same way |
@@ -190,10 +192,10 @@ the certificate somewhere and not recording it is how it goes stale
 ## Renewal
 
 Leaves expire in 825 days. There is no automation and deliberately no cron: a
-lab with one certificate is better served by a reminder than by a renewal
-daemon nobody maintains. The reminder is an alert, not a calendar entry. The
-wiki's leaf is the second, and is renewed the same way; its carrying to
-`oracle` is in [`stacks/wiki/README.md`](../../stacks/wiki/README.md#tls).
+lab with a handful of hand-issued leaves is better served by a reminder than by
+a renewal daemon nobody maintains. The reminder is an alert, not a calendar
+entry. The wiki's leaf is renewed the same way; its carrying to `oracle` is in
+[`stacks/wiki/README.md`](../../stacks/wiki/README.md#tls).
 
 That sentence is about *this* CA. The tier's certificates renew themselves —
 Caddy re-issues each seven-day leaf from step-ca at a third of the way from
@@ -207,12 +209,17 @@ against `ca.pem`, and reads the expiry off the handshake — so what is watched
 is the certificate actually being served, not a file on disk.
 `TlsCertificateExpiringSoon` fires at 30 days and `TlsCertificateExpiryImminent`
 at 7, one alert per certificate however many URLs serve it
-([#91](https://github.com/Gerrrt/HomeLab/issues/91)). The APC card's leaf
+([#91](https://github.com/Gerrrt/HomeLab/issues/91)). The ingest proxy's leaf is probed the same way, on `10.0.99.20:9090` and
+`:3100`. The APC card's leaf
 is read and verified the same way since 2026-11-24 (*The APC card's leaf*
-below); it can't be renewed with the `make certs` line that follows.
+below); it can't be renewed with the `make certs` lines that follow.
+speedtest-tracker's leaf, on `:8443`, has no probe and no expiry alert:
+nothing reads it, so its due date is `make certs ARGS=--list`'s to show.
 
 ```bash
 make certs ARGS="--host grafana.matrix.elysium --ip 10.0.99.20 --dns grafana --force"
+make certs ARGS="--host speedtest.matrix.elysium --ip 10.0.99.20 --dns speedtest-tracker --force"
+make certs ARGS="--host prometheus.matrix.elysium --ip 10.0.99.20 --dns caddy --force"
 ```
 
 Then restart whatever serves it. The CA does not change, so nothing needs
@@ -226,8 +233,7 @@ verifies the same chain on its scrape.
 
 ### The lab's leaf
 
-`grafana-lab.matrix.elysium` is the third leaf from this CA that a service
-serves. Grafana serves it on `alexander` at `:3000`, and the lab's ingest proxy
+`grafana-lab.matrix.elysium` is the lab guest's leaf from this CA. Grafana serves it on `alexander` at `:3000`, and the lab's ingest proxy
 serves it at `:9443` and `:13100`. It is due **2028-12-08**. No blackbox probe
 reaches `10.0.30.40`, so `homelab-lab-cert-expiry.timer` on `alexander` reads it
 daily off its own handshakes, with the collector the consoles below use. The

@@ -27,14 +27,20 @@ and every part on the shopping list in [§0.1](#01-the-parts)
 > hosts. Every unit number below is the new layout's. The CRS326 is already
 > racked at U21, unpowered and uncabled.
 >
-> **2026-11-06: run.** The estate went into the frame exactly as §6 lays it
-> out, unit for unit, with the console and power maps cabled as
-> [`hardware.md`](../hardware.md#console-and-power-maps) decided. `gandalf` is
-> racked at U18 and stays off until the playground build. `Saruman`'s eight
-> new RDIMMs were **not** fitted, so it is still at 128 GB, and which UPS
-> outlet group feeds the PDU was not written down (§6.1). Both stay open
-> without #919: the RDIMMs are still on the roadmap's buy table, and the
-> outlet group is an open paragraph in `hardware.md`.
+> **2026-11-06: run.** The estate went into the frame unit for unit, and the
+> PDU was cabled to §6.1's power map. Three things differ from the plan §6/§6.1
+> still describe, read back on 2026-11-07 and recorded in
+> [`hardware.md`](../hardware.md#rack) — which is the authority for the
+> as-built rack: the MokerLink that replaced the CRS326 took the TP-Link's
+> place at U14; the keyboard drawer has no support rails (the upside-down U23
+> shelf holds its underside); and the KVM was **not** cabled to §6.1's port
+> plan, so [`hardware.md`](../hardware.md#console-and-power-maps)'s table is the
+> as-built KVM map. `gandalf` is racked at U18 and stays off until the
+> playground build. `Saruman`'s eight new RDIMMs were **not** fitted, so it is
+> still at 128 GB, and stays open without #919, still on the roadmap's buy
+> table. Which UPS outlet group feeds the PDU was not written down at the time
+> (§6.1); it was read at the rack on 2026-11-07 and is now in
+> [`hardware.md`](../hardware.md#console-and-power-maps).
 > §8's documents are this runbook's PR. The switch's half is
 > [`swap-the-switch.md`](swap-the-switch.md)'s.
 >
@@ -236,11 +242,14 @@ sudo systemctl restart systemd-logind
 ```
 
 **Then prove it, one laptop at a time.** Close its lid for ten minutes, then
-check from the other one:
+query `prometheus`'s Prometheus — from `oracle` when it is `prometheus`'s lid
+you closed, since only `prometheus` runs it:
 
 ```bash
-curl -sG http://localhost:9090/api/v1/query --data-urlencode 'query=up{instance=~".*(prometheus|oracle).*"}'
+curl -sG http://10.0.99.20:9090/api/v1/query --data-urlencode 'query=up{instance=~".*(prometheus|oracle).*"}'
 ```
+
+(On `prometheus` itself, `http://localhost:9090` is the same endpoint.)
 
 **You should see** `1` for the host whose lid is closed, and no gap in its
 series. **If you see a gap,** it suspended: open the lid, and confirm that
@@ -443,10 +452,10 @@ units (§1.2), then the next one up.
   `neo` should read `rate: 2.5Gbps` on both, and `netstat -I igc0 -w 5` on
   `morpheus` should show `errs` at 0.
 - KVM: one lead set each, **by the port map in
-  [`hardware.md`](../hardware.md#console-and-power-maps)**: `morpheus` on 1,
-  `trinity` on 2, `Saruman` on 3, `smaug` on 4 if the TS150's rear VGA is
-  used, `gandalf` on 5. The lead sets reach from U23 down to `Saruman` at U3,
-  checked 2026-10-12.
+  [`hardware.md`](../hardware.md#console-and-power-maps)**, which is the
+  as-built authority — the hosts went in from the top port down, `morpheus` on
+  8 through `gandalf` on 4. The lead sets reach from U23 down to `Saruman` at
+  U3, checked 2026-10-12.
 - Power cords **by the PDU outlet map** in the same section: the DL360's
   supplies on 1 and 2, then up the rack, the external bricks together on 6–9
   and the KVM on 10. Both laptops' chargers go on the UPS's own outlets
@@ -461,9 +470,11 @@ units (§1.2), then the next one up.
   hole, a velcro strap round rail and tray where there is not. Then push
   each tray: the frame should not move with it.
 - **Read which UPS outlet group the PDU's cord is on**, and which the
-  TP-Link and the chargers are on. The Smart-UPS X's outlets are in groups
-  the card can switch and sequence separately, and no document records
-  which group feeds what. Check each group's turn-off and turn-on settings
+  MokerLink and the chargers are on. The Smart-UPS X's outlets are in groups
+  the card can switch and sequence separately; the as-built groups were read on
+  2026-11-07 and are recorded in
+  [`hardware.md`](../hardware.md#console-and-power-maps) (the PDU on group 1,
+  the chargers on 2, the MokerLink on 3). Check each group's turn-off and turn-on settings
   against ADR-0049's shutdown and §7's power-up order, and write the groups
   into `hardware.md` in §8.
 
@@ -477,7 +488,7 @@ units (§1.2), then the next one up.
 | 2 | CRS326 | [`swap-the-switch.md`](swap-the-switch.md) Phase 2, steps 4–8. **If 4–6 fail, its rollback applies:** the MokerLink comes back, by the same map |
 | 3 | `morpheus`, from the KVM | The console reaches its menu. The house gets DHCP and internet. `nc -z -w2 10.0.99.1 22` from `prometheus` succeeds |
 | 4 | `trinity` | It boots unattended: the TPM unseals its root disk ([ADR-0054](../adr/0054-encrypt-trinitys-disks-and-seal-the-root-key-to-the-tpm.md)). Moving it changes nothing the TPM measures. **If it stops at a passphrase prompt,** something changed its firmware settings. Type the recovery passphrase, and read ADR-0054 before re-sealing |
-| 5 | `Saruman`, from the iLO at `10.0.30.10` | Its guests start on their own. The iLO's memory page shows sixteen DIMMs and 256 GB, all healthy; note the speed they trained at |
+| 5 | `Saruman`, from the iLO at `10.0.30.10` | Its guests start on their own. The iLO's memory page shows eight DIMMs and 128 GB, all healthy; note the speed they trained at. (If the RDIMMs are ever fitted, that becomes sixteen DIMMs and 256 GB — not done in the #919 move) |
 | 6 | `smaug`, from its front button | `erebor` imports. The NAS's shares are back |
 | 7 | `prometheus` and `oracle` on the network | Their leads into the TP-Link |
 
@@ -502,11 +513,16 @@ On `prometheus`:
 
 ```bash
 make ps
-make ps STACK=sensitive
 make check-firewall
 make snmp-verify
 curl -sG http://localhost:9090/api/v1/query --data-urlencode 'query=up == 0'
 curl -sS http://localhost:9093/api/v2/alerts | python3 -c 'import json,sys; [print(a["labels"]["alertname"], a["labels"].get("instance","")) for a in json.load(sys.stdin)]'
+```
+
+The sensitive tier runs on `trinity`, not here, so check it there:
+
+```bash
+ssh rabbit@10.0.99.40 'make -C ~/code/Gerrrt/HomeLab ps STACK=sensitive'
 ```
 
 **You should see** every container healthy, and no target `up == 0` five

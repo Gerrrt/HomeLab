@@ -50,7 +50,7 @@ and no certificate authority.
 | | Decision | Why this and not the obvious alternative |
 | --- | --- | --- |
 | Name | `phoenix` | Every named guest and BMC on this segment is a Final Fantasy summon — `shiva`, `alexander`, `odin`, ADR-0029's six — and this continues it. The hypervisors, `Saruman` and `gandalf`, are Tolkien's wizards ([ADR-0106](../adr/0106-name-the-range-host-gandalf-and-leave-ifrit-to-its-disabled-amt.md)). The one whose meaning fits the job: the thing that rebuilds everything else |
-| Address | `10.0.30.70/24` | Static below `.100`, the next decade after `odin`'s `.60`. `.20` is reserved for `Saruman`'s own move ([`build-the-playground.md`](build-the-playground.md) §3) |
+| Address | `10.0.30.70/24` | Static below `.100`, the next decade after `odin`'s `.60`. `.20` is `Saruman`'s own, since its move from `.110` on 2026-11-07 ([`build-the-playground.md`](build-the-playground.md) §3) |
 | VMID | `170` | Last octet legible from `qm list`, as `alexander` is `140` and `odin` is `160` |
 | Kind | **VM, not LXC** | The toolchain will want nested virtualisation off and a kernel of its own for Packer's boot ISOs; an LXC shares the host's. Same answer as the other two guests, for a different reason |
 | OS | **Ubuntu Server LTS** | Same reason as `alexander`: `config.alloy` tails `/var/log/auth.log` and `/var/log/syslog`, and a journald-only install collects nothing from either while reporting healthy. §7 is the check |
@@ -242,8 +242,8 @@ pveum user token add phoenix@pve builder --privsep 0
 Five of those are worth knowing rather than copying:
 
 - **No `VM.Monitor`.** Packer's own permission list still names it, and the
-  first run of this section copied it in; Proxmox VE 8 dropped the privilege,
-  so on 9 `pveum role add` rejects the whole list and every `acl modify`
+  first run of this section copied it in; Proxmox VE 9 removed the privilege,
+  so there `pveum role add` rejects the whole list and every `acl modify`
   after it fails with "role does not exist". The boot command Packer types
   goes through `sendkey`, which is `VM.Console`, already granted. A `pveum`
   error here means the role was never made — fix the list and rerun the
@@ -352,15 +352,14 @@ which is also what a `PVEAuditor` grant on a mis-cased node path looks like.
 
 ## 5. Open the lab's doors
 
-This guest's Alloy pushes to the lab's Prometheus and Loki. The two `ports:`
-blocks in `stacks/lab/compose.yaml` and the two port lines in
-`stacks/lab/.env.example` landed commented, waiting for a client with no
-scrape alternative, and this guest is the one that came first: the change
-that publishes all four is in the repository
-([#436](https://github.com/Gerrrt/HomeLab/issues/436), 2026-09), ahead of the
-guest by days so the agent has somewhere to push on first boot.
+This guest's Alloy pushes to the lab's Prometheus and Loki, through the
+`caddy` ingest proxy in `stacks/lab/compose.yaml`, which publishes `9443` and
+`13100` on `10.0.30.40`; the stores themselves bind to `127.0.0.1`. This guest
+was the first client with no scrape alternative, and the ports were first
+published for it ([#436](https://github.com/Gerrrt/HomeLab/issues/436),
+2026-09).
 [`build-the-soc-guest.md`](build-the-soc-guest.md) §7 now only confirms it.
-What is left is applying it where the stack runs, **on `alexander`**:
+What is left is applying the stack where it runs, **on `alexander`**:
 
 ```bash
 cd ~/code/Gerrrt/HomeLab
@@ -438,8 +437,8 @@ to check the pass to `10.0.30.40:9443`, the answer is that there is no
 pass to place — go back to §5, because that message was written for hosts on
 another VLAN and this one is not.
 
-**Then the textfile collectors**, also from the Mac. `deploy-agent.sh` needs
-no privilege on the target and so installs none of them, and without them
+**Then the textfile collectors**, also from the Mac. `deploy-agent.sh`
+installs the agent and none of them, and without them
 `SecurityUpdatesPending` and `RebootRequired` can never fire for `phoenix`.
 The audit of 2026-11-25 found `/var/lib/node_exporter/textfile_collector`
 empty for that reason:
@@ -463,7 +462,11 @@ a guest, so SMART belongs to `Saruman`.
 [ADR-0135](../adr/0135-turn-forwarding-off-on-phoenixs-sshd-and-remove-cloud-inits-file.md):
 nothing tunnels through it. Nothing converges this
 host, so this section is how it gets there, on a rebuild as on the first
-build.
+build. Two things outside this runbook also hold it: its patch ring, ring 0
+with `odin` ([`patch-the-hosts.md`](patch-the-hosts.md)), and its place in
+`golem`'s backup job, VMID 170 in the job and the hand-set `backup` tag
+([`build-the-backup-guest.md`](build-the-backup-guest.md) §8). A rebuild
+redoes both.
 
 **First, every workstation that logs in has a key.** This is the step that
 locks you out if it is skipped. From each Hicks machine that uses `phoenix`,

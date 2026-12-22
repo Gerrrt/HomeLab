@@ -3,8 +3,10 @@
 **One rack visit, in an order that matters — and one alert that has to be
 un-silenced by hand at the right moment.**
 
-> **Status — 2026-09-03: the pack is in, proven, and testing on a schedule.
-> The shelf is not racked.**
+> **Status — 2026-09-08: done.** The pack was in, proven and testing on a
+> schedule on 2026-09-03, and the shelf was racked on 2026-09-08 (below). The
+> 32U move has since replaced that layout ([`hardware.md`](../hardware.md#rack)).
+> Nothing from this runbook is left to do.
 >
 > The APCRBC115 was fitted, the silence was deleted, and a self-test passed:
 > `upsTestResultsSummary` went `4` (aborted) to `1` (donePass) at 22:45 UTC.
@@ -43,9 +45,10 @@ un-silenced by hand at the right moment.**
 >
 > The shelf and the switch move (step 2, items 1–3) were not done that day;
 > they were done on 2026-09-08, which closed
-> [#110](https://github.com/Gerrrt/HomeLab/issues/110): the TP-Link is in U4
-> on a UPS-fed outlet, and `prometheus` and `oracle` keep their network on a
-> mains cut.
+> [#110](https://github.com/Gerrrt/HomeLab/issues/110): the TP-Link went into U4
+> on a UPS-fed outlet, and `prometheus` and `oracle` kept their network on a
+> mains cut. The TP-Link has since gone: the MokerLink at U14, on UPS outlet
+> group 3, feeds the two laptops now.
 >
 > **One thing to do differently next time.** The silence was deleted at 23:14
 > UTC — *after* the 22:45 self-test, not before it. It cost nothing here because
@@ -68,7 +71,12 @@ The pack alone is not the whole fix.
 
 ## Why the shelf is part of this, not a follow-up
 
-`prometheus` and `oracle` hang off an unmanaged TP-Link that has no battery at
+> **This section and step 2's items 1–3 describe the 2026-09 layout.** The
+> TP-Link and the U4 shelf are gone: U14 holds a MokerLink switch on UPS outlet
+> group 3, fed from `neo`'s `ether2`, and it feeds the two laptops
+> ([`hardware.md`](../hardware.md#rack)).
+
+`prometheus` and `oracle` hung off an unmanaged TP-Link that had no battery at
 all. Both are laptops with their own batteries, so on a mains cut they stay
 *running* and go *deaf* — the monitoring host survives the event it exists to
 observe and cannot report it.
@@ -284,9 +292,11 @@ the fit.
 ## 6. Enable scheduled self-tests
 
 A value of `1` is the *last* result, not a fresh one. If the NMC stops testing
-entirely the metric simply stops changing, and nothing in `ups.rules.yaml`
-detects that — `upsTestStartTime` is `sysUpTime`-relative and does not survive
-an agent restart, so it is not a usable staleness signal.
+entirely the metric simply stops changing. `upsTestStartTime` is
+`sysUpTime`-relative and does not survive an agent restart, so it is not a
+usable staleness signal; since
+[#249](https://github.com/Gerrrt/HomeLab/issues/249), `UpsSelfTestStale`
+watches the last-test date instead (below).
 
 Scheduled tests on the device are the control. Enable them on the NMC so
 `UpsBatteryUnproven` — which reads `min_over_time`/`max_over_time` over 7 days
@@ -298,10 +308,19 @@ Do not go on running self-tests by hand to keep the metric warm. A test
 transfers the load to battery, and on a pack that is weak that is the outage the
 alert exists to warn about.
 
-### Check it rather than assume it — and the check is not in Prometheus
+### Check it rather than assume it
 
-The setting lives in PowerNet, not in the UPS-MIB the `apc_ups` module walks, so
-no Prometheus query can answer this. Read it off the card:
+The setting lives in PowerNet, not the standard UPS-MIB. Since
+[#249](https://github.com/Gerrrt/HomeLab/issues/249) the `apc_ups` module walks
+that branch too, so Prometheus answers it:
+
+```promql
+upsAdvTestDiagnosticSchedule
+upsAdvTestLastDiagnosticsDate
+```
+
+The second is a value-1 series whose label carries the date. To read the card
+directly, as when one of the rules below fires:
 
 ```bash
 scripts/snmp-walk.sh --device mjolnir 1.3.6.1.4.1.318.1.1.1.7.2
@@ -328,16 +347,10 @@ is `upsAdvTestLastDiagnosticsDate` advancing with nobody at the card — on a
 biweekly schedule, roughly fourteen days after the date it currently shows. Note
 the date, come back after it, and read it again.
 
-Nothing watches any of this on your behalf: these OIDs are not scraped, so a
-card that silently drops back to `never` produces no alert and no changed
-metric. That gap is named in the header of `ups.rules.yaml` and filed as
-[#249](https://github.com/Gerrrt/HomeLab/issues/249) — closing it takes two
-files, not one: `scripts/snmp-mibs.sh` has to fetch APC's MIB before
-`make snmp-generate` can resolve the new OIDs, and that is where the pinning
-decision lives, alongside the walk added to `snmp-exporter/generator.yaml`. A
-new vendor source with no first-party git ref to point at is why it is an issue
-rather than a step in this runbook. When it lands, this section becomes a
-PromQL query.
+Two rules in `ups.rules.yaml` watch this since #249: `UpsSelfTestScheduleOff`
+fires when the schedule leaves a recurring value, and `UpsSelfTestStale` when
+the last-test date has not moved in 21 days. Until #249 these OIDs were not
+scraped, and a card that silently dropped back to `never` raised nothing.
 
 ## 7. What becomes true afterwards
 
@@ -350,12 +363,13 @@ What does not become true is a measured runtime. Step 5 says why the card's
 runtime-remaining series cannot be leaned on, and nothing in this runbook
 drains the pack against a known load to find out what it actually gives —
 as of 2026-09-20 the card claims 47 minutes at 21 % and no cut has ever been
-observed. That measurement, and the shutdown sequence that has to exist
-before it is worth making, are
+observed. That measurement was
 [`shut-down-on-the-ups.md`](shut-down-on-the-ups.md) §6, decided by
-[ADR-0049](../adr/0049-shut-down-on-the-ups-from-a-nut-server-on-the-firewall.md);
-the number lands under the Rack table in
-[`hardware.md`](../hardware.md#rack), which is where to look for it.
+[ADR-0049](../adr/0049-shut-down-on-the-ups-from-a-nut-server-on-the-firewall.md),
+and it was not made:
+[ADR-0121](../adr/0121-accept-the-ups-shutdown-without-a-live-test.md) accepted
+the shutdown without a live test, and the card's estimate stands
+([`hardware.md`](../hardware.md#rack)).
 
 ## If something goes wrong
 
@@ -411,13 +425,9 @@ moved into Done in the same pass, because its third step is now satisfied.
 and #110 closed, and the 32U move then replaced that layout
 ([`hardware.md`](../hardware.md)). Nothing from this runbook is left to do.
 
-One coupling to know about before you start editing: **deleting the banner panel
-changes the dashboard's panel count**, and `scripts/check_docs.py` asserts every
-panel count quoted in prose against the live JSON. The banner was retitled
-rather than removed on 2026-08-28 for exactly that reason — the count did not
-move. When you do delete it, 119 becomes 118 in both `README.md` and
-`stacks/observability/README.md`, in the same commit, or CI will fail. Run
-`make validate` before pushing.
-
-Then close [#93](https://github.com/Gerrrt/HomeLab/issues/93), and
-[#110](https://github.com/Gerrrt/HomeLab/issues/110) when the shelf follows.
+One coupling to know about before you edit the dashboard: **deleting the
+banner panel changes its panel count**, and `scripts/check_docs.py` asserts
+every panel count quoted in prose against the live JSON. The banner was
+retitled rather than removed on 2026-08-28 for exactly that reason. If you do
+delete it, lower the panel count in `README.md` and
+`stacks/observability/README.md` by one in the same commit, or CI will fail.

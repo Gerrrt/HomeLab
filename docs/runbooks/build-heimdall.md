@@ -558,16 +558,17 @@ If the fingerprints differ, delete the file and find out what answered on 443.
 
 ```bash
 mkdir -p ~/.config/labwc
-echo '/usr/bin/lwrespawn chromium --kiosk --noerrdialogs --disable-infobars --password-store=basic https://start.matrix.elysium/homelab &' \
+echo '/usr/bin/lwrespawn chromium --kiosk --noerrdialogs --disable-infobars --password-store=basic https://wall.matrix.elysium/ &' \
   >> ~/.config/labwc/autostart
 sudo raspi-config nonint do_blanking 1
 sudo reboot
 ```
 
-Use the wall page, `https://wall.matrix.elysium/`, in place of the Glance
-URL above. It is the page the kiosk has shown since 2026-11-17
-(`stacks/sensitive/README.md`, *The wall page*). If the wall page is down,
-put the Glance URL back by hand: nothing fails over on its own. Switching
+The URL is the wall page, `https://wall.matrix.elysium/`, the page the kiosk
+has shown since 2026-11-17 (`stacks/sensitive/README.md`, *The wall page*).
+If the wall page is down, put the Glance URL,
+`https://start.matrix.elysium/homelab`, in its place by hand: nothing fails
+over on its own. Switching
 either way is this line's URL and a reboot, nothing else. `--password-store=basic` stops Chromium
 asking for a keyring at boot, which would otherwise sit on the screen.
 Blanking off keeps the desktop from turning the screen off. The screen stays

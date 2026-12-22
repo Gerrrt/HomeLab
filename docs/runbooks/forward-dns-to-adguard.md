@@ -48,16 +48,17 @@ on purpose.
 
 ## Before you start
 
-- **`trinity` is built and the stack is up.** `make up STACK=sensitive` on
-  `trinity`, `sensitive-adguard` healthy in `make ps STACK=sensitive`, and
-  `adguard.matrix.elysium` reachable in a browser from Hicks. The host is
-  [#404](https://github.com/Gerrrt/HomeLab/issues/404); until it exists there
-  is nothing to forward to.
+- **`trinity` is up and so is its stack.** It exists since 2026-09-28
+  ([#404](https://github.com/Gerrrt/HomeLab/issues/404)). Check
+  `sensitive-adguard` is healthy in `make ps STACK=sensitive` on `trinity`,
+  and `adguard.matrix.elysium` reachable in a browser from Hicks; without it
+  there is nothing to forward to.
 - **Take a configuration backup.** *Diagnostics → Backup & Restore → Download
   configuration as XML.* This edits the box every other machine depends on.
-- **Pick the hour.** The change applies in seconds and the failure test in step
-  4 takes AdGuard down for a few minutes, during which the house resolves
-  unfiltered and nothing breaks. Still: not while someone is on a call.
+- **Pick the hour.** The change applies in seconds, but the failure test in
+  step 4 takes AdGuard down for about ten minutes, and during it every outside
+  name fails (`SERVFAIL`); only the host overrides keep resolving. Not while
+  someone is on a call, or needs the internet.
 
 ---
 
@@ -89,12 +90,13 @@ docker exec blackbox-exporter wget -qO- \
 asserting what it says it asserts, and everything after this would be watched by
 nothing.
 
-**Then enable the two targets** in
-`stacks/observability/prometheus/targets/blackbox-dns.yaml` — uncomment the two
-blocks, keep `name: adguard` on both, commit. Prometheus re-reads the file within
-five minutes; confirm under *Status → Targets*, job `blackbox-dns`. From here on,
-`AdGuardNotAnswering` and `AdGuardNotFiltering` are live, and step 4 uses the
-first of them.
+**Then check the two targets are enabled** in
+`stacks/observability/prometheus/targets/blackbox-dns.yaml`. They have been
+since 2026-09-28; if a reversal commented them out, uncomment the two blocks,
+keep `name: adguard` on both, and commit. Prometheus re-reads the file within
+five minutes; confirm under *Status → Targets*, job `blackbox-dns`. With them
+live, `AdGuardNotAnswering` and `AdGuardNotFiltering` are live, and step 4 uses
+the first of them.
 
 > [!NOTE]
 > A query from any other Winterfell host — `oracle`, or a shell on `trinity`
@@ -270,11 +272,13 @@ answers) is the day to reopen the ADR rather than to add it.
 
 ## What this does not do
 
-- **It does not filter one machine.** `Mekenna-Laptop` (`10.0.50.69`) has a
+- **It does not filter one machine.** `workstation-01` (`10.0.50.69`) has a
   static map handing it `8.8.8.8` and `9.9.9.9` directly, so it never reaches
   Unbound and is never filtered. ADR-0010 records it as deliberate — a work
   machine kept off the household's split-horizon DNS — and nothing here changes
-  it. It is the one exception to *clients cannot select around the filter*.
+  it. It is the one exception to *clients cannot select around the filter*
+  that this page knows of; whether `workstation-02` (`10.0.50.70`), the other
+  corporate laptop, has the same map is not recorded.
 - **It does not make DNS blocking a control.** ADR-0010 is explicit, and
   ADR-0055 does not change it: a name being blocked here is a convenience,
   and nothing may be documented as relying on it for security. What changed

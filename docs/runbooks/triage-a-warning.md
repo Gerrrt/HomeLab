@@ -16,7 +16,7 @@ and description:
 either, or whose `runbook_url` names a file or heading that does not exist.
 
 Prometheus is in Grafana's **Explore** at `https://grafana.matrix.elysium:3000`
-from a Hicks workstation, and Loki is the other data source there. "On
+from an admin workstation, and Loki is the other data source there. "On
 `<host>`" means in an SSH session on that host. A warning wants a person this
 week, not tonight: read the alert's description first, as it says what was
 measured.
@@ -28,9 +28,13 @@ measured.
    Work the one at the bottom first: power, then the network, then the host,
    then what runs on it.
 2. **Is it the thing, or the thing watching it?** A warning whose name ends in
-   `Stale`, `Stopped`, `Unchecked`, `Unread` or `Absent` says a collector has
-   stopped. The rules that read that collector are blind until it runs again.
-   Fix the collector first: [A collector stopped writing](#a-collector-stopped-writing).
+   `Stale`, `Stopped`, `Unchecked`, `Unread`, `Absent` or `Missing` usually
+   says a collector has stopped. Not always: `HypervisorGuestStopped` is a
+   guest that stopped, `DeployServicesStopped` a stack's services and
+   `OffsiteCopyStale` a copy that did not happen. The alert's `runbook_url`
+   settles it: when it lands on the section below, the rules that read that
+   collector are blind until it runs again, so fix the collector first:
+   [A collector stopped writing](#a-collector-stopped-writing).
 3. **Was it on purpose?** If you changed it, either put it back or change the
    rule and the documents that state it in one pull request.
 
@@ -203,7 +207,7 @@ The alert clears at the collector's next successful run.
    On `neo`: `/interface ethernet print stats where name=sfp-sfpplus2`, and
    read `rx-fcs-error`. The alert's description says how to read the counters.
 4. **The speed tests.** Open `https://speedtest.matrix.elysium:8443` and
-   read the last result's status, then on `trinity`:
+   read the last result's status, then on `prometheus`:
    `docker logs speedtest-tracker 2>&1 | tail -50`.
 5. **An eero.** Check its power and the eero app. If every eero fires at
    once, the cause is the firewall pass to the `eeros` alias, not the units.
@@ -281,7 +285,7 @@ The alert clears at the collector's next successful run.
 
 1. Open the **UPS & Power** dashboard in Grafana for load, runtime and the
    rack's temperature.
-2. Log in to `mjolnir`'s web interface from Hicks. **Logs → Events → Log**
+2. Log in to `mjolnir`'s web interface from `desktop-02`. **Logs → Events → Log**
    names any alarm and who changed a setting.
 3. **Temperature.** Check the room and the rack's airflow first, then
    `shiva`'s inlet temperature in its iLO.
@@ -301,7 +305,7 @@ The alert clears at the collector's next successful run.
 
 These say segmentation held, or something is worth a look, not that anything
 got through. Work them in Grafana's **Explore** with the Loki data source,
-from a Hicks workstation.
+from an admin workstation.
 
 1. Read the log lines behind the alert. For an SSH or sudo alert:
    `{host="<host>"} |~ "(?i)(failed|sudo)"`. For a lateral-movement alert:

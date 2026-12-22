@@ -145,7 +145,7 @@ reconnect with WinBox's *Neighbors* tab, by MAC:
 ```
 
 Then set a unique admin password, from the password manager, and record where it
-lives in [`successor-handover.md`](successor-handover.md) alongside the others.
+lives in [`controls/credentials.yaml`](../../controls/credentials.yaml) alongside the others.
 
 Switch off the features a switch never uses. Keep `scheduler`, which the log
 heartbeat needs, and name it: device-mode survives
@@ -350,7 +350,7 @@ community. Then close
 
 ## Restoring neo from its nightly export
 
-`make backup-switch` takes neo's `/export` every night at 09:45, encrypts it to
+`make backup-switch` takes neo's `/export` daily at about 09:45, encrypts it to
 the same recipients as the firewall's export, and keeps thirty here and on
 `oracle`. To list them, on both sides:
 
