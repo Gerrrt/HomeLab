@@ -13,7 +13,7 @@
   "scripts/check_compose_health.py": 54,
   "scripts/check_compose_vars.py": 88,
   "scripts/check_container_health.py": 87,
-  "scripts/check_controls.py": 77,
+  "scripts/check_controls.py": 80,
   "scripts/check_coverage.py": 48,
   "scripts/check_credentials.py": 76,
   "scripts/check_dashboards.py": 79,
