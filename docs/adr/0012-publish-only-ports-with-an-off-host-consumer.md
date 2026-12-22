@@ -15,6 +15,12 @@
 > ([#1049](https://github.com/Gerrrt/HomeLab/issues/1049)). The decision, to
 > publish only what something off-host uses, is unchanged. The text below is
 > left as written, per ADR-0001.
+>
+> [!NOTE]
+> [ADR-0187](0187-put-an-opencanary-decoy-on-the-management-segment.md)
+> publishes the decoy's ports for no legitimate consumer, as the deliberate
+> exception to this rule. The text here is left as written, per ADR-0001 and
+> ADR-0115.
 
 ## Context
 

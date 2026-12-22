@@ -20,6 +20,16 @@
 > was written: `30 | 10.0.30.110 → 10.0.99.20:9090,3100/tcp | Saruman's Alloy
 > agent`, added for [#88](https://github.com/Gerrrt/HomeLab/issues/88) and
 > recorded in `network.md`. The text here is left as written, per ADR-0001.
+>
+> [!NOTE]
+> More rows joined the table of passes later, each in the ADR that added it:
+> [ADR-0016](0016-open-casabonita-inward-and-keep-it-terminal-outward.md),
+> [ADR-0049](0049-shut-down-on-the-ups-from-a-nut-server-on-the-firewall.md)'s
+> two NUT pass/block pairs and
+> [ADR-0107](0107-subscribe-trinity-to-the-ups-and-bound-saruman-s-guest-stop.md)'s
+> third among them. The table here is not maintained;
+> [`network.md`](../network.md) is the current list. The text here is left as
+> written, per ADR-0001 and ADR-0115.
 
 ## Context
 

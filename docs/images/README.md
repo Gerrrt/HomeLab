@@ -69,8 +69,9 @@ for a week about a container that was meant to go
 ([#883](https://github.com/Gerrrt/HomeLab/issues/883)). Before #883 a capture
 needed a silence on `ContainerGone{name="renderer"}`.
 
-Filenames and dashboards are paired in the script, not here, so they cannot
-drift:
+Filenames and dashboards are paired in the script's `DASHBOARDS` array, and
+the script wins where the two differ. The table restates it for reading;
+nothing checks the table against it:
 
 | File | Dashboard |
 | --- | --- |
@@ -173,5 +174,7 @@ These are going into a public repository. Check each image for:
 - Hostnames or usernames anywhere in a table or legend
 - Anything in a Grafana annotation or query bar you did not mean to publish
 
-Crop or blur rather than re-shooting — it is easier to be thorough. There is no
-image editor on the monitoring host; do it wherever you are reading this.
+For one of these values, crop or blur rather than re-shooting — it is easier
+to be thorough. Never crop to hide a fault or a bad window; re-shoot for
+those. There is no image editor on the monitoring host; do it wherever you
+are reading this.

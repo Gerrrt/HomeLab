@@ -25,9 +25,9 @@ above CasaBonita, which the spectrum does not. Reasoning in
 | --- | --- | --- | --- | --- | --- |
 | WAN | — | — | ISP-assigned | Uplink | — |
 | LAN | — | — | `10.7.7.0/24` | Switch management only | The gateway's DNS, NTP and syslog[^lan] |
-| [Winterfell](#winterfell--vlan-99--management) | 99 | 🔴 Red | `10.0.99.0/24` | Infrastructure management | Internet, named ports on 20 and 40, ping to the eeros on 10, 20 and 50 |
-| [Hicks](#hicks--vlan-50--trusted) | 50 | 🟠 Orange | `10.0.50.0/24` | Trusted workstations | Internet, 30, named ports on 99[^hicks] |
-| [CasaBonita](#casabonita--vlan-40--media) | 40 | 🟡 Yellow | `10.0.40.0/24` | TVs and consoles | Internet |
+| [Winterfell](#winterfell--vlan-99--management) | 99 | 🔴 Red | `10.0.99.0/24` | Infrastructure management | Internet, named ports on 20, 30, 40, 50 and the switch LAN, ping to the eeros on 10, 20 and 50 |
+| [Hicks](#hicks--vlan-50--trusted) | 50 | 🟠 Orange | `10.0.50.0/24` | Trusted workstations | Internet, 30, named ports on 40, 99 and the switch LAN[^hicks] |
+| [CasaBonita](#casabonita--vlan-40--media) | 40 | 🟡 Yellow | `10.0.40.0/24` | TVs, consoles and the NAS | Internet |
 | [ImaginationLAN](#imaginationlan--vlan-30--lab) | 30 | 🟢 Green | `10.0.30.0/24` | Hypervisor / lab | Internet |
 | [Skids](#skids--vlan-20--iot) | 20 | 🔵 Blue | `10.0.20.0/24` | IoT and cameras | Internet |
 | [Degens](#degens--vlan-10--guest) | 10 | 🟣 Purple | `10.0.10.0/24` | Guest Wi-Fi | Internet |
@@ -41,7 +41,9 @@ above CasaBonita, which the spectrum does not. Reasoning in
     them on 2026-11-23: `neo`'s syslog to the gateway's own `10.7.7.1:5514/udp`
     ([ADR-0127](adr/0127-relay-neos-log-through-morpheus.md)). Inbound, nothing on
     Winterfell can reach it since 2026-09-06: `Gerrrt/Lemmiwinks#177` added a
-    logged block from `10.0.99.0/24`, leaving SNMP as the one pass above that.
+    logged block from `10.0.99.0/24`, leaving SNMP from `10.0.99.20` as the one pass
+    above that, and since 2026-11-11 `api-ssl` from `10.0.99.40` as a second
+    ([ADR-0111](adr/0111-read-the-switch-from-home-assistant-over-api-ssl.md)).
     The firewall itself is closed to it since 2026-11-30: below the DNS, NTP
     and syslog passes, a logged *Block everything else to pfSense* covers
     every other port on every address the firewall holds, IPv4+IPv6. Above
@@ -248,7 +250,7 @@ truth for what a box actually does.
   - The configuration leaves the switch too. A user `backup`, in a group
     with `read` and `ssh` and nothing else, limited to `10.7.7.1` and
     logging in by `prometheus`'s key only, is what `make backup-switch`
-    runs `/export` as, nightly at 09:45, jumped through morpheus. The
+    runs `/export` as, daily at about 09:45, jumped through morpheus. The
     export is encrypted like the firewall's and copied to `oracle`; it
     leaves out users, certificates and the SNMPv3 passphrases.
     [`swap-the-switch.md`](runbooks/swap-the-switch.md) has the restore.
@@ -285,9 +287,10 @@ truth for what a box actually does.
 
 🔴 **Red** on the rack.
 
-Infrastructure. The only segment that can administer other segments, and the
-only one Hicks is permitted to reach for management — on the named ports
-listed under [Hicks](#hicks--vlan-50--trusted), and nothing else.
+Infrastructure. The only segment that can administer other segments. Hicks
+reaches it for management on the named ports listed under
+[Hicks](#hicks--vlan-50--trusted), and nothing else; Hicks' other management
+paths are the switch's web UI on the switch LAN and ImaginationLAN entire.
 
 | Hostname | IP | MAC (OUI) | Device | OS | Location | Role |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -350,9 +353,9 @@ listed under [Hicks](#hicks--vlan-50--trusted), and nothing else.
   above it; its block's source is any, so it covers the WireGuard peers.
   CasaBonita has the same shape since the same evening, with `smaug`'s NUT
   pass above the block. By that evening Skids and Winterfell read `other: []`
-  as well; Winterfell's is described in the next note. One row still names
-  more: the switch LAN's names its own gateway, the WAN address and the
-  link-local.
+  as well; Winterfell's is described in the next note. The switch LAN's has
+  read `other: []` since the same day too, so Hicks' is the one row that
+  names anything.
 - **Winterfell reaches the firewall on named passes only, since
   2026-11-30.** Below the three ssh, http and https blocks and the NUT pair,
   the segment has *Allow DNS to the gateway* (TCP/UDP 53), *Allow NTP to the
@@ -472,7 +475,7 @@ listed under [Hicks](#hicks--vlan-50--trusted), and nothing else.
 
 [^UPS]: [APC Smart-UPS](https://www.apc.com/us/en/product-range/61913-smart-ups/)
 [^MacBookPro]: [Apple MacBook Pro (2012)](https://support.apple.com/en-us/111958)
-[^Dell]: [Dell Inspiron 15](https://www.dell.com/support/home/en-us/product-support/product/inspiron-15-3520-laptop)
+[^Dell]: [Dell Inspiron 15](https://www.dell.com/support/home/en-us/product-support/product/inspiron-15-3565-laptop)
 
 ---
 
@@ -627,8 +630,11 @@ though not the only one — ImaginationLAN has two host-scoped passes to
   presents `Saruman`'s own token.
 - **ImaginationLAN is reached entire**, on every protocol and port, by
   decision: [ADR-0031](adr/0031-narrow-hicks-to-a-named-list-on-winterfell-and-leave-the-lab-open.md)
-  keeps it open until the lab build produces the list of what a workstation
-  needs there. The one address on it Hicks does not reach is the lab's
+  kept it open until the lab build produced the list of what a workstation
+  needs there. That list now exists
+  ([`build-the-lab-domain.md`](runbooks/build-the-lab-domain.md) §10,
+  observed 2026-10-02), and whether to narrow the pass to it is not yet
+  decided. The one address on it Hicks does not reach is the lab's
   gateway, `10.0.30.1`, which is the firewall and is closed on every port
   (above). *Allow Hicks access to ImaginationLAN* now sits on **this**
   interface — ADR-0013 found it on the ImaginationLAN interface, where a rule
@@ -659,7 +665,7 @@ though not the only one — ImaginationLAN has two host-scoped passes to
 
 🟡 **Yellow** on the rack.
 
-Televisions and consoles. Internet only.
+Televisions, consoles and the NAS, `smaug`. Internet only.
 
 | Hostname | IP | MAC (OUI) | Device | OS | Zone | Role |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -814,8 +820,9 @@ Televisions and consoles. Internet only.
   the TV keeps its network up in standby, so that test never needed the
   static ARP entry. A wake with the TV's network fully down has not been
   tried.
-- **What answers on `9100` is `node_exporter`**, which makes this the one host
-  in the estate that Prometheus *scrapes* rather than is pushed to
+- **What answers on `9100` is `node_exporter`**, which makes this one of the two hosts
+  in the estate that Prometheus *scrapes* rather than is pushed to, with
+  `heimdall` since 2026-11-17
   ([#256](https://github.com/Gerrrt/HomeLab/issues/256),
   [ADR-0016](adr/0016-open-casabonita-inward-and-keep-it-terminal-outward.md)).
   It has answered since 2026-09-19, and the target in
@@ -875,7 +882,9 @@ Where things get broken on purpose.
 
 ### Notes
 
-- Reachable from Hicks only; outbound internet permitted, except for `shiva`.
+- Reachable from Hicks, from the WireGuard peers through `phoenix`, and from
+  `prometheus` for its SNMP poll of `shiva`; outbound internet permitted,
+  except for `shiva`.
 - **`shiva` reaches nothing off the segment.** A block on `igc0.30` from
   `10.0.30.10` to anything outside `10.0.30.0/24` sits above *Allow
   internet*, since 2026-11-29, and blocked an iLO-initiated connection to
@@ -944,9 +953,10 @@ Where things get broken on purpose.
   ([#414](https://github.com/Gerrrt/HomeLab/issues/414)), and all six were
   rebuilt from the templates on 2026-10-07
   ([`build-the-lab-domain.md`](runbooks/build-the-lab-domain.md),
-  [#448](https://github.com/Gerrrt/HomeLab/issues/448)). Their
-  addresses are DHCP reservations, read from `morpheus`'s `config.xml` on
-  2026-09-26, and not statics. They run per session, so an absence from the
+  [#448](https://github.com/Gerrrt/HomeLab/issues/448)). The four
+  that are not DCs hold DHCP reservations, read from `morpheus`'s
+  `config.xml` on 2026-09-26; the two DCs, `bahamut` and `leviathan`, set
+  their addresses statically inside Windows (`roles/base`). They run per session, so an absence from the
   segment is normal.
 - **DNS on this segment has two answers, by decision.** The six domain members
   resolve at the two DCs, `bahamut` and `leviathan`, which are authoritative
@@ -1147,8 +1157,8 @@ Where things get broken on purpose.
   holds `172.30.30.10` on the bridge. [ADR-0213](adr/0213-give-the-range-its-own-bloodhound-guest-and-ship-zips-to-it.md)
   gives it a reservation at `10.0.30.32`, so that `fimbulwinter`'s filter can
   name it, and adds `fimbulwinter` at `10.0.30.31`, the range's own
-  BloodHound CE, on VLAN 30 only. Neither is in place yet:
-  [`build-fimbulwinter.md`](runbooks/build-fimbulwinter.md) builds both. It
+  BloodHound CE, on VLAN 30 only. Both are in place since 2026-12-15:
+  [`build-fimbulwinter.md`](runbooks/build-fimbulwinter.md) built them. It
   stays on, and its own filter passes outbound `80`/`443`, `1337/udp` and
   HackTheBox's VPN through `tun0`, and RDP in from Hicks alone
   ([ADR-0209](adr/0209-keep-ragnarok-on-as-a-desktop-that-reaches-hackthebox.md)).
@@ -1219,7 +1229,8 @@ the least trusted.
 
 ### Notes
 
-- All wireless. `eero-iot-1`, in the bedroom, is wired as backhaul on the
+- Wireless, apart from `appliance-03`, wired to an eero's port, and
+  `bifrost`, the Hue bridge, which has no Wi-Fi. `eero-iot-1`, in the bedroom, is wired as backhaul on the
   switch's `ether21`; the other two mesh.
 - Internet only. No device here can initiate a connection to any other segment,
   which is the entire reason this VLAN exists. A camera or a $20 Tuya device

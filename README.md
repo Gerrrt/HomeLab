@@ -62,7 +62,7 @@
 Six VLANs and the untagged switch-management LAN behind a pfSense firewall,
 default-deny between every segment, with a Prometheus/Loki/Grafana stack
 watching all of it. Every config in this
-repository is the config that runs, validated on every push.
+repository is the config that runs, validated on every pull request and every push to `main`.
 
 It started as a place to practise security work and turned into the network the
 house actually depends on, which changed the requirements considerably — a
@@ -132,9 +132,12 @@ documents for different readers.
   hand: it said six while ten ran, and the list beside it had been overtaken
   by four — drift in the sentence advertising that drift gets caught.
 - **Supply chain pinned by digest.** Every image carries both a tag and a
-  `sha256:` digest, so a moved tag cannot change what deploys. The one image
-  built here, the media stack's CD ripper, builds `FROM` a base pinned the
-  same way ([ADR-0147](docs/adr/0147-build-the-cd-ripper-on-smaug-from-debians-whipper.md)). CI enforces it;
+  `sha256:` digest, so a moved tag cannot change what deploys. The three images
+  built here, the media stack's CD ripper, the decoy and the login probe,
+  each build `FROM` a base pinned the
+  same way ([ADR-0147](docs/adr/0147-build-the-cd-ripper-on-smaug-from-debians-whipper.md),
+  [ADR-0187](docs/adr/0187-put-an-opencanary-decoy-on-the-management-segment.md),
+  [ADR-0163](docs/adr/0163-prove-household-logins-with-a-browser-probe.md)). CI enforces it;
   `make pin-digests` re-resolves them from the registry. Every `docker run` in
   the Makefile, the scripts, the workflow and the runbooks resolves its image
   from `compose.yaml` too, so an image that is not pinned there cannot be run
@@ -144,7 +147,7 @@ documents for different readers.
   statement in `vex/`, bound to one digest and one package and expiring after
   180 days, and the issue quotes its reason
   ([ADR-0186](docs/adr/0186-answer-cve-findings-that-do-not-apply-with-vex.md)).
-- **Documented decisions and runbooks.** 221 ADRs covering what was chosen
+- **Documented decisions and runbooks.** 223 ADRs covering what was chosen
   and what was rejected — including the costs accepted knowingly; 74
   runbooks for the operations that are easy to get wrong at 1am, one of which
   is the handover page a successor reads first. Every warning and critical
@@ -192,12 +195,12 @@ inbound passes may still reach it. Data flow and the maintained Mermaid topology
 | Firewall / routing | [pfSense on FreeBSD 16](docs/network.md) | `morpheus` | VLANs, Kea DHCP, Unbound, Suricata, NUT, default-deny, the one WireGuard `rdr` |
 | Virtualisation | Proxmox VE | `Saruman` | Lab hypervisor; iLO on `shiva` |
 | Storage | [TrueNAS 25.10](docs/runbooks/build-the-nas.md) | `smaug` | 2× 18 TB ZFS mirror `erebor`, the SMB share, and the Docker the media stack runs under |
-| Media | [Jellyfin, Audiobookshelf, Navidrome, MakeMKV](stacks/media) | `smaug` | Quick Sync transcoding on the NAS, audiobooks with synced progress, music over Subsonic and a disc ripper started only to rip ([#140](https://github.com/Gerrrt/HomeLab/issues/140), [#141](https://github.com/Gerrrt/HomeLab/issues/141)); the one stack deployed from TrueNAS rather than by `make deploy` |
+| Media | [Jellyfin, Audiobookshelf, Navidrome, MakeMKV](stacks/media) | `smaug` | Quick Sync transcoding on the NAS, audiobooks with synced progress, music over Subsonic and a disc ripper started only to rip ([#140](https://github.com/Gerrrt/HomeLab/issues/140), [#141](https://github.com/Gerrrt/HomeLab/issues/141)); the one stack deployed from TrueNAS rather than by `make up` |
 | Household services | [Caddy, step-ca, Home Assistant, AdGuard Home, Immich, Paperless-ngx, Vaultwarden and more](stacks/sensitive) | `trinity` | The sensitive tier, behind its own CA, and the house's DNS filter |
 | Wiki | [Wiki.js and Postgres](stacks/wiki) | `oracle` | The household's documentation, and the off-host backup copies |
 | Metrics | [Prometheus](stacks/observability/prometheus) | `prometheus` | 30-day retention capped at 12 GiB, remote-write receiver |
 | Logs | [Loki](stacks/observability/loki) | `prometheus` | Single-binary, filesystem storage |
-| Collection | [Grafana Alloy](stacks/observability/alloy) | every Linux host but `smaug`, which is scraped through node_exporter instead | node + cAdvisor metrics, Docker/journal/syslog/auth logs |
+| Collection | [Grafana Alloy](stacks/observability/alloy) | every Linux host but `smaug` and `heimdall`, which are scraped through node_exporter instead | node + cAdvisor metrics, Docker/journal/syslog/auth logs |
 | Network polling | [snmp_exporter](stacks/observability/snmp-exporter) | `prometheus` | pfSense, switch, UPS, iLO |
 | Alerting | [Alertmanager](stacks/observability/alertmanager) | `prometheus` | Severity routing, inhibition |
 | Visualisation | [Grafana](stacks/observability/grafana) | `prometheus` | 8 provisioned dashboards |
@@ -237,6 +240,13 @@ inbound passes may still reach it. Data flow and the maintained Mermaid topology
 ├── secrets/                  # SOPS-encrypted; see secrets/README.md
 ├── scripts/                  # bootstrap, render, validate, check_docs… — see its README
 ├── systemd/                  # the timers that back up, verify and converge — see its README
+├── atomics/                  # pinned Atomic Red Team tests and what each must raise (ADR-0189)
+├── controls/                 # the controls catalogue and the credential inventory (ADR-0154, ADR-0172)
+├── slo/                      # the household services' objectives (ADR-0162)
+├── gamedays/                 # the game days and what each must prove (ADR-0200)
+├── capacity/                 # inputs to the energy and capacity report
+├── vex/                      # VEX statements for CVE findings that do not apply (ADR-0186)
+├── site/                     # the curated user guide published on GitHub Pages (ADR-0221)
 ├── .github/                  # CI, Dependabot, the ruleset on main — see OVERVIEW.md
 ├── SECURITY.md               # disclosure policy, response process and known exposure
 ├── CONTRIBUTING.md           # how a change is made and what it must carry
@@ -251,7 +261,7 @@ inbound passes may still reach it. Data flow and the maintained Mermaid topology
 │   ├── assurance-case.md     # why the security requirements are met (OpenSSF Silver)
 │   ├── privacy.md            # the household data map: what each service holds and sends out
 │   ├── diagrams/             # the network diagram (SVG) and its predecessors
-│   ├── adr/                  # 221 ADRs — architecture decision records
+│   ├── adr/                  # 223 ADRs — architecture decision records
 │   ├── exercises/            # purple-team exercise records — see its README
 │   └── runbooks/             # 74 runbooks; successor-handover.md is the front door
 └── Makefile                  # make help
@@ -270,7 +280,8 @@ Every directory with more in it than its name says has a page of its own:
 - [`docs/diagrams/`](docs/diagrams/README.md): the network diagram, what it is
   drawn from, and how to keep it current.
 - [`packer/`](packer/README.md), [`tofu/`](tofu/README.md),
-  [`ansible/`](ansible/README.md) and [`secrets/`](secrets/README.md).
+  [`ansible/`](ansible/README.md), [`secrets/`](secrets/README.md) and
+  [`vex/`](vex/README.md).
 
 ## Quick start
 
@@ -286,18 +297,28 @@ make certs ARGS=--ca  # create the lab CA
 make certs ARGS="--host grafana.matrix.elysium --ip 10.0.99.20 --dns grafana"    # Grafana's leaf
 make certs ARGS="--host speedtest.matrix.elysium --ip 10.0.99.20 --dns speedtest-tracker"    # speedtest-tracker's
 make certs ARGS="--host prometheus.matrix.elysium --ip 10.0.99.20 --dns caddy"    # the ingest proxy's
-make validate         # everything CI runs
+make certs ARGS="--host syslog.matrix.elysium --ip 10.0.99.20"    # the TLS syslog listener's
+make certs ARGS="--host morpheus.matrix.elysium --ip 10.0.99.1 --client"    # the firewall's client certificate
+make tier-ca ARGS=--mint   # the sensitive tier's CA, whose root the probes verify against
+make validate         # the local suite: CI's checks, less those that need its runners
 make up               # render config and start the stack
 ```
 
-The `certs` steps are not optional: Grafana, speedtest-tracker and the ingest
-proxy each mount their leaf, and Prometheus verifies Grafana's with the CA, so
+The `certs` and `tier-ca` steps are not optional: Grafana, speedtest-tracker,
+the ingest proxy and the syslog listener each mount their leaf, the listener
+pins the firewall's client certificate, Prometheus verifies Grafana's with the
+CA, and Alertmanager, blackbox-exporter and the probe mount the tier's root, so
 `make up` renders nothing until they exist. Details in
-[`docs/runbooks/generate-certificates.md`](docs/runbooks/generate-certificates.md).
+[`docs/runbooks/generate-certificates.md`](docs/runbooks/generate-certificates.md),
+[`docs/runbooks/ship-firewall-logs.md`](docs/runbooks/ship-firewall-logs.md) §1
+and [`docs/runbooks/build-the-tier-ca.md`](docs/runbooks/build-the-tier-ca.md).
 
-Grafana on `:3000` over https, Prometheus on `:9090`. Alertmanager binds to
-`127.0.0.1` and is reached on the monitoring host itself
-([#70](https://github.com/Gerrrt/HomeLab/issues/70)). Grafana's certificate is
+Grafana on `:3000` over https. Prometheus, Loki and Alertmanager bind to
+`127.0.0.1` and are reached on the monitoring host itself
+([#70](https://github.com/Gerrrt/HomeLab/issues/70),
+[#182](https://github.com/Gerrrt/HomeLab/issues/182)); the host's address on
+`:9090` and `:3100` is the ingest proxy, which serves a push or a query only
+to its own tokens and the admin APIs to nobody. Grafana's certificate is
 signed by the lab's own CA, so a browser warns and `curl` needs `-k` until you
 trust `certificates/ca.pem` — step 4 of that runbook. Full procedure,
 verification steps and troubleshooting in
@@ -323,7 +344,7 @@ $ make help
   reload           Hot-reload Prometheus, Alertmanager and snmp-exporter (no restart)
   secrets-init     Generate an age keypair and create the encrypted secrets file
   secrets-edit     Edit the encrypted secrets in $EDITOR
-  validate         Run every check CI runs
+  validate         Run the local validation suite (not all of CI: see CLAUDE.md)
   check-docs       Verify the documents agree with the configs
   backup           Quiesce the stack, archive its volumes to ./backups/, verify, copy to oracle
   restore          Restore the stack's volumes from a backup set (ARGS="--from <stamp>")
@@ -385,6 +406,7 @@ estate is as unglamorous:
 | `morpheus` | HP ProDesk 600 G4 Mini, a second NIC on an M.2 adapter | pfSense firewall |
 | `neo` | MikroTik CRS326-24G-2S+RM, RouterOS | Core switching |
 | `Saruman` | HPE ProLiant DL360 Gen9, iLO 4 as `shiva` | Proxmox VE, and the lab's guests |
+| `gandalf` | Lenovo ThinkCentre M80q (Tiny) | Proxmox VE, and the offensive range |
 | `smaug` | Lenovo ThinkServer TS150 | TrueNAS and the media stack |
 | `trinity` | HP ProDesk 600 G4 DM | The household's tier |
 | `prometheus` | Apple MacBook Pro (2012) | The observability stack |
@@ -428,7 +450,7 @@ is [`docs/changelog.md`](docs/changelog.md), dated and never rewritten.
 
 **Every purchase still outstanding is in one place**, the roadmap's
 [*Everything still to buy*](docs/roadmap.md#everything-still-to-buy):
-10 items now, 0 later, and a rule that nothing joins them without a
+9 items now, 0 later, and a rule that nothing joins them without a
 decision. This sentence used to carry the list itself, name three purchases
 coupled to the UPS work and omit the tier's host entirely, which is how one
 ProDesk came to be bought for two jobs. It names no current item for the

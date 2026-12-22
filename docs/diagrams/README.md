@@ -39,7 +39,7 @@ is planned and not built.
 
 ## Editing it
 
-The SVG is laid out by hand on a 2400 × 1540 canvas and grouped by segment
+The SVG is laid out by hand on a 2400 × 1680 canvas and grouped by segment
 (`<g id="vlan-30">` and so on). Each host is a `<g class="host"
 data-host="…">`, so a host can be found by name. It uses no external fonts,
 images or scripts, because GitHub's image proxy strips them. The font stack
@@ -50,6 +50,12 @@ for example:
 
 ```bash
 rsvg-convert --zoom=1.5 docs/diagrams/current/network.svg -o docs/diagrams/current/network.png
+```
+
+`rack-32u.svg` is edited the same way and re-rendered the same way, at 1.5×:
+
+```bash
+rsvg-convert --zoom=1.5 docs/diagrams/current/rack-32u.svg -o docs/diagrams/current/rack-32u.png
 ```
 
 Commit the PNG with the SVG it was rendered from.
