@@ -31,12 +31,16 @@ recorded here instead of being cropped out:
   set showed are not in it.
 - **`internet.png`:** *Latest download*, *Latest upload*, *Latest idle ping*
   and *Latency under load* read *No data*, and *Speed tests* draws only its
-  two ceilings: no speed test result landed in the window. Why is not
-  established here. WAN receive errors stayed at zero throughout.
+  two ceilings: no speed test result landed in the window. `prometheus` was
+  running speedtest-tracker `1.15.3-ls188`, a linuxserver build with no app
+  in it, from 2026-12-20 23:28 UTC until `1.15.3-ls189` replaced it at 14:48
+  on 2026-12-22, after this capture; no test ran in between. WAN receive
+  errors stayed at zero throughout.
 - **`network-snmp.png`:** *Interfaces down* reads 5; the switch rows in
   *Interface status* show `ether1`, `ether11` and `ether12` down.
-- **`observability-stack.png`:** *Targets up* reads 99 %, so one target was
-  down at the moment of capture.
+- **`observability-stack.png`:** *Targets up* reads 99 %. The one target
+  down at the moment of capture was `speedtest-tracker:80`, for the same
+  reason.
 
 The 2026-11-28 set's notes, kept as the record: its host alert table showed
 `HostBatteryTempNotMeasured` for `oracle` and `prometheus`, `info` on purpose
