@@ -1,5 +1,7 @@
 | id | status | severity | area | first-seen | last-seen | issue | summary |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| 9bb36ce344 | fixed | low | stacks observability | 2026-12-22 | 2026-12-22 | — | observability.md routing section said nothing sets continue; alertmanager.yaml sets it on the heartbeat Watchdog route |
+| fb0c534cde | fixed | low | stacks observability | 2026-12-22 | 2026-12-22 | — | observability README layout omitted alloy/alloy-deb.sha256, the Alloy package checksums deploy-agent.sh reads |
 | 2e757587bd | open | low | scripts-systemd-github | 2026-12-14 | 2026-12-14 | — | .github/OVERVIEW.md says Boot hardened services starts twelve services; ci.yml boots thirteen, Wealthfolio among them |
 | 4bea17a9ad | open | low | scripts-systemd-github | 2026-12-14 | 2026-12-14 | — | .github/OVERVIEW.md says five checks must pass; rulesets/main.json requires six, with Human read |
 | 17c145b3f2 | open | low | scripts-systemd-github | 2026-12-14 | 2026-12-14 | — | .github/OVERVIEW.md ci.yml row omits the Mutation score job |
