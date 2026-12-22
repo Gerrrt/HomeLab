@@ -21,6 +21,10 @@ RUN mkdir /tmp/apt-sources \
 # A .pth line runs at interpreter start-up; cdrip_copymode.py says why.
 # --chmod because COPY keeps the file's mode on the host, and a file root
 # fetches into erebor/apps is 0770 root:root, which 65534 cannot read.
+# Accepted as it is (audit 2026-12-21, F0926): the path names python3.13, and
+# no build step asserts the patch loads. A base bump that moves the
+# interpreter would still build, unpatched; the only check is the hand-run
+# one in docs/runbooks/build-the-nas.md.
 COPY --chmod=0644 cdrip_copymode.py /usr/local/lib/python3.13/dist-packages/
 RUN echo 'import cdrip_copymode' > /usr/local/lib/python3.13/dist-packages/cdrip_copymode.pth
 ENTRYPOINT ["whipper"]

@@ -41,7 +41,7 @@ A control is as public as its least public piece of evidence.
 | CHG-03 | A pull request that changes a merge gate, Claude's rules, a secret or infrastructure that converges onto hosts merges only after the owner reads it and labels it human-read, and a later push takes the label off. | Public, every merge: [close-keywords.yml](https://github.com/Gerrrt/HomeLab/actions/workflows/close-keywords.yml) |
 | CHG-04 | No pull request lowers the line coverage the Python self-tests reach under scripts/ below its recorded floor, file by file. | Public, every merge: [ci.yml](https://github.com/Gerrrt/HomeLab/actions/workflows/ci.yml) |
 | DET-01 | Every Loki alert rule fires on its fixture lines and stays quiet on a near-miss, and Zeek writes the JA4 a replayed capture should produce. | Public, every merge: [ci.yml](https://github.com/Gerrrt/HomeLab/actions/workflows/ci.yml) |
-| DET-02 | A decoy on the management segment answers on nine service ports, and a bare connection to telnet, SSH or MySQL, or a login or request on any of the other six, raises a critical alert naming the source. | Public, every merge: [ci.yml](https://github.com/Gerrrt/HomeLab/actions/workflows/ci.yml) |
+| DET-02 | The decoy on the management segment is configured to answer on nine service ports, and its alert rule raises a critical alert naming the source on fixture lines for a bare connection to telnet, SSH or MySQL, or a login or request on any of the other six. | Public, every merge: [ci.yml](https://github.com/Gerrrt/HomeLab/actions/workflows/ci.yml) |
 | DET-03 | A Kerberos ticket for the lab domain's honey account, or any sign-in or password tried as it, raises a level-12 Wazuh alert, proved on replayed events in the pinned manager. | Public, every merge: [ci.yml](https://github.com/Gerrrt/HomeLab/actions/workflows/ci.yml) |
 | DET-04 | Each Atomic Red Team test the lab runs is vendored unmodified and sha256-pinned, and every Wazuh rule it is expected to raise fires on replayed copies of its events in the pinned manager. | Public, every merge: [ci.yml](https://github.com/Gerrrt/HomeLab/actions/workflows/ci.yml) |
 | SUP-04 | Every pinned image whose publisher signs it with Sigstore was signed by the publisher's own release workflow. | Public, every merge: [ci.yml](https://github.com/Gerrrt/HomeLab/actions/workflows/ci.yml) |
@@ -64,7 +64,7 @@ A control is as public as its least public piece of evidence.
 | CFG-02 | Every firewall claim in docs/firewall-claims.yaml holds on the live firewall. | Inside the house: its freshness in Prometheus |
 | CFG-03 | Every running container holds the ports and networks it was created with. | Inside the house: its freshness in Prometheus |
 | CFG-04 | The live ruleset is read every 15 minutes for rules written in pfSense's UI that a rule above makes unreachable, which PfRuleShadowed names, and every rule's matches are counted, so one unused for a month is seen. | Inside the house: its freshness in Prometheus |
-| CHG-01 | Each host runs main as signed by GitHub and passed by CI, within hours of the merge. | Inside the house: its freshness in Prometheus |
+| CHG-01 | The monitoring host and trinity each run main as signed by GitHub and passed by CI, within hours of the merge. | Inside the house: its freshness in Prometheus |
 | HW-01 | SMART health of the monitoring host's, the firewall's and trinity's disks is read every day. | Inside the house: its freshness in Prometheus |
 | INV-01 | The documented OS versions are checked against what the hosts report every week. | Inside the house: its freshness in Prometheus |
 | INV-02 | Every device the firewall sees outside a DHCP pool is in network.md, on the hardware network.md names. | Inside the house: its freshness in Prometheus |
@@ -73,9 +73,10 @@ A control is as public as its least public piece of evidence.
 | MON-01 | Every SNMP device answers to its credential every week, a community or an SNMPv3 user. | Inside the house: its freshness in Prometheus |
 | MON-02 | The firewall's uplinks, the DDNS record, the UPS and certificate expiry are read every 15 minutes. | Inside the house: its freshness in Prometheus |
 | MON-03 | Every Alertmanager silence is visible with its start and end. | Inside the house: its freshness in Prometheus |
+| REC-01 | The lab domain is rebuilt from the repository alone, timed, at least once a quarter, and the run is recorded in the Phoenix drill runbook. | Inside the house: its freshness in Prometheus |
 | VUL-01 | Pending package updates and required reboots are measured every day on the monitoring host and the firewall. | Inside the house: its freshness in Prometheus |
 
-38 controls: 9 proven on every merge, 6 by a public weekly workflow, 23 inside the house.
+39 controls: 9 proven on every merge, 6 by a public weekly workflow, 24 inside the house.
 
 <!-- END controls table -->
 

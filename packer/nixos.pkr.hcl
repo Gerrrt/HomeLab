@@ -21,10 +21,13 @@ source "proxmox-iso" "nixos" {
   insecure_skip_tls_verify = var.proxmox_insecure_skip_tls_verify
   node                     = var.node
 
+  # template_description names no release: the ISO's name carries it, and
+  # configuration.nix's stateVersion is the other deliberate pin (audit
+  # 2026-12-21, F0515).
   vm_id                = 909
   vm_name              = "tpl-nixos"
   template_name        = "tpl-nixos"
-  template_description = "NixOS 26.05, built by packer/nixos.pkr.hcl from ${var.nixos_iso_file} on ${timestamp()}. Full clones only (ADR-0074)."
+  template_description = "NixOS, built by packer/nixos.pkr.hcl from ${var.nixos_iso_file} on ${timestamp()}. Full clones only (ADR-0074)."
   tags                 = "template;linux"
 
   os              = "l26"

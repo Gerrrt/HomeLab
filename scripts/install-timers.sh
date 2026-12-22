@@ -143,6 +143,11 @@ DEPLOY_ROOT="/home/robo/code/Gerrrt/HomeLab"
 # textfile and fires at 36 days, which is the monthly promise ADR-0176 makes,
 # and is the reminder now that no timer is.
 #
+# phoenix-drill is the fourth (ADR-0156): the quarterly rebuild of the lab
+# domain from the repository, run by a person on phoenix and recorded here by
+# `make phoenix-drill-record` once its As-run row is on main. A hundred days,
+# a quarter and a little more, so a skipped quarter raises ScheduledJobStale.
+#
 #     job                unit prefix                max_age  make target
 JOBS=(
   "converge          homelab-converge             10800  converge"
@@ -173,6 +178,7 @@ JOBS=(
   "restore-drill     -                          6048000  restore-drill"
   "verify-ca-key-backup -                       7776000  certs-verify-backup"
   "offsite-copy      -                          7776000  backup-offsite"
+  "phoenix-drill     -                          8640000  phoenix-drill-record"
 )
 
 # trinity's schedule (#404 step 9). Two backup rows: the nightly backup of the

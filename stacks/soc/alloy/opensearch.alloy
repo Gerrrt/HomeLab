@@ -65,6 +65,10 @@ discovery.relabel "wazuh_indexer" {
 		replacement  = "wazuh-indexer"
 	}
 
+	// Accepted as it is (audit 2026-12-21, F1215): compose.yaml always sets
+	// ALLOY_HOSTNAME, to "alloy" when render-config.sh has not written it, so
+	// the constants.hostname fallback is not reached under that file. It
+	// stays for a run of this config outside compose.
 	rule {
 		target_label = "instance"
 		replacement  = coalesce(sys.env("ALLOY_HOSTNAME"), constants.hostname)
