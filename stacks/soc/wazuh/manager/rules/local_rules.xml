@@ -167,8 +167,8 @@
        anyway. Any other file, or this name from another process, still alerts. -->
   <rule id="100110" level="0">
     <if_sid>92213, 92205, 92200</if_sid>
-    <field name="win.eventdata.image" type="pcre2">.</field>
-    <field name="win.eventdata.targetFilename" type="pcre2">\.ps1</field>
+    <field name="win.eventdata.image" type="pcre2">(?i)^[c-z]:\\+windows\\+(system32|syswow64)\\+windowspowershell\\+v1\.0\\+powershell\.exe$</field>
+    <field name="win.eventdata.targetFilename" type="pcre2">\\__PSScriptPolicyTest_[a-z0-9]{8}\.[a-z0-9]{3}\.ps1$</field>
     <description>PowerShell's own execution-policy probe file: not a dropped script</description>
   </rule>
 
