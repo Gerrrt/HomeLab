@@ -94,7 +94,7 @@ services:
   # ---------------------------------------------------------------------------
   wazuh.indexer:
     <<: *service-defaults
-    image: wazuh/wazuh-indexer:5.0.0@sha256:613cb5d1973ff9d741715f344d37d1075ad452d9cb4ecc1e536b235b33bd4e9b
+    image: wazuh/wazuh-indexer:5.0.0@sha256:1be5e14fe24ad87935f8f7fd1b8a801ccb3829dac61ad7d2299ca508fd34d61e
     container_name: scratch-wazuh-indexer
     hostname: wazuh.indexer
     pids_limit: 4096
@@ -152,7 +152,7 @@ services:
 
   wazuh.manager:
     <<: *service-defaults
-    image: wazuh/wazuh-manager:5.0.0@sha256:07c948de55aeb3325512862dfb87d4a8ff8318aa381ea771a1538262fe74c213
+    image: wazuh/wazuh-manager:5.0.0@sha256:ae653083a01e0cd7c442e21e903e1f55184a331ef9269ecbbafee8866ad4c171
     container_name: scratch-wazuh-manager
     hostname: wazuh.manager
     pids_limit: 1024
@@ -219,7 +219,7 @@ services:
 
   wazuh.dashboard:
     <<: *service-defaults
-    image: wazuh/wazuh-dashboard:5.0.0@sha256:08015bae44c341ba836fb7b46a77111cdc7b664a02e6e22537deb431bc3202a2
+    image: wazuh/wazuh-dashboard:5.0.0@sha256:8cada682eeda00c522f2926ee7e4a944db0a8e145c72d4021f251da09fea2db1
     container_name: scratch-wazuh-dashboard
     hostname: wazuh.dashboard
     mem_limit: 1024m
@@ -436,7 +436,7 @@ services:
   # generator image, so there is nothing else to pin. Root, for the 0:101
   # ownership the three images demand of what they mount.
   wazuh.certs:
-    image: wazuh/wazuh-indexer:5.0.0@sha256:613cb5d1973ff9d741715f344d37d1075ad452d9cb4ecc1e536b235b33bd4e9b
+    image: wazuh/wazuh-indexer:5.0.0@sha256:1be5e14fe24ad87935f8f7fd1b8a801ccb3829dac61ad7d2299ca508fd34d61e
     container_name: scratch-wazuh-certs
     profiles: ["certs"]
     logging: *default-logging
