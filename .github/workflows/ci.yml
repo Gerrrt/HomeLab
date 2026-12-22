@@ -630,6 +630,33 @@ jobs:
           && ./scripts/vendor-sysmon-config.sh --check
           && ./scripts/vendor-atomics.sh --check
 
+      # The vendored Wazuh cert tools, soc's and scratch's, are the files their
+      # VENDORED pins by sha256 (ADR-0094, ADR-0219). Offline. validate.sh ran
+      # this and CI did not, so a pull request that changed one copy without
+      # its pin passed every required check and failed at mint time (X181).
+      - name: Vendored Wazuh cert tools match their pins
+        run: >-
+          ./scripts/vendor-wazuh-certs-tool.sh --check
+          && DEST=stacks/scratch/wazuh/certs-tool ./scripts/vendor-wazuh-certs-tool.sh --check
+
+      # The ingest proxies publish on INGEST_BIND_ADDR, which must be one
+      # specific address in every stack, never a wildcard. Only its
+      # --self-test ran here before; the check itself ran only in
+      # validate.sh (F0629).
+      - name: INGEST_BIND_ADDR is one specific address in every stack
+        run: python3 scripts/check_ingest_bind.py
+
+      # The decoy is built, not pulled (ADR-0187), and nothing built it before
+      # make up on prometheus, so a Dependabot pin or base bump that cannot
+      # install merged green (F1008). Build it, then ask pip whether what it
+      # installed is consistent. Through compose, so the image and its network
+      # are compose.yaml's (check_image_pins.py), and no action to pin.
+      - name: The decoy image builds and its packages agree
+        if: github.event_name == 'pull_request'
+        run: |
+          docker compose -f stacks/observability/compose.yaml build opencanary
+          docker compose -f stacks/observability/compose.yaml run --rm --no-deps --entrypoint pip opencanary check
+
       # sops silently uses the next rule when one matches nothing, so a
       # recipient separation can exist in the file, be reviewed, be merged, and
       # not be real. That is exactly what happened to the stacks/lab rule

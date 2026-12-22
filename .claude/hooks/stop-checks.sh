@@ -8,7 +8,10 @@
 input=$(cat)
 printf '%s' "$input" | grep -Eq '"stop_hook_active"[[:space:]]*:[[:space:]]*true' && exit 0
 cd "${CLAUDE_PROJECT_DIR:-.}" 2>/dev/null || exit 0
-base=$(git merge-base HEAD origin/main 2>/dev/null) || exit 0
+base=$(git merge-base HEAD origin/main 2>/dev/null) || {
+  echo 'stop-checks: origin/main is not fetched here, so the docs checks were skipped; CI is the gate' >&2
+  exit 0
+}
 changed=$( { git diff --name-only "$base"; git ls-files --others --exclude-standard; } | sort -u)
 [ -n "$changed" ] || exit 0
 if ! out=$(python3 scripts/check_docs.py 2>&1); then

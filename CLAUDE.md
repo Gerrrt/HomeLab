@@ -32,7 +32,8 @@ went wrong.
 
 A pull request that changes a risky path (the list is in
 `scripts/check_human_read.py`: workflows, the ruleset, `.claude/`, this file,
-`secrets/`, `ansible/`, `tofu/` and the gates' own scripts) fails the
+`secrets/`, `ansible/`, `tofu/`, the gates' own scripts, the coverage and
+mutation floors and `scripts/cloud-setup.sh`) fails the
 required check *Human read* until it carries `human-read`. That label is the
 owner's mark of having read the diff. Never add or remove it, ask a tool or
 another session to, or suggest a way round the check: GitHub cannot tell your
@@ -94,8 +95,11 @@ Two kinds of document, edited differently:
   anything about the network or the house; it is the authority, and this
   file does not restate it.
 - In a session on a lab host, where `.claude/settings.json` applies, it asks before
-  `ansible-playbook`, `tofu apply` or `destroy`, and `make up`, `down` or `converge`, and denies
-  `make nuke`. Say what the command will change before asking.
+  `ansible-playbook`, `tofu apply` or `destroy`, `make up`, `down`, `restart`, `restore`,
+  `converge` and the `converge-*` targets, and a checker's rewrite or issue mode (`--write`,
+  `--update`, `--fix`, `--sync-issue`). It denies `make nuke`, `make secrets-show`,
+  `make secrets-get` and every force-push, `--force-with-lease` included. Say what the command
+  will change before asking.
 
 ## Cloud sessions
 
@@ -139,7 +143,9 @@ not room for `make validate`.
   live copy; mirror a change there into that section in the same sitting.
 - Stop hook (`.claude/hooks/stop-checks.sh`): once the branch changes anything, Claude cannot
   finish until `check_docs.py` and then `gen_docs.py --check` pass. It never rewrites a file; for
-  a stale GENERATED block, run `make docs` and commit the result.
+  a stale GENERATED block, run `make docs` and commit the result. Where `origin/main` is not
+  fetched it skips with a note on stderr. The hooks are conveniences with no tests of their own;
+  CI is the gate.
 - Lint hook (`.claude/hooks/lint-edited.sh`, PostToolUse, async): after each edit it runs
   `lint.sh --only` with the linters for that file, and a failure arrives as context on the next
   turn. Fix it then; CI's `lint.sh --require-all` is still the gate.
@@ -159,6 +165,10 @@ not room for `make validate`.
   - *.sh: covered by lint.sh (shellcheck); plus `./scripts/self-tests.sh` if a checker changed
   - stacks/**/compose.yaml: `./scripts/seed-validation-env.sh`, then `docker compose -f <file> config -q`,
     `python3 scripts/check_image_pins.py`; service boots: CI
+  - stacks/*/prometheus/**: `promtool check rules` and `promtool test rules` on the touched files
+    (or `make check-rules`), `python3 scripts/check_rule_tests.py`; stacks/*/loki/**:
+    `make check-loki-rules` and `python3 scripts/attack_layer.py --check` (Loki's behaviour tests
+    need Docker: CI)
   - ansible/**, tofu/**, packer/**, .github/workflows/**: covered by lint.sh (ansible-lint, tofu, packer,
     actionlint, zizmor)
   - a workflow added, or a `uses:` line added or changed, in .github/workflows/**: `actions.lock` must be

@@ -18,7 +18,7 @@
   "scripts/check_dashboards.py": 59,
   "scripts/check_docs.py": 23,
   "scripts/check_firewall_claims.py": 45,
-  "scripts/check_human_read.py": 30,
+  "scripts/check_human_read.py": 33,
   "scripts/check_image_metadata.py": 62,
   "scripts/check_image_pins.py": 36,
   "scripts/check_ingest_bind.py": 36,

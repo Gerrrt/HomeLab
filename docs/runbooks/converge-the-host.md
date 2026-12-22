@@ -442,6 +442,7 @@ move still reports what the host is on.
 | `homelab_deploy_frozen` | `1` while a failed `make up` has frozen the stack (§"When a deploy fails"). `DeployBehind` and `DeployUnapplied` stand down while it is `1`, and `DeployFrozen` fires |
 | `homelab_deploy_code_hold` | `1` while code merged to `main` waits out its four-hour hold here (§"When code is held"). `DeployCodeHeld` pages, and `DeployBehind` stands down |
 | `homelab_deploy_hold_until_timestamp_seconds` | When the first held commit is free to apply, in epoch seconds; `0` when nothing is held |
+| `homelab_deploy_hold_minutes` | The hold this host is configured with (`HOMELAB_CONVERGE_HOLD_MINUTES`, default 240). `0` is the hold turned off, and `DeployHoldOff` pages after an hour |
 
 **Where the checkout is and what is running are two facts, and the first
 version recorded only one.** On 2026-10-01 the checkout reached #781's merge by
@@ -690,7 +691,12 @@ everything below the first held commit, so docs merged *after* held code wait
 behind it. Each held commit keeps its own clock, from the first run that saw
 it, kept in `git rev-parse --git-path homelab-seen-<stack>`; a later run never
 restarts it. `HOMELAB_CONVERGE_HOLD_MINUTES` in `/etc/default/homelab-timers`
-changes the length, and `0` turns the hold off.
+changes the length, and `0` turns the hold off. The setting is recorded as
+`homelab_deploy_hold_minutes`, so a hold turned off is not silent:
+`DeployHoldOff` goes to the phone once it has been `0` for an hour. The commit
+the hold stops below is the one a deploy runs, so it must verify against the
+pinned key as the tip must; one that does not is refused, and only
+`--allow-unsigned` deploys it.
 
 **First, look at what is waiting.** On GitHub, open
 `https://github.com/Gerrrt/HomeLab/commits/main` and check that every merge

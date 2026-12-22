@@ -7,6 +7,9 @@ authgen_share: \\titan\Public
 # task's password is set whenever this differs from the current one, so a
 # rotation an endpoint missed (unreachable, or a failed registration) is
 # repaired by the next ordinary run, and a healthy task is left alone.
+# A second registry root beside base's HKLM:\SOFTWARE\Elysian. Accepted as it is
+# (audit 2026-12-21, F0078): moving a marker would change guest state for a
+# cosmetic gain.
 authgen_marker_path: HKLM:\SOFTWARE\Lab\authgen
 authgen_marker_name: CredentialFingerprint
 

@@ -612,6 +612,27 @@ if ! ./scripts/check_decoy_redaction.sh --skips-file "${DECOY_SKIPS}"; then
 fi
 SKIPPED=$((SKIPPED + $(wc -l < "${DECOY_SKIPS}")))
 rm -f "${DECOY_SKIPS}"
+# The decoy image is built, not pulled (ADR-0187): it must build from its
+# hash-pinned requirements, and pip must find what it installed consistent.
+# CI's "The decoy image builds and its packages agree" runs the same two
+# commands (F1008).
+if have_docker; then
+  # Through compose, so the image is compose.yaml's (check_image_pins.py); a
+  # seeded env file, as above, so a checkout without a .env still interpolates.
+  DECOY_ENV="$(mktemp)"
+  if ./scripts/seed-validation-env.sh "${DECOY_ENV}" observability \
+      && docker compose --env-file "${DECOY_ENV}" -f stacks/observability/compose.yaml \
+        build -q opencanary >/dev/null \
+      && docker compose --env-file "${DECOY_ENV}" -f stacks/observability/compose.yaml \
+        run --rm --no-deps --entrypoint pip opencanary check >/dev/null; then
+    pass "the decoy image builds, and pip check passes in it"
+  else
+    fail "the decoy image did not build, or pip check failed in it"
+  fi
+  rm -f "${DECOY_ENV}"
+else
+  skip "no docker: the decoy image not built"
+fi
 
 # ---------------------------------------------------------------------------
 head_ "Docker socket proxy"
