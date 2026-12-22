@@ -32,7 +32,8 @@
 # Usage: scripts/check_gosu_skip.sh [--skips-file PATH]
 #        scripts/check_gosu_skip.sh --self-test
 #
-# --self-test runs this script four times at once, each over the pinned
+# --self-test first checks which pull errors count as a throttle, which needs no
+# docker. Then it runs this script four times at once, each over the pinned
 # postgres images only: as it is, which must pass; with an entrypoint that
 # calls gosu whatever the user, which must fail on the gosu call; with one
 # that never calls it, even as root, which must fail on the control; and with
@@ -54,6 +55,16 @@ info() { printf '\033[0;34m--\033[0m %s\n' "$*"; }
 pass() { printf '\033[0;32m  PASS\033[0m %s\n' "$*"; }
 fail() { printf '\033[0;31m  FAIL\033[0m %s\n' "$*"; FAILED=1; }
 
+# True if a failed pull's output says the registry throttled it. ghcr.io words
+# that two ways: `toomanyrequests: …`, and on 2026-12-22 `retry-after: 972.27µs,
+# allowed: 44000/minute` without the word. The second needs both halves, so no
+# other registry error matches. check_compose_health.py's THROTTLE_RE is the
+# same test; change both together.
+throttled() { # output
+  local bare='retry-after: [^,]+, allowed: [0-9]+/minute'
+  [[ "${1,,}" == *toomanyrequests* || "${1,,}" =~ ${bare} ]]
+}
+
 while (($#)); do
   case "$1" in
     --skips-file) SKIPS_FILE="${2:?--skips-file needs a path}"; shift ;;
@@ -69,9 +80,26 @@ WRAP=()
 [[ -n "${WRAPPER:-}" ]] && WRAP=(-v "${WRAPPER}:/hl-entry:ro" --entrypoint /hl-entry)
 
 if ((${SELF_TEST:-0})); then
+  # What counts as a throttle, first: it needs no docker.
+  st_failed=0
+  wording() { # want(yes|no) output
+    local got=no
+    throttled "$2" && got=yes
+    if [[ "${got}" == "$1" ]]; then
+      pass "throttled=$1: $2"
+    else
+      printf '\033[0;31m  FAIL\033[0m throttled=%s, want %s: %s\n' "${got}" "$1" "$2"
+      st_failed=1
+    fi
+  }
+  wording yes 'toomanyrequests: retry-after: 694.632us, allowed: 44000/minute'
+  wording yes 'Error response from daemon: error from registry: retry-after: 972.27µs, allowed: 44000/minute'
+  wording no 'Error response from daemon: manifest unknown'
+  wording no 'error from registry: retry-after: 30s'
+  wording no 'error from registry: denied, allowed: 5/minute'
   if ! { command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; }; then
     printf '\033[0;33m  SKIP\033[0m %s\n' "check_gosu_skip.sh --self-test: no docker daemon"
-    exit 0
+    exit "${st_failed}"
   fi
   tmp="$(mktemp -d)"
   trap 'rm -rf "${tmp}"' EXIT
@@ -97,7 +125,6 @@ if ((${SELF_TEST:-0})); then
   run never --gosu-skip "${tmp}/list" --entrypoint-wrapper "${tmp}/never" &
   run stale --gosu-skip "${tmp}/stale" &
   wait
-  st_failed=0
   verdict() { # description name want_rc pattern
     local rc
     rc="$(cat "${tmp}/$2.rc")"
@@ -255,8 +282,8 @@ judge() { # shown what mark state name
   fi
 }
 
-# Pull, retrying only when the registry throttles. ghcr.io answers
-# `toomanyrequests` under load from shared CI runners, and a bare pull turned
+# Pull, retrying only when the registry throttles. ghcr.io refuses
+# pulls (throttled() has the wordings) under load from shared CI runners, and a bare pull turned
 # that into a red "Validate configs" on main twice on 2026-10-21/22 — which in
 # turn made converge.sh refuse to deploy a commit that was fine. The pauses are
 # check_compose_health.py's PULL_RETRY_PAUSES (#602): 85 s at most, enough to
@@ -272,7 +299,7 @@ pull_with_retry() {
     if out="$(docker pull -q "${img}" 2>&1)"; then
       return 0
     fi
-    if [[ "${out}" != *toomanyrequests* ]] || ((pause == 0)); then
+    if ! throttled "${out}" || ((pause == 0)); then
       printf '%s\n' "${out}" >&2
       return 1
     fi
