@@ -1,5 +1,6 @@
 ---
-# Deny Tier 0 Logon on Members, and Lab - Audit File Share (runbook §5, §6).
+# Deny Tier 0 Logon on Members, Lab - Audit File Share and Lab - Audit Domain
+# Controllers (runbook §5, §6).
 # On the primary DC, where the GroupPolicy module and SYSVOL are local.
 #
 # microsoft.ad.gpo only links an existing GPO, so the whole ensure — create,

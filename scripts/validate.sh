@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 #
-# Everything CI runs, runnable locally.
+# The part of CI that runs locally. It is not all of CI: CI also boots the
+# hardened services, runs the close-keyword check, the mutation score and the
+# re-fetch of the vendored JA4, Sysmon and Atomic content, and runs lint with
+# --require-all, where a local run counts an unavailable tool as a skip.
 #
 # Image versions come from compose.yaml via scripts/image-for.sh, so the
 # containers used here are the ones actually deployed. A locally installed
@@ -495,7 +498,7 @@ head_ "Compose health dependencies"
 # The retry this pull pass depends on has fixtures of its own (#602). They ran
 # here, ahead of the pass, until scripts/self-tests.sh started discovering every
 # suite in the repository — check_compose_health.py's dispatch is one of the
-# shapes it matches, so it is run there with the other nine and the count comes
+# shapes it matches, so it is run there with every other suite and the count comes
 # from the suite rather than from a number typed here. The "Fixture suites"
 # section below is where it reports now.
 if have python3; then
