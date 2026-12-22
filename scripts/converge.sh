@@ -171,9 +171,13 @@
 #   HOMELAB_CONVERGE_HOLD_MINUTES  how long a commit that changes what make up
 #                            reads waits, from the first run that saw it, before
 #                            this host applies it (ADR-0207). Default 240; 0
-#                            turns the hold off. Recorded as
-#                            homelab_deploy_code_hold, which pages.
-#   CONVERGE_EPOCH           the self-test's clock for the hold, in seconds.
+#                            turns the hold off. A held commit is recorded as
+#                            homelab_deploy_code_hold, which pages; the setting
+#                            itself as homelab_deploy_hold_minutes, so a hold
+#                            turned off raises DeployHoldOff.
+#   CONVERGE_EPOCH           the self-test's clock for the hold, in seconds,
+#                            and CONVERGE_NOW (HH:MM) its clock for the quiet
+#                            window. Honoured only with CONVERGE_UNSAFE_SELF_TEST.
 #   CONVERGE_GITHUB_TOKEN    optional. A fine-grained token with no permissions,
 #                            as GLANCE_GITHUB_TOKEN is: it raises the CI ask from
 #                            60 an hour per address, shared with every other
@@ -183,10 +187,11 @@
 #   CONVERGE_UNSAFE_SELF_TEST  the self-test's, and nobody else's. When set,
 #                            CONVERGE_DEPLOY_ROOT, CONVERGE_FETCH_URL and
 #                            CONVERGE_SIGNING_FPR replace the deployment root,
-#                            the URL fetched and the pinned fingerprint, so the
+#                            the URL fetched and the pinned fingerprint, and
+#                            CONVERGE_EPOCH and CONVERGE_NOW the clocks, so the
 #                            fixtures can run every refusal below against a
 #                            throwaway repository and a throwaway key (#854).
-#                            Unset, all three are ignored. Set on a host, it is
+#                            Unset, all five are ignored. Set on a host, it is
 #                            a host told to trust another key, and says so.
 
 set -euo pipefail
@@ -1056,6 +1061,22 @@ STUB
   check "  as far as the held commit, and no further" "$(head_of "${T}/deploy")" "$(git -C "${T}/origin.git" rev-parse main~1)"
   check "  and records the hold" "$(prom code_hold) $(prom behind_commits)" "1 1"
 
+  # F0718: the hold lowers TARGET to a commit the tip's signature check never
+  # looked at. An unsigned one there is refused as an unsigned tip is, and
+  # only --allow-unsigned moves the host onto it.
+  fresh; advance unsigned; advance_files stacks/observability/compose.yaml
+  HOLD_FOR_TEST=240 EPOCH_FOR_TEST="${T0}" converge
+  expect "refuses an unsigned commit below held code" 1 "below the held code, did not verify" 0
+  check "  and stays where it was" "$(head_of "${T}/deploy")" "$(git -C "${T}/origin.git" rev-parse main~2)"
+  HOLD_FOR_TEST=240 EPOCH_FOR_TEST="${T0}" converge --allow-unsigned
+  expect "  --allow-unsigned deploys it, and still holds the code" 0 "continuing because --allow-unsigned" 1
+  check "  as far as the held commit" "$(head_of "${T}/deploy") $(prom code_hold)" "$(git -C "${T}/origin.git" rev-parse main~1) 1"
+
+  # F0717: the setting is recorded, so a hold turned off is visible.
+  check "the configured hold is recorded" "$(prom hold_minutes)" "240"
+  fresh; advance pinned; converge
+  check "  and a hold of 0 is recorded as 0" "$(prom hold_minutes)" "0"
+
   # A second code merge seen two hours later keeps its own clock, and a later
   # run never restarts the first one's.
   fresh; advance_files stacks/observability/compose.yaml
@@ -1296,7 +1317,13 @@ The record is ${FREEZE_FILE}; the deploy's output is ${FREEZE_LOG}."
 # meets it, and before every other one, so it meets those against its own
 # repository. The REPO_ROOT == DEPLOY_ROOT check stays real: the fixture runs a
 # copy of this script committed inside the repository it converges.
+# The clocks too (F0717): a host's own environment must not be able to move
+# the hold's clock or the quiet window's without saying so.
+TEST_EPOCH=""
+TEST_NOW=""
 if [[ -n "${CONVERGE_UNSAFE_SELF_TEST:-}" ]]; then
+  TEST_EPOCH="${CONVERGE_EPOCH:-}"
+  TEST_NOW="${CONVERGE_NOW:-}"
   DEPLOY_ROOT="${CONVERGE_DEPLOY_ROOT:-${DEPLOY_ROOT}}"
   FETCH_URL="${CONVERGE_FETCH_URL:-${FETCH_URL}}"
   SIGNING_FPR="${CONVERGE_SIGNING_FPR:-${SIGNING_FPR}}"
@@ -1370,11 +1397,11 @@ if [[ -n "${QUIET}" ]]; then
   [[ "${QUIET}" =~ ^([01][0-9]|2[0-3]):[0-5][0-9]-([01][0-9]|2[0-3]):[0-5][0-9]$ ]] \
     || die "HOMELAB_CONVERGE_QUIET must be HH:MM-HH:MM, not '${QUIET}'"
 fi
-# 0 inside the window. CONVERGE_NOW (HH:MM) is the self-test's clock.
+# 0 inside the window. CONVERGE_NOW (HH:MM), as TEST_NOW, is the self-test's clock.
 in_quiet() {
   [[ -n "${QUIET}" ]] || return 1
   local now start end
-  now="${CONVERGE_NOW:-$(date +%H:%M)}"
+  now="${TEST_NOW:-$(date +%H:%M)}"
   now="${now/:/}"
   start="${QUIET%-*}"
   start="${start/:/}"
@@ -1401,7 +1428,7 @@ HOLD_MINUTES="${HOMELAB_CONVERGE_HOLD_MINUTES:-240}"
 [[ "${HOLD_MINUTES}" =~ ^[0-9]+$ ]] \
   || die "HOMELAB_CONVERGE_HOLD_MINUTES must be minutes, not '${HOLD_MINUTES}'"
 
-now_epoch() { printf '%s\n' "${CONVERGE_EPOCH:-$(date +%s)}"; }
+now_epoch() { printf '%s\n' "${TEST_EPOCH:-$(date +%s)}"; }
 
 # Who asked for a release or a freeze: the account, and the address an SSH
 # session came from, so the record says whether it was a workstation in the
@@ -1496,6 +1523,22 @@ hold_select() {
   fi
   target_verified=0
   verify_commit "${TARGET}" && target_verified=1
+  # The tip verified above, but the commit the hold lowered TARGET to is a
+  # different one, and it is the one make up would run. The same refusal as
+  # the tip's: no deploy of a commit that did not verify unless --allow-unsigned
+  # says so (F0718). Staying on HEAD needs no signature; HEAD is already here.
+  if ((target_verified == 0)) && [[ "${TARGET}" != "$(git rev-parse HEAD)" ]]; then
+    if ((ALLOW_UNSIGNED)); then
+      warn "${TARGET}, below the held code, did not verify — continuing because --allow-unsigned was passed"
+    else
+      die "${TARGET}, the newest commit below the held code, did not verify against the pinned key.
+
+The host stays on ${REVISION}. Look at it before deploying it:
+  git -C ${DEPLOY_ROOT} log --show-signature -1 ${TARGET}
+To deploy it anyway, deliberately and by hand:
+  ${DEPLOY_ROOT}/scripts/converge.sh --stack ${DEPLOY_STACK} --allow-unsigned"
+    fi
+  fi
   return 0
 }
 
@@ -1619,14 +1662,17 @@ homelab_deploy_code_hold ${CODE_HOLD}
 # HELP homelab_deploy_hold_until_timestamp_seconds When the first held code commit is free to apply; 0 when nothing is held.
 # TYPE homelab_deploy_hold_until_timestamp_seconds gauge
 homelab_deploy_hold_until_timestamp_seconds ${HOLD_UNTIL}
+# HELP homelab_deploy_hold_minutes The hold on code this host is configured with, in minutes (HOMELAB_CONVERGE_HOLD_MINUTES, ADR-0207). 0 is the hold turned off.
+# TYPE homelab_deploy_hold_minutes gauge
+homelab_deploy_hold_minutes ${HOLD_MINUTES}
 EOF
   chmod 0644 "${tmp}"
   mv -f "${tmp}" "${PROM}"
 
   # One structured line for the journal, which Alloy already ships to Loki with
   # a `unit` label — findable with LogQL without parsing anything above it.
-  printf 'homelab-deploy revision=%s behind=%s dirty=%s verified=%s apply=%s unapplied=%s tip_ci=%s ci_fallback=%s revived=%s stopped=%s deferred=%s frozen=%s code_hold=%s hold_until=%s\n' \
-    "${REVISION}" "${BEHIND}" "${DIRTY}" "${VERIFIED}" "${APPLY_ENABLED}" "${UNAPPLIED}" "${CI_TIP}" "${CI_FALLBACK}" "${REVIVED}" "${STOPPED}" "${DEFERRED}" "${FROZEN}" "${CODE_HOLD}" "${HOLD_UNTIL}"
+  printf 'homelab-deploy revision=%s behind=%s dirty=%s verified=%s apply=%s unapplied=%s tip_ci=%s ci_fallback=%s revived=%s stopped=%s deferred=%s frozen=%s code_hold=%s hold_until=%s hold_minutes=%s\n' \
+    "${REVISION}" "${BEHIND}" "${DIRTY}" "${VERIFIED}" "${APPLY_ENABLED}" "${UNAPPLIED}" "${CI_TIP}" "${CI_FALLBACK}" "${REVIVED}" "${STOPPED}" "${DEFERRED}" "${FROZEN}" "${CODE_HOLD}" "${HOLD_UNTIL}" "${HOLD_MINUTES}"
 }
 trap record EXIT
 

@@ -313,6 +313,39 @@ groups:
             the GitHub account as compromised.
             docs/runbooks/converge-the-host.md §"When code is held".
 
+      - alert: DeployHoldOff
+        # The hold on code (ADR-0207) is turned off on this host:
+        # HOMELAB_CONVERGE_HOLD_MINUTES=0 in its environment. DeployCodeHeld
+        # only says a commit is held, so without this a host with the hold off
+        # looks exactly like one with nothing to hold (F0717).
+        #
+        # category security: the hold is the owner's chance to see a merge they
+        # did not make before it runs, and switching it off should reach the
+        # phone, not only a dashboard. for: 1h so a deliberate, short release
+        # by environment does not page; `make converge-release` is the way to
+        # let held code through without turning the hold off.
+        #
+        # A host whose converge.sh predates the metric records nothing, so this
+        # cannot fire for it; DeployMetricsAbsent covers a record that stops.
+        expr: homelab_deploy_hold_minutes == 0
+        for: 1h
+        labels:
+          component: deploy
+          severity: warning
+          category: security
+        annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/converge-the-host.md#when-code-is-held"
+          first_step: "On {{ $labels.instance }}: grep HOMELAB_CONVERGE_HOLD_MINUTES /etc/default/homelab-timers"
+          summary: "The hold on code is turned off on {{ $labels.instance }}"
+          description: >-
+            HOMELAB_CONVERGE_HOLD_MINUTES is 0 in {{ $labels.instance }}'s
+            converge environment, so code merged to main runs there as soon as
+            CI passes, with no hold in which to see a merge you did not make.
+            Remove the setting (the default is 240 minutes) and the next
+            converge run resolves this. To apply held code early, use `make
+            converge-release STACK=<stack>` instead.
+            docs/runbooks/converge-the-host.md §"When code is held".
+
       - alert: DeployApplyDisabled
         # The host is deliberately not deploying.
         #

@@ -197,6 +197,13 @@
    "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/converge-the-host.md#when-a-deploy-fails",
    "runbook_title": "Let the host deploy itself › When a deploy fails"
   },
+  "DeployHoldOff": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "On {{ $labels.instance }}: grep HOMELAB_CONVERGE_HOLD_MINUTES /etc/default/homelab-timers",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/converge-the-host.md#when-code-is-held",
+   "runbook_title": "Let the host deploy itself › When code is held"
+  },
   "DeployMetricsAbsent": {
    "severity": "warning",
    "source": "prometheus",

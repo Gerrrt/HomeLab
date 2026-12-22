@@ -507,6 +507,43 @@ tests:
               runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/converge-the-host.md#when-a-deploy-fails"
               first_step: "On prometheus: journalctl -u 'homelab-converge*' -n 50 says why"
 
+  # --- DeployHoldOff: a hold of 0, and the default ----------------------
+  #
+  # The paired silent case: a host on the default hold must not fire, and an
+  # hour's grace keeps a brief override quiet.
+  - interval: 1m
+    input_series:
+      - series: 'homelab_deploy_hold_minutes{instance="trinity"}'
+        values: "0+0x120"
+      - series: 'homelab_deploy_hold_minutes{instance="prometheus"}'
+        values: "240+0x120"
+    alert_rule_test:
+      - eval_time: 55m
+        alertname: DeployHoldOff
+        exp_alerts: []
+
+      - eval_time: 1h5m
+        alertname: DeployHoldOff
+        exp_alerts:
+          - exp_labels:
+              alertname: DeployHoldOff
+              instance: trinity
+              component: deploy
+              severity: warning
+              category: security
+            exp_annotations:
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/converge-the-host.md#when-code-is-held"
+              first_step: "On trinity: grep HOMELAB_CONVERGE_HOLD_MINUTES /etc/default/homelab-timers"
+              summary: "The hold on code is turned off on trinity"
+              description: >-
+                HOMELAB_CONVERGE_HOLD_MINUTES is 0 in trinity's
+                converge environment, so code merged to main runs there as soon as
+                CI passes, with no hold in which to see a merge you did not make.
+                Remove the setting (the default is 240 minutes) and the next
+                converge run resolves this. To apply held code early, use `make
+                converge-release STACK=<stack>` instead.
+                docs/runbooks/converge-the-host.md §"When code is held".
+
   # --- DeployApplyDisabled: report-only, and applying --------------------
   #
   # The paired silent case is the one that matters: a host that IS applying must
