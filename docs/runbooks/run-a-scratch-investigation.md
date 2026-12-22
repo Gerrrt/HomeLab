@@ -66,7 +66,7 @@ Check that the tag landed and that the estate can see it:
 
 ```bash
 qm config 161 | grep -E '^(tags|meta):'
-sudo /usr/local/bin/homelab-collect-guest-state --print | grep 'vmid="161"'
+/usr/local/bin/homelab-collect-guest-state --print | grep 'vmid="161"'
 ```
 
 The first command prints `tags: disposable` and a `meta:` line with `ctime=`.
@@ -241,7 +241,7 @@ python3 scripts/wazuh5_ruleset.py load
 ```
 
 It prints a `created` line for the integration, the decoder and each of the
-14 rules, an `ok` line for each of the 49 replay cases, then
+14 rules, an `ok` line for each of the 56 replay cases, then
 `promoted 17 changes from test` and `detector homelab: created with 14 rules`,
 and exits 0. A `FAIL` line names a case the indexer did not raise as expected:
 the run stops before the custom space, so nothing half-tested goes live. Keep
