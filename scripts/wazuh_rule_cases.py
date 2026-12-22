@@ -22,7 +22,10 @@ late alert has had that long to land.
 
 A case passes when its "expect" rule id is among the alerts for its event,
 or, for "expect": null, when no alert for it names a rule in this file's
-range (100100-100199). The stock rules may alert on it either way.
+range (100100-100199). The stock rules may alert on it either way, unless the
+case also says "silent": true, when no rule at all may. That is how a level 0
+rule is tested: analysisd stops at one without recording it in either file, so
+what shows it matched is that the stock alert it exists to quiet is missing.
 
 Usage: wazuh_rule_cases.py CASES.json...   (exit 1 on any failed case)
        wazuh_rule_cases.py --self-test     (the XML wrapping, no manager)
@@ -123,6 +126,18 @@ def read_alerts(
     return alerts
 
 
+def verdict(case: dict, archived: bool, ids: list[str]) -> tuple[bool, str]:
+    """Whether CASE passes, given the rule IDS its event raised, and what to print."""
+    if not archived:
+        return False, "the event never reached the archive"
+    if case["expect"] is not None:
+        return case["expect"] in ids, f"raised {ids or 'nothing'}"
+    if case.get("silent"):
+        return not ids, f"raised {ids}" if ids else "no alert"
+    ours = [r for r in ids if r.isdigit() and 100100 <= int(r) <= 100199]
+    return not ours, f"raised {ours}" if ours else "no local rule"
+
+
 def run(paths: list[str]) -> int:
     cases = []
     for p in paths:
@@ -154,13 +169,7 @@ def run(paths: list[str]) -> int:
     for i, (src, case) in enumerate(cases):
         rec = str(FIRST_RECORD + i)
         ids = [a["rule"]["id"] for a in alerts.get(rec, [])]
-        ours = [r for r in ids if r.isdigit() and 100100 <= int(r) <= 100199]
-        if rec not in archived:
-            ok, got = False, "the event never reached the archive"
-        elif case["expect"] is None:
-            ok, got = not ours, f"raised {ours}" if ours else "no local rule"
-        else:
-            ok, got = case["expect"] in ids, f"raised {ids or 'nothing'}"
+        ok, got = verdict(case, rec in archived, ids)
         print(f"{'ok  ' if ok else 'FAIL'} {src}: {case['name']} ({got})")
         failed += not ok
     return 1 if failed else 0
@@ -225,6 +234,16 @@ def self_test() -> int:
             ([a["rule"]["id"] for a in waited.get("8", [])] == ["100121"], "an expected alert is waited for"),
             ("9" in graced, "an alert after the first read is seen before a null case passes"),
         ]
+    fires, none, silent = {"expect": "100120"}, {"expect": None}, {"expect": None, "silent": True}
+    checks += [
+        (verdict(fires, True, ["60106", "100120"])[0], "an expected rule among others passes"),
+        (not verdict(fires, True, ["60106"])[0], "an expected rule that did not fire fails"),
+        (verdict(none, True, ["60106"])[0], "a stock alert passes a case that expects no local rule"),
+        (not verdict(none, True, ["100199"])[0], "a local alert fails it"),
+        (verdict(silent, True, [])[0], "no alert at all passes a silent case"),
+        (not verdict(silent, True, ["92213"])[0], "a stock alert fails a silent case"),
+        (not verdict(silent, False, [])[0], "an event that never arrived is not silence"),
+    ]
     # One PASS line per check: scripts/self-tests.sh counts them.
     for ok, n in checks:
         print(f"{'PASS' if ok else 'FAIL'} {n}")

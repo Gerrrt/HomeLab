@@ -1,0 +1,105 @@
+{
+  "about": "Rule 100110, level 0, against Windows PowerShell's own execution-policy probe file (Sysmon 11), which the stock rules call a dropped script, and near misses that must still alert. A level 0 rule leaves no record of having matched, so its cases are \"silent\": no rule, stock ones included, may alert. The first near miss is the control: the same file from another process raises 92213, so the silence is 100110's. One silent case for each stock rule 100110 is a child of.",
+  "cases": [
+    {
+      "name": "PowerShell's probe file in a user's Temp raises nothing (stock 92213)",
+      "event": 11,
+      "channel": "Microsoft-Windows-Sysmon/Operational",
+      "computer": "carbuncle",
+      "data": {
+        "Image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "TargetFilename": "C:\\Users\\ansible\\AppData\\Local\\Temp\\__PSScriptPolicyTest_ab12cd34.x1y.ps1",
+        "User": "CARBUNCLE\\ansible"
+      },
+      "expect": null,
+      "silent": true
+    },
+    {
+      "name": "the probe file from SysWOW64's PowerShell raises nothing",
+      "event": 11,
+      "channel": "Microsoft-Windows-Sysmon/Operational",
+      "computer": "carbuncle",
+      "data": {
+        "Image": "C:\\Windows\\SysWOW64\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "TargetFilename": "C:\\Users\\ansible\\AppData\\Local\\Temp\\__PSScriptPolicyTest_0a1b2c3d.e4f.ps1",
+        "User": "CARBUNCLE\\ansible"
+      },
+      "expect": null,
+      "silent": true
+    },
+    {
+      "name": "the probe file in SYSTEM's SystemTemp raises nothing (stock 92205)",
+      "event": 11,
+      "channel": "Microsoft-Windows-Sysmon/Operational",
+      "computer": "carbuncle",
+      "data": {
+        "Image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "TargetFilename": "C:\\Windows\\SystemTemp\\__PSScriptPolicyTest_ab12cd34.x1y.ps1",
+        "User": "CARBUNCLE\\ansible"
+      },
+      "expect": null,
+      "silent": true
+    },
+    {
+      "name": "the probe file in Windows\\Temp raises nothing (stock 92200)",
+      "event": 11,
+      "channel": "Microsoft-Windows-Sysmon/Operational",
+      "computer": "carbuncle",
+      "data": {
+        "Image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "TargetFilename": "C:\\Windows\\Temp\\__PSScriptPolicyTest_ab12cd34.x1y.ps1",
+        "User": "CARBUNCLE\\ansible"
+      },
+      "expect": null,
+      "silent": true
+    },
+    {
+      "name": "the probe's name written by another process still raises 92213",
+      "event": 11,
+      "channel": "Microsoft-Windows-Sysmon/Operational",
+      "computer": "carbuncle",
+      "data": {
+        "Image": "C:\\Windows\\System32\\cmd.exe",
+        "TargetFilename": "C:\\Users\\ansible\\AppData\\Local\\Temp\\__PSScriptPolicyTest_ab12cd34.x1y.ps1",
+        "User": "CARBUNCLE\\ansible"
+      },
+      "expect": "92213"
+    },
+    {
+      "name": "the probe's name written by a powershell.exe outside Windows still raises 92213",
+      "event": 11,
+      "channel": "Microsoft-Windows-Sysmon/Operational",
+      "computer": "carbuncle",
+      "data": {
+        "Image": "C:\\Users\\ansible\\Downloads\\powershell.exe",
+        "TargetFilename": "C:\\Users\\ansible\\AppData\\Local\\Temp\\__PSScriptPolicyTest_ab12cd34.x1y.ps1",
+        "User": "CARBUNCLE\\ansible"
+      },
+      "expect": "92213"
+    },
+    {
+      "name": "another script written by PowerShell still raises 92213",
+      "event": 11,
+      "channel": "Microsoft-Windows-Sysmon/Operational",
+      "computer": "carbuncle",
+      "data": {
+        "Image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "TargetFilename": "C:\\Users\\ansible\\AppData\\Local\\Temp\\stage2.ps1",
+        "User": "CARBUNCLE\\ansible"
+      },
+      "expect": "92213"
+    },
+    {
+      "name": "an executable named after the probe still raises 92213",
+      "event": 11,
+      "channel": "Microsoft-Windows-Sysmon/Operational",
+      "computer": "carbuncle",
+      "data": {
+        "Image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "TargetFilename": "C:\\Users\\ansible\\AppData\\Local\\Temp\\__PSScriptPolicyTest_ab12cd34.x1y.ps1.exe",
+        "User": "CARBUNCLE\\ansible"
+      },
+      "expect": "92213"
+    }
+  ]
+}
