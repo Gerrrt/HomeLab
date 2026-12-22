@@ -167,7 +167,7 @@ password (the soc, scratch and bloodhound examples say which symbols). `make snm
 your shell history.
 
 Which devices are actually rotated is recorded in
-[`SECURITY.md`](../SECURITY.md), not here. One place to correct when it changes
+[`docs/security.md`](../docs/security.md#known-exposure), not here. One place to correct when it changes
 is the only arrangement that survives the next rotation.
 
 > **Note on this repository's history.** Earlier commits contained a plaintext

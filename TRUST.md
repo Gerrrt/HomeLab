@@ -83,7 +83,7 @@ A control is as public as its least public piece of evidence.
 ## What is not claimed
 
 - **Known exposure and accepted residuals** are in
-  [`SECURITY.md`](SECURITY.md#known-exposure), each with its status.
+  [`docs/security.md`](docs/security.md#known-exposure), each with its status.
 - **Jobs that prove nothing**, and why, are at the foot of
   [`docs/controls.md`](docs/controls.md#not-controls).
 - **What this repository withholds** on purpose, such as full MAC addresses

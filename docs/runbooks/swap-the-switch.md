@@ -53,7 +53,7 @@ of the split is that the window is cabling and verification, not configuration.
    console is the way back in that depends on none of it. Do not put
    management on a tagged VLAN "while you are in there".
 3. **A used RouterOS device arrives with its last owner's configuration**,
-   users and all — the same lesson `SECURITY.md` records for `smaug`'s Intel
+   users and all — the same lesson `security.md` records for `smaug`'s Intel
    AMT, where a second-hand server arrived with the factory default still set on
    a management plane nobody thought to look at. Reset it before it touches the
    network, not after.
@@ -216,7 +216,7 @@ passphrases and for the five repository files that change. RouterOS configures
 v3 users under `/snmp/community` with `security=private`, which reads oddly if
 you are expecting a separate user table.
 
-**Nothing the MokerLink held is carried across.** `SECURITY.md` records that the
+**Nothing the MokerLink held is carried across.** `security.md` records that the
 MokerLink's SNMP community leaked into a local session transcript on 2026-08-20
 and was *deliberately not rotated*, because rotating it meant repeating the
 residual — the firmware would not persist the deletion of the old one. That
@@ -334,8 +334,8 @@ all of it is the point.
 - `snmp-walk.sh` exists because the MokerLink locks up under normal polling. If
   the CRS326 does not, the script is a workaround for a device nobody owns —
   delete it on that evidence, not on the assumption.
-- `SECURITY.md` and [`security.md`](../security.md) — the GETBULK and plain-HTTP
-  residuals close. Both are the accepted-residual record, so they close with the
+- [`security.md`](../security.md#known-exposure) — the GETBULK and plain-HTTP
+  residuals close. It is the accepted-residual record, so they close with the
   date and the proof, not by deletion.
 - [`roadmap.md`](../roadmap.md) — the #84 and #444 entries leave it, and
   what the swap found goes to [`changelog.md`](../changelog.md) under the
