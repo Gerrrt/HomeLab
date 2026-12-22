@@ -31,7 +31,8 @@ LABEL=bloodhound-data
 # download is held to a hash this repository records and not to a checksum
 # file fetched from the same place as the binary. That file covers the bare
 # binary and not the .deb, so the binary is what is installed. Change both
-# lines together.
+# lines together. scripts/check_tool_versions.py says weekly when upstream has
+# a newer release.
 SOPS_VERSION=3.9.4
 SOPS_SHA256=5488e32bc471de7982ad895dd054bbab3ab91c417a118426134551e9626e4e85
 REPO_URL=https://github.com/Gerrrt/HomeLab.git
