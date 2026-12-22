@@ -190,19 +190,22 @@ tunnel out and runs its HTTPS implant listener bound to the tunnel address.
    the `WIREGUARD_PRIVATE_KEY:` line. Then write `/etc/wireguard/wg-c2.conf` with the redirector as the single peer:
    its public key, `Endpoint <redirector-public-ip>:51820`, the tunnel
    `AllowedIPs`, and `PersistentKeepalive 25` so the outbound tunnel stays up
-   through the firewall. Then:
+   through the firewall. Keep the name `wg-c2`, though `redteam-c2-infra`'s
+   example says `wg0`: §4's fence admits the implant listener by that name, and
+   nothing on any other. **Load §4's fence before the tunnel first comes up.**
+   Then:
 
    ```zsh
    ssh gerrrt@10.0.30.33 'sudo systemctl enable --now wg-quick@wg-c2'
    ```
 
-3. Start the Sliver HTTPS listener bound to the tunnel address, so implants that
-   hit the redirector's `:443` are forwarded down to it. The listener profile is
+3. Start the Sliver HTTPS listener bound to the tunnel address, on `8443`, so
+   implants that hit the redirector's `:443` are forwarded down to it. The listener profile is
    `redteam-c2-infra`'s; it names the redirector's public host as the implant
    callback and the tunnel address as the bind.
 
-**While the tunnel is up, the redirector can reach every port `gjallarhorn`
-listens on**, `sshd` and the operator console included. Binding a listener to
+**Without §4's fence, the redirector can reach every port `gjallarhorn` listens
+on while the tunnel is up**, `sshd` and the operator console included. Binding a listener to
 `10.0.30.33` does not prevent it: Linux accepts a packet for any of its own
 addresses on any interface. The guest forwards nothing
 (`net.ipv4.ip_forward` is 0), so the redirector reaches no other host on VLAN 30
@@ -240,17 +243,122 @@ copies can give way to it:
 git checkout .sops.yaml && rm secrets/gjallarhorn.sops.yaml && git pull --ff-only
 ```
 
-## 4. The operator console, meant for Hicks only
+## 4. The fence, and the operator console behind it
 
 [ADR-0214](../adr/0214-run-a-durable-sliver-team-server-behind-cloud-redirectors.md)
 has the multiplayer gRPC console answer Hicks and nothing else, as `ragnarok`'s
-RDP does (ADR-0209). **That fence is not built.** `morpheus` cannot supply it:
-it never sees traffic between two hosts on VLAN 30, and it lets all of Hicks
-into the lab. `ragnarok`'s is an nftables table on the guest, and `gjallarhorn`
-had no firewall rules at all when read on 2026-12-22. Until it has one, the
-console answers any host on VLAN 30, and the redirector while the tunnel is up.
-What holds is Sliver's own check: a client certificate from the server's
+RDP does (ADR-0209). `morpheus` cannot supply that: it never sees traffic
+between two hosts on VLAN 30, and it lets all of Hicks into the lab. So it is an
+nftables table on the guest, as `ragnarok`'s `range_in` is.
+**It is written here and not yet applied.** `gjallarhorn` had no firewall rules
+at all when read on 2026-12-22. Until this section is run, the console answers
+any host on VLAN 30, and the redirector while the tunnel is up. What holds
+until then is Sliver's own check: a client certificate from the server's
 authority and an operator token, both in `gerrrt.cfg`.
+
+`range_in` accepts by default, because a reverse shell has to reach `ragnarok`.
+Nothing unplanned has to reach `gjallarhorn`, so this table drops by default:
+
+| From | Admitted | Why |
+| --- | --- | --- |
+| Hicks, `10.0.50.0/24` | `22/tcp`, `31337/tcp` | The operator's shell, and Sliver's console |
+| `phoenix`, `10.0.30.70` | `22/tcp` | This runbook's commands |
+| The redirector, on `wg-c2` | `8443/tcp` over IPv4 | The implant listener. The port is `redteam-c2-infra`'s `teamserver_listener_port`; change both together |
+| VLAN 30, on `eth0` | ping, and IPv6 neighbour discovery | Diagnosis. No other IPv6 is admitted, router advertisements included |
+
+Nothing else needs in. The guest has no exporter that anything scrapes,
+Proxmox's guest agent does not use the network, and the WireGuard tunnel is
+dialled from here, so its packets come back as replies. A remote-access peer
+(`172.31.0.0/24`) is refused, and goes through `phoenix`.
+
+Write the ruleset, on `gjallarhorn`:
+
+```zsh
+sudo tee /etc/nftables.conf >/dev/null <<'NFT'
+#!/usr/sbin/nft -f
+# gjallarhorn's fence (ADR-0214): docs/runbooks/build-gjallarhorn.md section 4.
+table inet c2_in
+delete table inet c2_in
+table inet c2_in {
+  chain input {
+    type filter hook input priority filter; policy drop;
+    iif "lo" accept
+    ct state established,related accept
+    ct state invalid drop
+    # The redirector: the implant listener's port, and nothing else.
+    iifname "wg-c2" meta nfproto ipv4 tcp dport 8443 accept
+    iifname "wg-c2" drop
+    # VLAN 30's leg. Each accept names eth0, so a tunnel under any other
+    # name is admitted to nothing.
+    iifname "eth0" ip saddr 10.0.50.0/24 tcp dport { 22, 31337 } accept
+    iifname "eth0" ip saddr 10.0.30.70 tcp dport 22 accept
+    iifname "eth0" icmp type echo-request accept
+    iifname "eth0" ip6 hoplimit 255 icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert } accept
+  }
+  # It routes for nobody, whatever ip_forward says.
+  chain forward {
+    type filter hook forward priority filter; policy drop;
+  }
+}
+NFT
+```
+
+1. Check it, then load it:
+
+   ```zsh
+   sudo nft -c -f /etc/nftables.conf && sudo nft -f /etc/nftables.conf && sudo nft list table inet c2_in
+   ```
+
+   It is live now, but not yet at boot. Keep this session open until step 3.
+2. Test it from three places. Each command prints one number: `0` is
+   connected, `1` is refused because nothing listens there (or the guest is
+   off), and `124` is no answer in five seconds, which is the fence. A failed
+   `ssh` prints `255`.
+
+   From a Mac on Hicks, a new login, not one that shares an old connection:
+
+   ```zsh
+   ssh -o ControlPath=none gerrrt@10.0.30.33 true; echo $?
+   ```
+
+   From `phoenix`, the same command. Both print `0`.
+
+   From `alexander`, another host on VLAN 30, `sshd` and then the console:
+
+   ```zsh
+   timeout 5 bash -c '</dev/tcp/10.0.30.33/22'; echo $?
+   ```
+
+   ```zsh
+   timeout 5 bash -c '</dev/tcp/10.0.30.33/31337'; echo $?
+   ```
+
+   Both print `124`. `sshd` is listening, so that is the fence and not an absent
+   service. With the guest up, a `0` or a `1` means the packet got through: stop,
+   the fence is not holding. Before the fence, `alexander` gets `0` on `22`.
+
+   If a login from Hicks or `phoenix` fails, reboot the guest from `phoenix`
+   with `ssh gandalf 'qm reboot 132'`. It comes back without the ruleset.
+3. Only when all of those hold, have it load at boot, then reboot once and
+   repeat step 2:
+
+   ```zsh
+   sudo systemctl enable nftables.service
+   ```
+
+   ```zsh
+   sudo reboot
+   ```
+
+4. Then make the documents say so: this section, and the `gjallarhorn` and
+   redirector rows in [`security.md`](../security.md), still read *not yet
+   applied*.
+
+The fence goes by address, so it does not stop a host on VLAN 30 that forges
+`phoenix`'s or a Hicks address. Keys and Sliver's certificate still hold there.
+
+To take it off, `sudo systemctl disable --now nftables.service`, which also
+clears the loaded rules.
 
 From the Hicks workstation, connect with the `gerrrt.cfg` operator config from §2.
 
@@ -277,7 +385,25 @@ From the Hicks workstation, connect with the `gerrrt.cfg` operator config from �
 3. **It does not touch the estate's own network as C2.** `gjallarhorn` has no
    `vmbr1` leg and beacons nothing on VLAN 30; the lab-domain C2 stays the
    in-range Sliver of ADR-0095, so the SOC baseline is unchanged.
-4. **An implant answers.** With the redirector up, deliver a test implant to an
+4. **The fence holds.** It is loaded, and will be at boot, on `gjallarhorn`:
+
+   ```zsh
+   systemctl is-enabled nftables.service; sudo nft list chain inet c2_in input | grep -c 'policy drop'
+   ```
+
+   `enabled` and `1`. From `alexander`, another VLAN 30 host, `sshd` does not
+   answer:
+
+   ```zsh
+   timeout 5 bash -c '</dev/tcp/10.0.30.33/22'; echo $?
+   ```
+
+   `124`, a timeout. `0` is an open port and `1` a refusal by the guest itself;
+   either means the fence is not holding. With the tunnel up, from the
+   redirector, the same test against the tunnel address (`10.99.0.1` in
+   `redteam-c2-infra`) prints `124` on `22` and on `31337`, and `0` on `8443`
+   once the listener is started.
+5. **An implant answers.** With the redirector up, deliver a test implant to an
    authorized external training target; it calls the redirector's `:443` and
    appears in the console. Lab, authorized-training and HackTheBox traffic only
    (ADR-0214) — never paid client work.
