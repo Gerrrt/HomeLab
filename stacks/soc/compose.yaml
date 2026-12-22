@@ -691,6 +691,11 @@ services:
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - ../observability/docker-socket-proxy:/usr/local/etc/socket-proxy:ro
+    # Not published, and on a private, internal network with its one client,
+    # Alloy, as the estate's proxy is. Until 2026-12-21 it sat on `soc` with
+    # every service here, and it serves /containers/{id}/json, which returns
+    # each container's environment: INDEXER_PASSWORD and INGEST_TOKEN among them.
+    networks: [socket-proxy]
     expose:
       - "2375"
     mem_limit: 64m
@@ -753,6 +758,10 @@ services:
       # after an image bump — the estate's compose file has the command.
       - "473"
     cgroup: host
+    # `soc` for the indexer its exporter scrapes and for the pushes off the
+    # host, and the private one for the socket proxy, which no other service
+    # joins.
+    networks: [soc, socket-proxy]
     environment:
       # ADR-0007's "the two *_URL variables are the only difference", and here
       # they finally point OFF the host: at alexander, the lab's stores. That
@@ -867,12 +876,18 @@ services:
       - ./wazuh/certs-tool:/certs-tool:ro
       - ../../scripts/wazuh-certs-mint.sh:/wazuh-certs-mint.sh:ro
 
-# One network. Everything that talks to the indexer does so here; the only
-# things published are the ones with a client on the other side of the
-# container boundary, listed per service above.
+# Two networks. Everything that talks to the indexer does so on `soc`; the
+# only things published are the ones with a client on the other side of the
+# container boundary, listed per service above. The socket proxy is alone with
+# Alloy on `socket-proxy`, internal and so with no route out, as in
+# stacks/lab/compose.yaml; check_compose_health.py fails a stack where the
+# proxy shares a network with anything else.
 networks:
   soc:
     driver: bridge
+  socket-proxy:
+    driver: bridge
+    internal: true
 
 volumes:
   # The things that grow live on odin's second disk, not the OS volume

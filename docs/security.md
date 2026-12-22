@@ -1441,6 +1441,16 @@ from Home Assistant with *not enough permissions*.
   ingest proxy, the two services published off that host, share no network
   with the socket proxy or Alloy. The lab's Loki has its delete API off
   (`deletion_mode: disabled`) as well; nothing used it.
+- **So are the socket proxies on `odin` and `eden`** (2026-12-21). The soc and
+  bloodhound stacks each ran one network, and their `docker-socket-proxy` was
+  on it with every service. The proxy allows `GET /containers/{id}/json`, which
+  returns a container's whole environment, so the indexer, the dashboard or
+  BloodHound's Postgres could read every secret passed that way, the
+  indexer's password and the ingest token among them. Each proxy is now on an
+  internal `socket-proxy` network with Alloy alone. `check_compose_health.py`
+  fails any stack where a socket proxy shares a network with a service other
+  than Alloy, so the analyst and sensor stacks, where the proxy's network
+  holds only the two, are held to it as well.
 - Alertmanager binds to `127.0.0.1` only. It is unauthenticated, and a silence
   is how monitoring gets switched off — quietly, since the record lives in the
   system being switched off. Nothing off-host used the port; silences are

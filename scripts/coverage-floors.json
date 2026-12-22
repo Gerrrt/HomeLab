@@ -10,7 +10,7 @@
   "scripts/capacity_report.py": 85,
   "scripts/check_alert_channels.py": 90,
   "scripts/check_close_keywords.py": 79,
-  "scripts/check_compose_health.py": 54,
+  "scripts/check_compose_health.py": 56,
   "scripts/check_compose_vars.py": 88,
   "scripts/check_container_health.py": 87,
   "scripts/check_controls.py": 80,
