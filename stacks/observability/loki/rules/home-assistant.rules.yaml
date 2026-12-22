@@ -1,0 +1,57 @@
+---
+# Home Assistant's local library patches, seen from its own log.
+#
+# ring_push_guard and pyatv_scan_guard (stacks/sensitive/home-assistant/
+# custom_components/) patch three libraries that Home Assistant ships:
+# ring_doorbell (ADR-0101), firebase_messaging (ADR-0110) and pyatv
+# (ADR-0113). Each patch applies to one exact library version. On any other it
+# logs a warning and does nothing, so an image bump that moves a library turns
+# the patch off while Home Assistant starts healthy and every check passes.
+#
+# The words matched are the guards' own. Change them there and here together.
+groups:
+  - name: home-assistant
+    # 5m, as the other seven-day rules use: each evaluation reads a week, and
+    # this wants a person this week, not this minute.
+    interval: 5m
+    rules:
+      - alert: HomeAssistantPatchNotApplied
+        # SEVEN DAYS, because the warning is written once, when Home Assistant
+        # starts. A short window would send "resolved" while the patch was
+        # still off. The cost is that the alert outlives the fix by up to a
+        # week: a patch that applies says so at INFO, below Home Assistant's
+        # default level, so there is no line to clear it on. The runbook says
+        # to silence it.
+        #
+        # "is not installed" is matched too: a release that drops or renames a
+        # library leaves the patch just as unapplied.
+        #
+        # The logger name is not anchored to the start of the line: Home
+        # Assistant colours its console log, so a line can open with an escape.
+        expr: |
+          sum by (host, guard, library, found) (
+            count_over_time(
+              {host="trinity", service_name="sensitive-home-assistant"}
+              |= "[custom_components."
+              |~ "not one this patch was written for|not installed; nothing to patch"
+              | regexp `\[custom_components\.(?P<guard>\w+)\S* (?P<library>\w+) is (?P<found>not installed|[^,\s]+)`
+              [7d]
+            )
+          ) > 0
+        for: 0s
+        labels:
+          component: logs
+          severity: warning
+          category: correctness
+        annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#home-assistants-library-patches"
+          first_step: "Does {{ $labels.library }} {{ $labels.found }} have the fix? Retire the patch, or else update it"
+          summary: "{{ $labels.guard }} is not patching {{ $labels.library }}: found {{ $labels.found }}"
+          description: >-
+            Home Assistant started with a {{ $labels.library }} that
+            {{ $labels.guard }} was not written for, so that patch is off.
+            Unless the new version has the fix, ring_doorbell and
+            firebase_messaging lose Ring's real-time motion and doorbell
+            events, and pyatv cannot find a HomePod by address. The warning is
+            logged once per start, so this fires for seven days after the last
+            one, even once it is fixed: silence it then.

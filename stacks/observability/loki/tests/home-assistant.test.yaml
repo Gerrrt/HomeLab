@@ -1,0 +1,70 @@
+---
+# Behaviour tests for loki/rules/home-assistant.rules.yaml, run by
+# scripts/test_loki_rules.py. The format is security.test.yaml's.
+#
+# The messages are the guards' own, from stacks/sensitive/home-assistant/
+# custom_components/, in Home Assistant's console format.
+#
+# ORDER MATTERS. The rule looks back seven days and cases are laid out going
+# back in time, so a case sees the lines of every case below it. The quiet
+# case is therefore last, and all the firing lines are in one case, told apart
+# by library and found.
+tests:
+  - alert: HomeAssistantPatchNotApplied
+    name: each library at an unknown version fires, and so does a missing one
+    isolated_by: library
+    streams:
+      - labels: {host: trinity, service_name: sensitive-home-assistant, log_type: docker}
+        entries:
+          - before: 10m
+            line: >-
+              2026-12-22 10:00:00.101 WARNING (SyncWorker_0) [custom_components.ring_push_guard]
+              ring_doorbell is 0.9.15, not one this patch was written for (0.9.14). Not patched.
+              If that release fixes the missing ding.id, delete ring_push_guard (ADR-0101)
+          - before: 9m
+            line: >-
+              2026-12-22 10:00:00.102 WARNING (SyncWorker_0) [custom_components.ring_push_guard.fcm_patch]
+              firebase_messaging is 0.4.6, not one this patch was written for (0.4.5). Not patched.
+              If that release reads Web Push headers by name, delete the firebase_messaging patch
+              from ring_push_guard (ADR-0110)
+          # Coloured, as Home Assistant writes a warning to its console.
+          - before: 8m
+            line: "\e[33m2026-12-22 10:00:00.103 WARNING (SyncWorker_1) [custom_components.pyatv_scan_guard]\
+              \ pyatv is 0.19.0, not one this patch was written for (0.18.0). Not patched. If that\
+              \ release asks for every service type in the unicast scan (postlund/pyatv#2929),\
+              \ delete pyatv_scan_guard (ADR-0113)\e[0m"
+          - before: 7m
+            line: >-
+              2026-12-22 10:00:00.104 WARNING (SyncWorker_1) [custom_components.pyatv_scan_guard]
+              pyatv is not installed; nothing to patch
+    expect:
+      - {host: trinity, guard: ring_push_guard, library: ring_doorbell, found: "0.9.15"}
+      - {host: trinity, guard: ring_push_guard, library: firebase_messaging, found: "0.4.6"}
+      - {host: trinity, guard: pyatv_scan_guard, library: pyatv, found: "0.19.0"}
+      - {host: trinity, guard: pyatv_scan_guard, library: pyatv, found: "not installed"}
+
+  - alert: HomeAssistantPatchNotApplied
+    name: a patch in place, its other warning, and the words in another container do not fire
+    isolated_by: library
+    streams:
+      - labels: {host: trinity, service_name: sensitive-home-assistant, log_type: docker}
+        entries:
+          - before: 10m
+            line: >-
+              2026-12-22 09:00:00.101 WARNING (SyncWorker_0) [homeassistant.loader]
+              We found a custom integration ring_push_guard which has not been tested by Home Assistant
+          - before: 9m
+            line: >-
+              2026-12-22 09:00:00.102 INFO (SyncWorker_0) [custom_components.ring_push_guard]
+              Patched ring_doorbell 0.9.14 RingEventListener._get_ring_event
+          - before: 8m
+            line: >-
+              2026-12-22 09:00:00.103 WARNING (MainThread) [custom_components.ring_push_guard.fcm_patch]
+              Dropped a push it could not decrypt (ValueError: no 'dh' parameter in the header;
+              crypto-key: len=88 params=['<other>'])
+      - labels: {host: trinity, service_name: sensitive-caddy, log_type: docker}
+        entries:
+          - before: 8m
+            line: >-
+              [custom_components.other_guard] other_library is 1.0.0, not one this patch was written for
+    expect: []

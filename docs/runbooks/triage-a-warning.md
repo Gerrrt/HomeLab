@@ -159,6 +159,45 @@ The alert clears at the collector's next successful run.
    seven days after it was last seen. Silence it until then, with the issue
    that removed it ([Silences](#silences)).
 
+## Home Assistant's library patches
+
+`HomeAssistantPatchNotApplied`. Home Assistant runs three patches of ours, each
+written for one exact version of a library. The image now carries another
+version, or none, so the patch named in the alert is off. A Dependabot bump of
+Home Assistant is the usual cause.
+
+| Library | Without the patch or the upstream fix | Upstream fix | Retire under |
+| --- | --- | --- | --- |
+| `ring_doorbell` | Ring motion and doorbell events stop until the integration restarts ([ADR-0101](../adr/0101-patch-ring-doorbells-push-parser-locally-until-upstream-ships-a-fix.md)) | python-ring-doorbell#540 or #556 | [#1240](https://github.com/Gerrrt/HomeLab/issues/1240) |
+| `firebase_messaging` | The same events stop, one layer down ([ADR-0110](../adr/0110-patch-firebase-messagings-header-parsing-locally-until-upstream-ships-a-fix.md)) | firebase-messaging#43 or #46 | [#1383](https://github.com/Gerrrt/HomeLab/issues/1383) |
+| `pyatv` | A HomePod cannot be added or reconnected by address ([ADR-0113](../adr/0113-patch-pyatvs-unicast-scan-locally-until-upstream-ships-a-fix.md)) | postlund/pyatv#2930 | [#1393](https://github.com/Gerrrt/HomeLab/issues/1393) |
+
+1. On `trinity`, read what the patches said at the last start:
+
+   ```bash
+   docker logs sensitive-home-assistant 2>&1 | grep -F '[custom_components.' | tail
+   ```
+
+2. Read the library's release notes for the version found. Does it carry the
+   fix in the table?
+   - **Yes:** retire the patch through a pull request, under the issue in the
+     table. The component and its package go with its last patch.
+   - **No:** compare the function the patch replaces or wraps with the new
+     version's. Port any change, then replace the version in that patch's
+     `PATCHED_VERSIONS`, in
+     `stacks/sensitive/home-assistant/custom_components/`. Do not add a
+     version without reading the function: the exact match is what stops an
+     old body being put into a new library.
+   - **Not installed:** Home Assistant dropped or renamed the library. Find
+     what replaced it before deleting the patch.
+3. If Ring or the HomePods are needed before that is done, put the previous
+   Home Assistant image back through a pull request. Read its release notes
+   first: a newer release may have migrated its database.
+4. Once the change is deployed, run step 1 again. The last start should have no
+   new warning. The alert stays for up to seven days after the last one,
+   because a patch that applies logs nothing at the default level. Silence it
+   until then, with the issue in the table ([Silences](#silences)).
+
 ## Guests on Saruman
 
 `HypervisorGuestStopped`, `GuestCreationStuck`, `GuestConfigUnreadable`,

@@ -105,6 +105,8 @@ def build_parser(listener_module: Any) -> Any:
 
 def apply_patch() -> bool:
     """Patch the listener if the installed ring_doorbell is a known one."""
+    # HomeAssistantPatchNotApplied (loki/rules/home-assistant.rules.yaml) matches
+    # the two warnings below by their words. Change both together.
     try:
         version = metadata.version("ring_doorbell")
     except metadata.PackageNotFoundError:

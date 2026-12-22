@@ -8,6 +8,7 @@
 # Each patch is deleted when Home Assistant ships the fixed library:
 # ring_doorbell (#1240), firebase-messaging (#1383). Delete this file and the
 # component with the last one. The component warns in the log when an
-# installed version is not the one its patch was written for.
+# installed version is not the one its patch was written for, and
+# HomeAssistantPatchNotApplied fires on that warning.
 
 ring_push_guard:
