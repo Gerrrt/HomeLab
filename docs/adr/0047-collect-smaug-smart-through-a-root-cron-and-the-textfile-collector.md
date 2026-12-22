@@ -26,6 +26,13 @@
 > off on `smaug`, so the second, informational channel decision 4 describes
 > goes away, and TrueNAS's own alerts stay in the web UI.
 
+> [!NOTE]
+> [ADR-0148](0148-converge-smaug-from-a-root-owned-checkout-on-the-pool.md)
+> (2026-11) runs the collector from `smaug`'s converge checkout and retires
+> `/mnt/erebor/apps/stack`; "fetched to `/mnt/erebor/apps/stack`" and
+> "reaches `smaug` only by re-fetch", below, no longer hold. The text here is
+> left as written, per ADR-0001 and ADR-0115.
+
 ## Context
 
 Every host-level fact this estate collects — SMART attributes, package patch

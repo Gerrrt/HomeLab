@@ -22,13 +22,13 @@ opens an issue when that is more than a quarter old.
 ## The rings
 
 <!-- BEGIN GENERATED radar (make docs; edit docs/radar.yaml, not this block) -->
-Last reviewed 2026-12-08. 72 blips.
+Last reviewed 2026-12-08. 74 blips.
 
 ### Adopt: in use and proven
 
 | Blip | Quadrant | Decided by |
 | --- | --- | --- |
-| Docker Compose | platforms | [ADR-0004](adr/0004-one-compose-stack-per-host.md) |
+| Docker Compose, one stack per host | platforms | [ADR-0004](adr/0004-one-compose-stack-per-host.md) |
 | Glance | platforms | [ADR-0098](adr/0098-add-glance-as-the-operators-start-page-beside-homepage.md), [ADR-0103](adr/0103-retire-homepage-and-serve-the-household-page-from-glance.md) |
 | Home Assistant | platforms | [ADR-0097](adr/0097-reach-the-lg-tv-from-home-assistant-and-wake-it-across-the-vlan.md), [ADR-0104](adr/0104-bring-the-ring-alarm-into-home-assistant-through-ring-mqtt.md) |
 | pfSense | platforms | [ADR-0006](adr/0006-detect-at-the-chokepoint.md), [ADR-0010](adr/0010-keep-the-resolver-on-the-gateway.md), [ADR-0129](adr/0129-close-the-firewalls-own-addresses-and-take-passwords-off-its-ssh.md) |
@@ -44,15 +44,15 @@ Last reviewed 2026-12-08. 72 blips.
 | cosign signer verification | tools | [ADR-0161](adr/0161-verify-the-signer-of-every-signed-image-in-ci.md) |
 | coverage.py | tools | [ADR-0179](adr/0179-hold-python-test-coverage-to-a-floor-that-only-rises.md) |
 | OpenTofu | tools | [ADR-0076](adr/0076-provision-lab-guests-with-opentofu-and-encrypt-its-state-from-the-first-apply.md) |
-| OpenVAS | tools | [ADR-0093](adr/0093-run-openvas-on-garuda-on-demand-scoped-to-the-domain-by-nftables.md) |
+| OpenVAS, on demand only | tools | [ADR-0093](adr/0093-run-openvas-on-garuda-on-demand-scoped-to-the-domain-by-nftables.md) |
 | Packer | tools | [ADR-0074](adr/0074-build-the-lab-templates-with-packer-from-phoenix.md) |
 | PingCastle | tools | [ADR-0193](adr/0193-rate-the-lab-domain-with-pingcastle-against-the-weakness-tags.md) |
 | Playwright | tools | [ADR-0163](adr/0163-prove-household-logins-with-a-browser-probe.md) |
-| Prometheus | tools | [ADR-0003](adr/0003-observability-stack-selection.md) |
+| Prometheus, Loki and Alloy | tools | [ADR-0003](adr/0003-observability-stack-selection.md) |
 | Sliver | tools | [ADR-0095](adr/0095-run-sliver-as-the-range-c2-on-the-attack-vm.md) |
 | SOPS and age | tools | [ADR-0005](adr/0005-secrets-with-sops-and-age.md), [ADR-0024](adr/0024-hold-a-second-age-recipient-and-prove-each-one-separately.md), [ADR-0173](adr/0173-hold-sops-keys-to-an-age-from-their-own-history.md) |
 | Velociraptor | tools | [ADR-0030](adr/0030-give-the-security-tooling-its-own-guest-and-its-own-stack.md), [ADR-0183](adr/0183-verify-the-velociraptor-gui-against-its-own-ca.md) |
-| Wazuh | tools | [ADR-0030](adr/0030-give-the-security-tooling-its-own-guest-and-its-own-stack.md), [ADR-0094](adr/0094-vendor-the-wazuh-cert-tool-and-mint-the-soc-ca-offline.md) |
+| Wazuh | tools | [ADR-0030](adr/0030-give-the-security-tooling-its-own-guest-and-its-own-stack.md), [ADR-0094](adr/0094-vendor-the-wazuh-cert-tool-and-mint-the-soc-ca-offline.md), [ADR-0219](adr/0219-re-platform-the-soc-onto-wazuh-5-starting-with-scratch.md) |
 | Zeek | tools | [ADR-0068](adr/0068-mirror-the-lab-bridge-to-zeek-with-tc-not-open-vswitch.md), [ADR-0155](adr/0155-prove-detections-by-replay.md) |
 | Architecture decision records | techniques | [ADR-0001](adr/0001-record-architecture-decisions.md), [ADR-0115](adr/0115-mark-partial-supersession-with-a-note-and-check-the-back-links.md) |
 | Changelog fragments | techniques | [ADR-0169](adr/0169-write-each-changelog-entry-as-its-own-file.md) |
@@ -79,10 +79,12 @@ Last reviewed 2026-12-08. 72 blips.
 | Blip | Quadrant | Decided by |
 | --- | --- | --- |
 | OpenCanary | tools | [ADR-0187](adr/0187-put-an-opencanary-decoy-on-the-management-segment.md) |
+| A curated user guide on GitHub Pages | techniques | [ADR-0221](adr/0221-publish-a-curated-user-guide-on-github-pages.md) |
 | Game days | techniques | [ADR-0200](adr/0200-run-a-quarterly-game-day-against-the-pages-and-their-runbooks.md) |
 | Household data map | techniques | [ADR-0199](adr/0199-keep-a-household-data-map-written-from-the-ledger.md) |
 | Mutation testing | techniques | [ADR-0197](adr/0197-hold-the-python-suites-to-a-mutation-score-that-only-rises.md) |
 | Repository-only rebuild drill | techniques | [ADR-0156](adr/0156-time-a-repository-only-rebuild-of-the-lab-domain-each-quarter.md) |
+| Sigma rules in the Wazuh 5 indexer | techniques | [ADR-0219](adr/0219-re-platform-the-soc-onto-wazuh-5-starting-with-scratch.md) |
 
 ### Assess: worth deciding about, not in use
 
@@ -110,9 +112,9 @@ Last reviewed 2026-12-08. 72 blips.
 | Renovate | tools | Declined in the 2026-11-30 audit plan: Dependabot already bumps every pin. |
 | Sloth and Pyrra | tools | [ADR-0162](adr/0162-hold-household-services-to-objectives-from-their-probes.md) |
 | Uptime Kuma | tools | Declined in the 2026-11-30 audit plan: blackbox probes and the SLOs already watch uptime. |
-| A public docs site | techniques | Declined in the 2026-11-30 audit plan: the repository is the documentation. |
 | OSCAL | techniques | [ADR-0154](adr/0154-keep-a-controls-catalogue-joined-to-existing-evidence.md) |
 | Per-PR LLM review | techniques | Declined in the 2026-11-30 audit plan: the weekly audit is the one scheduled Claude review. |
 | Pre-commit hooks | techniques | Declined in the 2026-11-30 audit plan: CI and the session hooks are the gate. |
-| Sigma rules | techniques | [ADR-0155](adr/0155-prove-detections-by-replay.md) |
+| Publishing docs/ whole as a site | techniques | [ADR-0221](adr/0221-publish-a-curated-user-guide-on-github-pages.md) |
+| Sigma converted to LogQL | techniques | [ADR-0155](adr/0155-prove-detections-by-replay.md) |
 <!-- END GENERATED radar -->

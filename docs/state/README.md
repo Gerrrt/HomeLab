@@ -18,7 +18,11 @@ its start ([ADR-0201](../adr/0201-write-a-quarterly-state-of-elysian-report-by-c
   that names the report.
 - **What it cannot say.** Whether the controls stayed fresh, what the SLOs
   attained and what paged live in Prometheus on `prometheus`, which the
-  report does not reach. [`controls.md`](../controls.md) and
-  [`slos.md`](../slos.md) say where to read them.
+  report does not reach. [`controls.md`](../controls.md) says where to read
+  the controls'. The SLOs' attainment is the series
+  `homelab_slo_error_ratio` and `homelab_slo_error_budget_remaining_ratio`,
+  recorded by
+  [`slo.rules.yaml`](../../stacks/observability/prometheus/rules/slo.rules.yaml);
+  [`slos.md`](../slos.md) gives each objective.
 
 The first report, `2026-Q4.md`, is written on 2027-01-01.

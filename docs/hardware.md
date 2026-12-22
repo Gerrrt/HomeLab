@@ -27,9 +27,9 @@ below.
 | U21 | MikroTik CRS326-24G-2S+RM[^CRS326] (`neo`) | PDU outlet 4 | Core switching, in place of the MokerLink[^MokerLink] that was at U9 of the 9U frame ([#444](https://github.com/Gerrrt/HomeLab/issues/444)). SFP+ 1–2 hold two MikroTik S+RJ10s and carry the 2.5G path decided by [ADR-0131](adr/0131-carry-the-wan-through-neos-sfp-cages-at-2-5g.md), since 2026-12-18 ([#1691](https://github.com/Gerrrt/HomeLab/issues/1691)): `sfp-sfpplus1` is the trunk to `morpheus`'s `igc0`, `sfp-sfpplus2` the modem ([`network.md`](network.md#wan)) |
 | U20 | 1U horizontal cable manager | — | Strain relief between switch and panel. A tugged hand-crimped WAN plug was the slow internet #914 traced (#923) |
 | U19 | Jadol 24-port patch panel[^Panel] | — | Next to the switch, so its patch cords stay short. The house's in-wall runs reach it |
-| U18 | Lenovo ThinkCentre M80q on a 1U Tiny mount[^Tinymount] (`gandalf`) | PDU outlet 8, by its brick | The offensive range (ADR-0007, ADR-0017), beside the other two 1-litre boxes. Proxmox VE 9 since 2026-11-07, on `neo`'s `ether20`. Always on (ADR-0125), and so is its attack VM (ADR-0209). Front-mounted, 6.6" deep, on support rails under its rear like the drawer |
+| U18 | Lenovo ThinkCentre M80q on a 1U Tiny mount[^Tinymount] (`gandalf`) | PDU outlet 8, by its brick | The offensive range (ADR-0007, ADR-0017), beside the other two 1-litre boxes. Proxmox VE 9 since 2026-11-07, on `neo`'s `ether20`. Always on (ADR-0125), and so is its attack VM (ADR-0209). Front-mounted, 6.6" deep, on support rails under its rear |
 | U17 | *gap* | — | Keeps the range off the sensitive tier's box |
-| U16 | HP ProDesk 600 G4 Mini on a 1U tray[^ProDeskRackmount] (`trinity`) | PDU outlet 7, by its brick | The sensitive tier. Its 2 TB USB photo disk is strapped to the same tray |
+| U16 | HP ProDesk 600 G4 DM on a 1U tray[^ProDeskRackmount] (`trinity`) | PDU outlet 7, by its brick | The sensitive tier. Its 2 TB USB photo disk is strapped to the same tray |
 | U15 | HP ProDesk 600 G4 Mini[^ProDesk] on a 1U tray (`morpheus`) | PDU outlet 6, by its brick | pfSense firewall |
 | U14 | MokerLink 26-port managed switch[^MokerLink], used as a plain switch | UPS outlet group 3 | Feeds the two laptops below it from `neo`'s `ether2`. It was the main switch until 2026-11-05 and replaced the 5-port TP-Link TL-SG605 that sat here |
 | U13 | *gap* | — | Air over `oracle` |
@@ -67,7 +67,9 @@ is accepted as configured, without a live test
 ([ADR-0121](adr/0121-accept-the-ups-shutdown-without-a-live-test.md)). `gandalf`, the console and the KVM are left to
 the pack by decision.
 
-Off-rack: only the eero Pro 6E units, distributed through the house.
+Off-rack: the eero Pro 6E units, distributed through the house, the cable
+modem ([WAN](#wan)), and the office's wall display with `heimdall`
+([Wall display](#wall-display)).
 Both laptops ride a mains cut out on their own cells, so each cell is a
 dependency of the mains-cut path and is watched as one: Alloy's node collector
 exports `node_power_supply_*` from both, and `host.rules.yaml` alerts when the
@@ -163,11 +165,11 @@ neighbours, so they sit together at the high-numbered end.
 | 10 | KVM |
 
 **Both laptops' chargers are on the UPS's own outlets, beside the MokerLink
-that feeds them**, not on the PDU. The runbook's §1.7 counts them as PDU
-loads and says to move them to the UPS if the count reaches eleven; with
-two DL360 supplies it does, and the laptops carry their own cells, so they
-need the PDU's outlets least. Putting them there in either case keeps the
-map the same whatever the DL360 turns out to have. Outlet 5, the spare that
+that feeds them**, not on the PDU. The runbook's §1.7 counts them as 0 on
+the PDU for the same reason: with two DL360 supplies the PDU is full, and
+the laptops carry their own cells, so they need its outlets least. Putting
+them on the UPS in either case keeps the map the same whatever the DL360
+turns out to have. Outlet 5, the spare that
 left, went to the cable modem on 2026-11-22.
 
 **The UPS's outlet groups, read at the rack on 2026-11-07:** the PDU is on
@@ -241,9 +243,11 @@ disabled.
 The Windows it shipped with was never set up. Its fitted parts, read from the
 running host on 2026-11-07 (machine type 11DN, BIOS `M2WKT5AA`):
 
-- **Memory:** 32 GB, the socketed total ADR-0017 asks for, but a mixed pair
-  rather than one kit. One Samsung `M471A2K43CB1-CTD` and one Crucial
-  `CT16G4SFD8266`, both 16 GB DDR4-2666, so both run at 2666.
+- **Memory:** 64 GB since 2026-12-18, a matched 2 × 32 GB DDR4 kit bought on
+  2026-12-14 for the offensive dev range, running at 2933 (the Compute table
+  below). On 2026-11-07 it was 32 GB, the socketed total ADR-0017 asked for,
+  as a mixed pair rather than one kit: one Samsung `M471A2K43CB1-CTD` and one
+  Crucial `CT16G4SFD8266`, both 16 GB DDR4-2666, so both ran at 2666.
 - **Range disk:** an Intel SSD DC S3520 960 GB (`SSDSC2BB960G7`) in the 2.5"
   bay, per
   [ADR-0096](adr/0096-fit-ifrits-range-disk-as-a-sata-ssd-in-the-tinys-bay.md).
@@ -360,8 +364,8 @@ were recorded here as 24.04.3 while both were running 24.04.4, and
 [`network.md`](network.md), and the two copies were stale together. A point
 release changes when a host takes an update, which is not an edit to this
 repository, so it is the wrong kind of fact to write down at all: the running
-version is already collected on every Linux host as
-`node_os_info{pretty_name="Ubuntu 24.04.4 LTS"}`. The check now rejects a third
+version is already collected on every Linux host, as `node_os_info`'s
+`pretty_name` label. The check now rejects a third
 version component in either table.
 
 ## Management
@@ -440,7 +444,9 @@ the runbook rather than backed up.
 
 - 1U rackmount tray for the ProDesk Mini[^ProDeskRackmount]
 - Sliding rails for the ProLiant[^Sliderail]
-- 1U universal rack mount for the APC[^Rail]
+- 1U universal rack mount for the APC[^Rail], retired at the move to the 32U
+  rack on 2026-11-06: it sagged and stayed with the 9U frame, and the UPS
+  sits on 2U four-post rails instead (the Rack table, U1–U2)
 - APCRBC115 replacement battery cartridge for the APC, fitted 2026-08-28,
   proven by a passing self-test the same day and under a biweekly schedule on
   the card ([#93](https://github.com/Gerrrt/HomeLab/issues/93)). The card's
@@ -463,10 +469,12 @@ the runbook rather than backed up.
   ambient at the bottom of the rack. Bought and plugged in by 2026-11-23, read
   over the card's SNMP from then
 - 1U vented rack shelf, 4-post with square-hole mounting — in the 9U frame's
-  U4 from 2026-09-08 and in the 32U rack's U14 since 2026-11-06, carrying the
-  unmanaged switch that feeds `prometheus` and `oracle`
+  U4 from 2026-09-08 and in the 32U rack's U14 from 2026-11-06, carrying the
+  5-port TP-Link that fed `prometheus` and `oracle` until the MokerLink
+  replaced it there. Whether the shelf stayed under the MokerLink is not
+  recorded
   ([#110](https://github.com/Gerrrt/HomeLab/issues/110))
-- HP ProDesk 600 G4 Micro[^Trinity] — i5-8500T, 32 GB, 512 GB SSD, the same
+- HP ProDesk 600 G4 DM[^Trinity] — i5-8500T, 32 GB, 512 GB SSD, the same
   model as `morpheus` — ordered 2026-09-08, **in hand since 2026-09-14** and
   opened on 2026-09-15. This is `trinity`, and it is **one box with two jobs,
   not two boxes**: the sensitive tier's host, and
@@ -543,7 +551,7 @@ the runbook rather than backed up.
   as back in the drawer, and found fitted by #404's build on 2026-09-28.
   `trinity` leaves it unconfigured (`enp1s0`), so the day `trinity` becomes
   the firewall starts with the card already where the restore needs it. The
-  second port on the ProDesk Micro above, matching the card
+  second port on the ProDesk DM above, matching the card
   in `morpheus` so a pfSense restore onto the spare brings the LAN up as
   `igc0` and asks nothing
   ([`restore-the-firewall.md`](runbooks/restore-the-firewall.md),
@@ -551,7 +559,7 @@ the runbook rather than backed up.
   entry on that runbook's prerequisite list that was still unbought, and it
   is deliberately not a USB NIC: a USB
   adapter comes up as `ure0`, which is the one thing a restore must not be
-  asked about. It goes in the G4 Micro's second M.2 slot, **and that slot is
+  asked about. It goes in the G4 DM's second M.2 slot, **and that slot is
   free**: the box was opened on 2026-09-15 and its 512 GB SSD is M.2, so there
   is no 2.5" drive carrier to contend with. This entry carried the opposite
   contingency from 2026-09-11 until then — that a carrier and this card would
@@ -561,9 +569,8 @@ the runbook rather than backed up.
   part worth remembering. **The free slot took it**, fitted on 2026-09-25 —
   `morpheus` is the same model and does exactly this, which is why the same
   model was bought. Still to read: the part number off the card, and the
-  port's MAC. The Windows the box shipped with shows the MAC before the
-  rehearsal wipes it; after the install, FreeBSD shows it on `igc0`, which is
-  also the proof that the driver claimed the card.
+  port's MAC OUI. Under Ubuntu the card is `enp1s0`, claimed by `igc`, which
+  is also the proof that the driver took it; the MAC reads from there.
 - 2 TB USB portable hard drive — on hand, previously a games console's
   storage. Becomes the photo library's disk on `trinity`
   ([#404](https://github.com/Gerrrt/HomeLab/issues/404)): Immich's originals
@@ -1036,9 +1043,12 @@ the runbook rather than backed up.
   were configured** — wear status `other`, endurance and power-on hours
   unknown — which is the condition
   [#529](https://github.com/Gerrrt/HomeLab/issues/529) was filed against, so
-  wear on these two drives is [#529](https://github.com/Gerrrt/HomeLab/issues/529)'s
+  wear on these two drives was [#529](https://github.com/Gerrrt/HomeLab/issues/529)'s
   to read through `hpsa`, and `ssacli` agrees: both report `SSD Smart Trip
-  Wearout: Not Supported`. **`alexander` has lived on `large_data` since
+  Wearout: Not Supported`. #529 read it on 2026-09-23 and closed:
+  `collect-smart-state.sh` takes attribute 177 through the controller as
+  `-d cciss,N`, which gave 6 % used on `cciss,2` and 4 % on `cciss,3` that
+  day, and `SmartDriveWearHigh` covers both. **`alexander` has lived on `large_data` since
   02:41 UTC on 2026-09-20** — a 100 GiB disk mirrored across online in
   7 min 28 s, `unused0` removed, `ssd=1` set, and rebooted so the guest sees
   a non-rotational disk. The cache reading
@@ -1132,8 +1142,9 @@ the runbook rather than backed up.
 - HP Smart Storage Battery 96W (`727258-B21`, spare part `815983-001`) in the
   ProLiant, fitted 2026-09-02 to replace the pack that had failed. The Smart
   Array re-enabled its write cache on the first scrape after the fit; the
-  cache ratio it reports is still open
-  ([#76](https://github.com/Gerrrt/HomeLab/issues/76))
+  cache ratio is set, `ssacli` reading `10% Read / 90% Write`; the iLO's `0`
+  is its own blind spot ([#76](https://github.com/Gerrrt/HomeLab/issues/76),
+  closed)
 - A1437 battery cell for `prometheus`[^A1437] — the pack that fits the
   `A1425`, the late-2012 Retina 13" in the Compute table — bought new
   2026-09-13, delivered 2026-09-18 and **fitted the same day.** A consumable and
@@ -1291,7 +1302,7 @@ the runbook rather than backed up.
 [^Shiva]: [HPE ProLiant DL360 Gen9](https://buy.hpe.com/us/en/servers/rack-servers/proliant-dl300-servers/proliant-dl360-server/p/1010026922)
 [^ProDesk]: [HP ProDesk 600 G4 Mini](https://www.microcenter.com/product/692358/)
 [^modem]: [Hitron CODA56](https://us.hitrontech.com/products/consumers/coda56/)
-[^Trinity]: [HP ProDesk 600 G4 Micro, the refurbished unit that is `trinity`](https://www.ebay.com/itm/237046034784)
+[^Trinity]: [HP ProDesk 600 G4 DM (listed as Micro), the refurbished unit that is `trinity`](https://www.ebay.com/itm/237046034784)
 [^Exos]: [Seagate Exos X20 18TB SATA 6Gb/s 7200RPM Enterprise HDD ST18000NM003D 0HR Drives](https://www.ebay.com/itm/237056026029)
 [^Exos2]: [Seagate Exos X20 18TB 7200 SATA 6Gb/s 3.5" Enterprise Hard Drive - ST18000NM003D, eBay Refurbished](https://www.ebay.com/itm/155636746868)
 [^SM863a]: [Samsung SM863a 960 GB, MZ-7KM960N](https://www.ebay.com/itm/800210578217)

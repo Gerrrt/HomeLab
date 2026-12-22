@@ -9,7 +9,7 @@ how a checkbox stops being true, and for a month this file was the second
 place — [#577](https://github.com/Gerrrt/HomeLab/issues/577) moved the history
 out.
 
-The order is the four open
+The order is the three open
 [milestones](https://github.com/Gerrrt/HomeLab/milestones), each of which
 states what closes it. This file adds what a milestone cannot say: the order
 between them, and inside each the order and the gate where an issue cannot
@@ -34,7 +34,8 @@ What an entry here may contain:
 2. [**exercises**](https://github.com/Gerrrt/HomeLab/milestone/5) — the
    pipeline is built; what is left is using it, one exercise per weakness.
 3. [**last**](https://github.com/Gerrrt/HomeLab/milestone/6) — gated on the
-   domain, on a household observation, or on something to publish.
+   domain, on a household observation, on something to publish, or on
+   `Saruman`'s memory.
 
 ## Nothing blocks these
 
@@ -86,7 +87,7 @@ The milestone has no order between its issues.
 
 ## exercises
 
-Closes when #449 does. The pipeline it names is built: Packer, OpenTofu,
+Closes when #449 and #1781 do. The pipeline it names is built: Packer, OpenTofu,
 Ansible, Sysmon and BloodHound each closed with its issue, and the record is in
 [`changelog.md`](changelog.md).
 
@@ -95,10 +96,10 @@ Ansible, Sysmon and BloodHound each closed with its issue, and the record is in
   config-only on 2026-10-08. What is left is to use them: apply one weakness at
   a time, find its path in BloodHound, exploit it from `ragnarok`, and record
   what Wazuh and Zeek saw as an exercise in [`exercises/`](exercises/). One
-  sub-issue per weakness: #1475 kerberoast, #1476 AS-REP roast, #1477 DCSync,
-  #1478 resource-based constrained delegation, #1479 unconstrained delegation
-  and #1480 constrained delegation. It closes when all six are recorded, each
-  with a detection outcome. The three switches of ADR-0141 (`unsigned_ldap`,
+  sub-issue per weakness, six in all; five are left: #1476 AS-REP roast,
+  #1477 DCSync, #1478 resource-based constrained delegation, #1479
+  unconstrained delegation and #1480 constrained delegation. It closes when
+  all six are recorded, each with a detection outcome. The three switches of ADR-0141 (`unsigned_ldap`,
   `maq`, `spooler`) are off by default and are not among the six. → [runbook](runbooks/build-the-lab-domain.md)
 - **[#1781](https://github.com/Gerrrt/HomeLab/issues/1781) NTLM relay into
   `titan`.** The exercise ADR-0029 built `titan` for, with no weakness tag:
@@ -108,12 +109,17 @@ Ansible, Sysmon and BloodHound each closed with its issue, and the record is in
 
 ## last
 
-Gated on the domain, on a household observation, or on something to publish.
+Gated on the domain, on a household observation, on something to publish, or
+on `Saruman`'s memory.
 
 - **[#1176](https://github.com/Gerrrt/HomeLab/issues/1176) Move the SOC to
-  Wazuh 5.0.** Gated on a stable 5.0 release. It retires filebeat and the
-  certificate generator, and it is the only path that closes the CVE issues
-  #1008 and #1011.
+  Wazuh 5.0.** Decided by
+  [ADR-0219](adr/0219-re-platform-the-soc-onto-wazuh-5-starting-with-scratch.md):
+  a re-platform in phases, each proved on `stacks/scratch` before `odin`
+  takes it. Gate: `Saruman`'s RAM upgrade installed, which `odin`'s cutover
+  (phase 4) needs for the indexer's heap; the scratch phases come before it.
+  It retires filebeat and the certificate generator, and its last phase
+  re-triages the CVE issues #1008 to #1011.
 - **[#447](https://github.com/Gerrrt/HomeLab/issues/447) A cloud relay** —
   only if there is ever something to publish; the day it exists it replaces
   the dynamic DNS record
@@ -203,15 +209,6 @@ list, and each names what would put it there:
 - A Zigbee or Z-Wave coordinator for Home Assistant: only if a device needs
   one, and nothing on Skids does today — Ring is cloud, Hue has its own
   bridge, the assistants are Wi-Fi ([#134](https://github.com/Gerrrt/HomeLab/issues/134)).
-- **More** memory for `gandalf` than ADR-0017's 32 GB: the decision is now
-  taken, so this is no longer a pending one. On 2026-12-14 the offensive dev
-  range made the case — an always-on `ragnarok` and `fimbulwinter`, a durable
-  Sliver team server ([ADR-0214](adr/0214-run-a-durable-sliver-team-server-behind-cloud-redirectors.md))
-  and Defender-on Windows targets ([ADR-0215](adr/0215-add-defender-on-windows-targets-on-gandalfs-no-egress-bridge.md))
-  do not fit 32 GB — and a 2 × 32 GB SO-DIMM kit was bought the same day, which
-  amends ADR-0017's sizing. It left here bought rather than dropped, as
-  `smaug`'s memory did; the buy is in [`changelog.md`](changelog.md), and
-  [`hardware.md`](hardware.md) records it once it is fitted.
 - A Coral TPU and RTSP cameras: declined with Frigate
   ([ADR-0032](adr/0032-decline-frigate-while-the-cameras-are-ring.md)).
 - A reachable address for the WireGuard endpoint, in either of its paid
