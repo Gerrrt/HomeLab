@@ -114,6 +114,11 @@ source "proxmox-iso" "kali" {
 # stays gandalf's. Its ISO is pinned by name, the 2026.2 installer on smaug-iso
 # that scripts/collect-iso-store-state.sh hashes. 902's is the same installer,
 # on gandalf's own local, because gandalf cannot mount smaug-iso.
+#
+# Accepted as it is (audit 2026-12-21, F0513): this source repeats 902's
+# nearly line for line, and its boot_command is debian.pkr.hcl's too. A fix
+# to one copy has to be made in each; one source with per-build overrides
+# is left undone, so the build does not change.
 
 source "proxmox-iso" "kali-saruman" {
   proxmox_url              = var.proxmox_url

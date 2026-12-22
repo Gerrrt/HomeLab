@@ -171,6 +171,11 @@ source "proxmox-iso" "win11-pro" {
   winrm_timeout  = "2h"
 }
 
+# Accepted as it is (audit 2026-12-21, F0524): this source differs from the
+# one above in about five values, and the connection and guest-shape lines
+# recur in every template here. A shared change is made in each file; one
+# base source with per-build overrides is left undone, so the build does not
+# change.
 source "proxmox-iso" "ws2025-eval" {
   proxmox_url              = var.proxmox_url
   username                 = var.proxmox_token_id

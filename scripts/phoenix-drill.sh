@@ -8,6 +8,9 @@
 #   scripts/phoenix-drill.sh finish            stop the clock, print the As-run row
 #                                              and the phase table, and archive
 #   scripts/phoenix-drill.sh abort             drop a drill that will not finish
+#   scripts/phoenix-drill.sh recorded [--within DAYS]
+#                                              exit 0 if the runbook's As-run table
+#                                              holds a row from the last DAYS (14)
 #   scripts/phoenix-drill.sh --self-test
 #
 # It changes nothing in the lab. The drill is the runbook's steps, typed by a
@@ -21,9 +24,18 @@
 #
 # PHOENIX_DRILL_NOW overrides the clock for the self-test, and for nothing
 # else.
+#
+# THE DEADLINE. `recorded` is what `make phoenix-drill-record` runs on the
+# monitoring host, under run-scheduled.sh as the job phoenix-drill, whose row
+# in install-timers.sh gives it a hundred days: a quarter and a little more.
+# A skipped drill then ages out into ScheduledJobStale instead of going
+# unnoticed. It reads the As-run table on this checkout, so the record
+# follows a row merged to main, never a drill only remembered.
+# PHOENIX_DRILL_RUNBOOK points it at another copy, for the self-test.
 set -euo pipefail
 
 STATE="${PHOENIX_DRILL_STATE:-${HOME}/.local/state/homelab/phoenix-drill}"
+RUNBOOK="${PHOENIX_DRILL_RUNBOOK:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/docs/runbooks/run-the-phoenix-drill.md}"
 CURRENT="${STATE}/current.tsv"
 
 die() { printf '\033[0;31merror:\033[0m %s\n' "$*" >&2; exit 1; }
@@ -79,7 +91,22 @@ finish() {
   day="$(date -u -d "@${t0}" +%Y-%m-%d)"
   printf '\nAs-run row for docs/runbooks/run-the-phoenix-drill.md:\n\n'
   printf '| %s | %s | %s | <met / missed the RTO, and what broke> |\n' "${day}" "${scope}" "$(dur $((t - t0)))"
+  printf '\nOnce that row is on main, on the monitoring host: make phoenix-drill-record\n' 
   mv "${CURRENT}" "${STATE}/${day}-$(date -u -d "@${t0}" +%H%M).tsv"
+}
+
+recorded() {
+  local within="${1:-14}" newest age
+  [[ "${within}" =~ ^[0-9]+$ ]] || die "--within takes a whole number of days"
+  [[ -r "${RUNBOOK}" ]] || die "cannot read ${RUNBOOK}"
+  # The As-run rows: a table row whose first cell is a date.
+  newest="$(sed -n 's/^| \([0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\}\) |.*/\1/p' "${RUNBOOK}" | sort | tail -n 1)"
+  [[ -n "${newest}" ]] || die "no As-run row in ${RUNBOOK}"
+  age=$(( ($(now) - $(date -u -d "${newest}" +%s)) / 86400 ))
+  (( age >= 0 )) || die "the newest As-run row, ${newest}, is in the future"
+  (( age <= within )) \
+    || die "the newest As-run row is ${newest}, ${age} days ago; merge this drill's row first (or --within ${age})"
+  printf 'recorded: the drill of %s, %s days ago\n' "${newest}" "${age}"
 }
 
 self_test() {
@@ -109,6 +136,16 @@ self_test() {
   run 1764561000 start "again" >/dev/null
   run 1764561000 abort >/dev/null
   check "abort drops the drill and keeps the archive" "$(ls "${T}")" "2025-12-01-0000.tsv"
+
+  printf '| Date | Scope | Total | Result |\n| --- | --- | --- | --- |\n' > "${T}/rb.md"
+  printf '| 2025-09-01 | old | 5h | met |\n| 2025-12-01 | lab | 3h 50m | met |\n' >> "${T}/rb.md"
+  rec() { PHOENIX_DRILL_RUNBOOK="${T}/rb.md" run "$@"; }
+  check "a row nine days old is recorded" "$(rec 1765324800 recorded 2>&1 | grep -c 'drill of 2025-12-01, 9 days')" 1
+  check "a row past the window is refused" "$(rec 1767225600 recorded 2>&1 | grep -c '31 days ago')" 1
+  check "--within widens the window" "$(rec 1767225600 recorded --within 31 >/dev/null 2>&1; echo $?)" 0
+  check "a bad --within is refused" "$(rec 1767225600 recorded --within x 2>&1 | grep -c 'whole number')" 1
+  printf 'no rows\n' > "${T}/rb.md"
+  check "a runbook with no row is refused" "$(rec 1767225600 recorded 2>&1 | grep -c 'no As-run row')" 1
   return "${fail}"
 }
 
@@ -118,6 +155,12 @@ case "${1:-}" in
   status) [[ -e "${CURRENT}" ]] || die "no drill is running"; table ;;
   finish) finish ;;
   abort)  [[ -e "${CURRENT}" ]] || die "no drill is running"; rm -f "${CURRENT}"; echo "aborted" ;;
+  recorded)
+    case "$#" in
+      1) recorded ;;
+      3) [[ "$2" == --within ]] || die "usage: $0 recorded [--within DAYS]"; recorded "$3" ;;
+      *) die "usage: $0 recorded [--within DAYS]" ;;
+    esac ;;
   --self-test) self_test ;;
-  *) sed -n '3,10p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  *) sed -n '3,13p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

@@ -1221,6 +1221,17 @@ restore-drill: ## Restore the newest volume set into scratch volumes with the op
 			-- ./scripts/restore-drill.sh; \
 	fi
 
+.PHONY: phoenix-drill-record
+phoenix-drill-record: ## Record the quarterly Phoenix drill once its As-run row is on main (ARGS="--within DAYS")
+	@# A human job with a deadline and no timer (ADR-0156), like restore-drill
+	@# and backup-offsite: the drill is half a day of a person's work on
+	@# phoenix, and no timer can run it. What a timer CAN do is notice that
+	@# nobody has. Run this on the monitoring host after the drill's As-run row
+	@# merges: it records phoenix-drill only when the runbook's newest row is
+	@# recent (scripts/phoenix-drill.sh recorded), and ScheduledJobStale fires
+	@# when the record passes its hundred days in install-timers.sh.
+	./scripts/run-scheduled.sh --job phoenix-drill -- ./scripts/phoenix-drill.sh recorded $(ARGS)
+
 .PHONY: restore
 restore: ## Restore the stack's volumes from a backup set (ARGS="--from <stamp>")
 	@# Deliberately a separate script from `backup`. One script that both writes

@@ -18,18 +18,18 @@ A proof metric is a person's proof, timed per thing proved.
 | BKP-04 | The firewall's and the switch's configurations are exported, encrypted and copied off-host every day. | timer `backup-firewall`, timer `backup-switch` | 11.2 | PR.DS-11 |
 | BKP-05 | The sensitive tier's volumes and the photo library are backed up every night. | timer `backup-sensitive`, timer `backup-library` | 11.2 | PR.DS-11 |
 | BKP-06 | Every backup set is re-read and verified after it is written. | timer `verify-backups`, timer `verify-backups-sensitive`, timer `backup-firewall`, timer `backup-switch` | 11.3 | PR.DS-11, RC.RP-03 |
-| BKP-08 | The newest volume set is restored into scratch volumes and proved to hold data from before it was taken, by a person, monthly: RestoreDrillMissed fires 36 days after the last drill that passed, and the control counts as proven for 70. | person's run `restore-drill` | 11.5 | RC.RP-03 |
 | BKP-07 | An offsite copy of the backups is made at least every 90 days. | person's run `offsite-copy` | 11.4 | PR.DS-11 |
+| BKP-08 | The newest volume set is restored into scratch volumes and proved to hold data from before it was taken, by a person, monthly: RestoreDrillMissed fires 36 days after the last drill that passed, and the control counts as proven for 70. | person's run `restore-drill` | 11.5 | RC.RP-03 |
 | ACC-01 | Every credential the estate holds is in one inventory that says where it is kept, what it grants and how it changes, and nothing is merged that adds a secret it does not name. | required check *Validate configs* | 5.1 | PR.AA-01 |
 | KEY-01 | The certificate authority's key backup is proven restorable at least every 90 days. | proof `homelab_ca_key_backup_last_proof_timestamp_seconds` | 11.3 | PR.DS-11 |
-| CHG-01 | Each host runs main as signed by GitHub and passed by CI, within hours of the merge. | timer `converge`, timer `converge-sensitive` | 4.1 | PR.PS-01 |
+| CHG-01 | The monitoring host and trinity each run main as signed by GitHub and passed by CI, within hours of the merge. | timer `converge`, timer `converge-sensitive` | 4.1 | PR.PS-01 |
 | CHG-02 | Nothing merges to main without passing lint, config validation, hardened boots, the secret scan and the close-keyword check. | required check *Lint*, required check *Validate configs*, required check *Boot hardened services*, required check *Secret scan*, required check *No close keyword in prose* | 16.1 | PR.PS-06 |
 | CHG-03 | A pull request that changes a merge gate, Claude's rules, a secret or infrastructure that converges onto hosts merges only after the owner reads it and labels it human-read, and a later push takes the label off. | required check *Human read* | 16.1 | PR.PS-06 |
 | CHG-04 | No pull request lowers the line coverage the Python self-tests reach under scripts/ below its recorded floor, file by file. | required check *Validate configs* | — | PR.PS-06 |
 | CFG-01 | Grafana's dashboards are the ones in the repository. | timer `dashboards-drift` | 4.1 | PR.PS-01 |
 | CFG-02 | Every firewall claim in docs/firewall-claims.yaml holds on the live firewall. | timer `firewall-claims` | 4.2 | PR.IR-01 |
-| CFG-04 | The live ruleset is read every 15 minutes for rules written in pfSense's UI that a rule above makes unreachable, which PfRuleShadowed names, and every rule's matches are counted, so one unused for a month is seen. | timer `pf-hygiene` | 4.4 | PR.PS-01 |
 | CFG-03 | Every running container holds the ports and networks it was created with. | timer `port-state` | 4.1 | PR.PS-01 |
+| CFG-04 | The live ruleset is read every 15 minutes for rules written in pfSense's UI that a rule above makes unreachable, which PfRuleShadowed names, and every rule's matches are counted, so one unused for a month is seen. | timer `pf-hygiene` | 4.4 | PR.PS-01 |
 | LOG-01 | No log alert rule is blind to a host whose logs it should match. | timer `loki-coverage` | 8.2 | PR.PS-04 |
 | VUL-01 | Pending package updates and required reboots are measured every day on the monitoring host and the firewall. | timer `patch-state`, timer `pkg-state` | 7.3 | ID.RA-01, PR.PS-02 |
 | INV-01 | The documented OS versions are checked against what the hosts report every week. | timer `check-versions` | 2.1 | ID.AM-02 |
@@ -42,7 +42,7 @@ A proof metric is a person's proof, timed per thing proved.
 | SUP-04 | Every pinned image whose publisher signs it with Sigstore was signed by the publisher's own release workflow. | required check *Validate configs* | — | — |
 | DOC-01 | The documentation is audited against the code every week. | workflow `weekly-audit.yml` | — | ID.IM-01 |
 | DET-01 | Every Loki alert rule fires on its fixture lines and stays quiet on a near-miss, and Zeek writes the JA4 a replayed capture should produce. | required check *Validate configs* | — | DE.CM-01 |
-| DET-02 | A decoy on the management segment answers on nine service ports, and a bare connection to telnet, SSH or MySQL, or a login or request on any of the other six, raises a critical alert naming the source. | required check *Validate configs* | 13.1 | DE.CM-01 |
+| DET-02 | The decoy on the management segment is configured to answer on nine service ports, and its alert rule raises a critical alert naming the source on fixture lines for a bare connection to telnet, SSH or MySQL, or a login or request on any of the other six. | required check *Validate configs* | 13.1 | DE.CM-01 |
 | DET-03 | A Kerberos ticket for the lab domain's honey account, or any sign-in or password tried as it, raises a level-12 Wazuh alert, proved on replayed events in the pinned manager. | required check *Validate configs* | — | DE.CM-03 |
 | DET-04 | Each Atomic Red Team test the lab runs is vendored unmodified and sha256-pinned, and every Wazuh rule it is expected to raise fires on replayed copies of its events in the pinned manager. | required check *Validate configs* | — | ID.IM-02 |
 | HW-01 | SMART health of the monitoring host's, the firewall's and trinity's disks is read every day. | timer `smart-state`, timer `smart-state-remote`, timer `smart-state-sensitive` | — | DE.CM-09 |
@@ -50,6 +50,7 @@ A proof metric is a person's proof, timed per thing proved.
 | MON-02 | The firewall's uplinks, the DDNS record, the UPS and certificate expiry are read every 15 minutes. | timer `gateway-state` | — | DE.CM-01, DE.CM-09 |
 | MON-03 | Every Alertmanager silence is visible with its start and end. | timer `silence-state` | — | — |
 | AUD-01 | Every scheduled workflow is watched, so an audit that stopped running is noticed. | timer `workflow-state` | — | — |
+| REC-01 | The lab domain is rebuilt from the repository alone, timed, at least once a quarter, and the run is recorded in the Phoenix drill runbook. | person's run `phoenix-drill` | — | ID.IM-02 |
 
 ## Not controls
 
@@ -62,4 +63,16 @@ Jobs and scheduled workflows that back no control, and why.
 - `state-report.yml`: A report. Each quarter it opens a pull request with the State of Elysian counts (ADR-0201); a person reads it, and nothing is claimed of it.
 - `verify-ca-key-backup`: A person's deadline row, not a timer. Its job time outlives a key rotation, so KEY-01 reads the per-key proof it writes instead.
 
-38 controls.
+## Not controls yet
+
+Proofs that exist but back no control yet, and why.
+
+- `segment-proof`: scripts/segment_proof.py sends packets across the firewall by hand, each quarter (ADR-0192, ADR-0196); its first full set ran on 2026-12-07. A manual run writes no evidence the catalogue can watch, so it is not a control yet. One with dated evidence is a separate decision.
+
+## Retired ids
+
+Ids no longer used, and why. An id is never reused.
+
+- VUL-02: Retired before the catalogue was first committed (#1932): no committed control has carried it. It is listed so the gap between VUL-01 and VUL-03 says what it is, and it is not reused.
+
+39 controls.

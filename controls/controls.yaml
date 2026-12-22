@@ -9,7 +9,8 @@
 #                      stale after that job's homelab_job_max_age_seconds.
 #   workflow: <file>   a scheduled workflow in WORKFLOWS of
 #                      scripts/collect-workflow-state.py. Proven at its newest
-#                      completed scheduled run, stale after its max age.
+#                      successful scheduled run, stale after its max age. A
+#                      run that failed is not a proof.
 #   ci: <check>        a required status check in .github/rulesets/main.json.
 #                      Proven by every merge, since main takes nothing that
 #                      failed it; it has no timestamp.
@@ -24,7 +25,10 @@
 #
 # scripts/check_controls.py holds this file to the repository: every piece of
 # evidence must exist, and every job and scheduled workflow must back a
-# control or be listed under `not_a_control` with the reason. It also writes
+# control or be listed under `not_a_control` with the reason. Ids run in
+# order within each family; an id no longer used is listed under `retired`,
+# and never reused. A proof that backs no control yet, and is not a job or a
+# workflow, is listed under `not_yet_a_control`. It also writes
 # docs/controls.md from this file (--write) and, on `make up`,
 # homelab_control_evidence_info into the textfile collector, which
 # controls.rules.yaml joins to the evidence.
@@ -76,6 +80,12 @@ controls:
     cis: ["11.3"]
     csf: [PR.DS-11, RC.RP-03]
 
+  - id: BKP-07
+    claim: An offsite copy of the backups is made at least every 90 days.
+    evidence: [{job: offsite-copy}]
+    cis: ["11.4"]
+    csf: [PR.DS-11]
+
   - id: BKP-08
     claim: >-
       The newest volume set is restored into scratch volumes and proved to
@@ -85,12 +95,6 @@ controls:
     evidence: [{job: restore-drill}]
     cis: ["11.5"]
     csf: [RC.RP-03]
-
-  - id: BKP-07
-    claim: An offsite copy of the backups is made at least every 90 days.
-    evidence: [{job: offsite-copy}]
-    cis: ["11.4"]
-    csf: [PR.DS-11]
 
   - id: ACC-01
     claim: >-
@@ -111,7 +115,13 @@ controls:
     csf: [PR.DS-11]
 
   - id: CHG-01
-    claim: Each host runs main as signed by GitHub and passed by CI, within hours of the merge.
+    # The monitoring host's and trinity's converge jobs only. smaug converges
+    # stacks/media hourly too, but its job, converge-media, is declared in
+    # scripts/smaug-converge.sh and not in install-timers.sh's tables, which
+    # are what this catalogue reads, so it is not evidence here.
+    claim: >-
+      The monitoring host and trinity each run main as signed by GitHub and
+      passed by CI, within hours of the merge.
     evidence: [{job: converge}, {job: converge-sensitive}]
     cis: ["4.1"]
     csf: [PR.PS-01]
@@ -160,6 +170,12 @@ controls:
     cis: ["4.2"]
     csf: [PR.IR-01]
 
+  - id: CFG-03
+    claim: Every running container holds the ports and networks it was created with.
+    evidence: [{job: port-state}]
+    cis: ["4.1"]
+    csf: [PR.PS-01]
+
   - id: CFG-04
     claim: >-
       The live ruleset is read every 15 minutes for rules written in pfSense's
@@ -167,12 +183,6 @@ controls:
       every rule's matches are counted, so one unused for a month is seen.
     evidence: [{job: pf-hygiene}]
     cis: ["4.4"]
-    csf: [PR.PS-01]
-
-  - id: CFG-03
-    claim: Every running container holds the ports and networks it was created with.
-    evidence: [{job: port-state}]
-    cis: ["4.1"]
     csf: [PR.PS-01]
 
   - id: LOG-01
@@ -254,11 +264,16 @@ controls:
     evidence: [{ci: Validate configs}]
     cis: []
     csf: [DE.CM-01]
+
   - id: DET-02
+    # What CI proves, and no more: the configuration and the rule. That the
+    # decoy is up and listening on the host has no evidence here; a vanished
+    # container is left to the generic container rules.
     claim: >-
-      A decoy on the management segment answers on nine service ports, and
-      a bare connection to telnet, SSH or MySQL, or a login or request on any
-      of the other six, raises a critical alert naming the source.
+      The decoy on the management segment is configured to answer on nine
+      service ports, and its alert rule raises a critical alert naming the
+      source on fixture lines for a bare connection to telnet, SSH or MySQL,
+      or a login or request on any of the other six.
     evidence: [{ci: Validate configs}]
     cis: ["13.1"]
     csf: [DE.CM-01]
@@ -310,6 +325,33 @@ controls:
     evidence: [{job: workflow-state}]
     cis: []
     csf: []
+
+  - id: REC-01
+    claim: >-
+      The lab domain is rebuilt from the repository alone, timed, at least
+      once a quarter, and the run is recorded in the Phoenix drill runbook.
+    # A person's deadline row (ADR-0156): `make phoenix-drill-record` on the
+    # monitoring host, once the run's As-run row is on main. The record says
+    # a drill ran, not that it met the RTO; the row says that.
+    evidence: [{job: phoenix-drill}]
+    cis: []
+    csf: [ID.IM-02]
+
+# Ids no longer used, and why. A retired id is never reused.
+retired:
+  VUL-02: >-
+    Retired before the catalogue was first committed (#1932): no committed
+    control has carried it. It is listed so the gap between VUL-01 and
+    VUL-03 says what it is, and it is not reused.
+
+# Proofs that exist but back no control yet, and why. Not jobs or workflows:
+# those go under not_a_control below.
+not_yet_a_control:
+  segment-proof: >-
+    scripts/segment_proof.py sends packets across the firewall by hand, each
+    quarter (ADR-0192, ADR-0196); its first full set ran on 2026-12-07. A
+    manual run writes no evidence the catalogue can watch, so it is not a
+    control yet. One with dated evidence is a separate decision.
 
 # Jobs and scheduled workflows that back no control, and why. An entry here
 # that a control also names, or that no longer exists, fails the check.
