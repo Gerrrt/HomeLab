@@ -12,7 +12,7 @@ out rather than illustrated.
 
 ## What is here now
 
-Six images, captured in a single run on 2026-11-28 over a 24-hour window. One
+Six images, captured in a single run on 2026-12-22 over a 24-hour window. One
 run rather than six afternoons: a set shot at the same moment is comparable,
 and a gap in one of them is visible against the others.
 
@@ -23,15 +23,25 @@ Some things in them are real and should not be tidied away. A screenshot of a
 stack with nothing wrong would be the less honest picture, so each of these is
 recorded here instead of being cropped out:
 
-- **`host-overview.png`:** the alert table shows `HostBatteryTempNotMeasured`
-  for `oracle` and `prometheus`. It is `info` on purpose: neither laptop pack
-  reports a temperature, and the rule says so for as long as that is true (the
-  comment above it in `host.rules.yaml` has why). The `HypervisorGuestStopped`
-  rows for the Packer templates the 2026-10-04 set showed are gone
-  ([#885](https://github.com/Gerrrt/HomeLab/issues/885)).
-- **`internet.png`:** the download dips near 18:00 (to 157 Mb/s), 22:00,
-  04:00 and 14:00 are real tests, not render artefacts. WAN receive errors
-  stayed at zero throughout, so they are not the #914 cable.
+- **`host-overview.png`:** the alert table shows four warnings, from the day
+  after the 2026-12-21 audit: `HardeningCheckFailed` firing on `Saruman` for
+  the `rc_kernels` check, and three pending, `RebootRequired` on `Saruman`,
+  `DisplayUpdatesStalled` on `heimdall` and `GuestAgentSilent` on `Saruman`
+  for the guest `titan`. The `HostBatteryTempNotMeasured` rows the 2026-11-28
+  set showed are not in it.
+- **`internet.png`:** *Latest download*, *Latest upload*, *Latest idle ping*
+  and *Latency under load* read *No data*, and *Speed tests* draws only its
+  two ceilings: no speed test result landed in the window. Why is not
+  established here. WAN receive errors stayed at zero throughout.
+- **`network-snmp.png`:** *Interfaces down* reads 5; the switch rows in
+  *Interface status* show `ether1`, `ether11` and `ether12` down.
+- **`observability-stack.png`:** *Targets up* reads 99 %, so one target was
+  down at the moment of capture.
+
+The 2026-11-28 set's notes, kept as the record: its host alert table showed
+`HostBatteryTempNotMeasured` for `oracle` and `prometheus`, `info` on purpose
+because neither laptop pack reports a temperature; and its *Internet* download
+dips near 18:00 (to 157 Mb/s), 22:00, 04:00 and 14:00 were real tests.
 
 The 2026-10-10 set showed `memtest-ag2` and `memtest-ag3` leading three of the
 Docker Containers legends, scratch containers since removed, and a 32 % uplink
