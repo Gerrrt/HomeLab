@@ -27,6 +27,11 @@ exercises gave it the score.
 | 2 | Proved in CI | A rule naming it fires on a replayed event (Wazuh, `stacks/soc/wazuh/manager/tests/`) or a fixture line (Loki, `stacks/*/loki/tests/`) |
 | 3 | Seen on the lab | A recorded exercise in [`docs/exercises/`](../exercises/README.md) lists it |
 
+A 3 means a recorded exercise ran the technique, not that the estate detected
+it: the exercise's own record says what, if anything, was seen. Some raise no
+signal by their nature, such as offline password cracking (T1110.002), which
+happens on the attacker.
+
 A score is about evidence, not quality. A generic rule proved in CI scores the
 same as a specific one, and a technique with no cell may still be seen by
 Suricata or Zeek, which carry no technique IDs here. The map says what the

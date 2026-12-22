@@ -42,7 +42,7 @@ What this network is actually built to survive:
 | Someone with the trusted Wi-Fi key quietly joining | Kea's lease log reaches Loki; `UnknownDeviceOnTrustedSegment` fires the first time a MAC appears on VLAN 50 in seven days ([ADR-0019](adr/0019-read-device-joins-from-the-dhcp-server.md)) |
 | Losing visibility of a failure | 253 alert rules, 30 days of metrics and logs |
 | Someone on a reachable VLAN silencing an alert to hide a failure | Alertmanager binds to `127.0.0.1`, and shares a Docker network with neither published app (Grafana, speedtest-tracker); silences are made on `prometheus` itself |
-| Mains power loss | **The rack, yes; the monitoring path, yes — on two laptop cells that were measured for the first time on 2026-09-12.** A pack fitted to `mjolnir` on 2026-08-28 passed its self-test; the switch carrying `prometheus` and `oracle` has been on UPS power since 2026-09-08, the TP-Link then and the MokerLink, on outlet group 3, now ([#110](https://github.com/Gerrrt/HomeLab/issues/110)); the laptops ride a cut out on their own batteries, which `HostBatteryHealthLow` in `host.rules.yaml` now reads — `prometheus`'s cell was replaced on 2026-09-18 and reads 101 % of design, `oracle`'s was replaced on 2026-09-29 and reads 100 %, its design figure rather than a learned one ([#531](https://github.com/Gerrrt/HomeLab/issues/531)) — and **each runtime was measured once: `prometheus`'s on 2026-09-19, about 2.5 hours from full at the stack's load, and `oracle`'s on 2026-09-29, about 5.2 hours**; since the same day the projection is recorded on every cut and pages under thirty minutes (`HostBatteryRuntimeLow`, [#532](https://github.com/Gerrrt/HomeLab/issues/532)), but neither pack reports a moving cell temperature, so this row is answered for both hosts' runtime and for neither's cell temperature — see below. **What happens when the cut outlasts the pack is configured and accepted without a live test.** Since 2026-09-23 the firewall's NUT server reads `mjolnir`, and `Saruman` and `smaug` subscribe to it on their own gateway addresses, so a real cut would now try to run the sequence [ADR-0049](adr/0049-shut-down-on-the-ups-from-a-nut-server-on-the-firewall.md) decides: `Saruman` and `smaug` halt first and `morpheus` last. Since the move into the 32U rack on 2026-11-06 the PDU also carries `trinity`, `gandalf` (off until its build) and the console, with `smaug` racked and on the PDU directly rather than by its old long cord to the media room. [ADR-0107](adr/0107-subscribe-trinity-to-the-ups-and-bound-saruman-s-guest-stop.md) makes `trinity` a third subscriber and bounds `Saruman`'s guest stop. `Saruman`'s half was applied on 2026-11-13 (`down=90` on the four ordered guests, and its monitor stays logged in until they are down); `trinity`'s subscription, `HOSTSYNC 600` on `morpheus` and the card's 16-minute threshold followed on 2026-11-20, so all three subscribers would now halt before the pack empties; `gandalf`, the console and `neo` are left to the pack by decision. The pack itself is unmeasured: about 47 minutes at 21 % load is the card's own estimate. Neither the forced-shutdown proof nor a mains pull will be run ([ADR-0121](adr/0121-accept-the-ups-shutdown-without-a-live-test.md)) |
+| Mains power loss | **The rack, yes; the monitoring path, yes — on two laptop cells that were measured for the first time on 2026-09-12.** A pack fitted to `mjolnir` on 2026-08-28 passed its self-test; the switch carrying `prometheus` and `oracle` has been on UPS power since 2026-09-08 ([#110](https://github.com/Gerrrt/HomeLab/issues/110)): a TP-Link at first, and now the MokerLink at U14 on UPS outlet group 3; the laptops ride a cut out on their own batteries, which `HostBatteryHealthLow` in `host.rules.yaml` now reads — `prometheus`'s cell was replaced on 2026-09-18 and reads 101 % of design, `oracle`'s was replaced on 2026-09-29 and reads 100 %, its design figure rather than a learned one ([#531](https://github.com/Gerrrt/HomeLab/issues/531)) — and **each runtime was measured once: `prometheus`'s on 2026-09-19, about 2.5 hours from full at the stack's load, and `oracle`'s on 2026-09-29, about 5.2 hours**; since the same day the projection is recorded on every cut and pages under thirty minutes (`HostBatteryRuntimeLow`, [#532](https://github.com/Gerrrt/HomeLab/issues/532)), but neither pack reports a moving cell temperature, so this row is answered for both hosts' runtime and for neither's cell temperature — see below. **What happens when the cut outlasts the pack is configured and accepted without a live test.** Since 2026-09-23 the firewall's NUT server reads `mjolnir`, and `Saruman` and `smaug` subscribe to it on their own gateway addresses, so a real cut would now try to run the sequence [ADR-0049](adr/0049-shut-down-on-the-ups-from-a-nut-server-on-the-firewall.md) decides: `Saruman` and `smaug` halt first and `morpheus` last. Since the move into the 32U rack on 2026-11-06 the PDU also carries `trinity`, `gandalf` and the console, with `smaug` racked and on the PDU directly rather than by its old long cord to the media room. [ADR-0107](adr/0107-subscribe-trinity-to-the-ups-and-bound-saruman-s-guest-stop.md) makes `trinity` a third subscriber and bounds `Saruman`'s guest stop. `Saruman`'s half was applied on 2026-11-13 (`down=90` on the four ordered guests, and its monitor stays logged in until they are down); `trinity`'s subscription, `HOSTSYNC 600` on `morpheus` and the card's 16-minute threshold followed on 2026-11-20, so all three subscribers would now halt before the pack empties; `gandalf`, the console and `neo` are left to the pack by decision. The pack itself is unmeasured: about 47 minutes at 21 % load is the card's own estimate. Neither the forced-shutdown proof nor a mains pull will be run ([ADR-0121](adr/0121-accept-the-ups-shutdown-without-a-live-test.md)) |
 | The estate being down while the person who runs it is unavailable | **Documentation, yes; data, no copy outside the house, by decision.** ADR-0011 puts the emergency tier on paper; [ADR-0023](adr/0023-keep-the-household-recovery-path-outside-the-estate.md) extends the same reasoning to the sensitive tier's data. That tier has held real photographs since 2026-09-28. [ADR-0122](adr/0122-drop-the-household-copy.md) dropped their copy outside the estate, so a loss of the house loses them — see below |
 
 What it explicitly does **not** defend against: a determined attacker with
@@ -93,13 +93,17 @@ session that a password change does not end.
 Wealthfolio is another, since 2026-12-04 ([ADR-0177](adr/0177-add-wealthfolio-to-the-sensitive-tier-for-investments.md)): one
 household password, OIDC as the only route to more, and sessions that a
 password change does not end either.
-**Grafana is the only one of the six deployed
+[ADR-0222](adr/0222-re-accept-the-sso-deferral-for-wealthfolio-and-memos.md)
+answers ADR-0075's third reopen condition for Memos and Wealthfolio: the
+deferral is re-accepted, with both named beside Immich and Actual.
+**Every one of these is deployed and holds real data
 today**, which makes "no MFA" a standing property of the estate rather than a
-pending piece of work — it closes when an identity provider exists and not
+pending piece of work — for Grafana, Immich, AdGuard Home and the others with
+no factor of their own, it closes when an identity provider exists and not
 before.
 
 **Availability of the data is a separate question from access to it, and it now
-has an answer too.** ADR-0008's tier will hold the household's credentials,
+has an answer too.** ADR-0008's tier holds the household's credentials,
 photographs and documents on one mini PC behind a private CA, so if that box is
 down and the person who runs it is unreachable, the credentials for recovering
 everything else sit behind the thing that broke — and step-ca means the browser
@@ -183,7 +187,7 @@ ground the plaintext limit gives up — are Zeek's (JA4+ since
 [ADR-0069](adr/0069-vendor-the-ja4-scripts-into-the-sensor-stack-rather-than-build-an-image.md)), and east-west traffic between
 the lab's domain guests crosses no router, so `morpheus` never sees a packet of
 it ([#437](https://github.com/Gerrrt/HomeLab/issues/437),
-[ADR-0006](adr/0006-detect-at-the-chokepoint.md)). When that sensor is built its
+[ADR-0006](adr/0006-detect-at-the-chokepoint.md)). The sensor's
 logs stay on `alexander` and never reach `10.0.99.20`, which ADR-0007 requires
 and [ADR-0020](adr/0020-run-the-lab-stack-in-a-guest-with-its-own-prometheus.md)
 enforces by giving the lab no Alertmanager for a ruler to deliver to. So the
@@ -231,7 +235,8 @@ listed in [`network.md`](network.md) and in
 rather than an omission. Hicks reaches management on a named list above a
 logged block, and reaches all of ImaginationLAN by a rule that says so — the
 lab is meant to be reachable from trusted workstations, and cannot be narrowed
-until the lab exists and its list does.
+until there is a list of what a workstation needs in it. The lab exists now;
+the list is what ADR-0031 waits on.
 [ADR-0031](adr/0031-narrow-hicks-to-a-named-list-on-winterfell-and-leave-the-lab-open.md) records
 both, and the two deviations it deliberately left in place: the lab rule is
 TCP-only, with the catch-all carrying the rest, and the DNS and NTP passes to
@@ -355,8 +360,10 @@ why that is the shape, and
 [#363](https://github.com/Gerrrt/HomeLab/issues/363) is what built it.
 
 **The firewall's own addresses are closed to every segment on ssh, http and
-https**, apart from the admin UI and `sshd` at `10.0.99.1` to Hicks, and
-`sshd` there to `prometheus`
+https**, apart from the admin UI and `sshd` at `10.0.99.1` to Hicks, `sshd`
+there to `prometheus`, and the anti-lockout rule pfSense generates on the
+switch LAN, which passes all three to that interface's own address and is
+kept as the way back in
 ([ADR-0129](adr/0129-close-the-firewalls-own-addresses-and-take-passwords-off-its-ssh.md)).
 The key `prometheus` logs in with runs one forced command there, a gate that
 takes a fixed list of read verbs and refuses anything else, and the switch
@@ -375,9 +382,9 @@ second one: per interface, which of the firewall's addresses a host there
 reaches on each of the three ports. `sshd` accepts keys only, and the console
 at the rack is the one place a password still opens it. Since 2026-11-30 the
 claims file asks a third question, `other`, of every other TCP and UDP port.
-Degens and Skids reach nothing of the firewall but their own gateway's DHCP,
-DNS and NTP, behind a logged block of everything else to (self); the other
-segments still reach their gateway and the WAN address on some port.
+Every segment's `other` row is empty but Hicks's, which names Winterfell's
+address: each reaches nothing of the firewall on those ports but its own
+gateway's services, behind a logged block of everything else to (self).
 
 **On Hicks the rest of the firewall is closed too, since 2026-11-30.** The
 segment's own gateway passes DNS, NTP and ping, and a logged block of
@@ -396,8 +403,8 @@ then a logged block stops everything else to *This Firewall (self)*. Until
 then the segment's catch-all carried every port but the three blocked ones to
 `10.0.99.1` and to the WAN address. The
 claims file's `other` row for Winterfell is empty, and `make check-firewall`
-holds it there. CasaBonita's, ImaginationLAN's and Skids' rows still name
-their gateway and the WAN address.
+holds it there. So are the rows for the switch LAN, CasaBonita,
+ImaginationLAN, Skids and Degens, closed the same day.
 
 **Winterfell is the half that has since been narrowed.** On 2026-09-02 the Hicks
 interface gained ten host- and port-scoped passes into 99 and a logged *Block
@@ -413,8 +420,8 @@ section is where the current posture lives.
 
 This section previously said "three exceptions", ADR-0002 said two, and ADR-0008
 said five. All three were counts, and a count cannot express "reachable because
-a catch-all was reached". ADR-0013 supersedes ADR-0002 and replaces the count
-with a list; the audit behind it is recorded there. **A document that overstates
+a catch-all was reached". ADR-0013 supersedes ADR-0002's rule count and replaces
+it with a list; the audit behind it is recorded there. **A document that overstates
 a control is worse than one that admits the exception**, and this one overstated
 it for as long as it was a number.
 
@@ -768,25 +775,26 @@ anything could:
 - delete log ranges through Loki's live delete API, in the store that holds the
   segment's own evidence.
 
-**Authored, and live only after its rollout.** Until the ordered steps in
-`stacks/lab/README.md` have run and their three `curl`s return 401, the
-exposure above is still the running state: none of these hosts converges.
+**Rolled out by hand, as none of these hosts converges:** the ordered steps
+in `stacks/lab/README.md`, closed by the plain ports going on 2026-11-12.
 The fix is the estate's proxy, moved one segment down: the stores on loopback,
-and `stacks/lab/Caddyfile` on `10.0.30.40` with one token each for `odin`,
-`phoenix` and `fenrir`. Those tokens are the lab's own, in
+and `stacks/lab/Caddyfile` on `10.0.30.40` with one token per lab agent and a
+reader token. Those tokens are the lab's own, in
 `secrets/lab.sops.yaml`. A lab host never holds an estate token, and
 `deploy-agent.sh` refuses to decrypt the estate's file for a lab target.
 
-One residual is recorded rather than fixed, and a second was fixed:
+Two weaknesses were fixed after it, and one residual is recorded rather than
+fixed:
 
 - **The tokens no longer cross the segment in plain HTTP.** VLAN 30 is built
   for ARP spoofing, so a token sent in the clear was a token any foothold
   could take. Since [#1430](https://github.com/Gerrrt/HomeLab/issues/1430) the
   proxy serves TLS under the estate CA on `9443` and `13100`, as the estate's
   does (ADR-0086), with `alexander`'s Grafana leaf, which names `10.0.30.40`.
-  All six lab agents push there, and the plain `9090` and `3100` were closed on
-  2026-11-12 (`stacks/lab/README.md`, *The move to TLS*). A stolen token could
-  only ever push, or read; it cannot quit or delete.
+  Every lab agent pushes there; the six of the day had moved, and the plain
+  `9090` and `3100` were closed, on 2026-11-12 (`stacks/lab/README.md`,
+  *The move to TLS*). A stolen token could only ever push, or read; it cannot
+  quit or delete.
 - **Each lab token is bound to its guest** since the estate's were
   ([ADR-0149](adr/0149-bind-each-ingest-token-to-its-host-through-a-relay.md)).
   The lab's proxy sends a push to that token's own ports on the lab's ingest
@@ -989,8 +997,8 @@ assumption consistent with what they are.
 - **The BloodHound stack's key is one recipient on one guest, and has no
   backup** ([#451](https://github.com/Gerrrt/HomeLab/issues/451),
   [ADR-0081](adr/0081-run-bloodhound-ce-on-a-saruman-guest.md)).
-  - **How it is held.** `eden`'s rule sits above the catch-all, with a
-    placeholder until the guest exists. So the host holding a map of the lab
+  - **How it is held.** `eden`'s rule sits above the catch-all, with
+    `eden`'s own key since 2026-10-07. So the host holding a map of the lab
     domain's weaknesses opens its own four secrets and nothing else.
   - **Why it gets no second recipient, unlike ADR-0024's other keys.** What
     the key guards is all re-issuable:
@@ -1058,10 +1066,13 @@ Measured on `prometheus` (10.0.99.20):
 - `/swap.img` is 4 GiB, unencrypted, on that same root filesystem, and in use.
   Anything the stack has held in memory can have been paged into it.
 
-Since [#114](https://github.com/Gerrrt/HomeLab/issues/114) the containers no
-longer contribute to that last line. Every service in
-`stacks/observability/compose.yaml` sets `memswap_limit` equal to its
-`mem_limit`, which is `memory.swap.max = 0` — the stack cannot page out at all.
+Since [#114](https://github.com/Gerrrt/HomeLab/issues/114) the stack's
+default services no longer contribute to that last line. Every service in
+`stacks/observability/compose.yaml`'s default profile sets `memswap_limit`
+equal to its `mem_limit`, which is `memory.swap.max = 0` — they cannot page
+out at all. The services behind a profile set neither, so they can:
+`renderer`, `probe` (which, once started, runs continuously and holds the login
+probe's credentials), `archiver`, and the scan and lint tools.
 Left unset, `memswap_limit` defaults to twice `mem_limit`, so setting a memory
 limit without one would have *increased* what reaches this file: a constrained
 container spills to swap rather than being killed, and Grafana's admin password,
@@ -1251,7 +1262,7 @@ from Home Assistant with *not enough permissions*.
 - In this stack, every service except Alloy and speedtest-tracker runs as a
   non-root uid. docker-socket-proxy runs as 65534 and reaches the socket
   through its group, `DOCKER_GID`, which `render-config.sh` reads from the
-  socket on each host. Across all ten stacks, 21
+  socket on each host. Across all ten stacks, 23
   long-running services run as root, each with every capability dropped
   except the ones it adds back. Each is listed with its reason under
   `HARDENING_EXEMPT` in `scripts/check_compose_health.py`, and a new root
@@ -1292,10 +1303,11 @@ from Home Assistant with *not enough permissions*.
   estate can answer "is the internet slow, and is it us or the ISP". They are
   connects only — nothing is sent, nothing about the estate is disclosed beyond
   the fact that this address exists, which the ISP knows anyway. `tcp_connect`
-  rather than an ICMP prober specifically so that blackbox-exporter keeps
-  `cap_drop: [ALL]`: an `icmp` module needs `CAP_NET_RAW`, and handing one
-  container back a capability the rest of the stack just gave up is a poor
-  trade for a measurement TCP already provides.
+  rather than an ICMP prober, by choice: TCP already provides the
+  measurement. The choice no longer guards a capability. The `icmp_echo`
+  module that [ADR-0112](adr/0112-probe-the-eeros-by-icmp-from-prometheus.md)
+  added pings over an unprivileged datagram socket, not a raw one, so
+  blackbox-exporter keeps `cap_drop: [ALL]` either way.
 - **Miniflux polls the internet from `trinity`, on the same kind of path**
   ([#147](https://github.com/Gerrrt/HomeLab/issues/147), [ADR-0057](adr/0057-add-miniflux-to-the-sensitive-tier-with-its-fetcher-kept-off-winterfell.md)). Every subscribed feed is fetched about once an hour, and that
   is the service working. What it may not do is fetch inward:
@@ -1315,7 +1327,12 @@ from Home Assistant with *not enough permissions*.
   provider is created, and the stack README says so where a reviewer of
   the service reads it. Only a signed-in client could create one, so the
   exposure is the one household password. Wealthfolio Connect, the AI
-  assistant, the MCP server and addons stay off.
+  assistant and addons stay off. The MCP server is on since
+  [ADR-0220](adr/0220-turn-on-wealthfolios-mcp-server-for-the-households-own-tools.md),
+  pinned to the service's own `Host` and audited: `/mcp` takes a Personal
+  Access Token that only a signed-in session can make, one per household
+  tool and machine, scoped to what that tool needs and given an expiry. The
+  stack README holds the rules for a token.
 - **Mealie fetches the page a user pastes, from `trinity`**
   ([#146](https://github.com/Gerrrt/HomeLab/issues/146), [ADR-0060](adr/0060-add-mealie-to-the-sensitive-tier-as-recipes.md)).
   It fetches on request, not on a timer. It does not fetch inward: its
@@ -1328,21 +1345,22 @@ from Home Assistant with *not enough permissions*.
 - **Glance fetches a fixed list from `trinity`**
   ([#1223](https://github.com/Gerrrt/HomeLab/issues/1223), [ADR-0098](adr/0098-add-glance-as-the-operators-start-page-beside-homepage.md),
   [ADR-0100](adr/0100-grow-glance-into-a-homelab-page-and-keep-the-operators-lists-in-sops.md)):
-  Reddit, Hacker News, Open-Meteo, Yahoo Finance, ESPN, GitHub, Google
-  Sheets, YouTube's feeds, the podcasts' own feeds and uselessfacts, on its
+  Reddit, Hacker News, Lobsters, Open-Meteo, Yahoo Finance, CNBC's two
+  market feeds, ESPN, GitHub, Google Sheets, YouTube's feeds, the podcasts'
+  own feeds and uselessfacts, on its
   cache schedule. Every URL it asks is written
   in `glance/` or in the operator's lists in SOPS, and nothing a visitor
   types becomes a fetch, so it has no inward-fetch flag to set. The one
   third-party request the browser makes is for YouTube thumbnails. The feeds people follow are
   fetched by Miniflux's fetcher, under the flag above, and Glance reads them
-  from Miniflux. It has no login. It shows the names of
+  from Miniflux; CNBC's two feeds on the markets page are the exception,
+  fetched by Glance's own RSS widget. It has no login. It shows the names of
   firing alerts, which Grafana shows to the same networks behind a login, and
   that difference is accepted. Every credential it holds but one reads one
   thing: the reader token, which can only query and read Alertmanager's
   alert list (ADR-0202); a Fever key that can only
-  mark items read for a Miniflux user that follows public feeds; an Immich
-  key with only `server.statistics`; the token of Paperless's view-only
-  user; a Google API key restricted to the Sheets API, which can read only
+  mark items read for a Miniflux user that follows public feeds; a Google
+  API key restricted to the Sheets API, which can read only
   sheets already shared by link; and a GitHub token with no permissions.
   The one that can write is the token of Mealie's `glance` user, for the
   meal plan: Mealie has no read-only token, so it can edit the household's
@@ -1367,7 +1385,9 @@ from Home Assistant with *not enough permissions*.
   ([ADR-0202](adr/0202-let-the-reader-token-read-alertmanagers-alert-list.md)):
   the Loki ruler's alerts are only there. That is less than Glance's Homelab and
   Maintenance pages already show, and the page and the Pi hold no credential.
-  **Its household half reads nineteen Home Assistant entities the same way.**
+  **Its household half reads nineteen Home Assistant entities the same way**,
+  their IDs committed because none names a person
+  ([ADR-0223](adr/0223-publish-home-assistant-entity-ids-that-name-no-person.md)).
   Each `/api/ha/NAME` is one `GET /api/states/<entity>` written in the
   Caddyfile: the weather, today's forecast, the alarm's mode, four door
   contacts, two window contacts, whether the house is empty, the thermostat, the
@@ -1396,12 +1416,17 @@ from Home Assistant with *not enough permissions*.
   someone chooses it.
 - `snmp-exporter` is never published to a host interface — it is reachable only
   on the stack's core `observability` network.
-- **The stack is split across four Docker networks** (2026-11-30). Until
-  then every service shared one. Now Grafana shares a network with its two
-  datasources, Prometheus and Loki, and the renderer; speedtest-tracker with
-  Prometheus alone, for its scrape; and `docker-socket-proxy` with Alloy alone,
-  on an internal network, as `oracle`'s `alloy-socket-proxy` is. Neither
-  published app shares a network with Alertmanager or the socket proxy.
+- **The stack is split across six Docker networks**, a split begun on
+  2026-11-30. Until then every service shared one. Now Grafana shares a
+  network with its two datasources, Prometheus and Loki, and the renderer;
+  speedtest-tracker with Prometheus alone, for its scrape; the OpenCanary
+  decoy and the login probe each have one of their own; and
+  `docker-socket-proxy` shares one with Alloy alone, which is internal.
+  `oracle`'s `alloy-socket-proxy`, which `deploy-agent.sh` starts with
+  `docker run`, is not on an internal network: it shares Alloy's own bridge,
+  which Alloy needs to reach the ingest proxy, so it has a route out that the
+  compose proxies do not. Neither published app shares a network with
+  Alertmanager or the socket proxy.
   Grafana's Alertmanager datasource was removed with it, and Loki's delete API
   is off (`deletion_mode: disabled`), since nothing used it. Prometheus and
   Loki stay on Grafana's network by decision, because Grafana cannot query
@@ -1419,7 +1444,7 @@ from Home Assistant with *not enough permissions*.
   system being switched off. Nothing off-host used the port; silences are
   made on this host, over loopback.
 - Prometheus and Loki bind to `127.0.0.1` only, since #182. Their off-host
-  clients (three agents, Glance and Home Assistant) reach them
+  clients (four agents, Glance and Home Assistant) reach them
   through the ingest proxy on `10.0.99.20`, which wants a token and serves
   each token one role. An agent token's pushes go on through the ingest
   relay, which binds them to that token's host
@@ -1472,7 +1497,9 @@ from Home Assistant with *not enough permissions*.
   the socket. It is started by `deploy-agent.sh` as a `docker run`, not from a
   compose file, so no compose check could see it. The script now starts
   `alloy-socket-proxy` beside it, with the same image and allowlist, on a
-  private network. Its `/rootfs/run` is an empty tmpfs, because
+  bridge it shares with Alloy alone and that publishes nothing; unlike the
+  compose proxies' network it is not internal, because Alloy pushes through
+  it. Its `/rootfs/run` is an empty tmpfs, because
   `/:/rootfs:ro` otherwise carries the socket past the proxy: a read-only
   mount does not stop `connect()`, and Alloy is the socket's owner.
   `check_image_pins.py` refuses any `docker run` in the repository, other than
@@ -1515,10 +1542,14 @@ from Home Assistant with *not enough permissions*.
     template without any visible change.
 - Alloy holds no capabilities. It runs as uid 0 with `cap_drop: [ALL]` and
   `no-new-privileges`, so root inside it is subject to file permissions like any
-  other user, and joins only the group that owns `/var/log/syslog` so the auth
-  and syslog sources stay readable (#188). `scripts/deploy-agent.sh` applies
-  the same flags to every Docker host it deploys to, so `oracle`'s agent is
-  no longer the privileged copy it was until #88; on `Saruman` the native
+  other user. It joins three groups: the one that owns `/var/log/syslog`, so
+  the auth and syslog sources stay readable (#188); the image's own `alloy`
+  group, for its data directory; and the operator's, for the TLS syslog key
+  (#1049). The last widens what it reads through `/:/rootfs:ro` to anything
+  on the host the operator's group may read, the 0640 TLS keys under
+  `certificates/` among them; the age key is 0600 and stays out of reach.
+  `scripts/deploy-agent.sh` applies the same flags to every Docker host it
+  deploys to, so `oracle`'s agent is no longer the privileged copy it was until #88; on `Saruman` the native
   package runs as its own unprivileged `alloy` user. That includes the
   read-only root and tmpfs below, and its `alloy-socket-proxy` runs as 65534
   with the socket's group, as the compose proxies do. No compose check reads
@@ -1545,24 +1576,30 @@ from Home Assistant with *not enough permissions*.
   folder created. Alloy is included too: #186 proposed skipping it as
   performative next to `privileged: true`, and that reason left with #188.
 
-- The other six services hold no capabilities either. Each carries
-  `cap_drop: [ALL]` and `no-new-privileges:true` (#187). For five of them this
-  is belt and braces and the honest description matters: they already ran
-  non-root with an effective set of zero, so what the drop clears is the
+- Every service carries `cap_drop: [ALL]` and `no-new-privileges:true`
+  (#187), and two add capabilities back: caddy adds `NET_BIND_SERVICE`, and
+  speedtest-tracker, which starts as root, adds `CHOWN`, `DAC_OVERRIDE`,
+  `FOWNER`, `SETGID`, `SETUID` and `NET_BIND_SERVICE`. The rest hold none.
+  When #187 landed the stack had six services besides Alloy, and for five of
+  them this was belt and braces, and the honest description matters: they
+  already ran non-root with an effective set of zero, so what the drop clears is the
   *bounding* set — the capabilities a process could regain, not any it held.
   What that buys is that a future image bump shipping a setuid or
   file-capability binary cannot be used to gain one, which `no-new-privileges`
-  independently forecloses. None of the six pinned images contains such a
-  binary today; each container's filesystem was exported and scanned for the
+  independently forecloses. None of the six pinned images contained such a
+  binary then; each container's filesystem was exported and scanned for the
   setuid and setgid bits. blackbox-exporter was the exception when #187 landed:
   it was running as uid 0 with the full effective set, so there the drop removed
   something real. #330 then gave it a non-root uid as well, which puts it in the
   same belt-and-braces position as the other five — the position to be in, and
   not a reason to drop either setting.
-- Every service runs under a real init (`init: true`) and a chosen task ceiling
-  (`pids_limit`, 512; 1024 for Alloy) rather than the inherited systemd default
-  of 9056. This was not theoretical: Grafana's https healthcheck was leaking two
-  unreaped `ssl_client` children every 30 seconds and would have exhausted the
+- Every service but speedtest-tracker runs under a real init
+  (`init: true`); speedtest-tracker's s6-overlay is its own PID 1, so `init`
+  is false there. Every service has a chosen task ceiling (`pids_limit`: 512;
+  1024 for Alloy; 4096 for the renderer and the login probe, which run a
+  browser) rather than the inherited systemd default of 9056. This was not
+  theoretical: Grafana's https healthcheck was leaking two unreaped
+  `ssl_client` children every 30 seconds and would have exhausted the
   inherited ceiling about three days after each start (#71).
 - Prometheus carries a byte ceiling as well as a time one, so a change that
   quietly multiplies the series count cannot consume the disk unnoticed.
@@ -1575,14 +1612,24 @@ from Home Assistant with *not enough permissions*.
   repository's id at each job start; the runner refuses a moved tag
   ([ADR-0170](adr/0170-lock-every-workflows-actions-in-actions-lock.md)).
   CI fails a pull request whose lockfile is stale.
-  One image is built rather than pulled: the media stack's `cdrip`, whipper
-  for audio CDs, built on `smaug` from Debian's package
-  ([ADR-0147](adr/0147-build-the-cd-ripper-on-smaug-from-debians-whipper.md)).
-  Its base is pinned by digest, scanned and bumped like every image. **The
-  Debian packages installed on top are not**: they are whatever the archive
-  held on the day of the build. It is bounded by what the container may do.
-  It runs as 65534 with no capabilities and no port, only when a person runs
-  it, and writes only into `erebor/media/rips/`.
+  Three images are built rather than pulled, each from a tracked Dockerfile
+  whose base is pinned by digest, scanned and bumped like every image. What
+  each installs on top is pinned too, and a fix to it lands only with a bump:
+  - The media stack's `cdrip`, whipper for audio CDs, built on `smaug` from
+    Debian's package
+    ([ADR-0147](adr/0147-build-the-cd-ripper-on-smaug-from-debians-whipper.md)).
+    Its packages come from the Debian archive snapshot its base names, not
+    the archive as it stands on the day of the build
+    ([ADR-0184](adr/0184-install-built-images-packages-from-the-snapshot-their-base-names.md)),
+    so one base digest always installs the same whipper and a fix waits for
+    the base to move. It runs as 65534 with no capabilities and no port, only
+    when a person runs it, and writes only into `erebor/media/rips/`.
+  - The observability stack's `probe`, the login-journey runner: `certutil`
+    from the Ubuntu archive snapshot its base names, by the same ADR, and the
+    `playwright` library from its `package-lock.json` by `npm ci`.
+  - The observability stack's `opencanary`, the decoy: the slim Python base
+    and the release from PyPI, every package pinned by hash in its
+    `requirements.txt`.
 - Grafana telemetry and update checks disabled.
 - Stirling-PDF's analytics, PostHog, Scarf and update checks disabled, and its
   heap dump on OOM too, because a dump would put the document being processed
@@ -1636,14 +1683,15 @@ read root-only sysfs and which nothing here references. Before that change Alloy
 ran as uid 0 with the full capability set, a read-only mount of `/`, and could
 therefore read `~/.config/sops/age/keys.txt` directly. It can no longer.
 
-What remains is the Docker socket, and it is the larger half. Read access to
+The Docker socket was the larger half, and it is closed too (#193). Access to
 that API is enough to create a container with `/` mounted read-write, which is
-root on the host and the age key with it — so the paragraph in `SECURITY.md`
-saying file permissions are all that protect the plaintext artefacts is true of
-every process on the host *except* a compromised Alloy. Putting the socket
-behind a proxy that permits only the handful of GETs cAdvisor and the log
-discovery actually use is tracked separately; the privilege reduction above is
-defence in depth, not a closed door.
+root on the host and the age key with it. Alloy no longer mounts it: in every
+stack, and on every host `deploy-agent.sh` reaches, it goes through
+`docker-socket-proxy`, which permits only the handful of GETs cAdvisor and the
+log discovery use and refuses `POST`, and Alloy's `/rootfs/run` is masked so
+the read-only root mount does not carry the socket past the proxy. That moves
+the boundary rather than removing it: the proxy is now the container to look
+at, as `SECURITY.md` says.
 
 ### Image signatures
 
@@ -1704,8 +1752,10 @@ proves it, generated from `controls/controls.yaml`
 ([ADR-0154](adr/0154-keep-a-controls-catalogue-joined-to-existing-evidence.md)).
 CI fails when a control names evidence that does not exist, or when a
 scheduled job backs no control and gives no reason. Prometheus records when
-each control was last proven as
-`homelab_control_last_proven_timestamp_seconds`.
+each control backed by a job, a workflow or a proof metric was last proven, as
+`homelab_control_last_proven_timestamp_seconds`. A control backed only by a
+required check has no series: it is proven by every merge, since `main` takes
+nothing that failed it.
 
 ### ATT&CK coverage
 
@@ -1754,13 +1804,18 @@ mount that already existed. It is `0755` with `0644` files, and it has to be:
 Alloy runs as root with every capability dropped, so it obeys the mode like
 anyone else and a `0600` file would simply be invisible to it.
 
-The contents are four numeric gauges per job — timestamps, a duration and an
-exit code. Nothing secret is written there, and nothing decrypted passes through
-it. What it does create is a path from *write access as that user* to *arbitrary
-metric names and label values in Prometheus*, since the collector will parse
-whatever it finds. Two things bound that: only the deploying user can write, and
-`scripts/run-scheduled.sh` constrains the one operator-supplied field to
-`^[a-z][a-z0-9-]{0,30}$` before it becomes either a filename or a label value.
+It began as four numeric gauges per job — timestamps, a duration and an exit
+code — and is now where every collector's `.prom` file lands: the state
+collectors under `scripts/` write theirs beside `run-scheduled.sh`'s, and the
+units that run as root to read what only root can, such as the SMART
+collector, write there as root. Nothing secret is written there, and nothing
+decrypted passes through it. What it does create is a path from *write access
+as that user or root* to *arbitrary metric names and label values in
+Prometheus*, since the collector will parse whatever it finds. Two things bound
+that: only the deploying user and root can write, and the label values are
+each collector's to bound; `scripts/run-scheduled.sh`, for one, constrains the one
+operator-supplied field to `^[a-z][a-z0-9-]{0,30}$` before it becomes either a
+filename or a label value.
 
 Anyone who can write there can already run the jobs themselves, so this adds no
 privilege — but it is a new file-backed input to the metrics pipeline, and that

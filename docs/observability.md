@@ -25,9 +25,11 @@ built 2026-09-27. Its Alloy pushes that guest's telemetry and the Wazuh
 indexer's health to the lab's stores on `alexander`; nothing of it reaches
 here either.
 
-The one path that does cross belongs to the hypervisor and not to any guest:
+The two paths that do cross belong to the hypervisors and not to any guest:
 `Saruman`'s own agent remote-writes here over a single unlogged pass
-([#88](https://github.com/Gerrrt/HomeLab/issues/88)). A DL360 with an ageing
+([#88](https://github.com/Gerrrt/HomeLab/issues/88)), and since 2026-11-23
+`gandalf`'s does too, metrics only, over a pass to `9090` alone
+([ADR-0126](adr/0126-monitor-gandalf-now-that-it-stays-on.md)). A DL360 with an ageing
 mirrored pair is estate hardware, and its health belongs with the rest of the
 estate's.
 
@@ -42,7 +44,7 @@ it is not closed by anything in this document.
 | Source | Via | Interval | Examples |
 | --- | --- | --- | --- |
 | Linux hosts | Alloy → `node_exporter` | 60s | CPU, memory, filesystem, network, load, clock offset |
-| `smaug`, the NAS | Prometheus → `node_exporter` | 60s | The same, minus network — the one host that is SCRAPED and not pushed to, and the one that ships no logs ([ADR-0016](adr/0016-open-casabonita-inward-and-keep-it-terminal-outward.md), [#255](https://github.com/Gerrrt/HomeLab/issues/255)) |
+| `smaug`, the NAS, and `heimdall`, the wall display | Prometheus → `node_exporter` | 60s | The same, minus network on `smaug` — the two hosts that are SCRAPED and not pushed to, and the two that ship no logs ([ADR-0016](adr/0016-open-casabonita-inward-and-keep-it-terminal-outward.md), [#255](https://github.com/Gerrrt/HomeLab/issues/255), [`build-heimdall.md`](runbooks/build-heimdall.md)) |
 | Docker containers | Alloy → cAdvisor | 60s | Per-container CPU, memory, network, restarts, OOM |
 | Container logs | Alloy → Docker socket | stream | stdout/stderr per container |
 | systemd journal | Alloy | stream | unit, boot ID, transport, priority. Delivery is watched by `JournalSourceStopped` |
@@ -91,7 +93,7 @@ own agent writes over the compose network, not through the proxy, and is the
 only source of `host="morpheus"` and `host="neo"` (network syslog). The relay
 is scraped as `ingest-relay-alloy`, so the agent rules cover it, and
 `IngestRelayDroppingSeries` fires when it refuses a series. The lab's proxy on
-`alexander` binds its own six tokens the same way, with the same
+`alexander` binds its own seven agent tokens the same way, with the same
 `ingest-relay/bind.alloy`, into the lab's stores.
 
 ## Log level normalisation
@@ -127,7 +129,8 @@ anything it cannot classify, which is what keeps the vocabulary *closed*: a
 severity nobody anticipated lands inside the five values instead of becoming a
 sixth.
 
-`scripts/check_dashboards.py` asserts that the values `config.alloy` can emit
+`scripts/check_dashboards.py` asserts that the values `alloy/*.alloy` can emit
+(`logs.alloy` and `syslog.alloy` map them)
 and the values the Logs dashboard's Level picker offers are the same set, and
 that no relabel rule copies a severity into `level` unmapped. That check exists
 because both halves of #83 were invisible in a diff.
@@ -230,15 +233,18 @@ agent that dies just stops pushing, so its `up` goes stale and ages out instead
 of falling** — and `InstanceDown` is `up == 0`, so it cannot see that at all.
 
 Every one of those jobs but one is a container on the compose network or a
-device behind an exporter. The exception is `node`, and it is a MACHINE — `smaug`, which
+device behind an exporter. The exception is `node`, and it holds MACHINES — `smaug`, which
 [ADR-0016](adr/0016-open-casabonita-inward-and-keep-it-terminal-outward.md) put
 on a segment that may not initiate upward, so Prometheus reaches in and scrapes
-it rather than being pushed to ([#256](https://github.com/Gerrrt/HomeLab/issues/256)).
-It is the estate's first scraped host, it needs no new down-detection because
-`InstanceDown` has no job matcher, and it is deliberately **not** called
+it rather than being pushed to ([#256](https://github.com/Gerrrt/HomeLab/issues/256)),
+and since 2026-11-17 `heimdall`, the wall display, which runs no Alloy.
+`smaug` is the estate's first scraped host, and `InstanceDown` covers it: the
+rule leaves out only the `speedtest-tracker` job and `role: display`.
+`heimdall` carries `role: display`, so its down-detection is `DisplayDown`, at
+two hours, instead. The job is deliberately **not** called
 `smaug-metrics`: that name would enrol a pulled job in `RemoteWriteJobStale`,
-whose notification says an Alloy agent has stopped pushing. This host has no
-Alloy agent, by decision.
+whose notification says an Alloy agent has stopped pushing. Neither host has
+an Alloy agent, by decision.
 The *Sample staleness by job* panel is what covers the pushed jobs on the
 dashboard, and the *Every target* table puts `Staleness` next to `Up` for the
 same reason.
@@ -280,7 +286,7 @@ push — which is deliberate: the first is the only one whose `up` can reach 0.
 
 `homelab-security` exists because `syslog.alloy` went to real trouble to extract
 `interface`, `action` and `direction` from pfSense filterlog, and
-`classification` and `priority` from Suricata; six Loki rules fire on them; and
+`classification` and `priority` from Suricata; Loki rules fire on them; and
 nothing charted any of it ([#82](https://github.com/Gerrrt/HomeLab/issues/82)).
 "Network & Firewall" is SNMP — the pf state table and interface counters — and
 says nothing about what the firewall decided. "Logs" counts lines by level. The
@@ -309,7 +315,7 @@ SNMP and fires per declared interface
 in `security.rules.yaml`, which fires only once both interfaces have been silent
 for nine hours — a window read from the stream rather than chosen
 ([#441](https://github.com/Gerrrt/HomeLab/issues/441)); the dashboard's alert
-table lists both alongside the six Loki rules that fire on the parsed labels.
+table lists both alongside the Loki rules that fire on the parsed labels.
 The text panel at the top still says so, rather than letting a flat line be
 read as calm.
 
@@ -662,12 +668,12 @@ argument and for what to do when it exits 1.
 | `containers.rules.yaml` | Restart loops, OOM kills, memory, throttling, and a container running without the ports or networks it declares — `ContainerNetworkingMissing` (critical), from `scripts/collect-port-state.py` |
 | `stack.rules.yaml` | The stack watching itself: config reloads, rule evaluation, notification delivery, log ingestion, and the two cases `up == 0` structurally cannot see — a remote-writing agent that stops pushing, and a scraped target that stops being a target at all. The second is `ScrapeTargetDisappeared`, added with the first scraped host ([#256](https://github.com/Gerrrt/HomeLab/issues/256)): an emptied or unparseable `targets/node.yaml` makes the series vanish rather than fall to 0, so `InstanceDown` stays silent and `RemoteWriteJobStale` excludes scraped jobs by design. `AlloyDown` (2026-10-07) is the one alert per host for the agent itself stopping. It keys on the `<host>-alloy` self-scrape and fires five minutes before `RemoteWriteJobStale` would, and an inhibit rule in `alertmanager.yaml` then holds back that host's per-job alerts. The target for `smaug` was written into `targets/node.yaml` disabled on 2026-09-17 and enabled on 2026-09-19, once the exporter answered from the pool. Split off `containers.rules.yaml` onto `component: stack` in [#81](https://github.com/Gerrrt/HomeLab/issues/81) so a Prometheus that cannot reload its config stops being filed as a container fault. Since [#575](https://github.com/Gerrrt/HomeLab/issues/575) also whether an Alertmanager silence is about to lapse or names no owning issue, read from the per-silence series `scripts/collect_silences.py` writes every fifteen minutes — `alertmanager_silences` is a count per state and cannot say which alert, when, or whose |
 | `watchdog.rules.yaml` | One rule that always fires, so that its absence is detectable |
-| `blackbox.rules.yaml` | Whether an endpoint can actually be reached, from outside the service, and how many days its certificate has left — the sensitive tier's seven-day ACME leaves excepted, which an hours pair watches for a stalled renewal instead — `TlsAcmeRenewalLate` at 48h, `TlsAcmeRenewalStalled` at 36h ([#426](https://github.com/Gerrrt/HomeLab/issues/426)) — Grafana and the wiki verified against the lab CA ([#847](https://github.com/Gerrrt/HomeLab/issues/847)), the APC card's verified against the same CA since 2026-11-24, Prometheus, Loki and Alertmanager over plain http (the switch UI's probes were removed on 2026-09-06, `targets/blackbox.yaml`), each of the household sites behind `trinity`'s Caddy, verified against the tier's root, paging as `SiteDown` after ten minutes so a `make up` restart does not ([#855](https://github.com/Gerrrt/HomeLab/issues/855)), and — the other way round — that the ingest proxy on `10.0.99.20:9090` and `:3100` still refuses a request with no token (`IngestAuthNotEnforced`, [#182](https://github.com/Gerrrt/HomeLab/issues/182)). `EeroUnreachable` is a warning for an eero unit that has not answered ping for five minutes, from the `blackbox-eero` job, through one Winterfell pass in force since 2026-11-11 ([#1228](https://github.com/Gerrrt/HomeLab/issues/1228), [ADR-0112](adr/0112-probe-the-eeros-by-icmp-from-prometheus.md)). The iLO and pfSense UIs are written into `targets/blackbox.yaml` and left disabled: each needs a firewall pass from `10.0.99.20` that is a segmentation decision, not a monitoring one ([#91](https://github.com/Gerrrt/HomeLab/issues/91)). Their certificates' expiry is watched without that pass, from `host.rules.yaml` ([#857](https://github.com/Gerrrt/HomeLab/issues/857)) |
-| `dns.rules.yaml` | Whether the house is still filtering DNS, asked directly at AdGuard Home on port 53 rather than through pfSense. Since [ADR-0055](adr/0055-forward-to-adguard-alone.md) AdGuard is the only forwarder, so `AdGuardNotAnswering` is **critical** at five minutes: the house cannot resolve outside names. `AdGuardNotFiltering` stays a warning, because a filter that fails open is a convenience lost, not an outage. The targets in `targets/blackbox-dns.yaml` are live since 2026-09-28, against AdGuard on `trinity` ([#126](https://github.com/Gerrrt/HomeLab/issues/126), [#404](https://github.com/Gerrrt/HomeLab/issues/404)) |
+| `blackbox.rules.yaml` | Whether an endpoint can actually be reached, from outside the service, and how many days its certificate has left — the sensitive tier's seven-day ACME leaves excepted, which an hours pair watches for a stalled renewal instead — `TlsAcmeRenewalLate` at 48h, `TlsAcmeRenewalStalled` at 36h ([#426](https://github.com/Gerrrt/HomeLab/issues/426)) — Grafana and the wiki verified against the lab CA ([#847](https://github.com/Gerrrt/HomeLab/issues/847)), the APC card's verified against the same CA since 2026-11-24, Prometheus and Loki through the ingest proxy over https verified against the same CA ([ADR-0086](adr/0086-serve-the-ingest-ports-over-tls-under-the-estate-ca.md)), Alertmanager over plain http on the compose network (the switch UI's probes were removed on 2026-09-06, `targets/blackbox.yaml`), each of the household sites behind `trinity`'s Caddy, verified against the tier's root, paging as `SiteDown` after ten minutes so a `make up` restart does not ([#855](https://github.com/Gerrrt/HomeLab/issues/855)), and — the other way round — that the ingest proxy on `10.0.99.20:9090` and `:3100` still refuses a request with no token (`IngestAuthNotEnforced`, [#182](https://github.com/Gerrrt/HomeLab/issues/182)). `EeroUnreachable` is a warning for an eero unit that has not answered ping for five minutes, from the `blackbox-eero` job, through one Winterfell pass in force since 2026-11-11 ([#1228](https://github.com/Gerrrt/HomeLab/issues/1228), [ADR-0112](adr/0112-probe-the-eeros-by-icmp-from-prometheus.md)). The iLO and pfSense UIs are written into `targets/blackbox.yaml` and left disabled: each needs a firewall pass from `10.0.99.20` that is a segmentation decision, not a monitoring one ([#91](https://github.com/Gerrrt/HomeLab/issues/91)). Their certificates' expiry is watched without that pass, from `host.rules.yaml` ([#857](https://github.com/Gerrrt/HomeLab/issues/857)) |
+| `dns.rules.yaml` | Whether the house is still filtering DNS, asked directly at AdGuard Home on port 53 rather than through pfSense. Since [ADR-0055](adr/0055-forward-to-adguard-alone.md) AdGuard is the only forwarder, so `AdGuardNotAnswering` is **critical** at five minutes: the house cannot resolve outside names. `AdGuardNotFiltering` stays a warning, because a filter that fails open is a convenience lost, not an outage. `UnboundNotAnswering` asks the resolver on `morpheus` too, at `10.0.99.1:53`, and is critical at five minutes, suppressed while AdGuard's own probe is failing, since Unbound forwards to AdGuard alone and that page already names the cause. The targets in `targets/blackbox-dns.yaml` are live since 2026-09-28, against AdGuard on `trinity` ([#126](https://github.com/Gerrrt/HomeLab/issues/126), [#404](https://github.com/Gerrrt/HomeLab/issues/404)) |
 | `backup.rules.yaml` | Whether the scheduled maintenance jobs are still being run at all — staleness, failure, never-ran, and the page: `ScheduledJobStaleCritical` at three of a job's own periods and never under a day, because the warning reaches only the in-house channel and a backup that stopped in week one was otherwise a notification repeating on the same network for as long as nobody acted (2026-10-14) — whether the CA key's offline copy has been proved lately ([#496](https://github.com/Gerrrt/HomeLab/issues/496)), and whether the newest backup sets have been carried onto the offsite drive within ninety days ([ADR-0048](adr/0048-carry-the-estates-backup-sets-with-the-second-recipient.md), [ADR-0132](adr/0132-carry-the-offsite-copy-on-the-spare-drive.md)). Also whether GitHub still runs the eight scheduled workflows, which no timer here runs: `ScheduledWorkflowStale` when no scheduled run has finished in nine days (94 for the quarterly State of Elysian report), `ScheduledWorkflowDisabled` when GitHub has turned a schedule off, and `AuditTokenExpiringSoon` 30 days before the weekly audit's one-year Claude token lapses, all from `scripts/collect-workflow-state.py`. And whether the monthly restore drill still proves the newest volume set comes back: `RestoreDrillFailed` names the check that failed, and `RestoreDrillMissed` fires when none has passed in 36 days ([ADR-0176](adr/0176-drill-a-restore-of-the-newest-set-every-month.md)). And whether a SOPS key has gone unchanged past its credential's `max_age_days` in `controls/credentials.yaml` — `SecretPastMaxAge`, a warning, from `scripts/check_secret_age.py` ([ADR-0173](adr/0173-hold-sops-keys-to-an-age-from-their-own-history.md)) |
 | `deploy.rules.yaml` | Whether each host that pulls — `prometheus`, `trinity` ([#533](https://github.com/Gerrrt/HomeLab/issues/533)) and `smaug` ([ADR-0148](adr/0148-converge-smaug-from-a-root-owned-checkout-on-the-pool.md)) — is running what the repository says: an uncommitted edit made on the host, a revision that did not verify, and how far behind `main` it is, and a host whose record stopped arriving. Reads the record `scripts/converge.sh` writes hourly ([#99](https://github.com/Gerrrt/HomeLab/issues/99), [ADR-0021](adr/0021-converge-on-a-timer-instead-of-deploying-over-ssh.md)). Also whether convergence had to start a stack service that something stopped — `DeployServiceRevived` — and whether one has been left stopped for two hours, held or under a backup — `DeployServicesStopped` ([ADR-0087](adr/0087-start-a-stopped-stack-service-from-the-converge-timer.md)). And whether a failed `make up` has frozen a stack, so nothing deploys until a person clears it — `DeployFrozen` ([ADR-0164](adr/0164-freeze-a-stack-after-a-failed-deploy.md)). And whether code merged to `main` is waiting out its four-hour hold, which pages so the owner sees a merge before it runs — `DeployCodeHeld` ([ADR-0207](adr/0207-hold-code-merges-before-a-host-runs-them.md)) |
 | `internet.rules.yaml` | Why the internet is slow ([#914](https://github.com/Gerrrt/HomeLab/issues/914)): three scheduled speed tests in a row under 400 Mbit/s down or 100 up, the WAN held above 85% of what it can carry, frames arriving corrupted on the WAN port — `WanReceiveErrors`, the fault found the day these were written, when a cable between the XB7 and `morpheus` cut downloads to ~2 Mbit/s — and `speedtest-tracker` itself going quiet or unreachable. Also records `homelab_wan_bits_per_second` from pf's own counters for the WAN, `igc0.2` since 2026-12-18. The receive capacity is the plan's 2000 Mbit/s, which the 2.5G path carries end to end; a client on a 1G port tops out near 940. `WanReceiveErrors` reads `neo`'s `sfp-sfpplus2` and `morpheus`'s `igc0`. `speedtest-tracker` is left out of `InstanceDown`, so its outage is a warning and not a page |
-| `range.rules.yaml` | The range host `gandalf`'s own controls, now that it stays on ([ADR-0126](adr/0126-monitor-gandalf-now-that-it-stays-on.md), [#1651](https://github.com/Gerrrt/HomeLab/issues/1651)): the `vmbr1_host_in` ingress barrier, `vmbr0` forwarding and `sshd` forwarding being off (`build-the-playground.md` §2, §4), and the attack-VM stop timer (ADR-0125) — read by `scripts/collect-range-state.sh`. `PveFirewallZeroRules` is here too: the firewall collector exports the rule count but no other rule reads it |
+| `range.rules.yaml` | The range host `gandalf`'s own controls, now that it stays on ([ADR-0126](adr/0126-monitor-gandalf-now-that-it-stays-on.md), [#1651](https://github.com/Gerrrt/HomeLab/issues/1651)): the `vmbr1_host_in` ingress barrier, `vmbr0` forwarding and `sshd` forwarding being off (`build-the-playground.md` §2, §4) — read by `scripts/collect-range-state.sh`. ADR-0125's attack-VM stop timer was watched here too, until [ADR-0209](adr/0209-keep-ragnarok-on-as-a-desktop-that-reaches-hackthebox.md) kept `ragnarok` on and retired it. `PveFirewallZeroRules` is here too: the firewall collector exports the rule count but no other rule reads it |
 | `ids.rules.yaml` | Whether Suricata is running on each interface it is declared for, read from the firewall's process table over SNMP — the fast, per-interface half; `SuricataLogsStopped` in `loki/rules/security.rules.yaml` is the slow, aggregate half ([#90](https://github.com/Gerrrt/HomeLab/issues/90), [#441](https://github.com/Gerrrt/HomeLab/issues/441)) |
 
 **Every critical alert links to a runbook** ([#842](https://github.com/Gerrrt/HomeLab/issues/842)).
@@ -695,15 +701,15 @@ in `blackbox.rules.yaml`, all three in `dns.rules.yaml`, all five in `range.rule
 the three container-state rules from
 [#838](https://github.com/Gerrrt/HomeLab/issues/838) and
 `PrometheusSizeRetentionActive`, `Watchdog`, the three iLO rules from
-[#76](https://github.com/Gerrrt/HomeLab/issues/76), all seven in
-`backup.test.yaml`, all ten in `deploy.test.yaml`, the three Loki ruler
+[#76](https://github.com/Gerrrt/HomeLab/issues/76), every rule
+`backup.test.yaml` and `deploy.test.yaml` select, the three Loki ruler
 rules from [#837](https://github.com/Gerrrt/HomeLab/issues/837), the five self-monitoring
 rules from [#840](https://github.com/Gerrrt/HomeLab/issues/840), `RemoteWriteJobStale`,
 `ScrapeTargetDisappeared`,
 `SuricataStopped`, the two gateway rules from
 [#353](https://github.com/Gerrrt/HomeLab/issues/353), the two dynamic DNS rules from
-[#604](https://github.com/Gerrrt/HomeLab/issues/604), and all sixty-seven in
-`host.rules.yaml` —
+[#604](https://github.com/Gerrrt/HomeLab/issues/604), and every rule in
+`host.rules.yaml`, among them
 `HostDiskWillFillIn24h` from [#189](https://github.com/Gerrrt/HomeLab/issues/189),
 six more from [#320](https://github.com/Gerrrt/HomeLab/issues/320), the four
 SMART rules from [#351](https://github.com/Gerrrt/HomeLab/issues/351),
@@ -879,8 +885,8 @@ described in [its own section](#the-dead-mans-switch) below.
 | `warning` (anything else) | `default` | 30s | 12h |
 | `info` | `null` | never | — |
 
-Security has its own destination at both severities because fifty-one rules carry
-`category: security` — SSH brute force, a terminal segment reaching the internal
+Security has its own destination at both severities because many rules carry
+`category: security` (fifty-three on 2026-12-21) — SSH brute force, a terminal segment reaching the internal
 network, IoT lateral movement, priority-1 Suricata, Suricata not running — and routed on `severity`
 alone, the warning-severity half of that list arrived in the default channel on
 a 12-hour repeat, indistinguishable from a disk filling up. `category=power`
@@ -1101,7 +1107,10 @@ all commands someone had to remember, and nothing ran any of them
 a job that stops being run is silent, and silence is also what a healthy week
 looks like.
 
-Four of them are now systemd timers on the monitoring host. Every run — timer or
+Three of those four are now systemd timers on the monitoring host, beside many
+more jobs since (the full schedule is in
+[`runbooks/schedule-maintenance.md`](runbooks/schedule-maintenance.md));
+`secrets-verify-backup` stays a human proof, below. Every run — timer or
 human — goes through `scripts/run-scheduled.sh`, which records four gauges into
 a textfile the node exporter already scrapes:
 
@@ -1144,15 +1153,18 @@ for the sets themselves, which carries the newest of each kind onto the
 offsite drive and hashes it there ([ADR-0132](adr/0132-carry-the-offsite-copy-on-the-spare-drive.md)). `OffsiteCopyStale` nags at
 ninety days instead. `trinity` has no such job: its household copy and
 `HouseholdCopyStale` went with
-[ADR-0122](adr/0122-drop-the-household-copy.md). Three outputs leave: `backup-firewall` copies each export
+[ADR-0122](adr/0122-drop-the-household-copy.md). Four outputs leave: `backup-firewall` copies each export
 to `oracle` and fails if it cannot, so its failure alert doubles as "the config
-has stopped leaving this host"; since
+has stopped leaving this host"; `backup-switch` does the same with `neo`'s
+export; since
 [#535](https://github.com/Gerrrt/HomeLab/issues/535) `backup-volumes` does the
 same with each weekly set; and since
-[#484](https://github.com/Gerrrt/HomeLab/issues/484) `backup-nas` — the one
-job that first *fetches* from another host, the media tier's state off `smaug` —
-copies its set the same way. `verify-backups` hashes the far side of both
-set directories every morning. No rule names any of the three; the generic
+[#484](https://github.com/Gerrrt/HomeLab/issues/484) `backup-nas`, the media
+tier's state off `smaug`, copies its set the same way. Four jobs first *fetch*
+from another host: `backup-firewall`, `backup-switch` and `backup-nas`, and
+`backup-wiki`, which runs the other way and pulls the wiki's `pg_dump` off
+`oracle` to here. `verify-backups` hashes the far side of both
+set directories every morning. No rule names any of them; the generic
 pair carries them all.
 
 Installing, tuning and troubleshooting all of it:
@@ -1172,7 +1184,8 @@ short:
   `node_exporter` in that host's own compose stack, then a target in
   `prometheus/targets/node.yaml` with `instance` set to the hostname. The
   direction reverses when the segment demands it, and the tool reverses with
-  it — `smaug` is the only one today.
+  it — `smaug` and `heimdall` are the two today, `heimdall`'s exporter
+  installed as a package by its runbook rather than in a compose stack.
 - **An SNMP device:** append a target to
   `prometheus/targets/snmp.yaml` and a module plus auth to
   `snmp-exporter/generator.yaml`. file_sd picks the target up within five
@@ -1203,7 +1216,7 @@ make up                    # render secrets, start everything
 make ps                    # container status
 make logs SERVICE=grafana  # tail one service
 make reload                # hot-reload Prometheus, Alertmanager, snmp-exporter
-make validate              # everything CI runs
+make validate              # the local validation suite: CI's checks, less those that need its runners
 make backup                # quiesce, archive, encrypt and verify the data volumes
 make restore ARGS=--list   # the backup sets that exist
 make down                  # stop, keep data

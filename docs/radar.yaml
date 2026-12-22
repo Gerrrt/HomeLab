@@ -16,7 +16,8 @@
 # `why`, for the declines the 2026-11-30 audit plan made without an ADR.
 #
 # `reviewed` is the date someone last read every row against the repository.
-# scripts/check_radar.py opens an issue once it is more than 92 days old, from
+# scripts/check_radar.py opens an issue once it is more than 99 days old (a
+# quarter and a week's grace, its REVIEW_DAYS), from
 # the weekly End-of-life watch (review-the-tech-radar.md says how).
 
 reviewed: 2026-12-08
@@ -30,7 +31,7 @@ blips:
   - {name: TrueNAS, quadrant: platforms, ring: adopt, adr: ["0040", "0133"]}
   - {name: RouterOS on the CRS326, quadrant: platforms, ring: adopt, adr: ["0041"]}
   - {name: Raspberry Pi 5 wall kiosk, quadrant: platforms, ring: adopt, adr: ["0119"]}
-  - {name: Docker Compose, one stack per host, quadrant: platforms, ring: adopt, adr: ["0004"]}
+  - {name: "Docker Compose, one stack per host", quadrant: platforms, ring: adopt, adr: ["0004"]}
   - {name: Wiki.js, quadrant: platforms, ring: adopt, adr: ["0089", "0108"]}
   - {name: Home Assistant, quadrant: platforms, ring: adopt, adr: ["0097", "0104"]}
   - {name: Glance, quadrant: platforms, ring: adopt, adr: ["0098", "0103"]}
@@ -43,8 +44,8 @@ blips:
 
   # tools --------------------------------------------------------------------
   - {name: SOPS and age, quadrant: tools, ring: adopt, adr: ["0005", "0024", "0173"]}
-  - {name: Prometheus, Loki and Alloy, quadrant: tools, ring: adopt, adr: ["0003"]}
-  - {name: Wazuh, quadrant: tools, ring: adopt, adr: ["0030", "0094"]}
+  - {name: "Prometheus, Loki and Alloy", quadrant: tools, ring: adopt, adr: ["0003"]}
+  - {name: Wazuh, quadrant: tools, ring: adopt, adr: ["0030", "0094", "0219"]}
   - {name: Zeek, quadrant: tools, ring: adopt, adr: ["0068", "0155"]}
   - {name: Open vSwitch, quadrant: tools, ring: hold, adr: ["0068"]}
   - {name: Velociraptor, quadrant: tools, ring: adopt, adr: ["0030", "0183"]}
@@ -58,7 +59,7 @@ blips:
   - {name: Caldera, quadrant: tools, ring: hold, adr: ["0189"]}
   - {name: OpenCanary, quadrant: tools, ring: trial, adr: ["0187"]}
   - {name: Sliver, quadrant: tools, ring: adopt, adr: ["0095"]}
-  - {name: OpenVAS, on demand only, quadrant: tools, ring: adopt, adr: ["0093"]}
+  - {name: "OpenVAS, on demand only", quadrant: tools, ring: adopt, adr: ["0093"]}
   - {name: cosign signer verification, quadrant: tools, ring: adopt, adr: ["0161"]}
   - {name: coverage.py, quadrant: tools, ring: adopt, adr: ["0179"]}
   - {name: kcov, quadrant: tools, ring: assess, adr: ["0179"]}
@@ -89,7 +90,8 @@ blips:
   - {name: Controls catalogue with freshness, quadrant: techniques, ring: adopt, adr: ["0154", "0180"]}
   - {name: OSCAL, quadrant: techniques, ring: hold, adr: ["0154"]}
   - {name: Detection replay in CI, quadrant: techniques, ring: adopt, adr: ["0155"]}
-  - {name: Sigma rules, quadrant: techniques, ring: hold, adr: ["0155"]}
+  - {name: Sigma converted to LogQL, quadrant: techniques, ring: hold, adr: ["0155"]}
+  - {name: Sigma rules in the Wazuh 5 indexer, quadrant: techniques, ring: trial, adr: ["0219"]}
   - {name: Patch rings, quadrant: techniques, ring: adopt, adr: ["0160"]}
   - {name: Service-level objectives from probes, quadrant: techniques, ring: adopt, adr: ["0162"]}
   - {name: Changelog fragments, quadrant: techniques, ring: adopt, adr: ["0169"]}
@@ -112,10 +114,8 @@ blips:
     quadrant: techniques
     ring: hold
     why: "Declined in the 2026-11-30 audit plan: the weekly audit is the one scheduled Claude review."
-  - name: A public docs site
-    quadrant: techniques
-    ring: hold
-    why: "Declined in the 2026-11-30 audit plan: the repository is the documentation."
+  - {name: A curated user guide on GitHub Pages, quadrant: techniques, ring: trial, adr: ["0221"]}
+  - {name: Publishing docs/ whole as a site, quadrant: techniques, ring: hold, adr: ["0221"]}
 
   # languages-and-frameworks -------------------------------------------------
   - name: Python standard library checkers with embedded fixtures

@@ -371,7 +371,7 @@ render: ## Decrypt secrets and render runtime config
 # ---------------------------------------------------------------------------
 
 .PHONY: validate
-validate: ## Run every check CI runs
+validate: ## Run the local validation suite (not all of CI: see CLAUDE.md)
 	./scripts/validate.sh
 
 .PHONY: lint

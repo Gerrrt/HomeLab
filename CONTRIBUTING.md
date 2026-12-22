@@ -17,9 +17,10 @@ too, and are held to the same rules as the maintainer's own.
 
 1. **Start from a fresh `main`.** The documents move daily.
 2. **One change per pull request**, linked to its issue. `main` takes changes
-   only by pull request, squash-merged, and only once the five required
+   only by pull request, squash-merged, and only once the six required
    checks pass: *Lint*, *Validate configs*, *Boot hardened services*,
-   *Secret scan* and *No close keyword in prose*
+   *Secret scan*, *No close keyword in prose* and *Human read*, which
+   passes a risky path only once the owner has added the `human-read` label
    ([`.github/OVERVIEW.md`](.github/OVERVIEW.md)).
 3. **Fill in the four sections** of
    [`.github/pull_request_template.md`](.github/pull_request_template.md):

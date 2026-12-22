@@ -79,6 +79,14 @@
 > ([#421](https://github.com/Gerrrt/HomeLab/issues/421)). Each rule, export,
 > alias and command below that names `.110` now names `.20`, and the decision
 > is unchanged. The text below is left as written, per ADR-0001.
+>
+> [!NOTE]
+> **`ragnarok` is always on.**
+> [ADR-0209](0209-keep-ragnarok-on-as-a-desktop-that-reaches-hackthebox.md)
+> (2026-12) supersedes the attack-VM half of ADR-0125: the deadline,
+> `scripts/ragnarok-stop.sh` and `range-extend` are retired, so a note here
+> that says `ragnarok` stops at a deadline no longer holds. The text here is
+> left as written, per ADR-0001 and ADR-0115.
 
 ## Context
 

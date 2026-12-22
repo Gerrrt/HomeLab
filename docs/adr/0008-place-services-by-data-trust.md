@@ -2,6 +2,16 @@
 
 **Status:** Accepted · 2026-08
 
+> [!NOTE]
+> Three later ADRs changed this one in their bodies.
+> [ADR-0035](0035-scope-the-99-to-20-rule-to-the-hue-bridge.md) narrowed the
+> `99 → 20` rule below to `trinity` reaching the Hue bridge on 80 and 443.
+> [ADR-0056](0056-decline-plex-because-every-screen-on-casabonita-plays-jellyfin.md)
+> declined Plex: the media tier has no Plex beside Jellyfin.
+> [ADR-0060](0060-add-mealie-to-the-sensitive-tier-as-recipes.md) added
+> Mealie to the sensitive tier by this ADR's own test. The text here is left
+> as written, per ADR-0001 and ADR-0115.
+
 ## Context
 
 The network is well segmented and thinly served. Beyond the observability stack
