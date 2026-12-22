@@ -248,7 +248,7 @@ inbound passes may still reach it. Data flow and the maintained Mermaid topology
 ├── vex/                      # VEX statements for CVE findings that do not apply (ADR-0186)
 ├── site/                     # the curated user guide published on GitHub Pages (ADR-0221)
 ├── .github/                  # CI, Dependabot, the ruleset on main — see OVERVIEW.md
-├── SECURITY.md               # disclosure policy, response process and known exposure
+├── SECURITY.md               # disclosure policy and response process
 ├── CONTRIBUTING.md           # how a change is made and what it must carry
 ├── GOVERNANCE.md             # who decides, how, and each role's duties
 ├── CODE_OF_CONDUCT.md        # Contributor Covenant 2.1
@@ -425,8 +425,8 @@ owner-linked device names, camera placement) are in
 
 Historical credential exposure in this repository's git history is documented
 there too, along with the runbooks to remediate it — including the parts not yet
-done. [`SECURITY.md`](SECURITY.md) carries the disclosure policy and a summary of
-what is known.
+done, in one table with every other known exposure.
+[`SECURITY.md`](SECURITY.md) carries the disclosure policy.
 
 Container images are pinned by **tag and digest**. A tag is a mutable pointer; a
 digest is the content hash, so a moved tag cannot change what gets deployed. CI

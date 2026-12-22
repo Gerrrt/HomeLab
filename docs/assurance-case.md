@@ -25,8 +25,8 @@ criterion asks:
    countered ([common weaknesses](#4-common-weaknesses-countered)).
 
 What a user can and cannot expect, the security requirements themselves, is
-the [threat model](security.md#threat-model) in `docs/security.md`, the
-[*Known exposure*](../SECURITY.md#known-exposure) table in `SECURITY.md`, and
+the [threat model](security.md#threat-model) and the
+[*Known exposure*](security.md#known-exposure) table in `docs/security.md`, and
 the controls in [`TRUST.md`](../TRUST.md).
 
 ## 1. Threat model
@@ -50,7 +50,8 @@ filtering by domain or port, and MFA on the internal services, which has its
 own expiry ([ADR-0022](adr/0022-expire-the-sso-deferral-when-the-tier-holds-real-data.md)).
 Those exclusions, and the reason for each, are in
 [the threat model](security.md#threat-model). A residual accepted within what
-it does defend is a row in `SECURITY.md`'s *Known exposure*, with its reason.
+it does defend is a row in [*Known exposure*](security.md#known-exposure),
+with its reason.
 
 ## 2. Trust boundaries
 
@@ -118,7 +119,7 @@ infrastructure code, by CWE, and what counters each.
 | Improper input validation (CWE-20) | Data from a less trusted side is parsed without a shell and checked against an allowlist, with fixtures that fail the check | [ADR-0070](adr/0070-let-guest-disk-capacity-cross-read-through-the-hypervisor.md), `scripts/*.py --self-test` |
 | Server-side request forgery (CWE-918) | Miniflux's fetcher and Mealie's URL import refuse private addresses. Home Assistant's LG webOS integration does not, and is an accepted residual (see below). Neither does a Wealthfolio custom price provider, so none is created (see below) | [ADR-0057](adr/0057-add-miniflux-to-the-sensitive-tier-with-its-fetcher-kept-off-winterfell.md), [ADR-0060](adr/0060-add-mealie-to-the-sensitive-tier-as-recipes.md), [ADR-0097](adr/0097-reach-the-lg-tv-from-home-assistant-and-wake-it-across-the-vlan.md) |
 | Missing authentication for a critical function (CWE-306) | Ingest and admin APIs behind a token proxy; Alertmanager on loopback | [ADR-0067](adr/0067-authenticate-the-ingest-ports-with-a-token-per-client.md), [ADR-0012](adr/0012-publish-only-ports-with-an-off-host-consumer.md) |
-| Default credentials (CWE-1392) | Service credentials rendered from SOPS rather than left at the image's default; second-hand hardware checked for factory credentials before it carries anything | [`SECURITY.md`](../SECURITY.md#known-exposure) |
+| Default credentials (CWE-1392) | Service credentials rendered from SOPS rather than left at the image's default; second-hand hardware checked for factory credentials before it carries anything | [Known exposure](security.md#known-exposure) |
 | Execution with unnecessary privileges (CWE-250) | Non-root services, dropped capabilities, `no-new-privileges`, each root exception listed and checked | [Hardening](security.md#hardening-applied-to-the-stack) |
 | Improper certificate validation (CWE-295) | The estate's clients verify against its own CA, with the exceptions listed below | [ADR-0086](adr/0086-serve-the-ingest-ports-over-tls-under-the-estate-ca.md) |
 | Download of code without an integrity check (CWE-494) | Images pinned by digest; actions locked by commit in `actions.lock`; Python and Ansible dependencies pinned; packages a local Dockerfile installs come from the snapshot its base names ([ADR-0184](adr/0184-install-built-images-packages-from-the-snapshot-their-base-names.md)), or from PyPI pinned by hash for `opencanary` | [ADR-0170](adr/0170-lock-every-workflows-actions-in-actions-lock.md), `scripts/check_image_pins.py` |
@@ -167,4 +168,4 @@ known gaps, each written down where it is owned:
   Continuity of the GitHub project is the open `access_continuity` item in
   [`GOVERNANCE.md`](../GOVERNANCE.md#continuity).
 - **Accepted residuals**, each with its reason, are in
-  [`SECURITY.md`](../SECURITY.md#known-exposure).
+  [`security.md`](security.md#known-exposure).

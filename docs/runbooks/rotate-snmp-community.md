@@ -257,7 +257,7 @@ has a second way in. The junk line is the control that makes the `PASS` above
 mean the credential was checked. A junk string answered over either PDU is
 `FAIL` in both modes. GETBULK used to be a `WARN`, because the MokerLink that
 was `neo` until 2026-11-05 answered GETBULK to any community of sixteen
-characters or fewer and no configuration changed that (`SECURITY.md`, #84);
+characters or fewer and no configuration changed that ([`security.md`](../security.md#known-exposure), #84);
 the CRS326 refuses both PDUs, so nothing needs the exception. A device
 answering junk over GET has its stock and old-community lines skipped as
 meaningless. A stock string answering is `FAIL` in both modes, so the weekly
@@ -392,15 +392,14 @@ encrypts values and leaves keys in plaintext.
 Then close the loop, because these files carry the rotation's status and will
 otherwise assert it never happened:
 
-- [`SECURITY.md`](../../SECURITY.md) — the "Known exposure" row. This is the
-  ledger; correct it here first.
-- [`docs/security.md`](../security.md) — the historical-exposure row and the
-  SNMPv2c bullets, which `SECURITY.md` points at for detail. Leaving this one
-  stale makes the two disagree, which is worse than either being stale alone.
+- [`docs/security.md`](../security.md#known-exposure) — the *Known exposure*
+  row, which is the ledger, and then the SNMPv2c bullets further down the same
+  file. Leaving either stale makes the two disagree, which is worse than both
+  being stale alone.
 - [`docs/roadmap.md`](../roadmap.md) — the entry leaves, and the rotation
   goes to [`docs/changelog.md`](../changelog.md) under the date.
 
-[`secrets/README.md`](../../secrets/README.md) points at `SECURITY.md` rather
+[`secrets/README.md`](../../secrets/README.md) points at that table rather
 than restating the status, and needs no edit. Keep it that way.
 
 Record what `snmp-verify` actually printed — which devices passed, which refused

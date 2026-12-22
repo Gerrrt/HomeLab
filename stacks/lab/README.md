@@ -166,8 +166,8 @@ token mapped to. A client still on its old config shows there as `-`.
 
 Nothing pages if this later stops being true. The lab has no blackbox exporter
 and no Alertmanager (ADR-0020), so the three `curl`s are the check, re-run after
-any change to the Caddyfile. A lab failure that reaches the estate is
-[#858]'s question.
+any change to the Caddyfile. [#858], closed 2026-10-07, made a crashed lab
+service page through the estate; it does not cover this.
 
 ## The move to TLS (#1430)
 

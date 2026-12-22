@@ -25,7 +25,7 @@ below. The catalogues (`controls/`, `slo/`, `capacity/`, `atomics/`,
 | File | What it is |
 | --- | --- |
 | [`README.md`](https://github.com/Gerrrt/HomeLab/blob/main/README.md) | The tour, with the diagram and the stack. |
-| [`SECURITY.md`](https://github.com/Gerrrt/HomeLab/blob/main/SECURITY.md) | How to report a problem, and what is already known. |
+| [`SECURITY.md`](https://github.com/Gerrrt/HomeLab/blob/main/SECURITY.md) | How to report a problem, and where what is already known is listed. |
 | [`CONTRIBUTING.md`](https://github.com/Gerrrt/HomeLab/blob/main/CONTRIBUTING.md) | How a change is made and what it must carry. |
 | [`GOVERNANCE.md`](https://github.com/Gerrrt/HomeLab/blob/main/GOVERNANCE.md) | Who decides, and how. |
 | [`TRUST.md`](https://github.com/Gerrrt/HomeLab/blob/main/TRUST.md) | Each claimed control, and where it is seen proven. |

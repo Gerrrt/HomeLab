@@ -127,7 +127,9 @@ git push --force --tags origin
 - **Every existing clone must be re-cloned.** A stale clone that pushes will
   reintroduce the removed objects.
 - GitHub keeps unreachable objects for a while. To have them purged sooner, ask
-  GitHub Support to run garbage collection on the repository.
+  GitHub Support to run garbage collection on the repository. The request for
+  the 2026-08-19 purge is tracked on
+  [#2389](https://github.com/Gerrrt/HomeLab/issues/2389).
 - **Forks keep their own copy of everything.** If the repository has been forked,
   the secrets are still public through the fork and no amount of rewriting your
   copy changes that. This is the single strongest argument for rotating first

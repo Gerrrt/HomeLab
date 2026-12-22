@@ -459,8 +459,7 @@ new keypair whose public half matches nothing.
    of them is the house and the other is the record — and
    [`restore-the-sensitive-tier.md`](restore-the-sensitive-tier.md), because it
    is the household's own data.
-8. [`security.md`](../security.md) and [`SECURITY.md`](../../SECURITY.md) — the
-   threat model, and every residual accepted rather than fixed. Read these
+8. [`security.md`](../security.md) — the threat model, and every residual accepted rather than fixed. Read these
    before concluding that something here is an oversight.
 9. [`docs/adr/`](../adr) — when you want to know why, including the costs that
    were accepted knowingly. [`roadmap.md`](../roadmap.md) is the shape of
