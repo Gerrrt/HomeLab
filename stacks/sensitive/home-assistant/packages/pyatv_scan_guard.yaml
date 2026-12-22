@@ -13,6 +13,7 @@
 #
 # Delete this file and the component when Home Assistant ships a pyatv with
 # the fix (postlund/pyatv#2930), under #1393. The component warns in the log when the
-# installed pyatv is not the version its patch was written for.
+# installed pyatv is not the version its patch was written for, and
+# HomeAssistantPatchNotApplied fires on that warning.
 
 pyatv_scan_guard:

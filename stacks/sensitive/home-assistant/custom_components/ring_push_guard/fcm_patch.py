@@ -113,6 +113,8 @@ def build_handler(original: Any) -> Any:
 
 def apply_patch() -> bool:
     """Patch the push client if the installed firebase_messaging is a known one."""
+    # HomeAssistantPatchNotApplied (loki/rules/home-assistant.rules.yaml) matches
+    # the two warnings below by their words. Change both together.
     try:
         version = metadata.version("firebase_messaging")
     except metadata.PackageNotFoundError:

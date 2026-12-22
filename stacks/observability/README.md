@@ -89,7 +89,7 @@ alertmanager/
   alertmanager.yaml        severity + category routing, inhibition
 loki/
   loki-config.yaml         single-binary, filesystem, 30-day retention
-  rules/*.rules.yaml       41 LogQL rules, security, deception, display, watchdog and NUT, evaluated by Loki's ruler
+  rules/*.rules.yaml       42 LogQL rules, security, deception, display, Home Assistant, watchdog and NUT, evaluated by Loki's ruler
   tests/*.test.yaml        LogQL rule tests — a firing and a quiet case for every rule
 alloy/                     the agent config — Alloy loads the directory
   config.alloy             every monitored host: the metrics pipeline

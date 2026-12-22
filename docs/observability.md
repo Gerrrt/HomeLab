@@ -397,7 +397,7 @@ separates a quiet stream from a stopped one.
 
 ## Alerting
 
-254 rules in total: 213 metric-based in `prometheus/rules/`, and 41 log-based in
+255 rules in total: 213 metric-based in `prometheus/rules/`, and 42 log-based in
 `loki/rules/`.
 
 ### Log-based (Loki ruler)
@@ -503,6 +503,15 @@ seconds. The rule sees only that the polling stopped, which has three causes:
 
 `DisplayDown` waits two hours, so a Pi that is off fires this one first. The
 alert's description puts the three checks in that order.
+
+`loki/rules/home-assistant.rules.yaml` watches our own patches to three of
+Home Assistant's libraries. `HomeAssistantPatchNotApplied` (warning) fires when
+`ring_push_guard` or `pyatv_scan_guard` logs that the library it found is
+missing or is not the version it was written for. The patch is then off while
+Home Assistant runs normally, which is what an image bump can do. The line is
+written once per start, so the rule looks back seven days and outlives the fix
+by up to that long
+([`triage-a-warning.md`](runbooks/triage-a-warning.md#home-assistants-library-patches)).
 
 **OOM kills have four owners** ([#903](https://github.com/Gerrrt/HomeLab/issues/903), [#1095](https://github.com/Gerrrt/HomeLab/issues/1095)):
 

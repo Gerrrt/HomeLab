@@ -93,6 +93,8 @@ def build_lookup(scan_module: Any) -> Any:
 
 def apply_patch() -> bool:
     """Patch the unicast scanner if the installed pyatv is a known one."""
+    # HomeAssistantPatchNotApplied (loki/rules/home-assistant.rules.yaml) matches
+    # the two warnings below by their words. Change both together.
     try:
         version = metadata.version("pyatv")
     except metadata.PackageNotFoundError:

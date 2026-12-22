@@ -512,6 +512,13 @@
    "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing",
    "runbook_title": "Triage a warning › A collector stopped writing"
   },
+  "HomeAssistantPatchNotApplied": {
+   "severity": "warning",
+   "source": "loki",
+   "first_step": "Does {{ $labels.library }} {{ $labels.found }} have the fix? Retire the patch, or else update it",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#home-assistants-library-patches",
+   "runbook_title": "Triage a warning › Home Assistant's library patches"
+  },
   "HostBatteryHealthLow": {
    "severity": "warning",
    "source": "prometheus",
