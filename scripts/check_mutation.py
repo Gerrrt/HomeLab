@@ -109,6 +109,10 @@ STALE = 2
 # What one test may add to its process. mutmut runs one mutant a core, and a
 # hosted runner has 4 GB a core.
 MEMORY_CAP = 2 * 1024**3
+# What a fixture's child process may use in all, cap or no cap. It is a hard
+# limit because the child sets its own soft one: a mutant that multiplied a
+# fixture's sizes by 1024 asked for 16 GB and took the runner down (ADR-0232).
+CHILD_CAP = 1024**3
 # How many times its suite's own time a mutant may run before it counts as hung.
 TIMEOUT = 5
 KILLED = {"killed", "timeout", "caught by type check"}
@@ -370,7 +374,8 @@ def stage(work: pathlib.Path, picked: list[str]) -> None:
 
 def allocates(body: str) -> bool:
     """Whether this code, run in a child process that has capped(), gets the memory it asks for."""
-    run = subprocess.run([sys.executable, "-c", CAPPED + body], capture_output=True, check=False)
+    ceiling = f"import resource\nresource.setrlimit(resource.RLIMIT_AS, ({CHILD_CAP}, {CHILD_CAP}))\n"
+    run = subprocess.run([sys.executable, "-c", ceiling + CAPPED + body], capture_output=True, check=False)
     return run.returncode == 0
 
 
@@ -532,6 +537,11 @@ def self_test() -> int:
                 "the cap is lifted after the test",
                 allocates(f"with capped({64 * mb}): pass\nbytearray({128 * mb})"),
                 True,
+            ),
+            (
+                "a fixture's child cannot grow past its ceiling, whatever cap it sets",
+                allocates(f"with capped({16 * CHILD_CAP}): bytearray({2 * CHILD_CAP})"),
+                False,
             ),
             (
                 "a capped test cannot grow past its cap",
