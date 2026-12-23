@@ -11,6 +11,14 @@
   Those see a weakness switched on. 100122-100125 see four of them used, and
   like the honey account's rules hang off the whole `windows` group.
 
+  100126-100128 name three Atomic Red Team behaviours the stock set leaves
+  generic (ADR-0225): reg.exe saving a credential hive, PowerShell logging
+  turned off, and RDP Network Level Authentication disabled. They read
+  Sysmon process creation (event 1) and, like the honey rules, hang off the
+  `windows` group with the channel and event id pinned so the wide parentage
+  matches nothing else. atomics/catalogue.yaml expects each, and
+  stacks/soc/wazuh/manager/tests/atomics.json replays the event it fires on.
+
   IDs 100100-100199 are this file's. The event fields are as Wazuh decodes a
   Windows event channel record: win.system.*, win.eventdata.*. UAC changes in
   4738/4742 are SAM flags, logged as message IDs: %%20xx is "<flag> - Enabled"
@@ -239,6 +247,57 @@
     <description>Computer account $(win.eventdata.targetUserName) created by $(win.eventdata.subjectUserName), who does not join machines here (privileges: $(win.eventdata.privilegeList)): machine account quota abuse</description>
     <mitre>
       <id>T1136.002</id>
+    </mitre>
+  </rule>
+
+  <!-- The three Atomic Red Team behaviours of ADR-0225, each from Sysmon
+       event 1 (process creation) on reg.exe. if_group windows, not a named
+       stock parent, for the reason 100120-100125 give; the channel and event
+       id keep the wide parentage from matching anything else, and the
+       image + command-line fields are what make each specific.
+
+       T1003.002: reg.exe saving the SAM, SECURITY or SYSTEM hive, the
+       registry half of local credential dumping. As a local account the SAM
+       save may be refused, but the process still runs and this fires. -->
+  <rule id="100126" level="12">
+    <if_group>windows</if_group>
+    <field name="win.system.channel">^Microsoft-Windows-Sysmon/Operational$</field>
+    <field name="win.system.eventID">^1$</field>
+    <field name="win.eventdata.image" type="pcre2">(?i)[\\]reg\.exe$</field>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)\bsave\s+"?hk(?:lm|ey_local_machine)[\\](?:sam|security|system)\b</field>
+    <description>Registry hive saved with reg.exe on $(win.system.computer) by $(win.eventdata.user): $(win.eventdata.commandLine)</description>
+    <mitre>
+      <id>T1003.002</id>
+    </mitre>
+  </rule>
+
+  <!-- T1112 / T1562.002: reg.exe turning off PowerShell module, script-block
+       or transcription logging under the PowerShell policy key. Blinding the
+       log before acting. -->
+  <rule id="100127" level="10">
+    <if_group>windows</if_group>
+    <field name="win.system.channel">^Microsoft-Windows-Sysmon/Operational$</field>
+    <field name="win.system.eventID">^1$</field>
+    <field name="win.eventdata.image" type="pcre2">(?i)[\\]reg\.exe$</field>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)[\\]powershell[\\]\w+ /v enable(?:modulelogging|scriptblocklogging|transcripting)\b.*/d 0\b</field>
+    <description>PowerShell logging disabled with reg.exe on $(win.system.computer) by $(win.eventdata.user): $(win.eventdata.commandLine)</description>
+    <mitre>
+      <id>T1112</id>
+    </mitre>
+  </rule>
+
+  <!-- T1021.001: reg.exe setting RDP-Tcp UserAuthentication to 0, which turns
+       off Network Level Authentication and weakens the box for remote
+       desktop. -->
+  <rule id="100128" level="10">
+    <if_group>windows</if_group>
+    <field name="win.system.channel">^Microsoft-Windows-Sysmon/Operational$</field>
+    <field name="win.system.eventID">^1$</field>
+    <field name="win.eventdata.image" type="pcre2">(?i)[\\]reg\.exe$</field>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)[\\]rdp-tcp\b.*\buserauthentication\b.*/d 0\b</field>
+    <description>RDP Network Level Authentication disabled with reg.exe on $(win.system.computer) by $(win.eventdata.user): $(win.eventdata.commandLine)</description>
+    <mitre>
+      <id>T1021.001</id>
     </mitre>
   </rule>
 

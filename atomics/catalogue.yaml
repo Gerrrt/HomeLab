@@ -12,9 +12,13 @@
 #
 #   technique  ATT&CK ID, and the vendored file's name.
 #   guid       the test's auto_generated_guid.
-#   host       the inventory host it runs on. carbuncle: a domain endpoint
-#              with Sysmon and the Wazuh agent, the first host an intruder
-#              would land on.
+#   host       the inventory host it runs on, any of the lab domain's six
+#              (ansible/inventory/hosts.yaml); all run Sysmon and the Wazuh
+#              agent (ansible/roles/sysmon, "on all six"). carbuncle: an
+#              endpoint, the first host an intruder would land on. titan: a
+#              member server. bahamut: the primary domain controller. The
+#              playbook runs across the whole domain and takes each host's
+#              steps from here, so naming a host is all it takes.
 #   expect     Wazuh rule ids that must fire on that host while it runs.
 #   inputs     overrides of the test's input arguments. "@random" is a fresh
 #              random value made at plan time, never written down, and the
@@ -87,3 +91,38 @@ atomics:
       The 4720 for the new local account, and net.exe from a shell. The
       password is random: upstream's default is public, and the account is
       real for as long as the test runs.
+
+  # The three below reach past discovery and persistence, onto a server and a
+  # domain controller, and each names a specific rule this lab wrote because
+  # the stock set has none (soc's local_rules.xml; ADR-0225). All run built-in
+  # reg.exe, declare no prerequisites, and undo themselves in cleanup.
+
+  - technique: T1003.002
+    guid: 5c2571d0-1572-416d-9676-812e64ca9f44
+    host: titan
+    expect: ["100126"]
+    note: >-
+      Credential access. reg.exe saves the SAM, SYSTEM and SECURITY hives to
+      %temp% (cleanup deletes them). 100126 names reg.exe saving a hive. As a
+      local account the save of SAM may be refused, but the process still
+      runs and Sysmon's event 1 is the signal, as with the net /domain
+      entries above.
+
+  - technique: T1112
+    guid: 95b25212-91a7-42ff-9613-124aca6845a8
+    host: titan
+    expect: ["100127"]
+    note: >-
+      Defence evasion. reg.exe turns off PowerShell module, script-block and
+      transcription logging (cleanup deletes the values). 100127 names the
+      logging-disable write. Upstream has no T1562 file at the pinned commit;
+      this is its Modify Registry test for the same behaviour.
+
+  - technique: T1021.001
+    guid: 01d1c6c0-faf0-408e-b368-752a02285cb2
+    host: bahamut
+    expect: ["100128"]
+    note: >-
+      Lateral movement, on the domain controller. reg.exe disables Network
+      Level Authentication for RDP (cleanup sets it back to 1). 100128 names
+      the RDP-Tcp UserAuthentication=0 write.
