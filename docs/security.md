@@ -2,6 +2,7 @@
 
 The lab is a security project, so the interesting question is not "is it
 secure" but "what is it defending against, and what is it knowingly not."
+How each answer was reached is in [`changelog.md`](changelog.md).
 
 ## Threat model
 
@@ -9,44 +10,106 @@ What this network is actually built to survive:
 
 | Threat | Control |
 | --- | --- |
-| A compromised IoT device pivoting to a workstation | VLAN 20 is terminal — no route to any other segment — and, since 2026-11-30, closed to the firewall past DHCP, DNS, NTP and ping on its own gateway. Its blocked probes of the house log, and `IoTAttemptedLateralMovement` warns on them ([`network.md`](network.md#skids--vlan-20--iot)) |
-| A guest on the Wi-Fi enumerating the LAN | VLAN 10 is terminal and closed to the firewall past DHCP, DNS, NTP and ping; its blocked probes log and `GuestAttemptedLateralMovement` warns on them. Between guests there is no control: a test from two guest Wi-Fi devices on 2026-12-11 found they reach each other directly, since the bridged eeros do not isolate clients, and the wired guests share an unmanaged switch that cannot isolate them. The owner accepted this on 2026-12-11 as a residual: a guest can reach only other guests, and the eeros cannot be changed to isolate them in the current setup. A guest claiming the gateway's address raises `FirewallAddressClaimed` when `morpheus` hears it ([`network.md`](network.md#degens--vlan-10--guest)) |
-| A smart TV's firmware phoning somewhere unexpected | VLAN 40 is terminal **outward** — egress only, and nothing on it initiates into another segment. Since 2026-09-16 two more-trusted segments reach one host on it on named ports ([ADR-0016](adr/0016-open-casabonita-inward-and-keep-it-terminal-outward.md)), which changes what reaches *in* and not what gets *out*; the `igc0.40` tripwire still reads zero packets. Since 2026-11-30 the segment is closed to the firewall past DHCP, DNS, NTP, ping and `smaug`'s NUT, and its blocked attempts toward the house log and raise `MediaAttemptedLateralMovement` ([`network.md`](network.md#casabonita--vlan-40--media)) |
-| A corporate laptop carrying something in from outside | Sits on VLAN 50 but has no management access, **enforced on `morpheus` since 2026-11-30.** Both corporate laptops are in the `WORK_PC` alias, and logged blocks above every Hicks pass stop it from reaching Winterfell, the switch LAN and ImaginationLAN. The firewall's own admin ports were already closed to all of Hicks. Until then this row stated a policy that no rule enforced ([`network.md`](network.md#hicks--vlan-50--trusted)) |
-| A lab VM escaping into the house | VLAN 30 reachable only *from* trusted, never *to* it; its blocks toward the house log and `LabAttemptedLateralMovement` warns on a run of them, and the lab tripwire logs anything that gets past them, IPv6 to a ULA included ([#234](https://github.com/Gerrrt/HomeLab/issues/234)). Since 2026-11-30 the lab and the tunnel peers are closed to the firewall itself past DHCP, DNS, NTP, ping and `Saruman`'s NUT, by a logged block ([`network.md`](network.md#imaginationlan--vlan-30--lab)). That answers a packet, not a breakout: since 2026-12-18 `Saruman` also has a Hicks leg for the dev VMs, so a guest that escapes into the hypervisor's root is one bridge from VLAN 50, past the firewall. Accepted ([ADR-0224](adr/0224-accept-sarumans-hicks-leg-and-what-it-gives-a-lab-escape.md)); whether the host holds an address on that bridge is not yet read off it |
-| A lost or stolen tunnel peer | **Accepted.** A WireGuard peer is a device with a key and no second factor ([ADR-0042](adr/0042-terminate-the-remote-path-on-the-lab-and-route-it.md)); the firewall, not the key, bounds what it reaches — the lab and nothing else — with a `/32` pin on the server and a preshared key per peer. Revocation is a `wg0.conf` edit on `phoenix` ([runbook](runbooks/open-the-remote-path.md#rollback)), proportionate at two or three devices and recorded as the thing that stops being so |
-| An attacker on the lab segment reaching the hypervisor's BMC | **Accepted.** `shiva` stays on VLAN 30 by decision ([ADR-0033](adr/0033-keep-the-ilo-on-the-lab-segment.md)), hardened on 2026-09-09 — IPMI-over-LAN, SSH and Federation off, and its rule to the monitoring host deleted — and again on 2026-11-13, when a re-read found what that missed: a second administrator account, now deleted, the unauthenticated XML reply and SSDP, now off, and the lab's outbound internet through its DHCP gateway, blocked on `morpheus` since 2026-11-29 and tested by traffic, so it reaches nothing off the segment ([`hardware.md`](hardware.md#management)); a BMC compromise in the lab costs the lab, and the tripwire watches what it initiates |
-| An attacker on the lab segment reaching the hypervisor's management plane | **Closed at the host, and watched.** `Saruman`'s Proxmox firewall admits `8006`, `8007` and `22` from Hicks and `8006` from the deployment host only. Nothing on `Saruman` listens on `8007`: ADR-0014 wrote one rule for two hypervisors ([ADR-0014](adr/0014-put-ifrit-on-imaginationlan-and-give-the-targets-no-route.md), [ADR-0043](adr/0043-keep-the-ca-on-prometheus-and-build-phoenix-as-the-deployment-host.md)). It was found disabled and turned on on 2026-09-20 ([#566](https://github.com/Gerrrt/HomeLab/issues/566)); since [#576](https://github.com/Gerrrt/HomeLab/issues/576) `homelab_pve_firewall_enabled` is read every five minutes and `PveFirewallDisabled` pages after ten, so a `pve-firewall stop` left in place is noticed rather than found. `PveFirewallPolicyAccept` does the same for `policy_in` left at `ACCEPT`, which reads as enabled and admits the whole segment. Behind the firewall, an audit on 2026-11-13 found `sshd` taking root's password and `root@pam` with no second factor on `8006`. Since 2026-11-25 `sshd` takes keys only and refuses X11 forwarding ([`harden-saruman.md`](runbooks/harden-saruman.md) §1), and since 2026-11-30 `root@pam` has a TOTP factor (§2). Every section's check is re-run hourly by `homelab-hardening-state`, and `HardeningCheckFailed` says which one has drifted |
-| Someone on the lab segment reaching the domain's configuration path | **Scoped, key-only, and accepted for `phoenix` itself.** Each of ADR-0029's six listens on `22` for `ansible/` ([ADR-0077](adr/0077-configure-the-lab-domain-with-ansible-from-phoenix.md)). The rule admits `10.0.30.70` alone, `sshd` refuses passwords, and the only administrators' key is `phoenix`'s, installed by the template and never by hand on a clone. The residual: whoever owns `phoenix` owns the lab domain. That was already true through its Proxmox token, so it adds reach to nothing. Host keys are not pinned, because every rebuild replaces them. `phoenix`'s own way in is narrowed to match by [ADR-0117](adr/0117-give-phoenix-a-key-only-sshd-and-a-default-deny-inbound-policy.md): its `sshd` takes keys only, and its `ufw` admits `22` from Hicks and the tunnel's peers and nothing from the rest of VLAN 30. Applied 2026-11-19 ([#1496](https://github.com/Gerrrt/HomeLab/issues/1496)): `sshd -T` reads `no` for password, keyboard-interactive and root login, and `22` from `alexander` times out. [ADR-0135](adr/0135-turn-forwarding-off-on-phoenixs-sshd-and-remove-cloud-inits-file.md) adds `DisableForwarding yes`, so no key tunnels through `phoenix` to `8006` or anywhere else, and removes cloud-init's `50-cloud-init.conf`. Applied 2026-11-26: `sshd -T` reads `disableforwarding yes`, `10-phoenix.conf` is the only drop-in, and an `ssh -L` from a workstation is refused as administratively prohibited |
-| Someone on the lab segment logging in to the sensor | **Closed at `sshd`.** `fenrir` sees every frame on `Saruman`'s lab bridge, and its `sshd` answers all of VLAN 30 with no host firewall. [`build-the-sensor-guest.md`](runbooks/build-the-sensor-guest.md) §3 makes `sshd` key-only for one user through a drop-in that outranks cloud-init's, refuses root and X11 forwarding, and keeps `authorized_keys` to the machines that administer the guest. The audit of 2026-11-13 found it very likely taking passwords, with X11 forwarding on and 18 distinct keys authorized, most imported from GitHub. The step was applied on 2026-11-17: `sshd -T` read `no` for all four settings with `allowusers atreus`, and `authorized_keys` went from 20 lines to the 2 keys that had logged in. The source address stays open: anyone on the segment can still offer a key |
-| Someone who takes the sensor reaching beyond its traffic | **Closed by clearing the guest, and re-checked hourly for drift by accident.** `fenrir` is an appliance ([`build-the-sensor-guest.md`](runbooks/build-the-sensor-guest.md) §0): the sensor stack, the agent collectors, the repository checkout and the stack's age key, and nothing else. The audit of 2026-11-13 found it used as a workstation as well: dotfiles, a stored Claude Code login with npm MCP servers reaching the internet, a `gh` token, the 1Password CLI and development packages, 4.8 GB in `$HOME`. All of it was removed on 2026-11-17, and a read the same evening found none of it: no user services beyond the distribution's, no TCP connection on the host's own sockets but inbound SSH from Hicks, and 180 MB in `$HOME`, nearly all of it the checkout. That read covered the host's network namespace only. The sensor's own Alloy, in its container, still pushes logs and metrics to `alexander`, as it is meant to. Since #1577 an hourly collector on `fenrir` re-reads what the runbook leaves (`sshd`, the keys, accounts and groups, user units, snaps, apt sources, host listeners, the size of `$HOME`) and the lab's `ApplianceCheckFailed` names a check that fails. That catches drift by accident only: whoever has root on `fenrir` can make it read clean, and the lab's Prometheus pages no one (ADR-0020), so it is seen by someone looking at the lab |
-| Someone on the lab segment logging in to `alexander` | **Closed at `sshd`.** `alexander` holds the lab's only age key, and its `sshd` answers all of VLAN 30 with no host firewall. It is installed by hand from the ISO, so it does not inherit the template's `allow-pw: false`. [`build-the-lab-guest.md`](runbooks/build-the-lab-guest.md) §2 makes `sshd` key-only through a drop-in, refuses root and X11 forwarding, and keeps `garnet`'s `authorized_keys` to named machines: Hicks, `phoenix`, the operator's desktop and laptop, and `Saruman`'s root for deploys. §7 checks `sshd` with `sshd -T`. On 2026-11-30 the file held five keys, each tied to one of those machines and each used in the previous 30 days. A read on 2026-11-15 found it taking passwords; the step was applied the same day, and `sshd -T` read `no` for all four settings. The source address stays open: anyone on the segment can still offer a key |
-| Someone on the lab segment logging in to `odin` | **Closed at `sshd`.** `odin` holds the SOC's certificate authority key and its own age key, and its `sshd` answers all of VLAN 30 with no host firewall. It is installed by hand from the ISO, so OpenSSH's default of taking passwords stood. [`build-the-soc-guest.md`](runbooks/build-the-soc-guest.md) §2 makes `sshd` key-only through a drop-in that outranks cloud-init's, and refuses root and X11 forwarding; §10 checks it with `sshd -T`. A read on 2026-11-15 found it taking passwords and X11 forwarding; the step was applied on 2026-11-16, and `sshd -T` read `no` for all four settings. The source address stays open: anyone on the segment can still offer a key |
-| Someone on the lab segment logging in to `golem` | **Closed at `sshd`, with a second factor on `root@pam`, since 2026-11-25, and fenced to `Saruman` and Hicks by a host firewall since 2026-11-26.** `golem` can delete every backup the lab has; the TrueNAS snapshots of `erebor/pbs` are the copy it cannot. Its `sshd` and PBS's UI on `8007` answered all of VLAN 30 until the host firewall. It is installed by hand from the PBS ISO, whose installer lets root log in by password and starts `rpcbind` on every address. [`build-the-backup-guest.md`](runbooks/build-the-backup-guest.md) §2 does three things. A drop-in keeps root to keys and refuses passwords and X11 forwarding. `rpcbind` and `nfs-blkmap` are turned off. `root@pam` gets a TOTP second factor. The audit of 2026-11-13 found all of it open. The drop-in and the services were applied on 2026-11-25. `sshd -T` read `without-password`, `no`, `no`, a password login was refused with `Permission denied (publickey)`, and nothing listened on `111`. After a reboot the datastore was mounted again. The TOTP second factor was enrolled later the same day. §2's `nftables` ruleset closed the source address on 2026-11-26: it admits `22` and `8007` from `Saruman` and Hicks only. A fresh SSH login from the Mac and `Saruman`'s request to `8007` worked under it, and the same request from `alexander` timed out. [ADR-0211](adr/0211-back-up-ragnarok-for-the-work-in-its-home-directory.md) adds `gandalf` to `8007` alone, on a line of its own, for `ragnarok`'s nightly backup into the `range` namespace; its token can back up into that namespace and nothing else. [`back-up-the-attack-vm.md`](runbooks/back-up-the-attack-vm.md) builds it |
-| Someone on the lab segment reading the domain's metrics | **Scoped, unauthenticated, and accepted.** `windows_exporter` listens on `9182` on all six of ADR-0029's guests, on the segment that exists to hold attackers. Each guest's Windows Firewall admits `10.0.30.40` (`alexander`) alone ([`build-the-lab-domain.md`](runbooks/build-the-lab-domain.md) §7). That rule is the difference between an endpoint a `/24` sweep finds and one you have to go looking for, and it is a residual, not a control: the exporter has no authentication, so whoever owns `alexander` reads every gauge. It has no write API, so what leaks is the shape of the host (services, disks, uptime, the licence clock), the same class as `node_exporter` on the NAS below |
-| Someone on the lab segment fetching a Velociraptor client package | **Scoped by address, and accepted.** `odin`'s `caddy` service (container `soc-agent-msi`) serves the two agent MSIs `ansible/` installs, and the two Debian packages `garuda` installs, on `8448` ([#1068](https://github.com/Gerrrt/HomeLab/issues/1068), [ADR-0092](adr/0092-enrol-garuda-in-odins-soc-with-debian-packages-staged-on-odin.md)). Its Caddyfile answers the six domain addresses, `.50`–`.55`, and `garuda`'s `.62`, and refuses everyone else, Hicks's route from VLAN 50 included. The Velociraptor MSI and the Velociraptor `.deb` each carry the client config: the server URL, its CA, and the enrolment nonce. Whoever holds either can enrol a rogue client, which is why #864 took the MSI out of SYSVOL. The residual: an address on this segment can be spoofed, and any of the seven can fetch either package. What the nonce buys is noise in Velociraptor's client list, the same class as the Wazuh enrolment password. Rotating it means a new server config, a rebuilt MSI with the role's pin moved, and the staged `.deb` deleted so that `scripts/stage-agent-msis.sh` builds it again. The two Wazuh packages carry no secret |
-| An OpenVAS plugin on `garuda` reaching a non-target | **Fenced at layer 2** ([ADR-0093](adr/0093-run-openvas-on-garuda-on-demand-scoped-to-the-domain-by-nftables.md)). OpenVAS scans the domain's six only. While a scan runs, the scanner runs in a network namespace whose one route to the segment is a macvlan, `scan0` at `10.0.30.63`, behind an nftables `netdev` egress hook that drops every frame — IP, ARP (`send_arp_request`) and raw (`send_frame`) — to anything but the six. So the AF_PACKET paths that bypass an IP filter are caught here. Proved: a GVM scan of an out-of-scope host raised the egress drop counter with 0 open ports, and an `arping` from the namespace to an out-of-scope host was dropped while an in-scope host answered. `gvmd`, `notus`, `redis` and `mosquitto` stay on the host; only MQTT crosses to the namespace, on a veth that routes nowhere else |
-| Someone on the lab segment logging in to `garuda` | **Closed at `sshd`.** `garuda` shares VLAN 30 with the domain's six, and nothing between them filters. Its `sshd` takes keys only, admits `analyst` from Hicks's `10.0.50.0/24` and `phoenix`'s `10.0.30.70` alone, and forwards nothing; `sudo` asks for the console password ([`stacks/analyst/ssh/10-garuda.conf`](../stacks/analyst/ssh/10-garuda.conf), [`build-the-analyst-workstation.md`](runbooks/build-the-analyst-workstation.md) §4). It holds no GitHub write credential, so taking it does not reach the repository the estate converges from. The audit of 2026-11-13 found it taking passwords from the whole segment, with passwordless `sudo` and an owner-scoped GitHub token on it. Both were applied and checked on 2026-11-14 |
-| Someone on the lab segment reaching the SOC's web UIs | **Scoped by address, and accepted.** The Wazuh dashboard (`443`) and the Velociraptor GUI (`8889`) on `odin` are published by the stack's `caddy` service (container `soc-agent-msi`), not by their own containers, and its Caddyfile answers Hicks's `10.0.50.0/24` and refuses everyone else ([#1139](https://github.com/Gerrrt/HomeLab/issues/1139)). Until then both answered all of VLAN 30, the six domain guests included, because traffic between VLAN 30 hosts never crosses pfSense — so no firewall rule could have narrowed them. WireGuard peers are not in the list. The residuals: Hicks is a whole /24 with no per-host source yet ([ADR-0031](adr/0031-narrow-hicks-to-a-named-list-on-winterfell-and-leave-the-lab-open.md)), and an address on VLAN 30 can be spoofed, so this narrows who reaches the login pages and does not replace them. Both hops behind Caddy verify their certificates: the dashboard's against the Wazuh generator's root, and the Velociraptor GUI's against the CA in the gitignored `server.config.yaml` on `odin`, by the name `VelociraptorServer` its certificate carries. A one-shot `velociraptor-ca` service copies that CA's certificate, and not its key, out of the config on each `up` ([ADR-0183](adr/0183-verify-the-velociraptor-gui-against-its-own-ca.md)) |
-| Someone on the lab segment reaching `eden`'s SSH | **Key-only, unfenced, and accepted.** `eden` holds the map of the weak domain's attack paths, and its `sshd` answers all of VLAN 30, the six domain guests included: the guest runs with `firewall=0` and no host firewall, and nothing in this repository fences `sshd` on any Linux lab guest. What bounds it is the key. `sshd` refuses passwords, and `garnet` takes two keys, the operator's and `phoenix`'s, which `tofu/` installs; `root`'s copies are command-restricted by cloud-init. `garnet`'s sudo is `NOPASSWD`, from the default user Proxmox's cloud-init makes on every Linux guest `tofu/` builds, and is accepted with it: on `eden` `garnet` is in the `docker` group, which is root already. A fence by source address, as the domain's six have for `phoenix`, would be its own decision for every Linux guest, not `eden`'s alone |
-| Someone on the lab segment reaching the lab's Grafana or BloodHound, or a detonation reaching `diabolos`'s UIs | **Scoped by address, as the SOC's are.** `alexander`'s Grafana (`3000`) is published by the lab stack's `caddy`, and `eden`'s BloodHound (`8443`) by the bloodhound stack's own `caddy`; each answers Hicks's `10.0.50.0/24` and refuses the rest of VLAN 30, the six domain guests included. `fimbulwinter`'s BloodHound adds one address to that list, `ragnarok`'s reservation `10.0.30.32`, for its uploads ([ADR-0213](adr/0213-give-the-range-its-own-bloodhound-guest-and-ship-zips-to-it.md)). `diabolos`, not yet built, has soc's fence for its dashboard and GUI. Until then Grafana and BloodHound answered all of VLAN 30, where BloodHound's graph is the domain's attack-path map ([#1428](https://github.com/Gerrrt/HomeLab/issues/1428)). The residuals are the SOC row's: Hicks is a whole /24, and an address on VLAN 30 can be spoofed for a one-way packet but not for the TLS session the UIs need |
-| The attack VM calling home, or someone on HackTheBox's VPN reaching it | **Narrowed on the VM, and accepted.** `ragnarok` is on VLAN 30 all the time and may reach the web and HackTheBox's VPN since [ADR-0209](adr/0209-keep-ragnarok-on-as-a-desktop-that-reaches-hackthebox.md). Its own nftables scope passes `80` and `443/tcp`, `1337/udp`, and `tun0` to HackTheBox's lab networks, and drops every other new outbound connection, packet sockets on `eth0` included, so anything speaking HTTPS can call out and a mis-aimed scan on another port cannot. Inbound, `range_in` accepts RDP from Hicks only and drops SSH, RDP and the C2 on `tun0`; `sshd` takes keys only. It holds no estate credentials (ADR-0007), forwards nothing and has no NAT, which `finish-attack-vm.sh` proves after every apply |
-| A range target with a path out | It has none — `gandalf`'s targets sit on a bridge with no physical port, on `172.30.30.0/24`, which the firewall does not route and on which nothing has a default route at all ([ADR-0014](adr/0014-put-ifrit-on-imaginationlan-and-give-the-targets-no-route.md), [ADR-0017](adr/0017-buy-ifrit-for-iops-and-keep-the-range-disposable.md)) |
-| A rooted range target reaching `gandalf` itself | **Dropped at `vmbr1`, before the host firewall.** The host has no address on the range bridge, but Linux answers ARP for its addresses on any interface and accepts a packet for them on any interface. So a target that adds an on-link route to `10.0.30.30` was reaching the host, and only the Proxmox firewall dropped it. `gandalf`'s own `pve-firewall-state` collector watches that firewall now ([ADR-0126](adr/0126-monitor-gandalf-now-that-it-stays-on.md), [#1651](https://github.com/Gerrrt/HomeLab/issues/1651)). A netdev `ingress` table on `vmbr1` now drops every frame the bridge passes up to the host, ARP included, without touching guest-to-guest traffic ([`build-the-playground.md`](runbooks/build-the-playground.md) §2, proved by §8 check four). Behind it, `gandalf` holds no estate credential, no GitHub login, no personal tooling and no third-party apt repository (§4, *Nothing else on `gandalf`*), so the host gives nothing beyond itself. The audits of 2026-11-13 and 2026-11-22 found credentials, then tooling and two third-party repositories. The credentials were gone by 2026-11-22 and the `.claude` footprint by 2026-11-23. **The `vmbr1` table is applied (verified live).** Root's SSH key is Proxmox's node key; the audit found it had reached github, so it was regenerated fresh on 2026-11-23, minutes after a too-broad deletion that day briefly broke self-SSH ([changelog](changelog.md)). The new key is not one github recognises, so no host credential reaches the repository — revoking the old key on github, if it was ever a deploy key, is off-host |
-| `grendel` or `fafnir` rooted, which is what they are for | **Contained by `vmbr1`, and unwatched by decision.** The two Defender-on Windows targets ([ADR-0215](adr/0215-add-defender-on-windows-targets-on-gandalfs-no-egress-bridge.md)) are on `vmbr1` alone with no default route, and the two rows above hold for them: no path out, and no frame to the host. What they can reach is the other targets and `ragnarok`'s leg on the bridge. Nothing collects from them, so Defender's verdict on the box is the only record of an attack. They join no domain and hold no estate credential. Two residuals. Their local Administrator has the lab's Windows build password, never rotated, which is also Administrator's on a fresh domain clone until #448's rotation, so whoever dumps a target holds a password that works for that window on VLAN 30. And refreshing Defender's signatures moves the NIC to `vmbr0` by hand ([`build-the-range-targets.md`](runbooks/build-the-range-targets.md) §4): for as long as that lasts the target is on VLAN 30 with open egress, along with anything an earlier exercise left on it. Nothing enforces a re-clone first, or the move back |
-| Someone on the lab segment reaching `gjallarhorn`, or taking it over | **Fenced on the guest since 2026-12-22, key-only at `sshd` and certificate-only at the console, and nothing else on it is the estate's.** The durable Sliver team server ([ADR-0214](adr/0214-run-a-durable-sliver-team-server-behind-cloud-redirectors.md)) is on VLAN 30 on demand. Its `sshd` refuses passwords, and `gerrrt`'s sudo is `NOPASSWD`, as on `eden`. ADR-0214 has the operator console answer Hicks only, and `morpheus` never sees traffic between two hosts on VLAN 30, so that takes a firewall on the guest. **It has one, applied 2026-12-22 and loaded at boot**: [`build-gjallarhorn.md`](runbooks/build-gjallarhorn.md) §4's nftables table drops by default and admits `sshd` from Hicks and `phoenix`, the console from Hicks, and ping. Tested that day before and after a reboot: another VLAN 30 host got no answer on `22` or `31337`, `phoenix` none on `31337`, and Hicks reached both. No console was listening. The fence goes by address, so a host that forges an admitted one still gets as far as the SSH key, or Sliver's mutual TLS and operator token. Nothing alerts if the table is unloaded, and a rebuilt guest has none until §4 is run again. Whoever takes the guest holds its implants, its loot and the tunnel's key, and has VLAN 30's open egress. They do not get the house: VLAN 30 initiates nothing into it, and the guest's age key opens `secrets/gjallarhorn.sops.yaml` alone. It has no leg on `vmbr1`. Its state has no backup, by decision ([`build-gjallarhorn.md`](runbooks/build-gjallarhorn.md)) |
-| Someone taking over `gjallarhorn`'s redirector | **Disposable, and holding nothing of the estate's; fenced to one port of `gjallarhorn`'s, by rules no tunnel has tested yet.** The redirector is a rented host that answers the internet on `443`, so it is the part of the range most likely to be taken. It is made for one exercise and destroyed after it, from `redteam-c2-infra`, which carries no estate secret. `gjallarhorn` dials out to it, so there is no inbound pass on `morpheus` and no second way into the house ([ADR-0042](adr/0042-terminate-the-remote-path-on-the-lab-and-route-it.md)). What it has is the far end of a live tunnel. The table in the row above admits the implant listener's port from it and nothing else, and only on an interface named `wg-c2`. Without that table it could reach every port `gjallarhorn` listens on, `sshd` and the console included, whichever address they are bound to. The table has been live since 2026-12-22, but no tunnel has been up behind it, so these rules are tested only in a network namespace on `phoenix`. It reaches no other host on VLAN 30 through the tunnel, because `gjallarhorn` forwards nothing (`ip_forward` 0, read 2026-12-22) and the table drops forwarding too. Destroying it between sessions is a step in the runbook that nothing checks. A tunnel was up unfenced on 2026-12-22, an interface named `wg0` raised by hand, whose one peer had last answered about 20 hours before; it was removed that day, before the fence went on |
-| Someone on Winterfell or Hicks logging in to `trinity` | **Key-only `sshd` since 2026-11-20; no host firewall by decision.** `trinity` holds the household's data and the sensitive tier's age key, and its `sshd` answers Hicks (by [ADR-0031](adr/0031-narrow-hicks-to-a-named-list-on-winterfell-and-leave-the-lab-open.md)'s list) and every host on VLAN 99, between which pfSense never filters. [`build-the-sensitive-tier-host.md`](runbooks/build-the-sensitive-tier-host.md) §3 now makes `sshd` key-only through a drop-in that outranks cloud-init's, refuses root and X11 forwarding, and keeps `authorized_keys` to Hicks's key and the operator's laptop's. The audit of 2026-11-13 found it taking passwords, with X11 forwarding on and 17 keys imported from GitHub. The step was applied on 2026-11-20: a password-only login is refused with `Permission denied (publickey)`, and three keys remained, `prometheus`'s, Hicks's and the operator's laptop, the last kept by decision. `prometheus`'s came off on 2026-11-30: it is its unattended jobs' key, and none of them logs in here ([ADR-0150](adr/0150-hold-the-job-key-to-a-forced-command-on-the-firewall-and-off-trinity.md)). Agent sessions run on `trinity` as the operator, by decision ([ADR-0123](adr/0123-keep-agent-sessions-on-trinity.md)). `ufw` is installed and stays disabled, unlike `phoenix`'s ([ADR-0117](adr/0117-give-phoenix-a-key-only-sshd-and-a-default-deny-inbound-policy.md)): the other two ports `trinity` answers, `443` and `53`, are published by Docker, whose rules run ahead of `ufw`'s, so a policy would govern `22` alone, which the drop-in already closes to anything without a key. Nothing routes through `trinity`, and as the spare firewall a host policy is one more thing to get in the way the day it stands in for `morpheus`. What reaches `443` and `53` is set by pfSense and by the stack's bind addresses |
-| Someone on Winterfell or Hicks logging in to `prometheus` | **Key-only `sshd` since 2026-11-23; a host firewall decided on 2026-12-10, not yet started.** `prometheus` holds the estate's CA key and the age key that opens its own stack's secrets, and converge runs as the operator, who is in `sudo` and `docker`. Its `sshd` answers all of Hicks (by `morpheus`'s pass for `22` to the segment) and every host on VLAN 99. The audit's root-only reads on 2026-11-23 found it taking passwords, with X11 forwarding on and `ufw` inactive. [ADR-0128](adr/0128-give-prometheus-a-key-only-sshd-and-no-host-firewall.md) makes `sshd` key-only through a drop-in that outranks cloud-init's, refusing root and X11 forwarding ([`restore-the-stack.md`](runbooks/restore-the-stack.md#make-sshd-key-only)). It adds no host firewall, because Docker's rules run ahead of `ufw`'s for the published ports, so a policy would cover `22` alone. Those ports stay fenced as before: by `morpheus` by destination, by the ingest proxy's tokens on `9090` and `3100`, and on `6514` by the syslog listener's pinned client certificate and its sender list. The step was applied the same day. `sshd -T` read `no` for all four settings, a password login and a keyboard-interactive login were each refused with `Permission denied (publickey)`, and a key login from Hicks succeeded after the reload. [ADR-0203](adr/0203-fence-prometheus-with-an-nftables-table-of-its-own.md) replaces the "no host firewall" half: an nftables table of its own, `inet homelab_host`, admits `22` and Grafana's and speedtest-tracker's UIs from three Hicks workstations, the ingest ports from the four agents, `6514` from `morpheus`, and the decoy's ports from anywhere, and logs the rest, which `HostFirewallRefused` alerts on. It is installed and started by hand, in log mode for a week and then enforcing ([`restore-the-stack.md`](runbooks/restore-the-stack.md#fence-the-host)). Until that step is run the host has none, and every host on VLAN 99 reaches every port. |
-| A login on `prometheus`, `trinity` or `oracle` staying in or taking a key | **Watched by kernel audit rules, decided on 2026-12-11; installed on each host by hand.** [ADR-0208](adr/0208-audit-the-key-hosts-into-loki.md): a write to any `authorized_keys` or to sshd's configuration, a move of a `.ssh`, a read of the sops age key by anything but sops, or a sudoers change pages as `HostCredentialTouched`. A new account, unit, cron entry or preload, or a change to the audit configuration, warns as `HostPersistenceChanged`. The records reach Loki through the journal, and the installer's `--check` proves that path with a canary read. Root can unload the rules, and nothing alerts when a host's audit lines stop. Not Wazuh: its manager is on the lab segment and can run commands on its agents. Until a host's step is run ([`respond-to-a-security-alert.md`](runbooks/respond-to-a-security-alert.md#install-the-audit-rules)), it has no rules. |
-| Someone on Hicks or Winterfell logging in to `smaug` | **Key-only `sshd` since 2026-11-24.** `smaug` holds the household's media and the `erebor` pool. Two hosts reach its `22`, each by a host-scoped pass on `morpheus` ([`network.md`](network.md)): `prometheus`, as the read-only backup user `frodo`, and `desktop-02` on Hicks, as the administrator `gerrrt`. From 2026-11-13 `gerrrt` logged in by password, allowed both on the user and in the SSH service's *Password Login Groups*, while the documents said `frodo` was the only user. Both settings were cleared in the TrueNAS UI on 2026-11-24. `sshd_config` then had no `Match` block left, and a connection as `gerrrt` or `root` was offered `publickey` alone. `gerrrt` is kept by [ADR-0138](adr/0138-keep-gerrrt-as-smaugs-administrator-account.md): `FULL_ADMIN` and sudo for all commands, with the password asked every time, and a checkout of this repository that can neither push nor decrypt. Its key and its password together are root on `smaug`; that is the residual. Since [ADR-0148](adr/0148-converge-smaug-from-a-root-owned-checkout-on-the-pool.md) root also holds a checkout, at `/mnt/erebor/apps/converge/HomeLab`, which converges `stacks/media` and the root-run collectors on `main` hourly. So a merge to `main` runs as root on `smaug` within the hour, behind the signature and CI gates `prometheus` and `trinity` have. It needs no key: the keyring holds GitHub's public signing key, and the stack has no secrets. [ADR-0139](adr/0139-keep-the-mcp-servers-api-key-on-smaug.md) keeps `ClaudeCode2`, an API key on `truenas_admin` with no expiry, which the TrueNAS MCP server on the operator's Windows desktop uses. The key alone is `FULL_ADMIN` over the API. The UI allowlist limits it to Hicks: on 2026-11-30 a request to the API from `morpheus`'s CasaBonita address, `10.0.40.1`, was refused with `403`, while the same request from `desktop-02` on Hicks reached it and was answered `401` for want of a key. |
-| Someone who holds `prometheus` or `trinity` deleting the copies on `oracle` | **Closed at `oracle` since 2026-12-11.** Both hosts push their backups to `atropos` on `oracle` with a key limited only by `from=`, which runs any command, `docker` included, so whoever holds either host can delete every off-host copy. [ADR-0204](adr/0204-let-the-backup-keys-add-to-oracle-and-never-delete.md) pins both keys to `homelab-backup-gate`, a forced command that lists, reads and adds copies, seals a set once its `MANIFEST` lands, and has no verb that deletes; `oracle`'s own timer ages them out by the time it wrote them, and `BackupGateRefusedRequest` fires on anything else a key asks for. The gate was installed on 2026-12-10 and both keys pinned to it on 2026-12-11 ([`stacks/wiki/README.md`](../stacks/wiki/README.md#pin-the-backup-keys-to-the-gate-once)); a `--check` from each host found no shell, and `prometheus`'s backup jobs then ran through it. What stays open: a held key can still fill `oracle`'s disk with new sets. |
-| Someone who takes the owner's GitHub account running code in the house | **Held for four hours, with a page, since [ADR-0207](adr/0207-hold-code-merges-before-a-host-runs-them.md).** `prometheus`, `trinity` and `smaug` each converge `main` on their own ([ADR-0021](adr/0021-converge-on-a-timer-instead-of-deploying-over-ssh.md)): a merge runs as the operator on the first two and as root on `smaug`. The signature and CI gates prove a merge came through GitHub and passed, which is just as true of one made from a stolen session, and the ruleset's review cannot help a repository with one person in it. So a merge whose own change reaches anything a deploy runs waits four hours on each host from the first run that sees it, and `DeployCodeHeld` sends it to the phone at once; a host with the hold turned off sends `DeployHoldOff`. The owner releases it early, or freezes every host, only from a shell on that host, which the GitHub account does not give ([`converge-the-host.md`](runbooks/converge-the-host.md#when-code-is-held)). Docs-only merges are not held. What stays open: a merge the owner does not look at in four hours runs; and the paths a deploy never reads, `ansible/` and `tofu/` among them, are not held, because nothing runs them but a person on `phoenix`, who reads the diff then. |
-| Someone with the trusted Wi-Fi key quietly joining | Kea's lease log reaches Loki; `UnknownDeviceOnTrustedSegment` fires the first time a MAC appears on VLAN 50 in seven days ([ADR-0019](adr/0019-read-device-joins-from-the-dhcp-server.md)) |
-| Losing visibility of a failure | 255 alert rules, 30 days of metrics and logs |
-| Someone on a reachable VLAN silencing an alert to hide a failure | Alertmanager binds to `127.0.0.1`, and shares a Docker network with neither published app (Grafana, speedtest-tracker); silences are made on `prometheus` itself |
-| Mains power loss | **The rack, yes; the monitoring path, yes — on two laptop cells that were measured for the first time on 2026-09-12.** A pack fitted to `mjolnir` on 2026-08-28 passed its self-test; the switch carrying `prometheus` and `oracle` has been on UPS power since 2026-09-08 ([#110](https://github.com/Gerrrt/HomeLab/issues/110)): a TP-Link at first, and now the MokerLink at U14 on UPS outlet group 3; the laptops ride a cut out on their own batteries, which `HostBatteryHealthLow` in `host.rules.yaml` now reads — `prometheus`'s cell was replaced on 2026-09-18 and reads 101 % of design, `oracle`'s was replaced on 2026-09-29 and reads 100 %, its design figure rather than a learned one ([#531](https://github.com/Gerrrt/HomeLab/issues/531)) — and **each runtime was measured once: `prometheus`'s on 2026-09-19, about 2.5 hours from full at the stack's load, and `oracle`'s on 2026-09-29, about 5.2 hours**; since the same day the projection is recorded on every cut and pages under thirty minutes (`HostBatteryRuntimeLow`, [#532](https://github.com/Gerrrt/HomeLab/issues/532)), but neither pack reports a moving cell temperature, so this row is answered for both hosts' runtime and for neither's cell temperature — see below. **What happens when the cut outlasts the pack is configured and accepted without a live test.** Since 2026-09-23 the firewall's NUT server reads `mjolnir`, and `Saruman` and `smaug` subscribe to it on their own gateway addresses, so a real cut would now try to run the sequence [ADR-0049](adr/0049-shut-down-on-the-ups-from-a-nut-server-on-the-firewall.md) decides: `Saruman` and `smaug` halt first and `morpheus` last. Since the move into the 32U rack on 2026-11-06 the PDU also carries `trinity`, `gandalf` and the console, with `smaug` racked and on the PDU directly rather than by its old long cord to the media room. [ADR-0107](adr/0107-subscribe-trinity-to-the-ups-and-bound-saruman-s-guest-stop.md) makes `trinity` a third subscriber and bounds `Saruman`'s guest stop. `Saruman`'s half was applied on 2026-11-13 (`down=90` on the four ordered guests, and its monitor stays logged in until they are down); `trinity`'s subscription, `HOSTSYNC 600` on `morpheus` and the card's 16-minute threshold followed on 2026-11-20, so all three subscribers would now halt before the pack empties; `gandalf`, the console and `neo` are left to the pack by decision. The pack itself is unmeasured: about 47 minutes at 21 % load is the card's own estimate. Neither the forced-shutdown proof nor a mains pull will be run ([ADR-0121](adr/0121-accept-the-ups-shutdown-without-a-live-test.md)) |
-| The estate being down while the person who runs it is unavailable | **Documentation, yes; data, no copy outside the house, by decision.** ADR-0011 puts the emergency tier on paper; [ADR-0023](adr/0023-keep-the-household-recovery-path-outside-the-estate.md) extends the same reasoning to the sensitive tier's data. That tier has held real photographs since 2026-09-28. [ADR-0122](adr/0122-drop-the-household-copy.md) dropped their copy outside the estate, so a loss of the house loses them — see below |
+| A compromised IoT device pivoting to a workstation | VLAN 20 is terminal, and closed to the firewall past its own gateway's services. Blocked probes log and raise `IoTAttemptedLateralMovement` ([`network.md`](network.md#skids--vlan-20--iot)) |
+| A guest on the Wi-Fi enumerating the LAN | VLAN 10 is terminal and closed the same way, and raises `GuestAttemptedLateralMovement`. Between guests there is no control: accepted, below ([`network.md`](network.md#degens--vlan-10--guest)) |
+| A smart TV's firmware phoning somewhere unexpected | VLAN 40 is terminal **outward**: it reaches the internet and starts nothing into another segment. Blocked attempts raise `MediaAttemptedLateralMovement` ([`network.md`](network.md#casabonita--vlan-40--media)) |
+| A corporate laptop carrying something in from outside | On VLAN 50, but logged blocks above every Hicks pass stop the `WORK_PC` alias from reaching Winterfell, the switch LAN and ImaginationLAN. `smaug`'s login pages stay in reach ([`network.md`](network.md#hicks--vlan-50--trusted)) |
+| A lab VM escaping into the house | VLAN 30 is reachable *from* trusted and never *to* it. Blocks raise `LabAttemptedLateralMovement`, and a tripwire logs what gets past them. A breakout into the hypervisor is another matter: accepted, below |
+| A lost or stolen tunnel peer | **Accepted.** A peer is a device with a key and no second factor. The firewall bounds it to the lab ([ADR-0042](adr/0042-terminate-the-remote-path-on-the-lab-and-route-it.md)); revoking one is a [`wg0.conf` edit](runbooks/open-the-remote-path.md#rollback) |
+| An attacker on the lab segment reaching the hypervisor's BMC | **Accepted.** `shiva` stays on VLAN 30 by decision, hardened and cut off from the internet ([ADR-0033](adr/0033-keep-the-ilo-on-the-lab-segment.md)). See [*Known exposure*](#known-exposure) |
+| An attacker on the lab segment reaching the hypervisor's management plane | **Closed at the host, and watched.** `Saruman`'s firewall admits Hicks and the deployment host only, `sshd` takes keys only and `root@pam` has a TOTP factor ([`harden-saruman.md`](runbooks/harden-saruman.md)) |
+| Someone on the lab segment reaching the domain's configuration path | **Scoped, key-only, and accepted for `phoenix` itself.** Each domain guest's `22` admits `phoenix` alone, by one key ([ADR-0077](adr/0077-configure-the-lab-domain-with-ansible-from-phoenix.md)) |
+| Someone on the lab segment logging in to `phoenix` | **Key-only, and fenced.** `ufw` admits `22` from Hicks and the tunnel's peers only, and no key can forward through it ([ADR-0117](adr/0117-give-phoenix-a-key-only-sshd-and-a-default-deny-inbound-policy.md)) |
+| Someone on the lab segment logging in to the sensor | **Closed at `sshd`.** `fenrir` sees every frame on the lab bridge. Its `sshd` is key-only for one user, with no root login ([`build-the-sensor-guest.md`](runbooks/build-the-sensor-guest.md) §3) |
+| Someone who takes the sensor reaching beyond its traffic | **Nothing else is on it, and that is re-checked hourly.** `ApplianceCheckFailed` names a drifted check but pages no one, and catches accidents only: root on `fenrir` can make it read clean |
+| Someone on the lab segment logging in to `alexander` | **Closed at `sshd`.** It holds the lab's only age key. `sshd` is key-only, to named machines, with no root login ([`build-the-lab-guest.md`](runbooks/build-the-lab-guest.md) §2) |
+| Someone on the lab segment logging in to `odin` | **Closed at `sshd`.** It holds the SOC's CA key and its own age key. `sshd` is key-only, with no root login ([`build-the-soc-guest.md`](runbooks/build-the-soc-guest.md) §2) |
+| Someone on the lab segment logging in to `golem` | **Key-only `sshd`, a TOTP factor on `root@pam`, and a host firewall** that admits `Saruman` and Hicks, and `gandalf` to `8007` alone ([`build-the-backup-guest.md`](runbooks/build-the-backup-guest.md) §2) |
+| Someone on the lab segment reading the domain's metrics | **Scoped, unauthenticated, and accepted.** `windows_exporter` on `9182` admits `alexander` alone ([`build-the-lab-domain.md`](runbooks/build-the-lab-domain.md) §7) |
+| Someone on the lab segment fetching a Velociraptor client package | **Scoped by address, and accepted.** `odin`'s Caddy serves the agent packages to the six domain guests and `garuda` ([ADR-0092](adr/0092-enrol-garuda-in-odins-soc-with-debian-packages-staged-on-odin.md)) |
+| An OpenVAS plugin on `garuda` reaching a non-target | **Fenced at layer 2.** The scanner's one route is a macvlan whose egress hook drops every frame, ARP and raw included, to anything but the six ([ADR-0093](adr/0093-run-openvas-on-garuda-on-demand-scoped-to-the-domain-by-nftables.md)) |
+| Someone on the lab segment logging in to `garuda` | **Closed at `sshd`.** Keys only, from Hicks and `phoenix` alone, forwarding nothing. It holds no GitHub write credential ([`build-the-analyst-workstation.md`](runbooks/build-the-analyst-workstation.md) §4) |
+| Someone on the lab segment reaching the SOC's web UIs | **Scoped by address, and accepted.** Caddy answers Hicks and refuses everyone else, WireGuard peers included, and verifies both hops behind it ([ADR-0183](adr/0183-verify-the-velociraptor-gui-against-its-own-ca.md)) |
+| Someone on the lab segment reaching `eden`'s SSH | **Key-only, unfenced, and accepted.** `eden` holds the map of the weak domain's attack paths. `garnet` takes two keys, the operator's and `phoenix`'s |
+| Someone on the lab segment reaching the lab's Grafana or BloodHound, or a detonation reaching `diabolos`'s UIs | **Scoped by address, as the SOC's are**, and as `diabolos`'s will be once built. Each answers Hicks only; `fimbulwinter`'s BloodHound adds `ragnarok`, for uploads ([ADR-0213](adr/0213-give-the-range-its-own-bloodhound-guest-and-ship-zips-to-it.md)) |
+| The attack VM calling home, or someone on HackTheBox's VPN reaching it | **Narrowed on the VM, and accepted.** `ragnarok`'s nftables allows web ports and HackTheBox's VPN out, and RDP from Hicks in ([ADR-0209](adr/0209-keep-ragnarok-on-as-a-desktop-that-reaches-hackthebox.md)) |
+| A range target with a path out | It has none. `gandalf`'s targets sit on a bridge with no physical port, in a subnet the firewall does not route, with no default route ([ADR-0014](adr/0014-put-ifrit-on-imaginationlan-and-give-the-targets-no-route.md)) |
+| A rooted range target reaching `gandalf` itself | **Dropped at `vmbr1`, before the host firewall.** A netdev table drops every frame the bridge passes up, ARP included. The host holds no estate credential ([`build-the-playground.md`](runbooks/build-the-playground.md) §2) |
+| `grendel` or `fafnir` rooted, which is what they are for | **Contained by `vmbr1`, and unwatched by decision.** Nothing collects from either, and neither joins a domain ([ADR-0215](adr/0215-add-defender-on-windows-targets-on-gandalfs-no-egress-bridge.md)) |
+| Someone on the lab segment reaching `gjallarhorn`, or taking it over | **Fenced on the guest.** Its nftables admits `sshd` from Hicks and `phoenix` and the console from Hicks. `sshd` is key-only, the console certificate-only ([`build-gjallarhorn.md`](runbooks/build-gjallarhorn.md) §4) |
+| Someone taking over `gjallarhorn`'s redirector | **Disposable, and holding nothing of the estate's.** The guest admits one port from it. No tunnel has tested those rules yet ([ADR-0214](adr/0214-run-a-durable-sliver-team-server-behind-cloud-redirectors.md)) |
+| Someone on Winterfell or Hicks logging in to `trinity` | **Key-only `sshd`; no host firewall by decision.** Two keys: Hicks's and the operator's laptop's ([`build-the-sensitive-tier-host.md`](runbooks/build-the-sensitive-tier-host.md) §3) |
+| Someone on Winterfell or Hicks logging in to `prometheus` | **Key-only `sshd`; a host firewall decided, not yet started** ([ADR-0203](adr/0203-fence-prometheus-with-an-nftables-table-of-its-own.md)). Until it is, every host on VLAN 99 reaches every published port |
+| A login on `prometheus`, `trinity` or `oracle` staying in or taking a key | **Watched by kernel audit rules**, installed on each host by hand: `HostCredentialTouched` pages and `HostPersistenceChanged` warns ([ADR-0208](adr/0208-audit-the-key-hosts-into-loki.md)) |
+| Someone on Hicks or Winterfell logging in to `smaug` | **Key-only `sshd`**, reached by `prometheus` as the read-only `frodo` and by `desktop-02` as the administrator `gerrrt` ([ADR-0138](adr/0138-keep-gerrrt-as-smaugs-administrator-account.md)) |
+| Someone who holds `prometheus` or `trinity` deleting the copies on `oracle` | **Closed at `oracle`.** Both backup keys are pinned to a gate with no verb that deletes; `BackupGateRefusedRequest` fires on anything else ([ADR-0204](adr/0204-let-the-backup-keys-add-to-oracle-and-never-delete.md)) |
+| Someone who takes the owner's GitHub account running code in the house | **Held for four hours, with a page.** A merge that reaches anything a deploy runs waits on each host, and is released only from a shell there ([ADR-0207](adr/0207-hold-code-merges-before-a-host-runs-them.md)) |
+| Someone with the trusted Wi-Fi key quietly joining | `UnknownDeviceOnTrustedSegment` fires the first time a MAC takes a lease on VLAN 50 in seven days ([ADR-0019](adr/0019-read-device-joins-from-the-dhcp-server.md)) |
+| Losing visibility of a failure | <!-- GEN count:alert-rules -->255 alert rules<!-- /GEN -->, 30 days of metrics and logs |
+| Someone on a reachable VLAN silencing an alert to hide a failure | Alertmanager binds to `127.0.0.1` and shares a Docker network with neither published app; silences are made on `prometheus` itself |
+| Mains power loss | **The rack and the monitoring path stay up**, and three hosts halt before the pack empties ([ADR-0049](adr/0049-shut-down-on-the-ups-from-a-nut-server-on-the-firewall.md)). Accepted without a live test, below |
+| The estate being down while the person who runs it is unavailable | **Documentation, yes; data, no copy outside the house, by decision** ([ADR-0023](adr/0023-keep-the-household-recovery-path-outside-the-estate.md), [ADR-0122](adr/0122-drop-the-household-copy.md)) |
+
+What those rows leave open, each accepted on the terms given:
+
+- **Guests reach each other.** The bridged eeros do not isolate clients and the
+  wired guests share an unmanaged switch. A guest can reach only other guests,
+  and neither device can be made to isolate them.
+- **A guest that takes `Saruman`'s root is one bridge from VLAN 50.** The host
+  has a Hicks leg for the dev VMs, past the firewall
+  ([ADR-0224](adr/0224-accept-sarumans-hicks-leg-and-what-it-gives-a-lab-escape.md)).
+  Whether it holds an address on that bridge is not yet read off it.
+- **Tunnel peers are revoked by hand**, which stops being proportionate beyond
+  two or three devices.
+- **`Saruman`'s firewall can be stopped, and that pages**, through
+  `PveFirewallDisabled` and `PveFirewallPolicyAccept`.
+- **An address on VLAN 30 can be spoofed**, because the firewall never sees
+  traffic inside a segment. So the lab's address lists narrow who reaches a
+  login page and do not replace it, Hicks in them is a whole `/24`, and anyone
+  there can offer a key to `fenrir`, `alexander`, `odin` or `eden`.
+- **Whoever owns `phoenix` owns the lab domain.** Its Proxmox token already gave
+  that. The domain's host keys are not pinned, because a rebuild replaces them.
+- **Whoever owns `alexander` reads every domain gauge**: the hosts' shape, with
+  no write API.
+- **A Velociraptor package carries the enrolment nonce.** Whoever fetches one
+  can enrol a rogue client, which is noise in the client list.
+- **The default user on `tofu/`'s Linux guests has `NOPASSWD` sudo**, `eden`'s
+  `garnet` and `gjallarhorn`'s `gerrrt` among them. `garuda`'s asks for a password.
+- **`gandalf`'s old root key was replaced, not revoked.** If it was ever a deploy
+  key, removing it is a step on GitHub.
+- **Anything speaking HTTPS on `ragnarok` can call out.** It holds no estate
+  credentials and forwards nothing, which `finish-attack-vm.sh` proves.
+- **A dumped range target gives up the lab's Windows build password.** It is
+  also a fresh domain clone's Administrator password until rotation. Refreshing
+  Defender's signatures puts the target on VLAN 30 with open egress, and nothing
+  enforces a re-clone first or the move back
+  ([`build-the-range-targets.md`](runbooks/build-the-range-targets.md) §4).
+- **Nothing alerts if `gjallarhorn`'s table is unloaded**, and a rebuilt guest
+  has none until §4 is run. Whoever takes the guest holds its implants, loot and
+  tunnel key. Destroying the redirector between sessions is a step nothing checks.
+- **`ufw` would not help `trinity` or `prometheus`**: Docker's rules run ahead
+  of it. `prometheus`'s own fence is started by hand
+  ([`restore-the-stack.md`](runbooks/restore-the-stack.md#fence-the-host)). Agent
+  sessions run on `trinity` as the operator
+  ([ADR-0123](adr/0123-keep-agent-sessions-on-trinity.md)).
+- **Root can unload the audit rules**, nothing alerts when a host's audit lines
+  stop, and a host has none until its step is run
+  ([`respond-to-a-security-alert.md`](runbooks/respond-to-a-security-alert.md#install-the-audit-rules)).
+- **`smaug` has three ways to root.** `gerrrt`'s key and password together; a
+  merge to `main`, which converges as root
+  ([ADR-0148](adr/0148-converge-smaug-from-a-root-owned-checkout-on-the-pool.md));
+  and `ClaudeCode2`, an API key with no expiry that the UI allowlist limits to
+  Hicks ([ADR-0139](adr/0139-keep-the-mcp-servers-api-key-on-smaug.md)).
+- **A held backup key can still fill `oracle`'s disk**, and **a merge nobody looks
+  at in four hours runs**. `ansible/` and `tofu/` are not held, because only a
+  person on `phoenix` runs them.
+- **The UPS shutdown has never been proved**
+  ([ADR-0121](adr/0121-accept-the-ups-shutdown-without-a-live-test.md)).
+  `Saruman`, `smaug` and `trinity` halt first and `morpheus` last; `gandalf`, the
+  console and `neo` are left to the pack
+  ([ADR-0107](adr/0107-subscribe-trinity-to-the-ups-and-bound-saruman-s-guest-stop.md)).
+  The pack's runtime is the card's own estimate, and neither laptop cell reports
+  a moving temperature.
 
 What it explicitly does **not** defend against: a determined attacker with
 physical access to the rack, a supply-chain compromise in an upstream container
@@ -56,175 +119,60 @@ domain or by port
 says why not for the lab, and the reason generalises), and no MFA on the
 internal services.
 
-**The MFA gap has an expiry now, and it is not one gap.**
-[ADR-0022](adr/0022-expire-the-sso-deferral-when-the-tier-holds-real-data.md)
-ends [ADR-0008](adr/0008-place-services-by-data-trust.md)'s SSO deferral on a
-state rather than leaving it open: the first real secret, photo or document in
-the sensitive tier, any reachability from outside the house, or a third account
-holder — whichever comes first. **The second of those has now fired and the
-deferral was re-accepted**, not ended:
-[ADR-0042](adr/0042-terminate-the-remote-path-on-the-lab-and-route-it.md) opens
-a WireGuard path terminating on the lab, which takes ADR-0008's *no external
-exposure* premise with it. Nothing in the tier became reachable — it is on
-Winterfell, and the tunnel reaches the lab only — but the lab's own Grafana on
-`alexander` did, and that is one of the three below that cannot carry a factor
-at all. **The first trigger fired on 2026-09-28**, with Immich's first real
-photographs, **and the deferral was re-accepted again**
-([ADR-0075](adr/0075-re-accept-the-sso-deferral-once-the-tier-holds-real-data.md)):
-no identity provider, and Immich named as the residual that matters. The third
-trigger keeps its full force, and so does the second for anything on the tier.
-The floor is per-application TOTP. It is enrolled on Home Assistant
-(2026-09-28), Stirling-PDF (2026-09-29), and Vaultwarden and Paperless-ngx
-(reported 2026-10-02). It does not reach everything. Vaultwarden, Paperless-ngx and Home Assistant
-can each carry a second factor; **Grafana, Immich and AdGuard Home cannot** —
-Grafana OSS has no MFA in any edition, Immich's upstream has declined it and
-points at OAuth, and AdGuard has one password-only admin account. For those
-three an identity provider is the only route to a second factor rather than a
-heavier alternative to one. Miniflux joins them ([ADR-0057](adr/0057-add-miniflux-to-the-sensitive-tier-with-its-fetcher-kept-off-winterfell.md)): it has no TOTP, and
-its passkeys are a second way to log in rather than a second step, so they
-are left off. Memos joins them too
-([ADR-0059](adr/0059-add-memos-to-the-sensitive-tier-for-notes-and-keep-documentation-in-docs.md)): passwords
-and SSO, nothing between. So does Mealie
-([ADR-0060](adr/0060-add-mealie-to-the-sensitive-tier-as-recipes.md)): it has
-OIDC and LDAP and no factor of its own, accepted because recipes are the only
-thing it holds. So does linkding
-([ADR-0061](adr/0061-add-linkding-to-the-sensitive-tier-behind-one-factor.md)),
-which offers OIDC or a trusted proxy header and nothing of its own. Actual is
-another ([ADR-0062](adr/0062-add-actual-to-the-sensitive-tier.md)): its only factor beyond the one household
-password is OpenID, and in password mode every signed-in device shares one
-session that a password change does not end.
-Wealthfolio is another, since 2026-12-04 ([ADR-0177](adr/0177-add-wealthfolio-to-the-sensitive-tier-for-investments.md)): one
-household password, OIDC as the only route to more, and sessions that a
-password change does not end either.
-[ADR-0222](adr/0222-re-accept-the-sso-deferral-for-wealthfolio-and-memos.md)
-answers ADR-0075's third reopen condition for Memos and Wealthfolio: the
-deferral is re-accepted, with both named beside Immich and Actual.
-**Every one of these is deployed and holds real data
-today**, which makes "no MFA" a standing property of the estate rather than a
-pending piece of work — for Grafana, Immich, AdGuard Home and the others with
-no factor of their own, it closes when an identity provider exists and not
-before.
+**The MFA gap is a standing property, re-accepted three times.**
+[ADR-0022](adr/0022-expire-the-sso-deferral-when-the-tier-holds-real-data.md) set
+three triggers for ending the single sign-on deferral. Reachability from outside
+the house fired and was re-accepted
+([ADR-0042](adr/0042-terminate-the-remote-path-on-the-lab-and-route-it.md)): the
+tunnel reaches the lab only, though that includes the lab's Grafana. Real data in
+the tier fired and was re-accepted
+([ADR-0075](adr/0075-re-accept-the-sso-deferral-once-the-tier-holds-real-data.md)),
+and so were Memos and Wealthfolio
+([ADR-0222](adr/0222-re-accept-the-sso-deferral-for-wealthfolio-and-memos.md)). A
+third account holder still ends it, and so does any outside reach to the tier.
 
-**Availability of the data is a separate question from access to it, and it now
-has an answer too.** ADR-0008's tier holds the household's credentials,
-photographs and documents on one mini PC behind a private CA, so if that box is
-down and the person who runs it is unreachable, the credentials for recovering
-everything else sit behind the thing that broke — and step-ca means the browser
-refuses the handshake rather than degrading.
-[ADR-0023](adr/0023-keep-the-household-recovery-path-outside-the-estate.md)
-declines to make any of it highly available and constrains the path instead:
-**nothing the household needs in an emergency may have the estate on its only
-route.** The household's own credentials are recoverable without Vaultwarden;
-nothing on the break-glass card depends on a certificate this estate issues;
-and nothing physical may be operable only through Home Assistant. Those fall
-due on ADR-0022's triggers — the first real credential, photo or document.
-ADR-0023 also required an encrypted copy of Immich, Paperless-ngx and Actual
-outside the estate. [ADR-0122](adr/0122-drop-the-household-copy.md) dropped
-that requirement on 2026-11-21. **The residual is the whole house**: the
-photographs, documents and budget are on `trinity` and, encrypted, on
-`oracle`, in the same room and on the same power, and a fire, flood or theft
+- **TOTP is enrolled** on Home Assistant, Stirling-PDF, Vaultwarden and
+  Paperless-ngx.
+- **No factor of their own:** Grafana, Immich, AdGuard Home, Miniflux, Memos,
+  Mealie, linkding, Actual and Wealthfolio. Immich, Actual, Memos and
+  Wealthfolio are the named residuals. In the last and in Actual, a password
+  change does not end a signed-in session. This closes when an identity provider
+  exists and not before.
+
+**Nothing the household needs in an emergency may have the estate on its only
+route** ([ADR-0023](adr/0023-keep-the-household-recovery-path-outside-the-estate.md)).
+**The residual is the whole house**: the photographs, documents and budget are on
+`trinity` and, encrypted, on `oracle`, in the same room, so a fire, flood or theft
 that takes the rack takes every copy
 ([*What backs Immich up*](../stacks/sensitive/README.md#what-backs-immich-up-and-what-does-not-yet)).
 Accepted by the operator.
 
-**The estate's own backup sets leave the house too, without a key.** Decided
-2026-09-20 ([ADR-0048](adr/0048-carry-the-estates-backup-sets-with-the-second-recipient.md))
-and moved on 2026-11-24
-([ADR-0132](adr/0132-carry-the-offsite-copy-on-the-spare-drive.md)): the
-newest firewall export, volume set, NAS set and wiki set are carried onto the
-offsite drive, the spare `HOUSEHOLD` drive, which holds no key. **Losing that
-drive discloses ciphertext only.** Until 2026-11-24 the sets rode on the
-offline medium that holds the second age recipient, beside a key that opens
-them. That medium may still hold those older sets until its holder deletes
-them, so **losing the key medium still carries the old disclosure delta**:
-the key alone already means rotating every credential in the repository, and
-those sets add the firewall's rule bodies and WAN address, the device password
-hashes in the export, and `grafana.db`. Accepted. The cost of the move is
-that a successor needs the drive and a key, two things rather than one.
+**The estate's own backup sets do leave the house, on a drive that holds no key**
+([ADR-0132](adr/0132-carry-the-offsite-copy-on-the-spare-drive.md)). Losing that
+drive discloses ciphertext only. The key medium may still hold older sets until
+its holder deletes them, so losing it adds the firewall's rule bodies and WAN
+address, the device password hashes and `grafana.db` to what the key alone means:
+rotating every credential here. Accepted.
 
-**Intrusion detection has been running** on **Skids (VLAN 20)** since
-2026-08-21 and on **Degens (VLAN 10)** since 2026-09-02, one Suricata process
-per interface.
-Suricata sits on `morpheus` rather than the hypervisor because it is the only
-device that sees the IoT and guest segments, per
-[ADR-0006](adr/0006-detect-at-the-chokepoint.md). Alerts reach Loki through the
-firewall's syslog pipe, with `classification`, `priority` and `interface`
-parsed into labels; `SuricataHighPriorityAlert` and `SuricataAlertStorm` are
-armed against them per interface, and the `homelab-security` dashboard charts
-them next to the firewall's own block decisions.
-[`runbooks/enable-suricata.md`](runbooks/enable-suricata.md) covers the setup
-and the tuning.
+**Intrusion detection runs on Skids and Degens**, one Suricata process per
+interface on `morpheus`, the only device that sees those segments
+([ADR-0006](adr/0006-detect-at-the-chokepoint.md),
+[`enable-suricata.md`](runbooks/enable-suricata.md)). Its limits:
 
-Three limits, stated rather than implied:
+- **It is alert-only** until a fortnight of understood alerts on each, and probably
+  for good on VLAN 20, where a block could take out a camera or the alarm hub.
+- **It sees plaintext only**, and on two segments. The rest are unwatched.
+- **Alive is not the same as inspecting.** `SuricataStopped` proves the process
+  runs. `SuricataLogsStopped` needs nine hours of silence on both interfaces, so
+  it cannot see one going quiet. Only the runbook's test alert proves detection.
+- **It does not log protocols, and never sees the lab.** Zeek on `fenrir` does
+  both, but its logs stay on `alexander`. The estate sees only that the mirror and
+  the guest's services run (`ZeekMirrorInactive`, `GuestServiceUnhealthy`)
+  ([ADR-0068](adr/0068-mirror-the-lab-bridge-to-zeek-with-tc-not-open-vswitch.md)).
 
-- **It is alert-only.** `Block Offenders` is off on both interfaces and stays
-  off until a fortnight of understood alerts on each, and probably not on VLAN
-  20 even then — an auto-block there can take out a camera or the alarm hub.
-  On VLAN 10 it would hit a guest's device whose owner cannot be told why.
-- **It watches two segments.** Skids and Degens; the rest are unwatched. WAN
-  deliberately never will be.
-- **It sees plaintext only.** Suricata cannot inspect inside TLS, so the useful
-  signal is DNS, SNI, JA3 and the diminishing share of traffic still in the
-  clear.
-
-**Suricata dying is detected as of 2026-09-03, and Suricata going mute as of
-2026-09-12.** A quiet IDS and a stopped one produce identical log output for an
-hour at a time, so `SuricataStopped` in `prometheus/rules/ids.rules.yaml` reads
-the firewall's process table over SNMP and fires per declared interface within
-ten minutes ([#90](https://github.com/Gerrrt/HomeLab/issues/90)). It proves the
-process is alive, not that it is inspecting anything. `SuricataLogsStopped` in
-`loki/rules/security.rules.yaml` covers the rest of that gap slowly: it fires
-once both interfaces have been silent for nine hours, a window read from 22 days
-of the stream whose longest silence was 75 minutes, and it cannot see one
-interface going quiet on its own — the guest segment is silent for days at a
-time ([#441](https://github.com/Gerrrt/HomeLab/issues/441)). Re-measured on
-2026-09-17 over 27.7 days, the worst aggregate silence was 80 minutes and the
-guest segment alone crossed nine hours seven times, so the window holds and the
-decision to aggregate is what keeps the rule quiet. The runbook's test alert is
-still the only proof that it detects.
-
-**A limit none of the three names, and no rule here closes: Suricata is not a
-protocol logger, and the lab is out of reach.** SNI, TLS fingerprints and certificate metadata — the
-ground the plaintext limit gives up — are Zeek's (JA4+ since
-[#776](https://github.com/Gerrrt/HomeLab/issues/776), by
-[ADR-0069](adr/0069-vendor-the-ja4-scripts-into-the-sensor-stack-rather-than-build-an-image.md)), and east-west traffic between
-the lab's domain guests crosses no router, so `morpheus` never sees a packet of
-it ([#437](https://github.com/Gerrrt/HomeLab/issues/437),
-[ADR-0006](adr/0006-detect-at-the-chokepoint.md)). The sensor's
-logs stay on `alexander` and never reach `10.0.99.20`, which ADR-0007 requires
-and [ADR-0020](adr/0020-run-the-lab-stack-in-a-guest-with-its-own-prometheus.md)
-enforces by giving the lab no Alertmanager for a ruler to deliver to. So the
-absence rule this section describes has no estate-side Zeek equivalent. The
-lab's own Prometheus has `ZeekConnLogStopped`, and the estate's
-`GuestServiceUnhealthy` reads the guest's services, but whether that sensor is
-still running is answered first on the hypervisor, as guest
-state crossing under
-[ADR-0028](adr/0028-let-guest-liveness-cross-but-not-guest-telemetry.md), by the
-`homelab_zeek_mirror_active` gauge #437 builds alongside the mirror. That mirror
-is `tc` on `Saruman`'s existing Linux bridge, not Open vSwitch, and the gauge
-reads 1 only while every port of the bridge mirrors to the sensor and packets
-arrive
-([ADR-0068](adr/0068-mirror-the-lab-bridge-to-zeek-with-tc-not-open-vswitch.md));
-`ZeekMirrorInactive` pages when it does not. It proves the mirror, not the Zeek
-process inside the guest, and says so.
-
-**Device joins are detected as of 2026-09-04**, from the DHCP server rather
-than from the wireless. `morpheus` ships Kea's lease log to Loki, and the first
-lease a MAC takes on Hicks or Winterfell in seven days raises an alert —
-warning on the trusted segment, critical on management, where nothing has
-joined in the 13 days of logs the rules were written against. The eero cloud
-was rejected as the source: it is a two-minute poll of Amazon for an event the
-firewall logs in the same second, and it is unavailable exactly when the WAN
-is ([ADR-0019](adr/0019-read-device-joins-from-the-dhcp-server.md)).
-
-Three limits here too. **It sees leases, not associations** — a device with a
-static address never asks, and never appears. **It sees the segment, not the
-radio**: on Hicks it cannot tell a new laptop on the cable from a new phone on
-the Wi-Fi, and it never knows which access point. And **the noise floor is
-private MAC addresses**: iOS and Android rotate them per network, so a
-rotation reads as a new device, which is accepted rather than filtered out
-because filtering it would blind the rule to the addresses an intruder would
-present.
+**Device joins are read from the DHCP server**, so a static address never appears,
+nor which access point was used. A phone rotating its private MAC reads as a new
+device, accepted because filtering it would blind the rule to an intruder.
 
 ## Segmentation
 
