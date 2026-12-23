@@ -1,0 +1,77 @@
+---
+# Windows LAPS, the directory half (#2412): the schema that holds an endpoint's
+# password, the right for an endpoint to write its own, and the one group that
+# may read it. roles/laps_policy is the half that runs on the endpoints.
+#
+# THE SCHEMA CHANGE IS NOT UNDONE. Nothing removes an attribute from an AD
+# schema; only a forest rebuild does.
+#
+# LAPS Readers does two jobs, because an encrypted password needs both: the
+# group holds the read right on OU=Workstations, and it is the principal the
+# endpoints encrypt to. A read right alone returns a blob its holder cannot
+# open. Domain Admins is its only member unless the laps weakness adds one.
+#
+# Runs on the PDC emulator, which holds the schema master role in this forest.
+
+- name: The schema has the Windows LAPS attributes
+  ansible.windows.win_powershell:
+    script: |
+      [CmdletBinding(SupportsShouldProcess)]
+      param()
+      $ErrorActionPreference = 'Stop'
+      $Ansible.Changed = $false
+      Import-Module ActiveDirectory
+      $schema = (Get-ADRootDSE).schemaNamingContext
+      $missing = @('msLAPS-PasswordExpirationTime', 'msLAPS-EncryptedPassword') | Where-Object {
+        -not (Get-ADObject -SearchBase $schema -Filter "lDAPDisplayName -eq '$_'") }
+      if ($missing) {
+        $Ansible.Changed = $true
+        if (-not $Ansible.CheckMode) { Update-LapsADSchema -Confirm:$false }
+      }
+
+- name: The group that may read and decrypt an endpoint's password
+  microsoft.ad.group:
+    name: "{{ lab_laps_readers }}"
+    sam_account_name: "{{ lab_laps_readers }}"
+    path: "OU=Tier2,{{ lab_domain_dn }}"
+    description: "Reads and decrypts the endpoints' LAPS passwords (#2412)"
+    scope: global
+    category: security
+    members:
+      add: [Domain Admins]
+    state: present
+
+# f3531ec6-... is the ms-LAPS-Encrypted-Password-Attributes property set, from
+# Microsoft's LAPS schema reference. SELF holding write on it is what
+# Set-LapsADComputerSelfPermission grants, so its presence is the compare.
+- name: The endpoints write their own password, and the group reads it
+  ansible.windows.win_powershell:
+    script: |
+      [CmdletBinding(SupportsShouldProcess)]
+      param([string]$Ou, [string]$Netbios, [string]$Readers)
+      $ErrorActionPreference = 'Stop'
+      $Ansible.Changed = $false
+      Import-Module ActiveDirectory
+      $set = [guid]'f3531ec6-6330-4f8e-8d39-7a671fbac605'
+      $write = [System.DirectoryServices.ActiveDirectoryRights]::WriteProperty
+      $self = (Get-Acl -Path "AD:\$Ou").Access | Where-Object {
+        $who = try { $_.IdentityReference.Translate(
+          [System.Security.Principal.SecurityIdentifier]).Value } catch { $null }
+        $who -eq 'S-1-5-10' -and $_.AccessControlType -eq 'Allow' -and
+        $_.ObjectType -eq $set -and ($_.ActiveDirectoryRights -band $write) }
+      if (-not $self) {
+        $Ansible.Changed = $true
+        if (-not $Ansible.CheckMode) { Set-LapsADComputerSelfPermission -Identity $Ou | Out-Null }
+      }
+      $group = "$Netbios\$Readers"
+      $holders = @((Find-LapsADExtendedRights -Identity $Ou).ExtendedRightHolders)
+      if ($holders -notcontains $group) {
+        $Ansible.Changed = $true
+        if (-not $Ansible.CheckMode) {
+          Set-LapsADReadPasswordPermission -Identity $Ou -AllowedPrincipals $group | Out-Null
+        }
+      }
+    parameters:
+      Ou: "{{ lab_laps_ou }}"
+      Netbios: "{{ lab_netbios }}"
+      Readers: "{{ lab_laps_readers }}"

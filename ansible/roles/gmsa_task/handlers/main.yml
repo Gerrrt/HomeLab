@@ -1,0 +1,8 @@
+---
+# Once, when the task is made or changed, so verify.yml has a result to read
+# without waiting for the hour.
+- name: Run the gMSA task once
+  ansible.windows.win_powershell:
+    script: |
+      $ErrorActionPreference = 'Stop'
+      Start-ScheduledTask -TaskName Lab-GmsaTask

@@ -1,5 +1,6 @@
 ---
-# Which attribute writes the DCs record, as 5136, on which objects (#1077).
+# Which attribute writes the DCs record, as 5136, and which password reads, as
+# 4662, on which objects (#1077, #2412).
 #
 # Directory Service Changes (the "Lab - Audit Domain Controllers" GPO) turns
 # 5136 on, but a write is only recorded where an object's SACL asks for it, and
@@ -23,3 +24,18 @@ ds_audit_attribute_writes:
     object_class: computer
   - attribute: msDS-AllowedToActOnBehalfOfOtherIdentity
     object_class: computer                      # resource-based constrained delegation
+
+# Reads of a managed password (#2412). Directory Service Access, which the DCs
+# audit already, turns 4662 on. The LAPS attributes are confidential, so a read
+# of one is granted as control access as well as read property: both are asked
+# for. msLAPS-Password is the unencrypted form, which this domain never writes;
+# it is here so that turning encryption off does not also turn the audit off.
+ds_audit_attribute_reads:
+  - attribute: msLAPS-EncryptedPassword
+    object_class: computer
+  - attribute: msLAPS-EncryptedPasswordHistory
+    object_class: computer
+  - attribute: msLAPS-Password
+    object_class: computer
+  - attribute: msDS-ManagedPassword
+    object_class: msDS-GroupManagedServiceAccount

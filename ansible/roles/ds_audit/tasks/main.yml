@@ -1,39 +1,53 @@
 ---
-# Inherited audit entries on the domain head (#1077), compare-first: the SACL
+# Inherited audit entries on the domain head (#1077, #2412), compare-first: the SACL
 # is written only when an entry is missing, so a second run changes nothing.
 # Primary DC only, where the AD module is local. Auditing records; it changes
 # nothing an exercise can reach, so it is not hardening (ansible/README.md).
-- name: The domain head audits the attribute writes the weaknesses make
+- name: The domain head audits the attribute writes and reads the weaknesses make
   ansible.windows.win_powershell:
     script: |
       [CmdletBinding(SupportsShouldProcess)]
-      param([object[]]$Writes)
+      param([object[]]$Writes, [object[]]$Reads)
       Import-Module ActiveDirectory
       $Ansible.Changed = $false
       $schema = (Get-ADRootDSE).schemaNamingContext
       function Guid-Of([string]$name) {
         $o = Get-ADObject -SearchBase $schema -Filter "lDAPDisplayName -eq '$name'" -Properties schemaIDGUID
-        if (-not $o) { throw "no schema object named $name" }
+        if (-not $o) {
+          # LAPS' attributes are added by --tags laps_base; before that has run
+          # for real, check mode can only say the entry is still to come.
+          if ($Ansible.CheckMode) { return $null }
+          throw "no schema object named $name"
+        }
         [guid]$o.schemaIDGUID
       }
       $path = "AD:\" + (Get-ADDomain).DistinguishedName
       $acl = Get-Acl -Audit -Path $path
       $everyone = New-Object System.Security.Principal.SecurityIdentifier('S-1-1-0')
       $missing = @()
-      foreach ($w in $Writes) {
+      $rights = [System.DirectoryServices.ActiveDirectoryRights]
+      $entries = @($Writes | ForEach-Object { @{ e = $_; rights = $rights::WriteProperty; verb = 'write' } }) +
+        @($Reads | ForEach-Object {
+          @{ e = $_; rights = ($rights::ReadProperty -bor $rights::ExtendedRight); verb = 'read' } })
+      foreach ($entry in $entries) {
+        $w = $entry.e
         $attr = Guid-Of $w.attribute
         $class = Guid-Of $w.object_class
+        if (-not $attr -or -not $class) {
+          $missing += "$($entry.verb) of $($w.attribute) on $($w.object_class), not in the schema yet"
+          continue
+        }
         $have = $acl.Audit | Where-Object {
           $_.IdentityReference.Translate([System.Security.Principal.SecurityIdentifier]) -eq $everyone -and
           $_.AuditFlags -eq 'Success' -and
-          ($_.ActiveDirectoryRights -band [System.DirectoryServices.ActiveDirectoryRights]::WriteProperty) -and
+          ($_.ActiveDirectoryRights -band $entry.rights) -eq $entry.rights -and
           $_.ObjectType -eq $attr -and $_.InheritedObjectType -eq $class -and
           $_.InheritanceType -eq 'Descendents'
         }
         if (-not $have) {
-          $missing += "$($w.attribute) on $($w.object_class)"
+          $missing += "$($entry.verb) of $($w.attribute) on $($w.object_class)"
           $acl.AddAuditRule((New-Object System.DirectoryServices.ActiveDirectoryAuditRule(
-            $everyone, [System.DirectoryServices.ActiveDirectoryRights]::WriteProperty,
+            $everyone, $entry.rights,
             [System.Security.AccessControl.AuditFlags]::Success, $attr,
             [System.DirectoryServices.ActiveDirectorySecurityInheritance]::Descendents, $class)))
         }
@@ -45,3 +59,4 @@
       $missing
     parameters:
       Writes: "{{ ds_audit_attribute_writes }}"
+      Reads: "{{ ds_audit_attribute_reads }}"

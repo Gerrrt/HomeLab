@@ -1,0 +1,63 @@
+---
+# #2412: an over-broad LAPS reader. svc-helpdesk, an ordinary account with the
+# shared weak password, is put in LAPS Readers. It can then read and decrypt
+# labadmin's password for either endpoint, which makes it a local
+# administrator on both.
+#
+# The group, and not a second read right on the OU: the passwords are encrypted
+# to that group, so a right given to anybody else reads a blob it cannot open.
+# It also takes effect at once, with the endpoints switched off, because no
+# password has to be encrypted again.
+#
+# Disabling deletes the account, and its membership goes with it. A password
+# it read stays valid until LAPS rotates it: reset it after an exercise
+# (build-the-lab-domain.md §5a). Runs on the PDC emulator.
+
+- name: The toggle is a state this role understands
+  ansible.builtin.assert:
+    that: weakness_laps_state in ['present', 'absent']
+    fail_msg: >-
+      weakness_laps_state is '{{ weakness_laps_state }}', not 'present' or
+      'absent'. A typo must fail here, not take the teardown branch and
+      silently remove the weakness.
+    quiet: true
+
+- name: Refuse to enable laps without the weak password
+  ansible.builtin.assert:
+    that: lab_weak_password | length >= 1
+    fail_msg: >-
+      LAB_WEAK_PASSWORD is missing from phoenix.env. svc-helpdesk needs a
+      password the LAPS exercise can authenticate with.
+    quiet: true
+  when: weakness_laps_state == 'present'
+
+- name: The help desk account that reads every endpoint's password
+  microsoft.ad.user:
+    identity: "{{ lab_weakness_laps_account }}"
+    name: "{{ lab_weakness_laps_account }}"
+    sam_account_name: "{{ lab_weakness_laps_account }}"
+    upn: "{{ lab_weakness_laps_account }}@{{ lab_domain }}"
+    description: "#2412 laps: reads the endpoints' LAPS passwords (ADR-0083)"
+    path: "{{ lab_weakness_ou }}"
+    password: "{{ lab_weak_password }}"
+    update_password: when_changed
+    password_never_expires: true
+    enabled: true
+    groups:
+      add: ["{{ lab_laps_readers }}"]
+    attributes:
+      set:
+        # ADR-0218: AES-only (0x18), like every lab service account.
+        msDS-SupportedEncryptionTypes: "{{ lab_service_account_enctypes }}"
+    state: present
+  no_log: true
+  when: weakness_laps_state == 'present'
+
+- name: Remove the account when the weakness is off
+  microsoft.ad.user:
+    identity: "{{ lab_weakness_laps_account }}"
+    name: "{{ lab_weakness_laps_account }}"
+    sam_account_name: "{{ lab_weakness_laps_account }}"
+    state: absent
+  no_log: true
+  when: weakness_laps_state != 'present'
