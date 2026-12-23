@@ -753,76 +753,47 @@ drops everything reads the same as a house that is off.
 
 ## What this repository deliberately does not publish
 
-Being able to describe a network precisely is useful; publishing a complete
-fingerprint of a house is not. Withheld on purpose:
+A complete fingerprint of a house is not published. Withheld on purpose:
 
-- **Full MAC addresses.** Truncated to the OUI, which keeps the useful
-  information (vendor, and therefore what the device is) and drops the unique
-  identifier. Full MACs enable device tracking and, on some networks, MAC-based
+- **Full MAC addresses.** Truncated to the OUI, which keeps the vendor and drops
+  the unique identifier. Full MACs enable device tracking and, on some networks,
   access control bypass. This is also why the unknown-device rules hold no
-  allowlist: the set of known devices is whatever Loki has seen in the last
-  seven days, so nothing in this repository has to enumerate them. The lab
-  guests' MACs, and the domain guests' SMBIOS UUIDs with them, are read by
-  `tofu/` from a gitignored file on `phoenix` and escrowed in
-  `secrets/tofu.sops.yaml`
-  ([#1420](https://github.com/Gerrrt/HomeLab/issues/1420)). Until 2026-11-11
-  they were committed in `tofu/guests.tf`, so git history still holds them.
+  allowlist. The lab guests' MACs, and the domain guests' SMBIOS UUIDs, are read
+  by `tofu/` from a gitignored file on `phoenix` and escrowed in
+  `secrets/tofu.sops.yaml`. Git history still holds the ones once committed in
+  `tofu/guests.tf`.
 - **Owner-linked device names.** Personal devices are listed by role
   (`laptop-01`) rather than by person, and a child's bedroom is not labelled.
 - **Camera-to-room mapping.** Knowing there are nine cameras is fine. Knowing
   which one covers which door is a physical-security detail.
 - **The WAN address**, firewall rule bodies, and Wi-Fi configuration.
-- **The WireGuard endpoint and its listen port**, for the same reason and with
-  the same instinct: a repository that withholds the WAN address and then
-  publishes the port a VPN answers on has withheld nothing. The design, the
-  peer subnet and the rules are published
+- **The WireGuard endpoint and its listen port**: a repository that withholds the
+  WAN address and then publishes the port a VPN answers on has withheld nothing.
+  The design, the peer subnet and the rules are published
   ([ADR-0042](adr/0042-terminate-the-remote-path-on-the-lab-and-route-it.md));
-  where to send a packet is not. That now includes **the dynamic DNS
-  hostname, its provider, the account and the update token**
-  ([ADR-0044](adr/0044-answer-the-endpoint-with-dynamic-dns-from-morpheus.md)):
-  naming the provider narrows the search for the name to one zone, and the
-  token lives in `config.xml`, which this repository already keeps out of
-  the tree.
-- **Anything in an image besides its pixels.** EXIF from a phone photo carries
-  a GPS fix and the camera's serial, and a draw.io PNG carries the whole
-  editable diagram, labels and all, which can say more than the picture.
-  `scripts/check_image_metadata.py`, run by `lint.sh`, fails a tracked PNG
-  with any chunk a renderer does not need, or with bytes after its end marker.
-  A JPEG is held to a weaker denylist (no EXIF, XMP, IPTC or comment segment),
-  and none is tracked. SVG is neither checked nor refused, so a drawn SVG is
-  read by eye before it is committed. Until 2026-11-29 two diagrams under `docs/diagrams/previous/`
-  had their draw.io source embedded, one of them 9.9 MB appended after IEND,
-  naming devices by room. Both were stripped without changing a pixel, and
-  git history still holds the old files.
+  where to send a packet is not. That includes **the dynamic DNS hostname, its
+  provider, the account and the update token**
+  ([ADR-0044](adr/0044-answer-the-endpoint-with-dynamic-dns-from-morpheus.md)),
+  because naming the provider narrows the search for the name to one zone.
+- **Anything in an image besides its pixels.** EXIF from a phone photo carries a
+  GPS fix and the camera's serial, and a draw.io PNG carries the whole editable
+  diagram. `scripts/check_image_metadata.py`, run by `lint.sh`, fails a tracked
+  PNG with any chunk a renderer does not need or bytes after its end marker, and a
+  JPEG with EXIF, XMP, IPTC or a comment. SVG is neither checked nor refused, so a
+  drawn SVG is read by eye before it is committed. Git history still holds two
+  older diagrams with their source embedded, naming devices by room.
 
-The public IP was already redacted in the original inventory — the rest of this
-is the same instinct applied consistently.
-
-**Rack patch-cable colours are published**, and that is a deliberate exception
-worth defending rather than an oversight. It is the same *shape* of information
-as the camera-to-room mapping above — a physical-security detail — but not the
-same *reach*. A room mapping is useful remotely: you learn which camera covers
-which door straight off this page, without ever approaching the house. A cable
-colour is useful only to someone already standing at the rack, who can see the
-cables, read the switch port labels and reach the firewall's console port
-regardless. It tells an attacker nothing their position has not already given
-them, and it tells a maintainer a great deal. See
+**Rack patch-cable colours are published**, and that is a deliberate exception. It
+is the same *shape* of information as the camera-to-room mapping but not the same
+*reach*: a room mapping is useful remotely, and a cable colour only to someone
+already standing at the rack. It tells a maintainer a great deal. See
 [ADR-0009](adr/0009-colour-vlans-by-cable-not-by-trust.md).
 
-**The SSH login allow-list, the accounts and the key names are published**,
-and that is accepted, not missed. `SshLoginOutsideExpectedSet` in
-`stacks/observability/loki/rules/security.rules.yaml` lists every (host, user,
-source) that may log in without paging, and prose here and in the runbooks
-names the jobs' key and the accounts it reaches. A review in December 2026
-rated the list as help to an attacker planning a move before a foothold: it
-says which logins will not alert. It stays, for three reasons. Git history
-already holds it, so withholding it now would hide only later changes. The
-scripts and units the hosts run, the backups among them, name the same
-accounts and hosts, and cannot be withheld without templating every one. And
-the list is not the only thing holding those logins. The ones from `prometheus` and
-`trinity` use keys held to one job: the jobs' key runs one forced command on `morpheus`
-([ADR-0150](adr/0150-hold-the-job-key-to-a-forced-command-on-the-firewall-and-off-trinity.md)),
-and the backup keys on `oracle` run only the gate, which cannot delete
-([ADR-0204](adr/0204-let-the-backup-keys-add-to-oracle-and-never-delete.md)).
-Most of the rest come from the three admin workstations, and need one of
-them and the operator's key as well. Every login outside the list still pages.
+**The SSH login allow-list, the accounts and the key names are published**, and
+that is accepted, not missed. `SshLoginOutsideExpectedSet` lists every (host, user,
+source) that may log in without paging, which tells an attacker which logins will
+not alert. It stays, for three reasons. Git history already holds it. The scripts
+and units the hosts run name the same accounts, and cannot be withheld without
+templating every one. And the logins are held by more than the list: the jobs' and
+backup keys each run one forced command, and most of the rest need an admin
+workstation and the operator's key. Every login outside the list still pages.
