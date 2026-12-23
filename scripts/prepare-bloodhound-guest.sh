@@ -23,18 +23,19 @@ set -euo pipefail
 
 DATA=/srv/bloodhound-data
 LABEL=bloodhound-data
-# What prometheus runs (`sops --version` there). This is the one place the
-# estate's sops version is kept: build-the-sensitive-tier-host.md,
-# build-the-bloodhound-guest.md and build-the-analyst-workstation.md read these
-# two lines rather than repeating them. SOPS_SHA256 is the linux.amd64 binary's
+# What a new host installs. A host already set up keeps the sops it has until
+# someone upgrades it: 3.9.4 and 3.13.3 read and edit each other's files, measured
+# 2026-12-22. This is the one place the estate's sops version is kept:
+# build-the-sensitive-tier-host.md, build-the-bloodhound-guest.md and
+# build-the-analyst-workstation.md read these two lines rather than repeating them. SOPS_SHA256 is the linux.amd64 binary's
 # line in the release's own sops-v<version>.checksums.txt, copied here, so a
 # download is held to a hash this repository records and not to a checksum
 # file fetched from the same place as the binary. That file covers the bare
 # binary and not the .deb, so the binary is what is installed. Change both
 # lines together. scripts/check_tool_versions.py says weekly when upstream has
 # a newer release.
-SOPS_VERSION=3.9.4
-SOPS_SHA256=5488e32bc471de7982ad895dd054bbab3ab91c417a118426134551e9626e4e85
+SOPS_VERSION=3.13.3
+SOPS_SHA256=e5bec3346a873ae91d871550f3e698c1aad962aff462a080e40f25fde17fef6b
 REPO_URL=https://github.com/Gerrrt/HomeLab.git
 
 step() { printf '\n-- %s\n' "$*"; }

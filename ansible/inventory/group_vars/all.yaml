@@ -68,16 +68,19 @@ lab_domain_dn: "DC={{ lab_domain.split('.') | join(',DC=') }}"
 
 # --- windows_exporter (§7) ---------------------------------------------------
 # The version is pinned here, with the MSI's sha256 beside it, because the
-# collector list below is only known-good against this release: in 0.31.x `cs`
+# collector list below is only known-good against this release: since 0.31 `cs`
 # no longer exists and `--collectors.time.enabled` is not a flag, and either one
-# stops the service binding 9182. Re-read the collector names when this moves.
+# stops the service binding 9182. Re-read the collector names when this moves,
+# and the metric names too: 0.32 renamed many, and of those this repository reads
+# only windows_cpu_time_total changed (now windows_cpu_time_seconds_total).
 # scripts/check_tool_versions.py says weekly when upstream has a newer one.
-windows_exporter_version: "0.31.8"
-windows_exporter_sha256: 0aadce6afb20182b678bfca9e8f2e8464ef48c469b28b4cf02e99d82158f5d40
-# The MSI's ProductCode for this release, read from Win32_Product on all six
-# hand-built guests (2026-10-02). roles/exporter decides "installed" by it, so
-# it moves with the version: a bump that leaves it stale reinstalls nothing.
-windows_exporter_product_id: "{130B5CF0-5B4F-4E85-AE10-3B9CB3FAB69B}"
+windows_exporter_version: "0.32.2"
+windows_exporter_sha256: 03978be4ba62fcc3577e8c30e7dedc6f97fdae0dc2d65cd09aba5b1db8b26719
+# The MSI's ProductCode for this release, read from the MSI's own Property table
+# (`msiinfo export <msi> Property`, 2026-12-22). roles/exporter decides
+# "installed" by it, so it moves with the version: a bump that leaves it stale
+# reinstalls nothing.
+windows_exporter_product_id: "{0C7D736B-0DCF-4460-80ED-EEBD5A1FA616}"
 windows_exporter_collectors: cpu,logical_disk,memory,net,os,service,system,time,textfile
 # roles/licence_clock/files/licence-clock.ps1 and verify.yml write this path
 # literally rather than from the variable: change it in all three, or the
@@ -196,6 +199,11 @@ lab_honey_description: "Veeam B&R service. Temp pw Veeam!Backup2026, rotate afte
 # move both here. A domain that already runs the pinned version never downloads,
 # so a stale pin only stops a rebuild or a new guest. scripts/check_tool_versions.py
 # reads the version on Microsoft's page weekly and says when it has moved.
+#
+# Held at 15.22 on 2026-12-22, with 15.31 out: 15.3 (2026-12-09) is a rewrite in
+# Rust, and an upgrade swaps the driver on both domain controllers. Try it on one
+# guest first and compare its events. Until this moves, a rebuild or a new guest
+# fails at the checksum, because the URL no longer serves 15.22.
 sysmon_version: "15.22"
 sysmon_zip_sha256: 00ecf1b46aec99299d3ae0bca79dc621458bd014b20b509d7c5c8e8c8611aa54
 # The vendored config's sha256, read from VENDORED rather than written twice.
