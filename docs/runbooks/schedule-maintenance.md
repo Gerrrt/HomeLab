@@ -807,9 +807,9 @@ it. Both checks then apply to it, with nothing else to change.
 
 ### The workflows GitHub runs, and the audit's token
 
-Eight workflows run on GitHub's schedule rather than on a timer here:
+Nine workflows run on GitHub's schedule rather than on a timer here:
 `cve-scan`, `digests`, `weekly-audit`, `wiki-watch`, `eol-watch`,
-`scorecard` and `changelog-fold` weekly, and `state-report` quarterly. A failed
+`scorecard`, `mutation` and `changelog-fold` weekly, and `state-report` quarterly. A failed
 run is its own notification, because GitHub emails it. A schedule that has
 stopped firing sends nothing, and GitHub stops a public repository's schedules
 after 60 days with no activity. `workflow-state` asks the public API every day

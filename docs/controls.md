@@ -58,6 +58,7 @@ Jobs and scheduled workflows that back no control, and why.
 
 - `ca-key-state`: Carries the CA key proof forward, per key. KEY-01 reads that proof directly.
 - `changelog-fold.yml`: Housekeeping. It moves changelog entry files into docs/changelog.md through a pull request a person merges (ADR-0169); nothing is claimed of it.
+- `mutation.yml`: A measure of the tests, not of the estate. It holds each Python suite's mutation score to a floor every week (ADR-0197, ADR-0225); no control claims it.
 - `prune-images`: Housekeeping. It frees disk; nothing is claimed of it.
 - `recipient-state`: Carries a person's key-recipient proofs forward and sets none (ADR-0120). It proves nothing itself.
 - `state-report.yml`: A report. Each quarter it opens a pull request with the State of Elysian counts (ADR-0201); a person reads it, and nothing is claimed of it.

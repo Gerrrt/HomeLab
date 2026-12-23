@@ -878,8 +878,7 @@ error: CI did not pass on <sha> (above).
 
 Before deploying a tip, convergence asks GitHub for the tip's own check-runs. These are
 the four required `ci.yml` jobs that run on a push to `main`: Lint, Validate
-configs, Boot hardened services and Secret scan. Mutation score runs on the
-push too and is not waited on. It lists each with its state above the
+configs, Boot hardened services and Secret scan. It lists each with its state above the
 error ([#833](https://github.com/Gerrrt/HomeLab/issues/833)). It asks
 anonymously, and only on a run with something to deploy.
 

@@ -19,9 +19,10 @@ scripts/mutation-floors.json:
     tell from a broken version of itself, or took a fixture away;
   - a suite whose score would now record a floor two or more above the one
     recorded (a score at least three points over its floor) fails as a stale
-    floor, until `make mutation-floor` records the gain;
+    floor, until `make mutation-floor` records the gain. With --report-stale
+    it is printed, with the floor it could rise to, and does not fail;
   - a suite with no floor, or a floor with no suite, fails, and this one is
-    checked on every run, mutated or not.
+    checked on every run, mutated or not (of a sharded run, by shard 1).
 
 The score is killed / (killed + survived + no tests), as a percentage. A
 timeout counts as killed. "No tests" is a mutant in a function no fixture
@@ -29,15 +30,20 @@ calls in-process, which counts against the score: it is code nothing checks.
 
 WHICH SUITES A RUN MUTATES
 
-Mutating every suite makes about 54,000 mutants and takes about an hour
-on four cores, more than a CI job can finish (the first full run was killed
-at 64 minutes), so a pull request
-mutates only the suites it changes (--base REF). A change to this script or
-its pins mutates this script's own suite, which proves the machinery end to
-end in minutes; it does not re-measure the rest. `--all` mutates every
-suite, as `make mutation` does, on a machine with the cores for it. A fixture file that lives outside its script (a JSON under
-stacks/, say) does not by itself bring its suite into a --base run; the next
-change to the script, or a full run, does.
+The weekly workflow, mutation.yml, mutates every suite (ADR-0225): `--all`
+split over eight runners by `--shard I/N`. Mutating them all made about 54,000
+mutants and took about an hour on four cores when this was written, and a
+hosted runner was shut down part-way through each of the largest single runs,
+so one job is not enough. The split is fixed by the suites' file sizes, and
+every suite is in exactly one shard. `make mutation` runs `--all` on one host
+with the cores for it.
+
+`--base REF` mutates only the suites changed since REF, for an author who wants
+the answer before the week is out. A change to this script or its pins mutates
+this script's own suite, which proves the machinery end to end in minutes; it
+does not re-measure the rest. A fixture file that lives outside its script (a
+JSON under stacks/, say) does not by itself bring its suite into a --base run;
+a full run does.
 
 WHAT IT CANNOT SEE
 
@@ -57,7 +63,9 @@ script uses importable ones or says how to get them.
 
 Usage:
   scripts/check_mutation.py --all             mutate every suite, check every floor
+  scripts/check_mutation.py --all --shard I/N mutate the Ith of N parts of them
   scripts/check_mutation.py --base REF        mutate the suites changed since REF
+  scripts/check_mutation.py --report-stale [...]  print a floor that could rise, do not fail it
   scripts/check_mutation.py --update [...]    the same, then raise the floors measured
   scripts/check_mutation.py --self-test       run the fixtures below
 """
@@ -157,20 +165,44 @@ def check_floors(suites: list[str], floors: dict[str, int]) -> list[str]:
     return sorted(problems)
 
 
-def compare(measured: dict[str, float], floors: dict[str, int]) -> list[str]:
-    problems = []
-    for name in sorted(measured):
-        if name not in floors:
-            continue  # check_floors names it
-        got, floor = measured[name], floors[name]
-        if got < floor:
-            problems.append(f"{name}: mutation score {got:.1f}% is under its floor of {floor}%")
-        elif floor_for(got) - floor >= STALE:
-            problems.append(
-                f"{name}: mutation score {got:.1f}% is well over its floor of {floor}%; "
-                "run make mutation-floor to keep the gain"
-            )
-    return problems
+def under(measured: dict[str, float], floors: dict[str, int]) -> list[str]:
+    """The suites under their floor. One with no floor is check_floors' to name."""
+    return [
+        f"{name}: mutation score {got:.1f}% is under its floor of {floors[name]}%"
+        for name, got in sorted(measured.items())
+        if name in floors and got < floors[name]
+    ]
+
+
+def stale(measured: dict[str, float], floors: dict[str, int]) -> list[str]:
+    """The suites whose floor could rise by STALE or more, and to what."""
+    return [
+        f"{name}: mutation score {got:.1f}% is well over its floor of {floors[name]}%; "
+        f"run make mutation-floor to keep the gain, or set it to {floor_for(got)}"
+        for name, got in sorted(measured.items())
+        if name in floors and floor_for(got) - floors[name] >= STALE
+    ]
+
+
+def parse_shard(text: str) -> tuple[int, int] | None:
+    """'3/8' -> (3, 8), or None when it does not name a real part."""
+    m = re.fullmatch(r"([0-9]+)/([0-9]+)", text)
+    if not m:
+        return None
+    index, total = int(m.group(1)), int(m.group(2))
+    return (index, total) if 1 <= index <= total else None
+
+
+def shard(sizes: dict[str, int], index: int, total: int) -> list[str]:
+    """The suites in part `index` of `total`: largest first, each to the lightest part."""
+    load = [0] * total
+    mine = []
+    for name in sorted(sizes, key=lambda s: (-sizes[s], s)):
+        part = load.index(min(load))
+        load[part] += sizes[name]
+        if part == index - 1:
+            mine.append(name)
+    return sorted(mine)
 
 
 def new_floors(measured: dict[str, float], old: dict[str, int], suites: list[str]) -> dict[str, int]:
@@ -301,7 +333,7 @@ def self_test() -> int:
     ok = {"scripts/a.py": 60.4, "scripts/b.py": 31.0}
 
     def n(measured, fl=floors) -> int:
-        return len(compare(measured, fl))
+        return len(under(measured, fl) + stale(measured, fl))
 
     results = (
         "    scripts.a.x_f__mutmut_1: killed\n"
@@ -313,6 +345,8 @@ def self_test() -> int:
     )
     parsed = parse_results(results)
     suites_ = ["scripts/a.py", "scripts/b.py"]
+    sizes = {"a": 9, "b": 5, "c": 4, "d": 3, "e": 1}
+    parts = [shard(sizes, i, 3) for i in (1, 2, 3)]
     cases = [
         ("scores at their floors pass", n(ok), 0),
         ("a floor sits one point under the score, rounded down", floor_for(60.9), 59),
@@ -349,7 +383,26 @@ def self_test() -> int:
         ("an unknown base is reported, not guessed at", changed_since("no-such-ref"), None),
         ("a --base run against an unknown base is refused", main(["--base", "no-such-ref"]), 2),
         ("a run with neither --all nor --base is refused", main(["--update"]), 2),
+        ("the shards are balanced by size, largest first", parts, [["a"], ["b", "e"], ["c", "d"]]),
+        ("the shards together hold every suite exactly once", sorted(s for p in parts for s in p), sorted(sizes)),
+        ("one shard of one is every suite", shard(sizes, 1, 1), sorted(sizes)),
+        ("a shard is read as part and total", [parse_shard("1/8"), parse_shard("8/8")], [(1, 8), (8, 8)]),
+        (
+            "a stale floor names the floor to set",
+            stale({"scripts/b.py": 40.0}, floors)[0].endswith("or set it to 39"),
+            True,
+        ),
+        ("a stale floor is not a suite under its floor", under({"scripts/b.py": 40.0}, floors), []),
         # Negative fixtures: each must fail.
+        ("a suite under its floor is not merely stale", len(under({"scripts/a.py": 58.9}, floors)), 1),
+        (
+            "a shard that names no real part is refused",
+            [parse_shard(s) for s in ("0/8", "9/8", "1/0", "8", "a/b", "-1/8", "")],
+            [None] * 7,
+        ),
+        ("a run with a bad shard is refused", main(["--all", "--shard", "9/8"]), 2),
+        ("a run with --shard and no value is refused", main(["--all", "--shard"]), 2),
+        ("a shard of a --base run is refused", main(["--base", "HEAD", "--shard", "1/8"]), 2),
         ("a suite under its floor fails", n(ok | {"scripts/a.py": 58.9}), 1),
         ("a gain of two points is a stale floor", n(ok | {"scripts/b.py": 33.0}), 1),
         (
@@ -375,6 +428,14 @@ def self_test() -> int:
 def main(argv: list[str]) -> int:
     if "--self-test" in argv:
         return self_test()
+    part = (1, 1)
+    if "--shard" in argv:
+        at = argv.index("--shard") + 1
+        parsed = parse_shard(argv[at]) if at < len(argv) else None
+        if parsed is None or "--all" not in argv:
+            print("check_mutation: --shard needs I/N with 1 <= I <= N, and --all", file=sys.stderr)
+            return 2
+        part = parsed
     if "--all" in argv:
         changed = None
     elif "--base" in argv and argv.index("--base") + 1 < len(argv):
@@ -387,11 +448,15 @@ def main(argv: list[str]) -> int:
             print(f"check_mutation: cannot diff against {base}; fetch full history", file=sys.stderr)
             return 2
     else:
-        print("usage: check_mutation.py (--all | --base REF) [--update]", file=sys.stderr)
+        print(
+            "usage: check_mutation.py (--all [--shard I/N] | --base REF) [--report-stale] [--update]", file=sys.stderr
+        )
         return 2
     every = suites()
     floors = json.loads(FLOORS.read_text(encoding="utf-8")) if FLOORS.is_file() else {}
     picked = pick(every, changed)
+    if part[1] > 1:
+        picked = shard({s: (REPO / s).stat().st_size for s in picked}, *part)
     measured: dict[str, float] = {}
     problems: list[str] = []
     if picked:
@@ -407,8 +472,17 @@ def main(argv: list[str]) -> int:
         FLOORS.write_text(json.dumps(new_floors(measured, floors, every), indent=2) + "\n", encoding="utf-8")
         print(f"wrote {FLOORS.relative_to(REPO)} from {len(measured)} measured suites")
         return 0
-    problems += check_floors(every, floors) + compare(measured, floors)
-    text = "\n".join([f"Mutation score of {len(measured)} Python suites against their floors", *problems])
+    # The inventory is the same in every shard, so one of them reports it.
+    if part[0] == 1:
+        problems += check_floors(every, floors)
+    problems += under(measured, floors)
+    could_rise = stale(measured, floors)
+    if "--report-stale" not in argv:
+        problems += could_rise
+    elif could_rise:
+        print("\n".join(could_rise))
+    notes = problems + [s for s in could_rise if s not in problems]
+    text = "\n".join([f"Mutation score of {len(measured)} Python suites against their floors", *notes])
     if os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as fh:
             fh.write(f"```\n{text}\n```\n")

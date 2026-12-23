@@ -37,9 +37,10 @@ too, and are held to the same rules as the maintainer's own.
   `--self-test` and fixtures that fail it, and `scripts/self-tests.sh` must
   find it. Python line coverage under `scripts/` may not fall below its
   floor in `scripts/coverage-floors.json`, and a gain of two points or more
-  must be kept with `make coverage-floor` (ADR-0179). The same holds for each
-  Python suite's mutation score in `scripts/mutation-floors.json`, which CI
-  checks for the suites a change touches (ADR-0197). A new alert rule ships with a `promtool` test. A fix for something
+  must be kept with `make coverage-floor` (ADR-0179). A new Python
+  suite also records its mutation score's floor in
+  `scripts/mutation-floors.json`; a weekly run measures every suite, and one
+  under its floor fails it (ADR-0197, ADR-0225). A new alert rule ships with a `promtool` test. A fix for something
   a check missed adds the case that would have caught it.
 - **Clean lint.** [`scripts/lint.sh`](scripts/lint.sh) runs shellcheck, ruff,
   yamllint, markdownlint, ansible-lint, actionlint, zizmor and the rest; CI
