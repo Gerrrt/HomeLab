@@ -88,8 +88,8 @@
     },
     {
       "techniqueID": "T1078.002",
-      "score": 2,
-      "comment": "Wazuh 100121 (proved in CI): Authentication as the honey account svc-veeam (event $(win.system.eventID), from $(win.eventdata.ipAddress)$(win.eventdata.workstation)): credential use or guessing",
+      "score": 3,
+      "comment": "Wazuh 100121 (proved in CI): Authentication as the honey account svc-veeam (event $(win.system.eventID), from $(win.eventdata.ipAddress)$(win.eventdata.workstation)): credential use or guessing; exercise 2026-12-23 (seen on the lab): All three phases detected: 100100 (config), 100122 (the roast, first lab confirmation) and 92652 (the reuse); Zeek corroborated both on fenrir. The run sheet's predicted gaps were already covered by 100122",
       "enabled": true,
       "showSubtechniques": false
     },
@@ -221,8 +221,8 @@
     },
     {
       "techniqueID": "T1558.004",
-      "score": 2,
-      "comment": "Wazuh 100100 (proved in CI): Kerberos pre-authentication disabled on $(win.eventdata.targetUserName): AS-REP roastable; Wazuh 100122 (proved in CI): TGT for $(win.eventdata.targetUserName) issued without pre-authentication to $(win.eventdata.ipAddress): AS-REP roasting",
+      "score": 3,
+      "comment": "Wazuh 100100 (proved in CI): Kerberos pre-authentication disabled on $(win.eventdata.targetUserName): AS-REP roastable; Wazuh 100122 (proved in CI): TGT for $(win.eventdata.targetUserName) issued without pre-authentication to $(win.eventdata.ipAddress): AS-REP roasting; exercise 2026-12-23 (seen on the lab): All three phases detected: 100100 (config), 100122 (the roast, first lab confirmation) and 92652 (the reuse); Zeek corroborated both on fenrir. The run sheet's predicted gaps were already covered by 100122",
       "enabled": true,
       "showSubtechniques": false
     },
