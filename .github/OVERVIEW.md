@@ -33,7 +33,7 @@ standard as the rest, and linted by `actionlint` and `zizmor` in
 Every workflow names its actions by exact release tag, and
 [`workflows/actions.lock`](workflows/actions.lock) pins each one, and the
 actions they call, to a commit (ADR-0170). CI fails a stale lockfile. Each starts from `contents: read`, with other
-scopes only read (`packages` in `ci.yml`, `pull-requests` and `issues` in
+scopes only read (`packages` in the two `ci.yml` jobs that log in to ghcr.io, `pull-requests` and `issues` in
 `close-keywords.yml`), or from no permissions at all (`permissions: {}`) where its jobs grant their own or, like
 `deploy-ping.yml`, need none. Every checkout uses `persist-credentials: false`. Images come from the stacks' `compose.yaml`
 through [`scripts/image-for.sh`](../scripts/image-for.sh), never from a tag
