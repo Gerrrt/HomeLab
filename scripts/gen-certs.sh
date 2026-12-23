@@ -13,7 +13,7 @@
 #
 # Everything lands in certificates/, which is gitignored — along with *.pem and
 # *.key — because the previous set of these was committed to a public repository
-# and had to be purged from history. See docs/runbooks/purge-git-history.md.
+# and had to be purged from history. See docs/runbooks/records/purge-git-history.md.
 # The control that matters is not the file mode, it is that these never become
 # tracked files. `make validate` asserts that; so does CI.
 #

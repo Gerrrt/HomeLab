@@ -176,7 +176,7 @@ bridge ports before. Their `dot1qPvid` rows appear now, reading 7 and 2.
 
 From `prometheus`, silence `component=~"internet|network"` with
 `alertname!="SwitchSfpModuleHot"` for an hour, as
-[`move-into-the-32u-rack.md`](move-into-the-32u-rack.md) §2 does. The
+[`move-into-the-32u-rack.md`](records/move-into-the-32u-rack.md) §2 does. The
 module-temperature alert stays live: the window is the modules' first time
 under load. Delete the silence at the end, not on expiry.
 

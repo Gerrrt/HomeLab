@@ -7,7 +7,7 @@ offline, then a pass over the documents
 **You will need:** physical access to the rack, a workstation on Hicks, the age
 key on the monitoring host, and the estate CA at `certificates/ca.pem`
 
-[ADR-0041](../adr/0041-run-the-crs326-on-routeros-and-keep-neo-and-its-switch-lan.md)
+[ADR-0041](../../adr/0041-run-the-crs326-on-routeros-and-keep-neo-and-its-switch-lan.md)
 decided what the new switch is and how it is configured; this is how it gets
 there. The switch is replaced for one property — a TLS management interface, so
 the read-write admin credential stops crossing the wire in clear through the
@@ -30,7 +30,7 @@ of the split is that the window is cabling and verification, not configuration.
 > pull request that moved the scrape to SNMPv3, 2026-11-07
 > ([#444](https://github.com/Gerrrt/HomeLab/issues/444)). It stays as the
 > procedure for the next switch, and as the record of what each step was for.
-> Read [`changelog.md`](../changelog.md) for what the window found.
+> Read [`changelog.md`](../../changelog.md) for what the window found.
 
 ---
 
@@ -38,7 +38,7 @@ of the split is that the window is cabling and verification, not configuration.
 
 **Three ways this locks you out. Two of them are silent.**
 
-1. **The firewall pass names port 80.** [`network.md`](../network.md) records
+1. **The firewall pass names port 80.** [`network.md`](../../network.md) records
    the switch LAN as blocked apart from `10.7.7.2:80`. Disable plain `www` on
    the switch before widening that rule to `443` and you have a switch that is
    up, correctly configured and unreachable from the workstation you are
@@ -83,18 +83,18 @@ diagnosing it at midnight with no switch to compare against.
 
 **One port is written down, and the capture is worth checking against it.**
 `smaug` is on **port 15**, untagged VLAN 40, PVID 40 — read off the switch on
-2026-09-17 and recorded in [`build-the-nas.md`](build-the-nas.md) §0.2b, which
+2026-09-17 and recorded in [`build-the-nas.md`](../build-the-nas.md) §0.2b, which
 is the step that put it there. The wiki's `infrastructure/switching` page
 carries dated readings of the whole map and is the authority for it, which is
 why the map is not copied in here
-([ADR-0026](../adr/0026-check-the-documents-where-the-truth-is.md)). Neither
+([ADR-0026](../../adr/0026-check-the-documents-where-the-truth-is.md)). Neither
 record substitutes for reading the live switch — but a capture that disagrees
 with either is worth a second look before 26 cables come out.
 
 **Count the copper.** The MokerLink has 26 copper ports; the CRS326 has 24 ×
 RJ45 plus 2 × SFP+, which do not take an RJ45 patch lead. If more than 24 copper
 ports are actually populated, **an SFP+ copper module is a purchase**, and by
-[`roadmap.md`](../roadmap.md)'s own rule the PR that buys it edits *Everything
+[`roadmap.md`](../../roadmap.md)'s own rule the PR that buys it edits *Everything
 still to buy* in the same commit. Establish this now, not at the rack.
 
 Nothing in the estate uses PoE, so there is no powered-port shortfall to plan
@@ -116,7 +116,7 @@ supply" means MikroTik's 24 V adapter, and the unit bought for this swap
 arrived without one (2026-09-23); a 24HPOW was delivered for it on
 2026-09-26. A 48 V MikroTik adapter has the same plug
 and is outside the jack's range. **These
-facts go into [`hardware.md`](../hardware.md)**, replacing its "go here when
+facts go into [`hardware.md`](../../hardware.md)**, replacing its "go here when
 the bench steps are done" line, and that edit can land on its own before the
 window.
 
@@ -145,7 +145,7 @@ reconnect with WinBox's *Neighbors* tab, by MAC:
 ```
 
 Then set a unique admin password, from the password manager, and record where it
-lives in [`controls/credentials.yaml`](../../controls/credentials.yaml) alongside the others.
+lives in [`controls/credentials.yaml`](../../../controls/credentials.yaml) alongside the others.
 
 Switch off the features a switch never uses. Keep `scheduler`, which the log
 heartbeat needs, and name it: device-mode survives
@@ -165,8 +165,8 @@ the countdown reaches zero, the change is cancelled and nothing is applied.
 
 Issue the leaf from **the estate's CA**, not the sensitive tier's — the tier's
 root issues seven-day leaves over ACME for `trinity` and a switch cannot ask for
-a renewal ([ADR-0037](../adr/0037-give-the-sensitive-tier-its-own-root-and-issue-beneath-it-over-acme.md),
-[`generate-certificates.md`](generate-certificates.md)). Run it **from the main
+a renewal ([ADR-0037](../../adr/0037-give-the-sensitive-tier-its-own-root-and-issue-beneath-it-over-acme.md),
+[`generate-certificates.md`](../generate-certificates.md)). Run it **from the main
 checkout on the monitoring host**, not from a worktree, so it lands in the
 `certificates/` the live stack uses:
 
@@ -203,15 +203,15 @@ other services that a reset to no defaults leaves on and nothing here uses:
 
 That leaves `ssh`, `winbox` (the way back in by MAC), `www` until Phase 2 and
 `www-ssl`. `api-ssl` is turned back on later, for Home Assistant alone, by
-[`connect-the-switch-to-home-assistant.md`](connect-the-switch-to-home-assistant.md)
-([ADR-0111](../adr/0111-read-the-switch-from-home-assistant-over-api-ssl.md)).
+[`connect-the-switch-to-home-assistant.md`](../connect-the-switch-to-home-assistant.md)
+([ADR-0111](../../adr/0111-read-the-switch-from-home-assistant-over-api-ssl.md)).
 Do that after the swap, not here. A reset switch has nothing to take time from on the bench and
 keeps whatever date it last had, so set the clock by hand in UTC with
 `/system/clock/set`.
 
 ### 1.5 SNMPv3, and no v2c
 
-Follow §4 of [`rotate-snmp-community.md`](rotate-snmp-community.md) for the
+Follow §4 of [`rotate-snmp-community.md`](../rotate-snmp-community.md) for the
 passphrases and for the five repository files that change. RouterOS configures
 v3 users under `/snmp/community` with `security=private`, which reads oddly if
 you are expecting a separate user table.
@@ -222,7 +222,7 @@ and was *deliberately not rotated*, because rotating it meant repeating the
 residual — the firmware would not persist the deletion of the old one. That
 reasoning expires with the hardware, but only if the value does too. Generate
 the v3 passphrases fresh (`make gen-secret ARGS=--snmp` for the shape, §4.1 of
-[`rotate-snmp-community.md`](rotate-snmp-community.md) for the procedure) and
+[`rotate-snmp-community.md`](../rotate-snmp-community.md) for the procedure) and
 derive nothing from the community the old switch used. A leaked credential that
 migrates onto its replacement has survived the swap that was meant to retire it.
 
@@ -240,12 +240,12 @@ means the window does not have to.
 
 Build the bridge and its VLAN membership from the map captured in §1.1. Keep the
 management path untagged on the trunk, `sfp-sfpplus1`, and give `sfp-sfpplus2`
-the WAN's PVID 2, as [`network.md`](../network.md#wan) has them. Since
+the WAN's PVID 2, as [`network.md`](../../network.md#wan) has them. Since
 2026-12-18 the switch carries the house's internet: a map that misses the cage
 the modem is in drops it.
 
 **Do not configure port mirroring.** The capability is why the CRS326 met #444's
-criteria, and [ADR-0006](../adr/0006-detect-at-the-chokepoint.md) decided the
+criteria, and [ADR-0006](../../adr/0006-detect-at-the-chokepoint.md) decided the
 sensor belongs on `morpheus` at the chokepoint with the switch's mirroring
 disabled and available on demand. Buying a device that can mirror was never a
 decision to mirror.
@@ -275,14 +275,14 @@ and powered, until Phase 3 passes.
 6. Confirm the SNMP scrape is up: `up{job="snmp"}` for `10.7.7.2` is `1`, over
    v3 once the repository half is applied. There is no `switch-ui` probe to
    check. It was removed on 2026-09-06, as the comment in
-   [`blackbox.yaml`](../../stacks/observability/prometheus/targets/blackbox.yaml)
+   [`blackbox.yaml`](../../../stacks/observability/prometheus/targets/blackbox.yaml)
    records, and the UI is proven by step 4.
 7. **Only now**, disable plain `www` on the switch and narrow the firewall rule
    from `80` to `443`: delete the HTTP original and keep the HTTPS copy. Prove
    the UI again afterwards.
 8. **Delete *Allow blackbox probe from Prometheus to Switch*** on the Winterfell
    interface. It passes `10.0.99.20 → 10.7.7.2:80`. The comment in
-   [`blackbox.yaml`](../../stacks/observability/prometheus/targets/blackbox.yaml)
+   [`blackbox.yaml`](../../../stacks/observability/prometheus/targets/blackbox.yaml)
    says that rule was dropped and no probe uses it, but `pfctl -sr` on
    `morpheus` still listed it on 2026-10-05. Once `www` is off it reaches
    nothing. Leave *Allow SNMP from Prometheus to Switch* beside it.
@@ -299,15 +299,15 @@ outage; a failed swap that is debugged live is not.
 This is where the estate stops describing a MokerLink. None of it is urgent, and
 all of it is the point.
 
-- [`network.md`](../network.md) — the LAN row, the `10.7.7.2` notes, the
+- [`network.md`](../../network.md) — the LAN row, the `10.7.7.2` notes, the
   `[^MokerLink]` footnote, and the Hicks rule that now names `443`. **Rewrite
   the note explaining why the switch LAN exists**: it currently says the UI
   "will not bind to a tagged interface", which was the MokerLink's limit and is
   not the CRS326's. Left as written, the next reader correctly concludes the LAN
   can go, and removes the way back in. ADR-0041 has the replacement reasoning.
-- [`hardware.md`](../hardware.md) — the Rack table, and the CRS326 entry
+- [`hardware.md`](../../hardware.md) — the Rack table, and the CRS326 entry
   moves from *still moving* to on-hand with its serial and MAC.
-- [`architecture.md`](../architecture.md) — the mermaid node label.
+- [`architecture.md`](../../architecture.md) — the mermaid node label.
 - `generator.yaml`'s `mokerlink` module and `auth_mokerlink`,
   `prometheus/targets/snmp.yaml`, and the switch block in
   `network.rules.yaml`. **Do not carry the port references across unchecked**:
@@ -321,7 +321,7 @@ all of it is the point.
   segmentation decision. Decided 2026-09-23 to leave it out: the SNMP scrape
   already watches the switch. The cost is that the leaf's expiry pages nobody,
   so this phase adds a dated row for it to
-  [`successor-handover.md`](successor-handover.md#what-fails-soonest-if-nobody-touches-anything).
+  [`successor-handover.md`](../successor-handover.md#what-fails-soonest-if-nobody-touches-anything).
 - `SNMP_COMMUNITY_MOKERLINK` in `secrets/observability.sops.yaml` has no
   consumer once v2c is off, and its name is a misnomer the moment `neo` is a
   MikroTik. Retiring it touches `observability.example.yaml`,
@@ -334,11 +334,11 @@ all of it is the point.
 - `snmp-walk.sh` exists because the MokerLink locks up under normal polling. If
   the CRS326 does not, the script is a workaround for a device nobody owns —
   delete it on that evidence, not on the assumption.
-- [`security.md`](../security.md#known-exposure) — the GETBULK and plain-HTTP
+- [`security.md`](../../security.md#known-exposure) — the GETBULK and plain-HTTP
   residuals close. It is the accepted-residual record, so they close with the
   date and the proof, not by deletion.
-- [`roadmap.md`](../roadmap.md) — the #84 and #444 entries leave it, and
-  what the swap found goes to [`changelog.md`](../changelog.md) under the
+- [`roadmap.md`](../../roadmap.md) — the #84 and #444 entries leave it, and
+  what the swap found goes to [`changelog.md`](../../changelog.md) under the
   day's date.
 
 Close [#84](https://github.com/Gerrrt/HomeLab/issues/84) on `snmp-verify.sh`
@@ -371,7 +371,7 @@ mkdir -p backups/switch && ssh atropos@10.0.99.30 homelab-backup-gate get backup
 
 The list is newest last. These are the verbs of `oracle`'s gate, which lists
 and reads but never deletes
-([ADR-0204](../adr/0204-let-the-backup-keys-add-to-oracle-and-never-delete.md)).
+([ADR-0204](../../adr/0204-let-the-backup-keys-add-to-oracle-and-never-delete.md)).
 
 Decrypt it to RAM, not to disk, readable by you alone:
 
@@ -398,18 +398,18 @@ then delete `/dev/shm/neo.rsc` on the workstation.
 The export leaves out three more things. Put them back by hand:
 
 - **Users.** The groups come back with the import, the users do not. Add
-  `gerrrt` with the address list from [`network.md`](../network.md), and
+  `gerrrt` with the address list from [`network.md`](../../network.md), and
   `homeassistant` as
-  [`connect-the-switch-to-home-assistant.md`](connect-the-switch-to-home-assistant.md)
+  [`connect-the-switch-to-home-assistant.md`](../connect-the-switch-to-home-assistant.md)
   §3 sets it. Add `backup` with address `10.7.7.1/32` and `prometheus`'s public
   jobs key (`/user/ssh-keys/add user=backup key="<~/.ssh/id_ed25519_jobs.pub>"`,
-  [ADR-0152](../adr/0152-give-prometheuss-jobs-a-key-of-their-own.md),
+  [ADR-0152](../../adr/0152-give-prometheuss-jobs-a-key-of-their-own.md),
   which RouterOS 7.24 takes; on a release that refuses it, upload the file and
   use `/user/ssh-keys/import`). The reset brings the default `admin` back,
   enabled: once `gerrrt` logs in, run `/user/disable admin`.
 - **The SNMPv3 passphrases.** The `prometheus` community comes back without
   them. Set the values the repository's secrets already hold, the way §1.5
-  and [`rotate-snmp-community.md`](rotate-snmp-community.md) §4 set them, not
+  and [`rotate-snmp-community.md`](../rotate-snmp-community.md) §4 set them, not
   fresh ones, then run `make snmp-verify`.
 - **Device-mode.** It is not configuration, so it is not in the export. If
   `/system/device-mode/print` shows the features on, set it again (§1.3). It
@@ -425,5 +425,5 @@ end to end.
   in clear for its whole life. Wipe what can be wiped and do not re-home it onto
   anything that matters.
 - The leaf is good for 825 days and the switch cannot renew it. Put the expiry
-  in the diary — [`schedule-maintenance.md`](schedule-maintenance.md) is where
+  in the diary — [`schedule-maintenance.md`](../schedule-maintenance.md) is where
   the estate's dated obligations live.

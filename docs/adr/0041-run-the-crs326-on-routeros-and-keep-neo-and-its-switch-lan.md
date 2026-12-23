@@ -7,7 +7,7 @@
 > **The `switch-ui` probe this ADR moves to `https` did not exist, and none
 > was added.** The `switch-ui` probes were removed on 2026-09-06, when the
 > switch LAN was closed to VLAN 99, a week before this ADR
-> ([`swap-the-switch.md`](../runbooks/swap-the-switch.md) says so). So nothing
+> ([`swap-the-switch.md`](../runbooks/records/swap-the-switch.md) says so). So nothing
 > verifies `neo`'s certificate or alerts on its leaf, which expires on
 > 2029-01-06: [`schedule-maintenance.md`](../runbooks/schedule-maintenance.md)
 > carries it as a diary row that says *nothing alerts*. Recorded after the
@@ -46,7 +46,7 @@ management MAC, the OS and version it arrives on, the factory reset — is learn
 at the bench and written to `hardware.md`, which is the split
 [ADR-0017](0017-buy-ifrit-for-iops-and-keep-the-range-disposable.md) already
 uses for a purchase. Nothing in the estate changes until the cabling window;
-[`swap-the-switch.md`](../runbooks/swap-the-switch.md) is the procedure.
+[`swap-the-switch.md`](../runbooks/records/swap-the-switch.md) is the procedure.
 
 ### The operating system is not really a choice
 

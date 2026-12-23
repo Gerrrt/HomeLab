@@ -36,7 +36,7 @@ this order:
 3. **Contain first when a credential is out.** Rotate the credential on the
    device or service before anything else, because a value that was public
    stays public. If it is in git history, follow
-   [`purge-git-history.md`](docs/runbooks/purge-git-history.md) after the
+   [`purge-git-history.md`](docs/runbooks/records/purge-git-history.md) after the
    rotation, not instead of it.
 4. **Fix in private.** Work on the advisory's temporary private fork, never
    on a branch of this public repository, whose commits would show the

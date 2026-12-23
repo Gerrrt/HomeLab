@@ -71,7 +71,7 @@ the ISO name will be whatever you uploaded.
 
 > **Since 2026-09-20 the built guest lives on `large_data`, not `local-lvm`.**
 > The SSD pool exists since 2026-09-19
-> ([`fit-the-saruman-ssds.md`](fit-the-saruman-ssds.md)); the disk was moved
+> ([`fit-the-saruman-ssds.md`](records/fit-the-saruman-ssds.md)); the disk was moved
 > across online and the guest rebooted with `ssd=1`. The `--scsi0` line below
 > is what a rebuild runs, not what the first build ran.
 >

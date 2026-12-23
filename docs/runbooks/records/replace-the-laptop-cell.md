@@ -69,7 +69,7 @@ and one test that only works with the machine running.**
 > their one regret. A silence never created cannot be forgotten.
 
 The host is `prometheus` at `10.0.99.20` — the Apple MacBook Pro (2012, Retina
-13") in the Compute table of [`../hardware.md`](../hardware.md), and the machine
+13") in the Compute table of [`../hardware.md`](../../hardware.md), and the machine
 the whole observability stack runs on. The cell is an A1437, the pack that fits
 the `A1425`, bought new 2026-09-13 and recorded under Accessories. It is
 **glued to the case**, which is why the purchase was the kit with tools and
@@ -85,7 +85,7 @@ network is enough for both mains-pull tests.
 The cell that came out read **94 % of design capacity after 108 cycles**,
 which was *above* `HostBatteryHealthLow`'s 80 % line. **No alert asked for
 this.** It was bought on age and on the failure mode, which is the exception
-[`../roadmap.md`](../roadmap.md) names in the same breath as its *Never* line:
+[`../roadmap.md`](../../roadmap.md) names in the same breath as its *Never* line:
 a consumable whose failure is a safety or availability event is not an upgrade.
 
 Two stakes, and they are different from each other.
@@ -101,7 +101,7 @@ different questions and only one of them is measured.
 link of the mains-cut path that [#93](https://github.com/Gerrrt/HomeLab/issues/93)
 and [#110](https://github.com/Gerrrt/HomeLab/issues/110) built — the switch the
 laptops hang off, the MokerLink at U14, is on UPS outlet group 3
-([`hardware.md`](../hardware.md)) so the laptops stay *reachable* through a cut, and the cell
+([`hardware.md`](../../hardware.md)) so the laptops stay *reachable* through a cut, and the cell
 is what keeps this one *running* through it. That half was never tested from
 the day the machine was commissioned until step 8 ran on 2026-09-19.
 
@@ -137,7 +137,7 @@ The two battery runbooks beside this one did not need this section, because
   keeps watching its guest and is unaffected. `oracle` keeps running the wiki
   and its own jobs.
 - **One thing does notice, and it is supposed to.** The off-host healthcheck
-  from [`verify-the-alert-path.md`](verify-the-alert-path.md) goes down roughly
+  from [`verify-the-alert-path.md`](../verify-the-alert-path.md) goes down roughly
   twenty minutes after the host powers off, and emails through a path that is
   not this stack's. **Do not pause it.** That email is the dead man's switch
   working, and a check you have only ever seen green is a check you have not
@@ -145,7 +145,7 @@ The two battery runbooks beside this one did not need this section, because
 - **Bound the window.** Keep it under two hours. Start after the half hour so
   the hourly converge has just run, and **not on a Sunday near 03:30**, which
   is when `backup-volumes` quiesces the stack —
-  [`schedule-maintenance.md`](schedule-maintenance.md) has the timetable. The
+  [`schedule-maintenance.md`](../schedule-maintenance.md) has the timetable. The
   tightest staleness threshold that matters here is 90 minutes, so a window
   under two hours costs at most one late job on the way back.
 
@@ -209,7 +209,7 @@ before that cell was bought, so the differences are written down while the
 `prometheus` swap is fresh rather than discovered with the machine open. The
 nine steps below are the same nine; this section is what changes in each. The
 host is `oracle` at `10.0.99.30`, the Dell Inspiron 15-3565 in the Compute
-table of [`../hardware.md`](../hardware.md), and the pack is a Dell M5Y1K —
+table of [`../hardware.md`](../../hardware.md), and the pack is a Dell M5Y1K —
 14.8 V, 40 Wh, four cells — identified there from the machine's own
 `model_name`.
 
@@ -226,7 +226,7 @@ at 04:45, which pulls from it, `verify-backups` at 05:30, which reads the
 copies on it, `backup-switch` at 09:45, the weekend volume and NAS sets, and
 `trinity`'s nightly sets from 04:30. A `ScheduledJobFailed` for one of those
 the morning after is the window and not the job. The times change;
-[`schedule-maintenance.md`](schedule-maintenance.md#what-runs-and-when) has
+[`schedule-maintenance.md`](../schedule-maintenance.md#what-runs-and-when) has
 them now. Pick a window clear of all of them. The `for:` reset applies as before — `HostBatteryHealthLow`
 needs a fresh hour after the host returns — and the off-host healthcheck
 watches the stack, not this host, so nothing external notices; `InstanceDown`
@@ -339,7 +339,7 @@ series was last scraped before the power-down and the new one appears at
 16:30 UTC with a different serial, a different cell maker — LG Chem where
 the original was Sanyo — and a different Dell part number. The label on the
 pack reads Dell M5Y1K; `7PY0D` is the number its gauge carries, and it is
-recorded in [`../hardware.md`](../hardware.md) beside the others rather
+recorded in [`../hardware.md`](../../hardware.md) beside the others rather
 than treated as a mismatch. `voltage_min_design` and `charge_full_design`
 did **not** move, which on the MacBook would have been evidence of nothing
 and here is evidence of a pack built to Dell's own figures.
@@ -530,7 +530,7 @@ twenty minutes.
    exporter every 60s, the rule carries `for: 2m`, Prometheus evaluates every
    30s, and the power route has `group_wait: 0s`. Nothing arriving inside five
    minutes is a finding about the alert path rather than about the cell, and
-   [`verify-the-alert-path.md`](verify-the-alert-path.md) is the runbook for it.
+   [`verify-the-alert-path.md`](../verify-the-alert-path.md) is the runbook for it.
 5. Let it run down to roughly **30 %** on `node_power_supply_capacity`, then
    plug back in and confirm the alert resolves and the notification clears. Do
    not run it flat: a deep discharge of a cell about to be removed buys nothing,
@@ -556,7 +556,7 @@ The case against silencing, which is the one that wins here:
 
 - The blast radius is one notification to the person standing at the machine
   holding the plug. A bounded twenty-minute test produces at most two.
-- [`verify-the-alert-path.md`](verify-the-alert-path.md) proves the *transport*
+- [`verify-the-alert-path.md`](../verify-the-alert-path.md) proves the *transport*
   using `Watchdog`, which is `vector(1)` and carries no labels. It cannot prove
   this rule's `for: 2m`, its join against
   `node_power_supply_info{type="Mains"}`, or that `category: power` reaches the
@@ -621,7 +621,7 @@ The case against silencing, which is the one that wins here:
    ```
 
    It quiesces the stack, archives the volumes and verifies each archive
-   readable. [`restore-the-stack.md`](restore-the-stack.md) is the other end of
+   readable. [`restore-the-stack.md`](../restore-the-stack.md) is the other end of
    that, and it is the fallback if the machine does not come back.
 2. Note the time. The window starts here, and the healthcheck email is keyed to
    it.
@@ -686,7 +686,7 @@ Then, in order:
 
 - The off-host healthcheck is green again within about ten minutes of
   Alertmanager starting. If it is still red after that, it is
-  [`verify-the-alert-path.md`](verify-the-alert-path.md) and not this runbook.
+  [`verify-the-alert-path.md`](../verify-the-alert-path.md) and not this runbook.
 - **Measure the hole, and measure which half of it filled in.** One query,
   twice, against two jobs that behave differently.
 
@@ -854,7 +854,7 @@ note that it is one measurement at one load on one day.
 volumes plus a checkout. Re-seat the battery connector, and try mains with the
 cell disconnected, because a MacBook runs on the adapter alone. `make up` once
 it boots. The estate stays blind until it does, and
-[`restore-the-stack.md`](restore-the-stack.md) is the path if the disk itself
+[`restore-the-stack.md`](../restore-the-stack.md) is the path if the disk itself
 turns out to be the problem.
 
 **`HostBatteryNotReported` fires fifteen minutes after the lid closed.** The
@@ -871,7 +871,7 @@ not, the brick is still feeding the machine and nothing was tested.
 
 **The healthcheck email never arrived during the window.** That is more serious
 than anything else on this page, because it is the one signal that survives this
-host being down. [`verify-the-alert-path.md`](verify-the-alert-path.md).
+host being down. [`verify-the-alert-path.md`](../verify-the-alert-path.md).
 
 ## What is still open
 

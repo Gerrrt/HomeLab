@@ -102,7 +102,7 @@ device's lines.
 
 The default 24 characters fits every device here: the APC card takes v3
 passphrases of 15–32 characters, iLO 4 takes 8–49, and it is what
-[`swap-the-switch.md`](swap-the-switch.md) §1.5 generates the switch's pair
+[`swap-the-switch.md`](records/swap-the-switch.md) §1.5 generates the switch's pair
 with. The generator uses `[A-Za-z0-9]` only — every other
 character has a specific way of going wrong quietly somewhere between
 `secrets-edit` and the wire.
@@ -425,7 +425,7 @@ page because #444 was going to replace it, and the CRS326 that replaced
 it was set up at the bench with a v3 user and **no** v2c community before it
 was ever racked
 ([ADR-0041](../adr/0041-run-the-crs326-on-routeros-and-keep-neo-and-its-switch-lan.md),
-[`swap-the-switch.md`](swap-the-switch.md) §1.5), so there was no community to
+[`swap-the-switch.md`](records/swap-the-switch.md) §1.5), so there was no community to
 leave in place or to switch off afterwards. If the switch is ever reset, its
 user is re-created by that section, and its passphrases are rotated by §2.
 
@@ -657,6 +657,6 @@ care how many times you write it.
 ## Also required
 
 Rotating the live credential does not remove the old one from git history.
-Follow [`purge-git-history.md`](purge-git-history.md) as well — one without the
+Follow [`purge-git-history.md`](records/purge-git-history.md) as well — one without the
 other leaves the job half done. That runbook needs the old communities written
 into `.purge-secrets.txt`, so do it while you still have them.

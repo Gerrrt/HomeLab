@@ -25,7 +25,7 @@
 > choose between a dual-boot device's two operating systems. **Nothing here
 > changes until it is racked** — `neo` is still the MokerLink, still on plain
 > HTTP, until the window in
-> [`swap-the-switch.md`](../runbooks/swap-the-switch.md).
+> [`swap-the-switch.md`](../runbooks/records/swap-the-switch.md).
 
 ## Context
 

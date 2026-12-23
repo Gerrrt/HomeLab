@@ -143,7 +143,7 @@ decides #922: the plan stays, and the 2.5G path is built.
     [`architecture.md`](../architecture.md), wherever they place the WAN on
     `em0`;
   - the network diagram and its PNG;
-  - [`move-into-the-32u-rack.md`](../runbooks/move-into-the-32u-rack.md)
+  - [`move-into-the-32u-rack.md`](../runbooks/records/move-into-the-32u-rack.md)
     §6.1;
   - the `em0` series in `internet.rules.yaml`, its tests, the Internet
     dashboard and Glance's network page.

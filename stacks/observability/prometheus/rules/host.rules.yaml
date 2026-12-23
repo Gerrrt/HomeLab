@@ -221,7 +221,7 @@ groups:
             clock — after a battery or RTC loss it is backdated into the outage
             it follows. Check `timedatectl timesync-status` and
             `journalctl -b -u systemd-timesyncd`;
-            docs/runbooks/replace-the-laptop-cell.md step 6 says how to read
+            docs/runbooks/records/replace-the-laptop-cell.md step 6 says how to read
             the TSDB afterwards.
 
       - alert: HostRebooted
@@ -2381,7 +2381,7 @@ groups:
       # not yet learned. Its mains pull the same day: pending at the first
       # offline sample, firing about 3 min after the pull; 0.54 Ah/h, about
       # 5.2 h from full. One measurement.
-      # docs/runbooks/replace-the-laptop-cell.md has the fit and the mains pull
+      # docs/runbooks/records/replace-the-laptop-cell.md has the fit and the mains pull
       # that closed #454 on 2026-09-19: HostOnBattery pending at the first
       # offline sample, firing 2m32s after the plug, resolved a minute after it
       # went back; 2.72 Ah/h drawn, about 2.5 h from full. One measurement.
@@ -2481,7 +2481,7 @@ groups:
           severity: warning
           category: hardware
         annotations:
-          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/replace-the-laptop-cell.md#1-record-the-baseline--before-touching-anything"
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/records/replace-the-laptop-cell.md#1-record-the-baseline--before-touching-anything"
           first_step: "Order a replacement cell for {{ $labels.instance }}; no rush"
           summary: >-
             {{ $labels.instance }}: {{ $labels.power_supply }} holds
@@ -2491,7 +2491,7 @@ groups:
             capacity it was built with. Below 80 % the runtime on a mains cut
             is a guess, and a cell this far into its life is also the one that
             swells. Order the replacement —
-            docs/runbooks/replace-the-laptop-cell.md says what to check before
+            docs/runbooks/records/replace-the-laptop-cell.md says what to check before
             and after the swap.
 
       - alert: HostBatteryNotReported
@@ -2512,7 +2512,7 @@ groups:
           severity: warning
           category: hardware
         annotations:
-          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/replace-the-laptop-cell.md#if-something-goes-wrong"
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/records/replace-the-laptop-cell.md#if-something-goes-wrong"
           first_step: "On {{ $labels.instance }}: ls /sys/class/power_supply/; was the cell removed?"
           summary: "{{ $labels.instance }} reports no battery"
           description: >-
@@ -2547,14 +2547,14 @@ groups:
           category: hardware
         annotations:
           first_step: "Unplug {{ $labels.instance }} and don't leave it unattended"
-          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/replace-the-laptop-cell.md#3-a-thirteen-year-old-lithium-cell-is-the-hazard-not-the-laptop"
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/records/replace-the-laptop-cell.md#3-a-thirteen-year-old-lithium-cell-is-the-hazard-not-the-laptop"
           summary: "{{ $labels.instance }}: {{ $labels.power_supply }} reads {{ $value }} °C"
           description: >-
             The cell's own gauge has read above 45 °C for five minutes. The
             pack this threshold was measured against never read above 40.3 °C
             idling on a shelf. Treat the machine as a hazard: unplug it, do not
             leave it unattended, and read
-            docs/runbooks/replace-the-laptop-cell.md §3 before touching it.
+            docs/runbooks/records/replace-the-laptop-cell.md §3 before touching it.
 
       - alert: HostBatteryTempNotMeasured
         # A cell that is present and whose temperature either does not exist
@@ -2583,7 +2583,7 @@ groups:
             has not changed in 24 hours, so HostBatteryHot cannot fire for it.
             Nothing to do on the host: the pack's gauge is what it is. Until
             this resolves, the inspection in
-            docs/runbooks/replace-the-laptop-cell.md §3 is the only check on a
+            docs/runbooks/records/replace-the-laptop-cell.md §3 is the only check on a
             hot cell here.
 
       - alert: HostCpuHot

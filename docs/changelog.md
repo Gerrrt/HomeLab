@@ -5009,7 +5009,7 @@ newest entries may still be there.
   `/export`, encrypts it to the firewall export's recipients, verifies it and
   copies it to `oracle`, keeping thirty a side. `homelab-backup-switch.timer`
   runs it at 09:45. The export carries no password or key, and the restore in
-  [`swap-the-switch.md`](runbooks/swap-the-switch.md) lists the four things
+  [`swap-the-switch.md`](runbooks/records/swap-the-switch.md) lists the four things
   to put back by hand. It is not carried on the offsite medium; a fire that
   takes `prometheus` and `oracle` takes the switch too, and its rebuild is
   documented.
@@ -5034,7 +5034,7 @@ newest entries may still be there.
   changed nothing; the second applied after one reboot. Home Assistant,
   SNMP and the log stream were back within two minutes.
   [`network.md`](network.md) lists it with the switch's other settings, and
-  [`swap-the-switch.md`](runbooks/swap-the-switch.md) §1.3 now sets it on a
+  [`swap-the-switch.md`](runbooks/records/swap-the-switch.md) §1.3 now sets it on a
   new unit.
 - **Correction to the 2026-11-23 entry on `mjolnir`'s eight silent days: the
   card's event log gives the cause, and it is the move into the 32U rack
@@ -8675,7 +8675,7 @@ newest entries may still be there.
 
 - **[#919](https://github.com/Gerrrt/HomeLab/issues/919): the estate is in
   the 32U rack.** Moved on 2026-11-06 by
-  [`move-into-the-32u-rack.md`](runbooks/move-into-the-32u-rack.md), in the
+  [`move-into-the-32u-rack.md`](runbooks/records/move-into-the-32u-rack.md), in the
   same window as the switch swap
   ([#444](https://github.com/Gerrrt/HomeLab/issues/444)), and exactly as the
   2026-10-12 layout planned it: the UPS at U1–U2, the DL360 at U3, the PDU at
@@ -9791,7 +9791,7 @@ newest entries may still be there.
   2026-10-16. Nothing else about the plan changed. The five extra units are
   spare at the top (U28–U32), and every planned device keeps its unit. The
   runbook is now
-  [`move-into-the-32u-rack.md`](runbooks/move-into-the-32u-rack.md).
+  [`move-into-the-32u-rack.md`](runbooks/records/move-into-the-32u-rack.md).
 
 - **The Alpine and Gentoo cloud-image pins are checked for staleness**
   ([#920](https://github.com/Gerrrt/HomeLab/issues/920), ADR-0090). The weekly
@@ -10858,7 +10858,7 @@ newest entries may still be there.
 ## 2026-10-05
 
 - **The CRS326 is on RouterOS 7, and reset.** Phase 1 of
-  [`swap-the-switch.md`](runbooks/swap-the-switch.md) began at the bench
+  [`swap-the-switch.md`](runbooks/records/swap-the-switch.md) began at the bench
   ([#444](https://github.com/Gerrrt/HomeLab/issues/444)). The MokerLink's
   configuration was exported, and the port map was checked against the wiki;
   port 15 is `smaug`, and no more than 24 copper ports are in use. The CRS326
@@ -10888,7 +10888,7 @@ newest entries may still be there.
 - **The CRS326's 24HPOW was delivered on 2026-09-26**, the evening of the
   day the 2026-09-26 entry below called it still in transit. The repository
   went on saying so for eight days. Nothing but the bench time gates Phase 1
-  of [`swap-the-switch.md`](runbooks/swap-the-switch.md) now, and it has not
+  of [`swap-the-switch.md`](runbooks/records/swap-the-switch.md) now, and it has not
   started ([#444](https://github.com/Gerrrt/HomeLab/issues/444)).
 
 - **`deploy-agent.sh` proves the log path with a line it writes itself.**
@@ -12782,7 +12782,7 @@ newest entries may still be there.
 
 - **`oracle`'s cell is replaced, and #531 closes**
   ([#531](https://github.com/Gerrrt/HomeLab/issues/531),
-  [`replace-the-laptop-cell.md`](runbooks/replace-the-laptop-cell.md#reusing-this-page-on-oracle)).
+  [`replace-the-laptop-cell.md`](runbooks/records/replace-the-laptop-cell.md#reusing-this-page-on-oracle)).
   The Dell M5Y1K went in at 16:24 UTC, a latch swap with the machine off for
   two and a half minutes.
   - **The serial proves it.** `SMP-Sanyo2` / `DELL VN3N047` / `1650` became
@@ -13654,7 +13654,7 @@ newest entries may still be there.
   sits 16.96 days out, so the rule should go pending on 2026-10-01. The
   unowned one was re-posted with `amtool silence update`, which keeps the UUID,
   so the three mentions of that id in
-  [`replace-the-laptop-cell.md`](runbooks/replace-the-laptop-cell.md) stayed
+  [`replace-the-laptop-cell.md`](runbooks/records/replace-the-laptop-cell.md) stayed
   true. The parser anchors the issue reference to the start of the comment, and
   a mutation test proves why: both silences cited a closed issue mid-prose, and
   a lenient parser would have called them owned. **An expired silence is
@@ -14077,7 +14077,7 @@ old number carries dated notes. Nothing here was bought.
   no agent installed. ADR-0029, ADR-0007 and ADR-0017 carry dated notes
   rather than edits — ADR-0001 makes them immutable — and the #414 paragraph
   above says what the number now is.
-  → [runbook](runbooks/fit-the-saruman-ssds.md)
+  → [runbook](runbooks/records/fit-the-saruman-ssds.md)
 
 - **[#436](https://github.com/Gerrrt/HomeLab/issues/436) Build a deployment
   jumpbox on ImaginationLAN, and decide where the CA lives.** Decided by
@@ -14128,7 +14128,7 @@ old number carries dated notes. Nothing here was bought.
       installed in the guest, so `qm reboot` needed it first. `hardware.md`
       carries the numbers and loses the word SAS; ADR-0029, ADR-0007 and
       ADR-0017 carry dated notes; the #414 paragraph says what the number is
-      now. → [runbook](runbooks/fit-the-saruman-ssds.md)
+      now. → [runbook](runbooks/records/fit-the-saruman-ssds.md)
 
 ## 2026-09-19
 
@@ -14330,9 +14330,9 @@ three rows to two, and neither of them is a part: two licences and a drive
 kept at another address. What closes #454 is not the cell landing but the fit
 and the test after it — `charge_full` at or near design, a low cycle count,
 and mains pulled with the host staying up — which
-[`replace-the-laptop-cell.md`](runbooks/replace-the-laptop-cell.md) names.
+[`replace-the-laptop-cell.md`](runbooks/records/replace-the-laptop-cell.md) names.
 This paragraph pointed at
-[`fit-the-ups-battery.md`](runbooks/fit-the-ups-battery.md) until 2026-09-18 —
+[`fit-the-ups-battery.md`](runbooks/records/fit-the-ups-battery.md) until 2026-09-18 —
 the rack pack in `mjolnir`, not this cell — which is the same wrong pointer
 [#506](https://github.com/Gerrrt/HomeLab/pull/506) corrected in the alert's own
 description. `oracle`'s cell, the one that measures worse, stays unbought and
@@ -15935,7 +15935,7 @@ in the same commit.**
   walked; the missing schedule is not, which is the same failure one level up.
   The real cost is not the two rules but a pinning decision for APC's MIB in
   `scripts/snmp-mibs.sh`, which has no first-party git ref to point at.
-  → [runbook](runbooks/fit-the-ups-battery.md)
+  → [runbook](runbooks/records/fit-the-ups-battery.md)
 
 - **[#251](https://github.com/Gerrrt/HomeLab/issues/251) Put the wiki on
   `oracle` into the repository, and back up its database.** ADR-0015 ratified a
@@ -15982,7 +15982,7 @@ in the same commit.**
       this UPS: since the fit it has sat on exactly `63` — the fabricated
       value — for 744 of 764 samples. Voltage moving across `540`-`549` is the
       comparison that actually discriminates.
-      → [runbook](runbooks/fit-the-ups-battery.md)
+      → [runbook](runbooks/records/fit-the-ups-battery.md)
 
 - **[#91](https://github.com/Gerrrt/HomeLab/issues/91) Probe the services
       this was filed for, and probe TLS expiry.** 2026-09-03. Seven named, five
@@ -16096,7 +16096,7 @@ in the same commit.**
       ms. No `modify cacheratio=` was ever needed. `cpqDaAccelFailedBatteries`
       `1` is still unexplained and still not alerted on. Recorded by #527;
       this issue stays closed.
-      → [runbook](runbooks/replace-the-smart-storage-battery.md)
+      → [runbook](runbooks/records/replace-the-smart-storage-battery.md)
 
 - **[#88](https://github.com/Gerrrt/HomeLab/issues/88) Deploy Alloy to
       `Saruman` and `oracle`.** 2026-09-02. One script,

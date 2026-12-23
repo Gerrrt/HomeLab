@@ -965,7 +965,7 @@ tests:
                 clock — after a battery or RTC loss it is backdated into the outage
                 it follows. Check `timedatectl timesync-status` and
                 `journalctl -b -u systemd-timesyncd`;
-                docs/runbooks/replace-the-laptop-cell.md step 6 says how to read
+                docs/runbooks/records/replace-the-laptop-cell.md step 6 says how to read
                 the TSDB afterwards.
               runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#clocks"
               first_step: "On heimdall: timedatectl timesync-status and journalctl -b -u systemd-timesyncd"
@@ -1030,7 +1030,7 @@ tests:
                 clock — after a battery or RTC loss it is backdated into the outage
                 it follows. Check `timedatectl timesync-status` and
                 `journalctl -b -u systemd-timesyncd`;
-                docs/runbooks/replace-the-laptop-cell.md step 6 says how to read
+                docs/runbooks/records/replace-the-laptop-cell.md step 6 says how to read
                 the TSDB afterwards.
               runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#clocks"
               first_step: "On prometheus: timedatectl timesync-status and journalctl -b -u systemd-timesyncd"
@@ -4242,9 +4242,9 @@ tests:
                 capacity it was built with. Below 80 % the runtime on a mains
                 cut is a guess, and a cell this far into its life is also the
                 one that swells. Order the replacement —
-                docs/runbooks/replace-the-laptop-cell.md says what to check
+                docs/runbooks/records/replace-the-laptop-cell.md says what to check
                 before and after the swap.
-              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/replace-the-laptop-cell.md#1-record-the-baseline--before-touching-anything"
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/records/replace-the-laptop-cell.md#1-record-the-baseline--before-touching-anything"
               first_step: "Order a replacement cell for oracle; no rush"
 
   # --- HostBatteryHealthLow: the energy_* spelling counts too ---------------
@@ -4273,9 +4273,9 @@ tests:
                 capacity it was built with. Below 80 % the runtime on a mains
                 cut is a guess, and a cell this far into its life is also the
                 one that swells. Order the replacement —
-                docs/runbooks/replace-the-laptop-cell.md says what to check
+                docs/runbooks/records/replace-the-laptop-cell.md says what to check
                 before and after the swap.
-              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/replace-the-laptop-cell.md#1-record-the-baseline--before-touching-anything"
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/records/replace-the-laptop-cell.md#1-record-the-baseline--before-touching-anything"
               first_step: "Order a replacement cell for future; no rush"
 
   # --- HostBatteryHealthLow: QUIET just above the line ----------------------
@@ -4303,7 +4303,7 @@ tests:
   # input shape this rule had never been fed — an aftermarket pack reports its
   # own design figure and can measure above it — and it has to stay quiet
   # rather than falling through to the `or` branch.
-  # docs/runbooks/replace-the-laptop-cell.md records the fit.
+  # docs/runbooks/records/replace-the-laptop-cell.md records the fit.
   - interval: 1m
     input_series:
       - series: 'node_power_supply_charge_full{instance="prometheus",job="prometheus-metrics",power_supply="BAT0"}'
@@ -4340,7 +4340,7 @@ tests:
                 HostBatteryHealthLow are both blind to it until it comes back.
                 Check /sys/class/power_supply/ on the host, and whether the cell
                 was removed on purpose.
-              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/replace-the-laptop-cell.md#if-something-goes-wrong"
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/records/replace-the-laptop-cell.md#if-something-goes-wrong"
               first_step: "On prometheus: ls /sys/class/power_supply/; was the cell removed?"
 
   # --- HostBatteryNotReported: present=0 fires too ---------------------------
@@ -4369,7 +4369,7 @@ tests:
                 HostBatteryHealthLow are both blind to it until it comes back.
                 Check /sys/class/power_supply/ on the host, and whether the cell
                 was removed on purpose.
-              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/replace-the-laptop-cell.md#if-something-goes-wrong"
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/records/replace-the-laptop-cell.md#if-something-goes-wrong"
               first_step: "On oracle: ls /sys/class/power_supply/; was the cell removed?"
 
   # --- HostBatteryNotReported: quiet for a laptop with its cell, and for a --
@@ -4478,14 +4478,14 @@ tests:
               severity: critical
               category: hardware
             exp_annotations:
-              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/replace-the-laptop-cell.md#3-a-thirteen-year-old-lithium-cell-is-the-hazard-not-the-laptop"
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/records/replace-the-laptop-cell.md#3-a-thirteen-year-old-lithium-cell-is-the-hazard-not-the-laptop"
               summary: "prometheus: BAT0 reads 48 °C"
               description: >-
                 The cell's own gauge has read above 45 °C for five minutes. The
                 pack this threshold was measured against never read above
                 40.3 °C idling on a shelf. Treat the machine as a hazard: unplug
                 it, do not leave it unattended, and read
-                docs/runbooks/replace-the-laptop-cell.md §3 before touching it.
+                docs/runbooks/records/replace-the-laptop-cell.md §3 before touching it.
               first_step: "Unplug prometheus and don't leave it unattended"
 
   # --- HostBatteryHot: the same for oracle ----------------------------------
@@ -4508,14 +4508,14 @@ tests:
               severity: critical
               category: hardware
             exp_annotations:
-              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/replace-the-laptop-cell.md#3-a-thirteen-year-old-lithium-cell-is-the-hazard-not-the-laptop"
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/records/replace-the-laptop-cell.md#3-a-thirteen-year-old-lithium-cell-is-the-hazard-not-the-laptop"
               summary: "oracle: BAT0 reads 48 °C"
               description: >-
                 The cell's own gauge has read above 45 °C for five minutes. The
                 pack this threshold was measured against never read above
                 40.3 °C idling on a shelf. Treat the machine as a hazard: unplug
                 it, do not leave it unattended, and read
-                docs/runbooks/replace-the-laptop-cell.md §3 before touching it.
+                docs/runbooks/records/replace-the-laptop-cell.md §3 before touching it.
               first_step: "Unplug oracle and don't leave it unattended"
 
   # --- HostBatteryHot: QUIET at the old cell's hottest, and at the new one --
@@ -4561,7 +4561,7 @@ tests:
                 or has not changed in 24 hours, so HostBatteryHot cannot fire
                 for it. Nothing to do on the host: the pack's gauge is what it
                 is. Until this resolves, the inspection in
-                docs/runbooks/replace-the-laptop-cell.md §3 is the only check on
+                docs/runbooks/records/replace-the-laptop-cell.md §3 is the only check on
                 a hot cell here.
 
   # --- HostBatteryTempNotMeasured: no temperature series at all fires -------
@@ -4588,7 +4588,7 @@ tests:
                 or has not changed in 24 hours, so HostBatteryHot cannot fire
                 for it. Nothing to do on the host: the pack's gauge is what it
                 is. Until this resolves, the inspection in
-                docs/runbooks/replace-the-laptop-cell.md §3 is the only check on
+                docs/runbooks/records/replace-the-laptop-cell.md §3 is the only check on
                 a hot cell here.
 
   # --- HostBatteryTempNotMeasured: QUIET for a thermistor that moves, and ---

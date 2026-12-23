@@ -120,7 +120,7 @@ This is what `Saruman` needs:
 | Debian `trixie`, `trixie-updates`, `trixie-security` | The base system |
 | `download.proxmox.com` `pve-no-subscription` | Proxmox VE |
 | `download.proxmox.com` `ceph-tentacle` `no-subscription` | `ceph-common` and `ceph-fuse`. `libpve-storage-perl` and `pve-qemu-kvm` depend on them, so they stay, even with no Ceph cluster |
-| HPE `mcp` | `ssacli`, which reads the P440ar ([`fit-the-saruman-ssds.md`](fit-the-saruman-ssds.md)) |
+| HPE `mcp` | `ssacli`, which reads the P440ar ([`fit-the-saruman-ssds.md`](records/fit-the-saruman-ssds.md)) |
 
 Alloy, the native agent
 ([ADR-0020](../adr/0020-run-the-lab-stack-in-a-guest-with-its-own-prometheus.md)),

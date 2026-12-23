@@ -152,11 +152,11 @@ switch LAN is closed to VLAN 99 apart from SNMP from `prometheus` and Home
 Assistant's `api-ssl`
 ([ADR-0111](../adr/0111-read-the-switch-from-home-assistant-over-api-ssl.md)),
 neither of which checks the leaf's expiry, and
-[`swap-the-switch.md`](swap-the-switch.md) Phase 3 records why none was added —
+[`swap-the-switch.md`](records/swap-the-switch.md) Phase 3 records why none was added —
 so no expiry rule ever sees this leaf, and a lapse shows up as a browser on
 Hicks refusing `https://10.7.7.2/`. Reissue from the main checkout well before
 the date, then upload, import and bind it as
-[`swap-the-switch.md`](swap-the-switch.md) §1.4 does. Bind `api-ssl` to it
+[`swap-the-switch.md`](records/swap-the-switch.md) §1.4 does. Bind `api-ssl` to it
 too, with `/ip/service/set api-ssl certificate=neo.matrix.elysium`: Home
 Assistant does not verify the certificate, so it would go on reading over a
 lapsed leaf and nothing would say so. Then rerun
@@ -180,7 +180,7 @@ after `/system routerboard upgrade`, took about four minutes and one and a
 half. Device-mode's `routerboard: no` did not block the firmware step. If a
 later package does not fit, the fallback is Netinstall, which has no macOS
 build, so decide beforehand which machine will run it
-([`swap-the-switch.md`](swap-the-switch.md) has the same caveat). Do it in a
+([`swap-the-switch.md`](records/swap-the-switch.md) has the same caveat). Do it in a
 window that avoids working hours: every VLAN crosses this switch, and silence
 `component=~"internet|network"` under the upgrade's issue first.
 
