@@ -97,7 +97,7 @@ OUTPUT = "github-workflows.prom"
 
 DAY = 86400
 # Nine days for a weekly schedule, a little over the period. A slip of a few
-# hours does not fire it, but a second missed Monday does. GitHub delays
+# hours does not fire it, but a second missed week does. GitHub delays
 # scheduled runs under load, sometimes by an hour or more.
 WEEKLY = 9 * DAY
 # Ninety-four days for the quarterly report: the longest quarter is 92 days,
@@ -113,6 +113,7 @@ WORKFLOWS: dict[str, int] = {
     "cve-scan.yml": WEEKLY,
     "digests.yml": WEEKLY,
     "eol-watch.yml": WEEKLY,
+    "mutation.yml": WEEKLY,
     "scorecard.yml": WEEKLY,
     "state-report.yml": QUARTERLY,
     "weekly-audit.yml": WEEKLY,

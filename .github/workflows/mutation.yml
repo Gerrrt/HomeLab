@@ -1,0 +1,54 @@
+---
+name: Mutation score
+
+# Coverage, in ci.yml, says which lines the Python self-test suites run. This
+# says whether they would notice a line being wrong: scripts/check_mutation.py
+# mutates every suite with mutmut and holds its score to
+# scripts/mutation-floors.json (ADR-0197).
+#
+# Weekly, not on each pull request (ADR-0225). In its first two weeks in ci.yml
+# it never found a weakened suite. Its failures were floors not yet recorded,
+# and three runners shut down part-way through the largest runs. Weekly it
+# mutates every suite, which also catches a mutmut bump or a fixture outside
+# its script that moves a score.
+#
+# A suite under its floor, or one with no floor, fails the run, and GitHub's
+# email is the notification. A floor that could rise is printed in the summary
+# and does not fail.
+#
+# The same 60-day inactivity rule as digests.yml applies:
+#
+#   gh workflow view mutation.yml     # "disabled_inactivity" means exactly this
+#   gh workflow enable mutation.yml
+on:
+  schedule:
+    # Tuesdays, clear of Monday's jobs.
+    - cron: "23 8 * * 2"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  mutation:
+    name: Mutation score (${{ matrix.shard }}/8)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      # One shard's failure says nothing about the others' suites.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Every suite's mutation score holds its floor
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: python3 scripts/check_mutation.py --all --shard "${SHARD}/8" --report-stale

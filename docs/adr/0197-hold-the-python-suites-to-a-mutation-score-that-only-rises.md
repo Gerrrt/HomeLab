@@ -6,6 +6,12 @@
 > **The repository is public, not private, 2026-12.** The run times below
 > stand as measured; the runner's core count was not recorded. The decision is
 > unchanged.
+>
+> **When it runs, and what a stale floor does, are amended by
+> [ADR-0225](0225-measure-the-mutation-score-weekly-not-on-each-pull-request.md), 2026-12.**
+> Every suite is mutated weekly in a workflow of its own, not on each pull
+> request, and there a stale floor is reported, not failed. The score and the
+> floors stand.
 
 ## Context
 

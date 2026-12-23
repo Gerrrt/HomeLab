@@ -82,7 +82,7 @@ Last reviewed 2026-12-08. 74 blips.
 | A curated user guide on GitHub Pages | techniques | [ADR-0221](adr/0221-publish-a-curated-user-guide-on-github-pages.md) |
 | Game days | techniques | [ADR-0200](adr/0200-run-a-quarterly-game-day-against-the-pages-and-their-runbooks.md) |
 | Household data map | techniques | [ADR-0199](adr/0199-keep-a-household-data-map-written-from-the-ledger.md) |
-| Mutation testing | techniques | [ADR-0197](adr/0197-hold-the-python-suites-to-a-mutation-score-that-only-rises.md) |
+| Mutation testing | techniques | [ADR-0197](adr/0197-hold-the-python-suites-to-a-mutation-score-that-only-rises.md), [ADR-0225](adr/0225-measure-the-mutation-score-weekly-not-on-each-pull-request.md) |
 | Repository-only rebuild drill | techniques | [ADR-0156](adr/0156-time-a-repository-only-rebuild-of-the-lab-domain-each-quarter.md) |
 | Sigma rules in the Wazuh 5 indexer | techniques | [ADR-0219](adr/0219-re-platform-the-soc-onto-wazuh-5-starting-with-scratch.md) |
 
