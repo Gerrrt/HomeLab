@@ -1,0 +1,46 @@
+---
+# ADR-0225: the local-admin path. svc-sql (cracked) is added to the local
+# Administrators group on ramuh — so the cracked login is an admin on a member
+# server (LSASS → more credentials). One BloodHound edge (svc-sql -[AdminTo]->
+# RAMUH).
+#
+# The role owns no object. svc-sql is owned by kerberoast; present adds the
+# membership, absent removes only it. Runs on ramuh, the member server whose
+# computer this edge is on (lab_weakness_localadmin_computer).
+
+- name: The toggle is a state this role understands
+  ansible.builtin.assert:
+    that: weakness_localadmin_state in ['present', 'absent']
+    fail_msg: >-
+      weakness_localadmin_state is '{{ weakness_localadmin_state }}', not
+      'present' or 'absent'. A typo must fail here, not take the teardown branch
+      and silently remove the weakness.
+    quiet: true
+
+# The member resolves the domain account through its own computer account, not
+# the SSH key logon's (which carries no network credentials). A clear message
+# if kerberoast has not made svc-sql yet.
+- name: Refuse to enable localadmin unless the domain account resolves
+  ansible.windows.win_powershell:
+    script: |
+      param([string]$Account, [string]$Netbios)
+      $Ansible.Changed = $false
+      try {
+        [void](New-Object System.Security.Principal.NTAccount("$Netbios\$Account")).Translate(
+          [System.Security.Principal.SecurityIdentifier])
+      } catch {
+        throw "the domain account '$Netbios\$Account' does not resolve. localadmin gives a " +
+              "cracked credential a next hop, so enable kerberoast first (it owns svc-sql)."
+      }
+    parameters:
+      Account: "{{ lab_weakness_localadmin_account }}"
+      Netbios: "{{ lab_netbios }}"
+  when: weakness_localadmin_state == 'present'
+
+# win_group_membership compares first, so a second run of either direction
+# writes nothing. By NETBIOS name; verify.yml reads the membership back by SID.
+- name: Add or remove svc-sql in ramuh's local Administrators
+  ansible.windows.win_group_membership:
+    name: Administrators
+    members: "{{ lab_netbios }}\\{{ lab_weakness_localadmin_account }}"
+    state: "{{ 'present' if weakness_localadmin_state == 'present' else 'absent' }}"

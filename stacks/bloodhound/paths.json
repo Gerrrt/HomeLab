@@ -21,6 +21,14 @@
       "about": "Constrained and resource-based constrained delegation to a computer.",
       "cypher": "MATCH p=(n:Base)-[:AllowedToDelegate|AllowedToAct]->(:Computer) RETURN p"
     },
+    "object-control-from-svc-sql": {
+      "about": "ADR-0225. The ACL edges svc-sql (the kerberoast target) holds over another object: GenericAll over svc-app, ForceChangePassword over svc-ops, WriteDacl over the domain head. Each is one of the three acl_ tags.",
+      "cypher": "MATCH p=(n:User)-[:GenericAll|WriteDacl|ForceChangePassword]->(m:Base) WHERE n.name STARTS WITH 'SVC-SQL@' RETURN p"
+    },
+    "local-admin-from-svc-sql": {
+      "about": "ADR-0225. Computers svc-sql is a local administrator of (AdminTo): the localadmin tag.",
+      "cypher": "MATCH p=(n:User)-[:AdminTo]->(c:Computer) WHERE n.name STARTS WITH 'SVC-SQL@' RETURN p"
+    },
     "domain-users-to-domain-admins": {
       "about": "Any path from Domain Users to Domain Admins. Every weakness here needs a cracked password or a coerced ticket, which BloodHound does not draw, so this stays empty in every state. A path here is either a real one, which is a finding, or an edge that is not an attack step, which is a reason to narrow the query. So it follows attack edges only: the first collection, on 2026-12-07, found Domain Users -[MemberOf]-> Users -[LocalToComputer]-> a DC -[HasSession]-> Administrator, and LocalToComputer only says where a local group lives.",
       "cypher": "MATCH p=shortestPath((s:Group)-[:MemberOf|AdminTo|HasSession|CanRDP|CanPSRemote|ExecuteDCOM|GenericAll|GenericWrite|WriteDacl|WriteOwner|Owns|ForceChangePassword|AddMember|AddSelf|AllExtendedRights|DCSync|AllowedToDelegate|AllowedToAct|AddAllowedToAct|ReadLAPSPassword|ReadGMSAPassword|HasSIDHistory|WriteSPN|AddKeyCredentialLink|WriteAccountRestrictions|SyncLAPSPassword|GPLink|Contains*1..]->(t:Group)) WHERE s.objectid ENDS WITH '-513' AND t.objectid ENDS WITH '-512' RETURN p",
@@ -56,11 +64,29 @@
     "rbcd": {
       "query": "delegation-to-computers",
       "adds": ["SVC-RBCD@{domain} -[AllowedToAct]-> TITAN.{domain}"]
+    },
+    "acl_genericall": {
+      "query": "object-control-from-svc-sql",
+      "adds": ["SVC-SQL@{domain} -[GenericAll]-> SVC-APP@{domain}"]
+    },
+    "acl_writedacl": {
+      "query": "object-control-from-svc-sql",
+      "adds": ["SVC-SQL@{domain} -[WriteDacl]-> {domain}"]
+    },
+    "acl_forcechange": {
+      "query": "object-control-from-svc-sql",
+      "adds": ["SVC-SQL@{domain} -[ForceChangePassword]-> SVC-OPS@{domain}"]
+    },
+    "localadmin": {
+      "query": "local-admin-from-svc-sql",
+      "adds": ["SVC-SQL@{domain} -[AdminTo]-> RAMUH.{domain}"]
     }
   },
   "not_in_the_graph": {
     "unsigned_ldap": "A registry value on the DCs. SharpHound does not collect it.",
     "maq": "The machine account quota. Its effect is an attacker adding a computer, which no collection before the attack can show.",
-    "spooler": "A service's state on the DCs. Coercion through it is a technique, not an edge."
+    "spooler": "A service's state on the DCs. Coercion through it is a technique, not an edge.",
+    "mssql": "A running SQL Server service on ramuh (ADR-0225). SharpHound draws no edge for a service; the roast of its SPN and the sysadmin login are proven by verify.yml.",
+    "iis": "A running IIS service on ramuh (ADR-0225). Same as mssql: no edge for a service; verify.yml is its proof."
   }
 }

@@ -277,3 +277,50 @@
   roles:
     - role: weakness_spooler
       tags: [spooler]
+
+# #449's next hop (ADR-0225): once kerberoast is cracked, these six give the
+# credential somewhere to go. Two real services on ramuh (mssql, iis), three ACL
+# edges from svc-sql on the PDC emulator (genericall, writedacl, forcechange),
+# and one local-admin path on ramuh (localadmin). Each is still off until asked
+# for; a plain run leaves all six absent, so the negative test is unchanged.
+- name: MSSQL — a real database svc-sql is sysadmin of
+  hosts: ramuh
+  gather_facts: false
+  roles:
+    - role: weakness_mssql
+      tags: [mssql]
+
+- name: IIS — a real HTTP service under svc-web (where cd's S4U lands)
+  hosts: ramuh
+  gather_facts: false
+  roles:
+    - role: weakness_iis
+      tags: [iis]
+
+- name: GenericAll — svc-sql owns svc-app, a second roastable identity
+  hosts: dc_primary
+  gather_facts: false
+  roles:
+    - role: weakness_acl_genericall
+      tags: [acl_genericall]
+
+- name: WriteDACL — svc-sql can rewrite the domain DACL (to Tier 0)
+  hosts: dc_primary
+  gather_facts: false
+  roles:
+    - role: weakness_acl_writedacl
+      tags: [acl_writedacl]
+
+- name: ForceChangePassword — svc-sql can reset svc-ops
+  hosts: dc_primary
+  gather_facts: false
+  roles:
+    - role: weakness_acl_forcechange
+      tags: [acl_forcechange]
+
+- name: Local admin — svc-sql in ramuh's Administrators
+  hosts: ramuh
+  gather_facts: false
+  roles:
+    - role: weakness_localadmin
+      tags: [localadmin]

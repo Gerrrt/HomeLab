@@ -1,0 +1,84 @@
+---
+# ADR-0225: the WriteDACL edge, and the chain's reach to Tier 0. svc-sql
+# (cracked) is granted WriteDacl on the domain head object, so it can rewrite
+# the domain DACL, grant itself the two replication rights, and DCSync. One
+# BloodHound edge (svc-sql -[WriteDacl]-> the domain), AdminSDHolder-safe: the
+# domain root's custom ACEs are not SDProp-scrubbed.
+#
+# This is deliberately distinct from the dcsync tag, which hands svc-sync the
+# replication rights directly: here svc-sql gets the ability to grant them to
+# itself — the grant-yourself version, the more realistic ACL-abuse lesson.
+#
+# The role owns no object. svc-sql is owned by kerberoast; present writes the
+# ACE on the domain for it, absent removes it. svc-sql itself is never created
+# or deleted. Runs on the PDC emulator.
+
+- name: The toggle is a state this role understands
+  ansible.builtin.assert:
+    that: weakness_acl_writedacl_state in ['present', 'absent']
+    fail_msg: >-
+      weakness_acl_writedacl_state is '{{ weakness_acl_writedacl_state }}', not
+      'present' or 'absent'. A typo must fail here, not take the teardown branch
+      and silently remove the weakness.
+    quiet: true
+
+- name: Refuse to enable acl_writedacl unless its grantee account exists
+  ansible.windows.win_powershell:
+    script: |
+      param([string]$Grantee)
+      Import-Module ActiveDirectory
+      $Ansible.Changed = $false
+      if (-not (Get-ADUser -Filter "SamAccountName -eq '$Grantee'" -ErrorAction SilentlyContinue)) {
+        throw "the grantee account '$Grantee' does not exist. acl_writedacl gives a cracked " +
+              "credential a next hop, so enable kerberoast first (it owns svc-sql)."
+      }
+    parameters:
+      Grantee: "{{ lab_weakness_acl_writedacl_account }}"
+  when: weakness_acl_writedacl_state == 'present'
+
+# Both directions, always run, compared first by SID like weakness_dcsync. The
+# WriteDacl right on the domain head DACL, for svc-sql.
+- name: Grant or revoke WriteDACL for svc-sql on the domain head
+  ansible.windows.win_powershell:
+    script: |
+      [CmdletBinding(SupportsShouldProcess)]
+      param([string]$Grantee, [string]$Want)
+      $Ansible.Changed = $false
+      Import-Module ActiveDirectory
+      $wantGrant = ($Want -eq 'present')
+      $u = Get-ADUser -Identity $Grantee -ErrorAction SilentlyContinue
+      if ($null -eq $u) {
+        # No grantee: enabling is a pending change (check mode before the guard
+        # above would have thrown); disabling has nothing to revoke.
+        $Ansible.Changed = $wantGrant
+        return
+      }
+      $sid = [System.Security.Principal.SecurityIdentifier]$u.SID
+      $domainDn = (Get-ADDomain).DistinguishedName
+      $path = "AD:\$domainDn"
+      $acl = Get-Acl -Path $path
+      $match = $acl.Access | Where-Object {
+        $idSid = try {
+          $_.IdentityReference.Translate(
+            [System.Security.Principal.SecurityIdentifier]).Value
+        } catch { $null }
+        $idSid -eq $u.SID.Value -and
+        ($_.ActiveDirectoryRights -band
+          [System.DirectoryServices.ActiveDirectoryRights]::WriteDacl) -and
+        $_.AccessControlType -eq 'Allow'
+      }
+      if ($wantGrant -and -not $match) {
+        $ace = New-Object System.DirectoryServices.ActiveDirectoryAccessRule(
+          $sid, 'WriteDacl', 'Allow')
+        $acl.AddAccessRule($ace)
+        $Ansible.Changed = $true
+      } elseif (-not $wantGrant -and $match) {
+        $match | ForEach-Object { [void]$acl.RemoveAccessRule($_) }
+        $Ansible.Changed = $true
+      }
+      if ($Ansible.Changed -and -not $Ansible.CheckMode) {
+        Set-Acl -Path $path -AclObject $acl
+      }
+    parameters:
+      Grantee: "{{ lab_weakness_acl_writedacl_account }}"
+      Want: "{{ weakness_acl_writedacl_state }}"

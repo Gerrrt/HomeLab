@@ -23,6 +23,7 @@
           IsDc: "{{ inventory_hostname in groups['dcs'] }}"
           IsPrimary: "{{ inventory_hostname in groups['dc_primary'] }}"
           IsTitan: "{{ inventory_hostname == 'titan' }}"
+          IsRamuh: "{{ inventory_hostname == 'ramuh' }}"
           LabRole: "{{ lab_role }}"
           PrimaryDc: "{{ groups['dc_primary'][0] }}"
           Gateway: "{{ lab_gateway }}"
@@ -64,13 +65,31 @@
             maq_present: "{{ lab_weakness_maq_present }}"
             maq_absent: "{{ lab_weakness_maq_absent }}"
             spooler_state: "{{ weakness_spooler_state | default('absent') }}"
+            # ADR-0225's six: the next hop. Services on ramuh, ACL edges on the
+            # PDC, local admin on ramuh.
+            mssql_state: "{{ weakness_mssql_state | default('absent') }}"
+            mssql_account: "{{ lab_weakness_mssql_account }}"
+            mssql_cap: "{{ lab_weakness_mssql_max_server_memory_mb }}"
+            iis_state: "{{ weakness_iis_state | default('absent') }}"
+            iis_account: "{{ lab_weakness_iis_account }}"
+            iis_site: "{{ lab_weakness_iis_site }}"
+            acl_genericall_state: "{{ weakness_acl_genericall_state | default('absent') }}"
+            acl_genericall_source: "{{ lab_weakness_acl_genericall_source }}"
+            acl_genericall_account: "{{ lab_weakness_acl_genericall_account }}"
+            acl_writedacl_state: "{{ weakness_acl_writedacl_state | default('absent') }}"
+            acl_writedacl_account: "{{ lab_weakness_acl_writedacl_account }}"
+            acl_forcechange_state: "{{ weakness_acl_forcechange_state | default('absent') }}"
+            acl_forcechange_source: "{{ lab_weakness_acl_forcechange_source }}"
+            acl_forcechange_account: "{{ lab_weakness_acl_forcechange_account }}"
+            localadmin_state: "{{ weakness_localadmin_state | default('absent') }}"
+            localadmin_account: "{{ lab_weakness_localadmin_account }}"
           SysmonVersion: "{{ sysmon_version }}"
           SysmonConfig: "{{ sysmon_config_sha256 }}"
           # ADR-0218: the AES-only value (0x18 = 24) every service account carries.
           EncTypes: "{{ lab_service_account_enctypes }}"
         script: |
           param([string]$Domain, [string]$Name, [string]$IsDc, [string]$IsPrimary,
-                [string]$IsTitan, [string]$Gateway, [string]$Scraper, [string]$Port, [string]$LabRole,
+                [string]$IsTitan, [string]$IsRamuh, [string]$Gateway, [string]$Scraper, [string]$Port, [string]$LabRole,
                 [string]$PrimaryDc, [string]$PeopleOu, [string[]]$Sams, [string[]]$Groups,
                 [string]$Netbios, [hashtable]$Weak, [hashtable]$Honey,
                 [string]$SysmonVersion, [string]$SysmonConfig, [string]$EncTypes)
@@ -253,6 +272,62 @@
             $r['titan holds the Finance decoy'] = (Test-Path 'C:\Shares\Finance\payroll-2026-Q4.xlsx')
           }
 
+          # --- ADR-0225: the two services and the local-admin path, on ramuh --
+          # Each reads the fact its role writes, so a plain run proves all three
+          # absent (SQL not installed, no Lab site, svc-sql not a local admin).
+          if ([bool]::Parse($IsRamuh)) {
+            # mssql: the engine runs under svc-sql and the buffer pool is capped.
+            $sql = Get-CimInstance Win32_Service -Filter "Name='MSSQLSERVER'" -ErrorAction SilentlyContinue
+            $svcSid = try { (New-Object System.Security.Principal.NTAccount(
+              "$Netbios\$($Weak.mssql_account)")).Translate(
+              [System.Security.Principal.SecurityIdentifier]).Value } catch { $null }
+            $sqlSid = if ($sql -and $sql.StartName) {
+              try { (New-Object System.Security.Principal.NTAccount(
+                $sql.StartName)).Translate(
+                [System.Security.Principal.SecurityIdentifier]).Value } catch { $null } }
+            $mHave = [bool]($sql -and $sql.State -eq 'Running' -and $svcSid -and $sqlSid -eq $svcSid)
+            $r['mssql matches its toggle'] = ($mHave -eq ($Weak.mssql_state -eq 'present'))
+            if ($Weak.mssql_state -eq 'present' -and $mHave) {
+              $cap = $null
+              try {
+                $cn = New-Object System.Data.SqlClient.SqlConnection(
+                  "Server=localhost;Integrated Security=true;TrustServerCertificate=true;Connect Timeout=15")
+                $cn.Open()
+                $cm = $cn.CreateCommand()
+                $cm.CommandText = "SELECT CAST(value_in_use AS int) FROM sys.configurations " +
+                                  "WHERE name = 'max server memory (MB)'"
+                $cap = [int]$cm.ExecuteScalar(); $cn.Close()
+              } catch { $cap = $null }
+              $r["mssql buffer pool capped at $($Weak.mssql_cap) MB"] = ([int]$cap -eq [int]$Weak.mssql_cap)
+            }
+
+            # iis: the Lab site and app pool exist, the pool runs as svc-web, and
+            # useAppPoolCredentials is on (so svc-web decrypts the ticket).
+            $iisFeat = (Get-WindowsFeature -Name Web-Server -ErrorAction SilentlyContinue).Installed
+            $iHave = $false
+            if ($iisFeat) {
+              Import-Module WebAdministration -ErrorAction SilentlyContinue
+              $site = Test-Path "IIS:\Sites\$($Weak.iis_site)"
+              $poolPath = "IIS:\AppPools\$($Weak.iis_site)"
+              $poolUser = if (Test-Path $poolPath) {
+                (Get-ItemProperty $poolPath -Name processModel.userName -EA SilentlyContinue).Value } else { $null }
+              $uapc = if ($site) { (Get-WebConfigurationProperty `
+                -Filter 'system.webServer/security/authentication/windowsAuthentication' `
+                -Name useAppPoolCredentials -PSPath "IIS:\" -Location $Weak.iis_site `
+                -EA SilentlyContinue).Value } else { $false }
+              $iHave = [bool]($site -and ($poolUser -eq "$Netbios\$($Weak.iis_account)") -and $uapc)
+            }
+            $r['iis matches its toggle'] = ($iHave -eq ($Weak.iis_state -eq 'present'))
+
+            # localadmin: svc-sql in the local Administrators group, by SID.
+            $laSid = try { (New-Object System.Security.Principal.NTAccount(
+              "$Netbios\$($Weak.localadmin_account)")).Translate(
+              [System.Security.Principal.SecurityIdentifier]).Value } catch { $null }
+            $laHave = [bool]($laSid -and (Get-LocalGroupMember -SID 'S-1-5-32-544' -EA SilentlyContinue |
+              Where-Object { $_.SID.Value -eq $laSid }))
+            $r['localadmin matches its toggle'] = ($laHave -eq ($Weak.localadmin_state -eq 'present'))
+          }
+
           # --- #448: the tiers #414 built, the skeleton the population sits in --
           if ([bool]::Parse($IsPrimary)) {
             $base = (Get-ADDomain).DistinguishedName
@@ -405,7 +480,9 @@
                 @{s = $Weak.asreproast_account; on = ($Weak.asreproast_state -eq 'present')},
                 @{s = $Weak.dcsync_account;     on = ($Weak.dcsync_state -eq 'present')},
                 @{s = $Weak.cd_account;         on = ($Weak.cd_state -eq 'present')},
-                @{s = $Weak.rbcd_account;       on = ($Weak.rbcd_state -eq 'present')})) {
+                @{s = $Weak.rbcd_account;       on = ($Weak.rbcd_state -eq 'present')},
+                @{s = $Weak.acl_genericall_account; on = ($Weak.acl_genericall_state -eq 'present')},
+                @{s = $Weak.acl_forcechange_account; on = ($Weak.acl_forcechange_state -eq 'present')})) {
               if ($w.on) { $svcAccts += $w.s }
             }
             foreach ($sam in $svcAccts) {
@@ -499,6 +576,43 @@
             $q = (Get-ADObject -Identity $wbase -Properties 'ms-DS-MachineAccountQuota').'ms-DS-MachineAccountQuota'
             $qWant = if ($Weak.maq_state -eq 'present') { $Weak.maq_present } else { $Weak.maq_absent }
             $r["machine account quota is $qWant, as maq names"] = ([int]$q -eq [int]$qWant)
+
+            # --- ADR-0225: the three ACL edges from svc-sql ------------------
+            # Read by SID from the target's DACL, exactly as the roles write
+            # them and as the dcsync check above does (the #1075 lesson). An ACE
+            # for $srcSam with $right (and $guid, for an extended right) on $dn.
+            $hasAce = {
+              param($srcSam, $dn, $right, $guid)
+              $src = Get-ADUser -Filter "SamAccountName -eq '$srcSam'" -ErrorAction SilentlyContinue
+              if (-not $src) { return $false }
+              [bool](@((Get-Acl -Path "AD:\$dn").Access | Where-Object {
+                $idSid = try { $_.IdentityReference.Translate(
+                  [System.Security.Principal.SecurityIdentifier]).Value } catch { $null }
+                $idSid -eq $src.SID.Value -and $_.AccessControlType -eq 'Allow' -and
+                ($_.ActiveDirectoryRights -band $right) -and
+                ($null -eq $guid -or $_.ObjectType -eq $guid) }).Count)
+            }
+            $ar = [System.DirectoryServices.ActiveDirectoryRights]
+
+            # acl_genericall: svc-sql holds GenericAll over svc-app's object.
+            $gaTgt = Get-ADUser -Filter "SamAccountName -eq '$($Weak.acl_genericall_account)'" `
+              -ErrorAction SilentlyContinue
+            $gaHave = [bool]($gaTgt -and (& $hasAce $Weak.acl_genericall_source `
+              $gaTgt.DistinguishedName $ar::GenericAll $null))
+            $r['acl_genericall matches its toggle'] = ($gaHave -eq ($Weak.acl_genericall_state -eq 'present'))
+
+            # acl_writedacl: svc-sql holds WriteDacl on the domain head.
+            $wdHave = (& $hasAce $Weak.acl_writedacl_account $wbase $ar::WriteDacl $null)
+            $r['acl_writedacl matches its toggle'] = ($wdHave -eq ($Weak.acl_writedacl_state -eq 'present'))
+
+            # acl_forcechange: svc-sql holds the User-Force-Change-Password
+            # extended right over svc-ops.
+            $fcpGuid = [guid]'00299570-246d-11d0-a768-00aa006e0529'
+            $fcTgt = Get-ADUser -Filter "SamAccountName -eq '$($Weak.acl_forcechange_account)'" `
+              -ErrorAction SilentlyContinue
+            $fcHave = [bool]($fcTgt -and (& $hasAce $Weak.acl_forcechange_source `
+              $fcTgt.DistinguishedName $ar::ExtendedRight $fcpGuid))
+            $r['acl_forcechange matches its toggle'] = ($fcHave -eq ($Weak.acl_forcechange_state -eq 'present'))
           }
 
           if ($onDc) {

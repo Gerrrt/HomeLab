@@ -1,0 +1,5 @@
+---
+# Off by default (ADR-0225). Enable with
+#   ansible-playbook lab-domain.yml --tags localadmin -e weakness_localadmin_state=present
+# and disable with the default. Identifiers in inventory/group_vars/all.yaml.
+weakness_localadmin_state: absent

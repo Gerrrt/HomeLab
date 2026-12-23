@@ -1,0 +1,207 @@
+---
+# ADR-0225: the first real service a roasted credential lands on. svc-sql
+# already holds the SPN MSSQLSvc/ramuh...:1433 (from kerberoast); today it names
+# nothing. present installs SQL Server Express on ramuh under svc-sql and makes
+# svc-sql a sysadmin, so cracking the SPN yields a real DB sysadmin (xp_cmdshell
+# -> code execution on ramuh). absent uninstalls it. Runs on ramuh.
+#
+# svc-sql is owned by kerberoast and never created or deleted here. The buffer
+# pool is capped (lab_weakness_mssql_max_server_memory_mb) so SQL cannot squeeze
+# ramuh's 6 GiB. The installer is pinned by sha256 and served from odin's caddy
+# like the SOC MSIs (soc_agents' pin pattern); the role refuses until the pin is
+# filled, exactly as soc_agents does with an unstaged MSI.
+#
+# BloodHound draws no edge for a running service, so mssql has no paths.json
+# edge; it sits under not_in_the_graph, and verify.yml is its proof.
+
+- name: The toggle is a state this role understands
+  ansible.builtin.assert:
+    that: weakness_mssql_state in ['present', 'absent']
+    fail_msg: >-
+      weakness_mssql_state is '{{ weakness_mssql_state }}', not 'present' or
+      'absent'. A typo must fail here, not take the teardown branch and silently
+      uninstall SQL Server.
+    quiet: true
+
+- name: Refuse to enable mssql without the service account's password
+  ansible.builtin.assert:
+    that: lab_weak_password | length >= 1
+    fail_msg: >-
+      LAB_WEAK_PASSWORD is missing from phoenix.env. SQL Server's service runs as
+      svc-sql, which needs its password at install time.
+    quiet: true
+  when: weakness_mssql_state == 'present'
+
+- name: Refuse to enable mssql until the installer pin is filled
+  ansible.builtin.assert:
+    that:
+      - sqlexpress_sha256 | length == 64
+      - sqlexpress_url | length >= 1
+    fail_msg: >-
+      sqlexpress_sha256 is unset in group_vars/all.yaml. Microsoft publishes no
+      stable hash for the Express bootstrapper, so stage it on odin with
+      scripts/stage-sqlexpress.sh, commit the sha256 it prints, then re-run.
+      (This is the soc_agents pattern: a service refuses to install from an
+      unpinned binary.)
+    quiet: true
+  when: weakness_mssql_state == 'present'
+
+- name: Refuse to enable mssql unless its service account exists
+  ansible.windows.win_powershell:
+    script: |
+      param([string]$Account, [string]$Netbios)
+      $Ansible.Changed = $false
+      try {
+        [void](New-Object System.Security.Principal.NTAccount("$Netbios\$Account")).Translate(
+          [System.Security.Principal.SecurityIdentifier])
+      } catch {
+        throw "the service account '$Netbios\$Account' does not resolve. mssql gives a cracked " +
+              "credential a next hop, so enable kerberoast first (it owns svc-sql)."
+      }
+    parameters:
+      Account: "{{ lab_weakness_mssql_account }}"
+      Netbios: "{{ lab_netbios }}"
+  when: weakness_mssql_state == 'present'
+
+- name: Is the SQL Server database engine already installed
+  ansible.windows.win_powershell:
+    script: |
+      $Ansible.Changed = $false
+      $svc = Get-Service -Name 'MSSQLSERVER' -ErrorAction SilentlyContinue
+      $Ansible.Result = @{ installed = ($null -ne $svc) }
+  register: weakness_mssql_installed
+  changed_when: false
+
+# --- present: download, install, configure -------------------------------
+- name: Fetch the pinned SQL Server Express installer onto ramuh
+  ansible.windows.win_get_url:
+    url: "{{ sqlexpress_url }}"
+    dest: 'C:\ProgramData\lab\sqlexpress-{{ sqlexpress_version }}.exe'
+    checksum: "sha256:{{ sqlexpress_sha256 }}"
+    checksum_algorithm: sha256
+    force: false
+  when:
+    - weakness_mssql_state == 'present'
+    - not weakness_mssql_installed.result.installed
+
+- name: Install SQL Server Express under svc-sql, with TCP 1433 and svc-sql sysadmin
+  ansible.windows.win_powershell:
+    script: |
+      [CmdletBinding(SupportsShouldProcess)]
+      param([string]$Installer, [string]$Account, [string]$Netbios, [string]$Password, [int]$Port)
+      $Ansible.Changed = $false
+      if (Get-Service -Name 'MSSQLSERVER' -ErrorAction SilentlyContinue) { return }
+      $extract = 'C:\ProgramData\lab\sqlexpress-extract'
+      if (-not (Test-Path $extract)) {
+        # The Express download is a self-extracting archive; /x unpacks setup.exe.
+        $p = Start-Process -FilePath $Installer -ArgumentList "/q", "/x:$extract" -Wait -PassThru
+        if ($p.ExitCode -ne 0) { throw "extract failed, exit $($p.ExitCode)" }
+      }
+      $setup = Join-Path $extract 'setup.exe'
+      if (-not (Test-Path $setup)) { throw "setup.exe not found under $extract" }
+      $svcAcct = "$Netbios\$Account"
+      # BUILTIN\Administrators as sysadmin lets this connection (ramuh's local
+      # admin, the SSH identity) configure the server below; svc-sql is the
+      # roastable sysadmin the exercise targets.
+      $setupArgs = @(
+        "/Q", "/ACTION=Install", "/FEATURES=SQLENGINE",
+        "/INSTANCENAME=MSSQLSERVER", "/IACCEPTSQLSERVERLICENSETERMS",
+        "/UPDATEENABLED=0", "/TCPENABLED=1", "/NPENABLED=0",
+        "/SQLSVCACCOUNT=$svcAcct", "/SQLSVCPASSWORD=$Password",
+        "/SQLSYSADMINACCOUNTS=$svcAcct", "BUILTIN\Administrators"
+      )
+      if ($PSCmdlet.ShouldProcess('MSSQLSERVER', 'install')) {
+        $p = Start-Process -FilePath $setup -ArgumentList $setupArgs -Wait -PassThru
+        # 3010 = success, reboot required.
+        if ($p.ExitCode -notin @(0, 3010)) { throw "SQL setup failed, exit $($p.ExitCode)" }
+      }
+      $Ansible.Changed = $true
+    parameters:
+      Installer: 'C:\ProgramData\lab\sqlexpress-{{ sqlexpress_version }}.exe'
+      Account: "{{ lab_weakness_mssql_account }}"
+      Netbios: "{{ lab_netbios }}"
+      Password: "{{ lab_weak_password }}"
+      Port: "{{ lab_weakness_mssql_port }}"
+  no_log: true
+  when:
+    - weakness_mssql_state == 'present'
+    - not weakness_mssql_installed.result.installed
+
+- name: Remove the downloaded installer once SQL is in
+  ansible.windows.win_file:
+    path: 'C:\ProgramData\lab\sqlexpress-{{ sqlexpress_version }}.exe'
+    state: absent
+  when: weakness_mssql_state == 'present'
+
+- name: Ensure the SQL Server service is running and automatic
+  ansible.windows.win_service:
+    name: MSSQLSERVER
+    state: started
+    start_mode: auto
+  when: weakness_mssql_state == 'present'
+
+# Compare-first: read max server memory and set it only if it differs, so a
+# second run writes nothing. Uses .NET SqlClient over the local trusted
+# connection, which BUILTIN\Administrators (this SSH identity) can make.
+- name: Cap the SQL Server buffer pool so it cannot squeeze ramuh
+  ansible.windows.win_powershell:
+    script: |
+      param([int]$Cap)
+      $Ansible.Changed = $false
+      $cs = "Server=localhost;Integrated Security=true;TrustServerCertificate=true;Connect Timeout=30"
+      $conn = New-Object System.Data.SqlClient.SqlConnection($cs)
+      $conn.Open()
+      try {
+        $cmd = $conn.CreateCommand()
+        $cmd.CommandText = "SELECT CAST(value_in_use AS int) FROM sys.configurations " +
+                           "WHERE name = 'max server memory (MB)'"
+        $current = [int]$cmd.ExecuteScalar()
+        if ($current -ne $Cap) {
+          foreach ($stmt in @(
+              "EXEC sp_configure 'show advanced options', 1; RECONFIGURE;",
+              "EXEC sp_configure 'max server memory (MB)', $Cap; RECONFIGURE;")) {
+            $c = $conn.CreateCommand(); $c.CommandText = $stmt; [void]$c.ExecuteNonQuery()
+          }
+          $Ansible.Changed = $true
+        }
+      } finally { $conn.Close() }
+    parameters:
+      Cap: "{{ lab_weakness_mssql_max_server_memory_mb }}"
+  when: weakness_mssql_state == 'present'
+
+- name: Open 1433 inbound from the lab segment so the service is reachable
+  community.windows.win_firewall_rule:
+    name: "Lab MSSQL (ADR-0225)"
+    localport: "{{ lab_weakness_mssql_port }}"
+    action: allow
+    direction: in
+    protocol: tcp
+    remoteip: "{{ lab_weakness_service_remoteip }}"
+    profiles: [domain]
+    state: "{{ 'present' if weakness_mssql_state == 'present' else 'absent' }}"
+    enabled: "{{ weakness_mssql_state == 'present' }}"
+
+# --- absent: uninstall ----------------------------------------------------
+- name: Uninstall SQL Server Express when the weakness is off
+  ansible.windows.win_powershell:
+    script: |
+      [CmdletBinding(SupportsShouldProcess)]
+      param([string]$Version)
+      $Ansible.Changed = $false
+      $extract = 'C:\ProgramData\lab\sqlexpress-extract'
+      $setup = Join-Path $extract 'setup.exe'
+      if (-not (Get-Service -Name 'MSSQLSERVER' -ErrorAction SilentlyContinue)) { return }
+      if (-not (Test-Path $setup)) {
+        throw "MSSQLSERVER is installed but $setup is gone, so an unattended " +
+              "uninstall is not possible. Remove SQL Server by hand on ramuh."
+      }
+      if ($PSCmdlet.ShouldProcess('MSSQLSERVER', 'uninstall')) {
+        $p = Start-Process -FilePath $setup -ArgumentList @(
+          "/Q", "/ACTION=Uninstall", "/FEATURES=SQLENGINE",
+          "/INSTANCENAME=MSSQLSERVER") -Wait -PassThru
+        if ($p.ExitCode -notin @(0, 3010)) { throw "SQL uninstall failed, exit $($p.ExitCode)" }
+      }
+      $Ansible.Changed = $true
+    parameters:
+      Version: "{{ sqlexpress_version }}"
+  when: weakness_mssql_state != 'present'

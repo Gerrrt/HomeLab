@@ -1,0 +1,139 @@
+---
+# ADR-0225: the second real service, and the one that makes the existing cd
+# (constrained-delegation) tag land somewhere. svc-web already holds HTTP/web
+# SPNs (from cd); today they name nothing. present installs IIS on ramuh with an
+# app pool running as svc-web and useAppPoolCredentials=true, so the app-pool
+# account — not the machine — decrypts the Kerberos ticket (Microsoft's KCD
+# guidance). A cracked svc-web, or the cd S4U to it, now reaches a real HTTP
+# service. absent removes the site, pool and feature. Runs on ramuh.
+#
+# svc-web is owned by cd and never created or deleted here. BloodHound draws no
+# edge for a running service, so iis sits under not_in_the_graph; verify.yml is
+# its proof.
+
+- name: The toggle is a state this role understands
+  ansible.builtin.assert:
+    that: weakness_iis_state in ['present', 'absent']
+    fail_msg: >-
+      weakness_iis_state is '{{ weakness_iis_state }}', not 'present' or
+      'absent'. A typo must fail here, not take the teardown branch and silently
+      remove the site.
+    quiet: true
+
+- name: Refuse to enable iis without the app-pool account's password
+  ansible.builtin.assert:
+    that: lab_weak_password | length >= 1
+    fail_msg: >-
+      LAB_WEAK_PASSWORD is missing from phoenix.env. The Lab app pool runs as
+      svc-web, which needs its password.
+    quiet: true
+  when: weakness_iis_state == 'present'
+
+- name: Refuse to enable iis unless its app-pool account exists
+  ansible.windows.win_powershell:
+    script: |
+      param([string]$Account, [string]$Netbios)
+      $Ansible.Changed = $false
+      try {
+        [void](New-Object System.Security.Principal.NTAccount("$Netbios\$Account")).Translate(
+          [System.Security.Principal.SecurityIdentifier])
+      } catch {
+        throw "the app-pool account '$Netbios\$Account' does not resolve. iis gives the cd " +
+              "delegation a real service to land on, so enable cd first (it owns svc-web)."
+      }
+    parameters:
+      Account: "{{ lab_weakness_iis_account }}"
+      Netbios: "{{ lab_netbios }}"
+  when: weakness_iis_state == 'present'
+
+- name: Install the Web-Server role and Windows authentication
+  ansible.windows.win_feature:
+    name:
+      - Web-Server
+      - Web-Windows-Auth
+    state: "{{ 'present' if weakness_iis_state == 'present' else 'absent' }}"
+    include_management_tools: true
+
+# WebAdministration's cmdlets are present only once Web-Server is installed, so
+# the site/pool work runs after the feature task and only when enabling.
+- name: Build the Lab site under an svc-web app pool, Kerberos-ready
+  ansible.windows.win_powershell:
+    script: |
+      [CmdletBinding(SupportsShouldProcess)]
+      param([string]$Site, [string]$Account, [string]$Netbios, [string]$Password)
+      $Ansible.Changed = $false
+      Import-Module WebAdministration
+      $identity = "$Netbios\$Account"
+      $poolPath = "IIS:\AppPools\$Site"
+      if (-not (Test-Path $poolPath)) {
+        if ($PSCmdlet.ShouldProcess($Site, 'create app pool')) { New-WebAppPool -Name $Site | Out-Null }
+        $Ansible.Changed = $true
+      }
+      # identityType 3 = SpecificUser. Set it only if it differs, so a rerun is quiet.
+      $curType = (Get-ItemProperty $poolPath -Name processModel.identityType -EA SilentlyContinue).Value
+      $curUser = (Get-ItemProperty $poolPath -Name processModel.userName -EA SilentlyContinue).Value
+      if ("$curType" -ne 'SpecificUser' -or "$curUser" -ne $identity) {
+        Set-ItemProperty $poolPath -Name processModel.identityType -Value 3
+        Set-ItemProperty $poolPath -Name processModel.userName -Value $identity
+        Set-ItemProperty $poolPath -Name processModel.password -Value $Password
+        $Ansible.Changed = $true
+      }
+      if (-not (Test-Path "IIS:\Sites\$Site")) {
+        $root = "C:\inetpub\$Site"
+        New-Item -ItemType Directory -Path $root -Force | Out-Null
+        if (-not (Test-Path (Join-Path $root 'index.html'))) {
+          Set-Content -Path (Join-Path $root 'index.html') -Value '<h1>Lab</h1>' -Encoding utf8
+        }
+        if ($PSCmdlet.ShouldProcess($Site, 'create site')) {
+          New-Website -Name $Site -Port 80 -PhysicalPath $root -ApplicationPool $Site -Force | Out-Null
+        }
+        $Ansible.Changed = $true
+      }
+      # Windows auth on, anonymous off, and useAppPoolCredentials so svc-web
+      # (not the machine) decrypts the ticket — the whole point of the tag.
+      $filterW = 'system.webServer/security/authentication/windowsAuthentication'
+      $filterA = 'system.webServer/security/authentication/anonymousAuthentication'
+      foreach ($pair in @(
+          @{ f = $filterW; n = 'enabled';               v = $true  },
+          @{ f = $filterA; n = 'enabled';               v = $false },
+          @{ f = $filterW; n = 'useAppPoolCredentials'; v = $true  })) {
+        $cur = Get-WebConfigurationProperty -Filter $pair.f -Name $pair.n `
+          -PSPath "IIS:\" -Location $Site -EA SilentlyContinue
+        $curVal = if ($null -ne $cur) { $cur.Value } else { $null }
+        if ("$curVal" -ne "$($pair.v)") {
+          Set-WebConfigurationProperty -Filter $pair.f -Name $pair.n -Value $pair.v -PSPath "IIS:\" -Location $Site
+          $Ansible.Changed = $true
+        }
+      }
+    parameters:
+      Site: "{{ lab_weakness_iis_site }}"
+      Account: "{{ lab_weakness_iis_account }}"
+      Netbios: "{{ lab_netbios }}"
+      Password: "{{ lab_weak_password }}"
+  no_log: true
+  when: weakness_iis_state == 'present'
+
+- name: Remove the Lab site and app pool before the feature goes
+  ansible.windows.win_powershell:
+    script: |
+      param([string]$Site)
+      $Ansible.Changed = $false
+      if (-not (Get-Module -ListAvailable WebAdministration)) { return }
+      Import-Module WebAdministration
+      if (Test-Path "IIS:\Sites\$Site") { Remove-Website -Name $Site; $Ansible.Changed = $true }
+      if (Test-Path "IIS:\AppPools\$Site") { Remove-WebAppPool -Name $Site; $Ansible.Changed = $true }
+    parameters:
+      Site: "{{ lab_weakness_iis_site }}"
+  when: weakness_iis_state != 'present'
+
+- name: Open 80 inbound from the lab segment so the service is reachable
+  community.windows.win_firewall_rule:
+    name: "Lab IIS (ADR-0225)"
+    localport: 80
+    action: allow
+    direction: in
+    protocol: tcp
+    remoteip: "{{ lab_weakness_service_remoteip }}"
+    profiles: [domain]
+    state: "{{ 'present' if weakness_iis_state == 'present' else 'absent' }}"
+    enabled: "{{ weakness_iis_state == 'present' }}"

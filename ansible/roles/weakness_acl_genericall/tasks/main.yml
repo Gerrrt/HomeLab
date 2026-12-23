@@ -1,0 +1,124 @@
+---
+# ADR-0225: give a roasted credential a next hop — the GenericAll edge. svc-sql
+# (the kerberoast target, cracked) is granted GenericAll over svc-app, a
+# dedicated Tier 1 user this role owns, which carries its own SPN so owning it
+# yields a second usable/roastable identity. That is one BloodHound edge and
+# AdminSDHolder-safe: svc-app is unprotected, so the ACE persists.
+#
+# svc-sql is owned by kerberoast (ADR-0083); this role never creates or deletes
+# it, and asserts it exists before enabling. svc-app is dedicated: present
+# creates it and writes the ACE, absent removes the ACE then deletes svc-app.
+# Order mirrors weakness_dcsync. Runs on the PDC emulator.
+
+- name: The toggle is a state this role understands
+  ansible.builtin.assert:
+    that: weakness_acl_genericall_state in ['present', 'absent']
+    fail_msg: >-
+      weakness_acl_genericall_state is '{{ weakness_acl_genericall_state }}', not
+      'present' or 'absent'. A typo must fail here, not take the teardown branch
+      and silently remove the weakness.
+    quiet: true
+
+- name: Refuse to enable acl_genericall without the weak password
+  ansible.builtin.assert:
+    that: lab_weak_password | length >= 1
+    fail_msg: >-
+      LAB_WEAK_PASSWORD is missing from phoenix.env. svc-app needs a password
+      the exercise can authenticate with once it is owned.
+    quiet: true
+  when: weakness_acl_genericall_state == 'present'
+
+- name: Refuse to enable acl_genericall unless its source account exists
+  ansible.windows.win_powershell:
+    script: |
+      param([string]$Source)
+      Import-Module ActiveDirectory
+      $Ansible.Changed = $false
+      if (-not (Get-ADUser -Filter "SamAccountName -eq '$Source'" -ErrorAction SilentlyContinue)) {
+        throw "the source account '$Source' does not exist. acl_genericall gives a cracked " +
+              "credential a next hop, so enable kerberoast first (it owns svc-sql)."
+      }
+    parameters:
+      Source: "{{ lab_weakness_acl_genericall_source }}"
+  when: weakness_acl_genericall_state == 'present'
+
+- name: The dedicated target svc-sql will control
+  microsoft.ad.user:
+    identity: "{{ lab_weakness_acl_genericall_account }}"
+    name: "{{ lab_weakness_acl_genericall_account }}"
+    sam_account_name: "{{ lab_weakness_acl_genericall_account }}"
+    upn: "{{ lab_weakness_acl_genericall_account }}@{{ lab_domain }}"
+    description: "#449 acl_genericall: a second identity svc-sql owns (ADR-0225)"
+    path: "{{ lab_weakness_ou }}"
+    password: "{{ lab_weak_password }}"
+    update_password: when_changed
+    password_never_expires: true
+    enabled: true
+    spn:
+      set: ["{{ lab_weakness_acl_genericall_spn }}"]
+    attributes:
+      set:
+        # ADR-0218: AES-only (0x18), like every lab service account.
+        msDS-SupportedEncryptionTypes: "{{ lab_service_account_enctypes }}"
+    state: present
+  no_log: true
+  when: weakness_acl_genericall_state == 'present'
+
+# Both directions, always run: on disable this removes the ACE while svc-app
+# still exists (so its DACL is there to edit), before the delete below.
+# Compares first, and by SID, like weakness_dcsync, so a second run writes
+# nothing.
+- name: Grant or revoke GenericAll for svc-sql over svc-app
+  ansible.windows.win_powershell:
+    script: |
+      [CmdletBinding(SupportsShouldProcess)]
+      param([string]$Source, [string]$Target, [string]$Want)
+      $Ansible.Changed = $false
+      Import-Module ActiveDirectory
+      $wantGrant = ($Want -eq 'present')
+      $tgt = Get-ADUser -Identity $Target -ErrorAction SilentlyContinue
+      if ($null -eq $tgt) {
+        # No target: enabling before the create (check mode) is a pending
+        # change; disabling has nothing to revoke.
+        $Ansible.Changed = $wantGrant
+        return
+      }
+      $src = Get-ADUser -Identity $Source -ErrorAction SilentlyContinue
+      if ($null -eq $src) { $Ansible.Changed = $wantGrant; return }
+      $sid = [System.Security.Principal.SecurityIdentifier]$src.SID
+      $path = "AD:\$($tgt.DistinguishedName)"
+      $acl = Get-Acl -Path $path
+      $match = $acl.Access | Where-Object {
+        $idSid = try {
+          $_.IdentityReference.Translate(
+            [System.Security.Principal.SecurityIdentifier]).Value
+        } catch { $null }
+        $idSid -eq $src.SID.Value -and
+        $_.ActiveDirectoryRights -eq [System.DirectoryServices.ActiveDirectoryRights]::GenericAll -and
+        $_.AccessControlType -eq 'Allow'
+      }
+      if ($wantGrant -and -not $match) {
+        $ace = New-Object System.DirectoryServices.ActiveDirectoryAccessRule(
+          $sid, 'GenericAll', 'Allow')
+        $acl.AddAccessRule($ace)
+        $Ansible.Changed = $true
+      } elseif (-not $wantGrant -and $match) {
+        $match | ForEach-Object { [void]$acl.RemoveAccessRule($_) }
+        $Ansible.Changed = $true
+      }
+      if ($Ansible.Changed -and -not $Ansible.CheckMode) {
+        Set-Acl -Path $path -AclObject $acl
+      }
+    parameters:
+      Source: "{{ lab_weakness_acl_genericall_source }}"
+      Target: "{{ lab_weakness_acl_genericall_account }}"
+      Want: "{{ weakness_acl_genericall_state }}"
+
+- name: Remove the target when the weakness is off
+  microsoft.ad.user:
+    identity: "{{ lab_weakness_acl_genericall_account }}"
+    name: "{{ lab_weakness_acl_genericall_account }}"
+    sam_account_name: "{{ lab_weakness_acl_genericall_account }}"
+    state: absent
+  no_log: true
+  when: weakness_acl_genericall_state != 'present'

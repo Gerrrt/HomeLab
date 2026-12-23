@@ -175,6 +175,82 @@ lab_weakness_unsigned_ldap_value: LdapServerEnforceIntegrity
 lab_weakness_maq_present: 10
 lab_weakness_maq_absent: 0
 
+# --- ADR-0225: give a roasted credential a next hop -------------------------
+# Six more tags, in ADR-0083's model, that turn a cracked credential into
+# onward movement. All default absent, like the nine above, so a plain run is
+# still the negative test. They reference accounts the earlier tags own
+# (svc-sql from kerberoast, svc-web from cd) and never create or delete those;
+# each role asserts its upstream account exists before enabling, rather than
+# re-making it (ADR-0078). The identifiers are here, shared with verify.yml and
+# stacks/bloodhound/paths.json.
+#
+# Two real services, so a cracked login lands somewhere real (decision 1):
+# MSSQL and IIS run on ramuh, each under the account you already crack — svc-sql
+# for MSSQL (its SPN MSSQLSvc/ramuh:1433 already exists, from kerberoast) and
+# svc-web for IIS (HTTP/web, from cd). No new phoenix.env secret: both accounts
+# already carry LAB_WEAK_PASSWORD.
+lab_weakness_mssql_host: ramuh
+lab_weakness_mssql_account: svc-sql
+lab_weakness_mssql_port: 1433
+# The service weaknesses (MSSQL 1433, IIS 80) open their port, domain profile,
+# to the lab segment and the two offensive dev boxes on Hicks — so a credential
+# cracked on the attacker box (devbox-linux/-win, 10.0.50.30/.31, ADR-0216) can
+# reach the service, as can in-segment movement. ramuh answered 5985 alone
+# before this (build-the-lab-domain.md §10). Comma-separated: win_firewall_rule
+# round-trips remoteip on commas. Not all of Hicks, just the attacker.
+lab_weakness_service_remoteip: "10.0.30.0/24,10.0.50.30,10.0.50.31"
+# Cap the buffer pool so SQL Express cannot squeeze ramuh's 6 GiB (ADR-0225
+# keeps ramuh at 6144 MiB; SQL Express caps at 1410 MB regardless, this is
+# lower). verify.yml reads it back.
+lab_weakness_mssql_max_server_memory_mb: 1024
+# SQL Server Express's offline installer, a binary not in the repo, served from
+# odin's caddy like the SOC MSIs (soc_agents' pin pattern, stage-sqlexpress.sh).
+# Microsoft does not publish a stable sha256 for it, so the pin is filled from
+# the staged file: scripts/stage-sqlexpress.sh prints it, and it is committed
+# here. The role refuses to install while it is unset, like roles/soc_agents
+# with an unset MSI url. A bump moves version, url and sha256 together.
+sqlexpress_version: "2022"
+sqlexpress_url: "{{ soc_agents_msi_base }}/sqlexpress-{{ sqlexpress_version }}.exe"
+sqlexpress_sha256: ""
+
+# IIS: the Web-Server feature, app pool identity svc-web, useAppPoolCredentials
+# true so the app-pool account (not the machine) decrypts the Kerberos ticket —
+# which is what makes svc-web's HTTP SPN, and the cd S4U to it, land on a real
+# service (Microsoft's KCD guidance).
+lab_weakness_iis_host: ramuh
+lab_weakness_iis_account: svc-web
+lab_weakness_iis_site: Lab
+
+# Three ACL edges from the roasted svc-sql (decision 2, up to Tier 0). Each is
+# one BloodHound edge and AdminSDHolder-safe: the GenericAll/ForceChangePassword
+# targets are unprotected dedicated accounts this lab owns, and WriteDACL lands
+# on the domain head, whose custom ACEs are not SDProp-scrubbed.
+#
+# genericall: svc-sql gets GenericAll over svc-app, a dedicated Tier 1 user with
+# its own SPN (so owning it yields a second usable/roastable identity). The role
+# owns svc-app and deletes it on absent, like svc-sync.
+lab_weakness_acl_genericall_source: svc-sql
+lab_weakness_acl_genericall_account: svc-app
+lab_weakness_acl_genericall_spn: "HOST/svc-app.{{ lab_domain }}"
+
+# forcechange: svc-sql gets ForceChangePassword over svc-ops, a dedicated Tier 1
+# user the role owns and deletes on absent.
+lab_weakness_acl_forcechange_source: svc-sql
+lab_weakness_acl_forcechange_account: svc-ops
+
+# writedacl: svc-sql gets WriteDACL on the domain head object, so it can grant
+# itself the two replication rights and DCSync. Distinct from the dcsync tag,
+# which hands svc-sync the rights directly; this is the grant-yourself version.
+# The role owns no object (the target is the domain); _account names the grantee
+# svc-sql, which kerberoast owns, so absent only removes the ACE.
+lab_weakness_acl_writedacl_account: svc-sql
+
+# localadmin: svc-sql added to the local Administrators group on ramuh, so the
+# cracked login is an admin on a member server. The role owns no object; absent
+# removes only the membership.
+lab_weakness_localadmin_account: svc-sql
+lab_weakness_localadmin_computer: RAMUH
+
 # --- Honey credentials (ADR-0188) ------------------------------------------
 # A Tier 1 service account nothing uses, made by roles/honey_credentials and
 # watched by Wazuh rules 100120 and 100121 in
