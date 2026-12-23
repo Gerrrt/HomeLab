@@ -95,7 +95,7 @@ wrapper for the docker-backed checks in its *Validate configs* job, and
 | `check_hardened_boot.sh` | `check-hardened-boot` | Boots a service under its real hardening and waits for healthy — CI's *Boot hardened services* job |
 | `check_close_keywords.py` | — | No close keyword sits in prose that says the issue stays open — the *Close keywords* workflow; `--text FILE` lints a draft |
 | `check_image_metadata.py` | via `lint` | No tracked PNG or JPEG carries metadata: only the chunks a renderer needs, nothing after IEND, no EXIF, XMP, IPTC or comment; `--strip` removes them |
-| `check_negative_fixtures.sh` | via `lint` | Every `check_*` has a `--self-test` suite or a line in `negative-fixtures-exempt.txt` saying why not; that list only shrinks |
+| `check_negative_fixtures.sh` | via `lint` | Every `check_*` and `check-*` has a `--self-test` suite or a line in `negative-fixtures-exempt.txt` saying why not; that list only shrinks |
 | `check_tool_versions.py` | — | The pins Dependabot cannot read: the Packer plugin, Galaxy collections, Alpine and Gentoo cloud images, windows_exporter, Sysmon and sops against upstream's newest release, `ci.yml`'s Go against the supported releases and its age against Ubuntu 26.04's package, and the SOC agents against the servers in `stacks/soc/compose.yaml` — weekly in the *Digest drift* workflow |
 | `scan-images.sh`, `cve_report.py` | `scan-images` | Every pinned image for fixable HIGH and CRITICAL CVEs, and the job summary and one issue per image repository from the reports — weekly in the *CVE scan* workflow (#852); a finding a VEX statement covers is listed as not affected, with its reason |
 | `check_vex.py` | `check-vex` | The OpenVEX statements in `vex/`: each is `not_affected` with an OpenVEX justification and an impact statement, and names one image digest and the package; one on a digest no longer pinned, or older than 180 days, warns and is left out of what `--emit` gives the scan ([ADR-0186](../docs/adr/0186-answer-cve-findings-that-do-not-apply-with-vex.md)) |
@@ -220,7 +220,7 @@ They need the running estate, so CI cannot run them. Timers do.
 | `check_versions.py` | `check-versions` | The OS versions the documents claim against what the hosts report |
 | `capacity_report.py` | `capacity-report` | Reads, not checks: the rack's and Saruman's energy over 28 days (and its cost, with a rate), the rack inlet temperature, and the date each filling filesystem fills, as one markdown report from Prometheus. Rack watts are an estimate from the UPS load and `capacity/energy.yaml`'s rating |
 | `qga-resync.py` | `qga-resync` | Resets a guest agent's parser and proves it with a ping, when `qm agent` says it is not running but the guest is fine — on `Saruman`, as root |
-| `check-ruleset.sh` | `check-ruleset`, `apply-ruleset` | The ruleset on `main` against [`.github/rulesets/main.json`](../.github/OVERVIEW.md) |
+| `check-ruleset.sh` | `check-ruleset`, `apply-ruleset` | The ruleset on `main` against [`.github/rulesets/main.json`](../.github/OVERVIEW.md); its fixtures run in `self-tests.sh` |
 | `snmp-verify.sh`, `snmp-walk.sh` | `snmp-verify`, `snmp-walk` | Each SNMP device answers its current credential; walk one subtree the way the exporter would |
 | `snmp-targets.sh`, `snmp-auth.sh`, `snmp-mibs.sh`, `snmp-generate.sh` | `snmp-generate`, `snmp-mibs` | The SNMP inventory and auth blocks, read once; the vendor MIBs `generator.yaml` needs; and the regeneration of `snmp.yaml` from them |
 
@@ -281,5 +281,5 @@ They need the running estate, so CI cannot run them. Timers do.
   needs a row in `install-timers.sh` and a unit pair under `systemd/`;
   `make check-timers` fails until all three agree.
 - **If it is a check, give it fixtures** that `self-tests.sh` runs, so the
-  check is itself checked. A `check_*` with neither a suite nor a line in
+  check is itself checked. A `check_*` or `check-*` with neither a suite nor a line in
   `negative-fixtures-exempt.txt` fails `check_negative_fixtures.sh`.
