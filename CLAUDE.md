@@ -112,8 +112,8 @@ not room for `make validate`.
 - Cannot be done here: anything that reaches a lab host or the house; sops/age decryption (no key
   exists, and never ask for one); `make validate` (it pulls about 38 GB). Hand host work to an SSH
   session on the lab host. Leave image-booting checks to CI.
-- Project threads: a thread in a claude.ai project loads this file, `.claude/rules/` and the
-  skills, but runs none of `.claude/settings.json`: no SessionStart hook (dockerd not started, no
+- Project threads: a thread in a claude.ai project loads this file and the skills,
+  but runs none of `.claude/settings.json`: no SessionStart hook (dockerd not started, no
   banner), no Stop or lint hooks, no permission rules, no `env`
   ([docs](https://code.claude.com/docs/en/claude-projects)). So in a thread: if `docker info`
   fails, run `bash .claude/hooks/session-start.sh` first; run the `verify` skill before every

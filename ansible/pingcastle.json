@@ -57,7 +57,6 @@
     "A-NoServicePolicy": "informational: no fine-grained policy forces 20+ character service-account passwords; the lab keeps roastable service accounts on purpose (svc-veeam's own password is still 48 random chars)",
     "A-PreWin2000AuthenticatedUsers": "the Pre-Windows 2000 Compatible Access group includes Authenticated Users, a legacy default; kept",
     "A-RootDseAnonBinding": "anonymous binding to the RootDSE is enabled, the Windows default; kept",
-    "S-AesNotEnabled": "lab service accounts have no explicit AES support set, so Kerberos can issue RC4 service tickets; kept, as RC4-roastable tickets are part of the lab's attack surface",
     "S-DC-SubnetMissing": "not every subnet is declared on the AD site; a single-site lab does not need the full map",
     "S-DefenderASR": "Microsoft Defender ASR rules are not configured by GPO; the lab runs an unhardened endpoint baseline",
     "S-FirewallScript": "no outbound firewall rules block script engines (wscript/mshta) from the internet; the lab's unhardened baseline",
