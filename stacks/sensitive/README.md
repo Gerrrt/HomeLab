@@ -1783,8 +1783,10 @@ it matters:
   digest, and Dependabot moves the digest monthly, so since 2026-09-23 CI
   re-runs it: `scripts/check_hardened_boot.sh` boots the service from this
   `compose.yaml` on an internal network, waits for its healthcheck, and reads
-  read-only root, `CapDrop=ALL` and no-new-privileges back from the running
-  container ([#534](https://github.com/Gerrrt/HomeLab/issues/534)). A bump
+  read-only root, `CapDrop=ALL`, no capability added back (Home Assistant's
+  CI step allows none) and no-new-privileges back from the running container
+  ([#534](https://github.com/Gerrrt/HomeLab/issues/534),
+  [#2418](https://github.com/Gerrrt/HomeLab/issues/2418)). A bump
   that does not boot hardened cannot merge. A service whose healthcheck can
   pass while its work fails also carries a `smoke.sh` in its config
   directory, which the check runs next; Stirling-PDF is the first. What it still cannot tell you is
