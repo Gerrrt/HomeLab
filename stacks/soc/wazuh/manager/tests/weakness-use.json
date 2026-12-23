@@ -98,20 +98,20 @@
       "expect": "100123"
     },
     {
-      "name": "an RC4 request the KDC refuses for a user account's SPN fires 100123",
+      "name": "an RC4 request the KDC refuses names no account (empty serviceName) and fires 100131, not 100123",
       "event": 4769,
       "outcome": "failure",
       "computer": "bahamut",
       "data": {
-        "TargetUserName": "mallory@AD.MATRIX.ELYSIUM",
         "TargetDomainName": "AD.MATRIX.ELYSIUM",
-        "ServiceName": "svc-sql",
+        "TicketOptions": "0x40810010",
         "TicketEncryptionType": "0xffffffff",
         "IpAddress": "::ffff:10.0.30.32",
+        "IpPort": "47840",
         "Status": "0xe",
         "TransmittedServices": "-"
       },
-      "expect": "100123"
+      "expect": "100131"
     },
     {
       "name": "a request for an SPN nobody has (0x7) does not",

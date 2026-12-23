@@ -1088,7 +1088,7 @@ The LAPS schema change and the KDS root key stay until the forest is rebuilt.
 
 ### What Wazuh says when a weakness is used
 
-Rules 100100 to 100106 mostly fire when a tag switches a weakness on. Six
+Rules 100100 to 100106 mostly fire when a tag switches a weakness on. Seven
 more fire when one is used, all from the DCs' Security log:
 
 | Rule | Level | Fires on | Weakness |
@@ -1099,17 +1099,21 @@ more fire when one is used, all from the DCs' Security log:
 | 100125 | 12 | 4741 by anyone but `Administrator` | `maq` |
 | 100129 | 12 | 4662 reading a LAPS password, by anyone but `Administrator` | `laps` |
 | 100130 | 12 | 4662 reading a gMSA's password, by anything but `RAMUH$` | `gmsa` |
+| 100131 | 12 | 4769 refused with encryption type `0xffffffff` (`0xe`): an RC4 downgrade | `kerberoast` |
 
-They are proved on replayed events only
-(`weakness-use.json` and `managed-passwords.json` in
-`stacks/soc/wazuh/manager/tests/`), which were written from
-Microsoft's field documentation. None has been seen on the lab yet. Three limits:
+100123 was seen on the lab on 2026-12-23
+([exercise](../exercises/2026-12-23-rc4-kerberoast-refusal.md)); the rest are
+proved on replayed events only (`weakness-use.json` and `managed-passwords.json`
+in `stacks/soc/wazuh/manager/tests/`), written from Microsoft's field
+documentation. Three limits:
 
 - S4U2Self on its own leaves *Transmitted Services* empty, so 100124 does not
   see it; to a user account's service it can raise 100123.
-- Microsoft documents some refused 4769s as logged only with `KdcExtraLogLevel`
-  raised, so an RC4 request refused by the KDC may leave no event for 100123,
-  or for 100120 below. Check for the event on a DC before relying on it.
+- An RC4 request the KDC refuses on this AES-only domain (ADR-0218) is logged:
+  the 2026-12-23 exercise confirmed the DC records the failed 4769 without
+  `KdcExtraLogLevel`. But it names neither the service nor the account, so
+  100123 and 100120 cannot fire on it; 100131 catches it on the `0xe` plus
+  encryption-type `0xffffffff` signature and names only the client IP.
 - 100129 matches the property set the LAPS attributes belong to, because
   Microsoft does not publish their own GUIDs. On the first `laps` exercise, read
   the 4662 on the DC as well as the alert.
