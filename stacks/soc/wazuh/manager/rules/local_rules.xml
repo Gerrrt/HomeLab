@@ -251,25 +251,26 @@
   </rule>
 
   <!-- The three Atomic Red Team behaviours of ADR-0225, each from Sysmon
-       event 1 (process creation) on reg.exe. Where the stock ruleset already
-       has a specific rule for the behaviour, we hang off it with if_sid so our
-       rule is the child Wazuh reports (100126 off 92026, 100127 off 92041);
-       the SAM save and the PowerShell-logging disable are both covered stock,
-       and a bare if_group windows sibling loses to them (the first matching
-       rule wins). Where nothing stock competes (100128), if_group windows is
-       enough, as 100120-100125 do. The channel, event id and image fields keep
+       event 1 (process creation) on reg.exe. if_group windows, as 100120-100125
+       do: a matching rule here is the one Wazuh reports even when a stock
+       Sysmon rule also matches the same event (100128 is reported over the
+       stock reg-add rule 92041). The channel, event id and image fields keep
        the parentage from matching anything else, and the command-line field is
-       what makes each specific.
+       what makes each specific. Backslashes in a Sysmon command line reach the
+       rules doubled, so every path separator is [\\]+ (one or more), never a
+       single [\\] locked between two tokens.
 
-       T1003.002: reg.exe saving the SAM, SECURITY or SYSTEM hive, the
-       registry half of local credential dumping. As a local account the SAM
-       save may be refused, but the process still runs and this fires. -->
-  <rule id="100126" level="12">
-    <if_sid>92026</if_sid>
+       T1003.002: reg.exe saving the SAM, SECURITY or SYSTEM hive, the registry
+       half of local credential dumping. Level 15, above the stock SAM-dump
+       rule 92026 (level 14) which fires on the same event, so ours wins. As a
+       local account the SAM save may be refused, but the process still runs
+       and this fires. -->
+  <rule id="100126" level="15">
+    <if_group>windows</if_group>
     <field name="win.system.channel">^Microsoft-Windows-Sysmon/Operational$</field>
     <field name="win.system.eventID">^1$</field>
-    <field name="win.eventdata.image" type="pcre2">(?i)[\\]reg\.exe$</field>
-    <field name="win.eventdata.commandLine" type="pcre2">(?i)\bsave\s+"?hk(?:lm|ey_local_machine)[\\](?:sam|security|system)\b</field>
+    <field name="win.eventdata.image" type="pcre2">(?i)[\\]+reg\.exe$</field>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)\bsave\s+"?hk(?:lm|ey_local_machine)[\\]+(?:sam|security|system)\b</field>
     <description>Registry hive saved with reg.exe on $(win.system.computer) by $(win.eventdata.user): $(win.eventdata.commandLine)</description>
     <mitre>
       <id>T1003.002</id>
@@ -280,11 +281,11 @@
        or transcription logging under the PowerShell policy key. Blinding the
        log before acting. -->
   <rule id="100127" level="10">
-    <if_sid>92041</if_sid>
+    <if_group>windows</if_group>
     <field name="win.system.channel">^Microsoft-Windows-Sysmon/Operational$</field>
     <field name="win.system.eventID">^1$</field>
-    <field name="win.eventdata.image" type="pcre2">(?i)[\\]reg\.exe$</field>
-    <field name="win.eventdata.commandLine" type="pcre2">(?i)[\\]powershell[\\]\w+ /v enable(?:modulelogging|scriptblocklogging|transcripting)\b.*/d 0\b</field>
+    <field name="win.eventdata.image" type="pcre2">(?i)[\\]+reg\.exe$</field>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)[\\]+powershell[\\]+\w+ /v enable(?:modulelogging|scriptblocklogging|transcripting)\b.*/d 0\b</field>
     <description>PowerShell logging disabled with reg.exe on $(win.system.computer) by $(win.eventdata.user): $(win.eventdata.commandLine)</description>
     <mitre>
       <id>T1112</id>
@@ -298,8 +299,8 @@
     <if_group>windows</if_group>
     <field name="win.system.channel">^Microsoft-Windows-Sysmon/Operational$</field>
     <field name="win.system.eventID">^1$</field>
-    <field name="win.eventdata.image" type="pcre2">(?i)[\\]reg\.exe$</field>
-    <field name="win.eventdata.commandLine" type="pcre2">(?i)[\\]rdp-tcp\b.*\buserauthentication\b.*/d 0\b</field>
+    <field name="win.eventdata.image" type="pcre2">(?i)[\\]+reg\.exe$</field>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)[\\]+rdp-tcp\b.*\buserauthentication\b.*/d 0\b</field>
     <description>RDP Network Level Authentication disabled with reg.exe on $(win.system.computer) by $(win.eventdata.user): $(win.eventdata.commandLine)</description>
     <mitre>
       <id>T1021.001</id>
