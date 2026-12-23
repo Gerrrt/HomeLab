@@ -87,6 +87,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from collections.abc import Callable
 
 # PyYAML from the one pinned bootstrap, scripts/_deps.py (#848).
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -236,6 +237,43 @@ def container_copy(container: str, target: str) -> bytes | None:
     return result.stdout
 
 
+def host_copy(host: pathlib.Path) -> bytes | None:
+    """The file's bytes on the host, or None if this user may not read it.
+
+    The Wazuh cert generator chowns each leaf to the uid of the container that
+    reads it (999 for the manager's, 1000 for the others) at mode 0400, so the
+    deploy user cannot read some of them from the host. They are generated once
+    and never edited, so the edit-then-reload drift this guard catches cannot
+    reach them; the callers skip them rather than crash.
+    """
+    try:
+        return host.read_bytes()
+    except PermissionError:
+        return None
+
+
+def still_stale(
+    mounts: list[tuple[str, str, pathlib.Path | None, str]],
+    recreated: set[str],
+    read: Callable[[str, str], bytes | None] = container_copy,
+) -> list[str]:
+    """The recreated services whose container still differs from the host.
+
+    A file the first pass skipped as unreadable is skipped here too. This pass
+    once read it unguarded, so on 2026-12-22 a rules-only change to the Wazuh
+    manager recreated it correctly and then crashed on its certificate, which
+    stopped `make up` before the health check and the applied record.
+    """
+    still: set[str] = set()
+    for service, container, host, target in mounts:
+        if host is None or service not in recreated:
+            continue
+        expected = host_copy(host)
+        if expected is not None and read(container, target) != expected:
+            still.add(service)
+    return sorted(still)
+
+
 def summary(stack: str, checked: int, total: int, skipped: int) -> str:
     """The closing line of a run with nothing stale. Skips are named, not
     hidden: a run that compared nothing is how the lab's name bug passed as OK."""
@@ -315,6 +353,37 @@ def self_test() -> int:
         missing_line("lab", ["grafana", "grafana", "loki"]).startswith("2 running container(s) in 'lab'")
         and "grafana, loki" in missing_line("lab", ["loki", "grafana"]),
     )
+
+    # The re-check after a recreate. The container's side is a stub, so these
+    # run without a daemon. The unreadable file raises by itself rather than by
+    # its mode, because root (CI, some hosts) reads a 0400 file anyway.
+    class Unreadable(type(pathlib.Path())):
+        def read_bytes(self) -> bytes:
+            raise PermissionError(13, "Permission denied", str(self))
+
+    with tempfile.TemporaryDirectory(prefix="mounted-config-selftest.") as tmp:
+        rules = pathlib.Path(tmp) / "local_rules.xml"
+        rules.write_bytes(b"new\n")
+        cert = Unreadable(tmp, "manager-key.pem")
+        manager = [("manager", "soc-manager", cert, "/key.pem"), ("manager", "soc-manager", rules, "/rules.xml")]
+        check("a host file this user cannot read is None, not a crash", host_copy(cert) is None)
+        check("a readable one is its bytes", host_copy(rules) == b"new\n")
+        check(
+            "after a recreate, an unreadable file is skipped and the rest compared (soc, 2026-12-22)",
+            still_stale(manager, {"manager"}, lambda _c, _t: b"new\n") == [],
+        )
+        check(
+            "and a file that is still old is still reported beside it",
+            still_stale(manager, {"manager"}, lambda _c, _t: b"old\n") == ["manager"],
+        )
+        check(
+            "a file the container cannot show counts as stale",
+            still_stale(manager, {"manager"}, lambda _c, _t: None) == ["manager"],
+        )
+        check(
+            "a service that was not recreated is not re-checked, nor a missing source",
+            still_stale([*manager, ("alloy", "soc-alloy", None, "/a")], {"alloy"}, lambda _c, _t: b"old\n") == [],
+        )
 
     # shutil.which first: with no docker binary at all, subprocess.run raises
     # FileNotFoundError rather than returning non-zero, and the self-test
@@ -541,15 +610,8 @@ def main() -> int:
             )
             missing.append(service)
             continue
-        try:
-            host_bytes = host.read_bytes()
-        except PermissionError:
-            # The Wazuh cert generator chowns each leaf to the uid of the
-            # container that reads it (999 for the manager's, 1000 for the
-            # others) at mode 0400, so the deploy user cannot read some of
-            # them from the host. They are generated once and never edited,
-            # so the edit-then-reload drift this guard catches cannot reach
-            # them; skip rather than crash.
+        host_bytes = host_copy(host)
+        if host_bytes is None:
             print(
                 f"{YELLOW}  SKIP{RESET} {service}: {host.name} is not readable here "
                 f"(generated cert, owned by the container's uid)"
@@ -614,13 +676,7 @@ def main() -> int:
     # And then assert it worked, rather than assuming. A recreate that silently
     # rebound nothing would otherwise leave this reporting success for the exact
     # failure it exists to catch.
-    still: list[str] = []
-    for service, container, host, target in mounts:
-        if host is None or service not in set(stale):
-            continue
-        inside = container_copy(container, target)
-        if inside != host.read_bytes():
-            still.append(service)
+    still = still_stale(mounts, set(stale))
     if still:
         print(f"\nstill stale after recreate: {', '.join(still)}", file=sys.stderr)
         return 1
