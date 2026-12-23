@@ -532,672 +532,224 @@ or a host on Winterfell, and would get a read-only login that works from
 
 ## Hardening applied to the stack
 
-- Anonymous Grafana access disabled; sign-up disabled; admin password from SOPS.
-- In this stack, every service except Alloy and speedtest-tracker runs as a
-  non-root uid. docker-socket-proxy runs as 65534 and reaches the socket
-  through its group, `DOCKER_GID`, which `render-config.sh` reads from the
-  socket on each host. Across all ten stacks, 23
-  long-running services run as root, each with every capability dropped
-  except the ones it adds back. Each is listed with its reason under
-  `HARDENING_EXEMPT` in `scripts/check_compose_health.py`, and a new root
-  service without a reason fails CI. The media stack's MakeMKV is not
-  long-running. Its image starts `/init` as root, which runs
-  the ripper itself as 65534. It is cut to six capabilities, keeps
-  no-new-privileges, and runs only while a disc is being ripped
-  ([ADR-0114](adr/0114-rip-discs-on-smaug-with-makemkv-started-only-to-rip.md)).
-  The set was measured on 2026-11-28, one trial per capability
-  ([`build-the-nas.md`](runbooks/build-the-nas.md) §6.11): `FOWNER` was
-  dropped, and `NET_BIND_SERVICE` was added for the front end's nginx.
-  speedtest-tracker's image is built on s6-overlay, which must start as root
-  and as PID 1; s6 then runs nginx, php-fpm and the test itself as the
-  operator's `${RENDER_UID}`. Its capabilities are cut to the six that drop
-  needs (#914, measured in compose.yaml), and no-new-privileges holds.
-  Prometheus and
-  blackbox-exporter run as `nobody` (65534), Loki and Grafana as their own
-  unprivileged UIDs (10001, 472), and Alertmanager and snmp-exporter as the
-  operator's `${RENDER_UID}` because each mounts a 0600 file that
-  `scripts/render-config.sh` wrote. blackbox-exporter needs its `user:` written
-  out because its image sets none — it was uid 0 until #330, which is how it
-  went unnoticed for as long as it did. Alloy is uid 0 on purpose and is
-  covered separately below: it reads the host's logs, and the capability drop
-  rather than the uid is what bounds it.
-- **speedtest-tracker saturates the WAN for ~20 seconds every 30 minutes**,
-  to Ookla's servers, from VLAN 99 — the same deliberate egress path as the
-  probes below, and far larger: a test at the port's ~940 Mbit/s moves around
-  a gigabyte each way ([#914](https://github.com/Gerrrt/HomeLab/issues/914)).
-  What leaves is test traffic; what Ookla learns is the public address and
-  its speed. Its UI on `:8443` wants the app's own login, but
-  `/prometheus` and `/api/healthcheck` on the same port answer without one,
-  and the first discloses the ISP's name and the latest result — nothing a
-  client on a segment that can reach `10.0.99.20` could not measure for itself.
-- **Outbound probes leave VLAN 99 for the public internet**, and that is a
-  deliberate new egress path rather than a side effect
-  ([#166](https://github.com/Gerrrt/HomeLab/issues/166)). blackbox-exporter
-  makes TCP connects to `1.1.1.1:443` and `8.8.8.8:53` every 30 seconds so the
-  estate can answer "is the internet slow, and is it us or the ISP". They are
-  connects only — nothing is sent, nothing about the estate is disclosed beyond
-  the fact that this address exists, which the ISP knows anyway. `tcp_connect`
-  rather than an ICMP prober, by choice: TCP already provides the
-  measurement. The choice no longer guards a capability. The `icmp_echo`
-  module that [ADR-0112](adr/0112-probe-the-eeros-by-icmp-from-prometheus.md)
-  added pings over an unprivileged datagram socket, not a raw one, so
-  blackbox-exporter keeps `cap_drop: [ALL]` either way.
-- **Miniflux polls the internet from `trinity`, on the same kind of path**
-  ([#147](https://github.com/Gerrrt/HomeLab/issues/147), [ADR-0057](adr/0057-add-miniflux-to-the-sensitive-tier-with-its-fetcher-kept-off-winterfell.md)). Every subscribed feed is fetched about once an hour, and that
-  is the service working. What it may not do is fetch inward:
-  `FETCHER_ALLOW_PRIVATE_NETWORKS=0` refuses every private, loopback and
-  link-local address after DNS, measured against a container by name and
-  against `localhost`. That flag is the only thing between a feed URL and the
-  rest of Winterfell, because hosts on one segment do not cross the firewall
-  to reach each other. It is written out in `compose.yaml` rather than
-  defaulted for that reason. Its REST API, which takes the admin's password
-  without the login page, is off.
-- **Wealthfolio fetches prices from `trinity`, and its custom providers
-  are not used** ([#2059](https://github.com/Gerrrt/HomeLab/issues/2059), [ADR-0177](adr/0177-add-wealthfolio-to-the-sensitive-tier-for-investments.md)). Deployed 2026-12-04.
-  Four keyless price providers are on by default and reach out on its own
-  schedule, by Winterfell's egress rule, as Miniflux does. Its custom
-  scraper is the problem: it accepts any http(s) URL, private addresses
-  included, on purpose, and no setting turns that off. So no custom
-  provider is created, and the stack README says so where a reviewer of
-  the service reads it. Only a signed-in client could create one, so the
-  exposure is the one household password. Wealthfolio Connect, the AI
-  assistant and addons stay off. The MCP server is on since
-  [ADR-0220](adr/0220-turn-on-wealthfolios-mcp-server-for-the-households-own-tools.md),
-  pinned to the service's own `Host` and audited: `/mcp` takes a Personal
-  Access Token that only a signed-in session can make, one per household
-  tool and machine, scoped to what that tool needs and given an expiry. The
-  stack README holds the rules for a token.
-- **Mealie fetches the page a user pastes, from `trinity`**
-  ([#146](https://github.com/Gerrrt/HomeLab/issues/146), [ADR-0060](adr/0060-add-mealie-to-the-sensitive-tier-as-recipes.md)).
-  It fetches on request, not on a timer. It does not fetch inward: its
-  `safehttp` transport refuses private, loopback, link-local, reserved and
-  CGNAT addresses after DNS. That was measured against a recipe page on the
-  compose network, by name and by address, and against `127.0.0.1`,
-  `10.0.99.1`, `10.0.99.20:9090` and `169.254.169.254`. None of those requests
-  arrived. `HTTP_ALLOW_LIST` is what would open it, so it is written out
-  empty in `compose.yaml`.
-- **Glance fetches a fixed list from `trinity`**
-  ([#1223](https://github.com/Gerrrt/HomeLab/issues/1223), [ADR-0098](adr/0098-add-glance-as-the-operators-start-page-beside-homepage.md),
-  [ADR-0100](adr/0100-grow-glance-into-a-homelab-page-and-keep-the-operators-lists-in-sops.md)):
-  Reddit, Hacker News, Lobsters, Open-Meteo, Yahoo Finance, CNBC's two
-  market feeds, ESPN, GitHub, Google Sheets, YouTube's feeds, the podcasts'
-  own feeds and uselessfacts, on its
-  cache schedule. Every URL it asks is written
-  in `glance/` or in the operator's lists in SOPS, and nothing a visitor
-  types becomes a fetch, so it has no inward-fetch flag to set. The one
-  third-party request the browser makes is for YouTube thumbnails. The feeds people follow are
-  fetched by Miniflux's fetcher, under the flag above, and Glance reads them
-  from Miniflux; CNBC's two feeds on the markets page are the exception,
-  fetched by Glance's own RSS widget. It has no login. It shows the names of
-  firing alerts, which Grafana shows to the same networks behind a login, and
-  that difference is accepted. Every credential it holds but one reads one
-  thing: the reader token, which can only query and read Alertmanager's
-  alert list (ADR-0202); a Fever key that can only
-  mark items read for a Miniflux user that follows public feeds; a Google
-  API key restricted to the Sheets API, which can read only
-  sheets already shared by link; and a GitHub token with no permissions.
-  The one that can write is the token of Mealie's `glance` user, for the
-  meal plan: Mealie has no read-only token, so it can edit the household's
-  recipes and plans, and
-  [ADR-0146](adr/0146-let-glance-read-mealies-meal-plan-with-a-user-of-its-own.md)
-  accepts that.
-- **The wall page answers fourteen fixed questions**
-  ([ADR-0119](adr/0119-put-the-office-wall-dashboard-on-a-pi-5-on-hicks.md)):
-  `wall.matrix.elysium` on `trinity`'s Caddy. Each `/api/q/NAME` is one PromQL
-  query written in the Caddyfile, sent with the reader token, which Caddy
-  adds. The caller picks a name, never a query, and its own query string is
-  discarded. Only GET and HEAD are served, because Prometheus would take a
-  POST body's `query=` over the URL's. Like Glance it has no login, so
-  anything that reaches `trinity:443` can read those fourteen answers: the
-  firing alerts and when each warning and critical one became active, per-host CPU, SNMP reachability, which eero units answer
-  their ping, WAN traffic, the last speed test and when it ran, the UPS, `heimdall`'s temperature, when each backup, restore test and
-  off-site copy last succeeded, how many security updates and reboots
-  each host is waiting for, and which controls in the catalogue hold and how
-  much of each one's window has gone. One more, `/api/am/alerts`, is
-  Alertmanager's list of active alerts that are not silenced, with a fixed
-  query string the caller cannot change
-  ([ADR-0202](adr/0202-let-the-reader-token-read-alertmanagers-alert-list.md)):
-  the Loki ruler's alerts are only there. That is less than Glance's Homelab and
-  Maintenance pages already show, and the page and the Pi hold no credential.
-  **Its household half reads nineteen Home Assistant entities the same way**,
-  their IDs committed because none names a person
+Across all ten stacks, <!-- GEN count:root-services -->23 services<!-- /GEN -->
+that stay running do so as root, each with every capability dropped except the
+ones it adds back. MakeMKV also starts as root, only while a disc is ripped.
+`HARDENING_EXEMPT` in `scripts/check_compose_health.py` gives the reason for each
+exception in any stack, and every image is pinned to an exact version and digest.
+
+**What the observability stack's services get**, and CI boots them with:
+
+- **A non-root uid**, but for Alloy and speedtest-tracker, whose init needs root
+  before it drops to the operator's uid.
+- **No capabilities**: `cap_drop: [ALL]` and `no-new-privileges`. Caddy adds
+  `NET_BIND_SERVICE` back, and speedtest-tracker the six its init needs.
+- **A read-only root filesystem and a real init**, but for speedtest-tracker.
+- **A chosen `pids_limit`, and a memory limit**, with no swap but for the services
+  behind a profile.
+
+**What is published.** Alertmanager, Prometheus, Loki and the Alloy debug UI bind
+to `127.0.0.1` only, and `snmp-exporter` is not published at all
+([ADR-0012](adr/0012-publish-only-ports-with-an-off-host-consumer.md)). Grafana has
+no anonymous access and no sign-up, and Loki's delete API is off.
+
+**Networks.** The stack is split across six Docker networks, so neither published
+app shares one with Alertmanager or the socket proxy
+([architecture.md](architecture.md#networks-inside-the-stack)). The lab stack is
+split the same way.
+
+**The Docker socket is held by a proxy, not by Alloy.** Anything that can talk to
+the Docker API can become root on the host, and `:ro` on the socket does not stop
+that. Alloy reaches it through `docker-socket-proxy`, which permits the few reads
+Alloy needs and refuses everything else. **This moves the trust boundary rather
+than removing it**: the proxy is now the container to look at.
+
+- It runs the repository's own
+  [`haproxy.cfg`](../stacks/observability/docker-socket-proxy/haproxy.cfg),
+  because the image's own rule also allows reading files out of any container.
+- `/rootfs/run` is masked in every Alloy, since its read-only mount of `/` would
+  otherwise carry the socket past the proxy.
+- No other service may share the proxy's network, because an allowed read returns
+  a container's whole environment. CI checks all three.
+- `oracle`'s proxy is started by `deploy-agent.sh`, so no compose check reads it,
+  and its network is not internal, because Alloy pushes through it.
+
+**Alloy runs as uid 0 with no capabilities**, so it obeys file permissions like
+any other user and cannot read the age key. Its groups let it read the host's
+logs and, through `/rootfs`, whatever the operator's group may read, the 0640 TLS
+keys under `certificates/` among them.
+
+**What leaves the house on purpose:**
+
+- **Outbound probes**: TCP connects to two public resolvers. Nothing is sent.
+- **speedtest-tracker**, every 30 minutes. Its `/prometheus` and
+  `/api/healthcheck` answer without a login, and the first discloses the ISP's
+  name and the latest result.
+- **Miniflux polls its feeds.** It may not fetch inward:
+  `FETCHER_ALLOW_PRIVATE_NETWORKS=0` is the only thing between a feed URL and the
+  rest of Winterfell
+  ([ADR-0057](adr/0057-add-miniflux-to-the-sensitive-tier-with-its-fetcher-kept-off-winterfell.md)).
+- **Wealthfolio fetches prices from `trinity`, and its custom providers are not
+  used** ([ADR-0177](adr/0177-add-wealthfolio-to-the-sensitive-tier-for-investments.md)).
+  One would accept any URL, private addresses included. Only a signed-in client
+  could create it, so the exposure is the one household password. Its MCP server
+  takes a scoped, expiring token per tool
+  ([ADR-0220](adr/0220-turn-on-wealthfolios-mcp-server-for-the-households-own-tools.md)).
+- **Mealie fetches the page a user pastes**, and refuses private addresses unless
+  `HTTP_ALLOW_LIST` names one. **Memos** fetches the page behind a link in a note.
+  **Glance** fetches a fixed list.
+- **The wall sends the next event's location to Waze**, and only from calendars
+  someone has labelled `wall_commute`.
+- **Off:** Grafana's and Stirling-PDF's telemetry and update checks, and
+  Stirling-PDF's heap dump, which would put a document on a disk
+  ([ADR-0063](adr/0063-add-stirling-pdf-to-the-sensitive-tier-and-keep-its-documents-in-memory.md)).
+
+**Two pages on `trinity` have no login, by decision.** Anything that reaches
+`trinity:443` can read them:
+
+- **Glance** shows the names of firing alerts. Its credentials each read one
+  thing, except Mealie's `glance` user, whose token can edit the household's
+  recipes and plans
+  ([ADR-0146](adr/0146-let-glance-read-mealies-meal-plan-with-a-user-of-its-own.md)).
+- **The wall page** answers fixed queries written in the Caddyfile. The caller
+  picks a name, never a query, and only GET and HEAD are served
+  ([ADR-0119](adr/0119-put-the-office-wall-dashboard-on-a-pi-5-on-hicks.md)). Its
+  household half shows whether the doors are open, whether the alarm is set,
+  whether anyone is home (never who), and the family's schedule for the coming
+  week, with each event's title, time and location, the open to-do items and the
+  packages to collect. No entity ID names a person
   ([ADR-0223](adr/0223-publish-home-assistant-entity-ids-that-name-no-person.md)).
-  Each `/api/ha/NAME` is one `GET /api/states/<entity>` written in the
-  Caddyfile: the weather, today's forecast, the alarm's mode, four door
-  contacts, two window contacts, whether the house is empty, the thermostat, the
-  Litter-Robot's summary, the next drive, the Shabbat times, the open to-do
-  items, the next trash pickup, the packages to collect by their own labels,
-  what the labelled players are playing (title, artist and app, never the
-  player's name or room), and `sensor.wall_today`,
-  which holds the next seven days' calendar events. Caddy adds the token of HA's non-admin
-  `wall` user. Home Assistant has no read-only role, so that token could call
-  services, the alarm's included. It is read-only only because it lives in
-  Caddy's environment alone and Caddy forwards nothing but those GETs. The
-  residual is that whoever can read that container's environment holds a
-  token that can operate the house. They would already be root on the host
-  that runs Home Assistant. Anything that reaches `trinity:443` can read
-  whether the doors are open, whether the alarm is set, whether anyone's
-  phone is home (one boolean, never whose), the family's
-  schedule for the coming week (each event's title, time and location), the
-  open to-do items, and the labels of packages waiting to be collected. That
-  is the same as the Home Assistant app shows to the household, without its
-  login. The calendars' names, descriptions and attendees are not passed on,
-  nor are tracking numbers. One thing leaves the house for the wall: the
-  location of the next event with an address, which
-  `home-assistant/packages/wall_commute.yaml` sends to Waze to be routed from
-  the home zone. It reads only the calendars labelled `wall_commute`, and none
-  when no calendar carries that label, so a calendar is routed only once
-  someone chooses it.
-- `snmp-exporter` is never published to a host interface — it is reachable only
-  on the stack's core `observability` network.
-- **The stack is split across six Docker networks**, a split begun on
-  2026-11-30. Until then every service shared one. Now Grafana shares a
-  network with its two datasources, Prometheus and Loki, and the renderer;
-  speedtest-tracker with Prometheus alone, for its scrape; the OpenCanary
-  decoy and the login probe each have one of their own; and
-  `docker-socket-proxy` shares one with Alloy alone, which is internal.
-  `oracle`'s `alloy-socket-proxy`, which `deploy-agent.sh` starts with
-  `docker run`, is not on an internal network: it shares Alloy's own bridge,
-  which Alloy needs to reach the ingest proxy, so it has a route out that the
-  compose proxies do not. Neither published app shares a network with
-  Alertmanager or the socket proxy.
-  Grafana's Alertmanager datasource was removed with it, and Loki's delete API
-  is off (`deletion_mode: disabled`), since nothing used it. Prometheus and
-  Loki stay on Grafana's network by decision, because Grafana cannot query
-  them otherwise. The table is in
-  [architecture.md](architecture.md#networks-inside-the-stack).
-- **The lab stack on `alexander` is split the same way** (2026-11-30), across
-  three networks: `lab` for Alloy, Prometheus and Loki; `grafana` for Grafana,
-  its two datasources and the lab's ingest proxy; and an internal
-  `socket-proxy` for `docker-socket-proxy` and Alloy alone. Grafana and the
-  ingest proxy, the two services published off that host, share no network
-  with the socket proxy or Alloy. The lab's Loki has its delete API off
-  (`deletion_mode: disabled`) as well; nothing used it.
-- **So are the socket proxies on `odin`, `eden` and `fimbulwinter`**
-  (2026-12-21, deployed 2026-12-22). The soc and bloodhound stacks each ran
-  one network, and their `docker-socket-proxy` was on it with every service.
-  The proxy allows `GET /containers/{id}/json`, which returns a container's
-  whole environment, so the indexer, the dashboard or
-  BloodHound's Postgres could read every secret passed that way, the
-  indexer's password and the ingest token among them. Each proxy is now on an
-  internal `socket-proxy` network with Alloy alone. `check_compose_health.py`
-  fails any stack where a socket proxy shares a network with a service other
-  than Alloy, so the analyst and sensor stacks, where the proxy's network
-  holds only the two, are held to it as well.
-- Alertmanager binds to `127.0.0.1` only. It is unauthenticated, and a silence
-  is how monitoring gets switched off — quietly, since the record lives in the
-  system being switched off. Nothing off-host used the port; silences are
-  made on this host, over loopback.
-- Prometheus and Loki bind to `127.0.0.1` only, since #182. Their off-host
-  clients (four agents, Glance and Home Assistant) reach them
-  through the ingest proxy on `10.0.99.20`, which wants a token and serves
-  each token one role. An agent token's pushes go on through the ingest
-  relay, which binds them to that token's host
-  ([ADR-0149](adr/0149-bind-each-ingest-token-to-its-host-through-a-relay.md)).
-  See [ADR-0012](adr/0012-publish-only-ports-with-an-off-host-consumer.md)
-  for which ports are published and
-  [ADR-0067](adr/0067-authenticate-the-ingest-ports-with-a-token-per-client.md)
-  for what a client must prove.
-- The Alloy debug UI binds to `127.0.0.1` only.
-- **The Docker socket is no longer mounted into Alloy** (#193). It was, marked
-  `:ro`, which was worth less than it looked: read-only applies to the socket
-  *file*, not to the API behind it, and anything that can talk to that API can
-  start a container with the host filesystem mounted read-write. Alloy now
-  reaches the API through `docker-socket-proxy`, which allowlists the reads its
-  three components need — containers, images, info, version, events and networks
-  — and refuses everything else. Verified rather than assumed:
-  `POST /containers/create` through the proxy returns `403 Forbidden`, while
-  `GET /containers/json` works.
+  Home Assistant has no read-only role, so whoever can read that Caddy's
+  environment, already root there, holds a token that can operate the house.
 
-  **This moves the trust boundary rather than removing it.** The proxy container
-  holds the socket now. What it buys is that Alloy — the component with a
-  network listener, a read-only mount of the whole rootfs and by far the largest
-  attack surface here — no longer has a path to `POST`. It is not "the socket is
-  now safe".
+**Inside the sensitive tier, what has no password is fenced by network:**
 
-  **The lab's three Docker guests got the same proxy in
-  [#836](https://github.com/Gerrrt/HomeLab/issues/836).** Until then,
-  `alexander`, `odin` and `fenrir` each handed Alloy the socket itself, and
-  this paragraph named only `oracle`, so it was wrong about three hosts. Two of
-  those guests hold keys: `alexander` the lab's only age key, and `odin` the
-  SOC's key and Velociraptor's CA. `check_compose_health.py` now fails on any
-  `docker.sock` mount in a compose file outside the proxy image, which is how
-  they would have been caught.
-
-  **The proxy was not the whole fix, and review of #836 said why.** Every
-  Alloy also mounts the host's `/` at `/rootfs:ro` for node metrics, and that
-  carries `/rootfs/run/docker.sock` with it. A read-only mount does not stop
-  `connect()` on a socket, and Alloy runs as uid 0, which owns it, so any
-  Alloy, the estate's behind #193's proxy included, could reach the full API
-  around the proxy with no capability at all. `/rootfs/run` is now an empty
-  tmpfs in all four. smaug's node-exporter gets the same mask at `/host/run`,
-  although as uid 65534 it could not open the socket anyway. The check now
-  fails three shapes:
-
-  - the socket itself, under either spelling, `/var/run` or `/run`;
-  - its directory;
-  - the host's `/` with no mask over `<target>/run`.
-
-  **`oracle`'s agent has its own proxy too.** It was the last Alloy holding
-  the socket. It is started by `deploy-agent.sh` as a `docker run`, not from a
-  compose file, so no compose check could see it. The script now starts
-  `alloy-socket-proxy` beside it, with the same image and allowlist, on a
-  bridge it shares with Alloy alone and that publishes nothing; unlike the
-  compose proxies' network it is not internal, because Alloy pushes through
-  it. Its `/rootfs/run` is an empty tmpfs, because
-  `/:/rootfs:ro` otherwise carries the socket past the proxy: a read-only
-  mount does not stop `connect()`, and Alloy is the socket's owner.
-  `check_image_pins.py` refuses any `docker run` it scans, other than the
-  proxy's (traced by image), that reaches the socket. It scans `scripts/*.sh`
-  and the Markdown at the root and under `docs/`, not a stack's README or
-  shell elsewhere. It looks for three
-  things:
-
-  - the socket under either spelling;
-  - its directory;
-  - the host's `/` with no `--tmpfs` over `<target>/run`.
-  `docker.alloy` still falls back to the socket when `DOCKER_API` is unset, so
-  an agent deployed before this keeps working until its next `deploy-agent.sh`
-  run.
-
-  **"Refuses everything else" was not true of `/containers` until
-  2026-10-10.** The image's rule for `CONTAINERS=1` is a prefix match on
-  `/containers`, so it also allowed four GETs that `POST=0` does not touch:
-  `archive`, which returns any file from any container, `export`, which returns
-  a whole container filesystem, `top` and `changes`
-  ([Tecnativa/docker-socket-proxy#182](https://github.com/Tecnativa/docker-socket-proxy/issues/182),
-  unfixed upstream). The daemon serves them as root, so a client trusted only
-  to list containers could read through the proxy what `cap_drop` keeps it from
-  reading through `/rootfs`. All four answered 200 on `prometheus`.
-  - **Every proxy now runs the repository's HAProxy config,**
-    [`stacks/observability/docker-socket-proxy/haproxy.cfg`](../stacks/observability/docker-socket-proxy/haproxy.cfg).
-    It is upstream's template with that one rule replaced by the three
-    `/containers` paths the clients send, read from three days of the proxy's
-    own request log. That covers the six compose stacks and `deploy-agent.sh`'s
-    `alloy-socket-proxy`. It also holds a log follow open past upstream's
-    ten-minute idle timeouts, for that path only
-    ([#1552](https://github.com/Gerrrt/HomeLab/issues/1552)); that widens no
-    path, and only lets an allowed stream stay up.
-  - **`check_socket_proxy.sh` boots the pinned image on it in CI.** Alloy's
-    paths must answer, and `archive`, `export`, `top`, `changes`, `stats`,
-    `attach` and the `..` and encoded-slash spellings must be refused by the
-    proxy itself. A follow on a quiet container must outlast the idle timeouts.
-    It also fails when an image bump changes upstream's template under the
-    committed copy.
-  - **`check_compose_health.py` fails a proxy that does not mount the config or
-    is not started on it,** because either one alone falls back to the image's
-    template without any visible change.
-- Alloy holds no capabilities. It runs as uid 0 with `cap_drop: [ALL]` and
-  `no-new-privileges`, so root inside it is subject to file permissions like any
-  other user. It joins three groups: the one that owns `/var/log/syslog`, so
-  the auth and syslog sources stay readable (#188); the image's own `alloy`
-  group, for its data directory; and the operator's, for the TLS syslog key
-  (#1049). The last widens what it reads through `/:/rootfs:ro` to anything
-  on the host the operator's group may read, the 0640 TLS keys under
-  `certificates/` among them; the age key is 0600 and stays out of reach.
-  `scripts/deploy-agent.sh` applies the same flags to every Docker host it
-  deploys to, so `oracle`'s agent is no longer the privileged copy it was until #88; on `Saruman` the native
-  package runs as its own unprivileged `alloy` user. That includes the
-  read-only root and tmpfs below, and its `alloy-socket-proxy` runs as 65534
-  with the socket's group, as the compose proxies do. No compose check reads
-  a `docker run`, so the script is kept in step by hand.
-- Every service runs with a read-only root filesystem (#186) but one.
-  speedtest-tracker is an s6-overlay image that starts as root and prepares its
-  own runtime before dropping to `PUID`. docker-socket-proxy and the screenshot
-  renderer joined the rest on 2026-11-30, each measured read-only against a
-  writable control. On the others, writable state is
-  confined to the named volumes and, where a process genuinely needs scratch
-  space, to a sized `tmpfs`: 64 MiB on Grafana, which extracts plugins into
-  `/tmp`, 32 + 16 MiB on Alloy for `/tmp` and `/root/.cache`, 1 + 8 MiB on
-  docker-socket-proxy for its pidfile in `/run` and `/tmp`, and 256 MiB on the
-  renderer for Chromium's `/tmp`. The sizes are
-  set rather than defaulted because a tmpfs is memory, and the default is half
-  of host RAM — an unbounded one would be a second memory budget beside the
-  `mem_limit` each service already has.
-
-  This was established by running, not by reading: a missing `tmpfs` is a crash
-  loop that `restart: unless-stopped` retries forever, so each service was
-  booted read-only from its pinned digest with its real mounts before the line
-  was written. Grafana got the full soak the issue asked for — login, all three
-  datasources, all eight dashboards fetched by uid, an annotation written and a
-  folder created. Alloy is included too: #186 proposed skipping it as
-  performative next to `privileged: true`, and that reason left with #188.
-
-- Every service carries `cap_drop: [ALL]` and `no-new-privileges:true`
-  (#187), and two add capabilities back: caddy adds `NET_BIND_SERVICE`, and
-  speedtest-tracker, which starts as root, adds `CHOWN`, `DAC_OVERRIDE`,
-  `FOWNER`, `SETGID`, `SETUID` and `NET_BIND_SERVICE`. The rest hold none.
-  When #187 landed the stack had six services besides Alloy, and for five of
-  them this was belt and braces, and the honest description matters: they
-  already ran non-root with an effective set of zero, so what the drop clears is the
-  *bounding* set — the capabilities a process could regain, not any it held.
-  What that buys is that a future image bump shipping a setuid or
-  file-capability binary cannot be used to gain one, which `no-new-privileges`
-  independently forecloses. None of the six pinned images contained such a
-  binary then; each container's filesystem was exported and scanned for the
-  setuid and setgid bits. blackbox-exporter was the exception when #187 landed:
-  it was running as uid 0 with the full effective set, so there the drop removed
-  something real. #330 then gave it a non-root uid as well, which puts it in the
-  same belt-and-braces position as the other five — the position to be in, and
-  not a reason to drop either setting.
-- Every service but speedtest-tracker runs under a real init
-  (`init: true`); speedtest-tracker's s6-overlay is its own PID 1, so `init`
-  is false there. Every service has a chosen task ceiling (`pids_limit`: 512;
-  1024 for Alloy; 4096 for the renderer and the login probe, which run a
-  browser) rather than the inherited systemd default of 9056. This was not
-  theoretical: Grafana's https healthcheck was leaking two unreaped
-  `ssl_client` children every 30 seconds and would have exhausted the
-  inherited ceiling about three days after each start (#71).
-- Prometheus carries a byte ceiling as well as a time one, so a change that
-  quietly multiplies the series count cannot consume the disk unnoticed.
-- All images are pinned to explicit versions, so an upstream compromise cannot
-  arrive silently via `:latest`. Dependabot proposes the bumps; CI validates
-  them.
-- Every GitHub Actions `uses:` names an exact release tag, and every workflow
-  is onboarded to `.github/workflows/actions.lock`, which pins each action,
-  and the actions those actions call, to a commit and checks the source
-  repository's id at each job start; the runner refuses a moved tag
-  ([ADR-0170](adr/0170-lock-every-workflows-actions-in-actions-lock.md)).
-  CI fails a pull request whose lockfile is stale.
-  Three images are built rather than pulled, each from a tracked Dockerfile
-  whose base is pinned by digest, scanned and bumped like every image. What
-  each installs on top is pinned too, and a fix to it lands only with a bump:
-  - The media stack's `cdrip`, whipper for audio CDs, built on `smaug` from
-    Debian's package
-    ([ADR-0147](adr/0147-build-the-cd-ripper-on-smaug-from-debians-whipper.md)).
-    Its packages come from the Debian archive snapshot its base names, not
-    the archive as it stands on the day of the build
-    ([ADR-0184](adr/0184-install-built-images-packages-from-the-snapshot-their-base-names.md)),
-    so one base digest always installs the same whipper and a fix waits for
-    the base to move. It runs as 65534 with no capabilities and no port, only
-    when a person runs it, and writes only into `erebor/media/rips/`.
-  - The observability stack's `probe`, the login-journey runner: `certutil`
-    from the Ubuntu archive snapshot its base names, by the same ADR, and the
-    `playwright` library from its `package-lock.json` by `npm ci`.
-  - The observability stack's `opencanary`, the decoy: the slim Python base
-    and the release from PyPI, every package pinned by hash in its
-    `requirements.txt`.
-- Grafana telemetry and update checks disabled.
-- Stirling-PDF's analytics, PostHog, Scarf and update checks disabled, and its
-  heap dump on OOM too, because a dump would put the document being processed
-  on a disk ([ADR-0063](adr/0063-add-stirling-pdf-to-the-sensitive-tier-and-keep-its-documents-in-memory.md)).
-- The sensitive tier's MQTT broker, which carries the Ring Alarm's arming
-  commands, is on an internal network that only Home Assistant and ring-mqtt
-  join. Each signs in as its own user, and an ACL keeps ring-mqtt to its own
-  topics. ring-mqtt is community code holding the Ring location owner's
-  refresh token, as Home Assistant's Ring entry does. It runs non-root and
-  read-only, and the token can be revoked in Ring's Control Center. Its one
-  listener, an unauthenticated sign-in page that runs while it has no working
-  token, is out of reach of the tier's other services: ring-mqtt is not on
-  `sensitive`, only on the broker's network, shared with Home Assistant, and
-  an egress network of its own
+- The MQTT broker, which carries the alarm's arming commands, is joined by Home
+  Assistant and ring-mqtt alone, each held to its own user and topics. ring-mqtt
+  is community code holding a Ring refresh token, which can be revoked in Ring's
+  Control Center
   ([ADR-0104](adr/0104-bring-the-ring-alarm-into-home-assistant-through-ring-mqtt.md)).
-- Immich's machine learning is not on `sensitive` either. Its `/predict`
-  takes an image with no authentication and decodes it with Pillow, in any
-  format Pillow supports. It shares an internal network with immich-server
-  alone, and has an egress network of its own for model downloads. A
-  compromise of another service in the tier therefore cannot reach those
-  decoders
-  ([#978](https://github.com/Gerrrt/HomeLab/issues/978)).
-- Paperless's broker and database are not on `sensitive` either. The broker,
-  a Valkey, has no password, and Paperless accepts Celery tasks as JSON, so
-  any client that reached it could queue Paperless's own tasks, a hard delete
-  from the trash among them. Both share an internal network with Paperless
-  alone, so another service in the tier can reach neither
-  ([#1377](https://github.com/Gerrrt/HomeLab/issues/1377)).
-- Immich's job queue and database are off `sensitive` the same way, on an
-  internal network shared with immich-server alone. The queue, another Valkey
-  with no password, is what Immich's workers obey, and one of its jobs deletes
-  the files it names
-  ([#1377](https://github.com/Gerrrt/HomeLab/issues/1377)).
-- Five services in the tier that send nothing out of the house have no route
-  out at all ([#2190](https://github.com/Gerrrt/HomeLab/issues/2190)).
-  step-ca, Actual, Paperless and Stirling-PDF each share an internal network
-  with Caddy alone, and Miniflux's database one with Miniflux alone, so none
-  of them is on `sensitive`. A compromise of one of them reaches neither the
-  internet nor the tier's other services, and the CA is out of reach of
-  everything but Caddy. Actual's bank sync, if it is ever turned on, now
-  needs a route as well as the decision
-  ([ADR-0062](adr/0062-add-actual-to-the-sensitive-tier.md)). Memos keeps its
-  route: it fetches the page behind a link in a note for its preview card, and
-  `services.yaml` declares it.
+- Immich's machine learning decodes images with no authentication, and its queue
+  and Paperless's obey any client, deletes included. Each shares an internal
+  network with its own application alone
+  ([#978](https://github.com/Gerrrt/HomeLab/issues/978),
+  [#1377](https://github.com/Gerrrt/HomeLab/issues/1377)).
+- step-ca, Actual, Paperless, Stirling-PDF and Miniflux's database have no route
+  out ([#2190](https://github.com/Gerrrt/HomeLab/issues/2190)).
 
-Alloy no longer runs `privileged: true`. It never needed it: `cgroup: host` is
-what makes cAdvisor see the host's cgroups, and dropping every capability
-changed no container metric and cost six unused series —
-`node_rapl_*_joules_total` and `node_cpu_{core,package}_throttles_total`, which
-read root-only sysfs and which nothing here references. Before that change Alloy
-ran as uid 0 with the full capability set, a read-only mount of `/`, and could
-therefore read `~/.config/sops/age/keys.txt` directly. It can no longer.
-
-The Docker socket was the larger half, and it is closed too (#193). Access to
-that API is enough to create a container with `/` mounted read-write, which is
-root on the host and the age key with it. Alloy no longer mounts it: in every
-stack, and on every host `deploy-agent.sh` reaches, it goes through
-`docker-socket-proxy`, which permits only the handful of GETs cAdvisor and the
-log discovery use and refuses `POST`, and Alloy's `/rootfs/run` is masked so
-the read-only root mount does not carry the socket past the proxy. That moves
-the boundary rather than removing it: the proxy is now the container to look
-at, as [the disk section](#everything-above-sits-on-an-unencrypted-disk) says.
+**What is built or run by name.** Every workflow is locked by
+`.github/workflows/actions.lock`, which pins each action to a commit, and CI fails
+a stale lockfile
+([ADR-0170](adr/0170-lock-every-workflows-actions-in-actions-lock.md)). Three
+images are built from tracked Dockerfiles, `cdrip`, `probe` and `opencanary`. Their
+bases are pinned by digest and what they install is pinned too, so a fix lands
+only with a bump
+([ADR-0184](adr/0184-install-built-images-packages-from-the-snapshot-their-base-names.md)).
 
 ### Image signatures
 
-Every image is pinned by digest, which proves the bytes have not changed and
-not who built them. For the five publishers that sign keylessly with
-Sigstore, CI verifies the pinned digest against the release workflow that
-`stacks/image-signers.yaml` names, inside *Validate configs*. A digest its
-publisher did not sign cannot merge, so `converge` never deploys it
-([ADR-0161](adr/0161-verify-the-signer-of-every-signed-image-in-ci.md)). The
-other 50 image repositories are not signed by their publishers, and
-Stirling-PDF's key signature is not verified.
+A digest proves the bytes have not changed, not who built them. For the
+publishers that sign keylessly with Sigstore, CI verifies the pinned digest
+against the workflow that `stacks/image-signers.yaml` names, so an unsigned digest
+cannot merge
+([ADR-0161](adr/0161-verify-the-signer-of-every-signed-image-in-ci.md)). The other
+images are unsigned, and Stirling-PDF's key signature is not verified.
 
 ### OpenSSF Scorecard
 
-`.github/workflows/scorecard.yml` scores the repository against the OpenSSF
-Scorecard checks every Monday, and on a push to `main` that touches a file a
-check reads: the workflows, a Dockerfile, `SECURITY.md` or `LICENSE`. It publishes the
-result to the public Scorecard API and uploads the findings to code scanning,
-beside CodeQL's default setup. Two checks score low by construction:
-Code-Review, because one maintainer merges their own PRs, and
-Branch-Protection, because required reviews would block every merge. A drop
-in any other check is worth reading.
+`.github/workflows/scorecard.yml` scores the repository weekly. Two checks score
+low by construction, because one maintainer merges their own PRs: Code-Review and
+Branch-Protection. A drop in any other check is worth reading.
 
 ### OpenSSF Best Practices badge
 
-The repository holds itself to the OpenSSF Best Practices passing criteria
+The repository holds the passing badge, as
+[project 17454](https://www.bestpractices.dev/projects/17454)
 ([ADR-0171](adr/0171-hold-the-repository-to-the-openssf-best-practices-passing-criteria.md)).
-[`.bestpractices.json`](../.bestpractices.json) answers each of the 67, with
-the evidence, and bestpractices.dev reads it when the project is assessed.
-A change that makes an answer untrue changes the answer in the same pull
-request. The project is
-[project 17454](https://www.bestpractices.dev/projects/17454) there, registered
-by the owner, and has held the passing badge since 2026-12-03. The site
-reads the file when a level's edit page is first opened, and fills only the
-answers that are still unknown, highlighted yellow. It never replaces an
-answer already given. To find answers that have since changed in the file,
-open the edit page with `?reanalyze=1` on its URL (for Silver,
-`https://www.bestpractices.dev/en/projects/17454/silver/edit?reanalyze=1`):
-each answer that differs from the file is marked ≠, and is updated by hand
-before saving. There is no re-assess button.
-
-The file also answers the 55 Silver criteria
-([ADR-0178](adr/0178-work-toward-the-openssf-best-practices-silver-criteria.md)).
-One maintainer does not rule Silver out: two-person review is a Gold
-criterion, and a bus factor of two is a SHOULD at Silver, answered Unmet with
-its reason. Silver is not held yet. Four MUSTs are answered Unmet until
-they are done: a second person able to run the GitHub project
-(`access_continuity`), SNMPv3 authentication stronger than HMAC-SHA-1
-(`crypto_weaknesses`), 80% statement coverage
-(`test_statement_coverage80`), and regression tests for half of fixed bugs
-(`regression_tests_added50`). The argument that the security requirements
-are met is [`assurance-case.md`](assurance-case.md).
+[`.bestpractices.json`](../.bestpractices.json) answers each criterion with its
+evidence, and a change that makes an answer untrue changes it in the same pull
+request. The site fills only unknown answers from the file: to find ones that have
+changed, open the edit page with `?reanalyze=1` on its URL. Silver is not held yet
+([ADR-0178](adr/0178-work-toward-the-openssf-best-practices-silver-criteria.md));
+the file marks the four MUSTs still Unmet. The argument that the security
+requirements are met is [`assurance-case.md`](assurance-case.md).
 
 ### The controls catalogue
 
-[`controls.md`](controls.md) lists each control this estate claims and what
-proves it, generated from `controls/controls.yaml`
+[`controls.md`](controls.md) lists each control this estate claims and what proves
+it, generated from `controls/controls.yaml`
 ([ADR-0154](adr/0154-keep-a-controls-catalogue-joined-to-existing-evidence.md)).
-CI fails when a control names evidence that does not exist, or when a
-scheduled job backs no control and gives no reason. Prometheus records when
-each control backed by a job, a workflow or a proof metric was last proven, as
-`homelab_control_last_proven_timestamp_seconds`. A control backed only by a
-required check has no series: it is proven by every merge, since `main` takes
-nothing that failed it.
+CI fails when a control names evidence that does not exist.
 
 ### ATT&CK coverage
 
 [`attack/coverage.md`](attack/coverage.md) lists the ATT&CK techniques the
-detections are for, and [`attack/layer.json`](attack/layer.json) draws them in
-the ATT&CK Navigator. Both are written from the rules and the exercises: the
-Wazuh rules' `<mitre>` tags, the Loki rules' `attack` annotations, and the
-recorded exercises, which credit some techniques no rule tags. Each technique is
-scored by its best evidence: configured, proved in CI on a replayed or fixture
-event, or seen on the lab in a recorded exercise
-([ADR-0190](adr/0190-write-the-attack-coverage-map-from-the-rules.md)). CI
-fails when the map is stale or names a technique ATT&CK no longer has.
+detections are for, each scored by its best evidence
+([ADR-0190](adr/0190-write-the-attack-coverage-map-from-the-rules.md)).
 
 ### Configuration assessment and vulnerability detection
 
-The SOC's Wazuh manager runs SCA every 12 hours on each enrolled agent, and
-vulnerability detection against Wazuh's CVE feed, refreshed hourly.
-`check_detection_config.sh` fails CI if `ossec.conf` turns either off.
-`scripts/collect-wazuh-posture-state.sh` on `odin` writes each agent's SCA
-score and its open vulnerabilities by severity to the lab's Prometheus every
-hour. There `WazuhScaScoreRegressed` fires when a score falls more than five
-points under its week's best, and `WazuhSevereVulnerabilitiesRose` fires when
-an agent's High or Critical count goes above anything in the week before. It
-leaves out the lab domain's six Windows guests, which are unpatched by
-decision ([ADR-0137](adr/0137-leave-the-lab-domain-unpatched-and-refresh-it-by-rebuild.md))
-and so climb with every feed refresh.
-Neither pages ([ADR-0020](adr/0020-run-the-lab-stack-in-a-guest-with-its-own-prometheus.md)).
-Only those counts leave the SOC: which check fails and which CVE is open stay
-in the indexer and its dashboard.
-
-The first measured baseline, on 2026-11-30, was 25–27% for the domain's
-Windows guests on the CIS Windows Server 2025 and Windows 11 Enterprise
-policies, and 46% for `garuda` on Wazuh's distribution-independent Linux
-policy. Low scores are expected on a domain built to carry deliberate
-weaknesses ([#449](https://github.com/Gerrrt/HomeLab/issues/449)); the alerts
-watch for change, not level. No agent runs Debian, so Wazuh's known false
-fails in `cis_debian12` and `cis_debian13` (wazuh/wazuh#37766) do not apply
-yet. A Debian agent will need a suppression list for them.
+The SOC's Wazuh manager runs both on each enrolled agent. `WazuhScaScoreRegressed`
+and `WazuhSevereVulnerabilitiesRose` watch for change, not level, because the
+domain is built to carry weaknesses. The second leaves out its Windows guests,
+unpatched by decision
+([ADR-0137](adr/0137-leave-the-lab-domain-unpatched-and-refresh-it-by-rebuild.md)).
+Neither pages. Only counts leave the SOC: which check fails and which CVE is open
+stay in the indexer.
 
 ### A writable directory inside Alloy's read scope
 
-Scheduling the maintenance jobs ([#77](https://github.com/Gerrrt/HomeLab/issues/77))
-put `/var/lib/node_exporter/textfile_collector` on the host, owned by the
-deploying user and read by Alloy's textfile collector through the `/rootfs`
-mount that already existed. It is `0755` with `0644` files, and it has to be:
-Alloy runs as root with every capability dropped, so it obeys the mode like
-anyone else and a `0600` file would simply be invisible to it.
-
-It began as four numeric gauges per job — timestamps, a duration and an exit
-code — and is now where every collector's `.prom` file lands: the state
-collectors under `scripts/` write theirs beside `run-scheduled.sh`'s, and the
-units that run as root to read what only root can, such as the SMART
-collector, write there as root. Nothing secret is written there, and nothing
-decrypted passes through it. What it does create is a path from *write access
-as that user or root* to *arbitrary metric names and label values in
-Prometheus*, since the collector will parse whatever it finds. Two things bound
-that: only the deploying user and root can write, and the label values are
-each collector's to bound; `scripts/run-scheduled.sh`, for one, constrains the one
-operator-supplied field to `^[a-z][a-z0-9-]{0,30}$` before it becomes either a
-filename or a label value.
-
-Anyone who can write there can already run the jobs themselves, so this adds no
-privilege — but it is a new file-backed input to the metrics pipeline, and that
-is worth stating rather than discovering.
+Every collector's `.prom` file lands in `/var/lib/node_exporter/textfile_collector`
+on the host, which has to be world-readable for Alloy to see it. Nothing secret is
+written there. What it creates is a path from *write access as the deploying user
+or root* to *arbitrary metric names and label values in Prometheus*. Anyone who
+can write there can already run the jobs, so this adds no privilege.
 
 ### The weekly audit cannot read its own token
 
-The weekly docs audit (`.github/workflows/weekly-audit.yml`) runs Claude in a
-GitHub Actions job that holds `CLAUDE_CODE_OAUTH_TOKEN`, and the repository is
-public, so whatever that job prints is public too. Every command Claude starts
-has those values stripped from its environment
-(`CLAUDE_CODE_SUBPROCESS_ENV_SCRUB`). The action does that by itself only when
-it serves people without write access, which this job does not. The scrub
-also runs each command in Claude Code's sandbox, so the job installs the
-sandbox's two packages itself. The sandbox fails closed: the settings turn it
-on with `failIfUnavailable` and `allowUnsandboxedCommands: false`, and
-`autoAllowBashIfSandboxed: false` keeps the Bash allow list in force, so a
-sandbox that cannot start stops Claude Code rather than letting commands run
-without it. Before Claude starts, a step unloads the runner's AppArmor
-profiles that stop bubblewrap nesting a user namespace, and fails the job if
-one still cannot be made. The job then proves the sandbox was on. Claude's
-first command is `git ls-remote https://example.com/probe.git`, which the
-permission rules allow and the sandbox's network proxy does not, and a step
-with no AI in it fails the run unless the transcript shows Claude Code's own
-report of that block, "deny network-outbound example.com". Deny rules refuse reads of `/proc`, `/sys`, the
-runner's `_temp` directory and the home config directories, which hold the
-same values on disk. The pinned Claude Code release also refuses to read
-`/proc` by itself (Microsoft Threat Intelligence's report of June 2026).
+`.github/workflows/weekly-audit.yml` runs Claude in a job that holds
+`CLAUDE_CODE_OAUTH_TOKEN`, and whatever that job prints is public.
 
-`GH_TOKEN` stays visible on purpose: `gh` needs it to file the audit's issues,
-and the job grants it `issues: write` on this repository and nothing more.
-That is accepted.
+- **The token is stripped from every command Claude starts**
+  (`CLAUDE_CODE_SUBPROCESS_ENV_SCRUB`), and deny rules refuse reads of `/proc`,
+  `/sys` and the other places that hold it on disk.
+- **The sandbox fails closed**, and a step with no AI in it fails the job unless
+  the transcript shows the sandbox blocking a planted command.
+- **`GH_TOKEN` stays visible on purpose**, for filing issues, with `issues: write`
+  on this repository and nothing more. Accepted.
+- **Nothing is published until gitleaks has read it**
+  ([ADR-0174](adr/0174-scan-the-audits-transcript-before-it-publishes.md)), after
+  it first reports a token planted for it. It cannot recall what is already
+  public: issues are posted as the run goes, so a failed scan says to check them.
 
-Nothing the audit publishes leaves the job until gitleaks has read it
-([ADR-0174](adr/0174-scan-the-audits-transcript-before-it-publishes.md)).
-After Claude finishes, `scripts/prepare-audit-scan.sh` decodes the execution
-transcript, every result Claude saw, into plain text beside the patch and
-`pr-body.md`, and gitleaks scans all three with `.gitleaks-audit.toml` (the
-repository's rules plus a content-only SNMP rule), from the same pinned image
-as CI's secret scan. The tools-and-denials report is scanned before it reaches
-the summary, and the log names only each finding's file, line and rule. A finding fails the job before the
-artifact is uploaded or the job summary shows `pr-body.md`, so no pull
-request opens. The scan first has to report a token planted for it, or the
-job fails: a gitleaks that reads nothing would pass everything. It cannot
-recall what is already public. The issues and comments Claude files during
-the run are posted as it goes, so a failed scan says to check them.
-
-A finding that would publish a weakness never reaches an issue here. The
-audit writes it to `docs/audit/FINDINGS.md` as a `private` row: the ledger id,
-the word `private`, the placeholder summary and, in the issue column,
-`Lemmiwinks#N`, an issue labelled `audit-private` in the private repository
-that holds the detail ([ADR-0165](adr/0165-track-private-audit-findings-in-lemmiwinks.md)).
-The job cannot write to that repository, deliberately, so a new row says
-`Lemmiwinks#pending`. A workflow with no AI in it, `audit-private-sync.yml`
-in the private repository Gerrrt/audit-sync, opens the issue every day and
-proposes its number here in a pull request that a person merges
+A finding that would publish a weakness goes to `docs/audit/FINDINGS.md` as a
+`private` row that says only `Lemmiwinks#N`, an issue in a private repository
+([ADR-0165](adr/0165-track-private-audit-findings-in-lemmiwinks.md)). A workflow
+with no AI in it opens the issue from the private Gerrrt/audit-sync
 ([ADR-0166](adr/0166-open-pending-private-findings-from-lemmiwinks.md)). Its
-token, `HOMELAB_LEDGER_TOKEN`, reaches only this repository. It is held in a
-repository that nothing but its owner writes to, because any workflow pushed
-to a repository can read that repository's secrets, and a deploy key can push
-one ([ADR-0168](adr/0168-hold-the-ledger-token-in-a-repository-nothing-else-writes.md)). It cannot push to `main`, which the ruleset admits only through a
-pull request with green required checks, but it could merge such a pull
-request: the ruleset asks for no approving review, so nothing in GitHub keeps
-the merge to a person. The workflow never merges. A leaked token is as strong
-as a collaborator who can merge a green pull request, so revoke it at once.
-`scripts/check_private_findings.py` fails CI on a private row with no
-reference or with any summary but the placeholder, and warns on `pending`.
+token could merge a green pull request here, so it is held in a repository only
+its owner writes to, and a leaked one is revoked at once
+([ADR-0168](adr/0168-hold-the-ledger-token-in-a-repository-nothing-else-writes.md)).
 
 ### A risky pull request waits for the owner to read it
 
-Claude acts through the owner's token, so GitHub cannot tell a review or a
-label of Claude's from the owner's. A pull request that changes a merge gate,
-Claude's rules, a secret or `ansible/` or `tofu/` fails the required check
-*Human read* until the owner adds the `human-read` label, and a push takes the
-label off again ([ADR-0175](adr/0175-hold-risky-pull-requests-for-the-owners-human-read-label.md)).
-The checker is read from the base commit, so a pull request cannot shorten
-its own list, and a label older than the latest push does not count. A pull
-request can still edit the job, or add a workflow that reports *Human read*
-itself, as it could for any required check here; only a check from outside
-Actions, or a separate account for Claude, would close that. Claude is barred from the label by `CLAUDE.md`, with deny rules
-in `.claude/settings.json` behind it. That is a rule, not a permission: a
-session that broke it would be stopped by nothing in GitHub, and the label's
-event, which the job summary prints, is the trail.
+Claude acts through the owner's token, so GitHub cannot tell the two apart. A pull
+request that changes a merge gate, Claude's rules, a secret, `ansible/` or `tofu/`
+fails the required check *Human read* until the owner adds the `human-read` label,
+and a push takes the label off again
+([ADR-0175](adr/0175-hold-risky-pull-requests-for-the-owners-human-read-label.md)).
+A pull request can still edit the job or report the check itself; only a check
+from outside Actions, or a separate account for Claude, would close that. Claude
+is barred from the label by a rule, not a permission.
 
 ### The WAN is scanned from outside every week
 
-Every other perimeter check here looks from inside. Once a week a workflow in
-the private Gerrrt/audit-sync scans every TCP port of the address the dynamic
-DNS name answers with, from a GitHub-hosted runner, and files an issue in
-Lemmiwinks for any open port not on its expected list
-([ADR-0182](adr/0182-scan-the-wan-from-outside-weekly-from-audit-sync.md)).
-The name, the address and the result stay there, for the reasons below. It
-sees TCP over IPv4 only, so an inbound UDP forward would pass it, and a WAN
-that drops everything reads the same as a house that is off. The first run,
-on 2026-12-05, swept all 65,535 TCP ports and found none open.
+A workflow in the private Gerrrt/audit-sync scans every TCP port of the WAN
+address weekly, and files an issue in Lemmiwinks for any open port it does not
+expect ([ADR-0182](adr/0182-scan-the-wan-from-outside-weekly-from-audit-sync.md)).
+The name, the address and the result stay there, for the reasons below.
+It sees TCP over IPv4 only, so an inbound UDP forward would pass it, and a WAN that
+drops everything reads the same as a house that is off.
 
 ## What this repository deliberately does not publish
 
