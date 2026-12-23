@@ -96,7 +96,7 @@ for the host.
   password manager, no photo library and no Home Assistant.
 - **#92 narrows to the rehearsal.** The purchase half is done by this box; the
   "racked on the shelf, powered off" half is withdrawn.
-  [`fit-the-ups-battery.md`](../runbooks/fit-the-ups-battery.md) step 2, item
+  [`fit-the-ups-battery.md`](../runbooks/records/fit-the-ups-battery.md) step 2, item
   4 no longer applies; the shelf carries the switch and nothing else until
   #404 decides where the host lives — which is also where
   [#134](https://github.com/Gerrrt/HomeLab/issues/134)'s USB radio question

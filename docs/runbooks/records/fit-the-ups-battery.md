@@ -5,7 +5,7 @@ un-silenced by hand at the right moment.**
 
 > **Status — 2026-09-08: done.** The pack was in, proven and testing on a
 > schedule on 2026-09-03, and the shelf was racked on 2026-09-08 (below). The
-> 32U move has since replaced that layout ([`hardware.md`](../hardware.md#rack)).
+> 32U move has since replaced that layout ([`hardware.md`](../../hardware.md#rack)).
 > Nothing from this runbook is left to do.
 >
 > The APCRBC115 was fitted, the silence was deleted, and a self-test passed:
@@ -74,7 +74,7 @@ The pack alone is not the whole fix.
 > **This section and step 2's items 1–3 describe the 2026-09 layout.** The
 > TP-Link and the U4 shelf are gone: U14 holds a MokerLink switch on UPS outlet
 > group 3, fed from `neo`'s `ether2`, and it feeds the two laptops
-> ([`hardware.md`](../hardware.md#rack)).
+> ([`hardware.md`](../../hardware.md#rack)).
 
 `prometheus` and `oracle` hung off an unmanaged TP-Link that had no battery at
 all. Both are laptops with their own batteries, so on a mains cut they stay
@@ -103,7 +103,7 @@ input, `HostBatteryNotReported` when a laptop stops reporting a cell, and, from
 cut, and `HostBatteryTempNotMeasured` for as long as a pack reports no moving
 temperature — which on 2026-09-19 was both of them. The cell
 for `prometheus`, an A1437, was bought 2026-09-13, **fitted 2026-09-18**, and
-is recorded in [`hardware.md`](../hardware.md#accessories). The swap and the tests that prove
+is recorded in [`hardware.md`](../../hardware.md#accessories). The swap and the tests that prove
 it are [`replace-the-laptop-cell.md`](replace-the-laptop-cell.md), which is
 where the baseline, the disposal and the stack-down window are written down —
 that cell is glued into the machine running this stack, so fitting it blinds
@@ -191,7 +191,7 @@ the cases that genuinely need the wire, and reads the credential from SOPS.
    mains cut.
 4. **Nothing else racks here.** This step used to rack the cold-spare ProDesk
    from [#92](https://github.com/Gerrrt/HomeLab/issues/92) beside the switch,
-   powered off; [ADR-0034](../adr/0034-run-the-sensitive-tier-on-the-prodesk-and-make-it-the-spare-hardware.md)
+   powered off; [ADR-0034](../../adr/0034-run-the-sensitive-tier-on-the-prodesk-and-make-it-the-spare-hardware.md)
    makes that box the sensitive tier's host instead, and
    [#404](https://github.com/Gerrrt/HomeLab/issues/404) decides where it lives.
 5. **Fit the APCRBC115 pack** last, per the Smart-UPS front-bezel procedure,
@@ -234,7 +234,7 @@ result you most need to see is the one that is suppressed.
 > **Since [#575](https://github.com/Gerrrt/HomeLab/issues/575)** a silence's comment begins with the
 > number of the open issue that owns its expiry, and `SilenceExpiresSoon`
 > gives a week's notice before one lapses —
-> [`../observability.md`](../observability.md#silences). Neither replaces this
+> [`../observability.md`](../../observability.md#silences). Neither replaces this
 > step: the notice is for a silence whose work is not yet done, and this
 > one's is the moment the pack is in.
 
@@ -364,12 +364,12 @@ runtime-remaining series cannot be leaned on, and nothing in this runbook
 drains the pack against a known load to find out what it actually gives —
 as of 2026-09-20 the card claims 47 minutes at 21 % and no cut has ever been
 observed. That measurement was
-[`shut-down-on-the-ups.md`](shut-down-on-the-ups.md) §6, decided by
-[ADR-0049](../adr/0049-shut-down-on-the-ups-from-a-nut-server-on-the-firewall.md),
+[`shut-down-on-the-ups.md`](../shut-down-on-the-ups.md) §6, decided by
+[ADR-0049](../../adr/0049-shut-down-on-the-ups-from-a-nut-server-on-the-firewall.md),
 and it was not made:
-[ADR-0121](../adr/0121-accept-the-ups-shutdown-without-a-live-test.md) accepted
+[ADR-0121](../../adr/0121-accept-the-ups-shutdown-without-a-live-test.md) accepted
 the shutdown without a live test, and the card's estimate stands
-([`hardware.md`](../hardware.md#rack)).
+([`hardware.md`](../../hardware.md#rack)).
 
 ## If something goes wrong
 
@@ -423,7 +423,7 @@ moved into Done in the same pass, because its third step is now satisfied.
 **Since done:** `docs/images/ups-power.png` was re-captured on 2026-10-10
 (#1117) and no longer shows the no-battery banner. The shelf switch was racked
 and #110 closed, and the 32U move then replaced that layout
-([`hardware.md`](../hardware.md)). Nothing from this runbook is left to do.
+([`hardware.md`](../../hardware.md)). Nothing from this runbook is left to do.
 
 One coupling to know about before you edit the dashboard: **deleting the
 banner panel changes its panel count**, and `scripts/check_docs.py` asserts

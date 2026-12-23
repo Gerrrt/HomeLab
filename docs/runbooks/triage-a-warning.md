@@ -252,7 +252,7 @@ Home Assistant is the usual cause.
 6. **A switch port.** Check the cable and the device on that port. For a
    changed VLAN, either record it in the port map on the wiki's
    `infrastructure/switching` page, the map's authority
-   ([`swap-the-switch.md`](swap-the-switch.md) §1.1), or put the port back.
+   ([`swap-the-switch.md`](records/swap-the-switch.md) §1.1), or put the port back.
 7. **DNS.** For a name that does not resolve, check its host override in
    Unbound on `morpheus` ([`add-a-host-override.md`](add-a-host-override.md)).
    For AdGuard not filtering, open **Filters → DNS blocklists** in AdGuard
@@ -330,7 +330,7 @@ Home Assistant is the usual cause.
 4. **A setting changed.** Put it back on the card, or change the rule and
    `docs/hardware.md` in one pull request if it was deliberate.
 5. **Do not run a self-test by hand** to clear a UPS warning. A test moves the
-   load to the battery ([`fit-the-ups-battery.md`](fit-the-ups-battery.md)).
+   load to the battery ([`fit-the-ups-battery.md`](records/fit-the-ups-battery.md)).
 6. **A drive behind `shiva`'s controller.** The alert's description says
    which OIDs give the bay and the model. Order that drive.
 

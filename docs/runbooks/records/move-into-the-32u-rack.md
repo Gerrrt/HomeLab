@@ -4,7 +4,7 @@
 `oracle` from the shelf beside it, `smaug` from the media room, the KVM
 console, `gandalf` (new), and the CRS326 that replaces `neo` — into the
 four-post 32U frame in
-[`hardware.md`](../hardware.md#rack)
+[`hardware.md`](../../hardware.md#rack)
 **Time:** two or three evenings at the bench beforehand, then one window of
 about four hours with the house offline, then an hour on the documents
 **You will need:** a second person for the UPS and the DL360, a Mac on Hicks,
@@ -30,25 +30,25 @@ and every part on the shopping list in [§0.1](#01-the-parts)
 > **2026-11-06: run.** The estate went into the frame unit for unit, and the
 > PDU was cabled to §6.1's power map. Three things differ from the plan §6/§6.1
 > still describe, read back on 2026-11-07 and recorded in
-> [`hardware.md`](../hardware.md#rack) — which is the authority for the
+> [`hardware.md`](../../hardware.md#rack) — which is the authority for the
 > as-built rack: the MokerLink that replaced the CRS326 took the TP-Link's
 > place at U14; the keyboard drawer has no support rails (the upside-down U23
 > shelf holds its underside); and the KVM was **not** cabled to §6.1's port
-> plan, so [`hardware.md`](../hardware.md#console-and-power-maps)'s table is the
+> plan, so [`hardware.md`](../../hardware.md#console-and-power-maps)'s table is the
 > as-built KVM map. `gandalf` is racked at U18 and stays off until the
 > playground build. `Saruman`'s eight new RDIMMs were **not** fitted, so it is
 > still at 128 GB, and stays open without #919, still on the roadmap's buy
 > table. Which UPS outlet group feeds the PDU was not written down at the time
 > (§6.1); it was read at the rack on 2026-11-07 and is now in
-> [`hardware.md`](../hardware.md#console-and-power-maps).
+> [`hardware.md`](../../hardware.md#console-and-power-maps).
 > §8's documents are this runbook's PR. The switch's half is
 > [`swap-the-switch.md`](swap-the-switch.md)'s.
 >
 > **2026-11-07: two corrections.** The rack's range host is named `gandalf`,
 > not `ifrit`
-> ([ADR-0106](../adr/0106-name-the-range-host-gandalf-and-leave-ifrit-to-its-disabled-amt.md)).
+> ([ADR-0106](../../adr/0106-name-the-range-host-gandalf-and-leave-ifrit-to-its-disabled-amt.md)).
 > It was installed that day on `neo`'s `ether20`
-> ([`build-the-playground.md`](build-the-playground.md) §1–§2). And the WAN
+> ([`build-the-playground.md`](../build-the-playground.md) §1–§2). And the WAN
 > step in §6.1 was wrong: the XB7's striped 2.5G port corrupted about one inbound
 > frame in ten on `em0`, so the WAN patch now uses one of the XB7's gigabit
 > ports. §6.1 says so.
@@ -56,12 +56,12 @@ and every part on the shopping list in [§0.1](#01-the-parts)
 > **2026-11-22: the WAN step corrected again.** The XB7 is gone: a Hitron
 > CODA56 replaced it, and the errors blamed on the XB7's ports were `em0`'s
 > own, cleared by rebooting `morpheus`
-> ([`network.md`](../network.md)). §6.1 says so.
+> ([`network.md`](../../network.md)). §6.1 says so.
 >
 > **2026-12-18: the WAN moved onto `neo`.** The modem plugs into the S+RJ10
 > in `neo`'s `sfp-sfpplus2` and reaches `morpheus` as VLAN 2 on the trunk,
 > which is now `sfp-sfpplus1`, not port 1
-> ([ADR-0131](../adr/0131-carry-the-wan-through-neos-sfp-cages-at-2-5g.md),
+> ([ADR-0131](../../adr/0131-carry-the-wan-through-neos-sfp-cages-at-2-5g.md),
 > [#1691](https://github.com/Gerrrt/HomeLab/issues/1691)). §6.1 says so.
 
 **Do the sections in order. Each step says what to do, what you should see,
@@ -86,8 +86,8 @@ it ends.
    On a 1U shelf they lie flat with the lid shut. §1.4 changes this, and it
    must be done and proven days before the window, not on the day.
 2. **NUT is armed.** The UPS shutdown sequence
-   ([ADR-0049](../adr/0049-shut-down-on-the-ups-from-a-nut-server-on-the-firewall.md),
-   [`shut-down-on-the-ups.md`](shut-down-on-the-ups.md)) is built and live. A
+   ([ADR-0049](../../adr/0049-shut-down-on-the-ups-from-a-nut-server-on-the-firewall.md),
+   [`shut-down-on-the-ups.md`](../shut-down-on-the-ups.md)) is built and live. A
    mains blip while hosts are half-moved can start it. Shut the subscribers
    down yourself, in §4's order, before the UPS is touched.
 3. **`smaug` moves into the rack in the window.** Today it is a tower in
@@ -108,7 +108,7 @@ it ends.
 
 Every part below must be in the house before the window is booked. The
 ones not yet on hand are also in the roadmap's
-[*Everything still to buy*](../roadmap.md#everything-still-to-buy).
+[*Everything still to buy*](../../roadmap.md#everything-still-to-buy).
 
 | Part | Qty | For |
 | --- | --- | --- |
@@ -117,15 +117,15 @@ ones not yet on hand are also in the roadmap's
 | 1U sliding keyboard drawer, front-rail mount | 1 | U24. On hand and mounted, 2026-10-15 |
 | 1U mount for a Lenovo ThinkCentre Tiny, holding its power brick | 1 | `gandalf`, U18. On hand and mounted, 2026-10-15 |
 | 1U ProDesk Mini tray (the same one as `morpheus`'s) | 1 | `trinity`, U16. On hand, 2026-10-13 |
-| 1U vented four-post shelf, square-hole, adjustable to 29" | 3 | `prometheus` U10, `oracle` U12 and the KVM at U23, whose own ears are half-height ([`hardware.md`](../hardware.md#rack)) |
+| 1U vented four-post shelf, square-hole, adjustable to 29" | 3 | `prometheus` U10, `oracle` U12 and the KVM at U23, whose own ears are half-height ([`hardware.md`](../../hardware.md#rack)) |
 | Four-post shelf, adjustable to 29", at least 17" deep, rated for 50 lb or more | 1 | `smaug` on its side, U5–U9 (about 20 lb) |
 | 1U horizontal cable manager | 1 | U20 |
 | 1U vented blank | 1 | U22, the air gap over the CRS326 |
 | Adjustable 1U four-post support rails, a pair, spanning 29": Rack Solutions 1UKIT-109 | 2 | The keyboard drawer at U24 and `gandalf`'s Tiny tray at U18: both front-mounted, both wobble with every ear screw tight |
 | 2U four-post rail pair, rated above the UPS's weight: Rack Solutions 2UKIT-109 | 1 | `mjolnir`, U1–U2. The rails it sits on now sag and stay behind |
 | 2 × 16 GB DDR4 SO-DIMM (DDR4-2933 or faster) | 1 kit | `gandalf` |
-| 1 TB 2.5" SATA SSD | 1 | `gandalf`, in the 2.5" bay beside its 256 GB M.2 ([ADR-0096](../adr/0096-fit-ifrits-range-disk-as-a-sata-ssd-in-the-tinys-bay.md)) |
-| 16 GB DDR4 RDIMM, dual-rank, matched to a fitted stick's label | 8 | `Saruman`, to 256 GB: fitted in §6 while it is out of the rack ([`hardware.md`](../hardware.md#compute)) |
+| 1 TB 2.5" SATA SSD | 1 | `gandalf`, in the 2.5" bay beside its 256 GB M.2 ([ADR-0096](../../adr/0096-fit-ifrits-range-disk-as-a-sata-ssd-in-the-tinys-bay.md)) |
+| 16 GB DDR4 RDIMM, dual-rank, matched to a fitted stick's label | 8 | `Saruman`, to 256 GB: fitted in §6 while it is out of the rack ([`hardware.md`](../../hardware.md#compute)) |
 
 The current shelf for the TP-Link, `morpheus`'s tray, the KVM, the PDU, the
 patch panel, the DL360's rails and the CRS326 all move over. The UPS's
@@ -200,7 +200,7 @@ The M80q (first generation) takes **DDR4-2666/2933 SO-DIMMs, two slots,
 64 GB maximum**, and has **one M.2 2280 SSD slot** (PCIe 3.0 x4) **and one
 2.5" SATA bay** (6 Gb/s). The other M.2 slot is for Wi-Fi. This is from
 Lenovo's PSREF spec sheet. The 1 TB SATA SSD goes in the bay and the 256 GB
-M.2 stays as the boot disk ([ADR-0096](../adr/0096-fit-ifrits-range-disk-as-a-sata-ssd-in-the-tinys-bay.md)).
+M.2 stays as the boot disk ([ADR-0096](../../adr/0096-fit-ifrits-range-disk-as-a-sata-ssd-in-the-tinys-bay.md)).
 The bay's tray and flat SATA cable are already in the chassis, checked
 2026-10-16.
 
@@ -228,7 +228,7 @@ it. **If you see no drive:** the SSD is not fully seated in its slot, or its
 screw is holding it at an angle.
 
 Leave the operating system to
-[`build-the-playground.md`](build-the-playground.md) §1, after the move.
+[`build-the-playground.md`](../build-the-playground.md) §1, after the move.
 
 ### 1.4 Make both laptops ignore their lids
 
@@ -271,7 +271,7 @@ series. **If you see a gap,** it suspended: open the lid, and confirm that
 Label **both ends** of every cable that will be unplugged in the window.
 Use the host name, and the switch port from the captured port map. Patch
 leads keep their VLAN colour per
-[ADR-0009](../adr/0009-colour-vlans-by-cable-not-by-trust.md): red 99, orange 50,
+[ADR-0009](../../adr/0009-colour-vlans-by-cable-not-by-trust.md): red 99, orange 50,
 yellow 40, green 30, blue 20, purple 10. Ten minutes here saves an hour of
 tracing in §6.
 
@@ -293,7 +293,7 @@ The PDU has ten outlets. Write down what will plug into it:
 | Both laptops' chargers | 0: on the UPS's own outlets, beside the TP-Link |
 
 That is **10 of 10**, by the outlet map in
-[`hardware.md`](../hardware.md#console-and-power-maps). The laptops'
+[`hardware.md`](../../hardware.md#console-and-power-maps). The laptops'
 chargers go on the UPS's own outlets: with both DL360
 supplies on it the PDU is full, it would be at twelve with them, and the laptops carry their own
 batteries, so they need its outlets least. Do not daisy-chain a power strip
@@ -434,11 +434,11 @@ units (§1.2), then the next one up.
 - Move the switch's leads by the captured port map, per
   [`swap-the-switch.md`](swap-the-switch.md) Phase 2, step 3. `morpheus`'s
   `igc0` goes to the S+RJ10 in `sfp-sfpplus1`, the trunk since 2026-12-18
-  ([`network.md`](../network.md#wan)). `gandalf` goes to `ether20`, untagged VLAN 30, per
-  [`build-the-playground.md`](build-the-playground.md) §1. Not the MokerLink.
+  ([`network.md`](../../network.md#wan)). `gandalf` goes to `ether20`, untagged VLAN 30, per
+  [`build-the-playground.md`](../build-the-playground.md) §1. Not the MokerLink.
 - **`smaug`'s lead goes straight to the CRS326,** on the port that takes
   the MokerLink's port 15 role in the captured map: untagged, VLAN 40
-  ([`network.md`](../network.md)). The house run that carried it from the
+  ([`network.md`](../../network.md)). The house run that carried it from the
   media room is then free.
 - **`trinity`'s 2 TB USB photo disk goes on `trinity`'s tray**, beside it,
   strapped down with velcro so it cannot slide off or hang by its cable. Plug
@@ -447,12 +447,12 @@ units (§1.2), then the next one up.
   clicks, from the CODA56's one Ethernet port to the S+RJ10 in the switch's
   second SFP+ cage. Both ends are 2.5G and meet at 2.5GBASE-T. The WAN
   reaches `morpheus` as VLAN 2 on the trunk, so `em0` gets no cable: it is
-  the rollback ([`move-the-wan-onto-neo.md`](move-the-wan-onto-neo.md)).
+  the rollback ([`move-the-wan-onto-neo.md`](../move-the-wan-onto-neo.md)).
   Afterwards `/interface ethernet monitor sfp-sfpplus1,sfp-sfpplus2 once` on
   `neo` should read `rate: 2.5Gbps` on both, and `netstat -I igc0 -w 5` on
   `morpheus` should show `errs` at 0.
 - KVM: one lead set each, **by the port map in
-  [`hardware.md`](../hardware.md#console-and-power-maps)**, which is the
+  [`hardware.md`](../../hardware.md#console-and-power-maps)**, which is the
   as-built authority — the hosts went in from the top port down, `morpheus` on
   8 through `gandalf` on 4. The lead sets reach from U23 down to `Saruman` at
   U3, checked 2026-10-12.
@@ -473,7 +473,7 @@ units (§1.2), then the next one up.
   MokerLink and the chargers are on. The Smart-UPS X's outlets are in groups
   the card can switch and sequence separately; the as-built groups were read on
   2026-11-07 and are recorded in
-  [`hardware.md`](../hardware.md#console-and-power-maps) (the PDU on group 1,
+  [`hardware.md`](../../hardware.md#console-and-power-maps) (the PDU on group 1,
   the chargers on 2, the MokerLink on 3). Check each group's turn-off and turn-on settings
   against ADR-0049's shutdown and §7's power-up order, and write the groups
   into `hardware.md` in §8.
@@ -487,12 +487,12 @@ units (§1.2), then the next one up.
 | 1 | UPS into the wall, then on | Its panel reports on line. The PDU is live |
 | 2 | CRS326 | [`swap-the-switch.md`](swap-the-switch.md) Phase 2, steps 4–8. **If 4–6 fail, its rollback applies:** the MokerLink comes back, by the same map |
 | 3 | `morpheus`, from the KVM | The console reaches its menu. The house gets DHCP and internet. `nc -z -w2 10.0.99.1 22` from `prometheus` succeeds |
-| 4 | `trinity` | It boots unattended: the TPM unseals its root disk ([ADR-0054](../adr/0054-encrypt-trinitys-disks-and-seal-the-root-key-to-the-tpm.md)). Moving it changes nothing the TPM measures. **If it stops at a passphrase prompt,** something changed its firmware settings. Type the recovery passphrase, and read ADR-0054 before re-sealing |
+| 4 | `trinity` | It boots unattended: the TPM unseals its root disk ([ADR-0054](../../adr/0054-encrypt-trinitys-disks-and-seal-the-root-key-to-the-tpm.md)). Moving it changes nothing the TPM measures. **If it stops at a passphrase prompt,** something changed its firmware settings. Type the recovery passphrase, and read ADR-0054 before re-sealing |
 | 5 | `Saruman`, from the iLO at `10.0.30.10` | Its guests start on their own. The iLO's memory page shows eight DIMMs and 128 GB, all healthy; note the speed they trained at. (If the RDIMMs are ever fitted, that becomes sixteen DIMMs and 256 GB — not done in the #919 move) |
 | 6 | `smaug`, from its front button | `erebor` imports. The NAS's shares are back |
 | 7 | `prometheus` and `oracle` on the network | Their leads into the TP-Link |
 
-`gandalf` stays off until [`build-the-playground.md`](build-the-playground.md)
+`gandalf` stays off until [`build-the-playground.md`](../build-the-playground.md)
 §1.
 
 ### 7.1 Delete the silence first, then read
@@ -545,20 +545,20 @@ sudo sed -i '/^HOMELAB_CONVERGE_APPLY=0$/d' /etc/default/homelab-timers
 
 In one PR, per [#919](https://github.com/Gerrrt/HomeLab/issues/919):
 
-- [`hardware.md`](../hardware.md): the Rack table becomes the 32U layout as
+- [`hardware.md`](../../hardware.md): the Rack table becomes the 32U layout as
   built, and "Planned: a 32U rack" is removed or marked done. Include the
   bare panel's measured height from §1.5. `Saruman`'s row in the Compute
   table becomes 256 GB, with the trained speed.
-- [`roadmap.md`](../roadmap.md#everything-still-to-buy): the rows bought for
+- [`roadmap.md`](../../roadmap.md#everything-still-to-buy): the rows bought for
   this move leave the buy table, and README's count with them.
-- [ADR-0049](../adr/0049-shut-down-on-the-ups-from-a-nut-server-on-the-firewall.md)'s
+- [ADR-0049](../../adr/0049-shut-down-on-the-ups-from-a-nut-server-on-the-firewall.md)'s
   *What is on the UPS* records: `trinity` and `gandalf` are now on the PDU,
   `smaug` is on it directly rather than by the long cord, and §1.7's outlet
   table.
-- [`network.md`](../network.md): the port map, now that it was captured and
+- [`network.md`](../../network.md): the port map, now that it was captured and
   moved, the KVM port map from §6.1, and `smaug`'s location, which is the
   rack, not the media room.
-- [`shut-down-on-the-ups.md`](shut-down-on-the-ups.md): it sends you to
+- [`shut-down-on-the-ups.md`](../shut-down-on-the-ups.md): it sends you to
   `smaug`'s power button in the media room, and to the KVM in U6.
 - `hardware.md`'s other mentions of `smaug` in the media room, on its long
   cord.
@@ -573,7 +573,7 @@ In one PR, per [#919](https://github.com/Gerrrt/HomeLab/issues/919):
 | The CRS326 fails its checks (switch runbook Phase 2, steps 4–6) | Its rollback: the CRS326 comes out of U21 and the MokerLink goes in, by the same map. Finish the move around it |
 | A rail will not reach the rear post | The frame's depth differs from §1.1's 29". Loosen the rear posts, set them to 29", and tighten them again. Do not force the rail |
 | `trinity` asks for a passphrase | See row 4 in §7. Do not re-seal the TPM in the window |
-| The house has internet but no names resolve | `trinity`'s AdGuard is not answering. The documented stopgap is in [`forward-dns-to-adguard.md`](forward-dns-to-adguard.md): add `1.1.1.1` under *System → General Setup* on pfSense, and remove it once AdGuard answers |
+| The house has internet but no names resolve | `trinity`'s AdGuard is not answering. The documented stopgap is in [`forward-dns-to-adguard.md`](../forward-dns-to-adguard.md): add `1.1.1.1` under *System → General Setup* on pfSense, and remove it once AdGuard answers |
 | The mains drops mid-move | NUT runs the shutdown sequence on whatever is still up. Wait for mains, then resume at §7 |
 | Out of time | Stop at a clean point: `morpheus` and the switch up, everything else racked but off. Finish another day, with the silence extended |
 

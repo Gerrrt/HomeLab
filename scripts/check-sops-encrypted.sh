@@ -16,7 +16,7 @@
 # Until #175 the only thing that checked was a CI job, which is the one place
 # you cannot consult before pushing. A plaintext secret that reaches the remote
 # has to be purged from history rather than reverted, so the check is worth
-# far more before the push than after it — see docs/runbooks/purge-git-history.md.
+# far more before the push than after it — see docs/runbooks/records/purge-git-history.md.
 #
 # Two tests, both required. The `sops:` metadata block, which sops appends to
 # every file it encrypts and which `sops --decrypt` writing over the source
@@ -248,7 +248,7 @@ if ((HISTORY)); then
   if ((bad)); then
     printf '\nA SOPS file was committed with a value in the clear. Re-encrypting it\n' >&2
     printf 'now does not remove it: rotate the value, then purge it from history\n' >&2
-    printf 'per docs/runbooks/purge-git-history.md.\n' >&2
+    printf 'per docs/runbooks/records/purge-git-history.md.\n' >&2
     exit 1
   fi
   printf '%d SOPS blob(s) across history, all encrypted\n' "${n}"
@@ -283,7 +283,7 @@ if ((${#plaintext[@]})); then
   printf 'Do NOT commit these.\n' >&2
   printf 'Re-encrypt with: sops --encrypt --in-place <file>\n' >&2
   printf 'If it has already been pushed, it must be purged from history rather\n' >&2
-  printf 'than reverted — see docs/runbooks/purge-git-history.md\n' >&2
+  printf 'than reverted — see docs/runbooks/records/purge-git-history.md\n' >&2
   exit 1
 fi
 

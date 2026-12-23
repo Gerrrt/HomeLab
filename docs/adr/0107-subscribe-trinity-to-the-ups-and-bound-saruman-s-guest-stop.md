@@ -18,7 +18,7 @@ ADR-0049's *Who shuts down* table ends with a row it could not fill:
 when it is placed."* It has been placed. The move into the 32U rack on
 2026-11-06 and 2026-11-07
 ([#919](https://github.com/Gerrrt/HomeLab/issues/919),
-[`move-into-the-32u-rack.md`](../runbooks/move-into-the-32u-rack.md)) put
+[`move-into-the-32u-rack.md`](../runbooks/records/move-into-the-32u-rack.md)) put
 `trinity` on PDU outlet 7. The same move put `gandalf` on outlet 8, the
 console's brick on 9 and the KVM on 10, and `hardware.md` records it. The PDU
 is UPS outlet group 1. So `trinity` is on the pack, and nothing tells it to

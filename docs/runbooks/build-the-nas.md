@@ -143,7 +143,7 @@ There is also an `ME_DIS` header on the board if the answer turns out to be
 > ([ADR-0041](../adr/0041-run-the-crs326-on-routeros-and-keep-neo-and-its-switch-lan.md)
 > decision 2), but not the port numbering. `smaug`'s lead went to the CRS326
 > port that took port 15's role in the map §1.1 of
-> [`swap-the-switch.md`](swap-the-switch.md) captured: **`ether17`**, read from
+> [`swap-the-switch.md`](records/swap-the-switch.md) captured: **`ether17`**, read from
 > the switch's forwarding table on 2026-11-07 and recorded in
 > [`network.md`](../network.md). Confirm it on the live switch before
 > re-cabling rather than assuming either number.

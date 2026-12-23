@@ -139,7 +139,7 @@ goes read-only at once.
 - **Snapshots** are the usual cause and the quickest space back:
   `qm listsnapshot <vmid>`, then delete the ones nothing needs.
 - **Extending the pool** is the other answer, and it is a decision. See
-  [`fit-the-saruman-ssds.md`](fit-the-saruman-ssds.md) for what the disks hold.
+  [`fit-the-saruman-ssds.md`](records/fit-the-saruman-ssds.md) for what the disks hold.
 
 ## SmartDriveUnhealthy
 
@@ -180,7 +180,7 @@ so follow [SmartDriveUnhealthy](#smartdriveunhealthy).
 
 `Saruman`'s iLO reports a degraded or failed component. The iLO web UI,
 reachable from Hicks, shows which. For the storage controller's battery,
-[`replace-the-smart-storage-battery.md`](replace-the-smart-storage-battery.md).
+[`replace-the-smart-storage-battery.md`](records/replace-the-smart-storage-battery.md).
 
 ## UnboundNotAnswering
 

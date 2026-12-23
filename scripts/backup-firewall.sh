@@ -151,7 +151,7 @@ case $BACKUP_DEVICE in
     KEEP_VAR=SW_KEEP
     PULL_CMD="/export"
     PULL_JUMP=(-J "${SW_JUMP:-swjump@10.0.99.1}")
-    RUNBOOK=docs/runbooks/swap-the-switch.md
+    RUNBOOK=docs/runbooks/records/swap-the-switch.md
     ;;
   *)
     printf '\033[0;31mBACKUP_DEVICE must be firewall or switch, got %s\033[0m\n' "$BACKUP_DEVICE" >&2

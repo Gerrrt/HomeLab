@@ -7,7 +7,7 @@ landfill.
 ## Rack
 
 **A four-post 32U open frame, set to 29" post to post.** Everything the estate
-runs on is in it. [`move-into-the-32u-rack.md`](runbooks/move-into-the-32u-rack.md)
+runs on is in it. [`move-into-the-32u-rack.md`](runbooks/records/move-into-the-32u-rack.md)
 is how it was filled, and
 [`current/rack-32u.svg`](diagrams/current/rack-32u.svg) draws the table below.
 
@@ -97,7 +97,7 @@ at the rack, the same reach as the cable colours [`security.md`](security.md)
 publishes.
 
 **The KVM counts in the power-up order** of
-[`move-into-the-32u-rack.md`](runbooks/move-into-the-32u-rack.md) §7. The
+[`move-into-the-32u-rack.md`](runbooks/records/move-into-the-32u-rack.md) §7. The
 hosts went in from the top port down in that order, so `morpheus`, the first
 host brought up from the console, is on port 8. The switch selects port 1 at
 power-on, which is empty: select 8 first.
@@ -226,7 +226,7 @@ because logind is told to ignore the lid. Its default *suspends* on lid
 close, and that was the setting on both on 2026-10-06, with no
 `HandleLidSwitch` set on `prometheus` or `oracle`: a closed lid would have
 suspended the whole observability stack.
-[`move-into-the-32u-rack.md`](runbooks/move-into-the-32u-rack.md) §1.4 sets
+[`move-into-the-32u-rack.md`](runbooks/records/move-into-the-32u-rack.md) §1.4 sets
 `HandleLidSwitch=ignore`, `HandleLidSwitchExternalPower=ignore` and
 `HandleLidSwitchDocked=ignore` on both, proven with a closed lid before
 either went onto its shelf. Nothing in this repository manages the setting,
@@ -375,7 +375,7 @@ still in force. How each was bought, tested and fitted is in
   ([ADR-0131](adr/0131-carry-the-wan-through-neos-sfp-cages-at-2-5g.md))
 - USB-to-RJ45 serial console cable for the CRS326's console port: the way into
   `neo` when its UI and SSH are unreachable, which is the rollback case in
-  [`swap-the-switch.md`](runbooks/swap-the-switch.md)
+  [`swap-the-switch.md`](runbooks/records/swap-the-switch.md)
 - APC AP9335T temperature probe, on the UPS card's universal I/O port
 - 1U vented rack shelf, 4-post with square-hole mounting, last recorded in U14.
   Whether it stayed under the MokerLink there is not recorded
@@ -484,7 +484,7 @@ still in force. How each was bought, tested and fitted is in
     48 V into that jack.
   - It runs RouterOS long-term, with TLS management and an SNMPv3 user
     ([ADR-0041](adr/0041-run-the-crs326-on-routeros-and-keep-neo-and-its-switch-lan.md));
-    [`swap-the-switch.md`](runbooks/swap-the-switch.md) is the procedure.
+    [`swap-the-switch.md`](runbooks/records/swap-the-switch.md) is the procedure.
 - USB stick holding the pfSense installer, kept in the rack beside the KVM. It
   is the **Netgate Installer**, which downloads the release during the install,
   so it is useless without internet on the box's onboard port
@@ -495,7 +495,7 @@ still in force. How each was bought, tested and fitted is in
   2026-09-18. A compatible cell, not an Apple part: 6.8 Ah and 11.4 V by design,
   6.889 Ah at one cycle. It exports no serial, so a changed design figure is the
   only proof of a swap
-  ([`replace-the-laptop-cell.md`](runbooks/replace-the-laptop-cell.md))
+  ([`replace-the-laptop-cell.md`](runbooks/records/replace-the-laptop-cell.md))
 - Dell M5Y1K 4-cell pack for `oracle`[^M5Y1K], 14.8 V and 40 Wh, fitted
   2026-09-29. A genuine Dell pack: `serial_number` `88`, `model_name`
   `DELL 7PY0D`. Dell also numbers it `VN3N0`, `WKRJ2`, `HD4J0`, `991XP` and

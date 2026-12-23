@@ -195,7 +195,7 @@ done
 
 if ((fail)); then
   printf '\nA tracked secret cannot be fixed by deleting it in a later commit —\n' >&2
-  printf 'it stays in history. See docs/runbooks/purge-git-history.md\n' >&2
+  printf 'it stays in history. See docs/runbooks/records/purge-git-history.md\n' >&2
   exit 1
 fi
 

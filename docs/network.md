@@ -233,11 +233,11 @@ truth for what a box actually does.
     ipsec, romon, proxy, hotspot, smb, email and zerotier. `scheduler`
     stays on for `log-heartbeat`. Changing device-mode takes a press of the
     reset button within five minutes, so it is set at the rack;
-    [`swap-the-switch.md`](runbooks/swap-the-switch.md) §1.3 has the command.
+    [`swap-the-switch.md`](runbooks/records/swap-the-switch.md) §1.3 has the command.
   - Neighbour discovery (LLDP, CDP, MNDP) and MAC-WinBox are limited to the
     switch-LAN interface; MAC-Telnet is off. MAC-WinBox is how you reach the
     switch by MAC after a reset, as
-    [`swap-the-switch.md`](runbooks/swap-the-switch.md) does.
+    [`swap-the-switch.md`](runbooks/records/swap-the-switch.md) does.
   - NTP comes from `10.7.7.1`. The default `admin` user is disabled.
   - The log leaves the switch. Topics `info`, `warning`, `error` and
     `critical` go to syslog-ng on `10.7.7.1:5514` over UDP, from
@@ -253,7 +253,7 @@ truth for what a box actually does.
     runs `/export` as, daily at about 09:45, jumped through morpheus. The
     export is encrypted like the firewall's and copied to `oracle`; it
     leaves out users, certificates and the SNMPv3 passphrases.
-    [`swap-the-switch.md`](runbooks/swap-the-switch.md) has the restore.
+    [`swap-the-switch.md`](runbooks/records/swap-the-switch.md) has the restore.
 - DHCP disabled.
 - **`morpheus` pins fourteen reservations in its ARP table, on every
   segment but Skids and Degens.** An ARP packet that tries to change one of

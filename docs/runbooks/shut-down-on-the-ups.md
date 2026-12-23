@@ -983,7 +983,7 @@ curl -sS -X POST http://localhost:9093/api/v2/silences -H 'Content-Type: applica
   needs `UpsOnBattery` to page, within about three and a quarter minutes of
   the cut (*If something goes wrong* works it out), and that page is the
   proof the card reported the transfer. It is also why the standing rule from
-  [`fit-the-ups-battery.md`](fit-the-ups-battery.md) §3 — delete a silence
+  [`fit-the-ups-battery.md`](records/fit-the-ups-battery.md) §3 — delete a silence
   *before* the reading that proves the work — is satisfied here without
   deleting anything: the proving reading was never inside the silence.
 - **`alertname != Watchdog` keeps the dead man's switch arriving.**
@@ -1143,7 +1143,7 @@ took real power away, and that is not this test.
 4. `smaug`, from the button on the front.
 
 This is the order of
-[`move-into-the-32u-rack.md`](move-into-the-32u-rack.md#7-power-up-in-this-order)
+[`move-into-the-32u-rack.md`](records/move-into-the-32u-rack.md#7-power-up-in-this-order)
 §7. `Saruman`'s guests come back by themselves if *Start at boot* is set.
 
 ### 5.5 Check nothing leaked
@@ -1229,7 +1229,7 @@ Confirm with the command from 0.3.
 ### 6.6 Delete the silence
 
 Immediately, not on expiry. That is the standing rule from
-[`fit-the-ups-battery.md`](fit-the-ups-battery.md) §3, and both battery
+[`fit-the-ups-battery.md`](records/fit-the-ups-battery.md) §3, and both battery
 runbooks record deleting late as their one regret.
 
 ```bash
@@ -1256,7 +1256,7 @@ this work exists to catch.
 | [`hardware.md`](../hardware.md) Rack paragraph | Replace "not measured" with the measured number |
 | [`hardware.md`](../hardware.md) Accessories, UPS entry | The low battery duration you set in 6.5, and that 0.1 read 8 minutes before any change here (factory value not observed). Also the card's second SNMPv3 access-control entry, `10.0.99.1` read-only, from 1.0 |
 | [`security.md`](../security.md) mains-loss row | It says the sequence is proved, not armed and unproved, and gives the measured runtime in place of the card's estimate |
-| [`fit-the-ups-battery.md`](fit-the-ups-battery.md) §5 | Whether the card's runtime series tracked your measurement |
+| [`fit-the-ups-battery.md`](records/fit-the-ups-battery.md) §5 | Whether the card's runtime series tracked your measurement |
 | §1.4 and §3.7 of this file | `HOSTSYNC` stays at 600 as long as 3.6's bound is 9½ minutes. Lower it only if the bound itself falls. A measured run shorter than the bound is not a reason to lower it |
 | [`hardware.md`](../hardware.md) outlet-group paragraph | The three groups' turn-off, turn-on and load-shedding settings read under *Before you start* |
 | [`network.md`](../network.md) Winterfell notes, and ADR-0013's accounting | The `trinity` → `10.0.99.1:3493` pass/block pair from 4b.1. Done when 4b was applied: `network.md` carries it |

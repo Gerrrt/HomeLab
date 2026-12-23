@@ -154,7 +154,7 @@ in the weekly audit.
 | `tier-ca.sh` | `tier-ca` | The sensitive tier's own CA ([ADR-0037](../docs/adr/0037-give-the-sensitive-tier-its-own-root-and-issue-beneath-it-over-acme.md)) |
 | `ca-key-state.sh`, `verify-ca-key-backup.sh` | `ca-key-state`, `certs-verify-backup` | Which key the CA signs with, and proof an offline copy is that key |
 | `gen-secret.sh` | `gen-secret` | Random secrets, one per SNMP device with `--snmp` |
-| `purge-history.sh` | `purge-history-dry-run` | Removes committed secrets from the entire history ([runbook](../docs/runbooks/purge-git-history.md)) |
+| `purge-history.sh` | `purge-history-dry-run` | Removes committed secrets from the entire history ([runbook](../docs/runbooks/records/purge-git-history.md)) |
 
 ## Backups and copies that leave the house
 

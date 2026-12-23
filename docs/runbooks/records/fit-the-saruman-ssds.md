@@ -46,7 +46,7 @@ both arrays — not assumed from either.**
 > on devtmpfs and benchmarked RAM until the spelling was caught (step 7's
 > note, step 8's troubleshooting row). And `alexander` never had
 > `qemu-guest-agent` installed, so `qm guest exec` and `qm reboot` both
-> failed until it was; [`build-the-lab-guest.md`](build-the-lab-guest.md)
+> failed until it was; [`build-the-lab-guest.md`](../build-the-lab-guest.md)
 > now installs it.
 >
 > Both SM863a drives were fitted on 2026-09-18 (step 4; the reading is kept in
@@ -82,7 +82,7 @@ both arrays — not assumed from either.**
 > them, with `HostRebooted` (`info`, unrouted) for eight minutes after. Step 2
 > now says so, and what to silence if path 3 is taken again.
 >
-> **The label check was not done.** The serials in [`../hardware.md`](../hardware.md)
+> **The label check was not done.** The serials in [`../hardware.md`](../../hardware.md)
 > are the iLO's, and the window step 4 described closed at 13:39 UTC when the
 > drives joined an array. That is recorded, not argued about.
 >
@@ -103,7 +103,7 @@ both arrays — not assumed from either.**
 > still the *Before* column of every table here.
 
 `shiva` is the iLO, not the hypervisor. The host behind it is `Saruman` at
-`10.0.30.20`; see [`../hardware.md`](../hardware.md). Both are on VLAN 30.
+`10.0.30.20`; see [`../hardware.md`](../../hardware.md). Both are on VLAN 30.
 
 ## Where each step runs, and why it matters
 
@@ -124,7 +124,7 @@ reconnect.
 
 The SFF bays are hot-plug and `qm move-disk` on a running guest is an online
 operation, so **no guest stops and no alert needs to be scheduled around**.
-[`schedule-maintenance.md`](schedule-maintenance.md) is not the shape of this
+[`schedule-maintenance.md`](../schedule-maintenance.md) is not the shape of this
 job. One alert, `IloHardwareDegraded`, still gets two silences in step 1,
 scoped to the new logical-drive and physical-drive indexes, not because anything is going
 down but because a freshly created logical drive may legitimately report
@@ -214,7 +214,7 @@ populate the ratio" than one column was. Step 6 is where that gets settled.
 
 The repo documents *deleting* a silence
 ([`fit-the-ups-battery.md`](fit-the-ups-battery.md) §3), and
-[`../observability.md`](../observability.md#silences) holds the convention for
+[`../observability.md`](../../observability.md#silences) holds the convention for
 creating one: the comment begins with the number of the issue that owns the
 expiry, which is what `SilenceWithoutIssue` checks. This is the call that does it.
 
@@ -425,7 +425,7 @@ preconditions, stated here rather than discovered at the rack:
   `cpqDaPhyDrvSmartCarrierAppFWRev` reads `11` with
   `cpqDaPhyDrvSmartCarrierBootldrFWRev` `6` on all four bays, so they are the
   firmware-carrying kind the existing drives sit in and not a Gen10 or 3.5"
-  LFF part. [`../hardware.md`](../hardware.md) carries them. Kept as a
+  LFF part. [`../hardware.md`](../../hardware.md) carries them. Kept as a
   precondition because the next fit on this chassis needs the same check: a
   bare 2.5" drive does not seat in a ProLiant bay, and one tray short is one
   SSD fitted and one on a shelf.
@@ -439,7 +439,7 @@ preconditions, stated here rather than discovered at the rack:
 **Read both serial numbers off the drive labels before they go in.** They are
 the one row in step 11's table that cannot be produced by the old hardware
 reporting differently, and they are what
-[`../hardware.md`](../hardware.md)'s *"Serials go here when they land"* is
+[`../hardware.md`](../../hardware.md)'s *"Serials go here when they land"* is
 waiting for. Writing them down after the drives are in a chassis means reading
 them back through the tool you are trying to verify.
 
@@ -674,7 +674,7 @@ not backup*, so snapshots are the only rollback this estate has for
 plus qcow2 metadata on top of a logical drive that is already an abstraction,
 and adds write amplification on flash for a capability this host does not use.
 LVM-thin gives snapshots, thin provisioning and discard pass-through, and is
-what [`build-the-lab-guest.md`](build-the-lab-guest.md) already assumes.
+what [`build-the-lab-guest.md`](../build-the-lab-guest.md) already assumes.
 
 > **One new blind spot, recorded here and since closed.** A thin pool is not
 > a filesystem, so `node_filesystem_*` never sees it — `Saruman` reports only
@@ -822,7 +822,7 @@ qm move-disk 140 scsi0 large_data
 end. `HypervisorGuestStopped` needs a full hour of `homelab_guest_running == 0`
 and never sees anything. The honest cost is that copying the disk *off* a
 90-IOPS mirror saturates it for the duration — the disk is 100 GiB as built
-([`build-the-lab-guest.md`](build-the-lab-guest.md) §1; confirm with
+([`build-the-lab-guest.md`](../build-the-lab-guest.md) §1; confirm with
 `qm config 140`, it may have grown), and the copy is sequential, so likely ten
 to twenty minutes — and the guest is slow while it runs. `--bwlimit` is there
 if that matters.
@@ -855,7 +855,7 @@ Prove, then destroy — the same order as step 5's refusal to use `drives=all`.
 
 Then tell the guest it is on flash, using the exact volid `qm config` now
 reports and preserving the flags
-[`build-the-lab-guest.md`](build-the-lab-guest.md) §1 already sets:
+[`build-the-lab-guest.md`](../build-the-lab-guest.md) §1 already sets:
 
 ```bash
 qm set 140 --scsi0 large_data:vm-140-disk-0,discard=on,iothread=1,ssd=1
@@ -1013,7 +1013,7 @@ stale, in the order they should be touched:
 > `stacks/lab/compose.yaml`'s retention comment, which said the lab's volume
 > shared the two spindles.
 
-- **[`../hardware.md`](../hardware.md)** — the Compute table's Storage column
+- **[`../hardware.md`](../../hardware.md)** — the Compute table's Storage column
   for `Saruman`, which reads `2× 1 TB SAS HDD, RAID 1` and is the reason the
   accessories entry says *"The Compute table's Storage column changes when #418
   fits them, and not before."* Model, capacity and **both serials** go into the
@@ -1025,12 +1025,12 @@ stale, in the order they should be touched:
   running per session are a **choice** rather than a constraint. A dated
   `[!NOTE]` on the ADR, status left `Accepted`, in the shape of the one already
   at the top of ADR-0029 and the three on ADR-0007. **Never a silent edit** —
-  [ADR-0001](../adr/0001-record-architecture-decisions.md) makes ADRs immutable.
+  [ADR-0001](../../adr/0001-record-architecture-decisions.md) makes ADRs immutable.
 - **ADR-0007**'s constraint sentence, quoted in #266 and #414, and **ADR-0017**,
   which quotes it verbatim to justify NVMe for the range. ADR-0017's argument
   was a separate fault domain and not only IOPS, so it survives — but the
   sentence it leans on has moved and the note should say so.
-- **[`../roadmap.md`](../roadmap.md)** — the #414 paragraph that repeats the
+- **[`../roadmap.md`](../../roadmap.md)** — the #414 paragraph that repeats the
   ninety-IOPS reasoning, the #418 entry, and #76 with whichever branch of step 6
   turned out to be true.
 - **`stacks/observability/prometheus/rules/network.rules.yaml`** — the iLO
@@ -1042,8 +1042,8 @@ stale, in the order they should be touched:
   single-drive, `cpqDaPhyDrvIndex="0"`. The rule expressions are index-agnostic
   so nothing is broken, but the tests stop describing the machine the day this
   runbook succeeds.
-- **[`build-the-lab-guest.md`](build-the-lab-guest.md)** and
-  **[`build-the-lab-domain.md`](build-the-lab-domain.md)** — both tell the
+- **[`build-the-lab-guest.md`](../build-the-lab-guest.md)** and
+  **[`build-the-lab-domain.md`](../build-the-lab-domain.md)** — both tell the
   reader to leave the Proxmox disk cache at the default *because #76 is open and
   nobody has confirmed the controller absorbs writes*. Whichever branch step 6
   lands on changes that argument.
@@ -1121,7 +1121,7 @@ settling it is most of the value of doing the fit carefully.
 12. ~~**Whether the existing drives are SAS or SATA.**~~ `cpqDaPhyDrvType` reads
     `3` (sata) for both, on a metric whose enumeration carries a distinct
     `4: sas`, and the model string is `MM1000GBKAL` — while
-    [`../hardware.md`](../hardware.md) and ADR-0007 both say **SAS**. Step 3's
+    [`../hardware.md`](../../hardware.md) and ADR-0007 both say **SAS**. Step 3's
     `pd all show detail` prints the interface type authoritatively, and settling
     it is a free by-product of a visit that is happening anyway. **Do not
     correct either document from an SNMP enum alone**, and note that ADR-0007

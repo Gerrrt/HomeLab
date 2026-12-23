@@ -50,8 +50,8 @@ tests:
                 at-turn-on or never — so no recurring test is coming.
                 upsTestResultsSummary will hold its last result indefinitely and
                 every other rule in this file will stay quiet. Set it back to
-                biweekly in the NMC; see docs/runbooks/fit-the-ups-battery.md.
-              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/fit-the-ups-battery.md#6-enable-scheduled-self-tests"
+                biweekly in the NMC; see docs/runbooks/records/fit-the-ups-battery.md.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/records/fit-the-ups-battery.md#6-enable-scheduled-self-tests"
               first_step: "Set the self-test schedule back to biweekly in the NMC"
       # A minute inside `for: 15m`: pending, not firing.
       - eval_time: 14m
@@ -85,8 +85,8 @@ tests:
                 at-turn-on or never — so no recurring test is coming.
                 upsTestResultsSummary will hold its last result indefinitely and
                 every other rule in this file will stay quiet. Set it back to
-                biweekly in the NMC; see docs/runbooks/fit-the-ups-battery.md.
-              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/fit-the-ups-battery.md#6-enable-scheduled-self-tests"
+                biweekly in the NMC; see docs/runbooks/records/fit-the-ups-battery.md.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/records/fit-the-ups-battery.md#6-enable-scheduled-self-tests"
               first_step: "Set the self-test schedule back to biweekly in the NMC"
 
   # --- UpsSelfTestScheduleOff: fires on unknown(1), the third arm ---------
@@ -113,8 +113,8 @@ tests:
                 at-turn-on or never — so no recurring test is coming.
                 upsTestResultsSummary will hold its last result indefinitely and
                 every other rule in this file will stay quiet. Set it back to
-                biweekly in the NMC; see docs/runbooks/fit-the-ups-battery.md.
-              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/fit-the-ups-battery.md#6-enable-scheduled-self-tests"
+                biweekly in the NMC; see docs/runbooks/records/fit-the-ups-battery.md.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/records/fit-the-ups-battery.md#6-enable-scheduled-self-tests"
               first_step: "Set the self-test schedule back to biweekly in the NMC"
 
   # --- UpsSelfTestScheduleOff: quiet on the value the card actually holds ----
@@ -179,7 +179,7 @@ tests:
                 1.3.6.1.4.1.318.1.1.1.7.2`. Do NOT run a test by hand to clear
                 this — a test transfers the load to battery, which on a weak
                 pack is the outage the alert exists to warn about.
-              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/fit-the-ups-battery.md#6-enable-scheduled-self-tests"
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/records/fit-the-ups-battery.md#6-enable-scheduled-self-tests"
               first_step: "Read the card's schedule; don't run a test by hand"
 
   # --- UpsSelfTestStale: quiet on a brand-new metric ------------------------
@@ -498,7 +498,7 @@ tests:
               severity: critical
               category: power
             exp_annotations:
-              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/fit-the-ups-battery.md#4-run-one-self-test-and-read-it-from-both-ends"
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/records/fit-the-ups-battery.md#4-run-one-self-test-and-read-it-from-both-ends"
               summary: "UPS mjolnir failed its self-test (result 3)"
               description: >-
                 2=doneWarning 3=doneError 4=aborted. A UPS that cannot complete a
@@ -1013,7 +1013,7 @@ tests:
               severity: warning
               category: power
             exp_annotations:
-              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/fit-the-ups-battery.md"
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/records/fit-the-ups-battery.md"
               summary: "UPS mjolnir's battery pack is 3.0 years old"
               description: >-
                 The card's Last Battery Replacement date is 3.0

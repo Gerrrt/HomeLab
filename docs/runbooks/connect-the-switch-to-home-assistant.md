@@ -17,7 +17,7 @@ the RouterOS update
 
 Three earlier decisions keep Home Assistant away from the switch, and this
 runbook opens each one by the narrowest amount. The RouterOS API is off
-([`swap-the-switch.md`](swap-the-switch.md) §1.4). Winterfell is blocked from
+([`swap-the-switch.md`](records/swap-the-switch.md) §1.4). Winterfell is blocked from
 the switch LAN ([ADR-0025](../adr/0025-close-the-switch-lan-to-winterfell.md)).
 The switch speaks TLS only
 ([ADR-0041](../adr/0041-run-the-crs326-on-routeros-and-keep-neo-and-its-switch-lan.md)).
