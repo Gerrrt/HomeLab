@@ -209,11 +209,12 @@ Install the team server as a durable service, on `gjallarhorn` over SSH from
    just made:
 
    ```zsh
-   sudo -u sliver env SLIVER_ROOT_DIR=/var/lib/sliver /usr/local/bin/sliver-server operator --name gerrrt --lhost 10.0.30.33 --permissions all --save /dev/shm/gerrrt.cfg
+   sudo -u sliver env SLIVER_ROOT_DIR=/var/lib/sliver /usr/local/bin/sliver-server operator --name gerrrt --lhost 10.0.30.33 --save /dev/shm/gerrrt.cfg
    ```
 
-   `gerrrt.cfg` is an operator credential: whoever holds it controls the server.
-   Keep it out of the repo.
+   This Sliver (v1.5.43) has no `--permissions` flag: an operator made here is
+   full-access, which is the intent. `gerrrt.cfg` is an operator credential:
+   whoever holds it controls the server. Keep it out of the repo.
 4. Record it in the secrets file, on `gjallarhorn`:
 
    ```zsh
