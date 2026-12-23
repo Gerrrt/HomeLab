@@ -116,20 +116,19 @@ absent is as deliberate as what is here:
   Hue bridge is its own radio and the speakers are Wi-Fi, and no USB radio
   means where `trinity` sits is not this service's concern.
 - **Two custom integrations, and they are ours.** `home-assistant/custom_components/`
-  holds `ring_push_guard`, two version-gated patches that keep Ring's push
-  receiver alive. One is for `ring_doorbell` 0.9.14, whose push parser dies on
-  Ring pushes without a `ding.id` [ADR-0101](../../docs/adr/0101-patch-ring-doorbells-push-parser-locally-until-upstream-ships-a-fix.md).
-  The other is for `firebase_messaging` 0.4.5, the push client underneath,
-  which shuts down on a push whose `crypto-key` header has two parameters
+  holds `ring_push_guard`, a version-gated patch that keeps Ring's push
+  receiver alive. It is for `firebase_messaging` 0.4.5, the push client under
+  the Ring integration, which shuts down on a push whose `crypto-key` header
+  has two parameters and takes every real-time Ring event with it
   [ADR-0110](../../docs/adr/0110-patch-firebase-messagings-header-parsing-locally-until-upstream-ships-a-fix.md).
-  Either failure takes every real-time Ring event with it. Beside it,
+  Beside it,
   `pyatv_scan_guard` patches pyatv 0.18.0, whose scan by address asks a
   HomePod only for a service it does not answer, so the Apple TV integration
   cannot add one from another subnet
   [ADR-0113](../../docs/adr/0113-patch-pyatvs-unicast-scan-locally-until-upstream-ships-a-fix.md).
   Both are mounted read-only like the packages and are reviewed here. Neither
   is a HACS channel. Each patch is deleted when its fixed library reaches
-  Home Assistant, and each component with its last patch.
+  Home Assistant, and its component with it.
 
 ## Layout
 
