@@ -24,7 +24,7 @@
   "scripts/check_ingest_bind.py": 36,
   "scripts/check_loki_coverage.py": 67,
   "scripts/check_mounted_config.py": 21,
-  "scripts/check_mutation.py": 39,
+  "scripts/check_mutation.py": 41,
   "scripts/check_network_inventory.py": 66,
   "scripts/check_pf_hygiene.py": 59,
   "scripts/check_private_findings.py": 48,

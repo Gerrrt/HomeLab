@@ -34,8 +34,8 @@ mutant counts as hung after five times its suite's time plus a second.**
 - **A stale cost fails nothing.** It only makes the shards less even.
 - **Five, not fifteen.** The time it multiplies is measured while mutmut traces
   the suite, which is slower than a mutant's own run. A limit that is too short
-  would show as a higher score, since a timeout counts as killed. No suite's
-  counts moved.
+  would show as a higher score, since a timeout counts as killed. No unchanged
+  suite's counts moved.
 - **The memory fixtures' children have a hard limit of 1 GB,** which a child
   cannot raise.
 
@@ -50,6 +50,8 @@ mutant counts as hung after five times its suite's time plus a second.**
 
 ## Consequences
 
+- The first run split this way took 25 minutes in its longest shard and 12 in its
+  shortest, 151 between them.
 - A suite that honestly takes five times as long under a mutant now counts
   that mutant as killed.
 - The recorded seconds have to be refreshed by hand.
