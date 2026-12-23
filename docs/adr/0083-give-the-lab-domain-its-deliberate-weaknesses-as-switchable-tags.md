@@ -13,7 +13,7 @@ secret in `phoenix.env`) and
 > the DCs, where this ADR's six changed nothing on merge. The text here is
 > left as written, per ADR-0001 and ADR-0115.
 >
-> [ADR-0228](0228-manage-labadmin-with-laps-and-give-ramuh-a-gmsa-each-with-a-reader-switch.md) adds two more switches in this model, `laps`
+> [ADR-0229](0229-manage-labadmin-with-laps-and-give-ramuh-a-gmsa-each-with-a-reader-switch.md) adds two more switches in this model, `laps`
 > and `gmsa`. Each widens who may read a managed password that a plain run
 > configures correctly.
 

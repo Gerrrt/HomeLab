@@ -280,8 +280,8 @@ build, preview one stage at a time and apply it before previewing the next:
 | `replica` | §4 | `leviathan` promoted and left on NT5DS, then each DC's resolver set to its partner and loopback |
 | `join` | §5, the join only | `titan`, `ramuh`, `carbuncle` and `siren` joined |
 | `endpoint_admin` | §2 | `labadmin`, the local administrator Windows 11's setup made on each endpoint, created from `LAB_ENDPOINT_ADMIN_PASSWORD` when it is missing |
-| `laps_base` | §5a | Windows LAPS: the schema, the `LAPS Readers` group, and the policy that has each endpoint manage its own `labadmin` password ([ADR-0228](../adr/0228-manage-labadmin-with-laps-and-give-ramuh-a-gmsa-each-with-a-reader-switch.md)). **The schema change cannot be undone** |
-| `gmsa_base` | §5a | The KDS root key, the gMSA `gmsa-task`, and `ramuh`'s hourly `Lab-GmsaTask` that runs as it (ADR-0228) |
+| `laps_base` | §5a | Windows LAPS: the schema, the `LAPS Readers` group, and the policy that has each endpoint manage its own `labadmin` password ([ADR-0229](../adr/0229-manage-labadmin-with-laps-and-give-ramuh-a-gmsa-each-with-a-reader-switch.md)). **The schema change cannot be undone** |
+| `gmsa_base` | §5a | The KDS root key, the gMSA `gmsa-task`, and `ramuh`'s hourly `Lab-GmsaTask` that runs as it (ADR-0229) |
 | `exporter` | §7 | `windows_exporter` at the pinned version, and the 9182 rule admitting `alexander` |
 | `licence` | §7 | The weekly gauge on the four servers, and the rearm count printed in the play output |
 | `population` | §5 | The people in [`population.yaml`](../../ansible/population/population.yaml): an OU per department under `OU=People`, their groups under `OU=Groups`, and the users, `authgen` among them, with passwords derived from `LAB_POPULATION_SEED` |
@@ -309,7 +309,7 @@ The tiers, the shares and the SOC agents (the rest of §5, and §11's deployment
 are applied by the `tiers`, `shares` and `soc` tags. The eleven from `kerberoast`
 to `gmsa` are the deliberate weaknesses ([ADR-0083](../adr/0083-give-the-lab-domain-its-deliberate-weaknesses-as-switchable-tags.md),
 [ADR-0141](../adr/0141-switch-three-of-the-dcs-shipped-defaults-and-keep-dsheuristics.md)
-for `unsigned_ldap`, `maq` and `spooler`, and ADR-0228 for `laps` and `gmsa`), each off until asked for and driven one at a time — §5a
+for `unsigned_ldap`, `maq` and `spooler`, and ADR-0229 for `laps` and `gmsa`), each off until asked for and driven one at a time — §5a
 below.
 `ansible-playbook population-credentials.yml` prints the population's passwords,
 on `phoenix`, when you need one.
@@ -967,7 +967,7 @@ the DCs the same way
 ([ADR-0141](../adr/0141-switch-three-of-the-dcs-shipped-defaults-and-keep-dsheuristics.md)).
 Two more, `laps` and `gmsa`, each let one more account read a password Windows
 manages
-([ADR-0228](../adr/0228-manage-labadmin-with-laps-and-give-ramuh-a-gmsa-each-with-a-reader-switch.md)).
+([ADR-0229](../adr/0229-manage-labadmin-with-laps-and-give-ramuh-a-gmsa-each-with-a-reader-switch.md)).
 A plain run leaves all eleven absent.
 
 > [!IMPORTANT]

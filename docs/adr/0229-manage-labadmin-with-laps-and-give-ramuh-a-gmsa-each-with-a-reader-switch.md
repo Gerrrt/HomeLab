@@ -1,4 +1,4 @@
-# ADR-0228: Manage labadmin with LAPS and give ramuh a gMSA, each with a reader switch
+# ADR-0229: Manage labadmin with LAPS and give ramuh a gMSA, each with a reader switch
 
 **Status:** Accepted · 2026-12 · adds to
 [ADR-0083](0083-give-the-lab-domain-its-deliberate-weaknesses-as-switchable-tags.md)

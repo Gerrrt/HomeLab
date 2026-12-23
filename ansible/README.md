@@ -90,12 +90,12 @@ covered in the runbook's [*Run it from `phoenix`*][run] section.
     endpoints, created when missing. LAPS manages its password from then on.
   - `tiers`: the five tier OUs, the three tier admins, the `Tier 0 Admins`
     group, and the members placed in `Servers`/`Workstations` (#448).
-  - `laps_directory`, `laps_policy`: Windows LAPS ([ADR-0228]). The first runs on
+  - `laps_directory`, `laps_policy`: Windows LAPS ([ADR-0229]). The first runs on
     `bahamut` and extends the schema, which cannot be undone, and makes `LAPS
     Readers`. The second runs on the endpoints and has each manage its own
     `labadmin` password, encrypted to that group.
   - `gmsa_account`, `gmsa_task`: the managed service account `gmsa-task`, and
-    the hourly task `ramuh` runs as it ([ADR-0228]).
+    the hourly task `ramuh` runs as it ([ADR-0229]).
   - `gpos`: the GPOs, ensured on `bahamut` compare-first, so a second run
     writes nothing.
     - *Deny Tier 0 Logon on Members*, as #414 built it by hand, and since
@@ -136,7 +136,7 @@ covered in the runbook's [*Run it from `phoenix`*][run] section.
     more that switch the DCs' shipped defaults ([ADR-0141]). `unsigned_ldap`
     and `spooler` run on both DCs, `maq` on `bahamut`.
   - `weakness_laps`, `weakness_gmsa`: one more account that can read the
-    endpoints' LAPS passwords, or fetch the gMSA's ([ADR-0228]). Both on
+    endpoints' LAPS passwords, or fetch the gMSA's ([ADR-0229]). Both on
     `bahamut`, off by default.
   - `dns_forwarder`: shared by both DC roles.
   - `dns_client`: a guest's IPv4 resolvers, set through `netsh interface ipv4`
@@ -185,7 +185,7 @@ covered in the runbook's [*Run it from `phoenix`*][run] section.
 The `tiers`, `shares` and `soc` tags (#448) apply the rest of §5's skeleton and
 `build-the-soc-guest.md` §11's agents. The eleven from `kerberoast` to `gmsa` are
 [#449](https://github.com/Gerrrt/HomeLab/issues/449)'s and #2412's deliberate weaknesses
-([ADR-0083], [ADR-0141] and [ADR-0228]), each off until asked for:
+([ADR-0083], [ADR-0141] and [ADR-0229]), each off until asked for:
 `weakness_<name>_state` is `absent` by default, so a plain run leaves none of
 them present. `unsigned_ldap`, `maq` and `spooler` are shipped defaults on the DCs, so for `maq` and
 `spooler` a plain run is the change: it sets the quota to 0 and disables
@@ -268,7 +268,7 @@ guest.
 [ADR-0083]: ../docs/adr/0083-give-the-lab-domain-its-deliberate-weaknesses-as-switchable-tags.md
 [ADR-0141]: ../docs/adr/0141-switch-three-of-the-dcs-shipped-defaults-and-keep-dsheuristics.md
 [ADR-0188]: ../docs/adr/0188-plant-a-honey-account-in-the-lab-domain.md
-[ADR-0228]: ../docs/adr/0228-manage-labadmin-with-laps-and-give-ramuh-a-gmsa-each-with-a-reader-switch.md
+[ADR-0229]: ../docs/adr/0229-manage-labadmin-with-laps-and-give-ramuh-a-gmsa-each-with-a-reader-switch.md
 [ADR-0085]: ../docs/adr/0085-check-the-lab-domains-host-keys-against-keys-read-through-the-guest-agent.md
 [runbook]: ../docs/runbooks/build-the-lab-domain.md
 [run]: ../docs/runbooks/build-the-lab-domain.md#run-it-from-phoenix
