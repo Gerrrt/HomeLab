@@ -97,9 +97,9 @@ Ansible, Sysmon and BloodHound each closed with its issue, and the record is in
   weaknesses.** Every weakness role exists, one tag each. What is left is
   to use them: apply one weakness at a time, find its path in BloodHound, exploit it from `ragnarok`, and record
   what Wazuh and Zeek saw as an exercise in [`exercises/`](exercises/). One
-  sub-issue per weakness, six in all; four are left:
-  #1477 DCSync, #1478 resource-based constrained delegation, #1479
-  unconstrained delegation and #1480 constrained delegation. It closes when
+  sub-issue per weakness, six in all; three are left:
+  #1478 resource-based constrained delegation, #1479 unconstrained
+  delegation and #1480 constrained delegation. It closes when
   all six are recorded, each with a detection outcome. The three switches of ADR-0141 (`unsigned_ldap`,
   `maq`, `spooler`) are off by default and are not among the six. → [runbook](runbooks/build-the-lab-domain.md)
 - **[#1781](https://github.com/Gerrrt/HomeLab/issues/1781) NTLM relay into

@@ -6,12 +6,12 @@
 Against Enterprise ATT&CK 20.1. What a score means, and how to open
 [`layer.json`](layer.json) in the Navigator, is in [README.md](README.md).
 
-31 techniques: 0 configured, 21 proved in CI, 10 seen on the lab.
+31 techniques: 0 configured, 20 proved in CI, 11 seen on the lab.
 
 | Technique | Name | Tactics | Score | Evidence |
 | --- | --- | --- | --- | --- |
 | T1003.002 | Security Account Manager | credential-access | 2 | Wazuh 100126, proved in CI |
-| T1003.006 | DCSync | credential-access | 2 | Wazuh 100105, proved in CI<br>Wazuh 100106, proved in CI |
+| T1003.006 | DCSync | credential-access | 3 | Wazuh 100105, proved in CI<br>Wazuh 100106, proved in CI<br>exercise 2026-12-23, seen on the lab |
 | T1018 | Remote System Discovery | discovery | 3 | exercise 2026-12-08, seen on the lab<br>exercise 2026-12-07, seen on the lab |
 | T1021.001 | Remote Desktop Protocol | lateral-movement | 2 | Wazuh 100128, proved in CI |
 | T1021.004 | SSH | lateral-movement | 2 | Loki SshLoginFromUnexpectedSubnet, proved in CI<br>Loki SshLoginOutsideExpectedSet, proved in CI |
@@ -20,7 +20,7 @@ Against Enterprise ATT&CK 20.1. What a score means, and how to open
 | T1053.005 | Scheduled Task | execution, persistence, privilege-escalation | 3 | exercise 2026-12-08, seen on the lab<br>exercise 2026-12-07, seen on the lab |
 | T1069.002 | Domain Groups | discovery | 3 | exercise 2026-12-08, seen on the lab<br>exercise 2026-12-07, seen on the lab |
 | T1078 | Valid Accounts | stealth, persistence, privilege-escalation, initial-access | 2 | Loki SshLoginOutsideExpectedSet, proved in CI<br>Loki SwitchLoginFromUnexpectedSource, proved in CI |
-| T1078.002 | Domain Accounts | stealth, persistence, privilege-escalation, initial-access | 3 | Wazuh 100121, proved in CI<br>exercise 2026-12-23, seen on the lab |
+| T1078.002 | Domain Accounts | stealth, persistence, privilege-escalation, initial-access | 3 | Wazuh 100121, proved in CI<br>exercise 2026-12-23, seen on the lab<br>exercise 2026-12-23, seen on the lab |
 | T1087.002 | Domain Account | discovery | 3 | exercise 2026-12-08, seen on the lab<br>exercise 2026-12-07, seen on the lab |
 | T1098.004 | SSH Authorized Keys | persistence, privilege-escalation | 2 | Loki HostCredentialTouched, proved in CI |
 | T1110 | Brute Force | credential-access | 2 | Wazuh 100121, proved in CI<br>Loki SshBruteForce, proved in CI<br>Loki SshBruteForceSevere, proved in CI |
