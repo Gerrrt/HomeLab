@@ -36,7 +36,8 @@
 # Also static: scripts/attack_layer.py --check, that docs/attack/'s ATT&CK
 # coverage map is the one the rules give (ADR-0190); and
 # scripts/wazuh5_ruleset.py check, the Wazuh 5.0 Sigma rules in
-# stacks/scratch/wazuh/ruleset (ADR-0219).
+# stacks/scratch/wazuh/ruleset (ADR-0219), and that the replay cases it shares
+# with stacks/soc still match.
 #
 # Not covered: Velociraptor's init.vql (no offline parser) and the analyst's
 # scan0-egress.nft (nft -c needs CAP_NET_ADMIN).
