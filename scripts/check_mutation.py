@@ -32,9 +32,8 @@ WHICH SUITES A RUN MUTATES
 
 The weekly workflow, mutation.yml, mutates every suite (ADR-0225): `--all`
 split over eight runners by `--shard I/N`. Mutating them all made about 54,000
-mutants and took about an hour on four cores when this was written, and a
-hosted runner was shut down part-way through each of the largest single runs,
-so one job is not enough. The split is fixed by the suites' file sizes, and
+mutants when this was written, and the shards' first run took about three and
+a half hours between them, so one job is not enough. The split is fixed by the suites' file sizes, and
 every suite is in exactly one shard. `make mutation` runs `--all` on one host
 with the cores for it.
 
@@ -44,6 +43,16 @@ this script's own suite, which proves the machinery end to end in minutes; it
 does not re-measure the rest. A fixture file that lives outside its script (a
 JSON under stacks/, say) does not by itself bring its suite into a --base run;
 a full run does.
+
+A MUTANT THAT NEVER STOPS
+
+mutmut limits a mutant's time, not its memory, and the limit is fifteen times
+the suite's own. A mutant that turns a loop's `i += 1` into `i = 1` can append
+to a list for all of it, which is enough to take a hosted runner down with
+every score it had (ADR-0228). So every process of a run gets at most
+MEMORY_CAP of address space: the mutant raises MemoryError, its suite fails,
+and it counts as killed. Linux enforces the cap; macOS does not, so watch
+memory when mutating there.
 
 WHAT IT CANNOT SEE
 
@@ -77,6 +86,7 @@ import math
 import os
 import pathlib
 import re
+import resource
 import shutil
 import subprocess
 import sys
@@ -91,6 +101,9 @@ REQUIREMENTS = SCRIPTS / "requirements-mutation.txt"
 SELF = ("scripts/check_mutation.py", "scripts/requirements-mutation.txt")
 SLACK = 1
 STALE = 2
+# Per process. mutmut runs one mutant a core, and a hosted runner has 4 GB a
+# core; generating mutants, the largest honest use, needs about 0.5 GB.
+MEMORY_CAP = 3 * 1024**3
 KILLED = {"killed", "timeout", "caught by type check"}
 NOT_KILLED = {"survived", "no tests"}
 # What mutmut can also say about a mutant, none of which counts either way:
@@ -296,6 +309,20 @@ def stage(work: pathlib.Path, picked: list[str]) -> None:
     subprocess.run(["git", "add", "-A"], cwd=work, check=True)
 
 
+def cap_memory() -> None:
+    """Limit this process, and all it starts, to MEMORY_CAP of address space."""
+    _soft, hard = resource.getrlimit(resource.RLIMIT_AS)
+    cap = MEMORY_CAP if hard == resource.RLIM_INFINITY else min(MEMORY_CAP, hard)
+    resource.setrlimit(resource.RLIMIT_AS, (cap, cap))
+
+
+def allocates(size: int) -> bool:
+    """Whether a capped child process can allocate this many bytes."""
+    code = f"bytearray({size})"
+    run = subprocess.run([sys.executable, "-c", code], preexec_fn=cap_memory, capture_output=True, check=False)
+    return run.returncode == 0
+
+
 def measure(picked: list[str]) -> tuple[dict[str, float], list[str]]:
     path = tool_path()
     problems: list[str] = []
@@ -309,7 +336,9 @@ def measure(picked: list[str]) -> tuple[dict[str, float], list[str]]:
         children = str(max(1, os.cpu_count() or 1))
         # Not captured: mutmut's progress reaches the log as it goes, so a run
         # that dies part-way shows how far it got.
-        run = subprocess.run([*tool, "run", "--max-children", children], cwd=work, env=env, check=False)
+        run = subprocess.run(
+            [*tool, "run", "--max-children", children], cwd=work, env=env, preexec_fn=cap_memory, check=False
+        )
         if run.returncode:
             return {}, ["mutmut run failed; a suite that fails in-process cannot be mutated"]
         res = subprocess.run(
@@ -414,6 +443,13 @@ def self_test() -> int:
         ("a suite with no floor fails", len(check_floors([*suites_, "scripts/c.py"], floors)), 1),
         ("a floor with no suite fails", len(check_floors(["scripts/a.py"], floors)), 1),
     ]
+    if sys.platform == "linux":
+        cases += [
+            ("a capped process can allocate what an honest suite needs", allocates(MEMORY_CAP // 4), True),
+            ("a capped process cannot allocate past the cap", allocates(MEMORY_CAP + 1), False),
+        ]
+    else:
+        print("  SKIP the memory cap: only Linux enforces RLIMIT_AS")
     failed = 0
     for name, got, want in cases:
         if got == want:
