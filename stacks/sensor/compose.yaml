@@ -167,6 +167,8 @@ services:
       - "2375"
     mem_limit: 64m
     memswap_limit: 64m
+    # The estate's x-service-defaults value, which this file has no copy of.
+    pids_limit: 512
     # Non-root and read-only, as the estate's proxy, where it was measured:
     # 65534 with the socket's group, /run and /tmp on tmpfs.
     user: "65534:65534"

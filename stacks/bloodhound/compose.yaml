@@ -32,8 +32,8 @@
 # `init: true`, `pids_limit`, the logging driver, the socket proxy — are argued
 # in those files and not here. What is written out is where this stack differs.
 #
-# EVERY mem_limit HERE IS A BOUND, NOT A MEASUREMENT, and Alloy has none. The
-# rest of the 8 GiB guest is for Alloy, the kernel, Docker and page cache.
+# EVERY mem_limit HERE IS A BOUND, NOT A MEASUREMENT. The rest of the 8 GiB
+# guest is for the kernel, Docker and page cache.
 
 name: bloodhound
 
@@ -293,6 +293,8 @@ services:
       - "2375"
     mem_limit: 64m
     memswap_limit: 64m
+    # The estate's x-service-defaults value, which this file has no copy of.
+    pids_limit: 512
     # Non-root and read-only, as the estate's proxy, where it was measured:
     # 65534 with the socket's group, /run and /tmp on tmpfs.
     user: "65534:65534"
@@ -305,6 +307,14 @@ services:
     cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
+    healthcheck:
+      # The estate's probe (#845); stacks/observability/compose.yaml's
+      # docker-socket-proxy has the reasoning.
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2375/version"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
 
   # ---------------------------------------------------------------------------
   # Alloy — this guest's collector, pushing to alexander and never to VLAN 99.
@@ -327,6 +337,10 @@ services:
     logging: *default-logging
     init: true
     pids_limit: 1024
+    # soc's, sensor's and analyst's limit for the same Alloy, so that it cannot
+    # take the memory of the Postgres that holds the graph.
+    mem_limit: 1024m
+    memswap_limit: 1024m
     # `bloodhound` for BloodHound's metrics and the pushes off the host, and
     # the private one for the socket proxy.
     networks: [bloodhound, socket-proxy]
@@ -381,9 +395,24 @@ services:
       - /rootfs/run:size=64k,mode=0755
     depends_on:
       docker-socket-proxy:
-        condition: service_started
+        condition: service_healthy
     ports:
       - "127.0.0.1:${ALLOY_PORT:-12345}:12345"
+    healthcheck:
+      # The estate's probe (#845); stacks/observability/compose.yaml's alloy
+      # has the reasoning.
+      test:
+        - CMD
+        - bash
+        - -c
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/12345
+          && printf 'GET /-/ready HTTP/1.0\r\n\r\n' >&3
+          && head -n1 <&3 | grep -q ' 200 '
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
 
 networks:
   bloodhound:
