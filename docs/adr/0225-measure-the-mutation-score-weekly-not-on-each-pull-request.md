@@ -5,7 +5,7 @@
 
 > [!NOTE]
 > **Why the runners were shut down is corrected by
-> [ADR-0228](0228-cap-the-memory-a-mutant-may-use.md), 2026-12.** It was one
+> [ADR-0230](0230-cap-the-memory-a-mutant-may-use.md), 2026-12.** It was one
 > runaway mutant, not the size of the runs, so a shard that is shut down is
 > not a reason to add shards. The weekly run and its eight shards stand.
 

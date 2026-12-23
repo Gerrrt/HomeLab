@@ -9,7 +9,7 @@ name: Mutation score
 # Weekly, not on each pull request (ADR-0225). In its first two weeks in ci.yml
 # it never found a weakened suite. Its failures were floors not yet recorded,
 # and three runners shut down part-way through by a mutant that used all their
-# memory, which check_mutation.py now caps (ADR-0228). Weekly it mutates every
+# memory, which check_mutation.py now caps (ADR-0230). Weekly it mutates every
 # suite, which also catches a mutmut bump or a fixture outside its script that
 # moves a score.
 #

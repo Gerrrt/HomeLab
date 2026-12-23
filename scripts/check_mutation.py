@@ -49,7 +49,7 @@ A MUTANT THAT NEVER STOPS
 mutmut limits a mutant's time, not its memory, and the limit is fifteen times
 the suite's own. A mutant that turns a loop's `i += 1` into `i = 1` can append
 to a list for all of it, which is enough to take a hosted runner down with
-every score it had (ADR-0228). So the shim lets each test grow by at most
+every score it had (ADR-0230). So the shim lets each test grow by at most
 MEMORY_CAP: the mutant raises MemoryError, its suite fails, and it counts as
 killed. Generating the mutants is not capped, since for a large suite it needs
 over 3 GB. The cap reads /proc, so it works on Linux only: watch memory when

@@ -1,4 +1,4 @@
-# ADR-0228: Cap the memory a mutant may use
+# ADR-0230: Cap the memory a mutant may use
 
 **Status:** Accepted · 2026-12 · amends
 [ADR-0225](0225-measure-the-mutation-score-weekly-not-on-each-pull-request.md)
