@@ -42,7 +42,7 @@ while after a force-push, and forks keep it indefinitely.
 ## Before you start
 
 1. **Rotate the credentials first.** See
-   [`rotate-snmp-community.md`](../rotate-snmp-community.md) and regenerate the CA
+   [`rotate-snmp-community.md`](rotate-snmp-community.md) and regenerate the CA
    and leaf certificates. Anything ever pushed to a public repository is
    compromised regardless of what you do to the history — the purge stops it
    being *trivially* discoverable, not from having been seen.
@@ -107,7 +107,7 @@ git clone HomeLab-backup-<sha>.bundle HomeLab-restored
 by reflex.
 
 **The repository ruleset refuses this push while it is active.**
-[`.github/rulesets/main.json`](../../../.github/rulesets/main.json) blocks
+[`.github/rulesets/main.json`](../../.github/rulesets/main.json) blocks
 force-pushes to `main` (`non_fast_forward`) with no bypass actor, so the
 `--force` below is refused. **Only the owner switches the ruleset off**, on
 GitHub under *Settings → Rules*, for the push alone, and switches it back on
@@ -177,6 +177,6 @@ gitleaks detect --no-banner --redact -c .gitleaks.toml --log-opts="--all"
 Defensible, and the cost is that you must be explicit about it. The credentials
 are rotated, so what remains in history is a dead string and a set of
 passphrase-encrypted keys. Document that decision in
-[`security.md`](../../security.md) rather than leaving a reader to discover it — a
+[`security.md`](../security.md) rather than leaving a reader to discover it — a
 known, accepted, written-down exposure reads very differently from an
 overlooked one.

@@ -657,6 +657,6 @@ care how many times you write it.
 ## Also required
 
 Rotating the live credential does not remove the old one from git history.
-Follow [`purge-git-history.md`](records/purge-git-history.md) as well — one without the
+Follow [`purge-git-history.md`](purge-git-history.md) as well — one without the
 other leaves the job half done. That runbook needs the old communities written
 into `.purge-secrets.txt`, so do it while you still have them.

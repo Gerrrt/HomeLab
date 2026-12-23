@@ -420,7 +420,7 @@ public repository must be treated as compromised.
 | Passphrase-encrypted TLS private keys under `certificates/`, added in `efb2632` and deleted in `647d90a` | Purged from history and superseded by a new CA. Treat the old keys as compromised wherever they were trusted, and re-point anything that trusted the old CA ([runbook](runbooks/generate-certificates.md)) |
 | Decrypted secrets in editor undo files, written by `make secrets-edit` | Found 2026-08-20 on `prometheus`: three live communities, mode 664. Shredded, and the editor is now hardened first. They never left the host, so they were not rotated on that basis |
 | Alertmanager webhook URL and the MokerLink SNMP community, in a local Claude Code session transcript | Found 2026-08-20 and redacted; never committed or synced. The webhook topic was rotated. The community **retired 2026-11-05**, when the CRS326 replaced the switch ([#444](https://github.com/Gerrrt/HomeLab/issues/444)) |
-| Pre-purge objects still served by GitHub after the history rewrite | **Pending**, checked 2026-12-22, on [#2389](https://github.com/Gerrrt/HomeLab/issues/2389): old pull requests still reference them. Both credentials were rotated before the rewrite ([how to re-check](runbooks/records/purge-git-history.md#afterwards)) |
+| Pre-purge objects still served by GitHub after the history rewrite | **Pending**, checked 2026-12-22, on [#2389](https://github.com/Gerrrt/HomeLab/issues/2389): old pull requests still reference them. Both credentials were rotated before the rewrite ([how to re-check](runbooks/purge-git-history.md#afterwards)) |
 | Alertmanager published on `0.0.0.0`, letting anyone who could reach it silence an alert | Fixed 2026-08-30: `9093` binds to `127.0.0.1` ([ADR-0012](adr/0012-publish-only-ports-with-an-off-host-consumer.md)) |
 | Prometheus and Loki published on `0.0.0.0` with no authentication | Fixed: a token per client, over TLS ([#182](https://github.com/Gerrrt/HomeLab/issues/182)). **One thing remains, deliberately:** loopback is unauthenticated, because a local user there already holds the SOPS key |
 | The lab's Prometheus and Loki published to VLAN 30 with no authentication | **Closed 2026-11-12** the same way ([#834](https://github.com/Gerrrt/HomeLab/issues/834)). **One residual:** nothing pages if the lab's proxy is bypassed; see [*Segmentation*](#who-can-write-to-the-metric-and-log-stores) |
@@ -431,7 +431,7 @@ public repository must be treated as compromised.
 
 A row that is still pending links the issue that tracks it. The procedures are in
 [`rotate-snmp-community.md`](runbooks/rotate-snmp-community.md) and
-[`purge-git-history.md`](runbooks/records/purge-git-history.md).
+[`purge-git-history.md`](runbooks/purge-git-history.md).
 
 ### The BMC stays on the lab segment
 

@@ -42,7 +42,7 @@ cost table). Two things about that path are the real gap:
 
 **What the answer is not.** Not SOPS-in-git — ADR-0037 rejected that for the
 tier's root, and this key is one of the ones purged from this repository's
-history ([`purge-git-history.md`](records/purge-git-history.md)). Not a passphrase —
+history ([`purge-git-history.md`](purge-git-history.md)). Not a passphrase —
 [`gen-certs.sh`](../../scripts/gen-certs.sh) closes that trade deliberately in
 its header, and says how to reopen it if you disagree. So the control is
 medium, not cryptography: **one copy, on the offline medium that already holds
