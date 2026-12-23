@@ -13,7 +13,7 @@ page is the map.
 
 | VMID | Template | Source | Installer driven by | Node, and status |
 | --- | --- | --- | --- | --- |
-| 901 | `tpl-ubuntu-2604` | `ubuntu.pkr.hcl` | autoinstall, `cidata` disc | `Saruman`, built and usable; also on `gandalf`, first built 2026-12-14, the base of fimbulwinter and gjallarhorn ([`build-fimbulwinter.md`](../docs/runbooks/build-fimbulwinter.md)) |
+| 901 | `tpl-ubuntu-2604` | `ubuntu.pkr.hcl` | autoinstall, `cidata` disc | `Saruman`, built and usable, the base of eden and devbox-linux; also on `gandalf`, first built 2026-12-14, the base of fimbulwinter and gjallarhorn ([`build-fimbulwinter.md`](../docs/runbooks/build-fimbulwinter.md)) |
 | 902 | `tpl-kali` | `kali.pkr.hcl` | Debian preseed, Packer HTTP | `gandalf`, built twice and smoke-tested, 2026-11-09, through `gandalf`'s own API ([#790](https://github.com/Gerrrt/HomeLab/issues/790)); the attack VM's base, with the XFCE desktop and `xrdp` since [ADR-0209](../docs/adr/0209-keep-ragnarok-on-as-a-desktop-that-reaches-hackthebox.md), not yet rebuilt with them |
 | 903 | `tpl-debian-13` | `debian.pkr.hcl` | Debian preseed, Packer HTTP | `Saruman`, built twice and smoke-tested, 2026-10-08 ([#920](https://github.com/Gerrrt/HomeLab/issues/920)) |
 | 904 | `tpl-fedora-server` | `fedora.pkr.hcl` | Kickstart, `OEMDRV` disc | `Saruman`, built twice and smoke-tested, 2026-10-08 ([#920](https://github.com/Gerrrt/HomeLab/issues/920)) |
@@ -23,7 +23,7 @@ page is the map.
 | 908 | `tpl-gentoo` | `gentoo.pkr.hcl` | Gentoo's cloud image, imported as 918 and cloned (`proxmox-clone`) | `Saruman`, built twice and smoke-tested, 2026-10-09 ([#920](https://github.com/Gerrrt/HomeLab/issues/920)); rebuilt from a newer image and smoke-tested, 2026-12-22 |
 | 909 | `tpl-nixos` | `nixos.pkr.hcl` | the minimal ISO, a typed boot command, then `nixos/install.sh` over SSH | `Saruman`, built twice and smoke-tested, 2026-10-09 ([#920](https://github.com/Gerrrt/HomeLab/issues/920)) |
 | 910 | `tpl-kali-saruman` | `kali.pkr.hcl` (`kali-saruman`) | Debian preseed, Packer HTTP: 902's build on `Saruman`, without the desktop | `Saruman`, built and smoke-tested, rebuilt 2026-10-14 ([#1194](https://github.com/Gerrrt/HomeLab/issues/1194)); garuda's base ([#921](https://github.com/Gerrrt/HomeLab/issues/921), [ADR-0091](../docs/adr/0091-put-a-kali-purple-analyst-workstation-on-saruman.md)) |
-| 911 | `tpl-win11-pro` | `windows.pkr.hcl` | Autounattend, `ANSWERS` disc | `Saruman`, built and smoke-tested (rebuilt 2026-10-07, #846); also the base for `dot-windows`. Also on `gandalf`, built by 2026-12-20, grendel's base ([`build-the-range-targets.md`](../docs/runbooks/build-the-range-targets.md)) |
+| 911 | `tpl-win11-pro` | `windows.pkr.hcl` | Autounattend, `ANSWERS` disc | `Saruman`, built and smoke-tested (rebuilt 2026-10-07, #846); also the base for `dot-windows` and `devbox-win`. Also on `gandalf`, built by 2026-12-20, grendel's base ([`build-the-range-targets.md`](../docs/runbooks/build-the-range-targets.md)) |
 | 912 | `tpl-ws2025-eval` | `windows.pkr.hcl` | Autounattend, `ANSWERS` disc | `Saruman`, built and smoke-tested (rebuilt 2026-10-07 with the `SetupComplete.cmd` fix, #846). Also on `gandalf`, built by 2026-12-20, fafnir's base ([`build-the-range-targets.md`](../docs/runbooks/build-the-range-targets.md)) |
 
 ```bash
