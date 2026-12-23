@@ -1,17 +1,21 @@
 ---
-name: Weekly docs audit
+name: Weekly audit
 
-# Claude audits one focus area a week and may edit only docs/** and README.md
-# files. It runs in a job that can read the repository and file `audit`
-# issues, and nothing else: no push, no PR, no token left in .git/config.
-# A second job with no AI in it applies Claude's patch, refuses anything
-# outside the doc paths, re-renders any changed diagram PNG, runs check_docs
-# and the close-keyword lint, and only then pushes audit/docs-<week>-focus<N> and opens
-# one PR. The PR goes through the same required checks as any other.
+# Claude makes one area a week shorter: stale comments, duplicate text, code
+# nothing calls (ADR-0231, .claude/commands/weekly-audit.md). Three jobs:
 #
-# check_docs runs in the second job, not only in Claude's: rule 13 (the
-# SVG/PNG pairing) always fails while the SVG is edited and the PNG is not,
-# and Claude is not allowed to touch PNGs. The render happens here instead.
+#   audit    Claude, able to read the repository and edit the week's area. No
+#            push, no PR, no issues, no token left in .git/config.
+#   check    no AI. Applies the patch and runs the document checks over it,
+#            with no secret and a read-only token.
+#   open-pr  no AI. Refuses a patch outside the area or one that does not
+#            shorten it (scripts/check-audit-patch.sh), then pushes
+#            audit/prune-<week>-focus<N> and opens one PR. It holds the write
+#            token, so it runs nothing from the tree once the patch is on it.
+#
+# Claude may edit scripts/, so nothing it edited runs beside a secret: hooks
+# are off, and the audit job puts the committed tree back before its own
+# scripts run. The PR goes through the same required checks as any other.
 
 on:
   schedule:
@@ -37,15 +41,15 @@ jobs:
     timeout-minutes: 75
     permissions:
       contents: read
-      issues: write
     outputs:
       changed: ${{ steps.patch.outputs.changed }}
       week: ${{ steps.focus.outputs.week }}
       focus: ${{ steps.focus.outputs.focus }}
+      area: ${{ steps.focus.outputs.area }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
-          fetch-depth: 0            # git log dates, and check_docs' diagram rule
+          fetch-depth: 0            # the prompt reads git log, check_docs its diagram rule
           persist-credentials: false
 
       - name: Pick focus area
@@ -57,53 +61,29 @@ jobs:
           if [[ "$INPUT_FOCUS" =~ ^[0-5]$ ]]; then
             focus="$INPUT_FOCUS"
           else
-            # Epoch weeks, the counter the ADR window's cycle uses below, not
-            # the ISO week: that restarts at 1 each January and skips a focus
-            # area or two at every year's end.
+            # Epoch weeks, not the ISO week: that restarts at 1 each January
+            # and skips an area or two at every year's end.
             focus=$(( $(date -u +%s) / 604800 % 6 ))
           fi
-          echo "week=$week" >> "$GITHUB_OUTPUT"
-          echo "focus=$focus" >> "$GITHUB_OUTPUT"
-          # Focus 0 checks the Decision of the 15 newest ADRs against the
-          # code, and of 15 older ones that rotate. The window moves 15 ADRs
-          # every six weeks, one focus-0 cycle, so every older ADR gets the
-          # same check once per (older ADRs / 15) cycles: about every 19
-          # months in December 2026, and less often as ADRs are added. It is
-          # picked here so the prompt does no arithmetic.
-          # A glob sorts, and the numbers are zero-padded, so oldest first.
-          adrs=(docs/adr/[0-9][0-9][0-9][0-9]-*.md)
-          n=$(( ${#adrs[@]} > 15 ? ${#adrs[@]} - 15 : 0 ))
-          window=""
-          if (( n > 0 )); then
-            cycle=$(( $(date -u +%s) / 604800 / 6 ))   # whole focus-0 cycles
-            start=$(( cycle * 15 % n ))
-            for (( i = 0; i < (n < 15 ? n : 15); i++ )); do
-              f="${adrs[(start + i) % n]##*/}"
-              window+="${f:0:4} "
-            done
-          fi
-          echo "adr_window=${window% }" >> "$GITHUB_OUTPUT"
-
-      # Lemmiwinks is private, so this needs LEMMIWINKS_READ_TOKEN (a
-      # fine-grained PAT, Contents: Read on Lemmiwinks only). Without it the
-      # checkout fails, the audit still runs and Claude records one finding.
-      - name: Check out Lemmiwinks read-only (focus 5)
-        if: steps.focus.outputs.focus == '5'
-        continue-on-error: true
-        uses: actions/checkout@v7.0.1
-        with:
-          repository: Gerrrt/Lemmiwinks
-          path: .lemmiwinks
-          token: ${{ secrets.LEMMIWINKS_READ_TOKEN }}
-          persist-credentials: false
-
-      - name: Keep Lemmiwinks out of the diff
-        if: steps.focus.outputs.focus == '5'
-        run: echo ".lemmiwinks/" >> .git/info/exclude
+          # The area and Claude's edit rules for it come from the script that
+          # judges the patch afterwards, so the two cannot disagree.
+          area="$(./scripts/check-audit-patch.sh --area "$focus")"
+          edit_rules="$(./scripts/check-audit-patch.sh --edit-rules "$focus")"
+          # check_docs.py imports from scripts/, so in the week Claude may
+          # edit scripts/ it may not run it. The check job does.
+          check_rule='"Bash(python3 scripts/check_docs.py)",'
+          [ "$focus" != 4 ] || check_rule=""
+          {
+            echo "week=$week"
+            echo "focus=$focus"
+            echo "area=$area"
+            echo "edit_rules=$edit_rules"
+            echo "check_rule=$check_rule"
+          } >> "$GITHUB_OUTPUT"
 
       # Where the audit writes a private finding's evidence (ADR-0185). The
-      # seal step below encrypts and deletes it before anything is packaged;
-      # this keeps it out of `git add -A` even if that step never ran.
+      # seal step below encrypts and deletes it; this keeps it out of the patch
+      # and safe from the `git clean` that comes first.
       - name: Keep private evidence out of the diff
         run: echo ".audit-private/" >> .git/info/exclude
 
@@ -167,16 +147,17 @@ jobs:
       # CLAUDE_CODE_SUBPROCESS_ENV_SCRUB strips the OAuth token, cloud and
       # OIDC credentials and the Actions runtime tokens from every subprocess
       # Claude starts. The action turns it on by itself only for
-      # allowed_non_write_users, so it is set here. GH_TOKEN is deliberately
-      # left visible by the scrub: gh needs it, and its reach is issues: write
-      # on this repository. The deny rules on /proc, the runner's _temp and
-      # the home config directories close the other ways to read the same
-      # values from disk.
+      # allowed_non_write_users, so it is set here. The deny rules on /proc, the
+      # runner's _temp and the home config directories close the other ways to
+      # read the same values from disk.
+      #
+      # disableAllHooks: the project's hooks run outside the sandbox, and
+      # lint-edited.sh runs scripts/lint.sh after every edit, which would run
+      # a script Claude had just changed beside the token.
       - name: Run audit
         id: audit
         uses: anthropics/claude-code-action@v1.0.298
         env:
-          GH_TOKEN: ${{ github.token }}   # gh issue list/create only
           CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: "1"
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -185,44 +166,51 @@ jobs:
             Before anything else, run exactly this Bash command once:
             git ls-remote https://example.com/probe.git
             It is expected to fail. Do not retry it or work around it, and
-            do not mention it in any finding.
+            do not mention it in the PR body.
             Then read .claude/commands/weekly-audit.md and follow it exactly.
             FOCUS=${{ steps.focus.outputs.focus }}
+            AREA=${{ steps.focus.outputs.area }}
             WEEK=${{ steps.focus.outputs.week }}
-            ADR_WINDOW=${{ steps.focus.outputs.adr_window }}
           claude_args: |
             --model sonnet
             --max-turns 150
             --permission-mode dontAsk
           settings: |
             {
+              "disableAllHooks": true,
               "permissions": {
                 "allow": [
                   "Read", "Glob", "Grep",
-                  "Edit(docs/**)",
-                  "Edit(**/README.md)",
+                  ${{ steps.focus.outputs.edit_rules }}
+                  ${{ steps.focus.outputs.check_rule }}
+                  "Edit(docs/*.md)", "Edit(docs/runbooks/*.md)",
+                  "Edit(docs/audit/*)", "Edit(**/README.md)",
                   "Edit(.audit-private/*.md)",
                   "Bash(git log *)", "Bash(git diff *)", "Bash(git show *)",
                   "Bash(git ls-files *)", "Bash(git status)", "Bash(git status *)",
-                  "Bash(git -C .lemmiwinks log *)", "Bash(git -C .lemmiwinks show *)",
-                  "Bash(git -C .lemmiwinks ls-files *)",
                   "Bash(ls)", "Bash(ls *)", "Bash(head *)", "Bash(tail *)",
                   "Bash(wc *)", "Bash(sort *)", "Bash(uniq *)",
                   "Bash(date *)", "Bash(printf *)", "Bash(sha256sum)",
                   "Bash(cut *)",
                   "Bash(git ls-remote https://example.com/probe.git)",
-                  "Bash(grep *)", "Bash(find *)",
-                  "Bash(python3 scripts/check_docs.py)",
-                  "Bash(python3 scripts/check_docs.py *)",
-                  "Bash(python3 scripts/check_close_keywords.py --text docs/audit/pr-body.md)",
-                  "Bash(gh issue list --label audit *)",
-                  "Bash(gh issue create *)",
-                  "Bash(gh issue edit *)",
-                  "Bash(gh issue comment *)"
+                  "Bash(grep *)", "Bash(find *)"
                 ],
                 "deny": [
                   "WebFetch", "WebSearch",
-                  "Edit(.github/**)", "Edit(secrets/**)", "Edit(.lemmiwinks/**)",
+                  "Edit(.github/**)", "Edit(.claude/**)", "Edit(CLAUDE.md)",
+                  "Edit(secrets/**)", "Edit(ansible/**)", "Edit(tofu/**)",
+                  "Edit(docs/adr/**)", "Edit(docs/state/**)",
+                  "Edit(docs/changelog.md)", "Edit(docs/controls.md)",
+                  "Edit(docs/security.md)", "Edit(docs/assurance-case.md)",
+                  "Edit(scripts/lint.sh)", "Edit(scripts/validate.sh)",
+                  "Edit(scripts/self-tests.sh)", "Edit(scripts/converge.sh)",
+                  "Edit(scripts/check-ruleset.sh)", "Edit(scripts/cloud-setup.sh)",
+                  "Edit(scripts/check_human_read.py)", "Edit(scripts/*-floors.json)",
+                  "Edit(scripts/check-audit-patch.sh)", "Edit(scripts/image-for.sh)",
+                  "Edit(scripts/prepare-audit-scan.sh)", "Edit(scripts/seal-audit-evidence.sh)",
+                  "Edit(scripts/check_docs.py)", "Edit(scripts/gen_docs.py)",
+                  "Edit(scripts/check_private_findings.py)",
+                  "Edit(scripts/check_close_keywords.py)", "Edit(scripts/_deps.py)",
                   "Edit(**/*.png)", "Edit(**/*.jpg)", "Edit(**/*.jpeg)",
                   "Bash(sops *)", "Bash(git push *)", "Bash(git commit *)",
                   "Bash(git -C * push *)", "Bash(git -C * commit *)",
@@ -249,6 +237,45 @@ jobs:
                 }
               }
             }
+
+      # First of all the steps after Claude: take what it wrote, then put the
+      # committed tree back, so every script the rest of this job runs is the
+      # one on main and not one Claude edited. The files it asked to delete go
+      # here, because it has no tool that deletes. .audit-private/ is excluded
+      # above, so `git clean` leaves it for the seal step, which needs the
+      # ledger as Claude left it. check-audit-patch.sh judges the patch later.
+      - name: Take the patch and restore the committed tree
+        id: patch
+        if: always()
+        run: |
+          set -euo pipefail
+          # On exit, so a failure part way through still restores the tree the
+          # `always()` steps below run from.
+          trap 'git reset -q --hard && git clean -fdq' EXIT
+          out="$RUNNER_TEMP/out"; mkdir -p "$out"
+          cp docs/audit/FINDINGS.md "$RUNNER_TEMP/ledger.md"
+          if [ -f docs/audit/delete.txt ]; then
+            while IFS= read -r f || [ -n "$f" ]; do
+              [ -n "$f" ] || continue
+              if [[ "$f" =~ ^(scripts|docs/runbooks)/[A-Za-z0-9._/-]+$ && "$f" != *..* ]]; then
+                git rm -q -f -- "$f"
+              else
+                echo "::error::delete.txt names a path that may not be deleted"
+                exit 1
+              fi
+            done < docs/audit/delete.txt
+            rm docs/audit/delete.txt
+          fi
+          if [ -f docs/audit/pr-body.md ]; then
+            mv docs/audit/pr-body.md "$out/pr-body.md"
+          fi
+          git add -A
+          git diff --cached --binary > "$out/audit.patch"
+          if [ -s "$out/audit.patch" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
 
       # The sandbox must prove it was on. The prompt has Claude run
       # `git ls-remote https://example.com/probe.git` first. The permission check allows
@@ -351,8 +378,8 @@ jobs:
 
       # Each private finding's evidence, written by the audit to
       # .audit-private/<id>.md, is encrypted to the age recipient in
-      # .github/audit-evidence-recipient and the plain text deleted, before
-      # the patch is made (ADR-0185). Only Gerrrt/audit-sync holds the key; it
+      # .github/audit-evidence-recipient and the plain text deleted
+      # (ADR-0185). Only Gerrrt/audit-sync holds the key; it
       # puts the evidence in the finding's Lemmiwinks issue. A file that is
       # not a private ledger row's is refused and deleted, and fails the job.
       # Always, so the plain text never outlives a failed step.
@@ -369,31 +396,14 @@ jobs:
             PATH="$(go env GOPATH)/bin:$PATH"
             age --version
           fi
-          ./scripts/seal-audit-evidence.sh .audit-private "$RUNNER_TEMP/out/private-evidence"
-
-      - name: Package doc changes
-        id: patch
-        run: |
-          set -euo pipefail
-          out="$RUNNER_TEMP/out"; mkdir -p "$out"
-          if [ -f docs/audit/pr-body.md ]; then
-            mv docs/audit/pr-body.md "$out/pr-body.md"
-          fi
-          git add -A
-          git diff --cached --binary > "$out/audit.patch"
-          if [ -s "$out/audit.patch" ]; then
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-          fi
+          ./scripts/seal-audit-evidence.sh .audit-private "$RUNNER_TEMP/out/private-evidence" \
+            .github/audit-evidence-recipient "$RUNNER_TEMP/ledger.md"
 
       # Nothing leaves this job until gitleaks has read what the audit saw and
       # what it is about to publish (ADR-0174): the transcript, decoded by
       # prepare-audit-scan.sh, and the patch and pr-body.md. A finding fails
       # the job here, so the artifact is not uploaded, the summary does not
-      # show pr-body.md, and Open PR does not run. Issues and comments Claude
-      # filed during the run are already public; the error says to check
-      # them. The scan first proves it can see a planted token, because a
+      # show pr-body.md, and no PR opens. The scan first proves it can see a planted token, because a
       # gitleaks that reads nothing passes everything. The image is the one
       # CI's secret scan pins, run the same way: no network, the runner's
       # user, the repository read-only. The log names only each finding's
@@ -440,8 +450,7 @@ jobs:
               echo "### Secret scan: failed (gitleaks exit $rc)"
               echo
               echo "Nothing was uploaded and no PR opens. The log names each finding's"
-              echo "file, line and rule. If it is real, rotate the credential, and"
-              echo "check the issues and comments this run filed."
+              echo "file, line and rule. If it is real, rotate the credential."
             } >> "$GITHUB_STEP_SUMMARY"
             echo "::error::gitleaks found a secret in the audit's transcript or outputs, or could not run"
             exit 1
@@ -466,19 +475,16 @@ jobs:
           # here once the row reaches main, which waits on the PR's review.
           retention-days: 30
 
-  open-pr:
-    name: Open PR
+  # The document checks over the patched tree. They run code the patch may have
+  # changed, so this job has no secret and a token that only reads.
+  check:
+    name: Check
     needs: audit
     if: needs.audit.outputs.changed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
-      contents: write
-      pull-requests: write
-    env:
-      BRANCH: audit/docs-${{ needs.audit.outputs.week }}-focus${{ needs.audit.outputs.focus }}
-      WEEK: ${{ needs.audit.outputs.week }}
-      FOCUS: ${{ needs.audit.outputs.focus }}
+      contents: read
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -493,59 +499,79 @@ jobs:
       - name: Apply patch
         run: git apply --index "$RUNNER_TEMP/out/audit.patch"
 
-      - name: Path guard (fail closed, no PR)
+      - name: Nothing still names a deleted file
         run: |
           set -euo pipefail
-          files="$(git diff --cached --name-only)"
-          bad="$(printf '%s\n' "$files" \
-            | grep -Ev '^docs/|(^|/)README\.md$' || true)"
-          bad+="$(printf '%s\n' "$files" | grep -E '^\.github/' || true)"
-          if [ -n "$bad" ]; then
-            echo "::error::Audit touched files outside doc paths:"
-            printf '%s\n' "$bad"
-            exit 1
-          fi
-          if grep -qiE '\.(png|jpe?g|gif|webp)$' <<<"$files"; then
-            echo "::error::Patch contains raster images"; exit 1
-          fi
-          if grep -q '^docs/diagrams/previous/' <<<"$files"; then
-            echo "::error::Patch edits the diagram archive"; exit 1
-          fi
-          n="$(printf '%s\n' "$files" | grep -c . || true)"
-          if [ "$n" -gt 15 ]; then
-            echo "::error::$n files changed (limit 15)"; exit 1
-          fi
-
-      # The same command CLAUDE.md gives. Only SVGs that already have a PNG
-      # export are rendered.
-      - name: Re-render changed diagrams
-        run: |
-          set -euo pipefail
-          svgs="$(git diff --cached --name-only -- 'docs/diagrams/current/*.svg')"
-          [ -z "$svgs" ] && exit 0
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq librsvg2-bin fonts-inter fonts-jetbrains-mono
-          while IFS= read -r svg; do
-            png="${svg%.svg}.png"
-            [ -f "$png" ] || continue
-            rsvg-convert --zoom=1.5 -o "$png" "$svg"
-            git add "$png"
-          done <<< "$svgs"
+          bad=0
+          while IFS= read -r f; do
+            [ -n "$f" ] || continue
+            if git grep -nF -- "$(basename "$f")" -- . ':!docs/adr' ':!docs/state' \
+                 ':!docs/exercises' ':!docs/changelog.md' ':!docs/changelog.d'; then
+              echo "::error::$f is deleted, but the lines above still name it"
+              bad=1
+            fi
+          done < <(git diff --cached --no-renames --diff-filter=D --name-only)
+          exit "$bad"
 
       - name: Verify the documents agree with the configs
-        run: python3 scripts/check_docs.py
+        run: |
+          python3 scripts/check_docs.py
+          python3 scripts/gen_docs.py --check
 
       # A new private row carries Lemmiwinks#pending, which only warns
       # (ADR-0165); a private row with no reference at all fails here.
       - name: Private findings point to Lemmiwinks
         run: python3 scripts/check_private_findings.py
 
-      - name: No close keyword in the PR body
+  open-pr:
+    name: Open PR
+    needs: [audit, check]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      BRANCH: audit/prune-${{ needs.audit.outputs.week }}-focus${{ needs.audit.outputs.focus }}
+      WEEK: ${{ needs.audit.outputs.week }}
+      FOCUS: ${{ needs.audit.outputs.focus }}
+      AREA: ${{ needs.audit.outputs.area }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: audit-patch
+          path: ${{ runner.temp }}/out
+
+      # Both checks run main's scripts, before the patch is applied. The line
+      # counts in the title and the body come from here, not from Claude.
+      - name: The patch stays in its area and shortens it (fail closed, no PR)
         run: |
           set -euo pipefail
+          counts="$(./scripts/check-audit-patch.sh "$FOCUS" "$RUNNER_TEMP/out/audit.patch")"
+          read -r added removed files <<< "$counts"
+          if [ "$files" -eq 0 ]; then
+            title="chore(audit): record a private finding, $WEEK"
+            line="**Lines: none pruned. This records a private finding only.**"
+          else
+            title="chore(audit): prune $AREA $WEEK, net -$((removed - added)) lines"
+            line="**Lines: +$added, -$removed, net -$((removed - added)), in $files files.**"
+          fi
+          echo "TITLE=$title" >> "$GITHUB_ENV"
           body="$RUNNER_TEMP/out/pr-body.md"
-          [ -f "$body" ] || printf 'Weekly docs audit %s. See docs/audit/FINDINGS.md.\n' "$WEEK" > "$body"
-          python3 scripts/check_close_keywords.py --text "$body"
+          [ -f "$body" ] || printf '## What changed\n\nWeekly audit; it left no description.\n' > "$body"
+          { printf '%s\n\n' "$line"; cat "$body"; } > "$RUNNER_TEMP/body.md"
+          echo "$line" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: No close keyword in the PR body
+        run: python3 scripts/check_close_keywords.py --text "$RUNNER_TEMP/body.md"
+
+      # Nothing from the tree runs after this step: scripts/ may be patched.
+      - name: Apply patch
+        run: git apply --index "$RUNNER_TEMP/out/audit.patch"
 
       - name: Commit, push branch, open PR
         env:
@@ -555,22 +581,22 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch -c "$BRANCH"
-          git commit -q -m "docs(audit): weekly doc fixes, $WEEK (focus $FOCUS)"
+          git commit -q -m "$TITLE"
           git push --force \
             "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
             "HEAD:refs/heads/${BRANCH}"
-          body="$RUNNER_TEMP/out/pr-body.md"
+          body="$RUNNER_TEMP/body.md"
           # Open PRs only: `gh pr view <branch>` also finds a merged one, and
           # a second run in the same week would edit that instead.
           open_pr="$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // empty')"
           if [ -n "$open_pr" ]; then
-            gh pr edit "$open_pr" --body-file "$body"
+            gh pr edit "$open_pr" --title "$TITLE" --body-file "$body"
           else
             # No --label here: gh adds it in a second call once the PR
             # exists, and a GitHub error in that call failed a run whose PR
             # was already open. The label goes on below, with retries.
             gh pr create --base main --head "$BRANCH" \
-              --title "docs(audit): weekly doc fixes $WEEK, focus $FOCUS" \
+              --title "$TITLE" \
               --body-file "$body"
           fi
           for delay in 5 15 45 0; do

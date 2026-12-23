@@ -1,39 +1,22 @@
 ---
 # The media tier: ADR-0008's media server, placed with the screens it serves.
 #
-# Deployed on: smaug (10.0.40.30, VLAN 40 / CasaBonita) — the ThinkServer TS150
-#              of #413, running TrueNAS per ADR-0040. DEPLOYED 2026-09-19, from
-#              a copy of this directory's two files at /mnt/erebor/apps/stack,
-#              under TrueNAS's own Docker — docs/runbooks/build-the-nas.md §6.
-#              From root's converge checkout since ADR-0148, 2026-11-30.
-#              Audiobookshelf joined it 2026-09-29 (§6.5).
-#              Navidrome joined it 2026-09-30 (§6.6).
-#              Authored on 2026-09-16, before the pool existed, as
-#              stacks/sensitive was authored before trinity was built.
+# Deployed on: smaug (10.0.40.30, VLAN 40 / CasaBonita), the ThinkServer TS150 of
+#              #413, on TrueNAS's own Docker (ADR-0040, build-the-nas.md §6).
 # Deploy with:  NOT `make up STACK=media`. That target renders a secrets file
-#              this stack does not have — by decision, #528 and
-#              docs/security.md § Secrets — on a box with neither make nor sops.
-#              Since ADR-0148 smaug converges on main hourly, as root, from
-#              a checkout at /mnt/erebor/apps/converge/HomeLab, and deploys
-#              this directory with scripts/smaug-up.sh: the .env from
-#              .env.example, the cdrip build, `docker compose up -d`.
-#              docs/runbooks/converge-the-host.md §On smaug has the setup.
-#              The root-run collectors TrueNAS's cron calls come from the
-#              same checkout (build-the-nas.md §6.4, §6.7, §6.8), and
-#              cdrip/ since ADR-0147 is the build context of the one service
-#              built here.
+#              this stack does not have (docs/security.md § Secrets), on a box
+#              with neither make nor sops. smaug converges on main hourly, as
+#              root, and deploys this directory with scripts/smaug-up.sh
+#              (ADR-0148; docs/runbooks/converge-the-host.md §On smaug).
+#              cdrip/ is the build context of the one service built here.
 #
 # ---------------------------------------------------------------------------
 # Why this stack is three media services
 # ---------------------------------------------------------------------------
-# ADR-0016 decided Jellyfin alone, and deferred Plex until a screen on 40
-# turned out to have no working Jellyfin client. None did, so ADR-0056
-# declines Plex. Audiobookshelf (#140, ADR-0050) joined Jellyfin on the argument
-# that an audiobook library is the same kind of data in the same place, and
-# brought the one thing Jellyfin does not do: listening progress that follows
-# a person between a phone, a car and a speaker. Navidrome (#141) joined the
-# next day for music, which is the weakest thing Jellyfin does, with the
-# Subsonic API's ecosystem of phone clients behind it.
+# Jellyfin plays video (ADR-0016), and ADR-0056 declines Plex. Audiobookshelf
+# (#140, ADR-0050) keeps listening progress that follows a person between a
+# phone, a car and a speaker, which Jellyfin does not. Navidrome (#141) serves
+# music, the weakest thing Jellyfin does, to the Subsonic API's phone clients.
 #
 # MakeMKV (ADR-0114) is a fourth, and not a server: it is behind the `rip`
 # profile and runs only while someone is ripping a disc in smaug's drive.
@@ -84,8 +67,8 @@ services:
   # ---------------------------------------------------------------------------
   # Jellyfin — the media server the televisions reach directly (#138, ADR-0016)
   # ---------------------------------------------------------------------------
-  # MEASURED 2026-09-16 on the pinned image, and each of these is a line
-  # someone would otherwise have to guess at:
+  # MEASURED, and each of these is a line someone would otherwise have to
+  # guess at. Re-check them when the image moves:
   #
   #   1. The image declares NO user, so it runs as root unless told otherwise.
   #      This stack's servers run as a numeric non-root user, 65534, and so
@@ -126,24 +109,15 @@ services:
     # and one 4K stream saturating the box.
     group_add:
       - "${RENDER_GID:?}"
-    # The Intel HD P630 in the E3-1225 v6. ADR-0040 made a live iGPU the
-    # HARDWARE half of its reopen condition and said explicitly that a P630 the
-    # host can see and a P630 a container can use are different claims — this
-    # device line is where the second claim is made. build-the-nas.md §6.1 is
-    # where it was tested, on 2026-09-19, and it passed: the node is listed
-    # inside the container, `id` there carries the render group, and a forced
-    # transcode ran through VAAPI and h264_qsv at about five times real time.
+    # The Intel HD P630 in the E3-1225 v6. A P630 the host can see and one a
+    # container can use are different claims (ADR-0040): this device line
+    # makes the second, and build-the-nas.md §6.1 is where it was tested,
+    # through VAAPI and h264_qsv.
     devices:
       - /dev/dri:/dev/dri
-    # A ceiling to catch a leak, not a measurement. Idle it was 65 MiB at
-    # first and 420 MiB on 2026-12-22 (`docker stats`, with Audiobookshelf at
-    # 99 MiB of 1g and Navidrome at 127 MiB of 1g). Transcoding one film to
-    # 720p it held at 621 to 643 MiB and about 260% CPU, and a library scan with
-    # nothing new moved nothing (both 2026-12-22). That transcode encoded with
-    # h264_qsv but decoded and deinterlaced (yadif) on the CPU, to burn in a
-    # picture subtitle track, so it is near the heaviest single stream. 2g is
-    # over three times it; a second stream or a scan of new files is not yet
-    # measured.
+    # A ceiling to catch a leak, not a measurement: over three times one heavy
+    # transcode (README.md). Neither a second stream nor a scan of new files
+    # is in that reading.
     mem_limit: 2g
     memswap_limit: 2g
     cap_drop: [ALL]
@@ -161,18 +135,15 @@ services:
       # a series does not restore which episode anyone was on.
       #
       # A BIND MOUNT ON erebor/apps, not a named volume, and that is the whole
-      # of ADR-0045's second decision. As a named volume this lived on
-      # erebor/ix-apps/docker — the dataset TrueNAS gives its Docker — while
-      # build-the-nas.md §4 called erebor/apps the dataset that is backed up,
-      # so the dataset the table named held nothing Jellyfin writes (#484).
-      # A path under erebor/apps makes that table true, and it is a path a
-      # ZFS snapshot can name: scripts/backup-nas.sh, on the monitoring host,
-      # reads this directory out of the dataset's newest periodic snapshot
-      # over the 99 → 40:22 pass and encrypts what arrives THERE. Jellyfin is
-      # never stopped for it; the snapshot is the quiesce. The directory is
-      # created 0755 65534:65534 before first start (§6) — a bind mount does
-      # not inherit the image's world-writable /config the way a fresh volume
-      # would, so the user: line above has to own it.
+      # of ADR-0045's second decision. A named volume would live on
+      # erebor/ix-apps/docker, the dataset TrueNAS gives its Docker, which is
+      # not the one backed up (#484). A path here is one a ZFS snapshot can
+      # name: scripts/backup-nas.sh, on the monitoring host, reads this
+      # directory out of the newest periodic snapshot over the 99 → 40:22 pass
+      # and encrypts what arrives THERE. Jellyfin is never stopped for it; the
+      # snapshot is the quiesce. The directory is created 0755 65534:65534
+      # before first start (§6): a bind mount does not inherit the image's
+      # world-writable /config, so the user: line above has to own it.
       - ${JELLYFIN_CONFIG_PATH:?}:/config
       # Transcode scratch and image caches. Regenerated on demand, so this is
       # the volume whose loss costs CPU rather than anything. Still a named
@@ -225,9 +196,8 @@ services:
   # boundary, and it is reached through the fifth pass in build-the-nas.md
   # §0.5 (`50 → 10.0.40.30:13378`) rather than by sharing a broadcast domain.
   #
-  # MEASURED 2026-09-22 on the pinned image, booted read-only as 65534 with a
-  # generated two-minute book, a root user, a scan, a progress write and a
-  # forced transcode:
+  # MEASURED, booted read-only as 65534 through a scan, a progress write and a
+  # forced transcode. Re-check when the image moves:
   #
   #   1. The image declares NO user, like Jellyfin. And it sets `PORT=80`,
   #      which a non-root process with every capability dropped cannot bind —
@@ -279,10 +249,9 @@ services:
       # See MEASURED (1). The in-container port equals the published one so a
       # log line naming the port names the one a client uses.
       PORT: "13378"
-    # A ceiling to catch a leak, not a measurement, as for Jellyfin. The
-    # numbers it is a ceiling over are 91 MiB idle and 119 MiB transcoding;
-    # the headroom is for scanning a real library, which is ffprobe over every
-    # file and the only work that will move it.
+    # A ceiling to catch a leak, as for Jellyfin, over 91 MiB idle and 119 MiB
+    # transcoding. The headroom is for scanning a real library, which is
+    # ffprobe over every file.
     mem_limit: 1g
     memswap_limit: 1g
     cap_drop: [ALL]
@@ -333,8 +302,8 @@ services:
   # apps this repository will never have to maintain. It reads the same pool
   # Jellyfin does, from its own subdirectory, read-only.
   #
-  # MEASURED 2026-09-22 on the pinned image — the lines below that differ from
-  # Jellyfin's differ because of these:
+  # MEASURED. The lines below that differ from Jellyfin's differ because of
+  # these:
   #
   #   1. The image declares NO user, like Jellyfin, so it would run as root.
   #      Its `/data` and `/music` are `0:0` mode **755**, unlike Jellyfin's
@@ -417,8 +386,8 @@ services:
       - ${MUSIC_PATH:?}:/music:ro
     # PUBLISHED, with a named off-host consumer as ADR-0012 asks: the Subsonic
     # apps on the phones, which live on Hicks, through the 4533 pass in
-    # build-the-nas.md §0.5 (`50 → 10.0.40.30:4533`), created 2026-09-22. Everything on CasaBonita
-    # reaches it natively, as it reaches 8096.
+    # build-the-nas.md §0.5. Everything on CasaBonita reaches it natively, as
+    # it reaches 8096.
     ports:
       - "${NAVIDROME_BIND_ADDR:?}:4533:4533"
     healthcheck:
@@ -451,12 +420,11 @@ services:
   # there is no unauthenticated GUI on the segment with the game consoles —
   # the reason ADR-0114 declined running it all day.
   #
-  # READ FROM THE REGISTRY 2026-11-10, MEASURED ON SMAUG 2026-11-28 (§6.11
-  # step 5): the first start, a full DVD rip, and one trial per capability.
-  # (1) is MEASURED: only /init (PID 1) runs as root; dbus, Xvnc, openbox,
-  # nginx, makemkv and makemkvcon all run as `app`, 65534:65534, which is
-  # also in group 24 (cdrom), the group of /dev/sr0 and /dev/sg3 on the host.
-  # The capabilities and the memory ceiling below are MEASURED too.
+  # MEASURED ON SMAUG (§6.11 step 5): the first start, a full DVD rip, and one
+  # trial per capability. (1) included: only /init (PID 1) runs as root; dbus,
+  # Xvnc, openbox, nginx, makemkv and makemkvcon all run as `app`,
+  # 65534:65534, which is also in group 24 (cdrom), the group of /dev/sr0 and
+  # /dev/sg3 on the host.
   #
   #   1. The image declares NO user and starts `/init` as root, which creates
   #      the app user from USER_ID/GROUP_ID, prepares /config and runs MakeMKV
@@ -524,14 +492,12 @@ services:
     devices:
       - "${MAKEMKV_SR_DEVICE:?}:${MAKEMKV_SR_DEVICE:?}"
       - "${MAKEMKV_SG_DEVICE:?}:${MAKEMKV_SG_DEVICE:?}"
-    # MEASURED 2026-11-28: 155 MiB idle, 165 MiB with a disc open, and a
-    # peak of 498.5 MiB while ripping a full DVD (8.0 GB). Three times the
-    # peak, rounded up.
+    # Three times the measured peak of a full DVD rip (498.5 MiB), rounded up.
     mem_limit: 1536m
     memswap_limit: 1536m
-    # MEASURED 2026-11-28, one capability removed per trial. A set passed only
-    # if a rip wrote a 65534-owned file into rips/, the toolbar ejected the
-    # disc, and `docker compose stop` returned in ~3 s with exit code 0.
+    # MEASURED, one capability removed per trial. A set passed only if a rip
+    # wrote a 65534-owned file into rips/, the toolbar ejected the disc, and
+    # `docker compose stop` returned in ~3 s with exit code 0.
     #   CHOWN             kept: 10-init-users.sh fails `chown /etc/shadow`
     #   DAC_OVERRIDE      kept: 10-openbox.sh cannot create
     #                     /var/run/openbox/rc.xml
@@ -545,8 +511,7 @@ services:
     #   NET_BIND_SERVICE  ADDED: the image's /opt/base/sbin/nginx carries it as
     #                     a file capability, so without it in the bounding set
     #                     the exec fails (`Operation not permitted`) and the
-    #                     container exits 1 before 5800 listens. That was the
-    #                     first start's failure, with the set as written.
+    #                     container exits 1 before 5800 listens.
     # no-new-privileges holds: the drop to 65534 is setuid(2), not a setuid
     # binary, and the measured set ran with it.
     cap_drop: [ALL]
@@ -609,8 +574,7 @@ services:
   # runs it with `docker compose --profile cd run --rm cdrip`, which runs the
   # `command:` below, and an argument after `cdrip` replaces that command.
   #
-  # MEASURED ON SMAUG 2026-11-28, in a trial project of its own, ripping a
-  # 13-track, 54-minute CD:
+  # MEASURED ON SMAUG, in a trial project of its own, ripping a full CD:
   #
   #   1. No capabilities at all. As 65534 with group 24 (cdrom), it reads the
   #      TOC, analyses the drive, finds the offset and rips with cap_drop ALL.
@@ -656,24 +620,19 @@ services:
     devices:
       - "${MAKEMKV_SR_DEVICE:?}:${MAKEMKV_SR_DEVICE:?}"
       - "${MAKEMKV_SG_DEVICE:?}:${MAKEMKV_SG_DEVICE:?}"
-    # MEASURED 2026-11-28: 30 MiB through the TOC pass and a peak of
-    # 106.5 MiB while ripping and encoding. Five times the peak, rounded up.
+    # Five times the measured peak while ripping and encoding (106.5 MiB),
+    # rounded up.
     mem_limit: 512m
     memswap_limit: 512m
     cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
     read_only: true
-    # cdparanoia writes each track to /tmp as a WAV, about 10.1 MiB a minute,
-    # before it is encoded. Checking a FLAC already in the album folder
-    # decodes it into /tmp as well, and whipper holds that copy open after
-    # deleting it, so the space stays taken while the track is ripped again.
-    # MEASURED 2026-12-01: at 64m, re-running into a Def Leppard album folder
-    # pinned 51,626,444 bytes for track 1 and the rip of it stopped at
-    # 15,478,784, 3.6 KB short of 64 MiB, and no retry wrote a byte. 64m
-    # also refused any track over about 6 min 20 s. 256m holds a 25-minute
-    # track, or a 12-minute one beside its pinned copy. The tmpfs counts
-    # against mem_limit, and 256 MiB with the 106.5 MiB peak above fits 512m.
+    # cdparanoia writes each track here as a WAV, about 10.1 MiB a minute,
+    # before it is encoded. Re-ripping over an existing FLAC decodes that here
+    # too, and whipper holds the copy open after deleting it, so size for two
+    # copies: 64m filled and the rip stopped. 256m holds a 25-minute track, or
+    # a 12-minute one beside its pinned copy, and counts against mem_limit.
     tmpfs:
       - /tmp:size=256m
     working_dir: /output
@@ -725,8 +684,7 @@ services:
   # what keeps it inside Dependabot, the digest pins and `make validate`, the
   # argument ADR-0040 decision 2 made for keeping this stack in the repository.
   #
-  # MEASURED 2026-09-17 on the pinned image, and each is a line someone would
-  # otherwise guess at:
+  # MEASURED, and each is a line someone would otherwise guess at:
   #
   #   1. The image DOES declare a user — `nobody` — which is the opposite of
   #      Jellyfin above. The `user:` line below is still written out, because
@@ -782,9 +740,8 @@ services:
       #
       # `/proc/net` is a symlink to `/proc/self/net` and resolves in the
       # READING process's network namespace. A bridged container reading a
-      # bind-mounted host `/proc` therefore reports its own veth: measured
-      # 2026-09-17, `node_network_receive_bytes_total` named `eth0` and `lo`
-      # and nothing else, on a host with real NICs.
+      # bind-mounted host `/proc` therefore reports its own veth: measured,
+      # `eth0` and `lo` and nothing else, on a host with real NICs.
       #
       # That is worse than a gap. The Host Overview's throughput panels filter
       # `device!~"lo|veth.*|docker.*|br-.*"`, which `eth0` passes — so the
@@ -845,10 +802,8 @@ services:
     # rule, so the /run filesystem series this changes is read by nothing.
     tmpfs:
       - /host/run:size=64k,mode=0755
-    # PUBLISHED, with a named off-host consumer as ADR-0012 asks: Prometheus at
-    # 10.0.99.20, through the `99 → 40:9100` pass created and verified in
-    # position on 2026-09-16 (build-the-nas.md §0.5). That pass is what makes
-    # this the estate's first scraped host.
+    # PUBLISHED, with a named off-host consumer as ADR-0012 asks: Prometheus
+    # at 10.0.99.20, through the `99 → 40:9100` pass (build-the-nas.md §0.5).
     #
     # The bind address does NOT make this private. Everything on CasaBonita —
     # the televisions, the game consoles — shares this broadcast domain and
@@ -863,17 +818,13 @@ services:
       # every 30 seconds would spend real work proving a listener is up. `/` is
       # the landing page and answers 200 without collecting anything.
       #
-      # WHAT THAT COSTS, MEASURED AND ACCEPTED (#570). On 2026-09-19 a collector
-      # blocked on the faulting Exos (#558) and held /metrics for 2 h 40 min.
-      # TCP 9100 still accepted, `/` still answered, and this container read
-      # `healthy` the whole time. Probing /metrics would not have fixed that.
-      # Docker only marks a container unhealthy; `restart: unless-stopped` acts
-      # on exit, not on health. A restart needs a sidecar or a root cron, which
-      # is a second moving part on a host ADR-0040 keeps thin, to do what one
-      # command does. So the decision is: InstanceDown is the page for a hung
-      # exporter on this host, `docker restart media-node-exporter` is the
-      # first step (docs/runbooks/replace-the-nas-disk.md §1), and `healthy`
-      # here means the listener is up, not that a scrape will return.
+      # WHAT THAT COSTS, ACCEPTED (#570). A collector blocked on a faulting
+      # disk hangs /metrics while `/` still answers, so `healthy` means the
+      # listener is up, not that a scrape will return. Probing /metrics would
+      # not help: Docker only marks a container unhealthy and never restarts
+      # it for that. InstanceDown is the page for a hung exporter, and `docker
+      # restart media-node-exporter` is the first step
+      # (docs/runbooks/replace-the-nas-disk.md §1).
       test: ["CMD", "wget", "--spider", "-q", "http://localhost:9100/"]
       interval: 30s
       timeout: 5s

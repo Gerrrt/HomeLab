@@ -705,7 +705,7 @@ Six of those flags are worth knowing rather than copying.
 Leave the disk cache at the Proxmox default. ~~The Smart Array cache is enabled
 and battery-backed again since the pack was fitted on 2026-09-02
 ([#76](https://github.com/Gerrrt/HomeLab/issues/76)) — but
-[`replace-the-smart-storage-battery.md`](replace-the-smart-storage-battery.md)
+[`replace-the-smart-storage-battery.md`](records/replace-the-smart-storage-battery.md)
 records `cpqDaAccelWriteCachePercent` still reading `0`, unexplained. Until that
 is understood, `writeback` here leans on a cache nobody has confirmed is
 absorbing writes, and this build is the one that would notice.~~ Settled

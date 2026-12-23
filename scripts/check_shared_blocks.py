@@ -2,7 +2,8 @@
 """Every copy of a marked shared block is identical.
 
 Usage:
-  scripts/check_shared_blocks.py               check every tracked .sh, .py and .bash file
+  scripts/check_shared_blocks.py               check every tracked .sh, .py and .bash file,
+                                               and every stacks/*/compose.yaml
   scripts/check_shared_blocks.py --self-test   fixtures
 
 Some code here is copied on purpose. The collectors install onto their hosts
@@ -12,15 +13,22 @@ that lands in one copy and not the other is the failure that design invites:
 the 2026-11-11 audit found the `qm list` parser in three collectors, already
 drifted into three versions.
 
-A copy is marked, in a shell or Python comment, by a pair of lines:
+The compose files copy for another reason: the socket proxy and Alloy run in
+six stacks, and `extends` would hide what it moved out from every check that
+reads one compose.yaml as YAML (check_compose_health.py, check_image_pins.py).
+By 2026-12-22 bloodhound's copies had lost their healthchecks and a memory
+limit with nothing comparing them.
+
+A copy is marked, in a shell, Python or YAML comment, by a pair of lines:
 
   # shared-block: <name>
   ...
   # end shared-block: <name>
 
 Everything between the two marker lines is compared byte for byte across
-every tracked .sh, .py and .bash file that carries the name; a marker in any
-other file is not read. This fails when:
+every tracked .sh, .py and .bash file and every stacks/*/compose.yaml that
+carries the name; a marker in any other file is not read, and neither is a copy
+nobody marked. This fails when:
 
   - two copies of one name differ;
   - a name appears only once, because a block with no second copy is a
@@ -101,7 +109,7 @@ def check(files: dict[str, str]) -> list[str]:
 
 def tracked_files() -> dict[str, str]:
     out = subprocess.run(
-        ["git", "ls-files", "-z", "*.sh", "*.py", "*.bash"],
+        ["git", "ls-files", "-z", "*.sh", "*.py", "*.bash", "stacks/*/compose.yaml"],
         cwd=REPO,
         capture_output=True,
         check=True,
@@ -170,6 +178,31 @@ def self_test() -> int:
         else:
             print("\033[0;31m  FAIL\033[0m a drifted copy in a git tree passed")
             failed = 1
+
+        # A stack's compose.yaml, indented as a service's keys are.
+        yaml_block = "  alloy:\n    # shared-block: alloy\n    pids_limit: 1024\n    # end shared-block: alloy\n"
+        for name in ("one", "two"):
+            (root / "stacks" / name).mkdir(parents=True)
+            (root / "stacks" / name / "compose.yaml").write_text(yaml_block)
+        (root / "b.sh").write_text(a)
+        subprocess.run(["git", "-C", str(root), "add", "stacks"], check=True)
+        for desc, second, want in (
+            ("matching copies in two compose files pass", yaml_block, 0),
+            ("a compose copy with another limit is read and fails", yaml_block.replace("1024", "512"), 1),
+            ("a compose copy missing the key is read and fails", yaml_block.replace("    pids_limit: 1024\n", ""), 1),
+        ):
+            (root / "stacks/two/compose.yaml").write_text(second)
+            saved, REPO = REPO, root
+            try:
+                got = 1 if check(tracked_files()) else 0
+            finally:
+                REPO = saved
+            if got == want:
+                print(f"\033[0;32m  PASS\033[0m {desc}")
+            else:
+                print(f"\033[0;31m  FAIL\033[0m {desc} (got {got}, want {want})")
+                failed = 1
+        (root / "stacks/two/compose.yaml").write_text(yaml_block)
 
         # Byte-level differences the reader must not normalise away.
         for desc, other in (

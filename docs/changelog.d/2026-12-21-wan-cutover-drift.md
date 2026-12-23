@@ -13,7 +13,7 @@
     none, so both probes printed their expected answers untested. It reads
     `igc0.2` and refuses to probe an empty address.
   - **Runbooks name the cages:**
-    [`swap-the-switch.md`](../runbooks/swap-the-switch.md) and
+    [`swap-the-switch.md`](../runbooks/records/swap-the-switch.md) and
     [`rotate-snmp-community.md`](../runbooks/rotate-snmp-community.md) put the
     trunk on `sfp-sfpplus1` and the modem on `sfp-sfpplus2`, and
     [`triage-a-warning.md`](../runbooks/triage-a-warning.md) reads the WAN

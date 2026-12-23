@@ -29,7 +29,7 @@ lid comes off — not after.**
 > those columns. See "What is still open" at the end.
 
 `shiva` is the iLO, not the hypervisor. The host behind it is `Saruman` at
-`10.0.30.20`; see [`../hardware.md`](../hardware.md). The pack is internal to
+`10.0.30.20`; see [`../hardware.md`](../../hardware.md). The pack is internal to
 the ProLiant DL360 Gen9 and is not hot-swappable, so fitting it means taking
 `Saruman` down.
 
@@ -146,7 +146,7 @@ lifted; the roadmap no longer carries it.
 > **Since [#575](https://github.com/Gerrrt/HomeLab/issues/575)** a silence's comment begins with the
 > number of the open issue that owns its expiry, and `SilenceExpiresSoon`
 > gives a week's notice before one lapses —
-> [`../observability.md`](../observability.md#silences). Neither replaces this
+> [`../observability.md`](../../observability.md#silences). Neither replaces this
 > step: the notice is for a silence whose work is not yet done, and this
 > one's is the moment the pack is in.
 

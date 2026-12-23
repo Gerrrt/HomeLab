@@ -98,11 +98,11 @@ from its iLO's power meter.
 
 Two documents already pay for this gap. `UpsRuntimeCritical` in
 `ups.rules.yaml` pages below five minutes of `upsEstimatedMinutesRemaining`,
-the one reading [`fit-the-ups-battery.md`](../runbooks/fit-the-ups-battery.md)
+the one reading [`fit-the-ups-battery.md`](../runbooks/records/fit-the-ups-battery.md)
 §5 says not to lean on, because it sat on the fabricated `63` for 744 of 764
 samples after the pack went in — so the only rule about the end of the pack
 keys on the number the estate trusts least. And
-[`fit-the-saruman-ssds.md`](../runbooks/fit-the-saruman-ssds.md) left the
+[`fit-the-saruman-ssds.md`](../runbooks/records/fit-the-saruman-ssds.md) left the
 Smart Array's drive write cache disabled on the HDD mirror *"whose only
 protection is `mjolnir` — a UPS whose runtime reading has sat on the
 fabricated `63` for the whole retained window"*: a capability the estate has

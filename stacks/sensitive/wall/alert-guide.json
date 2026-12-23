@@ -523,21 +523,21 @@
    "severity": "warning",
    "source": "prometheus",
    "first_step": "Order a replacement cell for {{ $labels.instance }}; no rush",
-   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/replace-the-laptop-cell.md#1-record-the-baseline--before-touching-anything",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/records/replace-the-laptop-cell.md#1-record-the-baseline--before-touching-anything",
    "runbook_title": "Replace the laptop cell in prometheus › 1. Record the baseline — before touching anything"
   },
   "HostBatteryHot": {
    "severity": "critical",
    "source": "prometheus",
    "first_step": "Unplug {{ $labels.instance }} and don't leave it unattended",
-   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/replace-the-laptop-cell.md#3-a-thirteen-year-old-lithium-cell-is-the-hazard-not-the-laptop",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/records/replace-the-laptop-cell.md#3-a-thirteen-year-old-lithium-cell-is-the-hazard-not-the-laptop",
    "runbook_title": "Replace the laptop cell in prometheus › 3. A thirteen-year-old lithium cell is the hazard, not the laptop"
   },
   "HostBatteryNotReported": {
    "severity": "warning",
    "source": "prometheus",
    "first_step": "On {{ $labels.instance }}: ls /sys/class/power_supply/; was the cell removed?",
-   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/replace-the-laptop-cell.md#if-something-goes-wrong",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/records/replace-the-laptop-cell.md#if-something-goes-wrong",
    "runbook_title": "Replace the laptop cell in prometheus › If something goes wrong"
   },
   "HostBatteryRuntimeLow": {
@@ -635,7 +635,7 @@
    "severity": "warning",
    "source": "prometheus",
    "first_step": "Order the spare part on the alert; replace the Smart Storage battery",
-   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/replace-the-smart-storage-battery.md",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/records/replace-the-smart-storage-battery.md",
    "runbook_title": "Replace the Smart Storage Battery in shiva"
   },
   "IloDrivePredictiveFailure": {
@@ -656,7 +656,7 @@
    "severity": "warning",
    "source": "prometheus",
    "first_step": "Usually the Smart Storage battery: check IloBatteryCondition",
-   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/replace-the-smart-storage-battery.md",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/records/replace-the-smart-storage-battery.md",
    "runbook_title": "Replace the Smart Storage Battery in shiva"
   },
   "IngestAuthNotEnforced": {
@@ -1517,7 +1517,7 @@
    "severity": "warning",
    "source": "prometheus",
    "first_step": "Order an APCRBC115 and fit it",
-   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/fit-the-ups-battery.md",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/records/fit-the-ups-battery.md",
    "runbook_title": "Fit the UPS battery and rack the shelf switch"
   },
   "UpsBatteryTemperatureHigh": {
@@ -1531,7 +1531,7 @@
    "severity": "warning",
    "source": "prometheus",
    "first_step": "Read the card's self-test schedule; don't run a test by hand",
-   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/fit-the-ups-battery.md#6-enable-scheduled-self-tests",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/records/fit-the-ups-battery.md#6-enable-scheduled-self-tests",
    "runbook_title": "Fit the UPS battery and rack the shelf switch › 6. Enable scheduled self-tests"
   },
   "UpsCardReadingMissing": {
@@ -1622,21 +1622,21 @@
    "severity": "critical",
    "source": "prometheus",
    "first_step": "Read the card's diagnostics page; check the pack's seating",
-   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/fit-the-ups-battery.md#4-run-one-self-test-and-read-it-from-both-ends",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/records/fit-the-ups-battery.md#4-run-one-self-test-and-read-it-from-both-ends",
    "runbook_title": "Fit the UPS battery and rack the shelf switch › 4. Run one self-test, and read it from both ends"
   },
   "UpsSelfTestScheduleOff": {
    "severity": "warning",
    "source": "prometheus",
    "first_step": "Set the self-test schedule back to biweekly in the NMC",
-   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/fit-the-ups-battery.md#6-enable-scheduled-self-tests",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/records/fit-the-ups-battery.md#6-enable-scheduled-self-tests",
    "runbook_title": "Fit the UPS battery and rack the shelf switch › 6. Enable scheduled self-tests"
   },
   "UpsSelfTestStale": {
    "severity": "warning",
    "source": "prometheus",
    "first_step": "Read the card's schedule; don't run a test by hand",
-   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/fit-the-ups-battery.md#6-enable-scheduled-self-tests",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/records/fit-the-ups-battery.md#6-enable-scheduled-self-tests",
    "runbook_title": "Fit the UPS battery and rack the shelf switch › 6. Enable scheduled self-tests"
   },
   "UpsTemperatureProbeCommsLost": {

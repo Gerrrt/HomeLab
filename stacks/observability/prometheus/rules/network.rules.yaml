@@ -312,7 +312,7 @@ groups:
       # are live again over the new part, and no rule expression changed for
       # that — they were written to become correct when the hardware did.
       # History and the two readings that did not move are in
-      # docs/runbooks/replace-the-smart-storage-battery.md.
+      # docs/runbooks/records/replace-the-smart-storage-battery.md.
       #
       # THE FIT THAT NEEDED NO SILENCE. Two SSDs joined the P440ar as logical
       # drive 2 on 2026-09-19 and the lab guest moved onto them on 2026-09-20
@@ -330,7 +330,7 @@ groups:
       # Those columns are not populated by this iLO. No rule may be written on
       # them; IloWriteCacheDisabled reads cpqDaAccelStatus, which is. The
       # fixtures in tests/network.test.yaml carry four drives and two logical
-      # drives since 2026-09-19. History: docs/runbooks/fit-the-saruman-ssds.md.
+      # drives since 2026-09-19. History: docs/runbooks/records/fit-the-saruman-ssds.md.
       - alert: IloHardwareDegraded
         # Temperature, supplies and drives are read at > 2 because degraded
         # there means a redundancy has already been spent. The two Smart Array
@@ -471,7 +471,7 @@ groups:
           severity: warning
           category: hardware
         annotations:
-          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/replace-the-smart-storage-battery.md"
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/records/replace-the-smart-storage-battery.md"
           first_step: "Order the spare part on the alert; replace the Smart Storage battery"
           summary: "Backup battery {{ $labels.cpqHeSysBatteryIndex }} on {{ $labels.device }} is degraded or failed"
           description: >-
@@ -481,7 +481,7 @@ groups:
             not clear the code; 15 is predictiveFailure; 1 is noError. On a Gen9
             this pack also backs the Smart Array write cache, so expect
             IloWriteCacheDisabled alongside it. Runbook:
-            docs/runbooks/replace-the-smart-storage-battery.md
+            docs/runbooks/records/replace-the-smart-storage-battery.md
 
       - alert: IloWriteCacheDisabled
         # The whole cpqDaAccel* family was scraped and read by nothing. This is
@@ -503,7 +503,7 @@ groups:
           severity: warning
           category: hardware
         annotations:
-          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/replace-the-smart-storage-battery.md"
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/records/replace-the-smart-storage-battery.md"
           first_step: "Usually the Smart Storage battery: check IloBatteryCondition"
           summary: "Smart Array cache on {{ $labels.device }} is not caching writes"
           description: >-

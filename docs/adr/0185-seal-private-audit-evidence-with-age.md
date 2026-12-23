@@ -3,6 +3,14 @@
 **Status:** Accepted · 2026-12 · amends
 [ADR-0166](0166-open-pending-private-findings-from-lemmiwinks.md)
 
+> [!NOTE]
+> **When it seals, and what the audit may edit, are amended. The text below is
+> left as written, per ADR-0001.** Since
+> [ADR-0231](0231-let-the-weekly-audit-prune-one-area-in-place-of-a-ledger.md),
+> the patch is taken and the committed tree restored before the seal step, and
+> the audit may edit one area a week as well as the docs. The evidence
+> directory is still kept out of the patch, and the recipient out of reach.
+
 ## Context
 
 A private finding is one whose evidence this public repository must not show

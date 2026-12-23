@@ -1,7 +1,7 @@
 {
   "uid": "homelab-ups",
   "title": "UPS & Power",
-  "description": "APC Smart-UPS (mjolnir) via UPS-MIB, and PowerNet-MIB's upsAdvTest subtree for the self-test. An APCRBC115 pack was fitted on 2026-08-28 and passed its self-test the same day, so the battery figures are measured — but anything before that date is fabricated. The card tests itself every fortnight; the module walks PowerNet's upsAdvTest subtree for the schedule and the results, and three alerts watch them (the text panel says which). See docs/runbooks/fit-the-ups-battery.md.",
+  "description": "APC Smart-UPS (mjolnir) via UPS-MIB, and PowerNet-MIB's upsAdvTest subtree for the self-test. An APCRBC115 pack was fitted on 2026-08-28 and passed its self-test the same day, so the battery figures are measured — but anything before that date is fabricated. The card tests itself every fortnight; the module walks PowerNet's upsAdvTest subtree for the schedule and the results, and three alerts watch them (the text panel says which). See docs/runbooks/records/fit-the-ups-battery.md.",
   "tags": [
     "homelab",
     "power",

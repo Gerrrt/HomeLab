@@ -252,7 +252,7 @@ it.
   job (#414 §8).
 - **The retention figures are a bound, not a measurement.** 15 days and 4 GiB,
   against ADR-0007's "sized against spindles, not RAM". `compose.yaml` carries
-  the queries to re-derive them once this has run for a fortnight, and
+  the queries to re-derive them from real ingest, and
   `PrometheusSizeRetentionActive` is what says the ceiling started binding.
 - **Grafana needs its own leaf, from the same CA as the estate's.** The
   `grafana` DNS SAN is load-bearing: the `grafana` scrape job connects to the
@@ -289,6 +289,38 @@ it.
   Versions are deliberately absent from the table above — Dependabot only edits
   `compose.yaml`, so a version written anywhere else goes stale the moment it
   lands (#73).
+
+## How the memory limits were derived
+
+By the sibling stack's rule (#114): bound anonymous memory, not page cache,
+with a multiple chosen per service. `alexander` had no per-container cAdvisor
+series at the time, because Docker's containerd image store is one cAdvisor's
+Docker factory cannot read. So these came from each service's own
+`process_resident_memory_bytes`, which on 2026-11-25 matched the cgroup's
+`anon` plus `file_mapped` (`prometheus` 313 against 183 + 130 MiB, `loki` 193
+against 108 + 85, `alloy` 279 against 99 + 168).
+
+Read over 2026-11-10 to 11-25, the whole of this Prometheus's retention. MiB:
+
+| Service | Median RSS | Peak RSS | Limit | Limit / peak |
+| --- | --- | --- | --- | --- |
+| `prometheus` | 306 | 372 | 1024 | 2.8x |
+| `loki` | 191 | 254 | 768 | 3.0x |
+| `grafana` | about 775 | about 850 | 1536 | 1.8x |
+| `alloy` | 288 | 300 | 768 | 2.6x |
+
+- **`grafana` is not one process.** It runs bundled plugin binaries beside
+  `grafana-server`, and the metric sees only the server: 349 of the 775 MiB the
+  container held on 2026-11-25. The server's own peak was 71 MiB above that, so
+  the container's is taken as about 850.
+- **`prometheus` rose from 332 to 372** as the head grew, so it has room to
+  keep doing that. **`loki` never spiked:** 354,000 old lines rejected after a
+  restart on 2026-11-24 left it at 222.
+- **`caddy`, `docker-socket-proxy` and `ingest-relay`** have limits set by the
+  changes that added them, not by this window.
+- `alexander` has since moved to `overlay2` (read 2026-12-22; when is not
+  recorded). Whether it now has a fortnight of `container_memory_rss` to
+  re-derive from has not been checked.
 
 ## Validate before deploying
 

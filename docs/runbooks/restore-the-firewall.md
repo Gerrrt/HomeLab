@@ -137,7 +137,7 @@ ssh -o BatchMode=yes atropos@10.0.99.30 true
 A key made new by `make jobs-key` belongs on the other job logins too. Add it
 to `admin` and `swjump` on `morpheus`, each with the options ADR-0150 gives
 it, to `frodo` on `smaug` in the TrueNAS UI, and to `backup` on the switch,
-as [`swap-the-switch.md`](swap-the-switch.md) adds it. The header of
+as [`swap-the-switch.md`](records/swap-the-switch.md) adds it. The header of
 [`install-jobs-key.sh`](../../scripts/install-jobs-key.sh) lists each login.
 Then prove all of them:
 

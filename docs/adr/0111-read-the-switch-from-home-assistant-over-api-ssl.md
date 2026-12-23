@@ -12,7 +12,7 @@ Winterfell, 99).
 
 Three earlier decisions stand in the way, and all three were deliberate:
 
-- **The RouterOS API is off.** [`swap-the-switch.md`](../runbooks/swap-the-switch.md)
+- **The RouterOS API is off.** [`swap-the-switch.md`](../runbooks/records/swap-the-switch.md)
   §1.4 disables `api` and `api-ssl` with the other services nothing used.
 - **Winterfell cannot reach the switch LAN.**
   [ADR-0025](0025-close-the-switch-lan-to-winterfell.md) put a logged block

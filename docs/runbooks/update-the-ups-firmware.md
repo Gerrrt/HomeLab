@@ -196,7 +196,7 @@ so the house has no internet for the duration.
 
 ### B.2 Silence the estate and pause deploys
 
-Follow [`move-into-the-32u-rack.md`](move-into-the-32u-rack.md) §2 and §3,
+Follow [`move-into-the-32u-rack.md`](records/move-into-the-32u-rack.md) §2 and §3,
 with `#1731` in the silence's comment in place of `#919`.
 
 ### B.3 Shut the hosts down, in order

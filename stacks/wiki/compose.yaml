@@ -2,19 +2,14 @@
 # The Lemmiwinks wiki: the middle of ADR-0011's three documentation tiers, the
 # one the household reads, on the host ADR-0015 ratified for it.
 #
-# Deployed on: oracle (10.0.99.30, VLAN 99). Wiki.js and its Postgres have run
-#              there since 2025-11-12, created by hand with `docker run` and
-#              described by nothing until this file (#251). The containers this
-#              file replaced are recorded in README.md, with the cutover.
+# Deployed on: oracle (10.0.99.30, VLAN 99). README.md has the cutover from the
+#              hand-made containers this file replaced (#251).
 # Deploy with:  NOT `make up STACK=wiki`. oracle has no age identity and must
-#              not get one — ADR-0015 put the estate's ciphertext there on the
-#              condition that no key which opens it sits beside it — so there
-#              is no secrets file to render. A change reaches oracle from a
-#              checkout of this repository at /opt/wiki/HomeLab: fetch, verify
-#              the commit's signature against the same pinned fingerprint
-#              scripts/converge.sh uses, fast-forward, `docker compose up -d`,
-#              by hand (ADR-0082, #847). Nothing on oracle pulls from main on
-#              its own. README.md has the procedure.
+#              not get one: ADR-0015 put the estate's ciphertext there on the
+#              condition that no key which opens it sits beside it. So there is
+#              no secrets file to render, and nothing on oracle pulls from main
+#              on its own. A change reaches it by hand, from a verified
+#              checkout (ADR-0082, #847); README.md has the procedure.
 #
 # ---------------------------------------------------------------------------
 # What is state here, and what is not
@@ -23,11 +18,10 @@
 # database `wiki` (DB_SCHEMA's default), on the volume `pgdata-wiki3`: every
 # page and its history, the accounts, the navigation, every setting, the
 # uploaded file (in the `db` storage target, which 3.x cannot turn off), and
-# the git storage target's configuration, deploy key included. Rehearsed on
-# 2026-11-09 from the set of that morning (#1339): 108 pages, 762 history rows
-# carried, 4 accounts. Everything under /wiki/data is derived from it or from
-# GitHub: repo/ is the git target's working copy, secure/ the deploy key 3.x
-# writes out of the database, cache/ the icon and file caches.
+# the git storage target's configuration, deploy key included. Everything
+# under /wiki/data is derived from it or from GitHub: repo/ is the git
+# target's working copy, secure/ the deploy key 3.x writes out of the
+# database, cache/ the icon and file caches.
 #
 # /wiki/data/content and /wiki/data/repo are the image's two declared VOLUMEs.
 # content/ is the `disk` target's default root, and no disk target is
@@ -68,11 +62,10 @@ services:
   # Wiki.js
   # ---------------------------------------------------------------------------
   # Pinned by tag and digest; the image line is the only place the version is
-  # written, because Dependabot rewrites that line and nothing else. An upgrade
-  # is a Dependabot bump reviewed here, then README.md's fetch on the host;
-  # never a pull there. 3.3.0 is the floor: every 3.x before it has a published
-  # advisory, and twelve were published between 2026-11-02 and 2026-11-09
-  # (ADR-0108). scripts/wiki_watch.py reads them against this line weekly.
+  # written, because Dependabot rewrites that line and nothing else. An
+  # upgrade is a Dependabot bump reviewed here, then README.md's fetch on the
+  # host; never a pull there. scripts/wiki_watch.py reads the published
+  # advisories against this line weekly (ADR-0108).
   #
   # Wiki.js 3.x cannot upgrade a 2.x database in place. The move was a 2.x
   # export into a fresh 3.x on an empty database (ADR-0108, README.md § The
@@ -82,41 +75,18 @@ services:
   # it held the Docker socket and recreated Wiki.js outside any compose file,
   # which would undo every pin here the day it worked.
   #
-  # MEASURED 2026-11-09, on 3.3.0, in a scratch project on oracle with this
-  # service's hardening (#1339). Re-check them when a bump lands. Nothing does
-  # that yet: items 1-4 and 6 were not re-measured on the pin below, and CI's
-  # hardened boot (scripts/check_hardened_boot.sh) runs the sensitive and soc
-  # stacks only, not this one (audit 2026-12-21, F1226). Only item 5 has a
-  # later date. The items, as measured:
-  #   1. It runs as `node`, uid 1000 — the same number as the operator's
-  #      account on oracle, which is why the secret below can be 0400 and
-  #      owned by that account rather than world-readable.
-  #   2. It writes /wiki/data, its two declared VOLUMEs under it, /home/node
-  #      and /tmp, and nothing else; it boots read-only with those.
-  #   3. It listens on 3000 only. The image declares 3443 too, and nothing
-  #      listens on it.
-  #   4. There is no health route. /healthz is a 404, and every other path
-  #      that is not a page answers 200 with the app shell. The server's own
-  #      route /_site/<hostname>/favicon resolves the site and serves its
-  #      icon, so it is the check: it proves the app is serving, as 2.x's
-  #      /healthz did, and like that one it does not query the database (the
-  #      site config is cached). The hostname is named, not `current`:
-  #      `current` resolves the request's Host, which is 127.0.0.1 here and
-  #      matches no site once the site has a hostname of its own. A named one
-  #      falls back to the `*` site as well (#1345 review). GNU wget is
-  #      present. Caddy keeps /healthz as the wiki's public health URL and
-  #      maps it there (Caddyfile).
-  #   5. Peak 246 MiB after importing the whole wiki and rendering its 108
-  #      pages; 14 threads. The image carries headless Chrome, which 3.x
-  #      launches only to render a page on the server (approving a suggested
-  #      edit), never on the markdown editor's path, so 512 MiB stood.
-  #      MEASURED 2026-11-27 (#1457): it also launches Chrome for the API's
-  #      `POST …/render`, and with the app resident at 417 MiB, Chrome under
-  #      512 MiB lost its network service and renderer on every page (memory
-  #      `max` events, no kernel OOM kill), so each queued render timed out.
-  #      Under 1 GiB it renders. oracle has the room.
-  #   6. DB_PASS_FILE still works. The cluster needs `ltree` and `pg_trgm`,
-  #      which the postgres image below ships.
+  # MEASURED under this service's hardening. README.md, "What was measured
+  # under the hardening", has all of it; the numbered items here are the ones
+  # a line below depends on. Nothing re-measures them when a bump lands: CI's
+  # hardened boot does not run this stack.
+  #   4. There is no health route: every path that is not a page answers 200
+  #      with the app shell. /_site/<hostname>/favicon resolves the site, so it
+  #      is the check. It names the hostname, not `current`, which would resolve
+  #      the request's Host, 127.0.0.1 here, and match no site (#1345 review).
+  #   5. Memory: 3.x launches headless Chrome to render a page on the server,
+  #      and under 512 MiB every such render timed out (#1457).
+  #   6. DB_PASS_FILE works. The cluster needs `ltree` and `pg_trgm`, which the
+  #      postgres image below ships.
   app:
     <<: *service-defaults
     image: ghcr.io/requarks/wiki:3.11.0@sha256:53daa310bf686f42f4fb9802226947b5d991af15c7a78be45c7650ed184a9ebf
@@ -155,9 +125,7 @@ services:
     volumes:
       - ${WIKI_DB_SECRET:?set in .env — see .env.example}:/etc/wiki/.db-secret:ro
       - wiki-data:/wiki/data
-    # Not published. Caddy below is the only way in, and it speaks TLS; a
-    # login that reached 3000 from the segment would cross it in clear, which
-    # is what #847 closed. Until then this was "80:3000" on every interface.
+    # Not published: Caddy below is the only way in, and it speaks TLS (#847).
     expose: ["3000"]
     healthcheck:
       test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:3000/_site/lemmiwinks.matrix.elysium/favicon"]
@@ -184,13 +152,12 @@ services:
   # The image is the sensitive tier's, digest for digest, so one Dependabot
   # bump reviews both.
   #
-  # MEASURED 2026-10-07 on the pinned image:
+  # MEASURED on the pinned image. Re-check when it moves:
   #   1. /usr/bin/caddy carries cap_net_bind_service=ep as a file capability.
   #      Run as a non-root uid with no-new-privileges, the exec is refused
-  #      outright ("operation not permitted") — the kernel will not grant the
-  #      file capability and will not run the binary without it. So this runs
-  #      as root with every capability dropped but NET_BIND_SERVICE, the
-  #      sensitive tier's shape, and listens on 80 and 443 itself.
+  #      outright ("operation not permitted"). So this runs as root with every
+  #      capability dropped but NET_BIND_SERVICE, the sensitive tier's shape,
+  #      and listens on 80 and 443 itself.
   #   2. Root here holds no CAP_DAC_OVERRIDE, so it reads the key through the
   #      group bits like any other uid: the key is 0640 and owned 1000:1000,
   #      and gid 1000 is added below. .env.example says the same.
@@ -267,10 +234,9 @@ services:
   # time it is needed, and WIKI_DB_BOOTSTRAP_PASSWORD carries it for that one
   # `up`; README.md § Restore has the procedure.
   #
-  # MEASURED 2026-09-30, on the image pinned that day: uid 999; 50 MiB
-  # resident; pg_hba trusts the local socket and wants scram over the network,
-  # which is how the app connects and what backup-wiki.sh's `docker exec …
-  # pg_dump` relies on.
+  # MEASURED: uid 999; 50 MiB resident; pg_hba trusts the local socket and
+  # wants scram over the network, which is how the app connects and what
+  # backup-wiki.sh's `docker exec … pg_dump` relies on.
   db:
     <<: *service-defaults
     image: postgres:17.12@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
@@ -314,10 +280,8 @@ services:
   # restart policy, so it is not a long-running service.
   #
   # It counts the schema `wiki`, where Wiki.js 3 keeps its tables, and not
-  # `public`. As first merged it counted `public`, which 3.x leaves empty, so
-  # it refused oracle's live database (57 tables in `wiki`) on the first
-  # deploy after it (2026-11-12). CI's hardened boot cannot see that: it
-  # starts on an empty database, where refusing is right.
+  # `public`, which 3.x leaves empty. CI's hardened boot could not see that
+  # mistake: it starts on an empty database, where refusing is right.
   # ---------------------------------------------------------------------------
   bootstrap-guard:
     image: postgres:17.12@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9

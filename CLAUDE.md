@@ -55,13 +55,16 @@ Two kinds of document, edited differently:
   accepted ADR in `docs/adr/` is immutable: a changed decision is a new ADR
   that supersedes it. An old ADR that says something has not happened yet
   stays as written. An exercise in `docs/exercises/` is a record too: a re-run
-  is a new file.
+  is a new file. So is a page in `docs/runbooks/records/`, a one-off procedure
+  that is done. It may still be followed, and some alerts link to one, but a
+  re-run or a changed procedure is a new runbook in `docs/runbooks/`. Only its
+  link targets are ever edited.
 - **Current-state documents** must stay true: `README.md`,
   `docs/hardware.md`, `docs/network.md`, `docs/architecture.md`,
   `docs/security.md`, `docs/roadmap.md`, `docs/assurance-case.md`,
-  `.bestpractices.json`, `docs/runbooks/` and `docs/diagrams/`. When a fact
-  changes, grep for every current-state document that states it and change
-  them all in one PR.
+  `.bestpractices.json`, `docs/runbooks/` (except `records/`) and
+  `docs/diagrams/`. When a fact changes, grep for every current-state document
+  that states it and change them all in one PR.
 
 `docs/roadmap.md` states its own rules at the top. Two that bite:
 
