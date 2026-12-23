@@ -20,6 +20,11 @@
 #                  with ALL capabilities dropped and no-new-privileges. Without
 #                  this a boot proves nothing about the hardening: a softened
 #                  compose.yaml would boot, pass, and cache a proof for it.
+#                  --writable-root drops the read-only half of that, and only
+#                  that, for a service whose image cannot run read-only:
+#                  speedtest-tracker's s6 init writes under its root. The flag
+#                  sits on the CI step, so the exemption is read in ci.yml,
+#                  and the proof line records it.
 #   3. works       only if the service's config directory holds a smoke.sh:
 #                  it is run with the container id and must exit 0. For a
 #                  service whose healthcheck can pass while its work fails.
@@ -45,6 +50,7 @@
 #
 # Usage: scripts/check_hardened_boot.sh [--stack S] [--service NAME]
 #                                       [--config-dir DIR] [--proof-cache FILE]
+#                                       [--writable-root]
 #
 #   Defaults: --stack sensitive --service home-assistant
 #             --config-dir stacks/<stack>/<service>
@@ -61,7 +67,9 @@
 # and then pass again from the proof cache without booting. Each of six
 # copies breaks one thing and must fail on it: read_only off, a capability
 # kept, no-new-privileges unset, no-new-privileges:false, a healthcheck that
-# never passes, and a smoke.sh that exits 1. Unlike the check itself, the suite says SKIP without
+# never passes, and a smoke.sh that exits 1. A seventh, the writable copy run
+# with --writable-root, must pass, and a kept capability with --writable-root
+# must still fail: the flag waives the read-only root and nothing else. Unlike the check itself, the suite says SKIP without
 # docker, which self-tests.sh --require-all fails in CI.
 set -uo pipefail
 
@@ -72,6 +80,7 @@ STACK=sensitive
 SERVICE=home-assistant
 CONFIG_DIR=""
 PROOF_CACHE=""
+WRITABLE_ROOT=0
 WAIT_TIMEOUT="${WAIT_TIMEOUT:-300}"
 
 while (($#)); do
@@ -80,6 +89,7 @@ while (($#)); do
     --service)     SERVICE="${2:?--service needs a value}"; shift 2 ;;
     --config-dir)  CONFIG_DIR="${2:?--config-dir needs a value}"; shift 2 ;;
     --proof-cache) PROOF_CACHE="${2:?--proof-cache needs a path}"; shift 2 ;;
+    --writable-root) WRITABLE_ROOT=1; shift ;;
     --compose)     COMPOSE_OVERRIDE="${2:?--compose needs a path}"; shift 2 ;;
     --self-test)   SELF_TEST=1; shift ;;
     -h|--help) sed -n '/^# Usage:/,/^#             --config-dir/p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
@@ -154,6 +164,13 @@ EOF
     run "${f}" &
   done
   wait
+  # The same writable fixture, waived; then a kept capability, waived the same
+  # way. Copies, so each run has an output file of its own.
+  cp -R "${tmp}/writable" "${tmp}/waived"
+  cp -R "${tmp}/caps" "${tmp}/waivedcaps"
+  run waived --writable-root &
+  run waivedcaps --writable-root &
+  wait
   # Only after the good boot wrote its proof: the same inputs must not boot.
   cp "${tmp}/good.out" "${tmp}/first.out" && cp "${tmp}/good.rc" "${tmp}/first.rc"
   run good --proof-cache "${tmp}/proofs"
@@ -173,6 +190,8 @@ EOF
   verdict "a hardened, healthy probe passes" first 0 'PASS.*ran read-only, CapDrop=ALL, no-new-privileges'
   verdict "the same inputs pass from the proof cache without a boot" cached 0 'PASS.*with exactly these inputs before'
   verdict "a writable root fails" writable 1 'FAIL.*root filesystem is not read-only'
+  verdict "a writable root passes with --writable-root" waived 0 'PASS.*root left writable by --writable-root'
+  verdict "--writable-root still fails a kept capability" waivedcaps 1 'FAIL.*capabilities are not all dropped'
   verdict "a kept capability fails" caps 1 'FAIL.*capabilities are not all dropped'
   verdict "no-new-privileges unset fails" privs 1 'FAIL.*no-new-privileges is not set'
   verdict "no-new-privileges:false fails" privsfalse 1 'FAIL.*no-new-privileges is not set'
@@ -336,6 +355,7 @@ for v in sorted(svc.get("volumes") or [], key=lambda v: v.get("source") or ""):
   fi
 } | sha256sum | cut -d' ' -f1)"
 proof="${STACK}/${SERVICE} ${key}"
+((WRITABLE_ROOT)) && proof="${proof} writable-root"
 
 if [[ -n "${PROOF_CACHE}" && -f "${PROOF_CACHE}" ]] && grep -qxF "${proof}" "${PROOF_CACHE}"; then
   pass "${STACK}/${SERVICE}: booted hardened and healthy with exactly these inputs before (proof ${key:0:12})"
@@ -373,7 +393,12 @@ bad=0
 ro="$(docker inspect -f '{{.HostConfig.ReadonlyRootfs}}' "${cid}")"
 caps="$(docker inspect -f '{{join .HostConfig.CapDrop ","}}' "${cid}")"
 secopt="$(docker inspect -f '{{join .HostConfig.SecurityOpt ","}}' "${cid}")"
-[[ "${ro}" == true ]] || { fail "root filesystem is not read-only (ReadonlyRootfs=${ro})"; bad=1; }
+if ((WRITABLE_ROOT)); then
+  ro_note="root left writable by --writable-root (ReadonlyRootfs=${ro})"
+else
+  ro_note="ran read-only"
+  [[ "${ro}" == true ]] || { fail "root filesystem is not read-only (ReadonlyRootfs=${ro})"; bad=1; }
+fi
 [[ ",${caps}," == *,ALL,* ]] || { fail "capabilities are not all dropped (CapDrop=${caps:-none})"; bad=1; }
 # By value, not by substring: `no-new-privileges:false` names the option and
 # turns it off. check_compose_health.py reads the file the same way.
@@ -386,7 +411,7 @@ for opt in "${opts[@]}"; do
 done
 ((nnp)) || { fail "no-new-privileges is not set (SecurityOpt=${secopt:-none})"; bad=1; }
 ((bad)) && exit 1
-pass "${STACK}/${SERVICE}: ran read-only, CapDrop=ALL, no-new-privileges"
+pass "${STACK}/${SERVICE}: ${ro_note}, CapDrop=ALL, no-new-privileges"
 
 if [[ -f "${CONFIG_DIR}/smoke.sh" ]]; then
   if ! bash "${CONFIG_DIR}/smoke.sh" "${cid}"; then

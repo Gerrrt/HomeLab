@@ -21,9 +21,11 @@ line that runs on one machine and not another does not fail a pull request.
 It only raises: a file under its floor keeps it, so lowering a floor is a hand
 edit to the JSON, which the diff shows.
 
-A suite that fails fails this check, since its coverage means nothing. A
-suite that prints SKIP measures less than it should; under --require-all,
-as CI runs it, that fails too.
+In CI this is the only run of the Python suites: the step before it runs the
+shell ones (self-tests.sh --shell-only), so each suite's fixture count is
+printed here. A suite that fails fails this check, since its coverage means
+nothing. A suite that prints SKIP measures less than it should; under
+--require-all, as CI runs it, that fails too.
 
 WHAT IT CANNOT SEE
 
@@ -120,6 +122,12 @@ def suites() -> list[str]:
     return found
 
 
+def ran(suite: str, out: str) -> str:
+    """The line self-tests.sh prints for a suite that passed, counted the same way."""
+    count = sum("PASS" in line for line in out.splitlines())
+    return f"  PASS {pathlib.Path(suite).name} --self-test ({count} fixtures)"
+
+
 def coverage_path() -> str:
     """A PYTHONPATH entry that makes `import coverage` work, or '' when it already does."""
     probe = subprocess.run([sys.executable, "-c", "import coverage"], capture_output=True, check=False)
@@ -182,7 +190,9 @@ def measure(require_all: bool) -> tuple[dict[str, float], list[str]]:
             if run.returncode:
                 problems.append(f"{suite} --self-test failed; its coverage means nothing until it passes")
                 print(out, file=sys.stderr)
-            elif "SKIP" in out:
+                continue
+            print(ran(suite, out), flush=True)
+            if "SKIP" in out:
                 msg = f"{suite} --self-test skipped fixtures, so it measures less than it should"
                 if require_all:
                     problems.append(msg)
@@ -247,6 +257,11 @@ def self_test() -> int:
         ("--update never lowers a floor", new_floors({"x": 60.0}, {"x": 79})["x"], 79),
         ("a file with no statements counts as covered", percents(report)["scripts/empty.py"], 100.0),
         ("the total is read from the report", percents(report)[TOTAL], 75.0),
+        (
+            "a suite's passing fixtures are counted, and only those",
+            ran("scripts/a.py", "  PASS one\n  SKIP two\n  PASS three\n2/3 fixtures passed\n"),
+            "  PASS a.py --self-test (2 fixtures)",
+        ),
         # Negative fixtures: each must fail.
         ("a file under its floor fails", n(ok | {"scripts/a.py": 78.9}), 1),
         ("a total under its floor fails", n(ok | {TOTAL: 63.0}), 1),

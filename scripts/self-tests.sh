@@ -4,6 +4,8 @@
 # Usage:
 #   scripts/self-tests.sh                       run every suite found
 #   scripts/self-tests.sh --require-all         a SKIP inside a suite is a failure
+#   scripts/self-tests.sh --shell-only          leave out the Python suites, which CI
+#                                               runs once, under check_coverage.py
 #   scripts/self-tests.sh --skips-file <path>   append skipped suites (caller owns it)
 #   scripts/self-tests.sh --list                print what would run, then exit
 #
@@ -131,12 +133,14 @@ cd "${REPO_ROOT}" || exit 1
 REQUIRE_ALL=0
 SKIPS_FILE=""
 LIST_ONLY=0
+SHELL_ONLY=0
 while (($#)); do
   case "$1" in
     --require-all) REQUIRE_ALL=1; shift ;;
+    --shell-only)  SHELL_ONLY=1; shift ;;
     --skips-file)  SKIPS_FILE="${2:?--skips-file needs a path}"; shift 2 ;;
     --list)        LIST_ONLY=1; shift ;;
-    *) printf 'usage: %s [--require-all] [--skips-file <path>] [--list]\n' "$0" >&2; exit 2 ;;
+    *) printf 'usage: %s [--require-all] [--shell-only] [--skips-file <path>] [--list]\n' "$0" >&2; exit 2 ;;
   esac
 done
 
@@ -172,6 +176,9 @@ suites=()
 while IFS= read -r f; do
   [[ "${f}" == "scripts/self-tests.sh" ]] && continue
   [[ -f "${f}" ]] || continue
+  # The exact complement of what check_coverage.py picks out of --list, so no
+  # suite falls between the two.
+  ((SHELL_ONLY)) && [[ "${f}" == *.py ]] && continue
   grep -qzE "${SELF_TEST_DISPATCH}" "${f}" 2>/dev/null && suites+=("${f}")
 done < <(git ls-files scripts 2>/dev/null || find scripts -type f)
 
@@ -245,11 +252,17 @@ WORKFLOW=".github/workflows/ci.yml"
 if [[ ! -f "${WORKFLOW}" ]]; then
   fail "no ${WORKFLOW} — nothing is running these suites in CI"
   callers_ok=0
-elif ! grep -qE '^[[:space:]]*run:[[:space:]]*\./scripts/self-tests\.sh --require-all[[:space:]]*$' "${WORKFLOW}"; then
-  fail "${WORKFLOW} does not run './scripts/self-tests.sh --require-all'"
-  printf '        Without it the fixtures guard make validate only, which is\n'
-  printf '        the asymmetry #68 was about.\n'
-  callers_ok=0
+else
+  # Two steps, one half each: the shell suites here, the Python ones under
+  # coverage. Both are asserted, because losing either drops its half unseen.
+  for step in './scripts/self-tests.sh --shell-only --require-all' \
+              'python3 scripts/check_coverage.py --require-all'; do
+    grep -qE "^[[:space:]]*run:[[:space:]]*${step//./\\.}[[:space:]]*$" "${WORKFLOW}" && continue
+    fail "${WORKFLOW} does not run '${step}'"
+    printf '        Without it those fixtures guard make validate only, which is\n'
+    printf '        the asymmetry #68 was about.\n'
+    callers_ok=0
+  done
 fi
 if ! grep -q 'scripts/self-tests\.sh' scripts/validate.sh; then
   fail "scripts/validate.sh does not call this script — make validate would run no fixtures"
