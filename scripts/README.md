@@ -29,7 +29,7 @@ Three conventions hold across all of them:
 
 ## Validate: what CI runs
 
-`validate.sh` runs every row here but fourteen. `require-no-skip.sh` is CI's
+`validate.sh` runs every row here but fifteen. `require-no-skip.sh` is CI's
 wrapper for the docker-backed checks in its *Validate configs* job, and
 `check_hardened_boot.sh` is CI's *Boot hardened services* job.
 `check_close_keywords.py`, `check_tool_versions.py`, `scan-images.sh`,
@@ -37,7 +37,8 @@ wrapper for the docker-backed checks in its *Validate configs* job, and
 `check_human_read.py` in CI's *Human read* job. `check_coverage.py` is a
 CI step of its own and a `make` target, and `check_mutation.py` a weekly
 workflow and a `make` target.
-`prepare-audit-scan.sh` and `seal-audit-evidence.sh` run in the weekly audit.
+`check-audit-patch.sh`, `prepare-audit-scan.sh` and `seal-audit-evidence.sh` run
+in the weekly audit.
 `check-tofu-state-encryption.sh` and `rotate-tofu-passphrase.sh` run on
 `phoenix`, and only their fixtures run in CI, through `self-tests.sh`. The two rows marked *via `lint`* run inside
 `lint.sh`, which `validate.sh` runs.
@@ -55,6 +56,7 @@ workflow and a `make` target.
 | `check_credentials.py` | `check-credentials` | `controls/credentials.yaml`, the credential inventory: every key of every `secrets/*.example.yaml` and committed `*.sops.yaml`, and every Actions secret a workflow reads is in exactly one row, each row says what it grants and its rotation policy, every cited source exists, and the access review is dated; an overdue review is a warning ([ADR-0172](../docs/adr/0172-keep-an-inventory-of-every-credential.md)) |
 | `check_secret_age.py` | `secret-age` (report); via `up` | When each key of each committed `secrets/*.sops.yaml` last changed, read by `git blame` off its ciphertext line, against its credential's `max_age_days` in `controls/credentials.yaml`; fails a limit on a row with no SOPS key or a `never`/`bootstrap-only` policy, warns on a key past its limit, and on `make up` writes the series `SecretPastMaxAge` reads ([ADR-0173](../docs/adr/0173-hold-sops-keys-to-an-age-from-their-own-history.md)) |
 | `check_human_read.py` | CI (*Human read*, from the base commit) | A pull request that changes a risky path (workflows, the ruleset, `.claude/`, `CLAUDE.md`, `secrets/`, `.sops.yaml`, `ansible/`, `tofu/`, the gates' own scripts) carries the owner's `human-read` label, which a push removes and Claude never applies ([ADR-0175](../docs/adr/0175-hold-risky-pull-requests-for-the-owners-human-read-label.md)) |
+| `check-audit-patch.sh` | (weekly audit) | What the weekly audit may edit in each of its six areas, and whether its patch stayed there: no path that needs `human-read`, only comments in `stacks/`, `systemd/` and `packer/`, at most 10 files, and more lines removed than added ([ADR-0231](../docs/adr/0231-let-the-weekly-audit-prune-one-area-in-place-of-a-ledger.md)) |
 | `prepare-audit-scan.sh` | (weekly audit) | Decodes the weekly audit's execution transcript into plain text beside the patch and `pr-body.md`, with SOPS ciphertext emptied, for the gitleaks scan that gates everything the job publishes; `--canary` plants one token so the job can prove the scan sees it ([ADR-0174](../docs/adr/0174-scan-the-audits-transcript-before-it-publishes.md)) |
 | `seal-audit-evidence.sh` | (weekly audit) | Seals each private finding's evidence in `.audit-private/<id>.md` with age to the recipient in `.github/audit-evidence-recipient`, refusing a file with no `private` ledger row, and deletes every plain-text file, so only Gerrrt/audit-sync can open it ([ADR-0185](../docs/adr/0185-seal-private-audit-evidence-with-age.md)) |
 | `check_radar.py` | `make docs` (through `gen_docs.py`); weekly (*End-of-life watch*) | `docs/radar.yaml`, the tech radar: every blip has a name, one of four rings and four quadrants, and cites ADRs that exist (a blip in adopt or trial must cite one; one in assess or hold may give a `why` instead); renders `docs/radar.md`'s tables for `gen_docs.py`; `--sync-issue` keeps one issue open while the last review is more than a quarter old ([ADR-0198](../docs/adr/0198-keep-a-quarterly-tech-radar-written-from-the-decisions.md)) |
