@@ -49,10 +49,11 @@ A MUTANT THAT NEVER STOPS
 mutmut limits a mutant's time, not its memory, and the limit is fifteen times
 the suite's own. A mutant that turns a loop's `i += 1` into `i = 1` can append
 to a list for all of it, which is enough to take a hosted runner down with
-every score it had (ADR-0228). So every process of a run gets at most
-MEMORY_CAP of address space: the mutant raises MemoryError, its suite fails,
-and it counts as killed. Linux enforces the cap; macOS does not, so watch
-memory when mutating there.
+every score it had (ADR-0228). So the shim lets each test grow by at most
+MEMORY_CAP: the mutant raises MemoryError, its suite fails, and it counts as
+killed. Generating the mutants is not capped, since for a large suite it needs
+over 3 GB. The cap reads /proc, so it works on Linux only: watch memory when
+mutating on a Mac.
 
 WHAT IT CANNOT SEE
 
@@ -86,7 +87,6 @@ import math
 import os
 import pathlib
 import re
-import resource
 import shutil
 import subprocess
 import sys
@@ -101,14 +101,39 @@ REQUIREMENTS = SCRIPTS / "requirements-mutation.txt"
 SELF = ("scripts/check_mutation.py", "scripts/requirements-mutation.txt")
 SLACK = 1
 STALE = 2
-# Per process. mutmut runs one mutant a core, and a hosted runner has 4 GB a
-# core; generating mutants, the largest honest use, needs about 0.5 GB.
-MEMORY_CAP = 3 * 1024**3
+# What one test may add to its process. mutmut runs one mutant a core, and a
+# hosted runner has 4 GB a core.
+MEMORY_CAP = 2 * 1024**3
 KILLED = {"killed", "timeout", "caught by type check"}
 NOT_KILLED = {"survived", "no tests"}
 # What mutmut can also say about a mutant, none of which counts either way:
 # "suspicious" (slow but passed), "skipped", "not checked" (the run stopped).
 HOST_HINT = "mutmut is required: in a venv, pip install --require-hashes -r scripts/requirements-mutation.txt"
+
+# Relative to the process's size, because it already holds every mutant's code,
+# and undone afterwards, because mutmut also runs the tests in its own process.
+CAPPED = """\
+import contextlib, os, resource
+
+
+@contextlib.contextmanager
+def capped(growth):
+    try:
+        with open("/proc/self/statm") as fh:
+            size = int(fh.read().split()[0]) * os.sysconf("SC_PAGE_SIZE")
+    except FileNotFoundError:
+        yield
+        return
+    soft, hard = resource.getrlimit(resource.RLIMIT_AS)
+    cap = size + growth
+    if hard != resource.RLIM_INFINITY:
+        cap = min(cap, hard)
+    resource.setrlimit(resource.RLIMIT_AS, (cap, hard))
+    try:
+        yield
+    finally:
+        resource.setrlimit(resource.RLIMIT_AS, (soft, hard))
+"""
 
 SHIM = '''\
 """Written by scripts/check_mutation.py: each suite's self_test(), as a pytest test."""
@@ -116,8 +141,11 @@ import importlib.util, os, pathlib, sys
 
 import pytest
 
+from memory_cap import capped
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SUITES = os.environ["MUTATION_SUITES"].split()
+MEMORY_CAP = int(os.environ["MUTATION_MEMORY_CAP"])
 sys.path.insert(0, str(ROOT / "scripts"))
 
 
@@ -135,7 +163,8 @@ def test_self_test(suite, monkeypatch):
         sys.modules[name] = mod
         spec.loader.exec_module(mod)
     try:
-        rc = mod.self_test()
+        with capped(MEMORY_CAP):
+            rc = mod.self_test()
     except SystemExit as exc:
         rc = exc.code
     assert rc in (0, None)
@@ -237,11 +266,15 @@ def pick(suites: list[str], changed: list[str] | None) -> list[str]:
     return [s for s in suites if s in touched]
 
 
+def python_suites(listed: list[str]) -> list[str]:
+    return sorted(s for s in listed if s.endswith(".py"))
+
+
 def suites() -> list[str]:
     listed = subprocess.run(
         [str(SCRIPTS / "self-tests.sh"), "--list"], cwd=REPO, capture_output=True, text=True, check=True
     ).stdout.split()
-    found = sorted(s for s in listed if s.endswith(".py"))
+    found = python_suites(listed)
     if not found:
         sys.exit("check_mutation: self-tests.sh --list named no Python suite; discovery is broken, not the tree")
     return found
@@ -285,6 +318,15 @@ def tool_path() -> str:
     return str(target)
 
 
+def config(picked: list[str], top: list[str]) -> str:
+    """mutmut's setup.cfg: the suites to mutate, the shim, and the rest of the tree beside them."""
+    cfg = ["[mutmut]", "source_paths="]
+    cfg += [f"    {s}" for s in picked]
+    cfg += ["pytest_add_cli_args_test_selection=mutation_shim/", "also_copy="]
+    cfg += [f"    {name}" for name in top]
+    return "\n".join(cfg) + "\n"
+
+
 def stage(work: pathlib.Path, picked: list[str]) -> None:
     """A scratch copy of the tracked tree, with mutmut's config and the shim."""
     tracked = (
@@ -298,28 +340,17 @@ def stage(work: pathlib.Path, picked: list[str]) -> None:
             shutil.copy2(src, dst)
     (work / "mutation_shim").mkdir()
     (work / "mutation_shim" / "test_self_tests.py").write_text(SHIM, encoding="utf-8")
+    (work / "mutation_shim" / "memory_cap.py").write_text(CAPPED, encoding="utf-8")
     top = sorted(p.name for p in work.iterdir() if p.name not in {"mutants", ".git"})
-    cfg = ["[mutmut]", "source_paths="]
-    cfg += [f"    {s}" for s in picked]
-    cfg += ["pytest_add_cli_args_test_selection=mutation_shim/", "also_copy="]
-    cfg += [f"    {name}" for name in top]
-    (work / "setup.cfg").write_text("\n".join(cfg) + "\n", encoding="utf-8")
+    (work / "setup.cfg").write_text(config(picked, top), encoding="utf-8")
     # Some suites ask git about the tree they run in.
     subprocess.run(["git", "init", "-q"], cwd=work, check=True)
     subprocess.run(["git", "add", "-A"], cwd=work, check=True)
 
 
-def cap_memory() -> None:
-    """Limit this process, and all it starts, to MEMORY_CAP of address space."""
-    _soft, hard = resource.getrlimit(resource.RLIMIT_AS)
-    cap = MEMORY_CAP if hard == resource.RLIM_INFINITY else min(MEMORY_CAP, hard)
-    resource.setrlimit(resource.RLIMIT_AS, (cap, cap))
-
-
-def allocates(size: int) -> bool:
-    """Whether a capped child process can allocate this many bytes."""
-    code = f"bytearray({size})"
-    run = subprocess.run([sys.executable, "-c", code], preexec_fn=cap_memory, capture_output=True, check=False)
+def allocates(body: str) -> bool:
+    """Whether this code, run in a child process that has capped(), gets the memory it asks for."""
+    run = subprocess.run([sys.executable, "-c", CAPPED + body], capture_output=True, check=False)
     return run.returncode == 0
 
 
@@ -331,14 +362,13 @@ def measure(picked: list[str]) -> tuple[dict[str, float], list[str]]:
         stage(work, picked)
         # No daemon, on purpose: see WHAT IT CANNOT SEE.
         env = dict(os.environ, MUTATION_SUITES=" ".join(picked), DOCKER_HOST="unix:///nonexistent/docker.sock")
+        env["MUTATION_MEMORY_CAP"] = str(MEMORY_CAP)
         env["PYTHONPATH"] = os.pathsep.join(p for p in (path, env.get("PYTHONPATH", "")) if p)
         tool = [sys.executable, "-m", "mutmut"]
         children = str(max(1, os.cpu_count() or 1))
         # Not captured: mutmut's progress reaches the log as it goes, so a run
         # that dies part-way shows how far it got.
-        run = subprocess.run(
-            [*tool, "run", "--max-children", children], cwd=work, env=env, preexec_fn=cap_memory, check=False
-        )
+        run = subprocess.run([*tool, "run", "--max-children", children], cwd=work, env=env, check=False)
         if run.returncode:
             return {}, ["mutmut run failed; a suite that fails in-process cannot be mutated"]
         res = subprocess.run(
@@ -405,6 +435,19 @@ def self_test() -> int:
             [SELF[0]],
         ),
         ("--all mutates every suite", pick(suites_, None), suites_),
+        (
+            "only Python suites are mutated, in order",
+            python_suites(["scripts/b.py", "scripts/run.sh", "scripts/a.py"]),
+            suites_,
+        ),
+        (
+            "mutmut is told what to mutate, which tests to run and what they need beside them",
+            config(suites_, ["docs", "scripts"]),
+            (
+                "[mutmut]\nsource_paths=\n    scripts/a.py\n    scripts/b.py\n"
+                "pytest_add_cli_args_test_selection=mutation_shim/\nalso_copy=\n    docs\n    scripts\n"
+            ),
+        ),
         ("--update raises a measured floor", new_floors({"scripts/a.py": 80.0}, floors, suites_)["scripts/a.py"], 79),
         ("--update keeps an unmeasured floor", new_floors({}, floors, suites_)["scripts/b.py"], 30),
         ("--update never lowers a floor", new_floors({"scripts/a.py": 20.0}, floors, suites_)["scripts/a.py"], 59),
@@ -444,12 +487,27 @@ def self_test() -> int:
         ("a floor with no suite fails", len(check_floors(["scripts/a.py"], floors)), 1),
     ]
     if sys.platform == "linux":
+        # Under mutation this suite is capped itself, so the sizes stay small.
+        mb = 1024**2
         cases += [
-            ("a capped process can allocate what an honest suite needs", allocates(MEMORY_CAP // 4), True),
-            ("a capped process cannot allocate past the cap", allocates(MEMORY_CAP + 1), False),
+            (
+                "a capped test can use memory under its cap",
+                allocates(f"with capped({64 * mb}): bytearray({16 * mb})"),
+                True,
+            ),
+            (
+                "the cap is lifted after the test",
+                allocates(f"with capped({64 * mb}): pass\nbytearray({128 * mb})"),
+                True,
+            ),
+            (
+                "a capped test cannot grow past its cap",
+                allocates(f"with capped({64 * mb}): bytearray({128 * mb})"),
+                False,
+            ),
         ]
     else:
-        print("  SKIP the memory cap: only Linux enforces RLIMIT_AS")
+        print("  SKIP the memory cap: it reads /proc, which only Linux has")
     failed = 0
     for name, got, want in cases:
         if got == want:

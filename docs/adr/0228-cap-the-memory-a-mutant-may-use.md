@@ -30,12 +30,16 @@ Nobody watched a runner's memory run out, so the cause is inferred from these.
 
 ## Decision
 
-**`check_mutation.py` gives every process of a mutation run at most 3 GB of
-address space.** A runaway mutant raises `MemoryError`, its suite fails, and it
+**Under `check_mutation.py`, the test of a mutant may add at most 2 GB to its
+process.** A runaway mutant raises `MemoryError`, its suite fails, and it
 counts as killed, as one that times out already does.
 
-- **3 GB** because mutmut runs one mutant a core and a hosted runner has 4 GB a
-  core. Generating the mutants, the largest honest use, needs about 0.5 GB.
+- **2 GB** because mutmut runs one mutant a core and a hosted runner has 4 GB a
+  core. It is counted from the process's size when the test starts, since the
+  process already holds the code of every mutant.
+- **Generating the mutants is not capped.** A first attempt gave every process
+  of the run 3 GB, and shard 7 failed on it while generating, before it tested
+  anything. A large suite honestly needs more than that.
 - **Eight shards stay,** for time: between them they ran for about three and a
   half hours, and a job's limit is 90 minutes. A shard that is shut down is now a question about its
   mutants, not a reason to add shards.
@@ -50,7 +54,7 @@ counts as killed, as one that times out already does.
 
 ## Consequences
 
-- A fixture that honestly needs more than 3 GB in one process fails under
-  mutation. None does.
-- Linux enforces the limit and macOS does not, so a run on a Mac still has to
-  be watched. The self-test skips the cap's two fixtures there and says so.
+- A fixture that honestly needs more than 2 GB fails under mutation.
+- The cap reads `/proc`, so it works on Linux only, and a run on a Mac still
+  has to be watched. The self-test skips the cap's three fixtures there and
+  says so.
