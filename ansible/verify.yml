@@ -65,7 +65,7 @@
             maq_present: "{{ lab_weakness_maq_present }}"
             maq_absent: "{{ lab_weakness_maq_absent }}"
             spooler_state: "{{ weakness_spooler_state | default('absent') }}"
-            # ADR-0227's six: the next hop. Services on ramuh, ACL edges on the
+            # ADR-0228's six: the next hop. Services on ramuh, ACL edges on the
             # PDC, local admin on ramuh.
             mssql_state: "{{ weakness_mssql_state | default('absent') }}"
             mssql_account: "{{ lab_weakness_mssql_account }}"
@@ -272,7 +272,7 @@
             $r['titan holds the Finance decoy'] = (Test-Path 'C:\Shares\Finance\payroll-2026-Q4.xlsx')
           }
 
-          # --- ADR-0227: the two services and the local-admin path, on ramuh --
+          # --- ADR-0228: the two services and the local-admin path, on ramuh --
           # Each reads the fact its role writes, so a plain run proves all three
           # absent (SQL not installed, no Lab site, svc-sql not a local admin).
           if ([bool]::Parse($IsRamuh)) {
@@ -577,7 +577,7 @@
             $qWant = if ($Weak.maq_state -eq 'present') { $Weak.maq_present } else { $Weak.maq_absent }
             $r["machine account quota is $qWant, as maq names"] = ([int]$q -eq [int]$qWant)
 
-            # --- ADR-0227: the three ACL edges from svc-sql ------------------
+            # --- ADR-0228: the three ACL edges from svc-sql ------------------
             # Read by SID from the target's DACL, exactly as the roles write
             # them and as the dcsync check above does (the #1075 lesson). An ACE
             # for $srcSam with $right (and $guid, for an extended right) on $dn.

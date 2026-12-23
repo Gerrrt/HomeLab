@@ -278,7 +278,7 @@
     - role: weakness_spooler
       tags: [spooler]
 
-# #449's next hop (ADR-0227): once kerberoast is cracked, these six give the
+# #449's next hop (ADR-0228): once kerberoast is cracked, these six give the
 # credential somewhere to go. Two real services on ramuh (mssql, iis), three ACL
 # edges from svc-sql on the PDC emulator (genericall, writedacl, forcechange),
 # and one local-admin path on ramuh (localadmin). Each is still off until asked

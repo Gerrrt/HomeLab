@@ -1,5 +1,5 @@
 ---
-# ADR-0227: the first real service a roasted credential lands on. svc-sql
+# ADR-0228: the first real service a roasted credential lands on. svc-sql
 # already holds the SPN MSSQLSvc/ramuh...:1433 (from kerberoast); today it names
 # nothing. present installs SQL Server Express on ramuh under svc-sql and makes
 # svc-sql a sysadmin, so cracking the SPN yields a real DB sysadmin (xp_cmdshell
@@ -171,7 +171,7 @@
 
 - name: Open 1433 inbound from the lab segment so the service is reachable
   community.windows.win_firewall_rule:
-    name: "Lab MSSQL (ADR-0227)"
+    name: "Lab MSSQL (ADR-0228)"
     localport: "{{ lab_weakness_mssql_port }}"
     action: allow
     direction: in

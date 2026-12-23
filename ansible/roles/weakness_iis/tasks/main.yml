@@ -1,5 +1,5 @@
 ---
-# ADR-0227: the second real service, and the one that makes the existing cd
+# ADR-0228: the second real service, and the one that makes the existing cd
 # (constrained-delegation) tag land somewhere. svc-web already holds HTTP/web
 # SPNs (from cd); today they name nothing. present installs IIS on ramuh with an
 # app pool running as svc-web and useAppPoolCredentials=true, so the app-pool
@@ -128,7 +128,7 @@
 
 - name: Open 80 inbound from the lab segment so the service is reachable
   community.windows.win_firewall_rule:
-    name: "Lab IIS (ADR-0227)"
+    name: "Lab IIS (ADR-0228)"
     localport: 80
     action: allow
     direction: in

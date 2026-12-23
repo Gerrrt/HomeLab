@@ -1,5 +1,5 @@
 ---
-# ADR-0227: the WriteDACL edge, and the chain's reach to Tier 0. svc-sql
+# ADR-0228: the WriteDACL edge, and the chain's reach to Tier 0. svc-sql
 # (cracked) is granted WriteDacl on the domain head object, so it can rewrite
 # the domain DACL, grant itself the two replication rights, and DCSync. One
 # BloodHound edge (svc-sql -[WriteDacl]-> the domain), AdminSDHolder-safe: the

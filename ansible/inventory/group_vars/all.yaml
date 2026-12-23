@@ -178,7 +178,7 @@ lab_weakness_unsigned_ldap_value: LdapServerEnforceIntegrity
 lab_weakness_maq_present: 10
 lab_weakness_maq_absent: 0
 
-# --- ADR-0227: give a roasted credential a next hop -------------------------
+# --- ADR-0228: give a roasted credential a next hop -------------------------
 # Six more tags, in ADR-0083's model, that turn a cracked credential into
 # onward movement. All default absent, like the nine above, so a plain run is
 # still the negative test. They reference accounts the earlier tags own
@@ -202,7 +202,7 @@ lab_weakness_mssql_port: 1433
 # before this (build-the-lab-domain.md §10). Comma-separated: win_firewall_rule
 # round-trips remoteip on commas. Not all of Hicks, just the attacker.
 lab_weakness_service_remoteip: "10.0.30.0/24,10.0.50.30,10.0.50.31"
-# Cap the buffer pool so SQL Express cannot squeeze ramuh's 6 GiB (ADR-0227
+# Cap the buffer pool so SQL Express cannot squeeze ramuh's 6 GiB (ADR-0228
 # keeps ramuh at 6144 MiB; SQL Express caps at 1410 MB regardless, this is
 # lower). verify.yml reads it back.
 lab_weakness_mssql_max_server_memory_mb: 1024

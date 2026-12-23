@@ -2,7 +2,7 @@
 #
 # Put the SQL Server Express offline installer into the directory the SOC
 # stack's caddy service serves on :8448, next to the agent MSIs, so
-# roles/weakness_mssql can fetch it on ramuh (ADR-0225). Run on odin, as root,
+# roles/weakness_mssql can fetch it on ramuh (ADR-0228). Run on odin, as root,
 # from the repository checkout, after `make up STACK=soc`.
 #
 # WHY A SCRIPT, AND WHY YOU PASS THE FILE. Microsoft does not publish a stable

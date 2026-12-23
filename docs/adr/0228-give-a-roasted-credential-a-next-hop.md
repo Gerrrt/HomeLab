@@ -1,4 +1,4 @@
-# ADR-0227: Give a roasted credential a next hop — six more weakness tags
+# ADR-0228: Give a roasted credential a next hop — six more weakness tags
 
 **Status:** Accepted · 2026-12 · extends
 [ADR-0083](0083-give-the-lab-domain-its-deliberate-weaknesses-as-switchable-tags.md)

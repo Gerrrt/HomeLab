@@ -309,7 +309,7 @@ The tiers, the shares and the SOC agents (the rest of §5, and §11's deployment
 are applied by the `tiers`, `shares` and `soc` tags. The fifteen from
 `kerberoast` to `localadmin` are #449's deliberate weaknesses ([ADR-0083](../adr/0083-give-the-lab-domain-its-deliberate-weaknesses-as-switchable-tags.md),
 [ADR-0141](../adr/0141-switch-three-of-the-dcs-shipped-defaults-and-keep-dsheuristics.md)
-for `unsigned_ldap`/`maq`/`spooler`, and [ADR-0227](../adr/0227-give-a-roasted-credential-a-next-hop.md)
+for `unsigned_ldap`/`maq`/`spooler`, and [ADR-0228](../adr/0228-give-a-roasted-credential-a-next-hop.md)
 for the last six), each off until asked for and driven one at a time — §5a
 below.
 `ansible-playbook population-credentials.yml` prints the population's passwords,
@@ -969,7 +969,7 @@ the DCs the same way
 Six more give a cracked `svc-sql` a next hop — `mssql` and `iis` (real services
 on `ramuh`), `acl_genericall`, `acl_writedacl`, `acl_forcechange` and
 `localadmin`
-([ADR-0227](../adr/0227-give-a-roasted-credential-a-next-hop.md)); each asserts
+([ADR-0228](../adr/0228-give-a-roasted-credential-a-next-hop.md)); each asserts
 its upstream account (`svc-sql`, `svc-web`) exists, so enable `kerberoast` and
 `cd` first. A plain run leaves all fifteen absent.
 
@@ -1481,7 +1481,7 @@ Firewall. The prose this table replaces was wrong in three places:
   `445`.
 
 The table is the baseline, with every weakness off. The `mssql` and `iis` tags
-(§5a, [ADR-0227](../adr/0227-give-a-roasted-credential-a-next-hop.md)) open
+(§5a, [ADR-0228](../adr/0228-give-a-roasted-credential-a-next-hop.md)) open
 `1433` and `80` on `ramuh` when on, but only to the lab segment and the two
 offensive dev boxes (`10.0.50.30`, `10.0.50.31`) — the attacker, not all of
 Hicks. The laptop this scan ran from is not in that list, so a rescan from it
