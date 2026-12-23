@@ -169,7 +169,7 @@
   </rule>
 
   <!-- The weaknesses in use, not switched on. Three things about the engine
-       shape these four (Wazuh 4.14, analysisd/rules.c and winevtchannel.c):
+       shape these five (Wazuh 4.14, analysisd/rules.c and winevtchannel.c):
 
        - Windows writes "-" in an unused field and the decoder drops it, and a
          <field> on a missing field never matches, negate="yes" included. So
@@ -184,7 +184,7 @@
        4768 granted with pre-authentication type 0: an AS-REP roast. Only an
        account with pre-authentication disabled can produce one, so there is
        no threshold. The encryption type is no help: the accounts are AES-only
-       (ADR-0218). tests/weakness-use.json has the cases for all four. -->
+       (ADR-0218). tests/weakness-use.json has the cases for all five. -->
   <rule id="100122" level="12">
     <if_group>windows</if_group>
     <field name="win.system.channel">^Security$</field>
@@ -200,11 +200,13 @@
 
   <!-- 4769 for a service run by a user account: one is enough, since no such
        service is really used in this domain. Tickets for computers (the
-       authentication generator's among them) end in $. Granted (0x0), or
-       refused for its encryption type (0xe), which is what a tool asking for
-       RC4 gets; not every failure, because a mistyped SPN is one too (0x7).
-       Level 10, under the others: a real client of a real service would look
-       the same. An S4U2Self ticket to a user account can also land here. -->
+       authentication generator's among them) end in $. Granted (0x0), or a
+       refusal (0xe) that still names the service, such as an S4U2Self to a
+       user account; not every failure, because a mistyped SPN is one too
+       (0x7). An RC4 downgrade the KDC refuses names no service at all (0xe
+       with encryption type 0xffffffff), so it cannot land here: that is
+       100129. Level 10, under the others: a real client of a real service
+       would look the same. -->
   <rule id="100123" level="10">
     <if_group>windows</if_group>
     <field name="win.system.channel">^Security$</field>
@@ -247,6 +249,28 @@
     <description>Computer account $(win.eventdata.targetUserName) created by $(win.eventdata.subjectUserName), who does not join machines here (privileges: $(win.eventdata.privilegeList)): machine account quota abuse</description>
     <mitre>
       <id>T1136.002</id>
+    </mitre>
+  </rule>
+
+  <!-- 4769 the KDC refuses for its encryption type (0xe) with the ticket
+       encryption type recorded as 0xffffffff: a client asked for RC4 and the
+       AES-only domain (ADR-0218) refused before it resolved the account, so
+       the DC logs the failure with the service and target names empty. 100123
+       and 100120 both key on the service name and so cannot fire on it, and a
+       <field> never matches a dropped field. This is the RC4-downgrade
+       Kerberoast (the default of GetUserSPNs and Rubeus without -no-rc4) and
+       names no account, so it reports the client IP. Confirmed on the lab
+       2026-12-23. No legitimate client offers only RC4 here, so the pair
+       0xe + 0xffffffff is the signature. -->
+  <rule id="100129" level="12">
+    <if_group>windows</if_group>
+    <field name="win.system.channel">^Security$</field>
+    <field name="win.system.eventID">^4769$</field>
+    <field name="win.eventdata.status">^0xe$</field>
+    <field name="win.eventdata.ticketEncryptionType" type="pcre2">(?i)^0xffffffff$</field>
+    <description>RC4 Kerberos service ticket refused on the AES-only domain (no account named in the event) from $(win.eventdata.ipAddress): Kerberoasting with an RC4 downgrade</description>
+    <mitre>
+      <id>T1558.003</id>
     </mitre>
   </rule>
 

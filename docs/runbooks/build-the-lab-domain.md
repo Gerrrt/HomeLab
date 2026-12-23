@@ -1053,7 +1053,7 @@ Kerberos-only; the protocol-transition variant is an ADR-0083 note away.
 
 ### What Wazuh says when a weakness is used
 
-Rules 100100 to 100106 mostly fire when a tag switches a weakness on. Four
+Rules 100100 to 100106 mostly fire when a tag switches a weakness on. Five
 more fire when one is used, all from the DCs' Security log:
 
 | Rule | Level | Fires on | Weakness |
@@ -1062,16 +1062,21 @@ more fire when one is used, all from the DCs' Security log:
 | 100123 | 10 | 4769 for a user account's service, granted or refused for its encryption type | `kerberoast` |
 | 100124 | 12 | 4769 granted with *Transmitted Services* filled in | `cd`, `rbcd` |
 | 100125 | 12 | 4741 by anyone but `Administrator` | `maq` |
+| 100129 | 12 | 4769 refused with encryption type `0xffffffff` (`0xe`): an RC4 downgrade | `kerberoast` |
 
-They are proved on replayed events only
-(`stacks/soc/wazuh/manager/tests/weakness-use.json`), which were written from
-Microsoft's field documentation. None has been seen on the lab yet. Two limits:
+100123 and 100129 were seen on the lab on 2026-12-23
+([exercise](../exercises/2026-12-23-rc4-kerberoast-refusal.md)); the rest are
+proved on replayed events only
+(`stacks/soc/wazuh/manager/tests/weakness-use.json`), written from Microsoft's
+field documentation. Two limits:
 
 - S4U2Self on its own leaves *Transmitted Services* empty, so 100124 does not
   see it; to a user account's service it can raise 100123.
-- Microsoft documents some refused 4769s as logged only with `KdcExtraLogLevel`
-  raised, so an RC4 request refused by the KDC may leave no event for 100123,
-  or for 100120 below. Check for the event on a DC before relying on it.
+- An RC4 request the KDC refuses on this AES-only domain (ADR-0218) is logged:
+  the 2026-12-23 exercise confirmed the DC records the failed 4769 without
+  `KdcExtraLogLevel`. But it names neither the service nor the account, so
+  100123 and 100120 cannot fire on it; 100129 catches it on the `0xe` plus
+  encryption-type `0xffffffff` signature and names only the client IP.
 
 `unsigned_ldap` and `spooler` have no rule for their use.
 
