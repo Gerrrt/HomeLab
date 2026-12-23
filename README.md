@@ -83,17 +83,17 @@ documents for different readers.
 - **Network segmented by trust, not by function.** Six VLANs; IoT, media and
   guest segments are terminal **outward** — nothing on them initiates anywhere
   else, and each carries a tripwire that logs anything which gets past that.
-  Inbound is a separate question, answered one host at a time: since
-  2026-09-16 more-trusted segments reach `smaug` on CasaBonita on named ports,
-  so the televisions can have a media server without the segment ceasing to be
-  terminal in the direction that matters
+  Inbound is a separate question, answered one host at a time: more-trusted
+  segments reach `smaug` on CasaBonita on named ports, so the televisions can
+  have a media server without the segment ceasing to be terminal in the
+  direction that matters
   ([ADR-0016](docs/adr/0016-open-casabonita-inward-and-keep-it-terminal-outward.md)),
   and Home Assistant reaches a few named devices on the low-trust segments
-  and nothing else there: the Hue bridge on Skids since 2026-09-28
+  and nothing else there: the Hue bridge on Skids
   ([ADR-0035](docs/adr/0035-scope-the-99-to-20-rule-to-the-hue-bridge.md)),
-  the TV on CasaBonita since 2026-10-19
+  the TV on CasaBonita
   ([ADR-0097](docs/adr/0097-reach-the-lg-tv-from-home-assistant-and-wake-it-across-the-vlan.md)),
-  and the HomePods on Skids since 2026-10-21
+  and the HomePods on Skids
   ([ADR-0099](docs/adr/0099-control-the-homepods-from-home-assistant-and-leave-their-audio-out.md)),
   each by host-scoped passes that only Home Assistant's host can open.
   Default deny holds on every segment except the trusted workstation segment,
@@ -103,9 +103,13 @@ documents for different readers.
   metrics and logs from Linux hosts; `snmp_exporter` polls the four devices that
   can't run an agent (firewall, switch, UPS, iLO). One agent config, deployed
   identically everywhere. [How](docs/architecture.md#observability-data-flow)
-- **Dashboards and alerting as code.** 8 provisioned dashboards, 159 panels, and
-  255 alert rules — 213 metric-based in Prometheus, 42 log-based in Loki — sharing
-  one Alertmanager routing tree. No dashboard exists only in a database.
+- **Dashboards and alerting as code.**
+  <!-- GEN count:dashboards -->8 provisioned dashboards<!-- /GEN -->,
+  <!-- GEN count:panels -->159 panels<!-- /GEN -->, and
+  <!-- GEN count:alert-rules -->255 alert rules<!-- /GEN -->
+  (<!-- GEN count:metric-rules -->213 metric-based<!-- /GEN --> in Prometheus,
+  <!-- GEN count:log-rules -->42 log-based<!-- /GEN --> in Loki) sharing one
+  Alertmanager routing tree. No dashboard exists only in a database.
 - **Secrets encrypted in-repo with SOPS + age.** Per-device credentials,
   decrypted at deploy time into gitignored paths, with `git log` showing which
   credential rotated and when — but never to what.
@@ -114,8 +118,9 @@ documents for different readers.
   `promtool`, `amtool`, `alloy fmt`, a real Loki boot to parse the LogQL rules,
   dashboard-JSON and datasource checks, every dashboard's PromQL parsed, plus
   `gitleaks` over the full history.
-- **CI that validates the documentation too.** Fourteen assertions cross-check
-  this prose against the configs it describes — counted claims (rules,
+- **CI that validates the documentation too.**
+  <!-- GEN count:assertions -->14 assertions<!-- /GEN --> cross-check this prose
+  against the configs it describes — counted claims (rules,
   dashboards, panels, Alloy agents, VLANs, ADRs, runbooks), the SNMP
   inventory and the compute table against `docs/network.md`, the host/stack
   and ports tables against `compose.yaml`, ADR numbering, firewall posture
@@ -127,10 +132,7 @@ documents for different readers.
   counts against the rule files, and
   a ban on image versions in prose — Dependabot edits only `compose.yaml`, so
   a version written anywhere else is stale from the next bump. A document
-  that disagrees with the repository fails the build. That opening count is
-  now one of the claims, read from the check registry rather than kept by
-  hand: it said six while ten ran, and the list beside it had been overtaken
-  by four — drift in the sentence advertising that drift gets caught.
+  that disagrees with the repository fails the build.
 - **Supply chain pinned by digest.** Every image carries both a tag and a
   `sha256:` digest, so a moved tag cannot change what deploys. The three images
   built here, the media stack's CD ripper, the decoy and the login probe,
@@ -147,9 +149,10 @@ documents for different readers.
   statement in `vex/`, bound to one digest and one package and expiring after
   180 days, and the issue quotes its reason
   ([ADR-0186](docs/adr/0186-answer-cve-findings-that-do-not-apply-with-vex.md)).
-- **Documented decisions and runbooks.** 231 ADRs covering what was chosen
-  and what was rejected — including the costs accepted knowingly; 67
-  runbooks for the operations that are easy to get wrong at 1am, one of which
+- **Documented decisions and runbooks.**
+  <!-- GEN count:adrs -->231 ADRs<!-- /GEN --> covering what was chosen
+  and what was rejected — including the costs accepted knowingly;
+  <!-- GEN count:runbooks -->67 runbooks<!-- /GEN --> for the operations that are easy to get wrong at 1am, one of which
   is the handover page a successor reads first. Every warning and critical
   alert links to one and names the first thing to do.
 
@@ -173,16 +176,12 @@ version. Default deny holds for every segment except Hicks, which reaches
 further than any picture of exceptions suggests: a named list into Winterfell
 and all of ImaginationLAN
 ([ADR-0031](docs/adr/0031-narrow-hicks-to-a-named-list-on-winterfell-and-leave-the-lab-open.md)).
-The switch LAN was the other exception until 2026-09-06
-([ADR-0025](docs/adr/0025-close-the-switch-lan-to-winterfell.md)).
 [`network.md`](docs/network.md)'s *Reaches* column is the segment-level
 summary. The host-scoped passes underneath it are in each segment's notes in
 the same file, and the two together are the current state. Two examples:
 `Saruman` reaching `prometheus` on 9090/3100, and `smaug` over NFS.
 [ADR-0013](docs/adr/0013-segment-access-as-implemented.md) holds the method and
-the reasoning, and describes the ruleset as it stood on 2026-09-01; the Hicks
-interface was narrowed the day after. A count was the wrong instrument and this
-README carried the wrong count for months. Segment colour matches the patch
+the reasoning. Segment colour matches the patch
 cable in the rack. A dashed border means the segment is terminal outward:
 nothing on it initiates a connection to another internal segment, though named
 inbound passes may still reach it. Data flow and the maintained Mermaid topology are in
@@ -203,7 +202,7 @@ inbound passes may still reach it. Data flow and the maintained Mermaid topology
 | Collection | [Grafana Alloy](stacks/observability/alloy) | every Linux host but `smaug` and `heimdall`, which are scraped through node_exporter instead | node + cAdvisor metrics, Docker/journal/syslog/auth logs |
 | Network polling | [snmp_exporter](stacks/observability/snmp-exporter) | `prometheus` | pfSense, switch, UPS, iLO |
 | Alerting | [Alertmanager](stacks/observability/alertmanager) | `prometheus` | Severity routing, inhibition |
-| Visualisation | [Grafana](stacks/observability/grafana) | `prometheus` | 8 provisioned dashboards |
+| Visualisation | [Grafana](stacks/observability/grafana) | `prometheus` | <!-- GEN count:dashboards -->8 provisioned dashboards<!-- /GEN --> |
 | Lab observability | [Prometheus, Loki, Grafana](stacks/lab) | `alexander` | The lab's own Prometheus; only liveness crosses to the estate's, never telemetry |
 | Security tooling | [Wazuh, Velociraptor](stacks/soc) | `odin` | SIEM and endpoint forensics for the lab domain |
 | Network sensor | [Zeek](stacks/sensor) | `fenrir` | East-west traffic on the lab bridge, from a `tc` mirror |
@@ -218,12 +217,12 @@ inbound passes may still reach it. Data flow and the maintained Mermaid topology
 .
 ├── stacks/
 │   ├── observability/        # the estate's stack on prometheus — twelve services
-│   │   ├── prometheus/       #   config, file_sd targets, 213 alert rules
+│   │   ├── prometheus/       #   config, file_sd targets, alert rules
 │   │   ├── alertmanager/     #   routing and inhibition
-│   │   ├── loki/             #   single-binary config + 42 LogQL rules
+│   │   ├── loki/             #   single-binary config + LogQL rules
 │   │   ├── alloy/            #   the agent config directory, shipped to every host
 │   │   ├── snmp-exporter/    #   generator.yaml is the source of truth
-│   │   └── grafana/          #   provisioning + 8 dashboards
+│   │   └── grafana/          #   provisioning + dashboards
 │   ├── sensitive/            # the household's tier on trinity — its own CA,
 │   │                         #   leaves over ACME (ADR-0034, ADR-0037)
 │   ├── media/                # Jellyfin, Audiobookshelf, Navidrome and MakeMKV on
@@ -261,9 +260,9 @@ inbound passes may still reach it. Data flow and the maintained Mermaid topology
 │   ├── assurance-case.md     # why the security requirements are met (OpenSSF Silver)
 │   ├── privacy.md            # the household data map: what each service holds and sends out
 │   ├── diagrams/             # the network diagram (SVG) and its predecessors
-│   ├── adr/                  # 231 ADRs — architecture decision records
+│   ├── adr/                  # architecture decision records
 │   ├── exercises/            # purple-team exercise records — see its README
-│   └── runbooks/             # 67 runbooks; successor-handover.md is the front door
+│   └── runbooks/             # successor-handover.md is the front door
 └── Makefile                  # make help
 ```
 
@@ -336,24 +335,7 @@ fetch, verify and report what it *would* deploy without applying it, and that
 runbook has the step that lets it act — so on a host still in that mode, a
 merge reaches the stack only when someone runs `make up` there.
 
-```console
-$ make help
-  up               Render config and start the stack
-  converge         Fetch main, verify it, fast-forward and deploy (ARGS=--dry-run)
-  down             Stop the stack (volumes are preserved)
-  reload           Reload Prometheus, Alertmanager and the exporters; restart Alloy, the relay, the socket proxy and Home Assistant
-  secrets-init     Generate an age keypair and create the encrypted secrets file
-  secrets-edit     Edit the encrypted secrets in $EDITOR
-  validate         Run the local validation suite (not all of CI: see CLAUDE.md)
-  check-docs       Verify the documents agree with the configs
-  backup           Quiesce the stack, archive its volumes to ./backups/, verify, copy to oracle
-  restore          Restore the stack's volumes from a backup set (ARGS="--from <stamp>")
-  install-timers   Install and enable the systemd timers on this host (needs sudo)
-  secrets-verify-backup  Check a backup age key decrypts the secrets (KEY=/path/to/keys.txt)
-  ...
-```
-
-The timers are what stop `backup`, `backup-firewall`, `snmp-verify` and now
+`make help` lists every target. The timers are what stop `backup`, `backup-firewall`, `snmp-verify` and now
 deployment itself being things someone has to remember, and the alert rules that come with them fire on a
 job having *stopped being run* rather than only on one that failed
 ([#77](https://github.com/Gerrrt/HomeLab/issues/77)). The human proofs that need
@@ -428,18 +410,12 @@ there too, along with the runbooks to remediate it — including the parts not y
 done, in one table with every other known exposure.
 [`SECURITY.md`](SECURITY.md) carries the disclosure policy.
 
-Container images are pinned by **tag and digest**. A tag is a mutable pointer; a
-digest is the content hash, so a moved tag cannot change what gets deployed. CI
-enforces it, and `make pin-digests` re-resolves them.
-
 `compose.yaml` is the only place an image may be named, including images no
 service runs — the tar that takes backups and the scanner CI runs are both
 profile-gated entries there. CI parses every `docker run`, `pull` and `create`
 in `scripts/*.sh` and in the Markdown at the root and under `docs/`, and
 requires each to resolve its image through `scripts/image-for.sh`. A stack's
-own README and shell elsewhere are not scanned. The rule exists because the
-pin that caused it was not a wrong one but a missing one, and no amount of
-grepping finds those.
+own README and shell elsewhere are not scanned.
 
 ## Roadmap
 
@@ -452,11 +428,8 @@ is [`docs/changelog.md`](docs/changelog.md), dated and never rewritten.
 
 **Every purchase still outstanding is in one place**, the roadmap's
 [*Everything still to buy*](docs/roadmap.md#everything-still-to-buy):
-9 items now, 0 later, and a rule that nothing joins them without a
-decision. This sentence used to carry the list itself, name three purchases
-coupled to the UPS work and omit the tier's host entirely, which is how one
-ProDesk came to be bought for two jobs. It names no current item for the
-same reason: the roadmap moves faster than a front page is reread.
+<!-- GEN count:purchases -->9 items now, 0 later<!-- /GEN -->, and a rule that
+nothing joins them without a decision.
 
 ## License
 

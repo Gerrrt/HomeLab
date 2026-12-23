@@ -66,6 +66,7 @@ Newest first. Add a row with each new file.
 | Date | Exercise | Techniques | Result |
 | --- | --- | --- | --- |
 | 2026-12-23 | [RC4-downgrade Kerberoast and the refused-ticket gap](2026-12-23-rc4-kerberoast-refusal.md) | T1558.003 | 100123 fired on the granted AES tickets for svc-sql and svc-rbcd (first lab confirmation); the refused RC4 run named no account, so rule 100129 was added to catch it |
+| 2026-12-23 | [AS-REP roasting the lab domain](2026-12-23-asreproast.md) | T1558.004; T1078.002; T1110.002 (not detected) | All three phases detected: 100100 (config), 100122 (the roast, first lab confirmation) and 92652 (the reuse); Zeek corroborated both on fenrir. The run sheet's predicted gaps were already covered by 100122 |
 | 2026-12-15 | [Kerberoasting the lab domain, with the AES-only premise under test](2026-12-15-kerberoast.md) | T1558.003; T1110.002, T1078.002 (not detected) | Chain proven and Wazuh 100120 fired; the lab was issuing RC4, now enforced AES-only (ADR-0218) |
 | 2026-12-08 | [Atomic Red Team re-run, with T1482 on nltest](2026-12-08-atomics-rerun-nltest.md) | T1087.002, T1069.002, T1018, T1482, T1053.005, T1547.001, T1136.001 | 7 of 7 tests raised every expected alert |
 | 2026-12-07 | [First Atomic Red Team run on carbuncle](2026-12-07-first-atomics-run.md) | T1087.002, T1069.002, T1018, T1053.005, T1547.001, T1136.001 | 6 of 7 tests raised every expected alert; the seventh did not run (#2160) |

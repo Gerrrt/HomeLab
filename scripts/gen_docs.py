@@ -54,6 +54,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import difflib
+import functools
 import io
 import pathlib
 import re
@@ -249,8 +250,87 @@ def radar(root: pathlib.Path) -> str:
         raise GenError(str(err)) from err
 
 
+@functools.cache
+def _facts(root: pathlib.Path) -> dict[str, int]:
+    """check_docs.py's counts for one tree, so the two scripts cannot count differently."""
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+    import check_docs
+
+    f = dict(check_docs.facts(root))
+    f["assertions"] = len(check_docs.registry(f))
+    return f
+
+
+def count(root: pathlib.Path, key: str, phrase: str) -> str:
+    """One number with its noun: check_docs.py only sees a count that touches its noun."""
+    n = _facts(root).get(key)
+    if not n:
+        raise GenError(f"count: {key} is {n}, so the documents would claim none")
+    return f"{n} {phrase}"
+
+
+def purchases(root: pathlib.Path) -> str:
+    """README's outstanding purchases, from the roadmap's buy table."""
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+    import check_docs
+
+    counts = check_docs.buy_counts(root)
+    if counts is None:
+        raise GenError("docs/roadmap.md has no table under 'Everything still to buy'")
+    now, later = counts
+    return f"{now} item{'' if now == 1 else 's'} now, {later} later"
+
+
+def root_services(_root: pathlib.Path) -> str:
+    """How many services run as root, from the exemptions check_compose_health.py holds."""
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+    import check_compose_health
+
+    n = sum("root" in rules for rules in check_compose_health.HARDENING_EXEMPT.values())
+    return f"{n} services"
+
+
+def networks(root: pathlib.Path, stack: str) -> str:
+    """One stack's Docker networks and their members, from its compose.yaml.
+
+    Only networks the file declares: a service on the implicit `default` is a
+    tool behind a profile, not part of the running stack.
+    """
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+    from _deps import require_yaml
+
+    rel = f"stacks/{stack}/compose.yaml"
+    try:
+        compose = require_yaml().safe_load((root / rel).read_text())
+    except OSError as err:
+        raise GenError(f"networks: {err}") from err
+    declared = compose.get("networks") or {}
+    if not declared:
+        raise GenError(f"{rel} declares no networks")
+    out = ["| Network | Members | Route out |", "| --- | --- | --- |"]
+    for net, options in declared.items():
+        members = sorted(n for n, svc in compose["services"].items() if net in (svc.get("networks") or ()))
+        if not members:
+            raise GenError(f"{rel}: no service joins the network {net}")
+        route = "no, internal" if (options or {}).get("internal") else "yes"
+        out.append(f"| `{net}` | {', '.join(f'`{m}`' for m in members)} | {route} |")
+    return "\n".join(out) + "\n"
+
+
 GENERATORS = {
     "radar": radar,
+    "count:alert-rules": lambda root: count(root, "total_rules", "alert rules"),
+    "count:metric-rules": lambda root: count(root, "prometheus_rules", "metric-based"),
+    "count:log-rules": lambda root: count(root, "loki_rules", "log-based"),
+    "count:dashboards": lambda root: count(root, "dashboards", "provisioned dashboards"),
+    "count:panels": lambda root: count(root, "panels", "panels"),
+    "count:adrs": lambda root: count(root, "adrs", "ADRs"),
+    "count:runbooks": lambda root: count(root, "runbooks", "runbooks"),
+    "count:assertions": lambda root: count(root, "assertions", "assertions"),
+    "count:purchases": purchases,
+    "count:root-services": root_services,
+    "networks:observability": lambda root: networks(root, "observability"),
+    "networks:lab": lambda root: networks(root, "lab"),
     "timers:monitoring": lambda root: timers(root, ""),
     "timers:sensitive": lambda root: timers(root, "sensitive"),
     "services:sensitive": lambda root: services(root, "sensitive"),
@@ -610,9 +690,50 @@ def self_test() -> int:
         cases.append(("no unneeded route prints none", "- none" in privacy(root)))
 
     with tempfile.TemporaryDirectory() as d:
+        root = pathlib.Path(d)
+        compose = root / "stacks" / "x" / "compose.yaml"
+        compose.parent.mkdir(parents=True)
+        cases.append(("a stack with no compose.yaml has no networks table", raises(lambda: networks(root, "x"))))
+        compose.write_text(
+            "services:\n  b: {networks: [front]}\n  a: {networks: {front: {aliases: [z]}, back: {}}}\n  tool: {}\n"
+            "networks:\n  front:\n  back: {internal: true}\n"
+        )
+        table = networks(root, "x")
+        cases += [
+            ("members are sorted, and a network map counts like a list", "| `front` | `a`, `b` | yes |" in table),
+            ("an internal network has no route out", "| `back` | `a` | no, internal |" in table),
+            ("a service on no declared network is left out", "tool" not in table),
+        ]
+        compose.write_text("services:\n  a: {}\nnetworks:\n  lonely: {}\n")
+        cases.append(("a network nothing joins fails", raises(lambda: networks(root, "x"))))
+        compose.write_text("services:\n  a: {}\n")
+        cases.append(("a stack that declares no networks fails", raises(lambda: networks(root, "x"))))
+
+    with tempfile.TemporaryDirectory() as d:
+        root = pathlib.Path(d)
+        (root / "docs").mkdir()
+        roadmap = root / "docs" / "roadmap.md"
+        roadmap.write_text("# r\n\n## Other\n")
+        cases.append(("a roadmap with no buy table fails", raises(lambda: purchases(root))))
+        table = "## Everything still to buy\n\n| Item | Gate |\n| --- | --- |\n| a | Now |\n"
+        roadmap.write_text(table)
+        cases.append(("one purchase is singular", purchases(root) == "1 item now, 0 later"))
+        roadmap.write_text(table + "| b | Now |\n\n**One more, later:** c.\n")
+        cases.append(("rows and gated purchases are counted apart", purchases(root) == "2 items now, 1 later"))
+
+    with tempfile.TemporaryDirectory() as d:
         cases.append(("a tree with no game-day catalogue fails", raises(lambda: gamedays(pathlib.Path(d)))))
     here = pathlib.Path(__file__).resolve().parent.parent
     cases.append(("the game-day table has a row per scenario", gamedays(here).count("| GD-") >= 1))
+    cases += [
+        (
+            "a count sits beside its noun",
+            re.fullmatch(r"[1-9]\d* alert rules", count(here, "total_rules", "alert rules")) is not None,
+        ),
+        ("a count of nothing fails", raises(lambda: count(here, "no-such-fact", "x"))),
+        ("the assertions are the checker's registry", _facts(here)["assertions"] > 1),
+        ("root services come from the exemptions", re.fullmatch(r"[1-9]\d* services", root_services(here)) is not None),
+    ]
     cases.append(("the alert guide has an entry per paging rule", '"SiteDown"' in alert_guide(here)))
     cases.append(("the maintenance facts name each ring's hosts", '"trinity"' in maintenance_facts(here)))
     with tempfile.TemporaryDirectory() as d:
