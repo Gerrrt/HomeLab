@@ -251,16 +251,21 @@
   </rule>
 
   <!-- The three Atomic Red Team behaviours of ADR-0225, each from Sysmon
-       event 1 (process creation) on reg.exe. if_group windows, not a named
-       stock parent, for the reason 100120-100125 give; the channel and event
-       id keep the wide parentage from matching anything else, and the
-       image + command-line fields are what make each specific.
+       event 1 (process creation) on reg.exe. Where the stock ruleset already
+       has a specific rule for the behaviour, we hang off it with if_sid so our
+       rule is the child Wazuh reports (100126 off 92026, 100127 off 92041);
+       the SAM save and the PowerShell-logging disable are both covered stock,
+       and a bare if_group windows sibling loses to them (the first matching
+       rule wins). Where nothing stock competes (100128), if_group windows is
+       enough, as 100120-100125 do. The channel, event id and image fields keep
+       the parentage from matching anything else, and the command-line field is
+       what makes each specific.
 
        T1003.002: reg.exe saving the SAM, SECURITY or SYSTEM hive, the
        registry half of local credential dumping. As a local account the SAM
        save may be refused, but the process still runs and this fires. -->
   <rule id="100126" level="12">
-    <if_group>windows</if_group>
+    <if_sid>92026</if_sid>
     <field name="win.system.channel">^Microsoft-Windows-Sysmon/Operational$</field>
     <field name="win.system.eventID">^1$</field>
     <field name="win.eventdata.image" type="pcre2">(?i)[\\]reg\.exe$</field>
@@ -275,7 +280,7 @@
        or transcription logging under the PowerShell policy key. Blinding the
        log before acting. -->
   <rule id="100127" level="10">
-    <if_group>windows</if_group>
+    <if_sid>92041</if_sid>
     <field name="win.system.channel">^Microsoft-Windows-Sysmon/Operational$</field>
     <field name="win.system.eventID">^1$</field>
     <field name="win.eventdata.image" type="pcre2">(?i)[\\]reg\.exe$</field>
