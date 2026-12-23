@@ -1,7 +1,8 @@
 # Runbook: Run the Atomic Red Team tests on the lab, and see what the SOC raised
 
 **Target:** the lab domain's hosts that `atomics/catalogue.yaml` names (today
-`carbuncle`), run from `phoenix`; the alerts read on `odin`.
+`carbuncle`, the member server `titan` and the primary domain controller
+`bahamut`), run from `phoenix`; the alerts read on `odin`.
 
 **Time:** about two minutes of tests, then a few minutes to read and record.
 
@@ -49,15 +50,22 @@ The last task prints where the timeline is, under `~/atomics-runs/`, and the
 command for step 3.
 
 **Check that cleanup ran.** The timeline marks `cleanup_failed` per test. If
-any is `true`, remove by hand on the guest what the test left: the scheduled
-task `spawn`, the `Atomic Red Team` value under
+any is `true`, remove by hand on the guest what the test left: on `carbuncle`,
+the scheduled task `spawn`, the `Atomic Red Team` value under
 `HKCU\SOFTWARE\Microsoft\Windows\CurrentVersion\Run` for Administrator, or the
-local account `T1136.001_CMD`.
+local account `T1136.001_CMD`; on `titan`, the saved hive files `sam`,
+`system` and `security` under Administrator's `%temp%`, and the three
+`Enable*` values under
+`HKCU\Software\Policies\Microsoft\Windows\PowerShell\*`; on `bahamut`, set
+`UserAuthentication` back to `1` under
+`HKLM\...\Terminal Server\WinStations\RDP-Tcp` to re-enable NLA.
 
 ## 3. Read the alerts on `odin`
 
 Copy the timeline to `odin`. It holds hosts, rule ids and times, and no
-secret. Then, from the repository's checkout:
+secret. The play writes one timeline per host that ran tests
+(`atomics-<host>-<stamp>.json`), so copy each and run the pipe once per
+timeline. Then, from the repository's checkout:
 
 ```bash
 docker exec soc-wazuh-manager cat /var/ossec/logs/alerts/alerts.json \

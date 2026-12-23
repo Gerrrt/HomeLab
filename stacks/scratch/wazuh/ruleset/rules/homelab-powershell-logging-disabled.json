@@ -1,0 +1,61 @@
+{
+  "sigma_id": "homelab-powershell-logging-disabled",
+  "enabled": true,
+  "status": "stable",
+  "level": "medium",
+  "metadata": {
+    "title": "PowerShell logging disabled with reg.exe: {{process.command_line}}",
+    "author": "HomeLab",
+    "description": "reg.exe set a PowerShell module, script-block or transcription logging policy value to 0, blinding the log before acting. The Atomic Red Team test for T1112 runs exactly this. The 5.0 stock rules do not name it. Mirrors soc's local rule 100127 (ADR-0227).",
+    "references": [
+      "https://attack.mitre.org/techniques/T1112/"
+    ]
+  },
+  "logsource": {
+    "product": "homelab"
+  },
+  "detection": {
+    "condition": "selection_source and (selection_name or selection_original_name) and selection_value and selection_disable",
+    "selection_source": {
+      "event.dataset": "sysmon",
+      "event.code": "1"
+    },
+    "selection_name": {
+      "process.name|re": "^[Rr][Ee][Gg][.][Ee][Xx][Ee]$"
+    },
+    "selection_original_name": {
+      "process.pe.original_file_name|re": "^[Rr][Ee][Gg][.][Ee][Xx][Ee]$"
+    },
+    "selection_value": {
+      "process.args|re": "^[Ee][Nn][Aa][Bb][Ll][Ee]([Mm][Oo][Dd][Uu][Ll][Ee][Ll][Oo][Gg][Gg][Ii][Nn][Gg]|[Ss][Cc][Rr][Ii][Pp][Tt][Bb][Ll][Oo][Cc][Kk][Ll][Oo][Gg][Gg][Ii][Nn][Gg]|[Tt][Rr][Aa][Nn][Ss][Cc][Rr][Ii][Pp][Tt][Ii][Nn][Gg])$"
+    },
+    "selection_disable": {
+      "process.args|re": "^0$"
+    }
+  },
+  "falsepositives": [
+    "An administrator deliberately turning logging off; rare, and worth reading."
+  ],
+  "tags": [
+    "attack.defense_evasion",
+    "attack.t1112"
+  ],
+  "mitre": {
+    "tactic": {
+      "id": [
+        "TA0005"
+      ],
+      "name": [
+        "Defense Evasion"
+      ]
+    },
+    "technique": {
+      "id": [
+        "T1112"
+      ],
+      "name": [
+        "Modify Registry"
+      ]
+    }
+  }
+}

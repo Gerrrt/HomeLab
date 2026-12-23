@@ -1,5 +1,5 @@
 {
-  "about": "ADR-0189, on Wazuh 5.0 (ADR-0219). Eight cases for the events the seven Atomic Red Team tests in atomics/catalogue.yaml produce on carbuncle (T1136.001 has two), as in soc's stacks/soc/wazuh/manager/tests/atomics.json. 5.0's stock rules raise two of the cases (expect_standard names the stock rule by its id); the other six have a rule of ours because the stock set has none.",
+  "about": "ADR-0189, on Wazuh 5.0 (ADR-0219), extended by ADR-0227. Eleven cases for the events the ten Atomic Red Team tests in atomics/catalogue.yaml produce on carbuncle, titan and bahamut (T1136.001 has two), as in soc's stacks/soc/wazuh/manager/tests/atomics.json. 5.0's stock rules raise two of the cases (expect_standard names the stock rule by its id); the other nine have a rule of ours because the stock set has none.",
   "cases": [
     {
       "name": "T1087.002: net user /domain from cmd /c raises homelab-net-domain-discovery",
@@ -149,6 +149,60 @@
         "ParentCommandLine": "\"cmd.exe\" /c net user /add \"T1136.001_CMD\" \"<random>\""
       },
       "expect": "homelab-net-user-add"
+    },
+    {
+      "name": "T1003.002: reg save of the SAM hive from cmd /c raises homelab-reg-save-hive",
+      "atomic": "5c2571d0-1572-416d-9676-812e64ca9f44",
+      "event": 1,
+      "channel": "Microsoft-Windows-Sysmon/Operational",
+      "computer": "titan",
+      "data": {
+        "Image": "C:\\Windows\\System32\\reg.exe",
+        "OriginalFileName": "reg.exe",
+        "CommandLine": "reg save HKLM\\sam C:\\Users\\Administrator\\AppData\\Local\\Temp\\sam",
+        "CurrentDirectory": "C:\\Users\\Administrator\\",
+        "User": "TITAN\\Administrator",
+        "IntegrityLevel": "High",
+        "ParentImage": "C:\\Windows\\System32\\cmd.exe",
+        "ParentCommandLine": "\"cmd.exe\" /c reg save HKLM\\sam %temp%\\sam"
+      },
+      "expect": "homelab-reg-save-hive"
+    },
+    {
+      "name": "T1112: reg disabling PowerShell module logging from cmd /c raises homelab-powershell-logging-disabled",
+      "atomic": "95b25212-91a7-42ff-9613-124aca6845a8",
+      "event": 1,
+      "channel": "Microsoft-Windows-Sysmon/Operational",
+      "computer": "titan",
+      "data": {
+        "Image": "C:\\Windows\\System32\\reg.exe",
+        "OriginalFileName": "reg.exe",
+        "CommandLine": "reg  add HKCU\\Software\\Policies\\Microsoft\\Windows\\PowerShell\\ModuleLogging /v EnableModuleLogging /t REG_DWORD /d 0 /f",
+        "CurrentDirectory": "C:\\Users\\Administrator\\",
+        "User": "TITAN\\Administrator",
+        "IntegrityLevel": "High",
+        "ParentImage": "C:\\Windows\\System32\\cmd.exe",
+        "ParentCommandLine": "\"cmd.exe\" /c reg  add HKCU\\Software\\Policies\\Microsoft\\Windows\\PowerShell\\ModuleLogging /v EnableModuleLogging /t REG_DWORD /d 0 /f"
+      },
+      "expect": "homelab-powershell-logging-disabled"
+    },
+    {
+      "name": "T1021.001: reg disabling RDP NLA from cmd /c raises homelab-rdp-nla-disabled",
+      "atomic": "01d1c6c0-faf0-408e-b368-752a02285cb2",
+      "event": 1,
+      "channel": "Microsoft-Windows-Sysmon/Operational",
+      "computer": "bahamut",
+      "data": {
+        "Image": "C:\\Windows\\System32\\reg.exe",
+        "OriginalFileName": "reg.exe",
+        "CommandLine": "reg add \"HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\Terminal Server\\WinStations\\RDP-Tcp\" /v UserAuthentication /d 0 /t REG_DWORD /f",
+        "CurrentDirectory": "C:\\Users\\Administrator\\",
+        "User": "BAHAMUT\\Administrator",
+        "IntegrityLevel": "High",
+        "ParentImage": "C:\\Windows\\System32\\cmd.exe",
+        "ParentCommandLine": "\"cmd.exe\" /c reg add \"HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\Terminal Server\\WinStations\\RDP-Tcp\" /v UserAuthentication /d 0 /t REG_DWORD /f"
+      },
+      "expect": "homelab-rdp-nla-disabled"
     }
   ]
 }

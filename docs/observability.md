@@ -504,7 +504,7 @@ seconds. The rule sees only that the polling stopped, which has three causes:
 `DisplayDown` waits two hours, so a Pi that is off fires this one first. The
 alert's description puts the three checks in that order.
 
-`loki/rules/home-assistant.rules.yaml` watches our own patches to three of
+`loki/rules/home-assistant.rules.yaml` watches our own patches to two of
 Home Assistant's libraries. `HomeAssistantPatchNotApplied` (warning) fires when
 `ring_push_guard` or `pyatv_scan_guard` logs that the library it found is
 missing or is not the version it was written for. The patch is then off while

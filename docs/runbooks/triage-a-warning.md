@@ -161,15 +161,14 @@ The alert clears at the collector's next successful run.
 
 ## Home Assistant's library patches
 
-`HomeAssistantPatchNotApplied`. Home Assistant runs three patches of ours, each
+`HomeAssistantPatchNotApplied`. Home Assistant runs two patches of ours, each
 written for one exact version of a library. The image now carries another
 version, or none, so the patch named in the alert is off. A Dependabot bump of
 Home Assistant is the usual cause.
 
 | Library | Without the patch or the upstream fix | Upstream fix | Retire under |
 | --- | --- | --- | --- |
-| `ring_doorbell` | Ring motion and doorbell events stop until the integration restarts ([ADR-0101](../adr/0101-patch-ring-doorbells-push-parser-locally-until-upstream-ships-a-fix.md)) | python-ring-doorbell#540 or #556 | [#1240](https://github.com/Gerrrt/HomeLab/issues/1240) |
-| `firebase_messaging` | The same events stop, one layer down ([ADR-0110](../adr/0110-patch-firebase-messagings-header-parsing-locally-until-upstream-ships-a-fix.md)) | firebase-messaging#43 or #46 | [#1383](https://github.com/Gerrrt/HomeLab/issues/1383) |
+| `firebase_messaging` | Ring motion and doorbell events stop until the integration restarts ([ADR-0110](../adr/0110-patch-firebase-messagings-header-parsing-locally-until-upstream-ships-a-fix.md)) | firebase-messaging#43 or #46 | [#1383](https://github.com/Gerrrt/HomeLab/issues/1383) |
 | `pyatv` | A HomePod cannot be added or reconnected by address ([ADR-0113](../adr/0113-patch-pyatvs-unicast-scan-locally-until-upstream-ships-a-fix.md)) | postlund/pyatv#2930 | [#1393](https://github.com/Gerrrt/HomeLab/issues/1393) |
 
 1. On `trinity`, read what the patches said at the last start:
