@@ -9,7 +9,8 @@
   #449 loop produced on 2026-10-08; the issue has the table.
 
   Those see a weakness switched on. 100122-100125 see four of them used, and
-  like the honey account's rules hang off the whole `windows` group.
+  like the honey account's rules hang off the whole `windows` group. 100129
+  and 100130 see a managed password read, the laps and gmsa weaknesses in use.
 
   100126-100128 name three Atomic Red Team behaviours the stock set leaves
   generic (ADR-0227): reg.exe saving a credential hive, PowerShell logging
@@ -205,7 +206,7 @@
        user account; not every failure, because a mistyped SPN is one too
        (0x7). An RC4 downgrade the KDC refuses names no service at all (0xe
        with encryption type 0xffffffff), so it cannot land here: that is
-       100129. Level 10, under the others: a real client of a real service
+       100131. Level 10, under the others: a real client of a real service
        would look the same. -->
   <rule id="100123" level="10">
     <if_group>windows</if_group>
@@ -262,7 +263,7 @@
        names no account, so it reports the client IP. Confirmed on the lab
        2026-12-23. No legitimate client offers only RC4 here, so the pair
        0xe + 0xffffffff is the signature. -->
-  <rule id="100129" level="12">
+  <rule id="100131" level="12">
     <if_group>windows</if_group>
     <field name="win.system.channel">^Security$</field>
     <field name="win.system.eventID">^4769$</field>
@@ -328,6 +329,41 @@
     <description>RDP Network Level Authentication disabled with reg.exe on $(win.system.computer) by $(win.eventdata.user): $(win.eventdata.commandLine)</description>
     <mitre>
       <id>T1021.001</id>
+    </mitre>
+  </rule>
+
+  <!-- 4662 on a LAPS password by anyone but Administrator (#2412). Reads are
+       recorded because ansible/roles/ds_audit asks for them on each password
+       attribute. The GUID here is not an attribute's: it is the property set
+       the encrypted ones belong to, ms-LAPS-Encrypted-Password-Attributes,
+       which Microsoft documents (the attributes' own it does not) and which
+       4662 lists beside the attribute. The set also holds
+       msLAPS-CurrentPasswordVersion, which an endpoint reads every hour, but
+       nothing audits that one. objectName is the computer's objectGUID:
+       Get-ADObject turns it into a name. -->
+  <rule id="100129" level="12">
+    <if_sid>60103</if_sid>
+    <field name="win.system.eventID">^4662$</field>
+    <field name="win.eventdata.properties" type="pcre2">(?i)f3531ec6-6330-4f8e-8d39-7a671fbac605</field>
+    <field name="win.eventdata.subjectUserName" type="pcre2" negate="yes">(?i)^Administrator$</field>
+    <description>LAPS password of $(win.eventdata.objectName) read by $(win.eventdata.subjectUserName), who does not read them here: LAPS password theft</description>
+    <mitre>
+      <id>T1555</id>
+    </mitre>
+  </rule>
+
+  <!-- 4662 on msDS-ManagedPassword by anything but RAMUH$, the one server that
+       runs as gmsa-task (#2412). Not every name ending in $, for 100106's
+       reason: an ordinary user can make a computer account. The server is
+       lab_gmsa_host in ansible/inventory/group_vars/all.yaml: change both. -->
+  <rule id="100130" level="12">
+    <if_sid>60103</if_sid>
+    <field name="win.system.eventID">^4662$</field>
+    <field name="win.eventdata.properties" type="pcre2">(?i)e362ed86-b728-0842-b27d-2dea7a9df218</field>
+    <field name="win.eventdata.subjectUserName" type="pcre2" negate="yes">(?i)^RAMUH\$$</field>
+    <description>Managed password of the gMSA $(win.eventdata.objectName) read by $(win.eventdata.subjectUserName), not the server that runs as it: gMSA password theft</description>
+    <mitre>
+      <id>T1555</id>
     </mitre>
   </rule>
 

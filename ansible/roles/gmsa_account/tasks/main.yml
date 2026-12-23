@@ -1,0 +1,57 @@
+---
+# A group managed service account, gmsa-task (#2412). The DCs compute its
+# password, long and random and rotated, so it is not worth cracking; what
+# matters is who may ask for it. That is ramuh alone, unless the gmsa weakness
+# adds somebody. roles/gmsa_task is what ramuh does with it.
+#
+# This role sets who may ask only when it makes the account. After that
+# roles/weakness_gmsa owns the list in both directions, so a full run does not
+# take away what the switch just gave.
+# Runs on the PDC emulator.
+
+# -10 hours is Microsoft's lab shortcut: a key is otherwise unusable for ten
+# hours, to let every DC receive it first. leviathan has it within a minute.
+- name: The KDS root key the DCs compute gMSA passwords from
+  ansible.windows.win_powershell:
+    script: |
+      [CmdletBinding(SupportsShouldProcess)]
+      param()
+      $ErrorActionPreference = 'Stop'
+      $Ansible.Changed = $false
+      if (-not (Get-KdsRootKey)) {
+        $Ansible.Changed = $true
+        if (-not $Ansible.CheckMode) {
+          Add-KdsRootKey -EffectiveTime (Get-Date).AddHours(-10) | Out-Null
+        }
+      }
+
+# AES only, as ADR-0218 has every lab service account.
+- name: The account, whose password only its host may fetch
+  ansible.windows.win_powershell:
+    script: |
+      [CmdletBinding(SupportsShouldProcess)]
+      param([string]$Account, [string]$HostName, [string]$Dns, [string]$Ou)
+      $ErrorActionPreference = 'Stop'
+      $Ansible.Changed = $false
+      Import-Module ActiveDirectory
+      $sam = $Account + '$'
+      $have = Get-ADServiceAccount -Filter "SamAccountName -eq '$sam'" -Properties KerberosEncryptionType
+      if (-not $have) {
+        $Ansible.Changed = $true
+        if (-not $Ansible.CheckMode) {
+          New-ADServiceAccount -Name $Account -SamAccountName $sam -DNSHostName "$Account.$Dns" `
+            -Path $Ou -Description 'Runs Lab-GmsaTask on ramuh (#2412)' `
+            -KerberosEncryptionType AES128, AES256 `
+            -PrincipalsAllowedToRetrieveManagedPassword (Get-ADComputer -Identity $HostName).DistinguishedName
+        }
+      } elseif ([int]$have.KerberosEncryptionType.Value -ne 24) {
+        $Ansible.Changed = $true
+        if (-not $Ansible.CheckMode) {
+          Set-ADServiceAccount -Identity $have -KerberosEncryptionType AES128, AES256
+        }
+      }
+    parameters:
+      Account: "{{ lab_gmsa_account }}"
+      HostName: "{{ lab_gmsa_host }}"
+      Dns: "{{ lab_domain }}"
+      Ou: "{{ lab_weakness_ou }}"

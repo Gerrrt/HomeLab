@@ -192,6 +192,13 @@
       "showSubtechniques": false
     },
     {
+      "techniqueID": "T1555",
+      "score": 2,
+      "comment": "Wazuh 100129 (proved in CI): LAPS password of $(win.eventdata.objectName) read by $(win.eventdata.subjectUserName), who does not read them here: LAPS password theft; Wazuh 100130 (proved in CI): Managed password of the gMSA $(win.eventdata.objectName) read by $(win.eventdata.subjectUserName), not the server that runs as it: gMSA password theft",
+      "enabled": true,
+      "showSubtechniques": false
+    },
+    {
       "techniqueID": "T1557.002",
       "score": 2,
       "comment": "Loki FirewallAddressClaimed (proved in CI): morpheus: another device answered for {{ $labels.arp_ip }} on {{ $labels.arp_if }}",
@@ -208,7 +215,7 @@
     {
       "techniqueID": "T1558.003",
       "score": 3,
-      "comment": "Wazuh 100103 (proved in CI): SPN $(win.eventdata.attributeValue) added to user $(win.eventdata.objectDN): Kerberoastable; Wazuh 100120 (proved in CI): Kerberos service ticket requested for the honey account svc-veeam by $(win.eventdata.targetUserName) from $(win.eventdata.ipAddress): Kerberoasting; Wazuh 100123 (proved in CI): Service ticket for the user account $(win.eventdata.serviceName) requested by $(win.eventdata.targetUserName) from $(win.eventdata.ipAddress): possible Kerberoasting; Wazuh 100129 (proved in CI): RC4 Kerberos service ticket refused on the AES-only domain (no account named in the event) from $(win.eventdata.ipAddress): Kerberoasting with an RC4 downgrade; exercise 2026-12-23 (seen on the lab): 100123 fired on the granted AES tickets for svc-sql and svc-rbcd (first lab confirmation); the refused RC4 run named no account, so rule 100129 was added to catch it; exercise 2026-12-15 (seen on the lab): Chain proven and Wazuh 100120 fired; the lab was issuing RC4, now enforced AES-only (ADR-0218)",
+      "comment": "Wazuh 100103 (proved in CI): SPN $(win.eventdata.attributeValue) added to user $(win.eventdata.objectDN): Kerberoastable; Wazuh 100120 (proved in CI): Kerberos service ticket requested for the honey account svc-veeam by $(win.eventdata.targetUserName) from $(win.eventdata.ipAddress): Kerberoasting; Wazuh 100123 (proved in CI): Service ticket for the user account $(win.eventdata.serviceName) requested by $(win.eventdata.targetUserName) from $(win.eventdata.ipAddress): possible Kerberoasting; Wazuh 100131 (proved in CI): RC4 Kerberos service ticket refused on the AES-only domain (no account named in the event) from $(win.eventdata.ipAddress): Kerberoasting with an RC4 downgrade; exercise 2026-12-23 (seen on the lab): 100123 fired on the granted AES tickets for svc-sql and svc-rbcd (first lab confirmation); the refused RC4 run named no account, so rule 100129 was added to catch it; exercise 2026-12-15 (seen on the lab): Chain proven and Wazuh 100120 fired; the lab was issuing RC4, now enforced AES-only (ADR-0218)",
       "enabled": true,
       "showSubtechniques": false
     },

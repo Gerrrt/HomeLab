@@ -21,6 +21,14 @@
       "about": "Constrained and resource-based constrained delegation to a computer.",
       "cypher": "MATCH p=(n:Base)-[:AllowedToDelegate|AllowedToAct]->(:Computer) RETURN p"
     },
+    "laps-readers": {
+      "about": "Direct members of LAPS Readers, the group the endpoints' LAPS passwords are encrypted to. Membership and not ReadLAPSPassword, because that edge comes from the read right alone, and a right without the group reads a blob it cannot open.",
+      "cypher": "MATCH p=(n:Base)-[:MemberOf]->(g:Group) WHERE g.name STARTS WITH 'LAPS READERS@' RETURN p"
+    },
+    "gmsa-readers": {
+      "about": "Principals that may fetch a group managed service account's password. The server that runs as it always is.",
+      "cypher": "MATCH p=(n:Base)-[:ReadGMSAPassword]->(:Base) RETURN p"
+    },
     "object-control-from-svc-sql": {
       "about": "ADR-0228. The ACL edges svc-sql (the kerberoast target) holds over another object: GenericAll over svc-app, ForceChangePassword over svc-ops, WriteDacl over the domain head. Each is one of the three acl_ tags.",
       "cypher": "MATCH p=(n:User)-[:GenericAll|WriteDacl|ForceChangePassword]->(m:Base) WHERE n.name STARTS WITH 'SVC-SQL@' RETURN p"
@@ -64,6 +72,14 @@
     "rbcd": {
       "query": "delegation-to-computers",
       "adds": ["SVC-RBCD@{domain} -[AllowedToAct]-> TITAN.{domain}"]
+    },
+    "laps": {
+      "query": "laps-readers",
+      "adds": ["SVC-HELPDESK@{domain} -[MemberOf]-> LAPS READERS@{domain}"]
+    },
+    "gmsa": {
+      "query": "gmsa-readers",
+      "adds": ["SVC-DEPLOY@{domain} -[ReadGMSAPassword]-> GMSA-TASK$@{domain}"]
     },
     "acl_genericall": {
       "query": "object-control-from-svc-sql",

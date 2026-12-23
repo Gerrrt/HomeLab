@@ -9,7 +9,7 @@ Prove the four weakness-use rules fire on real Kerberoast traffic, not only on
 replayed fixtures. 100122 to 100125 had never been seen on the lab. The run
 confirmed 100123 on granted tickets and uncovered a gap: an RC4 request the KDC
 refuses raised nothing, because the refusal names no account. That gap is now
-rule 100129.
+rule 100131.
 
 ## Scope
 
@@ -65,12 +65,12 @@ target nor the victim account.
 
 ## Gap and fix
 
-Added rule **100129** (level 12): 4769, `status 0xe`,
+Added rule **100131** (level 12): 4769, `status 0xe`,
 `ticketEncryptionType 0xffffffff`. It reports the client IP, since no account
 name survives in the event. The replay fixture's refused-4769 case was
 corrected at the same time: it had been written with a populated `ServiceName`
 and expected 100123 — an event that cannot occur — and now carries the real
-empty-name event and expects 100129.
+empty-name event and expects 100131.
 
 No issue opened: the gap was closed in the same change. The AS-REP (100122)
 refused path was not exercised and may have the same blindness; a future run

@@ -1,0 +1,107 @@
+---
+# #2412: an over-broad gMSA reader. svc-deploy, an ordinary account with the
+# shared weak password, may fetch gmsa-task's managed password beside ramuh.
+# gmsa-task is a local administrator on ramuh, so svc-deploy is one step from
+# the same.
+#
+# Order as in rbcd: on enable, create then grant; on disable, take the grant
+# away and then delete the account, so no orphan SID stays in the list. A
+# password already fetched works until the gMSA next rotates (30 days by
+# default): build-the-lab-domain.md §5a. Runs on the PDC emulator.
+
+- name: The toggle is a state this role understands
+  ansible.builtin.assert:
+    that: weakness_gmsa_state in ['present', 'absent']
+    fail_msg: >-
+      weakness_gmsa_state is '{{ weakness_gmsa_state }}', not 'present' or
+      'absent'. A typo must fail here, not take the teardown branch and
+      silently remove the weakness.
+    quiet: true
+
+- name: Refuse to enable gmsa without the weak password
+  ansible.builtin.assert:
+    that: lab_weak_password | length >= 1
+    fail_msg: >-
+      LAB_WEAK_PASSWORD is missing from phoenix.env. svc-deploy needs a
+      password the gMSA exercise can authenticate with.
+    quiet: true
+  when: weakness_gmsa_state == 'present'
+
+- name: The deployment account that may fetch the managed password
+  microsoft.ad.user:
+    identity: "{{ lab_weakness_gmsa_account }}"
+    name: "{{ lab_weakness_gmsa_account }}"
+    sam_account_name: "{{ lab_weakness_gmsa_account }}"
+    upn: "{{ lab_weakness_gmsa_account }}@{{ lab_domain }}"
+    description: "#2412 gmsa: may fetch gmsa-task's password (ADR-0083)"
+    path: "{{ lab_weakness_ou }}"
+    password: "{{ lab_weak_password }}"
+    update_password: when_changed
+    password_never_expires: true
+    enabled: true
+    attributes:
+      set:
+        # ADR-0218: AES-only (0x18), like every lab service account.
+        msDS-SupportedEncryptionTypes: "{{ lab_service_account_enctypes }}"
+    state: present
+  no_log: true
+  when: weakness_gmsa_state == 'present'
+
+# Both directions, always run, and by SID from the security descriptor itself,
+# for the reason roles/weakness_rbcd gives (#1075).
+- name: Set who may fetch the managed password
+  ansible.windows.win_powershell:
+    script: |
+      [CmdletBinding(SupportsShouldProcess)]
+      param([string]$Gmsa, [string]$HostName, [string]$Reader, [string]$Want)
+      $ErrorActionPreference = 'Stop'
+      $Ansible.Changed = $false
+      Import-Module ActiveDirectory
+      $wantOn = ($Want -eq 'present')
+      $sam = $Gmsa + '$'
+      $g = Get-ADServiceAccount -Filter "SamAccountName -eq '$sam'" -Properties 'msDS-GroupMSAMembership'
+      if (-not $g) {
+        # Nothing to take away; or, enabling, the stage that makes it has not run.
+        if ($wantOn -and -not $Ansible.CheckMode) { throw "$sam does not exist: run --tags gmsa_base first" }
+        $Ansible.Changed = $wantOn
+        return
+      }
+      $allowed = @(Get-ADComputer -Identity $HostName)
+      if ($wantOn) {
+        $u = Get-ADUser -Filter "SamAccountName -eq '$Reader'"
+        if (-not $u) {
+          # Check mode before the create above; enabling adds it.
+          $Ansible.Changed = $true
+          return
+        }
+        $allowed += $u
+      }
+      $have = @()
+      $sd = $g.'msDS-GroupMSAMembership'
+      if ($sd) {
+        $have = @($sd.GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier]) |
+          Where-Object { $_.AccessControlType -eq 'Allow' } |
+          ForEach-Object { $_.IdentityReference.Value } | Sort-Object -Unique)
+      }
+      $should = @($allowed | ForEach-Object { $_.SID.Value } | Sort-Object -Unique)
+      if (($have -join ',') -ne ($should -join ',')) {
+        $Ansible.Changed = $true
+        if (-not $Ansible.CheckMode) {
+          Set-ADServiceAccount -Identity $g `
+            -PrincipalsAllowedToRetrieveManagedPassword @($allowed | ForEach-Object { $_.DistinguishedName })
+        }
+      }
+    parameters:
+      Gmsa: "{{ lab_gmsa_account }}"
+      HostName: "{{ lab_gmsa_host }}"
+      Reader: "{{ lab_weakness_gmsa_account }}"
+      Want: "{{ weakness_gmsa_state }}"
+
+- name: Remove the account when the weakness is off
+  microsoft.ad.user:
+    identity: "{{ lab_weakness_gmsa_account }}"
+    name: "{{ lab_weakness_gmsa_account }}"
+    sam_account_name: "{{ lab_weakness_gmsa_account }}"
+    state: absent
+  no_log: true
+  when: weakness_gmsa_state != 'present'

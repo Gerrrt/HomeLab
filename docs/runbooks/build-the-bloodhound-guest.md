@@ -501,9 +501,11 @@ containers to come back. They have `restart: unless-stopped`.
      Windows Security UI, does. `AD\acooper` is an ordinary user and cannot
      change Defender: make the change elevated as the endpoint's local
      administrator `labadmin`, then run SharpHound back in `acooper`'s own
-     session. On the two hand-built endpoints `labadmin`'s password is the one
-     typed at Windows setup, not `LAB_ENDPOINT_ADMIN_PASSWORD`: the
-     `endpoint_admin` role sets that only when it creates the account. Tamper Protection
+     session. Once the `laps_base` tag has run, `labadmin`'s password is LAPS's: read
+     it on `bahamut` with `Get-LapsADPassword -Identity carbuncle -AsPlainText`,
+     and expect LAPS to reset it 24 hours after you use it. Before that, on the
+     two hand-built endpoints it is the one typed at Windows setup, not
+     `LAB_ENDPOINT_ADMIN_PASSWORD`. Tamper Protection
      means this is a UI action, not a `Set-MpPreference` one. **Leave the
      detection in place**: SharpHound caught on a workstation, logged against
      the user, is the event the SOC side of the lab exists to raise (#266),

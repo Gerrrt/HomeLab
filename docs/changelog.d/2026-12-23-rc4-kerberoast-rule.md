@@ -1,5 +1,5 @@
 - **A Wazuh rule now catches the RC4-downgrade Kerberoast the earlier rules
-  missed.** New rule 100129 fires on a 4769 the KDC refuses for its encryption
+  missed.** New rule 100131 fires on a 4769 the KDC refuses for its encryption
   type (`0xe`) with the ticket encryption type `0xffffffff` — an RC4
   service-ticket request that the AES-only domain
   ([ADR-0218](../adr/0218-make-the-lab-service-accounts-aes-only.md)) refuses, the
@@ -14,4 +14,4 @@
   [2026-12-22 weakness-use entry](2026-12-22-weakness-use-rules.md), whose
   replay case gave the refused 4769 a service name it does not carry in reality
   and expected 100123; the case now carries the real empty-name event and
-  expects 100129.
+  expects 100131.

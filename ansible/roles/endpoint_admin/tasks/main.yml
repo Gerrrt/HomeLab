@@ -5,10 +5,9 @@
 # clone of 911 has only the built-in Administrator, so without this the
 # rebuild would quietly lose an account the hand build had.
 #
-# One password for both, from phoenix.env, set only when the account is made:
-# an existing labadmin keeps whatever password it has. Whether two endpoints
-# sharing a local admin password stays as an exercise is #449's to decide, not
-# this role's.
+# The password from phoenix.env is only the first one, set when the account is
+# made. roles/laps_policy then has Windows LAPS manage it, so each endpoint has
+# its own (#2412), and an existing labadmin is never reset here.
 
 - name: Refuse to run without the endpoint admin password
   ansible.builtin.assert:
