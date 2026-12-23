@@ -1,0 +1,7 @@
+---
+# Off by default: a weakness exists only when this is present (ADR-0228). Enable
+#   ansible-playbook lab-domain.yml --tags acl_genericall -e weakness_acl_genericall_state=present
+# and disable by applying the same tag with the default (or =absent). The
+# identifiers are in inventory/group_vars/all.yaml, shared with verify.yml and
+# stacks/bloodhound/paths.json.
+weakness_acl_genericall_state: absent
