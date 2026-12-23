@@ -289,8 +289,7 @@ SHIM
   # homelab-verify-backups-sensitive run exists to catch. Since ADR-0206 the
   # MANIFEST's sha256 is checked before anything is decrypted, so any changed
   # byte is refused there, and on the host age's per-chunk AEAD would refuse
-  # it after. (This used to hunt for a byte whose flip gzip would notice,
-  # because without age some deflate bits are dead; the sha256 has none.)
+  # it after.
   newest="$(find "${T}/out" -mindepth 1 -maxdepth 1 -type d -name '2*' | sort | tail -1)"
   arc="${newest}/immich-library.tar.gz.age"
   cp "${arc}" "${T}/good.age"
