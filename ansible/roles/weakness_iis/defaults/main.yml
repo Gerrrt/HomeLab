@@ -1,0 +1,5 @@
+---
+# Off by default (ADR-0228). Enable with
+#   ansible-playbook lab-domain.yml --tags iis -e weakness_iis_state=present
+# and disable with the default. Identifiers in inventory/group_vars/all.yaml.
+weakness_iis_state: absent

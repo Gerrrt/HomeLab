@@ -100,13 +100,12 @@ from _deps import require_yaml
 yaml = require_yaml()
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
-STACK = REPO / "stacks/observability"
-COMPOSE = STACK / "compose.yaml"
-ALERTMANAGER = STACK / "alertmanager/alertmanager.yaml"
+# Relative, because every check takes the repository it reads as `repo`, so that
+# --self-test can hand it a small one that is wrong.
+STACK = "stacks/observability"
+# Not used here: check_versions.py imports these two.
 NETWORK_MD = REPO / "docs/network.md"
-ARCH_MD = REPO / "docs/architecture.md"
 HARDWARE_MD = REPO / "docs/hardware.md"
-ROADMAP_MD = REPO / "docs/roadmap.md"
 
 # Present-tense documents. See the module docstring for why changelog.md and
 # adr/ are deliberately absent — they are records, not claims about now.
@@ -122,14 +121,24 @@ PROSE = (
     "docs/observability.md",
     "docs/roadmap.md",
     "docs/security.md",
-    # Every stack's README, globbed rather than listed. This was the single
-    # literal "stacks/observability/README.md", so stacks/lab's README was
-    # prose nothing checked — its image table could have carried a version pin
-    # and gone stale silently, which is the #73 defect the whole PROSE list
-    # exists to prevent (#263).
-    *sorted(str(p.relative_to(REPO)) for p in REPO.glob("stacks/*/README.md")),
-    *sorted(str(p.relative_to(REPO)) for p in (REPO / "docs/runbooks").glob("*.md")),
 )
+
+
+def prose_files(repo: pathlib.Path = REPO) -> list[str]:
+    """PROSE, then every stack's README and every runbook in `repo`.
+
+    The READMEs are globbed rather than listed. This was the single literal
+    "stacks/observability/README.md", so stacks/lab's README was prose nothing
+    checked — its image table could have carried a version pin and gone stale
+    silently, which is the #73 defect the whole PROSE list exists to prevent
+    (#263).
+    """
+    return [
+        *PROSE,
+        *sorted(str(p.relative_to(repo)) for p in repo.glob("stacks/*/README.md")),
+        *sorted(str(p.relative_to(repo)) for p in (repo / "docs/runbooks").glob("*.md")),
+    ]
+
 
 # Prose spells small numbers out, and a spelled count goes stale exactly as
 # readily as a digit: "five dashboards" and "across six files" were both
@@ -342,18 +351,18 @@ def count_panels(paths) -> int:
     return total
 
 
-def compose_services() -> dict:
+def compose_services(repo: pathlib.Path = REPO) -> dict:
     """Services that `make up` actually starts.
 
     Profile-gated services are excluded: `renderer` sits behind the `capture`
     profile precisely so the running stack stays six services, and counting it
     would make this check disagree with a document that is correct.
     """
-    doc = yaml.safe_load(COMPOSE.read_text(encoding="utf-8"))
+    doc = yaml.safe_load((repo / STACK / "compose.yaml").read_text(encoding="utf-8"))
     return {name: svc or {} for name, svc in (doc.get("services") or {}).items() if not (svc or {}).get("profiles")}
 
 
-def count_notifying_receivers() -> int:
+def count_notifying_receivers(repo: pathlib.Path = REPO) -> int:
     """Receivers in alertmanager.yaml that actually send somewhere.
 
     `null` is excluded. It exists to swallow `info` and has no *_configs at
@@ -362,7 +371,7 @@ def count_notifying_receivers() -> int:
     rather than a name blocklist, so a second discard receiver would be
     excluded on the same grounds without anyone remembering to add it here.
     """
-    doc = yaml.safe_load(ALERTMANAGER.read_text(encoding="utf-8")) or {}
+    doc = yaml.safe_load((repo / STACK / "alertmanager/alertmanager.yaml").read_text(encoding="utf-8")) or {}
     return sum(1 for r in (doc.get("receivers") or []) if any(k.endswith("_configs") and r[k] for k in r))
 
 
@@ -378,7 +387,7 @@ def count_notifying_receivers() -> int:
 NO_ALLOY = re.compile(r"\bno\s+alloy\b", re.IGNORECASE)
 
 
-def count_alloy_agents() -> int:
+def count_alloy_agents(repo: pathlib.Path = REPO) -> int:
     """Hosts the architecture table says run an Alloy agent.
 
     The agents are not in this repository — deploy-agent.sh puts them on
@@ -413,7 +422,7 @@ def count_alloy_agents() -> int:
     been a checker agreeing with a stale sentence.
     """
     tables = tables_under(
-        ARCH_MD.read_text(encoding="utf-8"),
+        (repo / "docs/architecture.md").read_text(encoding="utf-8"),
         re.compile(r"^##\s+Host and stack mapping"),
     )
     if not tables:
@@ -425,7 +434,7 @@ def count_alloy_agents() -> int:
     )
 
 
-def count_vlans() -> int:
+def count_vlans(repo: pathlib.Path = REPO) -> int:
     """VLANs in docs/network.md's segment table.
 
     The table is the enumeration; the prose above it was the claim, and they
@@ -435,14 +444,14 @@ def count_vlans() -> int:
     wrong number was so durable. Counting the tag column rather than the rows
     keeps that distinction.
     """
-    text = NETWORK_MD.read_text(encoding="utf-8")
+    text = (repo / "docs/network.md").read_text(encoding="utf-8")
     rows = tables_under(text, re.compile(r"^#\s+Network$", re.MULTILINE))
     if not rows:
         return 0
     return sum(1 for row in rows[0] if len(row) > 1 and strip_md(row[1]).isdigit())
 
 
-def count_adrs() -> int:
+def count_adrs(repo: pathlib.Path = REPO) -> int:
     """ADR files in docs/adr/, superseded ones included.
 
     README.md is the only place this number is asserted and it was wrong by four
@@ -461,10 +470,10 @@ def count_adrs() -> int:
     module docstring's scoping rule showing through: docs/adr/ is deliberately
     outside PROSE, so an ADR stating a count in its own text stays untouched.
     """
-    return len(list((REPO / "docs/adr").glob("[0-9][0-9][0-9][0-9]-*.md")))
+    return len(list((repo / "docs/adr").glob("[0-9][0-9][0-9][0-9]-*.md")))
 
 
-def count_runbooks() -> int:
+def count_runbooks(repo: pathlib.Path = REPO) -> int:
     """Runbooks in docs/runbooks/.
 
     THIS COUNT IS CORRECT TODAY, and it is guarded anyway, which needs saying
@@ -482,37 +491,37 @@ def count_runbooks() -> int:
     Every .md here is a runbook and there is no index file, so the glob is the
     count. One added later would not be a runbook and would need excluding.
     """
-    return len(list((REPO / "docs/runbooks").glob("*.md")))
+    return len(list((repo / "docs/runbooks").glob("*.md")))
 
 
-def count_scrape_jobs() -> int:
+def count_scrape_jobs(repo: pathlib.Path = REPO) -> int:
     """scrape_configs entries in the estate's prometheus.yaml.
 
     observability.md said "Prometheus scrapes twelve jobs" while the file held
     fourteen, and nothing could see it (#20 of the 2026-11-11 audit).
     """
-    config = yaml.safe_load((STACK / "prometheus/prometheus.yaml").read_text(encoding="utf-8"))
+    config = yaml.safe_load((repo / STACK / "prometheus/prometheus.yaml").read_text(encoding="utf-8"))
     return len(config.get("scrape_configs") or [])
 
 
-def count_saruman_guests() -> int:
+def count_saruman_guests(repo: pathlib.Path = REPO) -> int:
     """Rows in docs/network.md whose kind is a KVM guest on Saruman.
 
     The host table is the inventory; README's diagram caption said "its ten
     guests" when the table and the diagram both held twenty-one.
     """
-    text = (REPO / "docs/network.md").read_text(encoding="utf-8")
+    text = (repo / "docs/network.md").read_text(encoding="utf-8")
     return len(re.findall(r"^\|.*\|\s*KVM guest on `Saruman`\s*\|", text, re.MULTILINE))
 
 
-def facts() -> dict:
-    prom_rules = sorted((STACK / "prometheus/rules").glob("*.rules.yaml"))
-    loki_rules = sorted((STACK / "loki/rules").glob("*.rules.yaml"))
-    dashboards = sorted((STACK / "grafana/dashboards").glob("*.json"))
+def facts(repo: pathlib.Path = REPO) -> dict:
+    prom_rules = sorted((repo / STACK / "prometheus/rules").glob("*.rules.yaml"))
+    loki_rules = sorted((repo / STACK / "loki/rules").glob("*.rules.yaml"))
+    dashboards = sorted((repo / STACK / "grafana/dashboards").glob("*.json"))
     prom = count_alerts(prom_rules)
     loki = count_alerts(loki_rules)
     recording = count_recording_rules(prom_rules)
-    tested = tested_alertnames(sorted((STACK / "prometheus/tests").glob("*.test.yaml")))
+    tested = tested_alertnames(sorted((repo / STACK / "prometheus/tests").glob("*.test.yaml")))
     return {
         "prometheus_rules": prom,
         "loki_rules": loki,
@@ -524,13 +533,13 @@ def facts() -> dict:
         "prometheus_rule_files": len(prom_rules),
         "tested_rules": len(tested),
         "untested_rules": prom - len(tested),
-        "alloy_agents": count_alloy_agents(),
-        "receivers": count_notifying_receivers(),
-        "vlans": count_vlans(),
-        "adrs": count_adrs(),
-        "runbooks": count_runbooks(),
-        "scrape_jobs": count_scrape_jobs(),
-        "saruman_guests": count_saruman_guests(),
+        "alloy_agents": count_alloy_agents(repo),
+        "receivers": count_notifying_receivers(repo),
+        "vlans": count_vlans(repo),
+        "adrs": count_adrs(repo),
+        "runbooks": count_runbooks(repo),
+        "scrape_jobs": count_scrape_jobs(repo),
+        "saruman_guests": count_saruman_guests(repo),
     }
 
 
@@ -548,7 +557,7 @@ def _unreadable_pattern(pattern: str) -> re.Pattern[str]:
     return re.compile(pattern.replace(COUNT, UNPARSEABLE_NUMBER.pattern))
 
 
-def check_counts(f: dict) -> list[str]:
+def check_counts(f: dict, repo: pathlib.Path = REPO) -> list[str]:
     # "N alert rules" is genuinely ambiguous in this repository: README uses it
     # for the total, security.md for the Prometheus half. Both readings are
     # legitimate prose, so both are accepted — the check still catches a number
@@ -678,8 +687,8 @@ def check_counts(f: dict) -> list[str]:
         (r"(?:hosting|its)" + WS + COUNT + WS + r"guests", {f["saruman_guests"]}, "guests on Saruman"),
     )
     problems = []
-    for rel in PROSE:
-        path = REPO / rel
+    for rel in prose_files(repo):
+        path = repo / rel
         if not path.exists():
             # A renamed or deleted entry would otherwise leave every claim
             # check without a word; the image-version check relies on this.
@@ -745,10 +754,10 @@ def network_sections(text: str) -> dict[str, list[list[str]]]:
     return out
 
 
-def check_snmp_targets() -> list[str]:
-    targets_file = STACK / "prometheus/targets/snmp.yaml"
+def check_snmp_targets(repo: pathlib.Path = REPO) -> list[str]:
+    targets_file = repo / STACK / "prometheus/targets/snmp.yaml"
     targets = yaml.safe_load(targets_file.read_text(encoding="utf-8")) or []
-    sections = network_sections(NETWORK_MD.read_text(encoding="utf-8"))
+    sections = network_sections((repo / "docs/network.md").read_text(encoding="utf-8"))
     problems = []
 
     for entry in targets:
@@ -797,14 +806,14 @@ def check_snmp_targets() -> list[str]:
 # reads it too.
 
 
-def check_host_stack_table() -> list[str]:
-    text = ARCH_MD.read_text(encoding="utf-8")
+def check_host_stack_table(repo: pathlib.Path = REPO) -> list[str]:
+    text = (repo / "docs/architecture.md").read_text(encoding="utf-8")
     tables = tables_under(text, re.compile(r"^##\s+Host and stack mapping"))
     if not tables:
         return ["docs/architecture.md has no 'Host and stack mapping' table"]
 
     rows = tables[0][1:]
-    sections = network_sections(NETWORK_MD.read_text(encoding="utf-8"))
+    sections = network_sections((repo / "docs/network.md").read_text(encoding="utf-8"))
     problems = []
     named_stacks: set[str] = set()
 
@@ -855,7 +864,7 @@ def check_host_stack_table() -> list[str]:
                 f"docs/architecture.md places {host} at {ip} on VLAN {vlan}; docs/network.md does not list it there"
             )
 
-    on_disk = {p.name for p in (REPO / "stacks").iterdir() if p.is_dir() and not p.name.startswith(".")}
+    on_disk = {p.name for p in (repo / "stacks").iterdir() if p.is_dir() and not p.name.startswith(".")}
     for missing in sorted(on_disk - named_stacks):
         problems.append(
             f"stacks/{missing}/ exists and no row of the host and stack mapping "
@@ -908,13 +917,13 @@ def published_ports(services: dict) -> dict[str, list[tuple[str, str]]]:
     return out
 
 
-def check_ports() -> list[str]:
-    text = ARCH_MD.read_text(encoding="utf-8")
+def check_ports(repo: pathlib.Path = REPO) -> list[str]:
+    text = (repo / "docs/architecture.md").read_text(encoding="utf-8")
     tables = tables_under(text, re.compile(r"^##\s+Ports\s*$"))
     if not tables:
         return ["docs/architecture.md has no 'Ports' table"]
 
-    services = compose_services()
+    services = compose_services(repo)
     published = published_ports(services)
     problems = []
     documented: set[tuple[str, str]] = set()
@@ -1013,12 +1022,12 @@ def point_release_problem(doc: str, host: str, cell: str) -> str | None:
     )
 
 
-def check_compute_table() -> list[str]:
-    tables = tables_under(HARDWARE_MD.read_text(encoding="utf-8"), re.compile(r"^##\s+Compute"))
+def check_compute_table(repo: pathlib.Path = REPO) -> list[str]:
+    tables = tables_under((repo / "docs/hardware.md").read_text(encoding="utf-8"), re.compile(r"^##\s+Compute"))
     if not tables:
         return ["docs/hardware.md has no 'Compute' table"]
 
-    sections = network_sections(NETWORK_MD.read_text(encoding="utf-8"))
+    sections = network_sections((repo / "docs/network.md").read_text(encoding="utf-8"))
     hosts: dict[str, tuple[str, str]] = {}
     # `hosts` keeps the first row per host, because the cross-document
     # comparison below needs one OS per host and every table agrees today.
@@ -1060,7 +1069,7 @@ def check_compute_table() -> list[str]:
 # ---------------------------------------------------------------------------
 # 6. Image versions must not appear in prose at all
 # ---------------------------------------------------------------------------
-def check_image_versions() -> list[str]:
+def check_image_versions(repo: pathlib.Path = REPO) -> list[str]:
     """compose.yaml is the only place an image version may appear.
 
     An earlier version of this check asserted that a version quoted in prose
@@ -1077,7 +1086,7 @@ def check_image_versions() -> list[str]:
     prose.
     """
     pinned = set()
-    for compose in sorted((REPO / "stacks").glob("*/compose.yaml")):
+    for compose in sorted((repo / "stacks").glob("*/compose.yaml")):
         doc = yaml.safe_load(compose.read_text(encoding="utf-8")) or {}
         for svc in (doc.get("services") or {}).values():
             image = str((svc or {}).get("image", ""))
@@ -1091,8 +1100,8 @@ def check_image_versions() -> list[str]:
     # naming the image is fine, naming its version is what goes stale.
     span = re.compile(r"`((?:[a-z0-9][a-z0-9._-]*/)*[a-z0-9][a-z0-9._-]*):([^`\s]+)`")
     problems = []
-    for rel in PROSE:
-        path = REPO / rel
+    for rel in prose_files(repo):
+        path = repo / rel
         if not path.exists():
             continue
         for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
@@ -1108,7 +1117,7 @@ def check_image_versions() -> list[str]:
 
 
 # ---------------------------------------------------------------------------
-def check_adr_numbers() -> list[str]:
+def check_adr_numbers(repo: pathlib.Path = REPO) -> list[str]:
     """One ADR per number, and the H1 inside each file agreeing with its name.
 
     Two branches opened in the same afternoon both took 0017 — #96 for `ifrit` (now `gandalf`, ADR-0106)
@@ -1123,7 +1132,7 @@ def check_adr_numbers() -> list[str]:
     `git mv` plus an edit, and the edit is the half that gets forgotten.
     """
     problems: list[str] = []
-    adr_dir = REPO / "docs" / "adr"
+    adr_dir = repo / "docs" / "adr"
 
     by_number: dict[str, list[str]] = {}
     for path in sorted(adr_dir.glob("[0-9][0-9][0-9][0-9]-*.md")):
@@ -1200,7 +1209,7 @@ def check_adr_backlinks(adr_dir: pathlib.Path) -> list[str]:
     return problems
 
 
-def check_guest_claims() -> list[str]:
+def check_guest_claims(repo: pathlib.Path = REPO) -> list[str]:
     """A host that says it runs no guests, while another row says it hosts one.
 
     docs/architecture.md's host table carried both of these at once for two
@@ -1216,7 +1225,7 @@ def check_guest_claims() -> list[str]:
     than trying to understand the column.
     """
     problems: list[str] = []
-    text = ARCH_MD.read_text(encoding="utf-8")
+    text = (repo / "docs/architecture.md").read_text(encoding="utf-8")
 
     hosts = tables_under(text, re.compile(r"^##\s+.*[Hh]ost", re.MULTILINE))
     if not hosts:
@@ -1244,7 +1253,7 @@ def check_guest_claims() -> list[str]:
     return problems
 
 
-def check_firewall_posture() -> list[str]:
+def check_firewall_posture(repo: pathlib.Path = REPO) -> list[str]:
     """docs/security.md naming the same segments docs/firewall-claims.yaml does.
 
     This is the CI half of #363 and it is deliberately the smaller half. The
@@ -1260,9 +1269,9 @@ def check_firewall_posture() -> list[str]:
     rewritten this stops matching, and it says so rather than passing.
     """
     problems: list[str] = []
-    claims_path = REPO / "docs" / "firewall-claims.yaml"
+    claims_path = repo / "docs" / "firewall-claims.yaml"
     if not claims_path.is_file():
-        return [f"{claims_path.relative_to(REPO)} is missing — check-firewall has nothing to check"]
+        return [f"{claims_path.relative_to(repo)} is missing — check-firewall has nothing to check"]
 
     claims = yaml.safe_load(claims_path.read_text(encoding="utf-8")) or {}
     interfaces = claims.get("interfaces") or {}
@@ -1280,7 +1289,7 @@ def check_firewall_posture() -> list[str]:
             continue
         (deny if not ((spec.get("wholesale") or {}).get("inet")) else open_).add(segment)
 
-    text = (REPO / "docs" / "security.md").read_text(encoding="utf-8")
+    text = (repo / "docs" / "security.md").read_text(encoding="utf-8")
 
     def named(prefix: str) -> set[str] | None:
         """Bolded segment names in the sentence starting with `prefix`.
@@ -1330,7 +1339,7 @@ def check_firewall_posture() -> list[str]:
     return problems
 
 
-def check_buy_list() -> list[str]:
+def check_buy_list(repo: pathlib.Path = REPO) -> list[str]:
     """README's count of outstanding purchases against the roadmap's table.
 
     `roadmap.md` is checked as prose like any current-state document; this
@@ -1350,7 +1359,7 @@ def check_buy_list() -> list[str]:
     same silent way.
     """
     problems: list[str] = []
-    roadmap = ROADMAP_MD.read_text()
+    roadmap = (repo / "docs/roadmap.md").read_text()
 
     tables = tables_under(roadmap, re.compile(r"^## Everything still to buy\b"))
     if not tables:
@@ -1368,7 +1377,7 @@ def check_buy_list() -> list[str]:
 
     num = "|".join(["[0-9]+", *NUMBER_WORDS])
     pattern = re.compile(rf"({num}){WS}items?{WS}now,{WS}({num}){WS}later", re.IGNORECASE)
-    text = (REPO / "README.md").read_text()
+    text = (repo / "README.md").read_text()
     match = pattern.search(text)
     if not match:
         return [
@@ -1437,7 +1446,7 @@ def markdown_anchors(text: str) -> set[str]:
     return anchors
 
 
-def check_runbook_urls() -> list[str]:
+def check_runbook_urls(repo: pathlib.Path = REPO) -> list[str]:
     """Every warning and critical alert says what to do first, and where to go next.
 
     #842. About 95 of the estate's alerts named no runbook, critical ones
@@ -1460,7 +1469,9 @@ def check_runbook_urls() -> list[str]:
     """
     problems = []
     anchors: dict[pathlib.Path, set[str]] = {}
-    rule_files = sorted((STACK / "prometheus/rules").glob("*.yaml")) + sorted((STACK / "loki/rules").glob("*.yaml"))
+    rule_files = sorted((repo / STACK / "prometheus/rules").glob("*.yaml")) + sorted(
+        (repo / STACK / "loki/rules").glob("*.yaml")
+    )
     for path in rule_files:
         doc = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
         for group in doc.get("groups") or []:
@@ -1469,7 +1480,7 @@ def check_runbook_urls() -> list[str]:
                 severity = (rule.get("labels") or {}).get("severity")
                 if not name or severity not in ("warning", "critical"):
                     continue
-                where = f"{path.relative_to(REPO)}: {name}"
+                where = f"{path.relative_to(repo)}: {name}"
                 annotations = rule.get("annotations") or {}
                 if not str(annotations.get("first_step") or "").strip():
                     problems.append(f"{where} is {severity} and has no first_step")
@@ -1481,7 +1492,7 @@ def check_runbook_urls() -> list[str]:
                     problems.append(f"{where}: runbook_url must start with {RUNBOOK_BASE}")
                     continue
                 file, _, anchor = url[len(RUNBOOK_BASE) :].partition("#")
-                target = REPO / "docs/runbooks" / file
+                target = repo / "docs/runbooks" / file
                 if not target.is_file():
                     problems.append(f"{where}: runbook_url names docs/runbooks/{file}, which does not exist")
                     continue
@@ -1745,8 +1756,59 @@ def main() -> int:
     return 0
 
 
+def _fixture_repo(root: pathlib.Path) -> None:
+    """The smallest repository every check below agrees with, for --self-test to break."""
+    obs = "stacks/observability"
+    files = {
+        "README.md": "The stack has 1 alert rules.\n\nOne item now, one later.\n",
+        "SECURITY.md": "",
+        "docs/images/README.md": "",
+        "docs/observability.md": "",
+        "docs/network.md": (
+            "# Network\n\n| Segment | VLAN |\n| --- | --- |\n| Servers | 20 |\n\n"
+            "## Servers (VLAN 20)\n\n| Host | IP | MAC | Device | OS |\n| --- | --- | --- | --- | --- |\n"
+            "| `alpha` | 192.0.2.10 | - | - | Ubuntu 24.04 LTS |\n"
+            "| `beta` | 192.0.2.11 | - | - | Debian 13 |\n"
+        ),
+        "docs/architecture.md": (
+            "## Host and stack mapping\n\n| Host | VLAN | Stack | Contents |\n| --- | --- | --- | --- |\n"
+            "| `alpha` (192.0.2.10) | 20 | `stacks/observability` | Hypervisor |\n"
+            "| `beta` (192.0.2.11) | 20 | - | Guest on `alpha` |\n\n"
+            "## Ports\n\n| Service | Port | Bind |\n| --- | --- | --- |\n| web | 3000 | `127.0.0.1` |\n"
+        ),
+        "docs/hardware.md": (
+            "## Compute\n\n| Host | Model | CPU | RAM | Disk | OS |\n| --- | --- | --- | --- | --- | --- |\n"
+            "| `alpha` | - | - | - | - | Ubuntu Server 24.04 LTS |\n"
+        ),
+        "docs/roadmap.md": (
+            "## Everything still to buy\n\n| Item | Why |\n| --- | --- |\n| Disk | full |\n\n"
+            "**One more, later.** A host.\n"
+        ),
+        "docs/security.md": ("Default deny holds for **Servers (20)**.\n\nIt does not hold for **Guests (50)**.\n"),
+        "docs/firewall-claims.yaml": (
+            "interfaces:\n  a: {segment: Servers}\n  b: {segment: Guests, wholesale: {inet: true}}\n"
+        ),
+        "docs/adr/0001-first.md": "# ADR-0001: First\n\n**Status:** Accepted\n",
+        "docs/runbooks/fix.md": "# Fix\n\n## Step one\n",
+        f"{obs}/README.md": "Runs `example/web`.\n",
+        f"{obs}/compose.yaml": 'services:\n  web: {image: "example/web:1", ports: ["127.0.0.1:3000:3000"]}\n',
+        f"{obs}/alertmanager/alertmanager.yaml": "receivers: []\n",
+        f"{obs}/prometheus/prometheus.yaml": "scrape_configs: []\n",
+        f"{obs}/prometheus/targets/snmp.yaml": ('- targets: ["192.0.2.10"]\n  labels: {device: alpha, vlan: "20"}\n'),
+        f"{obs}/prometheus/rules/a.rules.yaml": (
+            "groups:\n  - rules:\n      - alert: Down\n        labels: {severity: critical}\n"
+            f'        annotations: {{first_step: Look, runbook_url: "{RUNBOOK_BASE}fix.md#step-one"}}\n'
+        ),
+    }
+    for rel, text in files.items():
+        path = root / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+
+
 def self_test() -> int:
-    """The anchor rules check_runbook_urls depends on (#842, #874)."""
+    """Every check shown a repository it must refuse, and the parsers they depend on."""
+    # The anchor rules check_runbook_urls depends on (#842, #874).
     doc = (
         "# Title\n## 5. Verify — the certificate\n### `make up`, then\n"
         "```bash\n# Debian/Ubuntu\nsudo apt install x\n```\n"
@@ -1916,6 +1978,126 @@ def self_test() -> int:
             ("a PNG changed without its SVG is caught", "network.png is changed" in png_only),
             ("both changed together pass", both == []),
         ]
+
+    # One known-bad repository per check. Each starts from a fresh
+    # _fixture_repo, which every check must pass, and changes one fact; the
+    # whole answer is compared, so a second, unexpected problem fails too.
+    def counts(repo: pathlib.Path) -> list[str]:
+        return check_counts(facts(repo) | {"assertions": 14}, repo)
+
+    arch = "docs/architecture.md"
+    # (what is wrong, the check, the file, the text to replace, its replacement,
+    # the problems wanted). A file the tree lacks is created with the replacement.
+    broken = [
+        (
+            "a stale alert-rule count",
+            counts,
+            ("README.md", "1 alert rules", "2 alert rules"),
+            ["README.md:1 claims 2 alert rules; the repository has 1"],
+        ),
+        (
+            "an SNMP target at an address network.md lacks",
+            check_snmp_targets,
+            ("stacks/observability/prometheus/targets/snmp.yaml", "192.0.2.10", "192.0.2.99"),
+            [
+                (
+                    "snmp.yaml polls alpha at 192.0.2.99 on VLAN 20, and docs/network.md does not list "
+                    "that host at that address in the VLAN 20 table"
+                )
+            ],
+        ),
+        (
+            "a stack no host row names",
+            check_host_stack_table,
+            ("stacks/spare/compose.yaml", "", "services: {}\n"),
+            [
+                (
+                    "stacks/spare/ exists and no row of the host and stack mapping in docs/architecture.md names it "
+                    "— ADR-0004 puts that mapping in documentation, which only works if it is complete"
+                )
+            ],
+        ),
+        (
+            "a documented port compose.yaml does not publish",
+            check_ports,
+            (arch, "| 3000 |", "| 3001 |"),
+            [
+                "docs/architecture.md says web publishes 3001; compose.yaml publishes 3000",
+                "compose.yaml publishes web:3000 and the ports table in docs/architecture.md does not mention it",
+            ],
+        ),
+        (
+            "an OS release network.md disagrees with",
+            check_compute_table,
+            ("docs/hardware.md", "24.04", "22.04"),
+            ["docs/hardware.md says alpha runs 'Ubuntu Server 22.04 LTS'; docs/network.md says ubuntu 24.04"],
+        ),
+        (
+            "an image version in prose",
+            check_image_versions,
+            ("stacks/observability/README.md", "`example/web`", "`example/web:1`"),
+            [
+                (
+                    "stacks/observability/README.md:1 pins example/web:1; only compose.yaml may carry a version "
+                    "— drop the tag and write `example/web`"
+                )
+            ],
+        ),
+        (
+            "two ADRs with one number",
+            check_adr_numbers,
+            ("docs/adr/0001-second.md", "", "# ADR-0001: Second\n"),
+            ["ADR-0001 is claimed by 2 files: 0001-first.md, 0001-second.md — renumber the one that landed second"],
+        ),
+        (
+            "a host with no guests that another row is a guest on",
+            check_guest_claims,
+            (arch, "Hypervisor", "Hypervisor, no guests yet"),
+            ["docs/architecture.md says alpha has no guests, and beta says it is a guest on it"],
+        ),
+        (
+            "a default-deny segment security.md leaves out",
+            check_firewall_posture,
+            ("docs/security.md", "**Servers (20)**", "nothing"),
+            [
+                (
+                    "firewall-claims.yaml says default deny holds for Servers, and security.md's Segmentation "
+                    "section does not say so"
+                )
+            ],
+        ),
+        (
+            "a stale count of purchases",
+            check_buy_list,
+            ("README.md", "One item now", "Two items now"),
+            ["README.md:3 says Two outstanding purchase(s), but docs/roadmap.md's buy table has 1 row(s)"],
+        ),
+        (
+            "a runbook_url whose anchor is no heading",
+            check_runbook_urls,
+            ("docs/runbooks/fix.md", "## Step one", "## Step two"),
+            [
+                (
+                    "stacks/observability/prometheus/rules/a.rules.yaml: Down: docs/runbooks/fix.md has no heading "
+                    "for #step-one"
+                )
+            ],
+        ),
+    ]
+    for wrong, check, (rel, before, after), want in broken:
+        with tempfile.TemporaryDirectory() as d:
+            repo = pathlib.Path(d)
+            _fixture_repo(repo)
+            clean = check(repo)
+            path = repo / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(
+                path.read_text(encoding="utf-8").replace(before, after) if before else after, encoding="utf-8"
+            )
+            cases += [
+                (f"a repository without {wrong} passes", clean == []),
+                (f"{wrong} is caught", check(repo) == want),
+            ]
 
     failed = 0
     for name, ok in cases:

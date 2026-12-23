@@ -303,13 +303,20 @@ build, preview one stage at a time and apply it before previewing the next:
 | `spooler` | §5a | Print Spooler running on both DCs, as shipped |
 | `laps` | §5a | `svc-helpdesk` in `LAPS Readers`, so it reads both endpoints' `labadmin` passwords |
 | `gmsa` | §5a | `svc-deploy` allowed to fetch `gmsa-task`'s password |
+| `mssql` | §5a | SQL Server Express on `ramuh` under `svc-sql`, which is a sysadmin; TCP 1433 open to the lab segment |
+| `iis` | §5a | IIS on `ramuh` under app-pool identity `svc-web`, Kerberos-ready; TCP 80 open to the lab segment |
+| `acl_genericall` | §5a | `svc-sql` granted GenericAll over `svc-app`, a new Tier-1 user with its own SPN |
+| `acl_writedacl` | §5a | `svc-sql` granted WriteDACL on the domain head |
+| `acl_forcechange` | §5a | `svc-sql` granted ForceChangePassword over `svc-ops`, a new Tier-1 user |
+| `localadmin` | §5a | `svc-sql` added to `ramuh`'s local Administrators |
 | `sysmon` | §7 | Sysmon and its vendored config on all six |
 
 The tiers, the shares and the SOC agents (the rest of §5, and §11's deployment)
-are applied by the `tiers`, `shares` and `soc` tags. The eleven from `kerberoast`
-to `gmsa` are the deliberate weaknesses ([ADR-0083](../adr/0083-give-the-lab-domain-its-deliberate-weaknesses-as-switchable-tags.md),
+are applied by the `tiers`, `shares` and `soc` tags. The seventeen from
+`kerberoast` to `localadmin` are the deliberate weaknesses ([ADR-0083](../adr/0083-give-the-lab-domain-its-deliberate-weaknesses-as-switchable-tags.md),
 [ADR-0141](../adr/0141-switch-three-of-the-dcs-shipped-defaults-and-keep-dsheuristics.md)
-for `unsigned_ldap`, `maq` and `spooler`, and ADR-0229 for `laps` and `gmsa`), each off until asked for and driven one at a time — §5a
+for `unsigned_ldap`/`maq`/`spooler`, ADR-0229 for `laps`/`gmsa`, and [ADR-0228](../adr/0228-give-a-roasted-credential-a-next-hop.md)
+for the last six), each off until asked for and driven one at a time — §5a
 below.
 `ansible-playbook population-credentials.yml` prints the population's passwords,
 on `phoenix`, when you need one.
@@ -968,7 +975,12 @@ the DCs the same way
 Two more, `laps` and `gmsa`, each let one more account read a password Windows
 manages
 ([ADR-0229](../adr/0229-manage-labadmin-with-laps-and-give-ramuh-a-gmsa-each-with-a-reader-switch.md)).
-A plain run leaves all eleven absent.
+Six more give a cracked `svc-sql` a next hop — `mssql` and `iis` (real services
+on `ramuh`), `acl_genericall`, `acl_writedacl`, `acl_forcechange` and
+`localadmin`
+([ADR-0228](../adr/0228-give-a-roasted-credential-a-next-hop.md)); each asserts
+its upstream account (`svc-sql`, `svc-web`) exists, so enable `kerberoast` and
+`cd` first. A plain run leaves all seventeen absent.
 
 > [!IMPORTANT]
 > **The observation is the deliverable, not the compromise.** The point of each
@@ -1013,8 +1025,8 @@ ansible-playbook lab-domain.yml --tags kerberoast                       # defaul
 ansible-playbook verify.yml                                             # confirm it is gone
 ```
 
-A plain `ansible-playbook verify.yml`, with nothing enabled, asserts all eleven of
-these primitives are absent — the **per-primitive negative test**. It does not
+A plain `ansible-playbook verify.yml`, with nothing enabled, asserts all seventeen
+of these primitives are absent — the **per-primitive negative test**. It does not
 collect the authorization graph, so the graph-level test #449 names — "run the
 collector with the tags off and confirm the path to Domain Admin is not there" —
 is a BloodHound collector run ([#451](https://github.com/Gerrrt/HomeLab/issues/451)),
@@ -1033,6 +1045,17 @@ not this. A lab that is always exploitable proves nothing about the tags.
 | `spooler` | Print Spooler Automatic and running on both DCs: any user can coerce a DC's authentication | stops and disables it on both DCs; members untouched |
 | `laps` | `svc-helpdesk` in `LAPS Readers`: it reads and decrypts `labadmin`'s password for both endpoints | deletes `svc-helpdesk` |
 | `gmsa` | `svc-deploy` may fetch the password of `gmsa-task`, an administrator of `ramuh` | `ramuh` alone may fetch it; deletes `svc-deploy` |
+| `mssql` | SQL Server Express on `ramuh`, service account `svc-sql`, `svc-sql` a sysadmin, buffer pool capped at 1024 MB, 1433 open to the lab segment. Needs the installer staged first (see below) | uninstalls SQL Server; removes the firewall rule |
+| `iis` | IIS on `ramuh`, Lab app pool as `svc-web`, `useAppPoolCredentials` on so `svc-web` decrypts the ticket, 80 open to the lab segment | removes the Lab site, pool and Web-Server feature; removes the firewall rule |
+| `acl_genericall` | `svc-app` (new Tier-1 user, own SPN, AES-only) created; `svc-sql` granted GenericAll over it | revokes the ACE, deletes `svc-app` |
+| `acl_writedacl` | `svc-sql` granted WriteDACL on the domain head (grant-yourself DCSync, distinct from `dcsync`) | revokes the ACE; owns no account |
+| `acl_forcechange` | `svc-ops` (new Tier-1 user, AES-only) created; `svc-sql` granted ForceChangePassword over it | revokes the ACE, deletes `svc-ops` |
+| `localadmin` | `svc-sql` added to `ramuh`'s local Administrators | removes it from the group |
+
+`mssql` needs its installer staged on `odin` once, before it can turn on: the
+pin `sqlexpress_sha256` in `group_vars/all.yaml` starts empty and the role
+refuses an unpinned installer. Run `sudo scripts/stage-sqlexpress.sh
+/path/to/SQLEXPR_x64_ENU.exe` there and commit the sha256 it prints.
 
 The fixed identifiers — account names, SPNs, the delegation target and resource
 — are in [`ansible/inventory/group_vars/all.yaml`](../../ansible/inventory/group_vars/all.yaml),
@@ -1096,7 +1119,7 @@ Microsoft's field documentation. None has been seen on the lab yet. Three limits
 ### The honey account, which is not a weakness
 
 `honey` makes `svc-veeam` ([ADR-0188](../adr/0188-plant-a-honey-account-in-the-lab-domain.md)). It
-is the opposite of the nine above: present by default, and worthless to whoever
+is the opposite of the weaknesses above: present by default, and worthless to whoever
 finds it. It has an SPN, so a Kerberoast lists it and asks for its ticket;
 `adminCount` 1, so a ranking of accounts by privilege puts it near the top; and
 a "password" in its description that is not its password. Its real password is
@@ -1497,6 +1520,14 @@ Firewall. The prose this table replaces was wrong in three places:
   the same script and have not been rescanned from Hicks.
 - **`ramuh` serves no SMB.** Only `titan` has shares, so only `titan` opens
   `445`.
+
+The table is the baseline, with every weakness off. The `mssql` and `iis` tags
+(§5a, [ADR-0228](../adr/0228-give-a-roasted-credential-a-next-hop.md)) open
+`1433` and `80` on `ramuh` when on, but only to the lab segment and the two
+offensive dev boxes (`10.0.50.30`, `10.0.50.31`) — the attacker, not all of
+Hicks. The laptop this scan ran from is not in that list, so a rescan from it
+still shows `1433`/`80` filtered; a rescan from a dev box would show them open
+while the tags are on.
 
 `9182` is filtered from Hicks on all six, because §7's rule admits
 `alexander` alone, as intended. `22` was not scanned: ADR-0077 scopes it to

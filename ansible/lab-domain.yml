@@ -10,7 +10,7 @@
 # Tags are stages, so one playbook serves a rebuild and a repair. #449's
 # population and authgen come after the agents; then the honey account, and
 # last its deliberate weaknesses, each a tag on this same file (kerberoast to
-# gmsa).
+# localadmin).
 #
 # NOTHING HERE HARDENS ANYTHING. LLMNR, NetBIOS over TCP/IP, IPv6, WPAD and the
 # DNS GlobalQueryBlockList are the exercises ADR-0014 built the segment for;
@@ -247,7 +247,7 @@
 # writes, so they run on the PDC emulator like tiers and population. The next
 # three (ADR-0141) are shipped defaults on the DCs, where absent is the
 # hardened side: a plain run sets MAQ to 0 and disables Spooler on both DCs.
-# The last two (#2412) each let one more account read a managed password.
+# laps and gmsa (#2412) each let one more account read a managed password.
 - name: Kerberoast — an SPN on a crackable account
   hosts: dc_primary
   gather_facts: false
@@ -324,3 +324,50 @@
   roles:
     - role: weakness_gmsa
       tags: [gmsa]
+
+# #449's next hop (ADR-0228): once kerberoast is cracked, these six give the
+# credential somewhere to go. Two real services on ramuh (mssql, iis), three ACL
+# edges from svc-sql on the PDC emulator (genericall, writedacl, forcechange),
+# and one local-admin path on ramuh (localadmin). Each is still off until asked
+# for; a plain run leaves all six absent, so the negative test is unchanged.
+- name: MSSQL — a real database svc-sql is sysadmin of
+  hosts: ramuh
+  gather_facts: false
+  roles:
+    - role: weakness_mssql
+      tags: [mssql]
+
+- name: IIS — a real HTTP service under svc-web (where cd's S4U lands)
+  hosts: ramuh
+  gather_facts: false
+  roles:
+    - role: weakness_iis
+      tags: [iis]
+
+- name: GenericAll — svc-sql owns svc-app, a second roastable identity
+  hosts: dc_primary
+  gather_facts: false
+  roles:
+    - role: weakness_acl_genericall
+      tags: [acl_genericall]
+
+- name: WriteDACL — svc-sql can rewrite the domain DACL (to Tier 0)
+  hosts: dc_primary
+  gather_facts: false
+  roles:
+    - role: weakness_acl_writedacl
+      tags: [acl_writedacl]
+
+- name: ForceChangePassword — svc-sql can reset svc-ops
+  hosts: dc_primary
+  gather_facts: false
+  roles:
+    - role: weakness_acl_forcechange
+      tags: [acl_forcechange]
+
+- name: Local admin — svc-sql in ramuh's Administrators
+  hosts: ramuh
+  gather_facts: false
+  roles:
+    - role: weakness_localadmin
+      tags: [localadmin]

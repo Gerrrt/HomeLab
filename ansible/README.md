@@ -138,6 +138,12 @@ covered in the runbook's [*Run it from `phoenix`*][run] section.
   - `weakness_laps`, `weakness_gmsa`: one more account that can read the
     endpoints' LAPS passwords, or fetch the gMSA's ([ADR-0229]). Both on
     `bahamut`, off by default.
+  - `weakness_mssql`, `weakness_iis`, `weakness_acl_genericall`,
+    `weakness_acl_writedacl`, `weakness_acl_forcechange`, `weakness_localadmin`:
+    #449's next hop ([ADR-0228]). Two real services on `ramuh` (`mssql`, `iis`)
+    and the local-admin path there; the three ACL edges from `svc-sql` on
+    `bahamut`. Each asserts its upstream account (`svc-sql`, `svc-web`) exists
+    before enabling rather than creating it.
   - `dns_forwarder`: shared by both DC roles.
   - `dns_client`: a guest's IPv4 resolvers, set through `netsh interface ipv4`
     so the IPv6 ones (`::1` on a DC) are never touched. Used by `base`,
@@ -180,27 +186,37 @@ covered in the runbook's [*Run it from `phoenix`*][run] section.
 | `spooler` | Print Spooler running on both DCs, as shipped | §5a |
 | `laps` | `svc-helpdesk` reads the endpoints' LAPS passwords | §5a |
 | `gmsa` | `svc-deploy` fetches the gMSA's password | §5a |
+| `mssql` | SQL Server Express on `ramuh`, `svc-sql` a sysadmin | §5a |
+| `iis` | IIS on `ramuh` under `svc-web`, where `cd`'s S4U lands | §5a |
+| `acl_genericall` | `svc-sql` → GenericAll over `svc-app` | §5a |
+| `acl_writedacl` | `svc-sql` → WriteDACL on the domain head | §5a |
+| `acl_forcechange` | `svc-sql` → ForceChangePassword over `svc-ops` | §5a |
+| `localadmin` | `svc-sql` in `ramuh`'s local Administrators | §5a |
 | `sysmon` | Sysmon and its config, on every guest | §7 |
 
 The `tiers`, `shares` and `soc` tags (#448) apply the rest of §5's skeleton and
-`build-the-soc-guest.md` §11's agents. The eleven from `kerberoast` to `gmsa` are
+`build-the-soc-guest.md` §11's agents. The seventeen from `kerberoast` to
+`localadmin` are
 [#449](https://github.com/Gerrrt/HomeLab/issues/449)'s and #2412's deliberate weaknesses
-([ADR-0083], [ADR-0141] and [ADR-0229]), each off until asked for:
+([ADR-0083]; [ADR-0141] for `unsigned_ldap`/`maq`/`spooler`, [ADR-0229] for
+`laps`/`gmsa`, [ADR-0228] for the last six), each off until asked for:
 `weakness_<name>_state` is `absent` by default, so a plain run leaves none of
-them present. `unsigned_ldap`, `maq` and `spooler` are shipped defaults on the DCs, so for `maq` and
-`spooler` a plain run is the change: it sets the quota to 0 and disables
-Spooler on both DCs. `unsigned_ldap` absent leaves signing enforced, as Server
-2025 ships it. Enable one, watch the SOC
+them present. `unsigned_ldap`, `maq` and `spooler` are shipped defaults on the
+DCs, so for `maq` and `spooler` a plain run is the change: it sets the quota to
+0 and disables Spooler on both DCs. `unsigned_ldap` absent leaves signing
+enforced, as Server 2025 ships it. The `mssql`/`iis`/`acl_*`/`localadmin` six
+build on `kerberoast` and `cd`: enable those first, since each asserts its
+upstream account before it will turn on. Enable one, watch the SOC
 see it, disable it, confirm the signal goes:
 
 ```bash
 ansible-playbook lab-domain.yml --tags kerberoast -e weakness_kerberoast_state=present
 ansible-playbook verify.yml      -e weakness_kerberoast_state=present   # it is on
 ansible-playbook lab-domain.yml --tags kerberoast                       # off again
-ansible-playbook verify.yml                                             # all eleven absent
+ansible-playbook verify.yml                                             # all seventeen absent
 ```
 
-A plain `ansible-playbook verify.yml` asserts every one of these eleven weakness
+A plain `ansible-playbook verify.yml` asserts every one of these seventeen weakness
 primitives is absent, and that `dsHeuristics` is still unset ([ADR-0141]) — the per-primitive negative test. It does not walk the
 domain's authorization graph, so it does not by itself prove *no* path to
 Domain Admin exists; that graph-level check is a BloodHound collector run with
@@ -268,6 +284,7 @@ guest.
 [ADR-0083]: ../docs/adr/0083-give-the-lab-domain-its-deliberate-weaknesses-as-switchable-tags.md
 [ADR-0141]: ../docs/adr/0141-switch-three-of-the-dcs-shipped-defaults-and-keep-dsheuristics.md
 [ADR-0188]: ../docs/adr/0188-plant-a-honey-account-in-the-lab-domain.md
+[ADR-0228]: ../docs/adr/0228-give-a-roasted-credential-a-next-hop.md
 [ADR-0229]: ../docs/adr/0229-manage-labadmin-with-laps-and-give-ramuh-a-gmsa-each-with-a-reader-switch.md
 [ADR-0085]: ../docs/adr/0085-check-the-lab-domains-host-keys-against-keys-read-through-the-guest-agent.md
 [runbook]: ../docs/runbooks/build-the-lab-domain.md
