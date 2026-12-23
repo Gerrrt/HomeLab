@@ -185,5 +185,6 @@ find "${OUT}" -mindepth 1 -maxdepth 1 \
   ! -name "velociraptor-client-${velo_version}.msi" \
   ! -name "${wazuh_deb}" \
   ! -name "${velo_deb}" \
+  ! -name 'sqlexpress-*.exe' \
   -exec rm -rf -- {} +
 ok "staged in ${OUT}: wazuh-agent-${wazuh_version}.msi velociraptor-client-${velo_version}.msi ${wazuh_deb} ${velo_deb}"

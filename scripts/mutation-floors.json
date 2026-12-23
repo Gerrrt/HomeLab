@@ -16,7 +16,7 @@
   "scripts/check_coverage.py": 31,
   "scripts/check_credentials.py": 60,
   "scripts/check_dashboards.py": 59,
-  "scripts/check_docs.py": 23,
+  "scripts/check_docs.py": 61,
   "scripts/check_firewall_claims.py": 45,
   "scripts/check_human_read.py": 33,
   "scripts/check_image_metadata.py": 62,

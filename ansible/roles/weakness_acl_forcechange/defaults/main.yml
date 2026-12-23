@@ -1,0 +1,5 @@
+---
+# Off by default (ADR-0228). Enable with
+#   ansible-playbook lab-domain.yml --tags acl_forcechange -e weakness_acl_forcechange_state=present
+# and disable with the default. Identifiers in inventory/group_vars/all.yaml.
+weakness_acl_forcechange_state: absent

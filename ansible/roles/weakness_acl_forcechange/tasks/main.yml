@@ -1,0 +1,116 @@
+---
+# ADR-0228: the ForceChangePassword edge. svc-sql (cracked) is granted the
+# User-Force-Change-Password extended right over svc-ops, a dedicated Tier 1
+# user this role owns — so svc-sql can reset svc-ops's password and take it
+# over. One BloodHound edge, AdminSDHolder-safe (svc-ops is unprotected).
+#
+# svc-sql is owned by kerberoast and never touched here. svc-ops is dedicated:
+# present creates it and writes the ACE, absent removes the ACE then deletes
+# svc-ops. Order mirrors weakness_dcsync. Runs on the PDC emulator.
+
+- name: The toggle is a state this role understands
+  ansible.builtin.assert:
+    that: weakness_acl_forcechange_state in ['present', 'absent']
+    fail_msg: >-
+      weakness_acl_forcechange_state is '{{ weakness_acl_forcechange_state }}',
+      not 'present' or 'absent'. A typo must fail here, not take the teardown
+      branch and silently remove the weakness.
+    quiet: true
+
+- name: Refuse to enable acl_forcechange without the weak password
+  ansible.builtin.assert:
+    that: lab_weak_password | length >= 1
+    fail_msg: >-
+      LAB_WEAK_PASSWORD is missing from phoenix.env. svc-ops needs a password,
+      and its reset is the exercise.
+    quiet: true
+  when: weakness_acl_forcechange_state == 'present'
+
+- name: Refuse to enable acl_forcechange unless its source account exists
+  ansible.windows.win_powershell:
+    script: |
+      param([string]$Source)
+      Import-Module ActiveDirectory
+      $Ansible.Changed = $false
+      if (-not (Get-ADUser -Filter "SamAccountName -eq '$Source'" -ErrorAction SilentlyContinue)) {
+        throw "the source account '$Source' does not exist. acl_forcechange gives a cracked " +
+              "credential a next hop, so enable kerberoast first (it owns svc-sql)."
+      }
+    parameters:
+      Source: "{{ lab_weakness_acl_forcechange_source }}"
+  when: weakness_acl_forcechange_state == 'present'
+
+- name: The dedicated account svc-sql will reset
+  microsoft.ad.user:
+    identity: "{{ lab_weakness_acl_forcechange_account }}"
+    name: "{{ lab_weakness_acl_forcechange_account }}"
+    sam_account_name: "{{ lab_weakness_acl_forcechange_account }}"
+    upn: "{{ lab_weakness_acl_forcechange_account }}@{{ lab_domain }}"
+    description: "#449 acl_forcechange: svc-sql can reset this account (ADR-0228)"
+    path: "{{ lab_weakness_ou }}"
+    password: "{{ lab_weak_password }}"
+    update_password: when_changed
+    password_never_expires: true
+    enabled: true
+    attributes:
+      set:
+        # ADR-0218: AES-only (0x18), like every lab service account.
+        msDS-SupportedEncryptionTypes: "{{ lab_service_account_enctypes }}"
+    state: present
+  no_log: true
+  when: weakness_acl_forcechange_state == 'present'
+
+# Both directions, always run. The User-Force-Change-Password control access
+# right (00299570-246d-11d0-a768-00aa006e0529) as an ExtendedRight ACE on
+# svc-ops's object, for svc-sql. Compared first, by SID, like weakness_dcsync.
+- name: Grant or revoke ForceChangePassword for svc-sql over svc-ops
+  ansible.windows.win_powershell:
+    script: |
+      [CmdletBinding(SupportsShouldProcess)]
+      param([string]$Source, [string]$Target, [string]$Want)
+      $Ansible.Changed = $false
+      Import-Module ActiveDirectory
+      $wantGrant = ($Want -eq 'present')
+      $fcp = [guid]'00299570-246d-11d0-a768-00aa006e0529'
+      $tgt = Get-ADUser -Identity $Target -ErrorAction SilentlyContinue
+      if ($null -eq $tgt) { $Ansible.Changed = $wantGrant; return }
+      $src = Get-ADUser -Identity $Source -ErrorAction SilentlyContinue
+      if ($null -eq $src) { $Ansible.Changed = $wantGrant; return }
+      $sid = [System.Security.Principal.SecurityIdentifier]$src.SID
+      $path = "AD:\$($tgt.DistinguishedName)"
+      $acl = Get-Acl -Path $path
+      $match = $acl.Access | Where-Object {
+        $idSid = try {
+          $_.IdentityReference.Translate(
+            [System.Security.Principal.SecurityIdentifier]).Value
+        } catch { $null }
+        $idSid -eq $src.SID.Value -and
+        ($_.ActiveDirectoryRights -band
+          [System.DirectoryServices.ActiveDirectoryRights]::ExtendedRight) -and
+        $_.ObjectType -eq $fcp -and $_.AccessControlType -eq 'Allow'
+      }
+      if ($wantGrant -and -not $match) {
+        $ace = New-Object System.DirectoryServices.ActiveDirectoryAccessRule(
+          $sid, 'ExtendedRight', 'Allow', $fcp)
+        $acl.AddAccessRule($ace)
+        $Ansible.Changed = $true
+      } elseif (-not $wantGrant -and $match) {
+        $match | ForEach-Object { [void]$acl.RemoveAccessRule($_) }
+        $Ansible.Changed = $true
+      }
+      if ($Ansible.Changed -and -not $Ansible.CheckMode) {
+        Set-Acl -Path $path -AclObject $acl
+      }
+    parameters:
+      Source: "{{ lab_weakness_acl_forcechange_source }}"
+      Target: "{{ lab_weakness_acl_forcechange_account }}"
+      Want: "{{ weakness_acl_forcechange_state }}"
+
+- name: Remove the account when the weakness is off
+  microsoft.ad.user:
+    identity: "{{ lab_weakness_acl_forcechange_account }}"
+    name: "{{ lab_weakness_acl_forcechange_account }}"
+    sam_account_name: "{{ lab_weakness_acl_forcechange_account }}"
+    state: absent
+  no_log: true
+  when: weakness_acl_forcechange_state != 'present'

@@ -27,7 +27,13 @@
     "kerberoast": "P-Kerberoasting rates admin accounts, and svc-sql is Tier 1",
     "dcsync": "no rule in the published list names replication rights held by a non-admin",
     "cd": "the P-DelegationDC rules rate delegation to domain controllers, and svc-web delegates to titan",
-    "rbcd": "P-DelegationDCsourcedeleg rates domain controllers, and the resource is titan"
+    "rbcd": "P-DelegationDCsourcedeleg rates domain controllers, and the resource is titan",
+    "mssql": "a running SQL Server on a member server is not an AD-configuration rule; the health check does not rate installed services (ADR-0228)",
+    "iis": "a running IIS on a member server is not an AD-configuration rule, the same as mssql (ADR-0228)",
+    "acl_genericall": "no rule in the published list names GenericAll held by a non-admin over a Tier-1 user (ADR-0228)",
+    "acl_writedacl": "no rule in the published free list names WriteDACL on the domain head held by a non-admin; its graph control-path analysis is not one of the scored health-check rules (ADR-0228)",
+    "acl_forcechange": "no rule in the published list names ForceChangePassword held by a non-admin over a Tier-1 user (ADR-0228)",
+    "localadmin": "local Administrators membership on a member server is not an AD-configuration rule the health check scores (ADR-0228)"
   },
   "accepted": {
     "P-AdminLogin": "the lab reuses the built-in Administrator during builds and exercises; a production domain would retire it for named admins",
