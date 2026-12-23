@@ -4,12 +4,10 @@
 # detonating a sample, or working one question over a weekend — without
 # spending odin's shard budget or polluting the record the estate is judged by.
 #
-# Deployed on: diabolos (10.0.30.61, VMID 161, VLAN 30 / ImaginationLAN) — a
-#              guest on `Saruman` that is EXPECTED TO BE DESTROYED. NOT BUILT
-#              YET, and most of the time it will not exist at all: it is
-#              created for one investigation and destroyed at the end of it.
-#              Authored ahead of the guest the way stacks/soc and stacks/sensor
-#              were. The lifecycle is docs/runbooks/run-a-scratch-investigation.md.
+# Deployed on: diabolos (10.0.30.61, VMID 161, VLAN 30 / ImaginationLAN), a
+#              guest on `Saruman` that is EXPECTED TO BE DESTROYED: created for
+#              one investigation, destroyed at the end of it. NOT BUILT YET.
+#              The lifecycle is docs/runbooks/run-a-scratch-investigation.md.
 # Decided by:  docs/adr/0071-run-disposable-investigations-on-a-guest-that-is-destroyed.md
 # Deploy with: make up STACK=scratch    (from the repository root, on diabolos)
 #
@@ -40,16 +38,14 @@
 # do, so what is written out here is only where this stack DIFFERS from soc's,
 # each marked DIFFERENCE, the convention soc's file uses against observability.
 #
-# DIFFERENCE 1: Wazuh here is 5.0, soc's is 4.14 (ADR-0219). 5.0 is a
-# re-platform, not an upgrade: new paths (/etc/wazuh-manager, not /var/ossec),
-# a new manager config file, rules that are Sigma in the indexer rather than XML
-# in the manager, and no filebeat. None of soc's Wazuh config can be mounted into
-# it, so until odin moves (phase 4 of ADR-0219) this stack's Wazuh runs the
-# images' own defaults plus its credentials and certificates. soc's detections
-# come across as Sigma rules instead, in wazuh/ruleset/, loaded into the
-# indexer after it starts with scripts/wazuh5_ruleset.py (README.md). The scratch guest
-# is where 5.0 is proved before odin is asked to run it, which is what a
-# disposable SIEM is for.
+# DIFFERENCE 1: Wazuh here is 5.0, soc's is 4.14 (ADR-0219, which has the
+# phases). 5.0 is a re-platform: new paths (/etc/wazuh-manager, not
+# /var/ossec), a new manager config file, rules that are Sigma in the indexer
+# rather than XML in the manager, and no filebeat. None of soc's Wazuh config
+# can be mounted into it, so this stack runs the images' own defaults plus its
+# credentials and certificates, and soc's detections come across as Sigma
+# rules in wazuh/ruleset/, loaded into the indexer after it starts with
+# scripts/wazuh5_ruleset.py (README.md).
 #
 # What is still soc's, mounted: Velociraptor's init.vql, at soc's digest.
 # What is this guest's own: the Wazuh CA and leaves in ./wazuh/certs and
@@ -79,10 +75,10 @@ x-service-defaults: &service-defaults
 
 services:
   # ---------------------------------------------------------------------------
-  # Wazuh 5.0 (ADR-0219). Upstream's single-node layout (wazuh-docker 5.0.0),
-  # held to the estate's hardening, each part MEASURED on 2026-12-17 against the
-  # pinned images on a first boot and a restart, removing one capability at a
-  # time: every capability below is one whose removal stopped the service.
+  # Wazuh 5.0 (ADR-0219). Upstream's single-node layout, held to the estate's
+  # hardening. MEASURED on a first boot and a restart, removing one capability
+  # at a time: every capability below is one whose removal stopped the
+  # service.
   #
   # Each image starts as root, reads its credentials and certificates, then
   # runs its service as uid/gid 101 (setpriv): CHOWN, SETGID and SETUID are that
@@ -317,15 +313,13 @@ services:
       start_period: 120s
 
   # ---------------------------------------------------------------------------
-  # The one certificate Caddy needs to verify the Velociraptor GUI (ADR-0183).
-  # The GUI serves the frontend certificate, which Velociraptor's internal CA
-  # signed for the name VelociraptorServer; until ADR-0183 Caddy proxied to it
-  # with tls_insecure_skip_verify. The CA's certificate sits in
-  # server.config.yaml beside the CA's private key, so Caddy is not given that
-  # file: this copies Client.ca_certificate, and nothing else, to
-  # ./velociraptor/etc/gui-ca.pem, which Caddy mounts. It runs on every `up`,
-  # so a regenerated config (a new investigation's CA) is picked up with no step to
-  # remember. On a first start it waits for the server to write the config.
+  # The one certificate Caddy needs to verify the Velociraptor GUI (ADR-0183),
+  # as stacks/soc/compose.yaml explains. The CA's certificate sits in
+  # server.config.yaml beside its private key, so this copies
+  # Client.ca_certificate, and nothing else, to ./velociraptor/etc/gui-ca.pem,
+  # which Caddy mounts. It runs on every `up`, so a new investigation's CA is
+  # picked up, and on a first start it waits for the server to write the
+  # config.
   #
   # Root, with every capability dropped: the config is root's, and the owner
   # needs no capability to read its own file. No network at all. The image is

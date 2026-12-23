@@ -211,8 +211,13 @@ the lab CA are a named follow-up rather than a prerequisite.
   this file departs from `stacks/lab`'s refusal to guess. Wazuh states 4 GiB
   for the indexer and 2 GiB for the manager; the indexer gets 4.5 GiB here,
   a 3 GiB heap and its off-heap, because the guest has 16, sized for the vulnerability feed's import
-  bursts (`build-the-soc-guest.md` §0), and four other services. Re-derive from
-  `container_memory_rss` in the lab's Prometheus, the way #114 did.
+  bursts (`build-the-soc-guest.md` §0), and four other services. Alloy's 1 GiB is
+  the exception: 299 MiB was its peak, and 287 its median, over the 9.7 days
+  `odin` had run on 2026-10-07. Re-derive it from
+  `process_resident_memory_bytes{job="odin-alloy"}` in the lab's Prometheus.
+- **The Wazuh manager is not read-only.** `docker diff` listed 320 paths it
+  writes, 248 of them outside `/run`, so a tmpfs for each would be a second
+  copy of the image's layout.
 - **`vm.max_map_count` is a guest-OS prerequisite**, not a compose setting —
   it is not namespaced, so the container cannot set it. The runbook writes
   `/etc/sysctl.d/99-wazuh-indexer.conf`; without it the indexer refuses to

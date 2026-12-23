@@ -1959,7 +1959,7 @@ is worth stating rather than discovering.
 
 ### The weekly audit cannot read its own token
 
-The weekly docs audit (`.github/workflows/weekly-audit.yml`) runs Claude in a
+The weekly audit (`.github/workflows/weekly-audit.yml`) runs Claude in a
 GitHub Actions job that holds `CLAUDE_CODE_OAUTH_TOKEN`, and the repository is
 public, so whatever that job prints is public too. Every command Claude starts
 has those values stripped from its environment
@@ -1981,9 +1981,16 @@ runner's `_temp` directory and the home config directories, which hold the
 same values on disk. The pinned Claude Code release also refuses to read
 `/proc` by itself (Microsoft Threat Intelligence's report of June 2026).
 
-`GH_TOKEN` stays visible on purpose: `gh` needs it to file the audit's issues,
-and the job grants it `issues: write` on this repository and nothing more.
-That is accepted.
+The audit may edit `scripts/` one week in six, so nothing it edited may run
+beside a secret
+([ADR-0231](adr/0231-let-the-weekly-audit-prune-one-area-in-place-of-a-ledger.md)).
+The project's hooks run outside the sandbox and call `scripts/lint.sh`, so the
+job turns them off. That week it may not run `check_docs.py`. When Claude
+finishes, a step takes the patch and puts the committed tree back before the
+seal and scan scripts run. The patched tree is checked in a job with no secret,
+and the job that holds the write token runs `scripts/check-audit-patch.sh` from
+`main` before it applies the patch, and nothing from the tree after. The
+audit's own token only reads this repository: it files no issues.
 
 Nothing the audit publishes leaves the job until gitleaks has read it
 ([ADR-0174](adr/0174-scan-the-audits-transcript-before-it-publishes.md)).
@@ -1995,9 +2002,7 @@ as CI's secret scan. The tools-and-denials report is scanned before it reaches
 the summary, and the log names only each finding's file, line and rule. A finding fails the job before the
 artifact is uploaded or the job summary shows `pr-body.md`, so no pull
 request opens. The scan first has to report a token planted for it, or the
-job fails: a gitleaks that reads nothing would pass everything. It cannot
-recall what is already public. The issues and comments Claude files during
-the run are posted as it goes, so a failed scan says to check them.
+job fails: a gitleaks that reads nothing would pass everything.
 
 A finding that would publish a weakness never reaches an issue here. The
 audit writes it to `docs/audit/FINDINGS.md` as a `private` row: the ledger id,

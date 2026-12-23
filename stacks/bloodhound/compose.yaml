@@ -3,16 +3,12 @@
 # holds both its state and its graph, and the Alloy that reports on the guest
 # it runs on (#451).
 #
-# Deployed on: eden (10.0.30.41, VLAN 30 / ImaginationLAN) — a guest on
-#              `Saruman`, VMID 141, tagged `on-demand`. Built 2026-10-07 from
-#              a full clone of template 901, by
-#              docs/runbooks/build-the-bloodhound-guest.md.
-#              Also fimbulwinter (10.0.30.31), the range's always-on instance
-#              on gandalf, built 2026-12-15 (ADR-0213): the same file with
+# Deployed on: eden (10.0.30.41, VLAN 30 / ImaginationLAN), a guest on `Saruman`,
+#              VMID 141, tagged `on-demand`: build-the-bloodhound-guest.md.
+#              Also fimbulwinter (10.0.30.31), the range's always-on instance on
+#              gandalf (ADR-0213): the same file with
 #              instances/fimbulwinter.env, by docs/runbooks/build-fimbulwinter.md.
-# Decided by:  docs/adr/0081-run-bloodhound-ce-on-a-saruman-guest.md — why
-#              Saruman and not gandalf, Winterfell or the domain itself, why the
-#              guest is off between sessions, and why nothing here is backed up.
+# Decided by:  docs/adr/0081-run-bloodhound-ce-on-a-saruman-guest.md
 # Deploy with: `make up STACK=bloodhound`, from the repository root on eden.
 #              It renders .env from secrets/bloodhound.sops.yaml, which is
 #              created ON eden (secrets/bloodhound.example.yaml says how).
@@ -36,10 +32,8 @@
 # `init: true`, `pids_limit`, the logging driver, the socket proxy — are argued
 # in those files and not here. What is written out is where this stack differs.
 #
-# EVERY mem_limit HERE IS A BOUND, NOT A MEASUREMENT. Re-derive them from
-# container_memory_rss in the lab's Prometheus after the first real ingest, as
-# stacks/soc says of its own. 8 GiB of guest is the sum below plus about 2.5
-# GiB for the kernel, Docker and page cache.
+# EVERY mem_limit HERE IS A BOUND, NOT A MEASUREMENT, and Alloy has none. The
+# rest of the 8 GiB guest is for Alloy, the kernel, Docker and page cache.
 
 name: bloodhound
 
@@ -125,13 +119,12 @@ services:
   # verify that scrape against the compose service name, as the lab's
   # Prometheus does for its `grafana` SAN.
   #
-  # ROOT, WITH NO CAPABILITIES. This ran as nobody until the first start on
-  # eden (2026-10-07), which found what that cost. The image ships SharpHound's
-  # zip and its .sha256 as 0600 root:root under /etc/bloodhound/collectors,
-  # while AzureHound's are world-readable. As nobody, BloodHound could not read
-  # them, logged an ERROR at every start, and offered no SharpHound under
-  # Download Collectors, the path that keeps the collector's version matched to
-  # the server's. Garrett chose uid 0 over fetching SharpHound separately.
+  # ROOT, WITH NO CAPABILITIES. The image ships SharpHound's zip and its
+  # .sha256 as 0600 root:root under /etc/bloodhound/collectors. As nobody,
+  # BloodHound could not read them, logged an ERROR at every start, and
+  # offered no SharpHound under Download Collectors, the path that keeps the
+  # collector's version matched to the server's. The owner chose uid 0 over
+  # fetching SharpHound separately.
   #
   # What uid 0 is here: no capabilities (`cap_drop: [ALL]`), a read-only root
   # and no-new-privileges. Without CAP_DAC_OVERRIDE, root reads what it OWNS,
@@ -262,8 +255,8 @@ services:
     logging: *default-logging
     init: true
     # Alone with Alloy on an internal network, as stacks/lab has it: the proxy
-    # serves /containers/{id}/json, which returns each container's environment,
-    # and until 2026-12-21 it shared `bloodhound` with every service here.
+    # serves /containers/{id}/json, which returns each container's
+    # environment.
     networks: [socket-proxy]
     image: tecnativa/docker-socket-proxy:v0.5.0@sha256:1f5038b54f06c3e18422902cf00ba21803d1c97805aae032e5e6673d532d3459
     container_name: bloodhound-docker-socket-proxy
@@ -300,8 +293,8 @@ services:
       - "2375"
     mem_limit: 64m
     memswap_limit: 64m
-    # Non-root and read-only, as the estate's proxy, where it was measured
-    # (2026-11-30): 65534 with the socket's group, /run and /tmp on tmpfs.
+    # Non-root and read-only, as the estate's proxy, where it was measured:
+    # 65534 with the socket's group, /run and /tmp on tmpfs.
     user: "65534:65534"
     group_add:
       - "${DOCKER_GID:?run make render STACK=bloodhound}"
@@ -380,9 +373,7 @@ services:
       - /var/log:/var/log:ro
       - /:/rootfs:ro
     # /rootfs/run masked: stacks/lab/compose.yaml's alloy has the reason.
-    # read_only, as the estate's Alloy in stacks/observability/compose.yaml,
-    # where it was measured (#186): /root/.cache was found by `docker diff`, and
-    # /tmp is insurance. This copy had drifted from it (2026-11-29).
+    # read_only, as the estate's Alloy, where it was measured (#186).
     read_only: true
     tmpfs:
       - /tmp:size=32m

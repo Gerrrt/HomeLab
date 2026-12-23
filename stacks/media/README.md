@@ -348,7 +348,11 @@ upstream's documentation. Jellyfin's on 2026-09-16:
   body — requiring `Healthy` would mark the container unhealthy from first boot
   until somebody finished the setup wizard, which on `restart: unless-stopped`
   is a restart loop.
-- **65 MiB idle RSS**, which is what the 2 GiB ceiling is a ceiling over.
+- **65 MiB idle RSS on that first boot.** On 2026-12-22 it idled at 420 MiB and
+  held 621 to 643 MiB, at about 260% CPU, transcoding one film to 720p. That
+  stream decoded and deinterlaced on the CPU to burn in a picture subtitle
+  track, so it is near the heaviest single one, and the 2 GiB ceiling is over
+  three times it.
 
 Audiobookshelf's lines came off its pinned image on 2026-09-22, booted
 read-only as `65534` with a generated two-minute book, a root user, a scan, a

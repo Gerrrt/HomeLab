@@ -361,6 +361,29 @@ uid 1000 is `node` inside the pinned image and the operator's account on
 mounted into the app alone. Postgres reads a password only to initialise an
 empty cluster, and see [Restore](#restore) for the one time that happens.
 
+## What was measured under the hardening
+
+Read on 2026-11-09, in a scratch project on `oracle` with the service's
+hardening (#1339), on the 3.x release that came before the current pin. Nothing
+re-measures it when a bump lands: CI's hardened boot runs the sensitive and soc
+stacks, not this one. Re-check it by hand.
+
+- **It runs as `node`, uid 1000,** the same number as the operator's account on
+  `oracle`, which is why the secret above can be `0400`.
+- **It writes `/wiki/data`, the two volumes the image declares under it,
+  `/home/node` and `/tmp`,** and boots read-only with those.
+- **It listens on 3000 only.** The image declares 3443, and nothing listens
+  there.
+- **It has no health route.** `/healthz` is a 404, and any other path that is
+  not a page answers 200 with the app shell. The healthcheck uses
+  `/_site/<hostname>/favicon`, which proves the app is serving but does not
+  query the database. Caddy maps the public `/healthz` to it.
+- **Memory.** It peaked at 246 MiB importing the whole wiki, on 14 threads. The
+  image's headless Chrome renders pages on the server, when a suggested edit is
+  approved or the API's `render` is called. On 2026-11-27, with the app
+  resident at 417 MiB, Chrome failed on every page under 512 MiB and rendered
+  under 1 GiB (#1457).
+
 ## What is backed up, and what is not
 
 **The database, nightly, as a `pg_dump`, pulled off `oracle` by `prometheus`**
@@ -388,8 +411,9 @@ the database or from GitHub. `repo/` is the git target's working copy of
 `Gerrrt/Lemmiwinks`, on a tmpfs and re-cloned on a recreate, `secure/` holds
 the deploy key Wiki.js writes out of the database, and `cache/` holds the icon
 and file caches. The `wiki-pgsocket` volume, `db`'s socket directory shared
-with `bootstrap-guard`, holds nothing but the socket. `compose.yaml`'s header
-has the measurements. The pages are
+with `bootstrap-guard`, holds nothing but the socket. That was
+rehearsed on 2026-11-09 from that morning's set (#1339): 108 pages, 762 history
+rows and 4 accounts came back. The pages are
 in GitHub regardless, so what the dump protects is everything else: accounts,
 history, navigation and settings.
 
