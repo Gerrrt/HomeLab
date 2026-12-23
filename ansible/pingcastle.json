@@ -28,12 +28,12 @@
     "dcsync": "no rule in the published list names replication rights held by a non-admin",
     "cd": "the P-DelegationDC rules rate delegation to domain controllers, and svc-web delegates to titan",
     "rbcd": "P-DelegationDCsourcedeleg rates domain controllers, and the resource is titan",
-    "mssql": "a running SQL Server on a member server is not an AD-configuration rule; the health check does not rate installed services (ADR-0225)",
-    "iis": "a running IIS on a member server is not an AD-configuration rule, the same as mssql (ADR-0225)",
-    "acl_genericall": "no rule in the published list names GenericAll held by a non-admin over a Tier-1 user (ADR-0225)",
-    "acl_writedacl": "no rule in the published free list names WriteDACL on the domain head held by a non-admin; its graph control-path analysis is not one of the scored health-check rules (ADR-0225)",
-    "acl_forcechange": "no rule in the published list names ForceChangePassword held by a non-admin over a Tier-1 user (ADR-0225)",
-    "localadmin": "local Administrators membership on a member server is not an AD-configuration rule the health check scores (ADR-0225)"
+    "mssql": "a running SQL Server on a member server is not an AD-configuration rule; the health check does not rate installed services (ADR-0227)",
+    "iis": "a running IIS on a member server is not an AD-configuration rule, the same as mssql (ADR-0227)",
+    "acl_genericall": "no rule in the published list names GenericAll held by a non-admin over a Tier-1 user (ADR-0227)",
+    "acl_writedacl": "no rule in the published free list names WriteDACL on the domain head held by a non-admin; its graph control-path analysis is not one of the scored health-check rules (ADR-0227)",
+    "acl_forcechange": "no rule in the published list names ForceChangePassword held by a non-admin over a Tier-1 user (ADR-0227)",
+    "localadmin": "local Administrators membership on a member server is not an AD-configuration rule the health check scores (ADR-0227)"
   },
   "accepted": {
     "P-AdminLogin": "the lab reuses the built-in Administrator during builds and exercises; a production domain would retire it for named admins",

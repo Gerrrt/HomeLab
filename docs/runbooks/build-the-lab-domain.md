@@ -309,7 +309,7 @@ The tiers, the shares and the SOC agents (the rest of §5, and §11's deployment
 are applied by the `tiers`, `shares` and `soc` tags. The fifteen from
 `kerberoast` to `localadmin` are #449's deliberate weaknesses ([ADR-0083](../adr/0083-give-the-lab-domain-its-deliberate-weaknesses-as-switchable-tags.md),
 [ADR-0141](../adr/0141-switch-three-of-the-dcs-shipped-defaults-and-keep-dsheuristics.md)
-for `unsigned_ldap`/`maq`/`spooler`, and [ADR-0225](../adr/0225-give-a-roasted-credential-a-next-hop.md)
+for `unsigned_ldap`/`maq`/`spooler`, and [ADR-0227](../adr/0227-give-a-roasted-credential-a-next-hop.md)
 for the last six), each off until asked for and driven one at a time — §5a
 below.
 `ansible-playbook population-credentials.yml` prints the population's passwords,
@@ -969,7 +969,7 @@ the DCs the same way
 Six more give a cracked `svc-sql` a next hop — `mssql` and `iis` (real services
 on `ramuh`), `acl_genericall`, `acl_writedacl`, `acl_forcechange` and
 `localadmin`
-([ADR-0225](../adr/0225-give-a-roasted-credential-a-next-hop.md)); each asserts
+([ADR-0227](../adr/0227-give-a-roasted-credential-a-next-hop.md)); each asserts
 its upstream account (`svc-sql`, `svc-web`) exists, so enable `kerberoast` and
 `cd` first. A plain run leaves all fifteen absent.
 
@@ -1212,19 +1212,19 @@ Install `windows_exporter` on all six. The collector list matters:
 
 > [!IMPORTANT]
 > **A stale collector name in the list is not a warning — the service refuses
-> to start.** The build ran windows_exporter **v0.31.8**, where `cs` (the old
-> computer-system collector) no longer exists: with it in the list the service
+> to start.** The first build ran windows_exporter **v0.31.8**, where `cs` (the
+> old computer-system collector) no longer exists: with it in the list the service
 > installs, then exits with `unknown collector cs` and never binds `9182`, so
 > the scrape is a permanent `up == 0` and the failure looks like a firewall
 > problem. It was dropped above. Pin the version you install and re-check the
-> collector names against its docs when you bump it; a rule written against a
-> collector nobody enabled is one that can never fire
+> collector names and the metric names against its docs when you bump it; a rule
+> written against a collector nobody enabled is one that can never fire
 > ([#62](https://github.com/Gerrrt/HomeLab/issues/62),
 > [#63](https://github.com/Gerrrt/HomeLab/issues/63)).
 >
 > **There is no `--collectors.time.enabled` line, and adding one breaks
 > startup.** An earlier draft carried `--collectors.time.enabled="ntp,system_time"`
-> from an older release. In 0.31.8 the `time` collector emits
+> from an older release. Since 0.31.8 the `time` collector emits
 > `windows_time_clock_sync_source` — the metric §9 reads — with only `time` in
 > the enabled list, and `--collectors.time.enabled` is not a valid flag, so
 > passing it is the very "refuses to start" failure above. §9 queries the
@@ -1314,6 +1314,9 @@ config is sysmon-modular's balanced profile, vendored at one release.
   Move `sysmon_version` and `sysmon_zip_sha256` in
   [`group_vars/all.yaml`](../../ansible/inventory/group_vars/all.yaml)
   together, then apply.
+  The pin is held at 15.22 as of 2026-12-22, so a rebuild fails there now:
+  15.31 follows a rewrite in Rust and is untried here. Apply it to one guest
+  first (`--limit`) and compare its events before the domain controllers.
 
 Wazuh reads this channel through the `default` group's shared `agent.conf` on
 `odin` ([#1035](https://github.com/Gerrrt/HomeLab/issues/1035),
@@ -1478,7 +1481,7 @@ Firewall. The prose this table replaces was wrong in three places:
   `445`.
 
 The table is the baseline, with every weakness off. The `mssql` and `iis` tags
-(§5a, [ADR-0225](../adr/0225-give-a-roasted-credential-a-next-hop.md)) open
+(§5a, [ADR-0227](../adr/0227-give-a-roasted-credential-a-next-hop.md)) open
 `1433` and `80` on `ramuh` when on, but only to the lab segment and the two
 offensive dev boxes (`10.0.50.30`, `10.0.50.31`) — the attacker, not all of
 Hicks. The laptop this scan ran from is not in that list, so a rescan from it

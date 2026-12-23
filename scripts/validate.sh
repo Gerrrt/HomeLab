@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # The part of CI that runs locally. It is not all of CI: CI also boots the
-# hardened services, runs the close-keyword check, the mutation score and the
+# hardened services, runs the close-keyword check and the
 # re-fetch of the vendored JA4, Sysmon and Atomic content, and runs lint with
 # --require-all, where a local run counts an unavailable tool as a skip.
 #

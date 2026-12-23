@@ -31,8 +31,9 @@ secret scan, and the close-keyword check.
 ## What a change must carry
 
 - **Tests with new behaviour.** A new checker under `scripts/` ships with a
-  `--self-test` and fixtures that fail it. Python line coverage and each
-  suite's mutation score may not fall below their recorded floors.
+  `--self-test` and fixtures that fail it. Python line coverage may
+  not fall below its recorded floor. A weekly run holds each suite's mutation
+  score to its own.
 - **Clean lint**, under the published style guide for each language.
 - **True documents.** A fact that changes is changed in every current-state
   document that states it, in the same pull request.

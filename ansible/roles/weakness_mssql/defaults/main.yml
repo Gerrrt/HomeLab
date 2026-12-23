@@ -1,5 +1,5 @@
 ---
-# Off by default (ADR-0225). Enable with
+# Off by default (ADR-0227). Enable with
 #   ansible-playbook lab-domain.yml --tags mssql -e weakness_mssql_state=present
 # and disable with the default. Identifiers and the installer pin are in
 # inventory/group_vars/all.yaml, shared with verify.yml.

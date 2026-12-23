@@ -22,11 +22,11 @@
       "cypher": "MATCH p=(n:Base)-[:AllowedToDelegate|AllowedToAct]->(:Computer) RETURN p"
     },
     "object-control-from-svc-sql": {
-      "about": "ADR-0225. The ACL edges svc-sql (the kerberoast target) holds over another object: GenericAll over svc-app, ForceChangePassword over svc-ops, WriteDacl over the domain head. Each is one of the three acl_ tags.",
+      "about": "ADR-0227. The ACL edges svc-sql (the kerberoast target) holds over another object: GenericAll over svc-app, ForceChangePassword over svc-ops, WriteDacl over the domain head. Each is one of the three acl_ tags.",
       "cypher": "MATCH p=(n:User)-[:GenericAll|WriteDacl|ForceChangePassword]->(m:Base) WHERE n.name STARTS WITH 'SVC-SQL@' RETURN p"
     },
     "local-admin-from-svc-sql": {
-      "about": "ADR-0225. Computers svc-sql is a local administrator of (AdminTo): the localadmin tag.",
+      "about": "ADR-0227. Computers svc-sql is a local administrator of (AdminTo): the localadmin tag.",
       "cypher": "MATCH p=(n:User)-[:AdminTo]->(c:Computer) WHERE n.name STARTS WITH 'SVC-SQL@' RETURN p"
     },
     "domain-users-to-domain-admins": {
@@ -86,7 +86,7 @@
     "unsigned_ldap": "A registry value on the DCs. SharpHound does not collect it.",
     "maq": "The machine account quota. Its effect is an attacker adding a computer, which no collection before the attack can show.",
     "spooler": "A service's state on the DCs. Coercion through it is a technique, not an edge.",
-    "mssql": "A running SQL Server service on ramuh (ADR-0225). SharpHound draws no edge for a service; the roast of its SPN and the sysadmin login are proven by verify.yml.",
-    "iis": "A running IIS service on ramuh (ADR-0225). Same as mssql: no edge for a service; verify.yml is its proof."
+    "mssql": "A running SQL Server service on ramuh (ADR-0227). SharpHound draws no edge for a service; the roast of its SPN and the sysadmin login are proven by verify.yml.",
+    "iis": "A running IIS service on ramuh (ADR-0227). Same as mssql: no edge for a service; verify.yml is its proof."
   }
 }

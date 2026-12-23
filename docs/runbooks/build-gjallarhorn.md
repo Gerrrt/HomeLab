@@ -265,11 +265,13 @@ has the multiplayer gRPC console answer Hicks and nothing else, as `ragnarok`'s
 RDP does (ADR-0209). `morpheus` cannot supply that: it never sees traffic
 between two hosts on VLAN 30, and it lets all of Hicks into the lab. So it is an
 nftables table on the guest, as `ragnarok`'s `range_in` is.
-**It is written here and not yet applied.** `gjallarhorn` had no firewall rules
-at all when read on 2026-12-22. Until this section is run, the console answers
-any host on VLAN 30, and the redirector while the tunnel is up. What holds
-until then is Sliver's own check: a client certificate from the server's
-authority and an operator token, both in `gerrrt.cfg`.
+**It was applied on 2026-12-22, loads at boot, and passed step 2's tests before
+and after a reboot.** Its `wg-c2` rules have not been tested against a real
+tunnel: §5 step 4 does that. A rebuilt guest has no fence until this section is
+run on it. Without one, the console answers any host on VLAN 30, and the
+redirector while the tunnel is up, and what holds is Sliver's own check: a
+client certificate from the server's authority and an operator token, both in
+`gerrrt.cfg`.
 
 `range_in` accepts by default, because a reverse shell has to reach `ragnarok`.
 Nothing unplanned has to reach `gjallarhorn`, so this table drops by default:
@@ -382,9 +384,9 @@ NFT
    sudo reboot
    ```
 
-4. Then make the documents say so: this section, and the `gjallarhorn` and
-   redirector rows in [`security.md`](../security.md), still read *not yet
-   applied*.
+4. On a rebuilt guest, correct the date at the top of this section, and check
+   that the `gjallarhorn` and redirector rows in
+   [`security.md`](../security.md) still hold.
 
 The fence goes by address, so it does not stop a host on VLAN 30 that forges
 `phoenix`'s or a Hicks address. Keys and Sliver's certificate still hold there.

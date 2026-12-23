@@ -20,6 +20,8 @@ workflows:
         - 'actions/checkout@v7.0.1'
     '.github/workflows/eol-watch.yml':
         - 'actions/checkout@v7.0.1'
+    '.github/workflows/mutation.yml':
+        - 'actions/checkout@v7.0.1'
     '.github/workflows/pages.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/deploy-pages@v5.0.1'

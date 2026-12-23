@@ -1,5 +1,5 @@
 ---
-# ADR-0225: give a roasted credential a next hop — the GenericAll edge. svc-sql
+# ADR-0227: give a roasted credential a next hop — the GenericAll edge. svc-sql
 # (the kerberoast target, cracked) is granted GenericAll over svc-app, a
 # dedicated Tier 1 user this role owns, which carries its own SPN so owning it
 # yields a second usable/roastable identity. That is one BloodHound edge and
@@ -48,7 +48,7 @@
     name: "{{ lab_weakness_acl_genericall_account }}"
     sam_account_name: "{{ lab_weakness_acl_genericall_account }}"
     upn: "{{ lab_weakness_acl_genericall_account }}@{{ lab_domain }}"
-    description: "#449 acl_genericall: a second identity svc-sql owns (ADR-0225)"
+    description: "#449 acl_genericall: a second identity svc-sql owns (ADR-0227)"
     path: "{{ lab_weakness_ou }}"
     password: "{{ lab_weak_password }}"
     update_password: when_changed

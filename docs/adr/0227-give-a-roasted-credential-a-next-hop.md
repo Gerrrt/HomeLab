@@ -1,4 +1,4 @@
-# ADR-0225: Give a roasted credential a next hop — six more weakness tags
+# ADR-0227: Give a roasted credential a next hop — six more weakness tags
 
 **Status:** Accepted · 2026-12 · extends
 [ADR-0083](0083-give-the-lab-domain-its-deliberate-weaknesses-as-switchable-tags.md)
@@ -48,7 +48,7 @@ new guest.
 
 ### Why `acl_writedacl` is not `dcsync`
 
-[ADR-0083](0083-give-the-lab-domain-its-deliberate-weaknesses-as-individually-switchable-tags.md)'s
+[ADR-0083](0083-give-the-lab-domain-its-deliberate-weaknesses-as-switchable-tags.md)'s
 `dcsync` grants `svc-sync` the two replication extended rights directly.
 `acl_writedacl` instead gives `svc-sql` the ability to grant *itself* those
 rights by rewriting the domain DACL — the more realistic ACL-abuse lesson, and

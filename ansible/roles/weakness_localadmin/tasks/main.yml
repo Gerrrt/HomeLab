@@ -1,5 +1,5 @@
 ---
-# ADR-0225: the local-admin path. svc-sql (cracked) is added to the local
+# ADR-0227: the local-admin path. svc-sql (cracked) is added to the local
 # Administrators group on ramuh — so the cracked login is an admin on a member
 # server (LSASS → more credentials). One BloodHound edge (svc-sql -[AdminTo]->
 # RAMUH).

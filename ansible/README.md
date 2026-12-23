@@ -130,7 +130,7 @@ covered in the runbook's [*Run it from `phoenix`*][run] section.
     and `spooler` run on both DCs, `maq` on `bahamut`.
   - `weakness_mssql`, `weakness_iis`, `weakness_acl_genericall`,
     `weakness_acl_writedacl`, `weakness_acl_forcechange`, `weakness_localadmin`:
-    #449's next hop ([ADR-0225]). Two real services on `ramuh` (`mssql`, `iis`)
+    #449's next hop ([ADR-0227]). Two real services on `ramuh` (`mssql`, `iis`)
     and the local-admin path there; the three ACL edges from `svc-sql` on
     `bahamut`. Each asserts its upstream account (`svc-sql`, `svc-web`) exists
     before enabling rather than creating it.
@@ -184,7 +184,7 @@ The `tiers`, `shares` and `soc` tags (#448) apply the rest of §5's skeleton and
 `build-the-soc-guest.md` §11's agents. The fifteen from `kerberoast` to
 `localadmin` are
 [#449](https://github.com/Gerrrt/HomeLab/issues/449)'s deliberate weaknesses
-([ADR-0083]; [ADR-0141] for `unsigned_ldap`/`maq`/`spooler`, [ADR-0225] for the
+([ADR-0083]; [ADR-0141] for `unsigned_ldap`/`maq`/`spooler`, [ADR-0227] for the
 last six), each off until asked for:
 `weakness_<name>_state` is `absent` by default, so a plain run leaves none of
 them present. `unsigned_ldap`, `maq` and `spooler` are shipped defaults on the
@@ -270,7 +270,7 @@ guest.
 [ADR-0083]: ../docs/adr/0083-give-the-lab-domain-its-deliberate-weaknesses-as-switchable-tags.md
 [ADR-0141]: ../docs/adr/0141-switch-three-of-the-dcs-shipped-defaults-and-keep-dsheuristics.md
 [ADR-0188]: ../docs/adr/0188-plant-a-honey-account-in-the-lab-domain.md
-[ADR-0225]: ../docs/adr/0225-give-a-roasted-credential-a-next-hop.md
+[ADR-0227]: ../docs/adr/0227-give-a-roasted-credential-a-next-hop.md
 [ADR-0085]: ../docs/adr/0085-check-the-lab-domains-host-keys-against-keys-read-through-the-guest-agent.md
 [runbook]: ../docs/runbooks/build-the-lab-domain.md
 [run]: ../docs/runbooks/build-the-lab-domain.md#run-it-from-phoenix

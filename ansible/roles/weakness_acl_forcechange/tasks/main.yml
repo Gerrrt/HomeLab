@@ -1,5 +1,5 @@
 ---
-# ADR-0225: the ForceChangePassword edge. svc-sql (cracked) is granted the
+# ADR-0227: the ForceChangePassword edge. svc-sql (cracked) is granted the
 # User-Force-Change-Password extended right over svc-ops, a dedicated Tier 1
 # user this role owns — so svc-sql can reset svc-ops's password and take it
 # over. One BloodHound edge, AdminSDHolder-safe (svc-ops is unprotected).
@@ -46,7 +46,7 @@
     name: "{{ lab_weakness_acl_forcechange_account }}"
     sam_account_name: "{{ lab_weakness_acl_forcechange_account }}"
     upn: "{{ lab_weakness_acl_forcechange_account }}@{{ lab_domain }}"
-    description: "#449 acl_forcechange: svc-sql can reset this account (ADR-0225)"
+    description: "#449 acl_forcechange: svc-sql can reset this account (ADR-0227)"
     path: "{{ lab_weakness_ou }}"
     password: "{{ lab_weak_password }}"
     update_password: when_changed

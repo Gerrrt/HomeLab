@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Every scripts/check_* has a --self-test suite, or says in one file why not.
+# Every scripts/check_* and scripts/check-* has a --self-test suite, or says in
+# one file why not.
 #
 # Usage:
 #   scripts/check_negative_fixtures.sh              check the repository
@@ -12,7 +13,11 @@
 # nothing passed everything, and the regression came out in a fault injection
 # done by hand (#1427), not in CI. scripts/self-tests.sh runs every suite it
 # finds, but finding none for a checker is not a failure there, so a new
-# check_* can land with no fixture at all and nothing says so.
+# checker can land with no fixture at all and nothing says so.
+#
+# Both spellings count. Until 2026-12-22 only check_* was read, so the four
+# check-*.sh were held to nothing, and check-ruleset.sh, which guards the merge
+# gate, had no suite.
 #
 # THE RULE, AND WHY IT IS A RATCHET
 #
@@ -67,8 +72,8 @@ check() {
 
   while IFS= read -r f; do
     [[ -n "${f}" ]] && checkers+=("${f##*/}")
-  done < <(cd "${root}" && { git ls-files 'scripts/check_*' 2>/dev/null \
-                               || find scripts -maxdepth 1 -name 'check_*' -type f; } | sort)
+  done < <(cd "${root}" && { git ls-files 'scripts/check[_-]*' 2>/dev/null \
+                               || find scripts -maxdepth 1 -name 'check[_-]*' -type f; } | sort)
 
   if [[ -f "${root}/${EXEMPT_REL}" ]]; then
     n=0
@@ -102,7 +107,7 @@ check() {
   done
   for name in "${!exempt[@]}"; do
     [[ -n "${is_checker[${name}]:-}" ]] \
-      || fail "${EXEMPT_REL} lists ${name}, which is not a scripts/check_* file"
+      || fail "${EXEMPT_REL} lists ${name}, which is not a scripts/check_* or scripts/check-* file"
   done
 
   if ((FAILED == 0)); then
@@ -178,6 +183,15 @@ EOF
 
   mk_tree; exempt "# a comment" "" "check_bare.sh probe sends what must be refused"
   expect 0 "comments and blank lines are ignored" "0 still to do"
+
+  # The hyphenated spelling is a checker too.
+  mk_tree; exempt "check_bare.sh todo no suite yet"
+  cp "${tmp}/t/scripts/check_bare.sh" "${tmp}/t/scripts/check-hyphen.sh"
+  expect 1 "a hyphenated checker with no suite and no entry fails" "check-hyphen.sh has no --self-test suite"
+
+  mk_tree; exempt "check_bare.sh todo no suite yet" "check-hyphen.sh todo no suite yet"
+  cp "${tmp}/t/scripts/check_bare.sh" "${tmp}/t/scripts/check-hyphen.sh"
+  expect 0 "an exempt hyphenated checker passes and is counted" "3 checkers: 1 with a suite, 0 probes, 2 still to do"
 
   rm -rf "${tmp}"
   return "${bad}"
