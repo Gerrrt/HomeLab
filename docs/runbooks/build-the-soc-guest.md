@@ -268,8 +268,8 @@ Then delete the copy.
 ## 3. Docker, sops, age, and the repository
 
 Identical to `alexander`'s §3 — the Docker repository, `git clone` into
-`~/code/Gerrrt/HomeLab`, `age` from apt and `sops` from its release page at the version the
-monitoring host runs. Deploy from a checkout **on this host**: `make render`
+`~/code/Gerrrt/HomeLab`, `age` from apt and `sops` from its release page at the version
+that section names. Deploy from a checkout **on this host**: `make render`
 writes into the tree it runs from.
 
 Before going further, the one check this stack adds:

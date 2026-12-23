@@ -372,11 +372,12 @@ sudo apt-get install -y age
 
 `sops` has no Ubuntu package. Take the **release binary, not the `.deb`**:
 the release's `checksums.txt` covers the bare binaries and not the `.deb`, so
-the binary is the one that can be verified. Match the version to whatever the
-monitoring host runs (`sops --version` there):
+the binary is the one that can be verified. The version is `SOPS_VERSION` in
+[`scripts/prepare-bloodhound-guest.sh`](../../scripts/prepare-bloodhound-guest.sh),
+the one place it is kept:
 
 ```bash
-V=<the version the monitoring host runs, without the v>
+V=<SOPS_VERSION, without a v>
 curl -fsSLO https://github.com/getsops/sops/releases/download/v$V/sops-v$V.linux.amd64
 curl -fsSL https://github.com/getsops/sops/releases/download/v$V/sops-v$V.checksums.txt \
   | grep " sops-v$V.linux.amd64$" | sha256sum -c -
