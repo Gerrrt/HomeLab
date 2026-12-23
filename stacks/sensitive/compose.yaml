@@ -1,53 +1,22 @@
 ---
 # The sensitive tier: ADR-0008's household services, behind one reverse proxy.
 #
-# Deployed on: trinity (10.0.99.40, VLAN 99 / Winterfell) — the ProDesk 600 G4
-#              of ADR-0034. Deployed 2026-09-28 (#404); authored before the
-#              host existed, as stacks/lab was.
+# Deployed on: trinity (10.0.99.40, VLAN 99 / Winterfell), the ProDesk of ADR-0034.
 # Deploy with:  make up STACK=sensitive      (from the repository root)
 #
 # ---------------------------------------------------------------------------
 # What is here, and what is not
 # ---------------------------------------------------------------------------
-# The foundation, and the first household services on it. Caddy (#129)
-# is the reverse proxy that publishes the tier's HTTPS port, and the whole
-# containment argument in ADR-0008 — "containers sit on private bridge
-# networks with only the reverse proxy publishing a port" — is a property of
-# this file or it is a sentence in an ADR. step-ca (#130) issues the
-# certificates behind it over ACME, from a root of the tier's own (ADR-0037).
-# Home Assistant (#134) is the first service behind them, and the shape every
-# later one takes: `expose:` and no `ports:`, a site block of its own in the
-# Caddyfile, and its name as an alias on Caddy.
-# AdGuard Home (#135) is the second, and the one service that, by design,
-# publishes a port of its own — argued at DIFFERENCE 7 below. Immich (#132)
-# is the third, as four services — server, machine learning, Postgres,
-# Valkey — each in Home Assistant's shape, Paperless-ngx (#133) the fourth,
-# as three, and Vaultwarden (#131) the fifth — the one whose volume is the
-# vault, and the reason scripts/backup-volumes.sh learned this stack.
-# Homepage (#137) was the sixth, the household's page of links to the other
-# five, until ADR-0103 retired it for Glance's Household page (itself
-# retired by ADR-0217). ntfy (#136) is
-# the seventh, and where the estate's alerts now arrive.
-# Miniflux (#147) is the eighth, and the first beyond ADR-0008's nine —
-# ADR-0057 decided it before it was written here. Memos (#145) is the ninth,
-# decided by ADR-0059, and Mealie (#146) the tenth, decided by ADR-0060.
-# linkding (#144) is the eleventh, and the fourth beyond those nine; ADR-0061
-# is why it is here, and why it is behind one factor.
-# Actual (#142) is the twelfth, and the fifth beyond those nine, decided the
-# same way (ADR-0062).
-# Stirling-PDF (#143) is the thirteenth, and the sixth beyond those nine:
-# ADR-0063 is its decision, and DIFFERENCE 13 the one new thing it does.
-# Mosquitto and ring-mqtt are the fourteenth, as two services: the Ring
-# Alarm's way into Home Assistant, decided by ADR-0104, and the reason for
-# DIFFERENCE 14, the tier's second and third networks. Immich's machine
-# learning was moved onto two networks of its own after it had been running
-# (#978), and that is DIFFERENCE 15. Paperless's database and broker
-# followed onto a network shared with Paperless alone, and that is
-# DIFFERENCE 16; Immich's did the same.
-# Glance is the operator's start page (ADR-0098, ADR-0100), and since
-# ADR-0217 the page at home.matrix.elysium too. Wealthfolio (#2059) is the
-# household's investments, decided by ADR-0177. services.yaml is the
-# complete list, and scripts/check_services.py keeps it so.
+# ADR-0008's household services, and the ones added since, each by an ADR of
+# its own. services.yaml is the complete list, and scripts/check_services.py
+# keeps it so. Caddy (#129) is the reverse proxy that publishes the tier's
+# HTTPS port: ADR-0008's containment argument, "containers sit on private
+# bridge networks with only the reverse proxy publishing a port", is a
+# property of this file or it is a sentence in an ADR. step-ca (#130) issues
+# the certificates behind it over ACME, from a root of the tier's own
+# (ADR-0037). A service with a web page has `expose:` and no `ports:`, a site
+# block in the Caddyfile, and its name as an alias on Caddy. AdGuard Home is
+# the one other service that publishes a port, argued at DIFFERENCE 7.
 #
 # ---------------------------------------------------------------------------
 # On the comments in this file
@@ -57,8 +26,7 @@
 # double as the SOPS required-key list — are argued at length there and are
 # NOT repeated here; two copies of an argument drift the same way two copies
 # of a config do. What IS written out here is every place this stack differs
-# from that one, because those are the only lines a reader cannot get from
-# the sibling file. There are seventeen such places, each marked DIFFERENCE.
+# from that one, each marked DIFFERENCE.
 
 name: sensitive
 
@@ -79,28 +47,21 @@ services:
   # ---------------------------------------------------------------------------
   # Caddy — the one published port (#129)
   # ---------------------------------------------------------------------------
-  # DIFFERENCE 1: memory limits from day one, where stacks/lab set none. #129
-  # is explicit — "#114 is blocked on data for the existing six services; a
-  # brand-new stack has no such excuse" — and the lab's argument, that copying
-  # the estate's numbers would be a limit derived from a machine this one is
-  # not, does not apply to a proxy whose working set is measured in tens of
-  # megabytes on any machine. 128m is roughly ten times what Caddy holds
+  # DIFFERENCE 1: memory limits from day one (#129), before there was a
+  # fortnight to size them from. 128m is roughly ten times what Caddy holds
   # serving a handful of upstreams; it exists to bound a leak, not to size.
   #
   # DIFFERENCE 2: this container runs as root, with every capability dropped
-  # but one. Every other service in the estate runs as a numeric non-root
-  # user, and the reason this one does not is measured, not assumed: in the
-  # pinned image `/data` and `/config` are owned by root, mode 755, and a named
-  # volume mounted there inherits that ownership on first use — so a non-root
-  # Caddy cannot write its own certificate store. The alternatives are an init
-  # step that chowns the volume (a hand-run command nothing converges) or a
-  # sidecar to do it (a third container for a permissions bit). Root with
-  # `cap_drop: [ALL]` and `no-new-privileges` can bind 443, write the two
-  # directories it owns, and nothing else it could not do as uid 65534 —
-  # DAC applies to root once CAP_DAC_OVERRIDE is gone. NET_BIND_SERVICE is the
-  # one capability kept, because 443 inside the container is what lets the
-  # Caddyfile say `https://` without a port and the published mapping stay
-  # 443:443. Verify the premise, not the argument, when the image moves:
+  # but one. The reason is measured, not assumed: in the pinned image `/data`
+  # and `/config` are owned by root, mode 755, and a named volume mounted
+  # there inherits that on first use, so a non-root Caddy cannot write its own
+  # certificate store. The alternatives are a hand-run chown nothing
+  # converges, or a sidecar for a permissions bit. Root with `cap_drop: [ALL]`
+  # and `no-new-privileges` can write the directories it owns and little else,
+  # because DAC applies to root once CAP_DAC_OVERRIDE is gone.
+  # NET_BIND_SERVICE is kept so the Caddyfile can say `https://` without a
+  # port and the published mapping stay 443:443. Verify the premise, not the
+  # argument, when the image moves:
   #
   #   docker run --rm --entrypoint stat <caddy image> -c '%u:%g %a' /data
   #
@@ -174,15 +135,12 @@ services:
     memswap_limit: 128m
     cap_drop: [ALL]
     cap_add: [NET_BIND_SERVICE]
-    # The operator's gid as a supplementary group, the way the estate's Grafana
-    # gets it. It was added (#131) when Caddy read a leaf key that gen-certs.sh
-    # writes 0640: with CAP_DAC_OVERRIDE dropped, uid 0 here is subject to the
-    # permission bits like any other uid, and the first start on trinity ended
-    # in `open /etc/caddy/tls/key.pem: permission denied`. No leaf or key is
-    # mounted now (below), and whether anything Caddy still reads needs the
-    # group has not been re-measured, so the line stays until it is.
-    # RENDER_GID is written by render-config.sh from `id -g` for every stack,
-    # so it is set wherever `make up` runs.
+    # The operator's gid as a supplementary group, added (#131) when Caddy
+    # read a 0640 leaf key: with CAP_DAC_OVERRIDE dropped, uid 0 is subject to
+    # the permission bits like any other uid. No leaf or key is mounted now
+    # (below). Whether anything Caddy still reads needs the group has not been
+    # re-measured, so the line stays until it is. render-config.sh writes
+    # RENDER_GID for every stack.
     group_add:
       - "${RENDER_GID:?run make render}"
     security_opt:
@@ -337,17 +295,12 @@ services:
   # Home Assistant — the automation hub, and what the 99 → 20 rule is for (#134)
   # ---------------------------------------------------------------------------
   # Home Assistant CONTAINER, not Supervised and not OS: no Supervisor, so no
-  # add-ons — and that is the point rather than the price. An add-on is a
+  # add-ons, and that is the point rather than the price. An add-on is a
   # second package manager operating outside this file and outside digest
-  # pinning, the objection roadmap.md records against Nextcloud's app store.
-  # Anything an add-on would have supplied — an MQTT broker, a Zigbee bridge —
-  # arrives as its own pinned service in this file, on the day a device needs
-  # it. The broker did: Mosquitto and ring-mqtt carry the Ring Alarm in
-  # (ADR-0104). Nothing needs a radio on this host: Ring is cloud, the Hue
-  # bridge is its own radio, the speakers are Wi-Fi (roadmap.md, "Everything
-  # still to buy"). So there is no `devices:` line, no USB coordinator, and
-  # where trinity physically sits is not constrained by this service — the question ADR-0034 left to #404,
-  # answered for #134's part: a rack in a closet is fine.
+  # pinning. What one would supply arrives as its own pinned service here, as
+  # Mosquitto and ring-mqtt did (ADR-0104). Nothing needs a radio on this
+  # host, so there is no `devices:` line, and where trinity sits is not
+  # constrained by this service.
   #
   # Upstream's compose example is `network_mode: host` and `privileged: true`.
   # Neither is here, and this estate is the one place refusing them costs
@@ -366,25 +319,18 @@ services:
   # once on `s6-overlay-suexec: fatal: can only run as pid 1`. Every other
   # service here takes tini from x-service-defaults; this one brings its own.
   #
-  # DIFFERENCE 6: root, like Caddy, and for a worse reason — the image has no
-  # other mode. s6 starts as root and runs Home Assistant as root; there is no
-  # PUID, and a `user:` line breaks the supervision tree before it starts. What
-  # bounds that is the same set as Caddy's, minus the capability: everything
-  # dropped, no-new-privileges, a read-only root with two tmpfs mounts (s6
-  # needs /run and Home Assistant needs /tmp; S6_READ_ONLY_ROOT tells stage 2
-  # to stage its scripts under /run instead of /etc), and one writable path,
-  # the config volume. Booted exactly so on the monitoring host on 2026-09-09
-  # from the pinned digest, on an internal Docker network with no route out:
-  # onboarding served in about twenty seconds, zero read-only errors, CapEff 0
-  # for PID 1 and for the Home Assistant process. Root with no capabilities and
-  # a read-only root writes /config and nothing else. Two things that boot
-  # taught, both kept: /run has to be mounted `exec` — Docker's tmpfs default
-  # is noexec and s6 stages its own binaries there, so without it stage 0 dies
-  # on `Permission denied` — and one error line is logged on every start,
-  # `aiodhcpwatcher: Cannot watch for dhcp packets: Operation not permitted`.
-  # That is default_config's `dhcp` discovery wanting CAP_NET_RAW to sniff
-  # for devices; on a bridge network a VLAN away from every device it would
-  # sniff nothing, so the capability stays dropped and the line is expected.
+  # DIFFERENCE 6: root, like Caddy, because the image has no other mode: s6
+  # starts as root and runs Home Assistant as root, there is no PUID, and a
+  # `user:` line breaks the supervision tree before it starts. What bounds
+  # that is everything dropped, no-new-privileges, a read-only root
+  # (S6_READ_ONLY_ROOT tells stage 2 to stage its scripts under /run instead
+  # of /etc), and one writable path, the config volume. /run has to be mounted
+  # `exec`: Docker's tmpfs default is noexec, s6 stages its own binaries
+  # there, and without it stage 0 dies on `Permission denied`. One error line
+  # is expected on every start, `aiodhcpwatcher: Cannot watch for dhcp
+  # packets: Operation not permitted`: default_config's `dhcp` discovery wants
+  # CAP_NET_RAW, and on a bridge a VLAN away from every device it would sniff
+  # nothing.
   #
   # WHERE THE CREDENTIALS ARE, because this service accumulates more of them
   # than anything else on the tier and the estate's rule is `secrets/*.sops.yaml`
@@ -432,14 +378,9 @@ services:
     # `mqtt` as well, for the broker (DIFFERENCE 14, ADR-0104).
     networks: [sensitive, mqtt]
     init: false
-    # Was 1g, a ceiling set from 316 MiB RSS at the end of a first boot with
-    # no devices. #114's method replaced it: over 2026-10-22 -> 11-21, the
-    # TSDB's whole thirty days, RSS had a median of 536 MiB and a peak of 816,
-    # 80 % of that 1g. 1536m is 1.9x the peak, the house's devices and their
-    # integrations included. The first boot also counted 35 tasks against the
-    # anchor's pids_limit of 512. Python threads count as tasks and Home
-    # Assistant is thread-heavy — its executor alone may hold 64 — so the
-    # margin under 512 is stated rather than assumed.
+    # 1.9x the peak of a thirty-day window (README.md). Python threads count
+    # as tasks and Home Assistant is thread-heavy: its executor alone may hold
+    # 64, still well under the anchor's pids_limit of 512.
     mem_limit: 1536m
     memswap_limit: 1536m
     cap_drop: [ALL]
@@ -572,8 +513,7 @@ services:
       start_period: 10s
 
   # ring-mqtt runs as plain Node, not through the image's s6 /init. That init
-  # only sets RUNMODE and DEBUG and execs `ring-mqtt.js` (its services.d run
-  # script, read in the pinned image on 2026-10-22), but it needs root to
+  # only sets RUNMODE and DEBUG and execs `ring-mqtt.js`, but it needs root to
   # start, and with BRANCH=latest or dev it would `git pull` a newer ring-mqtt
   # at run time. Neither is wanted. So: the image's own Node, as RENDER_UID,
   # read-only, with the two variables that init would have set.
@@ -601,9 +541,8 @@ services:
     # Not `sensitive`: DIFFERENCE 14 says why.
     networks: [ring-egress, mqtt]
     user: "${RENDER_UID:?run make render}:${RENDER_GID:?run make render}"
-    # A ceiling for a leak. The numbers there are: 48 MiB at idle on the
-    # pinned image before a Ring sign-in, 2026-10-22, and 60 MiB two minutes
-    # after a start with the alarm's fourteen devices loaded, 2026-10-26.
+    # A ceiling for a leak: 48 MiB idle, 60 MiB with the alarm's devices
+    # loaded.
     mem_limit: 256m
     memswap_limit: 256m
     cap_drop: [ALL]
@@ -674,11 +613,11 @@ services:
   # Runs as `nobody`, which the image's own files are owned by, with every
   # capability dropped but NET_BIND_SERVICE — and that one is in the bounding
   # set only. The binary carries `cap_net_bind_service=eip` as a file
-  # capability (getcap in the pinned image, 2026-09-09), which is what lets a
-  # non-root process bind 53 and 80; the container's own CapEff reads 0. The
-  # image refuses a FIRST launch as non-root ("you must run it as
-  # administrator") because the setup wizard wants to write its config; with
-  # the config already present, as below, it never runs the wizard.
+  # capability, which is what lets a non-root process bind 53 and 80; the
+  # container's own CapEff reads 0. The image refuses a FIRST launch as
+  # non-root ("you must run it as administrator") because the setup wizard
+  # wants to write its config; with the config already present, as below, it
+  # never runs the wizard.
   #
   # The config is adguard/AdGuardHome.yaml, tracked, and copied into a tmpfs
   # on every start with the admin hash substituted from the environment — so
@@ -700,17 +639,10 @@ services:
     <<: *service-defaults
     image: adguard/adguardhome:v1.0.2@sha256:bf07bd1fcdc47c4b5878897442d77ff8ed103de9cbe65c6b1d868829bf86d152
     container_name: sensitive-adguard
-    # Was 512m: 5x the measured 95 MiB RSS with two blocklists (433k rules,
-    # 2026-09-09). The threat-intelligence list adds 1.56M rules. Measured on
-    # the pinned image, 2026-10-09, cgroup memory.peak:
-    #   fresh boot, three lists downloaded and loaded      ~440 MiB
-    #   boot on day-old lists, then the refresh replacing
-    #   all three while the old copies still serve          772 MiB
-    # The second is the daily refresh, and the number to size for. Production
-    # ran ~53 MiB above a fresh boot's peak with two lists (207 against 154
-    # MiB, cache and query log), so ~830 MiB is the expected worst case.
-    # 1.5g is ~1.8x that: the bound is for a leak, not a budget, this is the
-    # house's only forwarder, and trinity has 32 GB.
+    # About 1.8x the expected worst case of the daily blocklist refresh, which
+    # loads every new list while the old copies still serve: size for that,
+    # not for a fresh boot (README.md). The bound is for a leak, not a budget,
+    # and this is the house's only forwarder.
     mem_limit: 1536m
     memswap_limit: 1536m
     user: "65534:65534"
@@ -783,12 +715,10 @@ services:
   #
   #   docker run --rm --entrypoint stat <vaultwarden image> -c '%u:%g %a' /data
   #
-  # SIGNUPS_ALLOWED is false from the FIRST start, not "after the two accounts
-  # exist" as #131 wrote it. There is no window: the two accounts are created
-  # by invitation from /admin, and with no SMTP configured an invited address
-  # simply registers itself at the vault — Vaultwarden's documented path for
-  # exactly this. So no SMTP credential to hold, and not a minute in which
-  # anything on Hicks could open an account of its own.
+  # SIGNUPS_ALLOWED is false from the FIRST start. Accounts are created by
+  # invitation from /admin, and with no SMTP configured an invited address
+  # registers itself at the vault. So there is no SMTP credential to hold, and
+  # no window in which anything on Hicks could open an account of its own.
   #
   # ADMIN_TOKEN is an Argon2id PHC string, never the token itself — generated
   # by `vaultwarden hash` (the README has the command) and pasted into SOPS.
@@ -847,19 +777,18 @@ services:
   # ---------------------------------------------------------------------------
   # Memos — the household's notes (#145, ADR-0059)
   # ---------------------------------------------------------------------------
-  # The second service beyond ADR-0008's nine, and in Vaultwarden's shape:
-  # `expose:` and no `ports:`, reached from Hicks by name through Caddy's 443
-  # at https://memos.matrix.elysium, which the existing 50→99 pass already
-  # allows. Notes, not documentation: docs/ stays the estate's record
-  # (ADR-0059 says why that is a boundary and not a preference).
+  # In Vaultwarden's shape: `expose:` and no `ports:`, reached from Hicks by
+  # name through Caddy's 443 at https://memos.matrix.elysium, which the
+  # existing 50→99 pass already allows. Notes, not documentation: docs/ stays
+  # the estate's record (ADR-0059 says why that is a boundary and not a
+  # preference).
   #
-  # NOT root, unlike Vaultwarden. Measured on the pinned image on 2026-09-29:
-  # /var/opt/memos is 10001:10001 2755 in the image, and a named volume mounted
-  # there inherits it, so the process can start as that uid directly. The
-  # image's entrypoint starts as root to chown the directory and su-exec down;
-  # started as 10001 it skips that block and execs the binary, so it needs no
-  # capability at all. Booted with exactly these options it came up healthy,
-  # created its database, took a user, and stored an upload.
+  # NOT root, unlike Vaultwarden. /var/opt/memos is 10001:10001 2755 in the
+  # image, and a named volume mounted there inherits it, so the process can
+  # start as that uid directly. The image's entrypoint starts as root to chown
+  # the directory and su-exec down; started as 10001 it skips that block and
+  # execs the binary, so it needs no capability at all. Measured with exactly
+  # these options.
   #
   # What the volume holds, read off that boot: memos_prod.db in WAL mode —
   # while it runs, a fresh database is 4 KB with everything in the -wal beside
@@ -930,14 +859,12 @@ services:
   # `make up`, and the volume holds nothing that is not re-derived from here,
   # which is why scripts/backup-volumes.sh skips it by name.
   #
-  # Three users, each able to do one thing. `alertmanager` may WRITE the three
-  # topics and nothing else, by token; `phone` may READ them and nothing else,
-  # by password — its bcrypt hash is what SOPS holds (`make hash-password`);
-  # `reader` (2026-12-05) may READ them and nothing else, by token, for the
-  # operator's MacBook. Measured with the first two users' list, before
-  # `reader` was added: anonymous publish and read 403, the token publishing
-  # 200 and reading 403, `phone` reading 200 and publishing 403, either
-  # against a topic outside the list 403, sign-up refused.
+  # Three users, each able to do one thing. `alertmanager` may WRITE the
+  # listed topics and nothing else, by token; `phone` may READ them and
+  # nothing else, by password — its bcrypt hash is what SOPS holds (`make
+  # hash-password`); `reader` may READ them and nothing else, by token, for
+  # the operator's MacBook. Anonymous access, any other topic and sign-up are
+  # refused: measured, before `reader` was added.
   #
   # The topic names come from SOPS too. With auth on, a name is not a
   # credential the way it is on ntfy.sh (docs/security.md, the rotation of
@@ -1018,67 +945,40 @@ services:
   # Immich — the service ADR-0008 named as the cost of the decision (#132)
   # ---------------------------------------------------------------------------
   # "A large, rapidly-moving codebase with an upload endpoint" on the segment
-  # where compromise is total. ADR-0008 accepted that on four conditions, and
-  # each of them is a line in this block rather than a sentence in the ADR:
-  # nothing is exposed to the internet (no `ports:` on any of the four
-  # services — Caddy above is the one door); the realistic threat is a
-  # supply-chain compromise in an image, which the tag-and-digest pins bound
-  # (Dependabot moves them, CI validates them, and Immich ships roughly
-  # monthly, so this is the stack where the pin earns its keep); the
-  # containers sit on a private bridge; and a memory limit on every one of
-  # them, because the machine learning is the most memory-hungry thing that
-  # will run in the estate and #114 exists because nothing used to bound a
-  # leak.
+  # where compromise is total. ADR-0008 accepted that on conditions, and each
+  # is a line in this block: nothing is exposed to the internet (no `ports:`;
+  # Caddy above is the one door), images are pinned by tag and digest against
+  # a supply-chain compromise, the containers sit on private bridges, and
+  # every one of them has a memory limit (#114).
   #
-  # Four services because that is what Immich is: a Node server that is both
-  # the API and the job workers, a Python inference service it calls over
-  # HTTP, a Postgres with the VectorChord extension, and a Redis-compatible
-  # queue. Upstream's own compose file is the reference for the shape; every
-  # departure from it below is a hardening step this estate applies to
-  # everything, and each was booted and exercised on the monitoring host on
-  # 2026-09-09 before it was written down — an admin created, an upload made,
-  # thumbnails generated, the ML models fetched — because a read-only root
-  # filesystem is a crash loop that `restart: unless-stopped` retries
-  # forever, and the two places these images write outside their volumes
-  # were found by running, not by reading.
+  # Upstream's own compose file is the reference for the shape: a Node server
+  # that is both the API and the job workers, a Python inference service, a
+  # Postgres with VectorChord, and a Redis-compatible queue. Every departure
+  # from it below is this estate's hardening, and each was booted and
+  # exercised first: the places these images write outside their volumes were
+  # found by running, not by reading.
   #
-  # DIFFERENCE 8: two of these services turn `init: true` back off, as Home
-  # Assistant does (DIFFERENCE 5) and for the same shape of reason. Both
-  # Immich images ship tini as their entrypoint, and under docker-init tini
-  # starts as PID 2 and warns on every boot that it will not reap. docker-init
-  # reaps regardless, so nothing was broken — but a warning at every start is
-  # a log line nobody reads twice, and the image's own init is the init.
+  # DIFFERENCE 8: Immich's services turn `init: true` back off wherever the
+  # image ships tini as its own entrypoint, as Home Assistant does (DIFFERENCE
+  # 5). Under docker-init, tini starts as PID 2 and warns on every boot that
+  # it will not reap. Nothing was broken, but one init is enough.
   #
   # DIFFERENCE 9: the library is a bind mount, not a named volume. A phone
   # library is tens to hundreds of gigabytes and grows without asking, so it
-  # lives on the 2 TB USB disk docs/hardware.md assigns to it, not on the
-  # 512 GB SSD beside the database. That has a consequence for
-  # scripts/backup-volumes.sh, which archives NAMED volumes and would not fit
-  # this one on the SSD if it did: the library is protected instead by
-  # scripts/backup-library.sh (`make backup-library`, ADR-0064), encrypted
-  # sets kept on trinity's SSD and on oracle, and by no copy off the estate,
-  # which ADR-0122 dropped. Immich writes its own nightly database dump into
-  # the library tree (`backups/`, fourteen kept), so each set carries the
-  # metadata beside the originals. The `immich-db` volume is the second route
-  # to the metadata: `make backup STACK=sensitive` archives it with the rest
-  # of this stack's volumes (#428).
+  # lives on the USB disk docs/hardware.md assigns to it, not on the SSD
+  # beside the database. scripts/backup-volumes.sh archives NAMED volumes, so
+  # the library is protected instead by scripts/backup-library.sh (`make
+  # backup-library`, ADR-0064), and by no copy off the estate, which ADR-0122
+  # dropped. Immich writes its own nightly database dump into the library tree
+  # (`backups/`), so each set carries the metadata beside the originals. The
+  # `immich-db` volume is the second route to the metadata: `make backup
+  # STACK=sensitive` archives it (#428).
   #
-  # ON THE MEMORY LIMITS. Ceilings, not measurements — the same standing as
-  # Caddy's 128m above and unlike the estate's, which #114 derived from a
-  # fortnight of RSS. What was measured is the floor: on the monitoring host,
-  # 2026-09-09, docker stats through first boot, one upload and the ML model
-  # fetch — server 413–699 MiB, Postgres 134–313 MiB, machine learning 235–340
-  # MiB idle and 1.02 GiB with CLIP and the face model both loaded, Valkey
-  # under 8 MiB. The ceilings sit well above those and below anything that
-  # would let one container take the 32 GB host down; they exist to turn a
-  # leak into an OOM kill of one service, which ContainerOomKilled then
-  # names. Re-derived the way #114 did, from container_memory_rss over
-  # 2026-10-22 -> 11-21 (the TSDB's whole thirty days), median / peak MiB:
-  # server 821 / 2046 (1.5x under 3072m), machine learning 196 / 708 (5.8x),
-  # Postgres 7 / 344, Valkey 4 / 8. All four stand. The server is at #114's
-  # 1.5x floor and is not cut; machine learning keeps room for both models
-  # and a batch at once, which the month did not show; Postgres's RSS leaves
-  # out its shared buffers, so it says nothing against upstream's floor.
+  # ON THE MEMORY LIMITS. Ceilings that turn a leak into an OOM kill of one
+  # service, which ContainerOomKilled then names. README.md has the
+  # measurements under them. The server's limit is at #114's floor of 1.5x its
+  # peak, so it is not to be cut. Postgres's RSS leaves out its shared
+  # buffers, so it says nothing against upstream's floor.
   immich-server:
     <<: *service-defaults
     image: ghcr.io/immich-app/immich-server:v4.0.1@sha256:f77527b0defb6cb2a031913d654664096258383d80888cae77c15661b9593907
@@ -1154,10 +1054,10 @@ services:
     container_name: sensitive-immich-machine-learning
     # DIFFERENCE 15: not on `sensitive`. /predict has no authentication, and
     # it hands whatever bytes it is sent to Pillow's Image.open with every
-    # format plugin enabled (43 of them: JPEG2000, TIFF, GIF and the rest).
-    # immich-server only ever sends it the JPEG preview that libvips made, but
-    # on `sensitive` every other service here could send it anything, so any
-    # one of them, once compromised, could reach Pillow's decoders (#978).
+    # format plugin enabled (JPEG2000, TIFF, GIF and the rest). immich-server
+    # only ever sends it the JPEG preview that libvips made, but on
+    # `sensitive` every other service here could send it anything, so any one
+    # of them, once compromised, could reach Pillow's decoders (#978).
     #
     #   immich-ml         internal, no gateway. Machine learning and
     #                     immich-server are its only members, so the server is
@@ -1168,10 +1068,8 @@ services:
     #                     fetches nothing.
     networks: [immich-ml, immich-ml-egress]
     # Behind a profile so that .env.example's COMPOSE_PROFILES line is the
-    # switch (#132: "consider disabling the machine-learning container
-    # initially"). It is ON by default: ADR-0034 chose the ProDesk because
-    # 32 GB fits this, and the limit below is what makes running it
-    # acceptable before there is data on what it costs.
+    # switch (#132). It is ON by default: ADR-0034 chose the ProDesk because
+    # 32 GB fits this, and the limit below bounds it.
     profiles: ["ml"]
     init: false
     # 4 GiB: CLIP and the face-recognition model load to roughly a gigabyte
@@ -1217,13 +1115,11 @@ services:
 
   immich-db:
     <<: *service-defaults
-    # Upstream's image — Postgres with VectorChord preloaded and its own
-    # entrypoint choosing an SSD or HDD tuning profile. Major 17 rather than
-    # the 14 upstream's compose still defaults to: 14 leaves support in
-    # November 2026, upstream states >= 14 and < 20 all work, and a library
-    # born on a major that needs a dump-and-restore within months would be
-    # choosing the migration on purpose. The tag carries the extension
-    # version, so Dependabot bumps both halves together.
+    # Upstream's image: Postgres with VectorChord preloaded and its own
+    # entrypoint choosing an SSD or HDD tuning profile. Major 17, not the 14
+    # upstream's compose defaulted to, which would have needed a
+    # dump-and-restore within months. The tag carries the extension version,
+    # so Dependabot bumps both halves together.
     image: ghcr.io/immich-app/postgres:17-vectorchord0.4.3@sha256:79b95b795f0911e95ffa4d092a2162c4d81a984d5629bc8f786afe0bc0657671
     container_name: sensitive-immich-db
     # Not `sensitive`: DIFFERENCE 16 again, at immich-valkey.
@@ -1280,10 +1176,9 @@ services:
     # why /data here is a tmpfs. A full semver tag where upstream pins the
     # major alone, so that Dependabot has something to move.
     #
-    # The Alpine variant, the one paperless-broker runs, not the Debian one
-    # upstream's compose names: the Debian 9.1.2 carried libssl3t64 and
-    # libpcre2-8-0 that Debian had fixed and the image had not taken (#1006),
-    # and one variant for both brokers is one thing to rebuild and rescan.
+    # The Alpine variant, not the Debian one upstream's compose names, whose
+    # libraries lagged Debian's own fixes (#1006). One variant for both
+    # brokers is one thing to rebuild and rescan.
     image: valkey/valkey:9.2.2-alpine@sha256:ae04a5023e8dcdcf6aee74542ca38e1e55769bad888e7b2fb99c232b6a63b21a
     container_name: sensitive-immich-valkey
     # DIFFERENCE 16 again, Paperless's argument for Immich: not on
@@ -1334,12 +1229,10 @@ services:
   # to the one service that owns it, and stop only that.
   #
   # Reached as https://paperless.matrix.elysium through Caddy, on the existing
-  # 50→99 pass for 443 and no new rule. One thing outside this file has to be
-  # true first, and it belongs to #404's build rather than to this file: the
-  # name needs a host override on morpheus (docs/runbooks/add-a-host-override.md).
-  # The certificate is step-ca's, obtained over ACME for the site block of
-  # this name in the Caddyfile; the alias on Caddy's network block above is
-  # what lets the CA validate it.
+  # 50→99 pass for 443. The name is a host override on morpheus
+  # (docs/runbooks/add-a-host-override.md). The certificate is step-ca's,
+  # obtained over ACME for this name's site block in the Caddyfile; the alias
+  # on Caddy's network block above is what lets the CA validate it.
   #
   # ROOTLESS, as the operator. The image is s6-overlay over Django and
   # ordinarily starts as root, maps to uid 1000 through USERMAP_UID and drops
@@ -1353,19 +1246,14 @@ services:
   # whoever ran `make up`; a scan dropped there by that user over SSH is
   # readable, and removable once consumed, only if the consumer runs as them.
   #
-  # DIFFERENCE 10: a CPU ceiling, the first in the estate. #133 is explicit —
-  # OCR "will use everything it is given for minutes at a time" — and a backlog
-  # scan is the one workload on this box that saturates rather than leaks.
-  # `cpus: 4` of the i5-8500T's six is the enforcement; TASK_WORKERS and
-  # THREADS_PER_WORKER in .env.example are what Paperless is asked to use, and
-  # their product (3) sits under the ceiling so the webserver, the scheduler
-  # and Postgres are not throttled by a consumer that is. Throttling is
-  # recorded, not notified: ContainerCpuThrottled reads the same cgroup
-  # counters, and at severity info it reaches the Alerts page and nobody's phone. Measured on
-  # trinity on 2026-09-28 under a synthetic 50-page 300 dpi backlog: 3.0
-  # cores at the busiest minute, 9 throttled periods in 4 minutes (0.2 s),
-  # and Vaultwarden through Caddy never slower than 19 ms. The product of 3
-  # is doing the limiting, and the ceiling is the backstop it was meant to be.
+  # DIFFERENCE 10: a CPU ceiling. OCR "will use everything it is given for
+  # minutes at a time" (#133), and a backlog scan is the one workload on this
+  # box that saturates rather than leaks. `cpus: 4` of the host's six is the
+  # enforcement. TASK_WORKERS times THREADS_PER_WORKER in .env.example is 3,
+  # which sits under the ceiling so the webserver, the scheduler and Postgres
+  # are not throttled by the consumer; a synthetic backlog showed the 3 doing
+  # the limiting (README.md). ContainerCpuThrottled reads the same cgroup
+  # counters, at severity info: the Alerts page, and nobody's phone.
   #
   # DIFFERENCE 11: NOT read_only, where every other long-running container in
   # the estate is. OCR is scratch-heavy — ocrmypdf renders every page to an
@@ -1377,13 +1265,9 @@ services:
   # the pinned image as ${RENDER_UID} with cap_drop before this was written;
   # the README carries what that run showed.
   #
-  # Memory: 3072m, set before the box existed from upstream's 2 GB floor for
-  # the whole install plus room for one document's OCR. Measured on trinity on
-  # 2026-09-28: memory.peak 1716 MiB across five one-page scans and a 50-page
-  # 300 dpi backlog, no oom_kill — 56 % of the limit, kept rather than cut on
-  # one sample, since a longer or denser scan grows the working set. Over
-  # 2026-10-22 -> 11-21 container_memory_rss had a median of 688 MiB and a
-  # peak of 692: no backlog that month, so the backlog's 1716 still sets it.
+  # Memory: a 50-page 300 dpi backlog peaked at 56 % of this limit, and a
+  # month without one far lower, so the backlog sets it (README.md). Not cut
+  # on one sample: a longer or denser scan grows the working set.
   #
   # The healthcheck is the image's own (curl against 8000, which ALLOWED_HOSTS
   # always admits for localhost), written out so check_compose_health.py
@@ -1607,13 +1491,12 @@ services:
   # `exec` on that tmpfs, where Docker's default is noexec, and not by choice.
   # The PDF engine (jpdfium, pdfium over Panama) unpacks its shared libraries
   # into java.io.tmpdir at first use, and the entrypoint pins that to
-  # /tmp/stirling-pdf on the java command line, where nothing else can
-  # override it. Under noexec the container boots healthy and then every
-  # pdfium-backed tool — merge first — answers 500 with "failed to map
-  # segment from shared object". Found by running the tools, not the
-  # healthcheck, on 2026-09-29. The root filesystem stays read-only, so what
-  # exec adds is a place a compromised process could write and run a binary
-  # for as long as the container lives, with no capabilities, as uid 1001.
+  # /tmp/stirling-pdf, where nothing else can override it. Under noexec the
+  # container boots healthy and then every pdfium-backed tool — merge first —
+  # answers 500 with "failed to map segment from shared object". The root
+  # filesystem stays read-only, so what exec adds is a place a compromised
+  # process could write and run a binary for as long as the container lives,
+  # with no capabilities, as uid 1001.
   #
   # Nothing calls home: analytics, PostHog, Scarf and the update check are
   # all off, which the running app confirmed from /api/v1/config/app-config
@@ -1631,16 +1514,12 @@ services:
   # kernel that cannot provide it refuse conversions rather than run them
   # unconfined. On the test boot it reported "landlock ABI 8, seccomp active".
   #
-  # Memory, measured 2026-09-29 on the pinned image with these options: 790 MiB
-  # idle, 1342–1454 MiB peak across a 20- and a 40-page 300 dpi OCR, an RTF
-  # conversion through LibreOffice, merge, rotate, split and compress, no
-  # oom_kill. The heap is capped at 40 % (about 1.2 GiB), down from the 70 %
-  # the entrypoint picks, so the heap, the JVM's off-heap, LibreOffice,
-  # tesseract and a full 1 GiB /tmp all fit under 3072m together.
-  # Over 2026-10-22 -> 11-21 container_memory_rss had a median of 757 MiB and
-  # a peak of 868, under the test's 1454, so 3072m stands. `cpus: 2`
-  # is DIFFERENCE 10 again: an OCR here must not take cores Paperless's
-  # ceiling of four is counting on.
+  # Memory: ADR-0063 has the test, whose peak is under half of this. The heap
+  # is capped at 40 % (about 1.2 GiB), down from the 70 % the entrypoint
+  # picks, so the heap, the JVM's off-heap, LibreOffice, tesseract and a full
+  # 1 GiB /tmp all fit under 3072m together. `cpus: 2` is DIFFERENCE 10 again:
+  # an OCR here must not take cores Paperless's ceiling of four is counting
+  # on.
   stirling-pdf:
     <<: *service-defaults
     image: stirlingtools/stirling-pdf:3.6.2@sha256:0f41c2a866925e049394adcc1cd00347501038ee30cacddf4b3a74fb0aae9660
@@ -1760,31 +1639,19 @@ services:
   # NO DOCKER SOCKET: the Docker Containers widget would hand the full
   # Docker API — root on trinity — to a page with no login.
   #
-  # As the operator: the image has no USER and would run as
-  # root, and it needs nothing root has. Measured on the pinned image on
-  # trinity, 2026-10-19, with exactly these options and every widget loaded
-  # three times: read-only root with no tmpfs at all — `docker diff` showed
-  # only the two mount points — CapEff 0, 13–14 MiB and 9 tasks. Both pages
-  # of the second version (2026-10-21) loaded the same way held it at 14 MiB.
-  # Listen (2026-11-27) parses whole podcast feeds, each up to Glance's 10 MB
-  # response cap, and 96m was killed by the OOM killer on the first load: all
-  # eight pages loaded at once from cold peaked at 157 MiB and settled at 85.
-  # 256m is that peak with room, and still a ceiling for a leak, not a size.
-  # Read 2026-12-22, with nine pages: 38 MiB at rest, and the cgroup's
-  # memory.peak since the container started was 167 MiB. The limit is
-  # unchanged.
+  # As the operator: the image has no USER and would run as root, and it needs
+  # nothing root has. Measured with a read-only root, no tmpfs and CapEff 0.
+  # Listen parses whole podcast feeds, each up to Glance's 10 MB response cap:
+  # 96m was OOM-killed when every page loaded at once from cold, and 256m is
+  # that load's 157 MiB peak with room, still a ceiling for a leak.
   #
   # TRUST. A static Go binary, so Go's own rules: the image's
   # /etc/ssl/certs/ca-certificates.crt is still read for the public roots
   # Reddit, Hacker News and Open-Meteo need, and SSL_CERT_DIR ADDS the files
   # in that directory. The one file there is the tier's root and the estate
-  # CA, written by
-  # render-trust-bundles.sh: the first for step-ca's leaves on every
-  # *.matrix.elysium name (which resolve to Caddy through its aliases), the
-  # second for the ingest proxy's leaf on 10.0.99.20:9090. Measured the same
-  # day: every household health path answered through Caddy, and Prometheus
-  # and Miniflux's Fever endpoint each refused a placeholder key over
-  # verified TLS.
+  # CA, written by render-trust-bundles.sh: the first for step-ca's leaves on
+  # every *.matrix.elysium name (which resolve to Caddy through its aliases),
+  # the second for the ingest proxy's leaf on 10.0.99.20:9090.
   #
   # The credentials come from SOPS and Glance substitutes them into the
   # config as ${…}: the Prometheus reader token (query only), the Fever key
@@ -1865,11 +1732,10 @@ services:
   # ---------------------------------------------------------------------------
   # Miniflux — the feed reader (#147), the first of the tier extras
   # ---------------------------------------------------------------------------
-  # Beyond ADR-0008's nine, so decided before it was authored: ADR-0057 has
-  # the placement, the steady outbound traffic this puts on VLAN 99, and why
-  # the admin account carries no second factor. Everything below was measured
-  # on the pinned image on 2026-09-29, booted with exactly these options
-  # against the pinned Postgres.
+  # ADR-0057 decided it: the placement, the steady outbound traffic this puts
+  # on VLAN 99, and why the admin account carries no second factor. What
+  # follows was measured with exactly these options against the pinned
+  # Postgres.
   #
   # The image's own user, 65534, and no `user:` line: it is a static Go
   # binary in a distroless-shaped image that writes nothing to disk. Read-only
@@ -1920,12 +1786,11 @@ services:
       BASE_URL: ${MINIFLUX_URL:-https://miniflux.matrix.elysium}
       LISTEN_ADDR: 0.0.0.0:8080
       # The REST API authenticates with the admin's own password over basic
-      # auth — measured: /v1/me answered 200 to it — so it is a second door
-      # to the same account that nothing here uses. Off, it answers a redirect
-      # to the login page. The Fever and Google Reader APIs are separate and
-      # per-user, turned on in Settings › Integrations under ADR-0057
-      # decision 5: Fever is on for the user `glance`, which Glance reads
-      # through (2026-10-21), and Google Reader is off.
+      # auth — measured: /v1/me answered 200 to it — so it is a second door to
+      # the same account that nothing here uses. Off, it answers a redirect to
+      # the login page. The Fever and Google Reader APIs are separate and
+      # per-user (ADR-0057 decision 5): Fever is on for the user `glance`,
+      # which Glance reads through, and Google Reader is off.
       DISABLE_API: "1"
       # Stated rather than defaulted, because it is the property ADR-0057
       # decision 4 rests on: the fetcher refuses any address in a private,
@@ -1957,12 +1822,9 @@ services:
   # One departure from paperless-db: PGDATA names the cluster directory
   # ./18/miniflux rather than the image's ./18/docker. The two volumes were
   # otherwise laid out identically, so backup-volumes.sh could not tell one
-  # archive from the other and refused to run at all (its sentinel table
-  # forbids a shared sentinel). Set before the volume was ever created on
-  # trinity, so nothing moves. Measured on the pinned image on 2026-09-29,
-  # under exactly these options: initdb writes ./18/miniflux/PG_VERSION, the
-  # server reports that data_directory, and pg_isready answers. A move to 19
-  # is a sibling ./19/miniflux, the way ./19/docker would be.
+  # archive from the other and refused to run (its sentinel table forbids a
+  # shared sentinel). A move to 19 is a sibling ./19/miniflux, the way
+  # ./19/docker would be.
   #
   # 512m, paperless-db's number: 42 MiB after migrations, and shared_buffers
   # defaults to 128 MB. The content is every stored entry, which the image's
@@ -2012,13 +1874,9 @@ services:
   # the pinned image /app/data is 0:0 755, so a named volume mounted there is
   # root's, and a non-root Mealie cannot create its own database. The
   # entrypoint (/app/run.sh) would otherwise usermod, `chown -R /app` and gosu
-  # to 911 — three capabilities' worth of work. PUID=0 and PGID=0 match the
-  # uid it is already running as, which is the script's own branch for "no
-  # switch needed", so none of that runs and no capability is asked for.
-  # Measured on the pinned image with exactly these options on 2026-09-29: it
-  # came up healthy, created the database, answered a login and imported
-  # three recipes by URL, and `docker diff` showed nothing written outside
-  # /app/data. Re-check the premise when the image moves:
+  # to 911, which takes three capabilities. PUID=0 and PGID=0 match the uid it
+  # is already running as, the script's own branch for "no switch needed", so
+  # none of that runs. Re-check the premise when the image moves:
   #
   #   docker run --rm --entrypoint stat <mealie image> -c '%u:%g %a' /app/data
   #
@@ -2177,11 +2035,9 @@ services:
   # ---------------------------------------------------------------------------
   # Actual — the household's budget (#142, ADR-0062)
   # ---------------------------------------------------------------------------
-  # The fifth service here beyond ADR-0008's nine, after Miniflux, Memos,
-  # Mealie and linkding, and decided by ADR-0062.
-  # Actual is local-first: every client holds the whole budget and this is
-  # the sync target between them, so the server being down stops syncing
-  # and nothing else. It is still the one copy that is backed up.
+  # Actual is local-first: every client holds the whole budget and this is the
+  # sync target between them, so the server being down stops syncing and
+  # nothing else. It is still the one copy that is backed up.
   #
   # As the image's own `actual` user, 1001:1001. The image declares no USER
   # and would run node as root, but it ships that user and /data is owned by
@@ -2189,16 +2045,13 @@ services:
   # use. The user is set here rather than left as root with capabilities
   # dropped, which is what Vaultwarden does because its image offers no user.
   #
-  # Read off 26.9.0-alpine on 2026-09-29 with exactly these options:
-  #   - read-only root, no capabilities, as 1001: it came up healthy, and
-  #     `docker diff` showed nothing at all written outside /data. So there
-  #     is no tmpfs beyond /tmp, which is declared below.
+  # Measured with exactly these options:
+  #   - read-only root, no capabilities, as 1001: `docker diff` showed nothing
+  #     written outside /data, so the only tmpfs is /tmp, declared below.
   #   - /data holds server-files/account.sqlite (the password hash and
-  #     sessions) and user-files/ (one encrypted-or-not blob per budget, plus
-  #     its sync messages). account.sqlite is in rollback-journal mode, not
-  #     WAL: the header's journal bytes read 1 1.
-  #   - It booted and answered /health with `--network none`, so nothing is
-  #     fetched at start.
+  #     sessions, in rollback-journal mode, not WAL) and user-files/ (one blob
+  #     per budget, encrypted or not, plus its sync messages).
+  #   - It booted with `--network none`, so nothing is fetched at start.
   #
   # Re-check the premise when the image moves:
   #
@@ -2221,13 +2074,10 @@ services:
   #
   # ACTUAL_TRUSTED_PROXIES is `actual-front`'s fixed subnet, whose only other
   # member is Caddy, so it names Caddy alone. /account/login and /bootstrap
-  # allow five failures per client per fifteen minutes (measured: the sixth
-  # got 429). With the proxy named, "client" is the phone on Hicks, not Caddy.
-  # Until 2026-12-22 this named Caddy's 172.28.99.2, its address on
-  # `sensitive`, which Actual left in #2258: no request came from it, so every
-  # login counted as Caddy's, and five wrong passwords from any one device
-  # locked the whole household out for fifteen minutes. Pinning Caddy on
-  # `actual-front` too would add a second ipv4_address, which
+  # allow five failures per client per fifteen minutes. With the proxy named,
+  # "client" is the phone on Hicks; without it, every login counts as Caddy's,
+  # and five wrong passwords from any one device lock the whole household out.
+  # Pinning Caddy on `actual-front` too would add a second ipv4_address, which
   # seed-ha-http.sh refuses; trusting the subnet needs none.
   #
   # Bank sync is off by what is absent: GoCardless and SimpleFIN need
@@ -2282,10 +2132,10 @@ services:
   # own spending and budget pages are not used.
   #
   # As the image's own user, 1000:1000, which the image declares and which
-  # owns /data. Read off 3.13.1 on 2026-12-04 with exactly these options:
-  #   - read-only root, no capabilities, `--network none`: it came up and
-  #     served, and `docker diff` showed nothing written outside /data after a
-  #     login and API reads. So the only tmpfs beyond /tmp is the key's below.
+  # owns /data. Measured with exactly these options:
+  #   - read-only root, no capabilities, `--network none`: `docker diff` showed
+  #     nothing written outside /data after a login and API reads. So the only
+  #     tmpfs beyond /tmp is the key's below.
   #   - /data holds profiles.json, a lock file and one SQLite database per
   #     profile under profiles/<id>/, in WAL mode.
   #   - /api/v1/healthz answers 200 without a session. The image has busybox
@@ -2387,13 +2237,11 @@ services:
 # what that ADR says a 172.30.30.x one means — a leak reporting itself.
 #
 # A fixed subnet alone does not keep Caddy's address free. Docker hands out
-# the subnet's addresses from the bottom to whichever container attaches first,
-# and Caddy attaches last, because it waits on step-ca's health. On trinity's
-# first `make up` (2026-09-28) Vaultwarden had already taken .2, and Caddy failed
-# with "Address already in use". The monitoring-host rehearsal passed only
-# because it happened to start in a different order. `ip_range` confines
-# Docker's own assignments to the top half, so the one pinned address below
-# .128 cannot be taken, whatever order the containers start in.
+# the subnet's addresses from the bottom to whichever container attaches
+# first, and Caddy attaches last, because it waits on step-ca's health; it
+# once found .2 taken and failed with "Address already in use". `ip_range`
+# confines Docker's own assignments to the top half, so the one pinned address
+# below .128 cannot be taken, whatever order the containers start in.
 networks:
   sensitive:
     driver: bridge
@@ -2465,11 +2313,10 @@ volumes:
   # Immich's metadata: every album, face, tag and the path of every original.
   # The originals are on the USB disk (DIFFERENCE 9); this is the SSD half.
   immich-db:
-  # Downloaded ML models and huggingface_hub's chunk cache, about a gigabyte
-  # once CLIP and the face model have been fetched. Re-downloadable, so its
-  # loss costs a few minutes and an internet connection rather than anything,
-  # and it is one of the five volumes here scripts/backup-volumes.sh skips by
-  # name, for that reason.
+  # Downloaded ML models and huggingface_hub's chunk cache. Re-downloadable,
+  # so its loss costs a few minutes and an internet connection rather than
+  # anything, and scripts/backup-volumes.sh skips it by name (DISPOSABLE) for
+  # that reason.
   immich-model-cache:
   paperless-data:
   paperless-media:

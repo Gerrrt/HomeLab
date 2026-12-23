@@ -86,8 +86,8 @@ services:
       - "2375"
     mem_limit: 64m
     memswap_limit: 64m
-    # Non-root and read-only, as the estate's proxy, where it was measured
-    # (2026-11-30): 65534 with the socket's group, /run and /tmp on tmpfs.
+    # Non-root and read-only, as the estate's proxy, where it was measured:
+    # 65534 with the socket's group, /run and /tmp on tmpfs.
     user: "65534:65534"
     group_add:
       - "${DOCKER_GID:?run make render STACK=analyst}"
@@ -124,11 +124,9 @@ services:
     logging: *default-logging
     init: true
     pids_limit: 1024
-    # First set as a bound, not a measurement: fenrir's, whose Alloy runs
-    # these three configs plus a fourth and peaked at 293 MiB (stacks/sensor).
-    # Measured since: max_over_time(process_resident_memory_bytes
-    # {job="garuda-alloy"}[14d]) in the lab's Prometheus read 397 MiB on
-    # 2026-12-22, against this 1024m. The limit is unchanged.
+    # Over 2.5x the 397 MiB peak of
+    # process_resident_memory_bytes{job="garuda-alloy"} in the lab's
+    # Prometheus.
     mem_limit: 1024m
     memswap_limit: 1024m
     networks: [analyst]
@@ -173,9 +171,7 @@ services:
       - /var/log:/var/log:ro
       - /:/rootfs:ro
     # /rootfs/run masked: stacks/lab/compose.yaml's alloy has the reason.
-    # read_only, as the estate's Alloy in stacks/observability/compose.yaml,
-    # where it was measured (#186): /root/.cache was found by `docker diff`, and
-    # /tmp is insurance. This copy had drifted from it (2026-11-29).
+    # read_only, as the estate's Alloy, where it was measured (#186).
     read_only: true
     tmpfs:
       - /tmp:size=32m

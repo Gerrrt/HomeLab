@@ -146,6 +146,63 @@ grafana/
   `scripts/check_docs.py` now fails the build if a version pin reappears in
   prose. `docker compose images` prints what is actually running.
 
+## How the memory limits were derived
+
+`compose.yaml` keeps the rule (size from RSS, not working set) and each
+service's multiple. The measurements behind them are here (#114). They cover
+the seven services that ran at the time; each service added since has its own
+limit and its own line in `compose.yaml`.
+
+Read over 2026-08-21 to 09-04, all the per-container history there was. MiB:
+
+| Service | Median RSS | Peak RSS | Peak working set | Limit | Limit / peak RSS |
+| --- | --- | --- | --- | --- | --- |
+| `prometheus` | 116 | 198 | 244 | 1024 | 5.2x |
+| `loki` | 93 | 1015 | 1039 | 1536 | 1.5x |
+| `grafana` | 139 | 540 | 630 | 1280 | 2.4x |
+| `alloy` | 163 | 221 | 512 | 768 | 3.5x |
+| `alertmanager` | 19 | 25 | 52 | 256 | 10.3x |
+| `snmp-exporter` | 14 | 20 | 31 | 128 | 6.3x |
+| `blackbox-exporter` | 13 | 18 | 26 | 128 | 7.2x |
+
+- **A flat multiple was rejected.** 3x every working-set peak came to 7600 MiB
+  on a host with 7816. The whole stack's combined RSS peaked at 1448 MiB over
+  the window and averaged 566.
+- **`loki`'s peak was a flood.** On 2026-08-29 from 06:16 to 06:30 it took about
+  5,500 lines a second against a baseline of three, and `alloy` peaked in the
+  same minutes. `make backup` was shipping its own archives through the log
+  pipeline (#286), so it recurred with the backup timers: 128 MiB on 08-28,
+  179 on 09-01, 577 on 09-04, against 107 to 128 on the nine quiet days. The
+  cause went away on 2026-09-04. On 2026-12-22 the fourteen-day peak read
+  276 MiB, and the limit is still the flood's.
+- **`prometheus` grows with head series.** They went from 21,891 to 36,986 in
+  the window's last four days, and daily peak RSS from 165 to 198 MiB.
+- **`grafana`'s spikes come from queries and renders:** 540, 456 and 373 MiB.
+  The renderer never ran for long enough in the window to be measured.
+- **`blackbox-exporter` had six days of history,** not fourteen.
+- **Switching swap off cost little.** Peak swap was 70 MiB for `prometheus`, 17
+  for `alloy`, 12 for `loki` and under 5 for the rest.
+
+Other readings `compose.yaml` relies on:
+
+- **`pids_limit: 512`.** Services ran 9 to 17 tasks, and the highest
+  `go_threads` over nine days was 21. Before `init: true`, `grafana` was found
+  holding 2437 defunct processes on 2026-08-31, two more every 30 seconds (#71).
+- **The 12 GB TSDB ceiling.** On 2026-08-31 the store was 1021 MiB and still
+  filling, at 72.9 MiB a day, up from 16.1 before cAdvisor reported
+  per-container series (3,514 series, then 24,005). That projected to 2.28 GiB
+  at 30 days, so the ceiling was 5.3x it. The rate has not been re-measured
+  with the agents added since.
+- **`speedtest-tracker`.** Anonymous memory peaked at 76.5 MiB on 2026-10-10,
+  with tests at 750 to 940 Mbit/s down.
+- **`alloy`'s capability drop** left 895 cAdvisor series and every
+  `node_filesystem` mountpoint unchanged (#188). Under `privileged: true` its
+  `CapEff` had been `000001ffffffffff`.
+- **`renderer`.** On 2026-10-07 a hardened run and a control returned the same
+  559,214-byte PNG and 53,256-byte PDF. A 1600x7000 render fitted its 1 GB
+  `/dev/shm` at about 22 MiB RSS. Neither run has been repeated on a later pin,
+  though `make screenshots` rendered every dashboard on 2026-10-10.
+
 ## Validate before deploying
 
 ```bash
