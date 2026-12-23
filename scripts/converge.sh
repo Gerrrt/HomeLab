@@ -247,8 +247,7 @@ usage() { sed -n '/^# Usage:/,/^$/p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//';
 # What is asked is the merge commit's OWN push run, not the pull request's:
 # the commit being deployed is the one that has to have passed.
 #
-# The four required ci.yml jobs that run on a push to main (Mutation score
-# runs there too, but is not a required check, so it is not waited on). "No
+# The four required ci.yml jobs that run on a push to main. "No
 # close keyword in prose" is required by the ruleset but runs on pull_request
 # only, so a merge commit never carries it and requiring it here would hold
 # every deploy forever.

@@ -6,7 +6,7 @@
   "metadata": {
     "title": "Registry hive saved with reg.exe: {{process.command_line}}",
     "author": "HomeLab",
-    "description": "reg.exe saved the SAM, SECURITY or SYSTEM hive, the registry half of local credential dumping. The Atomic Red Team test for T1003.002 runs exactly this. The 5.0 stock rules do not name it. Mirrors soc's local rule 100126 (ADR-0225).",
+    "description": "reg.exe saved the SAM, SECURITY or SYSTEM hive, the registry half of local credential dumping. The Atomic Red Team test for T1003.002 runs exactly this. The 5.0 stock rules do not name it. Mirrors soc's local rule 100126 (ADR-0227).",
     "references": [
       "https://attack.mitre.org/techniques/T1003/002/"
     ]

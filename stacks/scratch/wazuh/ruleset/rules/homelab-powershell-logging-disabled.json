@@ -6,7 +6,7 @@
   "metadata": {
     "title": "PowerShell logging disabled with reg.exe: {{process.command_line}}",
     "author": "HomeLab",
-    "description": "reg.exe set a PowerShell module, script-block or transcription logging policy value to 0, blinding the log before acting. The Atomic Red Team test for T1112 runs exactly this. The 5.0 stock rules do not name it. Mirrors soc's local rule 100127 (ADR-0225).",
+    "description": "reg.exe set a PowerShell module, script-block or transcription logging policy value to 0, blinding the log before acting. The Atomic Red Team test for T1112 runs exactly this. The 5.0 stock rules do not name it. Mirrors soc's local rule 100127 (ADR-0227).",
     "references": [
       "https://attack.mitre.org/techniques/T1112/"
     ]

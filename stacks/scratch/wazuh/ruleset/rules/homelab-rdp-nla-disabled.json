@@ -6,7 +6,7 @@
   "metadata": {
     "title": "RDP Network Level Authentication disabled with reg.exe: {{process.command_line}}",
     "author": "HomeLab",
-    "description": "reg.exe set the RDP-Tcp UserAuthentication value to 0, turning off Network Level Authentication and weakening the host for remote desktop. The Atomic Red Team test for T1021.001 runs exactly this. The 5.0 stock rules do not name it. Mirrors soc's local rule 100128 (ADR-0225).",
+    "description": "reg.exe set the RDP-Tcp UserAuthentication value to 0, turning off Network Level Authentication and weakening the host for remote desktop. The Atomic Red Team test for T1021.001 runs exactly this. The 5.0 stock rules do not name it. Mirrors soc's local rule 100128 (ADR-0227).",
     "references": [
       "https://attack.mitre.org/techniques/T1021/001/"
     ]

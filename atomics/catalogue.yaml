@@ -94,7 +94,7 @@ atomics:
 
   # The three below reach past discovery and persistence, onto a server and a
   # domain controller, and each names a specific rule this lab wrote because
-  # the stock set has none (soc's local_rules.xml; ADR-0225). All run built-in
+  # the stock set has none (soc's local_rules.xml; ADR-0227). All run built-in
   # reg.exe, declare no prerequisites, and undo themselves in cleanup.
 
   - technique: T1003.002

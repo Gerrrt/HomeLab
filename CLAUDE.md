@@ -6,7 +6,7 @@ this is what a session gets wrong without being told.
 ## Before you push
 
 - Run `make validate`, the local validation suite. It is not all of CI: CI
-  also runs the hardened boots, the close-keyword check, the mutation score
+  also runs the hardened boots, the close-keyword check
   and the re-fetch of vendored files, and runs lint with `--require-all`, where a local run counts an unavailable
   tool as a skip. A skipped check has not passed, so say which were skipped.
   When the change is docs only, run `python3 scripts/check_docs.py` and
@@ -15,6 +15,8 @@ this is what a session gets wrong without being told.
   38 GB on 2026-11-13. On `eden` that filled the 47 GB root disk. Check
   `df -h /` first; on a guest without that much free, run the docs-only
   checks there and leave the full suite to CI or a host that has the room.
+- The mutation score runs weekly (`mutation.yml`, ADR-0225), not on a pull request. A new Python suite
+  still needs its floor in `scripts/mutation-floors.json` in the same PR, or that run fails.
 - Start from a fresh `main`. Docs here move daily, and a branch cut from a
   stale checkout fixes lines that are already fixed.
 - Fill in `.github/pull_request_template.md`'s four sections in every PR body.

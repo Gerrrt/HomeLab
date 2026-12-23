@@ -12,7 +12,7 @@
   like the honey account's rules hang off the whole `windows` group.
 
   100126-100128 name three Atomic Red Team behaviours the stock set leaves
-  generic (ADR-0225): reg.exe saving a credential hive, PowerShell logging
+  generic (ADR-0227): reg.exe saving a credential hive, PowerShell logging
   turned off, and RDP Network Level Authentication disabled. They read
   Sysmon process creation (event 1) and, like the honey rules, hang off the
   `windows` group with the channel and event id pinned so the wide parentage
@@ -250,7 +250,7 @@
     </mitre>
   </rule>
 
-  <!-- The three Atomic Red Team behaviours of ADR-0225, each from Sysmon
+  <!-- The three Atomic Red Team behaviours of ADR-0227, each from Sysmon
        event 1 (process creation) on reg.exe. if_group windows, as 100120-100125
        do: a matching rule here is the one Wazuh reports even when a stock
        Sysmon rule also matches the same event (100128 is reported over the

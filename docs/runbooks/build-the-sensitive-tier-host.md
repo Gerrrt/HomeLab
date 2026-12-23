@@ -272,10 +272,10 @@ rm -f /tmp/sops
 `sops`'s version and its sha256 are `SOPS_VERSION` and `SOPS_SHA256` in
 [`scripts/prepare-bloodhound-guest.sh`](../../scripts/prepare-bloodhound-guest.sh),
 the one place the repository keeps them; the block reads them from `main`.
-They are what `prometheus` runs. The release binary is installed, not the
-`.deb`, because the release's `checksums.txt` covers the binary only, and
-`sha256sum -c` refuses a download that is not the pinned one. If
-`prometheus`'s `sops --version` has moved, change both lines there first.
+A host already set up may run an older one: 3.9.4 and 3.13.3 read and edit
+each other's files (measured 2026-12-22). The release binary is installed, not
+the `.deb`, because the release's `checksums.txt` covers the binary only, and
+`sha256sum -c` refuses a download that is not the pinned one.
 
 **`daemon.json` comes before Docker, on purpose.** A fresh Docker 29 stores
 images through containerd (`docker info` says `overlayfs`). The Alloy

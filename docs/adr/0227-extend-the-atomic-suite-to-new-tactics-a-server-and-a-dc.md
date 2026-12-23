@@ -1,8 +1,16 @@
-# ADR-0225: Extend the atomic suite to new tactics, a server and a DC, with specific rules
+# ADR-0227: Extend the atomic suite to new tactics, a server and a DC, with specific rules
 
 **Status:** Accepted · 2026-12 · extends
 [ADR-0189](0189-run-pinned-atomic-red-team-tests-and-assert-what-the-soc-raised.md)
 and [ADR-0195](0195-let-an-atomic-test-run-its-prerequisite-check-but-never-the-fetch.md)
+
+> **Renumbered to 0227 on 2026-12-23.** This landed as ADR-0225 in #2420,
+> which was cut before #2409 and #2419 took 0225 and 0226 on `main` for the
+> weekly mutation score and the red-team ordering. #2420's checks had passed
+> before those merged, so nothing stopped it. `scripts/check_docs.py` would
+> catch it on `main`, and its rule, that the one that lands last renumbers,
+> moves this one. The decision is untouched. Text that predates the renumber,
+> including #2420's own early commits and description, calls it 0225.
 
 ## Context
 

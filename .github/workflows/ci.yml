@@ -9,9 +9,8 @@ on:
 
 permissions:
   contents: read
-  # ghcr.io reads only, so the validate job's image pulls are authenticated
-  # rather than anonymous (#602). Nothing here writes a package.
-  packages: read
+  # No `packages` here: only the two jobs that log in to ghcr.io, validate and
+  # hardened-boot, ask for it. Lint pulls from there too, but anonymously.
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -72,6 +71,12 @@ jobs:
     name: Validate configs
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    # A job's block replaces the workflow's, so contents is restated. packages
+    # is ghcr.io reads only, so this job's image pulls are authenticated rather
+    # than anonymous (#602). Nothing here writes a package.
+    permissions:
+      contents: read
+      packages: read
     steps:
       # Full history, for check_docs.py's diagram assertion: it compares the
       # last commit to touch network.svg with the last to touch network.png,
@@ -99,8 +104,8 @@ jobs:
       # attempt still failed, so more backoff is not the lever: fewer anonymous
       # requests is.
       #
-      # GITHUB_TOKEN is scoped to this run and to `packages: read` above, which
-      # is all a pull needs. A plain docker login rather than an action, so
+      # GITHUB_TOKEN is scoped to this run and to this job's `packages: read`,
+      # which is all a pull needs. A plain docker login rather than an action, so
       # this adds no dependency to pin.
       #
       # It does not fail the job, by design. A login that cannot happen — a
@@ -140,7 +145,7 @@ jobs:
       # No cache: a restored module cache is input this job did not verify.
       - uses: actions/setup-go@v7.1.0
         with:
-          go-version: '1.24'
+          go-version: '1.27'
           cache: false
       - name: Install age
         run: |
@@ -148,7 +153,7 @@ jobs:
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
           "$(go env GOPATH)/bin/age" --version
 
-      # Every embedded fixture suite in the repository — the collectors that
+      # Every shell fixture suite in the repository — the collectors that
       # parse output no host here can be asked to produce, the CA-key proof that
       # needs a mounted medium, the offsite copy that needs the second
       # recipient's. They are the only test those scripts have, and until now
@@ -162,6 +167,9 @@ jobs:
       # hand-kept list gets you. Discovery also means a suite added later is
       # covered here without anyone remembering to add it.
       #
+      # --shell-only because the Python suites run once, under coverage, in the
+      # next step. self-tests.sh asserts both steps exist.
+      #
       # First among the real work, because none of it needs a secret. Most of
       # it finishes in seconds. Some suites need the daemon and the pinned
       # images — backup-volumes.sh and restore-volumes.sh round-trip a
@@ -174,23 +182,22 @@ jobs:
       # broken fixture is still reported before the six minutes of registry
       # traffic the probe step spends below, which is the ordering #602 asked
       # for when check_compose_health.py's own suite had a dedicated step here. That
-      # suite is discovered with the rest now, so the step is gone and this one
-      # covers it.
+      # suite is discovered with the rest now, and the next step runs it.
       #
       # --require-all because a skip in CI is a check nobody runs. It is what
       # makes backup-offsite.sh's two conditional fixtures — the same-filesystem
       # and tmpfs refusals, the second of which IS the #596 regression — fail
       # here rather than print SKIP and still exit 0.
-      - name: Run every embedded fixture suite
-        run: ./scripts/self-tests.sh --require-all
+      - name: Run every shell fixture suite
+        run: ./scripts/self-tests.sh --shell-only --require-all
 
-      # The same Python suites again, with coverage.py watching, held to the
-      # per-file floors in scripts/coverage-floors.json (ADR-0179). After the
-      # step above so a broken fixture is reported as itself first, and the
-      # images the suites boot are already pulled. --require-all because a
-      # skipped fixture measures less than it should. coverage.py is installed
-      # from scripts/requirements-coverage.txt with --require-hashes.
-      - name: Python coverage holds its floor
+      # Every Python fixture suite, once, with coverage.py watching: a failed
+      # suite fails the step, and each file is held to its floor in
+      # scripts/coverage-floors.json (ADR-0179). --require-all because a
+      # skipped fixture is a check nobody runs, and measures less than it
+      # should. coverage.py is installed from
+      # scripts/requirements-coverage.txt with --require-hashes.
+      - name: Python suites pass and coverage holds its floor
         run: python3 scripts/check_coverage.py --require-all
 
       # The ${VAR:?} guards in compose.yaml exist so a missing secret fails
@@ -787,41 +794,6 @@ jobs:
         run: ./scripts/require-no-skip.sh ./scripts/check_dashboard_roundtrip.sh
 
   # ---------------------------------------------------------------------------
-  # Mutation testing of the Python self-test suites (ADR-0197). Coverage, in
-  # validate, says which lines the fixtures run; this says whether they would
-  # notice the line being wrong. scripts/check_mutation.py mutates each suite
-  # with mutmut and holds its score to scripts/mutation-floors.json, the same
-  # ratchet as coverage: under the floor fails, two points over it fails as a
-  # stale floor, and every suite must have one.
-  #
-  # Only the suites the change touched are mutated, against the base commit:
-  # every suite is about 54,000 mutants and an hour on four cores, which a
-  # pull request that edits one checker should not pay and this repository's
-  # two-core runner cannot finish (the first try was killed at 64 minutes).
-  # A change to the checker or its pins mutates the checker's own suite as a
-  # smoke test; `make mutation` re-measures everything on a host. Its own
-  # job, so the run sits beside validate and not inside its timeout. Not a required check yet: the ruleset is a hand
-  # edit for the owner (ADR-0175).
-  mutation:
-    name: Mutation score
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
-    steps:
-      # Full history, so the diff against the base commit can be taken.
-      - uses: actions/checkout@v7.0.1
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-
-      # The base is the pull request's base commit, or the commit main was at
-      # before the push. Passed through env, never spliced into the script.
-      # A base the clone cannot see fails the step rather than guess.
-      - name: Mutation score holds its floor
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || 'HEAD~1' }}
-        run: python3 scripts/check_mutation.py --base "$BASE_SHA"
-
-  # ---------------------------------------------------------------------------
   # Home Assistant's hardening — read-only root, every capability dropped,
   # no-new-privileges — was proved by booting it once, against one digest, and
   # Dependabot moves the digest weekly (#534). --probe above execs the
@@ -838,6 +810,10 @@ jobs:
     name: Boot hardened services
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # As validate's, for the same login.
+    permissions:
+      contents: read
+      packages: read
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -868,6 +844,7 @@ jobs:
             'stacks/sensitive/glance/**', 'stacks/sensitive/wealthfolio/**',
             'stacks/soc/compose.yaml',
             'stacks/soc/Caddyfile',
+            'stacks/observability/compose.yaml',
             'scripts/seed-validation-env.sh', 'scripts/check_hardened_boot.sh') }}
           restore-keys: boot-proofs-
 
@@ -973,6 +950,20 @@ jobs:
         run: >-
           ./scripts/check_hardened_boot.sh --stack soc
           --service caddy --proof-cache .boot-proofs/proofs.txt
+
+      # speedtest-tracker on prometheus. 1.15.3-ls188, pinned by Dependabot on
+      # 2026-12-20, shipped without /app/www: nginx answered every path with
+      # its default page and a 200, the status-only healthcheck stayed healthy
+      # for 39 hours, and no test ran. #2393 made the healthcheck read the
+      # app's own JSON from /api/healthcheck; this boots the pinned image so
+      # the next such release fails here rather than after converge deploys
+      # it. --writable-root because its s6 init writes under / and the
+      # compose file says so; capabilities and no-new-privileges still hold.
+      - name: Boot speedtest-tracker under its hardening
+        run: >-
+          ./scripts/check_hardened_boot.sh --stack observability
+          --service speedtest-tracker --writable-root
+          --proof-cache .boot-proofs/proofs.txt
 
   # ---------------------------------------------------------------------------
   secret-scan:

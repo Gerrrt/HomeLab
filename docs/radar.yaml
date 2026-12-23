@@ -55,7 +55,7 @@ blips:
   - {name: Molecule, quadrant: tools, ring: hold, adr: ["0156"]}
   - {name: BloodHound CE, quadrant: tools, ring: adopt, adr: ["0081", "0191"]}
   - {name: PingCastle, quadrant: tools, ring: adopt, adr: ["0193"]}
-  - {name: Atomic Red Team, quadrant: tools, ring: adopt, adr: ["0189", "0195", "0225"]}
+  - {name: Atomic Red Team, quadrant: tools, ring: adopt, adr: ["0189", "0195", "0227"]}
   - {name: Caldera, quadrant: tools, ring: hold, adr: ["0189"]}
   - {name: OpenCanary, quadrant: tools, ring: trial, adr: ["0187"]}
   - {name: Sliver, quadrant: tools, ring: adopt, adr: ["0095"]}
@@ -100,7 +100,7 @@ blips:
   - {name: Monthly restore drill, quadrant: techniques, ring: adopt, adr: ["0176"]}
   - {name: Repository-only rebuild drill, quadrant: techniques, ring: trial, adr: ["0156"]}
   - {name: Coverage ratchet, quadrant: techniques, ring: adopt, adr: ["0179"]}
-  - {name: Mutation testing, quadrant: techniques, ring: trial, adr: ["0197"]}
+  - {name: Mutation testing, quadrant: techniques, ring: trial, adr: ["0197", "0225"]}
   - {name: Household data map, quadrant: techniques, ring: trial, adr: ["0199"]}
   - {name: Game days, quadrant: techniques, ring: trial, adr: ["0200"]}
   - {name: VEX statements, quadrant: techniques, ring: adopt, adr: ["0186"]}

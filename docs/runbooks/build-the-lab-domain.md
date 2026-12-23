@@ -1189,19 +1189,19 @@ Install `windows_exporter` on all six. The collector list matters:
 
 > [!IMPORTANT]
 > **A stale collector name in the list is not a warning — the service refuses
-> to start.** The build ran windows_exporter **v0.31.8**, where `cs` (the old
-> computer-system collector) no longer exists: with it in the list the service
+> to start.** The first build ran windows_exporter **v0.31.8**, where `cs` (the
+> old computer-system collector) no longer exists: with it in the list the service
 > installs, then exits with `unknown collector cs` and never binds `9182`, so
 > the scrape is a permanent `up == 0` and the failure looks like a firewall
 > problem. It was dropped above. Pin the version you install and re-check the
-> collector names against its docs when you bump it; a rule written against a
-> collector nobody enabled is one that can never fire
+> collector names and the metric names against its docs when you bump it; a rule
+> written against a collector nobody enabled is one that can never fire
 > ([#62](https://github.com/Gerrrt/HomeLab/issues/62),
 > [#63](https://github.com/Gerrrt/HomeLab/issues/63)).
 >
 > **There is no `--collectors.time.enabled` line, and adding one breaks
 > startup.** An earlier draft carried `--collectors.time.enabled="ntp,system_time"`
-> from an older release. In 0.31.8 the `time` collector emits
+> from an older release. Since 0.31.8 the `time` collector emits
 > `windows_time_clock_sync_source` — the metric §9 reads — with only `time` in
 > the enabled list, and `--collectors.time.enabled` is not a valid flag, so
 > passing it is the very "refuses to start" failure above. §9 queries the
@@ -1291,6 +1291,9 @@ config is sysmon-modular's balanced profile, vendored at one release.
   Move `sysmon_version` and `sysmon_zip_sha256` in
   [`group_vars/all.yaml`](../../ansible/inventory/group_vars/all.yaml)
   together, then apply.
+  The pin is held at 15.22 as of 2026-12-22, so a rebuild fails there now:
+  15.31 follows a rewrite in Rust and is untried here. Apply it to one guest
+  first (`--limit`) and compare its events before the domain controllers.
 
 Wazuh reads this channel through the `default` group's shared `agent.conf` on
 `odin` ([#1035](https://github.com/Gerrrt/HomeLab/issues/1035),
