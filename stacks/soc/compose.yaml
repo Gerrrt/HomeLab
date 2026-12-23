@@ -638,12 +638,17 @@ services:
     <<: *service-defaults
     image: tecnativa/docker-socket-proxy:v0.5.0@sha256:1f5038b54f06c3e18422902cf00ba21803d1c97805aae032e5e6673d532d3459
     container_name: soc-docker-socket-proxy
-    # stacks/observability's HAProxy config, not the image's template, which
-    # with CONTAINERS=1 also allows /containers/{id}/archive and /export
-    # (Tecnativa/docker-socket-proxy#182). The estate's proxy has the reasoning.
+    # shared-block: docker-socket-proxy
+    # Identical in the six stacks that run it; check_shared_blocks.py fails a
+    # change that reaches one copy and not the rest. The reasoning is above the
+    # copy in stacks/observability/compose.yaml.
+    #
+    # The repository's HAProxy config, not the image's template, which with
+    # CONTAINERS=1 also allows /containers/{id}/archive and /export
+    # (Tecnativa/docker-socket-proxy#182).
     command: ["haproxy", "-f", "/usr/local/etc/socket-proxy/haproxy.cfg"]
     environment:
-      # The estate's allowlist exactly: what docker.alloy's three components
+      # The smallest set that works: what docker.alloy's three components
       # were measured to need (#193). NETWORKS is the one that is not obvious;
       # without it discovery.docker fails and container logs stop while the
       # agent stays healthy.
@@ -668,23 +673,14 @@ services:
       SYSTEM: 0
       TASKS: 0
       VOLUMES: 0
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock:ro
-      - ../observability/docker-socket-proxy:/usr/local/etc/socket-proxy:ro
-    # Not published, and on a private, internal network with its one client,
-    # Alloy, as the estate's proxy is: it serves /containers/{id}/json, which
-    # returns each container's environment, INDEXER_PASSWORD and INGEST_TOKEN
-    # among them.
-    networks: [socket-proxy]
     expose:
       - "2375"
     mem_limit: 64m
     memswap_limit: 64m
-    # Non-root and read-only, as the estate's proxy, where it was measured:
-    # 65534 with the socket's group, /run and /tmp on tmpfs.
+    pids_limit: 512
+    # Non-root and read-only, measured: 65534 with the socket's
+    # group, /run and /tmp on tmpfs.
     user: "65534:65534"
-    group_add:
-      - "${DOCKER_GID:?run make render STACK=soc}"
     read_only: true
     tmpfs:
       - /run:size=1m,uid=65534,gid=65534
@@ -693,13 +689,23 @@ services:
     security_opt:
       - no-new-privileges:true
     healthcheck:
-      # The estate's probe (#845); stacks/observability/compose.yaml's
-      # docker-socket-proxy has the reasoning.
+      # GET, not `wget --spider`: that sends HEAD, which the proxy refuses (#845).
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2375/version"]
       interval: 30s
       timeout: 5s
       retries: 3
       start_period: 10s
+    # end shared-block: docker-socket-proxy
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ../observability/docker-socket-proxy:/usr/local/etc/socket-proxy:ro
+    # Not published, and on a private, internal network with its one client,
+    # Alloy, as the estate's proxy is: it serves /containers/{id}/json, which
+    # returns each container's environment, INDEXER_PASSWORD and INGEST_TOKEN
+    # among them.
+    networks: [socket-proxy]
+    group_add:
+      - "${DOCKER_GID:?run make render STACK=soc}"
 
   # ---------------------------------------------------------------------------
   # Collection agent for this guest — and the first genuine off-host client
@@ -718,22 +724,58 @@ services:
     <<: *service-defaults
     image: grafana/alloy:v1.23.0@sha256:b209f37fad4426ba7ce4bc9911a5b4db3d369502543558845c7d3699fd48fb74
     container_name: soc-alloy
-    pids_limit: 1024
     # The estate's ~3.5x over the measured peak (#114); README.md has the
     # reading and the query. The neighbour is why it matters: an unbounded
     # Alloy that runs away is what the kernel OOM-kills wazuh.indexer for
     # (#845).
+    # shared-block: alloy-guest-limits
     mem_limit: 1024m
     memswap_limit: 1024m
+    # end shared-block: alloy-guest-limits
+    # shared-block: alloy
+    # Identical in the six stacks that run it; check_shared_blocks.py fails a
+    # change that reaches one copy and not the rest. The reasoning is above the
+    # copy in stacks/observability/compose.yaml.
+    pids_limit: 1024
     cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
+    # /rootfs/run is masked for the reason in stacks/lab/compose.yaml's alloy.
+    # /root/.cache was found by `docker diff`, and /tmp is insurance (#186).
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m
+      - /root/.cache:size=16m
+      - /rootfs/run:size=64k,mode=0755
+    cgroup: host
+    command:
+      - run
+      - --server.http.listen-addr=0.0.0.0:12345
+      # No usage reports to Grafana Labs, as Grafana and Loki send none.
+      - --disable-reporting
+      - --storage.path=/var/lib/alloy/data
+      - /etc/alloy
+    healthcheck:
+      # The estate's probe (#845); stacks/observability/compose.yaml's alloy
+      # has the reasoning.
+      test:
+        - CMD
+        - bash
+        - -c
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/12345
+          && printf 'GET /-/ready HTTP/1.0\r\n\r\n' >&3
+          && head -n1 <&3 | grep -q ' 200 '
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    # end shared-block: alloy
     group_add:
       - "${LOG_READ_GID:?run make render STACK=soc}"
       # The image's own `alloy` group; alloy-data is 0770 473:473. Re-derive
       # after an image bump — the estate's compose file has the command.
       - "473"
-    cgroup: host
     # `soc` for the indexer its exporter scrapes and for the pushes off the
     # host, and the private one for the socket proxy, which no other service
     # joins.
@@ -761,13 +803,6 @@ services:
       # copy is INGEST_TOKEN_ODIN in secrets/lab.sops.yaml; config.alloy sends
       # it as a bearer token on both pushes.
       INGEST_TOKEN: ${INGEST_TOKEN:?set in secrets/soc.sops.yaml}
-    command:
-      - run
-      - --server.http.listen-addr=0.0.0.0:12345
-      # No usage reports to Grafana Labs, as Grafana and Loki send none.
-      - --disable-reporting
-      - --storage.path=/var/lib/alloy/data
-      - /etc/alloy
     # No depends_on, unlike the lab's Alloy. This is the guest's own collector
     # as well as the exporter's host; an indexer that will not come up is
     # precisely when the guest's node metrics and container logs are wanted on
@@ -785,13 +820,6 @@ services:
       - alloy-data:/var/lib/alloy/data
       - /var/log:/var/log:ro
       - /:/rootfs:ro
-    # /rootfs/run masked: stacks/lab/compose.yaml's alloy has the reason.
-    # read_only, as the estate's Alloy, where it was measured (#186).
-    read_only: true
-    tmpfs:
-      - /tmp:size=32m
-      - /root/.cache:size=16m
-      - /rootfs/run:size=64k,mode=0755
     depends_on:
       docker-socket-proxy:
         condition: service_healthy
@@ -799,21 +827,6 @@ services:
       # Debug UI, loopback only. No syslog receiver: syslog.alloy is not
       # mounted above, for the reason stacks/lab gives.
       - "127.0.0.1:${ALLOY_PORT:-12345}:12345"
-    healthcheck:
-      # The estate's probe (#845); stacks/observability/compose.yaml's alloy
-      # has the reasoning.
-      test:
-        - CMD
-        - bash
-        - -c
-        - >-
-          exec 3<>/dev/tcp/127.0.0.1/12345
-          && printf 'GET /-/ready HTTP/1.0\r\n\r\n' >&3
-          && head -n1 <&3 | grep -q ' 200 '
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 30s
 
   # ---------------------------------------------------------------------------
   # The certificate generator, behind a profile: `make up` neither starts nor

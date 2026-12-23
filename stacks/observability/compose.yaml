@@ -951,29 +951,68 @@ services:
     # it; its header has the measurement. The env flags below still decide
     # everything else, exactly as they did. check_compose_health.py requires
     # this command and the mount below on every proxy.
+    #
+    # The allowlist. CONTAINERS is /containers/json, /containers/{id}/json and
+    # /logs, and only those; IMAGES is how cAdvisor resolves image names for its
+    # series; INFO is /info, which cAdvisor calls on startup; VERSION is
+    # /version, the API handshake every client makes first; EVENTS is /events,
+    # how discovery.docker notices a new container.
+    #
+    # NETWORKS is required and was NOT obvious. discovery.docker calls
+    # /networks to compute the network labels it puts on every target, so with
+    # it off the whole component fails:
+    #
+    #   Unable to refresh target groups ... error while computing network
+    #   labels: 403 Forbidden — Request forbidden by administrative rules
+    #
+    # and container log collection stops entirely while the agent stays
+    # healthy and cAdvisor carries on unaffected. That is the exact failure
+    # #193 predicted for a too-narrow allowlist and the reason it insisted on
+    # measurement: loki_source_docker_target_entries_total sat at 0 and
+    # nothing else looked wrong. Still a read.
+    #
+    # Everything else stays off. Listed rather than omitted so that turning
+    # one on is a visible edit and not a silent default.
+    #
+    # Non-root and read-only, MEASURED against a root control with the
+    # committed haproxy.cfg and this environment: as 65534 with the socket's
+    # group added it answers /version and still refuses
+    # /containers/{id}/archive with 403. Two writes are left:
+    #
+    #   [ALERT] Cannot create pidfile /run/haproxy.pid
+    #
+    # as 65534, which the /run tmpfs answers, and /tmp as insurance. The
+    # socket stays the thing worth protecting, and the allowlist protects it.
+    # DOCKER_GID is the socket's group on this host, which render-config.sh
+    # reads from /var/run/docker.sock, because Docker's gid differs between
+    # hosts.
+    #
+    # The healthcheck: GET /version, which the allowlist admits (#845). Not
+    # `wget --spider`: that sends HEAD, the GET-only rule refuses it, and a
+    # working proxy would read as unhealthy. The request goes through to the
+    # socket, so this says the proxy AND the daemon behind it answer. busybox
+    # wget from the haproxy Alpine base; --probe proves it.
+
+    # shared-block: docker-socket-proxy
+    # Identical in the six stacks that run it; check_shared_blocks.py fails a
+    # change that reaches one copy and not the rest. The reasoning is above the
+    # copy in stacks/observability/compose.yaml.
+    #
+    # The repository's HAProxy config, not the image's template, which with
+    # CONTAINERS=1 also allows /containers/{id}/archive and /export
+    # (Tecnativa/docker-socket-proxy#182).
     command: ["haproxy", "-f", "/usr/local/etc/socket-proxy/haproxy.cfg"]
     environment:
-      # What Alloy reads.
-      CONTAINERS: 1   # /containers/json, /containers/{id}/json and /logs, and only those
-      IMAGES: 1       # cAdvisor resolves image names for its series
-      INFO: 1         # /info, which cAdvisor calls on startup
-      VERSION: 1      # /version, the API handshake every client makes first
-      EVENTS: 1       # /events, how discovery.docker notices a new container
-      # NETWORKS is required and was NOT obvious. discovery.docker calls
-      # /networks to compute the network labels it puts on every target, so with
-      # it off the whole component fails:
-      #
-      #   Unable to refresh target groups ... error while computing network
-      #   labels: 403 Forbidden — Request forbidden by administrative rules
-      #
-      # and container log collection stops entirely while the agent stays
-      # healthy and cAdvisor carries on unaffected. That is the exact failure
-      # #193 predicted for a too-narrow allowlist and the reason it insisted on
-      # measurement: loki_source_docker_target_entries_total sat at 0 and
-      # nothing else looked wrong. Still a read.
+      # The smallest set that works: what docker.alloy's three components
+      # were measured to need (#193). NETWORKS is the one that is not obvious;
+      # without it discovery.docker fails and container logs stop while the
+      # agent stays healthy.
+      CONTAINERS: 1
+      IMAGES: 1
+      INFO: 1
+      VERSION: 1
+      EVENTS: 1
       NETWORKS: 1
-      # Everything else stays off. Listed rather than omitted so that turning
-      # one on is a visible edit and not a silent default.
       POST: 0
       BUILD: 0
       COMMIT: 0
@@ -989,6 +1028,29 @@ services:
       SYSTEM: 0
       TASKS: 0
       VOLUMES: 0
+    expose:
+      - "2375"
+    mem_limit: 64m
+    memswap_limit: 64m
+    pids_limit: 512
+    # Non-root and read-only, measured: 65534 with the socket's
+    # group, /run and /tmp on tmpfs.
+    user: "65534:65534"
+    read_only: true
+    tmpfs:
+      - /run:size=1m,uid=65534,gid=65534
+      - /tmp:size=8m,uid=65534,gid=65534
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      # GET, not `wget --spider`: that sends HEAD, which the proxy refuses (#845).
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2375/version"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    # end shared-block: docker-socket-proxy
     volumes:
       # The socket now stops here. This container is the trust boundary, and it
       # is a 4 MB HAProxy with no network listener beyond the compose bridge.
@@ -1000,43 +1062,8 @@ services:
     # Alloy, as oracle's alloy-socket-proxy is. No other service needs the
     # Docker API, so no other service shares a network with it.
     networks: [socket-proxy]
-    expose:
-      - "2375"
-    mem_limit: 64m
-    memswap_limit: 64m
-    # Non-root and read-only, MEASURED against a root control with the
-    # committed haproxy.cfg and this environment: as 65534 with the socket's
-    # group added it answers /version and still refuses
-    # /containers/{id}/archive with 403. Two writes are left:
-    #
-    #   [ALERT] Cannot create pidfile /run/haproxy.pid
-    #
-    # as 65534, which the /run tmpfs answers, and /tmp as insurance. The
-    # socket stays the thing worth protecting, and the allowlist protects it.
-    # DOCKER_GID is the socket's group on this host, which render-config.sh
-    # reads from /var/run/docker.sock, because Docker's gid differs between
-    # hosts.
-    user: "65534:65534"
     group_add:
       - "${DOCKER_GID:?run make render}"
-    read_only: true
-    tmpfs:
-      - /run:size=1m,uid=65534,gid=65534
-      - /tmp:size=8m,uid=65534,gid=65534
-    cap_drop: [ALL]
-    security_opt:
-      - no-new-privileges:true
-    healthcheck:
-      # GET /version, which the allowlist above admits (#845). Not
-      # `wget --spider`: that sends HEAD, the GET-only rule refuses it, and a
-      # working proxy would read as unhealthy. The request goes through to the
-      # socket, so this says the proxy AND the daemon behind it answer. busybox
-      # wget from the haproxy Alpine base; --probe proves it.
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2375/version"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 10s
 
   # ---------------------------------------------------------------------------
   # Collection agent for this host: cAdvisor + node metrics, Docker/journal/
@@ -1058,14 +1085,15 @@ services:
     # from the environment instead; the header of that file has the whole story.
     image: grafana/alloy:v1.23.0@sha256:b209f37fad4426ba7ce4bc9911a5b4db3d369502543558845c7d3699fd48fb74
     container_name: alloy
-    # 1024 rather than the shared 512: this is the one service that walks
-    # cgroups, tails the journal and talks to the Docker socket, so it has more
-    # reason than the others to fan out. Observed peak is 20 threads either way.
-    pids_limit: 1024
     # 3.5x the RSS peak. Its working set reads far higher, but the difference
     # is reclaimable page cache from the read-only /rootfs mount below.
     mem_limit: 768m
     memswap_limit: 768m
+    # pids_limit: 1024 rather than the shared 512: this is the one service that
+    # walks cgroups, tails the journal and talks to the Docker socket, so it has
+    # more reason than the others to fan out. Observed peak is 20 threads either
+    # way.
+    #
     # Never `privileged: true`. It is not what makes cAdvisor work (cgroup:
     # host below is), and it would hand every capability to a container that
     # mounts the whole host filesystem, the age key every secret here decrypts
@@ -1075,9 +1103,7 @@ services:
     # The cost is six series from root-only sysfs files
     # (node_rapl_*_joules_total and node_cpu_{core,package}_throttles_total),
     # which node_exporter drops silently. No rule or dashboard uses them.
-    cap_drop: [ALL]
-    security_opt:
-      - no-new-privileges:true
+    #
     # read_only, which #186 proposed to skip on the grounds that it would be
     # performative next to `privileged: true`. That reason left with #188 —
     # there is no privileged flag any more and no CAP_SYS_ADMIN, so this
@@ -1099,13 +1125,73 @@ services:
     # lines, and zero read-only or permission errors in the log. That test ran
     # with its write endpoints blackholed, because a second agent replaying a
     # 24h journal backlog into the live Loki is a real side effect — see #341.
+    #
+    # /rootfs/run: see the note in stacks/lab/compose.yaml's alloy. The same
+    # mask, for #193's proxy as much as #836's.
+    #
+    # Without `cgroup: host` the cAdvisor exporter reports exactly one series,
+    # id="/", and every per-container metric is missing, which the Docker Containers
+    # dashboard and containers.rules.yaml are built on. On cgroup v2 Docker's
+    # default namespace mode is `private`, so the container's own cgroup IS
+    # the root it can see. Nothing errors: the exporter stays healthy and the
+    # dashboard stays empty.
+    #
+    # This is the setting that matters, and it is not a privilege: the
+    # `privileged: true` that sat above was neither necessary nor sufficient for
+    # it. Sufficiency is what #62 found — privileged alone still gave one
+    # series. Necessity is what #188 measured — dropping every capability
+    # changed no container metric at all.
+    #
+    # The command names the directory, so every *.alloy file loads. Mounting one
+    # file is how a host would silently lose its Docker, log or syslog collection.
+    #
+    # The healthcheck: /-/ready over bash's /dev/tcp (#845). The image is Ubuntu
+    # with neither curl nor wget, so bash is the client, and check_compose_health.py
+    # --probe proves bash is still in the image after a bump. /-/ready
+    # answers 503 until the config graph has loaded and 200 after, so this
+    # says the agent is running its config rather than that a process
+    # exists. It does not say the pushes land; the receiving end's alerts
+    # (InstanceDown, LokiIngestionStalled) still say that.
+
+    # shared-block: alloy
+    # Identical in the six stacks that run it; check_shared_blocks.py fails a
+    # change that reaches one copy and not the rest. The reasoning is above the
+    # copy in stacks/observability/compose.yaml.
+    pids_limit: 1024
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    # /rootfs/run is masked for the reason in stacks/lab/compose.yaml's alloy.
+    # /root/.cache was found by `docker diff`, and /tmp is insurance (#186).
     read_only: true
     tmpfs:
       - /tmp:size=32m
       - /root/.cache:size=16m
-      # See the note on /rootfs/run in stacks/lab/compose.yaml's alloy: the
-      # same mask, for #193's proxy as much as #836's.
       - /rootfs/run:size=64k,mode=0755
+    cgroup: host
+    command:
+      - run
+      - --server.http.listen-addr=0.0.0.0:12345
+      # No usage reports to Grafana Labs, as Grafana and Loki send none.
+      - --disable-reporting
+      - --storage.path=/var/lib/alloy/data
+      - /etc/alloy
+    healthcheck:
+      # The estate's probe (#845); stacks/observability/compose.yaml's alloy
+      # has the reasoning.
+      test:
+        - CMD
+        - bash
+        - -c
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/12345
+          && printf 'GET /-/ready HTTP/1.0\r\n\r\n' >&3
+          && head -n1 <&3 | grep -q ' 200 '
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    # end shared-block: alloy
     # Root without DAC_OVERRIDE also cannot read /var/log/auth.log or
     # /var/log/syslog — they are syslog:adm 0640 and root owns neither — which
     # would take out the two file sources in config.alloy and, with them, most
@@ -1139,19 +1225,6 @@ services:
       # whoever ran gen-certs.sh, and root here has no DAC_OVERRIDE to read
       # past that. The ingest proxy and Grafana read their keys the same way.
       - "${RENDER_GID:?run make render}"
-    # Without this the cAdvisor exporter reports exactly one series, id="/",
-    # and every per-container metric is missing, which the Docker Containers
-    # dashboard and containers.rules.yaml are built on. On cgroup v2 Docker's
-    # default namespace mode is `private`, so the container's own cgroup IS
-    # the root it can see. Nothing errors: the exporter stays healthy and the
-    # dashboard stays empty.
-    #
-    # This is the setting that matters, and it is not a privilege: the
-    # `privileged: true` that sat above was neither necessary nor sufficient for
-    # it. Sufficiency is what #62 found — privileged alone still gave one
-    # series. Necessity is what #188 measured — dropping every capability
-    # changed no container metric at all.
-    cgroup: host
     # The core network for its pushes and Prometheus's scrape, and the private
     # one for the socket proxy, which no other service joins.
     networks: [observability, socket-proxy]
@@ -1168,15 +1241,6 @@ services:
       # `alloy-socket-proxy` it starts beside the agent; the socket default in
       # docker.alloy is only a fallback for an agent started without it.
       DOCKER_API: tcp://docker-socket-proxy:2375
-    command:
-      - run
-      - --server.http.listen-addr=0.0.0.0:12345
-      # No usage reports to Grafana Labs, as Grafana and Loki send none.
-      - --disable-reporting
-      - --storage.path=/var/lib/alloy/data
-      # The directory, so every *.alloy file loads. Mounting one file here is
-      # how a host would silently lose its Docker, log or syslog collection.
-      - /etc/alloy
     volumes:
       - ./alloy:/etc/alloy:ro
       - alloy-data:/var/lib/alloy/data
@@ -1237,26 +1301,6 @@ services:
       # syslog now has no way in, which is the point. Bringing one in needs its
       # own decision, not a port reopened here.
       - "${INGEST_BIND_ADDR:-10.0.99.20}:${SYSLOG_TLS_PORT:-6514}:6514/tcp"
-    healthcheck:
-      # /-/ready over bash's /dev/tcp (#845). The image is Ubuntu with neither
-      # curl nor wget, so bash is the client, and check_compose_health.py
-      # --probe proves bash is still in the image after a bump. /-/ready
-      # answers 503 until the config graph has loaded and 200 after, so this
-      # says the agent is running its config rather than that a process
-      # exists. It does not say the pushes land; the receiving end's alerts
-      # (InstanceDown, LokiIngestionStalled) still say that.
-      test:
-        - CMD
-        - bash
-        - -c
-        - >-
-          exec 3<>/dev/tcp/127.0.0.1/12345
-          && printf 'GET /-/ready HTTP/1.0\r\n\r\n' >&3
-          && head -n1 <&3 | grep -q ' 200 '
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 30s
     depends_on:
       # Healthy, now that it can say so (#845): without the proxy every
       # docker.alloy component fails while the agent itself reports fine.
