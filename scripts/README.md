@@ -116,6 +116,7 @@ workflow and a `make` target.
 | `secrets-env.sh` | — | Sourced, not run: a stack's SOPS file as shell variables |
 | `converge.sh` | `converge` | Fetches `main`, refuses it unless GitHub signed it and CI passed, fast-forwards and runs `make up` ([ADR-0021](../docs/adr/0021-converge-on-a-timer-instead-of-deploying-over-ssh.md)) |
 | `record-applied.sh` | via `up` | Records the revision `make up` applied, so converge can tell a hand edit from a deploy |
+| `up.sh` | via `up` | The deploy itself, after the render and under the lock: first-start seeds, `docker compose up`, the post-deploy checks, the image prune and the applied record, in that order |
 | `deploy-lock.sh` | via `up`, `converge` | One deploy of a stack at a time per checkout: `make up` waits for the holder, and converge leaves a held stack for its next run |
 | `reload-config.sh` | `reload` | Reloads Prometheus, Alertmanager and the exporters; restarts Alloy, the ingest relay, the socket proxy and Home Assistant |
 | `check_mounted_config.py`, `check_container_health.py`, `check_alert_channels.py` | via `up`; also `check-alert-channels` | After a deploy: each container runs the repo's config, its healthcheck passes, and Alertmanager can read every receiver URL |
