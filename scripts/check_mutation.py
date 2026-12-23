@@ -33,9 +33,12 @@ WHICH SUITES A RUN MUTATES
 The weekly workflow, mutation.yml, mutates every suite (ADR-0225): `--all`
 split over eight runners by `--shard I/N`. Mutating them all made about 54,000
 mutants when this was written, and the shards' first run took about three and
-a half hours between them, so one job is not enough. The split is fixed by the suites' file sizes, and
-every suite is in exactly one shard. `make mutation` runs `--all` on one host
-with the cores for it.
+a half hours between them, so one job is not enough. The split is fixed by the
+seconds each suite cost in an earlier run, in scripts/mutation-seconds.json
+(ADR-0232), and every suite is in exactly one shard. A suite that file does not
+name is weighed by its size, and a cost that has gone stale only makes the
+shards less even. Each run prints the seconds to record there. `make mutation`
+runs `--all` on one host with the cores for it.
 
 `--base REF` mutates only the suites changed since REF, for an author who wants
 the answer before the week is out. A change to this script or its pins mutates
@@ -46,8 +49,9 @@ a full run does.
 
 A MUTANT THAT NEVER STOPS
 
-mutmut limits a mutant's time, not its memory, and the limit is fifteen times
-the suite's own. A mutant that turns a loop's `i += 1` into `i = 1` can append
+mutmut limits a mutant's time, to TIMEOUT times the suite's own plus a second.
+Its default is fifteen, and at that hung mutants held a runner for 16 minutes
+at a stretch (ADR-0232). It does not limit memory. A mutant that turns a loop's `i += 1` into `i = 1` can append
 to a list for all of it, which is enough to take a hosted runner down with
 every score it had (ADR-0230). So the shim lets each test grow by at most
 MEMORY_CAP: the mutant raises MemoryError, its suite fails, and it counts as
@@ -95,6 +99,7 @@ import tempfile
 REPO = pathlib.Path(__file__).resolve().parent.parent
 SCRIPTS = REPO / "scripts"
 FLOORS = SCRIPTS / "mutation-floors.json"
+SECONDS = SCRIPTS / "mutation-seconds.json"
 REQUIREMENTS = SCRIPTS / "requirements-mutation.txt"
 # A change to either of these mutates this script's own suite, as a smoke
 # test of the machinery; re-measuring every suite is `make mutation`'s job.
@@ -104,6 +109,12 @@ STALE = 2
 # What one test may add to its process. mutmut runs one mutant a core, and a
 # hosted runner has 4 GB a core.
 MEMORY_CAP = 2 * 1024**3
+# What a fixture's child process may use in all, cap or no cap. It is a hard
+# limit because the child sets its own soft one: a mutant that multiplied a
+# fixture's sizes by 1024 asked for 16 GB and took the runner down (ADR-0232).
+CHILD_CAP = 1024**3
+# How many times its suite's own time a mutant may run before it counts as hung.
+TIMEOUT = 5
 KILLED = {"killed", "timeout", "caught by type check"}
 NOT_KILLED = {"survived", "no tests"}
 # What mutmut can also say about a mutant, none of which counts either way:
@@ -200,6 +211,11 @@ def parse_results(text: str) -> dict[str, dict[str, int]]:
     return out
 
 
+def spent(meta: str) -> float:
+    """The seconds a suite's mutants ran for, from the .meta file mutmut keeps beside it."""
+    return sum(json.loads(meta)["durations_by_key"].values())
+
+
 def check_floors(suites: list[str], floors: dict[str, int]) -> list[str]:
     """Every suite has a floor and every floor a suite, mutated or not."""
     problems = [f"{s}: has no mutation floor; run make mutation-floor" for s in suites if s not in floors]
@@ -235,9 +251,17 @@ def parse_shard(text: str) -> tuple[int, int] | None:
     return (index, total) if 1 <= index <= total else None
 
 
-def shard(sizes: dict[str, int], index: int, total: int) -> list[str]:
+def weigh(sizes: dict[str, int], seconds: dict[str, float]) -> dict[str, float]:
+    """What each suite costs: its recorded seconds, or its size at the recorded suites' rate."""
+    known = [s for s in sizes if s in seconds]
+    size = sum(sizes[s] for s in known)
+    rate = sum(seconds[s] for s in known) / size if size else 1.0
+    return {s: seconds[s] if s in seconds else sizes[s] * rate for s in sizes}
+
+
+def shard(sizes: dict[str, float], index: int, total: int) -> list[str]:
     """The suites in part `index` of `total`: largest first, each to the lightest part."""
-    load = [0] * total
+    load = [0.0] * total
     mine = []
     for name in sorted(sizes, key=lambda s: (-sizes[s], s)):
         part = load.index(min(load))
@@ -322,7 +346,7 @@ def config(picked: list[str], top: list[str]) -> str:
     """mutmut's setup.cfg: the suites to mutate, the shim, and the rest of the tree beside them."""
     cfg = ["[mutmut]", "source_paths="]
     cfg += [f"    {s}" for s in picked]
-    cfg += ["pytest_add_cli_args_test_selection=mutation_shim/", "also_copy="]
+    cfg += [f"timeout_multiplier={TIMEOUT}", "pytest_add_cli_args_test_selection=mutation_shim/", "also_copy="]
     cfg += [f"    {name}" for name in top]
     return "\n".join(cfg) + "\n"
 
@@ -350,7 +374,8 @@ def stage(work: pathlib.Path, picked: list[str]) -> None:
 
 def allocates(body: str) -> bool:
     """Whether this code, run in a child process that has capped(), gets the memory it asks for."""
-    run = subprocess.run([sys.executable, "-c", CAPPED + body], capture_output=True, check=False)
+    ceiling = f"import resource\nresource.setrlimit(resource.RLIMIT_AS, ({CHILD_CAP}, {CHILD_CAP}))\n"
+    run = subprocess.run([sys.executable, "-c", ceiling + CAPPED + body], capture_output=True, check=False)
     return run.returncode == 0
 
 
@@ -375,6 +400,7 @@ def measure(picked: list[str]) -> tuple[dict[str, float], list[str]]:
             [*tool, "results", "--all", "true"], cwd=work, env=env, capture_output=True, text=True, check=True
         )
         counts = parse_results(res.stdout)
+        cost = {s: spent((work / "mutants" / f"{s}.meta").read_text(encoding="utf-8")) for s in picked}
     measured = {}
     for s in picked:
         measured[s] = score(counts.get(s, {}))
@@ -382,7 +408,7 @@ def measure(picked: list[str]) -> tuple[dict[str, float], list[str]]:
         print(
             f"  {s}: {measured[s]:.1f}% "
             f"({sum(c.get(k, 0) for k in KILLED)} killed, {c.get('survived', 0)} survived, "
-            f"{c.get('no tests', 0)} no tests)"
+            f"{c.get('no tests', 0)} no tests) in {cost[s]:.0f}s"
         )
     return measured, problems
 
@@ -405,6 +431,7 @@ def self_test() -> int:
     parsed = parse_results(results)
     suites_ = ["scripts/a.py", "scripts/b.py"]
     sizes = {"a": 9, "b": 5, "c": 4, "d": 3, "e": 1}
+    costs = {"a": 2.0, "e": 98.0, "gone": 7.0}
     parts = [shard(sizes, i, 3) for i in (1, 2, 3)]
     cases = [
         ("scores at their floors pass", n(ok), 0),
@@ -444,7 +471,7 @@ def self_test() -> int:
             "mutmut is told what to mutate, which tests to run and what they need beside them",
             config(suites_, ["docs", "scripts"]),
             (
-                "[mutmut]\nsource_paths=\n    scripts/a.py\n    scripts/b.py\n"
+                "[mutmut]\nsource_paths=\n    scripts/a.py\n    scripts/b.py\ntimeout_multiplier=5\n"
                 "pytest_add_cli_args_test_selection=mutation_shim/\nalso_copy=\n    docs\n    scripts\n"
             ),
         ),
@@ -457,6 +484,17 @@ def self_test() -> int:
         ("a run with neither --all nor --base is refused", main(["--update"]), 2),
         ("the shards are balanced by size, largest first", parts, [["a"], ["b", "e"], ["c", "d"]]),
         ("the shards together hold every suite exactly once", sorted(s for p in parts for s in p), sorted(sizes)),
+        (
+            "a suite is weighed by its recorded seconds, or by its size at the same rate",
+            weigh(sizes, costs),
+            {"a": 2.0, "b": 50.0, "c": 40.0, "d": 30.0, "e": 98.0},
+        ),
+        ("with nothing recorded the suites are weighed by size", weigh(sizes, {}), sizes),
+        (
+            "a suite's cost is the time all its mutants ran",
+            spent('{"exit_code_by_key": {"x": 1}, "durations_by_key": {"x": 1.5, "y": 2.0}}'),
+            3.5,
+        ),
         ("one shard of one is every suite", shard(sizes, 1, 1), sorted(sizes)),
         ("a shard is read as part and total", [parse_shard("1/8"), parse_shard("8/8")], [(1, 8), (8, 8)]),
         (
@@ -499,6 +537,11 @@ def self_test() -> int:
                 "the cap is lifted after the test",
                 allocates(f"with capped({64 * mb}): pass\nbytearray({128 * mb})"),
                 True,
+            ),
+            (
+                "a fixture's child cannot grow past its ceiling, whatever cap it sets",
+                allocates(f"with capped({16 * CHILD_CAP}): bytearray({2 * CHILD_CAP})"),
+                False,
             ),
             (
                 "a capped test cannot grow past its cap",
@@ -550,7 +593,8 @@ def main(argv: list[str]) -> int:
     floors = json.loads(FLOORS.read_text(encoding="utf-8")) if FLOORS.is_file() else {}
     picked = pick(every, changed)
     if part[1] > 1:
-        picked = shard({s: (REPO / s).stat().st_size for s in picked}, *part)
+        seconds = json.loads(SECONDS.read_text(encoding="utf-8")) if SECONDS.is_file() else {}
+        picked = shard(weigh({s: (REPO / s).stat().st_size for s in picked}, seconds), *part)
     measured: dict[str, float] = {}
     problems: list[str] = []
     if picked:

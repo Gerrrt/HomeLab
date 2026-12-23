@@ -150,7 +150,7 @@ documents for different readers.
   180 days, and the issue quotes its reason
   ([ADR-0186](docs/adr/0186-answer-cve-findings-that-do-not-apply-with-vex.md)).
 - **Documented decisions and runbooks.**
-  <!-- GEN count:adrs -->231 ADRs<!-- /GEN --> covering what was chosen
+  <!-- GEN count:adrs -->232 ADRs<!-- /GEN --> covering what was chosen
   and what was rejected — including the costs accepted knowingly;
   <!-- GEN count:runbooks -->68 runbooks<!-- /GEN --> for the operations that are easy to get wrong at 1am, one of which
   is the handover page a successor reads first. Every warning and critical

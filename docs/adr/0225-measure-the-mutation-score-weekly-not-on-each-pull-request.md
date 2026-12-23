@@ -8,6 +8,9 @@
 > [ADR-0230](0230-cap-the-memory-a-mutant-may-use.md), 2026-12.** It was one
 > runaway mutant, not the size of the runs, so a shard that is shut down is
 > not a reason to add shards. The weekly run and its eight shards stand.
+>
+> **The split is by measured time, not file size,** since
+> [ADR-0232](0232-split-the-mutation-run-by-measured-time.md), 2026-12.
 
 ## Context
 
