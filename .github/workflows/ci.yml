@@ -868,6 +868,7 @@ jobs:
             'stacks/sensitive/glance/**', 'stacks/sensitive/wealthfolio/**',
             'stacks/soc/compose.yaml',
             'stacks/soc/Caddyfile',
+            'stacks/observability/compose.yaml',
             'scripts/seed-validation-env.sh', 'scripts/check_hardened_boot.sh') }}
           restore-keys: boot-proofs-
 
@@ -973,6 +974,20 @@ jobs:
         run: >-
           ./scripts/check_hardened_boot.sh --stack soc
           --service caddy --proof-cache .boot-proofs/proofs.txt
+
+      # speedtest-tracker on prometheus. 1.15.3-ls188, pinned by Dependabot on
+      # 2026-12-20, shipped without /app/www: nginx answered every path with
+      # its default page and a 200, the status-only healthcheck stayed healthy
+      # for 39 hours, and no test ran. #2393 made the healthcheck read the
+      # app's own JSON from /api/healthcheck; this boots the pinned image so
+      # the next such release fails here rather than after converge deploys
+      # it. --writable-root because its s6 init writes under / and the
+      # compose file says so; capabilities and no-new-privileges still hold.
+      - name: Boot speedtest-tracker under its hardening
+        run: >-
+          ./scripts/check_hardened_boot.sh --stack observability
+          --service speedtest-tracker --writable-root
+          --proof-cache .boot-proofs/proofs.txt
 
   # ---------------------------------------------------------------------------
   secret-scan:
