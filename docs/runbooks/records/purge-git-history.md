@@ -129,7 +129,10 @@ git push --force --tags origin
 - GitHub keeps unreachable objects for a while. To have them purged sooner, ask
   GitHub Support to run garbage collection on the repository. The request for
   the 2026-08-19 purge is tracked on
-  [#2389](https://github.com/Gerrrt/HomeLab/issues/2389).
+  [#2389](https://github.com/Gerrrt/HomeLab/issues/2389). To see whether it has
+  happened, run `gh api repos/Gerrrt/HomeLab/commits/647d90a --jq .sha`, and the
+  same for `21afcad`, `efb2632` and `ee3d443`. A `404` means GitHub has collected
+  that commit.
 - **Pull requests hold the old commits too, closed and merged ones included.**
   GitHub keeps a reference for each, a force-push does not move it, and only
   GitHub Support can remove it. One left anywhere blocks the collection. Ask in
