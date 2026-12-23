@@ -294,13 +294,8 @@ lab_honey_description: "Veeam B&R service. Temp pw Veeam!Backup2026, rotate afte
 # move both here. A domain that already runs the pinned version never downloads,
 # so a stale pin only stops a rebuild or a new guest. scripts/check_tool_versions.py
 # reads the version on Microsoft's page weekly and says when it has moved.
-#
-# Held at 15.22 on 2026-12-22, with 15.31 out: 15.3 (2026-12-09) is a rewrite in
-# Rust, and an upgrade swaps the driver on both domain controllers. Try it on one
-# guest first and compare its events. Until this moves, a rebuild or a new guest
-# fails at the checksum, because the URL no longer serves 15.22.
-sysmon_version: "15.22"
-sysmon_zip_sha256: 00ecf1b46aec99299d3ae0bca79dc621458bd014b20b509d7c5c8e8c8611aa54
+sysmon_version: "15.31"
+sysmon_zip_sha256: 7f9a33d68973834b02f0b37409aaf46f1d0b69e5f2ea3b1b5006b48b9da8660c
 # The vendored config's sha256, read from VENDORED rather than written twice.
 # Sysmon records the hash of the file it was configured from as ConfigHash, so
 # roles/sysmon reapplies on a mismatch and verify.yml fails on one.

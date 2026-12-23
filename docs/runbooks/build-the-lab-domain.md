@@ -1359,9 +1359,8 @@ config is sysmon-modular's balanced profile, vendored at one release.
   Move `sysmon_version` and `sysmon_zip_sha256` in
   [`group_vars/all.yaml`](../../ansible/inventory/group_vars/all.yaml)
   together, then apply.
-  The pin is held at 15.22 as of 2026-12-22, so a rebuild fails there now:
-  15.31 follows a rewrite in Rust and is untried here. Apply it to one guest
-  first (`--limit`) and compare its events before the domain controllers.
+  An upgrade swaps a kernel driver, so apply it to one guest first (`--limit`),
+  compare its events, and take the domain controllers last.
 
 Wazuh reads this channel through the `default` group's shared `agent.conf` on
 `odin` ([#1035](https://github.com/Gerrrt/HomeLab/issues/1035),
