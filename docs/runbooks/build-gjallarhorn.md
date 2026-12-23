@@ -138,16 +138,78 @@ Install the team server as a durable service, on `gjallarhorn` over SSH from
    encrypted by another rule: delete it and stop. `secrets-init` also says to
    back the key up and to run `make up`. Do neither: the key has no backup by
    decision (ยง0), and this guest runs no stack.
-3. **Not yet done: the systemd service.** The server is meant to run as a
-   dedicated unit so its state survives a reboot (Sliver ships
-   `sliver-server daemon`; data under `/var/lib/sliver`), but no unit file is
-   written here yet, and nothing below enables one. Until a step that writes
-   the unit and runs `systemctl enable --now` lands, nothing here makes the
-   server come back after a reboot. The one command this step has today makes
-   the operator config, on `gjallarhorn`, into memory rather than onto the disk:
+3. **The durable service, then the operator config against it.** As of
+   2026-12-22 this unit is written here but **not yet set up on the live
+   guest**; the commands below have not run there. Run them on `gjallarhorn`.
+
+   Sliver keeps its certificate authority under its root directory
+   (`$SLIVER_ROOT_DIR`, else the running user's `~/.sliver`), and an operator
+   config carries a client certificate signed by that CA. So the service and the
+   `operator` command must share one user **and** one root directory, or the
+   server refuses the console login. Pin both to a dedicated `sliver` user and
+   `/var/lib/sliver`, and enable the service first so it mints the CA the
+   operator config is then cut from.
+
+   A dedicated unprivileged user, so a flaw in the server process yields that
+   account and not root:
 
    ```zsh
-   sudo sliver-server operator --name gerrrt --lhost 10.0.30.33 --permissions all --save /dev/shm/gerrrt.cfg
+   sudo useradd --system --home-dir /var/lib/sliver --shell /usr/sbin/nologin sliver
+   ```
+
+   The unit. `daemon` binds the multiplayer console listener itself, and
+   `StartPersistentJobs` replays saved listeners on start, so the HTTPS implant
+   job of ยง3 returns after a reboot. The sandbox mirrors
+   `redteam-c2-infra`'s `sliver_teamserver` unit, adapted because the binary is
+   in `/usr/local/bin` and the state in `/var/lib/sliver`:
+
+   ```zsh
+   sudo tee /etc/systemd/system/sliver.service >/dev/null <<'UNIT'
+   [Unit]
+   Description=Sliver C2 team server (gjallarhorn)
+   Documentation=https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-gjallarhorn.md
+   After=network-online.target
+   Wants=network-online.target
+
+   [Service]
+   User=sliver
+   Group=sliver
+   Environment=SLIVER_ROOT_DIR=/var/lib/sliver
+   StateDirectory=sliver
+   StateDirectoryMode=0700
+   ExecStart=/usr/local/bin/sliver-server daemon --lhost 10.0.30.33 --lport 31337
+   Restart=on-failure
+   RestartSec=5
+   NoNewPrivileges=true
+   ProtectSystem=strict
+   ProtectHome=true
+   PrivateTmp=true
+   ReadWritePaths=/var/lib/sliver
+
+   [Install]
+   WantedBy=multi-user.target
+   UNIT
+   ```
+
+   `StateDirectory=sliver` creates `/var/lib/sliver` owned by `sliver` at `0700`
+   and keeps it writable under `ProtectSystem=strict`. Binding to `10.0.30.33`
+   on `31337` is what ยง4's Hicks rule admits; `network-online.target` makes the
+   address exist before the bind. Enable it, and confirm it is listening:
+
+   ```zsh
+   sudo systemctl daemon-reload && sudo systemctl enable --now sliver.service
+   ```
+
+   ```zsh
+   systemctl is-active sliver.service && sudo ss -ltn 'sport = :31337'
+   ```
+
+   `active`, and a listener on `10.0.30.33:31337`. Then cut the operator config
+   as the **same** user and root directory, so it matches the CA the service
+   just made:
+
+   ```zsh
+   sudo -u sliver env SLIVER_ROOT_DIR=/var/lib/sliver /usr/local/bin/sliver-server operator --name gerrrt --lhost 10.0.30.33 --permissions all --save /dev/shm/gerrrt.cfg
    ```
 
    `gerrrt.cfg` is an operator credential: whoever holds it controls the server.
@@ -407,7 +469,17 @@ From the Hicks workstation, connect with the `gerrrt.cfg` operator config from ย
 
    `net0` is on `vmbr0`, there is no `net1`, `onboot` is 0, and the tags include
    `on-demand`.
-2. **The tunnel is up and outbound.** On `gjallarhorn`:
+2. **The team server runs as its own user and survives a reboot.** On
+   `gjallarhorn`:
+
+   ```zsh
+   systemctl is-enabled sliver.service && systemctl show -p User -p MainPID sliver.service && sudo ss -ltn 'sport = :31337'
+   ```
+
+   `enabled`, `User=sliver`, a non-zero `MainPID`, and a listener on
+   `10.0.30.33:31337`. The console answers from `gerrrt.cfg` because the config
+   and the daemon share one CA under `/var/lib/sliver` (ยง2).
+3. **The tunnel is up and outbound.** On `gjallarhorn`:
 
    ```zsh
    ssh gerrrt@10.0.30.33 'sudo wg show wg-c2 && ip route get 1.1.1.1'
@@ -416,10 +488,10 @@ From the Hicks workstation, connect with the `gerrrt.cfg` operator config from ย
    `wg show` lists the redirector as the one peer with a recent handshake; the
    default route still leaves by VLAN 30, not the tunnel (only implant traffic
    rides it).
-3. **It does not touch the estate's own network as C2.** `gjallarhorn` has no
+4. **It does not touch the estate's own network as C2.** `gjallarhorn` has no
    `vmbr1` leg and beacons nothing on VLAN 30; the lab-domain C2 stays the
    in-range Sliver of ADR-0095, so the SOC baseline is unchanged.
-4. **The fence holds.** It is loaded, and will be at boot, on `gjallarhorn`:
+5. **The fence holds.** It is loaded, and will be at boot, on `gjallarhorn`:
 
    ```zsh
    systemctl is-enabled nftables.service; sudo nft list chain inet c2_in input | grep -c 'policy drop'
@@ -437,7 +509,7 @@ From the Hicks workstation, connect with the `gerrrt.cfg` operator config from ย
    redirector, the same test against the tunnel address (`10.99.0.1` in
    `redteam-c2-infra`) prints `124` on `22` and on `31337`, and `0` on `8443`
    once the listener is started.
-5. **An implant answers.** With the redirector up, deliver a test implant to an
+6. **An implant answers.** With the redirector up, deliver a test implant to an
    authorized external training target; it calls the redirector's `:443` and
    appears in the console. Lab, authorized-training and HackTheBox traffic only
    (ADR-0214) โ€” never paid client work.
