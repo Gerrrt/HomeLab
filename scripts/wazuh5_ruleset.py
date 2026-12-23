@@ -19,8 +19,9 @@ Commands:
 
   check    Static, no indexer: the files parse, every rule names the
            integration, the regexes are ones the 5.0 rule engine runs as
-           written, every rule has a case that must fire it, and the honey
-           rules watch the account ansible makes (ADR-0188).
+           written, every rule has a case that must fire it, the honey
+           rules watch the account ansible makes (ADR-0188), and the case
+           files soc's 4.x tests also have still match them (mirror, below).
   load     Make the draft space match the files: create and update
            decoders and rules, and delete rules the files no longer name (a
            decoder removed from decoders/ is not deleted, and stays in the
@@ -70,6 +71,10 @@ sys.path.insert(0, str(REPO / "scripts"))
 from wazuh_rule_cases import event_xml
 
 RULESET = REPO / "stacks/scratch/wazuh/ruleset"
+SOC_TESTS = REPO / "stacks/soc/wazuh/manager/tests"
+# The case files kept on both sides. Named, so that deleting or renaming one
+# copy fails instead of ending the comparison.
+MIRRORED = {"atomics.json", "directory.json", "honey-credentials.json"}
 GROUP_VARS = REPO / "ansible/inventory/group_vars/all.yaml"
 CONTAINER = "scratch-wazuh-indexer"
 CERTS = "/usr/share/wazuh-indexer/config/certs"
@@ -100,18 +105,23 @@ class Failed(Exception):
 # ---------------------------------------------------------------- the files
 
 
-def read_ruleset(root: pathlib.Path) -> dict:
-    def load(p: pathlib.Path) -> object:
-        try:
-            return json.loads(p.read_text(encoding="utf-8"))
-        except (OSError, ValueError) as e:
-            raise Failed(f"{p}: {e}") from e
+def read_json(p: pathlib.Path) -> object:
+    try:
+        return json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        raise Failed(f"{p}: {e}") from e
 
+
+def read_cases(tests: pathlib.Path) -> dict:
+    return {p.name: read_json(p) for p in sorted(tests.glob("*.json"))}
+
+
+def read_ruleset(root: pathlib.Path) -> dict:
     return {
-        "integration": load(root / "integration.json"),
-        "decoders": [load(p) for p in sorted((root / "decoders").glob("*.json"))],
-        "rules": {p.stem: load(p) for p in sorted((root / "rules").glob("*.json"))},
-        "tests": {p.name: load(p) for p in sorted((root / "tests").glob("*.json"))},
+        "integration": read_json(root / "integration.json"),
+        "decoders": [read_json(p) for p in sorted((root / "decoders").glob("*.json"))],
+        "rules": {p.stem: read_json(p) for p in sorted((root / "rules").glob("*.json"))},
+        "tests": read_cases(root / "tests"),
     }
 
 
@@ -265,6 +275,53 @@ def check(rs: dict, honey: str | None) -> list[str]:
             re.search(rx, honey) and re.search(rx, honey.upper()) and not re.search(rx, honey + "2") for rx in rxs
         ):
             problems.append(f"rules/{s}.json: its regex is not the honey account {honey!r} in any case, and only it")
+    return problems
+
+
+def mirror(rs: dict, soc: dict[str, dict]) -> list[str]:
+    """Where tests/ has drifted from soc's 4.x cases (SOC_TESTS).
+
+    Case by case, in order: the event is the same, and a 4.x rule N that is
+    ported here as homelab-N is expected, and named, as homelab-N. A 4.x rule
+    with no such port (a stock rule, or 100123) leaves the 5.0 expectation
+    free, but for the numbered ports, which must still agree. Only `check`
+    runs this: `load` must be able to try a case soc does not have yet.
+    """
+    problems: list[str] = []
+    ours = rs["tests"]
+    for name in sorted(MIRRORED | (ours.keys() & soc.keys())):
+        if name not in ours or name not in soc:
+            problems.append(f"tests/{name}: missing from {'scratch' if name not in ours else 'soc'}, and both keep it")
+            continue
+        a, b = soc[name].get("cases", []), ours[name].get("cases", [])
+        if len(a) != len(b):
+            problems.append(f"tests/{name}: soc has {len(a)} cases and scratch {len(b)}")
+        for n, (four, five) in enumerate(zip(a, b, strict=False), 1):
+            where = f"tests/{name}: case {n}, {five.get('name')!r},"
+            differ = sorted(
+                k
+                for k in (four.keys() | five.keys()) - {"name", "expect", "expect_standard"}
+                if four.get(k) != five.get(k)
+            )
+            if differ:
+                problems.append(f"{where} differs from soc's {four.get('name')!r} in {', '.join(differ)}")
+                if len(a) != len(b):
+                    break  # a case added or removed here shifts every later one
+                continue
+            ids = expected(four)
+            ported = {i for i in ids if f"homelab-{i}" in rs["rules"]}
+            want = {f"homelab-{i}" for i in ported}
+            have = expected(five)
+            if ported != ids:
+                have = {e for e in have if re.fullmatch(r"homelab-\d+", e)}
+            if have != want:
+                problems.append(f"{where} expects {sorted(have)}, but soc's case means {sorted(want)}")
+            elif ported == ids:
+                title = four.get("name", "")
+                for i in ported:
+                    title = re.sub(rf"\b{i}\b", f"homelab-{i}", title)
+                if five.get("name") != title:
+                    problems.append(f"{where} is named {title!r} in soc")
     return problems
 
 
@@ -844,6 +901,72 @@ def self_test() -> int:
         ),
         "more rules than a detector holds fails",
     )
+    # mirror(): the real files agree, and each way of drifting is caught.
+    soc = read_cases(SOC_TESTS)
+    t(mirror(real, soc) == [], "the real cases match soc's")
+
+    def drifted(edit: Callable[[dict, dict], object]) -> list[str]:
+        rs, four = json.loads(json.dumps([real, soc]))
+        edit(rs["tests"], four)
+        return mirror(rs, four)
+
+    ad, honeyed = "directory.json", "honey-credentials.json"
+    one = drifted(lambda five, four: four[ad]["cases"][0]["data"].update(TargetUserName="someone"))
+    t(len(one) == 1 and "case 1," in one[0] and one[0].endswith("in data"), "an event edited on one side fails, once")
+    t(
+        has(drifted(lambda five, four: five[ad]["cases"][0].update(channel="System")), "in channel"),
+        "a field only one side has fails",
+    )
+    t(
+        has(drifted(lambda five, four: four[ad]["cases"].pop()), "soc has 25 cases and scratch 26"),
+        "a case missing from soc fails",
+    )
+    t(
+        has(drifted(lambda five, four: five[ad]["cases"].pop()), "soc has 26 cases and scratch 25"),
+        "a case missing from scratch fails",
+    )
+    t(
+        len(drifted(lambda five, four: four[ad]["cases"].pop(1))) == 2,
+        "a case missing from the middle is reported where the files part, not for every case after",
+    )
+    t(
+        drifted(lambda five, four: five.pop(ad)) == [f"tests/{ad}: missing from scratch, and both keep it"]
+        and drifted(lambda five, four: four.pop(ad)) == [f"tests/{ad}: missing from soc, and both keep it"],
+        "a mirrored file gone from either side fails",
+    )
+    t(
+        has(
+            drifted(lambda five, four: five[ad]["cases"][0].update(expect=None)), "soc's case means ['homelab-100100']"
+        ),
+        "a ported rule soc expects and scratch does not fails",
+    )
+    t(
+        has(drifted(lambda five, four: four[ad]["cases"][0].update(expect=None)), "soc's case means []"),
+        "a rule scratch expects and soc does not fails",
+    )
+    t(
+        has(
+            drifted(lambda five, four: five[honeyed]["cases"][2].update(expect="homelab-100120")), "soc's case means []"
+        ),
+        "a numbered port is still held where soc expects a rule 5.0 does not have",
+    )
+    t(
+        drifted(lambda five, four: five["atomics.json"]["cases"][0].update(expect=None)) == [],
+        "what stands in for a stock 4.x rule is free",
+    )
+    t(
+        has(drifted(lambda five, four: five[ad]["cases"][0].update(name="renamed")), "in soc"),
+        "a case renamed on one side fails",
+    )
+    t(
+        has(
+            drifted(
+                lambda five, four: [side.update(new={"cases": [{"event": n}]}) for n, side in enumerate((five, four))]
+            ),
+            "tests/new: case 1",
+        ),
+        "a new file both sides have is compared without being listed",
+    )
     t(
         expected({"expect": ["a", "b"]}) == {"a", "b"}
         and expected({"expect": None}) == set()
@@ -1013,6 +1136,8 @@ def main() -> int:
     try:
         rs = read_ruleset(a.ruleset)
         problems = check(rs, honey_account(GROUP_VARS))
+        if a.command == "check":
+            problems += mirror(rs, read_cases(SOC_TESTS))
         for p in problems:
             print(f"FAIL {p}")
         if problems or a.command == "check":
