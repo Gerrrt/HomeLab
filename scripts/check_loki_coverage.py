@@ -218,12 +218,14 @@ def _split_selector(fragment: str) -> tuple[str, str]:
     # The range is the last bracketed group outside a string. Found by scanning
     # rather than by rpartition, for the same reason as above: `[0-9]{1,3}` in
     # a regex would otherwise be read as the range.
-    quote, last_open = "", -1
+    quote, last_open, escaped = "", -1, False
     for j, ch in enumerate(rest):
-        if quote:
+        if escaped:
+            escaped = False
+        elif quote:
             if quote == '"' and ch == "\\":
-                continue
-            if ch == quote:
+                escaped = True
+            elif ch == quote:
                 quote = ""
         elif ch in '`"':
             quote = ch
@@ -591,6 +593,30 @@ def self_test() -> int:
         "a ) inside a backtick filter does not close count_over_time",
         [('{app="x"}', "|~ `session closed) for user`")],
         split_fragments(paren),
+    )
+    check(
+        "an escaped quote does not end a string, in the selector, the filter or the range scan",
+        [('{app="a\\"}b"}', '|= "c\\") [d" |= "e"')],
+        split_fragments('sum(count_over_time({app="a\\"}b"} |= "c\\") [d" |= "e" [5m]))'),
+    )
+    check(
+        "a backslash in a backtick string escapes nothing",
+        [("{app=`a\\`}", "|= `b\\`")],
+        split_fragments("sum(count_over_time({app=`a\\`} |= `b\\` [5m]))"),
+    )
+    check(
+        "a nested call's ) does not close count_over_time, and what follows it is left out",
+        [('{app="x"}', "| unwrap duration(took) | took > 1")],
+        split_fragments('sum(count_over_time({app="x"} | unwrap duration(took) | took > 1 [5m])) > (3)'),
+    )
+    check(
+        "a fragment with no selector is no fragment, and one with no range keeps its whole pipeline",
+        [[], [('{app="x"}', '|= "y"')], [('{app="x"}', "")]],
+        [
+            split_fragments("count_over_time(x [5m])"),
+            split_fragments('count_over_time({app="x"} |= "y")'),
+            split_fragments('count_over_time({app="x"}[5m])'),
+        ],
     )
     check(
         "negative filters are dropped and positive ones kept",

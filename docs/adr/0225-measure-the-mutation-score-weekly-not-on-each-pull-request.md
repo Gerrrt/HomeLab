@@ -3,6 +3,12 @@
 **Status:** Accepted · 2026-12 · amends
 [ADR-0197](0197-hold-the-python-suites-to-a-mutation-score-that-only-rises.md)
 
+> [!NOTE]
+> **Why the runners were shut down is corrected by
+> [ADR-0230](0230-cap-the-memory-a-mutant-may-use.md), 2026-12.** It was one
+> runaway mutant, not the size of the runs, so a shard that is shut down is
+> not a reason to add shards. The weekly run and its eight shards stand.
+
 ## Context
 
 [ADR-0197](0197-hold-the-python-suites-to-a-mutation-score-that-only-rises.md)
