@@ -1355,12 +1355,6 @@ What has to be true around it is here.
   `actual-front`'s fixed subnet, `172.28.98.0/24`, whose only members are
   Caddy and Actual. Until 2026-12-22 it named Caddy's `172.28.99.2` on
   `sensitive`, which Actual left in #2258, so every login counted as Caddy's.
-- **Compressed request bodies were refused until 2026-12-22.** Caddy
-  answered 415 to any request to `actual.matrix.elysium` that carried a
-  `Content-Encoding` header, because body-parser 2.3.0, which 26.11.0
-  shipped, let one compressed body with trailing bytes crash the server
-  (CVE-2026-111181). The running image has body-parser 2.4.0, the fixed
-  release, so the rule is gone.
 - **No bank sync.** GoCardless and SimpleFIN are configured in the app, and
   neither is. Transactions come in as imported files (OFX, QFX, QIF, CSV,
   CAMT). Turning bank sync on is a decision ([ADR-0062] §4). It puts a third

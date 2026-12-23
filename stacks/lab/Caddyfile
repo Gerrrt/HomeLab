@@ -64,10 +64,8 @@
 	}
 }
 
-# THE ROUTES (#1430). Each port's allowlist is a snippet. They were written
-# that way so the plain ports and their TLS twins could not drift apart while
-# the agents moved; since 2026-11-12 the plain ports are gone and the TLS sites
-# below are the only way in.
+# THE ROUTES (#1430). Each port's allowlist is a snippet; the TLS sites below
+# are the only way in.
 (prometheus_routes) {
 	import ingest_auth
 
