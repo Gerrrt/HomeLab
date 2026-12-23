@@ -32,7 +32,8 @@ What an entry here may contain:
 1. [**Nothing blocks these**](https://github.com/Gerrrt/HomeLab/milestone/1)
    — first because nothing gates them; most wait on an upstream release.
 2. [**exercises**](https://github.com/Gerrrt/HomeLab/milestone/5) — the
-   pipeline is built; what is left is using it, one exercise per weakness.
+   pipeline is built; what is left is using it, one exercise per weakness, and
+   then adding to it in ADR-0226's order.
 3. [**last**](https://github.com/Gerrrt/HomeLab/milestone/6) — gated on the
    domain, on a household observation, on something to publish, or on
    `Saruman`'s memory.
@@ -54,18 +55,12 @@ Closes when it is empty.
   that lets it connect, the HomePods' ports read from the firewall log while
   pairing, and the lines in `network.md` and `security.md` that say Home
   Assistant has not added them yet.
-- **[#1240](https://github.com/Gerrrt/HomeLab/issues/1240) Retire
-  `ring_push_guard`.** Decided by
-  [ADR-0101](adr/0101-patch-ring-doorbells-push-parser-locally-until-upstream-ships-a-fix.md).
-  Gate: a Home Assistant release that pins a `ring_doorbell` with the
-  missing-`ding.id` fix (python-ring-doorbell#540 or #556). Until then the
-  patch stays, and the issue tracks it.
 - **[#1383](https://github.com/Gerrrt/HomeLab/issues/1383) Retire
-  `ring_push_guard`'s firebase_messaging patch.** Decided by
+  `ring_push_guard`.** Decided by
   [ADR-0110](adr/0110-patch-firebase-messagings-header-parsing-locally-until-upstream-ships-a-fix.md).
   Gate: a Home Assistant release that pulls a `firebase-messaging` that reads
-  Web Push headers by name (sdb9696/firebase-messaging#43 or #46). Whichever
-  of this and #1240 retires last takes the component and its package with it.
+  Web Push headers by name (sdb9696/firebase-messaging#43 or #46). The
+  component and its package go then.
 - **[#1393](https://github.com/Gerrrt/HomeLab/issues/1393) Retire
   `pyatv_scan_guard`.** Decided by
   [ADR-0113](adr/0113-patch-pyatvs-unicast-scan-locally-until-upstream-ships-a-fix.md).
@@ -95,7 +90,7 @@ The milestone has no order between its issues.
 
 ## exercises
 
-Closes when #449 and #1781 do. The pipeline it names is built: Packer, OpenTofu,
+Closes when #449, #1781 and the six additions below do. The pipeline it names is built: Packer, OpenTofu,
 Ansible, Sysmon and BloodHound each closed with its issue, and the record is in
 [`changelog.md`](changelog.md).
 
@@ -114,6 +109,18 @@ Ansible, Sysmon and BloodHound each closed with its issue, and the record is in
   the relay works on shipped defaults. With #1478 and #1480 it is what
   [ADR-0142](adr/0142-keep-domain-admins-network-logon-on-members-until-the-titan-exercises.md)
   waits on before deciding Domain Admins' network logon on members.
+- **The red-team additions, in order.** Decided by
+  [ADR-0226](adr/0226-order-the-red-team-additions-to-the-lab.md), which says
+  why each sits where it does. Gate for all six: the exercises above.
+  1. [#2412](https://github.com/Gerrrt/HomeLab/issues/2412) gMSA and LAPS.
+  2. [#2413](https://github.com/Gerrrt/HomeLab/issues/2413) AD CS, with ESC1 to ESC8 as switches. Gate: an ADR of its own,
+     and the template rebuild (#2367).
+  3. [#2414](https://github.com/Gerrrt/HomeLab/issues/2414) A web and API target on `gandalf`. It depends on none of the
+     others and can move to any slot.
+  4. [#2415](https://github.com/Gerrrt/HomeLab/issues/2415) A domain-joined Linux host.
+  5. [#2416](https://github.com/Gerrrt/HomeLab/issues/2416) A second forest with a trust. Gate: an ADR of its own, and
+     `Saruman`'s memory.
+  6. [#2417](https://github.com/Gerrrt/HomeLab/issues/2417) An EDR beyond Defender, on trial.
 
 ## last
 

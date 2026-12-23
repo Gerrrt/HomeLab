@@ -16,11 +16,6 @@ tests:
     streams:
       - labels: {host: trinity, service_name: sensitive-home-assistant, log_type: docker}
         entries:
-          - before: 10m
-            line: >-
-              2026-12-22 10:00:00.101 WARNING (SyncWorker_0) [custom_components.ring_push_guard]
-              ring_doorbell is 0.9.15, not one this patch was written for (0.9.14). Not patched.
-              If that release fixes the missing ding.id, delete ring_push_guard (ADR-0101)
           - before: 9m
             line: >-
               2026-12-22 10:00:00.102 WARNING (SyncWorker_0) [custom_components.ring_push_guard.fcm_patch]
@@ -38,7 +33,6 @@ tests:
               2026-12-22 10:00:00.104 WARNING (SyncWorker_1) [custom_components.pyatv_scan_guard]
               pyatv is not installed; nothing to patch
     expect:
-      - {host: trinity, guard: ring_push_guard, library: ring_doorbell, found: "0.9.15"}
       - {host: trinity, guard: ring_push_guard, library: firebase_messaging, found: "0.4.6"}
       - {host: trinity, guard: pyatv_scan_guard, library: pyatv, found: "0.19.0"}
       - {host: trinity, guard: pyatv_scan_guard, library: pyatv, found: "not installed"}
@@ -55,8 +49,8 @@ tests:
               We found a custom integration ring_push_guard which has not been tested by Home Assistant
           - before: 9m
             line: >-
-              2026-12-22 09:00:00.102 INFO (SyncWorker_0) [custom_components.ring_push_guard]
-              Patched ring_doorbell 0.9.14 RingEventListener._get_ring_event
+              2026-12-22 09:00:00.102 INFO (SyncWorker_0) [custom_components.ring_push_guard.fcm_patch]
+              Patched firebase_messaging 0.4.5 FcmPushClient._handle_data_message
           - before: 8m
             line: >-
               2026-12-22 09:00:00.103 WARNING (MainThread) [custom_components.ring_push_guard.fcm_patch]

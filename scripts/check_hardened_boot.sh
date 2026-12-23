@@ -25,6 +25,18 @@
 #                  speedtest-tracker's s6 init writes under its root. The flag
 #                  sits on the CI step, so the exemption is read in ci.yml,
 #                  and the proof line records it.
+#                  --cap-add LIST names, comma-separated, every capability the
+#                  service may add back after dropping ALL. The container's
+#                  CapAdd must be exactly that list: one it holds that the list
+#                  does not name fails, and so does one the list names that it
+#                  does not hold, so the list cannot go stale. Without the flag
+#                  the list is empty. Checking CapDrop alone passed a service
+#                  that dropped ALL and added six back as "CapDrop=ALL"
+#                  (#2418). Comparing with the compose file would catch nothing,
+#                  since the container is built from it; the list lives on the
+#                  CI step instead, so a new cap_add fails CI until ci.yml says
+#                  so. A privileged container fails outright: privileged
+#                  ignores cap_drop.
 #   3. works       only if the service's config directory holds a smoke.sh:
 #                  it is run with the container id and must exit 0. For a
 #                  service whose healthcheck can pass while its work fails.
@@ -50,7 +62,7 @@
 #
 # Usage: scripts/check_hardened_boot.sh [--stack S] [--service NAME]
 #                                       [--config-dir DIR] [--proof-cache FILE]
-#                                       [--writable-root]
+#                                       [--writable-root] [--cap-add LIST]
 #
 #   Defaults: --stack sensitive --service home-assistant
 #             --config-dir stacks/<stack>/<service>
@@ -69,7 +81,11 @@
 # kept, no-new-privileges unset, no-new-privileges:false, a healthcheck that
 # never passes, and a smoke.sh that exits 1. A seventh, the writable copy run
 # with --writable-root, must pass, and a kept capability with --writable-root
-# must still fail: the flag waives the read-only root and nothing else. Unlike the check itself, the suite says SKIP without
+# must still fail: the flag waives the read-only root and nothing else.
+# Three more for --cap-add: a declared cap_add with the matching list passes
+# and is named, the same cap_add without the list fails, and a list naming a
+# capability the container does not hold fails. A privileged copy fails.
+# Unlike the check itself, the suite says SKIP without
 # docker, which self-tests.sh --require-all fails in CI.
 set -uo pipefail
 
@@ -81,6 +97,7 @@ SERVICE=home-assistant
 CONFIG_DIR=""
 PROOF_CACHE=""
 WRITABLE_ROOT=0
+CAP_ADD=""
 WAIT_TIMEOUT="${WAIT_TIMEOUT:-300}"
 
 while (($#)); do
@@ -90,6 +107,7 @@ while (($#)); do
     --config-dir)  CONFIG_DIR="${2:?--config-dir needs a value}"; shift 2 ;;
     --proof-cache) PROOF_CACHE="${2:?--proof-cache needs a path}"; shift 2 ;;
     --writable-root) WRITABLE_ROOT=1; shift ;;
+    --cap-add)     CAP_ADD="${2?--cap-add needs a list}"; shift 2 ;;
     --compose)     COMPOSE_OVERRIDE="${2:?--compose needs a path}"; shift 2 ;;
     --self-test)   SELF_TEST=1; shift ;;
     -h|--help) sed -n '/^# Usage:/,/^#             --config-dir/p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
@@ -97,6 +115,15 @@ while (($#)); do
   esac
 done
 CONFIG_DIR="${CONFIG_DIR:-stacks/${STACK}/${SERVICE}}"
+
+# capset LIST: a capability list, comma-separated, normalised to one canonical
+# spelling, sorted and de-duplicated. Docker reports CAP_CHOWN where compose
+# says CHOWN, depending on the version, so both sides go through this.
+capset() {
+  tr ',' '\n' <<<"$1" | tr -d ' \t' | tr '[:lower:]' '[:upper:]' \
+    | sed 's/^CAP_//' | grep -v '^$' | sort -u | paste -sd, -
+}
+CAP_ADD="$(capset "${CAP_ADD}")"
 COMPOSE="${COMPOSE_OVERRIDE:-stacks/${STACK}/compose.yaml}"
 
 pass() { printf '\033[0;32m  PASS\033[0m %s\n' "$*"; }
@@ -150,6 +177,10 @@ EOF
   probe privsfalse 's/no-new-privileges:true/no-new-privileges:false/'
   probe unhealthy 's/"test", "-f", "\/tmp\/ok"/"test", "-f", "\/tmp\/never"/'
   probe smoke
+  probe added 's/cap_drop: \[ALL\]/cap_drop: [ALL]\n    cap_add: [NET_BIND_SERVICE]/'
+  cp -R "${tmp}/added" "${tmp}/unlisted"
+  cp -R "${tmp}/good" "${tmp}/stale"
+  probe privileged 's/read_only: true/read_only: true\n    privileged: true/'
   printf '#!/usr/bin/env bash\nexit 1\n' > "${tmp}/smoke/probe/smoke.sh"
   # run NAME ARGS...: this script over fixture NAME, its exit status kept.
   run() {
@@ -160,7 +191,9 @@ EOF
     echo "${rc}" > "${tmp}/${name}.rc"
   }
   run good --proof-cache "${tmp}/proofs" &
-  for f in writable caps privs privsfalse unhealthy smoke; do
+  run added --cap-add net_bind_service &
+  run stale --cap-add NET_BIND_SERVICE &
+  for f in writable caps privs privsfalse unhealthy smoke unlisted privileged; do
     run "${f}" &
   done
   wait
@@ -187,7 +220,7 @@ EOF
       st_failed=1
     fi
   }
-  verdict "a hardened, healthy probe passes" first 0 'PASS.*ran read-only, CapDrop=ALL, no-new-privileges'
+  verdict "a hardened, healthy probe passes" first 0 'PASS.*ran read-only, CapDrop=ALL, CapAdd=none, no-new-privileges'
   verdict "the same inputs pass from the proof cache without a boot" cached 0 'PASS.*with exactly these inputs before'
   verdict "a writable root fails" writable 1 'FAIL.*root filesystem is not read-only'
   verdict "a writable root passes with --writable-root" waived 0 'PASS.*root left writable by --writable-root'
@@ -197,6 +230,10 @@ EOF
   verdict "no-new-privileges:false fails" privsfalse 1 'FAIL.*no-new-privileges is not set'
   verdict "a healthcheck that never passes fails" unhealthy 1 'FAIL.*not healthy within'
   verdict "a smoke.sh that exits 1 fails" smoke 1 'FAIL.*smoke.sh failed'
+  verdict "a cap_add named by --cap-add passes and is named" added 0 'PASS.*CapDrop=ALL, CapAdd=NET_BIND_SERVICE,'
+  verdict "a cap_add that --cap-add does not name fails" unlisted 1 'FAIL.*adds NET_BIND_SERVICE, which --cap-add does not name'
+  verdict "a --cap-add entry the container does not hold fails" stale 1 'FAIL.*--cap-add names NET_BIND_SERVICE, which the container does not add'
+  verdict "a privileged container fails" privileged 1 'FAIL.*runs privileged'
   exit "${st_failed}"
 fi
 
@@ -356,6 +393,7 @@ for v in sorted(svc.get("volumes") or [], key=lambda v: v.get("source") or ""):
 } | sha256sum | cut -d' ' -f1)"
 proof="${STACK}/${SERVICE} ${key}"
 ((WRITABLE_ROOT)) && proof="${proof} writable-root"
+[[ -n "${CAP_ADD}" ]] && proof="${proof} cap-add=${CAP_ADD}"
 
 if [[ -n "${PROOF_CACHE}" && -f "${PROOF_CACHE}" ]] && grep -qxF "${proof}" "${PROOF_CACHE}"; then
   pass "${STACK}/${SERVICE}: booted hardened and healthy with exactly these inputs before (proof ${key:0:12})"
@@ -393,6 +431,8 @@ bad=0
 ro="$(docker inspect -f '{{.HostConfig.ReadonlyRootfs}}' "${cid}")"
 caps="$(docker inspect -f '{{join .HostConfig.CapDrop ","}}' "${cid}")"
 secopt="$(docker inspect -f '{{join .HostConfig.SecurityOpt ","}}' "${cid}")"
+added="$(capset "$(docker inspect -f '{{join .HostConfig.CapAdd ","}}' "${cid}")")"
+privileged="$(docker inspect -f '{{.HostConfig.Privileged}}' "${cid}")"
 if ((WRITABLE_ROOT)); then
   ro_note="root left writable by --writable-root (ReadonlyRootfs=${ro})"
 else
@@ -400,6 +440,14 @@ else
   [[ "${ro}" == true ]] || { fail "root filesystem is not read-only (ReadonlyRootfs=${ro})"; bad=1; }
 fi
 [[ ",${caps}," == *,ALL,* ]] || { fail "capabilities are not all dropped (CapDrop=${caps:-none})"; bad=1; }
+[[ "${privileged}" == false ]] || { fail "runs privileged (Privileged=${privileged}), which ignores cap_drop"; bad=1; }
+# CapAdd against --cap-add, both ways. comm needs one per line, sorted.
+while read -r c; do
+  [[ -n "$c" ]] && { fail "adds ${c}, which --cap-add does not name (CapAdd=${added})"; bad=1; }
+done < <(comm -23 <(tr ',' '\n' <<<"${added}") <(tr ',' '\n' <<<"${CAP_ADD}"))
+while read -r c; do
+  [[ -n "$c" ]] && { fail "--cap-add names ${c}, which the container does not add (CapAdd=${added:-none})"; bad=1; }
+done < <(comm -13 <(tr ',' '\n' <<<"${added}") <(tr ',' '\n' <<<"${CAP_ADD}"))
 # By value, not by substring: `no-new-privileges:false` names the option and
 # turns it off. check_compose_health.py reads the file the same way.
 nnp=0
@@ -411,7 +459,7 @@ for opt in "${opts[@]}"; do
 done
 ((nnp)) || { fail "no-new-privileges is not set (SecurityOpt=${secopt:-none})"; bad=1; }
 ((bad)) && exit 1
-pass "${STACK}/${SERVICE}: ${ro_note}, CapDrop=ALL, no-new-privileges"
+pass "${STACK}/${SERVICE}: ${ro_note}, CapDrop=ALL, CapAdd=${added:-none}, no-new-privileges"
 
 if [[ -f "${CONFIG_DIR}/smoke.sh" ]]; then
   if ! bash "${CONFIG_DIR}/smoke.sh" "${cid}"; then

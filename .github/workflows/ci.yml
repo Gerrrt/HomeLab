@@ -867,7 +867,8 @@ jobs:
       - name: Boot linkding under its hardening
         run: >-
           ./scripts/check_hardened_boot.sh --stack sensitive
-          --service linkding --proof-cache .boot-proofs/proofs.txt
+          --service linkding --cap-add CHOWN,DAC_OVERRIDE,SETGID,SETUID
+          --proof-cache .boot-proofs/proofs.txt
       # Stirling-PDF runs read-only as a non-root uid its entrypoint was
       # written to drop to, not start as, with every document on tmpfs
       # (ADR-0063). Each of those is a way for an upstream bump to stop it
@@ -926,7 +927,8 @@ jobs:
       - name: Boot AdGuard Home under its hardening
         run: >-
           ./scripts/check_hardened_boot.sh --stack sensitive
-          --service adguard --proof-cache .boot-proofs/proofs.txt
+          --service adguard --cap-add NET_BIND_SERVICE
+          --proof-cache .boot-proofs/proofs.txt
 
       - name: Boot Memos under its hardening
         run: >-
@@ -946,10 +948,16 @@ jobs:
       # first place that showed. This is where a Caddy bump, or a cap_add
       # tidied away, would show next. Its Caddyfile is Validate configs' (the
       # Caddyfile check); this proves the container starts and is healthy.
+      #
+      # --cap-add on a boot step is the list of capabilities that service may
+      # add back after dropping ALL; the container must add exactly those
+      # (#2418). A new cap_add in a compose file fails its boot until the
+      # step here names it.
       - name: Boot the SOC MSI server under its hardening
         run: >-
           ./scripts/check_hardened_boot.sh --stack soc
-          --service caddy --proof-cache .boot-proofs/proofs.txt
+          --service caddy --cap-add NET_BIND_SERVICE
+          --proof-cache .boot-proofs/proofs.txt
 
       # speedtest-tracker on prometheus. 1.15.3-ls188, pinned by Dependabot on
       # 2026-12-20, shipped without /app/www: nginx answered every path with
@@ -963,6 +971,7 @@ jobs:
         run: >-
           ./scripts/check_hardened_boot.sh --stack observability
           --service speedtest-tracker --writable-root
+          --cap-add CHOWN,DAC_OVERRIDE,FOWNER,NET_BIND_SERVICE,SETGID,SETUID
           --proof-cache .boot-proofs/proofs.txt
 
   # ---------------------------------------------------------------------------

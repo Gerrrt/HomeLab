@@ -2,11 +2,11 @@
 # Home Assistant's local library patches, seen from its own log.
 #
 # ring_push_guard and pyatv_scan_guard (stacks/sensitive/home-assistant/
-# custom_components/) patch three libraries that Home Assistant ships:
-# ring_doorbell (ADR-0101), firebase_messaging (ADR-0110) and pyatv
-# (ADR-0113). Each patch applies to one exact library version. On any other it
-# logs a warning and does nothing, so an image bump that moves a library turns
-# the patch off while Home Assistant starts healthy and every check passes.
+# custom_components/) patch two libraries that Home Assistant ships:
+# firebase_messaging (ADR-0110) and pyatv (ADR-0113). Each
+# patch applies to one exact library version. On any other it logs a warning
+# and does nothing, so an image bump that moves a library turns the patch off
+# while Home Assistant starts healthy and every check passes.
 #
 # The words matched are the guards' own. Change them there and here together.
 groups:
@@ -50,8 +50,8 @@ groups:
           description: >-
             Home Assistant started with a {{ $labels.library }} that
             {{ $labels.guard }} was not written for, so that patch is off.
-            Unless the new version has the fix, ring_doorbell and
-            firebase_messaging lose Ring's real-time motion and doorbell
-            events, and pyatv cannot find a HomePod by address. The warning is
-            logged once per start, so this fires for seven days after the last
-            one, even once it is fixed: silence it then.
+            Unless the new version has the fix, firebase_messaging loses
+            Ring's real-time motion and doorbell events, and pyatv cannot find
+            a HomePod by address. The warning is logged once per
+            start, so this fires for seven days after the last one, even once
+            it is fixed: silence it then.
