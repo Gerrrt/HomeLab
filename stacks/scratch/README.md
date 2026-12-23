@@ -101,7 +101,9 @@ python3 scripts/wazuh5_ruleset.py load    # from the repository root, on diabolo
 test space, replays every case there, and only when all pass promotes to the
 custom space and points the `homelab` detector at the rules. It is idempotent:
 a second run changes nothing. `check`, which needs no indexer, runs in CI inside
-`check_detection_config.sh`. Two of soc's atomics cases are now raised by 5.0's
+`check_detection_config.sh`. It also fails when `atomics.json`, `directory.json`
+or `honey-credentials.json` no longer matches soc's file of that name, so a case
+changed in one is changed in both. Two of soc's atomics cases are now raised by 5.0's
 own rules (`schtasks /create` and a `Run` key), and their cases say so.
 
 The rule engine does not read a regex the way Python does. Measured on 5.0.0,

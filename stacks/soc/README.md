@@ -159,7 +159,7 @@ wazuh/
   manager/ossec.conf             upstream's file with ONE change: enrolment needs a password
   manager/shared/default/agent.conf  the `default` group's shared agent config: the Sysmon channel (#1035)
   manager/rules/local_rules.xml  the lab's own rules: #449's weaknesses by name, six of them in use (100122 to 100125, 100129, 100130), the honey account (ADR-0188), PowerShell's probe file at level 0 (#1077)
-  manager/tests/*.json           events replayed through the pinned manager, and the rule each must raise (honey-credentials.json, ADR-0188; atomics.json, ADR-0189; directory.json, rules 100100-100106; weakness-use.json, 100122-100125; managed-passwords.json, 100129 and 100130; powershell-probe.json, 100110)
+  manager/tests/*.json           events replayed through the pinned manager, and the rule each must raise (honey-credentials.json, ADR-0188; atomics.json, ADR-0189; directory.json, rules 100100-100106; weakness-use.json, 100122-100125; managed-passwords.json, 100129 and 100130; powershell-probe.json, 100110). The first three have 5.0 copies in stacks/scratch, which CI holds to these
   manager/.rendered/authd.pass   that password, rendered from SOPS
   dashboard/opensearch_dashboards.yml  upstream's file, verbatim
 velociraptor/
