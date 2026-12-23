@@ -179,598 +179,153 @@ device, accepted because filtering it would blind the rule to an intruder.
 Default deny holds for **Switch LAN**, **Winterfell (99)**,
 **ImaginationLAN (30)**, **CasaBonita (40)**, **Skids (20)** and
 **Degens (10)**. Each blocks every other segment explicitly before its egress
-rule, and the narrow exceptions that exist — SNMP to the iLO and to the switch,
-SSH to the firewall, the enumerated passes from Hicks into management — are
-listed in [`network.md`](network.md) and in
-[ADR-0013](adr/0013-segment-access-as-implemented.md).
+rule, and the narrow exceptions that exist are listed in
+[`network.md`](network.md).
 
-**It does not hold for Hicks (50)**, and since 2026-09-08 that is a decision
-rather than an omission. Hicks reaches management on a named list above a
-logged block, and reaches all of ImaginationLAN by a rule that says so — the
-lab is meant to be reachable from trusted workstations, and cannot be narrowed
-until there is a list of what a workstation needs in it. The lab exists now;
-the list is what ADR-0031 waits on.
-[ADR-0031](adr/0031-narrow-hicks-to-a-named-list-on-winterfell-and-leave-the-lab-open.md) records
-both, and the two deviations it deliberately left in place: the lab rule is
+**It does not hold for Hicks (50)**, by decision
+([ADR-0031](adr/0031-narrow-hicks-to-a-named-list-on-winterfell-and-leave-the-lab-open.md)).
+Hicks reaches management on a named list above a logged block, and all of
+ImaginationLAN by a rule that says so, until there is a list of what a
+workstation needs in the lab. Two deviations are left in place: the lab rule is
 TCP-only, with the catch-all carrying the rest, and the DNS and NTP passes to
-`10.0.99.1` carry nothing because Hicks resolves at its own gateway.
+`10.0.99.1` carry nothing.
 
-**The switch LAN was the other exception and is not any more.** Since 2026-09-02
-that interface carries six logged blocks — one per VLAN — above an egress rule
-renamed *Allow internet*, with DNS, NTP and, since 2026-11-23, `neo`'s syslog
-to the gateway the only passes above them
-([#229](https://github.com/Gerrrt/HomeLab/issues/229),
-[ADR-0127](adr/0127-relay-neos-log-through-morpheus.md)); since 2026-09-06
-nothing on Winterfell can reach it either
-([ADR-0025](adr/0025-close-the-switch-lan-to-winterfell.md)), apart from
-SNMP from `10.0.99.20`. A second pass has been in force since 2026-11-11:
-`trinity`'s Home Assistant to the switch's `api-ssl` on `8729`
-([ADR-0111](adr/0111-read-the-switch-from-home-assistant-over-api-ssl.md),
-[#1388](https://github.com/Gerrrt/HomeLab/issues/1388)).
+**The switch LAN** passes DNS, NTP, `neo`'s syslog and the internet. Winterfell
+reaches it only as SNMP from `10.0.99.20` and `api-ssl` from `trinity`'s Home
+Assistant
+([ADR-0025](adr/0025-close-the-switch-lan-to-winterfell.md),
+[ADR-0111](adr/0111-read-the-switch-from-home-assistant-over-api-ssl.md)).
 
-**What the claims say is proved from the ruleset every day, and from packets
-by hand.** `check_firewall_claims.py` derives
-[`firewall-claims.yaml`](firewall-claims.yaml) from `pfctl` and fails on a
-difference. That cannot see a VLAN interface on the wrong segment, a switch
-port on the wrong PVID, or a host with a leg on two segments, so
-`segment_proof.py` sends the packets: one run from a host on each segment to
-one listener in every segment and to the firewall's own addresses, judged
-against the same file
+**The claims are proved, not reviewed.** `make check-firewall` diffs
+[`firewall-claims.yaml`](firewall-claims.yaml) against the live ruleset every
+day, and `make check-docs` holds this section to the same file
+([ADR-0026](adr/0026-check-the-documents-where-the-truth-is.md)). That cannot see
+a VLAN interface on the wrong segment, a wrong PVID or a host on two segments, so
+`segment_proof.py` sends packets from each segment, by hand
 ([ADR-0192](adr/0192-prove-segmentation-with-packets-from-each-segment.md),
-[`prove-the-segmentation.md`](runbooks/prove-the-segmentation.md)). The
-first full set, on 2026-12-07, passed with nothing unproved; the lateral
-movement alerts it was meant to trip mostly did not
-([#2157](https://github.com/Gerrrt/HomeLab/issues/2157)), so a run from a
-segment with one of those alerts now also tries each canary on two more
-ports, unjudged, to raise it
-([ADR-0196](adr/0196-sweep-two-ports-per-canary-so-the-segment-proof-trips-its-alert.md)). The re-run on 2026-12-08 passed
-again and raised all four.
-
-**pfSense terminates IPv6 at the WAN and routes none of it inside the
-estate.** That was never written down and is now measured rather than assumed
-([#353](https://github.com/Gerrrt/HomeLab/issues/353), 2026-09-07): the WAN
-interface holds one global v6 address and a working v6 default route — the
-firewall itself reaches the v6 internet in about 11 ms — while **no VLAN
-interface has a global v6 address, and neither `radvd` nor `dhcpd6` is
-running**. So `morpheus` offers nothing inside an IPv6 address or route, and
-nothing inside can prefer a v6 default route that does not work, which is the
-failure a half-configured v6 stack usually causes. The estate is addressed in
-RFC1918 IPv4 by decision, and this paragraph is that decision.
-
-**The eeros on Hicks do offer IPv6, measured 2026-11-17.** pfSense is not the
-only thing that can send router advertisements. `rdisc6` on a Linux host on
-Hicks heard three advertisers, all three eero Pro 6Es on that segment (OUIs
-`9c:57:bc` and `fc:3f:a6`), acting as Thread border routers. Each advertises a
-ULA on-link prefix that hosts take a SLAAC address from, and a route to a
-second ULA prefix, the eeros' Thread mesh. Each sets router lifetime 0. Hicks
-hosts therefore hold a ULA address, and those that accept route-information
-options (macOS, iOS and Windows do; Linux does not by default) hold a working
-route into the Thread mesh through an eero. **No v6 default route is offered**,
-so the point above about preferring a broken route still holds. None of this
-reaches `morpheus`. It stays on Hicks' layer 2 and the eeros' Thread radios,
-so no firewall rule sees it. Whether the eeros may keep doing this, and
-whether their Thread network is the one the HomePods on Skids also serve, is
-[#1554](https://github.com/Gerrrt/HomeLab/issues/1554).
-
-**The guest eeros do the same on Degens, measured 2026-11-30.** A five-minute
-capture of ICMPv6 type 134 on `morpheus`'s `igc0.10` heard both guest eeros
-(OUIs `fc:3f:a6` and `9c:57:bc`), each every minute or two, with the Hicks
-shape exactly: router lifetime 0, one ULA on-link prefix with the autonomous
-flag, and a route-information option to a second ULA prefix. A week of
-`filterlog` agrees: the mDNS that reaches the firewall from Degens comes from
-addresses in that on-link prefix. So guests hold a ULA address and, on macOS, iOS and Windows, a
-route into a Thread mesh through an eero, and no v6 default route. None of it
-crosses `morpheus`: the Degens network table holds no IPv6 prefix, so a v6
-packet from a guest matches no pass and falls to the default deny, and the
-tripwire is IPv4+IPv6 toward `fc00::/7` for the day that changes.
-
-**The `WAN_DHCP6` gateway's monitor answers, since 2026-09-30.** From
-2026-09-07 it reported 100% loss while the link was fine. `dpinger` was
-monitoring the ISP gateway's link-local address, which does not answer
-ICMPv6 echo, while traffic went through that same gateway. `make
-gateway-state` collects both the status pfSense reports and whether each
-family actually reaches the internet, and `GatewayMonitorUnreliable` fired
-on that disagreement for three weeks.
-
-The fix was a firewall change. The gateway's Monitor IP now points at
-`2606:4700:4700::1111`, the address the collector's own v6 probe uses. The
-next collection read status 1, 14 ms, and forwarding 1. The monitor now
-measures the uplink, so a real v6 outage shows as `GatewayDown` and not as
-the same alert that fired for a working link.
-
-**IPv6 is where the segmentation pattern was finished last**, and both halves of the gap are
-worth naming because the documents recorded only one of them for a while. The
-first half is closed: the switch LAN interface carried pfSense's stock *Default
-allow LAN IPv6 to any* with no IPv6 blocks above it, so on paper it reached
-every VLAN, until the rule was disabled on 2026-11-30. Its counter read zero
-packets when it went. The other half is closed too. CasaBonita,
-ImaginationLAN, Skids and Degens each carried paired `inet`/`inet6` blocks
-toward the six VLAN macros and neither toward the switch LAN, so their IPv6
-catch-all reached it. Each one's switch-LAN block became IPv4+IPv6 on
-2026-11-30, and by that evening the claims file reads all four segments' IPv6
-rows empty. Both halves were latent rather than live, because `igc0` has only
-a link-local address, which does not route, and on the far side `neo` has
-IPv6 disabled since 2026-11-23, so the switch LAN holds no v6 address of the
-switch's to reach. Whether IPv6 is carried inside at all was settled when
-[#353](https://github.com/Gerrrt/HomeLab/issues/353) closed: pfSense does not
-carry it, as the paragraph headed *pfSense terminates IPv6 at the WAN*
-records, so neither half had anything to route. A third v6 path is not a
-firewall rule at all. It is the
-eeros' Thread mesh on Hicks and Degens, described above, which pfSense does
-not mediate.
-Whether it also reaches Skids is open on
-[#1554](https://github.com/Gerrrt/HomeLab/issues/1554).
-
-Every firewall claim in the paragraphs above is checked against the running
-firewall rather than reviewed. The eero advertisements are the exception: they
-are a layer-2 fact that `pfctl` cannot see, measured by hand with `rdisc6`. `docs/firewall-claims.yaml` states the posture in the form
-`pfctl` can answer and `make check-firewall` diffs it against the live ruleset;
-`make check-docs` asserts this section names the same segments the claims file
-does. Neither can run in CI's sandbox — the ruleset is not in this repository
-and deliberately never will be — so the first runs at deploy time and on a
-timer. [ADR-0026](adr/0026-check-the-documents-where-the-truth-is.md) records
-why that is the shape, and
-[#363](https://github.com/Gerrrt/HomeLab/issues/363) is what built it.
-
-**The firewall's own addresses are closed to every segment on ssh, http and
-https**, apart from the admin UI and `sshd` at `10.0.99.1` to Hicks, `sshd`
-there to `prometheus`, and the anti-lockout rule pfSense generates on the
-switch LAN, which passes all three to that interface's own address and is
-kept as the way back in
-([ADR-0129](adr/0129-close-the-firewalls-own-addresses-and-take-passwords-off-its-ssh.md)).
-The key `prometheus` logs in with runs one forced command there, a gate that
-takes a fixed list of read verbs and refuses anything else, and the switch
-export jumps through a tunnel-only user
-([ADR-0150](adr/0150-hold-the-job-key-to-a-forced-command-on-the-firewall-and-off-trinity.md)).
-That key is the jobs' own, `~/.ssh/id_ed25519_jobs`, on no account and
-authorised only on the five logins the jobs make. `robo`'s default key is
-also a key on the GitHub account, so a `gh:` import would trust it, and it
-is authorised on none of them
-([ADR-0152](adr/0152-give-prometheuss-jobs-a-key-of-their-own.md)).
-Until 2026-11-23 each interface's *Block … to pfSense* rows named only that
-interface's address. Every segment reached both on the WAN address, and Hicks
-reached them on the lab's gateway as well. The question above could not see
-it, because the WAN address is in no segment, so the claims file now asks a
-second one: per interface, which of the firewall's addresses a host there
-reaches on each of the three ports. `sshd` accepts keys only, and the console
-at the rack is the one place a password still opens it. Since 2026-11-30 the
-claims file asks a third question, `other`, of every other TCP and UDP port.
-Every segment's `other` row is empty but Hicks's, which names Winterfell's
-address: each reaches nothing of the firewall on those ports but its own
-gateway's services, behind a logged block of everything else to (self).
-
-**On Hicks the rest of the firewall is closed too, since 2026-11-30.** The
-segment's own gateway passes DNS, NTP and ping, and a logged block of
-everything else to *This Firewall (self)*, IPv4+IPv6, sits below them and
-above the rule that opens the lab to Hicks. So the workstation segment the
-operator administers from reaches the firewall on its management address, by
-the enumerated passes [`network.md`](network.md#hicks--vlan-50--trusted)
-lists, and on its gateway's services, and nowhere else: not the lab's gateway
-and not the WAN address, on any port. `firewall-claims.yaml`'s `other` row for
-Hicks reads `[Winterfell]`.
-
-**On every other port, Winterfell is closed to the firewall since
-2026-11-30**, as Degens is. The segment passes DNS, NTP and ping to
-`10.0.99.1`; `prometheus` alone passes SNMP to it and `trinity` alone NUT;
-then a logged block stops everything else to *This Firewall (self)*. Until
-then the segment's catch-all carried every port but the three blocked ones to
-`10.0.99.1` and to the WAN address. The
-claims file's `other` row for Winterfell is empty, and `make check-firewall`
-holds it there. So are the rows for the switch LAN, CasaBonita,
-ImaginationLAN, Skids and Degens, closed the same day.
-
-**Winterfell is the half that has since been narrowed.** On 2026-09-02 the Hicks
-interface gained ten host- and port-scoped passes into 99 and a logged *Block
-access to Winterfell* under them, so Hicks now reaches management on an
-enumerated list — SSH and ping to the segment, the firewall's admin UI, resolver
-and NTP, the wiki, Grafana, and the UPS card — and nothing else. Since
-2026-11-30 two parts of that list name hosts rather than the segment: the UPS
-card answers `desktop-02` alone, and the two corporate laptops reach none of
-it. [`network.md`](network.md#hicks--vlan-50--trusted) holds the list and is
-the document to read for it. ADR-0013 read the ruleset the day before that landed
-and describes the wider state; it is left as written, per ADR-0001, and this
-section is where the current posture lives.
-
-This section previously said "three exceptions", ADR-0002 said two, and ADR-0008
-said five. All three were counts, and a count cannot express "reachable because
-a catch-all was reached". ADR-0013 supersedes ADR-0002's rule count and replaces
-it with a list; the audit behind it is recorded there. **A document that overstates
-a control is worse than one that admits the exception**, and this one overstated
-it for as long as it was a number.
-
-Everything else — IoT, media, guest — gets internet and nothing more.
-
-That sentence is about what those segments *initiate*, and two decisions now
-reach into them without touching it.
-[ADR-0016](adr/0016-open-casabonita-inward-and-keep-it-terminal-outward.md)
-writes passes into CasaBonita for the NAS and
-[ADR-0035](adr/0035-scope-the-99-to-20-rule-to-the-hue-bridge.md) one into
-Skids, and they are at different stages — this paragraph said neither was
-created, and half of that stopped being true on 2026-09-16. **CasaBonita's
-exist.** Hicks reaches `10.0.40.30` on `443` and `8096`, and `10.0.99.20`
-reaches it on `9100` and `22`: four host- and port-scoped passes above *Block
-access to CasaBonita*, verified in position with `pfctl` rather than read off
-the web UI, where an appended rule looks present while matching nothing.
-ADR-0016 wrote three and four exist, because the Hicks pass is split rather
-than carrying a port list, and the `22` was inert until 2026-09-19, when
-[`build-the-nas.md`](runbooks/build-the-nas.md) §6.2 switched SSH on for the
-backup pull — TrueNAS ships it disabled
-([ADR-0040](adr/0040-run-truenas-on-smaug-and-keep-the-media-stack-in-this-repository.md)),
-and [ADR-0045](adr/0045-pull-jellyfins-state-from-a-snapshot-over-ssh.md) is
-the decision that turned it on: key authentication only, one unprivileged
-read-only user, reachable from `10.0.99.20` alone by the rule that already
-existed. The residual it leaves, accepted, is one more service on the NAS
-with one more key that reads it — a key that lives on the host already
-holding the estate's age identity, and reads a directory that includes
-Jellyfin's users' password hashes — and, since Audiobookshelf was deployed
-on 2026-09-29, its users' hashes too, in the same pull
-([ADR-0050](adr/0050-add-audiobookshelf-to-the-media-tier-behind-a-fifth-hicks-pass.md)),
-and since Navidrome's on 2026-09-30, the hashes in its `navidrome.db`
-([#141](https://github.com/Gerrrt/HomeLab/issues/141)).
-**Two more are for the phones on Hicks, and both exist.** The
-issues that proposed Audiobookshelf and Navidrome each said no new rule
-would be needed; the Hicks passes are per port, so each needs one.
-`Allow 4533 to smaug`, for Navidrome
-([#141](https://github.com/Gerrrt/HomeLab/issues/141)), was created on
-2026-09-22 ahead of the service, and what could be proved without a listener
-was: its position above the block, read from `morpheus`, and the monitoring
-host still refused on `4533`. That Hicks reaches it was proved at the deploy
-on 2026-09-30 ([`build-the-nas.md`](runbooks/build-the-nas.md) §6.6). `vlan50 net →
-10.0.40.30:13378`, for Audiobookshelf, was created by §6.5 and a Hicks
-workstation reached it on 2026-09-29 — ADR-0050 calls it the fifth; it is the
-seventh. Neither adds a residual `8096` did
-not already have: each first admin is made before a phone is pointed at it,
-and the libraries behind both are mounted read-only.
-**One more is for workstations, and it writes.** `vlan50 net →
-10.0.40.30:445`, `Allow SMB to smaug`, lets a Hicks workstation mount the
-`media` share ([ADR-0051](adr/0051-let-hicks-workstations-mount-the-media-share-as-a-user-of-their-own.md)).
-It was created on 2026-09-23, and a Hicks workstation has mounted the share
-through it. Its residual is the one write access always
-carries: a workstation holding the password can delete or encrypt the library.
-The library is replaceable (ADR-0008), so this is accepted. Since
-2026-11-29, [`build-the-nas.md`](runbooks/build-the-nas.md) §4.2 snapshots
-`erebor/media` nightly and keeps two weeks, so a deletion or an encryption
-through the share can be undone from the root shell. An SMB client cannot
-change or delete a snapshot. What limits it is the user: `samwise` is a second SMB
-user, typed on workstations and never stored on a television, so the
-televisions' `bilbo` and the workstations' credential are revoked apart.
-Only `samwise` can write the library. Since 2026-11-25
-[ADR-0134](adr/0134-make-the-televisions-smb-user-read-only-on-the-media-share.md)
-has made `bilbo` read-only and granted write to `samwise` by name, by
-[`build-the-nas.md`](runbooks/build-the-nas.md) §5 *Make `bilbo` read-only*.
-The same pass puts an SMB login prompt in front of everything on Hicks, the
-corporate laptop included, as `443` already puts the TrueNAS one.
-**One more is from ImaginationLAN, and it exists.**
-`10.0.30.20 → 10.0.40.30:2049`, `Allow NFS from Saruman to smaug`, lets the
-hypervisor mount `erebor/iso`, the ISO store Packer builds templates from
-([ADR-0072](adr/0072-put-the-iso-store-on-smaug-over-nfs-to-saruman-alone.md)).
-It was created on 2026-10-01. `Saruman` mounts the share through it, and
-`alexander`, on the same segment, is refused.
-Its residual is the one NFS with `sec=sys` always carries: the export trusts
-an address. Anything on VLAN 30 that took `Saruman`'s address could replace
-an installer, and every template built from it afterwards would carry the
-change. The control is not the rule. It is a daily hash of every file on
-the store against the list in `scripts/collect-iso-store-state.sh`, run on
-`Saruman`, which pages `IsoChecksumMismatch` if a listed ISO changes and
-warns on any file the list does not name. `phoenix`, which runs Packer, holds
-read-only `PVEAuditor` on the store and cannot write to it. The gap this
-leaves is up to a day between a replacement and the page; a template built
-inside that day is the one to suspect. Root on `Saruman` maps to
-`pippin`, which owns that one directory, so the hypervisor is not root on
-the NAS.
-**And one more from ImaginationLAN, for the backups, and it exists.**
-`10.0.30.80 → 10.0.40.30:2049`, `Allow NFS from golem to smaug`, carries
-`golem`'s PBS datastore on `erebor/pbs`
-([ADR-0053](adr/0053-run-pbs-on-saruman-with-its-datastore-on-smaug-over-nfs.md)).
-It was created on 2026-10-03 by
-[`build-the-backup-guest.md`](runbooks/build-the-backup-guest.md) §4;
-`golem` mounts the share through it, and `alexander` is refused. Its
-residual is the same address trust as `Saruman`'s export, and two things
-bound it: every backup is encrypted on `Saruman` before it leaves, so a host
-that took `golem`'s address reads ciphertext, and what it could still do,
-destroy the datastore, is what the fourteen daily snapshots TrueNAS keeps of
-`erebor/pbs` are for. Root on `golem` maps to `backup`, uid 34, which owns
-that one dataset.
-**One more from Hicks writes.**
-`vlan50 net → 10.0.40.30:5800`, `Allow 5800 to smaug`, is for MakeMKV, the
-disc ripper
-([ADR-0114](adr/0114-rip-discs-on-smaug-with-makemkv-started-only-to-rip.md));
-[`build-the-nas.md`](runbooks/build-the-nas.md) §6.11 created it on 2026-11-28. The GUI
-behind it has **no login**, and while it runs everything on CasaBonita
-reaches it too, the game consoles included. Whoever reaches it can read the
-disc in the drive and write into `erebor/media/rips`, the one library folder
-it mounts, and no other. That is a way to fill the pool, not to reach the
-films, and the other services' read-only mounts are unchanged. The control is
-time: the service sits behind a compose profile, a session ends with the
-container removed, and between sessions nothing listens on `5800`. Its
-restart policy is `"no"`, so a reboot does not reopen it, and every start
-first checks that the SCSI-generic node it is handed is still the DVD drive
-and not a pool disk. Accepted
-on those terms. A container left running is the failure to watch for, and
-[`rip-a-disc.md`](runbooks/rip-a-disc.md) ends every session with its removal.
-**Three more, for the television, exist since 2026-10-19.**
-`10.0.99.40 → 10.0.40.40` passes `3001/tcp` and `9/udp` and rejects
-`3000/tcp`, so Home Assistant can drive `mediatv` and wake it
-([ADR-0097](adr/0097-reach-the-lg-tv-from-home-assistant-and-wake-it-across-the-vlan.md),
-[#1218](https://github.com/Gerrrt/HomeLab/issues/1218)). The source is the
-most trusted tier and the destination is a guest-trust device. The residual
-is that Home Assistant parses whatever the TV sends back, and the integration
-does not verify the TV's self-signed certificate, so a device that took the
-TV's address would get a key that controls the TV and nothing else. There is
-also a request-forgery residual. `aiowebostv` connects to whatever input-socket
-URL the TV returns, so a compromised TV can make Home Assistant send a blind,
-unauthenticated websocket `GET` anywhere `trinity` reaches. The firewall rules
-for the TV do not limit that connection. All three are accepted: the first two
-as ADR-0035 accepted the Hue bridge's, and the third on the condition that
-nothing `trinity` reaches acts on an anonymous `GET`. That was
-checked on 2026-10-19 from inside the Home Assistant container, before the TV
-was paired. Every service that can act refused an anonymous `GET` with 401,
-403 or 405, or redirected it to a login. The rest only read. ADR-0097 records
-the bound, and that the fix belongs in `aiowebostv`.
-[`network.md`](network.md) holds the current list. **Skids has one, since
-2026-09-28:** `10.0.99.40 → 10.0.20.20:80,443/tcp` — Home Assistant to the Hue
-bridge, the one device on that segment with a local API — above the block that
-has stood between 99 and 20 since the segments existed
-([#134](https://github.com/Gerrrt/HomeLab/issues/134),
-[ADR-0035](adr/0035-scope-the-99-to-20-rule-to-the-hue-bridge.md)). Nothing on
-Skids can start a connection through it; the #223 tripwire read 0 after
-pairing. **Three more, for the HomePods, exist since 2026-10-21**
-([ADR-0099](adr/0099-control-the-homepods-from-home-assistant-and-leave-their-audio-out.md),
-[#1226](https://github.com/Gerrrt/HomeLab/issues/1226)). They run from
-`trinity` to four reserved addresses on `5353/udp`, `7000/tcp` and the dynamic
-range `49152–65535/tcp`, because each HomePod picks its AirPlay 2 event and
-data ports per session. They are outbound only. Audio is left out because
-pyatv's stream needs the HomePod to send to random ports on Home Assistant's
-side, which would have Skids initiating into Winterfell. The HomePods ignore
-discovery from another subnet, so that traffic is NATed to `10.0.20.1` on its
-way into Skids. The HomePods therefore see the firewall's address, not
-`trinity`'s, and they treat it as a device on their own network.
-
-**One more, into Hicks, Skids and Degens, exists since 2026-11-11**
-([ADR-0112](adr/0112-probe-the-eeros-by-icmp-from-prometheus.md),
-[#1228](https://github.com/Gerrrt/HomeLab/issues/1228)): `prometheus` to the
-alias `eeros`, the eight eero units' reserved addresses, on ICMP `echoreq` and
-nothing else. It is the first pass from Winterfell into Hicks or Degens. It
-gives the units nothing to start a connection with, and no port is opened on
-them, so the residual is that `prometheus` learns whether each is up. The
-exporter that sends the echo keeps `cap_drop: [ALL]`. It pings over an
-unprivileged datagram socket, not a raw one.
-
-**A second into Hicks exists since 2026-11-17**
-([ADR-0119](adr/0119-put-the-office-wall-dashboard-on-a-pi-5-on-hicks.md)):
-`prometheus` to `heimdall`, the office wall dashboard, at
-`10.0.50.15:9100/tcp`, for `node_exporter`. It carries the same residual as
-`smaug`'s below. The endpoint is unauthenticated, but the Pi's own
-`nftables` admits 9100 from `10.0.99.20` alone, and drops everything but SSH
-besides (`build-heimdall.md` §2), since 2026-11-25. The Pi itself holds no
-credentials: the pages it shows are served by `trinity`, and their tokens are
-added there.
-
-One of CasaBonita's passes is a monitoring pass, and it carries a residual worth
-naming. `10.0.99.20 → 10.0.40.30:9100` lets Prometheus scrape `node_exporter`
-on the NAS ([#256](https://github.com/Gerrrt/HomeLab/issues/256)), and that
-endpoint is **unauthenticated**. The firewall rule is what stops other segments
-reading it; nothing stops CasaBonita itself, because the televisions and the
-game consoles share that broadcast domain and the firewall never sees those
-packets — the same property that lets them reach Jellyfin, working the other
-way. node_exporter has no write API, so the exposure is disclosure of the
-host's shape: filesystems, uptime, load. Accepted, and the same class as the
-unauthenticated ports the observability stack publishes. Audiobookshelf's
-`13378` is reachable the same way and is not the same residual: everything
-there but its health and status endpoints wants a login.
-
-The same broadcast domain reaches everything else `smaug` listens on, and the
-read-only audit of 2026-11-13 listed it. Each port, and what stands in its
-place of a firewall rule:
-
-- **`22`**: `sshd` offers `publickey` alone, since 2026-11-24.
-- **`80` and `443`**: the web UI. Since 2026-11-25
-  [`build-the-nas.md`](runbooks/build-the-nas.md) §6.13 has set an allowlist
-  and an HTTPS redirect, so only Hicks' addresses get the UI. The allowlist
-  is a check on the source address, but a television cannot complete a TCP
-  connection while claiming a Hicks address, because the replies route off
-  the segment.
-- **`139` and `445`**: the `media` share, behind an SMB login. The
-  televisions hold `bilbo`'s credential anyway, and since 2026-11-25 it
-  reads and cannot write
-  ([ADR-0134](adr/0134-make-the-televisions-smb-user-read-only-on-the-media-share.md)).
-- **`111` and `2049`**: NFSv4, whose two exports name `10.0.30.20` and
-  `10.0.30.80`. A host on CasaBonita is neither, and cannot claim to be, for
-  the same reason as for the UI.
-- **`4533`** is Navidrome, behind its own login, and **`8096`** is Jellyfin,
-  which the televisions are there to reach.
-- **NetBIOS, mDNS and WS-Discovery** announced the host, its name `truenas`
-  and its share to the segment until §6.13 turned them off on 2026-11-25.
-
-Accepted while the televisions share the segment, as §6.13 narrowed it. The
-alternative is a segment of `smaug`'s own, which would put every television
-stream through the firewall.
-
-The row ADR-0008 wrote as `99 → 20` is narrower than it read: one host,
-`trinity`, to the Hue bridge on two ports and, since 2026-10-21, to the
-HomePods on ADR-0099's three rows, with every other device on Skids still
-unreachable from anywhere, and both segments still initiating nothing. The
-HomePod rows reach the devices today. Home Assistant has not added them yet,
-because of a pyatv bug that
-[ADR-0113](adr/0113-patch-pyatvs-unicast-scan-locally-until-upstream-ships-a-fix.md)
-patches locally, and that is not a firewall matter. The tripwire below is the check
-that the second half holds — waiting on Skids, and since 2026-09-16 actually
-checking on CasaBonita.
-
-That sentence is now checked rather than asserted. Four **tripwire** rules
-sit below the block rules that stop each cross-segment path and above the
-`→ any` egress rule: three on the terminal interfaces
-([#223](https://github.com/Gerrrt/HomeLab/issues/223)), `pass` + `log` for
-`<terminal net> → Internal_Segments`, and a fourth on ImaginationLAN
-([#234](https://github.com/Gerrrt/HomeLab/issues/234), decided by ADR-0014),
-`pass` + `log` for `<lab net> → House_Segments`. Degens', Skids' and
-CasaBonita's rules have each pointed at an alias of their own since
-2026-11-30, `Degens_Tripwire`, `Skids_Tripwire` and `CasaBonita_Tripwire`:
-every internal prefix but the segment's own, which adds the other terminal
-segments and the WireGuard peers to what `Internal_Segments` names, and
-`fc00::/7`, with the rule IPv4+IPv6. The lab's rule points at a
-different alias on purpose: `Internal_Segments` names the lab itself, so
-against it every DNS query from the lab to its own gateway logs as a crossing
-— 1,239 such lines in the rule's first three days after 2026-09-06, none of
-them real, which is why #234 is not closed by the rule existing. Since
-2026-11-30 that alias is `Lab_Tripwire`, which nests `House_Segments` unchanged
-and adds `fc00::/7`, with the rule IPv4+IPv6. It leaves the WireGuard peers out
-on purpose: the lab reaches them through the firewall, by a hairpin on
-`igc0.30` that [`network.md`](network.md) records. They log nothing while
-the design holds, and cost nothing; if one ever logs a line,
-`TerminalSegmentReachedInternalNetwork` or `LabSegmentReachedInternalNetwork`
-fires on it. Before them the first of those alerts matched `action="pass"`
-against a firewall that logged only blocks, so it could not fire for any input
-— the control was described here and not actually watched. Note that a
-firewall restore from a backup older than 2026-09-01 drops them silently; the
+[`prove-the-segmentation.md`](runbooks/prove-the-segmentation.md)). A restore from
+a firewall backup older than 2026-09-01 silently drops the tripwires below; the
 restore runbook checks for them.
 
-**On CasaBonita that tripwire is now the only control watching the segment**,
-and since 2026-09-16 there is something on it worth watching. `smaug` at
-`10.0.40.30` is scraped rather than pushing, by the same ADR-0016 decision that
-keeps the segment terminal outward: it runs no Alloy agent, and with the agent
-go its logs, because Loki has no pull — ingest is a push or it is nothing — so
-the only rule that would centralise them is the `40 → 99:3100` the ADR
-refused, and refusing it is the residual recorded in
-[*Known exposure*](#known-exposure)
-([#255](https://github.com/Gerrrt/HomeLab/issues/255)). Its SMART attributes
-were the same residual until
-[ADR-0047](adr/0047-collect-smaug-smart-through-a-root-cron-and-the-textfile-collector.md)
-put them under the scrape instead — a root cron job in TrueNAS's UI runs the
-estate's collector from a copy on `erebor/apps`, which root writes, `frodo`
-reads and the SMB share does not reach, and the exporter serves a
-world-readable `.prom` with no serial numbers in it; the disclosure that adds
-to the unauthenticated `9100` is the host's disk models and their health,
-which is accepted for the same reason the port is. Its patch state is
-deliberately not collected — an appliance with no `apt` to ask — and the ADR
-records that ([#483](https://github.com/Gerrrt/HomeLab/issues/483)). Suricata
-does not watch `igc0.40` either; it runs on Skids and Degens only. So the
-tripwire is what is left, and it is worth being exact about what that buys:
-`TerminalSegmentReachedInternalNetwork` fires on a `pass` from 10, 20 or 40
-toward any other internal prefix, the switch LAN or the WireGuard peers, which
-is a compromise *leaving* the segment. Since 2026-11-30 the segment's blocks
-log as well, so a probe that the blocks stop leaves a line too, and
-`MediaAttemptedLateralMovement` warns on a run of them. `igc0.40`'s tripwire
-points at `CasaBonita_Tripwire` in both families, so a pass toward Degens,
-Skids or the peers is logged, where `Internal_Segments` named none of them. Anything `smaug` does that stays on CasaBonita, or goes straight out
-to the internet, is not merely unalerted — it is unrecorded.
+**The firewall's own addresses are closed to every segment**, on every port but
+its own gateway's services
+([ADR-0129](adr/0129-close-the-firewalls-own-addresses-and-take-passwords-off-its-ssh.md)).
+The exceptions: the admin UI and `sshd` at `10.0.99.1` to Hicks, `sshd` and SNMP
+there to `prometheus`, NUT to the UPS subscribers, and pfSense's anti-lockout rule
+on the switch LAN, kept as the way back in. `sshd` takes keys only, and the
+console at the rack is the one place a password opens it. The key the jobs on
+`prometheus` use runs one forced command there
+([ADR-0150](adr/0150-hold-the-job-key-to-a-forced-command-on-the-firewall-and-off-trinity.md)).
 
-**There is no alert for that and there cannot be one**, which is a decision and
-not an omission. A rule reading "no logs from `smaug`" is an absence rule, and
-an absence rule needs a declared expectation to measure the silence against —
-`homelab_suricata_expected_interface` is that pattern, and `SuricataLogsStopped`
-only became writable once somebody measured what a normal silence looks like:
-22 days of stream, a worst gap of 75 minutes, nine hours chosen as seven times
-it. Here the expected volume is zero and always was, so silence is the design
-working and no threshold separates it from a compromise. The two
-collection-completeness rules are no help for the same reason.
-`JournalSourceStopped` and `LogEntriesDropped` are both keyed on an agent that
-exists, and `check_loki_coverage.py` takes its denominator from the hosts Loki
-is already hearing from — so a host that has never shipped a line is absent
-from the question rather than failing it. The firewall and the tripwire are the
-control. This paragraph is the record that there is nothing else.
+**pfSense terminates IPv6 at the WAN and routes none of it inside.** The estate is
+addressed in RFC1918 IPv4 by decision, and this paragraph is that decision: no
+VLAN interface has a global v6 address, and neither `radvd` nor `dhcpd6` runs.
 
-Segmentation used to do more work here than it should have had to. Prometheus
-and Loki published unauthenticated ingest ports for the agents to use, so
-anything that could route to `10.0.99.20:9090` or `10.0.99.20:3100` could read
-and write the metric and log stores, and delete logs, without a credential.
-That is exactly the failure ADR-0002 predicted when it recorded that "a
-compromised workstation reaches Winterfell". The firewall narrowed who
-"anything" was: since 2026-09-02 Hicks reaches `10.0.99.20` on `3000` only,
-and `10.0.30.20` on ImaginationLAN has one explicit pass for `Saruman`'s
-agent. But a control that depends on one un-reviewed rule ordering is not
-authentication.
+**The eeros on Hicks and Degens do offer IPv6 on their own layer 2.** As Thread
+border routers they advertise a ULA prefix and a route into the Thread mesh, and
+no default route. No firewall rule sees it and `pfctl` cannot check it. Whether
+they may keep doing it, and whether the mesh also reaches Skids, is
+[#1554](https://github.com/Gerrrt/HomeLab/issues/1554).
 
-**Since [#182](https://github.com/Gerrrt/HomeLab/issues/182) it is
-authenticated** ([ADR-0067](adr/0067-authenticate-the-ingest-ports-with-a-token-per-client.md)).
-Prometheus and Loki are on `127.0.0.1`. The host's address on both ports is an
-ingest proxy with an allowlist:
+### What reaches into the terminal segments
+
+IoT, media and guest get internet and nothing more: that is about what they
+*initiate*. More-trusted hosts reach in on the passes
+[`network.md`](network.md) lists. These carry a residual, each accepted:
+
+- **`prometheus` to `smaug`'s `9100` and `heimdall`'s.** `node_exporter` is
+  unauthenticated and has no write API, so it discloses the host's shape. On
+  CasaBonita the televisions and consoles reach it too. `heimdall`'s own
+  `nftables` admits `prometheus` alone, and the Pi holds no credentials
+  ([ADR-0119](adr/0119-put-the-office-wall-dashboard-on-a-pi-5-on-hicks.md)).
+- **`prometheus` to `smaug`'s `22`**, to pull backups as a read-only user. Its key
+  reads a directory that holds Jellyfin's, Audiobookshelf's and Navidrome's
+  password hashes, and lives on the host that already holds the estate's age
+  identity ([ADR-0045](adr/0045-pull-jellyfins-state-from-a-snapshot-over-ssh.md)).
+- **Hicks to `smaug`'s `445`**, which writes. A workstation holding `samwise`'s
+  password can delete or encrypt the library
+  ([ADR-0051](adr/0051-let-hicks-workstations-mount-the-media-share-as-a-user-of-their-own.md)).
+  The library is replaceable, and nightly snapshots an SMB client cannot touch
+  are kept for two weeks. The televisions' `bilbo` is read-only
+  ([ADR-0134](adr/0134-make-the-televisions-smb-user-read-only-on-the-media-share.md)).
+- **Hicks to `smaug`'s `5800`**, MakeMKV, which has **no login**. Whoever reaches
+  it reads the disc in the drive and writes into `erebor/media/rips` and no other
+  folder. The control is time: between sessions nothing listens. A container left
+  running is the failure to watch for, and
+  [`rip-a-disc.md`](runbooks/rip-a-disc.md) ends every session with its removal
+  ([ADR-0114](adr/0114-rip-discs-on-smaug-with-makemkv-started-only-to-rip.md)).
+- **`Saruman` to `smaug`'s NFS ISO store**, where the export trusts an address
+  ([ADR-0072](adr/0072-put-the-iso-store-on-smaug-over-nfs-to-saruman-alone.md)).
+  Anything that took it could replace an installer. A daily hash pages
+  `IsoChecksumMismatch`, so the gap is up to a day, and a template built inside
+  that day is the one to suspect.
+- **`golem` to its PBS datastore**, on the same trust
+  ([ADR-0053](adr/0053-run-pbs-on-saruman-with-its-datastore-on-smaug-over-nfs.md)).
+  Backups are encrypted before they leave `Saruman`, and fourteen daily snapshots
+  cover a destroyed datastore.
+- **`trinity` to the television**
+  ([ADR-0097](adr/0097-reach-the-lg-tv-from-home-assistant-and-wake-it-across-the-vlan.md)).
+  Home Assistant does not verify the TV's certificate. A compromised TV can make
+  it send a blind websocket `GET` anywhere `trinity` reaches, accepted while
+  nothing there acts on an anonymous `GET`.
+- **`trinity` to the Hue bridge and the HomePods**, outbound only
+  ([ADR-0035](adr/0035-scope-the-99-to-20-rule-to-the-hue-bridge.md),
+  [ADR-0099](adr/0099-control-the-homepods-from-home-assistant-and-leave-their-audio-out.md)),
+  and **`prometheus` to the eight eeros**, ICMP echo only
+  ([ADR-0112](adr/0112-probe-the-eeros-by-icmp-from-prometheus.md)).
+
+**Everything else `smaug` listens on is open to CasaBonita**, because the firewall
+never sees traffic inside a segment. Accepted while the televisions share it; the
+alternative puts every stream through the firewall. What stands in place of a
+rule ([`build-the-nas.md`](runbooks/build-the-nas.md) §6.13):
+
+- `22` offers `publickey` alone, and `80` and `443` answer Hicks' addresses only.
+- `139` and `445` want an SMB login, and `111` and `2049` name two lab addresses
+  as clients. A host here cannot complete a connection as either.
+- The media services have their own logins, but for MakeMKV while it runs.
+
+### The tripwires, and what they cannot see
+
+Four rules, one on each terminal interface and one on ImaginationLAN, sit below
+the blocks and above egress, and `pass` and log anything bound for an internal
+prefix or `fc00::/7`. They read zero while the design holds, and one line fires
+`TerminalSegmentReachedInternalNetwork` or `LabSegmentReachedInternalNetwork`. The
+lab's leaves out the WireGuard peers on purpose, because it reaches them through
+the firewall.
+
+**On CasaBonita that is the only control watching**, with the segment's logged
+blocks. `smaug` ships no logs and Suricata does not run there, so anything it does
+that stays on the segment or goes straight to the internet is not merely
+unalerted, it is unrecorded. **No alert can say so**: an absence rule needs an
+expected volume, and here it is zero, so silence is the design working.
+
+### Who can write to the metric and log stores
+
+Prometheus and Loki listen on loopback. The published address is an ingest proxy
+([ADR-0067](adr/0067-authenticate-the-ingest-ports-with-a-token-per-client.md)):
 
 - an agent token, one per host, may push and do nothing else;
 - the reader token may query, and GET Alertmanager's alert list
-  ([ADR-0202](adr/0202-let-the-reader-token-read-alertmanagers-alert-list.md)),
-  and do nothing else;
+  ([ADR-0202](adr/0202-let-the-reader-token-read-alertmanagers-alert-list.md));
 - the admin API, the lifecycle endpoints and Loki's delete API are refused to
   every token.
 
-**A token is also bound to its host**
-([ADR-0149](adr/0149-bind-each-ingest-token-to-its-host-through-a-relay.md),
-2026-11). The proxy forwards an agent's push to ports of that token's own on
-an ingest relay, which sets `host` and `instance` to the token's host before
-Prometheus or Loki store anything, and drops a series under a job that is not
-the host's own. A credential vouches for the data it carries, not only for
-the right to send it. `IngestRelayDroppingSeries` says when the relay refuses
-a series.
+A relay behind it sets `host` and `instance` to the token's own host and drops
+other jobs' series, so a credential vouches for the data it carries
+([ADR-0149](adr/0149-bind-each-ingest-token-to-its-host-through-a-relay.md)).
+Both ports serve TLS that every client verifies
+([ADR-0086](adr/0086-serve-the-ingest-ports-over-tls-under-the-estate-ca.md)).
+`IngestAuthNotEnforced` pages if a request with no token gets anything but a 401,
+and `IngestRelayDroppingSeries` says when the relay refuses a series.
 
-Reaching the port now grants nothing. The firewall still narrows who can try,
-and the two layers are independent: a bad rule ordering no longer hands over
-the stores, and a stolen token still has to come from a segment that can
-route. The blackbox probes in `targets/blackbox.yaml` ask the published
-address for a query and a delete with no token, and `IngestAuthNotEnforced`
-pages if either is ever answered by anything but the proxy's 401.
-
-Since [#764](https://github.com/Gerrrt/HomeLab/issues/764) both ports serve TLS
-under the estate CA
-([ADR-0086](adr/0086-serve-the-ingest-ports-over-tls-under-the-estate-ca.md)),
-and every client verifies the chain, so no token crosses VLAN 99, or Saruman's
-pass from VLAN 30, in cleartext. What remains is deliberate, and
-[*Known exposure*](#known-exposure) records it: loopback is unauthenticated, for a local user who already holds
-the SOPS key.
-
-**The lab's stores got the same treatment second, and needed it more**
-([#834](https://github.com/Gerrrt/HomeLab/issues/834)). That exposure is closed:
-the rollout put a token on every request, and the last plain-HTTP ports closed
-on 2026-11-12. Until the rollout, from 2026-09 (#436), `alexander` published
-its Prometheus and Loki to all of VLAN 30, unauthenticated. VLAN 30 is the
-segment that exists to hold attackers. From there, anything could:
-
-- `POST /-/quit` to the lab's Prometheus;
-- forge series through remote-write;
-- delete log ranges through Loki's live delete API, in the store that holds the
-  segment's own evidence.
-
-**Rolled out by hand, as none of these hosts converges:** the ordered steps
-in `stacks/lab/README.md`, closed by the plain ports going on 2026-11-12.
-The fix is the estate's proxy, moved one segment down: the stores on loopback,
-and `stacks/lab/Caddyfile` on `10.0.30.40` with one token per lab agent and a
-reader token. Those tokens are the lab's own, in
-`secrets/lab.sops.yaml`. A lab host never holds an estate token, and
-`deploy-agent.sh` refuses to decrypt the estate's file for a lab target.
-
-Two weaknesses were fixed after it, and one residual is recorded rather than
-fixed:
-
-- **The tokens no longer cross the segment in plain HTTP.** VLAN 30 is built
-  for ARP spoofing, so a token sent in the clear was a token any foothold
-  could take. Since [#1430](https://github.com/Gerrrt/HomeLab/issues/1430) the
-  proxy serves TLS under the estate CA on `9443` and `13100`, as the estate's
-  does (ADR-0086), with `alexander`'s Grafana leaf, which names `10.0.30.40`.
-  Every lab agent pushes there; the six of the day had moved, and the plain
-  `9090` and `3100` were closed, on 2026-11-12 (`stacks/lab/README.md`,
-  *The move to TLS*). A stolen token could only ever push, or read; it cannot
-  quit or delete.
-- **Each lab token is bound to its guest** since the estate's were
-  ([ADR-0149](adr/0149-bind-each-ingest-token-to-its-host-through-a-relay.md)).
-  The lab's proxy sends a push to that token's own ports on the lab's ingest
-  relay, which sets `host` and `instance` to the token's guest and keeps only
-  that guest's jobs, with the estate's mechanism mounted unchanged.
-- **Nothing pages if the proxy is bypassed.** The lab has no blackbox exporter
-  and no Alertmanager (ADR-0020), so its version of `IngestAuthNotEnforced` is
-  a step in the rollout check, not a rule.
-  [#858](https://github.com/Gerrrt/HomeLab/issues/858), closed 2026-10-07, made
-  a crashed lab service page through the estate; it does not cover a bypass.
-
-What has been taken off the firewall's shoulders is Alertmanager. It had no
-off-host client, so it now binds to `127.0.0.1` and reaching VLAN 99 no longer
-lets anyone silence an alert; see
-[ADR-0012](adr/0012-publish-only-ports-with-an-off-host-consumer.md).
-
-The IoT segment is the one that justifies the whole exercise. It holds cameras,
-a doorbell, an alarm hub, smart speakers, a baby monitor and a $20 Tuya
-white-noise machine. Every one of those is a network-connected computer running
-firmware nobody outside its vendor has audited, several with no update
-mechanism at all. Treating them as untrusted is not paranoia; it is the only
-assumption consistent with what they are.
+**The lab's stores on `alexander` are held the same way**, on `9443` and `13100`,
+with tokens of the lab's own: a lab host never holds an estate token. One
+residual: **nothing pages if that proxy is bypassed**, because the lab has no
+blackbox exporter and no Alertmanager
+([ADR-0020](adr/0020-run-the-lab-stack-in-a-guest-with-its-own-prometheus.md)).
+The check is the three `curl`s in
+[`stacks/lab/README.md`](../stacks/lab/README.md), re-run after any change to its
+Caddyfile.
 
 ## Secrets
 
