@@ -1,6 +1,14 @@
-# ADR-0225: Order the red-team additions to the lab
+# ADR-0226: Order the red-team additions to the lab
 
 **Status:** Accepted · 2026-12
+
+> **Renumbered to 0226 on 2026-12-22.** This landed as ADR-0225 in #2419,
+> after #2409 had already taken that number for the weekly mutation score.
+> #2419's checks had passed before #2409 merged, so nothing stopped it.
+> `scripts/check_docs.py` caught it on `main`, and its rule, that the one that
+> landed second renumbers, chose which moved. The decision is untouched. Text
+> that predates the renumber, including #2419's own commit and description,
+> calls it 0225.
 
 ## Context
 

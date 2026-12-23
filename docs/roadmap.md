@@ -33,7 +33,7 @@ What an entry here may contain:
    — first because nothing gates them; most wait on an upstream release.
 2. [**exercises**](https://github.com/Gerrrt/HomeLab/milestone/5) — the
    pipeline is built; what is left is using it, one exercise per weakness, and
-   then adding to it in ADR-0225's order.
+   then adding to it in ADR-0226's order.
 3. [**last**](https://github.com/Gerrrt/HomeLab/milestone/6) — gated on the
    domain, on a household observation, on something to publish, or on
    `Saruman`'s memory.
@@ -116,7 +116,7 @@ Ansible, Sysmon and BloodHound each closed with its issue, and the record is in
   [ADR-0142](adr/0142-keep-domain-admins-network-logon-on-members-until-the-titan-exercises.md)
   waits on before deciding Domain Admins' network logon on members.
 - **The red-team additions, in order.** Decided by
-  [ADR-0225](adr/0225-order-the-red-team-additions-to-the-lab.md), which says
+  [ADR-0226](adr/0226-order-the-red-team-additions-to-the-lab.md), which says
   why each sits where it does. Gate for all six: the exercises above.
   1. [#2412](https://github.com/Gerrrt/HomeLab/issues/2412) gMSA and LAPS.
   2. [#2413](https://github.com/Gerrrt/HomeLab/issues/2413) AD CS, with ESC1 to ESC8 as switches. Gate: an ADR of its own,
