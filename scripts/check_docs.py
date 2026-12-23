@@ -1339,6 +1339,19 @@ def check_firewall_posture(repo: pathlib.Path = REPO) -> list[str]:
     return problems
 
 
+def buy_counts(repo: pathlib.Path = REPO) -> tuple[int, int] | None:
+    """(rows in the roadmap's buy table, purchases it gates for later), or None with no table.
+
+    gen_docs.py writes README's sentence from this, and check_buy_list checks it.
+    """
+    roadmap = (repo / "docs/roadmap.md").read_text()
+    tables = tables_under(roadmap, re.compile(r"^## Everything still to buy\b"))
+    if not tables:
+        return None
+    # The section's first table is the "Buy these" list; rows[0] is its header.
+    return len(tables[0]) - 1, len(re.findall(r"\*\*One more, later", roadmap))
+
+
 def check_buy_list(repo: pathlib.Path = REPO) -> list[str]:
     """README's count of outstanding purchases against the roadmap's table.
 
@@ -1359,10 +1372,8 @@ def check_buy_list(repo: pathlib.Path = REPO) -> list[str]:
     same silent way.
     """
     problems: list[str] = []
-    roadmap = (repo / "docs/roadmap.md").read_text()
-
-    tables = tables_under(roadmap, re.compile(r"^## Everything still to buy\b"))
-    if not tables:
+    counts = buy_counts(repo)
+    if counts is None:
         return [
             (
                 "docs/roadmap.md has no table under 'Everything still to buy' — "
@@ -1371,9 +1382,7 @@ def check_buy_list(repo: pathlib.Path = REPO) -> list[str]:
             )
         ]
 
-    # The section's first table is the "Buy these" list; rows[0] is its header.
-    rows_now = len(tables[0]) - 1
-    rows_later = len(re.findall(r"\*\*One more, later", roadmap))
+    rows_now, rows_later = counts
 
     num = "|".join(["[0-9]+", *NUMBER_WORDS])
     pattern = re.compile(rf"({num}){WS}items?{WS}now,{WS}({num}){WS}later", re.IGNORECASE)
@@ -1706,9 +1715,9 @@ def check_relative_links() -> list[str]:
     return problems
 
 
-def main() -> int:
-    f = facts()
-    checks = (
+def registry(f: dict) -> tuple:
+    """Every assertion, as (label, check). Its length is README's "N assertions"."""
+    return (
         ("counted claims", lambda: check_counts(f)),
         ("SNMP targets against docs/network.md", check_snmp_targets),
         ("host and stack mapping", check_host_stack_table),
@@ -1724,6 +1733,11 @@ def main() -> int:
         ("network.png rendered with network.svg", check_diagram_render),
         ("stack READMEs' per-file rule counts against the rule files", check_stack_rule_files),
     )
+
+
+def main() -> int:
+    f = facts()
+    checks = registry(f)
 
     # The registry is the source for README's "N assertions", so adding a
     # check above updates the claim rather than invalidating it. Written here
