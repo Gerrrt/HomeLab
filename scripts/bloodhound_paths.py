@@ -264,6 +264,8 @@ def self_test() -> int:
             "unconstrained-delegation": ["Computer BAHAMUT.AD.X"],
             "dcsync": ["DOMAIN CONTROLLERS@AD.X -[DCSync]-> AD.X"],
             "delegation-to-computers": [],
+            "laps-readers": ["DOMAIN ADMINS@AD.X -[MemberOf]-> LAPS READERS@AD.X"],
+            "gmsa-readers": ["RAMUH.AD.X -[ReadGMSAPassword]-> GMSA-TASK$@AD.X"],
             "domain-users-to-domain-admins": [],
         }
     }
@@ -284,7 +286,7 @@ def self_test() -> int:
     leak["queries"]["domain-users-to-domain-admins"] = ["DOMAIN USERS@AD.X -[GenericAll]-> DOMAIN ADMINS@AD.X"]
     expect(assess(doc, leak, states(doc, [], []), "AD.X")[1] == 1, "a path from Domain Users to Domain Admins fails")
     part = {"queries": {"kerberoastable": ["User SVC-VEEAM@AD.X"]}}
-    expect(assess(doc, part, states(doc, [], []), "AD.X")[1] == 5, "a query missing from the snapshot fails")
+    expect(assess(doc, part, states(doc, [], []), "AD.X")[1] == 7, "a query missing from the snapshot fails")
     try:
         states(doc, ["kerberos"], [])
         expect(False, "an unknown tag is refused")

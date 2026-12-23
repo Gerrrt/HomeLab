@@ -192,6 +192,13 @@
       "showSubtechniques": false
     },
     {
+      "techniqueID": "T1555",
+      "score": 2,
+      "comment": "Wazuh 100129 (proved in CI): LAPS password of $(win.eventdata.objectName) read by $(win.eventdata.subjectUserName), who does not read them here: LAPS password theft; Wazuh 100130 (proved in CI): Managed password of the gMSA $(win.eventdata.objectName) read by $(win.eventdata.subjectUserName), not the server that runs as it: gMSA password theft",
+      "enabled": true,
+      "showSubtechniques": false
+    },
+    {
       "techniqueID": "T1557.002",
       "score": 2,
       "comment": "Loki FirewallAddressClaimed (proved in CI): morpheus: another device answered for {{ $labels.arp_ip }} on {{ $labels.arp_if }}",

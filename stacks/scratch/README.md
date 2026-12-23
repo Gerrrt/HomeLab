@@ -90,7 +90,7 @@ is the bridge. [`wazuh/ruleset/`](wazuh/ruleset) is the source:
 | --- | --- |
 | `integration.json` | The `homelab` integration every rule belongs to |
 | `decoders/homelab-ad.json` | The custom space's root decoder. The standard Windows decoder drops the directory-service fields 5136, 4662, 4738 and 4742 carry, so this one keeps them, as `event.reason` |
-| `rules/*.json` | One Sigma rule per file, named for its `sigma_id`: twelve of soc's seventeen rules (100110 only quieted a 4.x stock rule that 5.0 does not have, and 100122 to 100125 are not ported yet), the last three of them 100126 to 100128, the credential-access, defence-evasion and lateral-movement atomic behaviours of ADR-0227; four for the three 4.x stock rules soc's atomics cases rely on that 5.0 does not raise (92036 twice, 92032, 60109), and one for stock rule 92213 with rule 100110's carve-out, whose cases are `tests/temp-drops.json` |
+| `rules/*.json` | One Sigma rule per file, named for its `sigma_id`: twelve of soc's nineteen rules (100110 only quieted a 4.x stock rule that 5.0 does not have, and 100122 to 100125, 100129 and 100130 are not ported yet), the last three of them 100126 to 100128, the credential-access, defence-evasion and lateral-movement atomic behaviours of ADR-0227; four for the three 4.x stock rules soc's atomics cases rely on that 5.0 does not raise (92036 twice, 92032, 60109), and one for stock rule 92213 with rule 100110's carve-out, whose cases are `tests/temp-drops.json` |
 | `tests/*.json` | Replay cases, soc's format: each event, and the rule it must fire or none |
 
 ```bash

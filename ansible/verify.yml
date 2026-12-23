@@ -64,6 +64,20 @@
             maq_present: "{{ lab_weakness_maq_present }}"
             maq_absent: "{{ lab_weakness_maq_absent }}"
             spooler_state: "{{ weakness_spooler_state | default('absent') }}"
+            # #2412's two, over the managed passwords below.
+            laps_state: "{{ weakness_laps_state | default('absent') }}"
+            laps_account: "{{ lab_weakness_laps_account }}"
+            gmsa_state: "{{ weakness_gmsa_state | default('absent') }}"
+            gmsa_account: "{{ lab_weakness_gmsa_account }}"
+          # #2412: LAPS on the endpoints and the gMSA on ramuh, which a plain
+          # run keeps present.
+          Managed:
+            laps_account: "{{ lab_laps_account }}"
+            laps_readers: "{{ lab_laps_readers }}"
+            laps_ou: "{{ lab_laps_ou }}"
+            laps_endpoints: "{{ groups['endpoints'] }}"
+            gmsa_account: "{{ lab_gmsa_account }}"
+            gmsa_host: "{{ lab_gmsa_host }}"
           SysmonVersion: "{{ sysmon_version }}"
           SysmonConfig: "{{ sysmon_config_sha256 }}"
           # ADR-0218: the AES-only value (0x18 = 24) every service account carries.
@@ -72,7 +86,7 @@
           param([string]$Domain, [string]$Name, [string]$IsDc, [string]$IsPrimary,
                 [string]$IsTitan, [string]$Gateway, [string]$Scraper, [string]$Port, [string]$LabRole,
                 [string]$PrimaryDc, [string]$PeopleOu, [string[]]$Sams, [string[]]$Groups,
-                [string]$Netbios, [hashtable]$Weak, [hashtable]$Honey,
+                [string]$Netbios, [hashtable]$Weak, [hashtable]$Honey, [hashtable]$Managed,
                 [string]$SysmonVersion, [string]$SysmonConfig, [string]$EncTypes)
           $Ansible.Changed = $false
           # Not $isDc: PowerShell names are case-insensitive, so that is the [string]
@@ -339,9 +353,10 @@
             $r['File Share is audited'] = ((& $audited '0CCE9224-69AE-11D9-BED3-505054503030') -match 'Success')
           }
           if ([bool]::Parse($IsPrimary)) {
-            # roles/ds_audit's four inherited entries, by attribute name, matched
-            # as exactly as the role writes them: an entry for another principal,
-            # for ReadProperty, or that does not reach descendants audits nothing.
+            # roles/ds_audit's inherited entries, four writes and four reads, by
+            # attribute name, matched as exactly as the role writes them: an entry
+            # for another principal, for the wrong right, or that does not reach
+            # descendants audits nothing.
             $schema = (Get-ADRootDSE).schemaNamingContext
             $guid = { param($n) [guid](Get-ADObject -SearchBase $schema -Filter "lDAPDisplayName -eq '$n'" `
               -Properties schemaIDGUID).schemaIDGUID }
@@ -356,6 +371,22 @@
                 $_.InheritanceType -eq 'Descendents' -and
                 $_.ObjectType -eq $a -and $_.InheritedObjectType -eq $c -and $_.AuditFlags -eq 'Success' })
             }
+            $readBits = [System.DirectoryServices.ActiveDirectoryRights]::ReadProperty -bor
+              [System.DirectoryServices.ActiveDirectoryRights]::ExtendedRight
+            foreach ($w in @(@('msLAPS-EncryptedPassword','computer'), @('msLAPS-EncryptedPasswordHistory','computer'),
+                             @('msLAPS-Password','computer'),
+                             @('msDS-ManagedPassword','msDS-GroupManagedServiceAccount'))) {
+              # A LAPS attribute missing from the schema is a failed check, not
+              # an error that hides every other answer.
+              $a = try { & $guid $w[0] } catch { $null }; $c = & $guid $w[1]
+              $r["the domain head audits reads of $($w[0])"] = [bool]($a -and ($sacl | Where-Object {
+                $_.IdentityReference.Translate([System.Security.Principal.SecurityIdentifier]).Value -eq 'S-1-1-0' -and
+                ($_.ActiveDirectoryRights -band $readBits) -eq $readBits -and
+                $_.InheritanceType -eq 'Descendents' -and
+                $_.ObjectType -eq $a -and $_.InheritedObjectType -eq $c -and $_.AuditFlags -eq 'Success' }))
+            }
+            $r['Directory Service Access is audited'] =
+              ((& $audited '0CCE923B-69AE-11D9-BED3-505054503030') -match 'Success')
           }
 
           # --- #449: the population, and the generator that runs as it ----------
@@ -405,7 +436,9 @@
                 @{s = $Weak.asreproast_account; on = ($Weak.asreproast_state -eq 'present')},
                 @{s = $Weak.dcsync_account;     on = ($Weak.dcsync_state -eq 'present')},
                 @{s = $Weak.cd_account;         on = ($Weak.cd_state -eq 'present')},
-                @{s = $Weak.rbcd_account;       on = ($Weak.rbcd_state -eq 'present')})) {
+                @{s = $Weak.rbcd_account;       on = ($Weak.rbcd_state -eq 'present')},
+                @{s = $Weak.laps_account;       on = ($Weak.laps_state -eq 'present')},
+                @{s = $Weak.gmsa_account;       on = ($Weak.gmsa_state -eq 'present')})) {
               if ($w.on) { $svcAccts += $w.s }
             }
             foreach ($sam in $svcAccts) {
@@ -417,7 +450,7 @@
           }
 
           # --- #449: each deliberate weakness is in the state its toggle names -
-          # Default absent, so a plain run asserts every one of these nine
+          # Default absent, so a plain run asserts every one of these eleven
           # primitives is NOT there — the per-primitive negative test. It does
           # not walk the authorization graph, so it is not on its own a proof
           # that no path to Domain Admin exists; that graph-level check is the
@@ -499,6 +532,60 @@
             $q = (Get-ADObject -Identity $wbase -Properties 'ms-DS-MachineAccountQuota').'ms-DS-MachineAccountQuota'
             $qWant = if ($Weak.maq_state -eq 'present') { $Weak.maq_present } else { $Weak.maq_absent }
             $r["machine account quota is $qWant, as maq names"] = ([int]$q -eq [int]$qWant)
+
+            # laps (#2412): who is in the group that reads the passwords.
+            # Exactly Domain Admins, and the help desk account when it is on.
+            $lapsIn = @(Get-ADGroupMember -Identity $Managed.laps_readers -ErrorAction SilentlyContinue |
+              ForEach-Object { $_.SamAccountName } | Sort-Object)
+            $lapsWant = @('Domain Admins')
+            if ($Weak.laps_state -eq 'present') { $lapsWant = @('Domain Admins', $Weak.laps_account) }
+            $r['laps matches its toggle'] = (($lapsIn -join ',') -eq (($lapsWant | Sort-Object) -join ','))
+
+            # gmsa (#2412): who may fetch the managed password, by SID from the
+            # descriptor. Exactly its host, and the deployment account when on.
+            $gSam = $Managed.gmsa_account + '$'
+            $gm = Get-ADServiceAccount -Filter "SamAccountName -eq '$gSam'" `
+              -Properties 'msDS-GroupMSAMembership', 'msDS-SupportedEncryptionTypes'
+            $gsd = if ($gm) { $gm.'msDS-GroupMSAMembership' }
+            $gIn = @(if ($gsd) { $gsd.GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier]) |
+              Where-Object { $_.AccessControlType -eq 'Allow' } |
+              ForEach-Object { $_.IdentityReference.Value } | Sort-Object -Unique })
+            $gWant = @((Get-ADComputer -Identity $Managed.gmsa_host).SID.Value)
+            if ($Weak.gmsa_state -eq 'present') {
+              $gu = Get-ADUser -Filter "SamAccountName -eq '$($Weak.gmsa_account)'"
+              $gWant += if ($gu) { $gu.SID.Value } else { 'missing' }
+            }
+            $r['gmsa matches its toggle'] = (($gIn -join ',') -eq (($gWant | Sort-Object -Unique) -join ','))
+            $r['the managed service account is AES-only'] =
+              [bool]($gm -and [int]$gm.'msDS-SupportedEncryptionTypes' -eq [int]$EncTypes)
+
+            # LAPS has stored a password for each endpoint. The expiry time is
+            # not confidential, so this reads no password and raises no 4662.
+            foreach ($ep in $Managed.laps_endpoints) {
+              $ec = try { Get-ADComputer -Identity $ep -Properties 'msLAPS-PasswordExpirationTime' `
+                -ErrorAction Stop } catch { $null }
+              $r["LAPS holds a password for $ep"] = [bool]($ec -and $ec.'msLAPS-PasswordExpirationTime')
+            }
+            $lh = try { @((Find-LapsADExtendedRights -Identity $Managed.laps_ou).ExtendedRightHolders) } catch { @() }
+            $r['LAPS Readers may read the endpoints passwords'] = ($lh -contains "$Netbios\$($Managed.laps_readers)")
+          }
+
+          # --- #2412: the gMSA's hourly task, on its one host ------------------
+          if ($env:COMPUTERNAME -eq $Managed.gmsa_host) {
+            $gt = Get-ScheduledTask -TaskName Lab-GmsaTask -ErrorAction SilentlyContinue
+            $gName = "$Netbios\" + $Managed.gmsa_account + '$'
+            $gs = try { (New-Object System.Security.Principal.NTAccount($gName)).Translate(
+              [System.Security.Principal.SecurityIdentifier]).Value } catch { $null }
+            $gr = if ($gt) { try { (New-Object System.Security.Principal.NTAccount($gt.Principal.UserId)).Translate(
+              [System.Security.Principal.SecurityIdentifier]).Value } catch { $gt.Principal.UserId } }
+            # UserId without a domain part resolves on the server itself first,
+            # so accept the bare account name beside the SID.
+            $r['Lab-GmsaTask runs as the managed service account'] = [bool]($gs -and ($gr -eq $gs -or
+              $gt.Principal.UserId -eq "$($Managed.gmsa_account)$"))
+            $r['Lab-GmsaTask last succeeded'] =
+              [bool]($gt -and (Get-ScheduledTaskInfo -TaskName Lab-GmsaTask).LastTaskResult -eq 0)
+            $r['the managed service account administers this server'] =
+              [bool]($gs -and (Get-LocalGroupMember -SID 'S-1-5-32-544' | Where-Object { $_.SID -eq $gs }))
           }
 
           if ($onDc) {
@@ -533,6 +620,12 @@
             $la = Get-LocalUser -Name labadmin -ErrorAction SilentlyContinue
             $r['labadmin is an enabled local administrator'] = [bool]($la -and $la.Enabled -and
               (Get-LocalGroupMember -SID 'S-1-5-32-544' | Where-Object { $_.SID -eq $la.SID }))
+            # roles/laps_policy: this account, to AD, encrypted to the one group.
+            $lc = Get-ItemProperty HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\LAPS\Config `
+              -ErrorAction SilentlyContinue
+            $r['LAPS manages labadmin, encrypted to LAPS Readers'] = [bool]($lc -and $lc.BackupDirectory -eq 2 -and
+              $lc.AdministratorAccountName -eq $Managed.laps_account -and $lc.ADPasswordEncryptionEnabled -eq 1 -and
+              $lc.ADPasswordEncryptionPrincipal -eq "$Netbios\$($Managed.laps_readers)")
           }
           $r
       register: verify_answer

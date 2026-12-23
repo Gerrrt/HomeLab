@@ -9,6 +9,12 @@
 > landed second renumbers, chose which moved. The decision is untouched. Text
 > that predates the renumber, including #2419's own commit and description,
 > calls it 0225.
+>
+> **Item 1's LAPS switch is corrected, 2026-12.** It is described below as one
+> over-broad read right. LAPS passwords are encrypted, so a reader must also be
+> in the group they are encrypted to.
+> [ADR-0228](0228-manage-labadmin-with-laps-and-give-ramuh-a-gmsa-each-with-a-reader-switch.md)
+> makes the switch a membership of that group.
 
 ## Context
 

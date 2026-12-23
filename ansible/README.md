@@ -87,9 +87,15 @@ covered in the runbook's [*Run it from `phoenix`*][run] section.
   - `dc_resolvers`: each DC resolves through its partner, then loopback.
   - `member`: joins.
   - `endpoint_admin`: `labadmin`, the local administrator on the two
-    endpoints, created when missing and never reset.
+    endpoints, created when missing. LAPS manages its password from then on.
   - `tiers`: the five tier OUs, the three tier admins, the `Tier 0 Admins`
     group, and the members placed in `Servers`/`Workstations` (#448).
+  - `laps_directory`, `laps_policy`: Windows LAPS ([ADR-0228]). The first runs on
+    `bahamut` and extends the schema, which cannot be undone, and makes `LAPS
+    Readers`. The second runs on the endpoints and has each manage its own
+    `labadmin` password, encrypted to that group.
+  - `gmsa_account`, `gmsa_task`: the managed service account `gmsa-task`, and
+    the hourly task `ramuh` runs as it ([ADR-0228]).
   - `gpos`: the GPOs, ensured on `bahamut` compare-first, so a second run
     writes nothing.
     - *Deny Tier 0 Logon on Members*, as #414 built it by hand, and since
@@ -101,7 +107,8 @@ covered in the runbook's [*Run it from `phoenix`*][run] section.
       Directory Service Changes (#1077), with failures of Kerberos
       authentication and credential validation audited too ([ADR-0188]).
   - `ds_audit`: inherited audit entries on the domain head, so a write to an
-    SPN or a delegation attribute on a user or computer logs a 5136 (#1077).
+    SPN or a delegation attribute on a user or computer logs a 5136 (#1077),
+    and a read of a LAPS or gMSA password logs a 4662 (#2412).
   - `shares`: `titan`'s `Public` and `Finance` shares, with the decoy (#448).
   - `sysmon`: Sysmon at the pinned version, running sysmon-modular's balanced
     config, with its channel sized to 256 MiB (#450, [ADR-0080]). The config
@@ -128,6 +135,9 @@ covered in the runbook's [*Run it from `phoenix`*][run] section.
   - `weakness_unsigned_ldap`, `weakness_maq`, `weakness_spooler`: the three
     more that switch the DCs' shipped defaults ([ADR-0141]). `unsigned_ldap`
     and `spooler` run on both DCs, `maq` on `bahamut`.
+  - `weakness_laps`, `weakness_gmsa`: one more account that can read the
+    endpoints' LAPS passwords, or fetch the gMSA's ([ADR-0228]). Both on
+    `bahamut`, off by default.
   - `dns_forwarder`: shared by both DC roles.
   - `dns_client`: a guest's IPv4 resolvers, set through `netsh interface ipv4`
     so the IPv6 ones (`::1` on a DC) are never touched. Used by `base`,
@@ -147,6 +157,8 @@ covered in the runbook's [*Run it from `phoenix`*][run] section.
 | `replica` | `leviathan`, then both DCs' resolvers | §4 |
 | `join` | The four members join | §5, first sentence |
 | `endpoint_admin` | `labadmin`, the endpoints' local administrator | §2 |
+| `laps_base` | Windows LAPS over `labadmin`, correctly configured | §5a |
+| `gmsa_base` | `gmsa-task` and `ramuh`'s hourly task, correctly configured | §5a |
 | `exporter` | `windows_exporter` and its firewall rule | §7 |
 | `licence` | The evaluation gauge | §7 |
 | `population` | The people: OUs, groups, users | §5 |
@@ -154,7 +166,7 @@ covered in the runbook's [*Run it from `phoenix`*][run] section.
 | `honey` | The honey account, `svc-veeam`, which only an attacker touches | §5a |
 | `tiers` | The tier OUs, admins, `Tier 0 Admins`, member placement | §5 |
 | `gpos` | Deny Tier 0 logon, and the audit policies of servers and DCs | §5 |
-| `audit` | The domain head's audit entries for attribute writes (`ds_audit`) | §5 |
+| `audit` | The domain head's audit entries for attribute writes and password reads (`ds_audit`); needs `laps_base` | §5 |
 | `shares` | `titan`'s `Public` and `Finance`, with the decoy | §5 |
 | `soc` | Wazuh and Velociraptor, in place of the deploy GPOs | [`build-the-soc-guest.md`](../docs/runbooks/build-the-soc-guest.md) §11 |
 | `kerberoast` | An SPN on a crackable account, `ramuh`'s target | §5a |
@@ -166,14 +178,16 @@ covered in the runbook's [*Run it from `phoenix`*][run] section.
 | `unsigned_ldap` | LDAP signing enforcement lifted on both DCs | §5a |
 | `maq` | The shipped machine account quota of 10 | §5a |
 | `spooler` | Print Spooler running on both DCs, as shipped | §5a |
+| `laps` | `svc-helpdesk` reads the endpoints' LAPS passwords | §5a |
+| `gmsa` | `svc-deploy` fetches the gMSA's password | §5a |
 | `sysmon` | Sysmon and its config, on every guest | §7 |
 
 The `tiers`, `shares` and `soc` tags (#448) apply the rest of §5's skeleton and
-`build-the-soc-guest.md` §11's agents. The nine from `kerberoast` to `spooler` are
-[#449](https://github.com/Gerrrt/HomeLab/issues/449)'s deliberate weaknesses
-([ADR-0083], and [ADR-0141] for the last three), each off until asked for:
+`build-the-soc-guest.md` §11's agents. The eleven from `kerberoast` to `gmsa` are
+[#449](https://github.com/Gerrrt/HomeLab/issues/449)'s and #2412's deliberate weaknesses
+([ADR-0083], [ADR-0141] and [ADR-0228]), each off until asked for:
 `weakness_<name>_state` is `absent` by default, so a plain run leaves none of
-them present. The last three are shipped defaults on the DCs, so for `maq` and
+them present. `unsigned_ldap`, `maq` and `spooler` are shipped defaults on the DCs, so for `maq` and
 `spooler` a plain run is the change: it sets the quota to 0 and disables
 Spooler on both DCs. `unsigned_ldap` absent leaves signing enforced, as Server
 2025 ships it. Enable one, watch the SOC
@@ -183,10 +197,10 @@ see it, disable it, confirm the signal goes:
 ansible-playbook lab-domain.yml --tags kerberoast -e weakness_kerberoast_state=present
 ansible-playbook verify.yml      -e weakness_kerberoast_state=present   # it is on
 ansible-playbook lab-domain.yml --tags kerberoast                       # off again
-ansible-playbook verify.yml                                             # all nine absent
+ansible-playbook verify.yml                                             # all eleven absent
 ```
 
-A plain `ansible-playbook verify.yml` asserts every one of these nine weakness
+A plain `ansible-playbook verify.yml` asserts every one of these eleven weakness
 primitives is absent, and that `dsHeuristics` is still unset ([ADR-0141]) — the per-primitive negative test. It does not walk the
 domain's authorization graph, so it does not by itself prove *no* path to
 Domain Admin exists; that graph-level check is a BloodHound collector run with
@@ -254,6 +268,7 @@ guest.
 [ADR-0083]: ../docs/adr/0083-give-the-lab-domain-its-deliberate-weaknesses-as-switchable-tags.md
 [ADR-0141]: ../docs/adr/0141-switch-three-of-the-dcs-shipped-defaults-and-keep-dsheuristics.md
 [ADR-0188]: ../docs/adr/0188-plant-a-honey-account-in-the-lab-domain.md
+[ADR-0228]: ../docs/adr/0228-manage-labadmin-with-laps-and-give-ramuh-a-gmsa-each-with-a-reader-switch.md
 [ADR-0085]: ../docs/adr/0085-check-the-lab-domains-host-keys-against-keys-read-through-the-guest-agent.md
 [runbook]: ../docs/runbooks/build-the-lab-domain.md
 [run]: ../docs/runbooks/build-the-lab-domain.md#run-it-from-phoenix

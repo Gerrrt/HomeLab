@@ -21,6 +21,14 @@
       "about": "Constrained and resource-based constrained delegation to a computer.",
       "cypher": "MATCH p=(n:Base)-[:AllowedToDelegate|AllowedToAct]->(:Computer) RETURN p"
     },
+    "laps-readers": {
+      "about": "Direct members of LAPS Readers, the group the endpoints' LAPS passwords are encrypted to. Membership and not ReadLAPSPassword, because that edge comes from the read right alone, and a right without the group reads a blob it cannot open.",
+      "cypher": "MATCH p=(n:Base)-[:MemberOf]->(g:Group) WHERE g.name STARTS WITH 'LAPS READERS@' RETURN p"
+    },
+    "gmsa-readers": {
+      "about": "Principals that may fetch a group managed service account's password. The server that runs as it always is.",
+      "cypher": "MATCH p=(n:Base)-[:ReadGMSAPassword]->(:Base) RETURN p"
+    },
     "domain-users-to-domain-admins": {
       "about": "Any path from Domain Users to Domain Admins. Every weakness here needs a cracked password or a coerced ticket, which BloodHound does not draw, so this stays empty in every state. A path here is either a real one, which is a finding, or an edge that is not an attack step, which is a reason to narrow the query. So it follows attack edges only: the first collection, on 2026-12-07, found Domain Users -[MemberOf]-> Users -[LocalToComputer]-> a DC -[HasSession]-> Administrator, and LocalToComputer only says where a local group lives.",
       "cypher": "MATCH p=shortestPath((s:Group)-[:MemberOf|AdminTo|HasSession|CanRDP|CanPSRemote|ExecuteDCOM|GenericAll|GenericWrite|WriteDacl|WriteOwner|Owns|ForceChangePassword|AddMember|AddSelf|AllExtendedRights|DCSync|AllowedToDelegate|AllowedToAct|AddAllowedToAct|ReadLAPSPassword|ReadGMSAPassword|HasSIDHistory|WriteSPN|AddKeyCredentialLink|WriteAccountRestrictions|SyncLAPSPassword|GPLink|Contains*1..]->(t:Group)) WHERE s.objectid ENDS WITH '-513' AND t.objectid ENDS WITH '-512' RETURN p",
@@ -56,6 +64,14 @@
     "rbcd": {
       "query": "delegation-to-computers",
       "adds": ["SVC-RBCD@{domain} -[AllowedToAct]-> TITAN.{domain}"]
+    },
+    "laps": {
+      "query": "laps-readers",
+      "adds": ["SVC-HELPDESK@{domain} -[MemberOf]-> LAPS READERS@{domain}"]
+    },
+    "gmsa": {
+      "query": "gmsa-readers",
+      "adds": ["SVC-DEPLOY@{domain} -[ReadGMSAPassword]-> GMSA-TASK$@{domain}"]
     }
   },
   "not_in_the_graph": {

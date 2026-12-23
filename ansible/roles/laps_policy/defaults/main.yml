@@ -1,0 +1,20 @@
+---
+# Windows LAPS' "Local Configuration" policy root: the one meant for settings
+# written straight to the registry. A GPO or CSP policy would override it as a
+# whole, and this domain has neither.
+laps_policy_key: HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\LAPS\Config
+
+# Everything but the first five is Microsoft's default, written out so that
+# what an exercise meets is readable here. Post-authentication action 3, 24
+# hours after the password is used: reset it and sign the account out.
+laps_policy_values:
+  - {name: BackupDirectory, type: dword, data: 2}  # Active Directory
+  - {name: AdministratorAccountName, type: string, data: "{{ lab_laps_account }}"}
+  - {name: ADPasswordEncryptionEnabled, type: dword, data: 1}
+  - {name: ADPasswordEncryptionPrincipal, type: string, data: "{{ lab_netbios }}\\{{ lab_laps_readers }}"}
+  - {name: ADBackupDSRMPassword, type: dword, data: 0}
+  - {name: PasswordAgeDays, type: dword, data: 30}
+  - {name: PasswordLength, type: dword, data: 14}
+  - {name: PasswordComplexity, type: dword, data: 4}
+  - {name: PostAuthenticationResetDelay, type: dword, data: 24}
+  - {name: PostAuthenticationActions, type: dword, data: 3}

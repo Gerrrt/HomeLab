@@ -10,7 +10,7 @@
 # Tags are stages, so one playbook serves a rebuild and a repair. #449's
 # population and authgen come after the agents; then the honey account, and
 # last its deliberate weaknesses, each a tag on this same file (kerberoast to
-# spooler).
+# gmsa).
 #
 # NOTHING HERE HARDENS ANYTHING. LLMNR, NetBIOS over TCP/IP, IPv6, WPAD and the
 # DNS GlobalQueryBlockList are the exercises ADR-0014 built the segment for;
@@ -99,6 +99,37 @@
     - role: tiers
       tags: [tiers]
 
+# #2412: managed local passwords and a managed service account, correctly
+# configured; the laps and gmsa weaknesses at the end each widen who may read
+# one. Before the audit stage, which needs the LAPS attributes in the schema.
+- name: Windows LAPS — the schema, and who may read a password
+  hosts: dc_primary
+  gather_facts: false
+  roles:
+    - role: laps_directory
+      tags: [laps_base]
+
+- name: Windows LAPS — each endpoint manages its own labadmin
+  hosts: endpoints
+  gather_facts: false
+  roles:
+    - role: laps_policy
+      tags: [laps_base]
+
+- name: The managed service account, and who may fetch its password
+  hosts: dc_primary
+  gather_facts: false
+  roles:
+    - role: gmsa_account
+      tags: [gmsa_base]
+
+- name: Ramuh's hourly task, as the managed service account
+  hosts: ramuh
+  gather_facts: false
+  roles:
+    - role: gmsa_task
+      tags: [gmsa_base]
+
 - name: The Tier 0 logon denial, and the audit policies
   hosts: dc_primary
   gather_facts: false
@@ -123,8 +154,9 @@
       tags: [gpos]
 
 # #1077: which attribute writes the DCs record. The GPO above turns 5136 on;
-# this says which writes on users and computers count.
-- name: The domain head audits the writes the weaknesses make
+# this says which writes on users and computers count, and which password
+# reads (#2412).
+- name: The domain head audits the writes and reads the weaknesses make
   hosts: dc_primary
   gather_facts: false
   roles:
@@ -212,9 +244,10 @@
 # one absent — the negative test, that the path to Domain Admin is not there.
 # Enable one, watch the SOC see it, disable it, watch the signal go. ADR-0083,
 # and the identifiers are in group_vars/all.yaml. The first six are directory
-# writes, so they run on the PDC emulator like tiers and population. The last
+# writes, so they run on the PDC emulator like tiers and population. The next
 # three (ADR-0141) are shipped defaults on the DCs, where absent is the
 # hardened side: a plain run sets MAQ to 0 and disables Spooler on both DCs.
+# The last two (#2412) each let one more account read a managed password.
 - name: Kerberoast — an SPN on a crackable account
   hosts: dc_primary
   gather_facts: false
@@ -277,3 +310,17 @@
   roles:
     - role: weakness_spooler
       tags: [spooler]
+
+- name: LAPS — a help desk account reads the endpoints' passwords
+  hosts: dc_primary
+  gather_facts: false
+  roles:
+    - role: weakness_laps
+      tags: [laps]
+
+- name: Managed service account — a deployment account fetches its password
+  hosts: dc_primary
+  gather_facts: false
+  roles:
+    - role: weakness_gmsa
+      tags: [gmsa]

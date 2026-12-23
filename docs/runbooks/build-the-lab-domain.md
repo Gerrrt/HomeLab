@@ -195,9 +195,11 @@ weakness, and it replaces any earlier entry:
 (f=~/.config/proxmox/phoenix.env; umask 077; trap 'stty echo' EXIT INT TERM; printf 'weak password: '; stty -echo; read -r P; stty echo; echo; [ -n "$P" ] && { sed -i '/^LAB_WEAK_PASSWORD=/d' "$f"; printf "LAB_WEAK_PASSWORD='%s'\n" "$(printf '%s' "$P" | sed "s/'/'\\\\''/g")" >> "$f"; }; unset P)
 ```
 
-`LAB_ENDPOINT_ADMIN_PASSWORD` is `labadmin`'s on the two endpoints. Like the
-tier admins', it is only used when the account is **created**, so the
-hand-built pair keep theirs. Generate one:
+`LAB_ENDPOINT_ADMIN_PASSWORD` is `labadmin`'s first password on the two
+endpoints. Like the tier admins', it is only used when the account is
+**created**. The `laps_base` tag then has Windows LAPS replace it with a
+different one on each endpoint, read as §5a's *Reading a managed password*
+shows. Generate one:
 
 ```bash
 (f=~/.config/proxmox/phoenix.env; umask 077; sed -i '/^LAB_ENDPOINT_ADMIN_PASSWORD=/d' "$f"; printf "LAB_ENDPOINT_ADMIN_PASSWORD='%s'\n" "$(openssl rand -base64 18)"'Aa1!' >> "$f")
@@ -278,6 +280,8 @@ build, preview one stage at a time and apply it before previewing the next:
 | `replica` | §4 | `leviathan` promoted and left on NT5DS, then each DC's resolver set to its partner and loopback |
 | `join` | §5, the join only | `titan`, `ramuh`, `carbuncle` and `siren` joined |
 | `endpoint_admin` | §2 | `labadmin`, the local administrator Windows 11's setup made on each endpoint, created from `LAB_ENDPOINT_ADMIN_PASSWORD` when it is missing |
+| `laps_base` | §5a | Windows LAPS: the schema, the `LAPS Readers` group, and the policy that has each endpoint manage its own `labadmin` password ([ADR-0228](../adr/0228-manage-labadmin-with-laps-and-give-ramuh-a-gmsa-each-with-a-reader-switch.md)). **The schema change cannot be undone** |
+| `gmsa_base` | §5a | The KDS root key, the gMSA `gmsa-task`, and `ramuh`'s hourly `Lab-GmsaTask` that runs as it (ADR-0228) |
 | `exporter` | §7 | `windows_exporter` at the pinned version, and the 9182 rule admitting `alexander` |
 | `licence` | §7 | The weekly gauge on the four servers, and the rearm count printed in the play output |
 | `population` | §5 | The people in [`population.yaml`](../../ansible/population/population.yaml): an OU per department under `OU=People`, their groups under `OU=Groups`, and the users, `authgen` among them, with passwords derived from `LAB_POPULATION_SEED` |
@@ -285,7 +289,7 @@ build, preview one stage at a time and apply it before previewing the next:
 | `honey` | §5a | `svc-veeam`, the honey account: an SPN, `adminCount` 1, a lure in its description, a random password nobody holds. Present by default ([ADR-0188](../adr/0188-plant-a-honey-account-in-the-lab-domain.md)) |
 | `tiers` | §5 | The five tier OUs, the three tier admins, the `Tier 0 Admins` group, and the members placed in `Servers`/`Workstations` |
 | `gpos` | §5 | *Deny Tier 0 Logon on Members* (with Domain and Enterprise Admins refused the console and RDP, ADR-0136), and the two audit policies: the member servers' (Windows defaults plus File Share) and the DCs' (their 17 subcategories plus Directory Service Changes, and failures of Kerberos authentication, Kerberos service ticket operations and credential validation), #1077, ADR-0188 and ADR-0194 |
-| `audit` | §5 | Inherited audit entries on the domain head, so SPN and delegation writes on users and computers log a 5136 (#1077) |
+| `audit` | §5 | Inherited audit entries on the domain head, so SPN and delegation writes on users and computers log a 5136 (#1077), and reads of a LAPS or gMSA password a 4662 (#2412). Needs `laps_base` first |
 | `shares` | §5 | `titan`'s `Public` and `Finance` shares, with the decoy |
 | `soc` | §11 | Wazuh and Velociraptor installed on all six, in place of the deploy GPOs |
 | `kerberoast` | §5a | `svc-sql`, an SPN on a crackable account, `ramuh`'s target |
@@ -297,13 +301,15 @@ build, preview one stage at a time and apply it before previewing the next:
 | `unsigned_ldap` | §5a | LDAP signing enforcement lifted on both DCs |
 | `maq` | §5a | The machine account quota set to the shipped 10 |
 | `spooler` | §5a | Print Spooler running on both DCs, as shipped |
+| `laps` | §5a | `svc-helpdesk` in `LAPS Readers`, so it reads both endpoints' `labadmin` passwords |
+| `gmsa` | §5a | `svc-deploy` allowed to fetch `gmsa-task`'s password |
 | `sysmon` | §7 | Sysmon and its vendored config on all six |
 
 The tiers, the shares and the SOC agents (the rest of §5, and §11's deployment)
-are applied by the `tiers`, `shares` and `soc` tags. The nine from `kerberoast`
-to `spooler` are #449's deliberate weaknesses ([ADR-0083](../adr/0083-give-the-lab-domain-its-deliberate-weaknesses-as-switchable-tags.md),
-and [ADR-0141](../adr/0141-switch-three-of-the-dcs-shipped-defaults-and-keep-dsheuristics.md)
-for the last three), each off until asked for and driven one at a time — §5a
+are applied by the `tiers`, `shares` and `soc` tags. The eleven from `kerberoast`
+to `gmsa` are the deliberate weaknesses ([ADR-0083](../adr/0083-give-the-lab-domain-its-deliberate-weaknesses-as-switchable-tags.md),
+[ADR-0141](../adr/0141-switch-three-of-the-dcs-shipped-defaults-and-keep-dsheuristics.md)
+for `unsigned_ldap`, `maq` and `spooler`, and ADR-0228 for `laps` and `gmsa`), each off until asked for and driven one at a time — §5a
 below.
 `ansible-playbook population-credentials.yml` prints the population's passwords,
 on `phoenix`, when you need one.
@@ -492,8 +498,8 @@ skips step 4.
 
    ```bash
    cd ansible
-   for t in base forest replica join endpoint_admin tiers gpos audit shares sysmon soc exporter licence population authgen \
-            honey kerberoast asreproast dcsync ucd cd rbcd unsigned_ldap maq spooler; do
+   for t in base forest replica join endpoint_admin tiers laps_base gmsa_base gpos audit shares sysmon soc exporter licence population authgen \
+            honey kerberoast asreproast dcsync ucd cd rbcd unsigned_ldap maq spooler laps gmsa; do
      ansible-playbook lab-domain.yml --tags "$t" || break
    done
    ansible-playbook lab-domain.yml        # again: must report changed=0
@@ -959,7 +965,10 @@ it ([ADR-0083](../adr/0083-give-the-lab-domain-its-deliberate-weaknesses-as-swit
 Three more, `unsigned_ldap`, `maq` and `spooler`, switch shipped defaults on
 the DCs the same way
 ([ADR-0141](../adr/0141-switch-three-of-the-dcs-shipped-defaults-and-keep-dsheuristics.md)).
-A plain run leaves all nine absent.
+Two more, `laps` and `gmsa`, each let one more account read a password Windows
+manages
+([ADR-0228](../adr/0228-manage-labadmin-with-laps-and-give-ramuh-a-gmsa-each-with-a-reader-switch.md)).
+A plain run leaves all eleven absent.
 
 > [!IMPORTANT]
 > **The observation is the deliverable, not the compromise.** The point of each
@@ -975,8 +984,8 @@ Before the first one, two things:
   further than intended.
 - **`LAB_WEAK_PASSWORD` in `phoenix.env`.** A sixth entry beside the others. It
   is the deliberately *crackable* password the weakness accounts share — the
-  crack target for `kerberoast`/`asreproast`, and the login the `dcsync`, `cd`
-  and `rbcd` exercises authenticate with. A role refuses to *enable* a weakness
+  crack target for `kerberoast`/`asreproast`, and the login the `dcsync`, `cd`,
+  `rbcd`, `laps` and `gmsa` exercises authenticate with. A role refuses to *enable* a weakness
   while it is unset. Set it to something a wordlist would find, on purpose.
 
 > [!NOTE]
@@ -1004,7 +1013,7 @@ ansible-playbook lab-domain.yml --tags kerberoast                       # defaul
 ansible-playbook verify.yml                                             # confirm it is gone
 ```
 
-A plain `ansible-playbook verify.yml`, with nothing enabled, asserts all nine of
+A plain `ansible-playbook verify.yml`, with nothing enabled, asserts all eleven of
 these primitives are absent — the **per-primitive negative test**. It does not
 collect the authorization graph, so the graph-level test #449 names — "run the
 collector with the tags off and confirm the path to Domain Admin is not there" —
@@ -1022,15 +1031,41 @@ not this. A lab that is always exploitable proves nothing about the tags.
 | `unsigned_ldap` | `LdapServerEnforceIntegrity` 0 on both DCs: unsigned binds accepted, relay to LDAP possible (Directory Service event 2887 counts them, where 2888 counted rejections) | removes the value: signing enforced, as shipped |
 | `maq` | `ms-DS-MachineAccountQuota` 10: any domain user can create computer accounts | sets it to 0 |
 | `spooler` | Print Spooler Automatic and running on both DCs: any user can coerce a DC's authentication | stops and disables it on both DCs; members untouched |
+| `laps` | `svc-helpdesk` in `LAPS Readers`: it reads and decrypts `labadmin`'s password for both endpoints | deletes `svc-helpdesk` |
+| `gmsa` | `svc-deploy` may fetch the password of `gmsa-task`, an administrator of `ramuh` | `ramuh` alone may fetch it; deletes `svc-deploy` |
 
 The fixed identifiers — account names, SPNs, the delegation target and resource
 — are in [`ansible/inventory/group_vars/all.yaml`](../../ansible/inventory/group_vars/all.yaml),
 one source of truth the roles set and `verify.yml` proves. `cd` ships
 Kerberos-only; the protocol-transition variant is an ADR-0083 note away.
 
+### Reading a managed password, and recalling one
+
+`labadmin`'s password is in the directory, not in `phoenix.env`. On `bahamut`'s
+console, as `AD\Administrator`:
+
+```powershell
+Get-LapsADPassword -Identity carbuncle -AsPlainText
+```
+
+LAPS resets it 24 hours after `labadmin` signs in with it, and signs the account
+out. Any other way of changing it is refused. Wazuh rule 100129 stays quiet for
+`Administrator` and alerts on every other reader.
+
+**Switching `laps` or `gmsa` off does not recall a password already read.** After
+an exercise:
+
+- **LAPS:** on each endpoint, elevated, `Reset-LapsPassword`.
+- **gMSA:** its password rotates after 30 days and has no reset. To end it
+  sooner, run `Remove-ADServiceAccount gmsa-task` on `bahamut`, then
+  `--tags gmsa_base`. The new account has a new SID, so first remove the old
+  entry from `ramuh`'s local Administrators, or restore the snapshot instead.
+
+The LAPS schema change and the KDS root key stay until the forest is rebuilt.
+
 ### What Wazuh says when a weakness is used
 
-Rules 100100 to 100106 mostly fire when a tag switches a weakness on. Four
+Rules 100100 to 100106 mostly fire when a tag switches a weakness on. Six
 more fire when one is used, all from the DCs' Security log:
 
 | Rule | Level | Fires on | Weakness |
@@ -1039,16 +1074,22 @@ more fire when one is used, all from the DCs' Security log:
 | 100123 | 10 | 4769 for a user account's service, granted or refused for its encryption type | `kerberoast` |
 | 100124 | 12 | 4769 granted with *Transmitted Services* filled in | `cd`, `rbcd` |
 | 100125 | 12 | 4741 by anyone but `Administrator` | `maq` |
+| 100129 | 12 | 4662 reading a LAPS password, by anyone but `Administrator` | `laps` |
+| 100130 | 12 | 4662 reading a gMSA's password, by anything but `RAMUH$` | `gmsa` |
 
 They are proved on replayed events only
-(`stacks/soc/wazuh/manager/tests/weakness-use.json`), which were written from
-Microsoft's field documentation. None has been seen on the lab yet. Two limits:
+(`weakness-use.json` and `managed-passwords.json` in
+`stacks/soc/wazuh/manager/tests/`), which were written from
+Microsoft's field documentation. None has been seen on the lab yet. Three limits:
 
 - S4U2Self on its own leaves *Transmitted Services* empty, so 100124 does not
   see it; to a user account's service it can raise 100123.
 - Microsoft documents some refused 4769s as logged only with `KdcExtraLogLevel`
   raised, so an RC4 request refused by the KDC may leave no event for 100123,
   or for 100120 below. Check for the event on a DC before relying on it.
+- 100129 matches the property set the LAPS attributes belong to, because
+  Microsoft does not publish their own GUIDs. On the first `laps` exercise, read
+  the 4662 on the DC as well as the alert.
 
 `unsigned_ldap` and `spooler` have no rule for their use.
 

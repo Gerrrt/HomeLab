@@ -1,0 +1,44 @@
+---
+# What gmsa-task is for (#2412): an hourly task on ramuh that writes one
+# timestamp. It is a local administrator there, as over-trusted service
+# accounts usually are, so reading its password is worth something: whoever
+# has it administers ramuh.
+
+# The retries are for a rebuild: the account is made on bahamut and this server
+# may ask leviathan for it first.
+- name: The gMSA administers this server
+  ansible.windows.win_group_membership:
+    name: Administrators
+    members: ["{{ lab_netbios }}\\{{ lab_gmsa_account }}$"]
+    state: present
+  register: gmsa_task_membership
+  until: gmsa_task_membership is succeeded
+  retries: 10
+  delay: 30
+  when: not ansible_check_mode
+
+# logon_type password with no password is how this module takes a gMSA: Windows
+# fetches the password itself, as RAMUH$.
+- name: Run the task every hour, as the gMSA
+  community.windows.win_scheduled_task:
+    name: Lab-GmsaTask
+    description: "#2412 (ansible/roles/gmsa_task)"
+    actions:
+      - path: powershell.exe
+        arguments: >-
+          -NoProfile -NonInteractive -WindowStyle Hidden -Command
+          "Get-Date -Format o | Set-Content -Path C:\ProgramData\lab\gmsa-task.txt"
+    triggers:
+      - type: time
+        start_boundary: "2026-12-22T00:00:00"
+        repetition:
+          interval: PT1H
+    username: "{{ lab_netbios }}\\{{ lab_gmsa_account }}$"
+    logon_type: password
+    run_level: highest
+    multiple_instances: 2
+    execution_time_limit: PT5M
+    start_when_available: true
+    state: present
+  notify: Run the gMSA task once
+  when: not ansible_check_mode

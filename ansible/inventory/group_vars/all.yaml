@@ -50,8 +50,8 @@ lab_functional_level: WinThreshold
 # domain's, so one variable is the truth for both.
 lab_admin_password: "{{ lookup('ansible.builtin.env', 'LAB_ADMIN_PASSWORD') }}"
 lab_dsrm_password: "{{ lookup('ansible.builtin.env', 'LAB_DSRM_PASSWORD') }}"
-# labadmin's, on the two endpoints (roles/endpoint_admin). Set only when the
-# account is made, so on the hand-built pair it changes nothing.
+# labadmin's first password, on the two endpoints (roles/endpoint_admin). Set
+# only when the account is made; LAPS then replaces it (roles/laps_policy).
 lab_endpoint_admin_password: "{{ lookup('ansible.builtin.env', 'LAB_ENDPOINT_ADMIN_PASSWORD') }}"
 
 # --- The population (#449) ----------------------------------------------------
@@ -123,9 +123,9 @@ soc_agents_velociraptor_msi_url: >-
 # dcsync and delegation exercises. Like every secret it comes from phoenix.env,
 # never this tree, and the dedicated accounts share it. A role refuses to
 # enable a weakness while it is unset. Nothing is enabled by default: a plain
-# run leaves all nine absent, which is #449's negative test. The last three
-# (ADR-0141) are shipped defaults on the DCs: a plain run turns MAQ and Spooler
-# off, and leaves LDAP signing enforced.
+# run leaves all eleven absent, which is #449's negative test. Three (ADR-0141)
+# are shipped defaults on the DCs: a plain run turns MAQ and Spooler off, and
+# leaves LDAP signing enforced. laps and gmsa are #2412's.
 lab_weak_password: "{{ lookup('ansible.builtin.env', 'LAB_WEAK_PASSWORD') }}"
 # The dedicated accounts model Tier 1 service identities, so they live in the
 # Tier 1 OU the skeleton already owns; absent deletes them and the OU stays.
@@ -177,6 +177,25 @@ lab_weakness_unsigned_ldap_value: LdapServerEnforceIntegrity
 # Windows' shipped 10; absent is 0.
 lab_weakness_maq_present: 10
 lab_weakness_maq_absent: 0
+
+# laps (#2412): an ordinary account in the group that reads LAPS passwords.
+lab_weakness_laps_account: svc-helpdesk
+
+# gmsa (#2412): an ordinary account that may fetch the gMSA's password.
+lab_weakness_gmsa_account: svc-deploy
+
+# --- Managed passwords (#2412) ------------------------------------------------
+# Present on a plain run, unlike the weaknesses above. LAPS manages labadmin on
+# the two endpoints and nothing else. The group both reads the passwords and is
+# what they are encrypted to.
+lab_laps_account: labadmin
+lab_laps_readers: LAPS Readers
+lab_laps_ou: "OU=Workstations,{{ lab_domain_dn }}"
+# The gMSA, without the $ its sAMAccountName ends in, and the one server that
+# runs as it. Wazuh rule 100130 names that server too
+# (stacks/soc/wazuh/manager/rules/local_rules.xml).
+lab_gmsa_account: gmsa-task
+lab_gmsa_host: RAMUH
 
 # --- Honey credentials (ADR-0188) ------------------------------------------
 # A Tier 1 service account nothing uses, made by roles/honey_credentials and
