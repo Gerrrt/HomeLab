@@ -332,207 +332,77 @@ Caddyfile.
 - Credentials are encrypted with [SOPS](https://github.com/getsops/sops) + age
   and committed in encrypted form. See [`secrets/README.md`](../secrets/README.md).
 - The private key lives at `~/.config/sops/age/keys.txt` on `prometheus`, the
-  host that deploys the estate's stacks, and is never in the repository. (ADR-0043
-  calls `phoenix` "the deployment host" too. `phoenix` builds machines, holds no
-  age key, and is covered below.) That host's disk is not encrypted — see
+  host that deploys the estate's stacks, and is never in the repository. That
+  host's disk is not encrypted; see
   [below](#everything-above-sits-on-an-unencrypted-disk).
 - That key is the single point of failure for every encrypted secret here, so it
-  is copied off the host. `make secrets-verify-backup KEY=<copy>` can check a
-  copy decrypts — it refuses to run against the live key and blanks the
-  environment first, because the obvious hand-typed equivalent passes even for
-  an unrelated keypair. The check is optional and nothing alerts on it
-  ([ADR-0120](adr/0120-drop-the-age-key-proof-deadline.md)). See
-  [`runbooks/back-up-the-age-key.md`](runbooks/back-up-the-age-key.md).
+  is copied off the host. `make secrets-verify-backup KEY=<copy>` checks a copy
+  decrypts. The check is optional and nothing alerts on it
+  ([ADR-0120](adr/0120-drop-the-age-key-proof-deadline.md),
+  [`back-up-the-age-key.md`](runbooks/back-up-the-age-key.md)).
 - **The backups `prometheus` writes are encrypted to keys it does not hold**
-  ([ADR-0206](adr/0206-encrypt-the-backups-to-keys-no-host-holds.md)). The
-  volume sets, the media tier's and the wiki's, and the firewall and switch
-  exports go to the operator's key on `desktop-02` and the second on the
-  offline medium, the backup rule in `.sops.yaml`. Each is checked as
-  plaintext in the stream before it is encrypted, and the nightly verify
-  checks the recipients and the MANIFEST's sha256 without a key. A restore,
-  `--prove` and the monthly drill bring the operator's key to `/dev/shm` for
-  one run and shred it after. **Residuals:** sets written before the change
-  stay readable by `prometheus`'s key until retention ages them out (seven
-  weekly volume and NAS sets, fourteen wiki dumps, thirty nightly exports);
-  `prometheus` still sees each backup's plaintext as it passes, so a host
-  taken over can read what it backs up from then on; and `trinity`'s own sets
-  stay on `trinity`'s key. The escrow of `tofu/`'s state passphrase joined the
-  backup rule on 2026-12-11 under a new passphrase
-  (`scripts/rotate-tofu-passphrase.sh`), because every old escrow in git
-  history opens with `prometheus`'s key. The old passphrase still opens the
-  copies of `phoenix`'s state in backups taken before then, until `golem`
-  ages them out.
+  ([ADR-0206](adr/0206-encrypt-the-backups-to-keys-no-host-holds.md)): the
+  operator's on `desktop-02` and one on the offline medium. A restore or the
+  monthly drill brings the operator's key to `/dev/shm` for one run and shreds it.
+  **Residuals:** sets written before the change open with `prometheus`'s key
+  until retention ages them out; `prometheus` still sees each backup's plaintext
+  as it passes; `trinity`'s own sets stay on `trinity`'s key; and the old
+  passphrase for `tofu/`'s state opens the copies in `golem`'s older backups.
 - `scripts/render-config.sh` decrypts at deploy time into gitignored files.
   Nothing writes a plaintext secret into a tracked path.
-- `make secrets-edit` hardens `$EDITOR` before handing it the decrypted file, so
-  the editor cannot persist the plaintext in an undo file, swap file or backup
-  that sops does not shred. See [`secrets/README.md`](../secrets/README.md).
-- CI runs `gitleaks` with rules specifically for SNMP communities, inline
-  Grafana passwords, PEM private keys, age secret keys and unencrypted
-  OpenTofu state. It separately asserts that every `secrets/*.sops.yaml` is
-  genuinely encrypted, and that no state, plan or `.terraform/` is tracked.
-- **`phoenix` is a secret-bearing host, and holds no age key.** Its secrets
-  are all mode 600 and owned by its operator:
-  - the Proxmox API token `phoenix@pve!builder` on `Saruman`, and its
-    namesake on `gandalf`, the range hypervisor, which is in `phoenix.env` as
-    `TF_VAR_gandalf_api_token` and in `gandalf.env` for the curl scripts
-    ([ADR-0116](adr/0116-build-the-range-attack-vm-with-opentofu-and-prove-it-with-a-script.md));
-  - the Windows build password, which is also a fresh clone's Administrator
-    password until #448 rotates it;
-  - `tofu/`'s state passphrase, all three in `~/.config/proxmox/phoenix.env`
-    ([ADR-0074](adr/0074-build-the-lab-templates-with-packer-from-phoenix.md)
-    §4);
-  - the encrypted state itself, `tofu/state/lab.tfstate`
-    ([ADR-0076](adr/0076-provision-lab-guests-with-opentofu-and-encrypt-its-state-from-the-first-apply.md));
-  - the lab domain's three, also in `phoenix.env`: `LAB_ADMIN_PASSWORD`, which
-    is Domain Admin, `LAB_DSRM_PASSWORD`
-    ([ADR-0077](adr/0077-configure-the-lab-domain-with-ansible-from-phoenix.md)),
-    and `LAB_POPULATION_SEED`, from which every population password is derived
-    ([ADR-0078](adr/0078-populate-the-lab-domain-from-a-committed-file-and-a-seed.md)).
-    The seed adds no reach: the first of the three already owns the domain.
-    Four more, also in `phoenix.env`, add none either
-    ([`build-the-lab-domain.md`](runbooks/build-the-lab-domain.md)):
-    `LAB_TIER_ADMIN_PASSWORD` and `LAB_ENDPOINT_ADMIN_PASSWORD`, which a
-    rebuild creates accounts with, `LAB_WEAK_PASSWORD`, the deliberately
-    crackable one (ADR-0083), and `LAB_WAZUH_REGISTRATION_PASSWORD`, a copy
-    of the SOC manager's enrolment password.
+- `make secrets-edit` hardens `$EDITOR` first, so the editor cannot leave the
+  plaintext in an undo file, swap file or backup that sops does not shred.
+- CI runs `gitleaks` with rules for SNMP communities, inline Grafana passwords,
+  PEM private keys, age secret keys and unencrypted OpenTofu state. It separately
+  asserts that every `secrets/*.sops.yaml` is encrypted, and that no state, plan
+  or `.terraform/` is tracked.
+- **`phoenix` is a secret-bearing host, and holds no age key.** Its secrets are
+  mode 600 and owned by its operator:
+  - the Proxmox tokens for `Saruman` and `gandalf`, scoped to named paths and
+    never `/`. Whoever holds one can create and destroy guests
+    ([ADR-0074](adr/0074-build-the-lab-templates-with-packer-from-phoenix.md));
+  - the Windows build password and the lab domain's, Domain Admin's among them
+    ([`build-the-lab-domain.md`](runbooks/build-the-lab-domain.md));
+  - the passphrase for `tofu/`'s encrypted state, which holds every guest's
+    cloud-init password. `scripts/check-tofu-state-encryption.sh` proves the
+    encryption, and the escrow opens with neither `phoenix`'s nor `prometheus`'s
+    keys
+    ([ADR-0076](adr/0076-provision-lab-guests-with-opentofu-and-encrypt-its-state-from-the-first-apply.md)).
 
-  The state is the one that would have been quiet. A Terraform state holds
-  every value a provider touched in cleartext, the cloud-init password of every
-  guest among them. OpenTofu encrypts it, `enforced = true` refuses a plaintext
-  write, and `scripts/check-tofu-state-encryption.sh` proves both, in CI against
-  a canary and on `phoenix` against the real file. The passphrase is escrowed in
-  `secrets/tofu.sops.yaml` to the backup rule's two keys, the operator's on
-  `desktop-02` and the offline medium's, so `phoenix` wrote that copy and
-  cannot read it, and `prometheus` cannot either. What protects all four on the host is file
-  permissions and the token's scope: `PhoenixBuilder` on named paths, never at
-  `/`. That scope is the sentence to argue with, because whoever holds the
-  token can create and destroy guests.
-
-  [ADR-0143](adr/0143-back-up-phoenix-for-its-opentofu-state.md) adds
-  `phoenix` to the nightly backup for the state, so a copy of all of them
-  leaves the host every night, encrypted on `Saruman` with `golem.enc` before
-  it reaches `smaug`. That key's holders, `Saruman`'s `root` and the lab's
-  SOPS file, already reach everything `phoenix` holds. Applied 2026-11-29:
-  `golem-nightly` selects VMID 170, which carries the `backup` tag, and the
-  first backup completed that night.
+  Its nightly backup carries all of them, encrypted on `Saruman` with a key whose
+  holders already reach everything `phoenix` holds
+  ([ADR-0143](adr/0143-back-up-phoenix-for-its-opentofu-state.md)).
 - **Agent sessions on `phoenix` are accepted, and launch no MCP server**
   ([ADR-0144](adr/0144-allow-agent-sessions-on-phoenix-and-launch-no-mcp-servers-there.md)).
-  A session runs as the operator, with all of the reach above. What it may
-  not do is run a package fetched at launch: a root-owned Claude Code
-  managed-settings file refuses every MCP server a plugin or a
-  configuration names. `phoenix` has no GitHub credential, so a session's
-  changes leave as a patch the operator pushes. Applied 2026-11-29; a session
-  started after the file launched no MCP server.
-- **The alert path's credentials are in SOPS on two hosts, and one of them
-  crosses the CA boundary on purpose.** Since
-  [#136](https://github.com/Gerrrt/HomeLab/issues/136) Alertmanager delivers to
-  the tier's own ntfy. ntfy is deny-all, and the users, access list, token and
-  topic names are all `NTFY_*` keys in `secrets/sensitive.sops.yaml`.
-  Alertmanager's copy of the token is `ALERTMANAGER_NTFY_TOKEN` in the
-  observability file. It is sent as a header and never as ntfy's `?auth=`
-  parameter, because Caddy's access log records the URL and Alloy ships that
-  log to Loki. To verify the leaf, the estate's Alertmanager trusts the
-  **tier's** root, which
-  [ADR-0037](adr/0037-give-the-sensitive-tier-its-own-root-and-issue-beneath-it-over-acme.md)
-  otherwise keeps apart from the estate's. The trust is scoped: a `ca_file`
-  on those three webhook configs and on one blackbox module, not the
-  container's trust store. Nothing else on `prometheus` is asked to believe
-  that root. The `urgent` and `security` channels also keep their ntfy.sh
-  topics, where the name alone is the credential, as before.
-- **One service on the sensitive tier keeps its credentials outside SOPS, by
-  necessity and on the record.** Home Assistant obtains device credentials
-  through its own pairing flows — the Hue application key, the Ring token —
-  and writes them to its store inside the `home-assistant-config` volume; no
-  environment variable or rendered file is a way to hand them in. So the rule
-  above covers what that stack takes from outside, and the tier's most
-  numerous credentials are protected instead by the disk-encryption decision
-  [#404](https://github.com/Gerrrt/HomeLab/issues/404) makes and by the
-  encrypted volume archive — which therefore carries live credentials, as
-  `grafana-data` already does.
-  [ADR-0035](adr/0035-scope-the-99-to-20-rule-to-the-hue-bridge.md) records
-  the deviation and what would retire it.
-- **The media tier keeps its admin credential outside SOPS too, and has no
-  secrets file at all.** Jellyfin's `admin` is created by its own setup wizard
-  and kept as a hash in `jellyfin.db` under its `/config` bind mount, and
-  Audiobookshelf's `root` is created on its first-run screen and kept as a
-  hash in `absdatabase.sqlite`
-  ([ADR-0050](adr/0050-add-audiobookshelf-to-the-media-tier-behind-a-fifth-hicks-pass.md));
-  no environment variable or rendered file is a way to hand either in, so
-  `stacks/media` has no `secrets/media.*` and no `.sops.yaml` rule — on
-  purpose, decided on [#528](https://github.com/Gerrrt/HomeLab/issues/528),
-  and not because the stack was deployed by hand. The plaintext is in the
-  operator's password manager, where pfSense's and iLO's already are. What
-  protects it is a hash at rest, VLAN 40's terminal property, the `50 → 40`
-  passes being the only way in, and
-  [ADR-0008](adr/0008-place-services-by-data-trust.md)'s blast radius — a
-  media server whose data is replaceable. Navidrome
-  ([#141](https://github.com/Gerrrt/HomeLab/issues/141)) is the same class:
-  its admin is made by `navidrome user create --admin` in the container,
-  prompted for on the TrueNAS shell, and kept as a hash in `navidrome.db` on
-  the bind mount `backup-nas.sh` pulls. What would retire
-  it: a service on that tier taking a credential from outside. Then the tier
-  gets `secrets/media.sops.yaml` and a rule of its own under
-  [ADR-0020](adr/0020-run-the-lab-stack-in-a-guest-with-its-own-prometheus.md),
-  and because `smaug` runs no `sops` the key would be the operator's rather
-  than the host's — a decision for that day and not before. Recovering the
-  admin without the password is in
+  A session has all of the reach above. A root-owned managed-settings file stops
+  it from running a package fetched at launch.
+- **`prometheus` trusts the sensitive tier's root for alert delivery and one probe**
+  ([ADR-0037](adr/0037-give-the-sensitive-tier-its-own-root-and-issue-beneath-it-over-acme.md)).
+  The token goes in a header, never `?auth=`, because Caddy logs the URL. The
+  `urgent` and `security` channels also keep ntfy.sh topics, where the name alone
+  is the credential.
+- **Home Assistant keeps its device credentials outside SOPS, by necessity.** Its
+  pairing flows write them to the `home-assistant-config` volume, so the encrypted
+  volume archive carries live credentials, as `grafana-data` does.
+  [ADR-0035](adr/0035-scope-the-99-to-20-rule-to-the-hue-bridge.md) records what
+  would retire it.
+- **The media tier has no secrets file at all**
+  ([#528](https://github.com/Gerrrt/HomeLab/issues/528)). Jellyfin,
+  Audiobookshelf and Navidrome create their own admins and keep hashes; the
+  plaintext is in the operator's password manager. A service there taking a
+  credential from outside would retire that. Recovering an admin is in
   [`stacks/media/README.md`](../stacks/media/README.md).
-- **The sensor stack has had a secrets file since
-  [#834](https://github.com/Gerrrt/HomeLab/issues/834), and it holds one key.**
-  Until then it had none, because it had no secrets: Zeek takes no credential,
-  and `fenrir`'s Alloy pushed to the lab's unauthenticated Loki and
-  Prometheus. It was brought up with `docker compose` rather than `make up`
-  ([#437](https://github.com/Gerrrt/HomeLab/issues/437),
-  [ADR-0068](adr/0068-mirror-the-lab-bridge-to-zeek-with-tc-not-open-vswitch.md)).
-  - **What retired that** is the trigger this entry named: a service there
-    taking a credential from outside. The lab's stores now sit behind an
-    ingest proxy, and `fenrir` needs a token to push.
-  - **So it took the shape this entry prescribed.** `secrets/sensor.sops.yaml`
-    has a rule of its own above the catch-all, and `make secrets-init
-    STACK=sensor` on `fenrir` writes its key there. The stack is now brought up
-    with `make up STACK=sensor`.
-- **The scratch stack's secrets exist only on its guest, and are never
-  committed.** `diabolos` is built for one investigation and destroyed at the
-  end of it ([#438](https://github.com/Gerrrt/HomeLab/issues/438),
-  [ADR-0071](adr/0071-run-disposable-investigations-on-a-guest-that-is-destroyed.md)).
-  It has its own `.sops.yaml` rule above the catch-all, so it can never open
-  the estate's credentials or `odin`'s. The rule's
-  `REPLACE_WITH_SCRATCH_AGE_PUBLIC_KEY` placeholder is permanent in git. Each
-  incarnation runs `make secrets-init STACK=scratch` on itself, which writes
-  its key into its own checkout and encrypts `secrets/scratch.sops.yaml`
-  there, and `.gitignore` keeps that file out of git. The key has no backup,
-  unlike every other key in ADR-0024, on purpose: the key, the secrets and the
-  data they protect are destroyed together by `qm destroy 161 --purge`.
-- **`gjallarhorn`'s two secrets are its own, with one recipient and no backup.**
-  The operator config and the WireGuard key of the durable Sliver server go in
-  `secrets/gjallarhorn.sops.yaml`, under a `.sops.yaml` rule of its own above
-  the catch-all. Until 2026-12-22 it had no rule, so the file would have been
-  encrypted to the estate's keys. None had been committed. The rule holds a
-  placeholder until `make secrets-init STACK=gjallarhorn` is run on the guest,
-  and sops refuses to encrypt to a placeholder. It gets no second recipient for
-  `eden`'s reason, below: a rebuilt server refuses the old operator config, and
-  the tunnel's key is made again
-  ([`build-gjallarhorn.md`](runbooks/build-gjallarhorn.md) §9).
-- **The BloodHound stack's key is one recipient on one guest, and has no
-  backup** ([#451](https://github.com/Gerrrt/HomeLab/issues/451),
-  [ADR-0081](adr/0081-run-bloodhound-ce-on-a-saruman-guest.md)).
-  - **How it is held.** `eden`'s rule sits above the catch-all, with
-    `eden`'s own key since 2026-10-07. So the host holding a map of the lab
-    domain's weaknesses opens its own four secrets and nothing else.
-  - **Why it gets no second recipient, unlike ADR-0024's other keys.** What
-    the key guards is all re-issuable:
-    - the database's password, which guards data that is itself one
-      collection run from rebuilt;
-    - a first admin, which matters only on the first start;
-    - a session signing key;
-    - an ingest token, whose other copy is on `alexander`.
-  - **What losing it costs.** New values, a fresh data disk and a collection
-    run. `check_sops_rules.py`'s list of stacks whose key guards data
-    therefore leaves it out.
-  - **The graph itself never leaves the guest.** Not to a backup, and not to
-    VLAN 99. Its Alloy ships the guest's telemetry to `alexander`, not the
-    graph.
+- **Each lab stack has a key and a `.sops.yaml` rule of its own**, so no lab guest
+  opens the estate's secrets or another guest's. These have no backup, on purpose:
+  - `diabolos`: key, secrets and data are destroyed together. The rule's
+    placeholder is permanent in git, and `secrets/scratch.sops.yaml` is gitignored
+    ([ADR-0071](adr/0071-run-disposable-investigations-on-a-guest-that-is-destroyed.md));
+  - `gjallarhorn`: a rebuilt server refuses the old operator config, and the
+    tunnel's key is made again. Its rule is a placeholder until
+    `make secrets-init` is run on the guest;
+  - `eden`, `fimbulwinter` and `garuda`: everything the key guards can be
+    re-issued. `eden`'s graph never leaves the guest
+    ([ADR-0081](adr/0081-run-bloodhound-ce-on-a-saruman-guest.md)).
 
 ## Known exposure
 
