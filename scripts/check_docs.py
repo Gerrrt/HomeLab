@@ -1791,7 +1791,7 @@ def _fixture_repo(root: pathlib.Path) -> None:
         "docs/adr/0001-first.md": "# ADR-0001: First\n\n**Status:** Accepted\n",
         "docs/runbooks/fix.md": "# Fix\n\n## Step one\n",
         f"{obs}/README.md": "Runs `example/web`.\n",
-        f"{obs}/compose.yaml": 'services:\n  web: {image: "example/web:1.0", ports: ["127.0.0.1:3000:3000"]}\n',
+        f"{obs}/compose.yaml": 'services:\n  web: {image: "example/web:1", ports: ["127.0.0.1:3000:3000"]}\n',
         f"{obs}/alertmanager/alertmanager.yaml": "receivers: []\n",
         f"{obs}/prometheus/prometheus.yaml": "scrape_configs: []\n",
         f"{obs}/prometheus/targets/snmp.yaml": ('- targets: ["192.0.2.10"]\n  labels: {device: alpha, vlan: "20"}\n'),
@@ -2035,10 +2035,10 @@ def self_test() -> int:
         (
             "an image version in prose",
             check_image_versions,
-            ("stacks/observability/README.md", "`example/web`", "`example/web:1.0`"),
+            ("stacks/observability/README.md", "`example/web`", "`example/web:1`"),
             [
                 (
-                    "stacks/observability/README.md:1 pins example/web:1.0; only compose.yaml may carry a version "
+                    "stacks/observability/README.md:1 pins example/web:1; only compose.yaml may carry a version "
                     "— drop the tag and write `example/web`"
                 )
             ],
