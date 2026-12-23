@@ -99,6 +99,14 @@ so a Zeek bump or a re-vendor that changes the output fails before it reaches
 make test-zeek-replay
 ```
 
+## What its memory limits rest on
+
+Zeek's `VmHWM`, read on `fenrir`, was 286 MiB (103 anonymous, the rest the
+mapped binary and scripts) over the 25 hours after the reboot of 2026-11-17. The
+audit of 2026-11-13 read 144. No attack exercise ran in either, so the 2 GiB
+limit is about 7x. Alloy peaked at 297 MiB, median 286, over the 12 days to
+2026-11-18; over the 6.2 days to 2026-10-07 it read 293 and 280.
+
 ## What says it stopped
 
 Not anything in this stack, and not the lab's Loki, which has no ruler

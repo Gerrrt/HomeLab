@@ -2,21 +2,13 @@
 # The sensor stack: Zeek on a mirror of the lab bridge, and the Alloy that
 # carries its logs to the lab's Loki (#437).
 #
-# Deployed on: fenrir (10.0.30.90, VLAN 30 / ImaginationLAN) — a guest on
-#              `Saruman`, VMID 190. Built 2026-09-30 by
-#              docs/runbooks/build-the-sensor-guest.md, which also has the
-#              reboot test for #437. The result, run that day, is under
-#              2026-09-30 in docs/changelog.md.
+# Deployed on: fenrir (10.0.30.90, VLAN 30 / ImaginationLAN), a guest on
+#              `Saruman`, VMID 190: docs/runbooks/build-the-sensor-guest.md.
 # Decided by:  docs/adr/0068-mirror-the-lab-bridge-to-zeek-with-tc-not-open-vswitch.md
-#              — why a `tc` mirror on the Linux bridge rather than Open vSwitch,
-#              why a guest of its own, and why the check that the mirror is up
-#              lives on the hypervisor and not here.
-# Deploy with: `make up STACK=sensor`, on fenrir, from the repository root.
-#              Since #834 the stack has one secret, Alloy's token for the
-#              lab's ingest proxy, and `make up` renders it from
-#              secrets/sensor.sops.yaml. Before that it had none and was
-#              brought up with plain `docker compose`; README.md has the
-#              one-time secrets-init and secrets-edit steps.
+#              (why `tc`, why its own guest, why the mirror check is elsewhere).
+# Deploy with: `make up STACK=sensor`, on fenrir, from the repository root. Its
+#              one secret is Alloy's token for the lab's ingest proxy (#834),
+#              rendered from secrets/sensor.sops.yaml; README.md has the setup.
 #
 # WHAT THIS SEES AND WHY. `fenrir` has two NICs. `net0` is on vmbr0 like every
 # other guest and carries this stack's own traffic to alexander. `net1` sits
@@ -86,16 +78,11 @@ services:
     read_only: true
     tmpfs:
       - /tmp
-    # Measured on fenrir, not in the lab's Prometheus: its cAdvisor series
-    # are the root cgroup only. Zeek's VmHWM was 286 MiB (103 MiB anonymous,
-    # the rest the mapped binary and scripts) over the 25 h since the reboot
-    # of 2026-11-17; the audit of 2026-11-13 read 144 MiB. Earlier days are
-    # hidden in the guest's whole-host RSS, which the workstation tooling
-    # then on it pushed to 1 GiB and more. 2048m is about 7x, not the
-    # estate's ~3.5x (#114), because a day is thin, none of it held an attack
-    # exercise, and Zeek's state grows with connections: a scan is what it
-    # is here for. An OOM-kill only restarts it, and nothing alerts on that.
-    # Tighten once a fortnight of VmHWM includes an exercise.
+    # About 7x the peak read on fenrir (README.md), not the estate's ~3.5x
+    # (#114): Zeek's state grows with connections, that reading held no attack
+    # exercise, and a scan is what it is here for. An OOM-kill only restarts
+    # it, and nothing alerts on that. Tighten once a fortnight of VmHWM
+    # includes an exercise.
     mem_limit: 2048m
     memswap_limit: 2048m
     working_dir: /zeek/logs
@@ -180,8 +167,8 @@ services:
       - "2375"
     mem_limit: 64m
     memswap_limit: 64m
-    # Non-root and read-only, as the estate's proxy, where it was measured
-    # (2026-11-30): 65534 with the socket's group, /run and /tmp on tmpfs.
+    # Non-root and read-only, as the estate's proxy, where it was measured:
+    # 65534 with the socket's group, /run and /tmp on tmpfs.
     user: "65534:65534"
     group_add:
       - "${DOCKER_GID:?run make render STACK=sensor}"
@@ -229,13 +216,9 @@ services:
     logging: *default-logging
     init: true
     pids_limit: 1024
-    # Measured: process_resident_memory_bytes{job="fenrir-alloy"} in the
-    # lab's Prometheus peaked at 297 MiB over the 12 days to 2026-11-18,
-    # median 286, as flat as the 293 and 280 of the 6.2 days to 2026-10-07.
-    # (Per-container container_memory_rss is not kept there: the lab's
-    # cAdvisor series are the root cgroup only.) 1024m is the estate's ~3.5x
-    # on top (#114), so the bound stands. The neighbour is zeek's 2048m on
-    # an 8 GiB guest (#845).
+    # The estate's ~3.5x (#114) over a flat 297 MiB peak of
+    # process_resident_memory_bytes{job="fenrir-alloy"} in the lab's
+    # Prometheus. The neighbour is zeek's 2048m on an 8 GiB guest (#845).
     mem_limit: 1024m
     memswap_limit: 1024m
     networks: [sensor]
@@ -282,9 +265,7 @@ services:
       - /var/log:/var/log:ro
       - /:/rootfs:ro
     # /rootfs/run masked: stacks/lab/compose.yaml's alloy has the reason.
-    # read_only, as the estate's Alloy in stacks/observability/compose.yaml,
-    # where it was measured (#186): /root/.cache was found by `docker diff`, and
-    # /tmp is insurance. This copy had drifted from it (2026-11-29).
+    # read_only, as the estate's Alloy, where it was measured (#186).
     read_only: true
     tmpfs:
       - /tmp:size=32m
