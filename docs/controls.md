@@ -40,7 +40,7 @@ A proof metric is a person's proof, timed per thing proved.
 | INV-03 | Every documented OS and firmware release line that has a public lifecycle is read against its end of life every week. | workflow `eol-watch.yml` | 2.2 | ID.AM-02, PR.PS-02 |
 | SUP-03 | The household wiki's pinned release is checked against upstream advisories every week. | workflow `wiki-watch.yml` | 7.4 | ID.RA-01 |
 | SUP-04 | Every pinned image whose publisher signs it with Sigstore was signed by the publisher's own release workflow. | required check *Validate configs* | — | — |
-| DOC-01 | The documentation is audited against the code every week. | workflow `weekly-audit.yml` | — | ID.IM-01 |
+| DOC-01 | One area of the repository is pruned of stale and duplicate text every week. | workflow `weekly-audit.yml` | — | ID.IM-01 |
 | DET-01 | Every Loki alert rule fires on its fixture lines and stays quiet on a near-miss, and Zeek writes the JA4 a replayed capture should produce. | required check *Validate configs* | — | DE.CM-01 |
 | DET-02 | The decoy on the management segment is configured to answer on nine service ports, and its alert rule raises a critical alert naming the source on fixture lines for a bare connection to telnet, SSH or MySQL, or a login or request on any of the other six. | required check *Validate configs* | 13.1 | DE.CM-01 |
 | DET-03 | A Kerberos ticket for the lab domain's honey account, or any sign-in or password tried as it, raises a level-12 Wazuh alert, proved on replayed events in the pinned manager. | required check *Validate configs* | — | DE.CM-03 |

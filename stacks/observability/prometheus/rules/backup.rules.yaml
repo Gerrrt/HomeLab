@@ -416,7 +416,7 @@ groups:
 
       - alert: AuditTokenExpiringSoon
         # CLAUDE_CODE_OAUTH_TOKEN comes from `claude setup-token`, which
-        # issues a token for one year. When it lapses the weekly docs audit
+        # issues a token for one year. When it lapses the weekly audit
         # fails on its next Monday and every Monday after. The expiry is
         # computed from the date declared in collect-workflow-state.py, so
         # rotating the token means changing that date in the same PR; until

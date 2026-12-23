@@ -252,7 +252,7 @@ controls:
     csf: []
 
   - id: DOC-01
-    claim: The documentation is audited against the code every week.
+    claim: One area of the repository is pruned of stale and duplicate text every week.
     evidence: [{workflow: weekly-audit.yml}]
     cis: []
     csf: [ID.IM-01]
