@@ -1,0 +1,36 @@
+---
+# Windows LAPS on the two endpoints (#2412): labadmin's password becomes the
+# endpoint's own, random, and stored encrypted in the directory. labadmin only.
+# The built-in Administrator stays out of LAPS because roles/base sets its
+# password, and the two would undo each other.
+#
+# LAPS does not make the account; roles/endpoint_admin does, first. From here
+# on Windows refuses any other change to that password (LAPS event 10031).
+
+- name: The LAPS policy, written locally
+  ansible.windows.win_regedit:
+    path: "{{ laps_policy_key }}"
+    name: "{{ item.name }}"
+    type: "{{ item.type }}"
+    data: "{{ item.data }}"
+  loop: "{{ laps_policy_values }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: laps_policy_written
+
+# Windows processes the policy hourly by itself; this only saves the wait. The
+# retries are for a fresh rebuild, where the schema and the group are made on
+# bahamut and this endpoint may ask leviathan first. If it never succeeds the
+# play fails; the hourly run keeps trying, and verify.yml reads the result.
+- name: Rotate and back up the password now
+  ansible.windows.win_powershell:
+    script: |
+      $ErrorActionPreference = 'Stop'
+      Invoke-LapsPolicyProcessing
+  register: laps_policy_processed
+  until: laps_policy_processed is succeeded
+  retries: 10
+  delay: 30
+  when:
+    - laps_policy_written is changed
+    - not ansible_check_mode
