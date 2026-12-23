@@ -408,349 +408,127 @@ Caddyfile.
 
 This is the one record of what has been exposed and what is accepted;
 [`SECURITY.md`](../SECURITY.md) holds the reporting policy and links here.
-Exposures are documented rather than quietly fixed, because a known and
-written-down exposure is a very different thing from an overlooked one.
-
-This repository previously committed real credentials. Removing them from `HEAD`
-does not remove them from history, and anything ever pushed to a public
-repository must be treated as compromised.
+This repository previously committed real credentials. Anything ever pushed to a
+public repository must be treated as compromised.
 
 | What | Status |
 | --- | --- |
-| A used server arrived with Intel AMT enabled on the factory-default credential | Found 2026-09-16 on `smaug`, the ThinkServer TS150 of [#413](https://github.com/Gerrrt/HomeLab/issues/413), during the pre-build firmware pass: the MEBx accepted Intel's default `admin`, so no password had ever been set, and `Manageability Feature Selection` read `Enabled`. The ME network name and domain were blank, which is evidence it had never been provisioned rather than proof. **Closed the same day and before the host carried anything**: a new ME password, `Unconfigure Network Access` → `Full Unprovision` while the feature was still enabled, then the feature disabled, verified by the `<CTRL-P>` prompt no longer being offered at boot. Disabled rather than hardened, unlike `shiva` under [ADR-0033](adr/0033-keep-the-ilo-on-the-lab-segment.md): that BMC serves a headless hypervisor in a rack, where a remote console earns its keep; this is a tower with a monitor beside it, and an out-of-band plane on the segment with the televisions buys it nothing. The general lesson is the one [`hardware.md`](hardware.md) already records for the CRS326 — a second-hand device arrives carrying whatever its last owner left on it, and the management plane is the part nobody thinks to look at. |
-| SNMP community committed in plaintext in `snmp.yaml` (from commit `ee3d443`, since rewritten), shared across firewall, switch, UPS and BMC | Removed from `HEAD` and replaced with four distinct per-device SOPS-encrypted values. Rotated on all four devices; each answers to its own new community. The firewall, the UPS and the BMC additionally refuse the old one — and **neither the BMC nor the UPS card answers a community at all any more**, both being polled over SNMPv3 authPriv with SNMPv1 switched off and the former community proved refused, the BMC on 2026-09-20 and the card on 2026-09-21 ([#85](https://github.com/Gerrrt/HomeLab/issues/85)). Two of the four values this row is about are therefore retired rather than rotated. **The switch's copy closed on 2026-11-05 by the hardware leaving, not by a measurement:** the MokerLink served GETBULK to any short community without checking, so whether it still held this original string was never measured, and the CRS326 that replaced it has no enabled v2c community. The 2026-11-07 refusal test below is of the later per-device value, not this one — see below. The original shared string has been purged from git history, though it must still be treated as public — it was reachable in a public repository and cannot be un-seen. |
-| The pfSense and MokerLink SNMP communities, in local Claude Code session transcripts | Found 2026-09-21, at the moment it happened: a command inspecting one auth block printed the whole of `snmp-exporter/.rendered/snmp.yaml`, whose redaction covered the `password` fields and not the `community` ones, putting both live v2c values into this repository's session transcript and a cached tool-result file. A value-level sweep of `~/.claude/projects` found them in a third file as well — a session from an unrelated project, which predates 2026-09-21 and makes the exposure older than the command that revealed it. All three were redacted in place and set to mode 600, and a re-sweep finds nothing. Never committed, never synced, never off the host. **Deliberately not rotated.** The MokerLink's value retires with the hardware within days, on the reasoning the row below already sets out; the firewall's stays, its blast radius being what [*Why SNMPv2c is still a weak point*](#why-snmpv2c-is-still-a-weak-point) describes for a poll that never leaves Winterfell. The two SNMPv3 devices were unaffected — their four passphrases were checked individually against every file under `~/.claude/projects` and appear in none. |
-| Grafana `admin`/`admin` with anonymous Admin access enabled, in the compose file | Fixed — anonymous auth off, password from SOPS |
-| Passphrase-encrypted TLS private keys under `certificates/`, added in `efb2632` and deleted in `647d90a` | Removed from `HEAD` and purged from history. A new CA and leaf have been generated with [`scripts/gen-certs.sh`](../scripts/gen-certs.sh); the old keys are superseded and should be treated as compromised wherever they were ever trusted, and anything that trusted the old CA must be re-pointed at the new one ([runbook](runbooks/generate-certificates.md)). |
-| Decrypted secrets in editor undo files, written by `make secrets-edit` | Found 2026-08-20: three files under `~/.local/state/nvim/undodir/` holding the live pfSense, APC and iLO SNMP communities in plaintext, mode 664, on an unencrypted disk. Shredded. `make secrets-edit` now hardens `$EDITOR` before handing it plaintext, so it cannot recur. Never committed and never left the host, so those three communities were not rotated on that basis. |
-| Alertmanager webhook URL and the MokerLink SNMP community, in a local Claude Code session transcript | Found 2026-08-20 by a value-level sweep of the host. Redacted in place; mode 600, never committed or synced. The webhook topic was rotated — on the public ntfy instance the topic name *is* the credential, there is nothing to revoke — and delivery re-verified end to end. The switch community deliberately was not: rotating it means the `neo` residual below all over again. **That reasoning is spent, and this value now retires with the hardware.** The overwrite it was afraid of was done on 2026-09-12 and persisted, and the MokerLink is being replaced by a switch commissioned with SNMP v2c off entirely — so what retires this community is not a fresh community but the absence of one. The thing that must not be carried across is any value the MokerLink held, passphrases included. **Retired 2026-11-05**, when the CRS326 replaced it with no enabled v2c community and v3 passphrases generated fresh ([#444](https://github.com/Gerrrt/HomeLab/issues/444)); [the switch section](#the-switch-was-the-honest-gap-and-it-closed) has the proof. |
-| Pre-purge objects still served by GitHub after the history rewrite | The 2026-08-19 rewrite (`021d2b6`) removed both secrets above from every *reachable* commit, but GitHub still serves the orphaned objects by SHA. **Pending, checked 2026-12-22:** `647d90a`, `21afcad`, `efb2632` and `ee3d443` all still resolve through the API, as they did on 2026-08-26, when the tree at `21afcad` still listed `certificates/Gandalf.Gondor.Lab/ca-key.pem` and `cert-key.pem`. Garbage collection was requested from GitHub Support on 2026-08-26 (ticket 4699862). They replied that 27 old pull requests (1-8, 13-21 and 23-32) still reference the old commits, which blocks it, and asked whether to delete those pull requests or only their internal references. That ticket was archived with the question unanswered. Ticket 5193747 follows it up, asking for the references alone to go, which keeps the comments and loses the diffs. It is tracked on [#2389](https://github.com/Gerrrt/HomeLab/issues/2389); it is the last step outstanding of the [purge runbook](runbooks/purge-git-history.md)'s *Afterwards*. The repository has one fork, created 2026-10-26, after the rewrite. Its only ref points at one of this repository's own post-rewrite commits, so no ref of the fork holds the old objects, though they resolve through its URL too. Both credentials were rotated *before* the rewrite, so this changes nothing about their status: the old keys and the old community remain superseded and must still be treated as public. Re-check with `gh api repos/Gerrrt/HomeLab/commits/647d90a --jq .sha` — a `404` means GitHub has collected them. |
-| Alertmanager published on `0.0.0.0`, letting anyone who could reach it silence an alert | Fixed 2026-08-30 — 9093 now binds to `127.0.0.1` ([#70](https://github.com/Gerrrt/HomeLab/issues/70), [ADR-0012](adr/0012-publish-only-ports-with-an-off-host-consumer.md)). This was the sharpest of the three because a silence switches off monitoring and the record of it lives in the system being switched off. Nothing off-host ever used the port: silences are reached through Grafana, which proxies Alertmanager over the compose network behind a login, so closing it cost no capability. |
-| Prometheus and Loki published on `0.0.0.0` with no authentication | Fixed — [#182](https://github.com/Gerrrt/HomeLab/issues/182), [ADR-0067](adr/0067-authenticate-the-ingest-ports-with-a-token-per-client.md). Until then anything that could route to `10.0.99.20:9090` or `:3100` could read every metric and log line, inject metrics through the remote-write receiver, and delete log ranges through Loki's delete API, with firewall default-deny as the whole control. Prometheus and Loki now publish on `127.0.0.1` only. The host's address on both ports is an ingest proxy that serves a push to one token per agent (`oracle`, `trinity` and `Saruman`, and `gandalf` for metrics only), a query to one reader token (Glance, Home Assistant, the deploy script's arrival check), and the admin and delete APIs to nobody. `IngestAuthNotEnforced` pages if the published address ever answers a token-less request with anything but the proxy's 401. The tokens no longer cross the wire in cleartext: both ports serve TLS under the estate CA, and every client verifies it ([#764](https://github.com/Gerrrt/HomeLab/issues/764), [ADR-0086](adr/0086-serve-the-ingest-ports-over-tls-under-the-estate-ca.md)). **One thing remains, deliberately:** loopback is unauthenticated, because a local user on the monitoring host already holds the SOPS key. The firewall still narrows who can try: Winterfell (99) itself and `Saruman`'s one pass from `10.0.30.20`. |
-| The lab's Prometheus and Loki published to VLAN 30 with no authentication | **Closed 2026-11-12**, when the last plain ports went — [#834](https://github.com/Gerrrt/HomeLab/issues/834), rolled out by `stacks/lab/README.md`'s ordered steps. `alexander` published both to the segment that exists to hold attackers (#436, 2026-09). Anything on it could `POST /-/quit`, forge series and delete log ranges in the lab's evidence store. They are now on `127.0.0.1`, behind `stacks/lab/Caddyfile`: one token per lab agent and a reader token, all the lab's own and never the estate's. The tokens no longer cross VLAN 30 in plain HTTP: the proxy serves TLS under the estate CA on `9443` and `13100`, and the plain `9090` and `3100` were closed on 2026-11-12 ([#1430](https://github.com/Gerrrt/HomeLab/issues/1430)). **One residual:** nothing pages if the proxy is bypassed, because the lab has no blackbox exporter and no Alertmanager (ADR-0020). The check is the three `curl`s in [`stacks/lab/README.md`](../stacks/lab/README.md), re-run after any change to the Caddyfile. [#858](https://github.com/Gerrrt/HomeLab/issues/858), closed 2026-10-07, made a crashed lab service page through the estate; it does not cover this. |
-| The monitoring host's disk and swap are unencrypted | **Accepted residual, not a fix in progress** — see [below](#everything-above-sits-on-an-unencrypted-disk). |
-| Loki's log volume has no size ceiling | **Accepted residual, not a fix in progress** — see [below](#loki-has-no-size-ceiling-and-rate-limits-would-not-give-it-one). Prometheus has a byte ceiling since [#184](https://github.com/Gerrrt/HomeLab/issues/184); Loki has no size-based retention to set, only time. `HostDiskWillFillIn24h` is the control. |
-| The hypervisor's BMC shares a broadcast domain with the attack VM | **Accepted residual, not a fix in progress.** `shiva`, the iLO 4 at `10.0.30.10` on firmware 2.82, sits on ImaginationLAN, the segment [ADR-0014](adr/0014-put-ifrit-on-imaginationlan-and-give-the-targets-no-route.md) gives to `gandalf`'s Kali VM, and a BMC does not get patched the way a guest does. [ADR-0033](adr/0033-keep-the-ilo-on-the-lab-segment.md) keeps it there on purpose: the iLO is part of the estate under attack, and a BMC compromise in the lab costs the lab. Moving it to Winterfell would put an end-of-line BMC beside the firewall's admin UI and open three more ports on the Hicks list to reach its console. Controls: the BMC's own hardening (IPMI-over-LAN and unused services off, a credential shared with nothing in the house), and the lab tripwire — anything the BMC initiates toward another segment is a logged pass and a `LabSegmentReachedInternalNetwork` alert. Both done 2026-09-09: IPMI-over-LAN, SSH and iLO Federation off on the BMC, its account's credential shared with nothing in the house, its security log read for a baseline; and the `10.0.30.10 → 10.0.99.20/udp` "return path" rule deleted from `morpheus` — it had been evaluated 7.4 million times and matched zero packets, because pf state carries the scrape's replies, and it was the BMC's only path to the monitoring host's syslog listener. The scrape failed once at the reload and has been clean since; the lab interface now passes nothing across a segment except `Saruman`'s two agent ports. Re-read 2026-09-22, when [ADR-0042](adr/0042-terminate-the-remote-path-on-the-lab-and-route-it.md)'s tunnel changed who can be on this segment: the residual was written against an attacker the operator starts on purpose, and it now also covers a remote peer — the operator's own devices, keyed and pinned to a `/32`, behind the same tripwire. It stands on the same reasoning; a peer that is not the operator's is ADR-0022's third trigger, not a widening of this row. Re-read 2026-11-13 over Redfish: the 2026-09-09 settings held, and the control had been weaker than this row described, because the tripwire watches the other segments and not the internet. A second local account with every privilege was deleted; the unauthenticated XML reply, SSDP and Federation's multicast discovery were turned off; the clock now comes from SNTP and every failed login is logged; and a block on `morpheus`, in place and tested by traffic since 2026-11-29, takes away the outbound internet the BMC had through its DHCP gateway. Detail in [`docs/hardware.md`](hardware.md#management). |
-| `smaug` ships no logs, and no absence rule can say so | **Accepted residual, not a fix in progress.** [ADR-0016](adr/0016-open-casabonita-inward-and-keep-it-terminal-outward.md) reverses the monitoring direction for CasaBonita (40) so that nothing on that segment initiates upward: `prometheus` scrapes `10.0.40.30` over `99 → 40:9100`, and `smaug` runs no Alloy agent. Loki has no pull — ingest is a push or it is nothing — so the NAS ships no logs. Its SMART attributes went the same way until [ADR-0047](adr/0047-collect-smaug-smart-through-a-root-cron-and-the-textfile-collector.md) put them under the scrape — a root cron job on the host writes a textfile the exporter serves, nothing initiating from 40 — and its patch state is deliberately not collected, an appliance having no `apt` to ask ([#483](https://github.com/Gerrrt/HomeLab/issues/483)). It is the one host in the estate whose compromise is invisible: Prometheus shows it alive and busy, and nothing shows what it did — on the segment whose stated assumption is that everything on it is already compromised. That is already true with nothing deployed on it: the blind spot is a property of the direction rather than of what runs there, and Jellyfin's network-facing indexer will land on a host that was invisible before it arrived. **Collecting the logs costs more than the gap.** A `40 → 99:3100` rule would be the first upward path in the estate, and it would put an agent token, which is write access to the log store, on the one segment whose stated assumption is that everything on it is already compromised. The ingest ports are authenticated since #182; that makes the token the thing a compromise of `smaug` would take, and it does not make handing one over cheaper. What still watches the segment is the `igc0.40` tripwire and nothing else — Suricata runs on Skids and Degens, not on 40. **No new alert is warranted, and that is the second half of this row.** `TerminalSegmentReachedInternalNetwork` fires on a `pass` from a terminal VLAN toward `30`, `50`, `99` or the switch LAN, which catches a compromise *leaving*; anything that stays on CasaBonita or egresses to the internet leaves no record at all, and a rule cannot be written against a record that does not exist. Decided under [#255](https://github.com/Gerrrt/HomeLab/issues/255); the detail is in [*Segmentation*](#segmentation). |
+| A used server arrived with Intel AMT enabled on the factory-default credential | **Closed 2026-09-16, before `smaug` carried anything** ([#413](https://github.com/Gerrrt/HomeLab/issues/413)): given a password, unprovisioned, then disabled. A second-hand device arrives carrying whatever its last owner left on it |
+| SNMP community committed in plaintext in `snmp.yaml`, shared across firewall, switch, UPS and BMC | **Rotated on all four devices and purged from history.** Only the firewall still answers a community, and a new one ([#85](https://github.com/Gerrrt/HomeLab/issues/85)). The old string must still be treated as public |
+| The pfSense and MokerLink SNMP communities, in local Claude Code session transcripts | Found 2026-09-21, redacted in place, never committed or off the host. **The firewall's is deliberately not rotated**, because its poll never leaves Winterfell. The MokerLink's retired with the hardware |
+| Grafana `admin`/`admin` with anonymous Admin access enabled, in the compose file | Fixed: anonymous auth off, password from SOPS |
+| Passphrase-encrypted TLS private keys under `certificates/`, added in `efb2632` and deleted in `647d90a` | Purged from history and superseded by a new CA. Treat the old keys as compromised wherever they were trusted, and re-point anything that trusted the old CA ([runbook](runbooks/generate-certificates.md)) |
+| Decrypted secrets in editor undo files, written by `make secrets-edit` | Found 2026-08-20 on `prometheus`: three live communities, mode 664. Shredded, and the editor is now hardened first. They never left the host, so they were not rotated on that basis |
+| Alertmanager webhook URL and the MokerLink SNMP community, in a local Claude Code session transcript | Found 2026-08-20 and redacted; never committed or synced. The webhook topic was rotated. The community **retired 2026-11-05**, when the CRS326 replaced the switch ([#444](https://github.com/Gerrrt/HomeLab/issues/444)) |
+| Pre-purge objects still served by GitHub after the history rewrite | **Pending**, checked 2026-12-22, on [#2389](https://github.com/Gerrrt/HomeLab/issues/2389): old pull requests still reference them. Both credentials were rotated before the rewrite ([how to re-check](runbooks/purge-git-history.md#afterwards)) |
+| Alertmanager published on `0.0.0.0`, letting anyone who could reach it silence an alert | Fixed 2026-08-30: `9093` binds to `127.0.0.1` ([ADR-0012](adr/0012-publish-only-ports-with-an-off-host-consumer.md)) |
+| Prometheus and Loki published on `0.0.0.0` with no authentication | Fixed: a token per client, over TLS ([#182](https://github.com/Gerrrt/HomeLab/issues/182)). **One thing remains, deliberately:** loopback is unauthenticated, because a local user there already holds the SOPS key |
+| The lab's Prometheus and Loki published to VLAN 30 with no authentication | **Closed 2026-11-12** the same way ([#834](https://github.com/Gerrrt/HomeLab/issues/834)). **One residual:** nothing pages if the lab's proxy is bypassed; see [*Segmentation*](#who-can-write-to-the-metric-and-log-stores) |
+| The monitoring host's disk and swap are unencrypted | **Accepted residual, not a fix in progress**; see [below](#everything-above-sits-on-an-unencrypted-disk) |
+| Loki's log volume has no size ceiling | **Accepted residual, not a fix in progress**; see [below](#loki-has-no-size-ceiling-and-rate-limits-would-not-give-it-one). `HostDiskWillFillIn24h` is the control |
+| The hypervisor's BMC shares a broadcast domain with the attack VM | **Accepted residual, not a fix in progress**; see [below](#the-bmc-stays-on-the-lab-segment) |
+| `smaug` ships no logs, and no absence rule can say so | **Accepted residual, not a fix in progress** ([#255](https://github.com/Gerrrt/HomeLab/issues/255)); see [below](#smaug-ships-no-logs) |
 
 A row that is still pending links the issue that tracks it. The procedures are in
 [`rotate-snmp-community.md`](runbooks/rotate-snmp-community.md) and
 [`purge-git-history.md`](runbooks/purge-git-history.md).
 
+### The BMC stays on the lab segment
+
+`shiva`, the iLO 4 at `10.0.30.10`, shares ImaginationLAN with `gandalf`'s attack
+VM. [ADR-0033](adr/0033-keep-the-ilo-on-the-lab-segment.md) keeps it there on
+purpose: a compromise there costs the lab, and on Winterfell it would sit beside
+the firewall's admin UI. The controls are its own hardening
+([`hardware.md`](hardware.md#management)), a credential shared with nothing in the
+house, a block on its outbound internet, and the lab tripwire. The residual also
+covers the operator's own tunnel peers, and nobody else's.
+
+### `smaug` ships no logs
+
+[ADR-0016](adr/0016-open-casabonita-inward-and-keep-it-terminal-outward.md) lets
+nothing on CasaBonita initiate upward, and Loki has no pull. So `prometheus`
+scrapes `smaug`, its SMART attributes included
+([ADR-0047](adr/0047-collect-smaug-smart-through-a-root-cron-and-the-textfile-collector.md)),
+and its logs and patch state go nowhere. It is the one host whose compromise is
+invisible. **Collecting the logs costs more than the gap**: it would be the first
+upward path in the estate, and would put write access to the log store on the
+segment assumed to be compromised already.
+
 ### The history scan has no exceptions
 
-CI scans both the working tree and the full history, with no ignore file. Both
-must be clean unconditionally.
-
-There was a `.gitleaksignore` listing nine historical findings, each annotated
-with what it was and why it was still there. It was an acknowledgement, not a
-fix, and it existed because a CI job that is permanently red for a known reason
-gets ignored — and then a genuinely new leak goes unnoticed alongside it. The
-purge removed what it acknowledged, so the file was deleted. A history scan
-that passes with no exceptions is the evidence the purge worked — and since
-2026-10-14 the history scan reads a configuration with no path allowlist for
-anything gitignored. The working-tree scans read `.gitleaks-worktree.toml`,
-which extends it with `.rendered/`, `certificates/` and the rest; those were
-allowlisted in the one shared file before, and a path allowlist applies to
-every commit a history scan walks, so the purged key under `certificates/`
-was exactly the path that scan could not see.
-
-One path allowlist stays in the history configuration: the files directly
-under `secrets/` that end in `.sops.yaml` or `.example.yaml`. SOPS ciphertext
-trips the entropy rules, so the scan cannot read those files. A past revision
-of one that held a value in the clear is checked instead by
-`scripts/check-sops-encrypted.sh --history`, which reads every `*.sops.yaml`
-blob ever committed, at any path, and runs beside the history scan in CI
-([#1417](https://github.com/Gerrrt/HomeLab/issues/1417)).
-
-### The switch was the honest gap, and it closed
-
-It closed on 2026-11-05 with the hardware that caused it
-([#444](https://github.com/Gerrrt/HomeLab/issues/444),
-[ADR-0041](adr/0041-run-the-crs326-on-routeros-and-keep-neo-and-its-switch-lan.md)).
-`neo` (10.7.7.2) was a MokerLink 26-port managed switch until that day. Its
-firmware did not persist a deletion from the SNMP community table, dropped its
-agent on every attempt, and — measured 2026-09-12 — did not check the community
-on GETBULK at all when the string was sixteen characters or fewer: any such
-string was served a full walk of every table, from any host that could reach
-UDP/161. Every earlier sighting of `public`, `private` or the old community
-"still accepted", the readings of 2026-09-06 and 2026-09-09 among them, was that
-GETBULK answer, and those measurements are withdrawn. Over GET, after the stale rows were
-overwritten on 2026-09-12, `public`, `private` and a junk string were refused,
-and the previous community's row stayed unmeasured: that string was not to
-hand. It was accepted as a residual bounded by the pfSense rule
-that lets only `10.0.99.20` reach UDP/161 on the switch, with the replacement as
-the fix.
-
-The replacement is a MikroTik CRS326-24G-2S+RM on RouterOS 7.24.7, under the
-same name and address. It has no enabled v2c community (RouterOS's default
-`public` row cannot be removed, so it is there and disabled): SNMP is v3 authPriv for
-one user, `prometheus` (SHA/AES), and the agent answers only `10.0.99.20`. The
-passphrases were generated fresh at the bench on 2026-10-05; nothing the
-MokerLink held was carried across, so the community that leaked on 2026-08-20
-(above, in the table) did not survive the swap. **The proof, 2026-11-07:**
-`scripts/snmp-verify.sh` passes `neo` over v3, and the device refuses a short
-and a long junk community over both GET and GETBULK and refuses `public` and
-`private`. The retired community is refused too: from `10.0.99.20`, the
-pre-cutover `snmp-verify.sh` on `main`, which reads the old community from
-the sops file rather than from a prompt, got no answer from `neo`, while the
-same switch returned a 121-row SNMPv3 walk of its forwarding table that
-minute. A GETBULK answer to a junk community is now `FAIL` in
-that script rather than `WARN`, because no device on the estate needs the
-exception any more. The MokerLink is back in the rack at U14 as a plain
-switch for the two laptops on Winterfell. Nothing polls it, and `10.7.7.2`
-now routes to `neo`. It was factory-reset before it went back in, which
-cleared the old community from it, and its SNMP agent is off (reported by the
-owner on 2026-11-07).
+CI scans the working tree and the full history, and both must be clean with no
+ignore file. A history scan that passes is the evidence the purge worked. It
+allowlists the `.sops.yaml` and `.example.yaml` files directly under `secrets/`.
+`scripts/check-sops-encrypted.sh --history` reads every `*.sops.yaml` blob ever
+committed instead ([#1417](https://github.com/Gerrrt/HomeLab/issues/1417)); **no
+history check reads the `.example.yaml` files**. Gitignored paths are allowlisted
+only for the working tree, in `.gitleaks-worktree.toml`.
 
 ### Everything above sits on an unencrypted disk
 
-Most entries in that table happened once and have a date. This one is a
-standing property of the host, which is why its row points here.
+`prometheus` has no LUKS anywhere: the root filesystem, `/boot`, the EFI partition
+and the 4 GiB `/swap.img` are all plain. So the age private key and the rendered
+artefacts under `.rendered/` and `.env`, which are plaintext by design, are
+protected by nothing but mode 600. Permissions mean nothing to a disk read on
+another machine.
 
-Measured on `prometheus` (10.0.99.20):
+The default services cannot page out, because each sets `memswap_limit` equal to
+its `mem_limit`. The services behind a profile set neither, so they can: among
+them `probe`, which holds the login probe's credentials. The host's own processes
+swap freely, and older pages may still be in `/swap.img`.
 
-- `/dev/mapper` holds `control` and `ubuntu--vg-ubuntu--lv` and nothing else —
-  no LUKS anywhere. The root filesystem is plain ext4 on LVM.
-- `/boot` and the EFI partition are likewise plain.
-- `/swap.img` is 4 GiB, unencrypted, on that same root filesystem, and in use.
-  Anything the stack has held in memory can have been paged into it.
-
-Since [#114](https://github.com/Gerrrt/HomeLab/issues/114) the stack's
-default services no longer contribute to that last line. Every service in
-`stacks/observability/compose.yaml`'s default profile sets `memswap_limit`
-equal to its `mem_limit`, which is `memory.swap.max = 0` — they cannot page
-out at all. The services behind a profile set neither, so they can:
-`renderer`, `probe` (which, once started, runs continuously and holds the login
-probe's credentials), `archiver`, and the scan and lint tools.
-Left unset, `memswap_limit` defaults to twice `mem_limit`, so setting a memory
-limit without one would have *increased* what reaches this file: a constrained
-container spills to swap rather than being killed, and Grafana's admin password,
-Alertmanager's receiver URLs and the SNMP community string are all resident in
-those processes. The measured cost of switching it off is small — peak
-`container_memory_swap` over the fourteen days that sized the limits was 70 MiB
-for Prometheus, 17 for Alloy, 12 for Loki and under 5 for the rest.
-
-This narrows the exposure; it does not close it. Swap is only one of the ways
-memory reaches the disk, the host's own processes still swap freely, and
-anything already paged out before this change was deployed is still in
-`/swap.img`. The files below remain the substance of this section.
-
-So the age private key at `~/.config/sops/age/keys.txt`, the rendered artefacts
-under `snmp-exporter/.rendered/` and `alertmanager/.rendered/`, and
-`stacks/observability/.env` — the last three hold plaintext by design, because
-something has to hand the containers a usable credential — are protected by
-nothing but file permissions. They are all mode 600 and owned by `robo`, which
-is the right setting and is also the entire control. Permissions are enforced by
-the running kernel; they mean nothing to a disk read on another machine.
-
-Which makes anything that can ignore file permissions worth naming. Until
-2026-08-31 the Alloy container was one: uid 0, every capability, and `/` mounted
-read-only, so it could read the age key outright. It now holds no capabilities
-and cannot ([#188](https://github.com/Gerrrt/HomeLab/issues/188)). The Docker
-socket it mounted was the remaining path, since that API can start a container
-with `/` mounted read-write. It is no longer mounted into Alloy: an allowlisting
-proxy holds it and refuses `POST`
-([#193](https://github.com/Gerrrt/HomeLab/issues/193)). That moves the boundary
-rather than removing it, and the proxy is now the container to look at.
-
-This is accepted, not scheduled. The threat model above already excludes an
-attacker with physical access to the rack, and this is that exclusion restated
-where it actually bites. Full-disk encryption on a headless host has its own
-failure mode — either a passphrase nobody is present to type after a power cut,
-or a key stored on the same machine, which is most of the way back to where this
-started.
-
-It is recorded because it changes the severity of things that would otherwise
-look minor. The undo-file leak above is the worked example: three community
-strings at mode 664 in `~/.local/state/nvim/undodir/` were a real finding
-*because* the disk beneath them is readable. On an encrypted disk that is a much
-smaller problem. Neither fact is interesting alone.
+This is accepted, not scheduled: the threat model excludes physical access to the
+rack, and full-disk encryption on a headless host needs a passphrase nobody is
+present to type after a power cut, or a key on the same machine. It raises the
+severity of anything that leaves plaintext on that disk.
 
 ### Loki has no size ceiling, and rate limits would not give it one
 
-`--storage.tsdb.retention.size=12GB` bounds Prometheus. Loki has
-`retention_period: 720h` and no size equivalent, because Loki has no
-size-based retention to configure — so it is the only store on this disk
-bounded by time alone
-([#189](https://github.com/Gerrrt/HomeLab/issues/189)).
-
-**Rate limits are the obvious response and they do not solve it.** The lab
-produces roughly 0.012 MB/s of logs, so even a deliberately tight 0.5 MB/s
-`ingestion_rate_mb` is 40x headroom — and 0.5 MB/s still fills 59 GiB inside a
-day and a half. Any limit loose enough not to drop real logs is loose enough to
-fill the disk. There is no clean number, which is why one has not been picked.
-
-What actually bounds this is **who can write**, not how fast, and since
-[#182](https://github.com/Gerrrt/HomeLab/issues/182) that is authentication:
-the push endpoint behind `10.0.99.20:3100` takes an agent token, and there are
-three, one each for `oracle`, `trinity` and `Saruman`; `gandalf`'s token pushes
-metrics only and is refused here. The volume is bounded
-by trust in those three hosts rather than in every host that can route to the
-port. A compromise of one of them could still fill the disk, and revoking its
-line in the ingest proxy's Caddyfile is what stops it.
-
-The measured position, so a later reader can tell drift from noise:
-`loki-data` was 461 MB on 2026-08-31 and 549 MB on 2026-09-04 — about 22 MB a
-day against 53 GiB free, which is years rather than months. Nothing here is
-urgent; it is unbounded, which is a different property from close.
-
-`HostDiskWillFillIn24h` is the whole control if that ever changes, so it is no
-longer an untested rule: `stacks/observability/prometheus/tests/host.test.yaml` asserts it fires on a
-disk that is filling, and stays quiet both on one that is full but stable and on
-one that is filling with room to spare. That file was added with this residual
-and for it — a residual is only as good as the control it leans on, and that
-control had no test at all.
-
-### The UPS reported a battery it did not have
-
-Until 2026-08-28 `mjolnir` had no battery installed. Its Network Management Card
-nonetheless reported 100% state of charge, 48.0 VDC, a battery temperature, an
-hour of runtime, a 2030 replacement date, and `upsAlarmsPresent = 0`. Every one
-of those values was derived rather than measured.
-
-The single honest signal it emits is the self-test result. The management card
-rendered it as **Refused — internal fault**; over SNMP it is
-`upsTestResultsSummary = 4` (aborted), from the standard UPS-MIB the `apc_ups`
-module already walks. No extra OIDs were needed to see it.
-
-Any alert rule keyed on charge, runtime or alarm count therefore could not fire,
-no matter how bad things got. `UpsSelfTestFailed` and `UpsBatteryUnproven` in
-`ups.rules.yaml` key on the self-test instead, and are the only two rules in
-that file that can detect this condition.
-
-This is worth stating carefully: the monitoring did not fail, and neither did
-the rules. The device lied, and the rules trusted it.
-
-**A pack was fitted on 2026-08-28, and that closed this.** A card that cannot
-see a pack which *is* present — badly seated, or faulty out of the box — emits
-the same five fabricated values as one sitting over an empty bay, so a
-healthy-looking dashboard distinguished nothing. Only a passing self-test and
-readings that have left the pre-fit baseline do, and both now hold:
-`upsTestResultsSummary` went `4` (aborted) to `1` (donePass), `upsBatteryVoltage`
-left `480` for a float reading that varies, and the runtime estimate no longer
-sits on exactly `63`. The silence on `UpsSelfTestFailed` was deleted the same day
-rather than left to expire in September, so that rule is live again.
-
-Two things outlast the fix. Stored metrics older than 2026-08-28 *are* the
-fabricated values rather than measurements, so a dashboard or query whose range
-crosses that date is reading fiction on one side of it. And the card's test
-schedule is on but unwatched. Read off the NMC on 2026-09-03,
-`upsAdvTestDiagnosticSchedule` is `8` (biweeklySinceLastTest), which is what
-keeps `1` from being a frozen last-known result — and as of
-[#249](https://github.com/Gerrrt/HomeLab/issues/249) that is confirmed rather
-than assumed. The `apc_ups` module now walks `1.3.6.1.4.1.318.1.1.1.7.2`
-alongside the standard UPS-MIB, and two rules watch it: `UpsSelfTestScheduleOff`
-fires the moment the schedule reads unknown, at-turn-on or never, and
-`UpsSelfTestStale` fires when the last-test date has not moved in 21 days.
-
-That closes a gap worth naming for its shape rather than its size. The missing
-battery pack was visible in a MIB already walked — `upsTestResultsSummary = 4`
-needed no new OIDs — and the missing *schedule* would not have been.
-`upsTestResultsSummary` would have held `1` forever and every rule would have
-stayed correctly quiet; `UpsBatteryUnproven` could not have caught it either,
-because it matches `6` (noTestsInitiated) and this card reads `1`. A
-healthy-looking metric with nothing underneath it is the failure this estate
-keeps finding, one level up each time.
+Prometheus has a byte ceiling. Loki has only `retention_period: 720h`, because it
+has no size-based retention to configure
+([#189](https://github.com/Gerrrt/HomeLab/issues/189)). Any rate limit loose enough
+not to drop real logs is loose enough to fill the disk within days. What bounds it
+is **who can write**: the agents on `oracle`, `trinity` and `Saruman`, each with
+its own token. A compromise of one could still fill the disk, until its line in
+the ingest proxy's Caddyfile is revoked. `HostDiskWillFillIn24h` is the whole
+control, and `stacks/observability/prometheus/tests/host.test.yaml` tests it.
 
 ### Why SNMPv2c is still a weak point
 
-The firewall is still polled with SNMPv2c, which transmits the community string in
-cleartext, and whoever can see the poll's last hop can read it off a single
-packet. Two mitigations are in place, and the third is decided per device
-rather than for the fleet:
+The firewall is still polled with SNMPv2c, which sends the community in
+cleartext. `bsnmpd` is the only daemon that serves the pf MIB, and pfSense writes
+no v3 user for it
+([ADR-0036](adr/0036-poll-the-ilo-and-the-ups-card-over-snmpv3-and-keep-the-firewall-on-bsnmpd.md)).
+The iLO, the UPS card and the switch are polled over v3 authPriv and answer no
+community. No two devices share a credential, and SNMP is reachable only from the
+monitoring host.
 
-- **Done:** no two devices share a credential, so one captured packet no
-  longer grants read access to the whole fleet. Only the firewall still has
-  a community; the other three are v3-only, and the switch's residual of
-  accepting its previous community closed with the MokerLink on 2026-11-05
-  ([above](#the-switch-was-the-honest-gap-and-it-closed)).
-- **Done:** SNMP is reachable only on the management VLAN, the
-  switch-management LAN and — for the iLO — the lab segment, and only from
-  the monitoring host.
-- **SNMPv3 authPriv, per poll**
-  ([ADR-0036](adr/0036-poll-the-ilo-and-the-ups-card-over-snmpv3-and-keep-the-firewall-on-bsnmpd.md)).
-  The iLO's poll is the one that matters: it is delivered into ImaginationLAN,
-  where [ADR-0014](adr/0014-put-ifrit-on-imaginationlan-and-give-the-targets-no-route.md)
-  puts the attack VM on purpose, so a guest there that ARP-spoofs `10.0.30.10`
-  reads the community every minute. **`shiva` has been polled over v3 with
-  SHA and AES since 2026-09-20, and its *SNMPv1 Request* switch is off** —
-  the iLO refuses its own former community over v2c, proved with
-  `snmp-verify.sh --old` the same day, so that poll is no longer readable
-  from the lab segment. **The UPS card followed on the same procedure** —
-  its profile created the same day, its poll over authPriv from 2026-09-21,
-  its SNMPv1 access switched off the same day and its former community
-  proved refused. **Both devices ADR-0036 names are done**, and neither
-  answers a community at all now. **The switch followed on 2026-11-05**,
-  when the CRS326 replaced the MokerLink with v3 authPriv as its only SNMP
-  ([#444](https://github.com/Gerrrt/HomeLab/issues/444), ADR-0041). So
-  three of the four polls are encrypted, and the one that is not rides on
-  Winterfell. The firewall **cannot** move without losing what it is polled
-  for: bsnmpd is the only daemon that
-  serves the pf MIB, and pfSense writes no v3 user for it — checked on the box
-  on 2026-09-09. Which devices
-  have actually moved is recorded on
-  [#85](https://github.com/Gerrrt/HomeLab/issues/85) and in the
-  [runbook](runbooks/rotate-snmp-community.md#4-move-a-device-to-snmpv3).
-
-The remaining community is read-only, but "read-only" on a firewall means the
-complete state table and interface topology. It is a credential. It rides on
-Winterfell only, where anything that can sniff is already on the segment that
-holds the firewall's admin UI and the monitoring host. The MokerLink that was
-the switch until 2026-11-05 did not check a short community on GETBULK at all;
-[The switch section](#the-switch-was-the-honest-gap-and-it-closed) has the
-measurement and the proof that its replacement does.
+The remaining community reads the firewall's complete state table and interface
+topology, so it is a credential. It rides on Winterfell only, where anything that
+can sniff is already beside the firewall's admin UI.
 
 ### The switch's management UI is HTTPS only
 
-`neo` serves its management UI at `https://10.7.7.2/` and nowhere else:
-RouterOS's `www-ssl` with a leaf from the estate's CA, and plain `www`
-disabled ([ADR-0041](adr/0041-run-the-crs326-on-routeros-and-keep-neo-and-its-switch-lan.md)
-decision 3, in service since 2026-11-05,
-[#444](https://github.com/Gerrrt/HomeLab/issues/444)). The only firewall
-pass to it is *Allow HTTPS to LAN Switch* on Hicks.
-
-This closes the residual
-[ADR-0018](adr/0018-name-the-switch-and-leave-its-ui-on-plain-http.md)
-recorded on 2026-09-04: the MokerLink served its UI on port 80 with no TLS
-listener and no certificate import, so the switch admin password — a
-read-write credential — crossed the wire in cleartext through `neo` itself, the
-device it protects. ADR-0018 named a TLS management interface as the selection
-criterion for the replacement, and that is the property the CRS326 was bought
-for.
-
-What is left is the leaf's lifetime. It is good for 825 days from 2026-10-05,
-the switch cannot renew it, and nothing pages for its expiry: there is no
-switch-UI probe, by the decision recorded in
-[`blackbox.yaml`](../stacks/observability/prometheus/targets/blackbox.yaml),
-because adding one would need a new `10.0.99.20 → 10.7.7.2:443` pass. The date
-is in [`schedule-maintenance.md`](runbooks/schedule-maintenance.md) and
+`neo` serves its UI at `https://10.7.7.2/` with a leaf from the estate's CA, and
+plain `www` is disabled
+([ADR-0041](adr/0041-run-the-crs326-on-routeros-and-keep-neo-and-its-switch-lan.md)).
+What is left is the leaf's lifetime: 825 days from 2026-10-05, the switch cannot
+renew it, and nothing pages for its expiry. The date is in
+[`schedule-maintenance.md`](runbooks/schedule-maintenance.md) and
 [`successor-handover.md`](runbooks/successor-handover.md) instead.
 
 ### Home Assistant reads the switch without verifying it
 
-[ADR-0111](adr/0111-read-the-switch-from-home-assistant-over-api-ssl.md)
-gives Home Assistant on `trinity` a read-only view of `neo` through the core
-MikroTik integration. The switch serves `api-ssl` on `8729` with the UI's
-leaf, to `10.0.99.40` alone. Plain `api` stays off. The user is in a group
-with `read,api,test`, so the switch refuses any write, reboot, backup, upgrade or port change
-Home Assistant offers. It has no `sensitive` policy, so the SNMPv3
-passphrases stay hidden from it.
-
-**The residual is that the integration encrypts and does not
-authenticate.** Its *Verify SSL certificate* option turns TLS on with
-`CERT_NONE` and no hostname check, in the pinned image and upstream alike.
-Anything that answers on `10.7.7.2` gets the password. To answer there, an
-attacker must already own `morpheus`, `neo` or a host on Winterfell that can
-poison `trinity`'s ARP entry for the gateway. What they would get is a
-read-only login that works from `10.0.99.40` only.
-[`connect-the-switch-to-home-assistant.md`](runbooks/connect-the-switch-to-home-assistant.md)
-§5 verifies the certificate once, by hand, when the integration is set up.
-The residual is reopened by an integration release whose option verifies.
-In force since 2026-11-11
-([#1388](https://github.com/Gerrrt/HomeLab/issues/1388)): §5 verified the
-leaf and the name, and the switch refused both §5's write and a port toggle
-from Home Assistant with *not enough permissions*.
+Home Assistant on `trinity` reads `neo` over `api-ssl`, as a user that cannot
+write and cannot see the SNMPv3 passphrases
+([ADR-0111](adr/0111-read-the-switch-from-home-assistant-over-api-ssl.md)).
+**The residual is that the integration encrypts and does not authenticate.** Its
+*Verify SSL certificate* option checks nothing, so whatever answers on `10.7.7.2`
+gets the password. To answer there, an attacker must already own `morpheus`, `neo`
+or a host on Winterfell, and would get a read-only login that works from
+`10.0.99.40` only. The certificate is verified once, by hand, at setup
+([`connect-the-switch-to-home-assistant.md`](runbooks/connect-the-switch-to-home-assistant.md)
+§5). An integration release whose option verifies reopens this.
 
 ## Hardening applied to the stack
 
