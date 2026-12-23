@@ -3,17 +3,10 @@
 # defended estate, and the thing that turns ADR-0029's domain from six VMs into
 # something that reports what happened to it.
 #
-# Deployed on: odin (10.0.30.60, VLAN 30 / ImaginationLAN) — a SECOND guest on
-#              `Saruman`, beside `alexander`. Built 2026-09-27 by
-#              docs/runbooks/build-the-soc-guest.md; authored ahead of the
-#              guest, the way stacks/lab was ahead of alexander (#264 landed a
-#              day before #262) and stacks/sensitive ahead of trinity (#415).
+# Deployed on: odin (10.0.30.60, VLAN 30 / ImaginationLAN), a guest on `Saruman`
+#              beside `alexander`: docs/runbooks/build-the-soc-guest.md.
 # Decided by:  docs/adr/0030-give-the-security-tooling-its-own-guest-and-its-own-stack.md
-#              — why a second guest and not alexander (Wazuh's stated minimums
-#              are six gigabytes before the dashboard, on an 8 GiB guest already
-#              running four services with no mem_limit), why one stack and not
-#              two, why the directory is not called `wazuh`, and which of the
-#              ports below are published and which are not.
+#              (why its own guest, why one stack, which ports are published).
 # Deploy with: make up STACK=soc      (from the repository root)
 #
 # Two stores, and nothing queries across them (ADR-0030). The indexer here holds
@@ -55,14 +48,10 @@ x-service-defaults: &service-defaults
   init: true
   pids_limit: 512
 
-# DIFFERENCE 1: memory limits from day one, where stacks/lab set none. The lab's
-# argument — copying the estate's numbers would be a limit derived from a
-# machine this one is not — does not apply to a service whose VENDOR states a
-# minimum. Wazuh's are 4 GiB for the indexer and 2 GiB for the manager, and
-# ADR-0030 rejected co-locating on alexander precisely because "nothing bounds
-# the collision" there. These are bounds, not measurements: re-derive from
-# container_memory_rss in the lab's Prometheus after a fortnight, the way #114
-# did for the estate. No swap, for the reason the estate's file gives.
+# DIFFERENCE 1: memory limits from the VENDOR's stated minimums, 4 GiB for the
+# indexer and 2 GiB for the manager, not from a fortnight of RSS. ADR-0030
+# rejected co-locating on alexander precisely because "nothing bounds the
+# collision" there. No swap, for the reason the estate's file gives.
 
 services:
   # ---------------------------------------------------------------------------
@@ -84,18 +73,15 @@ services:
     # create at least 4096 threads, and 512 would fail that check on start.
     pids_limit: 4096
     # 3 GiB of heap (below) plus the off-heap the JVM and the security plugin
-    # take: 2.74 GiB in use with a 2 GiB heap on 2026-11-16, so about 0.75
-    # off-heap, and 4.5 GiB keeps that margin (ADR-0118). If the container is
+    # take, with margin (ADR-0118 has the reading). If the container is
     # OOM-killed, this is the number to raise and the guest is the thing to
     # grow with it.
     mem_limit: 4608m
     memswap_limit: 4608m
     # DIFFERENCE 5: every capability dropped and no-new-privileges, which
-    # upstream's compose sets on none of the three (#845). Measured on odin
-    # on 2026-10-07: this image runs as wazuh-indexer (uid 1000), and every
-    # process in it — docker-init, sh, java — had CapEff 0000000000000000, so
-    # the drop takes away only the bounding set: the estate's "belt and
-    # braces" case on its prometheus, and the same reasoning.
+    # upstream's compose sets on none of the three (#845). This image runs as
+    # wazuh-indexer (uid 1000) with an empty effective set, so the drop takes
+    # away only the bounding set, as on the estate's prometheus.
     #
     # NOT read_only. `docker diff` on the running container: the entrypoint
     # creates config/opensearch.keystore (bootstrap.password, kept across
@@ -166,7 +152,7 @@ services:
       start_period: 90s
 
   # ---------------------------------------------------------------------------
-  # Wazuh manager — the analysis engine the six agents report to.
+  # Wazuh manager — the analysis engine every agent reports to.
   # ---------------------------------------------------------------------------
   wazuh.manager:
     <<: *service-defaults
@@ -186,12 +172,9 @@ services:
     # DIFFERENCE 6: seven capabilities of Docker's default fourteen, each
     # measured rather than taken from the documentation (#845). s6, filebeat,
     # authd, execd, logcollector, modulesd and syscheckd run as root here;
-    # remoted, analysisd, wazuh-db, monitord and the API run as wazuh (999).
-    # A throwaway FIRST boot on odin on 2026-10-07 — fresh volumes, internal
-    # network, the real ossec.conf — was repeated with one capability more or
-    # less until it matched an uncapped control run exactly (the same ten
-    # daemons up, an API token issued), and then with each of the seven taken
-    # away in turn. Every removal broke the boot; this is what failed:
+    # remoted, analysisd, wazuh-db, monitord and the API run as wazuh (999). A
+    # first boot on fresh volumes matched an uncapped control with exactly
+    # these, and taking away any one of them broke it. This is what failed:
     #
     #   CHOWN, FOWNER  the init's `cp -ar` restoring /var/ossec/queue, and the
     #                  API's chmod of rbac.db: EPERM on files root does not own
@@ -212,10 +195,8 @@ services:
     # NOT read_only. s6-overlay writes /run, and the cont-init scripts rewrite
     # /etc/services.d and /etc/cont-init.d; the daemons write /var/ossec/stats
     # and the pid files in /var/ossec/var/run, and something runs dnf,
-    # touching /var/lib/dnf and /var/cache/dnf — 320 paths in `docker diff`,
-    # 248 of them outside /run.
-    # Covering that in tmpfs would be a second copy of the image's layout to
-    # keep in step with every bump.
+    # touching /var/lib/dnf and /var/cache/dnf. Covering that in tmpfs would
+    # be a second copy of the image's layout to keep in step with every bump.
     cap_drop: [ALL]
     cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, KILL, SETGID, SETUID, SYS_CHROOT]
     security_opt:
@@ -284,8 +265,9 @@ services:
       # probe file stops raising "malware dropped" (#1077).
       - ./wazuh/manager/rules/local_rules.xml:/wazuh-config-mount/etc/rules/local_rules.xml:ro
     ports:
-      # Agent traffic and enrolment: the six domain machines are the off-host
-      # consumers (ADR-0012), and they share this segment, so no firewall rule.
+      # Agent traffic and enrolment: the domain machines and `garuda` are the
+      # off-host consumers (ADR-0012), and they share this segment, so no
+      # firewall rule.
       #
       # DIFFERENCE 8: published on the segment, where the lab's Prometheus and
       # Loki went to loopback behind a token proxy (#834). A proxy has nothing
@@ -337,9 +319,8 @@ services:
     # DIFFERENCE 7: the estate's whole block — no capabilities, no new
     # privileges, read-only (#845). Runs as wazuh-dashboard (uid 1000) with
     # CapEff 0. Every write `docker diff` showed lands in a tmpfs, and a
-    # read-only copy booted on odin on 2026-10-07 against the live indexer:
-    # login page 200, the Wazuh API reached, templates updated, no EROFS or
-    # EACCES. What each tmpfs is for:
+    # read-only copy booted cleanly against the live indexer. What each tmpfs
+    # is for:
     #
     #   config/   the entrypoint runs `opensearch-dashboards-keystore create`
     #             on EVERY start, so the keystore is never state; the image's
@@ -442,12 +423,12 @@ services:
     security_opt:
       - no-new-privileges:true
     environment:
-      # The address the six clients dial, compiled into every client config
-      # and into the MSI. An ADDRESS and not a name on purpose: the enrolment
-      # path has to survive the exercises the domain exists for, and several
-      # of those — mitm6, LLMNR and DNS poisoning — are attacks on how a
-      # Windows host resolves names. A client that cannot find its server
-      # during the one session that matters teaches nothing.
+      # The address every client dials, compiled into every client config and
+      # into the MSI. An ADDRESS and not a name on purpose: the enrolment path
+      # has to survive the exercises the domain exists for, and several of
+      # those — mitm6, LLMNR and DNS poisoning — are attacks on how a Windows
+      # host resolves names. A client that cannot find its server during the
+      # one session that matters teaches nothing.
       VELOCIRAPTOR_HOSTNAME: ${VELOCIRAPTOR_HOSTNAME:-10.0.30.60}
       VELOCIRAPTOR_DATASTORE_PATH: /datastore/
       VELOCIRAPTOR_CONFIG_PATH: /etc/velociraptor/server.config.yaml
@@ -470,7 +451,7 @@ services:
       - ./velociraptor/etc:/etc/velociraptor
       - velociraptor-datastore:/datastore
     ports:
-      # 8000: the client frontend — the six endpoints. 8003: metrics — the
+      # 8000: the client frontend, for every endpoint. 8003: metrics — the
       # lab's Prometheus on alexander, genuinely off-host, and "a residual
       # rather than a solved problem" in ADR-0030's words: /metrics is
       # unauthenticated and so is everything else on that listener. 8001, the
@@ -490,10 +471,9 @@ services:
       timeout: 5s
       retries: 3
       # The first start generates the config, creates the admin user and then
-      # builds client packages from the release on GitHub. On odin they were a
-      # Windows MSI and a Linux RPM, with no Debian package among them (read
-      # from the datastore, 2026-10-10); garuda's .deb is built by
-      # scripts/stage-agent-msis.sh instead (ADR-0092).
+      # builds client packages from the release on GitHub: an MSI and an RPM,
+      # but no .deb, so garuda's is built by scripts/stage-agent-msis.sh
+      # (ADR-0092).
       start_period: 120s
 
   # ---------------------------------------------------------------------------
@@ -581,10 +561,10 @@ services:
   # as in stacks/lab, because scripts/check_caddyfile.sh validates a stack's
   # Caddyfile against the image of the service by that name.
   #
-  # Since #1139 it is also the front door to the two web UIs, the Wazuh
-  # dashboard on odin's :443 and the Velociraptor GUI on :8889, answering
-  # Hicks's /24 and nothing else; the Caddyfile says why the filter has to be
-  # here. The container keeps its name: four files call it soc-agent-msi.
+  # It is also the front door to the two web UIs (#1139), the Wazuh dashboard
+  # on odin's :443 and the Velociraptor GUI on :8889, answering Hicks's /24
+  # and nothing else; the Caddyfile says why the filter has to be here. The
+  # container keeps the name soc-agent-msi because other files call it that.
   # ---------------------------------------------------------------------------
   caddy:
     <<: *service-defaults
@@ -692,16 +672,16 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - ../observability/docker-socket-proxy:/usr/local/etc/socket-proxy:ro
     # Not published, and on a private, internal network with its one client,
-    # Alloy, as the estate's proxy is. Until 2026-12-21 it sat on `soc` with
-    # every service here, and it serves /containers/{id}/json, which returns
-    # each container's environment: INDEXER_PASSWORD and INGEST_TOKEN among them.
+    # Alloy, as the estate's proxy is: it serves /containers/{id}/json, which
+    # returns each container's environment, INDEXER_PASSWORD and INGEST_TOKEN
+    # among them.
     networks: [socket-proxy]
     expose:
       - "2375"
     mem_limit: 64m
     memswap_limit: 64m
-    # Non-root and read-only, as the estate's proxy, where it was measured
-    # (2026-11-30): 65534 with the socket's group, /run and /tmp on tmpfs.
+    # Non-root and read-only, as the estate's proxy, where it was measured:
+    # 65534 with the socket's group, /run and /tmp on tmpfs.
     user: "65534:65534"
     group_add:
       - "${DOCKER_GID:?run make render STACK=soc}"
@@ -739,14 +719,10 @@ services:
     image: grafana/alloy:v1.23.0@sha256:b209f37fad4426ba7ce4bc9911a5b4db3d369502543558845c7d3699fd48fb74
     container_name: soc-alloy
     pids_limit: 1024
-    # A bound, not a measurement: re-derive from process_resident_memory_bytes
-    # {job="odin-alloy"} in the lab's Prometheus after a fortnight, as zeek's
-    # says. (Per-container container_memory_rss is not kept there: the lab's
-    # cAdvisor series are the root cgroup only.) 299 MiB was the peak over
-    # the 9.7 days odin had run on 2026-10-07, median 287 — flat, with no
-    # excursion yet — and 1024m is the estate's ~3.5x on top (#114).
-    # The neighbour is why it matters: an unbounded Alloy that runs away is
-    # what the kernel OOM-kills wazuh.indexer for (#845).
+    # The estate's ~3.5x over the measured peak (#114); README.md has the
+    # reading and the query. The neighbour is why it matters: an unbounded
+    # Alloy that runs away is what the kernel OOM-kills wazuh.indexer for
+    # (#845).
     mem_limit: 1024m
     memswap_limit: 1024m
     cap_drop: [ALL]
@@ -764,13 +740,11 @@ services:
     networks: [soc, socket-proxy]
     environment:
       # ADR-0007's "the two *_URL variables are the only difference", and here
-      # they finally point OFF the host: at alexander, the lab's stores. That
-      # is the line stacks/lab/compose.yaml was written waiting for. They reach
-      # the lab's stores through its ingest proxy (#834), with this guest's
-      # token. Still nothing remote-writes to 10.0.99.20.
-      # https under the estate CA, on the lab proxy's TLS ports (#1430). New
-      # variable names, so a .env still holding the plain ports cannot build an
-      # https URL to a plain port.
+      # they point OFF the host: at alexander, the lab's stores, through its
+      # ingest proxy (#834) with this guest's token. Nothing remote-writes to
+      # 10.0.99.20. https under the estate CA, on the lab proxy's TLS ports
+      # (#1430); the variable names are new, so a .env still holding the plain
+      # ports cannot build an https URL to a plain port.
       LOKI_URL: https://${LAB_HOST:-10.0.30.40}:${LAB_LOKI_TLS_PORT:-13100}/loki/api/v1/push
       PROMETHEUS_REMOTE_WRITE_URL: https://${LAB_HOST:-10.0.30.40}:${LAB_PROMETHEUS_TLS_PORT:-9443}/api/v1/write
       # The CA both writers verify alexander's leaf against: the committed
@@ -812,9 +786,7 @@ services:
       - /var/log:/var/log:ro
       - /:/rootfs:ro
     # /rootfs/run masked: stacks/lab/compose.yaml's alloy has the reason.
-    # read_only, as the estate's Alloy in stacks/observability/compose.yaml,
-    # where it was measured (#186): /root/.cache was found by `docker diff`, and
-    # /tmp is insurance. This copy had drifted from it (2026-11-29).
+    # read_only, as the estate's Alloy, where it was measured (#186).
     read_only: true
     tmpfs:
       - /tmp:size=32m

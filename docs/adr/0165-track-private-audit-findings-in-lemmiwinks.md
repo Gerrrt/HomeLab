@@ -3,6 +3,12 @@
 **Status:** Accepted · 2026-12
 
 > [!NOTE]
+> **The ledger holds nothing else. The text below is left as written, per
+> ADR-0001.** Since
+> [ADR-0231](0231-let-the-weekly-audit-prune-one-area-in-place-of-a-ledger.md),
+> the audit prunes instead of recording findings, so `private` rows are the
+> only rows it writes. How they are tracked is unchanged.
+>
 > **Who opens the issue is amended. The text below is left as written, per
 > ADR-0001.** Since [ADR-0166](0166-open-pending-private-findings-from-lemmiwinks.md),
 > a workflow in Lemmiwinks with no AI in it opens the issue for each

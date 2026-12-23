@@ -176,8 +176,8 @@ time and lives in Caddy's `/data` volume, never on disk here.
 
 ## Things worth knowing before editing
 
-- **Caddy runs as root with one capability**, and every other container in
-  the estate does not. `compose.yaml` measures why — the image's `/data` and
+- **Caddy runs as root with one capability**, where a non-root user is the
+  estate's default. `compose.yaml` measures why — the image's `/data` and
   `/config` are root-owned and a named volume inherits that — and names the
   command that re-checks the premise when the image moves. `cap_drop: [ALL]`
   plus `no-new-privileges` is what makes it acceptable; do not add capabilities
@@ -368,9 +368,13 @@ time and lives in Caddy's `/data` volume, never on disk here.
 - **Memory limits are set from day one, and now a CPU ceiling too.** [#129]'s
   ask, and the one place this file departs from the lab's reasoning — a proxy
   and a CA have working sets a limit can be stated for without a machine to
-  measure. Immich's four are ceilings rather than derivations, and
-  `compose.yaml` says what was measured underneath them and when to
-  re-derive. Paperless-ngx's were set before the box existed — `cpus: 4` of
+  measure. Immich's four began as ceilings over a first boot on the
+  monitoring host on 2026-09-09: server 413 to 699 MiB, Postgres 134 to 313,
+  machine learning 235 to 340 idle and 1.02 GiB with both models loaded, Valkey
+  under 8. Home Assistant's first boot, with no devices, read 316 MiB and 35
+  tasks. AdGuard held 95 MiB with two blocklists (433k rules); the third list
+  and its daily refresh peaked at 772 MiB, with about 830 the expected worst
+  case, and that sets its 1536m. Paperless-ngx's were set before the box existed — `cpus: 4` of
   the ProDesk's six because OCR takes every core it is given for minutes, and
   `3072m` because upstream's floor is 2 GB for the whole install — and were
   first measured on the monitoring host on 2026-09-09 from the pinned images:
@@ -384,8 +388,10 @@ time and lives in Caddy's `/data` volume, never on disk here.
   TSDB's whole thirty days (2026-10-22 to 11-21), #114's way: Home Assistant
   peaked at 816 MiB, 80 % of its 1g, and went to 1536m. Every other service
   peaked at or under two-thirds of its limit (Immich's server 2046 of 3072,
-  AdGuard 954 of 1536, the rest lower), and they stand; `compose.yaml` keeps
-  the numbers beside each.
+  AdGuard 954 of 1536, the rest lower), and they stand. The medians and the
+  other peaks: Home Assistant 536 median; Immich's server 821 median, machine
+  learning 196 and 708, Postgres 7 and 344, Valkey 4 and 8; Paperless 688 and
+  692; Stirling-PDF 757 and 868.
 - **Caddy joins the operator's group.** It was added when Caddy read a leaf
   key that `gen-certs.sh` writes `0640`: root inside a container that has
   dropped `CAP_DAC_OVERRIDE` is bound by that mode like any other uid, and the

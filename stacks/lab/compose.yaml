@@ -52,48 +52,15 @@ x-service-defaults: &service-defaults
 # is killed rather than spilling into /swap.img. That argument holds here
 # unchanged: alexander has a 4 GiB unencrypted swap file and no LUKS.
 #
-# NOT FROM container_memory_rss, because alexander has never had it. Docker 29
-# installed fresh stores images through containerd (`docker info` prints
-# `overlayfs`), cAdvisor's Docker factory cannot read that store and logs
-# "unable to create containerd client", and only the root cgroup is exported.
-# build-the-sensitive-tier-host.md §4 found the same on trinity; the lab-guest
-# runbook now carries its daemon.json step. alexander has since been moved:
-# `docker info` reads overlay2 and daemon.json turns the containerd
-# snapshotter off (read 2026-12-22; when it moved is not recorded). The sizes
-# below predate that and come from the services' own
-# process_resident_memory_bytes, scraped by this Prometheus. On 2026-11-25 that matched the cgroup's own
-# anon + file_mapped for each single-process service (prometheus 313 against
-# 183 + 130 MiB, loki 193 against 108 + 85, alloy 279 against 99 + 168), so it
-# is RSS in the sense #114 means, slightly generous.
+# Sized from each service's own process_resident_memory_bytes, not
+# container_memory_rss, because this host exported no per-container series
+# when they were set. README.md, "How the memory limits were derived", has the
+# window, the table, and why grafana needed a different measure. Re-derive
+# from container_memory_rss if this host has a fortnight of it.
 #
-# GRAFANA IS NOT ONE PROCESS. It runs fourteen bundled plugin binaries beside
-# grafana-server, and process_resident_memory_bytes sees only the server. On
-# 2026-11-25 the container held 775 MiB of process RSS (anon 241 + mapped 533
-# from the cgroup), with the server at 349 of it. The server's own fortnight
-# peaked 71 MiB above that, so the container's peak is taken as about 850.
-#
-# MEASURED 2026-11-10 -> 11-25, the whole of this Prometheus's retention. MiB:
-#
-#   service      median RSS   peak RSS   limit   limit/peak
-#   prometheus          306        372   1024M        2.8x
-#   loki                191        254    768M        3.0x
-#   grafana        (~775)        (~850)  1536M        1.8x
-#   alloy               288        300    768M        2.6x
-#   caddy                 -          -     64M     (set by #865)
-#   docker-socket-proxy   -          -     64M     (set by #867)
-#   ingest-relay          -          -    512M     (set by ADR-0149)
-#
-# prometheus rose from 332 to 372 across the fortnight as the head grew, so
-# it gets room to keep doing that. loki never spiked: the 354,000 old lines
-# rejected after alexander's restart on 2026-11-24 left it at 222. Together
-# the seven ceilings are 4736 MiB of 7.75 GiB, and on the day the stack used
-# about 1.9 GiB. Like the sibling's, the sum is a ceiling, not a reservation.
-#
-# WHAT WOULD SEE A KILL. Nothing per container yet: ContainerNearMemoryLimit
-# and ContainerOomKilled read cAdvisor's series, which this host does not
-# have, and the lab has no copy of them. restart: unless-stopped recovers the
-# service, and InstanceDown fires if it stays down. Re-derive from
-# container_memory_rss once alexander is on overlay2 and has a fortnight of it.
+# WHAT WOULD SEE A KILL. The lab has no copy of ContainerNearMemoryLimit or
+# ContainerOomKilled. restart: unless-stopped recovers the service, and
+# InstanceDown fires if it stays down.
 
 services:
   # ---------------------------------------------------------------------------
@@ -125,42 +92,15 @@ services:
     command:
       - --config.file=/etc/prometheus/prometheus.yaml
       - --storage.tsdb.path=/prometheus
-      # Deliberately NOT the estate's 30d/12GB, and deliberately not derived
-      # the way those were either. The estate's numbers came from measured
-      # per-block write rates over a retained window; this stack had not run
-      # when these were set, so the figure here is a bound rather than a
-      # measurement, and writing it as though it were measured would be the
-      # more dishonest choice.
+      # Deliberately NOT the estate's 30d/12GB, and not derived the way those
+      # were: this figure is a bound, not a measurement.
       #
-      # What IS known is the constraint. ADR-0007: "128 GB and 48 threads
-      # against a single mirrored pair of 7.2K disks. The fleet is sized
-      # against spindles, not RAM." This volume shares those two spindles with
-      # a Windows domain (#265), Wazuh's OpenSearch indexer (#266),
-      # Velociraptor (#267) and PBS (#268). So this starts small and is meant to
-      # be re-derived, not defended.
-      #
-      # Two of those now have numbers, and both moved. ADR-0029 puts six Windows
-      # guests here, and found that what binds is not capacity but ~90 random
-      # write IOPS on a 7.2K mirror — which is why its four servers run
-      # continuously and its two endpoints run per session. ADR-0030 sized
-      # Wazuh and corrected the expectation above: six agents make roughly
-      # 21 GB of alerts a quarter, which these disks would not notice. What runs
-      # out there is heap-per-shard, not disk. Wazuh is still the heaviest thing
-      # arriving; it is not going to be the thing that fills this pair.
-      #
-      # Since 2026-09-20 this volume is not on those two spindles at all: the
-      # guest's disk lives on Saruman's SSD pool, large_data, which measured
-      # 7,952 random write IOPS at queue depth 1 against the mirror's measured
-      # 741 (#527; the ~90 above was derived, and wrong by the controller's
-      # write cache). The domain's guests go there too. The retention figure
-      # below is unchanged: it was sized on what is worth keeping, and the
-      # instruction to re-derive it against real ingest stands.
-      #
-      # Re-derive it the way the estate's was, once the domain exists and this
-      # has run for a fortnight:
+      # It is sized on what is worth keeping, not on the disk: the guest is on
+      # Saruman's SSD pool (#527), not the 7.2K mirror ADR-0007 sized the
+      # fleet against. To re-derive it from real ingest:
       #   rate(prometheus_tsdb_head_samples_appended_total[1d])
       #   prometheus_tsdb_storage_blocks_bytes
-      # and check whether the ceiling has ever bound:
+      # and to check whether the ceiling has ever bound:
       #   prometheus_tsdb_time_retentions_total  (0 means it never has)
       #
       # If it has bound, retention is quietly shorter than the line above
@@ -189,30 +129,11 @@ services:
       # browser on Hicks to trust, for no gain.
       - ../../certificates/ca.pem:/etc/prometheus/tls/ca.pem:ro
       - prometheus-data:/prometheus
-    # Loopback only (the last paragraph below). Before that, this said "No
-    # `ports:`", and #265 landed WITHOUT changing it, which is the
-    # opposite of what this comment used to predict. It said the Windows
-    # endpoints would become off-host clients and push here. ADR-0029 decided
-    # they are scraped instead: this Prometheus dials out to windows_exporter on
-    # six addresses on its own segment, and nothing dials in.
-    #
-    # The reason is the sentence this comment already contained. Publishing it
-    # opens an unauthenticated remote-write receiver on the segment that exists
-    # to hold attackers — and a remote-write receiver is not read-only, so it is
-    # also a delete-series API pointed at the lab's own evidence. Waiting for a
-    # consumer turned out to be the wrong question; the right one was which
-    # direction the connection travels, because that is the control.
-    #
-    # ADR-0030 made that argument, and stacks/soc is the client: `odin`'s Alloy
-    # pushes here, and there is no scrape alternative for it. ADR-0043 adds a
-    # second, `phoenix`, the deployment host, whose worth in an incident is its
-    # logs. The block landed COMMENTED and waited for whichever guest came
-    # first; that was `phoenix`, and build-the-jumpbox.md §5 published it, here
-    # and on loki below, in 2026-09 (#436) — days ahead of the guest rather than
-    # in the same change, so its agent has somewhere to push on first boot. A
-    # receiver published with no client at all is exactly the ADR-0012 case, on
-    # the segment where it matters most; one with a client days away is the
-    # narrowest gap the runbook could cut.
+    # Loopback only. The Windows domain is scraped from here, not pushing here
+    # (ADR-0029): a published remote-write receiver is unauthenticated and not
+    # read-only, so on the segment that exists to hold attackers it is also a
+    # way to alter the lab's own evidence. The clients with no scrape
+    # alternative are the other guests' Alloy agents (ADR-0030, ADR-0043).
     #
     # LOOPBACK SINCE #834. Published to the segment, it was what the paragraph
     # above warned of: an unauthenticated receiver, /-/quit and a delete path,
@@ -232,16 +153,13 @@ services:
 
   # ---------------------------------------------------------------------------
   # Log store. No healthcheck, for the reason written out against the `loki`
-  # service in stacks/observability/compose.yaml: the image is distroless and
-  # holds no shell, wget or curl to probe with. The ingest proxy asks /ready
-  # every 30 seconds instead (the Caddyfile's loki_upstream), and that is what
-  # makes it answer: Loki starts its 15-second min-ready wait at the first
-  # request and then stays ready, so with nobody asking, every hand check after
-  # a restart saw 503. That was the audit of alexander's "503 for four days" on
-  # 2026-11-13 and the flap on 2026-11-25. The `loki` scrape job reads /metrics,
-  # which answers whatever /ready says, so what alerts is still the process
-  # (InstanceDown on `up{job="loki"}`) and ingest (LokiIngestionStalled). Check
-  # readiness by hand with `curl -s localhost:3100/ready` on this host.
+  # service in stacks/observability/compose.yaml: the image holds no shell,
+  # wget or curl to probe with. The ingest proxy asks /ready every 30 seconds
+  # instead (the Caddyfile's loki_upstream), and that is what makes it answer:
+  # Loki starts its min-ready wait at the first request, so with nobody
+  # asking, a hand check after a restart sees 503. What alerts is the process
+  # (InstanceDown on `up{job="loki"}`) and ingest (LokiIngestionStalled).
+  # Check readiness by hand with `curl -s localhost:3100/ready` on this host.
   # ---------------------------------------------------------------------------
   loki:
     <<: *service-defaults
@@ -273,19 +191,11 @@ services:
     # reads as coverage and is not. Log-based alerting for the lab is part of
     # the liveness question in #257, not something to half-wire here.
     #
-    # Not published, for the same reason as prometheus above: Alloy is the only
-    # client and it is on this network. #265 was expected to be when that
-    # stopped being true and was not — the domain is scraped, and it ships no
-    # logs here at all, because Windows Event Log is #266's to collect. ADR-0030
-    # answered the rest the other way round: Wazuh's alerts stay in its own
-    # indexer and are never copied here, and what odin's Alloy ships to this
-    # Loki is that GUEST's own logs — journal, auth.log, containers — the way
-    # every other host's agent does — as `phoenix`'s does (ADR-0043). Those are
-    # the clients this is open for, published for `phoenix` in 2026-09 by the
-    # same runbook step as prometheus above (#436). Loopback since #834, with
-    # the `caddy` service below in front, for prometheus's reason and one of
-    # its own: auth_enabled is false. The delete API was live here until
-    # 2026-11-30, when loki-config.yaml turned it off.
+    # Loopback, with the `caddy` service below in front (#834), for
+    # prometheus's reason and one of its own: auth_enabled is false. What
+    # arrives is each guest's own logs, from its agent. Windows event logs and
+    # Wazuh's alerts stay in Wazuh's indexer on odin and are never copied here
+    # (ADR-0030). The delete API is off in loki-config.yaml.
     ports:
       - "127.0.0.1:${LOKI_PORT:-3100}:3100"
     expose:
@@ -299,9 +209,8 @@ services:
   # this segment's own (stacks/lab/Caddyfile), and the address it holds.
   #
   # INGEST_BIND_ADDR is alexander's own address, never a wildcard: the proxy
-  # answers on the address every agent dials and nowhere else. Since #1430 the
-  # agents push over TLS on 9443 and 13100; the plain 9090 and 3100 the proxy
-  # held from #834 were closed on 2026-11-12, once all six had moved.
+  # answers on the address every agent dials, over TLS on 9443 and 13100
+  # (#1430), and nowhere else.
   # ---------------------------------------------------------------------------
   caddy:
     <<: *service-defaults
@@ -343,8 +252,7 @@ services:
       - ../../certificates/ca.pem:/etc/caddy/tls/ca.pem:ro
     ports:
       # TLS under the estate CA, with Grafana's leaf, which names 10.0.30.40
-      # (#1430). The agents push here, and nowhere else: the plain 9090 and
-      # 3100 were closed on 2026-11-12.
+      # (#1430). The agents push here, and nowhere else.
       - "${INGEST_BIND_ADDR:-10.0.30.40}:${PROMETHEUS_TLS_PORT:-9443}:9443"
       - "${INGEST_BIND_ADDR:-10.0.30.40}:${LOKI_TLS_PORT:-13100}:13100"
       # Grafana, on the host port it had, for Hicks only (#1428).
@@ -431,8 +339,7 @@ services:
   grafana:
     <<: *service-defaults
     # grafana/grafana, not grafana/grafana-oss: Grafana stopped publishing
-    # -oss after 13.0.2 (2026-06-02) and ships the same OSS edition here, so
-    # the old repository's last tag went stale with no bump to follow (#988).
+    # -oss and ships the same OSS edition here (#988).
     image: grafana/grafana:13.4.0@sha256:0dcf4655bb133fe9f477dadc16c89b28d3da234b4598221ea693c391ac0d68b2
     container_name: lab-grafana
     mem_limit: 1536m
@@ -556,8 +463,8 @@ services:
       - "2375"
     mem_limit: 64m
     memswap_limit: 64m
-    # Non-root and read-only, as the estate's proxy, where it was measured
-    # (2026-11-30): 65534 with the socket's group, /run and /tmp on tmpfs.
+    # Non-root and read-only, as the estate's proxy, where it was measured:
+    # 65534 with the socket's group, /run and /tmp on tmpfs.
     user: "65534:65534"
     group_add:
       - "${DOCKER_GID:?run make render STACK=lab}"
@@ -648,15 +555,12 @@ services:
       - /:/rootfs:ro
     # The host's /run is masked inside /rootfs (#836 review). `/:/rootfs:ro`
     # otherwise hands this container /rootfs/run/docker.sock, and :ro does not
-    # stop connect() on a socket; Alloy runs as uid 0, the socket's owner, so it
-    # would reach the full Docker API around the proxy with no capability at
-    # all. containerd's socket is under /run too. Nothing here reads /run: the
-    # journal is /var/log/journal, and tmpfs is excluded from the filesystem
-    # collector, so the mask changes no series. check_compose_health.py fails a
-    # rootfs mount without it.
-    # read_only, as the estate's Alloy in stacks/observability/compose.yaml,
-    # where it was measured (#186): /root/.cache was found by `docker diff`, and
-    # /tmp is insurance. This copy had drifted from it (2026-11-29).
+    # stop connect() on a socket; Alloy runs as uid 0, the socket's owner, so
+    # it would reach the full Docker API around the proxy with no capability
+    # at all. containerd's socket is under /run too. Nothing here reads /run,
+    # so the mask changes no series. check_compose_health.py fails a rootfs
+    # mount without it. read_only, as the estate's Alloy in
+    # stacks/observability/compose.yaml, where it was measured (#186).
     read_only: true
     tmpfs:
       - /tmp:size=32m
@@ -689,10 +593,10 @@ services:
       prometheus:
         condition: service_healthy
 
-# Three bridges, so that the services published off this host (Grafana and
-# the ingest proxy) share no network with the socket proxy or with Alloy.
-# Until 2026-11-30 every service shared `lab`; now each service joins only the
-# networks of the peers it talks to, as in stacks/observability/compose.yaml.
+# Separate bridges, so that the services published off this host (Grafana and
+# the ingest proxy) share no network with the socket proxy or with Alloy. Each
+# service joins only the networks of the peers it talks to, as in
+# stacks/observability/compose.yaml.
 #
 #   lab           prometheus, loki, alloy
 #   grafana       grafana, prometheus, loki, caddy, ingest-relay

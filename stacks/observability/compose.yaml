@@ -32,34 +32,16 @@ x-service-defaults: &service-defaults
   # The core network. A service that should not share it states its own
   # `networks:`, which replaces this list; see `networks:` at the foot.
   networks: [observability]
-  # A real init as PID 1, so orphaned children are reaped. Not hygiene: on
-  # 2026-08-31 grafana was holding 2437 defunct `ssl_client` processes and
-  # gaining two more every 30 seconds. Busybox wget forks a TLS helper for the
-  # https healthcheck further down, the helper is reparented to PID 1 when wget
-  # exits, and PID 1 in that container is `grafana server` — which never calls
-  # wait(). The default pids.max is 9056, so it ran out of tasks about three
-  # days after each start, and was only ever saved by being redeployed sooner
-  # than that. Every other healthcheck here is plain HTTP and forks nothing,
-  # which is why grafana was the only one that showed it (#71).
+  # A real init as PID 1, so orphaned children are reaped. Without it
+  # grafana's https healthcheck, whose wget forks a TLS helper, left defunct
+  # processes until the container ran out of tasks (#71).
   init: true
-  # Bounds a task leak of the kind the paragraph above describes. Steady state
-  # is 9-17 tasks per service and the highest go_threads seen over nine days is
-  # 21, so 512 is ~25x normal and still well under the Go runtime's own
-  # 10,000-thread abort. The number is loose on purpose: what makes a PID limit
-  # safe to set is that the gap between "certainly enough" and "certainly
-  # protective" spans two orders of magnitude here. Memory has no such gap,
-  # which is why `mem_limit` is set per service from measurement rather than
-  # shared here as one round number — see the block above `services:`. A
-  # container that hits this dies on EAGAIN, restart: unless-stopped recovers
-  # it, and ContainerRestartLoop fires. The quieter case is the one that
-  # actually happened: the app was fine and the *healthcheck* could not fork,
-  # which shows as `unhealthy` and is not something Docker restarts — the same
-  # gap this file notes on loki. There is no rule watching PID counts directly
-  # because cAdvisor is not exporting container_processes; Alloy's exporter
-  # disables the "process" metric kind, and turning it on means restating the
-  # whole disabled list, since enabled_metrics overrides it rather than adding
-  # to it. Getting that wrong drops every other container metric, which is the
-  # #62 shape exactly. Worth its own issue, not a line here.
+  # Bounds a task leak of that kind, and loose on purpose: far above what a
+  # service here runs (README.md has the readings). A container that hits it
+  # may only turn `unhealthy`, which Docker does not restart. No rule watches
+  # PID counts, because Alloy's cAdvisor exporter disables the "process"
+  # metric kind, and enabled_metrics replaces that whole list rather than
+  # adding to it, so a slip there drops every other container metric (#62).
   #
   # `ulimits` is absent, and deliberately. nofile would throttle the mmap'd
   # chunk files prometheus and loki depend on, to defend against an exhaustion
@@ -88,94 +70,15 @@ x-service-defaults: &service-defaults
 # rest reclaimable cache from walking /rootfs. Sizing from working set inflates
 # every number by whatever the container happened to have cached.
 #
-# That is also what retires the method #114 proposed. "3x every peak" read off
-# working set is 7600 MiB against 7816 MiB of RAM — the limits would sum to the
-# whole machine and bound nothing in aggregate. Read off RSS, with the
-# multiplier chosen per service instead of flat, the seven sum to 5120 MiB
-# (66% of RAM). Five services have joined since, each with its own limit
-# (caddy, ingest-relay, opencanary, speedtest-tracker, docker-socket-proxy),
-# and the twelve sum to 6400 MiB (82%). The table below is the original seven.
+# That is also why no flat multiple is used: the multiplier is chosen per
+# service. The sum is a ceiling, not a claim that the memory is free.
+# HostMemoryPressure in host.rules.yaml covers every service peaking at once.
+# README.md, "How the memory limits were derived", has the window, the table
+# of peaks and the log flood that set loki's number.
 #
-# That sum is a ceiling and not a reservation, and it is worth saying what it
-# is not: it is not a claim that 5120 MiB is free. The figure that would have
-# to fit is the simultaneous one, and across these fourteen days the whole
-# stack's combined RSS peaked at 1448 MiB, averaging 566. The non-stack
-# containers on this host (the wiki and its database) add 237 MiB today. Sizing
-# each service so the ceilings also summed to something that fits would mean
-# sizing all seven for a coincidence that has not happened, when the threat
-# #114 names is one container leaking. HostMemoryPressure in host.rules.yaml
-# covers the coincidence.
-#
-# MEASURED OVER 2026-08-21 -> 09-04, the full extent of container_memory_* in
-# the TSDB (14.2 days; cAdvisor has only reported per-container series since
-# #62). MiB, `host="prometheus"`:
-#
-#   service              median RSS   peak RSS   peak WS   limit   limit/peak RSS
-#   prometheus                  116        198       244   1024M         5.2x
-#   loki                         93       1015      1039   1536M         1.5x
-#   grafana                     139        540       630   1280M         2.4x
-#   alloy                       163        221       512    768M         3.5x
-#   alertmanager                 19         25        52    256M        10.3x
-#   snmp-exporter                14         20        31    128M         6.3x
-#   blackbox-exporter            13         18        26    128M         7.2x
-#
-# THE 2026-08-29 06:16-06:30 FLOOD, which is the thing that had to be explained
-# before any of these could be chosen rather than guessed. loki peaked at 1015
-# MiB RSS — 10x its mean — and alloy hit its own 221 MiB RSS high-water mark
-# inside the same fifteen minutes. A peak two services share is either one real
-# load or an artefact, and this one is a load, arriving from outside both.
-#
-# Per minute, loki's RSS tracks the ingest rate and nothing else:
-#
-#   05:50-06:15     ~100 MiB     0.0 MiB/s        3 lines/s
-#   06:16            461 MiB     2.6 MiB/s    5,501 lines/s
-#   06:18            555 MiB     2.7 MiB/s    5,693 lines/s
-#   06:29          1,015 MiB     0.6 MiB/s    1,198 lines/s
-#   06:30            960 MiB     0.0 MiB/s        2 lines/s
-#   06:39            107 MiB     0.0 MiB/s        2 lines/s
-#
-# 5,500 lines a second against a baseline of three. The source is #286:
-# backup-volumes.sh archives each volume with `docker run ... tar -czf -`, the
-# gzip stream IS that container's stdout, and Alloy's loki.source.docker
-# discovers every container on the socket rather than this stack's seven — so
-# `make backup` ships its own archives back through the log pipeline. Read the
-# stream out of Loki and it returns binary.
-#
-# It is worth separating cause from symptom here, because the logs read the
-# other way round. Through those minutes loki's compactor cycled start/stop,
-# logged "instance not found in the ring" and returned 400s while alloy dropped
-# batches with "final error sending batch, no retries left" — which looks like
-# in-process component churn until it is lined up against the ingest rate. It
-# is a Loki being flooded and shedding load. Neither container restarted, and
-# both were back at baseline by 06:40 because the flood stopped, not because
-# anything healed.
-#
-# And it recurs, on the backup timers. Daily peak RSS against daily peak ingest:
-#
-#   quiet days (9 of 14)     107-128 MiB        1-8 KiB/s
-#   08-28                        128 MiB          304 KiB/s
-#   09-01                        179 MiB          247 KiB/s
-#   09-04                        577 MiB          447 KiB/s
-#   08-29                      1,015 MiB        2,769 KiB/s
-#
-# That is what sets loki's number, and it is the one number here set by
-# something that ought to stop happening. Sizing a ceiling around a bug is the
-# wrong shape, but the bug is on a timer and will fire again before it is
-# fixed, so the ceiling has to clear it: 1536M is 1.5x the worst observed and
-# still 12x the quiet-day maximum. #114 listed loki among the low-risk services
-# to start with, on a 152 MiB peak from a six-hour window. Fourteen days
-# inverts that — it is the riskiest of the seven to bound.
-#
-# #286 landed on 2026-09-04: the archiver runs with `--log-driver none`, so
-# Docker discards the stream at source, and Alloy drops any container labelled
-# `homelab.logs=off` before opening its log stream. The number here has
-# deliberately NOT been moved yet — every measurement above still includes the
-# flood, and a fortnight without it does not exist until 2026-09-18. Re-derive
-# then, from `max_over_time(container_memory_rss{name="loki"}[14d])`; on the
-# nine quiet days in this window that peaked at 107-128 MiB, so expect roughly
-# 512M. Move the number and this paragraph together. Read 2026-12-22, that
-# query gives 276 MiB against the 1536M limit. 1536M is still the flood-era
-# number; moving it is the owner's call, and this reading is what to size from.
+# loki's 1536M is still sized for that flood, whose cause is fixed (#286). Its
+# 14-day RSS peak read 276 MiB on 2026-12-22. Moving the limit is the owner's
+# call: size it from `max_over_time(container_memory_rss{name="loki"}[14d])`.
 #
 # NO SWAP, DELIBERATELY. `memswap_limit` equals `mem_limit` on every service,
 # which sets `memory.swap.max` to 0. Left unset it defaults to 2x mem_limit,
@@ -190,19 +93,13 @@ x-service-defaults: &service-defaults
 # container_memory_swap over the window is 70 MiB (prometheus), 17 (alloy),
 # 12 (loki) and under 5 for the rest.
 #
-# These are enforcement. Detection stays separate and stays host-relative —
-# ContainerHighMemory still divides by machine_memory_bytes, because coupling
-# the two is what left it unfireable for months (#63). ContainerNearMemoryLimit
-# in containers.rules.yaml is the limit-relative complement these numbers make
-# possible, and it has its own promtool test for the same reason.
+# These are enforcement. Detection stays separate: ContainerHighMemory divides
+# by machine_memory_bytes (#63), and ContainerNearMemoryLimit in
+# containers.rules.yaml is the limit-relative complement.
 #
-# Not set on the twelve services behind profiles: renderer, probe, archiver,
-# gitleaks, trivy, actionlint, editorconfig-checker, zizmor, markdownlint-cli2,
-# shellcheck, packer and tofu. Eleven of them never run in a normal deploy, and
-# there is nothing running to measure. An unmeasured ceiling on a headless
-# Chromium is the guess this block exists to avoid. `probe` is the exception:
-# once its `journeys` profile is on it runs indefinitely, and it has no ceiling
-# yet because none has been measured, so ContainerNearMemoryLimit cannot see it.
+# Not set on the services behind profiles. Of those only `probe` runs
+# indefinitely. It has no ceiling because none has been measured, so
+# ContainerNearMemoryLimit cannot see it.
 
 services:
   # ---------------------------------------------------------------------------
@@ -214,42 +111,17 @@ services:
     image: prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
     container_name: prometheus
     user: "65534:65534"
-    # 5.2x the 198 MiB peak, the most generous multiplier of the seven, because
-    # this is both the service whose steady state is still moving and the worst
-    # one on the host to kill — it is what would otherwise record the kill.
-    # RSS tracks head series, and both are still climbing: daily peak RSS went
-    # 142 -> 198 MiB across the window, 165 -> 198 over the last four days
-    # alone, while prometheus_tsdb_head_series went 21,891 -> 36,986 over those
-    # same four days as blackbox and stacks/lab landed. #88 adds Saruman next.
-    # 198 MiB is what 37k series costs, not what this will cost, and 1024M
-    # carries roughly a doubling of it. The TSDB itself is no longer an
-    # unknown the way #114 assumed: prometheus_tsdb_time_retentions_total is 1,
-    # so the store has reached 30-day steady state and is evicting, and this is
-    # no longer six hours of a mostly-empty database.
+    # 5.2x the measured peak. RSS tracks head series, which grow with every
+    # host and exporter added, and this is the worst service here to have
+    # killed: it is what would otherwise record the kill.
     mem_limit: 1024m
     memswap_limit: 1024m
-    # cap_drop and no-new-privileges, here and on the four services that follow,
-    # are belt and braces, and this comment should say so rather than imply
-    # otherwise. Measured 2026-09-06 against the running stack: prometheus,
-    # alertmanager, loki, grafana and snmp-exporter each already run as a
-    # non-root uid with CapEff 0000000000000000. There is no capability here to
-    # take away.
-    #
-    # What `cap_drop: [ALL]` clears is the BOUNDING set — 00000000a80425fb,
-    # Docker's default fourteen — which is not what the process has but what it
-    # could ever regain. So it costs nothing today and closes the path a future
-    # image bump would open by shipping a setuid or file-capability binary.
-    # None of the six pinned images contains one: `docker export` of each
-    # container, scanned for the setuid and setgid bits, comes back empty.
-    #
-    # `no-new-privileges:true` is the other half of the same sentence, and it
-    # read 0 on every container in this stack. It makes execve unable to raise
-    # privilege at all, so the setuid binary that does not exist yet cannot help
-    # even if a later image bump brings one.
-    #
-    # Two services are not covered by that "costs nothing": blackbox-exporter,
-    # where the drop takes away a live effective set (see there), and alloy,
-    # which has carried both since #188 for a third reason again.
+    # cap_drop and no-new-privileges are belt and braces where, as here, the
+    # process already runs as a non-root uid with an empty effective set. The
+    # drop clears the BOUNDING set, so a setuid or file-capability binary in a
+    # later image could regain nothing, and no-new-privileges stops execve
+    # raising privilege at all. A service that adds a capability back, or runs
+    # as root, says why beside it.
     cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
@@ -265,8 +137,7 @@ services:
     # written to the image layer — and a read-only copy on the stack's own
     # network answered its own healthcheck endpoint.
     read_only: true
-    # The one service on all three bridges, because it scrapes Grafana and
-    # speedtest-tracker on theirs and everything else on the core one.
+    # Also on Grafana's and speedtest-tracker's bridges, to scrape them there.
     networks: [observability, grafana, speedtest]
     command:
       - --config.file=/etc/prometheus/prometheus.yaml
@@ -277,24 +148,13 @@ services:
       # the disk cannot be consumed a few MiB at a time by a change nobody
       # thought of as a storage decision.
       #
-      # Do not size it from the store's current size. On 2026-08-31 that was
-      # 1021 MiB, and prometheus_tsdb_time_retentions_total was 0 — nothing had
-      # ever been evicted, so the store was still filling and that number was
-      # not a steady state. Per-block rates over the retained window: 16.1
-      # MiB/day up to 08-17, then 72.9 MiB/day after, because #62 fixed cAdvisor
-      # and the series count went 3,514 -> 24,005. Steady state at the current
-      # rate is 30 x 72.9 + ~150 MiB of WAL and head chunks = 2.28 GiB, and
-      # ~2.73 GiB once Saruman gets an agent (#88). So 12GB — powers-of-2, i.e.
-      # 12 GiB — was 5.3x that day's rate and 4.4x with #88, and 12% of the
-      # 98 GiB volume. Saruman's, trinity's and gandalf's agents have pushed
-      # since, and the rate has not been re-measured with them.
-      # 4 GiB looked generous against 1021 MiB and would have been 1.5x against
-      # the estate that is already planned.
+      # Do not size it from the store's current size or daily rate: both rise
+      # with every host and exporter added. It was set at several times the
+      # steady state projected at the time, on purpose.
       #
-      # That headroom is the point: this repository promises 30 days in four
-      # places, and a ceiling reached in normal operation is a second retention
-      # policy wearing a ceiling's clothes. If it ever does evict,
-      # PrometheusSizeRetentionActive in containers.rules.yaml says so.
+      # That headroom is the point: the promise is the 30 days above, not a
+      # size. If this ever evicts, PrometheusSizeRetentionActive in
+      # containers.rules.yaml says so.
       #
       # What it does NOT do is win a race against a flood through the
       # remote-write receiver enabled below. The budget counts the WAL and the
@@ -351,10 +211,8 @@ services:
     # stale .env predating RENDER_UID would otherwise silently fall back to
     # 65534 and reintroduce the permission-denied crash loop this guards against.
     user: "${RENDER_UID:?run make render}:${RENDER_GID:?run make render}"
-    # 10.3x the 25 MiB peak, and the widest ratio here because it costs almost
-    # nothing to be generous with a service this small — RSS ran 12-25 MiB over
-    # the fourteen days with 95% of samples at or below 21, and no excursion at
-    # all. 256M is 5x even the working-set peak of 52 MiB.
+    # 10.3x the measured peak: a generous limit on a service this small costs
+    # nothing.
     mem_limit: 256m
     memswap_limit: 256m
     # Bounding set only — CapEff here was already 0. See prometheus above.
@@ -422,15 +280,9 @@ services:
     image: grafana/loki:3.7.11@sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e
     container_name: loki
     user: "10001:10001"
-    # 1.5x the 1015 MiB peak — the tightest ratio and the largest number, which
-    # is the same fact twice: loki has by far the widest dynamic range here,
-    # 93 MiB median against a peak eleven times that. That peak is the 2026-08-29
-    # ingest flood explained above, it belongs to #286 rather than to Loki, and
-    # it recurred until #286 was fixed on 2026-09-04 — 577 MiB as recently as
-    # that morning. Sized to clear it rather than to clip it, because a log
-    # store OOM-killed mid-flood takes the record of the flood with it. The
-    # cause is gone; the number stays until a fortnight of data without it
-    # exists to re-derive from. See the block above `services:`.
+    # 1.5x the worst peak, so that a log flood does not kill the log store and
+    # the record of the flood with it. Read the block above `services:` before
+    # moving it.
     mem_limit: 1536m
     memswap_limit: 1536m
     # Bounding set only — CapEff here was already 0. See prometheus above.
@@ -441,16 +293,12 @@ services:
     # volume on purpose, and #186 verified that a read-only copy evaluates the
     # real rule files and writes its rule state there.
     #
-    # What that test could not see is retention (#845's day-run, 2026-10-07).
-    # The compactor opens each deletion-marker file in os.TempDir, which is
-    # /tmp, before it applies retention. On a read-only root that fails with
-    # "failed to create marker writer: open /tmp/<n>: read-only file system",
-    # every pass, so retention_period was never enforced and nothing past it
-    # was deleted. That path only runs once there is data older than the
-    # period to mark, which no short boot test reaches. The lab's Loki showed
-    # it within hours of being made read-only. /tmp is a tmpfs for that reason
-    # alone. 64m, because markers are chunk IDs, a few KB per table per pass;
-    # it is charged to the mem_limit above.
+    # /tmp is a tmpfs for the compactor. It opens each deletion-marker file in
+    # os.TempDir before it applies retention, and on a read-only root that
+    # fails every pass ("failed to create marker writer"), so nothing past
+    # retention_period is deleted. No short boot test reaches that path
+    # (#845). Markers are a few KB per table, and the tmpfs is charged to the
+    # mem_limit above.
     read_only: true
     tmpfs:
       - /tmp:size=64m
@@ -531,13 +379,10 @@ services:
   # is the same exposure class as GRAFANA_ADMIN_PASSWORD, and the Caddyfile's
   # `{$VAR}` form needs no rendered file.
   #
-  # The leaf is prometheus.matrix.elysium, with 10.0.99.20 as an IP SAN because
-  # every client dials the address (#764). Its key is 0640 and owned by the
-  # operator who ran gen-certs.sh, so the proxy joins that group, the way
-  # grafana does for its own leaf. It is mounted ahead of the Caddyfile serving
-  # it: the first PR of #764 lands the mount and the clients' trust, and the
-  # second turns TLS on, so a key the proxy cannot read is found while every
-  # client still speaks http.
+  # The leaf is prometheus.matrix.elysium, with 10.0.99.20 as an IP SAN
+  # because every client dials the address (#764). Its key is 0640 and owned
+  # by the operator who ran gen-certs.sh, so the proxy joins that group, the
+  # way grafana does for its own leaf.
   caddy:
     <<: *service-defaults
     image: caddy:2.11.9@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7
@@ -666,9 +511,7 @@ services:
     # render-config.sh, so it must run as the UID that rendered it. Required,
     # not defaulted — see the note on alertmanager above.
     user: "${RENDER_UID:?run make render}:${RENDER_GID:?run make render}"
-    # 6.3x the 20 MiB peak. Four SNMP devices at a 60-second interval is a
-    # fixed, tiny workload and it measures like one: RSS ran 10-20 MiB over the
-    # fourteen days, median 14, with no trend.
+    # 6.3x the measured peak of a small, fixed workload.
     mem_limit: 128m
     memswap_limit: 128m
     # Bounding set only — CapEff here was already 0. See prometheus above.
@@ -707,12 +550,8 @@ services:
     <<: *service-defaults
     image: prom/blackbox-exporter:v0.30.0@sha256:a4b19cef2800d1ab47dd77f7feb9cd9295d45419b0354339f45c912358b5286e
     container_name: blackbox-exporter
-    # 65534, and this line is here because the image does not supply one:
-    # prom/blackbox-exporter:v0.28.0 sets no USER, so without it this container
-    # runs as uid 0. It was the only member of the stack that did — every other
-    # service either declares a user here or inherits a non-root one from its
-    # image — and it was different for no recorded reason rather than for a
-    # good one (#330). #187 took its capabilities away; this takes the uid.
+    # 65534, and this line is here because the image sets no USER: without it
+    # the container runs as uid 0 (#330).
     #
     # A literal rather than ${RENDER_UID}, unlike alertmanager and
     # snmp-exporter. Those two run as the operator because they mount a 0600
@@ -725,49 +564,21 @@ services:
     # TSDB — which is what makes an unwritable uid a non-question here rather
     # than something to test for.
     #
-    # Verified against the pinned digest with both real mounts and every module
-    # in blackbox.yaml, beside an unchanged control container on the same
-    # network: all ten targets in prometheus/targets/blackbox.yaml returned
-    # identical probe_success, as did dns_answers, dns_filters and tcp_connect.
-    # Both http_2xx_lab_ca targets are the ones that matter — they verify the
-    # chain against the mounted ca.pem, so a uid that could not read it would
-    # fail them and did not. The healthcheck's `wget --spider` also exits 0 as
-    # this uid.
+    # Verified as this uid with both real mounts: every module answers as it
+    # did before, including http_2xx_lab_ca, which has to read the mounted
+    # ca.pem.
     user: "65534:65534"
-    # 7.2x the 18 MiB peak. The shortest history of the seven — this service
-    # only exists since 2026-08-30, so it has six days rather than fourteen.
-    # It is also the flattest thing on the host (median 13 MiB, never above
-    # 18), and at 128M the limit is far enough above the measurement that the
-    # shorter window does not change the number.
+    # 7.2x the measured peak, on the flattest service here.
     mem_limit: 128m
     memswap_limit: 128m
-    # The one service in this stack where the drop takes something away today,
-    # and the reason is that #187's table was wrong about this row. Measured
-    # 2026-09-06: this container ran as Uid 0 with CapEff 00000000a80425fb —
-    # the full default set, effective rather than merely bounding — because
-    # prom/blackbox-exporter:v0.28.0 sets no USER in its image config and
-    # nothing here set `user:` yet (the `user:` above has, since #330). The
-    # issue asserted the image runs as `nobody`. It does not, so this line is
-    # here on its own merits rather than as a formality. Re-read on v0.29.0
-    # (2026-10-07): still no USER, the same entrypoint and port, and busybox
-    # wget still present, so this block and the healthcheck stand as written.
+    # The image sets no USER, so without `user:` above this drop would take a
+    # live effective set away. With it, the drop clears the bounding set only,
+    # as on prometheus.
     #
     # Nothing in blackbox.yaml needs a capability, and the exporter binds only
-    # 9115, above 1024. That includes `icmp_echo` (ADR-0112): as a non-root
-    # user, blackbox pings over an unprivileged ICMP datagram socket, which
-    # Docker's container default net.ipv4.ping_group_range `0 2147483647`
-    # allows. It does not use a raw socket, so CAP_NET_RAW is still not
-    # wanted. Checked 2026-11-10 with this digest, every capability dropped,
-    # as uid 65534: probe_success 1 to 10.0.99.1. The rest of this paragraph
-    # predates that module. For the others, verified rather than assumed: this
-    # pinned digest was run with
-    # --cap-drop ALL --security-opt no-new-privileges:true against the real
-    # blackbox.yaml and every module probed. tcp_connect, http_2xx_plain and
-    # dns_answers returned probe_success 1. dns_filters and http_2xx_self_signed
-    # returned 0 — and returned 0 identically from an uncapped control container
-    # and from the live blackbox-exporter against the same targets, so those two
-    # are properties of the targets and not of the drop. (dns_filters against
-    # Unbound is the trap row the blackbox.yaml table already documents.)
+    # 9115, above 1024. `icmp_echo` (ADR-0112) pings over an unprivileged ICMP
+    # datagram socket, which Docker's default net.ipv4.ping_group_range
+    # allows, so CAP_NET_RAW is not wanted.
     cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
@@ -899,21 +710,14 @@ services:
       SPEEDTEST_SCHEDULE: "*/30 * * * *"
       # Prometheus holds the long history; the UI needs a year.
       PRUNE_RESULTS_OLDER_THAN: "365"
-    # 3x the anon peak plus opcache's whole segment: 3 x 76.5 + 128 = 358.
-    # Re-measured 2026-10-10 on the live container with the link fixed (#914)
-    # and tests at 750-940 Mbit/s down (#924). Anon memory, sampled twice a
-    # second across the 13:00 and 13:30 tests — which a one-minute scrape can
-    # step over — peaked at 76.5 MiB in the test's first second; cAdvisor's
-    # RSS peaked at 58 over every test since 2026-10-06. Full rate stayed
-    # under the 130 MiB RSS the 2026-10-05 scratch boots recorded at 2 Mbit/s.
+    # 3x the anonymous peak plus opcache's whole segment: 3 x 76.5 + 128 =
+    # 358. That peak was sampled twice a second across two full-rate tests,
+    # because a one-minute scrape can step over it.
     #
-    # SIZED FROM RSS above leaves out one term here: shmem. php-fpm maps a
-    # 128 MiB shared /dev/zero segment (opcache.memory_consumption), 90 MiB of
-    # it touched so far. It is charged to this cgroup as file memory, so
-    # cAdvisor's RSS misses it, and with no swap (memswap_limit below) the
-    # kernel cannot reclaim it. It cannot grow past 128, so it is added flat
-    # rather than multiplied. The rest of the 288 MiB cgroup memory.peak and
-    # 171 MiB working set is ordinary page cache, which is reclaimable.
+    # SIZED FROM RSS above leaves out one term here: shmem. php-fpm maps a 128
+    # MiB shared /dev/zero segment (opcache.memory_consumption). cAdvisor's
+    # RSS misses it and, with no swap, the kernel cannot reclaim it. It cannot
+    # grow past 128, so it is added flat rather than multiplied.
     mem_limit: 384m
     memswap_limit: 384m
     # Measured, not guessed: CapEff 0x4cb with these, and the container came
@@ -948,13 +752,10 @@ services:
       - "${BIND_ADDR:-10.0.99.20}:${SPEEDTEST_PORT:-8443}:443"
     healthcheck:
       # /api/healthcheck answers without a login, on plain HTTP, with the
-      # app's own JSON: {"message":"Speedtest Tracker is running!"}
-      # (routes/api.php upstream). The test reads that body, not only the
-      # status. 1.15.3-ls188, deployed 2026-12-20, shipped without /app/www:
-      # nginx then served its default "Welcome to our server" page with a
-      # 200 on every path, so a status-only curl stayed healthy for 39 hours
-      # while no test ran and the /prometheus scrape read HTML. With no app
-      # the body is not the app's and grep fails.
+      # app's own JSON, and the test reads that body. A 200 is not enough: an
+      # image shipped without /app/www served nginx's default page with a 200
+      # on every path, and a status-only check stayed healthy
+      # (docs/changelog.md).
       #
       # A shell test, so --probe proves /bin/sh and not curl or grep; both
       # are in the image (curl was probed under the CMD form this replaced),
@@ -974,37 +775,22 @@ services:
   grafana:
     <<: *service-defaults
     # grafana/grafana, not grafana/grafana-oss: Grafana stopped publishing
-    # -oss after 13.0.2 (2026-06-02) and ships the same OSS edition here, so
-    # the old repository's last tag went stale with no bump to follow (#988).
+    # -oss and ships the same OSS edition here (#988).
     image: grafana/grafana:13.4.0@sha256:0dcf4655bb133fe9f477dadc16c89b28d3da234b4598221ea693c391ac0d68b2
     container_name: grafana
-    # 2.4x the 540 MiB peak. Grafana is the second-spikiest service here — 139
-    # MiB median, and three excursions past 350 MiB RSS in fourteen days (540,
-    # 456, 373) — and unlike loki's, its spikes are query- and render-driven,
-    # so they are reachable by anyone opening a dashboard rather than by one
-    # identifiable event. That is why the multiple is applied to the peak and
-    # not to the median: there is no excursion here to discount.
+    # 2.4x the measured peak, which anyone opening a dashboard can cause.
     #
-    # 1280M rather than 1024M leaves room for a path this window did not
-    # exercise. `make screenshots` asks Grafana to serve renders up to
-    # MAX_HEIGHT (7000px) tall, and
-    # the `capture` profile was never up for long enough to measure it — the
-    # renderer's own working set peaked at 24 MiB over the fourteen days, which
-    # is a container that started and stopped, not one that rendered. The
-    # headroom is for that unmeasured path, and it is named here rather than
-    # folded into the multiplier so the next person knows it is an assumption.
+    # 1280M rather than 1024M is an assumption, not a measurement: it leaves
+    # room for serving `make screenshots` renders up to MAX_HEIGHT tall, a
+    # path the measured window did not exercise.
     mem_limit: 1280m
     memswap_limit: 1280m
     # Bounding set only — CapEff here was already 0. See prometheus above.
     cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
-    # The one service that needs a tmpfs, and the one the issue said needed a
-    # soak rather than a reading (#186). It got one: booted read-only from the
-    # pinned digest with the real provisioning, dashboards and certificates,
-    # then logged in, listed all three datasources, fetched all seven
-    # provisioned dashboards by uid, wrote an annotation and created a folder.
-    # All of it works.
+    # Booted read-only with the real provisioning, dashboards and certificates
+    # before this was set (#186).
     #
     # /tmp is required because Grafana extracts plugins there — visible as
     # /tmp/plugin<random> in `docker diff` on the running container. 64m rather
@@ -1015,14 +801,10 @@ services:
     tmpfs:
       - /tmp:size=64m
     environment:
-      # Read-only makes Grafana's background plugin installer fail on every
-      # start: it tries to unlink the bundled elasticsearch plugin from
-      # /usr/share/grafana/data/plugins-bundled and cannot. Nothing here uses
-      # elasticsearch, so the effect is one `level=error` line per start about
-      # a plugin nobody wants — which is exactly the permanently-red signal
-      # this repository keeps recording as the thing operators learn to scroll
-      # past. Measured: with this set, a read-only Grafana logs zero read-only
-      # errors and still serves all seven dashboards and all three datasources.
+      # Read-only makes Grafana's plugin installer fail on every start,
+      # unlinking the bundled elasticsearch plugin from plugins-bundled.
+      # Nothing here uses it, so this only stops a `level=error` line per
+      # start that operators would learn to scroll past.
       GF_PLUGINS_PREINSTALL_DISABLED: "true"
       GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set in secrets/observability.sops.yaml}
@@ -1095,13 +877,10 @@ services:
     # as the operator's uid would strand it from its own 472-owned data volume.
     group_add:
       - "${RENDER_GID:?run make render}"
-    # Its own bridge, shared with the two datasources it queries (Prometheus
-    # and Loki) and the renderer. Not the core network: Grafana is published to
-    # Hicks, and the core network holds Alertmanager. The socket proxy has a
-    # bridge of its own. Measured before the split: every dashboard queries
-    # Prometheus or Loki, none names the Alertmanager datasource, and
-    # grafana_datasource_request_total shows that datasource used on two days
-    # in thirty. It is gone, and silences are made on this host.
+    # Its own bridge, shared with the datasources it queries (Prometheus and
+    # Loki) and the renderer. Not the core network: Grafana is published to
+    # Hicks, and the core network holds Alertmanager. It has no Alertmanager
+    # datasource, and silences are made on this host.
     networks: [grafana]
     ports:
       # The only published port a human is meant to open, and the only one that
@@ -1225,14 +1004,10 @@ services:
       - "2375"
     mem_limit: 64m
     memswap_limit: 64m
-    # Non-root and read-only, MEASURED 2026-11-30 on the pinned image against
-    # a root control, booted with the committed haproxy.cfg and this
-    # environment. As 65534 with the socket's group added it answered
-    # /version and still refused /containers/{id}/archive with 403. It was
-    # root with a writable layer until then, for #186's recorded reason: the
-    # image's own entrypoint generates haproxy.cfg at start. That stopped
-    # applying when the command above began reading the committed file
-    # instead (Tecnativa/docker-socket-proxy#182). Two writes were left:
+    # Non-root and read-only, MEASURED against a root control with the
+    # committed haproxy.cfg and this environment: as 65534 with the socket's
+    # group added it answers /version and still refuses
+    # /containers/{id}/archive with 403. Two writes are left:
     #
     #   [ALERT] Cannot create pidfile /run/haproxy.pid
     #
@@ -1287,31 +1062,19 @@ services:
     # cgroups, tails the journal and talks to the Docker socket, so it has more
     # reason than the others to fan out. Observed peak is 20 threads either way.
     pids_limit: 1024
-    # 3.5x the 221 MiB peak. Alloy is the clearest case for sizing from RSS
-    # rather than working set: its working set reached 512 MiB, but 278 MiB of
-    # that is reclaimable page cache from the read-only /rootfs mount below,
-    # and cache above a limit is reclaimed rather than fatal. Sized from the
-    # working-set peak this would be 1536M for a process whose anonymous memory
-    # sits between 155 and 181 MiB across the whole fourteen days, and reached
-    # 221 only in the minutes of the 08-29 flood above.
+    # 3.5x the RSS peak. Its working set reads far higher, but the difference
+    # is reclaimable page cache from the read-only /rootfs mount below.
     mem_limit: 768m
     memswap_limit: 768m
-    # `privileged: true` used to be here, and it was never what made cAdvisor
-    # work — cgroup: host below is. What it did do was hand every capability to
-    # the one container holding the Docker socket and a read-only mount of the
-    # whole host filesystem. Measured on 2026-08-31: uid 0, CapEff
-    # 000001ffffffffff, and /rootfs/home/robo/.config/sops/age/keys.txt
-    # readable — the key every secret in this repository decrypts with, which
-    # SECURITY.md says file permissions alone protect. Dropping the capability
-    # set closes that read, because root without DAC_OVERRIDE is subject to the
-    # 0600 like anyone else (#188).
+    # Never `privileged: true`. It is not what makes cAdvisor work (cgroup:
+    # host below is), and it would hand every capability to a container that
+    # mounts the whole host filesystem, the age key every secret here decrypts
+    # with included. Root without DAC_OVERRIDE is subject to that file's 0600
+    # like anyone else (#188).
     #
-    # Cost, measured rather than assumed: six series. node_rapl_*_joules_total
-    # (3) and node_cpu_{core,package}_throttles_total (3) read sysfs files that
-    # are root-only, and node_exporter drops them silently — no collector
-    # failure, no log line. Nothing in this repository references any of the
-    # six. Everything else is identical: 895 cAdvisor series, seven container
-    # names, the same node_filesystem mountpoints.
+    # The cost is six series from root-only sysfs files
+    # (node_rapl_*_joules_total and node_cpu_{core,package}_throttles_total),
+    # which node_exporter drops silently. No rule or dashboard uses them.
     cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
@@ -1320,10 +1083,10 @@ services:
     # there is no privileged flag any more and no CAP_SYS_ADMIN, so this
     # container cannot remount anything, and the line does what it says.
     #
-    # It is still not the thing that bounds Alloy. The Docker socket below is,
-    # and it is unchanged by this. Defence in depth, on the same footing as the
-    # capability drop above, and the socket comment further down is the honest
-    # account of what is left.
+    # It is still not the main thing that bounds Alloy. The docker-socket-proxy
+    # allowlist is, because the Docker API is the larger reach (see the volumes
+    # below). This is defence in depth, on the same footing as the capability
+    # drop above.
     #
     # /root/.cache is required and was found rather than guessed: `docker diff`
     # on the running container shows /root/.cache/snowflake, and a read-only
@@ -1377,12 +1140,11 @@ services:
       # past that. The ingest proxy and Grafana read their keys the same way.
       - "${RENDER_GID:?run make render}"
     # Without this the cAdvisor exporter reports exactly one series, id="/",
-    # and every per-container metric is missing — which is what the Docker
-    # Containers dashboard and four of the nine rules in containers.rules.yaml
-    # are built on. On cgroup v2 Docker's default namespace mode is `private`,
-    # so the container's own cgroup IS the root it can see, and cAdvisor
-    # faithfully reports the one cgroup it finds. Nothing errors. The exporter
-    # stays healthy and the dashboard stays empty.
+    # and every per-container metric is missing, which the Docker Containers
+    # dashboard and containers.rules.yaml are built on. On cgroup v2 Docker's
+    # default namespace mode is `private`, so the container's own cgroup IS
+    # the root it can see. Nothing errors: the exporter stays healthy and the
+    # dashboard stays empty.
     #
     # This is the setting that matters, and it is not a privilege: the
     # `privileged: true` that sat above was neither necessary nor sufficient for
@@ -1412,24 +1174,18 @@ services:
       # No usage reports to Grafana Labs, as Grafana and Loki send none.
       - --disable-reporting
       - --storage.path=/var/lib/alloy/data
-      # The directory, so all four files load. Mounting one file here is how a
-      # host would silently lose its Docker, log or syslog collection.
+      # The directory, so every *.alloy file loads. Mounting one file here is
+      # how a host would silently lose its Docker, log or syslog collection.
       - /etc/alloy
     volumes:
       - ./alloy:/etc/alloy:ro
       - alloy-data:/var/lib/alloy/data
-      # THE SOCKET IS NO LONGER MOUNTED HERE (#193). It used to be, marked `:ro`,
-      # which is close to decorative — read-only applies to the socket file, not
-      # to the API behind it, and that API can create a container with / mounted
-      # read-write. That was the one path left from a compromised Alloy to root
-      # on this host. Alloy now reaches the API through docker-socket-proxy
-      # above, which permits GETs and refuses POST, and the socket stops there.
-      # /var/lib/docker/containers is NOT mounted, though it was until #188.
-      # Nothing read it: loki.source.docker streams over the socket above rather
-      # than tailing the json-file driver's output, the node exporter names the
-      # path only to *exclude* it from the filesystem collector, and cAdvisor was
-      # measured producing identical series without it. It is root-only and
-      # holds every container's logs, so an unread mount of it is pure reach.
+      # THE DOCKER SOCKET IS NOT MOUNTED HERE (#193). `:ro` applies to the
+      # socket file, not to the API behind it, which can create a container
+      # with / mounted read-write. Alloy reaches the API through
+      # docker-socket-proxy above, which permits GETs and refuses POST.
+      # /var/lib/docker/containers is not mounted either: nothing reads it
+      # (#188), and it holds every container's logs.
       - /var/log:/var/log:ro
       - /:/rootfs:ro
       # The TLS syslog listener (#1049): its own leaf, syslog.matrix.elysium
@@ -1463,11 +1219,9 @@ services:
           create_host_path: false
     ports:
       - "127.0.0.1:${ALLOY_PORT:-12345}:12345"
-      # Network syslog for devices that cannot run an agent: morpheus today.
-      # Unlike the debug UI above this must be reachable off-host, so it binds
-      # to INGEST_BIND_ADDR, the management address senders already reach. It
-      # used to be BIND_ADDR, which was 0.0.0.0 then and so took it to every
-      # interface this host has (#844).
+      # Network syslog for devices that cannot run an agent. Unlike the debug
+      # UI above this must be reachable off-host, so it binds to
+      # INGEST_BIND_ADDR, the management address senders already reach (#844).
       #
       # Which senders are STORED is decided in alloy/syslog.alloy, not here.
       # Its loki.relabel.network_syslog lists them, and every other line is
@@ -1517,9 +1271,9 @@ services:
         condition: service_healthy
 
   # ---------------------------------------------------------------------------
-  # Headless renderer for dashboard screenshots. NOT part of the running stack:
-  # it sits behind the `capture` profile, so `make up` neither starts it nor
-  # pulls it, and `docker compose ps` shows twelve services, the running stack.
+  # Headless renderer for dashboard screenshots. NOT part of the running
+  # stack: it sits behind the `capture` profile, so `make up` neither starts
+  # nor pulls it.
   #
   # It exists because the monitoring host has no browser and Grafana has no
   # built-in PNG export — screenshots for the README were the one artefact this
@@ -1563,19 +1317,11 @@ services:
       # render request that does not carry it, which is what stops anything else
       # on this network asking it to fetch an authenticated Grafana URL.
       AUTH_TOKEN: ${GRAFANA_RENDERER_TOKEN:?set in secrets/observability.sops.yaml}
-      # A render taller than this is silently clamped to it, and the dashboard
-      # is cropped rather than refused — the same truncation the height
-      # derivation in capture-screenshots.sh exists to avoid, reintroduced one
-      # layer down. The default 3000 cut `homelab-stack`'s whole Alloy row off a
-      # capture that reported success. It was 5000 until 2026-10-08, when
-      # homelab-stack reached 4886px. 7000 is measured, on v5.12.5: that
-      # digest, hardened as below, rendered 1600x7000 in its 1 GB /dev/shm at
-      # about 22 MiB RSS. v5.12.6 (#987's security rebuild: Chromium, Go,
-      # golang.org/x/net and the Debian base) has not been re-measured at 7000,
-      # and nor has any later pin. On 2026-10-10 it rendered all six
-      # dashboards at full height, the tallest homelab-stack at 1600x4926. It must equal MAX_HEIGHT in
+      # A render taller than this is silently clamped to it, so the dashboard
+      # is cropped rather than refused. It must equal MAX_HEIGHT in
       # capture-screenshots.sh, and `capture-screenshots.sh --check` (in CI)
       # fails if it does not, or if a captured dashboard has outgrown it.
+      # README.md has what was measured at this height.
       BROWSER_MAX_HEIGHT: 7000
       LOG_LEVEL: info
     # Deliberately not published. The only client is Grafana, and the only
@@ -1606,24 +1352,15 @@ services:
     # chrome-sandbox helper is never used either way, and its namespaced mode
     # (which would want SYS_ADMIN) is off too.
     #
-    # Measured 2026-10-07 on alexander, with v5.12.5's digest on the lab's
-    # bridge rendering the lab Grafana: a control run and this hardened run
-    # returned byte-identical outputs (a 559,214-byte PNG and a 53,256-byte
-    # PDF), and the hardened one rendered 1600x4600 three times over in
-    # 1 GiB of /dev/shm, with no error in its log. The end-to-end proof followed
-    # on 2026-10-08: `make screenshots` on this host, with the renderer
-    # inspected as capdrop=[ALL] and no-new-privileges, rendered all five
-    # dashboards, the tallest (homelab-stack) at 1600x4886 (#954). v5.12.6
-    # keeps the same user (65532), entrypoint and port, read from its image
-    # config, but these runs have not been repeated on it or on any later pin.
+    # Measured against an unhardened control: byte-identical output, and no
+    # error in the log (#954). README.md has the run. Run `make screenshots`
+    # after an image bump, since CI does not.
     cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
-    # Read-only, MEASURED 2026-11-30 on the pinned image against a writable
-    # control: with /tmp on this tmpfs, both rendered an external page and a
-    # local one to the same PNG, byte for byte. Chromium's profile and cache go
-    # to /tmp. 256 MiB is charged to this container's memory, so it is sized,
-    # not defaulted.
+    # Read-only, MEASURED against a writable control: both rendered the same
+    # PNG, byte for byte. Chromium's profile and cache go to /tmp. 256 MiB is
+    # charged to this container's memory, so it is sized, not defaulted.
     read_only: true
     tmpfs:
       - /tmp:size=256m
@@ -1632,13 +1369,11 @@ services:
   # probe: login journeys for the household services (ADR-0163).
   #
   # A blackbox probe proves a site answers; this proves a person can log in.
-  # Two journeys log in to nothing: wall-render loads the office wall as the
-  # kiosk does and glance-render reads every Glance page, each failing on what
-  # a person would see wrong there.
   # Every 15 minutes probe/runner.mjs runs each journey in probe/journeys/ in
   # a real Chromium, and writes homelab_journey_success, _duration_seconds and
   # _last_run_timestamp_seconds per journey to homelab-journeys.prom in the
-  # host's textfile directory, which Alloy reads.
+  # host's textfile directory, which Alloy reads. wall-render and
+  # glance-render need no login: they fail on what a person would see wrong.
   #
   # OFF UNTIL ITS ACCOUNTS EXIST. The `journeys` profile keeps `make up` from
   # starting it. docs/runbooks/enable-the-login-journeys.md is the switch:
@@ -1665,12 +1400,11 @@ services:
   # and it reaches trinity's Caddy by name through the host, as blackbox does.
   #
   # NO HEALTHCHECK: a built service has no image: for check_compose_health to
-  # run one in, as with cdrip. Liveness is the data instead:
-  # homelab_journey_last_run_timestamp_seconds moves every round, and a runner
-  # that hangs stops moving it. Nothing reads it yet: no rule, dashboard or SLO
-  # watches homelab_journey_*, so a failing journey or a stopped runner is
-  # silent. ADR-0163 defers the SLI and the staleness alert until there is
-  # data to set them by.
+  # run one in, as with cdrip. Liveness is
+  # homelab_journey_last_run_timestamp_seconds, which stops moving if the
+  # runner hangs. No rule, dashboard or SLO reads homelab_journey_*, so a
+  # failing journey is silent; ADR-0163 defers those until there is data to
+  # set them by.
   # ---------------------------------------------------------------------------
   probe:
     <<: *service-defaults
@@ -1699,8 +1433,8 @@ services:
 
   # ---------------------------------------------------------------------------
   # tar and gzip for scripts/backup-volumes.sh. NOT part of the running stack:
-  # it sits behind the `backup` profile, so `make up` neither starts it nor
-  # pulls it, and `docker compose ps` shows twelve services, the running stack.
+  # it sits behind the `backup` profile, so `make up` neither starts nor pulls
+  # it.
   #
   # This service is never actually started. It exists so that the image the
   # backup script runs is pinned in the one place this repository pins images.
@@ -1734,17 +1468,12 @@ services:
     command: ["true"]
 
   # ---------------------------------------------------------------------------
-  # gitleaks for the secret-scan CI job. NOT part of the running stack: it sits
-  # behind the `scan` profile, so `make up` neither starts it nor pulls it, and
-  # `docker compose ps` shows twelve services, the running stack.
+  # gitleaks for the secret-scan CI job. NOT part of the running stack: it
+  # sits behind the `scan` profile, so `make up` neither starts nor pulls it.
   #
-  # Here for the same reason `archiver` above is. This one was a version pinned
-  # in ci.yml's env: block — directly underneath the comment saying image
-  # versions are not duplicated there — carrying a tag and no digest. Dependabot
-  # watches this file, so it never saw it; `make pin-digests` reads this file,
-  # so it could not re-resolve it. And it survived all three of CI's image
-  # guards: it is not `:latest`, it was not a prom/ or grafana/ prefix, and it
-  # was not an `image:` line here. That is the second half of #65.
+  # Here for the same reason `archiver` above is: a version pinned in a
+  # workflow is one Dependabot never bumps and `make pin-digests` never
+  # resolves (#65).
   #
   # `command: ["version"]` rather than ["true"]: this image's entrypoint IS
   # gitleaks, so `true` would be read as a gitleaks subcommand. `version` is the
@@ -1775,8 +1504,7 @@ services:
   # ---------------------------------------------------------------------------
   # actionlint and editorconfig-checker for scripts/lint.sh. NOT part of the
   # running stack: both sit behind the `lint` profile, so `make up` neither
-  # starts nor pulls them, and `docker compose ps` shows twelve services, the
-  # running stack.
+  # starts nor pulls them.
   #
   # Here for the same reason `archiver` and `gitleaks` above are. These two were
   # GitHub Actions — raven-actions/actionlint and
@@ -1805,10 +1533,9 @@ services:
     image: mstruebing/editorconfig-checker:4.1.0@sha256:497e2ac9684b4e4655b354931d2564b41444be894ec3b657e3df6e4d1fb69fe5
     command: ["editorconfig-checker", "--version"]
 
-  # zizmor, the workflows' security linter (#839), beside actionlint, which
-  # checks they are valid; this checks they are safe. It found 16 problems on
-  # main the day it was added: nine unpinned `uses:` and seven checkouts
-  # leaving the token in .git/config. Its entrypoint IS zizmor.
+  # zizmor, the workflows' security linter (#839), beside actionlint: that
+  # checks they are valid, this checks they are safe. Its entrypoint IS
+  # zizmor.
   zizmor:
     profiles: ["lint"]
     image: ghcr.io/zizmorcore/zizmor:1.33.1@sha256:ecd3ffe6158de1322e05a044ed43749bee12b1dccb7e1a7859bc6ac4b2a1c516
@@ -1868,10 +1595,9 @@ services:
     image: ghcr.io/opentofu/opentofu:1.13.12@sha256:3e0947935fed2fbb8c996e9b299634bb38975b210d53b0bacc7a31dd3db5dd73
     command: ["version"]
 
-# Six bridges, so that the two apps published to Hicks (Grafana and
+# Separate bridges, so that the apps published to Hicks (Grafana and
 # speedtest-tracker) share no network with Alertmanager or the socket proxy.
-# Until 2026-11-30 every service shared `observability`; now each service
-# joins only the networks of the peers it talks to.
+# Each service joins only the networks of the peers it talks to.
 #
 #   observability  prometheus, alertmanager, loki, caddy, ingest-relay,
 #                  snmp-exporter, blackbox-exporter, alloy

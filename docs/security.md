@@ -710,17 +710,17 @@ can write there can already run the jobs, so this adds no privilege.
 `.github/workflows/weekly-audit.yml` runs Claude in a job that holds
 `CLAUDE_CODE_OAUTH_TOKEN`, and whatever that job prints is public.
 
-- **The token is stripped from every command Claude starts**
-  (`CLAUDE_CODE_SUBPROCESS_ENV_SCRUB`), and deny rules refuse reads of `/proc`,
-  `/sys` and the other places that hold it on disk.
+- **The token is stripped from every command Claude starts**, and deny rules
+  refuse reads of `/proc`, `/sys` and the other places that hold it on disk.
 - **The sandbox fails closed**, and a step with no AI in it fails the job unless
   the transcript shows the sandbox blocking a planted command.
-- **`GH_TOKEN` stays visible on purpose**, for filing issues, with `issues: write`
-  on this repository and nothing more. Accepted.
+- **Nothing it edited runs beside a secret**, and its own token is read-only
+  ([ADR-0231](adr/0231-let-the-weekly-audit-prune-one-area-in-place-of-a-ledger.md)).
+  The job with the write token runs `scripts/check-audit-patch.sh` from `main`
+  before it applies the patch, and nothing from the tree after.
 - **Nothing is published until gitleaks has read it**
   ([ADR-0174](adr/0174-scan-the-audits-transcript-before-it-publishes.md)), after
-  it first reports a token planted for it. It cannot recall what is already
-  public: issues are posted as the run goes, so a failed scan says to check them.
+  it first reports a token planted for it.
 
 A finding that would publish a weakness goes to `docs/audit/FINDINGS.md` as a
 `private` row that says only `Lemmiwinks#N`, an issue in a private repository

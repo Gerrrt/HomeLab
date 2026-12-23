@@ -7,8 +7,8 @@
 # pr-body.md again in the job summary. Claude also reads files and runs
 # commands, and its execution transcript holds every result it saw. A secret
 # that reached the transcript is one the model could have copied into any of
-# those, or into an issue it filed. So the job scans the transcript and the
-# outputs before anything is uploaded, and a finding stops the job.
+# those. So the job scans the transcript and the outputs before anything is
+# uploaded, and a finding stops the job.
 #
 # gitleaks reads files, not JSON. This writes:
 #
