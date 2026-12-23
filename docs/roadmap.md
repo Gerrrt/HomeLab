@@ -55,18 +55,12 @@ Closes when it is empty.
   that lets it connect, the HomePods' ports read from the firewall log while
   pairing, and the lines in `network.md` and `security.md` that say Home
   Assistant has not added them yet.
-- **[#1240](https://github.com/Gerrrt/HomeLab/issues/1240) Retire
-  `ring_push_guard`.** Decided by
-  [ADR-0101](adr/0101-patch-ring-doorbells-push-parser-locally-until-upstream-ships-a-fix.md).
-  Gate: a Home Assistant release that pins a `ring_doorbell` with the
-  missing-`ding.id` fix (python-ring-doorbell#540 or #556). Until then the
-  patch stays, and the issue tracks it.
 - **[#1383](https://github.com/Gerrrt/HomeLab/issues/1383) Retire
-  `ring_push_guard`'s firebase_messaging patch.** Decided by
+  `ring_push_guard`.** Decided by
   [ADR-0110](adr/0110-patch-firebase-messagings-header-parsing-locally-until-upstream-ships-a-fix.md).
   Gate: a Home Assistant release that pulls a `firebase-messaging` that reads
-  Web Push headers by name (sdb9696/firebase-messaging#43 or #46). Whichever
-  of this and #1240 retires last takes the component and its package with it.
+  Web Push headers by name (sdb9696/firebase-messaging#43 or #46). The
+  component and its package go then.
 - **[#1393](https://github.com/Gerrrt/HomeLab/issues/1393) Retire
   `pyatv_scan_guard`.** Decided by
   [ADR-0113](adr/0113-patch-pyatvs-unicast-scan-locally-until-upstream-ships-a-fix.md).
