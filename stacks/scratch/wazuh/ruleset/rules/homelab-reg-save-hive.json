@@ -1,0 +1,70 @@
+{
+  "sigma_id": "homelab-reg-save-hive",
+  "enabled": true,
+  "status": "stable",
+  "level": "high",
+  "metadata": {
+    "title": "Registry hive saved with reg.exe: {{process.command_line}}",
+    "author": "HomeLab",
+    "description": "reg.exe saved the SAM, SECURITY or SYSTEM hive, the registry half of local credential dumping. The Atomic Red Team test for T1003.002 runs exactly this. The 5.0 stock rules do not name it. Mirrors soc's local rule 100126 (ADR-0227).",
+    "references": [
+      "https://attack.mitre.org/techniques/T1003/002/"
+    ]
+  },
+  "logsource": {
+    "product": "homelab"
+  },
+  "detection": {
+    "condition": "selection_source and (selection_name or selection_original_name) and selection_verb and selection_hive",
+    "selection_source": {
+      "event.dataset": "sysmon",
+      "event.code": "1"
+    },
+    "selection_name": {
+      "process.name|re": "^[Rr][Ee][Gg][.][Ee][Xx][Ee]$"
+    },
+    "selection_original_name": {
+      "process.pe.original_file_name|re": "^[Rr][Ee][Gg][.][Ee][Xx][Ee]$"
+    },
+    "selection_verb": {
+      "process.args|re": "^[Ss][Aa][Vv][Ee]$"
+    },
+    "selection_hive": {
+      "process.args|re": "^[Hh][Kk][Ll][Mm][\\\\][Ss]([Aa][Mm]|[Ee][Cc][Uu][Rr][Ii][Tt][Yy]|[Yy][Ss][Tt][Ee][Mm])$"
+    }
+  },
+  "falsepositives": [
+    "A backup or forensic tool exporting a hive; read who ran it and from where."
+  ],
+  "tags": [
+    "attack.credential_access",
+    "attack.t1003",
+    "attack.t1003.002"
+  ],
+  "mitre": {
+    "tactic": {
+      "id": [
+        "TA0006"
+      ],
+      "name": [
+        "Credential Access"
+      ]
+    },
+    "technique": {
+      "id": [
+        "T1003"
+      ],
+      "name": [
+        "OS Credential Dumping"
+      ]
+    },
+    "subtechnique": {
+      "id": [
+        "T1003.002"
+      ],
+      "name": [
+        "Security Account Manager"
+      ]
+    }
+  }
+}

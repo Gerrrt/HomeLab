@@ -1,5 +1,5 @@
 {
-  "about": "ADR-0189. The stock Wazuh rules atomics/catalogue.yaml expects each Atomic Red Team test to raise, against the events the test produces on carbuncle: Sysmon process creation (1) and registry value set (13), and the Security log's 4720. Each case carries the test's GUID as \"atomic\", and scripts/atomic_plan.py --check fails unless every expected rule has one. The parent command line is the one ansible/atomics.yml runs each command under, cmd.exe /c, which rule 92032 needs.",
+  "about": "ADR-0189, extended by ADR-0227. The Wazuh rules atomics/catalogue.yaml expects each Atomic Red Team test to raise, against the events the test produces: Sysmon process creation (1) and registry value set (13), and the Security log's 4720, on carbuncle, titan and bahamut. Most are stock rules; 100126-100128 are this lab's own, for the credential-access, defence-evasion and lateral-movement behaviours the stock set does not name (local_rules.xml). Each case carries the test's GUID as \"atomic\", and scripts/atomic_plan.py --check fails unless every expected rule has one. The parent command line is the one ansible/atomics.yml runs each command under, cmd.exe /c, which rule 92032 needs.",
   "cases": [
     {
       "name": "T1087.002: net user /domain from cmd /c raises 92036",
@@ -137,6 +137,60 @@
         "ParentCommandLine": "\"cmd.exe\" /c net user /add \"T1136.001_CMD\" \"<random>\""
       },
       "expect": "92036"
+    },
+    {
+      "name": "T1003.002: reg save of the SAM hive from cmd /c raises 100126",
+      "atomic": "5c2571d0-1572-416d-9676-812e64ca9f44",
+      "event": 1,
+      "channel": "Microsoft-Windows-Sysmon/Operational",
+      "computer": "titan",
+      "data": {
+        "Image": "C:\\Windows\\System32\\reg.exe",
+        "OriginalFileName": "reg.exe",
+        "CommandLine": "reg save HKLM\\sam C:\\Users\\Administrator\\AppData\\Local\\Temp\\sam",
+        "CurrentDirectory": "C:\\Users\\Administrator\\",
+        "User": "TITAN\\Administrator",
+        "IntegrityLevel": "High",
+        "ParentImage": "C:\\Windows\\System32\\cmd.exe",
+        "ParentCommandLine": "\"cmd.exe\" /c reg save HKLM\\sam %temp%\\sam"
+      },
+      "expect": "100126"
+    },
+    {
+      "name": "T1112: reg disabling PowerShell module logging from cmd /c raises 100127",
+      "atomic": "95b25212-91a7-42ff-9613-124aca6845a8",
+      "event": 1,
+      "channel": "Microsoft-Windows-Sysmon/Operational",
+      "computer": "titan",
+      "data": {
+        "Image": "C:\\Windows\\System32\\reg.exe",
+        "OriginalFileName": "reg.exe",
+        "CommandLine": "reg  add HKCU\\Software\\Policies\\Microsoft\\Windows\\PowerShell\\ModuleLogging /v EnableModuleLogging /t REG_DWORD /d 0 /f",
+        "CurrentDirectory": "C:\\Users\\Administrator\\",
+        "User": "TITAN\\Administrator",
+        "IntegrityLevel": "High",
+        "ParentImage": "C:\\Windows\\System32\\cmd.exe",
+        "ParentCommandLine": "\"cmd.exe\" /c reg  add HKCU\\Software\\Policies\\Microsoft\\Windows\\PowerShell\\ModuleLogging /v EnableModuleLogging /t REG_DWORD /d 0 /f"
+      },
+      "expect": "100127"
+    },
+    {
+      "name": "T1021.001: reg disabling RDP NLA from cmd /c raises 100128",
+      "atomic": "01d1c6c0-faf0-408e-b368-752a02285cb2",
+      "event": 1,
+      "channel": "Microsoft-Windows-Sysmon/Operational",
+      "computer": "bahamut",
+      "data": {
+        "Image": "C:\\Windows\\System32\\reg.exe",
+        "OriginalFileName": "reg.exe",
+        "CommandLine": "reg add \"HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\Terminal Server\\WinStations\\RDP-Tcp\" /v UserAuthentication /d 0 /t REG_DWORD /f",
+        "CurrentDirectory": "C:\\Users\\Administrator\\",
+        "User": "BAHAMUT\\Administrator",
+        "IntegrityLevel": "High",
+        "ParentImage": "C:\\Windows\\System32\\cmd.exe",
+        "ParentCommandLine": "\"cmd.exe\" /c reg add \"HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\Terminal Server\\WinStations\\RDP-Tcp\" /v UserAuthentication /d 0 /t REG_DWORD /f"
+      },
+      "expect": "100128"
     }
   ]
 }

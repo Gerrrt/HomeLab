@@ -17,6 +17,13 @@
   "hideDisabled": false,
   "techniques": [
     {
+      "techniqueID": "T1003.002",
+      "score": 2,
+      "comment": "Wazuh 100126 (proved in CI): Registry hive saved with reg.exe on $(win.system.computer) by $(win.eventdata.user): $(win.eventdata.commandLine)",
+      "enabled": true,
+      "showSubtechniques": false
+    },
+    {
       "techniqueID": "T1003.006",
       "score": 2,
       "comment": "Wazuh 100105 (proved in CI): Permissions on the domain head $(win.eventdata.objectDN) changed: check for replication (DCSync) rights; Wazuh 100106 (proved in CI): Directory replication requested by $(win.eventdata.subjectUserName), not a domain controller: DCSync",
@@ -27,6 +34,13 @@
       "techniqueID": "T1018",
       "score": 3,
       "comment": "exercise 2026-12-08 (seen on the lab): 7 of 7 tests raised every expected alert; exercise 2026-12-07 (seen on the lab): 6 of 7 tests raised every expected alert; the seventh did not run (#2160)",
+      "enabled": true,
+      "showSubtechniques": false
+    },
+    {
+      "techniqueID": "T1021.001",
+      "score": 2,
+      "comment": "Wazuh 100128 (proved in CI): RDP Network Level Authentication disabled with reg.exe on $(win.system.computer) by $(win.eventdata.user): $(win.eventdata.commandLine)",
       "enabled": true,
       "showSubtechniques": false
     },
@@ -97,6 +111,13 @@
       "techniqueID": "T1110",
       "score": 2,
       "comment": "Wazuh 100121 (proved in CI): Authentication as the honey account svc-veeam (event $(win.system.eventID), from $(win.eventdata.ipAddress)$(win.eventdata.workstation)): credential use or guessing; Loki SshBruteForce (proved in CI): {{ $labels.host }}: {{ $value }} failed SSH auths in 5 minutes; Loki SshBruteForceSevere (proved in CI): {{ $labels.host }}: {{ $value }} failed SSH auths in 5 minutes",
+      "enabled": true,
+      "showSubtechniques": false
+    },
+    {
+      "techniqueID": "T1112",
+      "score": 2,
+      "comment": "Wazuh 100127 (proved in CI): PowerShell logging disabled with reg.exe on $(win.system.computer) by $(win.eventdata.user): $(win.eventdata.commandLine)",
       "enabled": true,
       "showSubtechniques": false
     },

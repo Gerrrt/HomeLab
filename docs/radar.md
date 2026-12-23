@@ -39,7 +39,7 @@ Last reviewed 2026-12-08. 74 blips.
 | TrueNAS | platforms | [ADR-0040](adr/0040-run-truenas-on-smaug-and-keep-the-media-stack-in-this-repository.md), [ADR-0133](adr/0133-turn-truenas-connect-off-on-smaug.md) |
 | Wiki.js | platforms | [ADR-0089](adr/0089-keep-the-wiki-on-wikijs-2-until-a-named-trigger-fires.md), [ADR-0108](adr/0108-move-the-wiki-to-wikijs-3-by-export-and-import.md) |
 | Ansible | tools | [ADR-0077](adr/0077-configure-the-lab-domain-with-ansible-from-phoenix.md) |
-| Atomic Red Team | tools | [ADR-0189](adr/0189-run-pinned-atomic-red-team-tests-and-assert-what-the-soc-raised.md), [ADR-0195](adr/0195-let-an-atomic-test-run-its-prerequisite-check-but-never-the-fetch.md) |
+| Atomic Red Team | tools | [ADR-0189](adr/0189-run-pinned-atomic-red-team-tests-and-assert-what-the-soc-raised.md), [ADR-0195](adr/0195-let-an-atomic-test-run-its-prerequisite-check-but-never-the-fetch.md), [ADR-0227](adr/0227-extend-the-atomic-suite-to-new-tactics-a-server-and-a-dc.md) |
 | BloodHound CE | tools | [ADR-0081](adr/0081-run-bloodhound-ce-on-a-saruman-guest.md), [ADR-0191](adr/0191-diff-bloodhound-snapshots-against-the-weakness-tags.md) |
 | cosign signer verification | tools | [ADR-0161](adr/0161-verify-the-signer-of-every-signed-image-in-ci.md) |
 | coverage.py | tools | [ADR-0179](adr/0179-hold-python-test-coverage-to-a-floor-that-only-rises.md) |
