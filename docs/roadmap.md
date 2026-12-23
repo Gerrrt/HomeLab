@@ -73,9 +73,8 @@ Closes when it is empty.
   [ADR-0131](adr/0131-carry-the-wan-through-neos-sfp-cages-at-2-5g.md);
   the procedure is
   [`move-the-wan-onto-neo.md`](runbooks/move-the-wan-onto-neo.md). Built
-  on 2026-12-18: the WAN is `igc0.2`, and `WanReceiveErrors` reads the new
-  path, and `neo`'s `ether1` is emptied. Left: close the issue after a week on
-  the new path with `WanReceiveErrors` quiet and both modules under
+  on 2026-12-18. Left: close the issue after a week on the new path with
+  `WanReceiveErrors` quiet and both modules under
   `SwitchSfpModuleHot`.
 - **Review the sensitive tier's services, and prove their restores** ([#2366](https://github.com/Gerrrt/HomeLab/issues/2366);
   audit 2026-12-21, F1140 and F1188). The readiness
@@ -95,9 +94,8 @@ Ansible, Sysmon and BloodHound each closed with its issue, and the record is in
 [`changelog.md`](changelog.md).
 
 - **[#449](https://github.com/Gerrrt/HomeLab/issues/449) Users and deliberate
-  weaknesses.** Every weakness role exists, one tag each, and the loop ran
-  config-only on 2026-10-08. What is left is to use them: apply one weakness at
-  a time, find its path in BloodHound, exploit it from `ragnarok`, and record
+  weaknesses.** Every weakness role exists, one tag each. What is left is
+  to use them: apply one weakness at a time, find its path in BloodHound, exploit it from `ragnarok`, and record
   what Wazuh and Zeek saw as an exercise in [`exercises/`](exercises/). One
   sub-issue per weakness, six in all; five are left: #1476 AS-REP roast,
   #1477 DCSync, #1478 resource-based constrained delegation, #1479
@@ -155,62 +153,21 @@ and runbooks until one box had been bought for two jobs
 **Nothing enters the table without a decision the operator made, and a PR that
 implies a purchase edits this section in the same commit.** Parts on hand are
 in [`hardware.md`](hardware.md); a part in transit is its issue's to track.
-`smaug`'s memory and the off-estate drive both left this table on 2026-09-22
-by that rule, bought rather than dropped
-([#599](https://github.com/Gerrrt/HomeLab/issues/599),
-[#455](https://github.com/Gerrrt/HomeLab/issues/455)) — and it
-was bought to a different shape than the row described, which is in
-[`hardware.md`](hardware.md) and in
-[`changelog.md`](changelog.md) rather than here.
-The two Windows 11 Pro keys left it on 2026-09-25 by the same rule. They were
-bought and activated on the lab domain's two endpoints, `carbuncle` and
-`siren` ([ADR-0029](adr/0029-size-the-lab-domain-and-separate-its-namespace-and-clock.md),
-[#414](https://github.com/Gerrrt/HomeLab/issues/414)). The replacement for
-`smaug`'s faulted Exos never entered it. The eBay return came back as a
-refund rather than a new drive, and the drive was bought outright on
-2026-09-24, the day the choice was known
-([#558](https://github.com/Gerrrt/HomeLab/issues/558)). It is in
-[`hardware.md`](hardware.md).
 
-**Buy these, and the estate as decided is fully bought.** The table was empty
-from 2026-09-25 until `gandalf` was bought on 2026-10-05, short of the spec its
-ADR set. The RAM and the range disk it still needed left on 2026-11-07,
-fitted and read back from the installed host
-([#421](https://github.com/Gerrrt/HomeLab/issues/421)). So did the factory
-patch cable for the WAN, fitted on 2026-11-01
-([#923](https://github.com/Gerrrt/HomeLab/issues/923)); it fixed the
-hand-crimped plug. The rest of that fault was blamed on the XB7's 2.5G port
-and turned out on 2026-11-22 to be `em0` itself, recorded in the
-[changelog](changelog.md). On 2026-10-13 the move
-into the 32U rack ([#919](https://github.com/Gerrrt/HomeLab/issues/919)) put
-its parts here, which had been listed only in its runbook's §0.1, and
-`Saruman`'s memory joined them. The six rows the move needed (`smaug`'s
-shelf, the three 1U shelves, the cable manager, the vented blank and both
-sets of rails) left on 2026-11-06, bought and racked; they are in
-[`hardware.md`](hardware.md#rack). The accessories below never gated the
-move and stay until they are bought or dropped.
+**Buy these, and the estate as decided is fully bought.** None of them gates
+anything else.
 
 | Item | For | Decided by | When it is needed |
 | --- | --- | --- | --- |
-| Switched, SNMP-managed 1U PDU, eight outlets or more: APC AP7900B class | Remote power-cycling for the four hosts without a BMC: `morpheus`, `trinity`, `gandalf`, `smaug`. It replaces the strip at U4; the screen's brick and the KVM move to the UPS's own outlets, so eight outlets suffice | The operator, 2026-10-16. **Its segment and hardening are an ADR before it is cabled**, as [ADR-0036](adr/0036-poll-the-ilo-and-the-ups-card-over-snmpv3-and-keep-the-firewall-on-bsnmpd.md) was for the iLO and the UPS card | Now that the #919 move is done: a management-plane device, not a move part |
-| Label maker with flag tape, or self-laminating wrap labels | Both ends of every lead, and the panel and switch ports: the physical half of the port map the swap runbook captures | The operator, 2026-10-16 | Any time; the #919 move is done |
+| Switched, SNMP-managed 1U PDU, eight outlets or more: APC AP7900B class | Remote power-cycling for the four hosts without a BMC: `morpheus`, `trinity`, `gandalf`, `smaug`. It replaces the strip at U4; the screen's brick and the KVM move to the UPS's own outlets, so eight outlets suffice | The operator, 2026-10-16. **Its segment and hardening are an ADR before it is cabled**, as [ADR-0036](adr/0036-poll-the-ilo-and-the-ups-card-over-snmpv3-and-keep-the-firewall-on-bsnmpd.md) was for the iLO and the UPS card | Now |
+| Label maker with flag tape, or self-laminating wrap labels | Both ends of every lead, and the panel and switch ports: the physical half of the port map the swap runbook captures | The operator, 2026-10-16 | Any time |
 | Stick-on LED rack light, USB or battery | The top of the frame, lighting the bottom where the UPS, the DL360 and `smaug` sit | The operator, 2026-10-16 | Any time |
-| Bonding strap, frame to the UPS's ground | The frame's grounding screw; it shipped without a strap | The operator, 2026-10-16 | Any time; the #919 move is done |
-| Cable tester, the basic kind | The in-wall runs to the panel, never tested; the September fault was a plug ([#923](https://github.com/Gerrrt/HomeLab/issues/923)) | The operator, 2026-10-16 | Any time; the #919 move is done |
-| Adhesive D-rings or a short vertical finger duct | The power-side rear post: the move runbook keeps power and data apart, and the horizontal manager serves the data side only | The operator, 2026-10-16 | Any time; the #919 move is done |
-| Levelling feet for the frame | Only if the floor is uneven: the frame wobbled until its screws were torqued | The operator, 2026-10-16 | Any time; the #919 move is done |
-| Tenkeyless keyboard and a mouse | The 10.8" drawer: a full-size keyboard with a trackpad does not fit under its lip, per its reviewers | The operator, 2026-10-16 | Any time; the #919 move is done |
+| Bonding strap, frame to the UPS's ground | The frame's grounding screw; it shipped without a strap | The operator, 2026-10-16 | Any time |
+| Cable tester, the basic kind | The in-wall runs to the panel, never tested; the September fault was a plug ([#923](https://github.com/Gerrrt/HomeLab/issues/923)) | The operator, 2026-10-16 | Any time |
+| Adhesive D-rings or a short vertical finger duct | The power-side rear post: the move runbook keeps power and data apart, and the horizontal manager serves the data side only | The operator, 2026-10-16 | Any time |
+| Levelling feet for the frame | Only if the floor is uneven: the frame wobbled until its screws were torqued | The operator, 2026-10-16 | Any time |
+| Tenkeyless keyboard and a mouse | The 10.8" drawer: a full-size keyboard with a trackpad does not fit under its lip, per its reviewers | The operator, 2026-10-16 | Any time |
 | Internal 5.25" half-height SATA Blu-ray drive that MakeMKV supports, preferably one it reads in LibreDrive mode | `smaug`'s optical bay, replacing the DVD-RW, which cannot read Blu-ray. It reads CDs and DVDs too, so `cdrip` and MakeMKV keep working from the one drive. LibreDrive is what 4K UHD discs need; plain Blu-ray does not | [ADR-0114](adr/0114-rip-discs-on-smaug-with-makemkv-started-only-to-rip.md), which allows it in the same bay, and the operator, 2026-11-30 | When a Blu-ray is to be ripped. Fitting it re-reads the drive's nodes ([`build-the-nas.md`](runbooks/build-the-nas.md) §6.11 step 2) and re-measures `cdrip`'s offset (§6.14 step 4) |
-
-**The last one, bought 2026-10-05:** `gandalf`, the range host — a quiet
-SFF box with flash storage, two socketed DIMM slots with 32 GB fitted, one NIC
-([ADR-0017](adr/0017-buy-ifrit-for-iops-and-keep-the-range-disposable.md),
-[#421](https://github.com/Gerrrt/HomeLab/issues/421)). The box is a
-refurbished ThinkCentre M80q, and it arrived on 2026-10-14. It shipped with
-8 GB and a 256 GB SSD. The 32 GB and the range disk were fitted before its
-install on 2026-11-07, and the node is named `gandalf`
-([ADR-0106](adr/0106-name-the-range-host-gandalf-and-leave-ifrit-to-its-disabled-amt.md)).
-[`hardware.md`](hardware.md) records the parts as fitted.
 
 **Only if a decision is taken, and none is pending** — these are not on the
 list, and each names what would put it there:
@@ -240,10 +197,10 @@ is the point, not a problem to spend money on.
 
 **The one exception, and it narrows this line rather than reversing it:** a
 **consumable whose failure is a safety or availability event** is not an
-upgrade. `prometheus`'s cell was that case and is replaced
-([#454](https://github.com/Gerrrt/HomeLab/issues/454)); so is `oracle`'s,
-fitted 2026-09-29 ([#531](https://github.com/Gerrrt/HomeLab/issues/531)).
-Nothing else about either machine is.
+upgrade. The two laptops' battery cells are that case
+([#454](https://github.com/Gerrrt/HomeLab/issues/454),
+[#531](https://github.com/Gerrrt/HomeLab/issues/531)). Nothing else about
+either machine is.
 
 ## Considered and declined
 
