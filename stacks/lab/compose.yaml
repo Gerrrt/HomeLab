@@ -423,12 +423,17 @@ services:
     <<: *service-defaults
     image: tecnativa/docker-socket-proxy:v0.5.0@sha256:1f5038b54f06c3e18422902cf00ba21803d1c97805aae032e5e6673d532d3459
     container_name: lab-docker-socket-proxy
-    # stacks/observability's HAProxy config, not the image's template, which
-    # with CONTAINERS=1 also allows /containers/{id}/archive and /export
-    # (Tecnativa/docker-socket-proxy#182). The estate's proxy has the reasoning.
+    # shared-block: docker-socket-proxy
+    # Identical in the six stacks that run it; check_shared_blocks.py fails a
+    # change that reaches one copy and not the rest. The reasoning is above the
+    # copy in stacks/observability/compose.yaml.
+    #
+    # The repository's HAProxy config, not the image's template, which with
+    # CONTAINERS=1 also allows /containers/{id}/archive and /export
+    # (Tecnativa/docker-socket-proxy#182).
     command: ["haproxy", "-f", "/usr/local/etc/socket-proxy/haproxy.cfg"]
     environment:
-      # The estate's allowlist exactly: what docker.alloy's three components
+      # The smallest set that works: what docker.alloy's three components
       # were measured to need (#193). NETWORKS is the one that is not obvious;
       # without it discovery.docker fails and container logs stop while the
       # agent stays healthy.
@@ -453,21 +458,14 @@ services:
       SYSTEM: 0
       TASKS: 0
       VOLUMES: 0
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock:ro
-      - ../observability/docker-socket-proxy:/usr/local/etc/socket-proxy:ro
-    # Not published, and on a private, internal network with its one client,
-    # Alloy, as the estate's proxy is. No other service needs the Docker API.
-    networks: [socket-proxy]
     expose:
       - "2375"
     mem_limit: 64m
     memswap_limit: 64m
-    # Non-root and read-only, as the estate's proxy, where it was measured:
-    # 65534 with the socket's group, /run and /tmp on tmpfs.
+    pids_limit: 512
+    # Non-root and read-only, measured: 65534 with the socket's
+    # group, /run and /tmp on tmpfs.
     user: "65534:65534"
-    group_add:
-      - "${DOCKER_GID:?run make render STACK=lab}"
     read_only: true
     tmpfs:
       - /run:size=1m,uid=65534,gid=65534
@@ -476,13 +474,21 @@ services:
     security_opt:
       - no-new-privileges:true
     healthcheck:
-      # The estate's probe (#845); stacks/observability/compose.yaml's
-      # docker-socket-proxy has the reasoning.
+      # GET, not `wget --spider`: that sends HEAD, which the proxy refuses (#845).
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2375/version"]
       interval: 30s
       timeout: 5s
       retries: 3
       start_period: 10s
+    # end shared-block: docker-socket-proxy
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ../observability/docker-socket-proxy:/usr/local/etc/socket-proxy:ro
+    # Not published, and on a private, internal network with its one client,
+    # Alloy, as the estate's proxy is. No other service needs the Docker API.
+    networks: [socket-proxy]
+    group_add:
+      - "${DOCKER_GID:?run make render STACK=lab}"
 
   # ---------------------------------------------------------------------------
   # Collection agent for this guest.
@@ -514,31 +520,30 @@ services:
     container_name: lab-alloy
     mem_limit: 768m
     memswap_limit: 768m
+    # The host's /run is masked inside /rootfs (#836 review). `/:/rootfs:ro`
+    # otherwise hands this container /rootfs/run/docker.sock, and :ro does not
+    # stop connect() on a socket; Alloy runs as uid 0, the socket's owner, so
+    # it would reach the full Docker API around the proxy with no capability
+    # at all. containerd's socket is under /run too. Nothing here reads /run,
+    # so the mask changes no series. check_compose_health.py fails a rootfs
+    # mount without it.
+
+    # shared-block: alloy
+    # Identical in the six stacks that run it; check_shared_blocks.py fails a
+    # change that reaches one copy and not the rest. The reasoning is above the
+    # copy in stacks/observability/compose.yaml.
     pids_limit: 1024
     cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
-    group_add:
-      - "${LOG_READ_GID:?run make render STACK=lab}"
-      # The image's own `alloy` group; alloy-data is 0770 473:473. Re-derive
-      # after an image bump — the sibling compose file has the command.
-      - "473"
+    # /rootfs/run is masked for the reason in stacks/lab/compose.yaml's alloy.
+    # /root/.cache was found by `docker diff`, and /tmp is insurance (#186).
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m
+      - /root/.cache:size=16m
+      - /rootfs/run:size=64k,mode=0755
     cgroup: host
-    # The core network for its pushes and Prometheus's scrape, and the private
-    # one for the socket proxy, which no other service joins.
-    networks: [lab, socket-proxy]
-    environment:
-      # The two variables ADR-0007 calls "the only difference", pointed at this
-      # stack's own stores. They resolve to the same service names the defaults
-      # in config.alloy use, so they are strictly redundant — and set anyway,
-      # because "lab telemetry stays in the lab" should be visible in the file
-      # an operator reads rather than inferred from a coalesce() three
-      # directories away.
-      LOKI_URL: http://loki:3100/loki/api/v1/push
-      PROMETHEUS_REMOTE_WRITE_URL: http://prometheus:9090/api/v1/write
-      ALLOY_HOSTNAME: ${ALLOY_HOSTNAME:-alloy}
-      # Read by docker.alloy's three components; the socket is not mounted (#836).
-      DOCKER_API: tcp://docker-socket-proxy:2375
     command:
       - run
       - --server.http.listen-addr=0.0.0.0:12345
@@ -546,30 +551,6 @@ services:
       - --disable-reporting
       - --storage.path=/var/lib/alloy/data
       - /etc/alloy
-    volumes:
-      - ../observability/alloy/config.alloy:/etc/alloy/config.alloy:ro
-      - ../observability/alloy/logs.alloy:/etc/alloy/logs.alloy:ro
-      - ../observability/alloy/docker.alloy:/etc/alloy/docker.alloy:ro
-      - alloy-data:/var/lib/alloy/data
-      - /var/log:/var/log:ro
-      - /:/rootfs:ro
-    # The host's /run is masked inside /rootfs (#836 review). `/:/rootfs:ro`
-    # otherwise hands this container /rootfs/run/docker.sock, and :ro does not
-    # stop connect() on a socket; Alloy runs as uid 0, the socket's owner, so
-    # it would reach the full Docker API around the proxy with no capability
-    # at all. containerd's socket is under /run too. Nothing here reads /run,
-    # so the mask changes no series. check_compose_health.py fails a rootfs
-    # mount without it. read_only, as the estate's Alloy in
-    # stacks/observability/compose.yaml, where it was measured (#186).
-    read_only: true
-    tmpfs:
-      - /tmp:size=32m
-      - /root/.cache:size=16m
-      - /rootfs/run:size=64k,mode=0755
-    ports:
-      # Debug UI, loopback only. No syslog receiver on 1514/udp, because
-      # syslog.alloy is not mounted above.
-      - "127.0.0.1:${ALLOY_PORT:-12345}:12345"
     healthcheck:
       # The estate's probe (#845); stacks/observability/compose.yaml's alloy
       # has the reasoning.
@@ -585,6 +566,38 @@ services:
       timeout: 5s
       retries: 3
       start_period: 30s
+    # end shared-block: alloy
+    group_add:
+      - "${LOG_READ_GID:?run make render STACK=lab}"
+      # The image's own `alloy` group; alloy-data is 0770 473:473. Re-derive
+      # after an image bump — the sibling compose file has the command.
+      - "473"
+    # The core network for its pushes and Prometheus's scrape, and the private
+    # one for the socket proxy, which no other service joins.
+    networks: [lab, socket-proxy]
+    environment:
+      # The two variables ADR-0007 calls "the only difference", pointed at this
+      # stack's own stores. They resolve to the same service names the defaults
+      # in config.alloy use, so they are strictly redundant — and set anyway,
+      # because "lab telemetry stays in the lab" should be visible in the file
+      # an operator reads rather than inferred from a coalesce() three
+      # directories away.
+      LOKI_URL: http://loki:3100/loki/api/v1/push
+      PROMETHEUS_REMOTE_WRITE_URL: http://prometheus:9090/api/v1/write
+      ALLOY_HOSTNAME: ${ALLOY_HOSTNAME:-alloy}
+      # Read by docker.alloy's three components; the socket is not mounted (#836).
+      DOCKER_API: tcp://docker-socket-proxy:2375
+    volumes:
+      - ../observability/alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - ../observability/alloy/logs.alloy:/etc/alloy/logs.alloy:ro
+      - ../observability/alloy/docker.alloy:/etc/alloy/docker.alloy:ro
+      - alloy-data:/var/lib/alloy/data
+      - /var/log:/var/log:ro
+      - /:/rootfs:ro
+    ports:
+      # Debug UI, loopback only. No syslog receiver on 1514/udp, because
+      # syslog.alloy is not mounted above.
+      - "127.0.0.1:${ALLOY_PORT:-12345}:12345"
     depends_on:
       docker-socket-proxy:
         condition: service_healthy
