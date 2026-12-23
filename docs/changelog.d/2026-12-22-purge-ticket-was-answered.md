@@ -8,5 +8,5 @@
   The ticket, 4699862, was archived before anyone replied.
   - Ticket 5193747 follows it up and asks for the references alone to go, so
     the comments stay and the diffs do not. Nothing is purged yet.
-  - The [purge runbook](../runbooks/records/purge-git-history.md) named forks and
+  - The [purge runbook](../runbooks/purge-git-history.md) named forks and
     clones as what keeps old commits alive, and not pull requests. It does now.

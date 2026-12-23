@@ -28,7 +28,7 @@
 
 The previous CA and leaf keys were committed to this public repository and had
 to be removed by rewriting every commit — see
-[`purge-git-history.md`](records/purge-git-history.md). Treat anything issued before
+[`purge-git-history.md`](purge-git-history.md). Treat anything issued before
 that rewrite as compromised, including the CA. What follows replaces it.
 
 > **The stack does not start without these.** Grafana serves https from the

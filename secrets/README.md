@@ -185,4 +185,4 @@ is the only arrangement that survives the next rotation.
 > private keys. Both must be treated as compromised regardless of the current
 > file contents — removing a secret in a later commit does not remove it from
 > git history. See
-> [`docs/runbooks/records/purge-git-history.md`](../docs/runbooks/records/purge-git-history.md).
+> [`docs/runbooks/purge-git-history.md`](../docs/runbooks/purge-git-history.md).
