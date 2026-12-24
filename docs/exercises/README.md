@@ -65,6 +65,7 @@ Newest first. Add a row with each new file.
 
 | Date | Exercise | Techniques | Result |
 | --- | --- | --- | --- |
+| 2026-12-23 | [Resource-based constrained delegation, write to SAM in one hop](2026-12-23-rbcd.md) | T1087.002; T1550.003; T1003.002 | 100104 (attribute write) and 100124 (S4U2Proxy) both fired — first lab confirmation of 100124; the BloodHound `AllowedToAct` edge appeared and cleared on teardown; Zeek saw the S4U chain and SMB read on fenrir, Suricata blind by design (the intra-VLAN chokepoint boundary); no issue opened |
 | 2026-12-23 | [DCSync from a non-DC account, and the chokepoint it never crosses](2026-12-23-dcsync.md) | T1003.006; T1078.002 | 100105 (grant) and 100106 (replication) both fired — first lab confirmation of 100106; Zeek saw the DRSUAPI flow on fenrir, Suricata blind by design (the intra-VLAN chokepoint boundary), no issue opened |
 | 2026-12-23 | [RC4-downgrade Kerberoast and the refused-ticket gap](2026-12-23-rc4-kerberoast-refusal.md) | T1558.003 | 100123 fired on the granted AES tickets for svc-sql and svc-rbcd (first lab confirmation); the refused RC4 run named no account, so rule 100129 was added to catch it |
 | 2026-12-23 | [AS-REP roasting the lab domain](2026-12-23-asreproast.md) | T1558.004; T1078.002; T1110.002 (not detected) | All three phases detected: 100100 (config), 100122 (the roast, first lab confirmation) and 92652 (the reuse); Zeek corroborated both on fenrir. The run sheet's predicted gaps were already covered by 100122 |

@@ -18,8 +18,8 @@
   "techniques": [
     {
       "techniqueID": "T1003.002",
-      "score": 2,
-      "comment": "Wazuh 100126 (proved in CI): Registry hive saved with reg.exe on $(win.system.computer) by $(win.eventdata.user): $(win.eventdata.commandLine)",
+      "score": 3,
+      "comment": "Wazuh 100126 (proved in CI): Registry hive saved with reg.exe on $(win.system.computer) by $(win.eventdata.user): $(win.eventdata.commandLine); exercise 2026-12-23 (seen on the lab): 100104 (attribute write) and 100124 (S4U2Proxy) both fired \u2014 first lab confirmation of 100124; the BloodHound `AllowedToAct` edge appeared and cleared on teardown; Zeek saw the S4U chain and SMB read on fenrir, Suricata blind by design (the intra-VLAN chokepoint boundary); no issue opened",
       "enabled": true,
       "showSubtechniques": false
     },
@@ -96,7 +96,7 @@
     {
       "techniqueID": "T1087.002",
       "score": 3,
-      "comment": "exercise 2026-12-08 (seen on the lab): 7 of 7 tests raised every expected alert; exercise 2026-12-07 (seen on the lab): 6 of 7 tests raised every expected alert; the seventh did not run (#2160)",
+      "comment": "exercise 2026-12-23 (seen on the lab): 100104 (attribute write) and 100124 (S4U2Proxy) both fired \u2014 first lab confirmation of 100124; the BloodHound `AllowedToAct` edge appeared and cleared on teardown; Zeek saw the S4U chain and SMB read on fenrir, Suricata blind by design (the intra-VLAN chokepoint boundary); no issue opened; exercise 2026-12-08 (seen on the lab): 7 of 7 tests raised every expected alert; exercise 2026-12-07 (seen on the lab): 6 of 7 tests raised every expected alert; the seventh did not run (#2160)",
       "enabled": true,
       "showSubtechniques": false
     },
@@ -181,6 +181,13 @@
       "techniqueID": "T1548.003",
       "score": 2,
       "comment": "Loki SudoFailure (proved in CI): {{ $labels.host }}: repeated sudo authentication failures; Loki HostCredentialTouched (proved in CI): {{ $labels.host }}: {{ $labels.audit_exe }} (auid {{ $labels.audit_auid }}) touched {{ $labels.audit_key }}",
+      "enabled": true,
+      "showSubtechniques": false
+    },
+    {
+      "techniqueID": "T1550.003",
+      "score": 3,
+      "comment": "exercise 2026-12-23 (seen on the lab): 100104 (attribute write) and 100124 (S4U2Proxy) both fired \u2014 first lab confirmation of 100124; the BloodHound `AllowedToAct` edge appeared and cleared on teardown; Zeek saw the S4U chain and SMB read on fenrir, Suricata blind by design (the intra-VLAN chokepoint boundary); no issue opened",
       "enabled": true,
       "showSubtechniques": false
     },
