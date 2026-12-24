@@ -220,6 +220,10 @@ services:
   #   5. It writes nothing outside /config and /metadata. Transcode segments
   #      for a client that cannot play the file directly land in
   #      /metadata/streams, not /tmp; the tmpfs below is for node itself.
+  #      Leave ROUTER_BASE_PATH unset. The image ships its web client already
+  #      built for the default, /audiobookshelf; any other value makes it
+  #      rewrite its own files at start, which a read-only root refuses, so it
+  #      exits. "Can't write to .next/cache" at boot is expected and harmless.
   #
   #   6. The database is `absdatabase.sqlite` in ROLLBACK-JOURNAL mode, not
   #      WAL: `PRAGMA journal_mode` reads `delete`, and a progress write left
@@ -240,7 +244,7 @@ services:
   #      node after a scan: **91 MiB**; **119 MiB** with a transcode running.
   audiobookshelf:
     <<: *service-defaults
-    image: ghcr.io/advplyr/audiobookshelf:3.0.0@sha256:fa87af8f53744247b52ccefbfa7a99e825eb561acad2012e41fe562387db97ef
+    image: ghcr.io/advplyr/audiobookshelf:3.0.1@sha256:75bb72d40f0bc36791f24c3a1aef95cd4ddab3e1e39ad5eab9ea4fca91a9ef69
     container_name: media-audiobookshelf
     # See MEASURED (4).
     init: false
