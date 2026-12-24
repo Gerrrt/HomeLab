@@ -686,7 +686,7 @@ Six of those flags are worth knowing rather than copying.
   port does not carry, and it simply has no network. Identical to
   [`build-the-lab-guest.md`](build-the-lab-guest.md) §1, and identically easy to
   get wrong.
-- **`--balloon 0`.** Ballooning on a 128 GB host buys nothing here, and it makes
+- **`--balloon 0`.** Ballooning on a 256 GB host buys nothing here, and it makes
   the guests' own memory metrics — which #266 will read — move for reasons that
   are not the workload.
 - **`--startup order=N,up=120,down=90` on the servers only.** The IOPS

@@ -35,8 +35,7 @@ What an entry here may contain:
    pipeline is built; what is left is using it, one exercise per weakness, and
    then adding to it in ADR-0226's order.
 3. [**last**](https://github.com/Gerrrt/HomeLab/milestone/6) — gated on the
-   domain, on a household observation, on something to publish, or on
-   `Saruman`'s memory.
+   domain, on a household observation, or on something to publish.
 
 ## Nothing blocks these
 
@@ -116,21 +115,19 @@ Ansible, Sysmon and BloodHound each closed with its issue, and the record is in
   3. [#2414](https://github.com/Gerrrt/HomeLab/issues/2414) A web and API target on `gandalf`. It depends on none of the
      others and can move to any slot.
   4. [#2415](https://github.com/Gerrrt/HomeLab/issues/2415) A domain-joined Linux host.
-  5. [#2416](https://github.com/Gerrrt/HomeLab/issues/2416) A second forest with a trust. Gate: an ADR of its own, and
-     `Saruman`'s memory.
+  5. [#2416](https://github.com/Gerrrt/HomeLab/issues/2416) A second forest with a trust. Gate: an ADR of its own.
   6. [#2417](https://github.com/Gerrrt/HomeLab/issues/2417) An EDR beyond Defender, on trial.
 
 ## last
 
-Gated on the domain, on a household observation, on something to publish, or
-on `Saruman`'s memory.
+Gated on the domain, on a household observation, or on something to publish.
 
 - **[#1176](https://github.com/Gerrrt/HomeLab/issues/1176) Move the SOC to
   Wazuh 5.0.** Decided by
   [ADR-0219](adr/0219-re-platform-the-soc-onto-wazuh-5-starting-with-scratch.md):
   a re-platform in phases, each proved on `stacks/scratch` before `odin`
-  takes it. Gate: `Saruman`'s RAM upgrade installed, which `odin`'s cutover
-  (phase 4) needs for the indexer's heap; the scratch phases come before it.
+  takes it. No gate left: `odin`'s cutover (phase 4) needs a larger indexer
+  heap, and `Saruman` now has the memory for it.
   It retires filebeat and the certificate generator, and its last phase
   re-triages the CVE issues #1008 to #1011.
 - **[#447](https://github.com/Gerrrt/HomeLab/issues/447) A cloud relay** —
