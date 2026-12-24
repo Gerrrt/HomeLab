@@ -74,7 +74,7 @@ RULESET = REPO / "stacks/scratch/wazuh/ruleset"
 SOC_TESTS = REPO / "stacks/soc/wazuh/manager/tests"
 # The case files kept on both sides. Named, so that deleting or renaming one
 # copy fails instead of ending the comparison.
-MIRRORED = {"atomics.json", "directory.json", "honey-credentials.json"}
+MIRRORED = {"atomics.json", "directory.json", "honey-credentials.json", "managed-passwords.json", "weakness-use.json"}
 GROUP_VARS = REPO / "ansible/inventory/group_vars/all.yaml"
 CONTAINER = "scratch-wazuh-indexer"
 CERTS = "/usr/share/wazuh-indexer/config/certs"
@@ -944,10 +944,14 @@ def self_test() -> int:
         has(drifted(lambda five, four: four[ad]["cases"][0].update(expect=None)), "soc's case means []"),
         "a rule scratch expects and soc does not fails",
     )
+    # Every soc rule that raises an alert is ported now, so unport one: soc's
+    # Kerberoast case expects 100123, and with homelab-100123 gone that
+    # expectation is free, but a numbered port held there is still wrong.
+    unported, four_u = json.loads(json.dumps([real, soc]))
+    del unported["rules"]["homelab-100123"]
+    unported["tests"][honeyed]["cases"][2]["expect"] = "homelab-100120"
     t(
-        has(
-            drifted(lambda five, four: five[honeyed]["cases"][2].update(expect="homelab-100120")), "soc's case means []"
-        ),
+        has(mirror(unported, four_u), "soc's case means []"),
         "a numbered port is still held where soc expects a rule 5.0 does not have",
     )
     t(
