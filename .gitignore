@@ -43,6 +43,9 @@ stacks/soc/velociraptor/etc/*
 # ignored above; the directory is listed so nothing else lands in it either.
 stacks/soc/wazuh/certs/*
 !stacks/soc/wazuh/certs/.gitkeep
+# The CA, key included, which the certs profile keeps beside the leaves rather
+# than among them (scripts/wazuh5-certs-mint.sh, ADR-0233).
+stacks/soc/wazuh/ca/
 # ---- stacks/scratch: the same two, generated on diabolos (ADR-0071) ----
 stacks/scratch/velociraptor/etc/*
 !stacks/scratch/velociraptor/etc/.gitkeep

@@ -13,7 +13,6 @@
 #     top-level elements, so each is read inside a wrapper);
 #   - every rule id in local_rules.xml is unique and inside the range the
 #     file's header gives itself, 100100-100199;
-#   - the indexer's JSON files parse;
 #   - ossec.conf keeps <sca> and <vulnerability-detection> enabled, which
 #     scripts/collect-wazuh-posture-state.sh and its alerts depend on.
 #
@@ -25,8 +24,9 @@
 #     a replay case below (ADR-0189).
 #
 # In the pinned images, when docker is reachable (SKIP otherwise):
-#   - `wazuh-analysisd -t` in compose.yaml's wazuh.manager, with the three
-#     files mounted where the manager reads them;
+#   - `wazuh-analysisd -t` in the Wazuh 4.14 manager (the wazuh-manager-4
+#     stub in stacks/observability/compose.yaml; stacks/soc runs 5.0 since
+#     ADR-0233), with the three files mounted where the manager reads them;
 #   - each case in stacks/soc/wazuh/manager/tests/*.json replayed through a
 #     running analysisd by scripts/wazuh_rule_cases.py: the rule each event
 #     must raise, or that no local rule fires on a near miss;
@@ -50,8 +50,7 @@
 #                 real one and each broken one way, and expect the real one
 #                 to pass and each copy to fail the check named for it: a
 #                 duplicate rule id, an id outside the range, XML that is not
-#                 well-formed, indexer JSON that does not parse, an
-#                 ossec.conf element the manager refuses, a Zeek script that
+#                 well-formed, an ossec.conf element the manager refuses, a Zeek script that
 #                 does not parse, a honey rule watching another account,
 #                 SCA turned off, vulnerability detection turned off, and
 #                 a replay case its rule no longer satisfies. It needs docker,
@@ -135,8 +134,6 @@ if ((SELF_TEST)); then
     '/<sca>/,/<\/sca>/s/<enabled>yes<\/enabled>/<enabled>no<\/enabled>/'
   fixture "vulnerability detection turned off fails" '<vulnerability-detection> is missing or not' "${OSSEC}" \
     '/<vulnerability-detection>/,/<\/vulnerability-detection>/s/<enabled>yes<\/enabled>/<enabled>no<\/enabled>/'
-  fixture "indexer JSON that does not parse fails" 'not valid JSON' \
-    "$(cd "${REPO_ROOT}" && find "${WAZUH}/indexer" -maxdepth 1 -name '*.json' | sort | head -1)" '1s/^/,/'
   fixture "an ossec.conf element the manager refuses fails analysisd" 'wazuh-analysisd -t rejects' "${OSSEC}" \
     '0,/<global>/s//<global><no_such_option>yes<\/no_such_option>/'
   fixture "a honey rule watching another account fails" 'not the honey account' "${RULES}" \
@@ -174,10 +171,10 @@ fi
 
 # --- static -----------------------------------------------------------------
 if out="$(python3 -I - "${REPO_ROOT}/ansible/inventory/group_vars/all.yaml" "${RULES}" "${OSSEC}" "${AGENT}" \
-    "${WAZUH}"/indexer/*.json 2>&1 <<'PY'
-import json, re, sys, xml.etree.ElementTree as ET
+    2>&1 <<'PY'
+import re, sys, xml.etree.ElementTree as ET
 problems = []
-group_vars, rules, ossec, agent, *jsons = sys.argv[1:]
+group_vars, rules, ossec, agent = sys.argv[1:]
 trees = {}
 for f in (rules, ossec, agent):
     text = open(f, encoding="utf-8").read()
@@ -228,21 +225,15 @@ if rules in trees:
                 problems.append(f"{rules}: rule {r.get('id')} matches {pats}, not the honey account {m.group(1)}")
         if len(problems) == before:
             print(f"ok   {rules}: {len(honey)} honey rules watch {m.group(1)}")
-for f in jsons:
-    try:
-        json.load(open(f, encoding="utf-8"))
-        print(f"ok   {f} parses as JSON")
-    except ValueError as e:
-        problems.append(f"{f}: not valid JSON: {e}")
 for p in problems:
     print("FAIL " + p)
 sys.exit(1 if problems else 0)
 PY
 )"; then
-  pass "Wazuh XML and indexer JSON: $(grep -c '^ok' <<<"${out}") checks"
+  pass "Wazuh XML: $(grep -c '^ok' <<<"${out}") checks"
 else
   printf '%s\n' "${out}" | grep -v '^ok' | sed 's/^/        /'
-  fail "Wazuh XML or indexer JSON"
+  fail "Wazuh XML"
 fi
 
 # ADR-0189: the atomics catalogue, the vendored tests it names and the replay
@@ -295,11 +286,14 @@ cp /hl/agent.conf /var/ossec/etc/shared/default/agent.conf
 cd /var/ossec
 exec bin/wazuh-analysisd -t
 '
-# The compose service is wazuh.manager. An image that cannot be resolved is a
-# failure of this check, not an empty reference handed to docker: the first
-# CI run asked for wazuh-manager and docker said "invalid reference format".
-if ! manager="$(COMPOSE_FILE="${REPO_ROOT}/stacks/soc/compose.yaml" "${REPO_ROOT}/scripts/image-for.sh" wazuh.manager)" || [[ -z "${manager}" ]]; then
-  fail "could not resolve wazuh.manager's image from stacks/soc/compose.yaml"
+# The compose service is wazuh-manager-4, a profile-gated stub in
+# stacks/observability/compose.yaml: stacks/soc runs Wazuh 5.0 since ADR-0233,
+# which has no analysisd, and these are still 4.14 rules until phase 6 of
+# ADR-0219. An image that cannot be resolved is a failure of this check, not an
+# empty reference handed to docker: the first CI run asked for wazuh-manager
+# and docker said "invalid reference format".
+if ! manager="$(COMPOSE_FILE="${REPO_ROOT}/stacks/observability/compose.yaml" "${REPO_ROOT}/scripts/image-for.sh" wazuh-manager-4)" || [[ -z "${manager}" ]]; then
+  fail "could not resolve wazuh-manager-4's image from stacks/observability/compose.yaml"
 elif out="$(docker run --rm --network none --entrypoint /bin/sh \
       -v "${ROOT}/${OSSEC}:/hl/ossec.conf:ro" \
       -v "${ROOT}/${RULES}:/hl/local_rules.xml:ro" \

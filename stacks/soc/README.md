@@ -23,17 +23,17 @@ make up STACK=soc        # from the repository root, on odin
 
 | Service | Image | Port | Purpose |
 | --- | --- | --- | --- |
-| `wazuh.indexer` | `wazuh/wazuh-indexer` | *internal* (9200) | OpenSearch — the store for the estate's security events. 3 GiB heap, 30-day retention, and both numbers are bounds ([ADR-0030], [ADR-0118]) |
-| `wazuh.manager` | `wazuh/wazuh-manager` | 1514, 1515 | The analysis engine the six domain agents, and `garuda`'s ([ADR-0092]), report to and enrol with; enrolment needs a password |
-| `wazuh.dashboard` | `wazuh/wazuh-dashboard` | *internal* (5601), on 443 through `caddy` | Agent enrolment, group management, the ruleset editor, the MITRE mapping — not a viewer, which is why Grafana does not replace it |
+| `wazuh.indexer` | `wazuh/wazuh-indexer` | *internal* (9200) | Wazuh 5.0's indexer — the store for the estate's security events, and since 5.0 where the lab's detections run, as Sigma rules. 8 GiB heap, and the number is a bound ([ADR-0030], [ADR-0233]) |
+| `wazuh.manager` | `wazuh/wazuh-manager` | 1514, 1515, 1517 | The engine the six domain agents, and `garuda`'s ([ADR-0092]), report to and enrol with; it decodes their events and indexes them. Enrolment needs a password, the one the 4.14 agents already hold ([ADR-0233]) |
+| `wazuh.dashboard` | `wazuh/wazuh-dashboard` | *internal* (5601), on 443 through `caddy` | Agent enrolment, group management, findings, the vulnerability view, the MITRE mapping — not a viewer, which is why Grafana does not replace it |
 | `velociraptor` | `ghcr.io/velocidex/velociraptor-server` | 8000, 8003; the GUI on 8889 through `caddy` | Ask the endpoint what actually happened. Frontend for the clients, GUI for a browser on Hicks, metrics for the lab's Prometheus |
 | `alloy` | `grafana/alloy` | 12345 (localhost) | This guest's collector, pushing to the lab's stores on `alexander` — and the indexer-health exporter |
 | `docker-socket-proxy` | `tecnativa/docker-socket-proxy` | *internal* | Holds the Docker socket so Alloy does not: GET-only, the estate's allowlist ([#836](https://github.com/Gerrrt/HomeLab/issues/836)) |
 | `velociraptor-ca` | `caddy` | *none* (one-shot, no network) | Copies Velociraptor's CA certificate, and not its key, out of `server.config.yaml` to `velociraptor/etc/gui-ca.pem` on each `up`, so `caddy` verifies the GUI instead of skipping verification ([ADR-0183](../../docs/adr/0183-verify-the-velociraptor-gui-against-its-own-ca.md)) |
 | `caddy` | `caddy` | 8448, 443, 8889 | The two agent MSIs `ansible/roles/soc_agents` installs on the six, and the two `.deb`s `garuda` installs, staged by `scripts/stage-agent-msis.sh` and served to the six domain addresses and `garuda` only ([#1068](https://github.com/Gerrrt/HomeLab/issues/1068), [ADR-0092]); and the front door to the Wazuh dashboard (443) and the Velociraptor GUI (8889), answering Hicks's `10.0.50.0/24` only ([#1139](https://github.com/Gerrrt/HomeLab/issues/1139)) |
-| `wazuh.certs-generator` | `wazuh/wazuh-certs-generator` | — | Behind the `certs` profile: run once, before the first start, to issue the indexer/manager/dashboard mTLS material |
+| `wazuh.certs` | `wazuh/wazuh-indexer` | *none* (no network) | Behind the `certs` profile: run once, before the first start, to mint the CA and the indexer/manager/dashboard leaves with the vendored 5.0 cert tool |
 
-Eight services and a one-off generator, and what is absent is as deliberate as what is here:
+Eight services and a one-off cert mint, and what is absent is as deliberate as what is here:
 
 - **No Prometheus, Loki or Grafana.** They are on `alexander`, four hundred
   metres of copper away on the same segment, and this guest's Alloy pushes to
@@ -72,8 +72,8 @@ to the three it mounts unchanged from `stacks/observability/alloy/`
 Alloy's first-party `prometheus.exporter.elasticsearch` against the indexer —
 verified against the indexer's own root CA, signed in as `admin` — and pushes
 cluster status, heap, shard count and indexing rate to the lab's Prometheus,
-plus one per-index series: documents indexed into `wazuh-alerts-*`, so a dead
-filebeat is visible past the dashboard's own writes.
+plus one per-index series: documents indexed into `wazuh-alerts-*`, which
+4.14's filebeat wrote and 5.0 does not.
 That is what says *the SIEM stopped ingesting*, which is the #62/#63 failure
 this repository keeps paying for and the one thing worth alerting on across
 the boundary. The rules live where the series arrive:
@@ -83,8 +83,10 @@ eighteen of them, each with a firing and a quiet promtool case.
 **The manager's own numbers** come from a collector on odin, not from Alloy:
 [`scripts/collect-wazuh-manager-state.sh`](../../scripts/collect-wazuh-manager-state.sh)
 runs every five minutes and `docker exec`s into `soc-wazuh-manager` for its
-analysisd and remoted state files and `agent_control -l -j`. It writes a
-textfile odin's Alloy already pushes. The rules beside the indexer's say:
+analysisd and remoted state files and `agent_control -l -j` on 4.14, and for
+the engine's and remoted's metrics and the agent database's API on 5.0, which
+it tells apart by the engine's socket. It writes a textfile odin's Alloy
+already pushes. The rules beside the indexer's say:
 
 - a running domain guest's agent is not connected (counted against the guests
   whose `windows_exporter` answers, so guests switched off between sessions are
@@ -141,27 +143,23 @@ blackbox job and no container-state rule, and odin's guest-service check
 ## Layout
 
 ```text
-compose.yaml                     eight services and the certs generator, one network, health-gated ordering
+compose.yaml                     eight services and the cert mint, one network, health-gated ordering
 Caddyfile                        the caddy service: the agent packages, to the six domain addresses and garuda only (#1068); the dashboard on 443 and the Velociraptor GUI on 8889, to Hicks only (#1139)
 .env.example                     non-sensitive tunables — edit this, not .env
 linux-agents.yaml                garuda's Wazuh agent .deb pin (ADR-0092), read by scripts/stage-agent-msis.sh
 alloy/opensearch.alloy           the indexer-health exporter (see above)
 wazuh/
-  certs.yml                      input to the certs generator — service names, dots included
-  certs/                         its output; gitignored, private keys
-  certs-tool/                    the vendored wazuh-certs-tool.sh, pinned in VENDORED (ADR-0094)
-  indexer/opensearch.yml         upstream's single-node file, with ISM's history indices turned off
-  indexer/internal_users.yml     TEMPLATE — two accounts, two ${HASH} placeholders;
-                                 rendered to .rendered/ by scripts/render-config.sh
-  indexer/template-wazuh-alerts.json   1 shard, 0 replicas, 30s refresh, on wazuh-alerts-*
-  indexer/ism-wazuh-alerts.json        delete wazuh-alerts-* at 30 days — Wazuh ships no policy
-  indexer/ism-wazuh-weekly.json        delete wazuh-monitoring-* and wazuh-statistics-* at 30 days
-  manager/ossec.conf             upstream's file with ONE change: enrolment needs a password
+  certs.yml                      input to the cert tool — service names, dots included, and odin's address on the manager
+  certs/                         its leaves; gitignored, private keys, root:101 0640
+  ca/                            its CA and the CA's key; gitignored, never mounted, kept (every 5.0 agent will pin it)
+  certs-tool/                    the vendored Wazuh 5.0 wazuh-certs-tool.sh, pinned in VENDORED (ADR-0094)
+  credentials/*.env              TEMPLATES — one per component, ${KEY} placeholders from SOPS; rendered to
+                                 .rendered/ by scripts/render-config.sh and handed over as Docker secrets
+  credentials/authd.pass         TEMPLATE — the enrolment password the agents already hold (ADR-0233)
   manager/shared/default/agent.conf  the `default` group's shared agent config: the Sysmon channel (#1035)
-  manager/rules/local_rules.xml  the lab's own rules: #449's weaknesses by name, seven of them in use (100122 to 100125, 100129, 100130 and 100131), the honey account (ADR-0188), PowerShell's probe file at level 0 (#1077)
-  manager/tests/*.json           events replayed through the pinned manager, and the rule each must raise (honey-credentials.json, ADR-0188; atomics.json, ADR-0189; directory.json, rules 100100-100106; weakness-use.json, 100122-100125 and 100131; managed-passwords.json, 100129 and 100130; powershell-probe.json, 100110). The first three have 5.0 copies in stacks/scratch, which CI holds to these
-  manager/.rendered/authd.pass   that password, rendered from SOPS
-  dashboard/opensearch_dashboards.yml  upstream's file, verbatim
+  manager/ossec.conf, rules/, tests/  4.14's config, rules and replay cases: no longer mounted, still what
+                                 CI's detection checks and the ATT&CK layer read until phase 6 of ADR-0219
+                                 moves them onto the 5.0 ruleset in stacks/scratch/wazuh/ruleset/
 velociraptor/
   init.vql                       the image's first-start VQL with two changes, marked inside
   etc/                           the generated server config; gitignored — it holds a CA key. No
@@ -172,18 +170,21 @@ velociraptor/
 Secrets are `secrets/soc.sops.yaml`, encrypted to this stack's own rule in
 `.sops.yaml` — `odin`'s key opens this file and nothing else of the estate's or
 the lab's ([`secrets/soc.example.yaml`](../../secrets/soc.example.yaml) says
-why, and lists the eight keys, the last of them `odin`'s token for the lab's
-ingest proxy). No certificate here comes from the lab CA:
+why, and lists the eight keys: Wazuh 5.0's five passwords, the enrolment
+password, Velociraptor's first admin and `odin`'s token for the lab's ingest
+proxy). No certificate here comes from the lab CA:
 each tool keeps its own ([ADR-0030]), and the two browser-facing leaves from
 the lab CA are a named follow-up rather than a prerequisite.
 
 ## Things worth knowing before editing
 
-- **`indexer-data`, `velociraptor-datastore`, `manager-queue` and
-  `manager-tmp` are on `odin`'s second disk, not in Docker's volume
-  directory** ([#439]). All four are named volumes bound to directories under
-  `${SOC_DATA_DIR}` (`/srv/soc-data` by default): `indexer`, `velociraptor`,
-  `manager-queue` and `manager-tmp`. With that disk unmounted, `make up` fails on
+- **`wazuh5-indexer-data`, `wazuh5-manager-queue` and `velociraptor-datastore`
+  are on `odin`'s second disk, not in Docker's volume directory** ([#439]).
+  All three are named volumes bound to directories under `${SOC_DATA_DIR}`
+  (`/srv/soc-data` by default): `wazuh5-indexer`, `wazuh5-manager-queue` and
+  `velociraptor`. The `wazuh5-` names are new at the cutover, so 4.14's
+  volumes and directories stay untouched beside them as the rollback until
+  phase 6 ([ADR-0233]). With that disk unmounted, `make up` fails on
   *no such file or directory* instead of filling the OS disk; the runbook's §2
   sets that up and says why.
 - **Velociraptor has a removal procedure, and it destroys the CA.** An
@@ -192,46 +193,50 @@ the lab CA are a named follow-up rather than a prerequisite.
   uninstalls the clients first, then removes the server, then shreds
   `velociraptor/etc/server.config.yaml`, so no later server can take over a
   client that was missed.
-- **Four of the settings are not defaults, and each is a trade.** One primary
-  shard per index, no replicas, a 30-second refresh interval and a 30-day
-  delete policy on `wazuh-alerts-*`. [ADR-0030] argues each; the two JSON files
-  under `wazuh/indexer/` carry them, and the runbook applies them after the
-  first start. The lab's `WazuhIndexerClusterYellow` rule is what says they
-  stopped applying: on a single node with no replicas, green is the only
-  correct colour.
-- **The retention figure is a bound, not a measurement.** 3 GiB of heap buys
-  about 75 shards at OpenSearch's 25-per-GiB ([ADR-0118]); the states,
-  monitoring, statistics and system indices take ~30; thirty daily alert
-  indices fit, near 60 in all. Re-derive after a fortnight from
-  `_cat/indices/wazuh-*`, `_cat/shards`, `_nodes/stats/jvm` and
-  `_plugins/_ism/explain/wazuh-alerts-*` — the last says whether the delete
-  has ever fired. If the budget is spent early, the fix is rollover indices,
-  not a fourth GiB.
+- **Wazuh 5.0 brings its own index settings.** One shard, no replica, and
+  events, findings and metrics in data streams that roll over by size, under
+  5.0's own ISM policies: nothing to apply after the first start. The lab's
+  `WazuhIndexerClusterYellow` rule is what says one stopped applying: on a
+  single node with no replicas, green is the only correct colour. Two
+  settings are ours, in `compose.yaml`: the disk watermark off and ISM's
+  history index off.
+- **The detections are loaded, not mounted.** On 5.0 they are Sigma rules in
+  the indexer: `scripts/wazuh5_ruleset.py load --container soc-wazuh-indexer`
+  puts `stacks/scratch/wazuh/ruleset/` in and promotes nothing unless every
+  replay case passes. Run it again after a change to the ruleset.
+- **The shard figure is a bound, not a measurement.** 8 GiB of heap buys
+  about 200 shards at OpenSearch's 25-per-GiB ([ADR-0233]). An empty 5.0 holds
+  102, and scratch's held 131 after six days; data streams do not add one a
+  day. Re-derive after a fortnight from `_cat/shards`, `_nodes/stats/jvm` and
+  `_plugins/_ism/explain/.ds-*`. If the count climbs past 180, the question is
+  which family grew, not a ninth GiB.
 - **The memory limits are vendor minimums, not measurements** — the one place
   this file departs from `stacks/lab`'s refusal to guess. Wazuh states 4 GiB
-  for the indexer and 2 GiB for the manager; the indexer gets 4.5 GiB here,
-  a 3 GiB heap and its off-heap, because the guest has 16, sized for the vulnerability feed's import
-  bursts (`build-the-soc-guest.md` §0), and four other services. Alloy's 1 GiB is
+  for the indexer and 2 GiB for the manager; the indexer gets 10 GiB here,
+  an 8 GiB heap and its off-heap, because the guest has 24, sized for the
+  vulnerability feed's import bursts (`build-the-soc-guest.md` §0), and four
+  other services. Alloy's 1 GiB is
   the exception: 299 MiB was its peak, and 287 its median, over the 9.7 days
   `odin` had run on 2026-10-07. Re-derive it from
   `process_resident_memory_bytes{job="odin-alloy"}` in the lab's Prometheus.
-- **The Wazuh manager is not read-only.** `docker diff` listed 320 paths it
-  writes, 248 of them outside `/run`, so a tmpfs for each would be a second
-  copy of the image's layout.
+- **The Wazuh manager is not read-only.** Its daemons write
+  `/etc/wazuh-manager` and `/var/wazuh-manager` throughout (on 4.14, `docker
+  diff` listed 320 paths), so a tmpfs for each would be a second copy of the
+  image's layout.
 - **`vm.max_map_count` is a guest-OS prerequisite**, not a compose setting —
   it is not namespaced, so the container cannot set it. The runbook writes
   `/etc/sysctl.d/99-wazuh-indexer.conf`; without it the indexer refuses to
   start, loudly. This stack cannot be moved to another host by copying the
   directory, which [ADR-0030] names as a real if small departure from every
   other stack here.
-- **Render as uid 1000.** The indexer image runs as uid 1000 and mounts the
-  0600 `internal_users.yml` that `make render` writes; `render-config.sh`
-  refuses any other uid. On `odin` that is the first user the installer
-  creates.
+- **The Wazuh images start as root and drop to 101.** They read their
+  certificates (`root:101` `0640`) and their credentials secrets as root, then
+  run the services as uid and gid 101. `caddy` and `alloy` join group 101 to
+  read the certificates they need.
 - **The Wazuh service names carry a dot.** `wazuh.indexer`, not
-  `wazuh-indexer`: the certs generator refuses a bare hostname as an invalid
-  DNS name, and filebeat verifies the indexer's certificate in `full` mode, so
-  the SAN and the name the manager dials must match. `wazuh/certs.yml` says so.
+  `wazuh-indexer`: each component verifies the next by the name on its
+  certificate, so the SAN and the name dialled must match. `wazuh/certs.yml`
+  says so.
 - **`init.vql` is a copy of an upstream file**, mounted over the image's, and
   the image's can move on a bump. The file's header has the `diff` command;
   run it after each Dependabot PR. Its two changes are the fixed ports and the
@@ -257,11 +262,11 @@ the lab CA are a named follow-up rather than a prerequisite.
   that procedure as history, and those GPOs still stand on the hand-built
   domain.
 - **The vendored cert tool is the one thing Dependabot cannot bump.** The
-  certs generator mints offline with `wazuh/certs-tool/wazuh-certs-tool.sh`,
+  `wazuh.certs` service mints offline with `wazuh/certs-tool/wazuh-certs-tool.sh`,
   pinned by its sha256 in `VENDORED`, and never downloads it
   ([ADR-0094](../../docs/adr/0094-vendor-the-wazuh-cert-tool-and-mint-the-soc-ca-offline.md)).
-  A bump of the `wazuh/*` images to 4.15 runs
-  `scripts/vendor-wazuh-certs-tool.sh 4.15` in the same PR.
+  A bump of the `wazuh/*` images to 5.1 runs `scripts/vendor-wazuh-certs-tool.sh`
+  with 5.1's URL, for soc and for scratch, in the same PR.
 - **Nothing converges this stack.** The `homelab-*` timers are the estate's;
   a merged change reaches `odin` when someone goes and applies it.
 
@@ -287,11 +292,11 @@ it matters:
 
 - **That it runs.** Every check is static. The stack runs on `odin`, built by
   [`build-the-soc-guest.md`], and its §10 is the check that it works.
-- **That the indexer accepts the rendered user database.** A malformed bcrypt
-  hash in SOPS parses as YAML and fails inside the security plugin on first
-  start; the runbook's verification step is the check.
-- **That the four index settings applied.** They are applied by hand after the
-  first start; `WazuhIndexerClusterYellow` and `_cat/indices` are what say so.
+- **That the passwords are the ones the components stored.** Each is read on
+  the first start and not again, so a value changed in SOPS afterwards renders
+  cleanly and does nothing; change it in the product.
+- **That the detections are loaded.** `scripts/wazuh5_ruleset.py load` is run
+  by hand after the first start, and says so if a replay case fails.
 - **That the exporter speaks to this OpenSearch.** The component it wraps
   promises "reasonable attempts" at OpenSearch compatibility, not a guarantee;
   `elasticsearch_clusterinfo_up == 1` in the lab's Explore is the proof.
@@ -302,7 +307,7 @@ it matters:
 [ADR-0027]: ../../docs/adr/0027-defer-proxmox-backup-server-until-there-is-somewhere-to-send-it.md
 [ADR-0030]: ../../docs/adr/0030-give-the-security-tooling-its-own-guest-and-its-own-stack.md
 [ADR-0088]: ../../docs/adr/0088-let-a-named-lab-services-health-cross-read-through-the-guest-agent.md
-[ADR-0118]: ../../docs/adr/0118-give-the-wazuh-indexer-three-gib-of-heap.md
+[ADR-0233]: ../../docs/adr/0233-cut-odin-over-to-wazuh-5.md
 [#414]: https://github.com/Gerrrt/HomeLab/issues/414
 [#834]: https://github.com/Gerrrt/HomeLab/issues/834
 [`build-the-soc-guest.md`]: ../../docs/runbooks/build-the-soc-guest.md
