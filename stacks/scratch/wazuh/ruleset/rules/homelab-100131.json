@@ -1,0 +1,59 @@
+{
+  "sigma_id": "homelab-100131",
+  "enabled": true,
+  "status": "stable",
+  "level": "high",
+  "metadata": {
+    "title": "RC4 Kerberos service ticket refused on the AES-only domain: Kerberoasting with an RC4 downgrade",
+    "author": "HomeLab",
+    "description": "A refused 4769 (0xe, encryption type not supported) whose encryption type is 0xffffffff: a client asked for RC4 on a domain that enforces AES (ADR-0194). The event names no account, so homelab-100123 cannot see it; this is how a downgrade Kerberoast shows. Ported from soc's rule 100131.",
+    "references": [
+      "https://attack.mitre.org/techniques/T1558/003/"
+    ]
+  },
+  "logsource": {
+    "product": "homelab"
+  },
+  "detection": {
+    "condition": "selection",
+    "selection": {
+      "event.dataset": "homelab-ad",
+      "event.code": "4769",
+      "event.reason|re": ";Status=0[xX][eE];TicketEncryptionType=0[xX][fF]{8};"
+    }
+  },
+  "falsepositives": [
+    "An old client that only speaks RC4; there should be none left."
+  ],
+  "tags": [
+    "attack.credential-access",
+    "attack.t1558",
+    "attack.t1558.003"
+  ],
+  "mitre": {
+    "tactic": {
+      "id": [
+        "TA0006"
+      ],
+      "name": [
+        "Credential Access"
+      ]
+    },
+    "technique": {
+      "id": [
+        "T1558"
+      ],
+      "name": [
+        "Steal or Forge Kerberos Tickets"
+      ]
+    },
+    "subtechnique": {
+      "id": [
+        "T1558.003"
+      ],
+      "name": [
+        "Kerberoasting"
+      ]
+    }
+  }
+}

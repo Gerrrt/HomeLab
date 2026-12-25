@@ -1,0 +1,53 @@
+{
+  "sigma_id": "homelab-100130",
+  "enabled": true,
+  "status": "stable",
+  "level": "high",
+  "metadata": {
+    "title": "gMSA managed password read by {{user.name}}, not the server that runs as it",
+    "author": "HomeLab",
+    "description": "A 4662 whose properties name msDS-ManagedPassword, by anyone but RAMUH$, the server the gMSA belongs to: the gmsa weakness being used (ADR-0229). The custom decoder writes Properties and ObjectName into event.reason. Ported from soc's rule 100130.",
+    "references": [
+      "https://attack.mitre.org/techniques/T1555/"
+    ]
+  },
+  "logsource": {
+    "product": "homelab"
+  },
+  "detection": {
+    "condition": "selection and not filter_owner",
+    "selection": {
+      "event.dataset": "homelab-ad",
+      "event.code": "4662",
+      "event.reason|re": "[Ee]362[Ee][Dd]86-[Bb]728-0842-[Bb]27[Dd]-2[Dd][Ee][Aa]7[Aa]9[Dd][Ff]218"
+    },
+    "filter_owner": {
+      "user.name|re": "^[Rr][Aa][Mm][Uu][Hh][$]$"
+    }
+  },
+  "falsepositives": [
+    "A second server given the gMSA; add it to the carve-out."
+  ],
+  "tags": [
+    "attack.credential-access",
+    "attack.t1555"
+  ],
+  "mitre": {
+    "tactic": {
+      "id": [
+        "TA0006"
+      ],
+      "name": [
+        "Credential Access"
+      ]
+    },
+    "technique": {
+      "id": [
+        "T1555"
+      ],
+      "name": [
+        "Credentials from Password Stores"
+      ]
+    }
+  }
+}

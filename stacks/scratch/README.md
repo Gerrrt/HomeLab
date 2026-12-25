@@ -89,8 +89,8 @@ is the bridge. [`wazuh/ruleset/`](wazuh/ruleset) is the source:
 | Path | What it is |
 | --- | --- |
 | `integration.json` | The `homelab` integration every rule belongs to |
-| `decoders/homelab-ad.json` | The custom space's root decoder. The standard Windows decoder drops the directory-service fields 5136, 4662, 4738 and 4742 carry, so this one keeps them, as `event.reason` |
-| `rules/*.json` | One Sigma rule per file, named for its `sigma_id`: twelve of soc's nineteen rules (100110 only quieted a 4.x stock rule that 5.0 does not have, and 100122 to 100125, 100129 and 100130 are not ported yet), the last three of them 100126 to 100128, the credential-access, defence-evasion and lateral-movement atomic behaviours of ADR-0227; four for the three 4.x stock rules soc's atomics cases rely on that 5.0 does not raise (92036 twice, 92032, 60109), and one for stock rule 92213 with rule 100110's carve-out, whose cases are `tests/temp-drops.json` |
+| `decoders/homelab-ad.json` | The custom space's root decoder. The standard Windows decoder drops fields soc's rules match on: the directory-service fields of 5136, 4662, 4738 and 4742, the Kerberos fields of 4768 and 4769 (pre-authentication type, status, encryption type, delegated services) and 4741's privileges. This one keeps them, as `;Name=value;` pairs in `event.reason`. Every 4768 and 4769 a DC logs therefore passes through the custom space too, which on six guests is a small stream; a 4662 passes only when it names DCSync's, the LAPS password's or `msDS-ManagedPassword`'s right |
+| `rules/*.json` | One Sigma rule per file, named for its `sigma_id`: nineteen for soc's nineteen rules that raise an alert (100110 only quieted a 4.x stock rule, and lives on below as a carve-out): the directory and honey rules 100100 to 100106, 100120 and 100121, the weaknesses being used, 100122 to 100125, 100129 to 100131, and 100126 to 100128, the credential-access, defence-evasion and lateral-movement atomic behaviours of ADR-0227; four for the three 4.x stock rules soc's atomics cases rely on that 5.0 does not raise (92036 twice, 92032, 60109), and one for stock rule 92213 with rule 100110's carve-out, whose cases are `tests/temp-drops.json` |
 | `tests/*.json` | Replay cases, soc's format: each event, and the rule it must fire or none |
 
 ```bash
@@ -101,8 +101,9 @@ python3 scripts/wazuh5_ruleset.py load    # from the repository root, on diabolo
 test space, replays every case there, and only when all pass promotes to the
 custom space and points the `homelab` detector at the rules. It is idempotent:
 a second run changes nothing. `check`, which needs no indexer, runs in CI inside
-`check_detection_config.sh`. It also fails when `atomics.json`, `directory.json`
-or `honey-credentials.json` no longer matches soc's file of that name, so a case
+`check_detection_config.sh`. It also fails when `atomics.json`, `directory.json`,
+`honey-credentials.json`, `managed-passwords.json` or `weakness-use.json`
+no longer matches soc's file of that name, so a case
 changed in one is changed in both. Two of soc's atomics cases are now raised by 5.0's
 own rules (`schtasks /create` and a `Run` key), and their cases say so.
 
@@ -117,6 +118,8 @@ each one is a check `check` makes:
   `svc-veeam2`. Inside a class they are literals.
 - A backslash outside a class does not mean what it means to Python. A path
   separator is `[\\]`.
+- `[^; \t-]`, with a `\t` and a trailing `-` inside the class, never
+  matched; `[^-; ]` does. Write a literal `-` first, and a tab not at all.
 
 ## What is absent, and why each absence is the point
 
