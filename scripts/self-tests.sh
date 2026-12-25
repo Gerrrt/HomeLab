@@ -53,6 +53,11 @@
 #                             happen and forgives a cut for a day (#746)
 #   verify-ca-key-backup.sh   the real run needs a private key on a mounted medium
 #                             and can never happen in CI (#496)
+#   verify-key-backup.sh      the completeness check (section 5): the real decrypt
+#                             needs the stack's private key, so only fabricated
+#                             plaintext can exercise which keys the result must
+#                             hold — a stack's compose guards, or a stackless
+#                             secret's example-template keys (gjallarhorn)
 #   backup-offsite.sh         the real run needs the second recipient's medium
 #                             mounted (ADR-0048), so the refusals — a DEST inside
 #                             this repository, on the same filesystem as the sets,
