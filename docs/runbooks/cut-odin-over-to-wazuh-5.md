@@ -160,8 +160,31 @@ Save and quit. [`secrets/soc.example.yaml`](../../secrets/soc.example.yaml)
 says what each key is for. Then put the `WAZUH_INDEXER_ADMIN_PASSWORD` value
 in Vaultwarden: it is the dashboard's `admin` login from now on.
 
+If git has no identity on `odin` yet, set one for this repository first,
+with the GitHub noreply address the repository's commits use:
+
+```zsh
+git config user.name "Garrett Allen"
+```
+
+```zsh
+git config user.email "98648590+Gerrrt@users.noreply.github.com"
+```
+
 ```zsh
 git add secrets/soc.sops.yaml && git commit -m "chore(secrets): Wazuh 5.0 passwords for odin (ADR-0233)"
+```
+
+`odin` holds no GitHub key, so the push goes from the Mac, which fetches the
+commit from `odin` first. The file is encrypted, so it is safe to move. On
+the Mac:
+
+```zsh
+cd ~/code/Gerrrt/HomeLab && git fetch origin claude/odin-wazuh5-cutover-1798140146 && git switch claude/odin-wazuh5-cutover-1798140146 && git pull --ff-only
+```
+
+```zsh
+GIT_SSH_COMMAND="ssh -i ~/.ssh/id_ed25519_github" git pull --ff-only ssh://barnabas@10.0.30.60/home/barnabas/code/Gerrrt/HomeLab claude/odin-wazuh5-cutover-1798140146
 ```
 
 ```zsh
@@ -175,12 +198,15 @@ for them.
 ## 4. odin: move the 4.14 certificates aside, make the 5.0 directories
 
 ```zsh
-sudo mkdir -p /srv/soc-data/rollback-4.14
+sudo mkdir -p /srv/soc-data/rollback-4.14/certs
 ```
 
 ```zsh
-sudo mv stacks/soc/wazuh/certs /srv/soc-data/rollback-4.14/certs
+sudo find stacks/soc/wazuh/certs -mindepth 1 -maxdepth 1 ! -name .gitkeep -exec mv -t /srv/soc-data/rollback-4.14/certs {} +
 ```
+
+The files move and the directory stays: it holds a tracked `.gitkeep`, and
+`make render` refuses when a directory `compose.yaml` mounts is missing.
 
 ```zsh
 sudo ls -l /srv/soc-data/rollback-4.14/certs
@@ -358,11 +384,15 @@ make down STACK=soc
 ```
 
 ```zsh
-sudo mv stacks/soc/wazuh/certs /srv/soc-data/rollback-4.14/certs-5.0
+sudo mkdir -p /srv/soc-data/rollback-4.14/certs-5.0
 ```
 
 ```zsh
-sudo cp -a /srv/soc-data/rollback-4.14/certs stacks/soc/wazuh/certs
+sudo find stacks/soc/wazuh/certs -mindepth 1 -maxdepth 1 ! -name .gitkeep -exec mv -t /srv/soc-data/rollback-4.14/certs-5.0 {} +
+```
+
+```zsh
+sudo cp -a /srv/soc-data/rollback-4.14/certs/. stacks/soc/wazuh/certs/
 ```
 
 ```zsh
