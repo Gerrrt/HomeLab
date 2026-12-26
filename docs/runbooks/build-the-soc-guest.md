@@ -34,9 +34,9 @@ than carrying a second copy that drifts.
 | Kind | **VM, not LXC** | Same reason as `alexander`: `cgroup: host`, `cap_drop`, a Docker socket mount, and now `vm.max_map_count`, which an LXC cannot set for itself at all |
 | OS | **Ubuntu Server LTS** | Same reason as `alexander`, and check it the same way: `config.alloy` tails `/var/log/auth.log` and `/var/log/syslog`, and a journald-only install collects nothing from either while reporting healthy. §10 is the check |
 | vCPU | 4 | OpenSearch and fifteen Wazuh daemons are not single-threaded; the host has 48 threads and compute was never the constraint (ADR-0007) |
-| RAM | **16 GiB** | The services at rest fit in 8 GiB, and ADR-0030's heap arithmetic was written for it — the indexer's heap was 2 GiB then, its `mem_limit` 3.5, the manager's 2 ([ADR-0118](../adr/0118-give-the-wazuh-indexer-three-gib-of-heap.md) has since made them 3 and 4.5). But **vulnerability detection breaks that budget on a burst**: it downloads a ~400 MB CVE feed, unpacks it to an ~8.5 GB tar and bulk-indexes it into the indexer, and that import — repeated on the content manager's schedule, not just once — drove an 8 GiB guest into memory+IO thrash that wedged it for minutes at a time on the 2026-09-27 build. 16 GiB is the headroom that import needs; the host has it to give (48 threads, ~70 GiB free), and the extra 8 GiB is burst room and page cache, less the 1 GiB ADR-0118 gave the heap. Revisit if vulnerability detection is ever turned off |
+| RAM | **24 GiB** | Grown from 16 at the Wazuh 5.0 cutover ([ADR-0233](../adr/0233-cut-odin-over-to-wazuh-5.md)). The indexer's heap is 8 GiB and its limit 10, for 5.0's ~130 shards at ADR-0030's 25 per GiB; the stack's limits add up to about 15 GiB. The rest is **vulnerability detection's burst room**: it downloads a CVE feed and unpacks ~8.5 GB of content (into `/var/wazuh-manager/queue` on 5.0), and that import, repeated on the content manager's schedule, drove an 8 GiB guest into memory+IO thrash that wedged it for minutes at a time on the 2026-09-27 build. 16 GiB was sized for that with a 3 GiB heap ([ADR-0118](../adr/0118-give-the-wazuh-indexer-three-gib-of-heap.md)); 24 keeps the same headroom over the larger heap. `Saruman` has the RAM since 2026-12-24. Revisit if vulnerability detection is ever turned off |
 | Disk | **Two: 48 GB for the OS, 96 GB for data** | The OS disk holds Ubuntu, Docker and the images: about 8.4 GB live, and during a re-pin a second full set, because a pull needs the old images (still running) and the new ones at once. It was 32 GB until 2026-10-07, when a Wazuh re-pin took `/` to 99% and odin was grown online to 48 ([#1027](https://github.com/Gerrrt/HomeLab/issues/1027)); `make up` now removes the images a deploy superseded. The data disk, mounted at `/srv/soc-data`, holds the two stores that grow: the indexer's ~7 GB of alerts at 30 days plus the vulnerability feed and the inventory and states indices, and Velociraptor's datastore, whose collections get large fast. They are separate so a hunt that collects too much fills the data disk and not `/` ([#439](https://github.com/Gerrrt/HomeLab/issues/439)), and so ADR-0030's heap-not-disk sizing has a filesystem that can prove it wrong. Bounded, not measured. Both on **`large_data`**, the SSD mirror, not the spindles: the indexer is the heaviest writer in ADR-0007, and that pool measured 7,952 random write IOPS at queue depth 1 against the HDD mirror's 741 ([#527](https://github.com/Gerrrt/HomeLab/issues/527)). `ssd=1`, `balloon 0` and `iothread=1` for the same reasons `alexander` has them |
-| First user | **uid 1000** | The indexer image runs as uid 1000 and mounts the 0600 user database `make render` writes; `render-config.sh` refuses any other uid. The first user the installer creates is 1000 — do not create a second one to deploy from |
+| First user | **uid 1000** | Velociraptor's config directory and the rendered files are owned by the deploying user, and the first user the installer creates is 1000. Wazuh 5.0's images no longer care which uid renders (they read their certificates and credentials as root, then drop to 101), but every path in this runbook assumes the first user: do not create a second one to deploy from |
 
 > [!IMPORTANT]
 > **`odin` holds the evidence, and it is backed up.** `golem`
@@ -59,7 +59,7 @@ qm create 160 \
   --name odin \
   --ostype l26 \
   --cpu host --cores 4 --sockets 1 \
-  --memory 16384 --balloon 0 \
+  --memory 24576 --balloon 0 \
   --scsihw virtio-scsi-single \
   --scsi0 large_data:48,discard=on,iothread=1,ssd=1 \
   --scsi1 large_data:96,discard=on,iothread=1,ssd=1 \
@@ -192,23 +192,23 @@ otherwise write the evidence store onto the OS disk and fill `/`.
 `nofail` lets the guest boot, and be reached over SSH, when the disk is
 missing. The stack still stays down.
 
-Then the four directories, owned by the users that write them:
+Then the three directories, owned by the users that write them:
 
 ```bash
-sudo install -d -m 0750 -o 1000 -g 1000 /srv/soc-data/indexer
+sudo install -d -m 0750 -o 101 -g 101 /srv/soc-data/wazuh5-indexer
 sudo install -d -m 0700 -o root -g root /srv/soc-data/velociraptor
-sudo install -d -m 0750 -o 999  -g 999  /srv/soc-data/manager-tmp
-sudo install -d -m 0750 -o 999  -g 999  /srv/soc-data/manager-queue
+sudo install -d -m 0750 -o 101 -g 101 /srv/soc-data/wazuh5-manager-queue
 df -h /srv/soc-data
 ```
 
-The indexer runs as uid 1000; Velociraptor runs as root with every capability
-dropped (`compose.yaml`, DIFFERENCE 4); the manager's `wazuh` user is uid 999.
-The last two are vulnerability detection's two halves, both on the data disk
-(§0) rather than the OS disk they would otherwise fill on the first start:
-`manager-tmp` is where the ~8.5 GB feed is unpacked, and `manager-queue`
-(`/var/ossec/queue`) is where its content database and the agent event queue
-persist. `df` must show about 94G on `/dev/sdb1`. A reboot now, and `df -h /srv/soc-data` after it, proves the
+The Wazuh 5.0 images run their services as uid and gid 101; Velociraptor runs
+as root with every capability dropped (`compose.yaml`, DIFFERENCE 4).
+`wazuh5-manager-queue` (`/var/wazuh-manager/queue`) is where vulnerability
+detection's ~8.5 GB of content and the agent event queue persist, on the data
+disk (§0) rather than the OS disk it would otherwise fill on the first start.
+The `wazuh5-` names are the cutover's ([ADR-0233](../adr/0233-cut-odin-over-to-wazuh-5.md)):
+4.14's `indexer` and `manager-queue` sit beside them on a guest built before
+it, until phase 6 of ADR-0219 removes them. `df` must show about 94G on `/dev/sdb1`. A reboot now, and `df -h /srv/soc-data` after it, proves the
 `fstab` line before any data depends on it.
 
 ### No network in the initramfs
@@ -278,9 +278,7 @@ Before going further, the one check this stack adds:
 id -u
 ```
 
-Must print `1000`. If it does not, the indexer will not be able to read the
-user database §5 renders, and the failure surfaces as a healthcheck that never
-passes rather than as a permissions error anywhere you are looking.
+Must print `1000`, the first user (§0).
 
 And the one directory this stack cannot leave to the clone's ownership:
 Velociraptor's config directory. Velociraptor runs as root with every
@@ -327,17 +325,6 @@ cd ~/code/Gerrrt/HomeLab
 make secrets-init STACK=soc
 ```
 
-Two of the eight values are bcrypt hashes, made with the indexer image's own
-tool. It prompts for the password and prints the hash, so nothing lands in
-shell history; run it twice, once for `INDEXER_PASSWORD` and once for
-`DASHBOARD_PASSWORD`, and paste each hash into the matching `*_HASH` key:
-
-```bash
-docker run --network none --rm -it --entrypoint bash \
-  "$(COMPOSE_FILE=stacks/soc/compose.yaml scripts/image-for.sh wazuh.indexer)" \
-  /usr/share/wazuh-indexer/plugins/opensearch-security/tools/hash.sh
-```
-
 Then:
 
 ```bash
@@ -346,11 +333,12 @@ make secrets-edit STACK=soc
 
 [`secrets/soc.example.yaml`](../../secrets/soc.example.yaml) says what each of
 the eight is for. Generate the passwords with `make gen-secret`, and read the
-note there about `API_PASSWORD` first: the Wazuh API refuses a password without
-upper, lower, digit and symbol, and the image pastes it into a JSON document
-unquoted, so no `"`, `\` or `$`.
+note there first: Wazuh 5.0 takes 12 to 64 characters from letters, digits and
+`. , _ + : @ % ^ = ~ -`, with one of each class, so each of the five Wazuh
+passwords is gen-secret's output with one of those symbols added. `!`, `$` and
+quotes are refused. `make render` checks all five before it writes anything.
 
-The eighth, `INGEST_TOKEN`, is not generated here. It is `odin`'s token for the
+`INGEST_TOKEN` is not generated here. It is `odin`'s token for the
 lab's ingest proxy, and its other copy is `INGEST_TOKEN_ODIN` in
 `secrets/lab.sops.yaml` on `alexander`. Copy it from there with
 `make secrets-get STACK=lab NAME=INGEST_TOKEN_ODIN`. Without it,
@@ -370,48 +358,44 @@ the catch-all. That is the whole point of the rule.
 
 The indexer, manager and dashboard authenticate to each other with mTLS from
 a CA of their own — **not** the lab CA, for the reasons ADR-0030 gives: this CA
-issues the identities three containers use to trust each other, the lab CA
-issues server leaves that browsers verify, and neither tool wants the other's.
-The generator is a service in the same `compose.yaml` as the rest, behind the
-`certs` profile so `make up` never runs it. Compose resolves every `${VAR:?…}`
-in the file before it runs any one service, so `.env` has to exist first —
-render writes it, and does no harm run again later by `make up`:
+issues the identities the containers use to trust each other, and the one 5.0
+agents will verify on 1517; the lab CA issues server leaves that browsers
+verify, and neither tool wants the other's. The `wazuh.certs` service is in the
+same `compose.yaml` as the rest, behind the `certs` profile so `make up` never
+runs it. Compose resolves every `${VAR:?…}` in the file before it runs any one
+service, so `.env` has to exist first — render writes it, and does no harm run
+again later by `make up`:
 
 ```bash
 make render STACK=soc
-docker compose -f stacks/soc/compose.yaml --profile certs run --rm wazuh.certs-generator
-ls -ln stacks/soc/wazuh/certs/
+docker compose -f stacks/soc/compose.yaml --profile certs run --rm wazuh.certs
+ls -ln stacks/soc/wazuh/certs/ stacks/soc/wazuh/ca/
 ```
 
-Twelve files, mode `0400`, and the generator has already set their owners to
-the uid each container runs as — `1000` for the indexer's and dashboard's,
-`999` for the manager's. No chown. `root-ca.key` is the CA's private key; it
-stays in that gitignored directory and nowhere else.
+`certs/` holds the leaves, each `root:101` `0640`: the three 5.0 images start
+as root, read them, and drop to 101, and each refuses a mounted certificate
+that group cannot read. Among them are `wazuh.manager-remoted.pem` and
+`wazuh.manager-apid.pem`, the agent listener's and the API's, without which the
+5.0 manager does not start. `ca/` holds the CA and its private key, outside the
+directory any container mounts. Both are gitignored. **`ca/` is the one thing
+here to keep**: every 5.0 agent will pin this CA, and `golem`'s nightly backup
+of the guest is its only other copy.
 
-One of the twelve then opens by a notch. `root-ca.pem` is the CA's *public*
-certificate, and `alloy` — root with every capability dropped, like
-Velociraptor — reads it to verify `wazuh.indexer` rather than skip
-verification. Without `CAP_DAC_OVERRIDE` even root cannot read a `0400` file it
-does not own, so the public cert (never a key) is made world-readable:
-
-```bash
-chmod 0444 stacks/soc/wazuh/certs/root-ca.pem
-```
-
-Skip this and `alloy` restarts on `Couldn't load root certificate … permission
-denied` while every other service is healthy.
+`caddy` and `alloy` read three of the leaves too, as members of group 101
+(`group_add` in `compose.yaml`), so no file is opened wider than that.
 
 > [!NOTE]
-> The generator downloads nothing
+> The mint downloads nothing
 > ([ADR-0094](../adr/0094-vendor-the-wazuh-cert-tool-and-mint-the-soc-ca-offline.md)).
-> It runs with no network, and
-> mints with the cert tool vendored in `stacks/soc/wazuh/certs-tool/`. It
-> refuses to run a tool whose sha256 isn't the one `VENDORED` pins, and says
-> both hashes. That refusal means the tool and `VENDORED` were changed apart:
-> re-vendor rather than edit. When the `wazuh/*` images move to a new
-> major.minor, `scripts/vendor-wazuh-certs-tool.sh <major.minor>` fetches its
-> tool, and `git diff` on that directory is the review. Dependabot bumps the
-> image tags and can't do this part.
+> `scripts/wazuh5-certs-mint.sh` runs inside the stack's own pinned indexer
+> image with no network, and mints with the 5.0 cert tool vendored in
+> `stacks/soc/wazuh/certs-tool/`. It refuses to run a tool whose sha256 isn't
+> the one `VENDORED` pins, and says both hashes. That refusal means the tool and
+> `VENDORED` were changed apart: re-vendor rather than edit. When the `wazuh/*`
+> images move to a new release, `scripts/vendor-wazuh-certs-tool.sh <url>`
+> fetches its tool (once for soc, once with `DEST` for scratch), and `git diff`
+> on those directories is the review. Dependabot bumps the image tags and can't
+> do this part.
 
 ## 7. Open the lab's doors
 
@@ -448,9 +432,10 @@ make render STACK=soc
 make up STACK=soc
 ```
 
-`render` writes three things: `.env`, the indexer's user database with the two
-hashes substituted, and the manager's `authd.pass`. It refuses if any of the
-eight keys is missing, and refuses if you are not uid 1000.
+`render` writes `.env` and, into `stacks/soc/wazuh/credentials/.rendered/`, one
+credentials file per Wazuh component and the manager's `authd.pass`. It refuses
+if any key is missing, and if any of the five Wazuh passwords breaks 5.0's
+rule.
 
 The first start is slow, and slow in a particular order. Watch it:
 
@@ -458,10 +443,10 @@ The first start is slow, and slow in a particular order. Watch it:
 make ps STACK=soc
 ```
 
-The indexer initialises its security index from the rendered user database
-(about a minute), the manager waits for the indexer to be healthy and then
-starts fifteen daemons and filebeat (another minute), and the dashboard waits
-for both. Velociraptor generates its config, creates the `admin` account and
+The indexer initialises its security index from its credentials (about a
+minute), the manager waits for the indexer to be healthy and then starts its
+daemons and the engine, which indexes into the indexer itself (another two),
+and the dashboard waits for both. Velociraptor generates its config, creates the `admin` account and
 then **downloads the client release from GitHub to build client packages** —
 on `odin` a Windows MSI and a Linux RPM, with no Debian package (read from the
 datastore on 2026-10-10) — that is the outbound connection you will see, and it is why
@@ -469,7 +454,7 @@ datastore on 2026-10-10) — that is the outbound connection you will see, and i
 healthy is normal.
 
 If the indexer or Velociraptor fails at once with *failed to mount local
-volume … no such file or directory*, the data disk is not mounted, or §2's four
+volume … no such file or directory*, the data disk is not mounted, or §2's three
 directories were never made. That is §2's guard working. `findmnt
 /srv/soc-data` says which; do not create the directories anywhere else to
 get past it.
@@ -480,103 +465,26 @@ If the indexer stays unhealthy past that, the first thing to check is §4:
 docker logs soc-wazuh-indexer 2>&1 | grep -i max_map_count
 ```
 
-## 9. The index settings, and the lab's scrape
+## 9. The detections, and the lab's scrape
 
-Four settings are not defaults, and ADR-0030 argues each of them: one shard,
-no replicas, a thirty-second refresh, and a delete at thirty days on
-`wazuh-alerts-*`. **Wazuh ships no retention policy**; without the last one,
-retention is forever and the shard budget is spent inside a month. A third
-file gives the weekly `wazuh-monitoring-*` and `wazuh-statistics-*` indices the
-same thirty days, since Wazuh ships nothing for those either. All three are
-under `stacks/soc/wazuh/indexer/`, and all are applied through the indexer's
-own `curl`, signed in with the admin certificate, because 9200 is not
-published:
+Wazuh 5.0 ships its own index templates and ISM policies, which keep every
+index at one shard with no replica and roll the events, findings and metrics
+data streams over by size ([ADR-0233](../adr/0233-cut-odin-over-to-wazuh-5.md)).
+There is nothing to apply. What 5.0 does not ship is **the lab's detections**:
+on 5.0 they are Sigma rules in the indexer, not files the manager reads, so
+they are loaded rather than mounted:
 
 ```bash
 cd ~/code/Gerrrt/HomeLab
-AUTH=(--cert /usr/share/wazuh-indexer/config/certs/admin.pem --key /usr/share/wazuh-indexer/config/certs/admin-key.pem)
-docker compose -f stacks/soc/compose.yaml exec -T wazuh.indexer \
-  curl -sk "${AUTH[@]}" -H 'Content-Type: application/json' \
-  -XPUT https://localhost:9200/_template/wazuh-alerts-homelab \
-  --data-binary @- < stacks/soc/wazuh/indexer/template-wazuh-alerts.json
-docker compose -f stacks/soc/compose.yaml exec -T wazuh.indexer \
-  curl -sk "${AUTH[@]}" -H 'Content-Type: application/json' \
-  -XPUT https://localhost:9200/_plugins/_ism/policies/wazuh-alerts-30d \
-  --data-binary @- < stacks/soc/wazuh/indexer/ism-wazuh-alerts.json
-docker compose -f stacks/soc/compose.yaml exec -T wazuh.indexer \
-  curl -sk "${AUTH[@]}" -H 'Content-Type: application/json' \
-  -XPUT https://localhost:9200/_plugins/_ism/policies/wazuh-weekly-30d \
-  --data-binary @- < stacks/soc/wazuh/indexer/ism-wazuh-weekly.json
+python3 scripts/wazuh5_ruleset.py load --container soc-wazuh-indexer
 ```
 
-`AUTH` is an array so that these commands run the same in `bash` and `zsh`:
-`zsh` does not split an unquoted string into words, and a plain string reached
-`curl` as one argument there. The template answers `"acknowledged":true` and
-each policy call echoes its policy back. A policy's `ism_template` reaches only the indices created after
-it, and the manager wrote its first alert, monitoring and statistics indices
-when it started, before this step. Attach the policies to those by hand, or
-they are kept for ever (the build's first alert index was, until 2026-11-14):
-
-```bash
-for p in 'wazuh-alerts-*:wazuh-alerts-30d' 'wazuh-monitoring-*,wazuh-statistics-*:wazuh-weekly-30d'; do
-  docker compose -f stacks/soc/compose.yaml exec -T wazuh.indexer \
-    curl -sk "${AUTH[@]}" -H 'Content-Type: application/json' \
-    -XPOST "https://localhost:9200/_plugins/_ism/add/${p%%:*}" \
-    --data-binary "{\"policy_id\":\"${p##*:}\"}"
-done
-```
-
-Each prints `updated_indices`; an index that already holds a policy is listed
-under `failed_indices` with that reason, which is harmless. Creating the first ISM policy also creates `.opendistro-ism-config`, and
-the plugin gives it one replica — which a single node cannot place, so the
-cluster goes **yellow** and `WazuhIndexerClusterYellow` fires the moment agents
-give it something to watch. The job scheduler does the same with
-`.opendistro-job-scheduler-lock` the first time ISM runs, within minutes. Wait
-until `_cat/indices/.opendistro-job-scheduler-lock` lists it, then set them to
-zero replicas, as this node has no second to hold them:
-
-```bash
-docker compose -f stacks/soc/compose.yaml exec -T wazuh.indexer \
-  curl -sk "${AUTH[@]}" -H 'Content-Type: application/json' \
-  -XPUT 'https://localhost:9200/.opendistro-ism-config,.opendistro-job-scheduler-lock,.opendistro-ism-managed-index-history-*/_settings' \
-  --data-binary '{"index":{"number_of_replicas":0}}'
-```
-
-`_cluster/health` returns to `green` with no unassigned shards. (The
-`wazuh-alerts-*` template already sets `rep 0`; these are the indices the
-plugins make for themselves, behind the pattern that template matches. ISM's
-daily history indices are the third kind, each with a replica. `opensearch.yml`
-turns them off, so on a fresh build the wildcard matches nothing, which is not
-an error.)
-
-On a node that ran before `opensearch.yml` turned history off, the old history
-indices stay after this, one shard each against ADR-0030's budget. With history
-off, ISM no longer rolls them over or deletes them, and `_plugins/_ism/explain`
-does not read them. Delete them:
-
-```bash
-docker compose -f stacks/soc/compose.yaml exec -T wazuh.indexer \
-  curl -sk "${AUTH[@]}" -XDELETE 'https://localhost:9200/.opendistro-ism-managed-index-history-*'
-```
-
-The settings template is a legacy template at `order: 1` so that it
-merges **over** Wazuh's own `wazuh` template, which is at order 0 and carries
-the field mappings — a composable template would replace those mappings
-entirely, which is why it is not one. Confirm the mappings survived and the
-settings landed on the next daily index (or force one by restarting the
-manager):
-
-```bash
-docker compose -f stacks/soc/compose.yaml exec -T wazuh.indexer \
-  curl -sk "${AUTH[@]}" 'https://localhost:9200/_cat/indices/wazuh-alerts-*?v&h=index,pri,rep,docs.count'
-docker compose -f stacks/soc/compose.yaml exec -T wazuh.indexer \
-  curl -sk "${AUTH[@]}" 'https://localhost:9200/_plugins/_ism/explain/wazuh-alerts-*,wazuh-monitoring-*,wazuh-statistics-*'
-```
-
-`pri 1 rep 0` on every alert index, every one of them holding the
-`wazuh-alerts-30d` policy, and every weekly index holding `wazuh-weekly-30d`. The explain output is also the retention
-re-derivation ADR-0030 asks for after a fortnight: an index that never left
-the `hot` state means the delete has never fired.
+It reaches the indexer through `docker exec` with the admin certificate the
+stack mounts, so no password is typed. It puts `stacks/scratch/wazuh/ruleset/`
+into the Content Manager's draft space, replays every case in its `tests/`, and
+promotes the lab's rules to the custom space only if every case passes. A
+failure promotes nothing and says which case. Run it again after any change
+to the ruleset; the indexer keeps what it loaded across restarts.
 
 Then **on `alexander`**, check the lab's Prometheus scrapes it. The
 `velociraptor` job at the foot of `stacks/lab/prometheus/prometheus.yaml` is
@@ -585,22 +493,6 @@ job did (a scrape of an address that does not exist yet is `InstanceDown`
 firing from the day the file deploys), and was uncommented once `odin` was
 built. If `alexander`'s checkout is behind that, `make up STACK=lab`. Then
 `up{job="velociraptor"}` must be 1 in the lab's Prometheus.
-
-> [!NOTE]
-> **If the indexer was ever started with the wrong user database** — a first
-> attempt with a placeholder hash, say — the security index already exists and
-> a corrected file is not read at the next start. Reapply it from inside the
-> container; the paths are the image's:
->
-> ```bash
-> docker compose -f stacks/soc/compose.yaml exec wazuh.indexer bash -c '
->   export JAVA_HOME=/usr/share/wazuh-indexer/jdk
->   bash /usr/share/wazuh-indexer/plugins/opensearch-security/tools/securityadmin.sh \
->     -cd /usr/share/wazuh-indexer/config/opensearch-security/ -nhnv -icl \
->     -cacert /usr/share/wazuh-indexer/config/certs/root-ca.pem \
->     -cert /usr/share/wazuh-indexer/config/certs/admin.pem \
->     -key /usr/share/wazuh-indexer/config/certs/admin-key.pem -p 9200'
-> ```
 
 ## 10. Verify — including the things that fail quietly
 
@@ -617,13 +509,13 @@ about 38 GB, onto a 48 GB OS disk. Leave the full suite to CI or a host with
 the room. Then the things those checks cannot see:
 
 **The two UIs, from Hicks.** `https://10.0.30.60/` is the Wazuh dashboard
-(`admin`, `INDEXER_PASSWORD`); `https://10.0.30.60:8889/` is Velociraptor
+(`admin`, `WAZUH_INDEXER_ADMIN_PASSWORD`); `https://10.0.30.60:8889/` is Velociraptor
 (`admin`, `VELOCIRAPTOR_INITIAL_ADMIN_PASSWORD` — change it in the GUI now,
 because the value in SOPS is inert from here on). Both are self-signed and
 both browsers will warn; the two leaves from the lab CA are the named
 follow-up in ADR-0030. The existing 50 → 30 rule carries both; no firewall
 change anywhere. Both pass through the stack's `caddy`, which serves the
-dashboard's generator leaf on both ports and answers Hicks's `10.0.50.0/24`
+dashboard's leaf on both ports and answers Hicks's `10.0.50.0/24`
 only (#1139). Prove the other half from any VLAN 30 host but `odin` — a
 dotfiles VM, or `alexander`:
 
@@ -660,31 +552,21 @@ Three jobs at minimum: `/var/log/auth.log`, `/var/log/syslog` and
 -y rsyslog` fixes it.
 
 **And that the SIEM is ingesting**, which is the one thing this whole stack is
-for. In the Wazuh dashboard, *Server management → Status* shows every daemon
-running; in Explore, after an hour:
+for. In Explore, after an hour:
 
 ```promql
 increase(elasticsearch_indices_indexing_index_total{job="wazuh-indexer"}[1h])
+homelab_wazuh_engine_events_processed_total{job="odin-metrics"}
 ```
 
-Non-zero, even with no agents: the manager indexes its own events and the
-dashboard writes `wazuh-monitoring-*` on a schedule. Zero here with the
-cluster green is `WazuhIngestionStalled`: nothing at all is writing.
-
-That number cannot tell you that **alerts** arrive, because the dashboard's
-own writes keep it above zero with filebeat dead. Ask the alerts indices
-directly:
-
-```promql
-increase(elasticsearch_index_stats_indexing_index_total{job="wazuh-indexer", index=~"wazuh-alerts-.+"}[1h])
-```
-
-Compare it with `increase(homelab_wazuh_analysisd_alerts_written_total[1h])`,
-which is how many alerts the manager wrote. Alerts written and none indexed is
-`WazuhAlertsNotIndexed`, and it means filebeat on the manager is not shipping.
-Its verification mode is `full`, so a certificate issued for a name other than
-`wazuh.indexer` fails exactly here. The node-wide number above stays healthy
-through it.
+The first non-zero, even with no agents: the manager indexes its own events.
+Zero there with the cluster green is `WazuhIngestionStalled`: nothing at all is
+writing. The second is the engine's own count, from
+`collect-wazuh-manager-state.sh`, and climbs with every event the engine
+routes.
+On 5.0 there is no filebeat between the two and no alerts file, so 4.14's
+alerts-written check has nothing to compare; an event the engine could not
+index shows up in `WazuhEventsDropped` instead.
 
 **And that `sshd` still refuses passwords** (§2). The drop-in outranks any
 later edit of `sshd_config` or cloud-init's file, but only while it exists:
@@ -765,18 +647,22 @@ msiexec.exe /i \\ad.matrix.elysium\SYSVOL\ad.matrix.elysium\scripts\wazuh-agent.
 NET START Wazuh
 ```
 
-The MSI version must match the manager's. The password in that script is
+The MSI is 4.14 under a 5.0 manager until phase 5 of
+[ADR-0219](../adr/0219-re-platform-the-soc-onto-wazuh-5-starting-with-scratch.md)
+moves the agents to 5.0 on 1517: 5.0 still takes 4.x agents on 1514 and 1515,
+and `check_tool_versions.py` holds that pair as deliberate. The password in that script is
 readable by every domain computer, which is the trade: what it buys an
 attacker who reads it is the ability to enrol a rogue agent, which is exactly
 the noise the exercise is meant to notice, and the `authd.pass` on the manager
 can be rotated with one `make secrets-edit STACK=soc` and one `make up`.
 
 Confirm in the dashboard: *Agents* shows four active while the servers run
-and six during a session, and each server's `wazuh-alerts-*` count climbs.
+and six during a session, and each server's events arrive in *Discover*.
 
 **What each agent reads.** Two sources:
 
-- the MSI's own `ossec.conf`, which collects Application, Security and System;
+- the MSI's own config (`ossec.conf` on the 4.14 agent), which collects
+  Application, Security and System;
 - the `default` group's shared
   [`agent.conf`](../../stacks/soc/wazuh/manager/shared/default/agent.conf),
   which the manager serves. It adds the Sysmon channel that
@@ -784,15 +670,15 @@ and six during a session, and each server's `wazuh-alerts-*` count climbs.
   put on every guest (#1035).
 
 An agent picks up a change to the shared file by itself and restarts to apply
-it. To check that one has it, run this on `odin`:
+it. The dashboard's agent page says whether its group configuration is synced,
+and on `odin` this says which group an agent is in:
 
 ```bash
-docker exec soc-wazuh-manager /var/ossec/bin/agent_groups -S -i <agent id>
+docker exec soc-wazuh-manager /var/wazuh-manager/bin/agent_groups -s -i <agent id>
 ```
 
-It says whether the agent's copy is synced. A process started on an endpoint
-then appears in *Discover* as `rule.groups: sysmon`, with its
-`data.win.eventdata.commandLine`.
+A process started on an endpoint then appears in *Discover* from the
+Sysmon channel, with its command line.
 
 ## 12. Write it down
 

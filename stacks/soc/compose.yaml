@@ -51,45 +51,51 @@ x-service-defaults: &service-defaults
 # DIFFERENCE 1: memory limits from the VENDOR's stated minimums, 4 GiB for the
 # indexer and 2 GiB for the manager, not from a fortnight of RSS. ADR-0030
 # rejected co-locating on alexander precisely because "nothing bounds the
-# collision" there. No swap, for the reason the estate's file gives.
+# collision" there. No swap, for the reason the estate's file gives. The
+# indexer's has since grown with its heap (ADR-0118, ADR-0233).
 
 services:
   # ---------------------------------------------------------------------------
-  # Wazuh indexer — OpenSearch, the store for the estate's security events.
+  # Wazuh 5.0 (ADR-0219, cut over by ADR-0233). The single-node layout
+  # stacks/scratch proved first, held to the estate's hardening, with three
+  # things of odin's own: the heap, the enrolment password the agents already
+  # hold, and the Sysmon channel in the default group's agent config.
   #
-  # Service names carry a dot (`wazuh.indexer`, not `wazuh-indexer`), and that
-  # is forced rather than chosen: wazuh-certs-generator's validator rejects a
-  # bare hostname as "Invalid IP or DNS", and filebeat in the manager verifies
-  # the indexer's certificate in `full` mode, so the SAN and the name the
-  # manager dials have to be the same string. Upstream's names are kept so the
-  # certificates upstream's tool will issue match the names compose resolves.
+  # Each image starts as root, reads its credentials and certificates, then
+  # runs its service as uid/gid 101 (setpriv): CHOWN, SETGID and SETUID are
+  # that drop. Credentials arrive as a Docker secret at
+  # /run/secrets/wazuh-credentials (upstream's mechanism), rendered by
+  # scripts/render-config.sh from secrets/soc.sops.yaml through the templates
+  # in ./wazuh/credentials/. The component stores them on its first start (the
+  # indexer's security index, the manager's keystore and API user database, the
+  # dashboard's keystore) and does not read the file again, so a changed
+  # password is a change in the component, not in the file.
+  #
+  # Service names carry a dot (`wazuh.indexer`, not `wazuh-indexer`) because
+  # the certificates name the services, and each component dials the next by
+  # the name on its certificate.
   # ---------------------------------------------------------------------------
   wazuh.indexer:
     <<: *service-defaults
-    image: wazuh/wazuh-indexer:4.14.11@sha256:d7ebaad728e966403060912bc015a2618e152ac0459b66e8cc91db9ef06eeaea
+    image: wazuh/wazuh-indexer:5.0.0@sha256:1be5e14fe24ad87935f8f7fd1b8a801ccb3829dac61ad7d2299ca508fd34d61e
     container_name: soc-wazuh-indexer
     hostname: wazuh.indexer
     # DIFFERENCE 2: OpenSearch's bootstrap checks want the process able to
     # create at least 4096 threads, and 512 would fail that check on start.
     pids_limit: 4096
-    # 3 GiB of heap (below) plus the off-heap the JVM and the security plugin
-    # take, with margin (ADR-0118 has the reading). If the container is
-    # OOM-killed, this is the number to raise and the guest is the thing to
-    # grow with it.
-    mem_limit: 4608m
-    memswap_limit: 4608m
-    # DIFFERENCE 5: every capability dropped and no-new-privileges, which
-    # upstream's compose sets on none of the three (#845). This image runs as
-    # wazuh-indexer (uid 1000) with an empty effective set, so the drop takes
-    # away only the bounding set, as on the estate's prometheus.
-    #
-    # NOT read_only. `docker diff` on the running container: the entrypoint
-    # creates config/opensearch.keystore (bootstrap.password, kept across
-    # starts) in the directory where the image ships jvm.options,
-    # log4j2.properties and the security plugin's defaults, so a tmpfs over
-    # config/ hides those and the keystore has no setting to live elsewhere.
-    # It also writes /var/log/wazuh-indexer, which grows, .cache/JNA and /tmp.
+    # 8 GiB of heap (below) plus the off-heap the JVM and the security plugin
+    # take: 4.14 ran 3 GiB in 4.5, so 2 GiB of margin over twice the heap's
+    # growth. If the container is OOM-killed, this is the number to raise and
+    # the guest is the thing to grow with it (ADR-0233).
+    mem_limit: 10240m
+    memswap_limit: 10240m
+    # DIFFERENCE 5: every capability dropped and no-new-privileges, adding
+    # back only the three whose removal stopped the service (measured on
+    # scratch, ADR-0219). Not read_only: the start script writes config/ (the
+    # keystore, the security config the credentials resolve into) and
+    # /var/log/wazuh-indexer.
     cap_drop: [ALL]
+    cap_add: [CHOWN, SETGID, SETUID]
     security_opt:
       - no-new-privileges:true
     ulimits:
@@ -99,106 +105,78 @@ services:
       nofile:
         soft: 65536
         hard: 65536
+    secrets:
+      - source: indexer_credentials
+        target: wazuh-credentials
     environment:
-      # DIFFERENCE from upstream: 3 GiB, not the shipped 1 GiB. The budget is
-      # 25 shards per GiB of heap, one primary shard per daily index (ADR-0030),
-      # and the states, monitoring, statistics and system indices take about
-      # 30 of it, so thirty days of alerts need about 60 shards. 2 GiB bought
-      # 50; 3 GiB buys about 75 (ADR-0118). -Xms equal to -Xmx by Wazuh's own
-      # tuning guidance.
-      OPENSEARCH_JAVA_OPTS: "-Xms3g -Xmx3g"
+      # DIFFERENCE from upstream: 8 GiB, not the shipped 1 (ADR-0233,
+      # superseding ADR-0118's 3). The
+      # budget is still ADR-0030's 25 shards per GiB of heap, so 200. 5.0 keeps
+      # its events and findings in data streams that roll over at 20 GB, not
+      # in daily indices, so the count no longer climbs with the calendar: an
+      # empty 5.0 holds 102, and scratch's after six days of replays held 131.
+      # -Xms equal to -Xmx by Wazuh's own tuning guidance.
+      OPENSEARCH_JAVA_OPTS: "-Xms8g -Xmx8g"
+      bootstrap.memory_lock: "true"
+      network.host: 0.0.0.0
+      node.name: wazuh.indexer
+      cluster.initial_cluster_manager_nodes: wazuh.indexer
+      discovery.seed_hosts: wazuh.indexer
+      node.max_local_storage_nodes: "1"
+      plugins.security.allow_default_init_securityindex: "true"
+      # The subject the vendored 5.0 tool gives the indexer's leaf.
+      NODES_DN: CN=wazuh.indexer,OU=Wazuh,O=Wazuh,L=California,C=US
+      # Two settings 4.14's opensearch.yml carried, kept. The disk watermark
+      # is off because the data disk is the indexer's alone and the lab's
+      # HostDisk alerts watch it; a watermark would turn a full disk into
+      # read-only indices with the cluster still answering. ISM's history
+      # index is off because nothing reads it and it spends shards.
+      cluster.routing.allocation.disk.threshold_enabled: "false"
+      plugins.index_state_management.history.enabled: "false"
     volumes:
-      - indexer-data:/var/lib/wazuh-indexer
+      - wazuh5-indexer-data:/var/lib/wazuh-indexer
       # Issued on odin by the `certs` profile at the foot of this file; the
       # runbook is the step. Each tool keeps its own CA (ADR-0030): this is
-      # the indexer<->manager<->dashboard mTLS, not the lab CA.
+      # the indexer<->manager<->dashboard mTLS and the agents' 1517, not the
+      # lab CA.
       - ./wazuh/certs/root-ca.pem:/usr/share/wazuh-indexer/config/certs/root-ca.pem:ro
-      - ./wazuh/certs/wazuh.indexer.pem:/usr/share/wazuh-indexer/config/certs/wazuh.indexer.pem:ro
-      - ./wazuh/certs/wazuh.indexer-key.pem:/usr/share/wazuh-indexer/config/certs/wazuh.indexer.key:ro
+      - ./wazuh/certs/wazuh.indexer.pem:/usr/share/wazuh-indexer/config/certs/indexer.pem:ro
+      - ./wazuh/certs/wazuh.indexer-key.pem:/usr/share/wazuh-indexer/config/certs/indexer-key.pem:ro
       - ./wazuh/certs/admin.pem:/usr/share/wazuh-indexer/config/certs/admin.pem:ro
       - ./wazuh/certs/admin-key.pem:/usr/share/wazuh-indexer/config/certs/admin-key.pem:ro
-      - ./wazuh/indexer/opensearch.yml:/usr/share/wazuh-indexer/config/opensearch.yml:ro
-      # RENDERED, not tracked: the file holds bcrypt hashes of two passwords,
-      # and a hash of a credential in git is a credential in git for anyone
-      # patient. scripts/render-config.sh writes it from INDEXER_ADMIN_HASH and
-      # DASHBOARD_PASSWORD_HASH in secrets/soc.sops.yaml — the same shape as
-      # the estate's snmp.yaml. The tracked wazuh/indexer/internal_users.yml
-      # keeps the ${PLACEHOLDERS}. Because it is in place BEFORE the first
-      # start, the security plugin initialises its index from it
-      # (allow_default_init_securityindex: true in opensearch.yml) and the demo
-      # passwords never exist on this segment, not even for a minute.
-      - ./wazuh/indexer/.rendered/internal_users.yml:/usr/share/wazuh-indexer/config/opensearch-security/internal_users.yml:ro
     # Not published (ADR-0030's port table): the only clients are this guest's
     # manager, dashboard and Alloy, all on this network.
     expose:
       - "9200"
     healthcheck:
-      # The admin client certificate is the credential, so no password sits in
-      # this container's environment. `-k` because the leaf is for
-      # `wazuh.indexer` and this dials localhost — the same loopback trade the
-      # estate's Grafana check makes with --no-check-certificate. `-f` turns a
-      # 503 from a security index that has not initialised into "unhealthy",
-      # which is what gates the manager below.
       test:
         - CMD-SHELL
-        - >-
-          curl -fsk
-          --cert /usr/share/wazuh-indexer/config/certs/admin.pem
-          --key /usr/share/wazuh-indexer/config/certs/admin-key.pem
-          https://localhost:9200/_cluster/health | grep -q '"status"'
+        - curl -fks https://localhost:9200/_plugins/_security/health | grep -q '"status":"UP"'
       interval: 30s
       timeout: 10s
       retries: 5
       start_period: 90s
 
   # ---------------------------------------------------------------------------
-  # Wazuh manager — the analysis engine every agent reports to.
+  # Wazuh manager — the analysis engine every agent reports to. On 5.0 it
+  # decodes events and indexes them; the rules are Sigma documents in the
+  # indexer, loaded by scripts/wazuh5_ruleset.py from
+  # stacks/scratch/wazuh/ruleset/ (README.md), and no filebeat sits between.
   # ---------------------------------------------------------------------------
   wazuh.manager:
     <<: *service-defaults
-    image: wazuh/wazuh-manager:4.14.11@sha256:5294323d7623bc9e20a80f89332a9c8553e21e99fb31a69a91377fa2dec013d2
+    image: wazuh/wazuh-manager:5.0.0@sha256:ae653083a01e0cd7c442e21e903e1f55184a331ef9269ecbbafee8866ad4c171
     container_name: soc-wazuh-manager
     hostname: wazuh.manager
-    # DIFFERENCE 3: no docker-init in front of this one. The image's entrypoint
-    # is s6-overlay's /init, which is itself a PID-1 supervisor that reaps
-    # zombies and runs the fifteen wazuh-* daemons plus filebeat. Two init
-    # systems stacked is one more than either expects; s6 is the one the image
-    # was built around. Every other service here keeps `init: true`.
-    init: false
-    # Fifteen daemons, each multi-threaded, plus filebeat: 512 is too few.
     pids_limit: 1024
     mem_limit: 2048m
     memswap_limit: 2048m
-    # DIFFERENCE 6: seven capabilities of Docker's default fourteen, each
-    # measured rather than taken from the documentation (#845). s6, filebeat,
-    # authd, execd, logcollector, modulesd and syscheckd run as root here;
-    # remoted, analysisd, wazuh-db, monitord and the API run as wazuh (999). A
-    # first boot on fresh volumes matched an uncapped control with exactly
-    # these, and taking away any one of them broke it. This is what failed:
-    #
-    #   CHOWN, FOWNER  the init's `cp -ar` restoring /var/ossec/queue, and the
-    #                  API's chmod of rbac.db: EPERM on files root does not own
-    #   DAC_OVERRIDE   root reading /var/ossec/etc, which is 999's and 0770
-    #   SETUID/SETGID  the daemons dropping from root to wazuh — "(1131)
-    #                  Unable to switch to user" and "(1130) … to group"
-    #   SYS_CHROOT     analysisd, remoted and the rest still chroot to
-    #                  /var/ossec — "(1132): Unable to chroot"
-    #   KILL           wazuh-control's `kill -0` on daemons running as 999,
-    #                  which is how the init decides apid "did not start
-    #                  correctly" and gives up on the whole manager
-    #
-    # The first boot is the case that needs most (it is the one that chowns),
-    # so the same set covers a warm start. (scratch's manager is Wazuh 5.0 now,
-    # measured separately: ADR-0219.) Dropped: FSETID, MKNOD, NET_RAW, NET_BIND_SERVICE (1514,
-    # 1515 and 55000 are not privileged ports), SETPCAP, SETFCAP, AUDIT_WRITE.
-    #
-    # NOT read_only. s6-overlay writes /run, and the cont-init scripts rewrite
-    # /etc/services.d and /etc/cont-init.d; the daemons write /var/ossec/stats
-    # and the pid files in /var/ossec/var/run, and something runs dnf,
-    # touching /var/lib/dnf and /var/cache/dnf. Covering that in tmpfs would
-    # be a second copy of the image's layout to keep in step with every bump.
+    # DIFFERENCE 6: six of the seven capabilities 4.14 needed, measured on
+    # scratch by removing one at a time; SYS_CHROOT is no longer one, and
+    # neither is 4.14's s6 init, so this one keeps docker-init like the rest. Not
+    # read_only: the daemons write /etc/wazuh-manager and /var/wazuh-manager.
     cap_drop: [ALL]
-    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, KILL, SETGID, SETUID, SYS_CHROOT]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, KILL, SETGID, SETUID]
     security_opt:
       - no-new-privileges:true
     ulimits:
@@ -208,62 +186,43 @@ services:
       nofile:
         soft: 655360
         hard: 655360
+    secrets:
+      - source: manager_credentials
+        target: wazuh-credentials
     environment:
-      # The literal double quotes inside the value are upstream's and are
-      # load-bearing: the init script substitutes this verbatim into
-      # filebeat.yml as `hosts: [$INDEXER_URL]`, and the quotes are what make
-      # that a YAML string rather than a bare scalar with a colon in it.
-      INDEXER_URL: '"https://wazuh.indexer:9200"'
-      INDEXER_USERNAME: admin
-      INDEXER_PASSWORD: ${INDEXER_PASSWORD:?set in secrets/soc.sops.yaml}
-      FILEBEAT_SSL_VERIFICATION_MODE: full
-      SSL_CERTIFICATE_AUTHORITIES: /etc/ssl/root-ca.pem
-      SSL_CERTIFICATE: /etc/ssl/filebeat.pem
-      SSL_KEY: /etc/ssl/filebeat.key
-      # The API account the dashboard signs in with. The image's init writes
-      # this into the API's user store on first start and never reads it
-      # again; changing it later is done in the dashboard, not here.
-      API_USERNAME: wazuh-wui
-      API_PASSWORD: ${API_PASSWORD:?set in secrets/soc.sops.yaml}
+      WAZUH_INDEXER_HOSTS: wazuh.indexer:9200
+      WAZUH_NODE_NAME: manager
+      WAZUH_CLUSTER_NODES: wazuh.manager
+      WAZUH_CLUSTER_BIND_ADDR: wazuh.manager
     volumes:
-      - manager-api-configuration:/var/ossec/api/configuration
-      - manager-etc:/var/ossec/etc
-      - manager-logs:/var/ossec/logs
-      - manager-queue:/var/ossec/queue
-      - manager-var-multigroups:/var/ossec/var/multigroups
-      - manager-integrations:/var/ossec/integrations
-      - manager-active-response:/var/ossec/active-response/bin
-      - manager-agentless:/var/ossec/agentless
-      - manager-wodles:/var/ossec/wodles
-      # Vulnerability detection stages its feed here: it downloads the ~400 MB
-      # compressed content and unpacks it to an ~8.5 GB tar in /var/ossec/tmp
-      # before importing it. On the container's writable layer that fills the
-      # 30 GB OS disk on first start; §0's hardware note puts "the vulnerability
-      # feed" on the data disk, so the staging directory is a bind-backed
-      # volume there, beside the indexer's data and Velociraptor's datastore.
-      - manager-tmp:/var/ossec/tmp
-      - filebeat-etc:/etc/filebeat
-      - filebeat-var:/var/lib/filebeat
-      - ./wazuh/certs/root-ca-manager.pem:/etc/ssl/root-ca.pem:ro
-      - ./wazuh/certs/wazuh.manager.pem:/etc/ssl/filebeat.pem:ro
-      - ./wazuh/certs/wazuh.manager-key.pem:/etc/ssl/filebeat.key:ro
-      # The image copies everything under /wazuh-config-mount into /var/ossec
-      # at start. ossec.conf is upstream's single-node file with one change,
-      # marked inside it: enrolment requires a password. authd.pass is that
-      # password, RENDERED by scripts/render-config.sh from
-      # WAZUH_REGISTRATION_PASSWORD — the file the ADR names — so the
-      # enrolment secret is never in a tracked file and never in this
-      # container's environment.
-      - ./wazuh/manager/ossec.conf:/wazuh-config-mount/etc/ossec.conf:ro
-      - ./wazuh/manager/.rendered/authd.pass:/wazuh-config-mount/etc/authd.pass:ro
+      - wazuh5-manager-api-configuration:/var/wazuh-manager/api/configuration
+      - wazuh5-manager-etc:/etc/wazuh-manager
+      - wazuh5-manager-logs:/var/wazuh-manager/logs
+      # Vulnerability detection's content (~8.5 GB after the first feed
+      # import, measured on scratch) and the agent event queue: on the data
+      # disk, below.
+      - wazuh5-manager-queue:/var/wazuh-manager/queue
+      - wazuh5-manager-var-multigroups:/var/wazuh-manager/var/multigroups
+      - wazuh5-manager-data:/var/wazuh-manager/data
+      - ./wazuh/certs/root-ca.pem:/etc/wazuh-manager/ca/root-ca.pem:ro
+      - ./wazuh/certs/root-ca.pem:/etc/wazuh-manager/certs/root-ca.pem:ro
+      - ./wazuh/certs/root-ca.pem:/etc/wazuh-manager/certs/indexer-ca.pem:ro
+      - ./wazuh/certs/wazuh.manager-remoted.pem:/etc/wazuh-manager/certs/remoted.pem:ro
+      - ./wazuh/certs/wazuh.manager-remoted-key.pem:/etc/wazuh-manager/certs/remoted-key.pem:ro
+      - ./wazuh/certs/wazuh.manager-apid.pem:/etc/wazuh-manager/certs/apid.pem:ro
+      - ./wazuh/certs/wazuh.manager-apid-key.pem:/etc/wazuh-manager/certs/apid-key.pem:ro
+      # DIFFERENCE 3: the enrolment password, over the one the manager would
+      # generate. It is WAZUH_REGISTRATION_PASSWORD, which every agent enrolled
+      # on 4.14 already holds; measured on 5.0.0, a 4.14 agent whose key a new
+      # manager does not know asks for a new one with it and reconnects, so
+      # the cutover needs no step on the agents (ADR-0233). 1515 still refuses
+      # anyone without it.
+      - ./wazuh/credentials/.rendered/authd.pass:/etc/wazuh-manager/authd.pass:ro
       # The `default` group's shared agent config: every Windows agent also
-      # reads the Sysmon channel (#1035). The agents pull it from here, so
-      # nothing on the guests changes. The file says why it lives here.
-      - ./wazuh/manager/shared/default/agent.conf:/wazuh-config-mount/etc/shared/default/agent.conf:ro
-      # The lab's own rules, over the image's sample local_rules.xml: the
-      # #449 weaknesses raise alerts that name them, and PowerShell's own
-      # probe file stops raising "malware dropped" (#1077).
-      - ./wazuh/manager/rules/local_rules.xml:/wazuh-config-mount/etc/rules/local_rules.xml:ro
+      # reads the Sysmon channel (#1035). The manager merges it into what the
+      # agents pull, so nothing on the guests changes. The file says why it
+      # lives here.
+      - ./wazuh/manager/shared/default/agent.conf:/etc/wazuh-manager/shared/default/agent.conf:ro
     ports:
       # Agent traffic and enrolment: the domain machines and `garuda` are the
       # off-host consumers (ADR-0012), and they share this segment, so no
@@ -272,103 +231,73 @@ services:
       # DIFFERENCE 8: published on the segment, where the lab's Prometheus and
       # Loki went to loopback behind a token proxy (#834). A proxy has nothing
       # to add here: these listeners authenticate for themselves. Enrolment
-      # on 1515 needs authd.pass (above) and issues each agent its own key, and
-      # 1514 carries only traffic encrypted to a key enrolment issued. Those
-      # are what stand between the segment and the manager, as the token does
-      # for the lab's stores. BIND_ADDR can narrow it to odin's own address;
-      # .env.example leaves 0.0.0.0, which on this single-homed guest is the
-      # same segment (the reason is there).
+      # on 1515 needs authd.pass (above) and issues each agent its own key,
+      # 1514 carries only traffic encrypted to a key enrolment issued, and
+      # 1517, 5.0 agents' channel and enrolment, verifies against this stack's
+      # CA. BIND_ADDR can narrow it to odin's own address; .env.example leaves
+      # 0.0.0.0, which on this single-homed guest is the same segment.
       - "${BIND_ADDR:-0.0.0.0}:${WAZUH_AGENT_PORT:-1514}:1514"
       - "${BIND_ADDR:-0.0.0.0}:${WAZUH_ENROL_PORT:-1515}:1515"
-    # 55000 is the API: the dashboard reaches it on this network and nothing
-    # off-host does. 514/udp, which upstream publishes for syslog, is not
-    # published here at all — nothing on the segment sends syslog to the SIEM,
-    # and an open UDP listener with no sender is the ADR-0012 case exactly.
+      - "${BIND_ADDR:-0.0.0.0}:${WAZUH_AGENT5_PORT:-1517}:1517"
+    # 55000 is the Server API: the dashboard reaches it on this network and
+    # nothing off-host does.
     expose:
       - "55000"
     depends_on:
       wazuh.indexer:
         condition: service_healthy
     healthcheck:
-      # remoted is the daemon the agents talk to, so "up" means remoted is up:
-      # a manager whose analysis engine runs but whose listener does not is
-      # exactly the kind of healthy-and-collecting-nothing this repository
-      # keeps finding. wazuh-control prints one `<daemon> is running...` line
-      # per daemon and `not running...` otherwise; the probe runs in the
-      # image's own shell, which check_compose_health.py --probe proves exists.
-      test:
-        - CMD-SHELL
-        - /var/ossec/bin/wazuh-control status | grep -q 'wazuh-remoted is running'
+      test: ["CMD", "/var/wazuh-manager/bin/wazuh-manager-control", "status"]
       interval: 30s
       timeout: 10s
       retries: 5
       start_period: 120s
 
   # ---------------------------------------------------------------------------
-  # Wazuh dashboard — agent enrolment, group management, the ruleset editor,
-  # the vulnerability view and the MITRE mapping. Not a viewer, which is why a
-  # Grafana OpenSearch datasource does not replace it (ADR-0030).
+  # Wazuh dashboard — agent enrolment, group management, the vulnerability
+  # view, findings and the MITRE mapping. Not a viewer, which is why a Grafana
+  # OpenSearch datasource does not replace it (ADR-0030).
   # ---------------------------------------------------------------------------
   wazuh.dashboard:
     <<: *service-defaults
-    image: wazuh/wazuh-dashboard:4.14.11@sha256:af5d20412a212fe26cabce3e25325ed374d878c5a394524870709697d437d3b4
+    image: wazuh/wazuh-dashboard:5.0.0@sha256:8cada682eeda00c522f2926ee7e4a944db0a8e145c72d4021f251da09fea2db1
     container_name: soc-wazuh-dashboard
     hostname: wazuh.dashboard
     mem_limit: 1024m
     memswap_limit: 1024m
-    # DIFFERENCE 7: the estate's whole block — no capabilities, no new
-    # privileges, read-only (#845). Runs as wazuh-dashboard (uid 1000) with
-    # CapEff 0. Every write `docker diff` showed lands in a tmpfs, and a
-    # read-only copy booted cleanly against the live indexer. What each tmpfs
-    # is for:
-    #
-    #   config/   the entrypoint runs `opensearch-dashboards-keystore create`
-    #             on EVERY start, so the keystore is never state; the image's
-    #             own config/certs (the demo pair) is hidden and unused
-    #   data/     data/uuid. A new server uuid per start costs nothing here
-    #   data/wazuh/downloads, data/wazuh/logs
-    #             created by the app at start. Their own mounts, owned by
-    #             1000, because Docker makes the mount point for the
-    #             dashboard-config volume below as root, and 1000 cannot then
-    #             mkdir beside it — that was the first boot's fatal error.
-    #             downloads is where a CSV export lands; 64m bounds one.
-    #
-    # All of it is memory charged to the 1024m above.
     cap_drop: [ALL]
+    cap_add: [CHOWN, SETGID, SETUID]
     security_opt:
       - no-new-privileges:true
+    # DIFFERENCE 7: read-only, with upstream's two volumes and a third: the
+    # start script rewrites config/opensearch_dashboards.yml from the
+    # environment at every start, and the dashboard writes its instance UUID
+    # under data/. Measured on scratch: with config/ on a tmpfs the start fails
+    # on the UUID file (EROFS).
     read_only: true
     tmpfs:
-      - /usr/share/wazuh-dashboard/config:uid=1000,gid=1000,mode=0750,size=1m
-      - /usr/share/wazuh-dashboard/data:uid=1000,gid=1000,mode=0750,size=1m
-      - /usr/share/wazuh-dashboard/data/wazuh/downloads:uid=1000,gid=1000,mode=0755,size=64m
-      - /usr/share/wazuh-dashboard/data/wazuh/logs:uid=1000,gid=1000,mode=0775,size=16m
       - /tmp:size=64m
+    secrets:
+      - source: dashboard_credentials
+        target: wazuh-credentials
     environment:
-      INDEXER_USERNAME: admin
-      INDEXER_PASSWORD: ${INDEXER_PASSWORD:?set in secrets/soc.sops.yaml}
+      SERVER_HOST: 0.0.0.0
+      # 5601, not 5.0's default 443, so the Caddyfile keeps its upstream.
+      SERVER_PORT: "5601"
+      OPENSEARCH_HOSTS: https://wazuh.indexer:9200
       WAZUH_API_URL: https://wazuh.manager
-      # The dashboard's own service account on the indexer. Its bcrypt hash is
-      # the second placeholder in wazuh/indexer/internal_users.yml.
-      DASHBOARD_USERNAME: kibanaserver
-      DASHBOARD_PASSWORD: ${DASHBOARD_PASSWORD:?set in secrets/soc.sops.yaml}
-      API_USERNAME: wazuh-wui
-      API_PASSWORD: ${API_PASSWORD:?set in secrets/soc.sops.yaml}
-      # The image's entrypoint writes these into its wazuh.yml, so the file
-      # itself is not tracked here and the API password above never lands in
-      # a file in this checkout. One shard, no replica, for the same reason
-      # wazuh/indexer/template-wazuh-alerts.json gives the alert indices
-      # (ADR-0030): on a single node a replica is unassigned forever and the
-      # cluster is permanently yellow.
-      WAZUH_MONITORING_SHARDS: "1"
-      WAZUH_MONITORING_REPLICAS: "0"
+      SERVER_SSL_CERTIFICATE: /usr/share/wazuh-dashboard/config/certs/dashboard.pem
+      SERVER_SSL_KEY: /usr/share/wazuh-dashboard/config/certs/dashboard-key.pem
+      OPENSEARCH_SSL_CERTIFICATE_AUTHORITIES: /usr/share/wazuh-dashboard/config/certs/indexer-ca.pem
+      WAZUH_API_CA: /usr/share/wazuh-dashboard/config/certs/manager-ca.pem
     volumes:
-      - ./wazuh/certs/wazuh.dashboard.pem:/usr/share/wazuh-dashboard/certs/wazuh-dashboard.pem:ro
-      - ./wazuh/certs/wazuh.dashboard-key.pem:/usr/share/wazuh-dashboard/certs/wazuh-dashboard-key.pem:ro
-      - ./wazuh/certs/root-ca.pem:/usr/share/wazuh-dashboard/certs/root-ca.pem:ro
-      - ./wazuh/dashboard/opensearch_dashboards.yml:/usr/share/wazuh-dashboard/config/opensearch_dashboards.yml:ro
-      - dashboard-config:/usr/share/wazuh-dashboard/data/wazuh/config
-      - dashboard-custom:/usr/share/wazuh-dashboard/plugins/wazuh/public/assets/custom
+      - wazuh5-dashboard-config:/usr/share/wazuh-dashboard/config
+      - wazuh5-dashboard-data:/usr/share/wazuh-dashboard/data
+      - wazuh5-dashboard-custom:/usr/share/wazuh-dashboard/plugins/wazuh/public/assets/custom
+      - ./wazuh/certs/wazuh.dashboard.pem:/usr/share/wazuh-dashboard/config/certs/dashboard.pem:ro
+      - ./wazuh/certs/wazuh.dashboard-key.pem:/usr/share/wazuh-dashboard/config/certs/dashboard-key.pem:ro
+      - ./wazuh/certs/root-ca.pem:/usr/share/wazuh-dashboard/config/certs/indexer-ca.pem:ro
+      - ./wazuh/certs/root-ca.pem:/usr/share/wazuh-dashboard/config/certs/manager-ca.pem:ro
     # NOT published (#1139). Its consumer is a browser on Hicks, but a port
     # published here answered all of VLAN 30, the six the SOC watches
     # included, and pfSense never sees that traffic to filter it. The stack's
@@ -380,7 +309,7 @@ services:
       wazuh.indexer:
         condition: service_healthy
       wazuh.manager:
-        condition: service_started
+        condition: service_healthy
     healthcheck:
       # OpenSearch Dashboards answers 503 on / until it has reached the
       # indexer, then 302 to the login page. `$$` is compose's escape for the
@@ -583,6 +512,11 @@ services:
     memswap_limit: 128m
     cap_drop: [ALL]
     cap_add: [NET_BIND_SERVICE]
+    # The dashboard's leaf is root:101, 0640, the mode the Wazuh 5.0 images
+    # demand (scripts/wazuh5-certs-mint.sh); caddy presents it too, and reads it
+    # as a member of that group rather than as its owner. stacks/scratch does
+    # the same.
+    group_add: ["101"]
     security_opt:
       - no-new-privileges:true
     read_only: true
@@ -701,8 +635,8 @@ services:
       - ../observability/docker-socket-proxy:/usr/local/etc/socket-proxy:ro
     # Not published, and on a private, internal network with its one client,
     # Alloy, as the estate's proxy is: it serves /containers/{id}/json, which
-    # returns each container's environment, INDEXER_PASSWORD and INGEST_TOKEN
-    # among them.
+    # returns each container's environment, WAZUH_INDEXER_ADMIN_PASSWORD and
+    # INGEST_TOKEN among them.
     networks: [socket-proxy]
     group_add:
       - "${DOCKER_GID:?run make render STACK=soc}"
@@ -776,6 +710,9 @@ services:
       # The image's own `alloy` group; alloy-data is 0770 473:473. Re-derive
       # after an image bump — the estate's compose file has the command.
       - "473"
+      # The Wazuh certificates' group: the exporter verifies the indexer
+      # against root-ca.pem, which is root:101 0640 on 5.0 (ADR-0233).
+      - "101"
     # `soc` for the indexer its exporter scrapes and for the pushes off the
     # host, and the private one for the socket proxy, which no other service
     # joins.
@@ -795,10 +732,12 @@ services:
       ALLOY_HOSTNAME: ${ALLOY_HOSTNAME:-alloy}
       # Read by docker.alloy's three components; the socket is not mounted (#836).
       DOCKER_API: tcp://docker-socket-proxy:2375
-      # For the exporter in opensearch.alloy. Read through sys.env() there, so
-      # the credential is in this container's environment (the same class of
-      # exposure as GRAFANA_ADMIN_PASSWORD) and in no file.
-      INDEXER_PASSWORD: ${INDEXER_PASSWORD:?set in secrets/soc.sops.yaml}
+      # For the exporter in opensearch.alloy: the indexer's `admin`, the account
+      # the 5.0 indexer creates from indexer.env on its first start. Read
+      # through sys.env() there, so the credential is in this container's
+      # environment (the same class of exposure as GRAFANA_ADMIN_PASSWORD) and
+      # in no file.
+      WAZUH_INDEXER_ADMIN_PASSWORD: ${WAZUH_INDEXER_ADMIN_PASSWORD:?set in secrets/soc.sops.yaml}
       # odin's token for the lab's ingest proxy on alexander (#834). Its other
       # copy is INGEST_TOKEN_ODIN in secrets/lab.sops.yaml; config.alloy sends
       # it as a bearer token on both pushes.
@@ -829,37 +768,49 @@ services:
       - "127.0.0.1:${ALLOY_PORT:-12345}:12345"
 
   # ---------------------------------------------------------------------------
-  # The certificate generator, behind a profile: `make up` neither starts nor
-  # pulls it. Run once on odin, before the first start — build-the-soc-guest.md
-  # is the step — and again only to reissue. It is a service here rather than
-  # a bare `docker run` in the runbook because every image this repository
-  # runs must come from a compose.yaml (check_image_pins.py, #65).
+  # The CA and leaves for the Wazuh services above, behind a profile: `make up`
+  # neither starts nor pulls it. Run once on odin before the first start, and
+  # again only to reissue; the runbook is the step. A service here rather than
+  # a bare `docker run` because every image this repository runs must come from
+  # a compose.yaml (check_image_pins.py, #65).
   #
-  # The image's own entrypoint is NOT run (#1008, ADR-0094). It downloads the
-  # cert tool at run time with no checksum, falls back silently to Wazuh's dev
-  # bucket, and sources the result as root over the certificate directory.
-  # scripts/wazuh-certs-mint.sh runs the tool vendored in wazuh/certs-tool/
-  # instead, refuses one whose sha256 isn't the one VENDORED pins, and does the
-  # same copy and chown steps after it. With no network at all, there is no
-  # download to fall back from.
+  # The vendored 5.0 tool in wazuh/certs-tool/, offline (ADR-0094, ADR-0219):
+  # scripts/wazuh5-certs-mint.sh refuses a tool whose sha256 isn't the one
+  # VENDORED pins, keeps the CA's key in ./wazuh/ca/ and refuses to finish if
+  # it lands beside the leaves. Inside this stack's own indexer image, which
+  # has bash and openssl: 5.0 ships no generator image, so there is nothing
+  # else to pin. Root, for the 0:101 ownership the three images demand of what
+  # they mount.
   #
   # The vendored tool is the one thing Dependabot cannot keep in step with the
-  # wazuh/* major.minor above: a bump to 4.15 runs
-  # `scripts/vendor-wazuh-certs-tool.sh 4.15` in the same PR, and that diff
-  # is the review.
+  # wazuh/* major.minor above: a bump to 5.1 runs
+  # `scripts/vendor-wazuh-certs-tool.sh 5.1` in the same PR, and that diff is
+  # the review.
   # ---------------------------------------------------------------------------
-  wazuh.certs-generator:
-    image: wazuh/wazuh-certs-generator:0.0.5@sha256:1be9f9abfb6a37ac7bd3d6d707e1b43589c2b81b23c01a46992e93832795abf9
-    container_name: soc-wazuh-certs-generator
+  wazuh.certs:
+    image: wazuh/wazuh-indexer:5.0.0@sha256:1be5e14fe24ad87935f8f7fd1b8a801ccb3829dac61ad7d2299ca508fd34d61e
+    container_name: soc-wazuh-certs
     profiles: ["certs"]
     logging: *default-logging
     network_mode: none
-    entrypoint: ["/bin/bash", "/wazuh-certs-mint.sh"]
+    user: "0:0"
+    entrypoint: ["/bin/bash", "/wazuh5-certs-mint.sh"]
     volumes:
       - ./wazuh/certs:/certificates
+      - ./wazuh/ca:/ca
       - ./wazuh/certs.yml:/config/certs.yml:ro
       - ./wazuh/certs-tool:/certs-tool:ro
-      - ../../scripts/wazuh-certs-mint.sh:/wazuh-certs-mint.sh:ro
+      - ../../scripts/wazuh5-certs-mint.sh:/wazuh5-certs-mint.sh:ro
+
+# Rendered by scripts/render-config.sh from secrets/soc.sops.yaml, through the
+# templates in ./wazuh/credentials/ (ADR-0219).
+secrets:
+  indexer_credentials:
+    file: ./wazuh/credentials/.rendered/indexer.env
+  manager_credentials:
+    file: ./wazuh/credentials/.rendered/manager.env
+  dashboard_credentials:
+    file: ./wazuh/credentials/.rendered/dashboard.env
 
 # Two networks. Everything that talks to the indexer does so on `soc`; the
 # only things published are the ones with a client on the other side of the
@@ -886,49 +837,43 @@ volumes:
   # (The data disk) makes the empty mountpoint immutable, so with the disk unmounted neither
   # path can exist and `make up` fails on "no such file or directory" rather
   # than quietly filling the OS disk with evidence.
-  indexer-data:
+  #
+  # Every Wazuh volume is named wazuh5-*, and both binds point at new
+  # directories (ADR-0233). 5.0 reads different files from different paths and
+  # starts on an empty store, so it shares nothing with 4.14's volumes; giving
+  # it fresh ones leaves 4.14's indexer, manager and dashboard data exactly as
+  # they were, which is the whole of the rollback. Phase 6 of ADR-0219 deletes
+  # the old ones once 5.0 has run clean.
+  wazuh5-indexer-data:
     driver: local
     driver_opts:
       type: none
       o: bind
-      device: ${SOC_DATA_DIR:-/srv/soc-data}/indexer
-  manager-api-configuration:
-  manager-etc:
-  manager-logs:
-  # /var/ossec/queue holds vulnerability detection's content database
-  # (queue/vd), which after the first feed import is ~8.5 GB and grows with the
-  # feed — the persistent half of what §0 means by "the vulnerability feed", as
-  # manager-tmp below is the staging half. On the OS volume it fills the 30 GB
-  # disk, so it too is bind-backed to the data disk. The agent event queue
-  # lives here as well, which wants the data disk anyway.
-  manager-queue:
+      device: ${SOC_DATA_DIR:-/srv/soc-data}/wazuh5-indexer
+  wazuh5-manager-api-configuration:
+  wazuh5-manager-etc:
+  wazuh5-manager-logs:
+  # /var/wazuh-manager/queue holds vulnerability detection's content, which
+  # after the first feed import is ~8.5 GB and grows with the feed (measured
+  # on scratch's 5.0). On the OS volume it fills the 30 GB disk, so it is
+  # bind-backed to the data disk. The agent event queue lives here as well,
+  # which wants the data disk anyway. 4.14's separate staging directory,
+  # manager-tmp, has no 5.0 counterpart.
+  wazuh5-manager-queue:
     driver: local
     driver_opts:
       type: none
       o: bind
-      device: ${SOC_DATA_DIR:-/srv/soc-data}/manager-queue
-  manager-var-multigroups:
-  manager-integrations:
-  manager-active-response:
-  manager-agentless:
-  manager-wodles:
-  filebeat-etc:
-  filebeat-var:
-  dashboard-config:
-  dashboard-custom:
+      device: ${SOC_DATA_DIR:-/srv/soc-data}/wazuh5-manager-queue
+  wazuh5-manager-var-multigroups:
+  wazuh5-manager-data:
+  wazuh5-dashboard-config:
+  wazuh5-dashboard-data:
+  wazuh5-dashboard-custom:
   velociraptor-datastore:
     driver: local
     driver_opts:
       type: none
       o: bind
       device: ${SOC_DATA_DIR:-/srv/soc-data}/velociraptor
-  # The manager's vulnerability-feed staging (see the service above): the third
-  # thing that grows, and the one §0 means by "the vulnerability feed". Bound to
-  # the data disk so the ~8.5 GB unpack cannot fill the OS disk.
-  manager-tmp:
-    driver: local
-    driver_opts:
-      type: none
-      o: bind
-      device: ${SOC_DATA_DIR:-/srv/soc-data}/manager-tmp
   alloy-data:

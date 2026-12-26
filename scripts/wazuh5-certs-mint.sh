@@ -1,26 +1,28 @@
 #!/usr/bin/env bash
 #
-# The entrypoint of stacks/scratch's wazuh.certs service: mint the scratch
-# SIEM's CA and leaves with the VENDORED Wazuh 5.0 cert tool, offline, and
-# refuse a tool whose sha256 is not the one VENDORED records (ADR-0094,
-# ADR-0219).
+# The entrypoint of the wazuh.certs service in stacks/soc and stacks/scratch:
+# mint the SIEM's CA and leaves with the stack's VENDORED Wazuh 5.0 cert tool,
+# offline, and refuse a tool whose sha256 is not the one VENDORED records
+# (ADR-0094, ADR-0219, ADR-0233).
 #
 # WHY NOT scripts/wazuh-certs-mint.sh. That one is the entrypoint of the
 # wazuh-certs-generator image, which 4.14 needs and 5.0 does not ship: 5.0's
 # tool runs on any host with bash and openssl, and issues two manager leaves
 # 4.14's never did, <node>-remoted (the agent listener on 1517 and enrolment on
 # 1515) and <node>-apid (the Server API), without which the 5.0 manager does not
-# start. So the service runs this inside scratch's own pinned indexer image,
-# which has both, with no network: there is no new image to pin.
+# start. So the service runs this inside the stack's own pinned indexer image,
+# which has both, with no network: there is no new image to pin. Once odin is
+# on 5.0 (ADR-0233) nothing runs that script; phase 6 of ADR-0219 retires it.
 #
 # WHERE THINGS GO. The tool takes base_path from its own location and reads
-# config.yml beside it, so it is copied with stacks/scratch/wazuh/certs.yml into
-# a work directory first; the mounted /certs-tool stays read-only. Leaves land
-# in /certificates (stacks/scratch/wazuh/certs). The CA, key included, lands in
-# /ca (stacks/scratch/wazuh/ca), outside the directory the containers mount, so
+# config.yml beside it, so it is copied with the stack's wazuh/certs.yml into a
+# work directory first; the mounted /certs-tool stays read-only. Leaves land in
+# /certificates (stacks/<stack>/wazuh/certs). The CA, key included, lands in
+# /ca (stacks/<stack>/wazuh/ca), outside the directory the containers mount, so
 # no service is ever handed the CA key; a second run reuses it, which is how a
-# node is added without a new CA. Both directories are gitignored and die with
-# the guest (ADR-0071).
+# node is added without a new CA. Both directories are gitignored. scratch's
+# die with the guest (ADR-0071); odin's CA is the one thing to keep, because
+# every 5.0 agent will pin it (build-the-soc-guest.md).
 #
 # MODES. Every leaf is root:101, 0640. 101 is the group the three 5.0 images run
 # their services under, and each image's start script refuses a mounted
@@ -28,7 +30,8 @@
 # chmod 640"). Root owns them, so the containers' root reads them with every
 # capability dropped (owner, not DAC_OVERRIDE).
 #
-# Usage (by compose, on diabolos):
+# Usage (by compose, on odin or diabolos):
+#   docker compose -f stacks/soc/compose.yaml --profile certs run --rm wazuh.certs
 #   docker compose -f stacks/scratch/compose.yaml --profile certs run --rm wazuh.certs
 #   scripts/wazuh5-certs-mint.sh --self-test     the hash refusal, against fake tools
 set -uo pipefail
@@ -81,16 +84,19 @@ if [[ "${1:-}" == "--self-test" ]]; then
   command rm -f "${T}/d/${TOOL}"
   case_ 1 "no tool at all refuses"
   repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-  if verify "${repo}/stacks/scratch/wazuh/certs-tool" >/dev/null; then
-    ok "the vendored tool in stacks/scratch/wazuh/certs-tool matches its VENDORED"
-  else
-    bad "the vendored tool does not match its VENDORED: $(verify "${repo}/stacks/scratch/wazuh/certs-tool")"
-  fi
-  if grep -q 'remoted' "${repo}/stacks/scratch/wazuh/certs-tool/${TOOL}"; then
-    ok "the vendored tool issues the remoted leaf the 5.0 manager needs"
-  else
-    bad "the vendored tool issues no remoted leaf: it is not a 5.x tool"
-  fi
+  for stack in soc scratch; do
+    d="${repo}/stacks/${stack}/wazuh/certs-tool"
+    if verify "${d}" >/dev/null; then
+      ok "the vendored tool in stacks/${stack}/wazuh/certs-tool matches its VENDORED"
+    else
+      bad "the vendored tool in stacks/${stack} does not match its VENDORED: $(verify "${d}")"
+    fi
+    if grep -q 'remoted' "${d}/${TOOL}"; then
+      ok "stacks/${stack}'s tool issues the remoted leaf the 5.0 manager needs"
+    else
+      bad "stacks/${stack}'s tool issues no remoted leaf: it is not a 5.x tool"
+    fi
+  done
   exit "${fail}"
 fi
 

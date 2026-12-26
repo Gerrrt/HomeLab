@@ -5,6 +5,12 @@
 [ADR-0071](0071-run-disposable-investigations-on-a-guest-that-is-destroyed.md)'s
 "scratch is soc's stack, mounted"
 
+> [!NOTE]
+> Carried out in phase 4 by [ADR-0233](0233-cut-odin-over-to-wazuh-5.md), which
+> also brings forward two of phase 6's items: soc's 4.14 cert tool and
+> `wazuh-certs-mint.sh` go with the cutover, so the tool is vendored twice at
+> one major, not two.
+
 ## Context
 
 [#1176](https://github.com/Gerrrt/HomeLab/issues/1176) waited for a Wazuh 5.0
