@@ -855,19 +855,12 @@ def privilege_problems(services: dict, stack: str, exempt: dict[tuple[str, str],
 # NNP_EXEMPT: an entry for a service that is gone, a rule it no longer
 # breaks, or a blank reason is stale.
 HARDENING_RULES = ("read_only", "root")
-_INDEXER_RO = (
-    "`docker diff`: the entrypoint creates config/opensearch.keystore beside the files "
-    "the image ships in config/, and writes /var/log/wazuh-indexer; see stacks/soc"
-)
-_MANAGER_RO = (
-    "s6-overlay writes /run, the cont-init scripts rewrite /etc, and the daemons write "
-    "/var/ossec: 320 paths in `docker diff`; see stacks/soc"
-)
 _VELOCIRAPTOR_RO = (
     "the entrypoint writes the generated config into /etc/velociraptor on first start "
     "(DIFFERENCE 4 in stacks/soc/compose.yaml)"
 )
-# Wazuh 5.0, on scratch only until odin's cutover (ADR-0219). Each image starts
+# Wazuh 5.0, on scratch since ADR-0219 and on soc since odin's cutover
+# (ADR-0233). Each image starts
 # as root, resolves its credentials and certificates, and drops to uid 101 with
 # setpriv, which is why CHOWN, SETGID and SETUID are added back.
 _WAZUH5_ROOT = (
@@ -875,21 +868,21 @@ _WAZUH5_ROOT = (
     "then runs the service as uid 101 (setpriv); measured 2026-12-17, see the comment "
     "above the Wazuh services in stacks/scratch/compose.yaml (ADR-0219)"
 )
+_WAZUH5_INDEXER_RO = (
+    "the 5.0 start script writes config/ (the keystore and the security config "
+    "the credentials resolve into) and /var/log/wazuh-indexer; see stacks/scratch"
+)
+_WAZUH5_MANAGER_RO = "the 5.0 daemons write /etc/wazuh-manager and /var/wazuh-manager; see stacks/scratch"
 HARDENING_EXEMPT: dict[tuple[str, str], dict[str, str]] = {
-    ("soc", "wazuh.indexer"): {"read_only": _INDEXER_RO},
-    ("scratch", "wazuh.indexer"): {
-        "read_only": (
-            "the 5.0 start script writes config/ (the keystore and the security config "
-            "the credentials resolve into) and /var/log/wazuh-indexer; see stacks/scratch"
-        ),
-        "root": _WAZUH5_ROOT,
+    **{
+        (stack, "wazuh.indexer"): {"read_only": _WAZUH5_INDEXER_RO, "root": _WAZUH5_ROOT}
+        for stack in ("soc", "scratch")
     },
-    ("soc", "wazuh.manager"): {"read_only": _MANAGER_RO},
-    ("scratch", "wazuh.manager"): {
-        "read_only": "the 5.0 daemons write /etc/wazuh-manager and /var/wazuh-manager; see stacks/scratch",
-        "root": _WAZUH5_ROOT,
+    **{
+        (stack, "wazuh.manager"): {"read_only": _WAZUH5_MANAGER_RO, "root": _WAZUH5_ROOT}
+        for stack in ("soc", "scratch")
     },
-    ("scratch", "wazuh.dashboard"): {"root": _WAZUH5_ROOT},
+    **{(stack, "wazuh.dashboard"): {"root": _WAZUH5_ROOT} for stack in ("soc", "scratch")},
     ("soc", "velociraptor"): {"read_only": _VELOCIRAPTOR_RO},
     ("scratch", "velociraptor"): {"read_only": _VELOCIRAPTOR_RO + ", which this copies"},
     ("sensitive", "paperless"): {
