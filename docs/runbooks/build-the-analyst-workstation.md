@@ -51,6 +51,7 @@ Enrolling `garuda` in Wazuh and Velociraptor is §12, phase 2. OpenVAS, phase
 | Domain | **Not joined** | The domain is the target and is reverted. A member would fall with it, notes and all (ADR-0091) |
 | SIEM and sensors | **Off** | Wazuh, Zeek and Suricata already run. Their binaries stay, for offline work on a pcap; their daemons do not |
 | Backup | **Yes**, `golem`'s nightly job | Its case notes are not in git |
+| Desktop | **XFCE, on `Saruman`'s console and over RDP from Hicks alone** (§16) | The console is noVNC in a browser tab. RDP is the daily seat, and a table on the VM keeps `3389` from the rest of the segment ([ADR-0234](../adr/0234-reach-garuda-over-rdp-from-hicks.md)) |
 | SSH and `sudo` | **Keys only, from Hicks and `phoenix`; `sudo` asks** (§4) | The domain's six share the segment, and no firewall stands between them and `garuda` |
 | GitHub | **Read-only:** clones over https, no `gh` login, no GitHub key | The estate converges from `Gerrrt/HomeLab` ([ADR-0021](../adr/0021-converge-on-a-timer-instead-of-deploying-over-ssh.md)). Whoever takes `garuda` must not also be able to write to it |
 | Login user | `analyst` | Not `operator`: Debian ships a system group of that name, which broke cloud-init on the dotfiles VMs |
@@ -461,7 +462,8 @@ Each line is a pass or a stop:
     a passphrase: `ssh-keygen -y -P '' -f <key>` fails.
 - **dotfiles.** §7's two bootstrap exits and the `core doctor` exit.
 - **Desktop.** From `Hicks`, `garuda`'s console in Proxmox shows the Purple
-  XFCE session. Wireshark opens a capture, and CyberChef opens.
+  XFCE session. Wireshark opens a capture, and CyberChef opens. Once §16 has
+  run, its checks pass too.
 - **Reboot.** `qm reboot 162`. Within five minutes, every line above passes
   again with nothing typed.
 
@@ -860,3 +862,84 @@ The rest arrives through the repository. When the Wazuh pin in
 `stacks/soc/linux-agents.yaml` moves, run §12's upgrade. When the Alloy pin
 moves, run `make up STACK=analyst` on `garuda`. A reboot restarts the old
 container; it does not apply a changed `compose.yaml`.
+
+## 16. Reach the desktop over RDP from Hicks
+
+[ADR-0234](../adr/0234-reach-garuda-over-rdp-from-hicks.md): `xrdp` serves the
+XFCE desktop of §5 on `3389`, and a table of its own on `garuda` drops `3389`
+from anywhere but Hicks. It mirrors `ragnarok`'s RDP
+([ADR-0209](../adr/0209-keep-ragnarok-on-as-a-desktop-that-reaches-hackthebox.md)).
+The fence goes in **before** the package, because installing `xrdp` starts it.
+
+Two files from the repository do it:
+
+- [`stacks/analyst/rdp/garuda-in.nft`](../../stacks/analyst/rdp/garuda-in.nft),
+  the table `inet garuda_in`, installed as `/etc/xrdp/garuda-in.nft`;
+- [`stacks/analyst/rdp/10-garuda-fence.conf`](../../stacks/analyst/rdp/10-garuda-fence.conf),
+  a drop-in that has `xrdp.service` load the table each time it starts, and
+  not start if it cannot.
+
+The table is not written into `/etc/nftables.conf`: that file begins with
+`flush ruleset`, which would take Docker's rules with it.
+
+1. From `phoenix`'s checkout, copy the two files over:
+
+   ```bash
+   scp stacks/analyst/rdp/garuda-in.nft stacks/analyst/rdp/10-garuda-fence.conf analyst@10.0.30.62:
+   ```
+
+2. Install them, check the table parses, and have systemd read the drop-in:
+
+   ```bash
+   ssh -t analyst@10.0.30.62 'sudo install -d -m 0755 /etc/xrdp /etc/systemd/system/xrdp.service.d && sudo install -m 0644 -o root -g root garuda-in.nft /etc/xrdp/ && sudo install -m 0644 -o root -g root 10-garuda-fence.conf /etc/systemd/system/xrdp.service.d/ && rm garuda-in.nft 10-garuda-fence.conf && sudo nft -c -f /etc/xrdp/garuda-in.nft && sudo systemctl daemon-reload && echo fence-ready'
+   ```
+
+3. Install `xrdp`, then restart it, which loads the fence:
+
+   ```bash
+   ssh -t analyst@10.0.30.62 'sudo apt-get update && sudo DEBIAN_FRONTEND=noninteractive apt-get -y install xrdp xorgxrdp && sudo systemctl enable xrdp && sudo systemctl restart xrdp && systemctl is-active xrdp'
+   ```
+
+   It prints `active`. **Restart, not `enable --now`.** On 2026-12-27 `xrdp`
+   0.10.7 was already installed and running on `garuda`, with no fence, so
+   `3389` answered the whole segment. `enable --now` leaves a running unit
+   alone, so the fence's `ExecStartPre` never ran and step 5 printed
+   `OPEN-STOP`. A restart always runs it.
+
+4. Check that the fence is loaded:
+
+   ```bash
+   ssh -t analyst@10.0.30.62 'sudo nft list table inet garuda_in'
+   ```
+
+   It lists the two `3389` drops.
+
+5. Prove the fence from both sides. From `phoenix`, on VLAN 30, the port must
+   not answer:
+
+   ```bash
+   timeout 5 bash -c '</dev/tcp/10.0.30.62/3389' && echo OPEN-STOP || echo blocked
+   ```
+
+   It prints `blocked`. `OPEN-STOP` means the table is not loaded: stop, and
+   `sudo systemctl stop xrdp` on `garuda` until it is. From a Mac on Hicks, the
+   port must answer:
+
+   ```bash
+   nc -z -w 3 10.0.30.62 3389 && echo open
+   ```
+
+6. **Sign out of the console session first.** In Proxmox's console for 162,
+   log out of XFCE. One `analyst` desktop at a time: a second session for the
+   same user fights the first over its session bus.
+
+7. On the Mac, in Windows App, add a PC: `10.0.30.62`, user `analyst`, the
+   console password of §4. Accept `xrdp`'s self-signed certificate the first
+   time. The Purple XFCE desktop opens.
+
+**After a reboot** (`qm reboot 162`), `xrdp` starts on its own and loads the
+fence again: repeat step 5's `phoenix` check.
+
+**To take it away,** `sudo systemctl disable --now xrdp`, then
+`sudo apt-get -y purge xrdp xorgxrdp`, then remove the drop-in, the `.nft` file
+and the table (`sudo nft delete table inet garuda_in`).
