@@ -46,6 +46,17 @@ installs them, proves the fence and runs a scan.
 six share VLAN 30 with `garuda`, and nothing between them filters. The same
 step takes away cloud-init's passwordless `sudo`.
 
+## RDP, and its fence: `rdp/`
+
+`rdp/garuda-in.nft` is installed as `/etc/xrdp/garuda-in.nft`, and
+`rdp/10-garuda-fence.conf` as
+`/etc/systemd/system/xrdp.service.d/10-garuda-fence.conf`, by
+[`build-the-analyst-workstation.md`] §16 ([ADR-0234]). `xrdp` serves the XFCE
+desktop on `3389`; the table `inet garuda_in` drops `3389` from anywhere but
+Hicks, and over IPv6. `xrdp` loads it each time it starts and does not start
+without it. It is a table of its own, not `/etc/nftables.conf`, whose
+`flush ruleset` would take Docker's rules too.
+
 ## What nothing alerts on
 
 `docker-socket-proxy`. If it stops, Alloy's Docker discovery fails while Alloy
@@ -76,3 +87,4 @@ between exercises is a finding.
 [ADR-0091]: ../../docs/adr/0091-put-a-kali-purple-analyst-workstation-on-saruman.md
 [`build-the-analyst-workstation.md`]: ../../docs/runbooks/build-the-analyst-workstation.md
 [ADR-0093]: ../../docs/adr/0093-run-openvas-on-garuda-on-demand-scoped-to-the-domain-by-nftables.md
+[ADR-0234]: ../../docs/adr/0234-reach-garuda-over-rdp-from-hicks.md
