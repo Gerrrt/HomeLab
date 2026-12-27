@@ -735,9 +735,18 @@ the Wazuh agent and the Velociraptor client, as Debian packages staged on
    `odin`'s `authd.pass`, the six's `LAB_WAZUH_REGISTRATION_PASSWORD`
    (`phoenix.env`):
 
+   Since the agents moved to 5.0
+   ([`move-the-soc-agents-to-wazuh-5.md`](move-the-soc-agents-to-wazuh-5.md)),
+   the package also takes an enrolment token, made on `odin` as that page's
+   §2 makes it, with `--no-credential`. It holds only the manager's address and
+   its CA's pin: the package fetches the CA and checks it against the pin, and
+   the agent enrols on `1517` with the password below. A fresh 5.0 install on
+   `garuda` has not been run yet; the next one confirms it.
+
    ```bash
+   tok='<the token from odin>'
    sudo WAZUH_MANAGER=10.0.30.60 WAZUH_AGENT_NAME=garuda WAZUH_AGENT_GROUP=default \
-     dpkg -i "wazuh-agent_${wv}_amd64.deb"
+     WAZUH_ENROLLMENT_TOKEN="${tok}" dpkg -i "wazuh-agent_${wv}_amd64.deb"
    sudo sh -c 'umask 027; cat > /var/ossec/etc/authd.pass && chgrp wazuh /var/ossec/etc/authd.pass'   # paste, Enter, Ctrl-D
    sudo systemctl enable --now wazuh-agent && sudo systemctl restart wazuh-agent
    ```
@@ -749,7 +758,9 @@ the Wazuh agent and the Velociraptor client, as Debian packages staged on
    **To upgrade an enrolled agent** after the pin moves, stage again on
    `odin`, fetch and check the new `.deb` as in step 2, and
    `sudo dpkg -i` it with no variables. The package keeps `ossec.conf` and
-   `client.keys`, so the agent comes back as itself, with no password.
+   `client.keys`, so the agent comes back as itself, with no password. The
+   one exception was the move from 4.14 to 5.0, which also gave the agent the
+   manager's CA: [`move-the-soc-agents-to-wazuh-5.md`](move-the-soc-agents-to-wazuh-5.md) §4.
 
 4. **The Velociraptor client.** The package carries `odin`'s server URL, CA and
    nonce, and installs and starts its own service:
@@ -760,8 +771,8 @@ the Wazuh agent and the Velociraptor client, as Debian packages staged on
    ```
 
 5. **Check from `odin`:**
-   - `docker exec soc-wazuh-manager /var/ossec/bin/agent_control -l` lists
-     `garuda` as Active.
+   - The dashboard's **Agents management** > **Summary** lists `garuda` as
+     active.
    - The Velociraptor GUI, from Hicks, lists a client with hostname `garuda`.
    - In the lab's Prometheus, `homelab_wazuh_agent_active{agent="garuda"}` is
      1 after the collector's next run, every five minutes.
