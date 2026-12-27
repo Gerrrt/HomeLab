@@ -406,6 +406,47 @@ run_linter tofu -chdir=tofu validate
 # the pinned collections — hence --project-dir, which makes ansible-lint install
 # ansible/requirements.yml before it looks. Proved against the guests on
 # phoenix, not here: CI has no route to VLAN 30.
+#
+# Galaxy fallback. ansible-lint fetches those collections from
+# galaxy.ansible.com, so a Galaxy outage reds every pull request's Lint, whatever
+# it changes: on 2026-12-27 Galaxy answered 503 for hours and held three pull
+# requests that touched no Ansible. So the collections go into the directory
+# ansible-lint installs into before it runs, from Galaxy when it answers and
+# otherwise from each collection's own GitHub repository at the tag that names
+# the pinned version, with nothing else fetched (--no-deps: the three pins are
+# the whole set). ansible-lint then finds every pin satisfied and asks Galaxy
+# nothing. The fallback is checked: each collection must report exactly the
+# version ansible/requirements.yml pins, or the fallback fails and so does Lint.
+# A tag can be moved where a Galaxy release cannot be republished, which is why
+# Galaxy is tried first and the fallback says, every time, that it ran.
+ansible_collections_prefetch() {
+  [[ -z "${ONLY}" || "${ONLY}" == *",ansible-lint,"* ]] || return 0
+  have pipx || return 0
+  local dest=ansible/.ansible/collections spec pins name ver got
+  spec="$(grep -E '^ansible-core==' ansible/requirements.txt)" || return 0
+  local galaxy=(pipx run --spec "${spec}" ansible-galaxy collection)
+  if "${galaxy[@]}" install -r ansible/requirements.yml -p "${dest}" >/dev/null 2>&1; then
+    return 0
+  fi
+  # name and version pairs, read from the pin file so it stays the only copy.
+  pins="$(awk '/^[[:space:]]*- name:/ {n=$3} /^[[:space:]]*version:/ {gsub(/"/, "", $2); print n, $2}' ansible/requirements.yml)"
+  [[ -n "${pins}" ]] || { fail "Galaxy fallback: read no pins from ansible/requirements.yml"; return 0; }
+  while read -r name ver; do
+    if ! "${galaxy[@]}" install --no-deps --force -p "${dest}" \
+        "git+https://github.com/ansible-collections/${name}.git,${ver}" >/dev/null 2>&1; then
+      fail "Galaxy fallback: ${name} ${ver} did not install from GitHub"
+      return 0
+    fi
+    got="$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' \
+      "${dest}/ansible_collections/${name%%.*}/${name#*.}/MANIFEST.json" 2>/dev/null | head -n 1)"
+    if [[ "${got}" != "${ver}" ]]; then
+      fail "Galaxy fallback: ${name} from GitHub reports ${got:-no version}, not ${ver}"
+      return 0
+    fi
+  done <<<"${pins}"
+  pass "Galaxy did not answer: the pinned collections came from their GitHub tags instead"
+}
+ansible_collections_prefetch
 run_linter ansible-lint --project-dir ansible ansible/
 # The file list is built here rather than left to the checker, which is the one
 # linter in this list that decides for itself what to look at.
