@@ -101,6 +101,10 @@ lab_tier_admin_password: "{{ lookup('ansible.builtin.env', 'LAB_TIER_ADMIN_PASSW
 # The Wazuh enrolment password, from phoenix.env rather than readable in SYSVOL
 # as the deploy GPO left it (build-the-soc-guest.md §11, now roles/soc_agents).
 lab_wazuh_registration_password: "{{ lookup('ansible.builtin.env', 'LAB_WAZUH_REGISTRATION_PASSWORD') }}"
+# The 5.0 enrolment token, minted on odin with --no-credential: the manager's
+# address and its CA's pin, no credential (move-the-soc-agents-to-wazuh-5.md).
+# roles/soc_agents needs it only for an agent without the manager's CA.
+lab_wazuh_enrollment_token: "{{ lookup('ansible.builtin.env', 'LAB_WAZUH_ENROLLMENT_TOKEN') }}"
 # Where the six fetch the two agent MSIs: the SOC stack's caddy service on odin
 # (container soc-agent-msi), which answers these six addresses and garuda's
 # (#1068, ADR-0092; garuda takes two .debs by its runbook, not from here). It serves what
