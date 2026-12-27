@@ -647,10 +647,14 @@ msiexec.exe /i \\ad.matrix.elysium\SYSVOL\ad.matrix.elysium\scripts\wazuh-agent.
 NET START Wazuh
 ```
 
-The MSI is 4.14 under a 5.0 manager until phase 5 of
+That is the 4.14 form. Since phase 5 of
 [ADR-0219](../adr/0219-re-platform-the-soc-onto-wazuh-5-starting-with-scratch.md)
-moves the agents to 5.0 on 1517: 5.0 still takes 4.x agents on 1514 and 1515,
-and `check_tool_versions.py` holds that pair as deliberate. The password in that script is
+the MSI is 5.0, on 1517, and `roles/soc_agents` installs it in place of this
+script: a fresh agent enrols with the password and an enrolment token made
+with `--no-credential`, and one upgraded from 4.14 is given the manager's CA
+with that token
+([`move-the-soc-agents-to-wazuh-5.md`](move-the-soc-agents-to-wazuh-5.md)).
+The password in that script is
 readable by every domain computer, which is the trade: what it buys an
 attacker who reads it is the ability to enrol a rogue agent, which is exactly
 the noise the exercise is meant to notice, and the `authd.pass` on the manager
@@ -661,7 +665,7 @@ and six during a session, and each server's events arrive in *Discover*.
 
 **What each agent reads.** Two sources:
 
-- the MSI's own config (`ossec.conf` on the 4.14 agent), which collects
+- the MSI's own config (`ossec.conf` on the agent), which collects
   Application, Security and System;
 - the `default` group's shared
   [`agent.conf`](../../stacks/soc/wazuh/manager/shared/default/agent.conf),

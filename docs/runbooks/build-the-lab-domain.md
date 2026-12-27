@@ -185,6 +185,12 @@ rather than generating it. Both replace any earlier entry:
 (f=~/.config/proxmox/phoenix.env; umask 077; printf 'authd.pass: '; stty -echo; read -r W; stty echo; echo; [ -n "$W" ] && { sed -i '/^LAB_WAZUH_REGISTRATION_PASSWORD=/d' "$f"; printf "LAB_WAZUH_REGISTRATION_PASSWORD='%s'\n" "$(printf '%s' "$W" | sed "s/'/'\\\\''/g")" >> "$f"; }; unset W)
 ```
 
+Since the SOC agents moved to Wazuh 5.0, a rebuild also needs
+`LAB_WAZUH_ENROLLMENT_TOKEN`, an enrolment token made on `odin` with
+`--no-credential`. It is not a secret; §2 and §3 of
+[`move-the-soc-agents-to-wazuh-5.md`](move-the-soc-agents-to-wazuh-5.md) make
+it and save it.
+
 The deliberate weaknesses (#449, §5a) add a sixth, `LAB_WEAK_PASSWORD`. It is
 the one entry here that is meant to be *weak*: the crackable password the
 weakness accounts share (ADR-0083). Set it to something a wordlist would find —

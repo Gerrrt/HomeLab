@@ -1,0 +1,23 @@
+#!/usr/sbin/nft -f
+# RDP fence for garuda, installed as /etc/xrdp/garuda-in.nft by
+# build-the-analyst-workstation.md §16 (ADR-0234), and loaded by xrdp's own
+# unit (10-garuda-fence.conf) before xrdp listens.
+#
+# WHY. garuda shares VLAN 30 with the lab domain's six, which exist to be
+# compromised, and traffic inside the segment crosses no firewall. xrdp takes
+# analyst's password, so 3389 is a password prompt for the whole segment
+# unless something narrows it. This narrows it to Hicks, as ragnarok's
+# range_in does (ADR-0209).
+#
+# One table of its own, never `flush ruleset`: Docker keeps its rules in the
+# same nftables, and the analyst stack runs under it. Re-loading this file
+# replaces only this table.
+table inet garuda_in
+delete table inet garuda_in
+table inet garuda_in {
+  chain input {
+    type filter hook input priority filter; policy accept;
+    tcp dport 3389 ip saddr != 10.0.50.0/24 drop
+    tcp dport 3389 meta nfproto ipv6 drop
+  }
+}
