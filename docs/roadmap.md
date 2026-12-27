@@ -67,14 +67,6 @@ Closes when it is empty.
   ([postlund/pyatv#2930](https://github.com/postlund/pyatv/pull/2930) or an
   equivalent). The component and its package go then. The mount stays while
   `ring_push_guard` does.
-- **[#1691](https://github.com/Gerrrt/HomeLab/issues/1691) Move the WAN
-  off `em0`, through `neo`'s SFP+ cages at 2.5G.** Decided by
-  [ADR-0131](adr/0131-carry-the-wan-through-neos-sfp-cages-at-2-5g.md);
-  the procedure is
-  [`move-the-wan-onto-neo.md`](runbooks/move-the-wan-onto-neo.md). Built
-  on 2026-12-18. Left: close the issue after a week on the new path with
-  `WanReceiveErrors` quiet and both modules under
-  `SwitchSfpModuleHot`.
 - **Review the sensitive tier's services, and prove their restores** ([#2366](https://github.com/Gerrrt/HomeLab/issues/2366);
   audit 2026-12-21, F1140 and F1188). The readiness
   table in [`stacks/sensitive/README.md`](../stacks/sensitive/README.md#readiness),
