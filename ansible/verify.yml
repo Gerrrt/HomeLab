@@ -132,6 +132,9 @@
           # The SOC agents (ADR-0030), installed by roles/soc_agents in place of
           # the two deploy GPOs. Service names as each MSI registers them.
           $r['Wazuh agent running'] = ((Get-Service WazuhSvc -ErrorAction SilentlyContinue).Status -eq 'Running')
+          # A 5.0 agent verifies the manager only against this anchor; without
+          # it, it connects and verifies nothing (ADR-0219 phase 5).
+          $r['Wazuh agent holds the manager CA'] = (Test-Path 'C:\Program Files (x86)\ossec-agent\certs\root-ca.pem')
           $velo = Get-Service Velociraptor -ErrorAction SilentlyContinue
           $r['Velociraptor client running'] = ($velo.Status -eq 'Running')
           # The build's WinRM certificate (#846): roles/base removes it from a
@@ -148,10 +151,11 @@
           # clone (#1103), and roles/base backs that up, as for the two above.
           $r['no unattend.xml in Panther'] = -not (Test-Path C:\Windows\Panther\unattend.xml)
           # The bahamut audit's staging leftovers (2026-11-25): roles/soc_agents,
-          # exporter and sysmon remove their installers once installed, and only
+          # exporter and sysmon remove their installers once installed (and
+          # soc_agents its enrolment token once the CA is in), and only
           # SYSTEM and Administrators may write a metric into the textfile folder.
           $staged = Get-ChildItem C:\ProgramData\lab -Force -ErrorAction SilentlyContinue |
-            Where-Object { $_.Name -like '*.msi' -or $_.Name -like 'Sysmon-*' }
+            Where-Object { $_.Name -like '*.msi' -or $_.Name -like 'Sysmon-*' -or $_.Name -like '*.token' }
           $r['no staged installer in C:\ProgramData\lab'] = (@($staged).Count -eq 0)
           $tf = 'C:\ProgramData\windows_exporter\textfile'
           $r['only SYSTEM and Administrators in the textfile folder'] = [bool]((Test-Path $tf) -and
