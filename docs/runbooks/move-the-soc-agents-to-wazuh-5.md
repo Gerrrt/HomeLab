@@ -162,7 +162,32 @@ sudo systemctl start wazuh-agent && rm ~/agent.token
 sudo grep -i 'verification' /var/ossec/logs/ossec.log | tail -n 3
 ```
 
-It must not say `TLS verification is DISABLED`.
+Read the times: lines from before `wazuh-agent-auth` ran still say
+`TLS verification is DISABLED`. None after it may.
+
+**The 5.0 agent enrols again, and needs the password to do it.** The 4.14 key
+does not carry over: on 2026-12-27 `garuda`'s log said `Enrollment rejected by
+the manager: invalid_request: Invalid client authentication` every 30 seconds,
+after `No authentication password provided`. `build-the-analyst-workstation.md`
+§12 deletes `authd.pass` once an agent has enrolled, so it has nothing to send.
+Write it again from standard input. The password is
+`LAB_WAZUH_REGISTRATION_PASSWORD` in `phoenix`'s
+`~/.config/proxmox/phoenix.env`: paste it, press Enter, then Ctrl-D.
+
+```zsh
+sudo sh -c 'umask 027; cat > /var/ossec/etc/authd.pass && chgrp wazuh /var/ossec/etc/authd.pass'
+```
+
+```zsh
+sudo systemctl restart wazuh-agent && sleep 40 && sudo tail -n 8 /var/ossec/logs/ossec.log
+```
+
+It must say `Using password specified on file` and then `Valid key received`.
+The agent keeps that key, so the password goes again:
+
+```zsh
+sudo rm /var/ossec/etc/authd.pass
+```
 
 ## 5. Check from the dashboard
 
