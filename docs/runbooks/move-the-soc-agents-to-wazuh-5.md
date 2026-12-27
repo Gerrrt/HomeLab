@@ -37,14 +37,14 @@ What each agent needs:
 
 Every command below is one line. Run them one at a time and read each result
 before the next. The pull request is not merged until §6: §1 to §5 run from
-its branch, `<branch>` below.
+its branch, `claude/soc-agents-wazuh5-1798339443`.
 
 ---
 
 ## 1. odin: stage the 5.0 packages
 
 ```zsh
-cd ~/code/Gerrrt/HomeLab && git fetch origin <branch> && git switch <branch>
+cd ~/code/Gerrrt/HomeLab && git fetch origin claude/soc-agents-wazuh5-1798339443 && git switch claude/soc-agents-wazuh5-1798339443
 ```
 
 ```zsh
@@ -79,7 +79,7 @@ Save the token in `phoenix.env`. Paste it at the prompt:
 ```
 
 ```zsh
-cd ~/code/Gerrrt/HomeLab && git fetch origin <branch> && git switch <branch>
+cd ~/code/Gerrrt/HomeLab && git fetch origin claude/soc-agents-wazuh5-1798339443 && git switch claude/soc-agents-wazuh5-1798339443
 ```
 
 ```zsh
