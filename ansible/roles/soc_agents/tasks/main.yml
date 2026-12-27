@@ -4,6 +4,9 @@
 # changes nothing and check mode needs no MSI on disk.
 
 # Both registry views: a 32-bit MSI (Wazuh) registers under WOW6432Node.
+# `wazuh_any` is any Wazuh agent by name, at any version: an older one (4.14)
+# is upgraded in place rather than enrolled afresh, since it keeps its ID and
+# key, and the Windows package takes no enrolment settings on an upgrade.
 - name: Read whether the agents are installed
   ansible.windows.win_powershell:
     script: |
@@ -17,6 +20,8 @@
       foreach ($k in $ids.Keys) {
         $out[$k] = [bool](($roots | ForEach-Object { Join-Path $_ $ids[$k] }) | Where-Object { Test-Path $_ })
       }
+      $out['wazuh_any'] = [bool](Get-ChildItem $roots -ErrorAction SilentlyContinue |
+        Get-ItemProperty -ErrorAction SilentlyContinue | Where-Object DisplayName -eq 'Wazuh Agent')
       $out
   register: soc_agents_installed
   check_mode: false
@@ -25,6 +30,15 @@
   ansible.builtin.set_fact:
     soc_agents_wazuh_present: "{{ soc_agents_installed.output[0].wazuh }}"
     soc_agents_velociraptor_present: "{{ soc_agents_installed.output[0].velociraptor }}"
+    soc_agents_wazuh_upgrade: >-
+      {{ soc_agents_installed.output[0].wazuh_any and not soc_agents_installed.output[0].wazuh }}
+
+# The 5.0 agent's trust anchor, the manager's CA (defaults/main.yml).
+- name: Read whether the Wazuh agent holds the manager's CA
+  ansible.windows.win_stat:
+    path: '{{ soc_agents_wazuh_dir }}\certs\root-ca.pem'
+  register: soc_agents_anchor
+  check_mode: false
 
 - name: Report the agents as pending, in check mode
   ansible.builtin.debug:
@@ -40,6 +54,12 @@
       present: "{{ soc_agents_velociraptor_present }}"
   loop_control:
     label: "{{ item.name }}"
+
+- name: Report the manager's CA as pending, in check mode
+  ansible.builtin.debug:
+    msg: "{{ inventory_hostname }} would install the Wazuh manager's CA as the agent's trust anchor"
+  changed_when: true
+  when: ansible_check_mode and not soc_agents_anchor.stat.exists
 
 - name: The MSI source is set for whatever still needs installing
   ansible.builtin.assert:
@@ -71,6 +91,24 @@
     quiet: true
   when:
     - not soc_agents_wazuh_present
+    - not soc_agents_wazuh_upgrade
+    - not ansible_check_mode
+
+# A token minted with --no-credential: the manager's address and its CA's pin,
+# nothing that authenticates (docs/runbooks/move-the-soc-agents-to-wazuh-5.md).
+# A fresh agent enrols with it and the password; any agent without the CA uses
+# it to fetch and check the CA.
+- name: The Wazuh enrolment token is set before it is needed
+  ansible.builtin.assert:
+    that: lab_wazuh_enrollment_token | length > 0
+    fail_msg: >-
+      The Wazuh agent needs the manager's CA or a fresh enrolment, and
+      LAB_WAZUH_ENROLLMENT_TOKEN is unset. Mint one on odin and set it in
+      phoenix.env (move-the-soc-agents-to-wazuh-5.md). Without the CA a 5.0
+      agent connects and verifies nothing.
+    quiet: true
+  when:
+    - not (soc_agents_wazuh_present and soc_agents_anchor.stat.exists)
     - not ansible_check_mode
 
 - name: Fetch the Wazuh MSI
@@ -85,21 +123,92 @@
     - not ansible_check_mode
 
 # The enrolment password is a build-time secret, from phoenix.env, and is masked.
-# It registers the agent against the manager; it is not stored after install.
+# A fresh agent enrols on 1517 with the token, which carries no credential, so
+# it presents the password; neither is stored after install.
 - name: Install the Wazuh agent
   ansible.windows.win_package:
     path: C:\ProgramData\lab\wazuh-agent.msi
     product_id: "{{ soc_agents_wazuh_product_id }}"
     arguments: >-
       /qn WAZUH_MANAGER="{{ soc_agents_wazuh_manager }}"
-      WAZUH_REGISTRATION_SERVER="{{ soc_agents_wazuh_manager }}"
+      WAZUH_ENROLLMENT_TOKEN="{{ lab_wazuh_enrollment_token }}"
       WAZUH_REGISTRATION_PASSWORD="{{ lab_wazuh_registration_password }}"
       WAZUH_AGENT_GROUP="default"
     state: present
   when:
     - not soc_agents_wazuh_present
+    - not soc_agents_wazuh_upgrade
     - not ansible_check_mode
   no_log: true
+
+# Over a 4.14 agent, with nothing else: it keeps its ID, key and ossec.conf
+# (the manager's address is unchanged), and the Windows package would ignore
+# the enrolment settings anyway. The CA comes next.
+- name: Upgrade the Wazuh agent in place
+  ansible.windows.win_package:
+    path: C:\ProgramData\lab\wazuh-agent.msi
+    product_id: "{{ soc_agents_wazuh_product_id }}"
+    arguments: /qn
+    state: present
+  when:
+    - soc_agents_wazuh_upgrade
+    - not ansible_check_mode
+
+# wazuh-agent-auth refuses while the agent runs. The token goes to a file only
+# for the one command; it carries no credential, but is removed regardless.
+# Success is the anchor on disk afterwards, not the exit status: an upgraded
+# agent also reports that it has no <agent><manager><endpoint>, which is
+# expected (it falls back to <client><server><address> on 1517).
+- name: Install the manager's CA as the agent's trust anchor
+  when:
+    - not soc_agents_anchor.stat.exists
+    - not ansible_check_mode
+  block:
+    - name: Stop the Wazuh agent for wazuh-agent-auth
+      ansible.windows.win_service:
+        name: WazuhSvc
+        state: stopped
+
+    - name: Write the enrolment token for wazuh-agent-auth
+      ansible.windows.win_copy:
+        content: "{{ lab_wazuh_enrollment_token }}"
+        dest: C:\ProgramData\lab\wazuh-enrol.token
+      no_log: true
+
+    - name: Fetch the manager's CA and check it against the token's pin
+      ansible.windows.win_command:
+        argv:
+          - '{{ soc_agents_wazuh_dir }}\wazuh-agent-auth.exe'
+          - --token-file
+          - C:\ProgramData\lab\wazuh-enrol.token
+          - --certs-only
+      register: soc_agents_auth
+      failed_when: false
+
+    - name: Read whether the CA is now in place
+      ansible.windows.win_stat:
+        path: '{{ soc_agents_wazuh_dir }}\certs\root-ca.pem'
+      register: soc_agents_anchor_after
+
+    - name: The agent holds the manager's CA
+      ansible.builtin.assert:
+        that: soc_agents_anchor_after.stat.exists
+        fail_msg: >-
+          wazuh-agent-auth did not install the CA (exit {{ soc_agents_auth.rc }}):
+          {{ soc_agents_auth.stdout | default('') }} {{ soc_agents_auth.stderr | default('') }}
+        quiet: true
+  # Started again whatever happened: an agent without its CA still collects,
+  # and a stopped one loses events until the next run.
+  always:
+    - name: Remove the enrolment token
+      ansible.windows.win_file:
+        path: C:\ProgramData\lab\wazuh-enrol.token
+        state: absent
+
+    - name: Start the Wazuh agent again
+      ansible.windows.win_service:
+        name: WazuhSvc
+        state: started
 
 # WazuhSvc is plain auto; the Velociraptor service is auto-delayed, as each MSI
 # installs it. Match that rather than flip it (read on the six, 2026-10-03).
