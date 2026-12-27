@@ -3,6 +3,10 @@
 **Status:** Accepted · 2026-10
 
 > [!NOTE]
+> 2026-12-27: the desktop is also reached over RDP from Hicks, behind a table
+> on `garuda` that keeps `3389` from the rest of the segment:
+> [ADR-0234](0234-reach-garuda-over-rdp-from-hicks.md).
+>
 > 2026-10-10: decision 6's first deferred phase, enrolling `garuda` in Wazuh
 > and Velociraptor, is
 > [ADR-0092](0092-enrol-garuda-in-odins-soc-with-debian-packages-staged-on-odin.md).

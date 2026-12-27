@@ -25,8 +25,9 @@ decided the shape. This is how it gets there,
 > VLAN 7's untagged list names the trunk port explicitly (§1.3), the VLAN's
 > tag type is the c-tag (§1.4), and the aggregate in §2.2 step 6 was not
 > measured, so Phase 3's capacity is the plan's figure. Phase 3 is done too:
-> `ether1` was emptied and disabled the same afternoon. Closing #1691 after
-> a quiet week is all that is left.
+> `ether1` was emptied and disabled the same afternoon. After a quiet week
+> (no `WanReceiveErrors`, the modules at 65 °C and 69 °C at most), #1691
+> closed on 2026-12-26.
 
 ## Read this part first
 
