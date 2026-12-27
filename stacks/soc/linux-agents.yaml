@@ -6,18 +6,21 @@
 # The version is the manager's (wazuh/wazuh-manager in compose.yaml): an agent
 # may not be newer than its manager, and garuda is kept level with it. It was
 # built at 4.14.8 and left there when the manager went to 4.14.10. This pin
-# was brought level on 2026-11-13, and again, to 4.14.11, on 2026-12-22. garuda
-# takes it by build-the-analyst-workstation.md §12's upgrade. The six Windows
-# agents keep their own pin in ansible/roles/soc_agents/defaults/main.yml. Both
-# are held to the manager by scripts/check_tool_versions.py, weekly in digests.yml.
+# was brought level on 2026-11-13, to 4.14.11 on 2026-12-22, and to 5.0.0 on
+# 2026-12-26 (ADR-0219 phase 5). garuda takes it by
+# move-the-soc-agents-to-wazuh-5.md, which also gives it the manager's CA.
+# The six Windows agents keep their own pin in
+# ansible/roles/soc_agents/defaults/main.yml. Both are held to the manager
+# by scripts/check_tool_versions.py, weekly in digests.yml.
 #
-# The hash was taken on 2026-12-22 from the package, and agreed with the
-# SHA256 that Wazuh's apt index lists for wazuh-agent 4.14.11-1. That index is
-# covered by dists/stable/InRelease, which carries a good signature from the
+# The hash was taken on 2026-12-26 from the package, and agreed with the
+# SHA256 that Wazuh's 5.x apt index (production/5.x/apt) lists for
+# wazuh-agent 5.0.0-1. That index is covered by dists/stable/InRelease, whose
+# own SHA256 for it matched and which carries a good signature from the
 # Wazuh Signing Key, 0DCF CA55 47B1 9D2A 6099 5060 96B3 EE5F 2911 1145. A bump
 # takes the new hash the same way, never from the download alone.
 #
 # The Velociraptor client .deb has no pin here: it is built on odin, by the
 # server, with its config inside, and staging records its hash.
-wazuh_agent_deb_version: "4.14.11"
-wazuh_agent_deb_sha256: "af1dd6e83350ecdb3e9c26a6467e3cc701766bf5519f63b3f213148dd5e8e89d"
+wazuh_agent_deb_version: "5.0.0"
+wazuh_agent_deb_sha256: "fd42696db8287c95f284d092d6377552d87079fdd248a22016602863d573919b"

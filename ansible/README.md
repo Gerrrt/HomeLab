@@ -263,7 +263,11 @@ guest.
   `LAB_ADMIN_PASSWORD`, `LAB_DSRM_PASSWORD`, `LAB_ENDPOINT_ADMIN_PASSWORD`,
   `LAB_POPULATION_SEED`, `LAB_TIER_ADMIN_PASSWORD`, `LAB_WAZUH_REGISTRATION_PASSWORD` and
   `LAB_WEAK_PASSWORD` (the deliberately crackable one the weakness accounts
-  share, ADR-0083). Every task that uses one is `no_log`. The exception is
+  share, ADR-0083). Every task that uses one is `no_log`. Beside them,
+  `LAB_WAZUH_ENROLLMENT_TOKEN` is not a secret: a Wazuh 5.0 token made with
+  `--no-credential`, the manager's address and its CA's pin, which
+  `roles/soc_agents` needs only for an agent without that CA
+  (`move-the-soc-agents-to-wazuh-5.md`). The exception is
   `population-credentials.yml`, which exists to print passwords and is run
   by hand.
 - **A second run changes nothing.** Every task compares before it acts. A
