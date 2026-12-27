@@ -24,7 +24,7 @@ make up STACK=soc        # from the repository root, on odin
 | Service | Image | Port | Purpose |
 | --- | --- | --- | --- |
 | `wazuh.indexer` | `wazuh/wazuh-indexer` | *internal* (9200) | Wazuh 5.0's indexer — the store for the estate's security events, and since 5.0 where the lab's detections run, as Sigma rules. 8 GiB heap, and the number is a bound ([ADR-0030], [ADR-0233]) |
-| `wazuh.manager` | `wazuh/wazuh-manager` | 1514, 1515, 1517 | The engine the six domain agents, and `garuda`'s ([ADR-0092]), report to and enrol with; it decodes their events and indexes them. Enrolment needs a password, the one the 4.14 agents already hold ([ADR-0233]) |
+| `wazuh.manager` | `wazuh/wazuh-manager` | 1514, 1515, 1517 | The engine the six domain agents, and `garuda`'s ([ADR-0092]), report to and enrol with; it decodes their events and indexes them. Enrolment needs a password, the one the agents held at 4.14 ([ADR-0233]); since phase 5 of [ADR-0219] they are 5.0 agents on 1517, holding the manager's CA (`docs/runbooks/move-the-soc-agents-to-wazuh-5.md`) |
 | `wazuh.dashboard` | `wazuh/wazuh-dashboard` | *internal* (5601), on 443 through `caddy` | Agent enrolment, group management, findings, the vulnerability view, the MITRE mapping — not a viewer, which is why Grafana does not replace it |
 | `velociraptor` | `ghcr.io/velocidex/velociraptor-server` | 8000, 8003; the GUI on 8889 through `caddy` | Ask the endpoint what actually happened. Frontend for the clients, GUI for a browser on Hicks, metrics for the lab's Prometheus |
 | `alloy` | `grafana/alloy` | 12345 (localhost) | This guest's collector, pushing to the lab's stores on `alexander` — and the indexer-health exporter |
@@ -308,6 +308,7 @@ it matters:
 [ADR-0030]: ../../docs/adr/0030-give-the-security-tooling-its-own-guest-and-its-own-stack.md
 [ADR-0088]: ../../docs/adr/0088-let-a-named-lab-services-health-cross-read-through-the-guest-agent.md
 [ADR-0233]: ../../docs/adr/0233-cut-odin-over-to-wazuh-5.md
+[ADR-0219]: ../../docs/adr/0219-re-platform-the-soc-onto-wazuh-5-starting-with-scratch.md
 [#414]: https://github.com/Gerrrt/HomeLab/issues/414
 [#834]: https://github.com/Gerrrt/HomeLab/issues/834
 [`build-the-soc-guest.md`]: ../../docs/runbooks/build-the-soc-guest.md
