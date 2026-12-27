@@ -9,8 +9,11 @@ desktop, which was reached through the Proxmox console alone
 `garuda` (VMID 162, `10.0.30.62`) is the analyst workstation of ADR-0091: Kali
 Purple's XFCE desktop, Wireshark and CyberChef, the OpenVAS of
 [ADR-0093](0093-run-openvas-on-garuda-on-demand-scoped-to-the-domain-by-nftables.md),
-and a seat for reading the SOC. Its desktop was only ever reached through
+and a seat for reading the SOC. The runbook reaches its desktop only through
 `Saruman`'s Proxmox console from Hicks (`build-the-analyst-workstation.md` §9).
+Installing this decision on 2026-12-27 found `xrdp` 0.10.7 already installed and
+running on `garuda`, outside the runbook and with nothing in front of it:
+`3389` answered every host on VLAN 30.
 That console is noVNC in a browser tab. It has no shared clipboard and no
 resizing, and it is a poor place to read alerts or a capture for an hour.
 

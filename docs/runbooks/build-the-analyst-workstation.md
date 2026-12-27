@@ -894,13 +894,17 @@ The table is not written into `/etc/nftables.conf`: that file begins with
    ssh -t analyst@10.0.30.62 'sudo install -d -m 0755 /etc/xrdp /etc/systemd/system/xrdp.service.d && sudo install -m 0644 -o root -g root garuda-in.nft /etc/xrdp/ && sudo install -m 0644 -o root -g root 10-garuda-fence.conf /etc/systemd/system/xrdp.service.d/ && rm garuda-in.nft 10-garuda-fence.conf && sudo nft -c -f /etc/xrdp/garuda-in.nft && sudo systemctl daemon-reload && echo fence-ready'
    ```
 
-3. Install `xrdp`. Its first start loads the fence:
+3. Install `xrdp`, then restart it, which loads the fence:
 
    ```bash
-   ssh -t analyst@10.0.30.62 'sudo apt-get update && sudo DEBIAN_FRONTEND=noninteractive apt-get -y install xrdp xorgxrdp && sudo systemctl enable --now xrdp && systemctl is-active xrdp'
+   ssh -t analyst@10.0.30.62 'sudo apt-get update && sudo DEBIAN_FRONTEND=noninteractive apt-get -y install xrdp xorgxrdp && sudo systemctl enable xrdp && sudo systemctl restart xrdp && systemctl is-active xrdp'
    ```
 
-   It prints `active`.
+   It prints `active`. **Restart, not `enable --now`.** On 2026-12-27 `xrdp`
+   0.10.7 was already installed and running on `garuda`, with no fence, so
+   `3389` answered the whole segment. `enable --now` leaves a running unit
+   alone, so the fence's `ExecStartPre` never ran and step 5 printed
+   `OPEN-STOP`. A restart always runs it.
 
 4. Check that the fence is loaded:
 
