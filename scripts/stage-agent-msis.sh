@@ -67,8 +67,10 @@ DATA="${SOC_DATA_DIR:-$(stack_setting SOC_DATA_DIR)}"
 DATA="${DATA:-/srv/soc-data}"
 OUT="${DATA}/agent-msi"
 DATASTORE="${DATA}/velociraptor"
-WAZUH_BASE="${WAZUH_MSI_BASE:-https://packages.wazuh.com/4.x/windows}"
-WAZUH_DEB_BASE="${WAZUH_DEB_BASE:-https://packages.wazuh.com/4.x/apt/pool/main/w/wazuh-agent}"
+# 5.x publishes under production/, and names its packages without the -1
+# revision 4.x carried: wazuh-agent-5.0.0.msi, wazuh-agent_5.0.0_amd64.deb.
+WAZUH_BASE="${WAZUH_MSI_BASE:-https://packages.wazuh.com/production/5.x/windows}"
+WAZUH_DEB_BASE="${WAZUH_DEB_BASE:-https://packages.wazuh.com/production/5.x/apt/pool/main/w/wazuh-agent}"
 VELO_CONTAINER="${VELO_CONTAINER:-soc-velociraptor}"
 
 [[ ${EUID} -eq 0 ]] || die "run as root: the Velociraptor datastore is root's"
@@ -102,11 +104,11 @@ trap 'rm -rf "${stage}"' EXIT
 
 info "Wazuh ${wazuh_version}, from ${WAZUH_BASE}"
 curl -fsSL --proto '=https' -o "${stage}/wazuh-agent-${wazuh_version}.msi" \
-  "${WAZUH_BASE}/wazuh-agent-${wazuh_version}-1.msi" \
-  || die "could not fetch wazuh-agent-${wazuh_version}-1.msi"
+  "${WAZUH_BASE}/wazuh-agent-${wazuh_version}.msi" \
+  || die "could not fetch wazuh-agent-${wazuh_version}.msi"
 got="$(sha256sum "${stage}/wazuh-agent-${wazuh_version}.msi" | cut -d' ' -f1)"
 [[ "${got}" == "${wazuh_sha}" ]] \
-  || die "wazuh-agent-${wazuh_version}-1.msi is ${got}, the role pins ${wazuh_sha}"
+  || die "wazuh-agent-${wazuh_version}.msi is ${got}, the role pins ${wazuh_sha}"
 ok "wazuh-agent-${wazuh_version}.msi matches the pin"
 
 info "Velociraptor ${velo_version}, by hash, from ${DATASTORE}"
@@ -127,11 +129,11 @@ ok "velociraptor-client-${velo_version}.msi matches the pin (${found#"${DATASTOR
 wazuh_deb="wazuh-agent_${wazuh_deb_version}_amd64.deb"
 info "Wazuh ${wazuh_deb_version} for Debian, from ${WAZUH_DEB_BASE}"
 curl -fsSL --proto '=https' -o "${stage}/${wazuh_deb}" \
-  "${WAZUH_DEB_BASE}/wazuh-agent_${wazuh_deb_version}-1_amd64.deb" \
-  || die "could not fetch wazuh-agent_${wazuh_deb_version}-1_amd64.deb"
+  "${WAZUH_DEB_BASE}/${wazuh_deb}" \
+  || die "could not fetch ${wazuh_deb}"
 got="$(sha256sum "${stage}/${wazuh_deb}" | cut -d' ' -f1)"
 [[ "${got}" == "${wazuh_deb_sha}" ]] \
-  || die "wazuh-agent_${wazuh_deb_version}-1_amd64.deb is ${got}, linux-agents.yaml pins ${wazuh_deb_sha}"
+  || die "${wazuh_deb} is ${got}, linux-agents.yaml pins ${wazuh_deb_sha}"
 ok "${wazuh_deb} matches the pin"
 
 # The server's own version names the client it builds.

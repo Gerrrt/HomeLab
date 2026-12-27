@@ -988,7 +988,9 @@ Where things get broken on purpose.
   works from. It is a Kea reservation by the MAC `tofu/` pins,
   always on and not tagged `on-demand`. It is not a lab-domain member, so it
   resolves at `10.0.30.1`. It needs no rule of its own: Hicks reaches its
-  console through `Saruman`, its Alloy pushes to `alexander` within the
+  console through `Saruman` and its desktop over RDP, which a table on
+  `garuda` keeps from the rest of the segment
+  ([ADR-0234](adr/0234-reach-garuda-over-rdp-from-hicks.md)), its Alloy pushes to `alexander` within the
   segment, its Wazuh agent and Velociraptor client report to `odin` within
   the segment
   ([ADR-0092](adr/0092-enrol-garuda-in-odins-soc-with-debian-packages-staged-on-odin.md)),
