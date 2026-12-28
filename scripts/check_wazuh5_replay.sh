@@ -120,10 +120,11 @@ fi
 # Up when the security plugin answers, then the Content Manager's spaces exist.
 up=0
 for _ in $(seq 1 120); do
-  if docker exec "${name}" curl -fks https://localhost:9200/_plugins/_security/health 2>/dev/null | grep -q '"status":"UP"'; then
+  health=$(docker exec "${name}" curl -fks https://localhost:9200/_plugins/_security/health 2>/dev/null || true)
+  if [[ "${health}" == *'"status":"UP"'* ]]; then
     up=1; break
   fi
-  docker inspect -f '{{.State.Running}}' "${name}" 2>/dev/null | grep -q true || break
+  [[ "$(docker inspect -f '{{.State.Running}}' "${name}" 2>/dev/null || true)" == true ]] || break
   sleep 5
 done
 if ((!up)); then
@@ -133,7 +134,9 @@ fi
 
 ready=0
 for _ in $(seq 1 90); do
-  docker logs "${name}" 2>&1 | grep -q "Engine load for standard space completed" && { ready=1; break; }
+  if [[ "$(docker logs "${name}" 2>&1 || true)" == *"Engine load for standard space completed"* ]]; then
+    ready=1; break
+  fi
   sleep 5
 done
 ((ready)) || fail "the indexer never handed its standard ruleset to the engine (7.5 minutes)"
