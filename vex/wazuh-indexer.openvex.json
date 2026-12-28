@@ -1,0 +1,104 @@
+{
+  "@context": "https://openvex.dev/ns/v0.2.0",
+  "@id": "https://github.com/Gerrrt/HomeLab/tree/main/vex/wazuh-indexer",
+  "author": "Gerrrt",
+  "timestamp": "2026-12-28T00:00:00Z",
+  "version": 1,
+  "statements": [
+    {
+      "vulnerability": {
+        "name": "CVE-2026-75595"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-indexer@sha256%3A1be5e14fe24ad87935f8f7fd1b8a801ccb3829dac61ad7d2299ca508fd34d61e",
+          "subcomponents": [
+            {
+              "@id": "pkg:maven/io.netty/netty-handler"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-75595 needs SNI routing: an SniHandler or SslClientHelloHandler choosing per-name SslContexts. In the pinned image no class outside io/netty/handler/ssl references either one, in any of its 433 jars other than netty-handler itself (4.2.12 in transport-netty4, security and notifications; 4.1.132 bundled in security-analytics-commons for its AWS client). The security plugin builds one SslHandler per listener from opensearch.yml. Checked 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-8763"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-indexer@sha256%3A1be5e14fe24ad87935f8f7fd1b8a801ccb3829dac61ad7d2299ca508fd34d61e",
+          "subcomponents": [
+            {
+              "@id": "pkg:maven/org.bouncycastle/bc-fips"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-8763 is a bypass of a CA's rfc822Name/URI name constraints. Every certificate the indexer trusts chains to root-ca.pem from the vendored 5.x wazuh-certs-tool.sh, whose v3_ca section sets basicConstraints and keyUsage only; the tool writes no nameConstraints anywhere, so there is no constraint to bypass. Checked 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-110985"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-indexer@sha256%3A1be5e14fe24ad87935f8f7fd1b8a801ccb3829dac61ad7d2299ca508fd34d61e",
+          "subcomponents": [
+            {
+              "@id": "pkg:maven/org.apache.kafka/kafka-clients"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-110985 is the broker's SASL/OAUTHBEARER token validator skipping checks when no JWKS URL is set. kafka-clients 4.2.0 ships only in plugins/wazuh-indexer-security, where its one user is the audit log's KafkaSink (a producer). The indexer is never a Kafka broker, and the sink is not configured: opensearch.yml sets plugins.security.audit.type: internal_opensearch_data_stream. Checked by searching every class in the plugin's jars, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-111108"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-indexer@sha256%3A1be5e14fe24ad87935f8f7fd1b8a801ccb3829dac61ad7d2299ca508fd34d61e",
+          "subcomponents": [
+            {
+              "@id": "pkg:maven/org.apache.kafka/kafka-clients"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-111108 is a broker running out of memory on a request that declares a huge array length. kafka-clients 4.2.0 ships only in plugins/wazuh-indexer-security, where its one user is the audit log's KafkaSink (a producer). The indexer is never a Kafka broker, and the sink is not configured: opensearch.yml sets plugins.security.audit.type: internal_opensearch_data_stream. Checked by searching every class in the plugin's jars, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-111115"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-indexer@sha256%3A1be5e14fe24ad87935f8f7fd1b8a801ccb3829dac61ad7d2299ca508fd34d61e",
+          "subcomponents": [
+            {
+              "@id": "pkg:maven/org.apache.kafka/kafka-clients"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-111115 is a broker running out of memory on tagged fields in a flexible-version request. kafka-clients 4.2.0 ships only in plugins/wazuh-indexer-security, where its one user is the audit log's KafkaSink (a producer). The indexer is never a Kafka broker, and the sink is not configured: opensearch.yml sets plugins.security.audit.type: internal_opensearch_data_stream. Checked by searching every class in the plugin's jars, 2026-12-28."
+    }
+  ]
+}

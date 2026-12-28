@@ -1,0 +1,47 @@
+{
+  "@context": "https://openvex.dev/ns/v0.2.0",
+  "@id": "https://github.com/Gerrrt/HomeLab/tree/main/vex/wazuh-dashboard",
+  "author": "Gerrrt",
+  "timestamp": "2026-12-28T00:00:00Z",
+  "version": 1,
+  "statements": [
+    {
+      "vulnerability": {
+        "name": "CVE-2026-137199"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-dashboard@sha256%3A8cada682eeda00c522f2926ee7e4a944db0a8e145c72d4021f251da09fea2db1",
+          "subcomponents": [
+            {
+              "@id": "pkg:npm/cross-spawn"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-137199 is command injection when cross-spawn runs a batch file on Windows. The image is Linux. Its only runtime dependent is execa, and nothing in src/, plugins/ or node_modules outside those two packages requires execa or cross-spawn. Checked in the pinned image, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-59873"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-dashboard@sha256%3A8cada682eeda00c522f2926ee7e4a944db0a8e145c72d4021f251da09fea2db1",
+          "subcomponents": [
+            {
+              "@id": "pkg:npm/tar"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-59873 is a denial of service when tar parses unbounded input. Nothing in src/, plugins/ or node_modules outside node_modules/tar requires or imports tar, so the dashboard never parses a tar stream. Checked in the pinned image, 2026-12-28."
+    }
+  ]
+}
