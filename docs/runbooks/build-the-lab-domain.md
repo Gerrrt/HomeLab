@@ -1112,7 +1112,7 @@ which reads their Sysmon:
 100123 was seen on the lab on 2026-12-23
 ([exercise](../exercises/2026-12-23-rc4-kerberoast-refusal.md)); the rest are
 proved on replayed events only (`weakness-use.json` and `managed-passwords.json`
-in `stacks/soc/wazuh/manager/tests/`), written from Microsoft's field
+in `stacks/soc/wazuh/ruleset/tests/`), written from Microsoft's field
 documentation. Three limits:
 
 - S4U2Self on its own leaves *Transmitted Services* empty, so 100124 does not

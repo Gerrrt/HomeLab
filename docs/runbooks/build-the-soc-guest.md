@@ -480,7 +480,7 @@ python3 scripts/wazuh5_ruleset.py load --container soc-wazuh-indexer
 ```
 
 It reaches the indexer through `docker exec` with the admin certificate the
-stack mounts, so no password is typed. It puts `stacks/scratch/wazuh/ruleset/`
+stack mounts, so no password is typed. It puts `stacks/soc/wazuh/ruleset/`
 into the Content Manager's draft space, replays every case in its `tests/`, and
 promotes the lab's rules to the custom space only if every case passes. A
 failure promotes nothing and says which case. Run it again after any change

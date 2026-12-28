@@ -24,7 +24,7 @@ exercises gave it the score.
 | Score | Means | Evidence |
 | --- | --- | --- |
 | 1 | Configured | A rule names the technique, and nothing proves the rule fires |
-| 2 | Proved in CI | A rule naming it fires on a replayed event (Wazuh, `stacks/soc/wazuh/manager/tests/`) or a fixture line (Loki, `stacks/*/loki/tests/`) |
+| 2 | Proved in CI | A rule naming it fires on a replayed event (Wazuh, `stacks/soc/wazuh/ruleset/tests/`) or a fixture line (Loki, `stacks/*/loki/tests/`) |
 | 3 | Seen on the lab | A recorded exercise in [`docs/exercises/`](../exercises/README.md) lists it |
 
 A 3 means a recorded exercise ran the technique and the exercises index does
@@ -40,8 +40,10 @@ rules claim and what has been proved, nothing more.
 
 ## Where the techniques come from
 
-- **Wazuh:** each `<mitre><id>` in
-  [`local_rules.xml`](../../stacks/soc/wazuh/manager/rules/local_rules.xml).
+- **Wazuh:** the `mitre` block of each rule in
+  [`stacks/soc/wazuh/ruleset/rules/`](../../stacks/soc/wazuh/ruleset/rules),
+  the Wazuh 5.0 ruleset `odin` runs. A technique counts only where none of its
+  subtechniques is listed, so a rule for T1558.003 scores that cell alone.
 - **Loki:** the `attack` annotation on a rule, comma-separated, in
   `stacks/*/loki/rules/*.rules.yaml`.
 - **Exercises:** the *Techniques* column of the exercises index. A recovery

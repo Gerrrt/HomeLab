@@ -196,8 +196,8 @@ lab_laps_account: labadmin
 lab_laps_readers: LAPS Readers
 lab_laps_ou: "OU=Workstations,{{ lab_domain_dn }}"
 # The gMSA, without the $ its sAMAccountName ends in, and the one server that
-# runs as it. Wazuh rule 100130 names that server too
-# (stacks/soc/wazuh/manager/rules/local_rules.xml).
+# runs as it. Wazuh rule homelab-100130 names that server too
+# (stacks/soc/wazuh/ruleset/rules/).
 lab_gmsa_account: gmsa-task
 lab_gmsa_host: RAMUH
 
@@ -279,8 +279,8 @@ lab_weakness_localadmin_computer: RAMUH
 
 # --- Honey credentials (ADR-0188) ------------------------------------------
 # A Tier 1 service account nothing uses, made by roles/honey_credentials and
-# watched by Wazuh rules 100120 and 100121 in
-# stacks/soc/wazuh/manager/rules/local_rules.xml, which name it too:
+# watched by Wazuh rules homelab-100120 and homelab-100121 in
+# stacks/soc/wazuh/ruleset/rules/, which name it too:
 # scripts/check_detection_config.sh fails if the two disagree. The SPN names a
 # host that does not exist, so no client ever asks for its ticket by accident.
 # The description's "password" is a lure, not the password: trying it is a

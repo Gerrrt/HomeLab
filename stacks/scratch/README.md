@@ -58,7 +58,7 @@ Scratch is where the SOC's move to Wazuh 5.0 is proved before `odin` takes it
 and Filebeat and the cert-generator image are gone. So for Wazuh, scratch no
 longer mounts soc's configuration. It runs the 5.0 images' defaults with this
 guest's credentials and certificates. soc's detections come across as Sigma
-rules in [`wazuh/ruleset/`](wazuh/ruleset), loaded into the indexer after it
+rules in [`stacks/soc/wazuh/ruleset/`](../soc/wazuh/ruleset), loaded into the indexer after it
 starts (below), so a scratch investigation sees what `odin` would raise.
 
 Velociraptor is unchanged: its image and digest are soc's, and its
@@ -84,7 +84,7 @@ On 4.x a rule is XML the manager mounts. On 5.0 it is a Sigma document in the
 indexer, put there through the indexer's Content Manager API, and a detector
 turns its matches into findings in `wazuh-findings-v5-*`. Nothing on the host
 reads a rule file, so [`scripts/wazuh5_ruleset.py`](../../scripts/wazuh5_ruleset.py)
-is the bridge. [`wazuh/ruleset/`](wazuh/ruleset) is the source:
+is the bridge. [`stacks/soc/wazuh/ruleset/`](../soc/wazuh/ruleset) is the source:
 
 | Path | What it is |
 | --- | --- |
@@ -101,11 +101,10 @@ python3 scripts/wazuh5_ruleset.py load    # from the repository root, on diabolo
 test space, replays every case there, and only when all pass promotes to the
 custom space and points the `homelab` detector at the rules. It is idempotent:
 a second run changes nothing. `check`, which needs no indexer, runs in CI inside
-`check_detection_config.sh`. It also fails when `atomics.json`, `directory.json`,
-`honey-credentials.json`, `managed-passwords.json` or `weakness-use.json`
-no longer matches soc's file of that name, so a case
-changed in one is changed in both. Two of soc's atomics cases are now raised by 5.0's
-own rules (`schtasks /create` and a `Run` key), and their cases say so.
+`check_detection_config.sh`, and so does the replay: `check_wazuh5_replay.sh`
+boots soc's pinned 5.0 indexer alone and runs `load` against it. Two of the
+atomics cases are raised by 5.0's own rules (`schtasks /create` and a `Run`
+key), and their cases say so.
 
 The rule engine does not read a regex the way Python does. Measured on 5.0.0,
 each one is a check `check` makes:

@@ -1639,26 +1639,6 @@ services:
     image: ghcr.io/opentofu/opentofu:1.13.13@sha256:d81dd6c4c57a513130c322e491ee88aa0524ff210e84a0b2f117f36f789bcf5a
     command: ["version"]
 
-  # ---------------------------------------------------------------------------
-  # The Wazuh 4.14 manager, for scripts/check_detection_config.sh only. NOT part
-  # of any running stack: behind the `detections` profile, so `make up` neither
-  # starts nor pulls it, and here for `archiver`'s reason (#65).
-  #
-  # stacks/soc moved to Wazuh 5.0 (ADR-0233), which has no analysisd, but
-  # stacks/soc/wazuh/manager/'s rules and replay cases are still what CI's
-  # detection checks and the ATT&CK layer read until phase 6 of ADR-0219 moves
-  # them onto the 5.0 ruleset. They are 4.14 rules, so they are checked by the
-  # manager they were written for: this one, the release odin ran until the
-  # cutover. Phase 6 removes it with them.
-  #
-  # Its entrypoint is the image's init, so `command` is overridden by the check
-  # and this `true` is the harmless no-op if it is ever started by accident.
-  # ---------------------------------------------------------------------------
-  wazuh-manager-4:
-    profiles: ["detections"]
-    image: wazuh/wazuh-manager:4.14.12@sha256:f7886406c49da4aa4fe3636f3e9e2d564c8b97c45e72c28d6c73f011114a2290
-    entrypoint: ["true"]
-
 # Separate bridges, so that the apps published to Hicks (Grafana and
 # speedtest-tracker) share no network with Alertmanager or the socket proxy.
 # Each service joins only the networks of the peers it talks to.
