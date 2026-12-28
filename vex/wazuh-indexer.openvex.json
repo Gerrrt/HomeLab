@@ -99,6 +99,373 @@
       "status": "not_affected",
       "justification": "vulnerable_code_not_in_execute_path",
       "impact_statement": "CVE-2026-111115 is a broker running out of memory on tagged fields in a flexible-version request. kafka-clients 4.2.0 ships only in plugins/wazuh-indexer-security, where its one user is the audit log's KafkaSink (a producer). The indexer is never a Kafka broker, and the sink is not configured: opensearch.yml sets plugins.security.audit.type: internal_opensearch_data_stream. Checked by searching every class in the plugin's jars, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-55831"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-indexer@sha256%3A1be5e14fe24ad87935f8f7fd1b8a801ccb3829dac61ad7d2299ca508fd34d61e",
+          "subcomponents": [
+            {
+              "@id": "pkg:maven/io.netty/netty-codec-http"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-55831 is a denial of service through a SPDY SETTINGS frame. The indexer speaks no SPDY. No class outside io/netty refers to io/netty/handler/codec/spdy in any of the image's jars (only netty-codec-http's own module-info names the package), so the decoder is never in a pipeline. Checked by searching every class in the image's jars, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-55833"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-indexer@sha256%3A1be5e14fe24ad87935f8f7fd1b8a801ccb3829dac61ad7d2299ca508fd34d61e",
+          "subcomponents": [
+            {
+              "@id": "pkg:maven/io.netty/netty-codec-http"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-55833 is a denial of service through SPDY header blocks. The indexer speaks no SPDY. No class outside io/netty refers to io/netty/handler/codec/spdy in any of the image's jars (only netty-codec-http's own module-info names the package), so the decoder is never in a pipeline. Checked by searching every class in the image's jars, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-56745"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-indexer@sha256%3A1be5e14fe24ad87935f8f7fd1b8a801ccb3829dac61ad7d2299ca508fd34d61e",
+          "subcomponents": [
+            {
+              "@id": "pkg:maven/io.netty/netty-codec-http"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-56745 is a denial of service through SpdyHttpDecoder holding partial requests. The indexer speaks no SPDY. No class outside io/netty refers to io/netty/handler/codec/spdy in any of the image's jars (only netty-codec-http's own module-info names the package), so the decoder is never in a pipeline. Checked by searching every class in the image's jars, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-42583"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-indexer@sha256%3A1be5e14fe24ad87935f8f7fd1b8a801ccb3829dac61ad7d2299ca508fd34d61e",
+          "subcomponents": [
+            {
+              "@id": "pkg:maven/io.netty/netty-codec-compression"
+            },
+            {
+              "@id": "pkg:maven/io.netty/netty-codec"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-42583 is a denial of service through allocation in Lz4FrameDecoder. No class in the image refers to Lz4FrameDecoder, netty's own HTTP and HTTP/2 codecs included (their content decoders are gzip, deflate, brotli, zstd and snappy), so the decoder is never in a pipeline. This covers netty-codec-compression 4.2.12 and the netty-codec copy bundled in security-analytics-commons. Checked by searching every class in the image's jars, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-59901"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-indexer@sha256%3A1be5e14fe24ad87935f8f7fd1b8a801ccb3829dac61ad7d2299ca508fd34d61e",
+          "subcomponents": [
+            {
+              "@id": "pkg:maven/io.netty/netty-codec-compression"
+            },
+            {
+              "@id": "pkg:maven/io.netty/netty-codec"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-59901 is a denial of service through an infinite loop in Bzip2Decoder. No class in the image refers to Bzip2Decoder, netty's own HTTP and HTTP/2 codecs included (their content decoders are gzip, deflate, brotli, zstd and snappy), so the decoder is never in a pipeline. This covers netty-codec-compression 4.2.12 and the netty-codec copy bundled in security-analytics-commons. Checked by searching every class in the image's jars, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-42582"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-indexer@sha256%3A1be5e14fe24ad87935f8f7fd1b8a801ccb3829dac61ad7d2299ca508fd34d61e",
+          "subcomponents": [
+            {
+              "@id": "pkg:maven/io.netty/netty-codec-http3"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-42582 is a denial of service in Netty's HTTP/3 codec. HTTP/3 is off: http.protocol.http3.enabled is false, its default (read from a running copy of the pinned image's _cluster/settings), and stacks/soc sets no http3 option, so Netty4Http3ServerTransport never starts and no QUIC or HTTP/3 codec handles a packet. Checked 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-44892"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-indexer@sha256%3A1be5e14fe24ad87935f8f7fd1b8a801ccb3829dac61ad7d2299ca508fd34d61e",
+          "subcomponents": [
+            {
+              "@id": "pkg:maven/io.netty/netty-codec-http3"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-44892 is a denial of service in Netty's HTTP/3 codec. HTTP/3 is off: http.protocol.http3.enabled is false, its default (read from a running copy of the pinned image's _cluster/settings), and stacks/soc sets no http3 option, so Netty4Http3ServerTransport never starts and no QUIC or HTTP/3 codec handles a packet. Checked 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-48748"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-indexer@sha256%3A1be5e14fe24ad87935f8f7fd1b8a801ccb3829dac61ad7d2299ca508fd34d61e",
+          "subcomponents": [
+            {
+              "@id": "pkg:maven/io.netty/netty-codec-http3"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-48748 is a denial of service in Netty's HTTP/3 codec. HTTP/3 is off: http.protocol.http3.enabled is false, its default (read from a running copy of the pinned image's _cluster/settings), and stacks/soc sets no http3 option, so Netty4Http3ServerTransport never starts and no QUIC or HTTP/3 codec handles a packet. Checked 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-56816"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-indexer@sha256%3A1be5e14fe24ad87935f8f7fd1b8a801ccb3829dac61ad7d2299ca508fd34d61e",
+          "subcomponents": [
+            {
+              "@id": "pkg:maven/io.netty/netty-codec-http3"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-56816 is a denial of service in Netty's HTTP/3 codec. HTTP/3 is off: http.protocol.http3.enabled is false, its default (read from a running copy of the pinned image's _cluster/settings), and stacks/soc sets no http3 option, so Netty4Http3ServerTransport never starts and no QUIC or HTTP/3 codec handles a packet. Checked 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-44894"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-indexer@sha256%3A1be5e14fe24ad87935f8f7fd1b8a801ccb3829dac61ad7d2299ca508fd34d61e",
+          "subcomponents": [
+            {
+              "@id": "pkg:maven/io.netty/netty-codec-classes-quic"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-44894 is QUIC Retry-token validation in a QUIC server. HTTP/3 is off: http.protocol.http3.enabled is false, its default (read from a running copy of the pinned image's _cluster/settings), and stacks/soc sets no http3 option, so Netty4Http3ServerTransport never starts and no QUIC or HTTP/3 codec handles a packet. Checked 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-44249"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-indexer@sha256%3A1be5e14fe24ad87935f8f7fd1b8a801ccb3829dac61ad7d2299ca508fd34d61e",
+          "subcomponents": [
+            {
+              "@id": "pkg:maven/io.netty/netty-handler"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-44249 is an IPv6 subnet rule in Netty's IP filter handler. No class outside io/netty refers to io/netty/handler/ipfilter in any of the image's jars (only netty-handler's own module-info names the package), so the decoder is never in a pipeline. Checked by searching every class in the image's jars, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-56819"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-indexer@sha256%3A1be5e14fe24ad87935f8f7fd1b8a801ccb3829dac61ad7d2299ca508fd34d61e",
+          "subcomponents": [
+            {
+              "@id": "pkg:maven/io.netty/netty-codec-http2"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-56819 needs HTTP/2 content decompression through DelegatingDecompressorFrameListener. No class outside netty refers to it in any of the image's jars. Checked by searching every class in the image's jars, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-54512"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-indexer@sha256%3A1be5e14fe24ad87935f8f7fd1b8a801ccb3829dac61ad7d2299ca508fd34d61e",
+          "subcomponents": [
+            {
+              "@id": "pkg:maven/com.fasterxml.jackson.core/jackson-databind"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-54512 needs polymorphic typing: default typing turned on, or a @JsonTypeInfo type taking class names from the input. No class outside jackson calls activateDefaultTyping or enableDefaultTyping, and none carries @JsonTypeInfo, so every type the indexer binds is fixed at compile time. Checked by searching every class in the image's jars, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-54513"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-indexer@sha256%3A1be5e14fe24ad87935f8f7fd1b8a801ccb3829dac61ad7d2299ca508fd34d61e",
+          "subcomponents": [
+            {
+              "@id": "pkg:maven/com.fasterxml.jackson.core/jackson-databind"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-54513 needs polymorphic typing: default typing turned on, or a @JsonTypeInfo type taking class names from the input. No class outside jackson calls activateDefaultTyping or enableDefaultTyping, and none carries @JsonTypeInfo, so every type the indexer binds is fixed at compile time. Checked by searching every class in the image's jars, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-75140"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-indexer@sha256%3A1be5e14fe24ad87935f8f7fd1b8a801ccb3829dac61ad7d2299ca508fd34d61e",
+          "subcomponents": [
+            {
+              "@id": "pkg:maven/org.jsoup/jsoup"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-75140 is a denial of service parsing deeply nested XML. jsoup ships only in plugins/wazuh-indexer-reports-scheduler, and no class outside org/jsoup refers to it. Checked by searching every class in the image's jars, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-108106"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-indexer@sha256%3A1be5e14fe24ad87935f8f7fd1b8a801ccb3829dac61ad7d2299ca508fd34d61e",
+          "subcomponents": [
+            {
+              "@id": "pkg:maven/org.xerial.snappy/snappy-java"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-108106 is in snappy-java's decompression of a malformed stream. snappy-java ships only in plugins/wazuh-indexer-security, and its one user is kafka-clients' SnappyCompression; kafka-clients' one user is the audit log's KafkaSink, which is not configured (opensearch.yml sets plugins.security.audit.type: internal_opensearch_data_stream). Checked by searching every class in the image's jars, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-93451"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-indexer@sha256%3A1be5e14fe24ad87935f8f7fd1b8a801ccb3829dac61ad7d2299ca508fd34d61e",
+          "subcomponents": [
+            {
+              "@id": "pkg:maven/org.xerial.snappy/snappy-java"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-93451 is in snappy-java's decompression of a malformed stream. snappy-java ships only in plugins/wazuh-indexer-security, and its one user is kafka-clients' SnappyCompression; kafka-clients' one user is the audit log's KafkaSink, which is not configured (opensearch.yml sets plugins.security.audit.type: internal_opensearch_data_stream). Checked by searching every class in the image's jars, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-93452"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-indexer@sha256%3A1be5e14fe24ad87935f8f7fd1b8a801ccb3829dac61ad7d2299ca508fd34d61e",
+          "subcomponents": [
+            {
+              "@id": "pkg:maven/org.xerial.snappy/snappy-java"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-93452 is in snappy-java's decompression of a malformed stream. snappy-java ships only in plugins/wazuh-indexer-security, and its one user is kafka-clients' SnappyCompression; kafka-clients' one user is the audit log's KafkaSink, which is not configured (opensearch.yml sets plugins.security.audit.type: internal_opensearch_data_stream). Checked by searching every class in the image's jars, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-106451"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-indexer@sha256%3A1be5e14fe24ad87935f8f7fd1b8a801ccb3829dac61ad7d2299ca508fd34d61e",
+          "subcomponents": [
+            {
+              "@id": "pkg:maven/at.yawk.lz4/lz4-java"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-106451 is Native.load() writing its native library to a predictable path in a shared temp directory. lz4-java ships only in plugins/wazuh-indexer-security, and its only users are netty's Lz4FrameDecoder and Lz4FrameEncoder, which nothing refers to, and kafka-clients' LZ4 codec behind the unconfigured KafkaSink, so the native loader never runs. The indexer's java.io.tmpdir is also a private directory (jvm.options: -Djava.io.tmpdir=${OPENSEARCH_TMPDIR}). Checked by searching every class in the image's jars, 2026-12-28."
     }
   ]
 }

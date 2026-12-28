@@ -42,6 +42,1013 @@
       "status": "not_affected",
       "justification": "vulnerable_code_not_in_execute_path",
       "impact_statement": "CVE-2026-59873 is a denial of service when tar parses unbounded input. Nothing in src/, plugins/ or node_modules outside node_modules/tar requires or imports tar, so the dashboard never parses a tar stream. Checked in the pinned image, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-140118"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-dashboard@sha256%3A8cada682eeda00c522f2926ee7e4a944db0a8e145c72d4021f251da09fea2db1",
+          "subcomponents": [
+            {
+              "@id": "pkg:npm/tar"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-140118 is in tar's parsing or extraction of an archive. The dashboard never reads or writes one. Nothing in src/, plugins/ or node_modules outside the package itself requires or imports tar. Checked in the pinned image, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-140119"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-dashboard@sha256%3A8cada682eeda00c522f2926ee7e4a944db0a8e145c72d4021f251da09fea2db1",
+          "subcomponents": [
+            {
+              "@id": "pkg:npm/tar"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-140119 is in tar's parsing or extraction of an archive. The dashboard never reads or writes one. Nothing in src/, plugins/ or node_modules outside the package itself requires or imports tar. Checked in the pinned image, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-140229"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-dashboard@sha256%3A8cada682eeda00c522f2926ee7e4a944db0a8e145c72d4021f251da09fea2db1",
+          "subcomponents": [
+            {
+              "@id": "pkg:npm/tar"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-140229 is in tar's parsing or extraction of an archive. The dashboard never reads or writes one. Nothing in src/, plugins/ or node_modules outside the package itself requires or imports tar. Checked in the pinned image, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-140230"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-dashboard@sha256%3A8cada682eeda00c522f2926ee7e4a944db0a8e145c72d4021f251da09fea2db1",
+          "subcomponents": [
+            {
+              "@id": "pkg:npm/tar"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-140230 is in tar's parsing or extraction of an archive. The dashboard never reads or writes one. Nothing in src/, plugins/ or node_modules outside the package itself requires or imports tar. Checked in the pinned image, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-140231"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-dashboard@sha256%3A8cada682eeda00c522f2926ee7e4a944db0a8e145c72d4021f251da09fea2db1",
+          "subcomponents": [
+            {
+              "@id": "pkg:npm/tar"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-140231 is in tar's parsing or extraction of an archive. The dashboard never reads or writes one. Nothing in src/, plugins/ or node_modules outside the package itself requires or imports tar. Checked in the pinned image, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-140234"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-dashboard@sha256%3A8cada682eeda00c522f2926ee7e4a944db0a8e145c72d4021f251da09fea2db1",
+          "subcomponents": [
+            {
+              "@id": "pkg:npm/tar"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-140234 is in tar's parsing or extraction of an archive. The dashboard never reads or writes one. Nothing in src/, plugins/ or node_modules outside the package itself requires or imports tar. Checked in the pinned image, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-140235"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-dashboard@sha256%3A8cada682eeda00c522f2926ee7e4a944db0a8e145c72d4021f251da09fea2db1",
+          "subcomponents": [
+            {
+              "@id": "pkg:npm/tar"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-140235 is in tar's parsing or extraction of an archive. The dashboard never reads or writes one. Nothing in src/, plugins/ or node_modules outside the package itself requires or imports tar. Checked in the pinned image, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-140236"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-dashboard@sha256%3A8cada682eeda00c522f2926ee7e4a944db0a8e145c72d4021f251da09fea2db1",
+          "subcomponents": [
+            {
+              "@id": "pkg:npm/tar"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-140236 is in tar's parsing or extraction of an archive. The dashboard never reads or writes one. Nothing in src/, plugins/ or node_modules outside the package itself requires or imports tar. Checked in the pinned image, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-140238"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-dashboard@sha256%3A8cada682eeda00c522f2926ee7e4a944db0a8e145c72d4021f251da09fea2db1",
+          "subcomponents": [
+            {
+              "@id": "pkg:npm/tar"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-140238 is in tar's parsing or extraction of an archive. The dashboard never reads or writes one. Nothing in src/, plugins/ or node_modules outside the package itself requires or imports tar. Checked in the pinned image, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-140239"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-dashboard@sha256%3A8cada682eeda00c522f2926ee7e4a944db0a8e145c72d4021f251da09fea2db1",
+          "subcomponents": [
+            {
+              "@id": "pkg:npm/tar"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-140239 is in tar's parsing or extraction of an archive. The dashboard never reads or writes one. Nothing in src/, plugins/ or node_modules outside the package itself requires or imports tar. Checked in the pinned image, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-140240"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-dashboard@sha256%3A8cada682eeda00c522f2926ee7e4a944db0a8e145c72d4021f251da09fea2db1",
+          "subcomponents": [
+            {
+              "@id": "pkg:npm/tar"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-140240 is in tar's parsing or extraction of an archive. The dashboard never reads or writes one. Nothing in src/, plugins/ or node_modules outside the package itself requires or imports tar. Checked in the pinned image, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-140242"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-dashboard@sha256%3A8cada682eeda00c522f2926ee7e4a944db0a8e145c72d4021f251da09fea2db1",
+          "subcomponents": [
+            {
+              "@id": "pkg:npm/tar"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-140242 is in tar's parsing or extraction of an archive. The dashboard never reads or writes one. Nothing in src/, plugins/ or node_modules outside the package itself requires or imports tar. Checked in the pinned image, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-140244"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-dashboard@sha256%3A8cada682eeda00c522f2926ee7e4a944db0a8e145c72d4021f251da09fea2db1",
+          "subcomponents": [
+            {
+              "@id": "pkg:npm/tar"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-140244 is in tar's parsing or extraction of an archive. The dashboard never reads or writes one. Nothing in src/, plugins/ or node_modules outside the package itself requires or imports tar. Checked in the pinned image, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-140245"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-dashboard@sha256%3A8cada682eeda00c522f2926ee7e4a944db0a8e145c72d4021f251da09fea2db1",
+          "subcomponents": [
+            {
+              "@id": "pkg:npm/tar"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-140245 is in tar's parsing or extraction of an archive. The dashboard never reads or writes one. Nothing in src/, plugins/ or node_modules outside the package itself requires or imports tar. Checked in the pinned image, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-140246"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-dashboard@sha256%3A8cada682eeda00c522f2926ee7e4a944db0a8e145c72d4021f251da09fea2db1",
+          "subcomponents": [
+            {
+              "@id": "pkg:npm/tar"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-140246 is in tar's parsing or extraction of an archive. The dashboard never reads or writes one. Nothing in src/, plugins/ or node_modules outside the package itself requires or imports tar. Checked in the pinned image, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-140247"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-dashboard@sha256%3A8cada682eeda00c522f2926ee7e4a944db0a8e145c72d4021f251da09fea2db1",
+          "subcomponents": [
+            {
+              "@id": "pkg:npm/tar"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-140247 is in tar's parsing or extraction of an archive. The dashboard never reads or writes one. Nothing in src/, plugins/ or node_modules outside the package itself requires or imports tar. Checked in the pinned image, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-140249"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-dashboard@sha256%3A8cada682eeda00c522f2926ee7e4a944db0a8e145c72d4021f251da09fea2db1",
+          "subcomponents": [
+            {
+              "@id": "pkg:npm/tar"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-140249 is in tar's parsing or extraction of an archive. The dashboard never reads or writes one. Nothing in src/, plugins/ or node_modules outside the package itself requires or imports tar. Checked in the pinned image, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-140250"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-dashboard@sha256%3A8cada682eeda00c522f2926ee7e4a944db0a8e145c72d4021f251da09fea2db1",
+          "subcomponents": [
+            {
+              "@id": "pkg:npm/tar"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-140250 is in tar's parsing or extraction of an archive. The dashboard never reads or writes one. Nothing in src/, plugins/ or node_modules outside the package itself requires or imports tar. Checked in the pinned image, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-59874"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-dashboard@sha256%3A8cada682eeda00c522f2926ee7e4a944db0a8e145c72d4021f251da09fea2db1",
+          "subcomponents": [
+            {
+              "@id": "pkg:npm/tar"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-59874 is in tar's parsing or extraction of an archive. The dashboard never reads or writes one. Nothing in src/, plugins/ or node_modules outside the package itself requires or imports tar. Checked in the pinned image, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-73566"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-dashboard@sha256%3A8cada682eeda00c522f2926ee7e4a944db0a8e145c72d4021f251da09fea2db1",
+          "subcomponents": [
+            {
+              "@id": "pkg:npm/tar"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-73566 is in tar's parsing or extraction of an archive. The dashboard never reads or writes one. Nothing in src/, plugins/ or node_modules outside the package itself requires or imports tar. Checked in the pinned image, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-137197"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-dashboard@sha256%3A8cada682eeda00c522f2926ee7e4a944db0a8e145c72d4021f251da09fea2db1",
+          "subcomponents": [
+            {
+              "@id": "pkg:npm/cross-spawn"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-137197 is in cross-spawn's Windows command-line escaping, and the image is Linux. Its only runtime dependent is execa, and nothing outside those two packages requires either. Checked in the pinned image, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-137198"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-dashboard@sha256%3A8cada682eeda00c522f2926ee7e4a944db0a8e145c72d4021f251da09fea2db1",
+          "subcomponents": [
+            {
+              "@id": "pkg:npm/cross-spawn"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-137198 is in cross-spawn's Windows command-line escaping, and the image is Linux. Its only runtime dependent is execa, and nothing outside those two packages requires either. Checked in the pinned image, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-102990"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-dashboard@sha256%3A8cada682eeda00c522f2926ee7e4a944db0a8e145c72d4021f251da09fea2db1",
+          "subcomponents": [
+            {
+              "@id": "pkg:npm/basic-ftp"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-102990 is in basic-ftp's FTP client. Its only path in is the security plugin's OpenID auth (proxy-agent, then pac-proxy-agent, then get-uri fetching an ftp:// PAC file). Neither the image's opensearch_dashboards.yml nor stacks/soc sets opensearch_security.auth.type, so the default basic auth runs, the OpenID code never loads, and no PAC URL is set. Checked in the pinned image, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-102276"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-dashboard@sha256%3A8cada682eeda00c522f2926ee7e4a944db0a8e145c72d4021f251da09fea2db1",
+          "subcomponents": [
+            {
+              "@id": "pkg:npm/brace-expansion"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
+      "impact_statement": "CVE-2026-102276 is a denial of service from a crafted brace pattern. The dashboard's server-side minimatch patterns come from its own config (console proxyConfig) and fixed glob calls; the index-management filterByMinimatch helper runs only in the browser bundle, on the user's own patterns in their own tab. No request-controlled string reaches brace expansion on the server. Checked in the pinned image, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-102278"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-dashboard@sha256%3A8cada682eeda00c522f2926ee7e4a944db0a8e145c72d4021f251da09fea2db1",
+          "subcomponents": [
+            {
+              "@id": "pkg:npm/brace-expansion"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
+      "impact_statement": "CVE-2026-102278 is a denial of service from a crafted brace pattern. The dashboard's server-side minimatch patterns come from its own config (console proxyConfig) and fixed glob calls; the index-management filterByMinimatch helper runs only in the browser bundle, on the user's own patterns in their own tab. No request-controlled string reaches brace expansion on the server. Checked in the pinned image, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-13149"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-dashboard@sha256%3A8cada682eeda00c522f2926ee7e4a944db0a8e145c72d4021f251da09fea2db1",
+          "subcomponents": [
+            {
+              "@id": "pkg:npm/brace-expansion"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
+      "impact_statement": "CVE-2026-13149 is a denial of service from a crafted brace pattern. The dashboard's server-side minimatch patterns come from its own config (console proxyConfig) and fixed glob calls; the index-management filterByMinimatch helper runs only in the browser bundle, on the user's own patterns in their own tab. No request-controlled string reaches brace expansion on the server. Checked in the pinned image, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-14257"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-dashboard@sha256%3A8cada682eeda00c522f2926ee7e4a944db0a8e145c72d4021f251da09fea2db1",
+          "subcomponents": [
+            {
+              "@id": "pkg:npm/brace-expansion"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
+      "impact_statement": "CVE-2026-14257 is a denial of service from a crafted brace pattern. The dashboard's server-side minimatch patterns come from its own config (console proxyConfig) and fixed glob calls; the index-management filterByMinimatch helper runs only in the browser bundle, on the user's own patterns in their own tab. No request-controlled string reaches brace expansion on the server. Checked in the pinned image, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-69152"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-dashboard@sha256%3A8cada682eeda00c522f2926ee7e4a944db0a8e145c72d4021f251da09fea2db1",
+          "subcomponents": [
+            {
+              "@id": "pkg:npm/brace-expansion"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
+      "impact_statement": "CVE-2026-69152 is a denial of service from a crafted brace pattern. The dashboard's server-side minimatch patterns come from its own config (console proxyConfig) and fixed glob calls; the index-management filterByMinimatch helper runs only in the browser bundle, on the user's own patterns in their own tab. No request-controlled string reaches brace expansion on the server. Checked in the pinned image, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-44665"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-dashboard@sha256%3A8cada682eeda00c522f2926ee7e4a944db0a8e145c72d4021f251da09fea2db1",
+          "subcomponents": [
+            {
+              "@id": "pkg:npm/fast-xml-builder"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-44665 is in XML building. No code calls XMLBuilder or json2xml; the AWS SDK's xml-builder that pulls the package in uses only XMLParser. Checked in the pinned image, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-12143"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-dashboard@sha256%3A8cada682eeda00c522f2926ee7e4a944db0a8e145c72d4021f251da09fea2db1",
+          "subcomponents": [
+            {
+              "@id": "pkg:npm/form-data"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-12143 is in form-data 4.0.4, whose only copy is under reportsDashboards/node_modules and whose only requirer is jsdom, which nothing requires. Checked in the pinned image, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-46625"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-dashboard@sha256%3A8cada682eeda00c522f2926ee7e4a944db0a8e145c72d4021f251da09fea2db1",
+          "subcomponents": [
+            {
+              "@id": "pkg:npm/js-cookie"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-46625 is in js-cookie 2.2.1, whose only requirer is react-use's useCookie hook, which no code calls. Checked in the pinned image, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-67213"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-dashboard@sha256%3A8cada682eeda00c522f2926ee7e4a944db0a8e145c72d4021f251da09fea2db1",
+          "subcomponents": [
+            {
+              "@id": "pkg:npm/nanoid"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
+      "impact_statement": "CVE-2026-67213 needs an attacker-chosen size or alphabet. The only caller, mapbox-gl-draw's id.js, uses customAlphabet with a fixed alphabet and a fixed size of 32. Checked in the pinned image, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-67214"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-dashboard@sha256%3A8cada682eeda00c522f2926ee7e4a944db0a8e145c72d4021f251da09fea2db1",
+          "subcomponents": [
+            {
+              "@id": "pkg:npm/nanoid"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
+      "impact_statement": "CVE-2026-67214 needs an attacker-chosen size or alphabet. The only caller, mapbox-gl-draw's id.js, uses customAlphabet with a fixed alphabet and a fixed size of 32. Checked in the pinned image, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-73086"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-dashboard@sha256%3A8cada682eeda00c522f2926ee7e4a944db0a8e145c72d4021f251da09fea2db1",
+          "subcomponents": [
+            {
+              "@id": "pkg:npm/nanoid"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
+      "impact_statement": "CVE-2026-73086 needs an attacker-chosen size or alphabet. The only caller, mapbox-gl-draw's id.js, uses customAlphabet with a fixed alphabet and a fixed size of 32. Checked in the pinned image, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-118779"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-dashboard@sha256%3A8cada682eeda00c522f2926ee7e4a944db0a8e145c72d4021f251da09fea2db1",
+          "subcomponents": [
+            {
+              "@id": "pkg:npm/node-forge"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
+      "impact_statement": "CVE-2026-118779 is in node-forge's parsing or verification of untrusted certificates, signatures or ASN.1. node-forge's callers are the security plugin's pkcs12 loader (used only when a keystore is configured; the dashboard is given PEM files), bin/resolve-credentials.js (mints its own CA and leaf from local files) and node-jose in telemetry's encrypt.js (encryption only). None verifies a certificate chain or signature, or parses ASN.1, from a remote party. Checked in the pinned image, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-118782"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-dashboard@sha256%3A8cada682eeda00c522f2926ee7e4a944db0a8e145c72d4021f251da09fea2db1",
+          "subcomponents": [
+            {
+              "@id": "pkg:npm/node-forge"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
+      "impact_statement": "CVE-2026-118782 is in node-forge's parsing or verification of untrusted certificates, signatures or ASN.1. node-forge's callers are the security plugin's pkcs12 loader (used only when a keystore is configured; the dashboard is given PEM files), bin/resolve-credentials.js (mints its own CA and leaf from local files) and node-jose in telemetry's encrypt.js (encryption only). None verifies a certificate chain or signature, or parses ASN.1, from a remote party. Checked in the pinned image, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-119187"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-dashboard@sha256%3A8cada682eeda00c522f2926ee7e4a944db0a8e145c72d4021f251da09fea2db1",
+          "subcomponents": [
+            {
+              "@id": "pkg:npm/node-forge"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
+      "impact_statement": "CVE-2026-119187 is in node-forge's parsing or verification of untrusted certificates, signatures or ASN.1. node-forge's callers are the security plugin's pkcs12 loader (used only when a keystore is configured; the dashboard is given PEM files), bin/resolve-credentials.js (mints its own CA and leaf from local files) and node-jose in telemetry's encrypt.js (encryption only). None verifies a certificate chain or signature, or parses ASN.1, from a remote party. Checked in the pinned image, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-119188"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-dashboard@sha256%3A8cada682eeda00c522f2926ee7e4a944db0a8e145c72d4021f251da09fea2db1",
+          "subcomponents": [
+            {
+              "@id": "pkg:npm/node-forge"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
+      "impact_statement": "CVE-2026-119188 is in node-forge's parsing or verification of untrusted certificates, signatures or ASN.1. node-forge's callers are the security plugin's pkcs12 loader (used only when a keystore is configured; the dashboard is given PEM files), bin/resolve-credentials.js (mints its own CA and leaf from local files) and node-jose in telemetry's encrypt.js (encryption only). None verifies a certificate chain or signature, or parses ASN.1, from a remote party. Checked in the pinned image, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-119190"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-dashboard@sha256%3A8cada682eeda00c522f2926ee7e4a944db0a8e145c72d4021f251da09fea2db1",
+          "subcomponents": [
+            {
+              "@id": "pkg:npm/node-forge"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
+      "impact_statement": "CVE-2026-119190 is in node-forge's parsing or verification of untrusted certificates, signatures or ASN.1. node-forge's callers are the security plugin's pkcs12 loader (used only when a keystore is configured; the dashboard is given PEM files), bin/resolve-credentials.js (mints its own CA and leaf from local files) and node-jose in telemetry's encrypt.js (encryption only). None verifies a certificate chain or signature, or parses ASN.1, from a remote party. Checked in the pinned image, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-119191"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-dashboard@sha256%3A8cada682eeda00c522f2926ee7e4a944db0a8e145c72d4021f251da09fea2db1",
+          "subcomponents": [
+            {
+              "@id": "pkg:npm/node-forge"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
+      "impact_statement": "CVE-2026-119191 is in node-forge's parsing or verification of untrusted certificates, signatures or ASN.1. node-forge's callers are the security plugin's pkcs12 loader (used only when a keystore is configured; the dashboard is given PEM files), bin/resolve-credentials.js (mints its own CA and leaf from local files) and node-jose in telemetry's encrypt.js (encryption only). None verifies a certificate chain or signature, or parses ASN.1, from a remote party. Checked in the pinned image, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-119192"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-dashboard@sha256%3A8cada682eeda00c522f2926ee7e4a944db0a8e145c72d4021f251da09fea2db1",
+          "subcomponents": [
+            {
+              "@id": "pkg:npm/node-forge"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
+      "impact_statement": "CVE-2026-119192 is in node-forge's parsing or verification of untrusted certificates, signatures or ASN.1. node-forge's callers are the security plugin's pkcs12 loader (used only when a keystore is configured; the dashboard is given PEM files), bin/resolve-credentials.js (mints its own CA and leaf from local files) and node-jose in telemetry's encrypt.js (encryption only). None verifies a certificate chain or signature, or parses ASN.1, from a remote party. Checked in the pinned image, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-85393"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-dashboard@sha256%3A8cada682eeda00c522f2926ee7e4a944db0a8e145c72d4021f251da09fea2db1",
+          "subcomponents": [
+            {
+              "@id": "pkg:npm/node-forge"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
+      "impact_statement": "CVE-2026-85393 is in node-forge's parsing or verification of untrusted certificates, signatures or ASN.1. node-forge's callers are the security plugin's pkcs12 loader (used only when a keystore is configured; the dashboard is given PEM files), bin/resolve-credentials.js (mints its own CA and leaf from local files) and node-jose in telemetry's encrypt.js (encryption only). None verifies a certificate chain or signature, or parses ASN.1, from a remote party. Checked in the pinned image, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-127056"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-dashboard@sha256%3A8cada682eeda00c522f2926ee7e4a944db0a8e145c72d4021f251da09fea2db1",
+          "subcomponents": [
+            {
+              "@id": "pkg:npm/papaparse"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-127056 is in CSV parsing. Nothing in src/, plugins/ or node_modules outside the package itself requires or imports papaparse. Checked in the pinned image, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-133245"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-dashboard@sha256%3A8cada682eeda00c522f2926ee7e4a944db0a8e145c72d4021f251da09fea2db1",
+          "subcomponents": [
+            {
+              "@id": "pkg:npm/parse5"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-133245 is in HTML parsing. parse5's only requirer is jsdom, which nothing requires. Checked in the pinned image, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-59972"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-dashboard@sha256%3A8cada682eeda00c522f2926ee7e4a944db0a8e145c72d4021f251da09fea2db1",
+          "subcomponents": [
+            {
+              "@id": "pkg:npm/unzipper"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-59972 is in zip extraction. unzipper's only user is exceljs' workbook reader; the reports plugin's excelBuilder only writes workbooks (writeBuffer) and never reads one. Checked in the pinned image, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-140009"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-dashboard@sha256%3A8cada682eeda00c522f2926ee7e4a944db0a8e145c72d4021f251da09fea2db1",
+          "subcomponents": [
+            {
+              "@id": "pkg:npm/ws"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-140009 is in the ws WebSocket library, whose only requirer is jsdom, which nothing requires. The dashboard serves no WebSocket. Checked in the pinned image, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-48779"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-dashboard@sha256%3A8cada682eeda00c522f2926ee7e4a944db0a8e145c72d4021f251da09fea2db1",
+          "subcomponents": [
+            {
+              "@id": "pkg:npm/ws"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-48779 is in the ws WebSocket library, whose only requirer is jsdom, which nothing requires. The dashboard serves no WebSocket. Checked in the pinned image, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-116795"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-dashboard@sha256%3A8cada682eeda00c522f2926ee7e4a944db0a8e145c72d4021f251da09fea2db1",
+          "subcomponents": [
+            {
+              "@id": "pkg:npm/re2js"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-116795 needs a pattern compiled with the LOOKBEHINDS flag and matched repeatedly. The only caller, the timeline visualization's label.js, calls RE2JS.compile(config.regex) with no flags. Checked in the pinned image, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-101898"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-dashboard@sha256%3A8cada682eeda00c522f2926ee7e4a944db0a8e145c72d4021f251da09fea2db1",
+          "subcomponents": [
+            {
+              "@id": "pkg:npm/axios"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-101898 is in axios' the HTTP/2 transport, used only when a request sets httpVersion 2. No caller sets it: the callers are the reports plugin's branding fetch, the update check and wazuhCore's manager API client, all HTTP/1.1. Checked in the pinned image, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-101901"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-dashboard@sha256%3A8cada682eeda00c522f2926ee7e4a944db0a8e145c72d4021f251da09fea2db1",
+          "subcomponents": [
+            {
+              "@id": "pkg:npm/axios"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-101901 is in axios' the HTTP/2 transport, used only when a request sets httpVersion 2. No caller sets it: the callers are the reports plugin's branding fetch, the update check and wazuhCore's manager API client, all HTTP/1.1. Checked in the pinned image, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-101907"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-dashboard@sha256%3A8cada682eeda00c522f2926ee7e4a944db0a8e145c72d4021f251da09fea2db1",
+          "subcomponents": [
+            {
+              "@id": "pkg:npm/axios"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-101907 is in axios' fetch adapter. On Node axios uses its http adapter, and the branding fetch sets adapter: 'http' explicitly; no server-side caller selects fetch. Checked in the pinned image, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-139876"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-dashboard@sha256%3A8cada682eeda00c522f2926ee7e4a944db0a8e145c72d4021f251da09fea2db1",
+          "subcomponents": [
+            {
+              "@id": "pkg:npm/axios"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-139876 is in axios' fetch adapter. On Node axios uses its http adapter, and the branding fetch sets adapter: 'http' explicitly; no server-side caller selects fetch. Checked in the pinned image, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-101903"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-dashboard@sha256%3A8cada682eeda00c522f2926ee7e4a944db0a8e145c72d4021f251da09fea2db1",
+          "subcomponents": [
+            {
+              "@id": "pkg:npm/axios"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
+      "impact_statement": "CVE-2026-101903 is a regular-expression denial of service on a crafted data: URL. Every server-side axios URL comes from config or a constant: the reports plugin's branding URL (dashboard config), the update check's fixed CTI base URL, and the manager API host (wazuh_core.hosts in opensearch_dashboards.yml). No request supplies one. Checked in the pinned image, 2026-12-28."
     }
   ]
 }
