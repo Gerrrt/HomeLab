@@ -6,7 +6,7 @@
 Against Enterprise ATT&CK 20.1. What a score means, and how to open
 [`layer.json`](layer.json) in the Navigator, is in [README.md](README.md).
 
-32 techniques: 0 configured, 19 proved in CI, 13 seen on the lab.
+33 techniques: 0 configured, 20 proved in CI, 13 seen on the lab.
 
 | Technique | Name | Tactics | Score | Evidence |
 | --- | --- | --- | --- | --- |
@@ -28,6 +28,7 @@ Against Enterprise ATT&CK 20.1. What a score means, and how to open
 | T1134 | Access Token Manipulation | stealth, privilege-escalation | 2 | Wazuh 100104, proved in CI |
 | T1136.001 | Local Account | persistence | 3 | Loki NewUserOrGroupCreated, proved in CI<br>Loki HostPersistenceChanged, proved in CI<br>exercise 2026-12-08, seen on the lab<br>exercise 2026-12-07, seen on the lab |
 | T1136.002 | Domain Account | persistence | 2 | Wazuh 100125, proved in CI |
+| T1187 | Forced Authentication | credential-access | 2 | Wazuh 100132, proved in CI |
 | T1200 | Hardware Additions | initial-access | 2 | Loki UnknownDeviceOnTrustedSegment, proved in CI<br>Loki UnknownDeviceOnManagementSegment, proved in CI |
 | T1222 | File and Directory Permissions Modification | defense-impairment | 2 | Wazuh 100105, proved in CI |
 | T1482 | Domain Trust Discovery | discovery | 3 | exercise 2026-12-08, seen on the lab |

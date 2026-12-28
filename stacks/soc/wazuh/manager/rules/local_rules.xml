@@ -275,6 +275,29 @@
     </mitre>
   </rule>
 
+  <!-- Sysmon 18 (pipe connected) on \spoolss on a domain controller (bahamut
+       or leviathan): with the spooler weakness on (ADR-0141) the DC, trusted
+       for unconstrained delegation, is coerced over MS-RPRN into
+       authenticating to a host of the caller's choosing (PrinterBug /
+       SpoolSample). A DC never prints, so any \spoolss connection on one is
+       the coercion; scoped to the DCs because a member server's own printing
+       would look the same there. Sysmon pipe events carry no source address,
+       so this names the DC, not the coercer: pair it with the 4769/5145 that
+       follow for the where. The DCs are bahamut and leviathan in
+       ansible/inventory/hosts.yaml (as in 100106); add one here if the
+       inventory gains a DC. The only use-rule not from the Security log. -->
+  <rule id="100132" level="12">
+    <if_group>windows</if_group>
+    <field name="win.system.channel">^Microsoft-Windows-Sysmon/Operational$</field>
+    <field name="win.system.eventID">^18$</field>
+    <field name="win.eventdata.pipeName" type="pcre2">(?i)(^|\\)spoolss$</field>
+    <field name="win.system.computer" type="pcre2">(?i)^(bahamut|leviathan)(\..*)?$</field>
+    <description>\spoolss named pipe connected on the domain controller $(win.system.computer): Print Spooler coercion (PrinterBug)</description>
+    <mitre>
+      <id>T1187</id>
+    </mitre>
+  </rule>
+
   <!-- The three Atomic Red Team behaviours of ADR-0227, each from Sysmon
        event 1 (process creation) on reg.exe. if_group windows, as 100120-100125
        do: a matching rule here is the one Wazuh reports even when a stock
