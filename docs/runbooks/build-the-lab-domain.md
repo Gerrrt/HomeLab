@@ -1094,8 +1094,9 @@ The LAPS schema change and the KDS root key stay until the forest is rebuilt.
 
 ### What Wazuh says when a weakness is used
 
-Rules 100100 to 100106 mostly fire when a tag switches a weakness on. Seven
-more fire when one is used, all from the DCs' Security log:
+Rules 100100 to 100106 mostly fire when a tag switches a weakness on. Eight
+more fire when one is used, all from the DCs' Security log except `100132`,
+which reads their Sysmon:
 
 | Rule | Level | Fires on | Weakness |
 | --- | --- | --- | --- |
@@ -1106,11 +1107,12 @@ more fire when one is used, all from the DCs' Security log:
 | 100129 | 12 | 4662 reading a LAPS password, by anyone but `Administrator` | `laps` |
 | 100130 | 12 | 4662 reading a gMSA's password, by anything but `RAMUH$` | `gmsa` |
 | 100131 | 12 | 4769 refused with encryption type `0xffffffff` (`0xe`): an RC4 downgrade | `kerberoast` |
+| 100132 | 12 | Sysmon 18 (pipe connected) on `\spoolss`, on a DC | `spooler` |
 
 100123 was seen on the lab on 2026-12-23
 ([exercise](../exercises/2026-12-23-rc4-kerberoast-refusal.md)); the rest are
 proved on replayed events only (`weakness-use.json` and `managed-passwords.json`
-in `stacks/soc/wazuh/manager/tests/`), written from Microsoft's field
+in `stacks/soc/wazuh/ruleset/tests/`), written from Microsoft's field
 documentation. Three limits:
 
 - S4U2Self on its own leaves *Transmitted Services* empty, so 100124 does not

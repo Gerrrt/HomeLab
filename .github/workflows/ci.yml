@@ -608,9 +608,9 @@ jobs:
         run: ./scripts/require-no-skip.sh ./scripts/check_glance_templates.sh
 
       # The detection and sensor configs that break only on odin or fenrir
-      # otherwise: Wazuh's rules and ossec.conf through wazuh-analysisd -t,
-      # Zeek's local.zeek and ja4 through zeek --parse-only, each in its pinned
-      # image, and the XML and JSON parse (#1426).
+      # otherwise: Wazuh 5.0's ruleset replayed on a throwaway indexer, Zeek's
+      # local.zeek and ja4 through zeek --parse-only, each in its pinned image,
+      # and the static checks (#1426).
       - name: Validate the detection and sensor configs
         run: ./scripts/require-no-skip.sh ./scripts/check_detection_config.sh
 

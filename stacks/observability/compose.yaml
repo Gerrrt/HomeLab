@@ -684,7 +684,7 @@ services:
   # ---------------------------------------------------------------------------
   speedtest-tracker:
     <<: *service-defaults
-    image: lscr.io/linuxserver/speedtest-tracker:1.15.3@sha256:60bc15f1b022a47571999bc139d0bf2c842ea98b60f227f274ba3cc6c21adc23
+    image: lscr.io/linuxserver/speedtest-tracker:1.16.1@sha256:86d16096a03ec2c436c4b385d1567c240bf7618ee26b9aaa6bdbc1783c109c2a
     container_name: speedtest-tracker
     # No docker-init. The linuxserver image is built on s6-overlay, whose
     # suexec refuses to start anywhere but PID 1 — "s6-overlay-suexec: fatal:
@@ -776,7 +776,7 @@ services:
     <<: *service-defaults
     # grafana/grafana, not grafana/grafana-oss: Grafana stopped publishing
     # -oss and ships the same OSS edition here (#988).
-    image: grafana/grafana:13.4.0@sha256:0dcf4655bb133fe9f477dadc16c89b28d3da234b4598221ea693c391ac0d68b2
+    image: grafana/grafana:13.4.1@sha256:5733544633c2af3000acf7cb689848aaa9a87f8562d15e3f27b3f0f1341263a7
     container_name: grafana
     # 2.4x the measured peak, which anyone opening a dashboard can cause.
     #
@@ -1508,7 +1508,7 @@ services:
   # ---------------------------------------------------------------------------
   archiver:
     profiles: ["backup"]
-    image: debian:13-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
+    image: debian:13-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979
     command: ["true"]
 
   # ---------------------------------------------------------------------------
@@ -1636,28 +1636,8 @@ services:
   # ---------------------------------------------------------------------------
   tofu:
     profiles: ["lint"]
-    image: ghcr.io/opentofu/opentofu:1.13.12@sha256:3e0947935fed2fbb8c996e9b299634bb38975b210d53b0bacc7a31dd3db5dd73
+    image: ghcr.io/opentofu/opentofu:1.13.13@sha256:d81dd6c4c57a513130c322e491ee88aa0524ff210e84a0b2f117f36f789bcf5a
     command: ["version"]
-
-  # ---------------------------------------------------------------------------
-  # The Wazuh 4.14 manager, for scripts/check_detection_config.sh only. NOT part
-  # of any running stack: behind the `detections` profile, so `make up` neither
-  # starts nor pulls it, and here for `archiver`'s reason (#65).
-  #
-  # stacks/soc moved to Wazuh 5.0 (ADR-0233), which has no analysisd, but
-  # stacks/soc/wazuh/manager/'s rules and replay cases are still what CI's
-  # detection checks and the ATT&CK layer read until phase 6 of ADR-0219 moves
-  # them onto the 5.0 ruleset. They are 4.14 rules, so they are checked by the
-  # manager they were written for: this one, the release odin ran until the
-  # cutover. Phase 6 removes it with them.
-  #
-  # Its entrypoint is the image's init, so `command` is overridden by the check
-  # and this `true` is the harmless no-op if it is ever started by accident.
-  # ---------------------------------------------------------------------------
-  wazuh-manager-4:
-    profiles: ["detections"]
-    image: wazuh/wazuh-manager:4.14.11@sha256:5294323d7623bc9e20a80f89332a9c8553e21e99fb31a69a91377fa2dec013d2
-    entrypoint: ["true"]
 
 # Separate bridges, so that the apps published to Hicks (Grafana and
 # speedtest-tracker) share no network with Alertmanager or the socket proxy.

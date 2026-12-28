@@ -1,8 +1,8 @@
 {
-  "about": "The #449 and ADR-0141 weaknesses being USED, against rules 100122 to 100125, and near misses that must stay quiet: AS-REP roasting, a single-SPN Kerberoast, S4U2Proxy delegation and a computer account made from the quota. The events are built from Microsoft's field documentation, not captured on the lab. Windows writes - in an unused field and the manager's decoder drops it, so the cases carry the - as a DC would.",
+  "about": "On Wazuh 5.0 (ADR-0219). Ported case for case from 4.14's, against homelab-100120 to homelab-100125 and homelab-100131. scripts/wazuh5_ruleset.py replay runs each through the indexer's logtest. soc's file says where its events come from: The #449 and ADR-0141 weaknesses being USED, against rules 100122 to 100125, and near misses that must stay quiet: AS-REP roasting, a single-SPN Kerberoast, S4U2Proxy delegation and a computer account made from the quota. The events are built from Microsoft's field documentation, not captured on the lab. Windows writes - in an unused field and the manager's decoder drops it, so the cases carry the - as a DC would.",
   "cases": [
     {
-      "name": "a TGT without pre-authentication fires 100122",
+      "name": "a TGT without pre-authentication fires homelab-100122",
       "event": 4768,
       "outcome": "success",
       "computer": "bahamut",
@@ -15,7 +15,7 @@
         "PreAuthType": "0",
         "IpAddress": "::ffff:10.0.30.32"
       },
-      "expect": "100122"
+      "expect": "homelab-100122"
     },
     {
       "name": "a TGT with a password's pre-authentication does not",
@@ -66,7 +66,7 @@
       "expect": null
     },
     {
-      "name": "the honey account's TGT without pre-authentication stays with 100121",
+      "name": "the honey account's TGT without pre-authentication stays with homelab-100121",
       "event": 4768,
       "outcome": "success",
       "computer": "bahamut",
@@ -79,10 +79,10 @@
         "PreAuthType": "0",
         "IpAddress": "::ffff:10.0.30.32"
       },
-      "expect": "100121"
+      "expect": "homelab-100121"
     },
     {
-      "name": "an AES service ticket for a user account's SPN fires 100123",
+      "name": "an AES service ticket for a user account's SPN fires homelab-100123",
       "event": 4769,
       "outcome": "success",
       "computer": "bahamut",
@@ -95,10 +95,10 @@
         "Status": "0x0",
         "TransmittedServices": "-"
       },
-      "expect": "100123"
+      "expect": "homelab-100123"
     },
     {
-      "name": "an RC4 request the KDC refuses names no account (empty serviceName) and fires 100131, not 100123",
+      "name": "an RC4 request the KDC refuses names no account (empty serviceName) and fires homelab-100131, not 100123",
       "event": 4769,
       "outcome": "failure",
       "computer": "bahamut",
@@ -111,7 +111,7 @@
         "Status": "0xe",
         "TransmittedServices": "-"
       },
-      "expect": "100131"
+      "expect": "homelab-100131"
     },
     {
       "name": "a request for an SPN nobody has (0x7) does not",
@@ -162,7 +162,7 @@
       "expect": null
     },
     {
-      "name": "the honey SPN stays with 100120",
+      "name": "the honey SPN stays with homelab-100120",
       "event": 4769,
       "outcome": "success",
       "computer": "bahamut",
@@ -175,10 +175,10 @@
         "Status": "0x0",
         "TransmittedServices": "-"
       },
-      "expect": "100120"
+      "expect": "homelab-100120"
     },
     {
-      "name": "a delegated ticket to a computer's service fires 100124",
+      "name": "a delegated ticket to a computer's service fires homelab-100124",
       "event": 4769,
       "outcome": "success",
       "computer": "bahamut",
@@ -191,10 +191,10 @@
         "Status": "0x0",
         "TransmittedServices": "svc-web@AD.MATRIX.ELYSIUM"
       },
-      "expect": "100124"
+      "expect": "homelab-100124"
     },
     {
-      "name": "a delegated ticket to a user account's service fires 100124, not 100123",
+      "name": "a delegated ticket to a user account's service fires homelab-100124, not 100123",
       "event": 4769,
       "outcome": "success",
       "computer": "leviathan",
@@ -207,10 +207,10 @@
         "Status": "0x0",
         "TransmittedServices": "svc-web@AD.MATRIX.ELYSIUM"
       },
-      "expect": "100124"
+      "expect": "homelab-100124"
     },
     {
-      "name": "a delegated ticket to the honey SPN stays with 100120",
+      "name": "a delegated ticket to the honey SPN stays with homelab-100120",
       "event": 4769,
       "outcome": "success",
       "computer": "bahamut",
@@ -223,7 +223,7 @@
         "Status": "0x0",
         "TransmittedServices": "svc-web@AD.MATRIX.ELYSIUM"
       },
-      "expect": "100120"
+      "expect": "homelab-100120"
     },
     {
       "name": "a refused delegation to a computer's service does not",
@@ -242,7 +242,7 @@
       "expect": null
     },
     {
-      "name": "a computer account created by an ordinary user fires 100125",
+      "name": "a computer account created by an ordinary user fires homelab-100125",
       "event": 4741,
       "outcome": "success",
       "computer": "bahamut",
@@ -254,10 +254,10 @@
         "PrivilegeList": "-",
         "SamAccountName": "EVIL01$"
       },
-      "expect": "100125"
+      "expect": "homelab-100125"
     },
     {
-      "name": "the same through the quota's privilege fires 100125",
+      "name": "the same through the quota's privilege fires homelab-100125",
       "event": 4741,
       "outcome": "success",
       "computer": "bahamut",
@@ -269,10 +269,10 @@
         "PrivilegeList": "SeMachineAccountPrivilege",
         "SamAccountName": "EVIL02$"
       },
-      "expect": "100125"
+      "expect": "homelab-100125"
     },
     {
-      "name": "a user whose name only starts like the joining account's fires 100125",
+      "name": "a user whose name only starts like the joining account's fires homelab-100125",
       "event": 4741,
       "outcome": "success",
       "computer": "bahamut",
@@ -284,7 +284,7 @@
         "PrivilegeList": "-",
         "SamAccountName": "EVIL03$"
       },
-      "expect": "100125"
+      "expect": "homelab-100125"
     },
     {
       "name": "a build's domain join, as Administrator, does not",
@@ -313,6 +313,28 @@
         "SubjectDomainName": "AD",
         "PrivilegeList": "-",
         "SamAccountName": "EVIL01$"
+      },
+      "expect": null
+    },
+    {
+      "name": "a \\spoolss pipe connect on a DC fires homelab-100132",
+      "event": 18,
+      "channel": "Microsoft-Windows-Sysmon/Operational",
+      "computer": "bahamut",
+      "data": {
+        "PipeName": "\\spoolss",
+        "Image": "C:\\Windows\\System32\\spoolsv.exe"
+      },
+      "expect": "homelab-100132"
+    },
+    {
+      "name": "a \\spoolss pipe connect on a member server does not",
+      "event": 18,
+      "channel": "Microsoft-Windows-Sysmon/Operational",
+      "computer": "carbuncle",
+      "data": {
+        "PipeName": "\\spoolss",
+        "Image": "C:\\Windows\\System32\\spoolsv.exe"
       },
       "expect": null
     }

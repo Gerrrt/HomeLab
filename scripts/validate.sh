@@ -701,10 +701,10 @@ WALL_SKIPS="$(mktemp)"
 SKIPPED=$((SKIPPED + $(wc -l < "${WALL_SKIPS}")))
 rm -f "${WALL_SKIPS}"
 
-# The detection and sensor configs: Wazuh's rules and ossec.conf, the
-# indexer's JSON, Zeek's local.zeek and ja4. XML/JSON everywhere; the
-# manager's and Zeek's own parsers in their pinned images when docker is up
-# (#1426).
+# The detection and sensor configs: Wazuh 5.0's ruleset and agent.conf, the
+# atomics catalogue, Zeek's local.zeek and ja4. Static everywhere; the
+# ruleset replayed on a throwaway 5.0 indexer and Zeek's own parser, in their
+# pinned images, when docker is up (#1426).
 DETECTION_SKIPS="$(mktemp)"
 ./scripts/check_detection_config.sh --skips-file "${DETECTION_SKIPS}" || FAILED=1
 SKIPPED=$((SKIPPED + $(wc -l < "${DETECTION_SKIPS}")))
