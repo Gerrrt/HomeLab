@@ -1179,7 +1179,7 @@ services:
     # The Alpine variant, not the Debian one upstream's compose names, whose
     # libraries lagged Debian's own fixes (#1006). One variant for both
     # brokers is one thing to rebuild and rescan.
-    image: valkey/valkey:9.2.2-alpine@sha256:ae04a5023e8dcdcf6aee74542ca38e1e55769bad888e7b2fb99c232b6a63b21a
+    image: valkey/valkey:9.2.2-alpine@sha256:63acba13b60aa26caba528dd1db935fc635607daf043cd49f76162187059784c
     container_name: sensitive-immich-valkey
     # DIFFERENCE 16 again, Paperless's argument for Immich: not on
     # `sensitive`, and neither is immich-db. Valkey has no password, and the
@@ -1429,7 +1429,7 @@ services:
   # regardless, so `user:` only makes the drop unnecessary.
   paperless-broker:
     <<: *service-defaults
-    image: valkey/valkey:9.2.2-alpine@sha256:ae04a5023e8dcdcf6aee74542ca38e1e55769bad888e7b2fb99c232b6a63b21a
+    image: valkey/valkey:9.2.2-alpine@sha256:63acba13b60aa26caba528dd1db935fc635607daf043cd49f76162187059784c
     container_name: sensitive-paperless-broker
     # DIFFERENCE 16: not on `sensitive`, and neither is paperless-db. The
     # broker has no password: any client that can open 6379 is Valkey's

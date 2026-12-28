@@ -458,7 +458,7 @@ def integration_ids(api: Api, space: str) -> dict[str, str]:
     return {h["_source"]["document"]["metadata"]["title"]: h["_source"]["document"]["id"] for h in hits}
 
 
-def engine_ready(api: Api, spaces: tuple[str, ...], tries: int = 60, pause: Callable[[], None] | None = None) -> None:
+def engine_ready(api: Api, spaces: tuple[str, ...], tries: int = 150, pause: Callable[[], None] | None = None) -> None:
     """Wait until the engine answers logtest in every space.
 
     The indexer hands a space to the engine asynchronously: on a first start

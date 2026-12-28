@@ -315,6 +315,28 @@
         "SamAccountName": "EVIL01$"
       },
       "expect": null
+    },
+    {
+      "name": "a \\spoolss pipe connect on a DC fires homelab-100132",
+      "event": 18,
+      "channel": "Microsoft-Windows-Sysmon/Operational",
+      "computer": "bahamut",
+      "data": {
+        "PipeName": "\\spoolss",
+        "Image": "C:\\Windows\\System32\\spoolsv.exe"
+      },
+      "expect": "homelab-100132"
+    },
+    {
+      "name": "a \\spoolss pipe connect on a member server does not",
+      "event": 18,
+      "channel": "Microsoft-Windows-Sysmon/Operational",
+      "computer": "carbuncle",
+      "data": {
+        "PipeName": "\\spoolss",
+        "Image": "C:\\Windows\\System32\\spoolsv.exe"
+      },
+      "expect": null
     }
   ]
 }

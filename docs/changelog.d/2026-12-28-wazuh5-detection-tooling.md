@@ -15,7 +15,7 @@
     so after it is healthy, and every promote reloads a space; until then
     logtest says the space "does not exist". `wazuh5_ruleset.py` now waits
     for the engine before replaying.
-  - The ATT&CK map reads the 5.0 rules' tags: 34 techniques, two more than
+  - The ATT&CK map reads the 5.0 rules' tags: 35 techniques, two more than
     the 4.14 rules gave.
   - `atomics/catalogue.yaml` expects 5.0 rules: ours by `sigma_id`, the two
     stock ones as `windows-sysmon/<rule id>`. `scripts/assert_atomics.py`

@@ -6,7 +6,7 @@
 Against Enterprise ATT&CK 20.1. What a score means, and how to open
 [`layer.json`](layer.json) in the Navigator, is in [README.md](README.md).
 
-34 techniques: 0 configured, 21 proved in CI, 13 seen on the lab.
+35 techniques: 0 configured, 22 proved in CI, 13 seen on the lab.
 
 | Technique | Name | Tactics | Score | Evidence |
 | --- | --- | --- | --- | --- |
@@ -30,6 +30,7 @@ Against Enterprise ATT&CK 20.1. What a score means, and how to open
 | T1136 | Create Account | persistence | 2 | Wazuh homelab-user-created, proved in CI |
 | T1136.001 | Local Account | persistence | 3 | Wazuh homelab-net-user-add, proved in CI<br>Loki NewUserOrGroupCreated, proved in CI<br>Loki HostPersistenceChanged, proved in CI<br>exercise 2026-12-08, seen on the lab<br>exercise 2026-12-07, seen on the lab |
 | T1136.002 | Domain Account | persistence | 2 | Wazuh homelab-100125, proved in CI<br>Wazuh homelab-net-user-add, proved in CI |
+| T1187 | Forced Authentication | credential-access | 2 | Wazuh homelab-100132, proved in CI |
 | T1200 | Hardware Additions | initial-access | 2 | Loki UnknownDeviceOnTrustedSegment, proved in CI<br>Loki UnknownDeviceOnManagementSegment, proved in CI |
 | T1222 | File and Directory Permissions Modification | defense-impairment | 2 | Wazuh homelab-100105, proved in CI |
 | T1482 | Domain Trust Discovery | discovery | 3 | Wazuh homelab-nltest-domain-trusts, proved in CI<br>exercise 2026-12-08, seen on the lab |
