@@ -44,7 +44,7 @@
 # rather than XML in the manager, and no filebeat. None of soc's Wazuh config
 # can be mounted into it, so this stack runs the images' own defaults plus its
 # credentials and certificates, and soc's detections come across as Sigma
-# rules in wazuh/ruleset/, loaded into the indexer after it starts with
+# rules in ../soc/wazuh/ruleset/, loaded into the indexer after it starts with
 # scripts/wazuh5_ruleset.py (README.md).
 #
 # What is still soc's, mounted: Velociraptor's init.vql, at soc's digest.

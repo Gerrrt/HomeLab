@@ -3,7 +3,7 @@
 
 WHAT IT IS FOR (ADR-0190). "What does the SOC see?" had no answer short of
 reading every rule file. The detections already say which techniques they
-are for, or can: the Wazuh rules carry <mitre><id>, and a Loki rule can carry
+are for, or can: the Wazuh rules carry mitre ids, and a Loki rule can carry
 an `attack` annotation. This collects them into one layer for the MITRE ATT&CK
 Navigator, docs/attack/layer.json, and a table, docs/attack/coverage.md, both
 written from the files and never by hand, like gen_docs.py's tables.
@@ -12,7 +12,7 @@ WHAT A SCORE MEANS. Each technique gets the highest of:
 
   1  configured: a rule names it, and nothing proves the rule fires;
   2  proved in CI: a rule naming it fires on a replayed or fixture event
-     (a Wazuh rule with a case in stacks/soc/wazuh/manager/tests/*.json, a
+     (a Wazuh rule with a case in stacks/soc/wazuh/ruleset/tests/*.json, a
      Loki rule with a firing case in stacks/*/loki/tests/*.test.yaml);
   3  seen on the lab: a recorded exercise in docs/exercises/ lists it. A
      recovery drill's techniques are the damage it recovers from, not
@@ -46,7 +46,6 @@ import re
 import sys
 import tempfile
 import urllib.request
-import xml.etree.ElementTree as ET
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from _deps import require_yaml
@@ -119,27 +118,40 @@ def write_techniques(path: pathlib.Path, version: str, url: str, raw: bytes) -> 
 
 
 def wazuh(root: pathlib.Path) -> list[dict]:
-    """One entry per (technique, rule) in local_rules.xml, proved when a case expects the rule."""
-    rules = root / "stacks/soc/wazuh/manager/rules/local_rules.xml"
-    if not rules.is_file():
-        return []
-    text = re.sub(r"^\s*<\?xml[^>]*\?>", "", rules.read_text(encoding="utf-8"))
-    tree = ET.fromstring(f"<wrap>{text}</wrap>")
-    expected = set()
-    for case_file in sorted((root / "stacks/soc/wazuh/manager/tests").glob("*.json")):
+    """One entry per (technique, rule) in the Wazuh 5.0 ruleset, proved when a case expects the rule.
+
+    A rule's mitre block lists techniques and subtechniques; each technique is
+    counted only where none of its subtechniques is, so a rule for T1558.003
+    scores that cell and not T1558 too. A case's "expect" is a sigma_id, a list
+    of them or null (scripts/wazuh5_ruleset.py).
+    """
+    ruleset = root / "stacks/soc/wazuh/ruleset"
+    expected: set[str] = set()
+    for case_file in sorted((ruleset / "tests").glob("*.json")):
         for c in json.loads(case_file.read_text(encoding="utf-8")).get("cases", []):
-            if c.get("expect"):
-                expected.add(str(c["expect"]))
+            e = c.get("expect")
+            expected.update(e if isinstance(e, list) else [e] if e else [])
     out = []
-    for r in tree.iter("rule"):
-        rid, desc = r.get("id"), " ".join((r.findtext("description") or "").split())
-        for t in r.findall("./mitre/id"):
+    for path in sorted((ruleset / "rules").glob("*.json")):
+        r = json.loads(path.read_text(encoding="utf-8"))
+        if not r.get("enabled", True):
+            continue
+        sid = r.get("sigma_id") or path.stem
+        title = " ".join(re.sub(r"\{\{[^}]*\}\}", "...", (r.get("metadata") or {}).get("title", "")).split())
+        mitre = r.get("mitre") or {}
+        subs = [str(t) for t in (mitre.get("subtechnique") or {}).get("id") or []]
+        ids = subs + [
+            str(t)
+            for t in (mitre.get("technique") or {}).get("id") or []
+            if not any(s.startswith(f"{t}.") for s in subs)
+        ]
+        for t in ids:
             out.append(
                 {
-                    "technique": (t.text or "").strip(),
-                    "source": f"Wazuh {rid}",
-                    "what": desc,
-                    "score": 2 if rid in expected else 1,
+                    "technique": str(t).strip(),
+                    "source": f"Wazuh {sid}",
+                    "what": title,
+                    "score": 2 if sid in expected else 1,
                 }
             )
     return out
@@ -250,7 +262,7 @@ def table(version: str, known: dict, by_tech: dict[str, list[dict]]) -> str:
         "# ATT&CK coverage",
         "",
         "<!-- Written by scripts/attack_layer.py from the rules. Do not edit: change a rule's",
-        "     <mitre><id> or `attack` annotation, then run the script (ADR-0190). -->",
+        "     mitre ids or `attack` annotation, then run the script (ADR-0190). -->",
         "",
         f"Against Enterprise ATT&CK {version}. What a score means, and how to open",
         "[`layer.json`](layer.json) in the Navigator, is in [README.md](README.md).",
@@ -353,20 +365,22 @@ def self_test() -> int:
             version == "20.1" and "sha256:" in tsv.read_text(), "the list records its version and the bundle's sha256"
         )
 
-        rules = root / "stacks/soc/wazuh/manager/rules"
-        tests = root / "stacks/soc/wazuh/manager/tests"
+        rules = root / "stacks/soc/wazuh/ruleset/rules"
+        tests = root / "stacks/soc/wazuh/ruleset/tests"
         lrules = root / "stacks/o/loki/rules"
         ltests = root / "stacks/o/loki/tests"
         for d in (rules, tests, lrules, ltests, root / "docs/exercises"):
             d.mkdir(parents=True)
 
-        def write(wazuh_ids=("T1558.003",), loki_attack="T1110", cases=("100120",), loki_fires=True, ex=""):
-            mitre = "".join(f"<id>{t}</id>" for t in wazuh_ids)
-            (rules / "local_rules.xml").write_text(
-                f'<group name="x"><rule id="100120" level="12"><description>a  ticket</description>'
-                f"<mitre>{mitre}</mitre></rule></group>",
-                encoding="utf-8",
-            )
+        def write(
+            wazuh_ids=("T1558.003",), loki_attack="T1110", cases=("homelab-100120",), loki_fires=True, ex="", on=True
+        ):
+            mitre = {
+                "technique": {"id": [t for t in wazuh_ids if "." not in t]},
+                "subtechnique": {"id": [t for t in wazuh_ids if "." in t]},
+            }
+            rule = {"sigma_id": "homelab-100120", "enabled": on, "metadata": {"title": "a  ticket by {{user.name}}"}}
+            (rules / "homelab-100120.json").write_text(json.dumps({**rule, "mitre": mitre}), encoding="utf-8")
             (tests / "c.json").write_text(json.dumps({"cases": [{"expect": c} for c in cases]}), encoding="utf-8")
             rule = {"alert": "SshBruteForce", "expr": "x", "annotations": {"summary": "brute"}}
             if loki_attack:
@@ -396,12 +410,18 @@ def self_test() -> int:
         expect(scores() == {"T1558.003": 2}, "a Loki rule with no annotation adds nothing")
         write(loki_attack="T1110, T1558.003")
         expect(scores() == {"T1110": 2, "T1558.003": 2}, "an annotation can name several techniques")
+        write(wazuh_ids=("T1558", "T1558.003", "T1110"))
+        expect(scores() == {"T1110": 2, "T1558.003": 2}, "a technique counts only where none of its subtechniques is")
+        write(cases=(["homelab-100120", "other"],), loki_fires=False)
+        expect(scores() == {"T1110": 1, "T1558.003": 2}, "a case expecting a list of rules proves each")
+        write(on=False, loki_fires=False)
+        expect(scores() == {"T1110": 1}, "a disabled rule adds nothing")
         write(wazuh_ids=("T9999",))
         try:
             outputs(root, yaml, tsv)
             expect(False, "an unknown technique fails")
         except LayerError as e:
-            expect("Wazuh 100120 names 'T9999'" in str(e), "an unknown technique fails, naming the rule")
+            expect("Wazuh homelab-100120 names 'T9999'" in str(e), "an unknown technique fails, naming the rule")
         write(wazuh_ids=("T1000",))
         try:
             outputs(root, yaml, tsv)
@@ -417,8 +437,8 @@ def self_test() -> int:
             "the layer says ATT&CK 20, layer format 4.5",
         )
         expect(
-            "a ticket" in doc["techniques"][1]["comment"],
-            "the comment carries the rule's description, whitespace folded",
+            "a ticket by ..." in doc["techniques"][1]["comment"],
+            "the comment carries the rule's title, whitespace folded and placeholders elided",
         )
         md = outputs(root, yaml, tsv)[root / "docs/attack/coverage.md"]
         expect(

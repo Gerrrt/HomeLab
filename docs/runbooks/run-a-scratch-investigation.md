@@ -232,7 +232,7 @@ teardown is the retention policy.
 ### Load the lab's detections
 
 A fresh 5.0 raises only its stock rules. soc's detections are Sigma rules in
-`stacks/scratch/wazuh/ruleset/`, and they go into the indexer once it is
+`stacks/soc/wazuh/ruleset/`, and they go into the indexer once it is
 healthy ([the stack's README](../../stacks/scratch/README.md#the-labs-detections-on-50)
 has what each file is). From the repository root:
 

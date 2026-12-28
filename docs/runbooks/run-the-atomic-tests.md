@@ -2,7 +2,7 @@
 
 **Target:** the lab domain's hosts that `atomics/catalogue.yaml` names (today
 `carbuncle`, the member server `titan` and the primary domain controller
-`bahamut`), run from `phoenix`; the alerts read on `odin`.
+`bahamut`), run from `phoenix`; the findings read on `odin`.
 
 **Time:** about two minutes of tests, then a few minutes to read and record.
 
@@ -60,25 +60,26 @@ local account `T1136.001_CMD`; on `titan`, the saved hive files `sam`,
 `UserAuthentication` back to `1` under
 `HKLM\...\Terminal Server\WinStations\RDP-Tcp` to re-enable NLA.
 
-## 3. Read the alerts on `odin`
+## 3. Read the findings on `odin`
 
-Copy the timeline to `odin`. It holds hosts, rule ids and times, and no
+Copy the timeline to `odin`. It holds hosts, rule names and times, and no
 secret. The play writes one timeline per host that ran tests
-(`atomics-<host>-<stamp>.json`), so copy each and run the pipe once per
+(`atomics-<host>-<stamp>.json`), so copy each and run the check once per
 timeline. Then, from the repository's checkout:
 
-```bash
-docker exec soc-wazuh-manager cat /var/ossec/logs/alerts/alerts.json \
-  | python3 scripts/assert_atomics.py atomics-carbuncle-<stamp>.json -
+```zsh
+python3 scripts/assert_atomics.py atomics-carbuncle-<stamp>.json
 ```
 
-It prints one row per test: expected rules, the rules raised from that host
-inside the test's window, and a verdict. It exits 1 if anything expected is
-missing.
+It reads the Wazuh 5.0 indexer's findings itself, through `docker exec` into
+`soc-wazuh-indexer` with the admin certificate, from the run's first start to
+an hour after its last end. It prints one row per test: expected rules, the
+rules raised from that host inside the test's window, and a verdict. It exits
+1 if anything expected is missing. Ours are named by their `sigma_id`
+(`homelab-...`), stock rules as `<integration>/<rule id>`.
 
-Run it the same day: `alerts.json` is the current day's file, and the manager
-rotates it at midnight UTC. For a run that crossed midnight, pipe in the
-rotated file as well.
+Findings stay in the indexer's data streams, so the check can be run any day
+after the run, not only the same one.
 
 ## 4. Record it
 
@@ -89,9 +90,9 @@ Describe the activity, not the payload: the table and the technique names are
 enough.
 
 A missed rule opens an issue. Before deciding the rule is wrong, check the
-event reached the manager at all, in the Wazuh dashboard's archives or on the
-guest's Sysmon log: a miss can be Sysmon's config, the agent, or the parent
-process differing from the replay case.
+event reached the manager at all, in the Wazuh dashboard's events
+(`wazuh-events-v5-*`) or on the guest's Sysmon log: a miss can be Sysmon's
+config, the agent, or the event differing from the replay case.
 
 ## Adding a test
 
@@ -103,7 +104,7 @@ process differing from the replay case.
    raise.
 3. `scripts/vendor-atomics.sh <commit>` to vendor its file, at the same commit
    as the others or a newer one for all.
-4. Add a replay case to `stacks/soc/wazuh/manager/tests/atomics.json`, tagged
+4. Add a replay case to `stacks/soc/wazuh/ruleset/tests/atomics.json`, tagged
    with the test's GUID, for each expected rule, and run
    `scripts/check_detection_config.sh`. If the rule you expected does not
    fire, the case says what does: that is the expectation to record.

@@ -161,7 +161,7 @@ services:
   # Wazuh manager — the analysis engine every agent reports to. On 5.0 it
   # decodes events and indexes them; the rules are Sigma documents in the
   # indexer, loaded by scripts/wazuh5_ruleset.py from
-  # stacks/scratch/wazuh/ruleset/ (README.md), and no filebeat sits between.
+  # stacks/soc/wazuh/ruleset/ (README.md), and no filebeat sits between.
   # ---------------------------------------------------------------------------
   wazuh.manager:
     <<: *service-defaults

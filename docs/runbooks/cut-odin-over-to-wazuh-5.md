@@ -286,7 +286,7 @@ make check-container-health STACK=soc
 python3 scripts/wazuh5_ruleset.py load --container soc-wazuh-indexer
 ```
 
-It loads `stacks/scratch/wazuh/ruleset/` into the indexer, replays every test
+It loads `stacks/soc/wazuh/ruleset/` into the indexer, replays every test
 case, and promotes the lab's rules only if every case passes. The last line
 says how many passed; a failure names the case and promotes nothing. A failure
 here is a reason to stop and say so, not to retry until it passes.

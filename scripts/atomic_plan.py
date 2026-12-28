@@ -13,8 +13,8 @@ WHAT IT REFUSES, and why each:
   * a vendored file whose sha256 is not the one VENDORED records: someone
     edited upstream's file by hand, and the diff is no longer upstream's;
   * a test that is not for Windows, or whose executor is not command_prompt:
-    the lab's endpoints are Windows, and cmd.exe is what the stock Wazuh
-    rules this lab relies on look for as the parent (92032);
+    the lab's endpoints are Windows, and the replay cases are the events a
+    test run from cmd.exe produces;
   * a test with dependencies: a prerequisite is a download or an install, and
     a run that fetches whatever upstream links that day is not repeatable.
     The one exception (ADR-0195) is an entry that says `prereqs: check`: then
@@ -27,7 +27,7 @@ WHAT IT REFUSES, and why each:
 
 THE CHECK (--check, in CI through check_detection_config.sh). The above, for
 every entry, and that each rule an entry expects has a replay case in
-stacks/soc/wazuh/manager/tests/atomics.json tagged with the entry's GUID, so
+stacks/soc/wazuh/ruleset/tests/atomics.json tagged with the entry's GUID, so
 CI proves the rule still fires on the event the test produces. A case tagged
 with a GUID the catalogue does not name fails too: it would test nothing that
 is run.
@@ -61,10 +61,12 @@ from _deps import require_yaml
 REPO = pathlib.Path(__file__).resolve().parent.parent
 CATALOGUE = REPO / "atomics" / "catalogue.yaml"
 VENDOR = REPO / "atomics" / "vendor"
-CASES = REPO / "stacks" / "soc" / "wazuh" / "manager" / "tests" / "atomics.json"
+CASES = REPO / "stacks" / "soc" / "wazuh" / "ruleset" / "tests" / "atomics.json"
 EXECUTORS = {"command_prompt"}
 INPUT = re.compile(r"#\{([A-Za-z0-9_]+)\}")
-RULE = re.compile(r"^[0-9]{4,6}$")
+# One of ours by its sigma_id, or a stock rule as <integration>/<rule id>: how
+# a Wazuh 5.0 finding names the rule that raised it (ADR-0219).
+RULE = re.compile(r"^(homelab-[a-z0-9-]+|[a-z0-9-]+/[0-9a-f-]{36})$")
 
 
 class PlanError(Exception):
@@ -202,7 +204,10 @@ def check(yaml, catalogue: pathlib.Path, vendor: pathlib.Path, cases: pathlib.Pa
     tested: dict[str, set[str]] = {}
     for c in json.loads(cases.read_text(encoding="utf-8")).get("cases", []):
         if c.get("atomic"):
-            tested.setdefault(c["atomic"], set()).add(str(c.get("expect")))
+            mine = c.get("expect") or []
+            rules = tested.setdefault(c["atomic"], set())
+            rules.update([mine] if isinstance(mine, str) else mine)
+            rules.update(f"{w['integration']}/{w['rule']}" for w in c.get("expect_standard", []))
     seen = set()
     for entry in entries:
         guid = entry.get("guid")
@@ -259,8 +264,8 @@ def self_test() -> int:
             (root / "c.json").write_text(json.dumps({"cases": cases}), encoding="utf-8")
             (root / "cat.yaml").write_text(yaml.safe_dump({"atomics": entries}), encoding="utf-8")
 
-        entry = {"technique": "T9999", "guid": "g1", "host": "carbuncle", "expect": ["92036"]}
-        case = {"atomic": "g1", "expect": "92036"}
+        entry = {"technique": "T9999", "guid": "g1", "host": "carbuncle", "expect": ["homelab-x"]}
+        case = {"atomic": "g1", "expect": "homelab-x"}
         run = lambda: check(yaml, root / "cat.yaml", vendor, root / "c.json")
 
         write([test], [case], [entry])
@@ -281,7 +286,7 @@ def self_test() -> int:
 
         write([test], [], [entry])
         expect(any("no case" in e for e in run()), "an expected rule with no replay case fails")
-        write([test], [case, {"atomic": "g9", "expect": "1"}], [entry])
+        write([test], [case, {"atomic": "g9", "expect": "homelab-y"}], [entry])
         expect(any("g9" in e for e in run()), "a case for a test nobody runs fails")
         write([test], [case], [entry], vendored="commit: x\nsha256:\n  T9999.yaml: 00\n")
         expect(any("not the file VENDORED" in e for e in run()), "a hand-edited vendored file fails")
@@ -314,6 +319,18 @@ def self_test() -> int:
         expect(any("no test g2" in e for e in run()), "a GUID not in the vendored file fails")
         write([test], [case], [dict(entry, expect=[92036])])
         expect(any("rule ids, as strings" in e for e in run()), "a rule id that is not a string fails")
+        write([test], [case], [dict(entry, expect=["92036"])])
+        expect(any("rule ids, as strings" in e for e in run()), "a 4.14 rule number is refused")
+        stock = "windows-sysmon/e7dab51d-f393-5402-b943-bd293ac8cf7a"
+        std = {
+            "atomic": "g1",
+            "expect": None,
+            "expect_standard": [{"integration": "windows-sysmon", "rule": stock[15:]}],
+        }
+        write([test], [std], [dict(entry, expect=[stock])])
+        expect(run() == [], "a stock rule is replayed by a case's expect_standard")
+        write([test], [dict(case, expect=["homelab-x", "homelab-z"])], [dict(entry, expect=["homelab-x", "homelab-z"])])
+        expect(run() == [], "a case that expects several rules replays each")
         write([test], [case], [entry, entry])
         expect(any("twice" in e for e in run()), "a test listed twice fails")
     expect(check(yaml, CATALOGUE, VENDOR, CASES) == [], "the repository's own catalogue passes")

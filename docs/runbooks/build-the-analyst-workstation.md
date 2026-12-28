@@ -780,9 +780,10 @@ the Wazuh agent and the Velociraptor client, as Debian packages staged on
      1 after the collector's next run, every five minutes.
      `WazuhAgentsNotConnected` now expects it while garuda's Alloy is up.
 
-6. **Not tuned.** `local_rules.xml` is the domain's Windows rules, and garuda
-   gets Wazuh's stock Linux ruleset. An analyst's own tools will make some
-   noise. Tune it in `local_rules.xml` when it matters, not before.
+6. **Not tuned.** The lab's own rules (`stacks/soc/wazuh/ruleset/`) are the
+   domain's Windows rules, and garuda gets Wazuh's stock Linux ruleset. An
+   analyst's own tools will make some noise. Tune it in that ruleset when it
+   matters, not before.
 
 ## 13. Take it out
 

@@ -157,9 +157,9 @@ wazuh/
                                  .rendered/ by scripts/render-config.sh and handed over as Docker secrets
   credentials/authd.pass         TEMPLATE — the enrolment password the agents already hold (ADR-0233)
   manager/shared/default/agent.conf  the `default` group's shared agent config: the Sysmon channel (#1035)
-  manager/ossec.conf, rules/, tests/  4.14's config, rules and replay cases: no longer mounted, still what
-                                 CI's detection checks and the ATT&CK layer read until phase 6 of ADR-0219
-                                 moves them onto the 5.0 ruleset in stacks/scratch/wazuh/ruleset/
+  ruleset/                       the lab's own detections as Wazuh 5.0 Sigma rules, a root decoder and the
+                                 replay cases CI runs on a throwaway 5.0 indexer (ADR-0219); loaded with
+                                 scripts/wazuh5_ruleset.py, never mounted
 velociraptor/
   init.vql                       the image's first-start VQL with two changes, marked inside
   etc/                           the generated server config; gitignored — it holds a CA key. No
@@ -202,7 +202,7 @@ the lab CA are a named follow-up rather than a prerequisite.
   history index off.
 - **The detections are loaded, not mounted.** On 5.0 they are Sigma rules in
   the indexer: `scripts/wazuh5_ruleset.py load --container soc-wazuh-indexer`
-  puts `stacks/scratch/wazuh/ruleset/` in and promotes nothing unless every
+  puts `stacks/soc/wazuh/ruleset/` in and promotes nothing unless every
   replay case passes. Run it again after a change to the ruleset.
 - **The shard figure is a bound, not a measurement.** 8 GiB of heap buys
   about 200 shards at OpenSearch's 25-per-GiB ([ADR-0233]). An empty 5.0 holds

@@ -126,7 +126,7 @@ covered in the runbook's [*Run it from `phoenix`*][run] section.
   - `honey_credentials`: `svc-veeam`, a service account nothing uses, with an
     SPN, `adminCount` 1 and a lure "password" in its description, on
     `bahamut` ([ADR-0188]). Its real password is random and never stored.
-    Wazuh rules 100120 and 100121 alert on any ticket for it or sign-in as
+    Wazuh rules homelab-100120 and homelab-100121 alert on any ticket for it or sign-in as
     it. Present by default: it is a tripwire, not a weakness.
   - `weakness_kerberoast`, `weakness_asreproast`, `weakness_dcsync`,
     `weakness_ucd`, `weakness_cd`, `weakness_rbcd`: #449's deliberate
