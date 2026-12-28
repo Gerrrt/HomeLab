@@ -113,14 +113,6 @@ Ansible, Sysmon and BloodHound each closed with its issue, and the record is in
 
 Gated on the domain, on a household observation, or on something to publish.
 
-- **[#1176](https://github.com/Gerrrt/HomeLab/issues/1176) Move the SOC to
-  Wazuh 5.0.** Decided by
-  [ADR-0219](adr/0219-re-platform-the-soc-onto-wazuh-5-starting-with-scratch.md):
-  a re-platform in phases, each proved on `stacks/scratch` before `odin`
-  takes it. No gate left: `odin`'s cutover (phase 4) needs a larger indexer
-  heap, and `Saruman` now has the memory for it.
-  It retires filebeat and the certificate generator, and its last phase
-  re-triages the CVE issues #1008 to #1011.
 - **[#447](https://github.com/Gerrrt/HomeLab/issues/447) A cloud relay** —
   only if there is ever something to publish; the day it exists it replaces
   the dynamic DNS record

@@ -29,9 +29,7 @@ image revision counts.
 Three are not held to upstream's newest release:
 
   * An agent is held to its server's tag in stacks/soc/compose.yaml, and fails
-    when it DIFFERS, newer or older. The one exception is a 4.x Wazuh agent
-    under a 5.x manager, the state between ADR-0233's cutover and the agents'
-    own move (ADR-0219 phase 5), which is held to itself. Dependabot moves the servers and cannot
+    when it DIFFERS, newer or older. Dependabot moves the servers and cannot
     move the agents. This is weekly and not a pull request gate on purpose:
     the Velociraptor MSI is built by the new server, which deploys from main,
     so a gate would hold the server's bump for an MSI that cannot exist yet.
@@ -152,20 +150,6 @@ def server_tag(compose: dict, repo: str) -> str:
     return tags.pop()
 
 
-def agent_target(agent: str, repo: str, server: str) -> str:
-    """The version `agent` must match under `server`.
-
-    The server's own tag, but for one window: a 4.x Wazuh agent under a 5.x
-    manager is where the estate is between ADR-0233's cutover and phase 5 of
-    ADR-0219, by design. 5.0 still takes 4.x agents on 1514 and 1515, and the
-    agents move in their own change. So for that pair the agent is held to
-    itself, and any other gap still DIFFERS.
-    """
-    if repo == WAZUH_MANAGER and agent.split(".")[0] == "4" and server.split(".")[0] == "5":
-        return agent
-    return server
-
-
 def agent_checks(role: dict, linux: dict, compose: dict) -> list[tuple[str, str, object, object]]:
     """The SOC agents, each against the server it reports to."""
     pins = [
@@ -173,11 +157,7 @@ def agent_checks(role: dict, linux: dict, compose: dict) -> list[tuple[str, str,
         ("Velociraptor client MSI", role.get("soc_agents_velociraptor_version"), VELOCIRAPTOR_SERVER),
         ("Wazuh agent .deb", linux.get("wazuh_agent_deb_version"), WAZUH_MANAGER),
     ]
-    return [
-        (label, str(v), lambda r=repo, a=str(v): agent_target(a, r, server_tag(compose, r)), differs)
-        for label, v, repo in pins
-        if v
-    ]
+    return [(label, str(v), lambda r=repo: server_tag(compose, r), differs) for label, v, repo in pins if v]
 
 
 def sysmon_version(page: str) -> str:
@@ -465,9 +445,7 @@ def self_test() -> int:
         services = {"m": {"image": f"{WAZUH_MANAGER}:{server}@sha256:" + "a" * 64}} if server else {}
         return run(agent_checks({"soc_agents_wazuh_version": agent}, {}, {"services": services}))
 
-    two_servers = {
-        "services": {n: {"image": f"{WAZUH_MANAGER}:{tag}"} for n, tag in (("a", "4.14.10"), ("b", "4.14.11"))}
-    }
+    two_servers = {"services": {n: {"image": f"{WAZUH_MANAGER}:{tag}"} for n, tag in (("a", "5.0.0"), ("b", "5.0.1"))}}
     launchpad = {
         "entries": [
             {"pocket": "Release", "source_package_version": "1.2.0-1build1"},
@@ -534,13 +512,11 @@ def self_test() -> int:
         ("one weekly Gentoo build behind is not stale", gentoo_behind("20261004T164559Z", "20261011T170000Z"), False),
         ("five weekly Gentoo builds behind is stale", gentoo_behind("20261004T164559Z", "20261108T170000Z"), True),
         # The agents, held to their servers in either direction.
-        ("an agent level with its server passes", agent_run("4.14.11", "4.14.11"), (0, "OK")),
-        ("an agent older than its server fails", agent_run("4.14.10", "4.14.11"), (1, "DIFFERS")),
-        ("an agent newer than its server fails", agent_run("4.14.12", "4.14.11"), (1, "DIFFERS")),
-        ("a 4.x agent under a 5.x manager passes until phase 5", agent_run("4.14.11", "5.0.0"), (0, "OK")),
-        ("a 5.x agent behind its 5.x manager still fails", agent_run("5.0.0", "5.0.1"), (1, "DIFFERS")),
-        ("a 3.x agent under a 5.x manager fails", agent_run("3.13.6", "5.0.0"), (1, "DIFFERS")),
-        ("a server that is not in compose.yaml fails", agent_run("4.14.11", None), (1, "ERROR")),
+        ("an agent level with its server passes", agent_run("5.0.1", "5.0.1"), (0, "OK")),
+        ("an agent older than its server fails", agent_run("5.0.0", "5.0.1"), (1, "DIFFERS")),
+        ("an agent newer than its server fails", agent_run("5.0.2", "5.0.1"), (1, "DIFFERS")),
+        ("an agent a major behind its server fails", agent_run("4.14.11", "5.0.0"), (1, "DIFFERS")),
+        ("a server that is not in compose.yaml fails", agent_run("5.0.0", None), (1, "ERROR")),
         ("two servers at different tags fail", raises(lambda: server_tag(two_servers, WAZUH_MANAGER)), True),
         (
             "a registry port and a digest are not read as the tag",

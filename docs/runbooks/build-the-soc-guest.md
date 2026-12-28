@@ -206,9 +206,10 @@ as root with every capability dropped (`compose.yaml`, DIFFERENCE 4).
 `wazuh5-manager-queue` (`/var/wazuh-manager/queue`) is where vulnerability
 detection's ~8.5 GB of content and the agent event queue persist, on the data
 disk (§0) rather than the OS disk it would otherwise fill on the first start.
-The `wazuh5-` names are the cutover's ([ADR-0233](../adr/0233-cut-odin-over-to-wazuh-5.md)):
-4.14's `indexer` and `manager-queue` sit beside them on a guest built before
-it, until phase 6 of ADR-0219 removes them. `df` must show about 94G on `/dev/sdb1`. A reboot now, and `df -h /srv/soc-data` after it, proves the
+The `wazuh5-` names are the cutover's ([ADR-0233](../adr/0233-cut-odin-over-to-wazuh-5.md)),
+which gave 5.0 new directories beside 4.14's; on `odin`,
+[`finish-the-wazuh-5-move.md`](finish-the-wazuh-5-move.md) removes the old
+ones. `df` must show about 94G on `/dev/sdb1`. A reboot now, and `df -h /srv/soc-data` after it, proves the
 `fstab` line before any data depends on it.
 
 ### No network in the initramfs
