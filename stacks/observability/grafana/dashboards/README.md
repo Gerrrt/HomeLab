@@ -23,18 +23,14 @@ it over the file here.
 
 ## Why `allowUiUpdates` is `true`, and what pays for it
 
-It was `false` until [#100](https://github.com/Gerrrt/HomeLab/issues/100), and
-the export could not be automated while it stayed that way. With `false`,
-Grafana does not merely discard a UI edit at the next restart — it refuses to
-store one at all, answering every save to a provisioned dashboard with
-`400 Cannot save provisioned dashboard`. So the API could only ever hand back
-the file it was provisioned from, and an export would have been a guaranteed
-no-op over the very edit it was meant to capture: the command succeeds, exits
-zero, writes nothing, and `git diff` reports no change to something that is
-plainly different on the screen. The old loop worked around it by hand —
-**Dashboard settings → JSON Model**, select all, copy, paste over the file —
-which `docs/roadmap.md` was blunt about: manual, and therefore skipped under
-pressure.
+With `false`, Grafana does not merely discard a UI edit at the next restart — it
+refuses to store one at all, answering every save to a provisioned dashboard with
+`400 Cannot save provisioned dashboard`
+([#100](https://github.com/Gerrrt/HomeLab/issues/100)). So the API could only
+ever hand back the file it was provisioned from, and an export would be a
+guaranteed no-op over the very edit it was meant to capture: the command
+succeeds, exits zero, writes nothing, and `git diff` reports no change to
+something that is plainly different on the screen.
 
 What `false` bought was a real property: the running dashboard and the committed
 one could not disagree. `true` gives that up, so it is bought back explicitly
@@ -132,11 +128,9 @@ reads that back every fifteen minutes as
 `homelab_silence_expires_timestamp_seconds{alert,issue,id}`, so
 `SilenceWithoutIssue` fires on one that names none and `SilenceExpiresSoon`
 warns a week before one lapses ([#575](https://github.com/Gerrrt/HomeLab/issues/575),
-`docs/observability.md` under Silences). The prose record this paragraph used
-to claim — roadmap, runbook and rule-file comment, by UUID — held neither of
-the silences active on 2026-09-20, which is why the record moved into the
-silence itself. The Observability Stack dashboard charts the count by state;
-the per-silence series is where the names are.
+`docs/observability.md` under Silences, which says why the record lives in the
+silence). The Observability Stack dashboard charts the count by state; the
+per-silence series is where the names are.
 
 ## Panel expressions are parsed by CI, which constrains how they are written
 
