@@ -143,6 +143,13 @@
       "showSubtechniques": false
     },
     {
+      "techniqueID": "T1187",
+      "score": 2,
+      "comment": "Wazuh 100132 (proved in CI): \\spoolss named pipe connected on the domain controller $(win.system.computer): Print Spooler coercion (PrinterBug)",
+      "enabled": true,
+      "showSubtechniques": false
+    },
+    {
       "techniqueID": "T1200",
       "score": 2,
       "comment": "Loki UnknownDeviceOnTrustedSegment (proved in CI): {{ $labels.mac }} took a lease on Hicks (VLAN 50) for the first time in 7 days; Loki UnknownDeviceOnManagementSegment (proved in CI): {{ $labels.mac }} took a lease on Winterfell (VLAN 99) for the first time in 7 days",
