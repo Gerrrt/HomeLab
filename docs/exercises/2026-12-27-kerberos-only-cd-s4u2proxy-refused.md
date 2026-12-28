@@ -82,7 +82,7 @@ Written before the run, from the lab's design.
 | 2 | Wazuh | 100124 (level 12, event 4769 granted with *Transmitted Services* filled) on `bahamut` when the delegated ticket is issued — the S4U2Proxy leg. MITRE T1558 |
 | 2 | — | The S4U2Self leg alone leaves *Transmitted Services* empty and is **not** seen (the rule's own premise); only S4U2Proxy trips 100124 |
 | 4 | — | `secretsdump` as the impersonated `Administrator` on `titan`: expected to be a clean reuse with no scoped alert — the credential-access gap to confirm |
-| net | Zeek (`fenrir`) | **Network-evidence row — always present.** `kerberos.log` should carry the TGS-REQ/REP for `cifs/titan` from `10.0.30.32` (the S4U exchange). Query the **lab's Loki on `alexander`** (`localhost:3100`), `{job="zeek", log_type="kerberos"} | json` — the SMB reuse shows under `log_type="smb_mapping"`/`dce_rpc`. Not `prometheus`'s Loki, which carries no Zeek stream |
+| net | Zeek (`fenrir`) | **Network-evidence row — always present.** `kerberos.log` should carry the TGS-REQ/REP for `cifs/titan` from `10.0.30.32` (the S4U exchange). Query the **lab's Loki on `alexander`** (`localhost:3100`), `{job="zeek", log_type="kerberos"} \| json` — the SMB reuse shows under `log_type="smb_mapping"`/`dce_rpc`. Not `prometheus`'s Loki, which carries no Zeek stream |
 | net | Suricata (`morpheus`) | **Network-evidence row — always present.** Expected: **nothing**. `ragnarok → bahamut → titan` is all intra-VLAN-30 and never crosses `morpheus` (no `igc0.30` interface), so Suricata has no traffic to alert on |
 
 ## Observed
