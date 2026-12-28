@@ -742,7 +742,7 @@ services:
   # larger, to bound a leak rather than to size.
   vaultwarden:
     <<: *service-defaults
-    image: vaultwarden/server:1.37.5@sha256:4fe17f415f90087377d37c755e0ea3cf189dcc6794e49cdd2a9adbb4937d9e1f
+    image: vaultwarden/server:1.38.0@sha256:56a42f2a8c00a9cdc4ba9e4bcbbe752799d2fa602544b380aa487ca1013ff950
     container_name: sensitive-vaultwarden
     mem_limit: 256m
     memswap_limit: 256m
@@ -890,7 +890,7 @@ services:
   # 128m: 14 MiB and ten tasks on that boot. Ten times, to bound a leak.
   ntfy:
     <<: *service-defaults
-    image: binwiederhier/ntfy:v2.38.4@sha256:921f9adcb8687d2e72904519b572f7dafdcba51fc37984d0df5466c88ec15559
+    image: binwiederhier/ntfy:v2.39.0@sha256:0d9454429e6ae94723076da75068319e9ad6a9a0d1a4cf73004ba9f21a48e16d
     container_name: sensitive-ntfy
     command: ["serve"]
     mem_limit: 128m
@@ -1050,7 +1050,7 @@ services:
 
   immich-machine-learning:
     <<: *service-defaults
-    image: ghcr.io/immich-app/immich-machine-learning:v4.0.0@sha256:bf48002b2d1a0e0a63fd4c9d9f43e554fc92c3f488bcf11952f3efe33fb5ca87
+    image: ghcr.io/immich-app/immich-machine-learning:v4.0.1@sha256:0d8d2f2fcb6da353f4b1ed033300f96748b4a22153bea0d7c47f95053637ccc5
     container_name: sensitive-immich-machine-learning
     # DIFFERENCE 15: not on `sensitive`. /predict has no authentication, and
     # it hands whatever bytes it is sent to Pillow's Image.open with every
@@ -1749,7 +1749,7 @@ services:
   # --probe proves the flag is still there after a Dependabot bump.
   miniflux:
     <<: *service-defaults
-    image: miniflux/miniflux:2.3.6@sha256:80e9be0525e4aa9f73af94eeead7aa95bbbde719539ca0622ff9c344c6c7e4bf
+    image: miniflux/miniflux:2.3.7@sha256:7dee4a95e5b8a954f95568d5ac9dac4571e7ff41a4432cbe9d59d5f8e4b0a58a
     container_name: sensitive-miniflux
     # `sensitive` for its fetcher's route out and for Caddy, and
     # `miniflux-backend`, the only way to reach its database (DIFFERENCE 16).
@@ -2179,7 +2179,7 @@ services:
   # (ADR-0177 §1). No depends_on, for Vaultwarden's reason.
   wealthfolio:
     <<: *service-defaults
-    image: wealthfolio/wealthfolio:3.14.0@sha256:71874b5f061ef7ce3f99fb6140e47e689ff9097aed2cce5054e3f3134ece02a4
+    image: wealthfolio/wealthfolio:3.14.1@sha256:083fc9542e855fa9f9ef67e3c67ab330bdea4ef8ff17e59f43ec722bff9c2530
     container_name: sensitive-wealthfolio
     user: "1000:1000"
     mem_limit: 512m

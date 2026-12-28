@@ -339,7 +339,7 @@ services:
   #      stack still has no secrets file (#528).
   navidrome:
     <<: *service-defaults
-    image: deluan/navidrome:0.65.0@sha256:9e53a54af883627d7c4ca54a7a11c804e4b89844544eb715656fa93badce0ce4
+    image: deluan/navidrome:0.66.0@sha256:3df0fca81d2b81d3ccff31ab654dff091f87925aaf88ff1724fc4a6baed2e04f
     container_name: media-navidrome
     user: "${NAVIDROME_UID:?}:${NAVIDROME_GID:?}"
     environment:
@@ -450,7 +450,7 @@ services:
   makemkv:
     <<: *service-defaults
     profiles: ["rip"]
-    image: jlesage/makemkv:v26.12.2@sha256:5ec506afd5a8268d6ed42e638e8e0e0020123c1864f819d4f1beb56bb9a5f659
+    image: jlesage/makemkv:v26.12.3@sha256:a7b7b2b13d00f6eeb3633c12c6927025b16f00d204da56399326dc0df0f8b8dd
     container_name: media-makemkv
     # NOT the anchor's `unless-stopped`. A profile only decides what `up`
     # starts; Docker's restart manager ignores it. Inherited, a reboot of
