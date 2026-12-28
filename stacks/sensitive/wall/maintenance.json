@@ -103,6 +103,601 @@
    "dated": "2026-12-16",
    "lapses": "2027-06-14",
    "lapses_unix": 1812931200
+  },
+  {
+   "image": "wazuh-dashboard",
+   "cve": "CVE-2026-101898",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-dashboard",
+   "cve": "CVE-2026-101901",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-dashboard",
+   "cve": "CVE-2026-101903",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-dashboard",
+   "cve": "CVE-2026-101907",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-dashboard",
+   "cve": "CVE-2026-102276",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-dashboard",
+   "cve": "CVE-2026-102278",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-dashboard",
+   "cve": "CVE-2026-102990",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-dashboard",
+   "cve": "CVE-2026-116795",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-dashboard",
+   "cve": "CVE-2026-118779",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-dashboard",
+   "cve": "CVE-2026-118782",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-dashboard",
+   "cve": "CVE-2026-119187",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-dashboard",
+   "cve": "CVE-2026-119188",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-dashboard",
+   "cve": "CVE-2026-119190",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-dashboard",
+   "cve": "CVE-2026-119191",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-dashboard",
+   "cve": "CVE-2026-119192",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-dashboard",
+   "cve": "CVE-2026-12143",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-dashboard",
+   "cve": "CVE-2026-127056",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-dashboard",
+   "cve": "CVE-2026-13149",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-dashboard",
+   "cve": "CVE-2026-133245",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-dashboard",
+   "cve": "CVE-2026-137197",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-dashboard",
+   "cve": "CVE-2026-137198",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-dashboard",
+   "cve": "CVE-2026-137199",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-dashboard",
+   "cve": "CVE-2026-139876",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-dashboard",
+   "cve": "CVE-2026-140009",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-dashboard",
+   "cve": "CVE-2026-140118",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-dashboard",
+   "cve": "CVE-2026-140119",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-dashboard",
+   "cve": "CVE-2026-140229",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-dashboard",
+   "cve": "CVE-2026-140230",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-dashboard",
+   "cve": "CVE-2026-140231",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-dashboard",
+   "cve": "CVE-2026-140234",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-dashboard",
+   "cve": "CVE-2026-140235",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-dashboard",
+   "cve": "CVE-2026-140236",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-dashboard",
+   "cve": "CVE-2026-140238",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-dashboard",
+   "cve": "CVE-2026-140239",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-dashboard",
+   "cve": "CVE-2026-140240",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-dashboard",
+   "cve": "CVE-2026-140242",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-dashboard",
+   "cve": "CVE-2026-140244",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-dashboard",
+   "cve": "CVE-2026-140245",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-dashboard",
+   "cve": "CVE-2026-140246",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-dashboard",
+   "cve": "CVE-2026-140247",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-dashboard",
+   "cve": "CVE-2026-140249",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-dashboard",
+   "cve": "CVE-2026-140250",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-dashboard",
+   "cve": "CVE-2026-14257",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-dashboard",
+   "cve": "CVE-2026-44665",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-dashboard",
+   "cve": "CVE-2026-46625",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-dashboard",
+   "cve": "CVE-2026-48779",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-dashboard",
+   "cve": "CVE-2026-59873",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-dashboard",
+   "cve": "CVE-2026-59874",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-dashboard",
+   "cve": "CVE-2026-59972",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-dashboard",
+   "cve": "CVE-2026-67213",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-dashboard",
+   "cve": "CVE-2026-67214",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-dashboard",
+   "cve": "CVE-2026-69152",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-dashboard",
+   "cve": "CVE-2026-73086",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-dashboard",
+   "cve": "CVE-2026-73566",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-dashboard",
+   "cve": "CVE-2026-85393",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-indexer",
+   "cve": "CVE-2026-106451",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-indexer",
+   "cve": "CVE-2026-108106",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-indexer",
+   "cve": "CVE-2026-110985",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-indexer",
+   "cve": "CVE-2026-111108",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-indexer",
+   "cve": "CVE-2026-111115",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-indexer",
+   "cve": "CVE-2026-42582",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-indexer",
+   "cve": "CVE-2026-42583",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-indexer",
+   "cve": "CVE-2026-44249",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-indexer",
+   "cve": "CVE-2026-44892",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-indexer",
+   "cve": "CVE-2026-44894",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-indexer",
+   "cve": "CVE-2026-48748",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-indexer",
+   "cve": "CVE-2026-54512",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-indexer",
+   "cve": "CVE-2026-54513",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-indexer",
+   "cve": "CVE-2026-55831",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-indexer",
+   "cve": "CVE-2026-55833",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-indexer",
+   "cve": "CVE-2026-56745",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-indexer",
+   "cve": "CVE-2026-56816",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-indexer",
+   "cve": "CVE-2026-56819",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-indexer",
+   "cve": "CVE-2026-59901",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-indexer",
+   "cve": "CVE-2026-75140",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-indexer",
+   "cve": "CVE-2026-75595",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-indexer",
+   "cve": "CVE-2026-8763",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-indexer",
+   "cve": "CVE-2026-93451",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-indexer",
+   "cve": "CVE-2026-93452",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-manager",
+   "cve": "CVE-2025-47273",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-manager",
+   "cve": "CVE-2026-114613",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-manager",
+   "cve": "CVE-2026-144304",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-manager",
+   "cve": "CVE-2026-97687",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-manager",
+   "cve": "CVE-2026-97689",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
+  },
+  {
+   "image": "wazuh-manager",
+   "cve": "GHSA-6v7p-g79w-8964",
+   "dated": "2026-12-28",
+   "lapses": "2027-06-26",
+   "lapses_unix": 1813968000
   }
  ],
  "gamedays": {
