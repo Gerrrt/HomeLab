@@ -209,9 +209,9 @@ libcst==1.10.0 \
     --hash=sha256:ecb65448e4c87645d88a5405f0d57c17a8b94891ac374a45a7cd45092bd44f0f \
     --hash=sha256:fa3f9768ec19f22c911c719a7fce0377697bdd9bb16dbe7b7b1b7706ffb4ebb7
     # via mutmut
-linkify-it-py==2.2.1 \
-    --hash=sha256:76dbb86d1bc02155169817394dd69a10ea62629f60be8b95070b706c6f36173e \
-    --hash=sha256:ad74eb256c2a9512b08a6996607ab18f572a77b0b1b8ca89a39325be6d2a7be7
+linkify-it-py==2.2.3 \
+    --hash=sha256:6f559c39c0a40dcb935f3b1e98c7ee6c82d9f1fe6da4d17bdc7be6276b1a647f \
+    --hash=sha256:a0b0f5a80780d0898e414976c3f1aebba64247f2cdcefaa3f9565a8e1af7a767
     # via markdown-it-py
 markdown-it-py==4.4.0 \
     --hash=sha256:54aabf22be5c222fb6267aa11bed4c616658c7cee1ba0dc9bd87a1e3258395ad \
