@@ -841,9 +841,9 @@ volumes:
   # Every Wazuh volume is named wazuh5-*, and both binds point at new
   # directories (ADR-0233). 5.0 reads different files from different paths and
   # starts on an empty store, so it shares nothing with 4.14's volumes; giving
-  # it fresh ones leaves 4.14's indexer, manager and dashboard data exactly as
-  # they were, which is the whole of the rollback. Phase 6 of ADR-0219 deletes
-  # the old ones once 5.0 has run clean.
+  # it fresh ones left 4.14's indexer, manager and dashboard data exactly as
+  # they were, which was the whole of the rollback. Phase 6 of ADR-0219
+  # deletes the old ones (docs/runbooks/finish-the-wazuh-5-move.md).
   wazuh5-indexer-data:
     driver: local
     driver_opts:

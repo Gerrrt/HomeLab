@@ -11,7 +11,7 @@
 Description=HomeLab: record the Wazuh manager's agents, queues and dropped events
 Documentation=file:///home/robo/code/Gerrrt/HomeLab/scripts/collect-wazuh-manager-state.sh
 ConditionPathIsDirectory=/var/lib/node_exporter/textfile_collector
-ConditionPathExists=/srv/soc-data/manager-queue
+ConditionPathExists=/srv/soc-data/wazuh5-manager-queue
 
 [Service]
 Type=oneshot

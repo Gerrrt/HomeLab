@@ -3,7 +3,7 @@
   [ADR-0219](../adr/0219-re-platform-the-soc-onto-wazuh-5-starting-with-scratch.md),
   the stack `diabolos` has run since phase 1, now in `stacks/soc`. It is
   written and checked here; it reaches `odin` when
-  [`cut-odin-over-to-wazuh-5.md`](../runbooks/cut-odin-over-to-wazuh-5.md) is
+  [`cut-odin-over-to-wazuh-5.md`](../runbooks/records/cut-odin-over-to-wazuh-5.md) is
   run there, and until then `odin` stays on 4.14
   ([#1176](https://github.com/Gerrrt/HomeLab/issues/1176)).
   - **The heap is sized for 5.0's shards, not 4.14's.** An empty 5.0 holds

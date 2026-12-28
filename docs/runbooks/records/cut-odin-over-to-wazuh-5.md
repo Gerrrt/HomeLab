@@ -10,8 +10,8 @@ pull request's branch
 request's checks are green apart from the two that wait on §3.
 
 This carries out phase 4 of
-[ADR-0219](../adr/0219-re-platform-the-soc-onto-wazuh-5-starting-with-scratch.md),
-as [ADR-0233](../adr/0233-cut-odin-over-to-wazuh-5.md) decides it: the 4.14
+[ADR-0219](../../adr/0219-re-platform-the-soc-onto-wazuh-5-starting-with-scratch.md),
+as [ADR-0233](../../adr/0233-cut-odin-over-to-wazuh-5.md) decides it: the 4.14
 stack on `odin` is replaced by the 5.0 one `diabolos` has run since phase 1,
 with an 8 GiB heap on a 24 GiB guest. It is a hand-run procedure because
 nothing converges `stacks/soc`.
@@ -156,7 +156,7 @@ In the editor:
    the agents back in without touching them.
    `VELOCIRAPTOR_INITIAL_ADMIN_PASSWORD` and `INGEST_TOKEN` stay too.
 
-Save and quit. [`secrets/soc.example.yaml`](../../secrets/soc.example.yaml)
+Save and quit. [`secrets/soc.example.yaml`](../../../secrets/soc.example.yaml)
 says what each key is for. Then put the `WAZUH_INDEXER_ADMIN_PASSWORD` value
 in Vaultwarden: it is the dashboard's `admin` login from now on.
 

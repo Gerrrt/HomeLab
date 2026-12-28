@@ -14,8 +14,9 @@ updates:
   #     socket proxy must be observability's, digest for digest;
   #   - sensitive's Caddy mounts observability's alloy/ingest-ca.pem;
   #   - scratch (#438, ADR-0071), the disposable copy of soc on diabolos,
-  #     mounts soc's velociraptor/ config. Its Wazuh is 5.0 and soc's 4.14
-  #     (ADR-0219), so the two no longer share Wazuh config or pins.
+  #     mounts soc's velociraptor/ config. Both run Wazuh 5.0, but scratch
+  #     mounts none of soc's Wazuh config (ADR-0219), so their Wazuh pins
+  #     are not linked.
   # Those links reach every stack below, so they are one entry. Before this,
   # each stack had its own and every Alloy, Caddy or socket-proxy release
   # arrived as up to six red PRs that had to be folded into one by hand
@@ -61,8 +62,8 @@ updates:
   #   - wazuh/* majors (ADR-0219). 4.14 to 5.0 is a re-platform with no
   #     in-place upgrade: new paths, new config, Sigma rules in the indexer,
   #     a migration of agent identity. A digest bump on soc would wreck odin
-  #     on its next converge. soc moves by the cutover ADR-0219 lays out,
-  #     scratch already is on 5.x, and the next major is the same decision.
+  #     on its next converge. Both stacks made that move by hand (ADR-0219,
+  #     ADR-0233), and the next major is the same kind of decision.
   #   - tecnativa/docker-socket-proxy majors. Upstream added tags named for
   #     the HAProxy base (3.2, 3.4, lts) beside its own vX.Y.Z releases, and
   #     Dependabot read 3.4 as a major release after the one pinned here and
