@@ -176,7 +176,8 @@ From the Mac, after `git pull`:
     ssh robo@10.0.99.20 "curl -sG http://localhost:3100/loki/api/v1/query --data-urlencode 'query=sum(count_over_time({host=\"Saruman\"}[5m]))'"
     ```
 
-    The last number in each result is the answer. The first is the age in
+    The answer is the second number in each `"value"` pair; ignore the long
+    `stats` block Loki prints after it. The first query gives the age in
     seconds of each job's newest sample: expect two results, or three on a
     Docker host, each about a minute or less. The second counts log lines:
     expect more than 0, and skip it for `gandalf`, which ships no logs. The
