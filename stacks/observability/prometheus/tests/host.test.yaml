@@ -3561,6 +3561,58 @@ tests:
         alertname: ZeekMirrorStateStale
         exp_alerts: []
 
+  # --- DevBridgeLinkDown: fires on eno3 alone, and not before 15m ----------
+  # 2026-12-24 as a fixture: the link is up, then never returns. eno2 is an
+  # empty port and heimdall's eth0 is unused, both 0 throughout; vmbr2 stays up
+  # because the guests' taps hold it up. None of the three may fire.
+  - interval: 1m
+    input_series:
+      - series: 'node_network_up{host="Saruman",instance="Saruman",job="Saruman-metrics",device="eno3"}'
+        values: "1x10 0x40"
+      - series: 'node_network_up{host="Saruman",instance="Saruman",job="Saruman-metrics",device="eno2"}'
+        values: "0x50"
+      - series: 'node_network_up{host="Saruman",instance="Saruman",job="Saruman-metrics",device="vmbr2"}'
+        values: "1x50"
+      - series: 'node_network_up{instance="heimdall",job="node",device="eth0"}'
+        values: "0x50"
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: DevBridgeLinkDown
+        exp_alerts: []
+      - eval_time: 40m
+        alertname: DevBridgeLinkDown
+        exp_alerts:
+          - exp_labels:
+              host: Saruman
+              instance: Saruman
+              job: Saruman-metrics
+              device: eno3
+              component: host
+              severity: warning
+              category: availability
+            exp_annotations:
+              summary: "Saruman's eno3 has no link, so the dev workstations are offline"
+              description: >-
+                eno3 has been down for fifteen minutes. It is the only uplink of
+                vmbr2, which carries Hicks to devbox-linux and devbox-win; both
+                keep running and neither can be reached. If neo shows ether8 up,
+                the cable is probably in another port.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#guests-on-saruman"
+              first_step: "On Saruman: ethtool -p eno3 300 blinks the port; plug neo's ether8 cable into it"
+
+  # --- DevBridgeLinkDown: quiet through a short unplug ----------------------
+  - interval: 1m
+    input_series:
+      - series: 'node_network_up{host="Saruman",instance="Saruman",job="Saruman-metrics",device="eno3"}'
+        values: "1x10 0x8 1x30"
+    alert_rule_test:
+      - eval_time: 18m
+        alertname: DevBridgeLinkDown
+        exp_alerts: []
+      - eval_time: 40m
+        alertname: DevBridgeLinkDown
+        exp_alerts: []
+
   # --- HardeningCheckFailed: fires on two failed runs, not before 75m -----
   # The 2026-12-01 case: an `rc` kernel left by an update and never purged.
   - interval: 5m
