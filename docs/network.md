@@ -1161,11 +1161,13 @@ Where things get broken on purpose.
   [ADR-0017](adr/0017-buy-ifrit-for-iops-and-keep-the-range-disposable.md); it
   is the third private block in the house and the only one that is not routed
   anywhere, which is what makes a `172.30.30.x` source in a firewall block a
-  leak reporting itself. The attack VM takes a lease from the pool, and
-  holds `172.30.30.10` on the bridge. [ADR-0213](adr/0213-give-the-range-its-own-bloodhound-guest-and-ship-zips-to-it.md)
-  gives it a reservation at `10.0.30.32`, so that `fimbulwinter`'s filter can
-  name it, and adds `fimbulwinter` at `10.0.30.31`, the range's own
-  BloodHound CE, on VLAN 30 only. Both are in place since 2026-12-15:
+  leak reporting itself. The attack VM holds `172.30.30.10`
+  on the bridge and, on this segment, a DHCP reservation at `10.0.30.32`,
+  below the pool.
+  [ADR-0213](adr/0213-give-the-range-its-own-bloodhound-guest-and-ship-zips-to-it.md)
+  gives it that so `fimbulwinter`'s filter can name it, and adds
+  `fimbulwinter` at `10.0.30.31`, the range's own BloodHound CE, on VLAN 30
+  only. Both are in place since 2026-12-15:
   [`build-fimbulwinter.md`](runbooks/build-fimbulwinter.md) built them. It
   stays on, and its own filter passes outbound `80`/`443`, `1337/udp` and
   HackTheBox's VPN through `tun0`, and RDP in from Hicks alone
