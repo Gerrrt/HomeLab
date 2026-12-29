@@ -155,7 +155,8 @@ journalctl -u homelab-converge.service -n 20 --no-pager | grep homelab-deploy
 The host fetches `main` hourly, verifies GitHub's signature, fast-forwards and
 deploys itself. A docs-only merge lands within the hour; one that changes
 anything a deploy runs waits four hours first (the
-[code hold](converge-the-host.md#when-code-is-held)). It may also be
+[code hold](converge-the-host.md#when-code-is-held)), and `DeployCodeHeld` says
+so. It may also be
 in report-only mode, in which case it fetches and records and applies nothing,
 and every merge needs a manual `make up`. `DeployApplyDisabled` firing is what
 says so. Full behaviour, and every refusal it can print, in

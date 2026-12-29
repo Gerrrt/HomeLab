@@ -187,8 +187,10 @@ From the Mac, after `git pull`:
 [ADR-0148](../adr/0148-converge-smaug-from-a-root-owned-checkout-on-the-pool.md).
 TrueNAS's cron runs `converge.sh --stack media` hourly, as root, from
 `/mnt/erebor/apps/converge/HomeLab`. A merge to `stacks/media`, or to a
-collector that `smaug`'s cron runs, is deployed within the hour. To deploy it
-now, as root on `smaug`:
+collector that `smaug`'s cron runs, is deployed on the first run after its
+four-hour hold. To run converge now, as root on `smaug`, which does not skip
+the hold (the release line for `smaug` is in
+[`converge-the-host.md`](converge-the-host.md#when-code-is-held)):
 
 ```bash
 bash /mnt/erebor/apps/converge/HomeLab/scripts/smaug-converge.sh; tail -n 15 /mnt/erebor/apps/converge/last-run.log

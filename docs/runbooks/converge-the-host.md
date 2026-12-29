@@ -96,8 +96,10 @@ without `--dry-run` it runs `make up`.
 
 ### Start in report-only mode
 
-**This is how it is being rolled out.** The timer is installed and watched for a
-while before it is allowed to change anything. Do this before
+**This is how a new host starts.** The timer is installed and watched for a
+while before it is allowed to change anything. `prometheus` and `trinity` are
+past this step and apply. Nothing sets it for you: without this line the timer
+applies from its first run. Do this before
 `make install-timers`, as root:
 
 ```bash
