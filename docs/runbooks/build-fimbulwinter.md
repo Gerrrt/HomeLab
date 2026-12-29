@@ -30,7 +30,7 @@ lines, written for zsh. Run each where its heading says.
 | Address | `10.0.30.31`, static, gateway `10.0.30.1` | The certificate and the browser name it |
 | Power | Always on, tagged `bloodhound` and `range` | Uploads come whenever a box is worked |
 | UI | `8443` through Caddy, from Hicks and from `ragnarok` at `10.0.30.32` | ADR-0213. The filter is the only fence inside VLAN 30 |
-| Secrets | `secrets/fimbulwinter.sops.yaml`, its own key, one recipient, no backup | The graph is reloaded from the zips ADR-0211 backs up |
+| Secrets | `secrets/fimbulwinter.sops.yaml`, its own key, one recipient, no backup | The graph is reloaded from the zips on `ragnarok`. ADR-0211 decided a backup of them, not built as of 2026-12-29 |
 | Login user | `garnet`, with `phoenix`'s key and the operator's | As on `eden` |
 
 The stack runs as an **instance** of `stacks/bloodhound`:

@@ -456,8 +456,8 @@ table is the directory `/mnt/smaug-iso`, not a binary, so it lands on the one
 host that mounts the store. `IsoChecksumMismatch` is critical,
 `IsoStoreUnexpected` and `IsoStoreNotMounted` are warnings, and
 `IsoStoreStateStale` waits two days. **The list travels inside the script**,
-because an agent host has no checkout: changing an ISO means editing the
-list and re-running the installer with `ARGS='--only iso-store-state'`
+because the unit runs an installed copy, not a checkout: changing an ISO means
+editing the list and re-running the installer with `ARGS='--only iso-store-state'`
 ([`build-the-lab-templates.md`](build-the-lab-templates.md) §2b).
 
 **It needs root on the target, which is not the same as needing `sudo`.** The
