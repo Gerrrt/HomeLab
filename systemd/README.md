@@ -79,9 +79,10 @@ editing units, not installing them.
 <!-- END GENERATED timers:monitoring -->
 
 `homelab-converge` fetches `main`, checks its signature and CI, and deploys it.
-It applies what it fetches unless `HOMELAB_CONVERGE_APPLY=0` is in
-`/etc/default/homelab-timers`, which a new host is given by hand before the
-install; `prometheus` is past that step and applies. See
+It applies what it fetches unless `/etc/default/homelab-timers` holds
+`HOMELAB_CONVERGE_APPLY=0`, which makes it report-only. The installer does not
+set that, so to start in report-only mode, add the line before installing.
+`prometheus` and `trinity` both apply. See
 [`converge-the-host.md`](../docs/runbooks/converge-the-host.md).
 
 `secrets-verify-backup` and `certs-verify-backup` have no timer on purpose:
@@ -103,8 +104,8 @@ These times are Pacific, the house's: 04:30 here is 12:30 UTC in winter and
 | `homelab-verify-backups-sensitive` | daily 06:30 | Verify trinity's backup sets still decrypt, and oracle's copies still match |
 <!-- END GENERATED timers:sensitive -->
 
-`homelab-converge-sensitive` has the same report-only switch, and `trinity`
-applies too. `homelab-smart-state-sensitive` reads `trinity`'s NVMe as
+`homelab-converge-sensitive` applies or only reports by the same setting, read
+on `trinity`. `homelab-smart-state-sensitive` reads `trinity`'s NVMe as
 root, because the photo disk's enclosure passes no SMART data.
 
 `trinity` also runs two units from [`agent/`](agent), `homelab-patch-state` and

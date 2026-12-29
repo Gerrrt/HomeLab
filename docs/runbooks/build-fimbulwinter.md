@@ -360,6 +360,14 @@ is the effective one only when the guest is itself named `fimbulwinter`. Then
 [`build-the-bloodhound-guest.md`](build-the-bloodhound-guest.md) §6's three
 checks, and its patch-state collector with `AGENT=garnet@10.0.30.31`.
 
+**Prune old images.** Each image bump leaves the old image behind, and nothing
+removes it until this weekly timer is installed. From the same checkout on
+Hicks; it asks for the guest's sudo password, and runs the prune once at once:
+
+```zsh
+make install-agent-collectors AGENT=garnet@10.0.30.31 ARGS='--only prune-images'
+```
+
 **The first login.** From a Hicks browser, `https://10.0.30.31:8443/`, as
 `admin` with the bootstrap password from §5. Change it when asked, and keep
 the new one in the password manager.

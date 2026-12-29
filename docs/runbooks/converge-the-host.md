@@ -473,6 +473,12 @@ without `make up`, media on `smaug` and wiki on `oracle`, are dated instead by
 when compose last created a container, which a restart or a reboot does not
 change.
 
+A `homelab-applied-observability.prom` whose revision is not a commit in this
+repository is not a deploy. Until its fix, `converge.sh --self-test`, and so
+`make validate`, wrote its fixture's revision there on any host where the user
+running it could write the directory. On a host that does not run that stack,
+delete the file; on `prometheus` the next `make up` writes the true one.
+
 Still, on this host, **`make converge`, not `git pull`**. It is the same fetch,
 verified, and it deploys what it moves to.
 
