@@ -9,10 +9,13 @@ which amends [ADR-0095](../adr/0095-run-sliver-as-the-range-c2-on-the-attack-vm.
 | --- | --- | --- | --- | --- |
 | `gjallarhorn` | 132 | 901 | Ubuntu 26.04 LTS | `10.0.30.33` |
 
-It is the second Sliver server in the estate and the opposite of the first.
-The in-range Sliver of ADR-0095 is disposable, runs on `ragnarok`, never leaves
-the estate, and exists for the SOC to catch. `gjallarhorn` is durable, keeps its
-state, controls **external** training implants only, and reaches them over the
+It is the second Sliver server in the estate's design and the opposite of the
+first. The in-range Sliver of ADR-0095 is disposable, belongs on `ragnarok`,
+never leaves the estate, and exists for the SOC to catch. It was not installed
+as of 2026-12-29
+([`build-the-playground.md`](build-the-playground.md#the-c2-sliver-on-ragnarok)
+puts it back). `gjallarhorn` is durable, keeps its state,
+controls **external** training implants only, and reaches them over the
 internet through a redirector it dials out to — so its traffic deliberately
 does leave the estate, and it never beacons the lab domain
 ([ADR-0214](../adr/0214-run-a-durable-sliver-team-server-behind-cloud-redirectors.md)).

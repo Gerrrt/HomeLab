@@ -15,8 +15,7 @@
     inserts that line, no longer leaves a rebuilt `golem` with two.
   - **`golem` has a checkout**, 390 commits behind `main` when it was read, and
     no unit runs from it. `build-the-backup-guest.md` §2 no longer says it has
-    none, and `schedule-maintenance.md`'s ISO-store paragraph no longer says
-    that of every agent host.
+    none.
   - **Left as found on the host:** Alloy 1.22.0, one release behind the
     1.23.0 that `compose.yaml` pins, and older copies of `config.alloy` and the
     `patch-state` collector's three files that differ from `main` in comments
