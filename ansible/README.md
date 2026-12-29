@@ -90,6 +90,8 @@ covered in the runbook's [*Run it from `phoenix`*][run] section.
     endpoints, created when missing. LAPS manages its password from then on.
   - `tiers`: the five tier OUs, the three tier admins, the `Tier 0 Admins`
     group, and the members placed in `Servers`/`Workstations` (#448).
+  - `kds_root_key`: the forest's one KDS root key, on both DCs before LAPS or
+    the gMSA asks for it.
   - `laps_directory`, `laps_policy`: Windows LAPS ([ADR-0229]). The first runs on
     `bahamut` and extends the schema, which cannot be undone, and makes `LAPS
     Readers`. The second runs on the endpoints and has each manage its own
@@ -163,8 +165,8 @@ covered in the runbook's [*Run it from `phoenix`*][run] section.
 | `replica` | `leviathan`, then both DCs' resolvers | §4 |
 | `join` | The four members join | §5, first sentence |
 | `endpoint_admin` | `labadmin`, the endpoints' local administrator | §2 |
-| `laps_base` | Windows LAPS over `labadmin`, correctly configured | §5a |
-| `gmsa_base` | `gmsa-task` and `ramuh`'s hourly task, correctly configured | §5a |
+| `laps_base` | The KDS root key, then Windows LAPS over `labadmin`, correctly configured | §5a |
+| `gmsa_base` | The KDS root key, then `gmsa-task` and `ramuh`'s hourly task, correctly configured | §5a |
 | `exporter` | `windows_exporter` and its firewall rule | §7 |
 | `licence` | The evaluation gauge | §7 |
 | `population` | The people: OUs, groups, users | §5 |

@@ -286,8 +286,8 @@ build, preview one stage at a time and apply it before previewing the next:
 | `replica` | §4 | `leviathan` promoted and left on NT5DS, then each DC's resolver set to its partner and loopback |
 | `join` | §5, the join only | `titan`, `ramuh`, `carbuncle` and `siren` joined |
 | `endpoint_admin` | §2 | `labadmin`, the local administrator Windows 11's setup made on each endpoint, created from `LAB_ENDPOINT_ADMIN_PASSWORD` when it is missing |
-| `laps_base` | §5a | Windows LAPS: the schema, the `LAPS Readers` group, and the policy that has each endpoint manage its own `labadmin` password ([ADR-0229](../adr/0229-manage-labadmin-with-laps-and-give-ramuh-a-gmsa-each-with-a-reader-switch.md)). **The schema change cannot be undone** |
-| `gmsa_base` | §5a | The KDS root key, the gMSA `gmsa-task`, and `ramuh`'s hourly `Lab-GmsaTask` that runs as it (ADR-0229) |
+| `laps_base` | §5a | The KDS root key, made first and replicated to both DCs, then Windows LAPS: the schema, the `LAPS Readers` group, and the policy that has each endpoint manage its own `labadmin` password ([ADR-0229](../adr/0229-manage-labadmin-with-laps-and-give-ramuh-a-gmsa-each-with-a-reader-switch.md)). **The schema change cannot be undone** |
+| `gmsa_base` | §5a | The KDS root key, if `laps_base` has not made it, the gMSA `gmsa-task`, and `ramuh`'s hourly `Lab-GmsaTask` that runs as it (ADR-0229) |
 | `exporter` | §7 | `windows_exporter` at the pinned version, and the 9182 rule admitting `alexander` |
 | `licence` | §7 | The weekly gauge on the four servers, and the rearm count printed in the play output |
 | `population` | §5 | The people in [`population.yaml`](../../ansible/population/population.yaml): an OU per department under `OU=People`, their groups under `OU=Groups`, and the users, `authgen` among them, with passwords derived from `LAB_POPULATION_SEED` |
@@ -1091,6 +1091,12 @@ an exercise:
   entry from `ramuh`'s local Administrators, or restore the snapshot instead.
 
 The LAPS schema change and the KDS root key stay until the forest is rebuilt.
+
+**If `gmsa_base` fails with `Key does not exist`,** the forest's KDS root key is
+less than about ten hours old, and Windows will not make a gMSA from it yet.
+`Get-KdsRootKey` on `bahamut` gives its `EffectiveTime`. Wait until ten hours
+after that and run the tag again. Do not add a backdated key beside it:
+[Microsoft advises one key per forest](https://learn.microsoft.com/virtualization/windowscontainers/manage-containers/manage-serviceaccounts#one-time-preparation-of-active-directory).
 
 ### What Wazuh says when a weakness is used
 
