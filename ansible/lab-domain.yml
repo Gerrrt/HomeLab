@@ -102,6 +102,16 @@
 # #2412: managed local passwords and a managed service account, correctly
 # configured; the laps and gmsa weaknesses at the end each widen who may read
 # one. Before the audit stage, which needs the LAPS attributes in the schema.
+#
+# The KDS root key comes first, under both tags: LAPS encryption makes one of
+# its own if there is none, and a gMSA cannot use that one for ten hours.
+- name: The KDS root key, on every DC
+  hosts: dcs
+  gather_facts: false
+  roles:
+    - role: kds_root_key
+      tags: [laps_base, gmsa_base]
+
 - name: Windows LAPS — the schema, and who may read a password
   hosts: dc_primary
   gather_facts: false
