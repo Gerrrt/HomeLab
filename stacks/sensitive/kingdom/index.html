@@ -1,0 +1,44 @@
+<!doctype html>
+<!--
+  The kingdom map (ADR-0235): every machine in the lab as a building, with a
+  word for how it is. Served by trinity's Caddy at kingdom.matrix.elysium.
+
+  Static on purpose, like the office wall page: no build step, no framework,
+  nothing fetched from anywhere but this site, and no button that changes
+  anything. Every status comes from /api/q/NAME, a fixed Prometheus question,
+  or /api/am/NAME, Alertmanager's alert list. The Caddyfile writes each
+  question out and adds its token, so this page holds no credential.
+
+    map.json      what stands where, what it depends on, which answer it reads
+    state.js      turns the answers into states; tested by scripts/test_kingdom.mjs
+    landmarks.js  draws the buildings
+    kingdom.js    asks the questions and paints the page
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="robots" content="noindex">
+  <title>The kingdom</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="kingdom.css">
+  <script src="kingdom.js" type="module"></script>
+</head>
+<body data-mood="asking">
+<div id="app">
+  <header>
+    <h1 id="head" aria-live="polite">Asking the lab how it is.</h1>
+    <p id="sub"></p>
+  </header>
+  <nav id="ctl" aria-label="Lists">
+    <button class="b" id="b-alerts" type="button">What is firing</button>
+    <button class="b" id="b-key" type="button">What the words mean</button>
+  </nav>
+  <main id="map"><svg id="svg" role="group" aria-label="Map of every machine, grouped by network"></svg></main>
+  <aside id="side" hidden aria-label="Details"></aside>
+  <ol id="log" aria-label="What has changed since this page opened"></ol>
+  <noscript><p>This page needs JavaScript to ask the lab how it is.</p></noscript>
+</div>
+</body>
+</html>
