@@ -41,7 +41,7 @@ drifts.
 | vCPU / RAM | 4 / 8 GiB | Zeek is one process per interface, and the lab's traffic is a trickle beside what one core handles. Most of the RAM is page cache for the logs. It is a bound, and gets re-derived after a fortnight |
 | Disk | **Two: 32 GB OS, 64 GB data**, both on `large_data` | The data disk at `/srv/sensor-data` holds the current logs and the hourly archive, kept for the retention `homelab-zeek-archive-prune` sets (§4). The lab's Loki keeps 360 h of what Alloy ships; the archive is the local copy for the days after that |
 | Mirror | `tc`, not Open vSwitch | ADR-0068 |
-| Role | **An appliance.** It holds the sensor stack, the agent collectors, the repository checkout `make up` deploys from, and the stack's age key, and nothing else | It sees every frame on `vmbr0`, on the segment built to be attacked, so taking it should give nothing beyond that traffic. No dotfiles, development packages, `gh` login, password manager or AI tooling: that work runs from Hicks, against `fenrir` over SSH. Decided 2026-11-17 |
+| Role | **An appliance, plus the operator's own tooling.** It holds the sensor stack, the agent collectors, the repository checkout `make up` deploys from, the stack's age key, the operator's dotfiles with the packages their bootstrap installs, and Claude. Nothing else | Decided 2026-12-29, in place of the 2026-11-17 decision that kept the tooling off. The cost is accepted: `fenrir` sees every frame on `vmbr0`, on the segment built to be attacked, and whoever takes it now also gets whatever the tooling is signed in to, Claude's login included. Sign in to as little here as the work needs |
 
 ## 1. The capture bridge, on `Saruman`
 
@@ -476,7 +476,11 @@ nothing saying so.
 reads, hourly, what §0 and §3 leave: `sshd`'s settings, the authorized keys,
 root's keys, `sudoers.d`, the login accounts, `atreus`'s groups, user units and
 lingering, the snaps, the apt sources, what listens in the host's network
-namespace, and the size of `$HOME`. The lab's `ApplianceCheckFailed` names a
+namespace, and the size of `$HOME`. It allows the tooling §0 names, item by
+item: `zsh` as the login shell, the `atuin-daemon` user unit, the 1Password and
+Charm apt sources, and a `$HOME` of up to 4 GB. Any other shell, unit, source
+or listener fails, a tool on localhost included. It does not read which
+packages are installed. The lab's `ApplianceCheckFailed` names a
 check that fails. It catches drift by accident; whoever has root here can make
 it read clean, and the collector's header says so.
 
