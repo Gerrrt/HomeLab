@@ -85,8 +85,9 @@ until it is added (or `--ring` is passed).
   ([ADR-0216](../adr/0216-put-the-offensive-dev-vms-on-hicks-not-the-range.md)),
   so it has not been given a ring.
 - **`fimbulwinter` and `gjallarhorn`** (Ubuntu, range guests on `gandalf`).
-  Range guests have not been given a ring; like `ragnarok`, they are kept up
-  by hand.
+  Range guests have not been given a ring. `fimbulwinter` takes security
+  updates from Ubuntu's stock unattended-upgrades (read on 2026-12-29); its
+  other updates and its reboots are by hand.
 - **`garuda`** (Kali Linux Rolling, the analyst workstation on `Saruman`). A
   rolling release, like `ragnarok`, and the script's `-security` origins do
   not fit one.
@@ -96,10 +97,10 @@ until it is added (or `--ring` is passed).
 
 None of these is on a ring, so neither ring alert covers them. The Ubuntu
 ones are clones of template 901, which keeps Ubuntu's stock
-unattended-upgrades, but whether that still runs on each, and whether
-anything reports its pending updates for `SecurityUpdatesPending`, has not
-been read off the hosts. Whether any of them should join a ring is the
-owner's call.
+unattended-upgrades. On `fimbulwinter` it runs, and the patch-state collector
+writes the pending updates that `SecurityUpdatesPending` reads (both read on
+2026-12-29). Neither has been read off the others. Whether any of them should
+join a ring is the owner's call.
 
 ## Put a host on its ring
 

@@ -238,9 +238,12 @@ Unlike the monitoring host's, it leaves anonymous volumes alone. Those come from
 `make validate` and scratch runs, which happen on the monitoring host. It runs
 from `systemd/agent/homelab-prune-images.timer`. Nothing removed superseded
 images on an agent host before it, and on 2026-10-01 `odin`'s 30 GB root was at
-98%, 7.8 GB of it images no container used. It requires `/usr/bin/docker`, so
-it installs on `oracle`, `trinity`, `alexander`, `odin` and `fenrir`, and
-`Saruman` reports it as one it cannot run. Like `zeek-mirror` it writes no `.prom`. It
+98%, 7.8 GB of it images no container used. It requires `/usr/bin/docker`,
+so `Saruman` reports it as one it cannot run, and it is installed by hand on
+each Docker host: `oracle`, `trinity`, `alexander`, `odin` and `fenrir`.
+`fimbulwinter` was found without it on 2026-12-29, and
+[`build-fimbulwinter.md`](build-fimbulwinter.md) §7 now installs it.
+Like `zeek-mirror` it writes no `.prom`. It
 is not wrapped in `run-scheduled.sh`, so it has no `homelab_job_*` metrics, and a failed run shows only in
 `journalctl -u homelab-prune-images`. What would show it is the disk: on the
 lab guests, the estate's `GuestDiskWillFillIn24h` and `GuestDiskCritical`,
