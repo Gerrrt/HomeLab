@@ -73,7 +73,11 @@ minute of its log with no `level=error`; and asks Prometheus and Loki, with
 the reader token, whether data from the agent it just started has arrived:
 samples and a log line timestamped after the deploy, not just the host's name
 in a label list, which a refused agent keeps for minutes. It exits non-zero
-when they have not. It picks the runtime from what the host has — a `docker`
+when they have not. If it cannot ask, because the reader token is missing or
+refused or the proxy is out of reach, it warns, skips the question and exits 0.
+From a Hicks workstation that is every deploy to an agent that pushes to
+`prometheus`; [`deploy-merged-changes.md`](deploy-merged-changes.md) §6 has the
+check to run instead. It picks the runtime from what the host has — a `docker`
 binary means the Docker runtime, otherwise the native package — and
 `--runtime docker|native` forces it.
 
