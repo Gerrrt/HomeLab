@@ -244,9 +244,9 @@ images on an agent host before it, and on 2026-10-01 `odin`'s 30 GB root was at
 98%, 7.8 GB of it images no container used. It requires `/usr/bin/docker`, so
 `Saruman` reports it as one it cannot run. It is on `oracle`, `trinity`,
 `alexander`, `odin` and `fenrir`. A Docker host gets it only when someone runs
-the installer for it: the audit of 2026-12-29 found `eden` without it, and
-[`build-the-bloodhound-guest.md`](build-the-bloodhound-guest.md) §6 now has the
-step. Like `zeek-mirror` it writes no `.prom`. It
+the installer for it: the audits of 2026-12-29 found `eden` and `fimbulwinter` without it, and
+[`build-the-bloodhound-guest.md`](build-the-bloodhound-guest.md) §6 and
+[`build-fimbulwinter.md`](build-fimbulwinter.md) §7 now have the step. Like `zeek-mirror` it writes no `.prom`. It
 is not wrapped in `run-scheduled.sh`, so it has no `homelab_job_*` metrics, and a failed run shows only in
 `journalctl -u homelab-prune-images`. What would show it is the disk: on the
 lab guests, the estate's `GuestDiskWillFillIn24h` and `GuestDiskCritical`,
