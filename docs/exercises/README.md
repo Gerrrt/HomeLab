@@ -65,6 +65,7 @@ Newest first. Add a row with each new file.
 
 | Date | Exercise | Techniques | Result |
 | --- | --- | --- | --- |
+| 2026-12-28 | [Unconstrained delegation on RAMUH, end to end to DCSync](2026-12-28-ucd.md) | T1087.002; T1098; T1187; T1558; T1550.003; T1003.006 | Full chain to a `krbtgt` DCSync proven despite Credential Guard (the machine-key relay path never touched LSASS). Enable caught by 100101 (first lab confirmation); the entire use path is a detection gap — 100106 negates DC-account DCSync and 100124 covers only constrained S4U, so the non-DC `DRSGetNCChanges` that Zeek recorded raised no alert. Fix is a non-DC-source replication rule (follow-up) |
 | 2026-12-23 | [RC4-downgrade Kerberoast and the refused-ticket gap](2026-12-23-rc4-kerberoast-refusal.md) | T1558.003 | 100123 fired on the granted AES tickets for svc-sql and svc-rbcd (first lab confirmation); the refused RC4 run named no account, so rule 100129 was added to catch it |
 | 2026-12-23 | [AS-REP roasting the lab domain](2026-12-23-asreproast.md) | T1558.004; T1078.002; T1110.002 (not detected) | All three phases detected: 100100 (config), 100122 (the roast, first lab confirmation) and 92652 (the reuse); Zeek corroborated both on fenrir. The run sheet's predicted gaps were already covered by 100122 |
 | 2026-12-15 | [Kerberoasting the lab domain, with the AES-only premise under test](2026-12-15-kerberoast.md) | T1558.003; T1110.002, T1078.002 (not detected) | Chain proven and Wazuh 100120 fired; the lab was issuing RC4, now enforced AES-only (ADR-0218) |
