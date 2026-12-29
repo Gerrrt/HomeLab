@@ -22,8 +22,8 @@ the stack runs from this directory in a checkout of root's at
 `scripts/converge.sh --stack media`, from TrueNAS's cron, with
 [`scripts/smaug-up.sh`](../../scripts/smaug-up.sh) where `make up` would be
 ([`converge-the-host.md`](../../docs/runbooks/converge-the-host.md), §On smaug).
-A Dependabot bump that merges here is on `smaug` on the first hourly run after
-its four-hour hold ([ADR-0207](../../docs/adr/0207-hold-code-merges-before-a-host-runs-them.md)).
+A Dependabot bump that merges here is on `smaug` once the four-hour
+[code hold](../../docs/runbooks/converge-the-host.md#when-code-is-held) ends.
 The root-run collectors TrueNAS's cron calls come from the same checkout, so a
 change to one reaches `smaug` the same way. The first, since [ADR-0047], is
 `scripts/collect-smart-state.sh`. A second, `scripts/collect-truenas-version.sh`,

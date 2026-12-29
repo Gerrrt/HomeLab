@@ -218,7 +218,9 @@ collect nothing, `zeek-mirror` and `prune-images`, and two scheduled jobs,
 `zeek-archive-prune` and `backup-retention` — and checks each host's requirements **per
 collector**, so a host without apt still gets SMART and the one it cannot have
 is reported rather than skipped silently. `ARGS='--only smart-state'` narrows
-it.
+it. `trinity` has a checkout and its own table, and still takes two units this
+way, `patch-state` and `prune-images`
+([`build-the-sensitive-tier-host.md`](build-the-sensitive-tier-host.md) §9).
 
 **`zeek-mirror-state` watches one of the two rows in that table that are not
 collectors.** `zeek-mirror` (#437,
@@ -948,8 +950,10 @@ written before that stays quiet until this rewrites it. The alert rules join
 on the job name alone, so a name may appear in only one table, and `--check`
 enforces that. The installer primes `backup-library`,
 `converge-sensitive`, `verify-backups-sensitive` and `smart-state-sensitive`, which stop nothing, and not `backup-sensitive`, which stops the tier. `make check-timers` checks both
-profiles, and `make validate` on `trinity` fails until the backup and converge timers are
-installed.
+profiles, and `make validate` on `trinity` fails until all of
+these timers are installed and match the repository. Converge does not install
+units, so a merge that changes one, a comment included, fails it until
+`make install-timers PROFILE=sensitive` is run again.
 
 ## Prove it end to end
 
@@ -1106,7 +1110,7 @@ expected rather than a second fault.
 | `converge` fails every hour with a signature error | GitHub's signing key was never imported into `robo`'s keyring, so nothing on this host can verify | The one-time import in [`converge-the-host.md`](converge-the-host.md) §Set it up. Every other job here is unaffected |
 | `refusing to install from …` | You are in a worktree or a second clone | The units hardcode the deployment path. Install from `/home/robo/code/Gerrrt/HomeLab` |
 | `make check-timers` fails with *installed but not as committed* | A unit changed in the repository after the last `--install` | Re-run `sudo ./scripts/install-timers.sh --install` (or `make install-timers PROFILE=sensitive` on `trinity`) |
-| `make check-timers` fails with *installed here but in no row of the … table* | A job's row lost its unit, or left the table, after its timer was installed. `--install` and `--uninstall` act only on the rows the table has, so the old timer stays enabled and runs. `homelab-restore-drill.timer` can be one: it was installed before [ADR-0206](../adr/0206-encrypt-the-backups-to-keys-no-host-holds.md) took its timer away | If the row went on purpose, run the commands the check prints under the line: `sudo systemctl disable --now` the timer, `sudo rm -f` its `.timer` and `.service`, then `sudo systemctl daemon-reload`. Neither `--install` nor `--uninstall` removes it for you |
+| `make check-timers` fails with *installed here but in no row of the … table* | A job's row lost its unit, or left the table, after its timer was installed. `--install` and `--uninstall` act only on the rows the table has, so the old timer stays enabled and runs. `homelab-restore-drill.timer` can be one: it was installed before [ADR-0206](../adr/0206-encrypt-the-backups-to-keys-no-host-holds.md) took its timer away | If the row went on purpose, run the commands the check prints under the line: `sudo systemctl disable --now` the timer, `sudo rm -f` its `.timer` and `.service`, then `sudo systemctl daemon-reload`. Neither `--install` nor `--uninstall` removes it for you. On `trinity` the check expects the agent's `homelab-patch-state` and `homelab-prune-images` (`SENSITIVE_AGENT_UNITS` in the script) and does not list them; if a checkout from before 2026-12-29 does, leave them installed |
 | `make validate` fails on the schedule | A cadence and its threshold disagree | `make check-timers` names the job and both numbers. Fix the `JOBS` table or the `.timer`, not the alert |
 | `make validate` fails with *no `homelab-*` units are installed* | The stack is running on this host but the schedule was never installed | Exactly the condition above, caught before an alert has to. Only a host running the stack is asked; a laptop with the repository checked out skips it |
 

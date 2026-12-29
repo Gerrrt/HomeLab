@@ -88,7 +88,9 @@ absent is as deliberate as what is here:
   so it is watched the way `oracle` is — an Alloy agent shipped by
   `scripts/deploy-agent.sh`, pushing to `10.0.99.20`, needing no new rule and
   no new port. The agent is not in this compose file for the same reason it is
-  not in the lab's: it is the estate's, deployed identically everywhere.
+  not in the lab's: it is the estate's, from the one `alloy/` directory every
+  host's agent comes from. Converge does not deploy it: the agent here is as
+  new as the last `deploy-agent.sh` run.
 - **No other services planned.** The next one, whenever it comes, arrives as
   Home Assistant, Immich, Paperless-ngx, Vaultwarden, ntfy,
   Miniflux, Memos, Mealie, linkding, Actual, Stirling-PDF and Wealthfolio
@@ -364,7 +366,8 @@ time and lives in Caddy's `/data` volume, never on disk here.
   `trinity` whenever that line is set again. By hand, it is
   `make converge STACK=sensitive`, not `git pull`. The timer is installed with
   the nightly backups by `make install-timers PROFILE=sensitive`, and
-  `make validate` on `trinity` fails until both are.
+  `make validate` on `trinity` fails until both are, and again whenever an
+  installed unit no longer matches the repository.
 - **Memory limits are set from day one, and now a CPU ceiling too.** [#129]'s
   ask, and the one place this file departs from the lab's reasoning — a proxy
   and a CA have working sets a limit can be stated for without a machine to

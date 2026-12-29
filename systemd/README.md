@@ -10,10 +10,11 @@ and they are what stop backups, proofs and deployment being things someone has t
 ([#77](https://github.com/Gerrrt/HomeLab/issues/77)). Two rules make that hold:
 
 - **A job that stops running pages.** On the monitoring host and `trinity`,
-  each scheduled job runs through `run-scheduled.sh` and reports its outcome as
+  each job in that host's table runs through `run-scheduled.sh` and reports its outcome as
   `homelab_job_*` metrics. The alert rules fire on a job going *stale* as well
   as on one that failed, so a dead timer is as loud as a broken script. Agent
-  hosts work differently; see [below](#on-agent-hosts).
+  hosts, and the two agent units on `trinity`, work differently; see
+  [below](#on-agent-hosts).
 - **The table, the units and the alerts agree.** The schedule is a table in
   [`scripts/install-timers.sh`](../scripts/install-timers.sh), with each
   job's staleness threshold beside it. `make check-timers` fails when a unit
@@ -105,6 +106,10 @@ These times are Pacific, the house's: 04:30 here is 12:30 UTC in winter and
 `homelab-converge-sensitive` has the same report-only switch, and `trinity`
 applies too. `homelab-smart-state-sensitive` reads `trinity`'s NVMe as
 root, because the photo disk's enclosure passes no SMART data.
+
+`trinity` also runs two units from [`agent/`](agent), `homelab-patch-state` and
+`homelab-prune-images`, put there by `install-agent-collectors.sh`. They are
+not in the table above, and the next section is how they behave.
 
 ## On agent hosts
 

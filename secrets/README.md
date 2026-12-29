@@ -38,11 +38,11 @@ so `prometheus`'s key does not open it. `phoenix` holds no
 age key, so it can write the file and cannot read it.
 `tofu.example.yaml` documents its two keys.
 
-`gjallarhorn.sops.yaml` holds the durable Sliver server's operator config and
-WireGuard key
+`gjallarhorn.sops.yaml` holds the durable Sliver server's operator config, and
+its WireGuard key once the first redirector exists
 ([ADR-0214](../docs/adr/0214-run-a-durable-sliver-team-server-behind-cloud-redirectors.md)).
-It is made on `gjallarhorn` with `make secrets-init STACK=gjallarhorn`, to that
-guest's key alone, and is not in the repository until that has been run
+It was made on `gjallarhorn` with `make secrets-init STACK=gjallarhorn`, to that
+guest's key alone, and has been in the repository since 2026-12-24
 ([`build-gjallarhorn.md`](../docs/runbooks/build-gjallarhorn.md) §2).
 
 **One encrypted file is never committed: `scratch.sops.yaml`.** It is encrypted
