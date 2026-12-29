@@ -1457,6 +1457,9 @@ a target's filesystem — guest telemetry from the attacker's segment, which
 ADR-0126 does not allow. `range-state` is `gandalf`'s own control file
 ([`collect-range-state.sh`](../../scripts/collect-range-state.sh)): the
 `vmbr1_host_in` ingress barrier and `vmbr0` and `sshd` forwarding.
+`thin-pool-state` is on `gandalf` too, though the loop leaves it out: a run
+without `--only` installs it on any Proxmox host. It is harmless there. The
+guests are on the ZFS pool `range`, so it reports 0 pools.
 
 **Then the agent, metrics only.** `gandalf`'s journal and auth logs can carry
 what happens on the attacker's segment, so its agent must not ship them to

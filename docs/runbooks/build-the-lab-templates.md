@@ -2,7 +2,10 @@
 
 **Target:** templates 901, 903–912 on `Saruman`, built from
 `phoenix` through the Proxmox API. 902, Kali, is built on `gandalf`, the
-range host, through `gandalf`'s own API (§5, first built 2026-11-09). 910 is the same Kali build on `Saruman`, for
+range host, through `gandalf`'s own API (§5, first built 2026-11-09). `gandalf`
+also has its own 901 ([`build-fimbulwinter.md`](build-fimbulwinter.md) §1), 911
+and 912 ([`build-the-range-targets.md`](build-the-range-targets.md) §1), because
+a template belongs to one node. 910 is the same Kali build on `Saruman`, for
 `garuda` (§5b, [ADR-0091](../adr/0091-put-a-kali-purple-analyst-workstation-on-saruman.md)). 903 (Debian), 904 (Fedora), 905 (openSUSE
 Tumbleweed), 906 (Arch), 907 (Alpine), 908 (Gentoo) and 909 (NixOS) are the
 dotfiles OS layers' templates

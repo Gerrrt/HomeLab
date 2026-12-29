@@ -1140,7 +1140,8 @@ Where things get broken on purpose.
 - A second hypervisor, `gandalf`, carries the attack tooling and the
   deliberately-vulnerable targets. It is installed (Proxmox VE 9,
   2026-11-07). Its guests are the attack VM `ragnarok` (VMID 130, made
-  2026-11-09) and the targets on `vmbr1`: three hand-built Linux targets,
+  2026-11-09), `fimbulwinter` (131) and `gjallarhorn` (132), both described
+  below, and the targets on `vmbr1`: three hand-built Linux targets,
   VMIDs 100–102 at `172.30.30.100`–`.102` (made 2026-11-10), a working list
   kept in [`build-the-playground.md`](runbooks/build-the-playground.md) §6, and
   the two Defender-on Windows targets `grendel` (103, Windows 11 Pro) and

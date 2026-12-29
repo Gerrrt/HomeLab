@@ -43,7 +43,9 @@ cannot open.** It stops at the decrypt and changes nothing.
 
 ## 1. Template 901 on `gandalf`, from `phoenix`
 
-901 is on `Saruman` only. Build it on `gandalf` the way 902 was built
+`gandalf` has had its own 901 since 2026-12-14, so this section is for a
+rebuild. `Saruman`'s 901 cannot be cloned here: a template belongs to one node.
+Build it on `gandalf` the way 902 was built
 ([`build-the-lab-templates.md`](build-the-lab-templates.md) §5): steps 1 and
 2 there are already done for 902 (the user on `gandalf`, its CA trusted on
 `phoenix`, `gandalf.env`).
