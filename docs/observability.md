@@ -462,7 +462,9 @@ first fires on what a foothold uses to stay or spread: an SSH key or sshd's
 configuration written, the age key read by anything but sops, or sudoers
 changed. The second fires on an account, a systemd unit, cron,
 `/etc/ld.so.preload` or the audit and journald configuration changing. An
-operator does those too, so it warns and does not page.
+operator does those too, so it warns and does not page. Each host watches the
+paths its last `install-host-audit.sh --install` wrote; converge does not
+update them.
 
 **`DecoyTouched`** (critical) fires on a single event from the OpenCanary
 decoy on `prometheus`'s management address

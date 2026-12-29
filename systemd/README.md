@@ -10,10 +10,11 @@ and they are what stop backups, proofs and deployment being things someone has t
 ([#77](https://github.com/Gerrrt/HomeLab/issues/77)). Two rules make that hold:
 
 - **A job that stops running pages.** On the monitoring host and `trinity`,
-  each scheduled job runs through `run-scheduled.sh` and reports its outcome as
+  each job in that host's table runs through `run-scheduled.sh` and reports its outcome as
   `homelab_job_*` metrics. The alert rules fire on a job going *stale* as well
   as on one that failed, so a dead timer is as loud as a broken script. Agent
-  hosts work differently; see [below](#on-agent-hosts).
+  hosts, and the two agent units on `trinity`, work differently; see
+  [below](#on-agent-hosts).
 - **The table, the units and the alerts agree.** The schedule is a table in
   [`scripts/install-timers.sh`](../scripts/install-timers.sh), with each
   job's staleness threshold beside it. `make check-timers` fails when a unit
@@ -36,7 +37,7 @@ job goes stale, is
 | --- | --- | --- | --- |
 | `systemd/` | `prometheus`, the monitoring host | `make install-timers` | `scripts/run-scheduled.sh`, from the deployment checkout |
 | [`sensitive/`](sensitive) | `trinity` | `make install-timers PROFILE=sensitive` | the same, with `@DEPLOY_ROOT@` and `@RUN_USER@` filled in at install |
-| [`agent/`](agent) | each agent host, by what it can run | `make install-agent-collectors AGENT=user@host` | a collector copied to `/usr/local/bin`; an agent host has no checkout |
+| [`agent/`](agent) | each agent host, by what it can run | `make install-agent-collectors AGENT=user@host` | a collector copied to `/usr/local/bin`, not a checkout |
 | [`host/`](host) | `prometheus`, and `trinity` for one unit | `make install-host-units` (`PROFILE=sensitive` on `trinity`) | nothing: not a schedule. On `prometheus`, Docker waits for `10.0.99.20` ([ADR-0105](../docs/adr/0105-hold-docker-until-the-monitoring-hosts-address-exists.md)). On both, `DOCKER-USER` drops conntrack-INVALID packets after every Docker start ([ADR-0153](../docs/adr/0153-drop-conntrack-invalid-packets-in-docker-user.md)). On `prometheus` alone, `homelab-host-firewall` loads an nftables table of its own, `inet homelab_host`, from `homelab-host-firewall.nft`: installed but not started, and in log mode until `MODE=enforce` ([ADR-0203](../docs/adr/0203-fence-prometheus-with-an-nftables-table-of-its-own.md), [`restore-the-stack.md`](../docs/runbooks/restore-the-stack.md#fence-the-host)) |
 | [`kick/`](kick) | `prometheus`, and `trinity` | `scripts/install-deploy-kick.sh --install` (`--profile sensitive` on `trinity`) | nothing: not a schedule. A listener holds the deploy-ping subscription and touches a file; a path unit then starts the host's own converge unit two minutes later ([ADR-0159](../docs/adr/0159-kick-converge-from-a-ci-green-ping.md)) |
 
@@ -104,12 +105,17 @@ These times are Pacific, the house's: 04:30 here is 12:30 UTC in winter and
 monitoring host. `homelab-smart-state-sensitive` reads `trinity`'s NVMe as
 root, because the photo disk's enclosure passes no SMART data.
 
+`trinity` also runs two units from [`agent/`](agent), `homelab-patch-state` and
+`homelab-prune-images`, put there by `install-agent-collectors.sh`. They are
+not in the table above, and the next section is how they behave.
+
 ## On agent hosts
 
-An agent host has no checkout, so these units emit no `homelab_job_*` metrics.
+These units do not run from a checkout, and apart from `trinity` an agent host
+has none, so they emit no `homelab_job_*` metrics.
 For the same reason their `Documentation=` lines do not resolve there: each is
 a `file://` path into a checkout under `/home/robo`, `/home/atreus` or
-`/home/garnet` that the agent host does not have. Read the part after
+`/home/garnet` that the host does not have. Read the part after
 `HomeLab/` as a path in this repository (audit 2026-12-21, F1232).
 Each collector's own output is watched instead: an alert fires when a host that
 *was* reporting stops, mostly a `*StateStale` rule on the age of its `.prom`.

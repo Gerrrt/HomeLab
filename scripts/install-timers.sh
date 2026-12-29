@@ -78,6 +78,7 @@
 #   scripts/install-timers.sh --install [--no-run]            install and enable the timers (needs root)
 #   scripts/install-timers.sh --uninstall                     stop, disable and remove them (needs root)
 #   scripts/install-timers.sh --list                          print the table
+#   scripts/install-timers.sh --self-test                     run the orphan check on fixtures (no systemd)
 #   --profile estate|sensitive                                which host's schedule (default estate)
 
 set -uo pipefail
@@ -210,6 +211,18 @@ SENSITIVE_JOBS=(
   "smart-state-sensitive homelab-smart-state-sensitive 172800 smart-state-sensitive"
 )
 
+# The agent units trinity also runs, from systemd/agent/. They are not rows
+# above: install-agent-collectors.sh installs them, one by one with --only
+# (docs/runbooks/build-the-sensitive-tier-host.md section 9), and they do not run
+# through run-scheduled.sh. Listed so the orphan check knows them; without it,
+# --check told the operator to delete two timers trinity needs. Named, rather
+# than everything in systemd/agent/, because the agent homelab-smart-state must
+# still be reported here: it and smart-state-sensitive write the same .prom.
+SENSITIVE_AGENT_UNITS=(
+  homelab-patch-state
+  homelab-prune-images
+)
+
 die()  { printf '\033[0;31merror:\033[0m %s\n' "$*" >&2; exit 1; }
 info() { printf '\033[0;34m--\033[0m %s\n' "$*"; }
 warn() { printf '\033[0;33mwarning:\033[0m %s\n' "$*" >&2; }
@@ -257,6 +270,7 @@ while (($#)); do
     --install)    MODE=install ;;
     --uninstall)  MODE=uninstall ;;
     --list)       MODE=list ;;
+    --self-test)  MODE=self-test ;;
     --no-run)     RUN_ONCE=0 ;;
     --skips-file) SKIPS_FILE="${2:-}"; shift ;;
     --require-all) REQUIRE_ALL=1 ;;
@@ -311,21 +325,28 @@ sensitive_served_here() {
     | grep . >/dev/null
 }
 
-# The homelab-*.timer units installed in SYSTEMD_DIR that no row of the given
-# table names, one per line. --install and --uninstall walk the table, so a row
+# The homelab-*.timer units installed in SYSTEMD_DIR that the given profile does
+# not expect, one per line: no row of its table names them and, on trinity,
+# neither does SENSITIVE_AGENT_UNITS. --install and --uninstall walk the table, so a row
 # that leaves it leaves its installed units behind, still enabled:
 # homelab-restore-drill.timer was installed, then dropped with its row's unit
 # by ADR-0206, and nothing disabled it. Checks 6 and 6b report these rather than
 # --install removing them, since a unit the table does not know about is not
 # one this script can be sure it put there.
 orphan_timers() {
-  local rows=("$@") f unit row known
+  local expected=() f unit row name known
+  case "$1" in
+    estate)    for row in "${ESTATE_JOBS[@]}"; do expected+=("$(job_unit "${row}")"); done ;;
+    sensitive) for row in "${SENSITIVE_JOBS[@]}"; do expected+=("$(job_unit "${row}")"); done
+               expected+=("${SENSITIVE_AGENT_UNITS[@]}") ;;
+    *) die "orphan_timers: no such profile '$1'" ;;
+  esac
   for f in "${SYSTEMD_DIR}"/homelab-*.timer; do
     [[ -e "${f}" ]] || continue
     unit="$(basename "${f}" .timer)"
     known=0
-    for row in "${rows[@]}"; do
-      [[ "$(job_unit "${row}")" == "${unit}" ]] && { known=1; break; }
+    for name in "${expected[@]}"; do
+      [[ "${name}" == "${unit}" ]] && { known=1; break; }
     done
     ((known)) || printf '%s\n' "${unit}"
   done
@@ -334,9 +355,8 @@ orphan_timers() {
 # Fail for each of them, with the commands that take one away by hand.
 report_orphans() {
   local table="$1" unit
-  shift
   local orphans=()
-  while IFS= read -r unit; do orphans+=("${unit}"); done < <(orphan_timers "$@")
+  while IFS= read -r unit; do orphans+=("${unit}"); done < <(orphan_timers "${table}")
   if ((${#orphans[@]} == 0)); then
     pass "no installed homelab timer is missing from the ${table} table"
     return
@@ -352,6 +372,47 @@ report_orphans() {
   done
   printf '          sudo systemctl daemon-reload\n'
 }
+
+# ---------------------------------------------------------------------------
+# self-test
+# ---------------------------------------------------------------------------
+#
+# Only the orphan check. Checks 6 and 6b reach it on a deployment host alone, so
+# CI and a worktree skip it, and nothing else would see it go wrong.
+if [[ "${MODE}" == self-test ]]; then
+  SYSTEMD_DIR="$(mktemp -d)" || die "mktemp failed"
+  trap 'rm -rf "${SYSTEMD_DIR}"' EXIT
+
+  # expect_orphans <what> <profile> <want, space separated> <installed unit>...
+  expect_orphans() {
+    local what="$1" profile="$2" want="$3" got u
+    shift 3
+    rm -f "${SYSTEMD_DIR}"/*.timer
+    for u in "$@"; do : > "${SYSTEMD_DIR}/${u}.timer"; done
+    got="$(orphan_timers "${profile}" | paste -sd' ' -)"
+    if [[ "${got}" == "${want}" ]]; then
+      pass "${what}"
+    else
+      fail "${what}: wanted '${want}', got '${got}'"
+    fi
+  }
+
+  sensitive_units=()
+  for row in "${SENSITIVE_JOBS[@]}"; do sensitive_units+=("$(job_unit "${row}")"); done
+
+  expect_orphans "trinity as its runbook builds it has no orphan" sensitive "" \
+    "${sensitive_units[@]}" homelab-patch-state homelab-prune-images
+  expect_orphans "the agent smart-state on trinity is an orphan" sensitive \
+    "homelab-smart-state" homelab-smart-state homelab-smart-state-sensitive
+  expect_orphans "a timer whose row was dropped is an orphan on trinity" sensitive \
+    "homelab-household-copy" homelab-household-copy homelab-patch-state
+  expect_orphans "a timer whose row was dropped is an orphan on the estate" estate \
+    "homelab-restore-drill" homelab-restore-drill homelab-patch-state homelab-prune-images
+  expect_orphans "an agent-only timer is an orphan on the estate" estate \
+    "homelab-zeek-mirror" homelab-zeek-mirror homelab-converge
+  expect_orphans "a host with no timers has no orphan" sensitive ""
+  exit "${FAILED}"
+fi
 
 # ---------------------------------------------------------------------------
 # list
@@ -456,6 +517,15 @@ if [[ "${MODE}" == check ]]; then
   done
   use_profile estate
 
+  # 4b. Every agent unit the orphan check lets by on trinity is still one
+  #     install-agent-collectors.sh could have put there.
+  for unit in "${SENSITIVE_AGENT_UNITS[@]}"; do
+    for kind in service timer; do
+      [[ -f "${REPO_ROOT}/systemd/agent/${unit}.${kind}" ]] \
+        || fail "${unit}.${kind} is in SENSITIVE_AGENT_UNITS but missing from systemd/agent/"
+    done
+  done
+
   # 5. Unit syntax. systemd-analyze verify resolves ExecStart against the real
   #    filesystem, so it only means anything from the deployment checkout; from
   #    a worktree or a CI runner every unit would report a missing wrapper.
@@ -558,7 +628,7 @@ if [[ "${MODE}" == check ]]; then
       fail "installed but not as committed: ${stale[*]}"
       printf '        systemd is running an older copy. Fix with: sudo %s --install\n' "$0"
     fi
-    report_orphans estate "${JOBS[@]}"
+    report_orphans estate
   fi
 
   # 6b. The same question on trinity. "The deployment checkout" there is the
@@ -605,7 +675,7 @@ if [[ "${MODE}" == check ]]; then
       fail "installed but not as committed and rendered: ${stale[*]}"
       printf '        Fix with: make install-timers PROFILE=sensitive\n'
     fi
-    report_orphans sensitive "${SENSITIVE_JOBS[@]}"
+    report_orphans sensitive
   fi
 
   # 8. No job name in both tables. The alert rules join on(homelab_job) alone,

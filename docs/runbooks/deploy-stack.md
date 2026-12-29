@@ -219,8 +219,12 @@ own, a single GPG import:
 
 ## Updating
 
-**Normally you do not.** A merged pull request reaches this host within the hour
-on its own ([ADR-0021](../adr/0021-converge-on-a-timer-instead-of-deploying-over-ssh.md)).
+**Normally you do not.** A merged pull request reaches this host on its own
+([ADR-0021](../adr/0021-converge-on-a-timer-instead-of-deploying-over-ssh.md)):
+within the hour if it is docs only, and after the four-hour
+[code hold](converge-the-host.md#when-code-is-held) if it changes anything a deploy
+runs. `make converge` below waits out that hold too; `make converge-release`
+ends it.
 What follows is how to deploy something *now* rather than waiting, and what the
 timer is doing on your behalf.
 

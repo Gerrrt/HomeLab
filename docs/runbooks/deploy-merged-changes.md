@@ -86,11 +86,15 @@ reaches the hosts that run them.
 ## 2. `prometheus` and `trinity`
 
 Nothing to do, unless the change is urgent or the host is in report-only
-mode. Within the hour each host fetches `main`, verifies its signature and CI,
-fast-forwards and runs `make up`.
+mode. Every hour each host fetches `main`, verifies its signature and CI,
+and fast-forwards. A docs-only merge lands on that run. One that changes
+anything a deploy runs waits out the four-hour [code hold](converge-the-host.md#when-code-is-held)
+and any quiet window first, then gets its `make up`.
 
-- **Now, not within the hour:** `make converge` on `prometheus`,
-  `make converge STACK=sensitive` on `trinity`.
+- **Now, not at the next run:** `make converge` on `prometheus`,
+  `make converge STACK=sensitive` on `trinity`. Neither skips the code hold:
+  for that, `make converge-release` with the same `STACK`, once you have
+  checked that every held merge is yours.
 - **Report-only mode:** if `/etc/default/homelab-timers` holds
   `HOMELAB_CONVERGE_APPLY=0`, converge reports and changes nothing, and
   `DeployApplyDisabled` says so. Report-only does not fast-forward, so a

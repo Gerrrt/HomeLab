@@ -187,12 +187,14 @@ Three collection paths, because the estate has three kinds of device:
 
 - **Things that run an agent.** Linux hosts get a Grafana Alloy agent, which
   gathers node metrics, cAdvisor container metrics, the systemd journal, syslog
-  and `auth.log`, then pushes to Loki and remote-writes to Prometheus. The same
-  `alloy/` directory runs everywhere — `config.alloy` (metrics) on every host,
+  and `auth.log`, then pushes to Loki and remote-writes to Prometheus. One
+  `alloy/` directory is the source for every host — `config.alloy` (metrics) on every host,
   `logs.alloy` with it except on a metrics-only host like `gandalf` ([ADR-0126](adr/0126-monitor-gandalf-now-that-it-stays-on.md)),
   `docker.alloy` where there is a Docker socket, `syslog.alloy` only here — and
   `scripts/deploy-agent.sh` ships the right subset, in a container or as the
-  native package; only the endpoint variables differ.
+  native package; only the endpoint variables differ. An agent keeps the config
+  and image of the last time that script ran against it: converge does not
+  deploy agents, so after a change here a host can lag until someone re-runs it.
 - **Things that cannot.** The firewall, switch, UPS and BMC are polled over SNMP
   through `snmp-exporter`, which Prometheus scrapes as a proxy.
 - **Things that are scraped.** `smaug`, an appliance that takes no agent, and
