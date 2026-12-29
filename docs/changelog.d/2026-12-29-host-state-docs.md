@@ -9,8 +9,11 @@
   - `systemd/README.md` said converge installs report-only. Nothing sets that
     but a person, and `prometheus` and `trinity` both apply.
   - `systemd/README.md` said `homelab-host-firewall` was installed on
-    `prometheus`. It is not, so `HostFirewallRefused` has nothing to read, and
-    `docs/observability.md` now says so.
+    `prometheus`. It was not, so `HostFirewallRefused` had nothing to read. It
+    was installed and started in log mode the same day, at 15:27 UTC. It refuses
+    nothing yet, so `docs/security.md` still says VLAN 99 reaches every
+    published port. Enforcing it is
+    [#2328](https://github.com/Gerrrt/HomeLab/issues/2328).
   - `docs/architecture.md` said the login-journey probe was off. It has run
     since 2026-12-01.
   - **Rebuilt the same day.** The running `probe` image dated from 2026-12-03

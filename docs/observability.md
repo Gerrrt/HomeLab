@@ -452,10 +452,10 @@ something other than a job, or a gate older than the scripts.
 **`HostFirewallRefused`** (warning) reads `prometheus`'s own nftables table
 ([ADR-0203](adr/0203-fence-prometheus-with-an-nftables-table-of-its-own.md)),
 which logs to the kernel every packet it refuses, or in log mode would refuse:
-a host on Winterfell or beyond trying a port it has no business with. It has
-nothing to read, so it cannot fire, until that table is installed and started
-([`restore-the-stack.md`](runbooks/restore-the-stack.md#fence-the-host)). On
-2026-12-29 it was neither.
+a host on Winterfell or beyond trying a port it has no business with. The table
+has run in log mode since 2026-12-29, so each firing is a packet that enforce
+mode would drop
+([`restore-the-stack.md`](runbooks/restore-the-stack.md#fence-the-host)).
 
 **`HostCredentialTouched`** (critical) and **`HostPersistenceChanged`**
 (warning) read the kernel audit rules on `prometheus`, `trinity` and `oracle`
