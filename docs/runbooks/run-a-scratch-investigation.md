@@ -12,9 +12,9 @@ on Hicks
 This builds and destroys the guest that
 [ADR-0071](../adr/0071-run-disposable-investigations-on-a-guest-that-is-destroyed.md)
 calls for: soc's shape of stack in a store that is meant to be filled with
-noise and deleted. Its Wazuh is 5.0 while soc's is 4.14
-([ADR-0219](../adr/0219-re-platform-the-soc-onto-wazuh-5-starting-with-scratch.md)),
-so where 5.0 differs, this runbook says so rather than pointing at soc's. **The build and the teardown are one runbook on purpose.** A guest
+noise and deleted. Both run Wazuh 5.0
+([ADR-0219](../adr/0219-re-platform-the-soc-onto-wazuh-5-starting-with-scratch.md),
+[ADR-0233](../adr/0233-cut-odin-over-to-wazuh-5.md)). **The build and the teardown are one runbook on purpose.** A guest
 whose destruction lives in a different document is a guest that stays.
 
 Most steps are identical to [`build-the-soc-guest.md`](build-the-soc-guest.md).
@@ -211,9 +211,9 @@ is the first place to look.
 
 ## 5. No index template, and deliberately no retention
 
-**Do not apply soc's template.** It is written for 4.14's `wazuh-alerts-*`
-indices, and 5.0 writes findings to indices of its own, with templates it
-installs itself and zero replicas already, which is what a single node wants.
+**There is no template to apply,** here or on soc. 5.0 writes findings to
+indices of its own, with templates it installs itself and zero replicas
+already, which is what a single node wants.
 
 Check that the cluster is green:
 
@@ -226,8 +226,7 @@ holds about a hundred primary shards (102 when it was measured, ADR-0219),
 which on this 2 GiB heap is twice the 25 per GiB that ADR-0030 holds `odin` to.
 A weekend's investigation will not notice. A store kept longer would.
 
-**Do not apply `ism-wazuh-alerts.json`.** This store has no retention policy;
-teardown is the retention policy.
+**Do not add a retention policy.** Teardown is the retention policy.
 
 ### Load the lab's detections
 

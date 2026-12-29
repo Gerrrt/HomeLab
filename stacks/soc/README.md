@@ -182,9 +182,9 @@ the lab CA are a named follow-up rather than a prerequisite.
   are on `odin`'s second disk, not in Docker's volume directory** ([#439]).
   All three are named volumes bound to directories under `${SOC_DATA_DIR}`
   (`/srv/soc-data` by default): `wazuh5-indexer`, `wazuh5-manager-queue` and
-  `velociraptor`. The `wazuh5-` names are new at the cutover, so 4.14's
-  volumes and directories stay untouched beside them as the rollback until
-  phase 6 ([ADR-0233]). With that disk unmounted, `make up` fails on
+  `velociraptor`. The `wazuh5-` names date from the cutover ([ADR-0233]),
+  which kept 4.14's volumes and directories beside them as the rollback; phase
+  6 of [ADR-0219] removed those from `odin` on 2026-12-29. With that disk unmounted, `make up` fails on
   *no such file or directory* instead of filling the OS disk; the runbook's §2
   sets that up and says why.
 - **Velociraptor has a removal procedure, and it destroys the CA.** An
