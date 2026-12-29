@@ -295,8 +295,9 @@ On `trinity`, as `rabbit`, the same way:
 cd ~/code/Gerrrt/HomeLab && sudo scripts/install-host-audit.sh --install
 ```
 
-`oracle` has no checkout, so run it from the Mac. It copies the script over
-and asks for `atropos`'s sudo password:
+`oracle`'s only deployment checkout is the wiki's, `/opt/wiki/HomeLab`, which
+moves only when the wiki is deployed and can be weeks behind `main`. So run it
+from the Mac. It copies the script over and asks for `atropos`'s sudo password:
 
 ```zsh
 cd ~/code/Gerrrt/HomeLab && git pull --ff-only && scripts/install-host-audit.sh --target atropos@10.0.99.30
