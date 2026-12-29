@@ -9,7 +9,7 @@
 #         a reservation for it at 10.0.30.32 so that fimbulwinter's filter can
 #         name it (ADR-0213).
 #   net1  vmbr1, the range bridge, 172.30.30.10/24 and NO gateway.
-# Both with the guest firewall flag off. Cloud-init user `kali`, phoenix's key.
+# Both with the guest firewall flag off. Cloud-init user `kali`, phoenix's key and the operator's.
 #
 # WHAT THIS DOES, AFTER EVERY APPLY. It reads the config back, because the one
 # thing a mistake there would break is the isolation. It starts the guest if it
