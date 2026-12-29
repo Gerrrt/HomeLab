@@ -80,7 +80,7 @@ The milestone has no order between its issues.
 
 ## exercises
 
-Closes when #449, #1781 and the six additions below do. The pipeline it names is built: Packer, OpenTofu,
+Closes when #449 and the six additions below do. The pipeline it names is built: Packer, OpenTofu,
 Ansible, Sysmon and BloodHound each closed with its issue, and the record is in
 [`changelog.md`](changelog.md).
 
@@ -92,11 +92,6 @@ Ansible, Sysmon and BloodHound each closed with its issue, and the record is in
   #1479 unconstrained delegation. It closes when
   all six are recorded, each with a detection outcome. The three switches of ADR-0141 (`unsigned_ldap`,
   `maq`, `spooler`) are off by default and are not among the six. → [runbook](runbooks/build-the-lab-domain.md)
-- **[#1781](https://github.com/Gerrrt/HomeLab/issues/1781) NTLM relay into
-  `titan`.** The exercise ADR-0029 built `titan` for, with no weakness tag:
-  the relay works on shipped defaults. With #1478 and #1480 now recorded, it is what
-  [ADR-0142](adr/0142-keep-domain-admins-network-logon-on-members-until-the-titan-exercises.md)
-  waits on before deciding Domain Admins' network logon on members.
 - **The red-team additions, in order.** Decided by
   [ADR-0226](adr/0226-order-the-red-team-additions-to-the-lab.md), which says
   why each sits where it does. Gate for all six: the exercises above.
