@@ -84,10 +84,16 @@ until it is added (or `--ring` is passed).
   and rebuilt from the template at will
   ([ADR-0216](../adr/0216-put-the-offensive-dev-vms-on-hicks-not-the-range.md)),
   so it has not been given a ring.
-- **`fimbulwinter` and `gjallarhorn`** (Ubuntu, range guests on `gandalf`).
-  Range guests have not been given a ring. `fimbulwinter` takes security
-  updates from Ubuntu's stock unattended-upgrades (read on 2026-12-29); its
-  other updates and its reboots are by hand.
+- **`fimbulwinter`** (Ubuntu, a range guest on `gandalf`). Range guests have
+  not been given a ring. Read on 2026-12-29, the template's stock
+  unattended-upgrades runs there daily and installs security updates; its other
+  updates and its reboots are by hand. Its patch-state collector writes what
+  is pending.
+- **`gjallarhorn`** (Ubuntu, a range guest on `gandalf`). No ring either, but
+  not kept up by hand: read on 2026-12-29, the template's stock
+  unattended-upgrades runs there daily, and it installed updates on 2026-12-23
+  and 2026-12-25. No collector on it reports what is pending, so
+  `SecurityUpdatesPending` cannot fire for it.
 - **`garuda`** (Kali Linux Rolling, the analyst workstation on `Saruman`). A
   rolling release, like `ragnarok`, and the script's `-security` origins do
   not fit one.
@@ -97,10 +103,10 @@ until it is added (or `--ring` is passed).
 
 None of these is on a ring, so neither ring alert covers them. The Ubuntu
 ones are clones of template 901, which keeps Ubuntu's stock
-unattended-upgrades. On `fimbulwinter` it runs, and the patch-state collector
-writes the pending updates that `SecurityUpdatesPending` reads (both read on
-2026-12-29). Neither has been read off the others. Whether any of them should
-join a ring is the owner's call.
+unattended-upgrades. Except on `fimbulwinter` and `gjallarhorn`, whether that
+still runs, and whether anything reports pending updates for `SecurityUpdatesPending`, has not
+been read off the hosts. Whether any of them should join a ring is the
+owner's call.
 
 ## Put a host on its ring
 

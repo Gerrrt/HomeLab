@@ -138,9 +138,10 @@ Install the team server as a durable service, on `gjallarhorn` over SSH from
    encrypted by another rule: delete it and stop. `secrets-init` also says to
    back the key up and to run `make up`. Do neither: the key has no backup by
    decision (§0), and this guest runs no stack.
-3. **The durable service, then the operator config against it.** As of
-   2026-12-22 this unit is written here but **not yet set up on the live
-   guest**; the commands below have not run there. Run them on `gjallarhorn`.
+3. **The durable service, then the operator config against it.** Set up
+   on the live guest on 2026-12-23. The installed unit matches the one below,
+   and the service came back by itself after a reboot on 2026-12-29. On a
+   rebuilt guest, run these on `gjallarhorn`.
 
    Sliver keeps its certificate authority under its root directory
    (`$SLIVER_ROOT_DIR`, else the running user's `~/.sliver`), and an operator

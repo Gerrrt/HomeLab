@@ -439,6 +439,17 @@ boot. `PatchStateStopped` names `eden` as on-demand and leaves it out while
 none of its node metrics arrive (ADR-0079's reasoning), so shutting it down is
 not an alert; a dead collector on a running `eden` still is.
 
+**Prune unused images**, weekly, as the other Docker hosts do. The audit of
+2026-12-29 found this guest without the timer, holding seven linter images no
+container used. Run it after `make up`, never before: it starts one run at
+once, and that run deletes every image no container uses.
+
+```bash
+make install-agent-collectors AGENT=garnet@10.0.30.41 ARGS='--only prune-images'
+```
+
+It must end with `last run succeeded`.
+
 **Join its patch ring.** `scripts/configure-patching.sh` puts `eden` on ring 1,
 and a rebuilt guest has none of it until the script installs it again, as
 [`patch-the-hosts.md`](patch-the-hosts.md) describes (`--install`, then

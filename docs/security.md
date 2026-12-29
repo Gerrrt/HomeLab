@@ -87,6 +87,12 @@ What those rows leave open, each accepted on the terms given:
 - **Nothing alerts if `gjallarhorn`'s table is unloaded**, and a rebuilt guest
   has none until §4 is run. Whoever takes the guest holds its implants, loot and
   tunnel key. Destroying the redirector between sessions is a step nothing checks.
+- **Agent sessions run on `gjallarhorn`, and nothing has accepted that yet.**
+  Claude Code was found there on 2026-12-29, with its login stored on the guest,
+  so whoever takes the guest takes that login too. It has no managed-settings
+  file like the one that stops MCP servers on `phoenix`
+  ([ADR-0144](adr/0144-allow-agent-sessions-on-phoenix-and-launch-no-mcp-servers-there.md)).
+  Open until an ADR accepts the sessions or they stop and the login is removed.
 - **`ufw` would not help `trinity` or `prometheus`**: Docker's rules run ahead
   of it. `prometheus`'s own fence is started by hand
   ([`restore-the-stack.md`](runbooks/restore-the-stack.md#fence-the-host)). Agent
@@ -398,8 +404,8 @@ Caddyfile.
     placeholder is permanent in git, and `secrets/scratch.sops.yaml` is gitignored
     ([ADR-0071](adr/0071-run-disposable-investigations-on-a-guest-that-is-destroyed.md));
   - `gjallarhorn`: a rebuilt server refuses the old operator config, and the
-    tunnel's key is made again. Its rule is a placeholder until
-    `make secrets-init` is run on the guest;
+    tunnel's key is made again. Its rule has held the guest's own key since
+    2026-12-23;
   - `eden`, `fimbulwinter` and `garuda`: everything the key guards can be
     re-issued. `eden`'s graph never leaves the guest
     ([ADR-0081](adr/0081-run-bloodhound-ce-on-a-saruman-guest.md)).
