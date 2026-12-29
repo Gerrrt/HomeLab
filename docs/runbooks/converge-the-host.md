@@ -37,7 +37,8 @@ differences are in §On trinity and §On smaug. On each host it does five things
 **A merged pull request is deployed within the hour,** or, if it changes
 anything a deploy runs, once the four-hour [code hold](#when-code-is-held) has
 passed. That is the point of it. If you need it sooner, `make converge` on the host does it now
-(`make converge STACK=sensitive` on `trinity`).
+(`make converge STACK=sensitive` on `trinity`), except for held code, which
+only a [release](#when-code-is-held) deploys early.
 
 **Every refusal is loud and leaves the host where it was.** Nothing here ever
 overwrites a local edit, and nothing rolls the host backwards.
@@ -95,8 +96,10 @@ without `--dry-run` it runs `make up`.
 
 ### Start in report-only mode
 
-**This is how it is being rolled out.** The timer is installed and watched for a
-while before it is allowed to change anything. Do this before
+**This is how a new host starts.** The timer is installed and watched for a
+while before it is allowed to change anything. `prometheus` and `trinity` are
+past this step and apply. Nothing sets it for you: without this line the timer
+applies from its first run. Do this before
 `make install-timers`, as root:
 
 ```bash

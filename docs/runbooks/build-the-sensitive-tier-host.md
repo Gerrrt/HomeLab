@@ -837,8 +837,10 @@ parts only the host and the firewall can do.
    make check-container-health STACK=sensitive
    ```
 
-   Once the converge timer applies, the merge is deployed within the hour on its
-   own and this is only the way not to wait. While it is report-only it is the
+   Once the converge timer applies, the merge is deployed on its own after its
+   four-hour hold
+   ([`converge-the-host.md`](converge-the-host.md#when-code-is-held)). This does
+   not skip the hold; `make converge-release STACK=sensitive` does. While it is report-only it is the
    deploy. Either way it is `make converge`, not `git pull`: the same fetch,
    verified, and it runs `make up STACK=sensitive` on what it moved to
    ([`converge-the-host.md`](converge-the-host.md#on-trinity)).

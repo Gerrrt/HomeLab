@@ -219,8 +219,11 @@ own, a single GPG import:
 
 ## Updating
 
-**Normally you do not.** A merged pull request reaches this host within the hour
-on its own ([ADR-0021](../adr/0021-converge-on-a-timer-instead-of-deploying-over-ssh.md)).
+**Normally you do not.** A merged pull request reaches this host on its own
+([ADR-0021](../adr/0021-converge-on-a-timer-instead-of-deploying-over-ssh.md)):
+a docs-only one within the hour, and one that changes anything a deploy runs
+once its four-hour hold has passed
+([`converge-the-host.md`](converge-the-host.md#when-code-is-held)).
 What follows is how to deploy something *now* rather than waiting, and what the
 timer is doing on your behalf.
 
@@ -232,6 +235,13 @@ That is the mode the agent was rolled out in.
 
 ```bash
 make converge    # fetch main, verify it, fast-forward, make up — the timer's job, now
+```
+
+That run waits out the hold as the timer does. To deploy held code now, read
+what is waiting and then release it, which also converges:
+
+```bash
+make converge-release
 ```
 
 Or by hand, which is the escape hatch when the change is not on `main` yet:

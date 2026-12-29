@@ -330,7 +330,7 @@ recording what it deployed and refusing to overwrite anything edited on the host
 ([#99](https://github.com/Gerrrt/HomeLab/issues/99),
 [ADR-0021](docs/adr/0021-converge-on-a-timer-instead-of-deploying-over-ssh.md),
 [`docs/runbooks/converge-the-host.md`](docs/runbooks/converge-the-host.md)).
-A host is installed with `HOMELAB_CONVERGE_APPLY=0`, which makes the timer
+A new host is given `HOMELAB_CONVERGE_APPLY=0` by hand before the install, which makes the timer
 fetch, verify and report what it *would* deploy without applying it, and that
 runbook has the step that lets it act — so on a host still in that mode, a
 merge reaches the stack only when someone runs `make up` there.

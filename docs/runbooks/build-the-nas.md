@@ -1092,9 +1092,12 @@ docker exec -it media-navidrome navidrome user create --admin -u <name> -n
 ```
 
 **Updating the stack is merging to `main`.** The hourly converge deploys a
-merge that verifies and passed CI within the hour, a Dependabot bump
-included ([ADR-0148](../adr/0148-converge-smaug-from-a-root-owned-checkout-on-the-pool.md)).
-To deploy now rather than at the next run, as root:
+merge that verifies and passed CI, a Dependabot bump included, on the first
+run after its four-hour hold
+([ADR-0148](../adr/0148-converge-smaug-from-a-root-owned-checkout-on-the-pool.md),
+[`converge-the-host.md`](converge-the-host.md#when-code-is-held), which also has
+the line that releases held code early). To converge now rather than at the next
+run, as root:
 
 ```bash
 bash /mnt/erebor/apps/converge/HomeLab/scripts/smaug-converge.sh; tail -n 15 /mnt/erebor/apps/converge/last-run.log

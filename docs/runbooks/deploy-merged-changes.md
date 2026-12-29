@@ -86,11 +86,15 @@ reaches the hosts that run them.
 ## 2. `prometheus` and `trinity`
 
 Nothing to do, unless the change is urgent or the host is in report-only
-mode. Within the hour each host fetches `main`, verifies its signature and CI,
-fast-forwards and runs `make up`.
+mode. Each host fetches `main` hourly, verifies its signature and CI,
+fast-forwards and runs `make up`. A docs-only merge lands within the hour. One
+that changes anything a deploy runs waits four hours on each host first
+([`converge-the-host.md`](converge-the-host.md#when-code-is-held)).
 
-- **Now, not within the hour:** `make converge` on `prometheus`,
-  `make converge STACK=sensitive` on `trinity`.
+- **Now, not at the next run:** `make converge` on `prometheus`,
+  `make converge STACK=sensitive` on `trinity`. Neither skips the hold: for
+  held code, check what is waiting and then run `make converge-release` or
+  `make converge-release STACK=sensitive`.
 - **Report-only mode:** if `/etc/default/homelab-timers` holds
   `HOMELAB_CONVERGE_APPLY=0`, converge reports and changes nothing, and
   `DeployApplyDisabled` says so. Report-only does not fast-forward, so a
@@ -183,8 +187,10 @@ From the Mac, after `git pull`:
 [ADR-0148](../adr/0148-converge-smaug-from-a-root-owned-checkout-on-the-pool.md).
 TrueNAS's cron runs `converge.sh --stack media` hourly, as root, from
 `/mnt/erebor/apps/converge/HomeLab`. A merge to `stacks/media`, or to a
-collector that `smaug`'s cron runs, is deployed within the hour. To deploy it
-now, as root on `smaug`:
+collector that `smaug`'s cron runs, is deployed on the first run after its
+four-hour hold. To run converge now, as root on `smaug`, which does not skip
+the hold (the release line for `smaug` is in
+[`converge-the-host.md`](converge-the-host.md#when-code-is-held)):
 
 ```bash
 bash /mnt/erebor/apps/converge/HomeLab/scripts/smaug-converge.sh; tail -n 15 /mnt/erebor/apps/converge/last-run.log
