@@ -2041,6 +2041,38 @@ groups:
             `journalctl -u homelab-zeek-mirror-state`; an unreadable sensor
             status writes nothing on purpose, so the journal says why.
 
+      # --- The hypervisor's link to Hicks (ADR-0216) -------------------------
+
+      - alert: DevBridgeLinkDown
+        # eno3 is the only wire into vmbr2, so with no link on it devbox-linux
+        # and devbox-win have no network while `qm list` still says running.
+        # That was the state from the 2026-12-24 RAM install to 2026-12-29,
+        # and nothing said so: the cable was out for half an hour under a
+        # silence, then neo's ether8 came back up and SwitchInterfaceDown had
+        # nothing left to report, while eno3 stayed dark.
+        #
+        # ONE NAMED PORT, not every NIC: Saruman has six empty ones and
+        # heimdall runs on Wi-Fi, and all of those read 0 for good reason.
+        # eno1 needs no rule; losing it takes Saruman's own metrics with it.
+        #
+        # node_network_up, not node_network_carrier: carrier has no series
+        # while a port is administratively down, and this reads 0 for both.
+        expr: node_network_up{instance="Saruman", device="eno3"} == 0
+        for: 15m
+        labels:
+          component: host
+          severity: warning
+          category: availability
+        annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#guests-on-saruman"
+          first_step: "On Saruman: ethtool -p eno3 300 blinks the port; plug neo's ether8 cable into it"
+          summary: "{{ $labels.instance }}'s {{ $labels.device }} has no link, so the dev workstations are offline"
+          description: >-
+            {{ $labels.device }} has been down for fifteen minutes. It is the
+            only uplink of vmbr2, which carries Hicks to devbox-linux and
+            devbox-win; both keep running and neither can be reached. If neo
+            shows ether8 up, the cable is probably in another port.
+
       # --- The hypervisor's hardening (harden-saruman.md, ADR-0107) ----------
       #
       # The 2026-11-13 audit's fixes, each runbook section's check run hourly

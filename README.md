@@ -106,8 +106,8 @@ documents for different readers.
 - **Dashboards and alerting as code.**
   <!-- GEN count:dashboards -->8 provisioned dashboards<!-- /GEN -->,
   <!-- GEN count:panels -->159 panels<!-- /GEN -->, and
-  <!-- GEN count:alert-rules -->255 alert rules<!-- /GEN -->
-  (<!-- GEN count:metric-rules -->213 metric-based<!-- /GEN --> in Prometheus,
+  <!-- GEN count:alert-rules -->256 alert rules<!-- /GEN -->
+  (<!-- GEN count:metric-rules -->214 metric-based<!-- /GEN --> in Prometheus,
   <!-- GEN count:log-rules -->42 log-based<!-- /GEN --> in Loki) sharing one
   Alertmanager routing tree. No dashboard exists only in a database.
 - **Secrets encrypted in-repo with SOPS + age.** Per-device credentials,
