@@ -158,9 +158,30 @@ From the Mac, after `git pull`:
     Header comments in `scripts/deploy-agent.sh` give the reason.
   - **Arrival check.** The script checks that the agent's data arrives. A
     missing or refused reader token, or a proxy it cannot reach, makes it
-    skip that check with a warning and still exit 0. Only a `PASS` on
-    arrival is proof. After a skip, check the host's newest data in Grafana
-    by hand.
+    skip that check with a warning and still exit 0. A skip is not proof
+    either way.
+
+    From the Mac it is **always** skipped for the four agents that push to
+    `prometheus`: Hicks cannot reach `9090` or `3100` on `10.0.99.20`
+    ([`network.md`](../network.md#hicks--vlan-50--trusted)), and should not.
+    The lab's agents push to `10.0.30.40`, which Hicks can reach. After a
+    skip, wait five minutes, then ask the stores over SSH. They answer on
+    `prometheus`'s loopback, with no token. For `Saruman`:
+
+    ```bash
+    ssh robo@10.0.99.20 "curl -sG http://localhost:9090/api/v1/query --data-urlencode 'query=time() - timestamp(up{instance=\"Saruman\"})'"
+    ```
+
+    ```bash
+    ssh robo@10.0.99.20 "curl -sG http://localhost:3100/loki/api/v1/query --data-urlencode 'query=sum(count_over_time({host=\"Saruman\"}[5m]))'"
+    ```
+
+    The last number in each result is the answer. The first is the age in
+    seconds of each job's newest sample: expect two results, or three on a
+    Docker host, each about a minute or less. The second counts log lines:
+    expect more than 0, and skip it for `gandalf`, which ships no logs. The
+    wait matters: sooner than five minutes, the count can include lines the
+    old agent sent. An empty result means nothing arrived.
 - **The collectors.** `make install-agent-collectors AGENT=<user>@<host>
   ARGS='--only <collector>'`, for each changed collector and each host that
   runs it. Without `--only` the installer tries every collector and starts

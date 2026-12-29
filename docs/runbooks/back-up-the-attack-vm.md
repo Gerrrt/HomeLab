@@ -5,9 +5,10 @@ into the `range` namespace of `golem`'s `erebor` datastore, as
 [ADR-0211](../adr/0211-back-up-ragnarok-for-the-work-in-its-home-directory.md)
 decided.
 
-> **Not built as of 2026-12-29.** `golem` had no `range` namespace, no
-> `gandalf@pbs` user and no firewall line for `gandalf`, so it holds no backup
-> of `ragnarok`. Do not delete a box under §7 until §6 has passed.
+> **Not yet run, as of 2026-12-29.** `gandalf` has no `golem` storage and no
+> backup job. `golem` has no `range` namespace, no `gandalf@pbs` user and no
+> firewall line for `gandalf`, so it does not answer it on `8007`. Until §6
+> passes, `ragnarok` has no backup.
 
 **Time:** about an hour, most of it waiting for the first backup.
 
@@ -209,6 +210,8 @@ Download one box's directory as a zip and open it on the Mac. That proves the
 key works, not just that the backup exists.
 
 ## 7. Clearing space on `ragnarok`, once a box is retired
+
+**Not before §6 has passed:** until then there is no backup to restore from.
 
 A box can be deleted from `ragnarok` once a backup has run since you last
 touched it. On `gandalf`, this prints the newest backup's time:
