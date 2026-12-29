@@ -1132,7 +1132,7 @@ documentation. Three limits:
   Microsoft does not publish their own GUIDs. On the first `laps` exercise, read
   the 4662 on the DC as well as the alert.
 
-`unsigned_ldap` and `spooler` have no rule for their use.
+`unsigned_ldap` has no rule for its use.
 
 ### The honey account, which is not a weakness
 
