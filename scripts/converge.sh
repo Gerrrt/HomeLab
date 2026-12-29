@@ -1295,12 +1295,14 @@ apply_stack() {
 # in docs/runbooks/converge-the-host.md, with the directories
 # scripts/smaug-converge.sh sets: root's shell has neither of them.
 hand_command() {  # release | unfreeze | freeze <reason>
-  local verb="$1" reason="${2:-}"
+  local verb="$1" reason=""
   if [[ "${DEPLOY_STACK}" == "media" ]]; then
+    [[ -z "${2:-}" ]] || reason=" '$2'"
     printf 'cd %s && TEXTFILE_DIR=/mnt/erebor/apps/textfile GNUPGHOME=/mnt/erebor/apps/converge/gnupg /bin/bash scripts/converge.sh --stack media --%s%s' \
-      "${DEPLOY_ROOT}" "${verb}" "${reason:+ '${reason}'}"
+      "${DEPLOY_ROOT}" "${verb}" "${reason}"
   else
-    printf 'make converge-%s STACK=%s%s' "${verb}" "${DEPLOY_STACK}" "${reason:+ REASON='${reason}'}"
+    [[ -z "${2:-}" ]] || reason=" REASON='$2'"
+    printf 'make converge-%s STACK=%s%s' "${verb}" "${DEPLOY_STACK}" "${reason}"
   fi
 }
 
