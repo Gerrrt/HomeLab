@@ -13,9 +13,10 @@
     `docs/observability.md` now says so.
   - `docs/architecture.md` said the login-journey probe was off. It has run
     since 2026-12-01.
-  - **Still open.** The running `probe` image was built on 2026-12-03 and has
-    Playwright 1.65.2, where the Dockerfile has had 1.66.1 since 2026-12-20:
-    nothing rebuilds it but a person
+  - **Rebuilt the same day.** The running `probe` image dated from 2026-12-03
+    and had Playwright 1.65.2, where the Dockerfile has had 1.66.1 since
+    2026-12-20: nothing rebuilds it but a person
     ([`enable-the-login-journeys.md`](../runbooks/enable-the-login-journeys.md#after-a-change-merges)).
-    The gate on `morpheus` is one comment behind the repository's, so
+    On 1.66.1 every journey passed its first round.
+  - **Still open.** The gate on `morpheus` is one comment behind the repository's, so
     `make firewall-gate ARGS=--check` fails until it is reinstalled.
