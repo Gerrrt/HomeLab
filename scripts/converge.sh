@@ -547,6 +547,10 @@ self_test_converge() {
   RETIRED="$(fpr_of retired@converge.invalid)"
 
   mkdir "${T}/bin" "${T}/prom"
+  # For everything below, not only the converge runs: fresh() calls
+  # record-applied.sh itself, and without this it wrote its fixture's revision
+  # to this host's real homelab-applied-observability.prom.
+  export TEXTFILE_DIR="${T}/prom"
   cat > "${T}/bin/make" <<EOF
 #!/usr/bin/env bash
 # The Makefile's up target, as far as converge can tell: it ran, and it ended by
@@ -704,6 +708,10 @@ STUB
   # The freeze record's path (ADR-0164).
   freeze_file() { (cd "${T}/deploy" && git rev-parse --path-format=absolute --git-path homelab-freeze-observability); }
   head_of() { git -C "$1" rev-parse HEAD; }
+
+  fresh
+  check "the fixture's deploy record stays in the fixture" \
+    "$(ls "${T}/prom")" "homelab-applied-observability.prom"
 
   # --- the refusals: exit 1, and never reach make -------------------------
   fresh; advance unsigned; converge
