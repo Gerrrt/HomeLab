@@ -26,7 +26,7 @@
     {
       "techniqueID": "T1003.006",
       "score": 3,
-      "comment": "Wazuh homelab-100105 (proved in CI): Permissions on the domain head changed: check for replication (DCSync) rights; Wazuh homelab-100106 (proved in CI): Directory replication requested by ..., not a domain controller: DCSync; exercise 2026-12-23 (seen on the lab): 100105 (grant) and 100106 (replication) both fired \u2014 first lab confirmation of 100106; Zeek saw the DRSUAPI flow on fenrir, Suricata blind by design (the intra-VLAN chokepoint boundary), no issue opened",
+      "comment": "Wazuh homelab-100105 (proved in CI): Permissions on the domain head changed: check for replication (DCSync) rights; Wazuh homelab-100106 (proved in CI): Directory replication requested by ..., not a domain controller: DCSync; exercise 2026-12-28 (seen on the lab): Full chain to a `krbtgt` DCSync proven despite Credential Guard (the machine-key relay path never touched LSASS). Enable caught by 100101 (first lab confirmation); the entire use path is a detection gap \u2014 100106 negates DC-account DCSync and 100124 covers only constrained S4U, so the non-DC `DRSGetNCChanges` that Zeek recorded raised no alert. Fix is a non-DC-source replication rule (follow-up); exercise 2026-12-23 (seen on the lab): 100105 (grant) and 100106 (replication) both fired \u2014 first lab confirmation of 100106; Zeek saw the DRSUAPI flow on fenrir, Suricata blind by design (the intra-VLAN chokepoint boundary), no issue opened",
       "enabled": true,
       "showSubtechniques": false
     },
@@ -96,7 +96,14 @@
     {
       "techniqueID": "T1087.002",
       "score": 3,
-      "comment": "Wazuh homelab-net-domain-discovery (proved in CI): Domain accounts or groups listed with net: ...; exercise 2026-12-23 (seen on the lab): 100104 (attribute write) and 100124 (S4U2Proxy) both fired \u2014 first lab confirmation of 100124; the BloodHound `AllowedToAct` edge appeared and cleared on teardown; Zeek saw the S4U chain and SMB read on fenrir, Suricata blind by design (the intra-VLAN chokepoint boundary); no issue opened; exercise 2026-12-08 (seen on the lab): 7 of 7 tests raised every expected alert; exercise 2026-12-07 (seen on the lab): 6 of 7 tests raised every expected alert; the seventh did not run (#2160)",
+      "comment": "Wazuh homelab-net-domain-discovery (proved in CI): Domain accounts or groups listed with net: ...; exercise 2026-12-28 (seen on the lab): Full chain to a `krbtgt` DCSync proven despite Credential Guard (the machine-key relay path never touched LSASS). Enable caught by 100101 (first lab confirmation); the entire use path is a detection gap \u2014 100106 negates DC-account DCSync and 100124 covers only constrained S4U, so the non-DC `DRSGetNCChanges` that Zeek recorded raised no alert. Fix is a non-DC-source replication rule (follow-up); exercise 2026-12-23 (seen on the lab): 100104 (attribute write) and 100124 (S4U2Proxy) both fired \u2014 first lab confirmation of 100124; the BloodHound `AllowedToAct` edge appeared and cleared on teardown; Zeek saw the S4U chain and SMB read on fenrir, Suricata blind by design (the intra-VLAN chokepoint boundary); no issue opened; exercise 2026-12-08 (seen on the lab): 7 of 7 tests raised every expected alert; exercise 2026-12-07 (seen on the lab): 6 of 7 tests raised every expected alert; the seventh did not run (#2160)",
+      "enabled": true,
+      "showSubtechniques": false
+    },
+    {
+      "techniqueID": "T1098",
+      "score": 3,
+      "comment": "exercise 2026-12-28 (seen on the lab): Full chain to a `krbtgt` DCSync proven despite Credential Guard (the machine-key relay path never touched LSASS). Enable caught by 100101 (first lab confirmation); the entire use path is a detection gap \u2014 100106 negates DC-account DCSync and 100124 covers only constrained S4U, so the non-DC `DRSGetNCChanges` that Zeek recorded raised no alert. Fix is a non-DC-source replication rule (follow-up)",
       "enabled": true,
       "showSubtechniques": false
     },
@@ -158,8 +165,8 @@
     },
     {
       "techniqueID": "T1187",
-      "score": 2,
-      "comment": "Wazuh homelab-100132 (proved in CI): \\spoolss named pipe connected on domain controller ...: Print Spooler coercion",
+      "score": 3,
+      "comment": "Wazuh homelab-100132 (proved in CI): \\spoolss named pipe connected on domain controller ...: Print Spooler coercion; exercise 2026-12-28 (seen on the lab): Full chain to a `krbtgt` DCSync proven despite Credential Guard (the machine-key relay path never touched LSASS). Enable caught by 100101 (first lab confirmation); the entire use path is a detection gap \u2014 100106 negates DC-account DCSync and 100124 covers only constrained S4U, so the non-DC `DRSGetNCChanges` that Zeek recorded raised no alert. Fix is a non-DC-source replication rule (follow-up)",
       "enabled": true,
       "showSubtechniques": false
     },
@@ -208,7 +215,7 @@
     {
       "techniqueID": "T1550.003",
       "score": 3,
-      "comment": "exercise 2026-12-23 (seen on the lab): 100104 (attribute write) and 100124 (S4U2Proxy) both fired \u2014 first lab confirmation of 100124; the BloodHound `AllowedToAct` edge appeared and cleared on teardown; Zeek saw the S4U chain and SMB read on fenrir, Suricata blind by design (the intra-VLAN chokepoint boundary); no issue opened",
+      "comment": "exercise 2026-12-28 (seen on the lab): Full chain to a `krbtgt` DCSync proven despite Credential Guard (the machine-key relay path never touched LSASS). Enable caught by 100101 (first lab confirmation); the entire use path is a detection gap \u2014 100106 negates DC-account DCSync and 100124 covers only constrained S4U, so the non-DC `DRSGetNCChanges` that Zeek recorded raised no alert. Fix is a non-DC-source replication rule (follow-up); exercise 2026-12-23 (seen on the lab): 100104 (attribute write) and 100124 (S4U2Proxy) both fired \u2014 first lab confirmation of 100124; the BloodHound `AllowedToAct` edge appeared and cleared on teardown; Zeek saw the S4U chain and SMB read on fenrir, Suricata blind by design (the intra-VLAN chokepoint boundary); no issue opened",
       "enabled": true,
       "showSubtechniques": false
     },
@@ -235,8 +242,8 @@
     },
     {
       "techniqueID": "T1558",
-      "score": 2,
-      "comment": "Wazuh homelab-100101 (proved in CI): Unconstrained delegation enabled on ...; Wazuh homelab-100102 (proved in CI): Constrained delegation set on ...; Wazuh homelab-100124 (proved in CI): Delegated service ticket (S4U) requested for ...",
+      "score": 3,
+      "comment": "Wazuh homelab-100101 (proved in CI): Unconstrained delegation enabled on ...; Wazuh homelab-100102 (proved in CI): Constrained delegation set on ...; Wazuh homelab-100124 (proved in CI): Delegated service ticket (S4U) requested for ...; exercise 2026-12-28 (seen on the lab): Full chain to a `krbtgt` DCSync proven despite Credential Guard (the machine-key relay path never touched LSASS). Enable caught by 100101 (first lab confirmation); the entire use path is a detection gap \u2014 100106 negates DC-account DCSync and 100124 covers only constrained S4U, so the non-DC `DRSGetNCChanges` that Zeek recorded raised no alert. Fix is a non-DC-source replication rule (follow-up)",
       "enabled": true,
       "showSubtechniques": false
     },
