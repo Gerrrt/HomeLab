@@ -445,9 +445,7 @@ def self_test() -> int:
         services = {"m": {"image": f"{WAZUH_MANAGER}:{server}@sha256:" + "a" * 64}} if server else {}
         return run(agent_checks({"soc_agents_wazuh_version": agent}, {}, {"services": services}))
 
-    two_servers = {
-        "services": {n: {"image": f"{WAZUH_MANAGER}:{tag}"} for n, tag in (("a", "4.14.10"), ("b", "4.14.11"))}
-    }
+    two_servers = {"services": {n: {"image": f"{WAZUH_MANAGER}:{tag}"} for n, tag in (("a", "5.0.0"), ("b", "5.0.1"))}}
     launchpad = {
         "entries": [
             {"pocket": "Release", "source_package_version": "1.2.0-1build1"},
@@ -514,10 +512,11 @@ def self_test() -> int:
         ("one weekly Gentoo build behind is not stale", gentoo_behind("20261004T164559Z", "20261011T170000Z"), False),
         ("five weekly Gentoo builds behind is stale", gentoo_behind("20261004T164559Z", "20261108T170000Z"), True),
         # The agents, held to their servers in either direction.
-        ("an agent level with its server passes", agent_run("4.14.11", "4.14.11"), (0, "OK")),
-        ("an agent older than its server fails", agent_run("4.14.10", "4.14.11"), (1, "DIFFERS")),
-        ("an agent newer than its server fails", agent_run("4.14.12", "4.14.11"), (1, "DIFFERS")),
-        ("a server that is not in compose.yaml fails", agent_run("4.14.11", None), (1, "ERROR")),
+        ("an agent level with its server passes", agent_run("5.0.1", "5.0.1"), (0, "OK")),
+        ("an agent older than its server fails", agent_run("5.0.0", "5.0.1"), (1, "DIFFERS")),
+        ("an agent newer than its server fails", agent_run("5.0.2", "5.0.1"), (1, "DIFFERS")),
+        ("an agent a major behind its server fails", agent_run("4.14.11", "5.0.0"), (1, "DIFFERS")),
+        ("a server that is not in compose.yaml fails", agent_run("5.0.0", None), (1, "ERROR")),
         ("two servers at different tags fail", raises(lambda: server_tag(two_servers, WAZUH_MANAGER)), True),
         (
             "a registry port and a digest are not read as the tag",

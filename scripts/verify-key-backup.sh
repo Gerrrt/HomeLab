@@ -17,6 +17,12 @@
 #
 # Usage: scripts/verify-key-backup.sh <backup-key-file> [stack]
 #        make secrets-verify-backup KEY=/path/to/backup/keys.txt
+#        scripts/verify-key-backup.sh --self-test
+#
+# The [stack] names secrets/<stack>.sops.yaml. It need not be a stack with a
+# stacks/<stack>/compose.yaml: a secret that belongs to no stack (gjallarhorn,
+# ADR-0214) is held to the keys its secrets/<stack>.example.yaml defines instead
+# — see completeness() below.
 #
 # See docs/runbooks/back-up-the-age-key.md.
 
@@ -35,6 +41,200 @@ LIVE_KEY="${SOPS_AGE_KEY_FILE:-${HOME}/.config/sops/age/keys.txt}"
 die() { printf '\033[0;31merror:\033[0m %s\n' "$*" >&2; exit 1; }
 info() { printf '\033[0;34m--\033[0m %s\n' "$*"; }
 warn() { printf '\033[0;33m!!\033[0m %s\n' "$*"; }
+
+# ---------------------------------------------------------------------------
+# The completeness check (section 5), as a function so it can be tested
+# ---------------------------------------------------------------------------
+# A zero exit from sops with empty or partial output is indistinguishable from
+# the caller's side from a complete decrypt, and this is the one check standing
+# between a lost key and a lost network. The real decrypt can only run on a host
+# that holds the private key, so this logic is the part that CAN be tested — it
+# is pure, over the already-decrypted plaintext and two files on disk — and
+# --self-test below drives it with fabricated plaintext, no sops or age needed.
+#
+# Passing the plaintext as a function argument keeps it in-process: what the rest
+# of this script guards against is a decrypted value reaching ANOTHER process's
+# argv or a file, and a shell function call is neither.
+#
+# Two shapes of secret:
+#
+#   A stack (stacks/<stack>/compose.yaml exists). Hold the decrypt to every name
+#   render-config.sh would require: the stack's compose guards, less the four it
+#   skips because they are not secrets, plus — for observability alone — the SNMP
+#   and Alertmanager names that stack's snmp.yaml and alertmanager.yaml add.
+#   compose-guards.sh failing is fatal rather than an empty list, for the reason
+#   render-config.sh gives: an empty required set would pass anything. Those two
+#   observability lists are the copy nothing asserts (an SNMPv3 migration once
+#   left them naming removed keys); keep the one-name-per-line shape and
+#   render-config.sh's order so the two read as the diff they are.
+#
+#   A secret that belongs to no stack (gjallarhorn, ADR-0214). Nothing renders
+#   it, so there is no render-time required set — the example template is the
+#   universe of keys it MAY hold, and some of them (WIREGUARD_PRIVATE_KEY on
+#   gjallarhorn) are deferred by design and legitimately absent. Requiring all of
+#   them would fail a correct file, so the honest check is the one this section
+#   exists for and no more: the decrypt must have produced at least one of the
+#   template's keys, so an empty or truncated result with a zero exit cannot pass.
+#   Which keys decoded, and which did not, are reported either way.
+completeness() {
+  local stack="$1" plaintext="$2"
+  local root="${DATA_ROOT:-${REPO_ROOT}}"
+  local compose="${root}/stacks/${stack}/compose.yaml"
+  local example="${root}/secrets/${stack}.example.yaml"
+  local var
+
+  if [[ -f "${compose}" ]]; then
+    local -a required=() missing=()
+    local guards
+    if ! guards="$("${REPO_ROOT}/scripts/compose-guards.sh" "${compose}")"; then
+      die "could not read the guards from stacks/${stack}/compose.yaml — see above"
+    fi
+    while read -r var; do
+      [[ -n "${var}" ]] || continue
+      case "${var}" in
+        RENDER_UID | RENDER_GID | LOG_READ_GID | DOCKER_GID) continue ;;
+        # Guarded in compose.yaml but written by render-config.sh, reshaped
+        # from GLANCE_PODCASTS: SOPS holds the source, so require that.
+        GLANCE_PODCAST_SHOWS) var=GLANCE_PODCASTS ;;
+      esac
+      required+=("${var}")
+    done <<< "${guards}"
+    if [[ "${stack}" == observability ]]; then
+      required+=(
+        SNMP_COMMUNITY_PFSENSE
+        SNMP_AUTHPASS_APC
+        SNMP_PRIVPASS_APC
+        SNMP_AUTHPASS_ILO
+        SNMP_PRIVPASS_ILO
+        SNMP_AUTHPASS_NEO
+        SNMP_PRIVPASS_NEO
+      )
+      required+=(
+        ALERTMANAGER_WEBHOOK_URL
+        ALERTMANAGER_URGENT_WEBHOOK_URL
+        ALERTMANAGER_SECURITY_WEBHOOK_URL
+        ALERTMANAGER_HEARTBEAT_URL
+        ALERTMANAGER_URGENT_EXTERNAL_URL
+        ALERTMANAGER_SECURITY_EXTERNAL_URL
+        ALERTMANAGER_NTFY_TOKEN
+      )
+    fi
+    ((${#required[@]})) || die "stacks/${stack}/compose.yaml guards no secrets, so there is nothing to hold the decrypted file to"
+    for var in "${required[@]}"; do
+      # Pure bash matching: no grep, no process substitution, nothing that could
+      # put a decrypted value into another process's argv or into a file.
+      [[ $'\n'"${plaintext}" == *$'\n'"${var}":* ]] || missing+=("${var}")
+    done
+    if ((${#missing[@]} > 0)); then
+      die "the key decrypted the file, but the result is missing keys that
+render-config.sh requires: ${missing[*]}
+
+The backup is fine; the encrypted file is incomplete. Fix it with
+'make secrets-edit' on a working host, then verify the backup again."
+    fi
+    # For the ok line. A pass means missing is empty, so these are equal.
+    PROVED_FOUND=$((${#required[@]} - ${#missing[@]}))
+    PROVED_TOTAL=${#required[@]}
+    return 0
+  fi
+
+  # Stackless: the example template is the only description of what keys the file
+  # should hold.
+  [[ -f "${example}" ]] || die "no stacks/${stack}/compose.yaml and no secrets/${stack}.example.yaml:
+nothing describes what keys secrets/${stack}.sops.yaml should hold, so a
+zero-length decrypt cannot be told from a complete one. Add the example template."
+  local -a candidates=() present=() absent=()
+  # Top-level keys, the same shape check_credentials.py reads a template by: a
+  # shell identifier at column 0 followed by a colon. `sops` is the encrypted
+  # file's metadata block, never a key; the template has none, but exclude it so
+  # this cannot be fooled by one.
+  while IFS= read -r var; do
+    [[ -n "${var}" ]] || continue
+    candidates+=("${var}")
+  done < <(grep -oE '^[A-Za-z_][A-Za-z0-9_]*:' "${example}" | sed 's/:$//' | grep -vxF sops | sort -u)
+  ((${#candidates[@]})) || die "secrets/${stack}.example.yaml defines no keys to hold the decrypted file to"
+  for var in "${candidates[@]}"; do
+    if [[ $'\n'"${plaintext}" == *$'\n'"${var}":* ]]; then
+      present+=("${var}")
+    else
+      absent+=("${var}")
+    fi
+  done
+  ((${#present[@]})) || die "the key decrypted the file, but none of the keys
+secrets/${stack}.example.yaml defines are in the result:
+  ${candidates[*]}
+
+A zero exit from sops with empty or partial output is exactly what this guards.
+The backup key itself is a proven recipient; the decrypt is suspect — re-run on
+a host that can reach the file, and if it persists the encrypted file is damaged."
+  info "decrypted ${#present[@]} of ${#candidates[@]} template key(s): ${present[*]}"
+  ((${#absent[@]})) && info "absent (deferred by design, or not yet recorded): ${absent[*]}"
+  PROVED_FOUND=${#present[@]}
+  PROVED_TOTAL=${#candidates[@]}
+  return 0
+}
+
+# ---------------------------------------------------------------------------
+# Self-test: the completeness check, the one piece a host without the key can
+# exercise. No sops, no age — fabricated plaintext against fabricated trees.
+# ---------------------------------------------------------------------------
+if [[ "${1:-}" == "--self-test" ]]; then
+  command -v python3 >/dev/null 2>&1 || { warn "python3 not found — compose-guards needs it"; }
+  T="$(mktemp -d)"
+  trap 'rm -rf "${T}"' EXIT INT TERM
+  mkdir -p "${T}/stacks/webby" "${T}/secrets"
+  # A stacked stack: two compose guards, nothing else.
+  cat > "${T}/stacks/webby/compose.yaml" <<'YAML'
+services:
+  web:
+    image: busybox
+    environment:
+      - FOO=${FOO:?set me}
+      - BAR=${BAR:?set me}
+YAML
+  # A stackless secret, gjallarhorn's shape: one deferred key.
+  cat > "${T}/secrets/c2.example.yaml" <<'YAML'
+---
+SLIVER_OPERATOR_CONFIG: |
+  change-me
+WIREGUARD_PRIVATE_KEY: change-me
+YAML
+
+  fail=0
+  run() {  # <stack> <plaintext>  → OUT, RC
+    set +e
+    # DATA_ROOT and the call are two statements in one subshell, so the plain
+    # assignment reaches the function (an env-prefix would not, SC2097) and
+    # completeness()'s die exits only the subshell.
+    OUT="$(
+      DATA_ROOT="${T}"
+      completeness "$1" "$2" 2>&1
+    )"
+    RC=$?
+    set -e
+  }
+  check() {  # <name> <expected rc> <expected substring>
+    if [[ "${RC}" == "$2" && "${OUT}" == *"$3"* ]]; then
+      printf '\033[0;32m  PASS\033[0m %s\n' "$1"
+    else
+      printf '\033[0;31m  FAIL\033[0m %s\n       exit %s, wanted %s; wanted output containing: %s\n' "$1" "${RC}" "$2" "$3"
+      printf '%s\n' "${OUT}" | sed 's/^/       | /'
+      fail=1
+    fi
+  }
+
+  run webby $'FOO: a\nBAR: b';            check "a stack with every guard present passes" 0 ""
+  run webby $'FOO: a';                    check "a stack missing a guard is refused" 1 "missing keys that"
+  run c2 $'SLIVER_OPERATOR_CONFIG: |\n  x'; check "a stackless secret with its one live key passes" 0 "decrypted 1 of 2"
+  run c2 $'SLIVER_OPERATOR_CONFIG: |\n  x'; check "and reports the deferred key absent" 0 "WIREGUARD_PRIVATE_KEY"
+  run c2 '';                              check "a stackless empty decrypt is refused" 1 "none of the keys"
+  run c2 $'UNRELATED: x';                 check "a stackless decrypt of only junk is refused" 1 "none of the keys"
+  run c2 $'SLIVER_OPERATOR_CONFIG: |\n  x\nWIREGUARD_PRIVATE_KEY: y'; check "a stackless secret with both keys passes" 0 "decrypted 2 of 2"
+  run nope $'X: y';                       check "a stack with no compose and no example is refused" 1 "nothing describes what keys"
+
+  ((fail)) && printf '\033[0;31mFAIL\033[0m verify-key-backup.sh --self-test\n' >&2
+  exit "${fail}"
+fi
 
 if [[ -z "${BACKUP}" ]]; then
   cat >&2 <<EOF
@@ -225,86 +425,14 @@ fi
 # ---------------------------------------------------------------------------
 # 5. Do not trust the exit status alone
 # ---------------------------------------------------------------------------
-# Same reasoning as bootstrap.sh: a zero exit and an empty or partial result are
-# indistinguishable from the caller's side, and this is the one check standing
-# between a lost key and a lost network.
-#
-# The names come the way render-config.sh's REQUIRED array is built. First, for
-# every stack, the stack's compose guards, less the four it skips because they
-# are not secrets. compose-guards.sh failing is fatal rather than an empty
-# list, for the reason render-config.sh gives: an empty REQUIRED would pass
-# anything. Then, for observability alone, the SNMP and Alertmanager names
-# render-config.sh adds because that stack has an snmp.yaml and an
-# alertmanager.yaml; any other stack — sensitive, on trinity — has neither, and
-# holding its file to those names failed every proof after the key had already
-# decrypted it.
-#
-# Those two lists are written out, and they are the copy nothing asserts.
-# snmp-targets.sh --check holds the device inventory against render-config.sh
-# by name (its note says so) and does not know this array exists, so an SNMPv3
-# migration updated that one and left this one naming keys that had been
-# deliberately removed. Until 2026-12-21 this branch was a hand-kept list of
-# twelve names, missing the guards and three Alertmanager names. A
-# device polled over SNMPv2c is one line, its community; a device moved to
-# SNMPv3 (ADR-0036) is two, SNMP_AUTHPASS_<X> and SNMP_PRIVPASS_<X>. Keep the
-# one-name-per-line shape and the same order as render-config.sh, so the two
-# read as the diff they are. What render-config.sh adds for soc and scratch
-# beyond their guards is not held here.
-REQUIRED=()
-if ! GUARDS="$("${REPO_ROOT}/scripts/compose-guards.sh" "${REPO_ROOT}/stacks/${STACK}/compose.yaml")"; then
-  die "could not read the guards from stacks/${STACK}/compose.yaml — see above"
-fi
-while read -r var; do
-  [[ -n "${var}" ]] || continue
-  case "${var}" in
-    RENDER_UID | RENDER_GID | LOG_READ_GID | DOCKER_GID) continue ;;
-    # Guarded in compose.yaml but written by render-config.sh, reshaped
-    # from GLANCE_PODCASTS: SOPS holds the source, so require that.
-    GLANCE_PODCAST_SHOWS) var=GLANCE_PODCASTS ;;
-  esac
-  REQUIRED+=("${var}")
-done <<< "${GUARDS}"
-if [[ "${STACK}" == observability ]]; then
-  REQUIRED+=(
-    SNMP_COMMUNITY_PFSENSE
-    SNMP_AUTHPASS_APC
-    SNMP_PRIVPASS_APC
-    SNMP_AUTHPASS_ILO
-    SNMP_PRIVPASS_ILO
-    SNMP_AUTHPASS_NEO
-    SNMP_PRIVPASS_NEO
-  )
-  REQUIRED+=(
-    ALERTMANAGER_WEBHOOK_URL
-    ALERTMANAGER_URGENT_WEBHOOK_URL
-    ALERTMANAGER_SECURITY_WEBHOOK_URL
-    ALERTMANAGER_HEARTBEAT_URL
-    ALERTMANAGER_URGENT_EXTERNAL_URL
-    ALERTMANAGER_SECURITY_EXTERNAL_URL
-    ALERTMANAGER_NTFY_TOKEN
-  )
-fi
-((${#REQUIRED[@]})) || die "stacks/${STACK}/compose.yaml guards no secrets, so there is nothing to hold the decrypted file to"
-found=0
-missing=()
-for var in "${REQUIRED[@]}"; do
-  # Pure bash matching: no grep, no process substitution, nothing that could put
-  # a decrypted value into another process's argv or into a file.
-  if [[ $'\n'"${plaintext}" == *$'\n'"${var}":* ]]; then
-    found=$((found + 1))
-  else
-    missing+=("${var}")
-  fi
-done
+# A zero exit from sops with empty or partial output is indistinguishable from
+# a complete decrypt, and this is the one check standing between a lost key and
+# a lost network. completeness() — defined near the top, and the piece
+# --self-test exercises — holds the plaintext to the names this secret must
+# contain (a stack's compose guards, or a stackless secret's example-template
+# keys) and dies if a required one is missing.
+completeness "${STACK}" "${plaintext}"
 unset plaintext
-
-if ((${#missing[@]} > 0)); then
-  die "the key decrypted the file, but the result is missing keys that
-render-config.sh requires: ${missing[*]}
-
-The backup is fine; the encrypted file is incomplete. Fix it with
-'make secrets-edit' on a working host, then verify the backup again."
-fi
 
 # ---------------------------------------------------------------------------
 # 6. Housekeeping notes on the copy itself
@@ -330,7 +458,7 @@ fi
 "${REPO_ROOT}/scripts/key-recipients.sh" --record --stack "${STACK}" --proved "${matched}"
 
 printf '\033[0;32mok\033[0m — %s decrypts secrets/%s.sops.yaml (%d/%d keys)\n' \
-  "$(basename "${BACKUP}")" "${STACK}" "${found}" "${#REQUIRED[@]}"
+  "$(basename "${BACKUP}")" "${STACK}" "${PROVED_FOUND}" "${PROVED_TOTAL}"
 printf '   Proven: this key, on its own, recovers every secret in %s.\n' "secrets/${STACK}.sops.yaml"
 
 # With more than one recipient, a run proves exactly one of them.

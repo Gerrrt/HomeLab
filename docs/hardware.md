@@ -237,7 +237,7 @@ so a rebuilt laptop needs it again.
 | Host | Hardware | CPU | RAM | Storage | OS |
 | --- | --- | --- | --- | --- | --- |
 | `morpheus` | HP ProDesk 600 G4 Mini | i5-8500T | 32 GB | 1 TB NVMe SSD | FreeBSD 16.0 (pfSense) |
-| `Saruman` | HPE ProLiant DL360 Gen9 | 2× Xeon E5-2680 v3 (48 threads) | 128 GB | 2× 1 TB SATA HDD, RAID 1 (`pve`); 2× 960 GB SATA SSD, RAID 1, LVM-thin `large_data` | Proxmox VE 9 |
+| `Saruman` | HPE ProLiant DL360 Gen9 | 2× Xeon E5-2680 v3 (48 threads) | 256 GB | 2× 1 TB SATA HDD, RAID 1 (`pve`); 2× 960 GB SATA SSD, RAID 1, LVM-thin `large_data` | Proxmox VE 9 |
 | `prometheus` | Apple MacBook Pro (2012, Retina 13") | Intel Core i5-3210M, 2.50 GHz | 8 GB | 256 GB SSD | Ubuntu Server 26.04 LTS |
 | `oracle` | Dell Inspiron 15-3565 | AMD A6-9200 (2 cores) | 4 GB | 500 GB HDD | Ubuntu Server 26.04 LTS |
 | `trinity` | HP ProDesk 600 G4 DM | i5-8500T | 32 GB | 512 GB NVMe SSD (LUKS2, TPM unlock) + 2 TB USB HDD (LUKS2, photos) | Ubuntu Server 26.04 LTS |
@@ -250,16 +250,15 @@ retention without complaint — which is a useful thing to know before spending
 money on a monitoring host. Its RAM is soldered at 8 GB and it has no built-in
 Ethernet, so it reaches the network over a USB NIC.
 
-**`Saruman`'s 128 GB:** eight 16 GB dual-rank DDR4 RDIMMs, third-party, SK hynix
-`HMA82GR7AFR8N-UH` (2Rx8 PC4-2400T-R) by a fitted stick's label. They sit in
-slots 1, 4, 9 and 12 of each CPU, one per memory channel, so 16 of 24 slots are
-empty. They are rated 2400 and run at 2133, the E5-2680 v3's limit.
-**Eight more are bought and waiting to be fitted**
-([ADR-0219](adr/0219-re-platform-the-soc-onto-wazuh-5-starting-with-scratch.md)),
-which takes it to 256 GB with every channel populated alike. Per HPE's
-QuickSpecs a v3 CPU keeps 2133 at two RDIMMs per channel and drops to 1600 at
-three, so the third slot of each channel stays empty. Third-party RDIMMs can
-train a step slower, so read the iLO's memory page after fitting.
+**`Saruman`'s 256 GB:** sixteen 16 GB dual-rank DDR4 RDIMMs, third-party, SK
+hynix `HMA82GR7AFR8N-UH` (2Rx8 PC4-2400T-R) by a fitted stick's label on the
+first eight and by the order on the second eight, fitted 2026-12-24. Each CPU
+has slots 1, 2, 4, 5, 8, 9, 11 and 12 filled, two per memory channel, so 8 of
+24 slots are empty. All sixteen run at 1866 MT/s, by `dmidecode` on 2026-12-24;
+the first eight alone ran at 2133, the E5-2680 v3's limit. HPE's QuickSpecs
+keep 2133 at two RDIMMs per channel only for HPE's own SmartMemory, which
+these are not. A third per channel drops to 1600 even with SmartMemory, so
+slots 3, 6, 7 and 10 stay empty.
 
 `morpheus` has two wired interfaces: the onboard Intel I219-LM (`em0`, kept
 unassigned and cable-free as the WAN's rollback) and an Intel I226-V 2.5 GbE

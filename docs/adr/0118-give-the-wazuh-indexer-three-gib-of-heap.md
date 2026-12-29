@@ -1,6 +1,12 @@
 # ADR-0118: Give the Wazuh indexer three GiB of heap
 
-**Status:** Accepted · 2026-11 · amends [ADR-0030](0030-give-the-security-tooling-its-own-guest-and-its-own-stack.md)
+**Status:** Superseded · 2026-12 · by
+[ADR-0233](0233-cut-odin-over-to-wazuh-5.md) · accepted 2026-11 · amends [ADR-0030](0030-give-the-security-tooling-its-own-guest-and-its-own-stack.md)
+
+> [!NOTE]
+> Wholly superseded: [ADR-0233](0233-cut-odin-over-to-wazuh-5.md) moves `odin`
+> to Wazuh 5.0 with an 8 GiB heap, a 10 GiB limit and the shard alert above
+> 180. The text here is left as written, per ADR-0001 and ADR-0115.
 
 ## Context
 

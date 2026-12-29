@@ -1,23 +1,27 @@
 ---
-# Input to wazuh-certs-generator — the `certs` profile in compose.yaml, run
-# once on odin before the first start (build-the-soc-guest.md). Output lands in
-# ./certs/, which is gitignored: these are private keys for the indexer <->
-# manager <-> dashboard mTLS, and ADR-0030 keeps this CA separate from the lab
-# CA on purpose. The lab CA issues server leaves browsers verify; this one
-# issues the identities three containers use to trust each other.
+# Input to the vendored Wazuh 5.0 cert tool, the `certs` profile in
+# compose.yaml, run once on odin before the first start
+# (build-the-soc-guest.md, ADR-0233). Output lands in ./certs/ and the CA in
+# ./ca/, both gitignored: these are private keys for the indexer <-> manager
+# <-> dashboard mTLS and the agents' 1517, and ADR-0030 keeps this CA separate
+# from the lab CA on purpose. The lab CA issues server leaves browsers verify;
+# this one issues the identities the containers and the 5.0 agents trust.
 #
-# The names are the compose SERVICE names, dots included. The generator
-# validates each `ip:` as an IP address or a dotted DNS name and refuses a bare
-# hostname outright ("Invalid IP or DNS"), and filebeat in the manager verifies
-# the indexer's certificate in `full` mode, so the SAN here and the name the
-# manager dials must be the same string. That is why the services carry dots.
+# The names are the compose SERVICE names, dots included: each component
+# verifies the next by that name. The manager's leaf is also what 5.0 agents
+# verify on 1517, so its SANs must name every address an agent dials: from
+# outside the guest that is odin's own address, which the compose network's
+# names do not reach. 5.0 issues the manager its agent-listener (-remoted) and
+# Server API (-apid) leaves from this entry.
 nodes:
   indexer:
     - name: wazuh.indexer
-      ip: wazuh.indexer
-  server:
+      dns: "wazuh.indexer"
+  manager:
     - name: wazuh.manager
-      ip: wazuh.manager
+      ip: "10.0.30.60"
+      dns:
+        - "wazuh.manager"
   dashboard:
     - name: wazuh.dashboard
-      ip: wazuh.dashboard
+      dns: "wazuh.dashboard"

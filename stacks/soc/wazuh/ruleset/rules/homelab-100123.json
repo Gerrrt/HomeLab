@@ -1,0 +1,71 @@
+{
+  "sigma_id": "homelab-100123",
+  "enabled": true,
+  "status": "stable",
+  "level": "high",
+  "metadata": {
+    "title": "Service ticket for a user account's SPN, requested by {{user.target.name}}: possible Kerberoasting",
+    "author": "HomeLab",
+    "description": "A 4769 for a service ticket, granted (0x0) or refused (0xe), whose service is a user account: not a computer account (a name ending in $), not krbtgt, and not the honey account, which homelab-100120 owns. A delegated ticket is homelab-100124's. A user account with an SPN is what Kerberoasting asks for; the kerberoast weakness (svc-sql) is the one the lab keeps. The standard decoder keeps no Status or TransmittedServices, so the custom decoder writes the ticket's fields into event.reason. Ported from soc's rule 100123.",
+    "references": [
+      "https://attack.mitre.org/techniques/T1558/003/"
+    ]
+  },
+  "logsource": {
+    "product": "homelab"
+  },
+  "detection": {
+    "condition": "selection and not (filter_computer or filter_krbtgt or filter_honey or filter_delegated)",
+    "selection": {
+      "event.dataset": "homelab-ad",
+      "event.code": "4769",
+      "event.reason|re": ";ServiceName=[^;]+;Status=0[xX]([0]|[eE]);"
+    },
+    "filter_computer": {
+      "event.reason|re": ";ServiceName=[^;]*[$];"
+    },
+    "filter_krbtgt": {
+      "event.reason|re": ";ServiceName=[Kk][Rr][Bb][Tt][Gg][Tt]([^a-zA-Z0-9;][^;]*)?;"
+    },
+    "filter_honey": {
+      "event.reason|re": ";ServiceName=[Ss][Vv][Cc]-[Vv][Ee][Ee][Aa][Mm];"
+    },
+    "filter_delegated": {
+      "event.reason|re": ";TransmittedServices=[^;]*[^-; ]"
+    }
+  },
+  "falsepositives": [
+    "A legitimate client of a service that runs as a user account; read who asked, from where, and how often."
+  ],
+  "tags": [
+    "attack.credential-access",
+    "attack.t1558",
+    "attack.t1558.003"
+  ],
+  "mitre": {
+    "tactic": {
+      "id": [
+        "TA0006"
+      ],
+      "name": [
+        "Credential Access"
+      ]
+    },
+    "technique": {
+      "id": [
+        "T1558"
+      ],
+      "name": [
+        "Steal or Forge Kerberos Tickets"
+      ]
+    },
+    "subtechnique": {
+      "id": [
+        "T1558.003"
+      ],
+      "name": [
+        "Kerberoasting"
+      ]
+    }
+  }
+}

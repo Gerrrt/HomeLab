@@ -126,7 +126,7 @@ covered in the runbook's [*Run it from `phoenix`*][run] section.
   - `honey_credentials`: `svc-veeam`, a service account nothing uses, with an
     SPN, `adminCount` 1 and a lure "password" in its description, on
     `bahamut` ([ADR-0188]). Its real password is random and never stored.
-    Wazuh rules 100120 and 100121 alert on any ticket for it or sign-in as
+    Wazuh rules homelab-100120 and homelab-100121 alert on any ticket for it or sign-in as
     it. Present by default: it is a tripwire, not a weakness.
   - `weakness_kerberoast`, `weakness_asreproast`, `weakness_dcsync`,
     `weakness_ucd`, `weakness_cd`, `weakness_rbcd`: #449's deliberate
@@ -263,7 +263,11 @@ guest.
   `LAB_ADMIN_PASSWORD`, `LAB_DSRM_PASSWORD`, `LAB_ENDPOINT_ADMIN_PASSWORD`,
   `LAB_POPULATION_SEED`, `LAB_TIER_ADMIN_PASSWORD`, `LAB_WAZUH_REGISTRATION_PASSWORD` and
   `LAB_WEAK_PASSWORD` (the deliberately crackable one the weakness accounts
-  share, ADR-0083). Every task that uses one is `no_log`. The exception is
+  share, ADR-0083). Every task that uses one is `no_log`. Beside them,
+  `LAB_WAZUH_ENROLLMENT_TOKEN` is not a secret: a Wazuh 5.0 token made with
+  `--no-credential`, the manager's address and its CA's pin, which
+  `roles/soc_agents` needs only for an agent without that CA
+  (`move-the-soc-agents-to-wazuh-5.md`). The exception is
   `population-credentials.yml`, which exists to print passwords and is run
   by hand.
 - **A second run changes nothing.** Every task compares before it acts. A

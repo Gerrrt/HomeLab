@@ -1,0 +1,61 @@
+{
+  "sigma_id": "homelab-100125",
+  "enabled": true,
+  "status": "stable",
+  "level": "high",
+  "metadata": {
+    "title": "Computer account {{user.target.name}} created by {{user.name}}, who does not join machines here",
+    "author": "HomeLab",
+    "description": "A 4741 by anyone but Administrator, the one account the lab's builds join machines with: an ordinary user spending the machine account quota, the first step of resource-based delegation abuse (ADR-0227). Ported from soc's rule 100125.",
+    "references": [
+      "https://attack.mitre.org/techniques/T1136/002/"
+    ]
+  },
+  "logsource": {
+    "product": "homelab"
+  },
+  "detection": {
+    "condition": "selection and not filter_joiner",
+    "selection": {
+      "event.dataset": "homelab-ad",
+      "event.code": "4741"
+    },
+    "filter_joiner": {
+      "user.name|re": "^[Aa][Dd][Mm][Ii][Nn][Ii][Ss][Tt][Rr][Aa][Tt][Oo][Rr]$"
+    }
+  },
+  "falsepositives": [
+    "A domain join by a new build account; give it this rule's carve-out."
+  ],
+  "tags": [
+    "attack.persistence",
+    "attack.t1136",
+    "attack.t1136.002"
+  ],
+  "mitre": {
+    "tactic": {
+      "id": [
+        "TA0003"
+      ],
+      "name": [
+        "Persistence"
+      ]
+    },
+    "technique": {
+      "id": [
+        "T1136"
+      ],
+      "name": [
+        "Create Account"
+      ]
+    },
+    "subtechnique": {
+      "id": [
+        "T1136.002"
+      ],
+      "name": [
+        "Domain Account"
+      ]
+    }
+  }
+}

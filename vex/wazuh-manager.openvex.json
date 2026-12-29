@@ -1,0 +1,123 @@
+{
+  "@context": "https://openvex.dev/ns/v0.2.0",
+  "@id": "https://github.com/Gerrrt/HomeLab/tree/main/vex/wazuh-manager",
+  "author": "Gerrrt",
+  "timestamp": "2026-12-28T00:00:00Z",
+  "version": 1,
+  "statements": [
+    {
+      "vulnerability": {
+        "name": "CVE-2026-144304"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-manager@sha256%3Aae653083a01e0cd7c442e21e903e1f55184a331ef9269ecbbafee8866ad4c171",
+          "subcomponents": [
+            {
+              "@id": "pkg:pypi/certifi"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-144304 is the revoked emSign ECC Root CA - G3 left in certifi's bundle. The flagged certifi 2026.6.17 is pip 26.2.1's vendored copy (site-packages/pip/_vendor, pinned in its vendor.txt) in the Wazuh framework Python. The framework and API import their own site-packages copies, which are already fixed (certifi 2026.10.18, urllib3 2.8.0, setuptools 84.1.0; there is no msgpack outside pip), and nothing in /entrypoint.sh, /etc/cont-init.d or /var/wazuh-manager imports or runs pip, so this copy loads only if someone runs pip by hand in the container. Checked in the pinned image with --network none, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-114613"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-manager@sha256%3Aae653083a01e0cd7c442e21e903e1f55184a331ef9269ecbbafee8866ad4c171",
+          "subcomponents": [
+            {
+              "@id": "pkg:pypi/msgpack"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-114613 is a leak when msgpack rejects a map key while unpacking untrusted data. The flagged msgpack 1.1.2 is pip 26.2.1's vendored copy (site-packages/pip/_vendor, pinned in its vendor.txt) in the Wazuh framework Python. The framework and API import their own site-packages copies, which are already fixed (certifi 2026.10.18, urllib3 2.8.0, setuptools 84.1.0; there is no msgpack outside pip), and nothing in /entrypoint.sh, /etc/cont-init.d or /var/wazuh-manager imports or runs pip, so this copy loads only if someone runs pip by hand in the container. Checked in the pinned image with --network none, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "GHSA-6v7p-g79w-8964"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-manager@sha256%3Aae653083a01e0cd7c442e21e903e1f55184a331ef9269ecbbafee8866ad4c171",
+          "subcomponents": [
+            {
+              "@id": "pkg:pypi/msgpack"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "GHSA-6v7p-g79w-8964 is a crash when a streaming Unpacker is reused after an error. The flagged msgpack 1.1.2 is pip 26.2.1's vendored copy (site-packages/pip/_vendor, pinned in its vendor.txt) in the Wazuh framework Python. The framework and API import their own site-packages copies, which are already fixed (certifi 2026.10.18, urllib3 2.8.0, setuptools 84.1.0; there is no msgpack outside pip), and nothing in /entrypoint.sh, /etc/cont-init.d or /var/wazuh-manager imports or runs pip, so this copy loads only if someone runs pip by hand in the container. Checked in the pinned image with --network none, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2025-47273"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-manager@sha256%3Aae653083a01e0cd7c442e21e903e1f55184a331ef9269ecbbafee8866ad4c171",
+          "subcomponents": [
+            {
+              "@id": "pkg:pypi/setuptools"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2025-47273 is path traversal in setuptools' PackageIndex (setuptools/package_index.py). The flagged setuptools 70.3.0 is the pkg_resources module pip 26.2.1 vendors (pip/_vendor/pkg_resources holds only __init__.py); package_index.py is not in it, and the framework's own setuptools is 84.1.0. Checked in the pinned image with --network none, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-97687"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-manager@sha256%3Aae653083a01e0cd7c442e21e903e1f55184a331ef9269ecbbafee8866ad4c171",
+          "subcomponents": [
+            {
+              "@id": "pkg:pypi/urllib3"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-97687 is urllib3 mixing proxy and target TLS settings for an HTTPS proxy. The flagged urllib3 2.7.0 is pip 26.2.1's vendored copy (site-packages/pip/_vendor, pinned in its vendor.txt) in the Wazuh framework Python. The framework and API import their own site-packages copies, which are already fixed (certifi 2026.10.18, urllib3 2.8.0, setuptools 84.1.0; there is no msgpack outside pip), and nothing in /entrypoint.sh, /etc/cont-init.d or /var/wazuh-manager imports or runs pip, so this copy loads only if someone runs pip by hand in the container. Checked in the pinned image with --network none, 2026-12-28."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-97689"
+      },
+      "timestamp": "2026-12-28T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/wazuh-manager@sha256%3Aae653083a01e0cd7c442e21e903e1f55184a331ef9269ecbbafee8866ad4c171",
+          "subcomponents": [
+            {
+              "@id": "pkg:pypi/urllib3"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-97689 is unbounded buffering of a chunk-size line in urllib3's streaming API. The flagged urllib3 2.7.0 is pip 26.2.1's vendored copy (site-packages/pip/_vendor, pinned in its vendor.txt) in the Wazuh framework Python. The framework and API import their own site-packages copies, which are already fixed (certifi 2026.10.18, urllib3 2.8.0, setuptools 84.1.0; there is no msgpack outside pip), and nothing in /entrypoint.sh, /etc/cont-init.d or /var/wazuh-manager imports or runs pip, so this copy loads only if someone runs pip by hand in the container. Checked in the pinned image with --network none, 2026-12-28."
+    }
+  ]
+}

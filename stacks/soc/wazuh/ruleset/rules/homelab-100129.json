@@ -1,0 +1,53 @@
+{
+  "sigma_id": "homelab-100129",
+  "enabled": true,
+  "status": "stable",
+  "level": "high",
+  "metadata": {
+    "title": "LAPS password read by {{user.name}}, who does not read them here",
+    "author": "HomeLab",
+    "description": "A 4662 on a computer object whose properties name the LAPS password attribute's control access right, by anyone but Administrator: the laps weakness being used (ADR-0229). The standard decoder keeps no EventData for 4662, so the custom decoder writes Properties and ObjectName into event.reason. Ported from soc's rule 100129.",
+    "references": [
+      "https://attack.mitre.org/techniques/T1555/"
+    ]
+  },
+  "logsource": {
+    "product": "homelab"
+  },
+  "detection": {
+    "condition": "selection and not filter_reader",
+    "selection": {
+      "event.dataset": "homelab-ad",
+      "event.code": "4662",
+      "event.reason|re": "[Ff]3531[Ee][Cc]6-6330-4[Ff]8[Ee]-8[Dd]39-7[Aa]671[Ff][Bb][Aa][Cc]605"
+    },
+    "filter_reader": {
+      "user.name|re": "^[Aa][Dd][Mm][Ii][Nn][Ii][Ss][Tt][Rr][Aa][Tt][Oo][Rr]$"
+    }
+  },
+  "falsepositives": [
+    "A new admin tool that reads LAPS as itself; give it this rule's carve-out."
+  ],
+  "tags": [
+    "attack.credential-access",
+    "attack.t1555"
+  ],
+  "mitre": {
+    "tactic": {
+      "id": [
+        "TA0006"
+      ],
+      "name": [
+        "Credential Access"
+      ]
+    },
+    "technique": {
+      "id": [
+        "T1555"
+      ],
+      "name": [
+        "Credentials from Password Stores"
+      ]
+    }
+  }
+}

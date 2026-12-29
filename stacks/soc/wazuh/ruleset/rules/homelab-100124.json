@@ -1,0 +1,53 @@
+{
+  "sigma_id": "homelab-100124",
+  "enabled": true,
+  "status": "stable",
+  "level": "high",
+  "metadata": {
+    "title": "Delegated service ticket (S4U) requested for {{user.target.name}}",
+    "author": "HomeLab",
+    "description": "A granted 4769 whose TransmittedServices is filled in: a service ticket obtained on another account's behalf through constrained or resource-based delegation, the delegation weaknesses being used (ADR-0227). The honey account's tickets stay with homelab-100120. The custom decoder writes TransmittedServices into event.reason. Ported from soc's rule 100124.",
+    "references": [
+      "https://attack.mitre.org/techniques/T1558/"
+    ]
+  },
+  "logsource": {
+    "product": "homelab"
+  },
+  "detection": {
+    "condition": "selection and not filter_honey",
+    "selection": {
+      "event.dataset": "homelab-ad",
+      "event.code": "4769",
+      "event.reason|re": ";Status=0[xX]0;.*;TransmittedServices=[^;]*[^-; ]"
+    },
+    "filter_honey": {
+      "event.reason|re": ";ServiceName=[Ss][Vv][Cc]-[Vv][Ee][Ee][Aa][Mm];"
+    }
+  },
+  "falsepositives": [
+    "A service the lab configured for delegation doing its job; nothing here is."
+  ],
+  "tags": [
+    "attack.credential-access",
+    "attack.t1558"
+  ],
+  "mitre": {
+    "tactic": {
+      "id": [
+        "TA0006"
+      ],
+      "name": [
+        "Credential Access"
+      ]
+    },
+    "technique": {
+      "id": [
+        "T1558"
+      ],
+      "name": [
+        "Steal or Forge Kerberos Tickets"
+      ]
+    }
+  }
+}

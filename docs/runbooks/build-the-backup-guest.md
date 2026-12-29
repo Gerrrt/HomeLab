@@ -35,7 +35,7 @@ guest's runbook, this points there rather than carrying a second copy.
 | Address | `10.0.30.80/24` | Static below `.100`, the next decade after `phoenix`'s `.70` |
 | VMID | `180` | Last octet legible from `qm list` |
 | Kind | **VM, from the PBS ISO** | The appliance installer brings the right repositories, kernel and packages. PBS in an LXC is possible and adds NFS-in-a-container problems for nothing |
-| vCPU / RAM | 2 / **4 GiB** | Deduplication and verification hash every chunk; PBS's stated minimum is 2 GiB, and 4 lets verify run beside a backup. `Saruman` has 128 GB |
+| vCPU / RAM | 2 / **4 GiB** | Deduplication and verification hash every chunk; PBS's stated minimum is 2 GiB, and 4 lets verify run beside a backup. `Saruman` has 256 GB |
 | OS disk | 32 GB on `large_data` | Only the OS and PBS's own logs. The data is not on `Saruman` |
 | Datastore | `erebor/pbs` over NFSv4 | ADR-0053. `atime` on, owned by uid and gid 34, shared to `10.0.30.80` alone |
 | Encryption | On, key made by PVE | The datastore is on the media segment's NAS. The key is copied into `secrets/lab.sops.yaml` (§7) |

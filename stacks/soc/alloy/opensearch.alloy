@@ -50,7 +50,7 @@ prometheus.exporter.elasticsearch "wazuh_indexer" {
 
 	basic_auth {
 		username = "admin"
-		password = sys.env("INDEXER_PASSWORD")
+		password = sys.env("WAZUH_INDEXER_ADMIN_PASSWORD")
 	}
 }
 

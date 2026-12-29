@@ -1,7 +1,7 @@
 {
   "scripts/_deps.py": 49,
   "scripts/alert_guide.py": 92,
-  "scripts/assert_atomics.py": 81,
+  "scripts/assert_atomics.py": 87,
   "scripts/atomic_plan.py": 86,
   "scripts/attack_layer.py": 90,
   "scripts/bh_autoingest.py": 85,
@@ -25,7 +25,7 @@
   "scripts/check_ingest_bind.py": 73,
   "scripts/check_loki_coverage.py": 93,
   "scripts/check_mounted_config.py": 62,
-  "scripts/check_mutation.py": 58,
+  "scripts/check_mutation.py": 59,
   "scripts/check_network_inventory.py": 84,
   "scripts/check_pf_hygiene.py": 82,
   "scripts/check_private_findings.py": 80,
@@ -62,7 +62,7 @@
   "scripts/test_zeek_replay.py": 63,
   "scripts/verify_image_signatures.py": 60,
   "scripts/wazuh5_ruleset.py": 90,
-  "scripts/wazuh_rule_cases.py": 71,
+  "scripts/wazuh_rule_cases.py": 95,
   "scripts/wiki_watch.py": 78,
   "TOTAL": 77
 }

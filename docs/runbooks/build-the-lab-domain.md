@@ -185,6 +185,12 @@ rather than generating it. Both replace any earlier entry:
 (f=~/.config/proxmox/phoenix.env; umask 077; printf 'authd.pass: '; stty -echo; read -r W; stty echo; echo; [ -n "$W" ] && { sed -i '/^LAB_WAZUH_REGISTRATION_PASSWORD=/d' "$f"; printf "LAB_WAZUH_REGISTRATION_PASSWORD='%s'\n" "$(printf '%s' "$W" | sed "s/'/'\\\\''/g")" >> "$f"; }; unset W)
 ```
 
+Since the SOC agents moved to Wazuh 5.0, a rebuild also needs
+`LAB_WAZUH_ENROLLMENT_TOKEN`, an enrolment token made on `odin` with
+`--no-credential`. It is not a secret; §2 and §3 of
+[`move-the-soc-agents-to-wazuh-5.md`](move-the-soc-agents-to-wazuh-5.md) make
+it and save it.
+
 The deliberate weaknesses (#449, §5a) add a sixth, `LAB_WEAK_PASSWORD`. It is
 the one entry here that is meant to be *weak*: the crackable password the
 weakness accounts share (ADR-0083). Set it to something a wordlist would find —
@@ -686,7 +692,7 @@ Six of those flags are worth knowing rather than copying.
   port does not carry, and it simply has no network. Identical to
   [`build-the-lab-guest.md`](build-the-lab-guest.md) §1, and identically easy to
   get wrong.
-- **`--balloon 0`.** Ballooning on a 128 GB host buys nothing here, and it makes
+- **`--balloon 0`.** Ballooning on a 256 GB host buys nothing here, and it makes
   the guests' own memory metrics — which #266 will read — move for reasons that
   are not the workload.
 - **`--startup order=N,up=120,down=90` on the servers only.** The IOPS
@@ -1088,8 +1094,9 @@ The LAPS schema change and the KDS root key stay until the forest is rebuilt.
 
 ### What Wazuh says when a weakness is used
 
-Rules 100100 to 100106 mostly fire when a tag switches a weakness on. Seven
-more fire when one is used, all from the DCs' Security log:
+Rules 100100 to 100106 mostly fire when a tag switches a weakness on. Eight
+more fire when one is used, all from the DCs' Security log except `100132`,
+which reads their Sysmon:
 
 | Rule | Level | Fires on | Weakness |
 | --- | --- | --- | --- |
@@ -1100,11 +1107,12 @@ more fire when one is used, all from the DCs' Security log:
 | 100129 | 12 | 4662 reading a LAPS password, by anyone but `Administrator` | `laps` |
 | 100130 | 12 | 4662 reading a gMSA's password, by anything but `RAMUH$` | `gmsa` |
 | 100131 | 12 | 4769 refused with encryption type `0xffffffff` (`0xe`): an RC4 downgrade | `kerberoast` |
+| 100132 | 12 | Sysmon 18 (pipe connected) on `\spoolss`, on a DC | `spooler` |
 
 100123 was seen on the lab on 2026-12-23
 ([exercise](../exercises/2026-12-23-rc4-kerberoast-refusal.md)); the rest are
 proved on replayed events only (`weakness-use.json` and `managed-passwords.json`
-in `stacks/soc/wazuh/manager/tests/`), written from Microsoft's field
+in `stacks/soc/wazuh/ruleset/tests/`), written from Microsoft's field
 documentation. Three limits:
 
 - S4U2Self on its own leaves *Transmitted Services* empty, so 100124 does not
@@ -1359,9 +1367,8 @@ config is sysmon-modular's balanced profile, vendored at one release.
   Move `sysmon_version` and `sysmon_zip_sha256` in
   [`group_vars/all.yaml`](../../ansible/inventory/group_vars/all.yaml)
   together, then apply.
-  The pin is held at 15.22 as of 2026-12-22, so a rebuild fails there now:
-  15.31 follows a rewrite in Rust and is untried here. Apply it to one guest
-  first (`--limit`) and compare its events before the domain controllers.
+  An upgrade swaps a kernel driver, so apply it to one guest first (`--limit`),
+  compare its events, and take the domain controllers last.
 
 Wazuh reads this channel through the `default` group's shared `agent.conf` on
 `odin` ([#1035](https://github.com/Gerrrt/HomeLab/issues/1035),

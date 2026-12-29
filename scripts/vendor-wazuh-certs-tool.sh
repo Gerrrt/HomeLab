@@ -12,7 +12,7 @@
 # served on the day generated the CA. Pinning a hash on that URL would refuse at
 # the next upstream edit, which is the day certificates need reissuing and the
 # old bytes may no longer be served. So the tool lives here, and
-# scripts/wazuh-certs-mint.sh runs it offline, refusing unless its sha256 is the
+# scripts/wazuh5-certs-mint.sh runs it offline, refusing unless its sha256 is the
 # one VENDORED records (ADR-0094).
 #
 # THE PIN IS THE SHA256, NOT THE URL. Unlike scripts/vendor-ja4.sh, there is no
@@ -31,11 +31,11 @@
 # code that will mint the SOC's CA. `git diff` after running this is the review,
 # and the PR is where it is recorded.
 #
-# TWO COPIES, TWO RELEASES. stacks/soc/wazuh/certs-tool/ is the 4.14 tool, which
-# the wazuh-certs-generator image runs (ADR-0094). stacks/scratch/wazuh/certs-tool/
-# is the 5.0 tool, which scratch runs inside its own indexer image (ADR-0219):
-# 5.0 ships no generator image, and its tool issues the manager's agent-listener
-# and API certificates that 4.14's does not. DEST picks the copy. 5.x is not
+# TWO COPIES, ONE RELEASE. stacks/soc/wazuh/certs-tool/ and
+# stacks/scratch/wazuh/certs-tool/ are both the 5.0 tool, which each stack runs
+# inside its own indexer image (ADR-0219, ADR-0233): 5.0 ships no generator
+# image, and its tool issues the manager's agent-listener and API certificates
+# that 4.14's did not. Re-vendor both in the same PR. DEST picks the copy. 5.x is not
 # served at <major.minor>/, so for it the argument is the tool's full URL on
 # packages.wazuh.com.
 #
@@ -124,8 +124,7 @@ cp "${WORK}/LICENSE" "${DEST}/LICENSE"
 cat > "${DEST}/VENDORED" <<EOF
 # Vendored by scripts/vendor-wazuh-certs-tool.sh. Do not edit the tool beside
 # this file by hand: re-vendor instead, so the diff is upstream's (ADR-0094).
-# The mint script (scripts/wazuh-certs-mint.sh for soc, scripts/wazuh5-certs-mint.sh
-# for scratch) refuses to run a tool whose sha256 is not this one.
+# scripts/wazuh5-certs-mint.sh refuses to run a tool whose sha256 is not this one.
 url: ${url}
 sha256: ${sum}
 last-modified: ${modified:-unknown}

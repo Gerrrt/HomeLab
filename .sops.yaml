@@ -155,7 +155,7 @@ creation_rules:
   # old operator config, and the WireGuard key is made again.
   - path_regex: secrets/gjallarhorn(\..+)?\.sops\.ya?ml$
     age: >-
-      REPLACE_WITH_GJALLARHORN_AGE_PUBLIC_KEY
+      age1hc5cjatwxkrdrc8t2d8ualt5glnkpckm5u3vr8krdw43e3s4hv5sz8w0jx
 
   # The analyst workstation, garuda (#921, ADR-0091), for soc's reason: it
   # holds the case notes on what the lab's attackers did. Its key opens

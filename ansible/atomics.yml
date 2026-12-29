@@ -1,14 +1,13 @@
 ---
 # Run atomics/catalogue.yaml's Atomic Red Team tests on the lab domain, and
 # write down when each ran, so scripts/assert_atomics.py can say on odin which
-# of the alerts the catalogue expects the SOC raised (ADR-0189).
+# of the findings the catalogue expects the SOC raised (ADR-0189).
 #
 # Run from ansible/ on phoenix, with phoenix.env exported:
 #   ansible-playbook atomics.yml --check     the plan: which tests, on which host
 #   ansible-playbook atomics.yml             run them; the timeline lands on phoenix
 # then on odin, with that timeline copied over:
-#   docker exec soc-wazuh-manager cat /var/ossec/logs/alerts/alerts.json \
-#     | python3 scripts/assert_atomics.py atomics-carbuncle-<stamp>.json -
+#   python3 scripts/assert_atomics.py atomics-carbuncle-<stamp>.json
 #
 # THIS DOES THINGS AN INTRUDER DOES, ON PURPOSE. It lists the domain's users,
 # admins and domain controllers, queries for trusts, makes a scheduled task,
@@ -112,7 +111,5 @@
       ansible.builtin.debug:
         msg:
           - "timeline: {{ atomics_written.dest }}"
-          - >-
-            on odin: docker exec soc-wazuh-manager cat /var/ossec/logs/alerts/alerts.json
-            | python3 scripts/assert_atomics.py {{ atomics_written.dest | basename }} -
+          - "on odin: python3 scripts/assert_atomics.py {{ atomics_written.dest | basename }}"
       when: not ansible_check_mode

@@ -35,8 +35,7 @@ What an entry here may contain:
    pipeline is built; what is left is using it, one exercise per weakness, and
    then adding to it in ADR-0226's order.
 3. [**last**](https://github.com/Gerrrt/HomeLab/milestone/6) — gated on the
-   domain, on a household observation, on something to publish, or on
-   `Saruman`'s memory.
+   domain, on a household observation, or on something to publish.
 
 ## Nothing blocks these
 
@@ -68,14 +67,6 @@ Closes when it is empty.
   ([postlund/pyatv#2930](https://github.com/postlund/pyatv/pull/2930) or an
   equivalent). The component and its package go then. The mount stays while
   `ring_push_guard` does.
-- **[#1691](https://github.com/Gerrrt/HomeLab/issues/1691) Move the WAN
-  off `em0`, through `neo`'s SFP+ cages at 2.5G.** Decided by
-  [ADR-0131](adr/0131-carry-the-wan-through-neos-sfp-cages-at-2-5g.md);
-  the procedure is
-  [`move-the-wan-onto-neo.md`](runbooks/move-the-wan-onto-neo.md). Built
-  on 2026-12-18. Left: close the issue after a week on the new path with
-  `WanReceiveErrors` quiet and both modules under
-  `SwitchSfpModuleHot`.
 - **Review the sensitive tier's services, and prove their restores** ([#2366](https://github.com/Gerrrt/HomeLab/issues/2366);
   audit 2026-12-21, F1140 and F1188). The readiness
   table in [`stacks/sensitive/README.md`](../stacks/sensitive/README.md#readiness),
@@ -97,14 +88,13 @@ Ansible, Sysmon and BloodHound each closed with its issue, and the record is in
   weaknesses.** Every weakness role exists, one tag each. What is left is
   to use them: apply one weakness at a time, find its path in BloodHound, exploit it from `ragnarok`, and record
   what Wazuh and Zeek saw as an exercise in [`exercises/`](exercises/). One
-  sub-issue per weakness, six in all; four are left:
-  #1477 DCSync, #1478 resource-based constrained delegation, #1479
-  unconstrained delegation and #1480 constrained delegation. It closes when
+  sub-issue per weakness, six in all; one is left:
+  #1479 unconstrained delegation. It closes when
   all six are recorded, each with a detection outcome. The three switches of ADR-0141 (`unsigned_ldap`,
   `maq`, `spooler`) are off by default and are not among the six. → [runbook](runbooks/build-the-lab-domain.md)
 - **[#1781](https://github.com/Gerrrt/HomeLab/issues/1781) NTLM relay into
   `titan`.** The exercise ADR-0029 built `titan` for, with no weakness tag:
-  the relay works on shipped defaults. With #1478 and #1480 it is what
+  the relay works on shipped defaults. With #1478 and #1480 now recorded, it is what
   [ADR-0142](adr/0142-keep-domain-admins-network-logon-on-members-until-the-titan-exercises.md)
   waits on before deciding Domain Admins' network logon on members.
 - **The red-team additions, in order.** Decided by
@@ -116,23 +106,13 @@ Ansible, Sysmon and BloodHound each closed with its issue, and the record is in
   3. [#2414](https://github.com/Gerrrt/HomeLab/issues/2414) A web and API target on `gandalf`. It depends on none of the
      others and can move to any slot.
   4. [#2415](https://github.com/Gerrrt/HomeLab/issues/2415) A domain-joined Linux host.
-  5. [#2416](https://github.com/Gerrrt/HomeLab/issues/2416) A second forest with a trust. Gate: an ADR of its own, and
-     `Saruman`'s memory.
+  5. [#2416](https://github.com/Gerrrt/HomeLab/issues/2416) A second forest with a trust. Gate: an ADR of its own.
   6. [#2417](https://github.com/Gerrrt/HomeLab/issues/2417) An EDR beyond Defender, on trial.
 
 ## last
 
-Gated on the domain, on a household observation, on something to publish, or
-on `Saruman`'s memory.
+Gated on the domain, on a household observation, or on something to publish.
 
-- **[#1176](https://github.com/Gerrrt/HomeLab/issues/1176) Move the SOC to
-  Wazuh 5.0.** Decided by
-  [ADR-0219](adr/0219-re-platform-the-soc-onto-wazuh-5-starting-with-scratch.md):
-  a re-platform in phases, each proved on `stacks/scratch` before `odin`
-  takes it. Gate: `Saruman`'s RAM upgrade installed, which `odin`'s cutover
-  (phase 4) needs for the indexer's heap; the scratch phases come before it.
-  It retires filebeat and the certificate generator, and its last phase
-  re-triages the CVE issues #1008 to #1011.
 - **[#447](https://github.com/Gerrrt/HomeLab/issues/447) A cloud relay** —
   only if there is ever something to publish; the day it exists it replaces
   the dynamic DNS record

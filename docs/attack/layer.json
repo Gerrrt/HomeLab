@@ -18,29 +18,29 @@
   "techniques": [
     {
       "techniqueID": "T1003.002",
-      "score": 2,
-      "comment": "Wazuh 100126 (proved in CI): Registry hive saved with reg.exe on $(win.system.computer) by $(win.eventdata.user): $(win.eventdata.commandLine)",
+      "score": 3,
+      "comment": "Wazuh homelab-reg-save-hive (proved in CI): Registry hive saved with reg.exe: ...; exercise 2026-12-23 (seen on the lab): 100104 (attribute write) and 100124 (S4U2Proxy) both fired \u2014 first lab confirmation of 100124; the BloodHound `AllowedToAct` edge appeared and cleared on teardown; Zeek saw the S4U chain and SMB read on fenrir, Suricata blind by design (the intra-VLAN chokepoint boundary); no issue opened",
       "enabled": true,
       "showSubtechniques": false
     },
     {
       "techniqueID": "T1003.006",
-      "score": 2,
-      "comment": "Wazuh 100105 (proved in CI): Permissions on the domain head $(win.eventdata.objectDN) changed: check for replication (DCSync) rights; Wazuh 100106 (proved in CI): Directory replication requested by $(win.eventdata.subjectUserName), not a domain controller: DCSync",
+      "score": 3,
+      "comment": "Wazuh homelab-100105 (proved in CI): Permissions on the domain head changed: check for replication (DCSync) rights; Wazuh homelab-100106 (proved in CI): Directory replication requested by ..., not a domain controller: DCSync; exercise 2026-12-23 (seen on the lab): 100105 (grant) and 100106 (replication) both fired \u2014 first lab confirmation of 100106; Zeek saw the DRSUAPI flow on fenrir, Suricata blind by design (the intra-VLAN chokepoint boundary), no issue opened",
       "enabled": true,
       "showSubtechniques": false
     },
     {
       "techniqueID": "T1018",
       "score": 3,
-      "comment": "exercise 2026-12-08 (seen on the lab): 7 of 7 tests raised every expected alert; exercise 2026-12-07 (seen on the lab): 6 of 7 tests raised every expected alert; the seventh did not run (#2160)",
+      "comment": "Wazuh homelab-net-domain-discovery (proved in CI): Domain accounts or groups listed with net: ...; Wazuh homelab-nltest-domain-trusts (proved in CI): Domain trusts or controllers listed with nltest: ...; exercise 2026-12-08 (seen on the lab): 7 of 7 tests raised every expected alert; exercise 2026-12-07 (seen on the lab): 6 of 7 tests raised every expected alert; the seventh did not run (#2160)",
       "enabled": true,
       "showSubtechniques": false
     },
     {
       "techniqueID": "T1021.001",
       "score": 2,
-      "comment": "Wazuh 100128 (proved in CI): RDP Network Level Authentication disabled with reg.exe on $(win.system.computer) by $(win.eventdata.user): $(win.eventdata.commandLine)",
+      "comment": "Wazuh homelab-rdp-nla-disabled (proved in CI): RDP Network Level Authentication disabled with reg.exe: ...",
       "enabled": true,
       "showSubtechniques": false
     },
@@ -75,7 +75,7 @@
     {
       "techniqueID": "T1069.002",
       "score": 3,
-      "comment": "exercise 2026-12-08 (seen on the lab): 7 of 7 tests raised every expected alert; exercise 2026-12-07 (seen on the lab): 6 of 7 tests raised every expected alert; the seventh did not run (#2160)",
+      "comment": "Wazuh homelab-net-domain-discovery (proved in CI): Domain accounts or groups listed with net: ...; exercise 2026-12-08 (seen on the lab): 7 of 7 tests raised every expected alert; exercise 2026-12-07 (seen on the lab): 6 of 7 tests raised every expected alert; the seventh did not run (#2160)",
       "enabled": true,
       "showSubtechniques": false
     },
@@ -89,14 +89,14 @@
     {
       "techniqueID": "T1078.002",
       "score": 3,
-      "comment": "Wazuh 100121 (proved in CI): Authentication as the honey account svc-veeam (event $(win.system.eventID), from $(win.eventdata.ipAddress)$(win.eventdata.workstation)): credential use or guessing; exercise 2026-12-23 (seen on the lab): All three phases detected: 100100 (config), 100122 (the roast, first lab confirmation) and 92652 (the reuse); Zeek corroborated both on fenrir. The run sheet's predicted gaps were already covered by 100122",
+      "comment": "Wazuh homelab-100121 (proved in CI): Authentication as the honey account svc-veeam (event ...): credential use or guessing; exercise 2026-12-23 (seen on the lab): 100105 (grant) and 100106 (replication) both fired \u2014 first lab confirmation of 100106; Zeek saw the DRSUAPI flow on fenrir, Suricata blind by design (the intra-VLAN chokepoint boundary), no issue opened; exercise 2026-12-23 (seen on the lab): All three phases detected: 100100 (config), 100122 (the roast, first lab confirmation) and 92652 (the reuse); Zeek corroborated both on fenrir. The run sheet's predicted gaps were already covered by 100122",
       "enabled": true,
       "showSubtechniques": false
     },
     {
       "techniqueID": "T1087.002",
       "score": 3,
-      "comment": "exercise 2026-12-08 (seen on the lab): 7 of 7 tests raised every expected alert; exercise 2026-12-07 (seen on the lab): 6 of 7 tests raised every expected alert; the seventh did not run (#2160)",
+      "comment": "Wazuh homelab-net-domain-discovery (proved in CI): Domain accounts or groups listed with net: ...; exercise 2026-12-23 (seen on the lab): 100104 (attribute write) and 100124 (S4U2Proxy) both fired \u2014 first lab confirmation of 100124; the BloodHound `AllowedToAct` edge appeared and cleared on teardown; Zeek saw the S4U chain and SMB read on fenrir, Suricata blind by design (the intra-VLAN chokepoint boundary); no issue opened; exercise 2026-12-08 (seen on the lab): 7 of 7 tests raised every expected alert; exercise 2026-12-07 (seen on the lab): 6 of 7 tests raised every expected alert; the seventh did not run (#2160)",
       "enabled": true,
       "showSubtechniques": false
     },
@@ -108,37 +108,58 @@
       "showSubtechniques": false
     },
     {
+      "techniqueID": "T1105",
+      "score": 2,
+      "comment": "Wazuh homelab-temp-executable-dropped (proved in CI): Executable or script written to a user's Temp folder: ...",
+      "enabled": true,
+      "showSubtechniques": false
+    },
+    {
       "techniqueID": "T1110",
       "score": 2,
-      "comment": "Wazuh 100121 (proved in CI): Authentication as the honey account svc-veeam (event $(win.system.eventID), from $(win.eventdata.ipAddress)$(win.eventdata.workstation)): credential use or guessing; Loki SshBruteForce (proved in CI): {{ $labels.host }}: {{ $value }} failed SSH auths in 5 minutes; Loki SshBruteForceSevere (proved in CI): {{ $labels.host }}: {{ $value }} failed SSH auths in 5 minutes",
+      "comment": "Wazuh homelab-100121 (proved in CI): Authentication as the honey account svc-veeam (event ...): credential use or guessing; Loki SshBruteForce (proved in CI): {{ $labels.host }}: {{ $value }} failed SSH auths in 5 minutes; Loki SshBruteForceSevere (proved in CI): {{ $labels.host }}: {{ $value }} failed SSH auths in 5 minutes",
       "enabled": true,
       "showSubtechniques": false
     },
     {
       "techniqueID": "T1112",
       "score": 2,
-      "comment": "Wazuh 100127 (proved in CI): PowerShell logging disabled with reg.exe on $(win.system.computer) by $(win.eventdata.user): $(win.eventdata.commandLine)",
+      "comment": "Wazuh homelab-powershell-logging-disabled (proved in CI): PowerShell logging disabled with reg.exe: ...",
       "enabled": true,
       "showSubtechniques": false
     },
     {
       "techniqueID": "T1134",
       "score": 2,
-      "comment": "Wazuh 100104 (proved in CI): Resource-based constrained delegation set on $(win.eventdata.objectDN)",
+      "comment": "Wazuh homelab-100104 (proved in CI): Resource-based constrained delegation set on a directory object",
+      "enabled": true,
+      "showSubtechniques": false
+    },
+    {
+      "techniqueID": "T1136",
+      "score": 2,
+      "comment": "Wazuh homelab-user-created (proved in CI): User account ... created or enabled by ...",
       "enabled": true,
       "showSubtechniques": false
     },
     {
       "techniqueID": "T1136.001",
       "score": 3,
-      "comment": "Loki NewUserOrGroupCreated (proved in CI): {{ $labels.host }}: a user or group was created; Loki HostPersistenceChanged (proved in CI): {{ $labels.host }}: {{ $labels.audit_exe }} (auid {{ $labels.audit_auid }}) changed {{ $labels.audit_key }}; exercise 2026-12-08 (seen on the lab): 7 of 7 tests raised every expected alert; exercise 2026-12-07 (seen on the lab): 6 of 7 tests raised every expected alert; the seventh did not run (#2160)",
+      "comment": "Wazuh homelab-net-user-add (proved in CI): Account created with net user /add: ...; Loki NewUserOrGroupCreated (proved in CI): {{ $labels.host }}: a user or group was created; Loki HostPersistenceChanged (proved in CI): {{ $labels.host }}: {{ $labels.audit_exe }} (auid {{ $labels.audit_auid }}) changed {{ $labels.audit_key }}; exercise 2026-12-08 (seen on the lab): 7 of 7 tests raised every expected alert; exercise 2026-12-07 (seen on the lab): 6 of 7 tests raised every expected alert; the seventh did not run (#2160)",
       "enabled": true,
       "showSubtechniques": false
     },
     {
       "techniqueID": "T1136.002",
       "score": 2,
-      "comment": "Wazuh 100125 (proved in CI): Computer account $(win.eventdata.targetUserName) created by $(win.eventdata.subjectUserName), who does not join machines here (privileges: $(win.eventdata.privilegeList)): machine account quota abuse",
+      "comment": "Wazuh homelab-100125 (proved in CI): Computer account ... created by ..., who does not join machines here; Wazuh homelab-net-user-add (proved in CI): Account created with net user /add: ...",
+      "enabled": true,
+      "showSubtechniques": false
+    },
+    {
+      "techniqueID": "T1187",
+      "score": 2,
+      "comment": "Wazuh homelab-100132 (proved in CI): \\spoolss named pipe connected on domain controller ...: Print Spooler coercion",
       "enabled": true,
       "showSubtechniques": false
     },
@@ -152,14 +173,14 @@
     {
       "techniqueID": "T1222",
       "score": 2,
-      "comment": "Wazuh 100105 (proved in CI): Permissions on the domain head $(win.eventdata.objectDN) changed: check for replication (DCSync) rights",
+      "comment": "Wazuh homelab-100105 (proved in CI): Permissions on the domain head changed: check for replication (DCSync) rights",
       "enabled": true,
       "showSubtechniques": false
     },
     {
       "techniqueID": "T1482",
       "score": 3,
-      "comment": "exercise 2026-12-08 (seen on the lab): 7 of 7 tests raised every expected alert",
+      "comment": "Wazuh homelab-nltest-domain-trusts (proved in CI): Domain trusts or controllers listed with nltest: ...; exercise 2026-12-08 (seen on the lab): 7 of 7 tests raised every expected alert",
       "enabled": true,
       "showSubtechniques": false
     },
@@ -185,6 +206,13 @@
       "showSubtechniques": false
     },
     {
+      "techniqueID": "T1550.003",
+      "score": 3,
+      "comment": "exercise 2026-12-23 (seen on the lab): 100104 (attribute write) and 100124 (S4U2Proxy) both fired \u2014 first lab confirmation of 100124; the BloodHound `AllowedToAct` edge appeared and cleared on teardown; Zeek saw the S4U chain and SMB read on fenrir, Suricata blind by design (the intra-VLAN chokepoint boundary); no issue opened",
+      "enabled": true,
+      "showSubtechniques": false
+    },
+    {
       "techniqueID": "T1552.004",
       "score": 2,
       "comment": "Loki HostCredentialTouched (proved in CI): {{ $labels.host }}: {{ $labels.audit_exe }} (auid {{ $labels.audit_auid }}) touched {{ $labels.audit_key }}",
@@ -194,7 +222,7 @@
     {
       "techniqueID": "T1555",
       "score": 2,
-      "comment": "Wazuh 100129 (proved in CI): LAPS password of $(win.eventdata.objectName) read by $(win.eventdata.subjectUserName), who does not read them here: LAPS password theft; Wazuh 100130 (proved in CI): Managed password of the gMSA $(win.eventdata.objectName) read by $(win.eventdata.subjectUserName), not the server that runs as it: gMSA password theft",
+      "comment": "Wazuh homelab-100129 (proved in CI): LAPS password read by ..., who does not read them here; Wazuh homelab-100130 (proved in CI): gMSA managed password read by ..., not the server that runs as it",
       "enabled": true,
       "showSubtechniques": false
     },
@@ -208,21 +236,21 @@
     {
       "techniqueID": "T1558",
       "score": 2,
-      "comment": "Wazuh 100101 (proved in CI): Unconstrained delegation enabled on $(win.eventdata.targetUserName); Wazuh 100102 (proved in CI): Constrained delegation set on $(win.eventdata.targetUserName): $(win.eventdata.allowedToDelegateTo); Wazuh 100124 (proved in CI): Delegated ticket to $(win.eventdata.serviceName) through $(win.eventdata.transmittedServices), requested from $(win.eventdata.ipAddress), account $(win.eventdata.targetUserName): S4U delegation",
+      "comment": "Wazuh homelab-100101 (proved in CI): Unconstrained delegation enabled on ...; Wazuh homelab-100102 (proved in CI): Constrained delegation set on ...; Wazuh homelab-100124 (proved in CI): Delegated service ticket (S4U) requested for ...",
       "enabled": true,
       "showSubtechniques": false
     },
     {
       "techniqueID": "T1558.003",
       "score": 3,
-      "comment": "Wazuh 100103 (proved in CI): SPN $(win.eventdata.attributeValue) added to user $(win.eventdata.objectDN): Kerberoastable; Wazuh 100120 (proved in CI): Kerberos service ticket requested for the honey account svc-veeam by $(win.eventdata.targetUserName) from $(win.eventdata.ipAddress): Kerberoasting; Wazuh 100123 (proved in CI): Service ticket for the user account $(win.eventdata.serviceName) requested by $(win.eventdata.targetUserName) from $(win.eventdata.ipAddress): possible Kerberoasting; Wazuh 100131 (proved in CI): RC4 Kerberos service ticket refused on the AES-only domain (no account named in the event) from $(win.eventdata.ipAddress): Kerberoasting with an RC4 downgrade; exercise 2026-12-23 (seen on the lab): 100123 fired on the granted AES tickets for svc-sql and svc-rbcd (first lab confirmation); the refused RC4 run named no account, so rule 100129 was added to catch it; exercise 2026-12-15 (seen on the lab): Chain proven and Wazuh 100120 fired; the lab was issuing RC4, now enforced AES-only (ADR-0218)",
+      "comment": "Wazuh homelab-100103 (proved in CI): SPN added to a user account: Kerberoastable; Wazuh homelab-100120 (proved in CI): Kerberos service ticket requested for the honey account svc-veeam by ...: Kerberoasting; Wazuh homelab-100123 (proved in CI): Service ticket for a user account's SPN, requested by ...: possible Kerberoasting; Wazuh homelab-100131 (proved in CI): RC4 Kerberos service ticket refused on the AES-only domain: Kerberoasting with an RC4 downgrade; exercise 2026-12-23 (seen on the lab): 100123 fired on the granted AES tickets for svc-sql and svc-rbcd (first lab confirmation); the refused RC4 run named no account, so rule 100129 was added to catch it; exercise 2026-12-15 (seen on the lab): Chain proven and Wazuh 100120 fired; the lab was issuing RC4, now enforced AES-only (ADR-0218)",
       "enabled": true,
       "showSubtechniques": false
     },
     {
       "techniqueID": "T1558.004",
       "score": 3,
-      "comment": "Wazuh 100100 (proved in CI): Kerberos pre-authentication disabled on $(win.eventdata.targetUserName): AS-REP roastable; Wazuh 100122 (proved in CI): TGT for $(win.eventdata.targetUserName) issued without pre-authentication to $(win.eventdata.ipAddress): AS-REP roasting; exercise 2026-12-23 (seen on the lab): All three phases detected: 100100 (config), 100122 (the roast, first lab confirmation) and 92652 (the reuse); Zeek corroborated both on fenrir. The run sheet's predicted gaps were already covered by 100122",
+      "comment": "Wazuh homelab-100100 (proved in CI): Kerberos pre-authentication disabled on ...: AS-REP roastable; Wazuh homelab-100122 (proved in CI): TGT for ... issued without pre-authentication: AS-REP roasting; exercise 2026-12-23 (seen on the lab): All three phases detected: 100100 (config), 100122 (the roast, first lab confirmation) and 92652 (the reuse); Zeek corroborated both on fenrir. The run sheet's predicted gaps were already covered by 100122",
       "enabled": true,
       "showSubtechniques": false
     },

@@ -3,6 +3,11 @@
 **Status:** Accepted · 2026-12 · amends
 [ADR-0225](0225-measure-the-mutation-score-weekly-not-on-each-pull-request.md)
 
+> [!NOTE]
+> **Amended by [ADR-0232](0232-split-the-mutation-run-by-measured-time.md),
+> 2026-12.** The cap stands, but does not hold a child process that sets its
+> own. The fixtures that do now have a hard limit.
+
 ## Context
 
 [ADR-0225](0225-measure-the-mutation-score-weekly-not-on-each-pull-request.md)

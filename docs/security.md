@@ -532,7 +532,7 @@ or a host on Winterfell, and would get a read-only login that works from
 
 ## Hardening applied to the stack
 
-Across all ten stacks, <!-- GEN count:root-services -->23 services<!-- /GEN -->
+Across all ten stacks, <!-- GEN count:root-services -->25 services<!-- /GEN -->
 that stay running do so as root, each with every capability dropped except the
 ones it adds back. MakeMKV also starts as root, only while a disc is ripped.
 `HARDENING_EXEMPT` in `scripts/check_compose_health.py` gives the reason for each

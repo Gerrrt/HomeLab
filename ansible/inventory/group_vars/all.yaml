@@ -101,6 +101,10 @@ lab_tier_admin_password: "{{ lookup('ansible.builtin.env', 'LAB_TIER_ADMIN_PASSW
 # The Wazuh enrolment password, from phoenix.env rather than readable in SYSVOL
 # as the deploy GPO left it (build-the-soc-guest.md §11, now roles/soc_agents).
 lab_wazuh_registration_password: "{{ lookup('ansible.builtin.env', 'LAB_WAZUH_REGISTRATION_PASSWORD') }}"
+# The 5.0 enrolment token, minted on odin with --no-credential: the manager's
+# address and its CA's pin, no credential (move-the-soc-agents-to-wazuh-5.md).
+# roles/soc_agents needs it only for an agent without the manager's CA.
+lab_wazuh_enrollment_token: "{{ lookup('ansible.builtin.env', 'LAB_WAZUH_ENROLLMENT_TOKEN') }}"
 # Where the six fetch the two agent MSIs: the SOC stack's caddy service on odin
 # (container soc-agent-msi), which answers these six addresses and garuda's
 # (#1068, ADR-0092; garuda takes two .debs by its runbook, not from here). It serves what
@@ -192,8 +196,8 @@ lab_laps_account: labadmin
 lab_laps_readers: LAPS Readers
 lab_laps_ou: "OU=Workstations,{{ lab_domain_dn }}"
 # The gMSA, without the $ its sAMAccountName ends in, and the one server that
-# runs as it. Wazuh rule 100130 names that server too
-# (stacks/soc/wazuh/manager/rules/local_rules.xml).
+# runs as it. Wazuh rule homelab-100130 names that server too
+# (stacks/soc/wazuh/ruleset/rules/).
 lab_gmsa_account: gmsa-task
 lab_gmsa_host: RAMUH
 
@@ -275,8 +279,8 @@ lab_weakness_localadmin_computer: RAMUH
 
 # --- Honey credentials (ADR-0188) ------------------------------------------
 # A Tier 1 service account nothing uses, made by roles/honey_credentials and
-# watched by Wazuh rules 100120 and 100121 in
-# stacks/soc/wazuh/manager/rules/local_rules.xml, which name it too:
+# watched by Wazuh rules homelab-100120 and homelab-100121 in
+# stacks/soc/wazuh/ruleset/rules/, which name it too:
 # scripts/check_detection_config.sh fails if the two disagree. The SPN names a
 # host that does not exist, so no client ever asks for its ticket by accident.
 # The description's "password" is a lure, not the password: trying it is a
@@ -294,13 +298,8 @@ lab_honey_description: "Veeam B&R service. Temp pw Veeam!Backup2026, rotate afte
 # move both here. A domain that already runs the pinned version never downloads,
 # so a stale pin only stops a rebuild or a new guest. scripts/check_tool_versions.py
 # reads the version on Microsoft's page weekly and says when it has moved.
-#
-# Held at 15.22 on 2026-12-22, with 15.31 out: 15.3 (2026-12-09) is a rewrite in
-# Rust, and an upgrade swaps the driver on both domain controllers. Try it on one
-# guest first and compare its events. Until this moves, a rebuild or a new guest
-# fails at the checksum, because the URL no longer serves 15.22.
-sysmon_version: "15.22"
-sysmon_zip_sha256: 00ecf1b46aec99299d3ae0bca79dc621458bd014b20b509d7c5c8e8c8611aa54
+sysmon_version: "15.31"
+sysmon_zip_sha256: 7f9a33d68973834b02f0b37409aaf46f1d0b69e5f2ea3b1b5006b48b9da8660c
 # The vendored config's sha256, read from VENDORED rather than written twice.
 # Sysmon records the hash of the file it was configured from as ConfigHash, so
 # roles/sysmon reapplies on a mismatch and verify.yml fails on one.

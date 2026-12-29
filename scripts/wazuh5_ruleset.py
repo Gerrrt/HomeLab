@@ -5,7 +5,7 @@ On 4.x the lab's rules were a file the manager mounted. On 5.0 (ADR-0219) a
 rule is a Sigma document in the indexer, created through its Content Manager
 API in a draft space and promoted to test, where logtest runs it, then to
 custom, where a detector turns matches into findings. Nothing on the host
-reads a file. This script is the bridge: stacks/scratch/wazuh/ruleset/ is the
+reads a file. This script is the bridge: stacks/soc/wazuh/ruleset/ is the
 source, and the indexer is made to hold exactly that, but for decoders the
 files no longer name (load, below).
 
@@ -13,15 +13,14 @@ files no longer name (load, below).
                                title is each rule's logsource.product
     ruleset/decoders/*.json    custom-space decoders; the first is the root
     ruleset/rules/*.json       one Sigma rule per file, named for its sigma_id
-    ruleset/tests/*.json       replay cases, the format of soc's 4.x cases
+    ruleset/tests/*.json       replay cases (scripts/wazuh_rule_cases.py's format)
 
 Commands:
 
   check    Static, no indexer: the files parse, every rule names the
            integration, the regexes are ones the 5.0 rule engine runs as
            written, every rule has a case that must fire it, the honey
-           rules watch the account ansible makes (ADR-0188), and the case
-           files soc's 4.x tests also have still match them (mirror, below).
+           rules watch the account ansible makes (ADR-0188).
   load     Make the draft space match the files: create and update
            decoders and rules, and delete rules the files no longer name (a
            decoder removed from decoders/ is not deleted, and stays in the
@@ -70,11 +69,9 @@ REPO = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "scripts"))
 from wazuh_rule_cases import event_xml
 
-RULESET = REPO / "stacks/scratch/wazuh/ruleset"
-SOC_TESTS = REPO / "stacks/soc/wazuh/manager/tests"
+RULESET = REPO / "stacks/soc/wazuh/ruleset"
 # The case files kept on both sides. Named, so that deleting or renaming one
 # copy fails instead of ending the comparison.
-MIRRORED = {"atomics.json", "directory.json", "honey-credentials.json"}
 GROUP_VARS = REPO / "ansible/inventory/group_vars/all.yaml"
 CONTAINER = "scratch-wazuh-indexer"
 CERTS = "/usr/share/wazuh-indexer/config/certs"
@@ -278,53 +275,6 @@ def check(rs: dict, honey: str | None) -> list[str]:
     return problems
 
 
-def mirror(rs: dict, soc: dict[str, dict]) -> list[str]:
-    """Where tests/ has drifted from soc's 4.x cases (SOC_TESTS).
-
-    Case by case, in order: the event is the same, and a 4.x rule N that is
-    ported here as homelab-N is expected, and named, as homelab-N. A 4.x rule
-    with no such port (a stock rule, or 100123) leaves the 5.0 expectation
-    free, but for the numbered ports, which must still agree. Only `check`
-    runs this: `load` must be able to try a case soc does not have yet.
-    """
-    problems: list[str] = []
-    ours = rs["tests"]
-    for name in sorted(MIRRORED | (ours.keys() & soc.keys())):
-        if name not in ours or name not in soc:
-            problems.append(f"tests/{name}: missing from {'scratch' if name not in ours else 'soc'}, and both keep it")
-            continue
-        a, b = soc[name].get("cases", []), ours[name].get("cases", [])
-        if len(a) != len(b):
-            problems.append(f"tests/{name}: soc has {len(a)} cases and scratch {len(b)}")
-        for n, (four, five) in enumerate(zip(a, b, strict=False), 1):
-            where = f"tests/{name}: case {n}, {five.get('name')!r},"
-            differ = sorted(
-                k
-                for k in (four.keys() | five.keys()) - {"name", "expect", "expect_standard"}
-                if four.get(k) != five.get(k)
-            )
-            if differ:
-                problems.append(f"{where} differs from soc's {four.get('name')!r} in {', '.join(differ)}")
-                if len(a) != len(b):
-                    break  # a case added or removed here shifts every later one
-                continue
-            ids = expected(four)
-            ported = {i for i in ids if f"homelab-{i}" in rs["rules"]}
-            want = {f"homelab-{i}" for i in ported}
-            have = expected(five)
-            if ported != ids:
-                have = {e for e in have if re.fullmatch(r"homelab-\d+", e)}
-            if have != want:
-                problems.append(f"{where} expects {sorted(have)}, but soc's case means {sorted(want)}")
-            elif ported == ids:
-                title = four.get("name", "")
-                for i in ported:
-                    title = re.sub(rf"\b{i}\b", f"homelab-{i}", title)
-                if five.get("name") != title:
-                    problems.append(f"{where} is named {title!r} in soc")
-    return problems
-
-
 # ---------------------------------------------------------------- the indexer
 
 
@@ -508,8 +458,35 @@ def integration_ids(api: Api, space: str) -> dict[str, str]:
     return {h["_source"]["document"]["metadata"]["title"]: h["_source"]["document"]["id"] for h in hits}
 
 
+def engine_ready(api: Api, spaces: tuple[str, ...], tries: int = 150, pause: Callable[[], None] | None = None) -> None:
+    """Wait until the engine answers logtest in every space.
+
+    The indexer hands a space to the engine asynchronously: on a first start
+    the standard space arrives some seconds after the threat-intel indices
+    exist, and every promote reloads the space it lands in. Until then logtest
+    answers 400 "The '<space>' environment does not exist", which is a state,
+    not a verdict on a case.
+    """
+    import time
+
+    pause = pause or (lambda: time.sleep(2))
+    for space in spaces:
+        for _ in range(tries):
+            code, out = api(
+                "POST",
+                f"{CM}/logtest/normalization",
+                {"space": space, "queue": 1, "location": "ready", "event": "ready", "trace_level": "NONE"},
+            )
+            if not (code == 400 and "environment does not exist" in json.dumps(out)):
+                break
+            pause()
+        else:
+            raise Failed(f"the engine never loaded the {space} space")
+
+
 def replay(api: Api, rs: dict, log: Callable[[str], None]) -> int:
     title = rs["integration"]["metadata"]["title"]
+    engine_ready(api, ("standard", "test"))
     test = integration_ids(api, "test")
     if title not in test:
         raise Failed(f"the test space has no integration {title!r}: run load first")
@@ -578,7 +555,7 @@ def point_detector(api: Api, rs: dict, log: Callable[[str], None]) -> None:
         "inputs": [
             {
                 "detector_input": {
-                    "description": "The lab's own detections (stacks/scratch/wazuh/ruleset)",
+                    "description": "The lab's own detections (stacks/soc/wazuh/ruleset)",
                     "indices": [f"wazuh-events-v5-{rs['integration']['category']}"],
                     "custom_rules": [{"id": i} for i in sorted(ids)],
                     "pre_packaged_rules": [],
@@ -901,72 +878,6 @@ def self_test() -> int:
         ),
         "more rules than a detector holds fails",
     )
-    # mirror(): the real files agree, and each way of drifting is caught.
-    soc = read_cases(SOC_TESTS)
-    t(mirror(real, soc) == [], "the real cases match soc's")
-
-    def drifted(edit: Callable[[dict, dict], object]) -> list[str]:
-        rs, four = json.loads(json.dumps([real, soc]))
-        edit(rs["tests"], four)
-        return mirror(rs, four)
-
-    ad, honeyed = "directory.json", "honey-credentials.json"
-    one = drifted(lambda five, four: four[ad]["cases"][0]["data"].update(TargetUserName="someone"))
-    t(len(one) == 1 and "case 1," in one[0] and one[0].endswith("in data"), "an event edited on one side fails, once")
-    t(
-        has(drifted(lambda five, four: five[ad]["cases"][0].update(channel="System")), "in channel"),
-        "a field only one side has fails",
-    )
-    t(
-        has(drifted(lambda five, four: four[ad]["cases"].pop()), "soc has 25 cases and scratch 26"),
-        "a case missing from soc fails",
-    )
-    t(
-        has(drifted(lambda five, four: five[ad]["cases"].pop()), "soc has 26 cases and scratch 25"),
-        "a case missing from scratch fails",
-    )
-    t(
-        len(drifted(lambda five, four: four[ad]["cases"].pop(1))) == 2,
-        "a case missing from the middle is reported where the files part, not for every case after",
-    )
-    t(
-        drifted(lambda five, four: five.pop(ad)) == [f"tests/{ad}: missing from scratch, and both keep it"]
-        and drifted(lambda five, four: four.pop(ad)) == [f"tests/{ad}: missing from soc, and both keep it"],
-        "a mirrored file gone from either side fails",
-    )
-    t(
-        has(
-            drifted(lambda five, four: five[ad]["cases"][0].update(expect=None)), "soc's case means ['homelab-100100']"
-        ),
-        "a ported rule soc expects and scratch does not fails",
-    )
-    t(
-        has(drifted(lambda five, four: four[ad]["cases"][0].update(expect=None)), "soc's case means []"),
-        "a rule scratch expects and soc does not fails",
-    )
-    t(
-        has(
-            drifted(lambda five, four: five[honeyed]["cases"][2].update(expect="homelab-100120")), "soc's case means []"
-        ),
-        "a numbered port is still held where soc expects a rule 5.0 does not have",
-    )
-    t(
-        drifted(lambda five, four: five["atomics.json"]["cases"][0].update(expect=None)) == [],
-        "what stands in for a stock 4.x rule is free",
-    )
-    t(
-        has(drifted(lambda five, four: five[ad]["cases"][0].update(name="renamed")), "in soc"),
-        "a case renamed on one side fails",
-    )
-    t(
-        has(
-            drifted(
-                lambda five, four: [side.update(new={"cases": [{"event": n}]}) for n, side in enumerate((five, four))]
-            ),
-            "tests/new: case 1",
-        ),
-        "a new file both sides have is compared without being listed",
-    )
     t(
         expected({"expect": ["a", "b"]}) == {"a", "b"}
         and expected({"expect": None}) == set()
@@ -1120,6 +1031,22 @@ def self_test() -> int:
     except Failed as e:
         t("400" in str(e), "an API error raises, with its status")
 
+    gone = {"message": "The 'test' environment does not exist.", "status": 400}
+    answers = [(400, gone), (400, gone), (200, {"message": {"output": {}}})]
+    waits = []
+    engine_ready(lambda *a: answers.pop(0) if answers else (200, {}), ("test",), pause=lambda: waits.append(1))
+    t(len(waits) == 2, "the replay waits while the engine has not loaded a space")
+    try:
+        engine_ready(lambda *a: (400, gone), ("test",), tries=3, pause=lambda: None)
+        t(False, "a space the engine never loads fails")
+    except Failed as e:
+        t("test space" in str(e), "a space the engine never loads fails")
+    try:
+        engine_ready(lambda *a: (400, {"message": "bad input"}), ("test",), tries=3, pause=lambda: None)
+        t(True, "any other answer counts as ready, and the case itself reports it")
+    except Failed:
+        t(False, "any other answer counts as ready, and the case itself reports it")
+
     for good, name in results:
         print(f"{'PASS' if good else 'FAIL'} {name}")
     return 0 if all(good for good, _ in results) else 1
@@ -1136,8 +1063,6 @@ def main() -> int:
     try:
         rs = read_ruleset(a.ruleset)
         problems = check(rs, honey_account(GROUP_VARS))
-        if a.command == "check":
-            problems += mirror(rs, read_cases(SOC_TESTS))
         for p in problems:
             print(f"FAIL {p}")
         if problems or a.command == "check":

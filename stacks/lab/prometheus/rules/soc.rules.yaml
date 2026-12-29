@@ -55,8 +55,9 @@ groups:
           summary: "odin's Alloy cannot reach the Wazuh indexer"
           description: >-
             The exporter on odin has failed to reach https://wazuh.indexer:9200
-            for 10 minutes. The manager's filebeat is failing the same way, so
-            alerts are queuing on the manager rather than being recorded.
+            for 10 minutes. The manager's indexer connector is failing the same
+            way, so events are queuing on the manager rather than being
+            recorded.
 
       # Red means a primary shard is unassigned: the index that holds today's
       # alerts may be the one that cannot be written.
@@ -70,7 +71,7 @@ groups:
         annotations:
           summary: "The Wazuh indexer's cluster health is red"
           description: >-
-            A primary shard is unassigned. Check disk first — opensearch.yml
+            A primary shard is unassigned. Check disk first — compose.yaml
             disables the disk watermark, so a full volume arrives here rather
             than as a read-only index.
 
@@ -92,12 +93,13 @@ groups:
           summary: "The Wazuh indexer has an unassigned replica shard"
           description: >-
             Every index here is meant to carry no replica, so yellow means one
-            was created outside the settings in
-            stacks/soc/wazuh/indexer/template-wazuh-alerts.json. Find it with
-            _cat/indices?v&h=index,pri,rep and fix the template it came from.
+            was created outside the settings Wazuh 5.0's own templates apply.
+            Find it with _cat/indices?v&h=index,pri,rep and set its
+            index.number_of_replicas to 0.
 
-      # Heap is what runs out first (ADR-0030): 25 shards per GiB, 3 GiB
-      # configured (ADR-0118). Sustained occupancy above 85% is the JVM failing to free
+      # Heap is what runs out first (ADR-0030): 25 shards per GiB, 8 GiB
+      # configured (ADR-0233). Sustained occupancy above 85% is the JVM failing
+      # to free
       # after collection, which precedes the circuit breaker tripping on the
       # bulk indexing path — at which point ingestion stops with the cluster
       # still green. The `area` label is the exporter's; the two series carry
@@ -115,27 +117,29 @@ groups:
           summary: "The Wazuh indexer's JVM heap is over 85% for 15 minutes"
           description: >-
             The retention bound in ADR-0030 is heap-per-shard. Count the shards
-            (_cat/shards) before raising the heap: the fix for too many small
-            shards is rollover indices, not a bigger JVM.
+            (_cat/shards) before raising the heap: 5.0's data streams already
+            roll over by size, so a high count is an index family the arithmetic
+            did not count.
 
-      # The shard budget is ~75 at 3 GiB of heap (ADR-0118). Thirty daily alert
-      # indices plus the monitoring, statistics, states and system indices are
-      # meant to sit near 60; above 68, nine-tenths of the budget, the ISM
-      # delete policies are not firing, or something is creating indices the
-      # arithmetic did not count. _plugins/_ism/explain/wazuh-* says which.
+      # The shard budget is ~200 at 8 GiB of heap (ADR-0233). Wazuh 5.0 keeps
+      # events, findings and metrics in data streams that roll over at 20 GB, so
+      # the count no longer climbs with the calendar: an empty 5.0 holds 102 and
+      # scratch's held 131 after six days. Above 180, nine-tenths of the budget,
+      # 5.0's ISM policies are not deleting, or something is creating indices
+      # the arithmetic did not count. _plugins/_ism/explain/.ds-* says which.
       - alert: WazuhIndexerShardBudgetNearlySpent
-        expr: elasticsearch_cluster_health_active_shards{job="wazuh-indexer"} > 68
+        expr: elasticsearch_cluster_health_active_shards{job="wazuh-indexer"} > 180
         for: 1h
         labels:
           component: soc
           severity: warning
           category: capacity
         annotations:
-          summary: "The Wazuh indexer holds more than 68 shards"
+          summary: "The Wazuh indexer holds more than 180 shards"
           description: >-
-            The 3 GiB heap buys about 75. Check that the 30-day ISM policies in
-            stacks/soc/wazuh/indexer/ are attached and deleting; if they are,
-            the fix is rollover indices, not a larger number in the policy.
+            The 8 GiB heap buys about 200. Check that Wazuh 5.0's own ISM
+            policies are attached and deleting (_plugins/_ism/explain/.ds-*),
+            then which family grew (_cat/indices?s=index).
 
       # The indexer taking no writes from ANY writer. Wazuh indexes
       # continuously while the four servers run — agent status into
@@ -164,11 +168,10 @@ groups:
           summary: "The Wazuh indexer has indexed nothing for an hour"
           description: >-
             The cluster answers and its health is fine; it is simply not being
-            written to by anything: not filebeat, not the dashboard's
-            monitoring and statistics jobs. Check that the indexer accepts
-            writes (a full data volume on odin, since opensearch.yml disables
-            the disk watermark; an index read-only block; a tripped circuit
-            breaker) before any one writer.
+            written to by anything: not the manager, not the dashboard. Check
+            that the indexer accepts writes (a full data volume on odin, since
+            compose.yaml disables the disk watermark; an index read-only block;
+            a tripped circuit breaker) before any one writer.
 
       # Alerts produced and not indexed: the SIEM's one job, failing while the
       # indexer is still busy with everything else. The manager says how many

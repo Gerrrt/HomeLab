@@ -701,10 +701,10 @@ WALL_SKIPS="$(mktemp)"
 SKIPPED=$((SKIPPED + $(wc -l < "${WALL_SKIPS}")))
 rm -f "${WALL_SKIPS}"
 
-# The detection and sensor configs: Wazuh's rules and ossec.conf, the
-# indexer's JSON, Zeek's local.zeek and ja4. XML/JSON everywhere; the
-# manager's and Zeek's own parsers in their pinned images when docker is up
-# (#1426).
+# The detection and sensor configs: Wazuh 5.0's ruleset and agent.conf, the
+# atomics catalogue, Zeek's local.zeek and ja4. Static everywhere; the
+# ruleset replayed on a throwaway 5.0 indexer and Zeek's own parser, in their
+# pinned images, when docker is up (#1426).
 DETECTION_SKIPS="$(mktemp)"
 ./scripts/check_detection_config.sh --skips-file "${DETECTION_SKIPS}" || FAILED=1
 SKIPPED=$((SKIPPED + $(wc -l < "${DETECTION_SKIPS}")))
@@ -1124,7 +1124,7 @@ else
 fi
 
 # The Wazuh cert tool the certs profile mints with is vendored and pinned by its
-# sha256 (ADR-0094). scripts/wazuh-certs-mint.sh refuses a mismatch at mint
+# sha256 (ADR-0094). scripts/wazuh5-certs-mint.sh refuses a mismatch at mint
 # time, which is the rare, urgent day. This says so on every validate instead.
 if ./scripts/vendor-wazuh-certs-tool.sh --check >/dev/null; then
   pass "the vendored Wazuh cert tool is the one VENDORED pins"
@@ -1132,7 +1132,7 @@ else
   ./scripts/vendor-wazuh-certs-tool.sh --check || true
   fail "the vendored Wazuh cert tool is the one VENDORED pins"
 fi
-# scratch's 5.0 copy (ADR-0219): same pinning, its own VENDORED.
+# scratch's copy (ADR-0219): the same 5.0 tool, its own VENDORED.
 if DEST=stacks/scratch/wazuh/certs-tool ./scripts/vendor-wazuh-certs-tool.sh --check >/dev/null; then
   pass "scratch's vendored Wazuh 5.0 cert tool is the one its VENDORED pins"
 else

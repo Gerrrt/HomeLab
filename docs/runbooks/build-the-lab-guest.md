@@ -107,7 +107,7 @@ Four of those are worth knowing rather than copying:
   two dev VMs ([ADR-0216](../adr/0216-put-the-offensive-dev-vms-on-hicks-not-the-range.md),
   [`network.md`](../network.md)). This guest is not one of them. A `tag=` here would put the guest on a VLAN the
   switch port does not carry, and it would simply have no network.
-- **`--balloon 0`.** Ballooning on a 128 GB host with an 8 GB guest buys
+- **`--balloon 0`.** Ballooning on a 256 GB host with an 8 GB guest buys
   nothing, and it makes the guest's own memory metrics — which this VM exists
   to collect — move for reasons that are not the workload.
 - **`--onboot 1`.** Nothing converges this stack (`converge.sh` runs a bare

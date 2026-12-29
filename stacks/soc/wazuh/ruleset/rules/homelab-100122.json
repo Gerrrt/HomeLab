@@ -1,0 +1,68 @@
+{
+  "sigma_id": "homelab-100122",
+  "enabled": true,
+  "status": "stable",
+  "level": "high",
+  "metadata": {
+    "title": "TGT for {{user.target.name}} issued without pre-authentication: AS-REP roasting",
+    "author": "HomeLab",
+    "description": "A 4768 the KDC answered (Status 0x0) with pre-authentication type 0, so the reply is encrypted with the account's key and can be cracked offline: the asrep weakness being used (ADR-0227). A computer account, whose name ends in $, and the honey account, which homelab-100121 owns, do not fire. The standard decoder keeps no PreAuthType, so the custom decoder writes it into event.reason. Ported from soc's rule 100122.",
+    "references": [
+      "https://attack.mitre.org/techniques/T1558/004/"
+    ]
+  },
+  "logsource": {
+    "product": "homelab"
+  },
+  "detection": {
+    "condition": "selection and not (filter_computer or filter_honey)",
+    "selection": {
+      "event.dataset": "homelab-ad",
+      "event.code": "4768",
+      "event.reason|contains": [
+        ";PreAuthType=0;"
+      ],
+      "event.reason|re": ";Status=0[xX]0;"
+    },
+    "filter_computer": {
+      "user.target.name|re": "[$]$"
+    },
+    "filter_honey": {
+      "user.target.name|re": "^[Ss][Vv][Cc]-[Vv][Ee][Ee][Aa][Mm]([@].*)?$"
+    }
+  },
+  "falsepositives": [
+    "An account deliberately set to not require pre-authentication for an old client; there is none here."
+  ],
+  "tags": [
+    "attack.credential-access",
+    "attack.t1558",
+    "attack.t1558.004"
+  ],
+  "mitre": {
+    "tactic": {
+      "id": [
+        "TA0006"
+      ],
+      "name": [
+        "Credential Access"
+      ]
+    },
+    "technique": {
+      "id": [
+        "T1558"
+      ],
+      "name": [
+        "Steal or Forge Kerberos Tickets"
+      ]
+    },
+    "subtechnique": {
+      "id": [
+        "T1558.004"
+      ],
+      "name": [
+        "AS-REP Roasting"
+      ]
+    }
+  }
+}

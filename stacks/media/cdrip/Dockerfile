@@ -1,6 +1,6 @@
 # whipper, the audio-CD ripper, from Debian's own package. Built on smaug by
 # `docker compose build cdrip`; ADR-0147 says why it is built and not pulled.
-FROM debian:13-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
+FROM debian:13-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979
 # The packages come from Debian's archive as it stood when this base was
 # built, not as it stands on the day of the build (ADR-0184). The official
 # image names that moment itself: debian.sources carries a commented

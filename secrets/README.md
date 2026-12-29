@@ -153,12 +153,12 @@ that stack needs:
   `url_file` or `credentials_file`;
 - `probe/.rendered/credentials.json`, the login probe's accounts (ADR-0163),
   only when their `PROBE_*` keys are present;
-- for the SOC stack, `wazuh/indexer/.rendered/internal_users.yml` and
-  `wazuh/manager/.rendered/authd.pass`;
-- for the scratch stack on Wazuh 5.0
-  ([ADR-0219](../docs/adr/0219-re-platform-the-soc-onto-wazuh-5-starting-with-scratch.md)),
+- for the SOC and scratch stacks, both on Wazuh 5.0
+  ([ADR-0219](../docs/adr/0219-re-platform-the-soc-onto-wazuh-5-starting-with-scratch.md),
+  [ADR-0233](../docs/adr/0233-cut-odin-over-to-wazuh-5.md)),
   one file per component in `wazuh/credentials/.rendered/`: `dashboard.env`,
-  `indexer.env` and `manager.env`;
+  `indexer.env` and `manager.env`, and for the SOC also `authd.pass`, the
+  enrolment password;
 - for the sensitive stack, the trust bundles in `.rendered/` that Glance and
   Home Assistant check the ingest proxy against. Those hold certificates, not
   secrets, and come from `scripts/render-trust-bundles.sh`.
