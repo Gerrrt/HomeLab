@@ -149,6 +149,8 @@ glance/                    Glance's configuration: glance.yml and pages/, each
                            by its own binary
 wall/                      the office wall dashboard (ADR-0119): static HTML,
                            CSS and JS, served by Caddy at wall.matrix.elysium
+kingdom/                   the kingdom map (ADR-0235): every machine as a
+                           building, served by Caddy at kingdom.matrix.elysium
 ntfy/server.yml            ntfy's settings; its users and access list come from SOPS
 ntfy/templates/            message templates, mounted read-only
 stirling-pdf/smoke.sh      proves the PDF engine works, not just its status endpoint;
@@ -221,7 +223,7 @@ time and lives in Caddy's `/data` volume, never on disk here.
   `ca.pem`, which vouches for nothing here ([ADR-0037]) — goes onto each
   phone as a user-installed root before the app is pointed at the server.
   The phone downloads it from `https://home.matrix.elysium/tier-ca.crt`,
-  one of the `Caddyfile`'s two static routes (the wall is the other), past a one-time browser warning —
+  one of the `Caddyfile`'s three static routes (the wall and the kingdom map are the others), past a one-time browser warning —
   which is why its SHA-256 fingerprint is compared on the phone against the
   operator's copy before anything is pointed at the tier;
   Android's Immich app honours a user root, iOS needs the profile installed
@@ -1066,6 +1068,49 @@ static files.
      commented out with the page, was enabled once step 3 answered.
      **Done 2026-11-17.** It is live once `prometheus` pulls the merge;
      `probe_success{name="wall"}` then reads 1.
+
+## The kingdom map
+
+Every machine in the lab as a building seen from above, at
+`https://kingdom.matrix.elysium`, for any browser that can already open Glance
+([ADR-0235](../../docs/adr/0235-draw-the-lab-as-a-read-only-map-on-a-name-of-its-own.md)).
+Each building has a word under it, and selecting one shows what it is, what it
+depends on, what goes with it and what is firing on it. The sentence at the top
+is worked out from the same answers. It has no login and changes nothing.
+
+- **It asks the way the wall page does.** Eight `/api/q/` questions and
+  `/api/am/alerts`, each a handle in the Caddyfile with the reader token added
+  there, under the same method gate, 404 and Content-Security-Policy.
+  `scripts/check_wall_proxy.sh` proves it for both sites. It has no Home
+  Assistant half. Alert first steps and runbook links come from the wall's
+  `alert-guide.json`, served here as well.
+- **The files.** `map.json` says what stands on the map, what each building
+  depends on and which answer it reads. `state.js` turns answers into words.
+  `landmarks.js` draws the buildings. `kingdom.js` asks and paints.
+- **Where the words come from.** Hosts and SNMP devices answer for themselves
+  every 30 seconds. A guest is on or off by its hypervisor's report, which can
+  be ten minutes late, and *on* means only switched on unless the panel says
+  more. A stopped guest is *asleep* when `HypervisorGuestStopped` would excuse
+  it, and *off* otherwise. Anything without a fresh answer is *unknown*.
+- **Adding a machine.** Give it an entry in `map.json`, a drawing in
+  `landmarks.js` and a place in `CITY` in `kingdom.js`. Until then the line
+  under the headline names a guest that is not drawn. `node
+  scripts/test_kingdom.mjs` says what is missing.
+- **When it can't help.** It needs `trinity`, `morpheus` and `neo` to load. An
+  open page that loses them says so and drops its old answers. Use Grafana then.
+- **The fonts** are Antonio and IBM Plex Mono, latin subsets from the
+  `@fontsource` packages, under the SIL Open Font License. Each license is
+  beside them in `kingdom/fonts/`.
+- **Adding it to the running tier.**
+  1. Add `kingdom` to `trinity`'s *Additional Names for this Host* on `morpheus`
+     ([`add-a-host-override.md`](../../docs/runbooks/add-a-host-override.md)),
+     then check that `kingdom.matrix.elysium` answers `10.0.99.40`.
+  2. Let `trinity` deploy the merge, or run `make converge-release
+     STACK=sensitive` there. Caddy is recreated for its alias, its mount and the
+     site block, and step-ca issues the name's leaf on the first request.
+  3. Open the page and read the headline.
+  4. Add a `kingdom` probe beside `wall` in
+     `stacks/observability/prometheus/targets/blackbox.yaml`.
 
 ## ntfy
 

@@ -607,7 +607,7 @@ keys under `certificates/` among them.
   Stirling-PDF's heap dump, which would put a document on a disk
   ([ADR-0063](adr/0063-add-stirling-pdf-to-the-sensitive-tier-and-keep-its-documents-in-memory.md)).
 
-**Two pages on `trinity` have no login, by decision.** Anything that reaches
+**Three pages on `trinity` have no login, by decision.** Anything that reaches
 `trinity:443` can read them:
 
 - **Glance** shows the names of firing alerts. Its credentials each read one
@@ -624,6 +624,10 @@ keys under `certificates/` among them.
   ([ADR-0223](adr/0223-publish-home-assistant-entity-ids-that-name-no-person.md)).
   Home Assistant has no read-only role, so whoever can read that Caddy's
   environment, already root there, holds a token that can operate the house.
+- **The kingdom map** answers fixed queries the same way, with no household half
+  ([ADR-0235](adr/0235-draw-the-lab-as-a-read-only-map-on-a-name-of-its-own.md)).
+  It shows every machine's name and what it is for, whether it is on, what
+  depends on what, and the names of firing alerts.
 
 **Inside the sensitive tier, what has no password is fenced by network:**
 

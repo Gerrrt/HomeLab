@@ -614,6 +614,119 @@ wall.matrix.elysium {
 	}
 }
 
+# The kingdom map (ADR-0235): every machine in the lab as a building, with a
+# word for how it is, for any browser that can already open Glance. Built the
+# way the wall above is, and held to it by the same check
+# (scripts/check_wall_proxy.sh): a static page from stacks/sensitive/kingdom/,
+# eight fixed Prometheus questions and Alertmanager's alert list, each written
+# out here with the reader token added on the way out. No Home Assistant half,
+# so nothing about the house is on it, and no handle changes anything.
+kingdom.matrix.elysium {
+	header {
+		Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		-Server
+	}
+
+	# `route`, and the method gate first, for the reason the wall gives.
+	route {
+		@unsafe not method GET HEAD
+		respond @unsafe 405
+
+		# Every firing alert, Watchdog included, as the wall asks it.
+		#   ALERTS{alertstate="firing"}
+		handle /api/q/alerts {
+			rewrite * /api/v1/query?query=ALERTS%7Balertstate%3D%22firing%22%7D
+			import wall_prometheus
+		}
+
+		# Whether each machine Prometheus scrapes answered its last scrape: the two
+		# `node` targets and the agents, which report as `<host>-metrics`.
+		#   max by (instance) (up{job=~"node|.+-metrics"})
+		handle /api/q/hosts {
+			rewrite * /api/v1/query?query=max%20by%20%28instance%29%20%28up%7Bjob%3D~%22node%7C.%2B-metrics%22%7D%29
+			import wall_prometheus
+		}
+
+		# Whether each SNMP device answered its last poll: morpheus, mjolnir, neo, shiva.
+		#   max by (device) (up{job="snmp"})
+		handle /api/q/snmp {
+			rewrite * /api/v1/query?query=max%20by%20%28device%29%20%28up%7Bjob%3D%22snmp%22%7D%29
+			import wall_prometheus
+		}
+
+		# Whether either outside address answered its last ping.
+		#   max(probe_success{host="internet"})
+		handle /api/q/internet {
+			rewrite * /api/v1/query?query=max%28probe_success%7Bhost%3D%22internet%22%7D%29
+			import wall_prometheus
+		}
+
+		# Each guest on the two hypervisors, 1 running and 0 not, templates left out.
+		# A collector writes it every ten minutes, so guest_report says how old it is.
+		#   homelab_guest_running unless on (host, vmid) homelab_guest_template == 1
+		handle /api/q/guests {
+			rewrite * /api/v1/query?query=homelab_guest_running%20unless%20on%20%28host%2C%20vmid%29%20homelab_guest_template%20%3D%3D%201
+			import wall_prometheus
+		}
+
+		# The guests that are allowed to be off: the same exemptions the
+		# HypervisorGuestStopped rule makes. Any other stopped guest is a problem.
+		#   homelab_guest_on_demand == 1 or homelab_guest_disposable == 1 or homelab_guest_creating == 1
+		handle /api/q/may_be_off {
+			rewrite * /api/v1/query?query=homelab_guest_on_demand%20%3D%3D%201%20or%20homelab_guest_disposable%20%3D%3D%201%20or%20homelab_guest_creating%20%3D%3D%201
+			import wall_prometheus
+		}
+
+		# How many seconds ago each hypervisor last wrote that report.
+		#   time() - max by (host) (node_textfile_mtime_seconds{file=~".*guest-state\\.prom"})
+		handle /api/q/guest_report {
+			rewrite * /api/v1/query?query=time%28%29%20-%20max%20by%20%28host%29%20%28node_textfile_mtime_seconds%7Bfile%3D~%22.%2Aguest-state%5C%5C.prom%22%7D%29
+			import wall_prometheus
+		}
+
+		# Whether the services inside the few guests that report them are healthy.
+		#   homelab_guest_service_healthy
+		handle /api/q/services {
+			rewrite * /api/v1/query?query=homelab_guest_service_healthy
+			import wall_prometheus
+		}
+
+		# Alertmanager's active alerts, for the Loki ruler's, which never reach
+		# ALERTS (ADR-0202).
+		#   GET /alertmanager/api/v2/alerts?active=true&silenced=false&inhibited=false
+		handle /api/am/alerts {
+			rewrite * /alertmanager/api/v2/alerts?active=true&silenced=false&inhibited=false
+			import wall_prometheus
+		}
+
+		handle /api/* {
+			respond "no such question" 404
+		}
+
+		# Each alert's first step and runbook: the wall's own copy, so there is
+		# one file for `make docs` to write.
+		handle /alert-guide.json {
+			header Cache-Control no-cache
+			root * /srv/wall
+			file_server
+		}
+
+		# The page. `no-cache` for the reason the wall gives.
+		handle {
+			header Cache-Control no-cache
+			root * /srv/kingdom
+			file_server
+		}
+	}
+
+	log {
+		output stdout
+		format json
+	}
+}
+
 # The host's own name: nothing is served under it yet.
 trinity.matrix.elysium {
 	handle {

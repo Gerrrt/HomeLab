@@ -188,8 +188,8 @@ to *no route*, and a name on the break-glass card is the one thing
 says these must never be. Add `trinity` first, for the reverse entry.
 
 That is how the list began, not the whole of it. The names `trinity` carries
-now, `adguard`, `immich`, `paperless`, `memos`, `ntfy`, `miniflux`, `recipes`
-and `wall` among them, are the `Caddyfile`'s site names, and
+now, `adguard`, `immich`, `paperless`, `memos`, `ntfy`, `miniflux`, `recipes`,
+`wall` and `kingdom` among them, are the `Caddyfile`'s site names, and
 [`build-the-sensitive-tier-host.md`](build-the-sensitive-tier-host.md) §8
 lists them all.
 

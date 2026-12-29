@@ -111,6 +111,7 @@ services:
           - pdf.matrix.elysium
           - start.matrix.elysium
           - wall.matrix.elysium
+          - kingdom.matrix.elysium
       # DIFFERENCE 17: the networks Caddy shares with one service each, for
       # the services that send nothing out of the house (#2190). step-ca
       # dials each served name on `tier-ca` to validate tls-alpn-01, so the
@@ -122,7 +123,8 @@ services:
       paperless-front: {}
       stirling-pdf-front: {}
     # The reader token, for the wall page's fixed Prometheus questions only
-    # (the Caddyfile's wall.matrix.elysium block, ADR-0119). It is Glance's
+    # (the Caddyfile's wall.matrix.elysium block, ADR-0119) and the kingdom
+    # map's (ADR-0235). It is Glance's
     # variable on purpose: one reader, so rotating it stays the three edits
     # secrets/sensitive.example.yaml lists.
     environment:
@@ -170,6 +172,8 @@ services:
       - ../observability/alloy/ingest-ca.pem:/etc/caddy/tls/ingest-ca.pem:ro
       # The wall page itself, static files served as they are (ADR-0119).
       - ./wall:/srv/wall:ro
+      # And the kingdom map's, the same way (ADR-0235).
+      - ./kingdom:/srv/kingdom:ro
     ports:
       - "${BIND_ADDR:-0.0.0.0}:${HTTPS_PORT:-443}:443"
     depends_on:
