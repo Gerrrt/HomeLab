@@ -209,9 +209,10 @@ them, gets it from the installer below, and `morpheus` is FreeBSD with no apt
 at all.
 
 **Agent hosts run these collectors too, and not through this table.** A host that
-runs Alloy but has no checkout of this repository — `oracle` — gets the
-collectors and their own timers installed directly, by `make
-install-agent-collectors AGENT=user@host`. It ships every row of the script's
+runs Alloy but not this table's timers gets the collectors and their own timers
+installed directly, by `make install-agent-collectors AGENT=user@host`. They
+run from `/usr/local/bin` and need no checkout there, though the lab guests that
+run a stack, `eden` among them, have one. It ships every row of the script's
 `COLLECTORS` table, which is the list — the collectors, the two rows that
 collect nothing, `zeek-mirror` and `prune-images`, and two scheduled jobs,
 `zeek-archive-prune` and `backup-retention` — and checks each host's requirements **per
@@ -241,8 +242,11 @@ Unlike the monitoring host's, it leaves anonymous volumes alone. Those come from
 from `systemd/agent/homelab-prune-images.timer`. Nothing removed superseded
 images on an agent host before it, and on 2026-10-01 `odin`'s 30 GB root was at
 98%, 7.8 GB of it images no container used. It requires `/usr/bin/docker`, so
-it installs on `oracle`, `trinity`, `alexander`, `odin` and `fenrir`, and
-`Saruman` reports it as one it cannot run. Like `zeek-mirror` it writes no `.prom`. It
+`Saruman` reports it as one it cannot run. It is on `oracle`, `trinity`,
+`alexander`, `odin` and `fenrir`. A Docker host gets it only when someone runs
+the installer for it: the audit of 2026-12-29 found `eden` without it, and
+[`build-the-bloodhound-guest.md`](build-the-bloodhound-guest.md) §6 now has the
+step. Like `zeek-mirror` it writes no `.prom`. It
 is not wrapped in `run-scheduled.sh`, so it has no `homelab_job_*` metrics, and a failed run shows only in
 `journalctl -u homelab-prune-images`. What would show it is the disk: on the
 lab guests, the estate's `GuestDiskWillFillIn24h` and `GuestDiskCritical`,
