@@ -24,9 +24,10 @@ and they are what stop backups, proofs and deployment being things someone has t
   `install-agent-collectors.sh` instead, which `make check-timers` does not read.
 
 Times are the host's local time. That is UTC on the monitoring host and
-the Packer-built guests, and Pacific on `Saruman`, whose agent units below
-run in its zone. `trinity` keeps the house's zone, `America/Los_Angeles`, so
-that its quiet window and its night-time jobs follow the household through
+the Packer-built guests, except `ragnarok`, which has been on
+`America/Los_Angeles` since 2026-12-13 and runs none of these units. It is
+Pacific on `Saruman`, whose agent units below run in its zone. `trinity`
+keeps the house's zone, `America/Los_Angeles`, so that its quiet window and its night-time jobs follow the household through
 daylight saving ([ADR-0167](../docs/adr/0167-keep-trinity-on-house-time.md)). The full procedure, and what to do when a
 job goes stale, is
 [`docs/runbooks/schedule-maintenance.md`](../docs/runbooks/schedule-maintenance.md).

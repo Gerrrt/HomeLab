@@ -1069,20 +1069,24 @@ into the estate already need on `Saruman`.
 As of 2026-11-22 the list is:
 
 - Proxmox on `10.0.30.30:8006` and SSH on `10.0.30.30:22`, ADR-0014's rules.
-- SSH to `ragnarok` on its lease, port 22.
-- RDP to `ragnarok` on its lease, `3389/tcp` (ADR-0209). `range_in` accepts it
+- SSH to `ragnarok` on `10.0.30.32`, port 22.
+- RDP to `ragnarok` on `10.0.30.32`, `3389/tcp` (ADR-0209). `range_in` accepts it
   from Hicks alone.
-- Sliver's operator console on `ragnarok`'s lease, `31337/tcp`
-  ([ADR-0095](../adr/0095-run-sliver-as-the-range-c2-on-the-attack-vm.md), *The
-  C2* below). The lease is not reserved, so a rule written for #228 names the
-  segment, not the address.
+- Sliver's operator console on `10.0.30.32`, `31337/tcp`, while Sliver is
+  installed as *The C2* below describes
+  ([ADR-0095](../adr/0095-run-sliver-as-the-range-c2-on-the-attack-vm.md)). On
+  2026-12-29 it was not, and nothing listened there.
+
+`10.0.30.32` is a DHCP reservation, so a rule written for #228 can name the
+address.
 
 ### The desktop, and getting in
 
 ADR-0209 made `ragnarok` a desktop. These are the steps after every rebuild,
 since a destroy takes the password with it. Each block is one line, for zsh.
 
-**Its address.** The lease is not reserved. On `gandalf`, as root:
+**Its address** is `10.0.30.32`, a DHCP reservation ([`network.md`](../network.md)).
+To confirm it after a rebuild, on `gandalf`, as root:
 
 ```zsh
 qm guest cmd 130 network-get-interfaces | grep -o '"10\.0\.30\.[0-9]*"'
@@ -1119,13 +1123,19 @@ sudo openvpn --config ~/Downloads/YOUR-FILE.ovpn
 
 ### The C2: Sliver on `ragnarok`
 
+> **Not installed as of 2026-12-29.** `ragnarok` was rebuilt on 2026-12-11,
+> which removed the 2026-11-22 install noted at the end of this subsection.
+> Kali's `sliver` package put the binaries back in `/usr/bin`, but there is no
+> `sliver.service`, no operator config and no listener on `31337`. Follow the
+> steps below before an exercise that needs the C2.
+
 The range's command-and-control is Sliver, on the attack VM
 ([ADR-0095](../adr/0095-run-sliver-as-the-range-c2-on-the-attack-vm.md)). It is
 chosen to be well-signatured on purpose: the point is for the estate's SOC to
 **catch** the channel, so an early miss is a real gap, not an artefact of an
-exotic tool. One server binary runs as a daemon on `ragnarok`; an operator
-reaches it from a Hicks workstation over the existing `50 → 30` path. Nothing
-new is opened toward the house.
+exotic tool. Once installed, one server binary runs as a daemon on `ragnarok`;
+an operator reaches it from a Hicks workstation over the existing `50 → 30`
+path. Nothing new is opened toward the house.
 
 Installing it needs the internet the outbound scope takes away, so lift both
 tables for the install and put them back, as above. Pin the release and verify
@@ -1167,7 +1177,7 @@ generation is offline — which is why the scope can go back on before the first
 implant is built.
 
 Run the server as a daemon and make an operator config for Hicks (`--lhost` is
-`ragnarok`'s VLAN 30 lease, where the operator connects):
+`ragnarok`'s VLAN 30 address, where the operator connects):
 
 ```bash
 cat > /etc/systemd/system/sliver.service <<'UNIT'
@@ -1217,8 +1227,8 @@ then `sliver-client`. The config holds a client certificate and key, so it is
 **never committed** (ADR-0095, [`security.md`](../security.md)): it is a
 credential, like an implant or a profile.
 
-**The operator port is `31337/tcp` on `ragnarok`'s lease**, Sliver's
-multiplayer listener. Add it to the list above. It is reached from Hicks over
+**The operator port is `31337/tcp` on `10.0.30.32`**, Sliver's
+multiplayer listener. It is on the list above. It is reached from Hicks over
 the `50 → 30` path, not from `garuda` (which is defensive, ADR-0091).
 
 A beacon proves the channel works end to end. Start a listener on the range
