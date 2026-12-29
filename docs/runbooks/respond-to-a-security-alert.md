@@ -278,7 +278,10 @@ Use the host from the alert's labels: this rule fires on `prometheus`,
 ### Install the audit rules
 
 Once per host, and again after a user, a `.ssh` or an age key directory is
-added, which `--check` reports. Each line is one command, run as it stands.
+added, or the rules in `scripts/install-host-audit.sh` change, which `--check`
+reports. Converge does not install them: a host watches the paths its last
+`--install` wrote, and a path added to the script since is not watched there.
+Each line is one command, run as it stands.
 Each run ends in `--check`, which reads a canary file and waits for that read
 to reach the journal. Expect one `HostPersistenceChanged` warning for each
 host, because installing the rules changes `/etc/audit`.

@@ -37,7 +37,8 @@ differences are in §On trinity and §On smaug. On each host it does five things
 **A merged pull request is deployed within the hour,** or, if it changes
 anything a deploy runs, once the four-hour [code hold](#when-code-is-held) has
 passed. That is the point of it. If you need it sooner, `make converge` on the host does it now
-(`make converge STACK=sensitive` on `trinity`).
+(`make converge STACK=sensitive` on `trinity`), except for held code: a hand run
+waits out the hold too, and `make converge-release` is what ends it.
 
 **Every refusal is loud and leaves the host where it was.** Nothing here ever
 overwrites a local edit, and nothing rolls the host backwards.
@@ -459,7 +460,10 @@ after this shipped has no record and redeploys once, which is expected.
 `homelab_stack_applied_timestamp_seconds{stack, revision}`, to
 `homelab-applied-<stack>.prom` in the same directory: when that stack's last
 `make up` finished, by convergence or by hand, and the revision it applied.
-Glance's Homelab page lists it per stack. It is written only where the deploy
+Glance's Homelab page lists it per stack. Nothing removes the file, so a stack
+deployed once on a host that no longer runs it keeps its old line there until
+someone deletes that host's `homelab-applied-<stack>.prom`.
+It is written only where the deploy
 user can write the directory, as on `trinity` and `prometheus`; elsewhere it is
 skipped and the record inside `.git` is still written. The two stacks deployed
 without `make up`, media on `smaug` and wiki on `oracle`, are dated instead by

@@ -101,8 +101,8 @@ documents for different readers.
   [Why](docs/adr/0031-narrow-hicks-to-a-named-list-on-winterfell-and-leave-the-lab-open.md)
 - **Full observability pipeline for a mixed estate.** Grafana Alloy agents push
   metrics and logs from Linux hosts; `snmp_exporter` polls the four devices that
-  can't run an agent (firewall, switch, UPS, iLO). One agent config, deployed
-  identically everywhere. [How](docs/architecture.md#observability-data-flow)
+  can't run an agent (firewall, switch, UPS, iLO). One agent config, in
+  one directory, for every host. [How](docs/architecture.md#observability-data-flow)
 - **Dashboards and alerting as code.**
   <!-- GEN count:dashboards -->8 provisioned dashboards<!-- /GEN -->,
   <!-- GEN count:panels -->159 panels<!-- /GEN -->, and
