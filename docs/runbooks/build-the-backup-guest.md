@@ -131,9 +131,9 @@ places need them. `Saruman` stores to `8007` and runs §10's collector
 installer over `22`. Hicks is where the operator logs in and opens the UI. `gandalf`
 will store `ragnarok` to `8007` and gets nothing else, on a line of its own
 ([ADR-0211](../adr/0211-back-up-ragnarok-for-the-work-in-its-home-directory.md)).
-The running `golem` gets that line from
-[`back-up-the-attack-vm.md`](back-up-the-attack-vm.md) §3, not yet run as of
-2026-12-29.
+That line is not in the ruleset below:
+[`back-up-the-attack-vm.md`](back-up-the-attack-vm.md) §3 adds it, not yet run
+as of 2026-12-29.
 `nftables` ships with PBS, installed and empty. This ruleset admits those
 two, and the replies to what `golem` starts itself. That covers the NFS
 mount, because NFSv4.1 and later carry the server's callbacks on the
@@ -155,7 +155,6 @@ table inet filter {
         ct state invalid drop
         meta l4proto { icmp, ipv6-icmp } accept
         ip saddr @admin tcp dport { 22, 8007 } accept
-        ip saddr 10.0.30.30 tcp dport 8007 accept    # gandalf, ADR-0211
     }
     chain forward {
         type filter hook forward priority filter; policy drop;
@@ -197,8 +196,9 @@ origins on Thursday at 03:30 and reboot at 04:15 if one needs it. Those are
 winter it patches at 11:30 UTC, after the night's backups have landed. PBS's own
 packages and the Proxmox kernel are not in those origins, so they stay with
 §13's monthly window and its by-hand reboot. It also installs `needrestart`,
-set never to restart `dockerd` or `containerd`. `golem` has no checkout, so
-copy the script in from a Hicks checkout at `main`:
+set never to restart `dockerd` or `containerd`. Copy the script in from a
+Hicks checkout at `main`. Nothing keeps a checkout on `golem` itself current,
+and a copy left in `/root` from an earlier run may write old settings:
 
 ```bash
 scp scripts/configure-patching.sh root@10.0.30.80:

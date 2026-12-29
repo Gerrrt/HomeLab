@@ -6,8 +6,9 @@ into the `range` namespace of `golem`'s `erebor` datastore, as
 decided.
 
 > **Not yet run, as of 2026-12-29.** `gandalf` has no `golem` storage and no
-> backup job, and `golem` does not answer it on `8007`. Until §6 passes,
-> `ragnarok` has no backup.
+> backup job. `golem` has no `range` namespace, no `gandalf@pbs` user and no
+> firewall line for `gandalf`, so it does not answer it on `8007`. Until §6
+> passes, `ragnarok` has no backup.
 
 **Time:** about an hour, most of it waiting for the first backup.
 
@@ -250,3 +251,10 @@ Add a changelog entry under `docs/changelog.d/`, dated the day this was built,
 naming the first backup's size and that §6's restore worked. Update
 `docs/security.md`'s `golem` row with the date `gandalf` was admitted to
 `8007`.
+
+Then change what says this is not built yet: the note at the top of this
+runbook, [`build-the-backup-guest.md`](build-the-backup-guest.md) §2 (its
+ruleset gains §3's line) and §8, the *Backup* row in
+[`build-gjallarhorn.md`](build-gjallarhorn.md), the *Secrets* row in
+[`build-fimbulwinter.md`](build-fimbulwinter.md), and the `gandalf-backup-key`
+comment in `controls/credentials.yaml`.
