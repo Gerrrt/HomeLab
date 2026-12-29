@@ -890,8 +890,10 @@ One VM, and it is the only guest with a leg on both bridges.
 [`tofu/guests.tf`](../../tofu/guests.tf): a full clone of `tpl-kali` (902)
 on `range`, 6 cores and 12 GiB, `net0` on `vmbr0` with DHCP and its MAC
 pinned, `net1` on `vmbr1` at `172.30.30.10/24` with **no gateway**, both
-firewall flags off, cloud-init user `kali` with `phoenix`'s key, and in no
-pool. It starts with the host and stays on, with an XFCE desktop reached over
+firewall flags off, cloud-init user `kali` with `phoenix`'s key and the
+operator's own (`var.ragnarok_operator_key_file`, by default
+`~/.config/proxmox/dev-mac2.pub` on `phoenix`, which must exist before any
+`tofu plan`), and in no pool. It starts with the host and stays on, with an XFCE desktop reached over
 RDP from Hicks ([ADR-0209](../adr/0209-keep-ragnarok-on-as-a-desktop-that-reaches-hackthebox.md)), so the template it is cloned from
 must be a 902 built with the desktop (`build-the-lab-templates.md` §5). ADR-0017's "roughly half" of 32 GB counted BloodHound, which
 [ADR-0081](../adr/0081-run-bloodhound-ce-on-a-saruman-guest.md) moved to

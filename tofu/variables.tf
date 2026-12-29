@@ -16,6 +16,12 @@ variable "eden_operator_key_file" {
   description = "garnet's public key from alexander, which eden's operator logs in with beside phoenix's own (build-the-bloodhound-guest.md §1). A public key, but kept beside the credentials so the checkout stays the same on every host."
 }
 
+variable "ragnarok_operator_key_file" {
+  type        = string
+  default     = "~/.config/proxmox/dev-mac2.pub"
+  description = "The operator's own workstation public key, which goes on ragnarok beside phoenix's, so a rebuild keeps their SSH access. A public key, kept beside the credentials as eden_operator_key_file is."
+}
+
 variable "dev_operator_key_files" {
   type        = list(string)
   default     = []
