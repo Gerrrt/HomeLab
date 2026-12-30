@@ -63,10 +63,11 @@ Closes when it is empty.
 - **[#1393](https://github.com/Gerrrt/HomeLab/issues/1393) Retire
   `pyatv_scan_guard`.** Decided by
   [ADR-0113](adr/0113-patch-pyatvs-unicast-scan-locally-until-upstream-ships-a-fix.md).
-  Gate: a Home Assistant release that pins a pyatv with the unicast-scan fix
-  ([postlund/pyatv#2930](https://github.com/postlund/pyatv/pull/2930) or an
-  equivalent). The component and its package go then. The mount stays while
-  `ring_push_guard` does.
+  Gate: a Home Assistant release that pins a pyatv with the unicast-scan bug
+  fixed ([postlund/pyatv#2929](https://github.com/postlund/pyatv/issues/2929)).
+  Any fix counts: postlund/pyatv#2930, which the patch carries, was closed
+  unmerged on 2026-12-01. The component and its package go then. The mount
+  stays while `ring_push_guard` does.
 - **Review the sensitive tier's services, and prove their restores** ([#2366](https://github.com/Gerrrt/HomeLab/issues/2366);
   audit 2026-12-21, F1140 and F1188). The readiness
   table in [`stacks/sensitive/README.md`](../stacks/sensitive/README.md#readiness),

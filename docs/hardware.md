@@ -445,10 +445,9 @@ still in force. How each was bought, tested and fitted is in
 - Seagate Exos X20 18 TB, `ST18000NM003D`[^Exos2], serial **`ZVTLQEZ7`**,
   firmware `SN06`, in `erebor` beside `ZVTBS4NL` since 2026-09-29. eBay
   Refurbished, with 0 hours on both SMART's and FARM's counters when it
-  arrived. Seagate's lookup says to contact the place of purchase, so **the
-  warranty is eBay's, serviced by Allstate**.
-  - **Its extended self-test completed without error** at 28 power-on hours
-    (`smartctl -l selftest`, read 2026-12-29), the only test in its log.
+  arrived. Its extended self-test completed without error at 28 lifetime hours,
+  the only test in its log (read 2026-12-29). Seagate's lookup says to contact
+  the place of purchase, so **the warranty is eBay's, serviced by Allstate**.
 - **Intel DC S3520 240 GB**, 2.5" SATA SSD with power-loss protection, `smaug`'s
   boot disk — serial `PHDV706401TM240AGN`, firmware `N2010101`, on a
   5.25"-to-2.5" bracket in the optical bay.
