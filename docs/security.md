@@ -552,8 +552,9 @@ exception in any stack, and every image is pinned to an exact version and digest
   `NET_BIND_SERVICE` back, and speedtest-tracker the six its init needs.
 - **A read-only root filesystem and a real init**, but for speedtest-tracker.
 - **A chosen `pids_limit`, and a memory limit** but for the services behind a
-  profile. None may swap: a systemd drop-in on the host holds that, not compose
-  alone (see [above](#everything-above-sits-on-an-unencrypted-disk)).
+  profile other than `probe`. None may swap: a systemd drop-in on the host holds
+  that, not compose alone
+  (see [above](#everything-above-sits-on-an-unencrypted-disk)).
 
 **What is published.** Alertmanager, Prometheus, Loki and the Alloy debug UI bind
 to `127.0.0.1` only, and `snmp-exporter` is not published at all
