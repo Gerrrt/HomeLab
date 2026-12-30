@@ -688,7 +688,8 @@ groups:
         # mem_limit. The kernel logs, ahead of its "Memory cgroup out of
         # memory" line (read on fenrir, 2026-12-30, id shortened):
         #
-        #   oom-kill:constraint=CONSTRAINT_MEMCG,...,oom_memcg=/system.slice/docker-14c4c3....scope,task_memcg=...,task=tail,pid=257333,uid=0
+        #   oom-kill:constraint=CONSTRAINT_MEMCG,...,oom_memcg=/system.slice/docker-14c4c3....scope,
+        #   task_memcg=...,task=tail,pid=257333,uid=0
         #
         # oom_memcg is the cgroup that hit its limit, so this line names the
         # container and the other does not.
@@ -712,7 +713,7 @@ groups:
               {log_type="journal", transport="kernel"}
               |= "oom-kill:constraint=CONSTRAINT_MEMCG"
               |~ `oom_memcg=[^,]*/docker-[0-9a-f]{64}\.scope`
-              | regexp `oom_memcg=[^,]*/docker-(?P<container_id>[0-9a-f]{12})[0-9a-f]*\.scope,.*,task=(?P<oom_task>.+),pid=`
+              | regexp `oom_memcg=[^,]*/docker-(?P<container_id>\w{12})\w*\.scope,.*,task=(?P<oom_task>.+),pid=`
               [15m]
             )
           ) > 0
@@ -722,8 +723,12 @@ groups:
           category: capacity
         annotations:
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#containers"
-          first_step: "On {{ $labels.host }}: docker ps -a | grep {{ $labels.container_id }} names it; then check its mem_limit"
-          summary: "{{ $labels.host }}: container {{ $labels.container_id }} hit its mem_limit and {{ $labels.oom_task }} was OOM-killed"
+          first_step: >-
+            On {{ $labels.host }}: docker ps -a | grep {{ $labels.container_id }}
+            names it; then check its mem_limit
+          summary: >-
+            {{ $labels.host }}: container {{ $labels.container_id }} hit its
+            mem_limit and {{ $labels.oom_task }} was OOM-killed
 
       - alert: UnitOomKilled
         # A systemd unit lost a process to the OOM killer: the kernel inside
