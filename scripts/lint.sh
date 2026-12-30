@@ -202,7 +202,21 @@ pinned_runner_for() {
       # file stays the only place the version appears. requirements.txt goes in
       # as a constraint, so the syntax check runs on the ansible-core phoenix
       # runs, not on whichever one ansible-lint's own range would resolve to.
+      #
+      # pipx picks uv as its backend when it finds one, and that backend refuses
+      # a -c in --pip-args: ansible-lint then failed without linting anything.
+      # So there the same two pins go to the uv pipx chose, by uv's own flag.
+      # A pipx too old to know the variable has only the pip backend.
       if have pipx; then
+        local uv=""
+        if [[ "$(pipx environment --value PIPX_RESOLVED_BACKEND 2>/dev/null)" == uv ]]; then
+          uv="$(pipx environment --value PIPX_UV_BINARY 2>/dev/null)" || uv=""
+        fi
+        if [[ -n "${uv}" ]]; then
+          RUNNER=("${uv}" tool run --constraints "${REPO_ROOT}/ansible/requirements.txt"
+                  --from "$(grep -E '^ansible-lint==' ansible/requirements-lint.txt)" ansible-lint)
+          return 0
+        fi
         RUNNER=(pipx run --pip-args="-c ${REPO_ROOT}/ansible/requirements.txt"
                 --spec "$(grep -E '^ansible-lint==' ansible/requirements-lint.txt)" ansible-lint)
         return 0
@@ -424,6 +438,7 @@ ansible_collections_prefetch() {
   have pipx || return 0
   local dest=ansible/.ansible/collections spec pins name ver got
   spec="$(grep -E '^ansible-core==' ansible/requirements.txt)" || return 0
+  # No --pip-args, so this one runs on either pipx backend as it is.
   local galaxy=(pipx run --spec "${spec}" ansible-galaxy collection)
   if "${galaxy[@]}" install -r ansible/requirements.yml -p "${dest}" >/dev/null 2>&1; then
     return 0
