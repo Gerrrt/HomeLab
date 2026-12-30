@@ -475,9 +475,9 @@ artefacts under `.rendered/` and `.env`, which are plaintext by design, are
 protected by nothing but mode 600. Permissions mean nothing to a disk read on
 another machine.
 
-No container on `prometheus` or `trinity` may page out, once
+No container on `prometheus`, `trinity` or `oracle` may page out, once
 `make install-host-units` has put `docker-.scope.d/10-homelab-no-swap.conf` in
-place. `install-host-units.sh --check` fails on either host while a running
+place. `install-host-units.sh --check` fails on each while a running
 container still may. Compose's `memswap_limit` equal to `mem_limit` is not enough
 by itself: the next `systemctl daemon-reload` undoes it. Until the drop-in,
 containers did page out, among them Grafana and `probe`, which holds the login

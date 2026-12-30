@@ -118,7 +118,9 @@ The three steps in [`stacks/wiki/README.md`](../../stacks/wiki/README.md#deployi
 *Deploying a change*: fetch from the canonical URL, check that commit's CI,
 then verify its signature, fast-forward to exactly it and `up -d`. Not
 `make up`: `oracle` holds no age key, by design. If the change touched
-`stacks/wiki/.env.example`, compare `/opt/wiki/.env` with it afterwards.
+`stacks/wiki/.env.example`, compare `/opt/wiki/.env` with it afterwards. If it
+touched `systemd/host/docker-.scope.d/`, install that again
+([*Denying the containers swap*](../../stacks/wiki/README.md#denying-the-containers-swap-once)).
 
 ## 4. The lab stack, on `alexander`
 

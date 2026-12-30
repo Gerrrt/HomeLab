@@ -645,7 +645,7 @@ install-timers: ## Install and enable the systemd timers on this host (needs sud
 
 # From any checkout; it does not restart docker (ADR-0105, ADR-0153): scripts/install-host-units.sh.
 .PHONY: install-host-units
-install-host-units: ## Install the host units: docker waits for 10.0.99.20, drops INVALID in DOCKER-USER, no container may swap, and the host firewall's files, not started (PROFILE=sensitive on trinity; needs sudo)
+install-host-units: ## Install the host units: docker waits for 10.0.99.20, drops INVALID in DOCKER-USER, no container may swap, and the host firewall's files, not started (PROFILE=sensitive on trinity, PROFILE=wiki on oracle; needs sudo)
 	sudo ./scripts/install-host-units.sh --install $(if $(PROFILE),--profile $(PROFILE))
 
 # From any checkout: it ships that checkout's config and image pin: scripts/deploy-agent.sh.
