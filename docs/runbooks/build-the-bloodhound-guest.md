@@ -239,6 +239,29 @@ Then delete the copy, if you made one.
 Install Docker, `age`, `git` and `make` as `alexander`'s §3 describes, and add
 `garnet` to the `docker` group.
 
+**Check the image store before going on.** §3 there writes `daemon.json` before
+Docker is installed, because on Docker's containerd store Alloy's cAdvisor
+exports only the root cgroup and no container here has a memory series:
+
+```bash
+docker info --format '{{.Driver}}'   # overlay2
+```
+
+`eden` was built before that step existed, read `overlayfs`, and was switched
+on 2026-12-30. On a guest that still reads `overlayfs`, follow the switch in
+[`build-the-sensor-guest.md`](build-the-sensor-guest.md) §4 with
+`STACK=bloodhound`. BloodHound is down until its images are downloaded again,
+so not during a collection or an upload. The named volumes and
+`/srv/bloodhound-data` survive. With the stack up, all five containers must be
+named:
+
+```bash
+curl -s http://127.0.0.1:12345/api/v0/component/prometheus.exporter.cadvisor.dockermetrics/metrics \
+  | grep '^container_memory_rss' | grep -o '[{,]name="[^"]*"'
+```
+
+A `name=""` beside them is the whole guest.
+
 **`sops` is the release binary, not the `.deb`.** The release's
 `checksums.txt` covers the bare binaries and not the `.deb`, so the binary is
 the one that can be verified. Its version and sha256 are `SOPS_VERSION` and
