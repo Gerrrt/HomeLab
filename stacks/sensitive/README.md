@@ -1104,13 +1104,16 @@ is worked out from the same answers. It has no login and changes nothing.
 - **Adding it to the running tier.**
   1. Add `kingdom` to `trinity`'s *Additional Names for this Host* on `morpheus`
      ([`add-a-host-override.md`](../../docs/runbooks/add-a-host-override.md)),
-     then check that `kingdom.matrix.elysium` answers `10.0.99.40`.
+     then check that `kingdom.matrix.elysium` answers `10.0.99.40`. **Done
+     2026-12-29.**
   2. Let `trinity` deploy the merge, or run `make converge-release
      STACK=sensitive` there. Caddy is recreated for its alias, its mount and the
      site block, and step-ca issues the name's leaf on the first request.
+     **Done 2026-12-29.**
   3. Open the page and read the headline.
-  4. Add a `kingdom` probe beside `wall` in
-     `stacks/observability/prometheus/targets/blackbox.yaml`.
+  4. The `kingdom` probe beside `wall` in
+     `stacks/observability/prometheus/targets/blackbox.yaml` is live once
+     `prometheus` pulls the merge; `probe_success{name="kingdom"}` then reads 1.
 
 ## ntfy
 
