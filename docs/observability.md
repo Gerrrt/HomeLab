@@ -533,6 +533,11 @@ by up to that long
   kernel's own count, from the scrape Prometheus already makes. It says that
   something was killed, not what: the NAS's `dmesg` knows that.
 
+Those are the estate's. The lab's guests push to the lab's own Prometheus, where
+`HostOomKill` reads the same kernel counter for every one of them. It does not
+read cAdvisor's `container_oom_events_total`, because on `fenrir` that stayed at
+0 through real container OOM kills (measured 2026-12-30).
+
 `UnitOomKilled` can fire today on a unit killed by the machine-wide killer or
 by `systemd-oomd`. Only a unit's own cap is latent: no unit is given
 `MemoryMax=` yet. On a host other than `smaug`, a kill inside any other cgroup is still nobody's. Where

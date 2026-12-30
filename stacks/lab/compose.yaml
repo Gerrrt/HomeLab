@@ -58,8 +58,9 @@ x-service-defaults: &service-defaults
 # window, the table, and why grafana needed a different measure. Re-derive
 # from container_memory_rss if this host has a fortnight of it.
 #
-# WHAT WOULD SEE A KILL. The lab has no copy of ContainerNearMemoryLimit or
-# ContainerOomKilled. restart: unless-stopped recovers the service, and
+# WHAT WOULD SEE A KILL. HostOomKill in lab.rules.yaml, which names the host
+# and not the container. The lab has no copy of ContainerNearMemoryLimit, so
+# nothing warns beforehand. restart: unless-stopped recovers the service, and
 # InstanceDown fires if it stays down.
 
 services:

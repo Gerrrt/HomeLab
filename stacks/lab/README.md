@@ -62,13 +62,14 @@ prometheus/
   prometheus.yaml          seven scrape jobs — this stack's five, the domain's
                            windows_exporter and odin's Velociraptor; no
                            alerting block, no file_sd
-  rules/lab.rules.yaml     35 rules — four for this stack watching itself,
+  rules/lab.rules.yaml     36 rules — four for this stack watching itself,
                            one for its agents dropping log lines (#1552),
                            one for a guest's Alloy stopping (not
                            on-demand eden's),
                            one for the ingest relay dropping a series
                            (ADR-0149),
-                           two for the guests' disks, four for the domain
+                           two for the guests' disks, one for an OOM kill
+                           on any guest, four for the domain
                            ADR-0029 sized, eight for golem's backups
                            (ADR-0053), three for fenrir's Zeek archive
                            prune (#850), five for the guests' patch

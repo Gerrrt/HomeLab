@@ -81,8 +81,8 @@ services:
     # About 7x the peak read on fenrir (README.md), not the estate's ~3.5x
     # (#114): Zeek's state grows with connections, that reading held no attack
     # exercise, and a scan is what it is here for. An OOM-kill only restarts
-    # it, and nothing alerts on that. Tighten once a fortnight of VmHWM
-    # includes an exercise.
+    # it, and the lab's HostOomKill says so, naming fenrir and not zeek.
+    # Tighten once a fortnight of VmHWM includes an exercise.
     mem_limit: 2048m
     memswap_limit: 2048m
     working_dir: /zeek/logs

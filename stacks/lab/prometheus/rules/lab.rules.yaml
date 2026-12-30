@@ -1,7 +1,7 @@
 ---
 # The lab stack watching itself.
 #
-# Thirty-five rules, and the number is still the point. The estate has far
+# Thirty-six rules, and the number is still the point. The estate has far
 # more; ADR-0007 names giving up "Loki, the dashboards and 40 alert rules" as
 # the price of keeping lab telemetry out of the estate, and this file does not
 # pretend to replace them. Seven cover this stack's own working, its agents'
@@ -9,7 +9,8 @@
 # things that would make every other signal here silently wrong. Two cover
 # the disks of the guests that push here, in the detail only their own
 # node_exporter has; the estate pages on the same disks, read another way
-# (ADR-0070). Four cover the domain ADR-0029
+# (ADR-0070). One covers an OOM kill on any of those guests, a container at its
+# mem_limit included. Four cover the domain ADR-0029
 # sized, its clocks and its evaluation licences, and they are here rather than
 # in a stack of their own because this Prometheus is the only thing on the
 # segment that scrapes it. Eight cover golem's backups (ADR-0053), because a
@@ -297,6 +298,39 @@ groups:
           category: capacity
         annotations:
           summary: "{{ $labels.instance }}:{{ $labels.mountpoint }} below 10% free"
+
+      # A container at its mem_limit, or anything else the kernel OOM-killed,
+      # on any guest that pushes here. Until 2026-12-30 nothing said so.
+      #
+      # NOT the estate's ContainerOomKilled, and so not its name. That reads
+      # cAdvisor's container_oom_events_total, which fenrir exports for every
+      # container and which stayed at 0 through real container OOM kills
+      # there (2026-12-30): a copy would pass its unit test and never fire.
+      # This is NasOomKill's counter instead, the kernel's own, machine-wide
+      # and memory-cgroup alike; one of those kills moved it from 2 to 3. It
+      # comes from node_exporter, so it also covers a guest whose cAdvisor
+      # exports no per-container series: odin and eden were both still on the
+      # overlayfs driver, which it cannot read, on 2026-12-30.
+      #
+      # What that gives up: it names the guest, not the container. No `for`:
+      # the counter only moves on a kill, and increase() reads a reboot's
+      # reset to 0 as a reset. A single kill clears after 15 minutes, so only
+      # a container killed over and over for six hours reaches the estate's
+      # one bit (ADR-0151, header).
+      - alert: HostOomKill
+        expr: increase(node_vmstat_oom_kill[15m]) > 0
+        labels:
+          component: host
+          severity: warning
+          category: capacity
+        annotations:
+          summary: "The kernel on {{ $labels.host }} OOM-killed something in the last 15 minutes"
+          description: >-
+            The counter does not say what. On {{ $labels.host }},
+            `sudo journalctl -k | grep -iE 'out of memory|oom-kill'` names
+            the process and the cgroup. A `docker-` cgroup is a container at
+            its mem_limit, and `docker ps --no-trunc` matches the id to a
+            name; anything else is the guest itself out of memory.
 
       # -----------------------------------------------------------------------
       # The guests' patch state. homelab-patch-state writes
