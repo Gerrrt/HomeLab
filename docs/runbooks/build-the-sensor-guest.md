@@ -371,7 +371,9 @@ Install Docker, `sops`, `age` and `make`, and clone the repository, as
 **Check the image store before going on.** That §3 writes `daemon.json` before
 Docker is installed, and says why: on Docker's containerd store, Alloy's
 cAdvisor exports only the root cgroup, so `sensor-zeek` has no
-`container_memory_rss` and no `container_oom_events_total`.
+`container_memory_rss`. The switch does not make cAdvisor count OOM kills: on
+`overlay2` `container_oom_events_total` exists for each container, but it
+stayed at 0 through three real kills here on 2026-12-30.
 
 ```bash
 docker info --format '{{.Driver}}'   # overlay2
