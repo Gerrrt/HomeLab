@@ -46,10 +46,10 @@ fetch() {
   mkdir -p "${WORK}/tree"
   while IFS= read -r t; do
     [[ "${t}" =~ ^T[0-9]{4}(\.[0-9]{3})?$ ]] || die "the catalogue names '${t}', not an ATT&CK technique ID"
-    curl -fsSL "https://raw.githubusercontent.com/${UPSTREAM}/${sha}/atomics/${t}/${t}.yaml" \
+    curl -fsSL --retry 3 "https://raw.githubusercontent.com/${UPSTREAM}/${sha}/atomics/${t}/${t}.yaml" \
       -o "${WORK}/tree/${t}.yaml" || die "could not fetch ${t} from ${UPSTREAM} at ${sha}"
   done < <(techniques)
-  curl -fsSL "https://raw.githubusercontent.com/${UPSTREAM}/${sha}/LICENSE.txt" -o "${WORK}/tree/LICENSE" \
+  curl -fsSL --retry 3 "https://raw.githubusercontent.com/${UPSTREAM}/${sha}/LICENSE.txt" -o "${WORK}/tree/LICENSE" \
     || die "${sha} has no LICENSE.txt: the licence these were vendored under may have changed"
 }
 

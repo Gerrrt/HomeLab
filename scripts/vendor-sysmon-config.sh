@@ -52,11 +52,11 @@ fetch() {
     || die "${tag} is not a configs-<12 hex> release tag"
   short="${BASH_REMATCH[1]}"
   local base="https://github.com/${UPSTREAM}/releases/download/${tag}"
-  curl -fsSL "${base}/${asset}" -o "${WORK}/${asset}" || die "${tag} has no ${asset}"
-  curl -fsSL "${base}/SHA256SUMS" -o "${WORK}/SHA256SUMS" || die "${tag} has no SHA256SUMS"
+  curl -fsSL --retry 3 "${base}/${asset}" -o "${WORK}/${asset}" || die "${tag} has no ${asset}"
+  curl -fsSL --retry 3 "${base}/SHA256SUMS" -o "${WORK}/SHA256SUMS" || die "${tag} has no SHA256SUMS"
   (cd "${WORK}" && grep -E "  ${asset}\$" SHA256SUMS | sha256sum -c --quiet -) \
     || die "${asset} does not match ${tag}'s SHA256SUMS"
-  curl -fsSL "https://raw.githubusercontent.com/${UPSTREAM}/${short}/license.md" -o "${WORK}/LICENSE" \
+  curl -fsSL --retry 3 "https://raw.githubusercontent.com/${UPSTREAM}/${short}/license.md" -o "${WORK}/LICENSE" \
     || die "no license.md at ${short}: the licence terms this was vendored under may have changed"
   grep -q 'Permission is hereby granted, free of charge' "${WORK}/LICENSE" \
     || die "license.md at ${short} is no longer the MIT text NOTICE describes"
