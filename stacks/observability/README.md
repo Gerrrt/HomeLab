@@ -151,7 +151,8 @@ grafana/
 `compose.yaml` keeps the rule (size from RSS, not working set) and each
 service's multiple. The measurements behind them are here (#114). They cover
 the seven services that ran at the time; each service added since has its own
-limit and its own line in `compose.yaml`.
+limit and its own line in `compose.yaml`. `loki`'s limit has moved since, as
+the list below says.
 
 Read over 2026-08-21 to 09-04, all the per-container history there was. MiB:
 
@@ -173,8 +174,14 @@ Read over 2026-08-21 to 09-04, all the per-container history there was. MiB:
   same minutes. `make backup` was shipping its own archives through the log
   pipeline (#286), so it recurred with the backup timers: 128 MiB on 08-28,
   179 on 09-01, 577 on 09-04, against 107 to 128 on the nine quiet days. The
-  cause went away on 2026-09-04. On 2026-12-22 the fourteen-day peak read
-  276 MiB, and the limit is still the flood's.
+  cause went away on 2026-09-04. On 2026-12-22 the fourteen-day RSS peak read
+  276 MiB, and on 2026-12-29 the thirty-day working-set peak read 521 MiB. The
+  limit went to 1024 MiB that day, 2x the second. Another flood that size
+  would probably get `loki` killed.
+- **`probe` was measured on 2026-12-29.** Its thirty-day working-set peak was
+  543 MiB, and the limit is 1536 MiB, 2.8x. It is sized from working set
+  because its `/dev/shm` (1 GB) and `/tmp` (256 MB) count towards the limit and
+  RSS leaves them out.
 - **`prometheus` grows with head series.** They went from 21,891 to 36,986 in
   the window's last four days, and daily peak RSS from 165 to 198 MiB.
 - **`grafana`'s spikes come from queries and renders:** 540, 456 and 373 MiB.
