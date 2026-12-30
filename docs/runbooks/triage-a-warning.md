@@ -169,7 +169,7 @@ Home Assistant is the usual cause.
 | Library | Without the patch or the upstream fix | Upstream fix | Retire under |
 | --- | --- | --- | --- |
 | `firebase_messaging` | Ring motion and doorbell events stop until the integration restarts ([ADR-0110](../adr/0110-patch-firebase-messagings-header-parsing-locally-until-upstream-ships-a-fix.md)) | firebase-messaging#43 or #46 | [#1383](https://github.com/Gerrrt/HomeLab/issues/1383) |
-| `pyatv` | A HomePod cannot be added or reconnected by address ([ADR-0113](../adr/0113-patch-pyatvs-unicast-scan-locally-until-upstream-ships-a-fix.md)) | postlund/pyatv#2930 | [#1393](https://github.com/Gerrrt/HomeLab/issues/1393) |
+| `pyatv` | A HomePod cannot be added or reconnected by address ([ADR-0113](../adr/0113-patch-pyatvs-unicast-scan-locally-until-upstream-ships-a-fix.md)) | Any fix for postlund/pyatv#2929 (#2930, which the patch carries, was closed unmerged) | [#1393](https://github.com/Gerrrt/HomeLab/issues/1393) |
 
 1. On `trinity`, read what the patches said at the last start:
 
