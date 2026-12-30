@@ -15,6 +15,7 @@ warns when it is being spent fast enough to run out before the window ends.
 | home-assistant | 99.5% | 3.4 h in 28 days | 30 min | 24 h | `backup-sensitive` |
 | household-page | 99% | 6.7 h in 28 days | 30 min | 24 h | `backup-sensitive` |
 | immich | 99.5% | 3.4 h in 28 days | 30 min | 24 h | `backup-sensitive`, `backup-library` |
+| kingdom | 99% | 6.7 h in 28 days | 30 min | 24 h | `backup-sensitive` |
 | linkding | 99% | 6.7 h in 28 days | 30 min | 24 h | `backup-sensitive` |
 | mealie | 99% | 6.7 h in 28 days | 30 min | 24 h | `backup-sensitive` |
 | memos | 99% | 6.7 h in 28 days | 30 min | 24 h | `backup-sensitive` |
@@ -25,4 +26,4 @@ warns when it is being spent fast enough to run out before the window ends.
 | wall | 99% | 6.7 h in 28 days | 30 min | 24 h | `backup-sensitive` |
 | wealthfolio | 99% | 6.7 h in 28 days | 30 min | 24 h | `backup-sensitive` |
 
-14 services.
+15 services.

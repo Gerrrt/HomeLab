@@ -37,6 +37,7 @@ slos:
   household-page: {objective: 0.99, rto: 30, rpo: 24, backup: [backup-sensitive]}
   glance: {objective: 0.99, rto: 30, rpo: 24, backup: [backup-sensitive]}
   wall: {objective: 0.99, rto: 30, rpo: 24, backup: [backup-sensitive]}
+  kingdom: {objective: 0.99, rto: 30, rpo: 24, backup: [backup-sensitive]}
   miniflux: {objective: 0.99, rto: 30, rpo: 24, backup: [backup-sensitive]}
   memos: {objective: 0.99, rto: 30, rpo: 24, backup: [backup-sensitive]}
   linkding: {objective: 0.99, rto: 30, rpo: 24, backup: [backup-sensitive]}

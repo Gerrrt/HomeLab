@@ -308,6 +308,20 @@
     renewal: acme
     tier: household
 
+# The kingdom map (ADR-0235), static files the same way, so a 200 on `/` proves
+# the site, its certificate and Caddy, and says nothing about whether Prometheus
+# answers the page. Added 2026-12-29, once trinity served it and its chain
+# verified.
+- targets: ["https://kingdom.matrix.elysium/"]
+  labels:
+    module: http_2xx_tier_ca
+    name: kingdom
+    role: kingdom-map
+    host: trinity
+    via: dns
+    renewal: acme
+    tier: household
+
 # `/health` answers `{"status":"UP"}` without a session.
 - targets: ["https://actual.matrix.elysium/health"]
   labels:
