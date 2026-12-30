@@ -476,8 +476,8 @@ protected by nothing but mode 600. Permissions mean nothing to a disk read on
 another machine.
 
 The default services cannot page out, because each sets `memswap_limit` equal to
-its `mem_limit`. The services behind a profile set neither, so they can: among
-them `probe`, which holds the login probe's credentials. The host's own processes
+its `mem_limit`. So does `probe`, which holds the login probe's credentials. The
+other services behind a profile set neither, so they can. The host's own processes
 swap freely, and older pages may still be in `/swap.img`.
 
 This is accepted, not scheduled: the threat model excludes physical access to the
@@ -549,7 +549,7 @@ exception in any stack, and every image is pinned to an exact version and digest
   `NET_BIND_SERVICE` back, and speedtest-tracker the six its init needs.
 - **A read-only root filesystem and a real init**, but for speedtest-tracker.
 - **A chosen `pids_limit`, and a memory limit**, with no swap but for the services
-  behind a profile.
+  behind a profile other than `probe`.
 
 **What is published.** Alertmanager, Prometheus, Loki and the Alloy debug UI bind
 to `127.0.0.1` only, and `snmp-exporter` is not published at all
