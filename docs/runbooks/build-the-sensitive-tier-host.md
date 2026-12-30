@@ -32,13 +32,11 @@ what §9 below proves on the real host.
 > [!IMPORTANT]
 > **The box arrives here from #92's rehearsal, not from the seller.** pfSense
 > is on it, Windows is gone, and Secure Boot and legacy boot are both off.
-> **The I226 card belongs in the second M.2 slot**, though `trinity` has not
-> seen it since 2026-11-06 ([`hardware.md`](../hardware.md)). When it is
-> fitted, Ubuntu sees it as `enp1s0`, and nothing here configures it: it is
-> there so that the day `trinity` becomes the firewall is a straight-through
-> restore
-> ([ADR-0034](../adr/0034-run-the-sensitive-tier-on-the-prodesk-and-make-it-the-spare-hardware.md),
-> [`restore-the-firewall.md`](restore-the-firewall.md) §3). Everything below
+> If the I226 card from the rehearsal is still in the second M.2 slot, Ubuntu
+> sees it as `enp1s0` and nothing here configures it. `trinity` does not need
+> it: it is not the firewall's spare
+> ([ADR-0236](../adr/0236-keep-trinity-out-of-the-firewalls-recovery.md)).
+> Everything below
 > overwrites the rehearsal.
 
 ## 0. What is decided, and why
