@@ -44,7 +44,7 @@ trap 'rm -rf "${WORK}"' EXIT
 # Fetch <sha>'s tree and lay out what is vendored in ${WORK}/tree.
 fetch() {
   local sha="$1"
-  curl -fsSL "https://codeload.github.com/${UPSTREAM}/tar.gz/${sha}" -o "${WORK}/src.tgz" \
+  curl -fsSL --retry 3 "https://codeload.github.com/${UPSTREAM}/tar.gz/${sha}" -o "${WORK}/src.tgz" \
     || die "could not fetch ${UPSTREAM} at ${sha}"
   mkdir -p "${WORK}/src" "${WORK}/tree"
   tar -xzf "${WORK}/src.tgz" -C "${WORK}/src" --strip-components=1
