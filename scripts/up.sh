@@ -165,7 +165,9 @@ EOF
       case "${step}" in *--write-prom) continue ;; esac
       printf '%s\n' "${step%% *}" > "${T}/fails"
       up "${s}"
-      want="$(steps "${s}" | awk -v last="${step}" '{ print } $0 == last { exit }')"
+      # awk reads to the end: an early exit can break the pipe under `steps`,
+      # and pipefail then ends the whole self-test.
+      want="$(steps "${s}" | awk -v last="${step}" '!past { print } $0 == last { past = 1 }')"
       check "${s}: a failed ${step%% *} fails the deploy" "$((RC != 0))" 1
       check "  and nothing after it runs" "$(cat "${T}/log")" "${want}"
     done < <(steps "${s}")
