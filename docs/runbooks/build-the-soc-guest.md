@@ -434,9 +434,10 @@ make up STACK=soc
 ```
 
 `render` writes `.env` and, into `stacks/soc/wazuh/credentials/.rendered/`, one
-credentials file per Wazuh component and the manager's `authd.pass`. It refuses
-if any key is missing, and if any of the five Wazuh passwords breaks 5.0's
-rule.
+credentials file per Wazuh component and the manager's `authd.pass`.
+Velociraptor's first admin password goes into
+`stacks/soc/velociraptor/.rendered/`. `render` refuses if any key is missing,
+and if any of the five Wazuh passwords breaks 5.0's rule.
 
 The first start is slow, and slow in a particular order. Watch it:
 

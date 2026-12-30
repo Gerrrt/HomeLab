@@ -141,7 +141,7 @@ that stack needs:
   The names are the script's `COMPOSE_VARS` list: the Grafana admin pair and
   the image renderer's token, the speedtest app key, the per-host
   `INGEST_TOKEN_*` values, the sensitive tier's service passwords, keys
-  and Glance settings, the SOC stack's Wazuh and Velociraptor passwords, and
+  and Glance settings, the SOC stack's Wazuh indexer password, and
   BloodHound's three keys. A name with no value in that stack's SOPS file is left
   out;
 - `snmp-exporter/.rendered/snmp.yaml`, from `snmp.yaml`'s `${SNMP_*}`
@@ -159,6 +159,8 @@ that stack needs:
   one file per component in `wazuh/credentials/.rendered/`: `dashboard.env`,
   `indexer.env` and `manager.env`, and for the SOC also `authd.pass`, the
   enrolment password;
+- for the same two stacks, `velociraptor/.rendered/initial_admin_password`,
+  which Velociraptor reads on its first start only;
 - for the sensitive stack, the trust bundles in `.rendered/` that Glance and
   Home Assistant check the ingest proxy against. Those hold certificates, not
   secrets, and come from `scripts/render-trust-bundles.sh`.

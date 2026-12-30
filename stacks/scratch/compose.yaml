@@ -290,8 +290,12 @@ services:
       VELOCIRAPTOR_HOSTNAME: ${VELOCIRAPTOR_HOSTNAME:-10.0.30.61}
       VELOCIRAPTOR_DATASTORE_PATH: /datastore/
       VELOCIRAPTOR_CONFIG_PATH: /etc/velociraptor/server.config.yaml
-      VELOCIRAPTOR_INITIAL_ADMIN_PASSWORD: ${VELOCIRAPTOR_INITIAL_ADMIN_PASSWORD:?set in secrets/scratch.sops.yaml}
+    # A file and not a variable, through soc's wrapper, for soc's reason.
+    command: ["/bin/sh", "/entrypoint.sh"]
+    secrets:
+      - velociraptor_initial_admin_password
     volumes:
+      - ../soc/velociraptor/entrypoint.sh:/entrypoint.sh:ro
       - ../soc/velociraptor/init.vql:/bin/init.vql:ro
       # Holds this guest's own Velociraptor CA. Gitignored, and — DIFFERENCE 3
       # — NOT backed up: every client pinned to it is part of the same
@@ -453,6 +457,9 @@ secrets:
     file: ./wazuh/credentials/.rendered/manager.env
   dashboard_credentials:
     file: ./wazuh/credentials/.rendered/dashboard.env
+  # Velociraptor's, one value and so no template.
+  velociraptor_initial_admin_password:
+    file: ./velociraptor/.rendered/initial_admin_password
 
 networks:
   scratch:

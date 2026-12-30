@@ -77,6 +77,9 @@ What belongs to this guest alone:
 - `wazuh/certs.yml` and `wazuh/certs-tool/`: the 5.0 cert tool's input, and
   the tool itself, vendored at one sha256 (ADR-0094's rule).
 - `velociraptor/etc/`: its own Velociraptor CA, gitignored.
+- `velociraptor/.rendered/`: its first admin password, the Docker secret that
+  `soc`'s `velociraptor/entrypoint.sh` reads. Written by `render-config.sh`,
+  gitignored.
 
 ## The lab's detections, on 5.0
 

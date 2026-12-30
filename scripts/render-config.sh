@@ -3,8 +3,8 @@
 # Decrypt secrets and render the config files that cannot take environment
 # variables at runtime, and the stack's .env. Beside snmp_exporter's config,
 # the original case below, it writes Alertmanager's channel files, the trust
-# bundles, the SOC's Wazuh credentials and the login probe's accounts, each
-# for the stacks that have them.
+# bundles, the SOC's Wazuh and Velociraptor credentials and the login probe's
+# accounts, each for the stacks that have them.
 #
 # snmp_exporter reads its config once at startup and does no variable
 # expansion, so the community strings have to be substituted into a real file.
@@ -368,6 +368,13 @@ if [[ -d "${WAZUH_CRED_DIR}" ]]; then
   [[ -f "${WAZUH_CRED_DIR}/authd.pass" ]] && REQUIRED+=(WAZUH_REGISTRATION_PASSWORD)
 fi
 
+# Velociraptor's first admin password, in the same two stacks. A file and not a
+# compose variable, so no `${VAR:?}` guard names it and it is required here.
+VELOCIRAPTOR_DIR="${STACK_DIR}/velociraptor"
+if [[ -d "${VELOCIRAPTOR_DIR}" ]]; then
+  REQUIRED+=(VELOCIRAPTOR_INITIAL_ADMIN_PASSWORD)
+fi
+
 missing=()
 for var in "${REQUIRED[@]}"; do
   [[ -n "${!var:-}" ]] || missing+=("${var}")
@@ -596,6 +603,22 @@ if [[ -d "${WAZUH_CRED_DIR}" ]]; then
 fi
 
 # ---------------------------------------------------------------------------
+# Velociraptor's first admin password
+#
+# Read by stacks/soc/velociraptor/entrypoint.sh on a first start. 0644 inside a
+# 0700 directory for the reason above: the container's root has no capability
+# at all, so it cannot read a 0600 file the deploying user owns.
+# ---------------------------------------------------------------------------
+if [[ -d "${VELOCIRAPTOR_DIR}" ]]; then
+  info "rendering Velociraptor's first admin password"
+  velo_out="${VELOCIRAPTOR_DIR}/.rendered"
+  mkdir -p "${velo_out}"
+  chmod 700 "${velo_out}"
+  ( umask 077; printf '%s\n' "${VELOCIRAPTOR_INITIAL_ADMIN_PASSWORD}" > "${velo_out}/initial_admin_password" )
+  chmod 644 "${velo_out}/initial_admin_password"
+fi
+
+# ---------------------------------------------------------------------------
 # The login probe's accounts (ADR-0163), into probe/.rendered/credentials.json.
 # Optional, unlike every block above: the probe stays off (its compose profile)
 # until these keys exist, and a journey whose keys are absent is skipped. So
@@ -714,7 +737,6 @@ COMPOSE_VARS=(
   MINIFLUX_DBPASS
   MINIFLUX_ADMIN_PASSWORD
   WAZUH_INDEXER_ADMIN_PASSWORD
-  VELOCIRAPTOR_INITIAL_ADMIN_PASSWORD
   BLOODHOUND_DB_PASSWORD
   BLOODHOUND_ADMIN_PASSWORD
   BLOODHOUND_JWT_SIGNING_KEY
