@@ -361,10 +361,17 @@ services:
       VELOCIRAPTOR_HOSTNAME: ${VELOCIRAPTOR_HOSTNAME:-10.0.30.60}
       VELOCIRAPTOR_DATASTORE_PATH: /datastore/
       VELOCIRAPTOR_CONFIG_PATH: /etc/velociraptor/server.config.yaml
-      # Read once, on the first start, when the entrypoint creates the admin
-      # account. Change it in the GUI afterwards; this value is then inert.
-      VELOCIRAPTOR_INITIAL_ADMIN_PASSWORD: ${VELOCIRAPTOR_INITIAL_ADMIN_PASSWORD:?set in secrets/soc.sops.yaml}
+    # The first admin's password, a file and not a variable: the socket proxy
+    # returns a container's whole environment to Alloy. The image reads only a
+    # variable, and with none it creates `admin` with the password "password",
+    # so entrypoint.sh reads the file, on a first start only, and stops if it
+    # is missing. Change the password in the GUI afterwards; this value is then
+    # inert.
+    command: ["/bin/sh", "/entrypoint.sh"]
+    secrets:
+      - velociraptor_initial_admin_password
     volumes:
+      - ./velociraptor/entrypoint.sh:/entrypoint.sh:ro
       # The image generates server.config.yaml on first start by running
       # /bin/init.vql. This mounts THIS repository's copy of that file over
       # the image's, with two changes marked inside it: fixed ports, and the
@@ -811,6 +818,9 @@ secrets:
     file: ./wazuh/credentials/.rendered/manager.env
   dashboard_credentials:
     file: ./wazuh/credentials/.rendered/dashboard.env
+  # Velociraptor's, one value and so no template.
+  velociraptor_initial_admin_password:
+    file: ./velociraptor/.rendered/initial_admin_password
 
 # Two networks. Everything that talks to the indexer does so on `soc`; the
 # only things published are the ones with a client on the other side of the

@@ -162,6 +162,8 @@ wazuh/
                                  scripts/wazuh5_ruleset.py, never mounted
 velociraptor/
   init.vql                       the image's first-start VQL with two changes, marked inside
+  entrypoint.sh                  hands the image its first admin password from a Docker secret, which
+                                 scripts/render-config.sh writes to .rendered/; run by scratch too
   etc/                           the generated server config; gitignored — it holds a CA key. No
                                  stripped example is tracked: ADR-0030's server.config.yaml.example
                                  was never made
