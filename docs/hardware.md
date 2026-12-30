@@ -392,10 +392,9 @@ still in force. How each was bought, tested and fitted is in
 - Intel I226-V 2.5 GbE card on an M.2 B+M-key adapter (`8086:125c` rev 04,
   driver `igc`, MAC `02:26:26:xx:xx:xx`), the match of the card in `morpheus`.
   It was in `trinity`'s second M.2 slot until the power-off on 2026-11-03 and
-  has not been on the bus since 2026-11-06. **Where it is now is not
-  recorded.** Nothing on `trinity` uses it; a replacement for `morpheus` would
-  ([`restore-the-firewall.md`](runbooks/restore-the-firewall.md) §3). Its part
-  number is unread.
+  has not been on the bus since 2026-11-06. **It is now in the garage**, a loose
+  spare. Nothing on `trinity` uses it; a replacement for `morpheus` would
+  ([`restore-the-firewall.md`](runbooks/restore-the-firewall.md) §3).
 - 2 TB USB portable hard drive, `trinity`'s photo disk: Immich's originals,
   LUKS2 with `ext4` inside
   ([ADR-0054](adr/0054-encrypt-trinitys-disks-and-seal-the-root-key-to-the-tpm.md)).
