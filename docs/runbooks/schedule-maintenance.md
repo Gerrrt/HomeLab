@@ -237,16 +237,18 @@ so they install on the hypervisor and nowhere else.
 
 **`prune-images` is the agent hosts' copy of the `prune-images` row above.** It
 runs `docker image prune -a` on Mondays at 04:00, as the monitoring host's does.
-Unlike the monitoring host's, it leaves anonymous volumes alone. Those come from
-`make validate` and scratch runs, which happen on the monitoring host. It runs
+Unlike the monitoring host's, it leaves anonymous volumes alone. Those come mostly
+from `make validate` and scratch runs on the monitoring host, though a few can
+gather elsewhere: `garuda` held nine unused ones on 2026-12-29. It runs
 from `systemd/agent/homelab-prune-images.timer`. Nothing removed superseded
 images on an agent host before it, and on 2026-10-01 `odin`'s 30 GB root was at
 98%, 7.8 GB of it images no container used. It requires `/usr/bin/docker`, so
 `Saruman` reports it as one it cannot run. It is on `oracle`, `trinity`,
 `alexander`, `odin` and `fenrir`. A Docker host gets it only when someone runs
-the installer for it: the audits of 2026-12-29 found `eden` and `fimbulwinter` without it, and
+the installer for it: the audits of 2026-12-29 found `eden`, `fimbulwinter` and `garuda` without it.
 [`build-the-bloodhound-guest.md`](build-the-bloodhound-guest.md) §6 and
-[`build-fimbulwinter.md`](build-fimbulwinter.md) §7 now have the step. Like `zeek-mirror` it writes no `.prom`. It
+[`build-fimbulwinter.md`](build-fimbulwinter.md) §7 now have the step; `garuda`'s runbook has none yet.
+Like `zeek-mirror` it writes no `.prom`. It
 is not wrapped in `run-scheduled.sh`, so it has no `homelab_job_*` metrics, and a failed run shows only in
 `journalctl -u homelab-prune-images`. What would show it is the disk: on the
 lab guests, the estate's `GuestDiskWillFillIn24h` and `GuestDiskCritical`,
