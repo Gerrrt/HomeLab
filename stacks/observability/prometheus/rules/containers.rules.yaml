@@ -163,8 +163,9 @@ groups:
         # 0.90 sits well clear of measured behaviour: the highest RSS-to-limit
         # ratio anywhere in the 14 days the limits were derived from is loki at
         # 66% (1015 MiB against 1536M), during the 2026-08-29 ingest flood
-        # (#286) rather than under routine load. Every other service stays
-        # under 20% of its own ceiling.
+        # (#286) rather than under routine load. Every other service stayed
+        # under 20% of its own ceiling. loki's limit has been 1024M since
+        # 2026-12-29, and its 30-day working-set peak then was 51% of that.
         expr: |
           container_memory_rss{name!=""}
           / (container_spec_memory_limit_bytes{name!=""} > 0) > 0.90

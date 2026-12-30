@@ -953,7 +953,9 @@ Where things get broken on purpose.
   ([#414](https://github.com/Gerrrt/HomeLab/issues/414)), and all six were
   rebuilt from the templates on 2026-10-07
   ([`build-the-lab-domain.md`](runbooks/build-the-lab-domain.md),
-  [#448](https://github.com/Gerrrt/HomeLab/issues/448)). The four
+  [#448](https://github.com/Gerrrt/HomeLab/issues/448)), and again on
+  2026-12-09 in the first Phoenix drill
+  ([`run-the-phoenix-drill.md`](runbooks/run-the-phoenix-drill.md)). The four
   that are not DCs hold DHCP reservations, read from `morpheus`'s
   `config.xml` on 2026-09-26; the two DCs, `bahamut` and `leviathan`, set
   their addresses statically inside Windows (`roles/base`). They run per session, so an absence from the
@@ -1139,9 +1141,9 @@ Where things get broken on purpose.
   away before the attack VM starts taking leases from the same pool.
 - A second hypervisor, `gandalf`, carries the attack tooling and the
   deliberately-vulnerable targets. It is installed (Proxmox VE 9,
-  2026-11-07). Its guests are the attack VM `ragnarok` (VMID 130, made
-  2026-11-09), `fimbulwinter` (131) and `gjallarhorn` (132), both described
-  below, and the targets on `vmbr1`: three hand-built Linux targets,
+  2026-11-07). Its guests are the attack VM `ragnarok` (VMID 130, first made
+  2026-11-09, rebuilt 2026-12-11), `fimbulwinter` (131) and `gjallarhorn`
+  (132), both described below, and the targets on `vmbr1`: three hand-built Linux targets,
   VMIDs 100–102 at `172.30.30.100`–`.102` (made 2026-11-10), a working list
   kept in [`build-the-playground.md`](runbooks/build-the-playground.md) §6, and
   the two Defender-on Windows targets `grendel` (103, Windows 11 Pro) and
@@ -1177,12 +1179,13 @@ Where things get broken on purpose.
   A third range guest, `gjallarhorn` (VMID 132) at `10.0.30.33`, is the durable
   Sliver team server ([ADR-0214](adr/0214-run-a-durable-sliver-team-server-behind-cloud-redirectors.md),
   [`build-gjallarhorn.md`](runbooks/build-gjallarhorn.md)): on VLAN 30 only, not
-  on `vmbr1`, on demand rather than always on. It brings up an outbound
-  WireGuard tunnel to a disposable cloud redirector over this segment's
-  already-open egress, so implants reach the redirector's public `:443` and no
-  inbound hole opens on the house. That tunnel is the one sanctioned off-estate
-  C2 path, outbound only, and runs the opposite direction to the remote-access
-  path below, which it should not be confused with.
+  on `vmbr1`, on demand rather than always on. For an exercise it brings
+  up an outbound WireGuard tunnel to a disposable cloud redirector over this
+  segment's already-open egress, so implants reach the redirector's public
+  `:443` and no inbound hole opens on the house. That tunnel is the one
+  sanctioned off-estate C2 path, outbound only, and runs the opposite direction
+  to the remote-access path below, which it should not be confused with. It is
+  not configured as of 2026-12-30: Sliver runs, but there is no `wg-c2.conf`.
 
 - **The WireGuard peers live on `172.31.0.0/24`, and it is routed rather than
   translated**

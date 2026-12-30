@@ -211,17 +211,17 @@ tests:
         alertname: ContainerNearMemoryLimit
         exp_alerts: []
 
-  # --- ContainerNearMemoryLimit: quiet at the worst thing actually measured --
-  # loki's 1015 MiB peak against its 1536M limit is 66%, and that peak is the
-  # 2026-08-29 ingest flood (#286) rather than routine load — the worst input
-  # fourteen days could offer, and still a third clear of the threshold. If
-  # this ever fires, the limits are wrong and not merely the workload.
+  # --- ContainerNearMemoryLimit: quiet at loki's 30-day peak --------------
+  # loki's 30-day peak on 2026-12-29 was a 521 MiB working set, 51% of its
+  # 1024M limit. RSS is lower still, so the series below overstates it. The
+  # 2026-08-29 flood (#286) reached 1015 MiB of RSS, 99% of this limit, and is
+  # no longer something this rule should be quiet about.
   - interval: 1m
     input_series:
       - series: 'container_memory_rss{name="loki",instance="prometheus",host="prometheus",job="integrations/cadvisor"}'
-        values: "1064304640x25"
+        values: "545804288x25"
       - series: 'container_spec_memory_limit_bytes{name="loki",instance="prometheus",host="prometheus",job="integrations/cadvisor"}'
-        values: "1610612736x25"
+        values: "1073741824x25"
     alert_rule_test:
       - eval_time: 20m
         alertname: ContainerNearMemoryLimit
@@ -251,8 +251,8 @@ tests:
 
   # --- ContainerNearMemoryLimit: an unlimited container is not divided by 0 --
   # cAdvisor reports container_spec_memory_limit_bytes = 0 for a container with
-  # no mem_limit — every profile service in compose.yaml, and anything else
-  # running on this host. Without the `> 0` filter the division yields +Inf,
+  # no mem_limit — every profile service in compose.yaml but `probe`, and
+  # anything else running on this host. Without the `> 0` filter the division yields +Inf,
   # which is > 0.90, and every unlimited container on the box alerts forever.
   # This asserts silence for an input that is 4 GiB of RSS, so it is silence
   # from the guard rather than from a small number.

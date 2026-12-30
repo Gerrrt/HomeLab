@@ -3,6 +3,9 @@
 **Status:** Accepted · 2026-09 · amends the naming clause of
 [ADR-0016](0016-open-casabonita-inward-and-keep-it-terminal-outward.md)
 
+> Partly superseded by [ADR-0236](0236-keep-trinity-out-of-the-firewalls-recovery.md): the
+> name `zion` is no longer reserved, and `trinity` has only the tier's job.
+
 ## Context
 
 [ADR-0016](0016-open-casabonita-inward-and-keep-it-terminal-outward.md) named
