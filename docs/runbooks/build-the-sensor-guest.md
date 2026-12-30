@@ -378,10 +378,11 @@ docker info --format '{{.Driver}}'   # overlay2
 ```
 
 `fenrir` was built before §3 had that step, read `overlayfs`, and was switched
-on 2026-12-30. On a guest that still reads `overlayfs`, switch it. **Zeek captures nothing from the `make down`
-until `make up` has downloaded its images again**, and what crosses the bridge
-in between is not recovered. On `fenrir` that was about 40 seconds;
-`GuestServiceUnhealthy` fires if it takes more than fifteen minutes. The named volumes and `/srv/sensor-data` survive.
+on 2026-12-30. On a guest that still reads `overlayfs`, switch it. **Zeek
+captures nothing from the `make down` until `make up` has downloaded its images
+again**, and what crosses the bridge in between is not recovered. On `fenrir`
+that was about 40 seconds; `GuestServiceUnhealthy` fires if it takes more than
+fifteen minutes. The named volumes and `/srv/sensor-data` survive.
 
 ```bash
 df -h /
