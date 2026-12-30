@@ -368,6 +368,49 @@ Install Docker, `sops`, `age` and `make`, and clone the repository, as
 `alexander`'s §3 describes, into `~/code/Gerrrt/HomeLab`. That is the path
 `fenrir` has, and the one the commands below use.
 
+**Check the image store before going on.** That §3 writes `daemon.json` before
+Docker is installed, and says why: on Docker's containerd store, Alloy's
+cAdvisor exports only the root cgroup, so `sensor-zeek` has no
+`container_memory_rss` and no `container_oom_events_total`.
+
+```bash
+docker info --format '{{.Driver}}'   # overlay2
+```
+
+`fenrir` was built before §3 had that step, read `overlayfs`, and was switched
+on 2026-12-30. On a guest that still reads `overlayfs`, switch it. **Zeek
+captures nothing from the `make down` until `make up` has downloaded its images
+again**, and what crosses the bridge in between is not recovered. On `fenrir`
+that was about 40 seconds; `GuestServiceUnhealthy` fires if it takes more than
+fifteen minutes. The named volumes and `/srv/sensor-data` survive.
+
+```bash
+df -h /
+cd ~/code/Gerrrt/HomeLab && make down STACK=sensor
+docker image prune -a
+sudo install -d -m 0755 /etc/docker
+echo '{ "features": { "containerd-snapshotter": false } }' | sudo tee /etc/docker/daemon.json
+sudo systemctl restart docker
+docker info --format '{{.Driver}}'   # overlay2
+make up STACK=sensor
+```
+
+The prune comes before the switch, on purpose. Images left in the containerd
+store stay on the 30 GB root, and after the switch neither `docker image ls`
+nor the weekly prune below can see them. It removes every image on the guest,
+the lint tools' included. If `/etc/docker/daemon.json` already exists, add the
+key to it instead of overwriting it.
+
+With the stack up, on a new guest or a switched one, cAdvisor must name the
+container:
+
+```bash
+curl -s http://127.0.0.1:12345/api/v0/component/prometheus.exporter.cadvisor.dockermetrics/metrics \
+  | grep '^container_memory_rss.*name="sensor-zeek"'
+```
+
+No output, with only an `id="/"` series in its place, is the fault above.
+
 The stack has one secret: `fenrir`'s token for the lab's ingest proxy
 ([#834](https://github.com/Gerrrt/HomeLab/issues/834)). Before it, the stack
 had none and was brought up with plain `docker compose`. Create the key and
