@@ -1,7 +1,7 @@
 {
   "uid": "homelab-docker",
   "title": "Docker Containers",
-  "description": "cAdvisor metrics collected by the Alloy agent on each Docker host. Covers CPU, memory, network, restarts and OOM kills.",
+  "description": "cAdvisor metrics collected by the Alloy agent on each Docker host. Covers CPU, memory, network and restarts, with OOM kills from the kernel log.",
   "tags": [
     "homelab",
     "docker",
@@ -526,10 +526,10 @@
     {
       "type": "stat",
       "title": "OOM kills (24h)",
-      "description": "",
+      "description": "Kills at a container's mem_limit, from the kernel's log. The kernel names no container, so the Container filter does not apply.",
       "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
+        "type": "loki",
+        "uid": "loki"
       },
       "gridPos": {
         "h": 4,
@@ -577,12 +577,13 @@
       "targets": [
         {
           "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
+            "type": "loki",
+            "uid": "loki"
           },
           "editorMode": "code",
-          "expr": "sum(increase(container_oom_events_total{host=~\"$host\", name=~\"$container\"}[24h]))",
+          "expr": "sum(count_over_time({log_type=\"journal\", transport=\"kernel\", host=~\"$host\"} |= \"oom-kill:constraint=CONSTRAINT_MEMCG\" |= \"oom_memcg=/system.slice/docker-\" [24h])) or vector(0)",
           "legendFormat": "__auto",
+          "queryType": "instant",
           "range": false,
           "instant": true,
           "refId": "A"

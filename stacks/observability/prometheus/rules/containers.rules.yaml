@@ -71,19 +71,10 @@ groups:
           summary: "Container {{ $labels.name }} on {{ $labels.host }} is restarting repeatedly"
           description: "At least {{ $value }} starts in 15 minutes, scrape-limited."
 
-      - alert: ContainerOomKilled
-        # cAdvisor's OOM events, so Docker's cgroups only. The machine-wide
-        # killer is KernelOomKill's and a systemd unit's is UnitOomKilled's,
-        # both Loki rules in security.rules.yaml (#903).
-        expr: increase(container_oom_events_total{name!=""}[15m]) > 0
-        labels:
-          component: containers
-          severity: warning
-          category: capacity
-        annotations:
-          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#containers"
-          first_step: "Check {{ $labels.name }}'s mem_limit in its compose.yaml and its log"
-          summary: "Container {{ $labels.name }} was OOM-killed"
+      # ContainerOomKilled is not here: it is a Loki rule, in
+      # loki/rules/security.rules.yaml. container_oom_events_total cannot
+      # move, because cAdvisor counts kills from /dev/kmsg and Alloy's
+      # container has none.
 
       - alert: ContainerHighMemory
         # Measured against the host, not against a limit, and it stays that way

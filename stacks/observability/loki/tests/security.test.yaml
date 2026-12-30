@@ -1180,6 +1180,54 @@ tests:
               pgtables:1200kB oom_score_adj:0
     expect: []
 
+  # --- ContainerOomKilled ------------------------------------------------------
+  # The kernel's two lines for a container at its mem_limit, as fenrir logged
+  # them on 2026-12-30 for throwaway containers killed on purpose.
+  - alert: ContainerOomKilled
+    name: a kill at a container's mem_limit fires once, naming the container
+    streams:
+      - labels: {log_type: journal, host: oracle, transport: kernel}
+        entries:
+          - before: 10m
+            line: "oom-kill:constraint=CONSTRAINT_MEMCG,nodemask=(null),cpuset=docker-14c4c34312976e3b4410f7856c202961e426964d71b169f9b69b6eda760dd7b5.scope,mems_allowed=0,oom_memcg=/system.slice/docker-14c4c34312976e3b4410f7856c202961e426964d71b169f9b69b6eda760dd7b5.scope,task_memcg=/system.slice/docker-14c4c34312976e3b4410f7856c202961e426964d71b169f9b69b6eda760dd7b5.scope,task=tail,pid=257333,uid=0"
+          - before: 10m
+            line: >-
+              Memory cgroup out of memory: Killed process 257333 (tail)
+              total-vm:33820kB, anon-rss:32228kB, file-rss:836kB,
+              shmem-rss:0kB, UID:0 pgtables:108kB oom_score_adj:0
+      - labels: {log_type: journal, host: trinity, transport: kernel}
+        entries:
+          - before: 5m
+            line: "oom-kill:constraint=CONSTRAINT_MEMCG,nodemask=(null),cpuset=docker-62e4afb5b5d908efb258d22a6110e7f6bdbf9612ed2b36e1808c59d4a48ed024.scope,mems_allowed=0,oom_memcg=/system.slice/docker-62e4afb5b5d908efb258d22a6110e7f6bdbf9612ed2b36e1808c59d4a48ed024.scope,task_memcg=/system.slice/docker-62e4afb5b5d908efb258d22a6110e7f6bdbf9612ed2b36e1808c59d4a48ed024.scope,task=tail,pid=259479,uid=0"
+    expect:
+      - {host: oracle, container_id: 14c4c3431297, oom_task: tail}
+      - {host: trinity, container_id: 62e4afb5b5d9, oom_task: tail}
+
+  - alert: ContainerOomKilled
+    name: the whole host running out, a unit's own cap, and a forged line do not
+    streams:
+      # The machine-wide killer picked a container's process. KernelOomKill's.
+      - labels: {log_type: journal, host: oracle, transport: kernel}
+        entries:
+          - before: 5m
+            line: "oom-kill:constraint=CONSTRAINT_NONE,nodemask=(null),cpuset=docker-14c4c34312976e3b4410f7856c202961e426964d71b169f9b69b6eda760dd7b5.scope,mems_allowed=0,global_oom,task_memcg=/system.slice/docker-14c4c34312976e3b4410f7856c202961e426964d71b169f9b69b6eda760dd7b5.scope,task=tail,pid=257333,uid=0"
+      # A systemd unit at its MemoryMax=. UnitOomKilled's.
+      - labels: {log_type: journal, host: trinity, transport: kernel}
+        entries:
+          - before: 5m
+            line: "oom-kill:constraint=CONSTRAINT_MEMCG,nodemask=(null),cpuset=docker-14c4c34312976e3b4410f7856c202961e426964d71b169f9b69b6eda760dd7b5.scope,mems_allowed=0,oom_memcg=/system.slice/someapp.service,task_memcg=/system.slice/someapp.service,task=node,pid=5120,uid=0"
+      # `logger` can write the sentence, but not over the kernel transport.
+      - labels: {log_type: journal, host: trinity, unit: session-4.scope, transport: syslog}
+        entries:
+          - before: 4m
+            line: "oom-kill:constraint=CONSTRAINT_MEMCG,nodemask=(null),cpuset=docker-62e4afb5b5d908efb258d22a6110e7f6bdbf9612ed2b36e1808c59d4a48ed024.scope,mems_allowed=0,oom_memcg=/system.slice/docker-62e4afb5b5d908efb258d22a6110e7f6bdbf9612ed2b36e1808c59d4a48ed024.scope,task_memcg=/system.slice/docker-62e4afb5b5d908efb258d22a6110e7f6bdbf9612ed2b36e1808c59d4a48ed024.scope,task=tail,pid=259479,uid=0"
+      # syslog's copy of the kernel's line, which would count each kill twice.
+      - labels: {log_type: syslog, host: oracle}
+        entries:
+          - before: 3m
+            line: "2026-12-30T04:40:35.488114+00:00 oracle kernel: oom-kill:constraint=CONSTRAINT_MEMCG,nodemask=(null),cpuset=docker-62e4afb5b5d908efb258d22a6110e7f6bdbf9612ed2b36e1808c59d4a48ed024.scope,mems_allowed=0,oom_memcg=/system.slice/docker-62e4afb5b5d908efb258d22a6110e7f6bdbf9612ed2b36e1808c59d4a48ed024.scope,task_memcg=/system.slice/docker-62e4afb5b5d908efb258d22a6110e7f6bdbf9612ed2b36e1808c59d4a48ed024.scope,task=tail,pid=259479,uid=0"
+    expect: []
+
   # --- UnitOomKilled -----------------------------------------------------------
   # systemd's verdict, as PID 1 writes it: the stream's `unit` is init.scope,
   # and the unit that died is the line's prefix (#903). The lines are the

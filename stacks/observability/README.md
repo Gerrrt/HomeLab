@@ -80,7 +80,7 @@ prometheus/
   targets/snmp.yaml        SNMP targets — hot-reloaded, no restart needed
   targets/node.yaml        node_exporter scrapes, for the hosts that run no Alloy (smaug, heimdall)
   targets/blackbox*.yaml   probe targets, http, dns and latency — hot-reloaded, no restart
-  rules/*.rules.yaml       214 alert rules: host, network, ups, containers, blackbox,
+  rules/*.rules.yaml       213 alert rules: host, network, ups, containers, blackbox,
                            dns, backup, ids, deploy, stack, internet, slo, watchdog,
                            range and controls
   tests/*.test.yaml        promtool unit tests — assert the rules can fire
@@ -89,7 +89,7 @@ alertmanager/
   alertmanager.yaml        severity + category routing, inhibition
 loki/
   loki-config.yaml         single-binary, filesystem, 30-day retention
-  rules/*.rules.yaml       42 LogQL rules, security, deception, display, Home Assistant, watchdog and NUT, evaluated by Loki's ruler
+  rules/*.rules.yaml       43 LogQL rules, security, deception, display, Home Assistant, watchdog and NUT, evaluated by Loki's ruler
   tests/*.test.yaml        LogQL rule tests — a firing and a quiet case for every rule
 alloy/                     the agent config — Alloy loads the directory
   config.alloy             every monitored host: the metrics pipeline

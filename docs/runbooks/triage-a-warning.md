@@ -140,7 +140,10 @@ The alert clears at the collector's next successful run.
 `ContainerRestartLoop`, `ContainerOomKilled`, `ContainerHighMemory`,
 `ContainerNearMemoryLimit`, `ContainerGone` and `ContainerNotRunning`.
 
-1. On the host the alert names, see how the container exited:
+1. On the host the alert names, see how the container exited.
+   `ContainerOomKilled` gives an id in place of a name;
+   `docker ps -a | grep <id>` has the name. No match means it was recreated
+   since:
 
    ```bash
    docker ps -a --filter name=<container>

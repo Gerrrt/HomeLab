@@ -303,9 +303,10 @@ groups:
       # on any guest that pushes here. Until 2026-12-30 nothing said so.
       #
       # NOT the estate's ContainerOomKilled, and so not its name. That reads
-      # cAdvisor's container_oom_events_total, which fenrir exports for every
-      # container and which stayed at 0 through real container OOM kills
-      # there (2026-12-30): a copy would pass its unit test and never fire.
+      # the kernel's log in the estate's Loki. Nor cAdvisor's
+      # container_oom_events_total, which fenrir exports for every container
+      # and which stayed at 0 through real container OOM kills there
+      # (2026-12-30): a rule on it would pass its unit test and never fire.
       # This is NasOomKill's counter instead, the kernel's own, machine-wide
       # and memory-cgroup alike; one of those kills moved it from 2 to 3. It
       # comes from node_exporter, so it also covers a guest whose cAdvisor
