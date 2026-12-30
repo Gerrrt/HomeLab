@@ -475,10 +475,13 @@ artefacts under `.rendered/` and `.env`, which are plaintext by design, are
 protected by nothing but mode 600. Permissions mean nothing to a disk read on
 another machine.
 
-The default services cannot page out, because each sets `memswap_limit` equal to
-its `mem_limit`. The services behind a profile set neither, so they can: among
-them `probe`, which holds the login probe's credentials. The host's own processes
-swap freely, and older pages may still be in `/swap.img`.
+No container on `prometheus` or `trinity` may page out, once
+`make install-host-units` has put `docker-.scope.d/10-homelab-no-swap.conf` in
+place. `install-host-units.sh --check` fails on either host while a running
+container still may. Compose's `memswap_limit` equal to `mem_limit` is not enough
+by itself: the next `systemctl daemon-reload` undoes it. Until the drop-in,
+containers did page out, Grafana among them, so their older pages may still be in
+`/swap.img`. The host's own processes swap freely.
 
 This is accepted, not scheduled: the threat model excludes physical access to the
 rack, and full-disk encryption on a headless host needs a passphrase nobody is
@@ -548,8 +551,9 @@ exception in any stack, and every image is pinned to an exact version and digest
 - **No capabilities**: `cap_drop: [ALL]` and `no-new-privileges`. Caddy adds
   `NET_BIND_SERVICE` back, and speedtest-tracker the six its init needs.
 - **A read-only root filesystem and a real init**, but for speedtest-tracker.
-- **A chosen `pids_limit`, and a memory limit**, with no swap but for the services
-  behind a profile.
+- **A chosen `pids_limit`, and a memory limit** but for the services behind a
+  profile. None may swap: a systemd drop-in on the host holds that, not compose
+  alone (see [above](#everything-above-sits-on-an-unencrypted-disk)).
 
 **What is published.** Alertmanager, Prometheus, Loki and the Alloy debug UI bind
 to `127.0.0.1` only, and `snmp-exporter` is not published at all

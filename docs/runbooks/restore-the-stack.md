@@ -450,7 +450,8 @@ make install-host-units
 The last line of the install says `installed homelab-host-firewall.service
 and /etc/homelab/host-firewall.nft (inactive); not started here`. `--check`
 must end with no `FAIL`. Its line for the firewall reads
-`the installed host firewall matches systemd/host/ (inactive)`.
+`the installed host firewall matches systemd/host/ (inactive)`. Its last line
+says that none of the running containers may swap.
 
 Check that the ruleset parses in both modes. Neither command changes
 anything:

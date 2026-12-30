@@ -337,19 +337,29 @@ docker ps > /dev/null && echo docker-ok
 
 Deploy from this checkout: `make render` writes into the tree it runs from.
 
-Then the one host unit `trinity` takes from `systemd/host/`:
+Then the two host units `trinity` takes from `systemd/host/`:
 
 ```bash
 cd ~/code/Gerrrt/HomeLab
 make install-host-units PROFILE=sensitive
 ```
 
-It puts `-m conntrack --ctstate INVALID -j DROP` at the head of
+The first puts `-m conntrack --ctstate INVALID -j DROP` at the head of
 `DOCKER-USER`, after this and every later start of Docker. Without it, a
 container's late RST or FIN leaves with its `172.16/12` address and lands in
 `morpheus`'s block log
 ([ADR-0153](../adr/0153-drop-conntrack-invalid-packets-in-docker-user.md)).
-It ends by printing `DOCKER-USER`, with that rule first.
+The install prints `DOCKER-USER`, with that rule first.
+
+The second, `docker-.scope.d/10-homelab-no-swap.conf`, denies swap to every
+container. Compose asks for that too, but a `systemctl daemon-reload` undoes
+compose's setting and not this one. With no container running yet, the install
+skips its check of them. Run it once the stack is up, and its last line says
+that none of the running containers may swap:
+
+```bash
+./scripts/install-host-units.sh --check
+```
 
 ## 5. The photo disk
 

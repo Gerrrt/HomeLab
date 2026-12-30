@@ -93,6 +93,11 @@ x-service-defaults: &service-defaults
 # container_memory_swap over the window is 70 MiB (prometheus), 17 (alloy),
 # 12 (loki) and under 5 for the rest.
 #
+# These lines alone do not keep it off. runc does not tell systemd about a
+# swap limit of 0, so the next `systemctl daemon-reload` lifts it from every
+# running container. systemd/host/docker-.scope.d/10-homelab-no-swap.conf
+# holds it instead, for `probe` too (`make install-host-units`).
+#
 # These are enforcement. Detection stays separate: ContainerHighMemory divides
 # by machine_memory_bytes (#63), and ContainerNearMemoryLimit in
 # containers.rules.yaml is the limit-relative complement.
