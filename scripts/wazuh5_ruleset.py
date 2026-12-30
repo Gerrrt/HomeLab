@@ -64,6 +64,7 @@ import re
 import subprocess
 import sys
 from collections.abc import Callable
+from unittest import mock
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "scripts"))
@@ -437,6 +438,16 @@ def promote(api: Api, rs: dict, space: str, log: Callable[[str], None]) -> None:
 
     A promotion offers every change in the space. Anything else someone has
     left in draft or test (an experiment, another integration) stays where it is.
+
+    The policy goes last, in a promotion of its own. Within one promotion the
+    5.0.0 indexer writes the policy first, with the source space's hash on it,
+    and the decoders after it. A cluster-state update in between makes the
+    indexer load the space as it stands: with no decoders the engine drops the
+    space's environment and answers 200, and the hash is recorded as loaded.
+    When the promotion ends the hash is the same one, so the space is never
+    sent again and logtest says it does not exist until the indexer restarts.
+    With everything else already there, the new hash only ever names a whole
+    space.
     """
     mine = owned(api, rs, space) | owned(api, rs, NEXT_SPACE[space])
     offered = ok(api, "GET", f"{CM}/promote?space={space}")["changes"]
@@ -447,7 +458,12 @@ def promote(api: Api, rs: dict, space: str, log: Callable[[str], None]) -> None:
     if not any(changes.values()):
         log(f"{space}: nothing to promote")
         return
-    ok(api, "POST", f"{CM}/promote", {"space": space, "changes": changes})
+    for step in (
+        {k: [] if k == "policy" else v for k, v in changes.items()},
+        {k: v if k == "policy" else [] for k, v in changes.items()},
+    ):
+        if any(step.values()):
+            ok(api, "POST", f"{CM}/promote", {"space": space, "changes": step})
     n = sum(len(v) for v in changes.values())
     log(f"promoted {n} change{'s' * (n != 1)} from {space}")
 
@@ -611,9 +627,15 @@ class FakeIndexer:
 
     Like the real one, each space holds its own copy of every document, and a
     promotion copies (or deletes) the documents that differ from the next space.
+
+    It also loads its engine as the 5.0.0 indexer does (EngineContentLoader).
+    A promotion writes the policy first, with the source space's hash on it,
+    and any cluster-state update meanwhile starts a pass: a space whose hash is
+    new is sent as it stands, one without decoders drops its environment, and
+    either way the hash counts as loaded. Here a pass follows every write.
     """
 
-    KINDS = ("integrations", "decoders", "rules", "policy")
+    KINDS = ("policy", "integrations", "decoders", "rules")
 
     def __init__(self, match: Callable[[dict, dict], bool]) -> None:
         self.store: dict[str, dict[str, dict[str, dict]]] = {
@@ -623,6 +645,22 @@ class FakeIndexer:
         self.calls: list[str] = []
         self.match = match
         self.n = 0
+        self.hashes = {sp: self._hash(sp) for sp in ("test", "custom")}
+        self.loaded = dict(self.hashes)
+        self.environments = {"standard"}
+
+    def _hash(self, sp: str) -> str:
+        """The space's hash, which reaches its documents through its policy."""
+        return json.dumps(self.store[sp], sort_keys=True) if self.store[sp]["policy"] else ""
+
+    def _load(self, sp: str) -> None:
+        (self.environments.add if self.store[sp]["decoders"] else self.environments.discard)(sp)
+
+    def _pass(self) -> None:
+        for sp, want in self.hashes.items():
+            if self.loaded[sp] != want:
+                self.loaded[sp] = want
+                self._load(sp)
 
     def _id(self) -> str:
         self.n += 1
@@ -675,15 +713,28 @@ class FakeIndexer:
         if kind == "promote" and method == "GET":
             return 200, {"changes": self._diff(path.rsplit("=", 1)[1])}
         if kind == "promote":
-            here, there = self.store[b["space"]], self.store[NEXT_SPACE[b["space"]]]
-            for k, entries in b["changes"].items():
+            if set(b["changes"]) != set(self.KINDS):
+                return 400, {"message": "All resource type lists are required in changes"}
+            to = NEXT_SPACE[b["space"]]
+            here, there = self.store[b["space"]], self.store[to]
+            if here["decoders"]:
+                self.environments.add(to)
+            for k in self.KINDS:
+                entries = b["changes"][k]
+                if k == "policy" and entries:
+                    self.hashes[to] = self._hash(b["space"])
                 for i in (e["id"] for e in entries):
                     if i in here[k]:
                         there[k][i] = dict(here[k][i])
                     else:
                         there[k].pop(i, None)
+                self._pass()
+            self.hashes[to] = self._hash(to)
+            self._pass()
             return 200, {"message": "Promotion completed successfully."}
         if path == f"{CM}/logtest/normalization":
+            if b["space"] not in self.environments:
+                return 400, {"message": f"The '{b['space']}' environment does not exist.", "status": 400}
             doc = {"wazuh": {"integration": {"name": "x"}}, "event": {"original": b["event"]}, "space": b["space"]}
             if b["space"] == "test" and "4662" not in b["event"]:
                 doc["wazuh"]["space"] = {"event_discarded": True}
@@ -934,6 +985,13 @@ def self_test() -> int:
             }
         },
     }
+    early = FakeIndexer(lambda r, d: False)
+    sync_draft(early, tiny, lambda line: None)
+    promote(early, tiny, "draft", lambda line: None)
+    t("test" in early.environments, "a load in the middle of a promotion does not cost the engine the space")
+    promote(early, tiny, "test", lambda line: None)
+    t("custom" in early.environments, "nor does one in the middle of the promotion to custom")
+
     fake = FakeIndexer(lambda r, doc: f"<EventID>{r.get('code')}</EventID>" in doc["event"]["original"])
     fake.store["standard"]["integrations"]["std"] = {"id": "std", "metadata": {"title": "windows-security"}}
     lines: list[str] = []
@@ -1054,7 +1112,9 @@ def self_test() -> int:
 
 def main() -> int:
     if "--self-test" in sys.argv[1:]:
-        return self_test()
+        # engine_ready's five minutes would otherwise be waited out for real.
+        with mock.patch("time.sleep"):
+            return self_test()
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("command", choices=["check", "load", "replay"])
     ap.add_argument("--container", default=CONTAINER, help=f"the indexer's container (default {CONTAINER})")
