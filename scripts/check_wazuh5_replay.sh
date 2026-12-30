@@ -27,12 +27,22 @@
 # space, since the standard integrations are what each case is normalized
 # through first.
 #
+# It skips, and says so, on a host without the memory free: the indexer's
+# whole limit and 2 GiB for everything else. On 2026-12-30 `prometheus`, with
+# 7 GiB in all, ran out and the kernel killed a 3 GB java.
+#
 # Usage: scripts/check_wazuh5_replay.sh [--skips-file PATH] [--ruleset DIR]
+#        scripts/check_wazuh5_replay.sh --room N
 #   --ruleset     replay this ruleset rather than stacks/soc/wazuh/ruleset (for
 #                 check_detection_config.sh's --root); the image still comes
 #                 from this checkout
-#   --skips-file  append the reason when docker is unreachable, as the other
-#                 docker-backed checks do, so require-no-skip.sh can fail it
+#   --skips-file  append the reason when docker is unreachable or memory is
+#                 short, as the other docker-backed checks do, so
+#                 require-no-skip.sh can fail it
+#   --room N      boot nothing: exit 0 if N replays at once would fit, or print
+#                 why not and exit 1. For a caller that starts several, since
+#                 each would otherwise count the same free memory as its own
+#   HL_MEMINFO    read this instead of /proc/meminfo, for the self-test
 #   KEEP=1        leave the indexer running and its work directory in place,
 #                 to debug a failing case with `wazuh5_ruleset.py replay
 #                 --container <name>`; remove both by hand afterwards
@@ -41,11 +51,15 @@ set -uo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SKIPS_FILE=""
 RULESET="${REPO_ROOT}/stacks/soc/wazuh/ruleset"
+INDEXER_MIB=3584  # the container's --memory
+RESERVE_MIB=2048  # left for the host and for whatever runs beside this
+ROOM=""
 while (($#)); do
   case "$1" in
     --skips-file) SKIPS_FILE="${2:?--skips-file needs a path}"; shift 2 ;;
     --ruleset) RULESET="${2:?--ruleset needs a directory}"; shift 2 ;;
-    *) echo "usage: $0 [--skips-file PATH] [--ruleset DIR]" >&2; exit 2 ;;
+    --room) ROOM="${2:?--room needs a number}"; shift 2 ;;
+    *) echo "usage: $0 [--skips-file PATH] [--ruleset DIR] | --room N" >&2; exit 2 ;;
   esac
 done
 
@@ -57,7 +71,23 @@ skip() {
   exit 0
 }
 
+# room_for N: whether N replays fit, printing why not. A host with no
+# MemAvailable to read (a Mac, whose Docker is a VM) is let through.
+room_for() {
+  local need=$(($1 * INDEXER_MIB + RESERVE_MIB)) free
+  free="$(awk '$1 == "MemAvailable:" { print int($2 / 1024) }' "${HL_MEMINFO:-/proc/meminfo}" 2>/dev/null)"
+  [[ -z "${free}" ]] || ((free >= need)) && return 0
+  echo "not enough free memory for the Wazuh 5.0 replay: ${free} MiB available, ${need} MiB needed"
+  return 1
+}
+if [[ -n "${ROOM}" ]]; then
+  [[ "${ROOM}" =~ ^[1-9][0-9]*$ ]] || { echo "--room needs a number, got '${ROOM}'" >&2; exit 2; }
+  room_for "${ROOM}"
+  exit
+fi
+
 docker info >/dev/null 2>&1 || skip "docker is not reachable: the Wazuh 5.0 replay did not run"
+short="$(room_for 1)" || skip "${short}"
 image="$(COMPOSE_FILE="${REPO_ROOT}/stacks/soc/compose.yaml" "${REPO_ROOT}/scripts/image-for.sh" wazuh.indexer)" \
   && [[ -n "${image}" ]] || fail "could not resolve wazuh.indexer's image from stacks/soc/compose.yaml"
 
@@ -100,7 +130,7 @@ umask 022
 
 c=/usr/share/wazuh-indexer/config/certs
 if ! docker run -d --name "${name}" --hostname wazuh.indexer --network none \
-    --memory 3584m --memory-swap 3584m \
+    --memory "${INDEXER_MIB}m" --memory-swap "${INDEXER_MIB}m" \
     -e OPENSEARCH_JAVA_OPTS="-Xms2g -Xmx2g" -e bootstrap.memory_lock=false \
     -e network.host=127.0.0.1 -e node.name=wazuh.indexer \
     -e cluster.initial_cluster_manager_nodes=wazuh.indexer -e discovery.seed_hosts=wazuh.indexer \

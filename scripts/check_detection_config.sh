@@ -22,8 +22,8 @@
 #     the one the rules give (ADR-0190).
 #
 # In the pinned images, when docker is reachable (SKIP otherwise):
-#   - scripts/check_wazuh5_replay.sh: every case in the ruleset's tests/
-#     replayed in a throwaway copy of soc's own 5.0 indexer, the rules each
+#   - scripts/check_wazuh5_replay.sh (SKIP too where memory is short): every
+#     case in the ruleset's tests/ replayed in a throwaway copy of soc's own 5.0 indexer, the rules each
 #     event must raise, or that none of ours fires on a near miss;
 #   - `zeek --parse-only` in compose.yaml's zeek, with local.zeek and the
 #     vendored ja4 mounted as stacks/sensor/compose.yaml mounts them.
@@ -44,7 +44,9 @@
 #                 replay case its rule no longer satisfies. It needs docker,
 #                 as the check does. Only the real tree and the replay
 #                 fixture boot an indexer (HL_DETECTION_REPLAY=0 turns the
-#                 replay off for the rest): each takes about 3.5 GiB.
+#                 replay off for the rest): each takes about 3.5 GiB, so
+#                 where two do not fit neither boots, and it says SKIP. One
+#                 more run is told memory is short, and must count the skip.
 #   --root DIR    read stacks/soc/wazuh and stacks/sensor/zeek under DIR
 #                 rather than this checkout; for --self-test, which builds
 #                 its copies there. Images still come from this checkout.
@@ -89,6 +91,12 @@ if ((SELF_TEST)); then
   tmp="$(mktemp -d)"
   trap 'rm -rf "${tmp}"' EXIT
   st_failed=0
+  # Both indexers boot at once, so room is asked for the two together.
+  replay=1
+  if ! short="$("${REPO_ROOT}/scripts/check_wazuh5_replay.sh" --room 2)"; then
+    replay=0
+    printf '\033[0;33m  SKIP\033[0m %s\n' "check_detection_config.sh --self-test: ${short} for two at once"
+  fi
   # fixture NAME WANT FILE EDIT [REPLAY]: copy both trees, apply EDIT (a sed script)
   # to FILE in the copy, and start this script over it in the background.
   # WANT is ok for a clean pass, or a pattern its FAIL output must match. The
@@ -110,18 +118,34 @@ if ((SELF_TEST)); then
       fi
     fi
     names+=("${name}") wants+=("${want}") dirs+=("${dir}")
-    { HL_DETECTION_REPLAY="${replay}" "$0" --root "${dir}" > "${dir}.out" 2>&1; echo $? > "${dir}.rc"; } &
+    # Room was asked for above; asked again here, a sibling's use would count
+    # against it. /dev/null has no MemAvailable, which lets it through.
+    { HL_MEMINFO=/dev/null HL_DETECTION_REPLAY="${replay}" "$0" --root "${dir}" > "${dir}.out" 2>&1; echo $? > "${dir}.rc"; } &
   }
-  fixture "the real configuration passes" ok "" "" 1
+  fixture "the real configuration passes" ok "" "" "${replay}"
   fixture "an agent.conf that is not well-formed fails" 'not well-formed XML' "${AGENT}" \
     '0,/<\/agent_config>/s//<\/agent_confi>/'
   fixture "a honey rule watching another account fails" 'Wazuh 5.0 ruleset' "${RULESET}/rules/homelab-100120.json" \
     's/\[Vv\]\[Ee\]\[Ee\]\[Aa\]\[Mm\]/[Oo][Tt][Hh][Ee][Rr]/'
-  fixture "a replay case its rule no longer meets fails" 'replay case failed' "${RULESET}/tests/honey-credentials.json" \
-    '0,/"expect": "homelab-100120"/s//"expect": "homelab-100121"/' 1
+  if ((replay)); then
+    fixture "a replay case its rule no longer meets fails" 'replay case failed' "${RULESET}/tests/honey-credentials.json" \
+      '0,/"expect": "homelab-100120"/s//"expect": "homelab-100121"/' 1
+  fi
   # shellcheck disable=SC2016  # sed's own $a (append after the last line), not a shell expansion
   fixture "a Zeek script that does not parse fails" 'zeek --parse-only rejects' "${ZEEK_LOCAL}" \
     '$a event zeek_init( {'
+  # A replay that skips for want of memory must reach --skips-file, or CI would
+  # pass with nothing replayed. It boots no indexer.
+  printf 'MemAvailable:    1048576 kB\n' > "${tmp}/meminfo"
+  HL_MEMINFO="${tmp}/meminfo" HL_DETECTION_REPLAY=1 "$0" --skips-file "${tmp}/skips" > "${tmp}/low.out" 2>&1
+  low_rc=$?
+  if ((low_rc == 0)) && grep -q 'not enough free memory.*1024 MiB available' "${tmp}/skips" 2>/dev/null; then
+    pass "a replay skipped for want of memory is counted as skipped"
+  else
+    printf '\033[0;31m  FAIL\033[0m %s (exit %s; output:)\n' "a replay skipped for want of memory is counted as skipped" "${low_rc}"
+    sed 's/^/        /' "${tmp}/low.out" | tail -8
+    st_failed=1
+  fi
   wait
   for i in "${!dirs[@]}"; do
     rc="$(cat "${dirs[i]}.rc")"
@@ -202,7 +226,11 @@ elif ! compgen -G "${ROOT}/${RULESET}/tests/*.json" >/dev/null; then
   # green run, though the header promises it.
   fail "Wazuh 5.0 replay: no case files at ${RULESET}/tests/*.json"
 elif out="$("${REPO_ROOT}/scripts/check_wazuh5_replay.sh" --ruleset "${ROOT}/${RULESET}" 2>&1)"; then
+  # It exits 0 on a skip too, which has to be counted here and not dropped.
   printf '%s\n' "${out}" | grep 'PASS'
+  while IFS= read -r line; do
+    skip "${line#*SKIP$'\033[0m '}"
+  done < <(printf '%s\n' "${out}" | grep 'SKIP')
 else
   # Long enough for the indexer's log, which a replay that never ran prints.
   printf '%s\n' "${out}" | grep -v '^ *ok ' | tail -n 200
