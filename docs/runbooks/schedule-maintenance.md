@@ -245,9 +245,10 @@ images on an agent host before it, and on 2026-10-01 `odin`'s 30 GB root was at
 98%, 7.8 GB of it images no container used. It requires `/usr/bin/docker`, so
 `Saruman` reports it as one it cannot run. It is on `oracle`, `trinity`,
 `alexander`, `odin` and `fenrir`. A Docker host gets it only when someone runs
-the installer for it: the audit of 2026-12-29 found `eden` and `garuda` without it.
-[`build-the-bloodhound-guest.md`](build-the-bloodhound-guest.md) §6 now has
-`eden`'s step; `garuda`'s runbook has none yet. Like `zeek-mirror` it writes no `.prom`. It
+the installer for it: the audits of 2026-12-29 found `eden`, `fimbulwinter` and `garuda` without it.
+[`build-the-bloodhound-guest.md`](build-the-bloodhound-guest.md) §6 and
+[`build-fimbulwinter.md`](build-fimbulwinter.md) §7 now have the step; `garuda`'s runbook has none yet.
+Like `zeek-mirror` it writes no `.prom`. It
 is not wrapped in `run-scheduled.sh`, so it has no `homelab_job_*` metrics, and a failed run shows only in
 `journalctl -u homelab-prune-images`. What would show it is the disk: on the
 lab guests, the estate's `GuestDiskWillFillIn24h` and `GuestDiskCritical`,
@@ -457,8 +458,9 @@ table is the directory `/mnt/smaug-iso`, not a binary, so it lands on the one
 host that mounts the store. `IsoChecksumMismatch` is critical,
 `IsoStoreUnexpected` and `IsoStoreNotMounted` are warnings, and
 `IsoStoreStateStale` waits two days. **The list travels inside the script**,
-because an agent host has no checkout: changing an ISO means editing the
-list and re-running the installer with `ARGS='--only iso-store-state'`
+because the collector runs from its installed copy, not from a checkout:
+changing an ISO means editing the list and re-running the installer with
+`ARGS='--only iso-store-state'`
 ([`build-the-lab-templates.md`](build-the-lab-templates.md) §2b).
 
 **It needs root on the target, which is not the same as needing `sudo`.** The

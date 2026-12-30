@@ -336,18 +336,25 @@ module "guest" {
 # inbound hole opens on the house (ADR-0042 holds). Sliver, the tunnel and the
 # per-exercise redirector are build-gjallarhorn.md's, not this tree's; here it
 # is only the guest.
+#
+# secure_boot is each guest's own, and must match its template's EFI disk: a
+# clone keeps the template's whatever is declared here, so a mismatch shows only
+# as a later plan that would swap the EFI disk for an empty one and reboot the
+# guest. Off for 902 (Kali), on for 901 (Ubuntu). ragnarok also carries the
+# operator's own key (var.ragnarok_operator_key_file) beside phoenix's.
 locals {
   range_guests = {
     ragnarok = {
       vm_id          = 130
       on_boot        = true
       template       = 902
+      secure_boot    = false
       cores          = 6
       memory_mib     = 12288
       disk_gib       = 64
       tags           = ["attack", "range"]
       username       = "kali"
-      ssh_keys       = [trimspace(file(pathexpand(var.ssh_public_key_file)))]
+      ssh_keys       = [trimspace(file(pathexpand(var.ssh_public_key_file))), trimspace(file(pathexpand(var.ragnarok_operator_key_file)))]
       extra_networks = [{ bridge = "vmbr1", ipv4_address = "172.30.30.10/24" }]
       data_disks     = []
       ipv4           = null
@@ -357,6 +364,7 @@ locals {
       vm_id          = 131
       on_boot        = true
       template       = 901
+      secure_boot    = true
       cores          = 4
       memory_mib     = 8192
       disk_gib       = 32
@@ -372,6 +380,7 @@ locals {
       vm_id          = 132
       on_boot        = false
       template       = 901
+      secure_boot    = true
       cores          = 2
       memory_mib     = 6144
       disk_gib       = 40
@@ -421,7 +430,7 @@ module "range_guest" {
   disk_gib       = each.value.disk_gib
   linux          = true
   on_boot        = each.value.on_boot
-  secure_boot    = false
+  secure_boot    = each.value.secure_boot
   tags           = each.value.tags
   username       = each.value.username
   password       = null

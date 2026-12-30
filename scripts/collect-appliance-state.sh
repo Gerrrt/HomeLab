@@ -3,10 +3,10 @@
 # Whether `fenrir` is still the appliance its runbook leaves (#1577).
 #
 # THE GAP. build-the-sensor-guest.md §0 decides that `fenrir` holds the sensor
-# stack, the agent collectors, the repository checkout and the stack's age key,
-# and nothing else. The audit of 2026-11-13 found it had been a workstation for
-# weeks: dotfiles, a gh login, an AI CLI with MCP servers reaching the internet,
-# sshd taking passwords, 18 keys authorized. Nobody noticed until somebody
+# stack, the agent collectors, the repository checkout, the stack's age key and,
+# since 2026-12-29, the operator's dotfiles tooling and Claude, and nothing
+# else. The audit of 2026-11-13 found it had been a workstation for weeks:
+# dotfiles, a gh login, an AI CLI with MCP servers reaching the internet, sshd taking passwords, 18 keys authorized. Nobody noticed until somebody
 # looked, and docs/security.md's row said so: "Nothing re-checks this". This
 # is the re-check.
 #
@@ -25,9 +25,10 @@
 # `fenrir` can stop this timer, edit this script, or write 1s to the file
 # themselves. Reading the same facts from `Saruman` through `qm guest exec`
 # (ADR-0088's path) only moves the trust to the guest agent, which the same
-# root controls. So this catches drift by accident: the workstation tooling the
-# audit found, a key added for a quick job, a snap that came with an upgrade.
-# That is the drift that has actually happened here.
+# root controls. So this catches drift by accident: a key added for a quick job, a
+# snap that came with an upgrade, a server left listening. The tooling §0 allows
+# is named below item by item, so any other shell, user unit, apt source or
+# listener still fails. Which packages and CLIs are installed is not read.
 #
 # WHO SEES IT. The lab's Prometheus pages no one (ADR-0020). ApplianceCheckFailed
 # shows in /alerts and Grafana and nowhere else. Letting one bit of it cross to
@@ -53,9 +54,12 @@ HOSTNAME_LABEL="$(hostname)"
 
 USER_NAME=atreus
 KEYS_FILE=/etc/homelab/appliance-key-fingerprints
-# Twice the checkout as it was on 2026-11-18 (183 MB) and some. The audit found
-# 4.8 GB; a checkout that grows past this is worth a look anyway.
-HOME_MAX_MB=512
+# $HOME was 2755 MB on 2026-12-29 with the dotfiles tooling and Claude in it.
+# This leaves about half as much again, on a 30 GB root filesystem. The audit
+# found 4.8 GB, which still fails.
+HOME_MAX_MB=4096
+# The login shells USER_NAME may have: the distribution's, and the dotfiles'.
+ALLOWED_SHELLS="/bin/bash /usr/bin/zsh"
 
 # The groups cloud-init gives the first user, less `lxd` (#1576), plus `docker`
 # (§4). Every group here is one the user may be in, not one it must be in.
@@ -63,14 +67,17 @@ ALLOWED_GROUPS="atreus adm cdrom sudo dip plugdev users docker"
 # The two that snapd needs to exist at all. `hwctl` came with 26.04 and was
 # removed (#1576); any other snap is one somebody installed.
 ALLOWED_SNAPS="core24 snapd"
-# Ubuntu's own deb822 file, curtin's copy of it, and Docker's (§4). apt reads
-# only *.list and *.sources, so curtin's .orig is a file and not a source.
+# Ubuntu's own deb822 file, curtin's copy of it, Docker's (§4), and the two the
+# dotfiles bootstrap adds (§0). apt reads only *.list and *.sources, so curtin's
+# .orig is a file and not a source.
 ALLOWED_APT_SOURCES="docker.list ubuntu.sources ubuntu.sources.curtin.orig"
+ALLOWED_APT_SOURCES+=" 1password.list charm.list"
 # What those files may point at, trailing slash dropped. A filename says
 # nothing about its contents: a third-party repository added inside
 # ubuntu.sources would pass a filename check (review on #1580).
 ALLOWED_APT_URIS="http://us.archive.ubuntu.com/ubuntu http://archive.ubuntu.com/ubuntu"
 ALLOWED_APT_URIS+=" http://security.ubuntu.com/ubuntu https://download.docker.com/linux/ubuntu"
+ALLOWED_APT_URIS+=" https://downloads.1password.com/linux/debian/amd64 https://repo.charm.sh/apt"
 # /etc/systemd/user as 26.04 ships it, measured on fenrir 2026-11-19: the
 # distribution's enabled user units, which start in any login session. A unit
 # put here, or in ~/.config or ~/.local/share/systemd/user, runs in every
@@ -85,6 +92,9 @@ sockets.target.wants/ssh-agent.socket timers.target.wants
 timers.target.wants/launchpadlib-cache-clean.timer"
 # subset_ok splits on spaces; awk -v refuses a newline (listeners_ok says so).
 ALLOWED_ETC_USER_UNITS="${ALLOWED_ETC_USER_UNITS//$'\n'/ }"
+# ~/.config/systemd/user: the dotfiles' shell-history daemon and the link that
+# enables it (§0). Names only, as above: what the unit runs is not read.
+ALLOWED_HOME_USER_UNITS="atuin-daemon.service default.target.wants default.target.wants/atuin-daemon.service"
 
 die() { printf '\033[0;31merror:\033[0m %s\n' "$*" >&2; exit 1; }
 
@@ -167,11 +177,13 @@ apt_uris_ok() {
 
 # `getent passwd` on stdin. The only account that can log in, among the ones a
 # person would have (UID 1000 up, short of nobody's 65534), is USER_NAME, and
-# its shell is /bin/bash. A second login account is how a workstation starts.
+# its shell is one ALLOWED_SHELLS names. A second login account is nobody §0
+# decided on.
 users_ok() {
-  awk -F: -v user="${USER_NAME}" '
+  awk -F: -v user="${USER_NAME}" -v shells="${ALLOWED_SHELLS}" '
+    BEGIN { n = split(shells, a, " "); for (i = 1; i <= n; i++) ok[a[i]] = 1 }
     $3 >= 1000 && $3 < 65534 && $7 !~ /(nologin|false)$/ {
-      if ($1 != user) bad = 1; else { found = 1; if ($7 != "/bin/bash") bad = 1 }
+      if ($1 != user) bad = 1; else { found = 1; if (!($7 in ok)) bad = 1 }
     }
     END { exit (found && !bad) ? 0 : 1 }
   '
@@ -204,6 +216,16 @@ listeners_ok() {
     NF >= 5 { seen++; if (!(($1 "/" $5) in ok)) bad = 1 }
     END { exit (seen && !bad) ? 0 : 1 }
   '
+}
+
+# Whether directory $1 holds only what ALLOWED_HOME_USER_UNITS names. Absent or
+# empty passes; there but not a readable directory fails, as does a failed find.
+user_dir_ok() {
+  local dir="$1" found
+  [[ -e "${dir}" || -L "${dir}" ]] || return 0
+  [[ -d "${dir}" && -r "${dir}" ]] || return 1
+  found="$(find "${dir}" -mindepth 1 -printf '%P\n' 2>/dev/null)" || return 1
+  printf '%s\n' "${found}" | subset_ok "${ALLOWED_HOME_USER_UNITS}"
 }
 
 # --- --self-test
@@ -261,8 +283,12 @@ snapd" subset_ok "${ALLOWED_SNAPS}"
   expect "apt: the measured sources pass" 0 feed "docker.list
 ubuntu.sources
 ubuntu.sources.curtin.orig" subset_ok "${ALLOWED_APT_SOURCES}"
-  expect "apt: 1Password's source fails" 1 feed "1password.list
+  expect "apt: the dotfiles' two sources pass" 0 feed "1password.list
+charm.list
 docker.list
+ubuntu.sources" subset_ok "${ALLOWED_APT_SOURCES}"
+  expect "apt: GitHub's CLI source fails" 1 feed "docker.list
+github-cli.list
 ubuntu.sources" subset_ok "${ALLOWED_APT_SOURCES}"
 
   # root's keys, through no_line_ok (review on #1580).
@@ -292,12 +318,16 @@ Types: deb
 URIs: http://security.ubuntu.com/ubuntu/
 Suites: resolute-security"
   expect "apt: the measured origins pass" 0 feed "${APT_GOOD}" apt_uris_ok
+  # As fenrir's 1password.list and charm.list read on 2026-12-29.
+  expect "apt: the dotfiles' two origins pass" 0 feed "${APT_GOOD}
+deb [arch=amd64 signed-by=/etc/apt/keyrings/1password.gpg] https://downloads.1password.com/linux/debian/amd64 stable main
+deb [signed-by=/etc/apt/keyrings/charm.gpg] https://repo.charm.sh/apt/ * *" apt_uris_ok
   expect "apt: a third-party origin inside ubuntu.sources fails" 1 feed "${APT_GOOD}
 
 Types: deb
-URIs: https://downloads.1password.com/linux/debian/amd64
+URIs: https://cli.github.com/packages
 Suites: stable" apt_uris_ok
-  expect "apt: a second URI on an allowed URIs: line fails" 1 feed "${APT_GOOD/URIs: http:\/\/security.ubuntu.com\/ubuntu\//URIs: http://security.ubuntu.com/ubuntu/ https://repo.charm.sh/apt/}" apt_uris_ok
+  expect "apt: a second URI on an allowed URIs: line fails" 1 feed "${APT_GOOD/URIs: http:\/\/security.ubuntu.com\/ubuntu\//URIs: http://security.ubuntu.com/ubuntu/ https://cli.github.com/packages}" apt_uris_ok
   expect "apt: a .list line without options fails for its origin" 1 feed "${APT_GOOD}
 deb https://cli.github.com/packages stable main" apt_uris_ok
   expect "apt: a commented-out origin passes" 0 feed "${APT_GOOD}
@@ -311,11 +341,25 @@ default.target.wants/mcp-server.service" subset_ok "${ALLOWED_ETC_USER_UNITS}"
   expect "user units: a unit dropped in /etc/systemd/user fails" 1 feed "${ETC_USER_GOOD}
 mcp-server.service" subset_ok "${ALLOWED_ETC_USER_UNITS}"
 
+  # The directory in $HOME, through user_dir_ok: absent, empty, the dotfiles'
+  # one daemon, and then anything beside it.
+  mkdir -p "${tmp}/units_empty" "${tmp}/units_atuin/default.target.wants"
+  : > "${tmp}/units_atuin/atuin-daemon.service"
+  ln -s ../atuin-daemon.service "${tmp}/units_atuin/default.target.wants/atuin-daemon.service"
+  cp -R "${tmp}/units_atuin" "${tmp}/units_extra"
+  : > "${tmp}/units_extra/mcp-server.service"
+  expect "home units: no directory passes" 0 user_dir_ok "${tmp}/units_absent"
+  expect "home units: an empty directory passes" 0 user_dir_ok "${tmp}/units_empty"
+  expect "home units: the atuin daemon passes" 0 user_dir_ok "${tmp}/units_atuin"
+  expect "home units: a second unit beside it fails" 1 user_dir_ok "${tmp}/units_extra"
+  expect "home units: a path that is not a directory fails" 1 user_dir_ok "${tmp}/allow"
+
   PASSWD_GOOD="root:x:0:0:root:/root:/bin/bash
 nobody:x:65534:65534:nobody:/nonexistent:/usr/sbin/nologin
 atreus:x:1000:1000:atreus:/home/atreus:/bin/bash"
   expect "users: atreus alone passes" 0 feed "${PASSWD_GOOD}" users_ok
-  expect "users: atreus on zsh fails" 1 feed "${PASSWD_GOOD/\/home\/atreus:\/bin\/bash//home/atreus:/usr/bin/zsh}" users_ok
+  expect "users: atreus on zsh passes" 0 feed "${PASSWD_GOOD/\/home\/atreus:\/bin\/bash//home/atreus:/usr/bin/zsh}" users_ok
+  expect "users: atreus on any other shell fails" 1 feed "${PASSWD_GOOD/\/home\/atreus:\/bin\/bash//home/atreus:/usr/bin/fish}" users_ok
   expect "users: a second login account fails" 1 feed "${PASSWD_GOOD}
 dev:x:1001:1001::/home/dev:/bin/bash" users_ok
   expect "users: a second account with no shell passes" 0 feed "${PASSWD_GOOD}
@@ -387,11 +431,11 @@ c_users()    { getent passwd | users_ok; }
 c_groups()   { id -nG "${USER_NAME}" 2>/dev/null | subset_ok "${ALLOWED_GROUPS}"; }
 # No user units beyond the distribution's, in any of the three places systemd
 # loads them from, and no lingering, so nothing of the user's runs logged out.
-# The two in $HOME must be empty or absent; /etc/systemd/user must hold only
-# what 26.04 ships.
+# ~/.config's may hold the dotfiles' one daemon, ~/.local/share's must be empty
+# or absent, and /etc/systemd/user must hold only what 26.04 ships.
 empty_or_absent() { [[ ! -e "$1" ]] || { [[ -d "$1" && -r "$1" ]] \
                       && [[ -z "$(find "$1" -mindepth 1 -print -quit 2>/dev/null)" ]]; }; }
-c_user_units() { empty_or_absent "${home}/.config/systemd/user" \
+c_user_units() { user_dir_ok "${home}/.config/systemd/user" \
                    && empty_or_absent "${home}/.local/share/systemd/user" \
                    && [[ ! -e "/var/lib/systemd/linger/${USER_NAME}" ]] \
                    && { [[ ! -e /etc/systemd/user ]] \

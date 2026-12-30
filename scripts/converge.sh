@@ -547,6 +547,10 @@ self_test_converge() {
   RETIRED="$(fpr_of retired@converge.invalid)"
 
   mkdir "${T}/bin" "${T}/prom"
+  # For everything below, not only the converge runs: fresh() calls
+  # record-applied.sh itself, and without this it wrote its fixture's revision
+  # to this host's real homelab-applied-observability.prom.
+  export TEXTFILE_DIR="${T}/prom"
   cat > "${T}/bin/make" <<EOF
 #!/usr/bin/env bash
 # The Makefile's up target, as far as converge can tell: it ran, and it ended by
@@ -704,6 +708,10 @@ STUB
   # The freeze record's path (ADR-0164).
   freeze_file() { (cd "${T}/deploy" && git rev-parse --path-format=absolute --git-path homelab-freeze-observability); }
   head_of() { git -C "$1" rev-parse HEAD; }
+
+  fresh
+  check "the fixture's deploy record stays in the fixture" \
+    "$(ls "${T}/prom")" "homelab-applied-observability.prom"
 
   # --- the refusals: exit 1, and never reach make -------------------------
   fresh; advance unsigned; converge
@@ -1061,6 +1069,19 @@ STUB
   expect "  and the first run after it deploys" 0 "converged to" 1
   check "  and records nothing held" "$(prom code_hold) $(prom hold_until_timestamp_seconds)" "0 0"
 
+  # smaug has no make, so what it is told to paste is converge.sh itself.
+  # The fixture has nothing applied for media yet, so the commit below the held
+  # one deploys: smaug-up.sh is reached, and the held commit still waits.
+  fresh; advance_files stacks/media/compose.yaml
+  HOLD_FOR_TEST=240 EPOCH_FOR_TEST="${T0}" converge --stack media
+  expect "code held on smaug" 0 "is held until" 1
+  check "  and it still waits" "$(prom code_hold) $(prom behind_commits)" "1 1"
+  check "  names commands smaug can run, and no make target" \
+    "$(grep -c -- "/bin/bash scripts/converge.sh --stack media --release\$\|/bin/bash scripts/converge.sh --stack media --freeze 'not mine'\$" <<<"${OUT}") $(grep -c 'make converge' <<<"${OUT}" || :)" "2 0"
+  HOLD_FOR_TEST=240 EPOCH_FOR_TEST="${T0}" converge --stack media --freeze "not mine"
+  check "  and so do the two lines that say how to unfreeze it" \
+    "$(grep -c -- '/bin/bash scripts/converge.sh --stack media --unfreeze$' <<<"${OUT}") $(grep -c 'make converge' <<<"${OUT}" || :)" "2 0"
+
   fresh; advance_files docs/x.md
   HOLD_FOR_TEST=240 EPOCH_FOR_TEST="${T0}" converge
   expect "a docs-only merge is not held" 0 "nothing was redeployed" 0
@@ -1277,6 +1298,22 @@ apply_stack() {
   fi
 }
 
+# The command a person pastes here to release, freeze or unfreeze this stack.
+# The make target where there is a make. smaug has none, so there it is the line
+# in docs/runbooks/converge-the-host.md, with the directories
+# scripts/smaug-converge.sh sets: root's shell has neither of them.
+hand_command() {  # release | unfreeze | freeze <reason>
+  local verb="$1" reason=""
+  if [[ "${DEPLOY_STACK}" == "media" ]]; then
+    [[ -z "${2:-}" ]] || reason=" '$2'"
+    printf 'cd %s && TEXTFILE_DIR=/mnt/erebor/apps/textfile GNUPGHOME=/mnt/erebor/apps/converge/gnupg /bin/bash scripts/converge.sh --stack media --%s%s' \
+      "${DEPLOY_ROOT}" "${verb}" "${reason}"
+  else
+    [[ -z "${2:-}" ]] || reason=" REASON='$2'"
+    printf 'make converge-%s STACK=%s%s' "${verb}" "${DEPLOY_STACK}" "${reason}"
+  fi
+}
+
 # apply_stack, and on failure the freeze record (ADR-0164), then exit non-zero
 # so the run also shows as ScheduledJobFailed. Written to a temp and renamed,
 # as the record is, so a half-written freeze is never read.
@@ -1320,7 +1357,7 @@ deploy_or_freeze() {
   fi
   write_freeze "${what} exited ${rc}"
   die "applying ${REVISION} failed (exit ${rc}), and ${DEPLOY_STACK} is now frozen: every run is report-only until
-  make converge-unfreeze STACK=${DEPLOY_STACK}
+  $(hand_command unfreeze)
 The record is ${FREEZE_FILE}; the deploy's output is ${FREEZE_LOG}."
 }
 
@@ -1521,8 +1558,8 @@ hold_select() {
   n="$(git rev-list --first-parent --count "${held}^1..${TIP}")"
   warn "code merged to ${BRANCH} is held until $(date -d "@${HOLD_UNTIL}" '+%Y-%m-%d %H:%M %Z') (ADR-0207), from $(git rev-parse --short=12 "${held}"):"
   git --no-pager log --first-parent --oneline --no-decorate "${held}^1..${TIP}" | sed 's/^/     /' >&2
-  warn "${n} commit(s) wait. To apply them now, from a shell on this host: make converge-release STACK=${DEPLOY_STACK}"
-  warn "if you did not merge them: make converge-freeze STACK=${DEPLOY_STACK} REASON='not mine'"
+  warn "${n} commit(s) wait. To apply them now, from a shell on this host: $(hand_command release)"
+  warn "if you did not merge them: $(hand_command freeze 'not mine')"
 
   if git merge-base --is-ancestor "${held}" HEAD; then
     HOLD_ALL=1
@@ -1930,7 +1967,7 @@ if [[ -n "${FREEZE_REASON}" ]]; then
     info "dry run — would freeze ${DEPLOY_STACK}: ${FREEZE_REASON}"
   else
     write_freeze "frozen by hand by $(who_asked): ${FREEZE_REASON}"
-    info "froze ${DEPLOY_STACK}: nothing applies until make converge-unfreeze STACK=${DEPLOY_STACK}"
+    info "froze ${DEPLOY_STACK}: nothing applies until: $(hand_command unfreeze)"
   fi
 fi
 if ((UNFREEZE)); then
@@ -1950,7 +1987,7 @@ if [[ -f "${FREEZE_FILE}" ]]; then
   DRY_RUN=1
   warn "${DEPLOY_STACK} is frozen, so this run applies nothing (the reason line says why):"
   grep -v '^#' "${FREEZE_FILE}" | sed 's/^/     /' >&2 || :
-  warn "fix it forward on ${BRANCH}, then: make converge-unfreeze STACK=${DEPLOY_STACK}"
+  warn "fix it forward on ${BRANCH}, then: $(hand_command unfreeze)"
 fi
 
 # ---------------------------------------------------------------------------

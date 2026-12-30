@@ -46,7 +46,9 @@ every guest here uses.
 
 ## 1. Templates 911 and 912 on `gandalf`, from `phoenix`
 
-911 and 912 are on `Saruman` only. Build them on `gandalf` the way 901 and 902
+`gandalf` has had its own 911 and 912 since 2026-12-20, so this section is for a
+rebuild. `Saruman`'s cannot be cloned here: a template belongs to one node.
+Build them on `gandalf` the way 901 and 902
 were ([`build-the-lab-templates.md`](build-the-lab-templates.md) §5,
 [`build-fimbulwinter.md`](build-fimbulwinter.md) §1): the `gandalf` user, its CA
 trusted on `phoenix`, and `gandalf.env` are already in place from those builds.

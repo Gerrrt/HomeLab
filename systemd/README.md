@@ -24,9 +24,10 @@ and they are what stop backups, proofs and deployment being things someone has t
   `install-agent-collectors.sh` instead, which `make check-timers` does not read.
 
 Times are the host's local time. That is UTC on the monitoring host and
-the Packer-built guests, and Pacific on `Saruman`, whose agent units below
-run in its zone. `trinity` keeps the house's zone, `America/Los_Angeles`, so
-that its quiet window and its night-time jobs follow the household through
+the Packer-built guests, except `ragnarok`, which has been on
+`America/Los_Angeles` since 2026-12-13 and runs none of these units. It is
+Pacific on `Saruman`, whose agent units below run in its zone. `trinity`
+keeps the house's zone, `America/Los_Angeles`, so that its quiet window and its night-time jobs follow the household through
 daylight saving ([ADR-0167](../docs/adr/0167-keep-trinity-on-house-time.md)). The full procedure, and what to do when a
 job goes stale, is
 [`docs/runbooks/schedule-maintenance.md`](../docs/runbooks/schedule-maintenance.md).
@@ -38,7 +39,7 @@ job goes stale, is
 | `systemd/` | `prometheus`, the monitoring host | `make install-timers` | `scripts/run-scheduled.sh`, from the deployment checkout |
 | [`sensitive/`](sensitive) | `trinity` | `make install-timers PROFILE=sensitive` | the same, with `@DEPLOY_ROOT@` and `@RUN_USER@` filled in at install |
 | [`agent/`](agent) | each agent host, by what it can run | `make install-agent-collectors AGENT=user@host` | a collector copied to `/usr/local/bin`; it needs no checkout on the host |
-| [`host/`](host) | `prometheus`, and `trinity` for one unit | `make install-host-units` (`PROFILE=sensitive` on `trinity`) | nothing: not a schedule. On `prometheus`, Docker waits for `10.0.99.20` ([ADR-0105](../docs/adr/0105-hold-docker-until-the-monitoring-hosts-address-exists.md)). On both, `DOCKER-USER` drops conntrack-INVALID packets after every Docker start ([ADR-0153](../docs/adr/0153-drop-conntrack-invalid-packets-in-docker-user.md)). On `prometheus` alone, `homelab-host-firewall` loads an nftables table of its own, `inet homelab_host`, from `homelab-host-firewall.nft`: installed but not started, and in log mode until `MODE=enforce` ([ADR-0203](../docs/adr/0203-fence-prometheus-with-an-nftables-table-of-its-own.md), [`restore-the-stack.md`](../docs/runbooks/restore-the-stack.md#fence-the-host)) |
+| [`host/`](host) | `prometheus`, and `trinity` for one unit | `make install-host-units` (`PROFILE=sensitive` on `trinity`) | nothing: not a schedule. On `prometheus`, Docker waits for `10.0.99.20` ([ADR-0105](../docs/adr/0105-hold-docker-until-the-monitoring-hosts-address-exists.md)). On both, `DOCKER-USER` drops conntrack-INVALID packets after every Docker start ([ADR-0153](../docs/adr/0153-drop-conntrack-invalid-packets-in-docker-user.md)). On `prometheus` alone, `homelab-host-firewall` loads an nftables table of its own, `inet homelab_host`, from `homelab-host-firewall.nft`: the installer puts it in place without starting it, and it runs in log mode until `MODE=enforce`. It has run there in log mode since 2026-12-29 ([ADR-0203](../docs/adr/0203-fence-prometheus-with-an-nftables-table-of-its-own.md), [`restore-the-stack.md`](../docs/runbooks/restore-the-stack.md#fence-the-host)) |
 | [`kick/`](kick) | `prometheus`, and `trinity` | `scripts/install-deploy-kick.sh --install` (`--profile sensitive` on `trinity`) | nothing: not a schedule. A listener holds the deploy-ping subscription and touches a file; a path unit then starts the host's own converge unit two minutes later ([ADR-0159](../docs/adr/0159-kick-converge-from-a-ci-green-ping.md)) |
 
 The estate's units name the deployment checkout's absolute path, because the
@@ -79,7 +80,10 @@ editing units, not installing them.
 <!-- END GENERATED timers:monitoring -->
 
 `homelab-converge` fetches `main`, checks its signature and CI, and deploys it.
-It installs report-only; see
+It applies what it fetches unless `/etc/default/homelab-timers` holds
+`HOMELAB_CONVERGE_APPLY=0`, which makes it report-only. The installer does not
+set that, so to start in report-only mode, add the line before installing.
+`prometheus` and `trinity` both apply. See
 [`converge-the-host.md`](../docs/runbooks/converge-the-host.md).
 
 `secrets-verify-backup` and `certs-verify-backup` have no timer on purpose:
@@ -101,8 +105,8 @@ These times are Pacific, the house's: 04:30 here is 12:30 UTC in winter and
 | `homelab-verify-backups-sensitive` | daily 06:30 | Verify trinity's backup sets still decrypt, and oracle's copies still match |
 <!-- END GENERATED timers:sensitive -->
 
-`homelab-converge-sensitive` is report-only until switched on, as on the
-monitoring host. `homelab-smart-state-sensitive` reads `trinity`'s NVMe as
+`homelab-converge-sensitive` applies or only reports by the same setting, read
+on `trinity`. `homelab-smart-state-sensitive` reads `trinity`'s NVMe as
 root, because the photo disk's enclosure passes no SMART data.
 
 `trinity` also runs two units from [`agent/`](agent), `homelab-patch-state` and
@@ -157,7 +161,7 @@ to the estate's, where `ScheduledJobFailed` reads its exit code and
 | `homelab-wazuh-manager-state` | every 5 min | `odin` | The Wazuh manager's agents, queues and dropped events ([#1038](https://github.com/Gerrrt/HomeLab/issues/1038)) |
 | `homelab-guest-service-state` | every 5 min | `Saruman` | Whether the named lab services are healthy ([#858](https://github.com/Gerrrt/HomeLab/issues/858)), and whether a lab alert has gone unattended (ADR-0151) |
 | `homelab-range-state` | every 5 min | `gandalf` | The range host's own controls: ingress barrier and forwarding ([ADR-0126](../docs/adr/0126-monitor-gandalf-now-that-it-stays-on.md)) |
-| `homelab-thin-pool-state` | every 10 min | `Saruman` | How full the LVM-thin pools are |
+| `homelab-thin-pool-state` | every 10 min | `Saruman`, `gandalf` | How full the LVM-thin pools are; `gandalf` has none and reports 0 pools |
 | `homelab-iso-store-state` | daily 04:30 | `Saruman` | The ISO store against the repository's checksums |
 | `homelab-zeek-mirror` | 2 min after boot, then every minute | `Saruman` | Builds the `tc` mirror of the lab bridge to `fenrir`, and re-applies it every minute |
 | `homelab-zeek-mirror-state` | every 5 min | `Saruman` | Whether that mirror carries packets |

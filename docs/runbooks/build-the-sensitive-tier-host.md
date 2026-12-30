@@ -519,7 +519,7 @@ describes. One entry, host `trinity`, domain `matrix.elysium`, address
 
 `homeassistant`, `immich`, `paperless`, `vaultwarden`, `adguard`, `home`, `ntfy`,
 `miniflux`, `memos`, `recipes`, `links`, `actual`, `pdf`, `wealthfolio`,
-`start`, `wall`
+`start`, `wall`, `kingdom`
 
 These are exactly the `Caddyfile`'s site names and the `caddy` service's
 aliases in `compose.yaml`. A later service adds its name in all three places.

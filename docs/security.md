@@ -21,10 +21,10 @@ What this network is actually built to survive:
 | Someone on the lab segment reaching the domain's configuration path | **Scoped, key-only, and accepted for `phoenix` itself.** Each domain guest's `22` admits `phoenix` alone, by one key ([ADR-0077](adr/0077-configure-the-lab-domain-with-ansible-from-phoenix.md)) |
 | Someone on the lab segment logging in to `phoenix` | **Key-only, and fenced.** `ufw` admits `22` from Hicks and the tunnel's peers only, and no key can forward through it ([ADR-0117](adr/0117-give-phoenix-a-key-only-sshd-and-a-default-deny-inbound-policy.md)) |
 | Someone on the lab segment logging in to the sensor | **Closed at `sshd`.** `fenrir` sees every frame on the lab bridge. Its `sshd` is key-only for one user, with no root login ([`build-the-sensor-guest.md`](runbooks/build-the-sensor-guest.md) §3) |
-| Someone who takes the sensor reaching beyond its traffic | **Nothing else is on it, and that is re-checked hourly.** `ApplianceCheckFailed` names a drifted check but pages no one, and catches accidents only: root on `fenrir` can make it read clean |
+| Someone who takes the sensor reaching beyond its traffic | **Accepted: it also carries the operator's dotfiles tooling and Claude.** Whoever takes it gets what those are signed in to ([`build-the-sensor-guest.md`](runbooks/build-the-sensor-guest.md) §0). `ApplianceCheckFailed` names drift past the allowed logins, units, sources and listeners. It pages no one and catches accidents only: root on `fenrir` can make it read clean |
 | Someone on the lab segment logging in to `alexander` | **Closed at `sshd`.** It holds the lab's only age key. `sshd` is key-only, to named machines, with no root login ([`build-the-lab-guest.md`](runbooks/build-the-lab-guest.md) §2) |
 | Someone on the lab segment logging in to `odin` | **Closed at `sshd`.** It holds the SOC's CA key and its own age key. `sshd` is key-only, with no root login ([`build-the-soc-guest.md`](runbooks/build-the-soc-guest.md) §2) |
-| Someone on the lab segment logging in to `golem` | **Key-only `sshd`, a TOTP factor on `root@pam`, and a host firewall** that admits `Saruman` and Hicks, and `gandalf` to `8007` alone ([`build-the-backup-guest.md`](runbooks/build-the-backup-guest.md) §2) |
+| Someone on the lab segment logging in to `golem` | **Key-only `sshd`, a TOTP factor on `root@pam`, and a host firewall** that admits `Saruman` and Hicks ([`build-the-backup-guest.md`](runbooks/build-the-backup-guest.md) §2), and will admit `gandalf` to `8007` alone once [`back-up-the-attack-vm.md`](runbooks/back-up-the-attack-vm.md) §3 has run |
 | Someone on the lab segment reading the domain's metrics | **Scoped, unauthenticated, and accepted.** `windows_exporter` on `9182` admits `alexander` alone ([`build-the-lab-domain.md`](runbooks/build-the-lab-domain.md) §7) |
 | Someone on the lab segment fetching a Velociraptor client package | **Scoped by address, and accepted.** `odin`'s Caddy serves the agent packages to the six domain guests and `garuda` ([ADR-0092](adr/0092-enrol-garuda-in-odins-soc-with-debian-packages-staged-on-odin.md)) |
 | An OpenVAS plugin on `garuda` reaching a non-target | **Fenced at layer 2.** The scanner's one route is a macvlan whose egress hook drops every frame, ARP and raw included, to anything but the six ([ADR-0093](adr/0093-run-openvas-on-garuda-on-demand-scoped-to-the-domain-by-nftables.md)) |
@@ -39,13 +39,13 @@ What this network is actually built to survive:
 | Someone on the lab segment reaching `gjallarhorn`, or taking it over | **Fenced on the guest.** Its nftables admits `sshd` from Hicks and `phoenix` and the console from Hicks. `sshd` is key-only, the console certificate-only ([`build-gjallarhorn.md`](runbooks/build-gjallarhorn.md) §4) |
 | Someone taking over `gjallarhorn`'s redirector | **Disposable, and holding nothing of the estate's.** The guest admits one port from it. No tunnel has tested those rules yet ([ADR-0214](adr/0214-run-a-durable-sliver-team-server-behind-cloud-redirectors.md)) |
 | Someone on Winterfell or Hicks logging in to `trinity` | **Key-only `sshd`; no host firewall by decision.** Two keys: Hicks's and the operator's laptop's ([`build-the-sensitive-tier-host.md`](runbooks/build-the-sensitive-tier-host.md) §3) |
-| Someone on Winterfell or Hicks logging in to `prometheus` | **Key-only `sshd`; a host firewall decided, not yet started** ([ADR-0203](adr/0203-fence-prometheus-with-an-nftables-table-of-its-own.md)). Until it is, every host on VLAN 99 reaches every published port |
+| Someone on Winterfell or Hicks logging in to `prometheus` | **Key-only `sshd`; a host firewall in log mode since 2026-12-29, not yet enforcing** ([ADR-0203](adr/0203-fence-prometheus-with-an-nftables-table-of-its-own.md)). Until it enforces, every host on VLAN 99 still reaches every published port |
 | A login on `prometheus`, `trinity` or `oracle` staying in or taking a key | **Watched by kernel audit rules**, installed on each host by hand: `HostCredentialTouched` pages and `HostPersistenceChanged` warns ([ADR-0208](adr/0208-audit-the-key-hosts-into-loki.md)) |
 | Someone on Hicks or Winterfell logging in to `smaug` | **Key-only `sshd`**, reached by `prometheus` as the read-only `frodo` and by `desktop-02` as the administrator `gerrrt` ([ADR-0138](adr/0138-keep-gerrrt-as-smaugs-administrator-account.md)) |
 | Someone who holds `prometheus` or `trinity` deleting the copies on `oracle` | **Closed at `oracle`.** Both backup keys are pinned to a gate with no verb that deletes; `BackupGateRefusedRequest` fires on anything else ([ADR-0204](adr/0204-let-the-backup-keys-add-to-oracle-and-never-delete.md)) |
 | Someone who takes the owner's GitHub account running code in the house | **Held for four hours, with a page.** A merge that reaches anything a deploy runs waits on each host, and is released only from a shell there ([ADR-0207](adr/0207-hold-code-merges-before-a-host-runs-them.md)) |
 | Someone with the trusted Wi-Fi key quietly joining | `UnknownDeviceOnTrustedSegment` fires the first time a MAC takes a lease on VLAN 50 in seven days ([ADR-0019](adr/0019-read-device-joins-from-the-dhcp-server.md)) |
-| Losing visibility of a failure | <!-- GEN count:alert-rules -->255 alert rules<!-- /GEN -->, 30 days of metrics and logs |
+| Losing visibility of a failure | <!-- GEN count:alert-rules -->256 alert rules<!-- /GEN -->, 30 days of metrics and logs |
 | Someone on a reachable VLAN silencing an alert to hide a failure | Alertmanager binds to `127.0.0.1` and shares a Docker network with neither published app; silences are made on `prometheus` itself |
 | Mains power loss | **The rack and the monitoring path stay up**, and three hosts halt before the pack empties ([ADR-0049](adr/0049-shut-down-on-the-ups-from-a-nut-server-on-the-firewall.md)). Accepted without a live test, below |
 | The estate being down while the person who runs it is unavailable | **Documentation, yes; data, no copy outside the house, by decision** ([ADR-0023](adr/0023-keep-the-household-recovery-path-outside-the-estate.md), [ADR-0122](adr/0122-drop-the-household-copy.md)) |
@@ -87,12 +87,9 @@ What those rows leave open, each accepted on the terms given:
 - **Nothing alerts if `gjallarhorn`'s table is unloaded**, and a rebuilt guest
   has none until §4 is run. Whoever takes the guest holds its implants, loot and
   tunnel key. Destroying the redirector between sessions is a step nothing checks.
-- **Agent sessions run on `gjallarhorn`, and nothing has accepted that yet.**
-  Claude Code was found there on 2026-12-29, with its login stored on the guest,
-  so whoever takes the guest takes that login too. It has no managed-settings
-  file like the one that stops MCP servers on `phoenix`
-  ([ADR-0144](adr/0144-allow-agent-sessions-on-phoenix-and-launch-no-mcp-servers-there.md)).
-  Open until an ADR accepts the sessions or they stop and the login is removed.
+- **Agent sessions on `gjallarhorn` are accepted**, by the owner on 2026-12-29.
+  Claude Code's login is stored on the guest, so whoever takes the guest takes
+  that login too. It has no managed-settings file like `phoenix`'s, and needs none.
 - **`ufw` would not help `trinity` or `prometheus`**: Docker's rules run ahead
   of it. `prometheus`'s own fence is started by hand
   ([`restore-the-stack.md`](runbooks/restore-the-stack.md#fence-the-host)). Agent
@@ -610,7 +607,7 @@ keys under `certificates/` among them.
   Stirling-PDF's heap dump, which would put a document on a disk
   ([ADR-0063](adr/0063-add-stirling-pdf-to-the-sensitive-tier-and-keep-its-documents-in-memory.md)).
 
-**Two pages on `trinity` have no login, by decision.** Anything that reaches
+**Three pages on `trinity` have no login, by decision.** Anything that reaches
 `trinity:443` can read them:
 
 - **Glance** shows the names of firing alerts. Its credentials each read one
@@ -627,6 +624,10 @@ keys under `certificates/` among them.
   ([ADR-0223](adr/0223-publish-home-assistant-entity-ids-that-name-no-person.md)).
   Home Assistant has no read-only role, so whoever can read that Caddy's
   environment, already root there, holds a token that can operate the house.
+- **The kingdom map** answers fixed queries the same way, with no household half
+  ([ADR-0235](adr/0235-draw-the-lab-as-a-read-only-map-on-a-name-of-its-own.md)).
+  It shows every machine's name and what it is for, whether it is on, what
+  depends on what, and the names of firing alerts.
 
 **Inside the sensitive tier, what has no password is fenced by network:**
 

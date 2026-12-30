@@ -204,7 +204,8 @@ elif ! compgen -G "${ROOT}/${RULESET}/tests/*.json" >/dev/null; then
 elif out="$("${REPO_ROOT}/scripts/check_wazuh5_replay.sh" --ruleset "${ROOT}/${RULESET}" 2>&1)"; then
   printf '%s\n' "${out}" | grep 'PASS'
 else
-  printf '%s\n' "${out}" | grep -v '^ *ok ' | tail -20
+  # Long enough for the indexer's log, which a replay that never ran prints.
+  printf '%s\n' "${out}" | grep -v '^ *ok ' | tail -n 200
   FAILED=1
 fi
 

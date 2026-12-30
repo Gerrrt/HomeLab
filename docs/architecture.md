@@ -329,8 +329,9 @@ proxy.
   calls Grafana back.
 - `speedtest` is Prometheus's scrape of `/prometheus` on port 80.
 - `probe` has no peer in the stack. The login, wall and Glance journeys reach
-  `trinity`'s Caddy by name through the host; it is off behind the `journeys`
-  profile
+  `trinity`'s Caddy by name through the host; it sits behind the
+  `journeys` profile, so `make up` does not start it, and it has run on
+  `prometheus` since 2026-12-01
   ([ADR-0163](adr/0163-prove-household-logins-with-a-browser-probe.md)).
 - `decoy` has none either: the one container built to be attacked cannot reach
   Loki, Prometheus or the socket proxy

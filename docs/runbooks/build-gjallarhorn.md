@@ -9,10 +9,13 @@ which amends [ADR-0095](../adr/0095-run-sliver-as-the-range-c2-on-the-attack-vm.
 | --- | --- | --- | --- | --- |
 | `gjallarhorn` | 132 | 901 | Ubuntu 26.04 LTS | `10.0.30.33` |
 
-It is the second Sliver server in the estate and the opposite of the first.
-The in-range Sliver of ADR-0095 is disposable, runs on `ragnarok`, never leaves
-the estate, and exists for the SOC to catch. `gjallarhorn` is durable, keeps its
-state, controls **external** training implants only, and reaches them over the
+It is the second Sliver server in the estate's design and the opposite of the
+first. The in-range Sliver of ADR-0095 is disposable, belongs on `ragnarok`,
+never leaves the estate, and exists for the SOC to catch. It was not installed
+as of 2026-12-29
+([`build-the-playground.md`](build-the-playground.md#the-c2-sliver-on-ragnarok)
+puts it back). `gjallarhorn` is durable, keeps its state,
+controls **external** training implants only, and reaches them over the
 internet through a redirector it dials out to — so its traffic deliberately
 does leave the estate, and it never beacons the lab domain
 ([ADR-0214](../adr/0214-run-a-durable-sliver-team-server-behind-cloud-redirectors.md)).
@@ -35,7 +38,7 @@ one sanctioned ingress is unchanged.
 | Address | `10.0.30.33`, static via cloud-init | A durable server with a Hicks-only console and a stable operator config wants a fixed address (as `fimbulwinter` does); an Ubuntu clone honours the cloud-init network, so no in-guest step |
 | Size | 2 cores, 6 GiB, 40 GiB on `range` | A Sliver team server is light; the headroom is `gandalf`'s 64 GB |
 | Power | On demand, tagged `c2`, `range`, `on-demand`; `on_boot` false, **not** snapshot-reverted | Durable state (operator config, profiles, listeners, loot) persists across reboots; it is powered on to develop or exercise, not 24/7 |
-| Backup | None, by decision: its state is accepted as losable (2026-12-22, ADR-0017's note) | A lost guest is rebuilt from this runbook with new values for both secrets (§9); its loot and profiles are lost. Unlike `ragnarok`, it has no PBS job ([ADR-0211](../adr/0211-back-up-ragnarok-for-the-work-in-its-home-directory.md)) |
+| Backup | None, by decision: its state is accepted as losable (2026-12-22, ADR-0017's note) | A lost guest is rebuilt from this runbook with new values for both secrets (§9); its loot and profiles are lost. Unlike `ragnarok`, it is not meant to have a PBS job ([ADR-0211](../adr/0211-back-up-ragnarok-for-the-work-in-its-home-directory.md), not built as of 2026-12-29) |
 | Pool | None | The range uses no pool; `gandalf`'s token holds no pool grant (ADR-0116) |
 | Secrets | `secrets/gjallarhorn.sops.yaml` — operator config and the WireGuard key. Its own key, one recipient, no backup | Its own, never in `redteam-c2-infra`, never rendered to a tracked file (ADR-0214). No estate key opens it, and both values are made again if the guest is lost |
 | Redirector | A disposable hourly VPS, IaC in `redteam-c2-infra`, one per exercise | Reached outbound; stood up for a session and destroyed after it, so no standing internet-exposed host between sessions |

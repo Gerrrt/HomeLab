@@ -246,6 +246,13 @@
    "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/converge-the-host.md#the-tip-did-not-verify",
    "runbook_title": "Let the host deploy itself › The tip did not verify"
   },
+  "DevBridgeLinkDown": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "On Saruman: ethtool -p eno3 300 blinks the port; plug neo's ether8 cable into it",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#guests-on-saruman",
+   "runbook_title": "Triage a warning › Guests on Saruman"
+  },
   "DhcpLeaseLogsStopped": {
    "severity": "warning",
    "source": "loki",

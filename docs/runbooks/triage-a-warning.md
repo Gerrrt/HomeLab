@@ -169,7 +169,7 @@ Home Assistant is the usual cause.
 | Library | Without the patch or the upstream fix | Upstream fix | Retire under |
 | --- | --- | --- | --- |
 | `firebase_messaging` | Ring motion and doorbell events stop until the integration restarts ([ADR-0110](../adr/0110-patch-firebase-messagings-header-parsing-locally-until-upstream-ships-a-fix.md)) | firebase-messaging#43 or #46 | [#1383](https://github.com/Gerrrt/HomeLab/issues/1383) |
-| `pyatv` | A HomePod cannot be added or reconnected by address ([ADR-0113](../adr/0113-patch-pyatvs-unicast-scan-locally-until-upstream-ships-a-fix.md)) | postlund/pyatv#2930 | [#1393](https://github.com/Gerrrt/HomeLab/issues/1393) |
+| `pyatv` | A HomePod cannot be added or reconnected by address ([ADR-0113](../adr/0113-patch-pyatvs-unicast-scan-locally-until-upstream-ships-a-fix.md)) | Any fix for postlund/pyatv#2929 (#2930, which the patch carries, was closed unmerged) | [#1393](https://github.com/Gerrrt/HomeLab/issues/1393) |
 
 1. On `trinity`, read what the patches said at the last start:
 
@@ -201,7 +201,7 @@ Home Assistant is the usual cause.
 
 `HypervisorGuestStopped`, `GuestCreationStuck`, `GuestConfigUnreadable`,
 `ThinPoolNearlyFull`, `GuestAgentSilent`, `GuestServiceUnhealthy`,
-`GuestServiceUnchecked` and `LabAlertsUnattended`.
+`GuestServiceUnchecked`, `DevBridgeLinkDown` and `LabAlertsUnattended`.
 
 1. On `Saruman`, list the guests: `qm list`.
 2. **A guest stopped.** If nobody stopped it on purpose: `qm start <vmid>`.
@@ -222,6 +222,12 @@ Home Assistant is the usual cause.
    says one has fired for six hours. Open the lab's Grafana from Hicks to see
    which, or on the lab's monitoring guest:
    `curl -s 127.0.0.1:9090/api/v1/alerts`.
+8. **`DevBridgeLinkDown`.** `devbox-linux` and `devbox-win` are running with no
+   network, because `Saruman`'s `eno3` has no link. On `Saruman`,
+   `ethtool -p eno3 300` blinks that port's light for five minutes: the orange
+   cable from `neo`'s `ether8` belongs in it. Then
+   `ethtool eno3 | grep Link` should say `Link detected: yes`. If it does not,
+   try another cable, then another port on `neo` with the same VLAN.
 
 ## Network and the internet
 

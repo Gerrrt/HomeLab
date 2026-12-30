@@ -129,8 +129,11 @@ address other than loopback, but nothing holds it there, and both answer all
 of VLAN 30: the domain, the range's targets and every lab guest. Only two
 places need them. `Saruman` stores to `8007` and runs §10's collector
 installer over `22`. Hicks is where the operator logs in and opens the UI. `gandalf`
-stores `ragnarok` to `8007` and gets nothing else, on a line of its own
+will store `ragnarok` to `8007` and gets nothing else, on a line of its own
 ([ADR-0211](../adr/0211-back-up-ragnarok-for-the-work-in-its-home-directory.md)).
+That line is not in the ruleset below:
+[`back-up-the-attack-vm.md`](back-up-the-attack-vm.md) §3 adds it, not yet run
+as of 2026-12-29.
 `nftables` ships with PBS, installed and empty. This ruleset admits those
 two, and the replies to what `golem` starts itself. That covers the NFS
 mount, because NFSv4.1 and later carry the server's callbacks on the
@@ -152,7 +155,6 @@ table inet filter {
         ct state invalid drop
         meta l4proto { icmp, ipv6-icmp } accept
         ip saddr @admin tcp dport { 22, 8007 } accept
-        ip saddr 10.0.30.30 tcp dport 8007 accept    # gandalf, ADR-0211
     }
     chain forward {
         type filter hook forward priority filter; policy drop;
@@ -194,8 +196,9 @@ origins on Thursday at 03:30 and reboot at 04:15 if one needs it. Those are
 winter it patches at 11:30 UTC, after the night's backups have landed. PBS's own
 packages and the Proxmox kernel are not in those origins, so they stay with
 §13's monthly window and its by-hand reboot. It also installs `needrestart`,
-set never to restart `dockerd` or `containerd`. `golem` has no checkout, so
-copy the script in from a Hicks checkout at `main`:
+set never to restart `dockerd` or `containerd`. Copy the script in from a
+Hicks checkout at `main`. Nothing keeps a checkout on `golem` itself current,
+and a copy left in `/root` from an earlier run may write old settings:
 
 ```bash
 scp scripts/configure-patching.sh root@10.0.30.80:
@@ -479,11 +482,12 @@ tag, keeping its existing ones. `garuda`
 is in, because its case notes are in no repository
 ([ADR-0091](../adr/0091-put-a-kali-purple-analyst-workstation-on-saruman.md)).
 The job selects VMIDs, so a new guest stays out unless someone adds it.
-`ragnarok` (130), on `gandalf`, is backed up by a job of `gandalf`'s own, into
-the `range` namespace with longer retention
-([ADR-0211](../adr/0211-back-up-ragnarok-for-the-work-in-its-home-directory.md),
-[`back-up-the-attack-vm.md`](back-up-the-attack-vm.md)). `gandalf` itself
-stays out.
+`ragnarok` (130), on `gandalf`, is to be backed up by a job of `gandalf`'s own,
+into the `range` namespace with longer retention
+([ADR-0211](../adr/0211-back-up-ragnarok-for-the-work-in-its-home-directory.md)).
+**That job does not exist yet**, as of 2026-12-29:
+[`back-up-the-attack-vm.md`](back-up-the-attack-vm.md) makes it. `gandalf`
+itself stays out.
 
 **The DCs log a DFSR 5014 and 5004 every night, and that is this job.** The
 guest agent freezes each guest's filesystems for its snapshot, one guest at a

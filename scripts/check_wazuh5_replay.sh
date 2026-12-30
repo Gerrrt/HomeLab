@@ -117,6 +117,38 @@ if ! docker run -d --name "${name}" --hostname wazuh.indexer --network none \
   fail "the indexer did not start (${image%%@*})"
 fi
 
+# What the indexer said, for a failure that is not a case's own: cleanup removes
+# the container, so what is not printed here is gone. The Content Manager's
+# lines, warnings and errors come without those it writes per document and per
+# index, a message at most five times (a space loads more than once, and which
+# load is missing is the point) and a stack trace cut to its first lines; then
+# the log's end as it stands; then the engine's own log, which `docker logs` lacks. CI
+# logs are public, so a line holding one of the passwords above is dropped.
+indexer_log() {
+  local log="${work}/indexer.log" engine="${work}/engine.log"
+  docker logs "${name}" > "${log}" 2>&1
+  docker cp "${name}:/var/log/wazuh-indexer/wazuh-engine.log" "${engine}" >/dev/null 2>&1 \
+    || echo "(could not be read)" > "${engine}"
+  {
+    docker inspect -f 'container: {{.State.Status}}, exit code {{.State.ExitCode}}, OOM-killed {{.State.OOMKilled}}' "${name}" 2>&1
+    echo "--- indexer: Content Manager, warnings and errors"
+    awk '
+      /^\[[0-9]/ {
+        key = $0; sub(/^\[[^]]*\]/, "", key)
+        keep = /\]\[(WARN|ERROR|FATAL) *\]/ || /\]\[c\.w\./
+        if (/AbstractTransportCreateAction|space\(s\) \[draft\]|AliasedIndex|StreamIndex/) keep = 0
+        if (keep && ++seen[key] > 5) keep = 0
+        trace = 0
+      }
+      keep && trace++ < 6
+    ' "${log}" | tail -n 60
+    echo "--- indexer: last lines"
+    tail -n 20 "${log}"
+    echo "--- engine: last lines"
+    tail -n 20 "${engine}"
+  } | grep -vFf <(cut -d= -f2- "${work}/indexer.env") | cut -c1-400 | sed 's/^/        /'
+}
+
 # Up when the security plugin answers, then the Content Manager's spaces exist.
 up=0
 for _ in $(seq 1 120); do
@@ -128,7 +160,7 @@ for _ in $(seq 1 120); do
   sleep 5
 done
 if ((!up)); then
-  docker logs --tail 40 "${name}" 2>&1 | sed 's/^/        /'
+  indexer_log
   fail "the indexer never became healthy (${image%%@*})"
 fi
 
@@ -139,11 +171,16 @@ for _ in $(seq 1 90); do
   fi
   sleep 5
 done
-((ready)) || fail "the indexer never handed its standard ruleset to the engine (7.5 minutes)"
+if ((!ready)); then
+  indexer_log
+  fail "the indexer never handed its standard ruleset to the engine (7.5 minutes)"
+fi
 
 if out="$(python3 "${REPO_ROOT}/scripts/wazuh5_ruleset.py" load --container "${name}" --ruleset "${RULESET}" 2>&1)"; then
   pass "Wazuh 5.0 ruleset replayed on ${image%%@*}: $(grep -c '^ok ' <<<"${out}") cases passed"
 else
   printf '%s\n' "${out}" | grep -E 'FAIL|Failed|error' | head -40 | sed 's/^/        /'
+  # A case that failed was replayed, so the log has nothing to add.
+  grep -qE '^FAIL [0-9]+ cases? failed' <<<"${out}" || indexer_log
   fail "a Wazuh 5.0 replay case failed, or the ruleset did not load (${image%%@*})"
 fi

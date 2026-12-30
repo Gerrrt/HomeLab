@@ -30,7 +30,7 @@ lines, written for zsh. Run each where its heading says.
 | Address | `10.0.30.31`, static, gateway `10.0.30.1` | The certificate and the browser name it |
 | Power | Always on, tagged `bloodhound` and `range` | Uploads come whenever a box is worked |
 | UI | `8443` through Caddy, from Hicks and from `ragnarok` at `10.0.30.32` | ADR-0213. The filter is the only fence inside VLAN 30 |
-| Secrets | `secrets/fimbulwinter.sops.yaml`, its own key, one recipient, no backup | The graph is reloaded from the zips ADR-0211 backs up |
+| Secrets | `secrets/fimbulwinter.sops.yaml`, its own key, one recipient, no backup | The graph is reloaded from the zips on `ragnarok`. ADR-0211 decided a backup of them, not built as of 2026-12-29 |
 | Login user | `garnet`, with `phoenix`'s key and the operator's | As on `eden` |
 
 The stack runs as an **instance** of `stacks/bloodhound`:
@@ -43,7 +43,9 @@ cannot open.** It stops at the decrypt and changes nothing.
 
 ## 1. Template 901 on `gandalf`, from `phoenix`
 
-901 is on `Saruman` only. Build it on `gandalf` the way 902 was built
+`gandalf` has had its own 901 since 2026-12-14, so this section is for a
+rebuild. `Saruman`'s 901 cannot be cloned here: a template belongs to one node.
+Build it on `gandalf` the way 902 was built
 ([`build-the-lab-templates.md`](build-the-lab-templates.md) §5): steps 1 and
 2 there are already done for 902 (the user on `gandalf`, its CA trusted on
 `phoenix`, `gandalf.env`).
@@ -359,6 +361,14 @@ of all. Compose takes the last of each, so the instance file's `ALLOY_HOSTNAME`
 is the effective one only when the guest is itself named `fimbulwinter`. Then
 [`build-the-bloodhound-guest.md`](build-the-bloodhound-guest.md) §6's three
 checks, and its patch-state collector with `AGENT=garnet@10.0.30.31`.
+
+**Prune old images.** Each image bump leaves the old image behind, and nothing
+removes it until this weekly timer is installed. From the same checkout on
+Hicks; it asks for the guest's sudo password, and runs the prune once at once:
+
+```zsh
+make install-agent-collectors AGENT=garnet@10.0.30.31 ARGS='--only prune-images'
+```
 
 **The first login.** From a Hicks browser, `https://10.0.30.31:8443/`, as
 `admin` with the bootstrap password from §5. Change it when asked, and keep

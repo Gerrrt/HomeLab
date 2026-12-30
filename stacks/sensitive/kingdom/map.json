@@ -1,0 +1,553 @@
+{
+  "_": "What stands on the kingdom map (ADR-0235): each building, what it depends on, and which answer says how it is. Read by kingdom.js and checked by scripts/test_kingdom.mjs.",
+  "buildings": {
+    "internet": {
+      "label": "Internet",
+      "zone": null,
+      "depends_on": "morpheus",
+      "what": "The outside world, by way of the cable modem.",
+      "drawn_as": "the Unisphere",
+      "because": "the whole world outside",
+      "source": {
+        "kind": "internet"
+      }
+    },
+    "morpheus": {
+      "label": "morpheus",
+      "zone": null,
+      "depends_on": null,
+      "what": "The firewall. Every network ends here, and nothing crosses from one to another unless a rule lets it.",
+      "drawn_as": "the Great Wall",
+      "because": "nobody gets in or out of the kingdom without passing it",
+      "source": {
+        "kind": "snmp",
+        "name": "morpheus"
+      },
+      "first_step": "Check that it has power, then plug a screen into it."
+    },
+    "neo": {
+      "label": "neo",
+      "zone": null,
+      "depends_on": "morpheus",
+      "what": "The main switch. Every cable in the rack lands on it, so if it stops, everything stops.",
+      "drawn_as": "Grand Central Terminal",
+      "because": "every line in the house runs through it",
+      "source": {
+        "kind": "snmp",
+        "name": "neo"
+      }
+    },
+    "mjolnir": {
+      "label": "mjolnir",
+      "zone": "win",
+      "depends_on": "neo",
+      "what": "The battery. It keeps the rack alive long enough to shut down cleanly.",
+      "drawn_as": "Battersea Power Station",
+      "because": "the battery that keeps the rack alive",
+      "source": {
+        "kind": "snmp",
+        "name": "mjolnir"
+      }
+    },
+    "oracle": {
+      "label": "oracle",
+      "zone": "win",
+      "depends_on": "neo",
+      "what": "The wiki, and the jobs that have to run away from the main machines.",
+      "drawn_as": "the Parthenon",
+      "because": "where the knowledge is kept",
+      "source": {
+        "kind": "host",
+        "name": "oracle"
+      }
+    },
+    "trinity": {
+      "label": "trinity",
+      "zone": "win",
+      "depends_on": "neo",
+      "what": "The household apps: photos, passwords, documents, and the house’s DNS filter.",
+      "drawn_as": "the castle of Winterfell",
+      "because": "the network is already named after it",
+      "source": {
+        "kind": "host",
+        "name": "trinity"
+      }
+    },
+    "prometheus": {
+      "label": "prometheus",
+      "zone": "win",
+      "depends_on": "neo",
+      "what": "The monitoring. Every status on this map comes from it.",
+      "drawn_as": "the Space Needle",
+      "because": "it sees everything from up there",
+      "source": {
+        "kind": "host",
+        "name": "prometheus"
+      },
+      "first_step": "Open the lid of the old MacBook on its shelf and see if it is awake."
+    },
+    "desks": {
+      "label": "desks, phones",
+      "zone": "hicks",
+      "depends_on": "neo",
+      "what": "The trusted computers and phones.",
+      "drawn_as": "the Empire State Building",
+      "because": "where the work gets done",
+      "source": {
+        "kind": "none"
+      }
+    },
+    "heimdall": {
+      "label": "heimdall",
+      "zone": "hicks",
+      "depends_on": "neo",
+      "what": "The Raspberry Pi behind the office wall screen.",
+      "drawn_as": "the London Eye",
+      "because": "the big round thing you glance at",
+      "source": {
+        "kind": "host",
+        "name": "heimdall"
+      }
+    },
+    "devbox-linux": {
+      "label": "devbox-linux",
+      "zone": "hicks",
+      "depends_on": "Saruman",
+      "what": "Linux development machine.",
+      "drawn_as": "an igloo",
+      "because": "Linux’s mascot is a penguin",
+      "source": {
+        "kind": "guest",
+        "names": [
+          "devbox-linux"
+        ]
+      }
+    },
+    "devbox-win": {
+      "label": "devbox-win",
+      "zone": "hicks",
+      "depends_on": "Saruman",
+      "what": "Windows development machine.",
+      "drawn_as": "the Crystal Palace",
+      "because": "a whole building made of windows",
+      "source": {
+        "kind": "guest",
+        "names": [
+          "devbox-win"
+        ]
+      }
+    },
+    "smaug": {
+      "label": "smaug",
+      "zone": "casa",
+      "depends_on": "neo",
+      "what": "The storage server, and the movies, books and music that live on it.",
+      "drawn_as": "the Lonely Mountain",
+      "because": "it is where Smaug sleeps on the treasure",
+      "source": {
+        "kind": "host",
+        "name": "smaug"
+      },
+      "first_step": "Check that it has power, then look at its screen through the KVM."
+    },
+    "tvs": {
+      "label": "TVs",
+      "zone": "casa",
+      "depends_on": "neo",
+      "what": "The TV and the streaming box.",
+      "drawn_as": "Casa Bonita",
+      "because": "the network is already named after it",
+      "source": {
+        "kind": "none"
+      }
+    },
+    "consoles": {
+      "label": "consoles",
+      "zone": "casa",
+      "depends_on": "neo",
+      "what": "The game consoles.",
+      "drawn_as": "the Las Vegas Sphere",
+      "because": "pure entertainment",
+      "source": {
+        "kind": "none"
+      }
+    },
+    "cameras": {
+      "label": "cameras",
+      "zone": "skids",
+      "depends_on": "neo",
+      "what": "The cameras. Which one covers what is left off on purpose.",
+      "drawn_as": "Griffith Observatory",
+      "because": "always looking",
+      "source": {
+        "kind": "none"
+      }
+    },
+    "lights": {
+      "label": "lights",
+      "zone": "skids",
+      "depends_on": "neo",
+      "what": "The light bridge and everything on it.",
+      "drawn_as": "the Eiffel Tower",
+      "because": "it lights up at night",
+      "source": {
+        "kind": "none"
+      }
+    },
+    "sensors": {
+      "label": "sensors",
+      "zone": "skids",
+      "depends_on": "neo",
+      "what": "The alarm hub, speakers and sensors.",
+      "drawn_as": "Stonehenge",
+      "because": "quietly keeping track",
+      "source": {
+        "kind": "none"
+      }
+    },
+    "guests": {
+      "label": "guests",
+      "zone": "degens",
+      "depends_on": "neo",
+      "what": "Visitors on the guest Wi-Fi. They reach the internet and nothing else.",
+      "drawn_as": "the Burj Al Arab",
+      "because": "the guest hotel",
+      "source": {
+        "kind": "none"
+      }
+    },
+    "Saruman": {
+      "label": "Saruman",
+      "zone": "lab",
+      "depends_on": "neo",
+      "what": "The big server. Most of the lab’s machines live inside it.",
+      "drawn_as": "Orthanc",
+      "because": "it is Saruman’s own tower",
+      "source": {
+        "kind": "host",
+        "name": "Saruman"
+      },
+      "also": [
+        "shiva"
+      ],
+      "first_step": "Open shiva, its remote console. It answers even when the server doesn’t."
+    },
+    "fenrir": {
+      "label": "fenrir",
+      "zone": "lab",
+      "depends_on": "Saruman",
+      "what": "The network sensor. It listens to the lab’s traffic.",
+      "drawn_as": "a giant radio telescope",
+      "because": "ears on the whole network",
+      "source": {
+        "kind": "guest",
+        "names": [
+          "fenrir"
+        ]
+      }
+    },
+    "golem": {
+      "label": "golem",
+      "zone": "lab",
+      "depends_on": "Saruman",
+      "what": "Backups.",
+      "drawn_as": "the Pantheon",
+      "because": "built to outlast everything",
+      "source": {
+        "kind": "guest",
+        "names": [
+          "golem"
+        ]
+      }
+    },
+    "alexander": {
+      "label": "alexander",
+      "zone": "lab",
+      "depends_on": "Saruman",
+      "what": "The lab’s own monitoring.",
+      "drawn_as": "the Lighthouse of Alexandria",
+      "because": "named for the city, and it watches",
+      "source": {
+        "kind": "guest",
+        "names": [
+          "alexander"
+        ]
+      }
+    },
+    "odin": {
+      "label": "odin",
+      "zone": "lab",
+      "depends_on": "Saruman",
+      "what": "The security desk. Every trace of an attack should end up here.",
+      "drawn_as": "the Pentagon",
+      "because": "the security desk",
+      "source": {
+        "kind": "guest",
+        "names": [
+          "odin"
+        ]
+      }
+    },
+    "leviathan": {
+      "label": "leviathan",
+      "zone": "lab",
+      "depends_on": "Saruman",
+      "what": "The second domain controller.",
+      "drawn_as": "the Arc de Triomphe",
+      "because": "the second gate",
+      "source": {
+        "kind": "guest",
+        "names": [
+          "leviathan"
+        ]
+      }
+    },
+    "bahamut": {
+      "label": "bahamut",
+      "zone": "lab",
+      "depends_on": "Saruman",
+      "what": "The main domain controller. It decides who can log in to the practice company.",
+      "drawn_as": "the US Capitol",
+      "because": "it makes the rules",
+      "source": {
+        "kind": "guest",
+        "names": [
+          "bahamut"
+        ]
+      }
+    },
+    "ramuh": {
+      "label": "ramuh",
+      "zone": "lab",
+      "depends_on": "Saruman",
+      "what": "The practice company’s application server.",
+      "drawn_as": "Taipei 101",
+      "because": "floors and floors of apps",
+      "source": {
+        "kind": "guest",
+        "names": [
+          "ramuh"
+        ]
+      }
+    },
+    "titan": {
+      "label": "titan",
+      "zone": "lab",
+      "depends_on": "Saruman",
+      "what": "The practice company’s file server.",
+      "drawn_as": "Chichén Itzá",
+      "because": "shelves of files, stacked up",
+      "source": {
+        "kind": "guest",
+        "names": [
+          "titan"
+        ]
+      }
+    },
+    "siren": {
+      "label": "siren",
+      "zone": "lab",
+      "depends_on": "Saruman",
+      "what": "A practice company Windows desktop.",
+      "drawn_as": "Big Ben",
+      "because": "you hear it when something’s up",
+      "source": {
+        "kind": "guest",
+        "names": [
+          "siren"
+        ]
+      }
+    },
+    "carbuncle": {
+      "label": "carbuncle",
+      "zone": "lab",
+      "depends_on": "Saruman",
+      "what": "A practice company Windows desktop. Most exercises start here.",
+      "drawn_as": "the Leaning Tower of Pisa",
+      "because": "the one that always gets knocked",
+      "source": {
+        "kind": "guest",
+        "names": [
+          "carbuncle"
+        ]
+      }
+    },
+    "garuda": {
+      "label": "garuda",
+      "zone": "lab",
+      "depends_on": "Saruman",
+      "what": "The analyst’s workstation.",
+      "drawn_as": "the Flatiron Building",
+      "because": "a sharp corner office",
+      "source": {
+        "kind": "guest",
+        "names": [
+          "garuda"
+        ]
+      }
+    },
+    "eden": {
+      "label": "eden",
+      "zone": "lab",
+      "depends_on": "Saruman",
+      "what": "BloodHound for the practice company.",
+      "drawn_as": "the Eden Project domes",
+      "because": "it already had the name",
+      "source": {
+        "kind": "guest",
+        "names": [
+          "eden"
+        ]
+      }
+    },
+    "phoenix": {
+      "label": "phoenix",
+      "zone": "lab",
+      "depends_on": "Saruman",
+      "what": "The machine that launches exercises and builds the others.",
+      "drawn_as": "a rocket on the launch pad",
+      "because": "it launches everything",
+      "source": {
+        "kind": "guest",
+        "names": [
+          "phoenix"
+        ]
+      }
+    },
+    "dots": {
+      "label": "8 test boxes",
+      "zone": "lab",
+      "depends_on": "Saruman",
+      "what": "The machines the dotfiles are tested on.",
+      "drawn_as": "the Easter Island heads",
+      "because": "eight of them, all standing in a row waiting",
+      "source": {
+        "kind": "guest",
+        "names": [
+          "dot-debian",
+          "dot-fedora",
+          "dot-opensuse",
+          "dot-arch",
+          "dot-alpine",
+          "dot-gentoo",
+          "dot-nixos",
+          "dot-windows"
+        ]
+      },
+      "of": "test boxes"
+    },
+    "gandalf": {
+      "label": "gandalf",
+      "zone": "range",
+      "depends_on": "neo",
+      "what": "The attack range’s server.",
+      "drawn_as": "Barad-dûr",
+      "because": "the red team needed a proper dark tower, eye and all",
+      "source": {
+        "kind": "host",
+        "name": "gandalf"
+      }
+    },
+    "ragnarok": {
+      "label": "ragnarok",
+      "zone": "range",
+      "depends_on": "gandalf",
+      "what": "The attack machine.",
+      "drawn_as": "Mount Doom",
+      "because": "it is where the attacks are forged, right beside the dark tower",
+      "source": {
+        "kind": "guest",
+        "names": [
+          "ragnarok"
+        ]
+      }
+    },
+    "fimbulwinter": {
+      "label": "fimbulwinter",
+      "zone": "range",
+      "depends_on": "gandalf",
+      "what": "The range’s own BloodHound.",
+      "drawn_as": "the Fortress of Solitude",
+      "because": "the name means the great winter, so it is all ice",
+      "source": {
+        "kind": "guest",
+        "names": [
+          "fimbulwinter"
+        ]
+      }
+    },
+    "gjallarhorn": {
+      "label": "gjallarhorn",
+      "zone": "range",
+      "depends_on": "gandalf",
+      "what": "The command server for red team practice.",
+      "drawn_as": "the Hornburg at Helm’s Deep",
+      "because": "one horn blast from here calls everyone to battle",
+      "source": {
+        "kind": "guest",
+        "names": [
+          "gjallarhorn"
+        ]
+      }
+    },
+    "grendel": {
+      "label": "grendel",
+      "zone": "range",
+      "depends_on": "gandalf",
+      "what": "A Windows target, sealed off from everything else.",
+      "drawn_as": "Heorot, the great mead hall",
+      "because": "it is the hall that Grendel attacks in the old poem",
+      "source": {
+        "kind": "guest",
+        "names": [
+          "grendel"
+        ]
+      }
+    },
+    "fafnir": {
+      "label": "fafnir",
+      "zone": "range",
+      "depends_on": "gandalf",
+      "what": "A Windows server target, sealed off from everything else.",
+      "drawn_as": "Gringotts Bank",
+      "because": "there is a dragon in the basement, sitting on gold",
+      "source": {
+        "kind": "guest",
+        "names": [
+          "fafnir"
+        ]
+      }
+    },
+    "dotgibson": {
+      "label": "dotgibson",
+      "zone": "lab",
+      "depends_on": "Saruman",
+      "what": "The dotgibson machine, and the short-lived builder that sometimes runs beside it.",
+      "drawn_as": "the Gibson",
+      "because": "the towering computer they hack in Hackers",
+      "source": {
+        "kind": "guest",
+        "names": [
+          "dotgibson",
+          "dotgibson-builder"
+        ]
+      }
+    },
+    "targets": {
+      "label": "practice targets",
+      "zone": "range",
+      "depends_on": "gandalf",
+      "what": "Three machines built to be broken into.",
+      "drawn_as": "the Colosseum",
+      "because": "fighters go there to practise",
+      "source": {
+        "kind": "guest",
+        "names": [
+          "ms2",
+          "ms3-ub1404",
+          "mrrobot"
+        ]
+      }
+    }
+  }
+}
