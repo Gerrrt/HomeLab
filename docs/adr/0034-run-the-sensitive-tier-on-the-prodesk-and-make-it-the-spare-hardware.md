@@ -2,6 +2,9 @@
 
 **Status:** Accepted · 2026-09
 
+> Decisions 3 and 4 are superseded by [ADR-0236](0236-keep-trinity-out-of-the-firewalls-recovery.md):
+> `trinity` is not the firewall's spare hardware, and no cold spare is planned.
+
 ## Context
 
 [ADR-0008](0008-place-services-by-data-trust.md) put the sensitive tier —

@@ -381,23 +381,21 @@ still in force. How each was bought, tested and fitted is in
 - **HP ProDesk 600 G4 DM**[^Trinity], `trinity` — i5-8500T, 32 GB, 512 GB SSD,
   the same model as `morpheus`. Serial **`MXL9243TVV`**, SKU
   **`4FZ41UT#ABA`**.
-  - **One box with two jobs, not two boxes:** the sensitive tier's host, and
-    the firewall's spare hardware in a disaster
-    ([ADR-0034](adr/0034-run-the-sensitive-tier-on-the-prodesk-and-make-it-the-spare-hardware.md),
-    [ADR-0038](adr/0038-name-the-nas-smaug-and-reserve-zion-for-the-box-that-does-not-exist.md)).
-    The restore was rehearsed on it
+  - **The sensitive tier's host, and nothing else.** It is not the firewall's
+    spare ([ADR-0236](adr/0236-keep-trinity-out-of-the-firewalls-recovery.md)),
+    though the restore was rehearsed on it before it held anything
     ([`restore-the-firewall.md`](runbooks/restore-the-firewall.md#rehearse-the-restore-on-the-spare)).
   - **Warranty to 2027-09-08**, through SquareTrade, as eBay Refurbished.
     Inside it a dead `trinity` has a claim behind it.
   - **The SSD is not HP's original:** a Timetec `35TT2280GEN3-512GB`, M.2.
-  - **pfSense on this box needs `hint.iwm.0.disabled="1"`** in
-    `/boot/loader.conf.local`. Its Intel Wireless-AC 9560 is CNVi, so the
-    BIOS switch does not hide it, and FreeBSD's `iwm` panics the kernel.
-  - Secure Boot and legacy boot are both off.
-- Intel I226-V 2.5 GbE card on an M.2 B+M-key adapter, in `trinity`'s second
-  M.2 slot and unconfigured there (`enp1s0`, driver `igc`). It matches the card
-  in `morpheus`, so a restore onto `trinity` brings the LAN up as `igc0` and
-  asks nothing. Not a USB NIC on purpose: that comes up as `ure0`
+  - Secure Boot is on, as its disk unlock needs, and legacy boot is off.
+- Intel I226-V 2.5 GbE card on an M.2 B+M-key adapter (`8086:125c` rev 04,
+  driver `igc`, MAC `02:26:26:xx:xx:xx`), the match of the card in `morpheus`.
+  It was in `trinity`'s second M.2 slot until the power-off on 2026-11-03 and
+  has not been on the bus since 2026-11-06. **Where it is now is not
+  recorded.** Nothing on `trinity` uses it; a replacement for `morpheus` would
+  ([`restore-the-firewall.md`](runbooks/restore-the-firewall.md) §3). Its part
+  number is unread.
 - 2 TB USB portable hard drive, `trinity`'s photo disk: Immich's originals,
   LUKS2 with `ext4` inside
   ([ADR-0054](adr/0054-encrypt-trinitys-disks-and-seal-the-root-key-to-the-tpm.md)).
@@ -447,9 +445,9 @@ still in force. How each was bought, tested and fitted is in
 - Seagate Exos X20 18 TB, `ST18000NM003D`[^Exos2], serial **`ZVTLQEZ7`**,
   firmware `SN06`, in `erebor` beside `ZVTBS4NL` since 2026-09-29. eBay
   Refurbished, with 0 hours on both SMART's and FARM's counters when it
-  arrived. Its extended self-test completed without error at 28 lifetime hours
-  (read 2026-12-22). Seagate's lookup says to contact the place of purchase, so
-  **the warranty is eBay's, serviced by Allstate**
+  arrived. Its extended self-test completed without error at 28 lifetime hours,
+  the only test in its log (read 2026-12-29). Seagate's lookup says to contact
+  the place of purchase, so **the warranty is eBay's, serviced by Allstate**.
 - **Intel DC S3520 240 GB**, 2.5" SATA SSD with power-loss protection, `smaug`'s
   boot disk — serial `PHDV706401TM240AGN`, firmware `N2010101`, on a
   5.25"-to-2.5" bracket in the optical bay.

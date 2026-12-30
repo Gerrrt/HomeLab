@@ -148,11 +148,6 @@ anything else.
 **Only if a decision is taken, and none is pending** — these are not on the
 list, and each names what would put it there:
 
-- A dedicated firewall cold spare: deferred by ADR-0034 until the tier
-  holding real data makes an hour of firewall downtime unacceptable. There is
-  one ProDesk, not two — `trinity` is the tier's host *and* the firewall's
-  spare hardware — and the reserved name `zion` belongs to the box this
-  bullet would buy ([ADR-0038](adr/0038-name-the-nas-smaug-and-reserve-zion-for-the-box-that-does-not-exist.md)).
 - A Zigbee or Z-Wave coordinator for Home Assistant: only if a device needs
   one, and nothing on Skids does today — Ring is cloud, Hue has its own
   bridge, the assistants are Wi-Fi ([#134](https://github.com/Gerrrt/HomeLab/issues/134)).

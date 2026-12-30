@@ -1,8 +1,9 @@
 # Runbook: Restore the firewall
 
 **Target:** `morpheus` — the pfSense box every VLAN terminates on
-**Time:** about 40 minutes onto the spare — 42 on the 2026-09-27 rehearsal,
-firmware surprises included; considerably longer without a spare
+**Time:** about 40 minutes once a replacement box is in hand — 42 on the
+2026-09-27 rehearsal, firmware surprises included. No spare is kept, so a dead
+box also means the wait for its replacement
 **You will need:** a recent backup (on `prometheus`, or its copy on `oracle`),
 one of the two keys the exports are encrypted to (the operator's, on
 `desktop-02`, or the offline medium's; `prometheus` holds neither), the pfSense installer on
@@ -221,9 +222,14 @@ console or SSH and reboot. The file must be owned by `root` and mode `0600`.
 
 ---
 
-## 3. Rebuild onto a spare
+## 3. Rebuild onto a replacement
 
-**The spare should be the same model as `morpheus`** — an HP ProDesk 600 G4
+**The estate keeps no spare firewall, and `trinity` is not one**
+([ADR-0236](../adr/0236-keep-trinity-out-of-the-firewalls-recovery.md)):
+buy the replacement the same day, because the house has no network until it is
+restored.
+
+**The replacement should be the same model as `morpheus`** — an HP ProDesk 600 G4
 Mini — **with the same second NIC fitted.** This is not fussiness. pfSense
 stores interface assignments by device name, so identical hardware restores
 straight through, while different hardware drops you into the
@@ -249,26 +255,19 @@ do, because a single such card is `igc0` whichever slot it sits in.
 The same model does not give you the WAN MAC. The WAN is `igc0.2`, and
 pfSense does not give a VLAN interface a MAC of its own, so the WAN presents
 `igc0`'s ([`move-the-wan-onto-neo.md`](move-the-wan-onto-neo.md), item 4 of
-its cautions). Unless the config sets `igc0`'s MAC, the spare's card presents
+its cautions). Unless the config sets `igc0`'s MAC, the new card presents
 a different one: expect to power-cycle the modem and expect a different
 public address, which the dynamic DNS client follows.
 
-**The spare is the sensitive tier's host**, by
-[ADR-0034](../adr/0034-run-the-sensitive-tier-on-the-prodesk-and-make-it-the-spare-hardware.md):
-the same model, running Immich and the rest. Step 0 is therefore wiping it,
-and everything on it is gone until a replacement ProDesk arrives — order one
-the same day (§5). **This section was rehearsed on that box on 2026-09-27**
+**This section was rehearsed on 2026-09-27**
 ([#92](https://github.com/Gerrrt/HomeLab/issues/92); the record is
-[below](#rehearse-the-restore-on-the-spare)), and the steps are the ones that
+[below](#rehearse-the-restore-on-the-spare)), on `trinity` before it held
+anything. It is the same model as `morpheus`, and the steps are the ones that
 worked, not the ones that were expected to.
 
-0. **Check the I226 card is in.** It stays fitted in `trinity`'s second M.2
-   slot, unconfigured by Ubuntu ([`hardware.md`](../hardware.md)). If it has
-   been taken out since, fit it: without it there is no `igc0`, and the
-   restore stops to ask. **`trinity`'s firmware now has an administrator
-   password**, in the operator's password manager
-   ([ADR-0054](../adr/0054-encrypt-trinitys-disks-and-seal-the-root-key-to-the-tpm.md)),
-   and F10 asks for it before any of the settings below.
+0. **Fit an I226 card in the second M.2 slot.** Without one there is no `igc0`,
+   and the restore stops to ask. The card bought for `trinity` fits, if it can
+   be found ([`hardware.md`](../hardware.md)); otherwise order one with the box.
    **Then the firmware, before the stick will boot.** Two things on the G4 stop the
    installer, and both were found the hard way:
    - **Secure Boot.** The stick is refused with *"Selected boot image did not
@@ -276,8 +275,8 @@ worked, not the ones that were expected to.
      Support Disable and Secure Boot Disable*, F10 to save — and **type the
      four-digit code HP shows on the next boot**. Without the code the change
      is silently discarded and the same error comes back.
-   - **The Wi-Fi.** `trinity` carries an Intel Wireless-AC 9560 the listing
-     did not mention. FreeBSD's `iwm` claims it, fails to load its firmware
+   - **The Wi-Fi.** The rehearsal box carried an Intel Wireless-AC 9560 the
+     listing did not mention, and a replacement may too. FreeBSD's `iwm` claims it, fails to load its firmware
      (`iwm9000fw: could not load firmware image, error 6`), and the kernel
      panics in `firmware taskq` — on the installer and on the installed
      system alike. Switching Wireless LAN off in the BIOS does **not** stop
@@ -321,14 +320,14 @@ worked, not the ones that were expected to.
    It then tries to reinstall the config's packages in the background, which
    needs the WAN; on a bench with the WAN unplugged it cannot, and a package
    the rules depend on is worth checking once the WAN is back.
-   **It needs DNS as well, and on this path there is none.** The restored
-   config forwards every outside lookup to AdGuard on `10.0.99.40`, its only
-   forwarder ([ADR-0055](../adr/0055-forward-to-adguard-alone.md)), and that
-   is `trinity`, the box step 0 wiped. `morpheus`'s own lookups, the package
-   reinstall and the dynamic DNS update among them, fail with the house's.
-   As soon as the WAN is up, apply ADR-0055's workaround: add `1.1.1.1` under
-   *System → General Setup*, unfiltered but resolving. Take it out again once
-   a rebuilt sensitive tier's AdGuard answers.
+   **It needs DNS as well.** The restored config forwards every outside lookup
+   to AdGuard on `trinity`, `10.0.99.40`, its only forwarder
+   ([ADR-0055](../adr/0055-forward-to-adguard-alone.md)). The firewall cannot
+   reach it until step 4 moves the trunk, so its own lookups, the package
+   reinstall and the dynamic DNS update among them, fail until then. If they
+   still fail afterwards, apply ADR-0055's workaround: add `1.1.1.1` under
+   *System → General Setup*, unfiltered but resolving, and take it out again
+   once AdGuard answers.
 4. Move the one cable: the trunk from the S+RJ10 in `neo`'s `sfp-sfpplus1` to
    the I226 card's port (`igc0`). It carries the LAN, the VLANs and the WAN.
    The modem stays where it is, on the S+RJ10 in `sfp-sfpplus2`, and reaches
@@ -347,8 +346,8 @@ Work down this list. Each step depends on the one above it.
 ping -c3 10.0.99.1
 
 # 1b. Does it resolve outside names? An empty answer or SERVFAIL means the
-#     forwarder is down: after a rebuild onto the spare, §3 step 3's
-#     public resolver is not in yet.
+#     forwarder, AdGuard on trinity, is not answering: §3 step 3 has the
+#     workaround.
 dig +short @10.0.99.1 example.com
 
 # 2. Do the tagged interfaces exist? Expect a .1 on each VLAN.
@@ -508,14 +507,8 @@ And once the denials are verified, verify the thing that watches them.
 ## 5. Afterwards
 
 - Take a fresh backup from the restored box — the old one is now historical.
-- If the spare was consumed, order another ProDesk the same day. Since ADR-0034
-  the spare is the sensitive tier's host, so consuming it took the password
-  manager, the photo library, Home Assistant, AdGuard (the house's only DNS
-  forwarder, so the workaround in §3 stands until it is back) and the
-  in-house ntfy receiver down with the firewall, and
-  they stay down until the replacement is built. A spare used once and not
-  replaced is a spare you no longer have — and here it is also a tier you no
-  longer have.
+- Update [`hardware.md`](../hardware.md) and [`network.md`](../network.md) with
+  the replacement's serial, card and MAC prefix.
 - Record what happened in [`roadmap.md`](../roadmap.md) if the cause is
   something the design should prevent.
 
@@ -532,8 +525,9 @@ make backup-firewall ARGS=--verify-only
 
 That proves the newest export decrypts and parses here, and that `oracle` holds
 the same bytes. It does **not** prove it restores. For that, restore it onto
-the spare, as below — done once, on 2026-09-27, and worth doing again whenever
-the spare's hardware or the pfSense release changes.
+a bench box of the same model, as below — done once, on 2026-09-27, and worth
+doing again if such a box is ever free. Never on `trinity`, which now holds the
+household's data.
 
 ## Rehearse the restore on the spare
 
@@ -581,7 +575,7 @@ the SNMP targets, which need the rack; and the package reinstall the restore
 starts in the background, which needs a WAN the bench did not have.
 
 > [!CAUTION]
-> Bench, not rack. The spare must never be on the production switch or on the
+> Bench, not rack. The bench box must never be on the production switch or on the
 > WAN while it carries `morpheus`'s config. Two boxes serving DHCP on one
 > segment, or two boxes claiming the WAN address, is a worse outage than the
 > one being rehearsed. The onboard port is on a house network **only during
@@ -608,10 +602,6 @@ To run it again:
    (`shred -u`, or `rm -P` on macOS) and halt the box.
 5. Write the date, the release, the stamp, the time and whatever asked a
    question into [`roadmap.md`](../roadmap.md) and into this section.
-6. Hand the box back to what it is for. On 2026-09-27 that was
-   [#404](https://github.com/Gerrrt/HomeLab/issues/404): it is wiped and built
-   as the sensitive tier's host (ADR-0034), and nothing from the rehearsal
-   survives on it. The powered-off shelf spare that used to be this step is
-   deferred by that ADR; if it is ever bought, it takes one of the 32U rack's
-   single-unit air gaps (U11, U13 or U17), **off**, and on the day the newest export from `oracle` is
-   still restored over whatever it carries.
+6. Wipe the box, or hand it back to what it is for. On 2026-09-27 that was
+   [#404](https://github.com/Gerrrt/HomeLab/issues/404): it was wiped and built
+   as the sensitive tier's host, and nothing from the rehearsal survives on it.
