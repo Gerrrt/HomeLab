@@ -480,8 +480,9 @@ No container on `prometheus` or `trinity` may page out, once
 place. `install-host-units.sh --check` fails on either host while a running
 container still may. Compose's `memswap_limit` equal to `mem_limit` is not enough
 by itself: the next `systemctl daemon-reload` undoes it. Until the drop-in,
-containers did page out, Grafana among them, so their older pages may still be in
-`/swap.img`. The host's own processes swap freely.
+containers did page out, among them Grafana and `probe`, which holds the login
+probe's credentials, so their older pages may still be in `/swap.img`. The host's
+own processes swap freely.
 
 This is accepted, not scheduled: the threat model excludes physical access to the
 rack, and full-disk encryption on a headless host needs a passphrase nobody is
