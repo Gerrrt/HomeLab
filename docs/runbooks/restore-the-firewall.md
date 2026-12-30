@@ -266,8 +266,9 @@ anything. It is the same model as `morpheus`, and the steps are the ones that
 worked, not the ones that were expected to.
 
 0. **Fit an I226 card in the second M.2 slot.** Without one there is no `igc0`,
-   and the restore stops to ask. The card bought for `trinity` fits, if it can
-   be found ([`hardware.md`](../hardware.md)); otherwise order one with the box.
+   and the restore stops to ask. The card bought for `trinity` fits, and is in
+   the garage ([`hardware.md`](../hardware.md)). It has not been tested since it
+   came out, so if it does not come up, order another.
    **Then the firmware, before the stick will boot.** Two things on the G4 stop the
    installer, and both were found the hard way:
    - **Secure Boot.** The stick is refused with *"Selected boot image did not
