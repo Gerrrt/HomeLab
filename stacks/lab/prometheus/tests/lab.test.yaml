@@ -11,7 +11,7 @@
 # input, the second proves it does not produce one for the input production
 # actually supplies.
 #
-# All thirty-five rules in lab.rules.yaml are covered here. Since #843 that
+# All thirty-six rules in lab.rules.yaml are covered here. Since #843 that
 # is every stack's rule, not a lab peculiarity: scripts/check_rule_tests.py
 # fails an alert with no test anywhere in the repository.
 #
@@ -1673,4 +1673,45 @@ tests:
     alert_rule_test:
       - eval_time: 35m
         alertname: IngestRelayDroppingSeries
+        exp_alerts: []
+
+  # --- HostOomKill ---------------------------------------------------------
+  # One kill on fenrir at t=6m fires at once (no `for`: the kill is the
+  # event) and clears when it leaves the 15-minute window. Labels as fenrir's
+  # Alloy pushes them. Beside it, two that must stay quiet: eden's counter is
+  # flat at 7, old kills and no new one, and odin reboots at t=6m, 7 to 0,
+  # which is a reset and not a kill.
+  - interval: 1m
+    input_series:
+      - series: 'node_vmstat_oom_kill{job="fenrir-metrics",instance="fenrir",host="fenrir"}'
+        values: "0x5 1x30"
+      - series: 'node_vmstat_oom_kill{job="eden-metrics",instance="eden",host="eden"}'
+        values: "7x36"
+      - series: 'node_vmstat_oom_kill{job="odin-metrics",instance="odin",host="odin"}'
+        values: "7x5 0x30"
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: HostOomKill
+        exp_alerts: []
+      - eval_time: 8m
+        alertname: HostOomKill
+        exp_alerts:
+          - exp_labels:
+              alertname: HostOomKill
+              job: fenrir-metrics
+              instance: fenrir
+              host: fenrir
+              component: host
+              severity: warning
+              category: capacity
+            exp_annotations:
+              summary: "The kernel on fenrir OOM-killed something in the last 15 minutes"
+              description: >-
+                The counter does not say what. On fenrir,
+                `sudo journalctl -k | grep -iE 'out of memory|oom-kill'` names
+                the process and the cgroup. A `docker-` cgroup is a container at
+                its mem_limit, and `docker ps --no-trunc` matches the id to a
+                name; anything else is the guest itself out of memory.
+      - eval_time: 25m
+        alertname: HostOomKill
         exp_alerts: []
