@@ -2178,16 +2178,16 @@ services:
   # password revokes nothing: a cookie from before a change was accepted after
   # it (measured). README.md has what signing every device out takes.
   #
-  # 512m: 15 MiB with an empty profile, which is not a load figure. A ceiling
-  # for a leak, set again from a measurement with the household's data
-  # (ADR-0177 §1). No depends_on, for Vaultwarden's reason.
+  # 256m: 4.3x the 30-day working-set peak, 59 MiB on 2026-12-29 (ADR-0177 §1
+  # asked for a measurement; its 512m rested on 15 MiB with an empty profile).
+  # No depends_on, for Vaultwarden's reason.
   wealthfolio:
     <<: *service-defaults
     image: wealthfolio/wealthfolio:3.14.1@sha256:083fc9542e855fa9f9ef67e3c67ab330bdea4ef8ff17e59f43ec722bff9c2530
     container_name: sensitive-wealthfolio
     user: "1000:1000"
-    mem_limit: 512m
-    memswap_limit: 512m
+    mem_limit: 256m
+    memswap_limit: 256m
     cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true

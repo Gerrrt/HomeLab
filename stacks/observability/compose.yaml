@@ -74,11 +74,12 @@ x-service-defaults: &service-defaults
 # service. The sum is a ceiling, not a claim that the memory is free.
 # HostMemoryPressure in host.rules.yaml covers every service peaking at once.
 # README.md, "How the memory limits were derived", has the window, the table
-# of peaks and the log flood that set loki's number.
+# of peaks and the log flood that set loki's first number.
 #
-# loki's 1536M is still sized for that flood, whose cause is fixed (#286). Its
-# 14-day RSS peak read 276 MiB on 2026-12-22. Moving the limit is the owner's
-# call: size it from `max_over_time(container_memory_rss{name="loki"}[14d])`.
+# loki was 1536M for that flood until 2026-12-29. The flood's cause is fixed
+# (#286), so it is now 1024M, sized from a 30-day working-set peak of 521 MiB.
+# Working set overstates RSS, which is the safe direction. Another flood as
+# large (1015 MiB of RSS) would probably get loki killed.
 #
 # NO SWAP, DELIBERATELY. `memswap_limit` equals `mem_limit` on every service,
 # which sets `memory.swap.max` to 0. Left unset it defaults to 2x mem_limit,
@@ -97,9 +98,8 @@ x-service-defaults: &service-defaults
 # by machine_memory_bytes (#63), and ContainerNearMemoryLimit in
 # containers.rules.yaml is the limit-relative complement.
 #
-# Not set on the services behind profiles. Of those only `probe` runs
-# indefinitely. It has no ceiling because none has been measured, so
-# ContainerNearMemoryLimit cannot see it.
+# Not set on the services behind profiles, except `probe`, the only one of
+# them that runs indefinitely.
 
 services:
   # ---------------------------------------------------------------------------
@@ -280,11 +280,11 @@ services:
     image: grafana/loki:3.7.11@sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e
     container_name: loki
     user: "10001:10001"
-    # 1.5x the worst peak, so that a log flood does not kill the log store and
-    # the record of the flood with it. Read the block above `services:` before
-    # moving it.
-    mem_limit: 1536m
-    memswap_limit: 1536m
+    # 2x the 30-day working-set peak, 521 MiB on 2026-12-29. It no longer
+    # leaves room for a flood like #286's. Read the block above `services:`
+    # before moving it.
+    mem_limit: 1024m
+    memswap_limit: 1024m
     # Bounding set only — CapEff here was already 0. See prometheus above.
     cap_drop: [ALL]
     security_opt:
@@ -1466,6 +1466,13 @@ services:
       - ./probe/.rendered:/etc/probe/rendered:ro
       - ../../certificates/tier-ca.pem:/etc/probe/tier-ca.pem:ro
       - /var/lib/node_exporter/textfile_collector:/textfile
+    # 2.8x the 30-day working-set peak, 543 MiB on 2026-12-29. Sized from
+    # working set, not RSS: /dev/shm and /tmp are charged to this limit and RSS
+    # leaves them out. Both full come to 1280 MiB, which still fits. A journey
+    # lasts seconds and cAdvisor samples each minute, so read the cgroup's
+    # memory.peak too before lowering it (461 MiB over 13 hours that day).
+    mem_limit: 1536m
+    memswap_limit: 1536m
     shm_size: "1gb"
     pids_limit: 4096
     cap_drop: [ALL]

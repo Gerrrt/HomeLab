@@ -1640,7 +1640,7 @@ archive_one() {
   # container on the socket — so this line used to ship each archive back into
   # Loki as log lines. Measured on 2026-08-29: 765 MB across three volumes in
   # about three minutes, 2.7 MiB/s against a 950 B/s baseline, which took loki's
-  # RSS to 1015 MiB and is the whole reason its mem_limit is 1536M (#286, #114).
+  # RSS to 1015 MiB (#286, #114). At today's 1024M that could kill it.
   #
   # It also undid this function's own argument. The comment above says the
   # plaintext never touches this disk; the *compressed* plaintext was landing in
