@@ -130,6 +130,25 @@ the first `up` from the checkout adopts the running containers and volumes
 rather than creating a second set. The old `/opt/wiki/compose.yaml` is then
 unused; remove it so nothing runs from it by habit.
 
+### Denying the containers swap, once
+
+`memswap_limit` equal to `mem_limit` lasts only until the next
+`systemctl daemon-reload`, so systemd has to hold the limit itself. After step 3
+has brought the checkout to a verified commit, install the drop-in. It asks for
+the sudo password and restarts nothing:
+
+```bash
+cd /opt/wiki/HomeLab && sudo scripts/install-host-units.sh --install --profile wiki
+```
+
+It ends with `PASS none of the N running containers may swap`. It covers every
+container on `oracle`, the Alloy agent's two included. The host's own processes
+keep the swap file. To check it later:
+
+```bash
+cd /opt/wiki/HomeLab && scripts/install-host-units.sh --check
+```
+
 ### The host's SSH, once
 
 `oracle` holds every off-host copy, and nothing in this repository manages

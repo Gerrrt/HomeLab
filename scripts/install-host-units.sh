@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 #
 # Host units that are not on a timer: the monitoring host's boot ordering
-# (ADR-0105), the DOCKER-USER rule (ADR-0153) and the no-swap drop-in (#114) on
-# both Docker hosts, and the monitoring host's own firewall (ADR-0203).
+# (ADR-0105) and its own firewall (ADR-0203), the DOCKER-USER rule (ADR-0153)
+# there and on trinity, and the no-swap drop-in (#114) on those two and oracle.
 #
 #   scripts/install-host-units.sh --check     assert the units are coherent (offline, no privilege)
 #   scripts/install-host-units.sh --install   install them and reload systemd (needs root)
 #   scripts/install-host-units.sh --install --profile sensitive   on trinity: the DOCKER-USER rule and the no-swap drop-in
+#   scripts/install-host-units.sh --install --profile wiki        on oracle: the no-swap drop-in alone
 #   scripts/install-host-units.sh --status    show what systemd has loaded, docker's ordering included
 #   scripts/install-host-units.sh --prove-ordering   prove the waiter holds docker back, in the caller's
 #                                                    user manager (by hand only: no test or CI step runs it)
@@ -43,7 +44,7 @@
 #      installed copy and takes log or enforce only. On the host, an installed
 #      copy matches.
 #   8. The no-swap drop-in sets MemorySwapMax=0 for every docker-<id>.scope. On
-#      both hosts the installed copy matches, and every running container reads
+#      all three hosts the installed copy matches, and every running container reads
 #      0 in systemd and in its cgroup. The cgroup alone is not enough: it reads
 #      0 after a container starts and until the next daemon-reload.
 #
@@ -64,6 +65,8 @@
 # publish on a specific address: AdGuard's port 53 on DNS_BIND_ADDR
 # (10.0.99.40). ADR-0105 names that as the same exposure and leaves extending
 # the waiter to it as a follow-up.
+#
+# --profile wiki is `oracle`. It gets the no-swap drop-in and nothing else.
 
 set -uo pipefail
 
@@ -109,6 +112,12 @@ stack_here() {
 sensitive_here() {
   command -v docker >/dev/null 2>&1 \
     && docker ps --filter name='^sensitive-home-assistant$' --format '{{.Names}}' 2>/dev/null | grep . >/dev/null
+}
+
+# The wiki runs here: oracle, which gets --profile wiki.
+wiki_here() {
+  command -v docker >/dev/null 2>&1 \
+    && docker ps --filter name='^wiki-app$' --format '{{.Names}}' 2>/dev/null | grep . >/dev/null
 }
 
 verify_unit() {
@@ -287,20 +296,24 @@ check() {
     else
       fail "the sensitive stack runs here and ${INVALID_UNIT} is not installed as committed — run 'make install-host-units PROFILE=sensitive'"
     fi
-  else
-    skip "neither the observability nor the sensitive stack runs here; installed copies not compared"
+  elif ! wiki_here; then
+    skip "none of the observability, sensitive and wiki stacks runs here; installed copies not compared"
   fi
-  # The fix names the profile for the host it runs on: without it, trinity
-  # would get the monitoring host's waiter, and docker would wait for an
-  # address trinity never holds.
+  # The fix names the profile for the host it runs on: without it, trinity or
+  # oracle would get the monitoring host's waiter, and docker would wait for an
+  # address that host never holds.
   local fix=''
   if stack_here; then
     fix="make install-host-units"
   elif sensitive_here; then
     fix="make install-host-units PROFILE=sensitive"
+  elif wiki_here; then
+    fix="sudo scripts/install-host-units.sh --install --profile wiki"
   fi
   if [[ -n "${fix}" ]]; then
-    if [[ "$(systemctl is-enabled "${INVALID_UNIT}" 2>/dev/null)" == enabled ]]; then
+    if wiki_here; then
+      : # oracle does not get the DOCKER-USER unit
+    elif [[ "$(systemctl is-enabled "${INVALID_UNIT}" 2>/dev/null)" == enabled ]]; then
       pass "${INVALID_UNIT} is enabled, so docker starts it"
     else
       fail "${INVALID_UNIT} is not enabled — run '${fix}'"
@@ -318,10 +331,15 @@ install_units() {
   ((EUID == 0)) || die "--install needs root: sudo $0 --install"
   # Each step is checked: the script runs without -e, and a success line after
   # a failed copy or reload would claim a boot guard that is not there.
-  install -D -m 0644 "${SRC}/${INVALID_UNIT}" "${SYSTEMD_DIR}/${INVALID_UNIT}" \
-    || die "could not install ${SYSTEMD_DIR}/${INVALID_UNIT}"
   install -D -m 0644 "${SRC}/${SWAP_DIR}/${SWAP_DROPIN}" "${SYSTEMD_DIR}/${SWAP_DIR}/${SWAP_DROPIN}" \
     || die "could not install ${SYSTEMD_DIR}/${SWAP_DIR}/${SWAP_DROPIN}"
+  if [[ "${PROFILE}" == wiki ]]; then
+    systemctl daemon-reload || die "systemctl daemon-reload failed"
+    confirm_swap
+    return
+  fi
+  install -D -m 0644 "${SRC}/${INVALID_UNIT}" "${SYSTEMD_DIR}/${INVALID_UNIT}" \
+    || die "could not install ${SYSTEMD_DIR}/${INVALID_UNIT}"
   if [[ "${PROFILE}" == sensitive ]]; then
     systemctl daemon-reload || die "systemctl daemon-reload failed"
     install_invalid_rule
@@ -371,6 +389,11 @@ install_invalid_rule() {
 }
 
 status() {
+  if [[ "${PROFILE}" == wiki ]]; then
+    printf 'swap, for every running container:\n'
+    check_swap_live
+    return
+  fi
   systemctl --no-pager status "${INVALID_UNIT}" | head -5
   if ((EUID == 0)); then
     printf '\nDOCKER-USER, with packet counts:\n'
@@ -516,8 +539,8 @@ ACTION="${1:-}"
 shift || true
 case "${1:-}" in
   --profile)
-    [[ "${2:-}" == sensitive ]] || die "--profile takes one value: sensitive"
-    PROFILE=sensitive ;;
+    [[ "${2:-}" == sensitive || "${2:-}" == wiki ]] || die "--profile takes sensitive or wiki"
+    PROFILE="$2" ;;
   '') ;;
   *) die "unknown argument: $1" ;;
 esac
