@@ -1033,6 +1033,18 @@ Where things get broken on purpose.
   neither the cloud images nor the NixOS ISO carry a guest agent to report a
   DHCP one. It is otherwise unused. Give it to nothing else, or those
   builds collide with it (#920 phase 3).
+- `dotgibson`, VMID 199 on `Saruman`, boots the dotgibson live ISO to test it.
+  The image comes from
+  [`dotfiles-Debian`](https://github.com/dotgibson/dotfiles-Debian), and the
+  guest's CD is changed for each new one. It is run by hand and is not in
+  `tofu/guests.tf`: the module there only clones templates. It is not in the
+  table above because no address is recorded for it. It has no guest agent to
+  report one, and nothing had been written to its disk when it was read on
+  2026-12-30. Its VMID suggests `10.0.30.99`, which it must not have, for the
+  reason above. Tag it `on-demand` whenever it is made
+  (`qm set 199 --tags on-demand`, as root on `Saruman`), or
+  `HypervisorGuestStopped` fires once it has been off for an hour. It holds
+  nothing worth a backup.
 - `eden` is at `10.0.30.41`, VMID 141, the BloodHound CE server of
   [ADR-0081](adr/0081-run-bloodhound-ce-on-a-saruman-guest.md), **built
   2026-10-07** as a full clone of template 901
