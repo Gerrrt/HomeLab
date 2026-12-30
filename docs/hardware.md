@@ -394,10 +394,12 @@ still in force. How each was bought, tested and fitted is in
     `/boot/loader.conf.local`. Its Intel Wireless-AC 9560 is CNVi, so the
     BIOS switch does not hide it, and FreeBSD's `iwm` panics the kernel.
   - Secure Boot and legacy boot are both off.
-- Intel I226-V 2.5 GbE card on an M.2 B+M-key adapter, in `trinity`'s second
-  M.2 slot and unconfigured there (`enp1s0`, driver `igc`). It matches the card
-  in `morpheus`, so a restore onto `trinity` brings the LAN up as `igc0` and
-  asks nothing. Not a USB NIC on purpose: that comes up as `ure0`
+- Intel I226-V 2.5 GbE card on an M.2 B+M-key adapter (`8086:125c` rev 04,
+  driver `igc`, MAC `02:26:26:xx:xx:xx`), bought for `trinity`'s second M.2
+  slot to match the card in `morpheus`. **`trinity` has not seen it since
+  2026-11-06**: it was on the bus until the power-off on 2026-11-03. A restore
+  onto `trinity` needs it back, so that the LAN comes up as `igc0`. Its part
+  number is unread. Not a USB NIC on purpose: that comes up as `ure0`.
 - 2 TB USB portable hard drive, `trinity`'s photo disk: Immich's originals,
   LUKS2 with `ext4` inside
   ([ADR-0054](adr/0054-encrypt-trinitys-disks-and-seal-the-root-key-to-the-tpm.md)).
@@ -448,7 +450,9 @@ still in force. How each was bought, tested and fitted is in
   firmware `SN06`, in `erebor` beside `ZVTBS4NL` since 2026-09-29. eBay
   Refurbished, with 0 hours on both SMART's and FARM's counters when it
   arrived. Seagate's lookup says to contact the place of purchase, so **the
-  warranty is eBay's, serviced by Allstate**
+  warranty is eBay's, serviced by Allstate**.
+  - **Its extended self-test completed without error** at 28 power-on hours
+    (`smartctl -l selftest`, read 2026-12-29), the only test in its log.
 - **Intel DC S3520 240 GB**, 2.5" SATA SSD with power-loss protection, `smaug`'s
   boot disk — serial `PHDV706401TM240AGN`, firmware `N2010101`, on a
   5.25"-to-2.5" bracket in the optical bay.

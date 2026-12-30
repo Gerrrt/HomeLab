@@ -32,10 +32,11 @@ what §9 below proves on the real host.
 > [!IMPORTANT]
 > **The box arrives here from #92's rehearsal, not from the seller.** pfSense
 > is on it, Windows is gone, and Secure Boot and legacy boot are both off.
-> **The I226 card stays fitted** in the second M.2 slot
-> ([`hardware.md`](../hardware.md)). Ubuntu sees it as `enp1s0`, and nothing
-> here configures it: it is there so that the day `trinity` becomes the
-> firewall is a straight-through restore
+> **The I226 card belongs in the second M.2 slot**, though `trinity` has not
+> seen it since 2026-11-06 ([`hardware.md`](../hardware.md)). When it is
+> fitted, Ubuntu sees it as `enp1s0`, and nothing here configures it: it is
+> there so that the day `trinity` becomes the firewall is a straight-through
+> restore
 > ([ADR-0034](../adr/0034-run-the-sensitive-tier-on-the-prodesk-and-make-it-the-spare-hardware.md),
 > [`restore-the-firewall.md`](restore-the-firewall.md) §3). Everything below
 > overwrites the rehearsal.
@@ -103,9 +104,9 @@ and that one is formatted in §5, not here.
   | Name servers | `10.0.99.1` — Unbound on the gateway ([ADR-0010](../adr/0010-keep-the-resolver-on-the-gateway.md)) |
   | Search domains | `matrix.elysium` |
 
-  Leave the wireless interface (`wlp0s20f3`) and the I226 (`enp1s0`)
-  unconfigured. If the box came up on DHCP anyway, *If something goes wrong*
-  has the fix.
+  Leave the wireless interface (`wlp0s20f3`) and, if it is fitted, the I226
+  (`enp1s0`) unconfigured. If the box came up on DHCP anyway, *If something
+  goes wrong* has the fix.
 - **Storage: custom is not needed.** Choose *Use an entire disk* on the
   512 GB Timetec NVMe, tick **Set up this disk as an LVM group** and **Encrypt
   the LVM group with LUKS**, and give it a passphrase generated in the
@@ -213,8 +214,9 @@ succeed. Run the second from Hicks too.
 
 **Tell networkd to leave the other two interfaces alone.** 26.04's dracut
 leaves a catch-all, `zzzz-dracut-default.network`, that runs DHCP on every
-interface netplan does not name. That is the I226 (`enp1s0`) and the Wi-Fi
-(`wlp0s20f3`), so a cable in the wrong port would quietly take a lease:
+interface netplan does not name. That is the I226 (`enp1s0`), when it is
+fitted, and the Wi-Fi (`wlp0s20f3`), so a cable in the wrong port would
+quietly take a lease:
 
 ```bash
 printf '[Match]\nName=enp1s0 wlp0s20f3\n\n[Link]\nUnmanaged=yes\n' | sudo tee /etc/systemd/network/10-trinity-unmanaged.network
@@ -222,7 +224,7 @@ sudo networkctl reload
 networkctl list
 ```
 
-Both show `unmanaged`, and `eno1` shows `configured`.
+Each one present shows `unmanaged`, and `eno1` shows `configured`.
 
 **The Kea reservation.** On `morpheus`: *Services → DHCP Server →
 WINTERFELL*, add a static mapping with `eno1`'s MAC (the line above prints

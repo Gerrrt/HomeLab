@@ -262,11 +262,12 @@ the same day (§5). **This section was rehearsed on that box on 2026-09-27**
 [below](#rehearse-the-restore-on-the-spare)), and the steps are the ones that
 worked, not the ones that were expected to.
 
-0. **Check the I226 card is in.** It stays fitted in `trinity`'s second M.2
-   slot, unconfigured by Ubuntu ([`hardware.md`](../hardware.md)). If it has
-   been taken out since, fit it: without it there is no `igc0`, and the
-   restore stops to ask. **`trinity`'s firmware now has an administrator
-   password**, in the operator's password manager
+0. **Find the I226 card and fit it.** It belongs in `trinity`'s second M.2
+   slot, but `trinity` has not seen it since 2026-11-06
+   ([`hardware.md`](../hardware.md)). While Ubuntu still runs,
+   `lspci -nn | grep 8086:125c` prints a line if it is in and working. Without
+   it there is no `igc0`, and the restore stops to ask.
+   **`trinity`'s firmware now has an administrator password**, in the operator's password manager
    ([ADR-0054](../adr/0054-encrypt-trinitys-disks-and-seal-the-root-key-to-the-tpm.md)),
    and F10 asks for it before any of the settings below.
    **Then the firmware, before the stick will boot.** Two things on the G4 stop the
