@@ -843,15 +843,21 @@ tests:
         exp_alerts: []
 
   # --- PbsSnapshotUnencrypted ------------------------------------------------
+  # The nightly run is still being written at the hourly reading: 1 for 65
+  # minutes, then 0. Quiet. From t=2h two snapshots stay unencrypted: quiet
+  # until they have lasted two hours, then firing.
   - interval: 1m
     input_series:
       - series: 'homelab_pbs_snapshots_unencrypted{instance="golem",job="golem-metrics",host="golem",store="erebor"}'
-        values: "0x5 2x15"
+        values: "0x5 1x64 0x49 2x150"
     alert_rule_test:
-      - eval_time: 5m
+      - eval_time: 70m
         alertname: PbsSnapshotUnencrypted
         exp_alerts: []
-      - eval_time: 15m
+      - eval_time: 3h
+        alertname: PbsSnapshotUnencrypted
+        exp_alerts: []
+      - eval_time: 4h10m
         alertname: PbsSnapshotUnencrypted
         exp_alerts:
           - exp_labels:
