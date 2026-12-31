@@ -181,10 +181,21 @@ rather than a list.
 
 ### Firewall
 
-The host must reach `10.0.99.20` on 9090 and 3100. From VLAN 99 that is
-already true. From Hicks (50), only the admin workstations reach `10.0.99.20`,
-on 3000 and 8443, since 2026-12-10: the pass's source is the
-`Admin_Workstations` alias, not the segment ([`network.md`](../network.md)).
+The host must reach `10.0.99.20` on 9090 and 3100, past two firewalls.
+
+**`prometheus`'s own, whichever segment the host is on**
+([ADR-0203](../adr/0203-fence-prometheus-with-an-nftables-table-of-its-own.md)).
+Add the host's address to the `ingest` set in
+`systemd/host/homelab-host-firewall.nft` by pull request. Once converge has
+pulled it, run `make install-host-units` and then
+`sudo systemctl restart homelab-host-firewall` on `prometheus`. Without it, log
+mode raises `HostFirewallRefused` for the host, and enforce mode also drops its
+pushes.
+
+**`morpheus`'s, from any other segment.** VLAN 99 does not cross it. From
+Hicks (50), only the admin workstations reach `10.0.99.20`, on 3000 and 8443,
+since 2026-12-10: the pass's source is the `Admin_Workstations` alias, not the
+segment ([`network.md`](../network.md)).
 From anywhere else it is a rule you have to add, and one worth
 thinking about before you do — `security.md` names "a lab VM escaping into the
 house" as a threat, and the control is that VLAN 30 is reachable only *from*
