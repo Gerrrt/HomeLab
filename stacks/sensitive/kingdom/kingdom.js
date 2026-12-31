@@ -58,10 +58,10 @@ async function poll() {
 }
 
 // ---------- the drawing ----------
-const CENTRE = [980, 582];
+const CENTRE = [980, 647];
 const RX = 960;
-const RY = 500;
-const BIG = 1.3;
+const RY = 565;
+const BIG = 1.42;
 const ZONES = {
   win: ["Winterfell", "management", "#e5484d"],
   hicks: ["Hicks", "trusted", "#f0862e"],
@@ -75,13 +75,13 @@ const ZONES = {
 // and who stands there, back to front. Tall ones go at the back, or where the
 // plot behind is empty (""), so nothing hides a neighbour.
 const CITY = {
-  win: [650, 338, 2, [112, 64], ["prometheus", "trinity", "oracle", "mjolnir"]],
-  hicks: [288, 562, 2, [106, 61], ["desks", "devbox-linux", "heimdall", "devbox-win"]],
-  casa: [728, 636, 3, [100, 58], ["smaug", "tvs", "consoles"]],
-  skids: [480, 856, 3, [100, 58], ["cameras", "lights", "sensors"]],
-  degens: [800, 912, 1, [100, 58], ["guests"]],
-  lab: [1476, 516, 4, [107, 65], ["Saruman", "ramuh", "alexander", "bahamut", "siren", "leviathan", "garuda", "golem", "phoenix", "odin", "titan", "carbuncle", "eden", "fenrir", "dots", "dotgibson"]],
-  range: [1200, 846, 4, [104, 60], ["ragnarok", "grendel", "", "fimbulwinter", "gjallarhorn", "fafnir", "targets", "gandalf"]],
+  win: [965, 372, 2, [112, 64], ["oracle", "trinity", "prometheus", "mjolnir"]],
+  hicks: [470, 420, 2, [112, 65], ["desks", "devbox-linux", "heimdall", "devbox-win"]],
+  casa: [328, 702, 3, [110, 64], ["smaug", "tvs", "consoles"]],
+  skids: [628, 972, 3, [110, 64], ["cameras", "lights", "sensors"]],
+  degens: [715, 690, 1, [110, 64], ["guests"]],
+  lab: [1470, 575, 4, [104, 66], ["Saruman", "ramuh", "alexander", "bahamut", "siren", "leviathan", "garuda", "golem", "phoenix", "odin", "titan", "carbuncle", "eden", "fenrir", "dots", "dotgibson"]],
+  range: [1200, 920, 4, [108, 62], ["ragnarok", "grendel", "", "fimbulwinter", "gjallarhorn", "fafnir", "targets", "gandalf"]],
 };
 const text = (parent, words, x, y, cls) => {
   const t = el("text", { x, y, class: cls }, parent);
@@ -157,11 +157,11 @@ function wall(parent, front) {
 
 function draw() {
   const svg = $("svg");
-  svg.setAttribute("viewBox", "0 0 1960 1110");
+  svg.setAttribute("viewBox", "0 0 1960 1240");
   const [cx, cy] = CENTRE;
   const ground = el("g", {}, svg);
   for (let k = 0; k < 90; k++) {
-    const [x, y] = [(k * 397) % 1960, 8 + ((k * 211) % 1095)];
+    const [x, y] = [(k * 397) % 1960, 8 + ((k * 211) % 1225)];
     if (((x - cx) / RX) ** 2 + ((y - cy) / RY) ** 2 > 1.12) el("circle", { class: "star", cx: x, cy: y, r: k % 7 ? 1.1 : 2 }, ground);
   }
   el("ellipse", { class: "land", cx, cy, rx: RX, ry: RY }, ground);
@@ -223,7 +223,7 @@ function draw() {
 
   // Strangers who walk up to the wall and get turned away. Decoration.
   const strangers = el("g", { id: "strangers", class: "still" }, svg);
-  [[60, 120, 150, 235], [1905, 120, 1800, 240], [40, 1000, 190, 860], [1925, 1000, 1775, 860]].forEach(([x, y, u, v], q) =>
+  [[60, 120, 150, 235], [1905, 120, 1800, 240], [50, 1110, 200, 960], [1915, 1110, 1765, 960]].forEach(([x, y, u, v], q) =>
     el("circle", { r: 6, cx: x, cy: y, style: { "--dx": `${u - x}px`, "--dy": `${v - y}px`, "animation-delay": `${q * 2.3}s` } }, strangers));
 }
 
