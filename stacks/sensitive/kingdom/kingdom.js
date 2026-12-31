@@ -5,6 +5,7 @@
 
 import { read, chain, dependents, listed, WORDS, STALE_MS } from "./state.js";
 import { LANDMARKS, el, iso, kit, J } from "./landmarks.js";
+import { watchRoom } from "./watch.js";
 
 const POLL_MS = 30_000;
 const FETCH_MS = 20_000;
@@ -25,7 +26,8 @@ let contact = 0;
 let lastGood = 0;
 const answers = {};
 let now = null; // what state.js last said
-let open = null; // the panel: a building's id, "@alerts", "@key" or null
+let open = null; // the panel: a building's id, "@alerts", "@key", "@watch" or null
+let room = null; // the watch room (ADR-0237)
 const spot = {}; // where each building stands on the drawing
 
 // ---------- asking ----------
@@ -238,6 +240,11 @@ function paint() {
   if (!map) return;
   const before = now;
   now = read(map, { answers, contact, hosts: guide.hosts, now: Date.now() });
+  if (room.playing()) {
+    if (before) note(before);
+    return rerun();
+  }
+  delete document.body.dataset.watch;
   document.body.dataset.mood = now.mood;
   put("head", now.headline);
 
@@ -265,6 +272,31 @@ function paint() {
 
   if (before) note(before);
   panel();
+}
+
+// While a recording plays, the map shows the run and says nothing about the
+// live lab, except in the line at the top when something there needs a look.
+function rerun() {
+  document.body.dataset.watch = "";
+  document.body.dataset.mood = "replay";
+  put("head", room.title());
+  const live = {
+    trouble: ` In the live lab: ${now.headline}`,
+    blind: " The live lab's monitoring isn't answering.",
+    lost: " This page has lost contact with the live lab.",
+  }[now.mood] || "";
+  put("sub", room.line() + live);
+  const who = room.inPlay();
+  for (const id in map.buildings) {
+    const cls = who.includes(id) ? "inplay" : "";
+    node(id).setAttribute("class", `node ${cls}`);
+    node(id).setAttribute("aria-label", map.buildings[id].label);
+    $(`t-${id}`).setAttribute("class", `tag-of ${cls}`);
+    $(`t-${id}`).querySelector(".word").textContent = "";
+  }
+  $("wallfront").setAttribute("class", "node");
+  $("strangers").classList.add("still");
+  document.querySelectorAll("[data-to]").forEach((l) => l.classList.add("still"));
 }
 
 // ---------- the log: only what this page has seen change ----------
@@ -391,6 +423,11 @@ function panel(focus = false) {
   const side = $("side");
   $("b-alerts").setAttribute("aria-pressed", open === "@alerts");
   $("b-key").setAttribute("aria-pressed", open === "@key");
+  $("b-watch").setAttribute("aria-pressed", open === "@watch");
+  if (open === "@watch") {
+    drawn = "";
+    return; // watch.js writes that one
+  }
   if (!open || !now) {
     side.hidden = true;
     drawn = "";
@@ -424,8 +461,9 @@ function select() {
   if (open && open[0] !== "@") node(open).classList.add("sel");
 }
 function show(what) {
-  if (!now) return;
+  if (!now || (room.playing() && what[0] !== "@")) return; // a stray click doesn't end a replay
   open = what;
+  room.stop();
   select();
   panel(true);
   if (what[0] !== "@") gaze(...spot[what]);
@@ -433,10 +471,26 @@ function show(what) {
 function close() {
   const was = open;
   open = null;
+  room.stop();
   select();
   panel();
-  const back = was === "@alerts" ? $("b-alerts") : was === "@key" ? $("b-key") : was && node(was);
+  const back = was === "@alerts" ? $("b-alerts") : was === "@key" ? $("b-key") : was === "@watch" ? $("b-watch") : was && node(was);
   if (back) back.focus({ preventScroll: !small.matches });
+}
+
+// The recordings came with the page, so they are fetched when first wanted.
+let runs = null;
+async function watch() {
+  if (!now) return;
+  open = "@watch";
+  select();
+  panel();
+  try {
+    runs = runs || (await get("replays.json")).runs;
+  } catch (_) {
+    // pick() says so, and the next press tries again.
+  }
+  if (open === "@watch") room.pick(runs || [], !runs);
 }
 
 // morpheus watches the pointer, and wanders when nothing moves.
@@ -459,6 +513,10 @@ async function start() {
     }
   }
   draw();
+  room = watchRoom({
+    spot, make, button, calm, small, svg: $("svg"), side: $("side"),
+    label: (id) => map.buildings[id].label, dress: paint, leave: close,
+  });
   if (small.matches) $("map").scrollLeft = ($("map").scrollWidth - $("map").clientWidth) / 2;
   try {
     const g = await get("alert-guide.json");
@@ -468,6 +526,7 @@ async function start() {
   }
   $("b-alerts").addEventListener("click", () => (open === "@alerts" ? close() : show("@alerts")));
   $("b-key").addEventListener("click", () => (open === "@key" ? close() : show("@key")));
+  $("b-watch").addEventListener("click", () => (open === "@watch" ? close() : watch()));
   addEventListener("keydown", (e) => e.key === "Escape" && open && close());
   $("svg").addEventListener("pointermove", (e) => {
     if (e.pointerType === "touch" || e.timeStamp - moved < 60) return;

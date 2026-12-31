@@ -150,7 +150,8 @@ glance/                    Glance's configuration: glance.yml and pages/, each
 wall/                      the office wall dashboard (ADR-0119): static HTML,
                            CSS and JS, served by Caddy at wall.matrix.elysium
 kingdom/                   the kingdom map (ADR-0235): every machine as a
-                           building, served by Caddy at kingdom.matrix.elysium
+                           building, served by Caddy at kingdom.matrix.elysium,
+                           and the watch room that replays attacks (ADR-0237)
 ntfy/server.yml            ntfy's settings; its users and access list come from SOPS
 ntfy/templates/            message templates, mounted read-only
 stirling-pdf/smoke.sh      proves the PDF engine works, not just its status endpoint;
@@ -1102,6 +1103,17 @@ changes nothing.
   scripts/test_kingdom.mjs` says what is missing.
 - **When it can't help.** It needs `trinity`, `morpheus` and `neo` to load. An
   open page that loses them says so and drops its old answers. Use Grafana then.
+- **The watch room** plays a finished attack run back on the same map, move by
+  move, with what `odin` caught and how fast
+  ([ADR-0237](../../docs/adr/0237-play-finished-attack-runs-back-on-the-kingdom-map.md)).
+  It reads `replays.json`, which ships with the page, and asks the lab nothing.
+  `replay.js` works out each result from the alerts in the run, and `watch.js`
+  plays it. *Caught* means `odin` raised an alert, not that the move was
+  blocked; more than 30 seconds is *caught late*. To add a run, record the
+  exercise, then add its entry to `replays.json`:
+  [`run-the-atomic-tests.md`](../../docs/runbooks/run-the-atomic-tests.md) §5
+  writes one for the attack tests. `node scripts/test_kingdom.mjs` fails if a
+  run disagrees with its record.
 - **The fonts** are Antonio and IBM Plex Mono, latin subsets from the
   `@fontsource` packages, under the SIL Open Font License. Each license is
   beside them in `kingdom/fonts/`.

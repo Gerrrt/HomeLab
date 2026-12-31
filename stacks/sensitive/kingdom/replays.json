@@ -1,0 +1,78 @@
+{
+  "_": "Finished attack runs the watch room plays back (ADR-0237), newest first. Each move says who did it to whom, which rules should have noticed and which alerts odin raised. It never says whether a move was caught: replay.js works that out from the alerts, and scripts/test_kingdom.mjs holds every alert and time to the run's record. `scripts/assert_atomics.py --save-replay` writes a run in this shape.",
+  "runs": [
+    {
+      "id": "2026-12-29-relay",
+      "title": "The relay",
+      "date": "2026-12-29",
+      "attacker": "ragnarok",
+      "about": "ragnarok gets two accounts to sign in to it, then uses those sign-ins to get into titan.",
+      "record": "docs/exercises/2026-12-29-ntlm-relay.md",
+      "gap": {
+        "text": "Nothing tells you when a sign-in on titan comes from the wrong machine. fenrir recorded the traffic, but its records stay on fenrir and raise no alert.",
+        "issue": 2433
+      },
+      "steps": [
+        {
+          "name": "Trick bahamut into signing in to ragnarok",
+          "why": "ragnarok asks the domain controller to connect to it. bahamut does, and signs in with its own account.",
+          "technique": "T1187",
+          "from": "ragnarok",
+          "to": "bahamut",
+          "expect": [],
+          "alerts": [],
+          "witness": { "who": "fenrir", "saw": "a forced sign-in on the network" }
+        },
+        {
+          "name": "Pass bahamut's sign-in on to titan",
+          "why": "titan doesn't insist on signed connections, so it takes the borrowed sign-in as real.",
+          "technique": "T1557",
+          "from": "ragnarok",
+          "to": "titan",
+          "start": "2026-12-29T10:30:14Z",
+          "expect": [],
+          "alerts": []
+        },
+        {
+          "name": "Read the payroll file on titan",
+          "why": "bahamut's account is no administrator on titan, so it only gets the shared files. The payroll file is a decoy.",
+          "technique": "T1021.002",
+          "from": "ragnarok",
+          "to": "titan",
+          "expect": [],
+          "alerts": []
+        },
+        {
+          "name": "Get the domain administrator to sign in to ragnarok",
+          "why": "The administrator's account on bahamut connects to ragnarok by its address, which makes Windows use the older kind of sign-in that can be passed on.",
+          "technique": "T1187",
+          "from": "ragnarok",
+          "to": "bahamut",
+          "expect": [],
+          "alerts": []
+        },
+        {
+          "name": "Pass the administrator's sign-in on to titan",
+          "why": "This account is an administrator on titan, so now ragnarok is too.",
+          "technique": "T1557",
+          "from": "ragnarok",
+          "to": "titan",
+          "start": "2026-12-29T11:26:45Z",
+          "expect": [],
+          "alerts": [],
+          "witness": { "who": "fenrir", "saw": "the administrator's sign-in coming from ragnarok" }
+        },
+        {
+          "name": "Copy titan's password store",
+          "why": "With administrator rights, ragnarok copies the scrambled passwords of titan's local accounts.",
+          "technique": "T1003.002",
+          "from": "ragnarok",
+          "to": "titan",
+          "expect": [],
+          "alerts": [],
+          "witness": { "who": "fenrir", "saw": "the copy itself, in a connection that ran 147 seconds" }
+        }
+      ]
+    }
+  ]
+}

@@ -7,11 +7,15 @@
 // answer that says so. Also checks map.json against itself and the drawings,
 // and that kingdom.js asks this site for nothing but its own files and lists.
 //
+// The watch room (ADR-0237) has a promise of its own: no move is "caught"
+// without an alert behind it, and what replays.json says a run did is in the
+// run's record.
+//
 // Run by scripts/check_wall_proxy.sh, so by `make validate` and CI.
 // Usage: node scripts/test_kingdom.mjs
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 
 const dir = new URL("../stacks/sensitive/kingdom/", import.meta.url);
 const load = (name) => readFileSync(new URL(name, dir), "utf8");
@@ -90,12 +94,13 @@ test("map.json holds together, and every building has a drawing", () => {
     assert.match(page.match(/const CITY = \{(.*?)\n\};/s)[1], new RegExp(`"${id}"`), `${id} stands nowhere in kingdom.js`);
 });
 
-test("the page fetches only its own two files and its listed questions", () => {
+test("the page fetches only its own three files and its listed questions", () => {
   const page = load("kingdom.js");
   assert.equal(page.match(/\bfetch\(/g).length, 1);
   assert.deepEqual([...page.matchAll(/\bget\((["`].*?["`])\)/g)].map((m) => m[1]).sort(),
-    ['"alert-guide.json"', '"map.json"', "`api/am/${name}`", "`api/q/${name}`"]);
-  for (const f of ["kingdom.js", "state.js", "landmarks.js"])
+    ['"alert-guide.json"', '"map.json"', '"replays.json"', "`api/am/${name}`", "`api/q/${name}`"]);
+  for (const f of ["watch.js", "replay.js", "state.js", "landmarks.js"]) assert.doesNotMatch(load(f), /\bfetch\b/, f);
+  for (const f of ["kingdom.js", "watch.js", "replay.js", "state.js", "landmarks.js"])
     assert.doesNotMatch(load(f), /innerHTML|insertAdjacentHTML|document\.write|XMLHttpRequest|sendBeacon|WebSocket|EventSource|method:/, f);
 });
 
@@ -208,5 +213,68 @@ test("each alert lands on its building, and one that fits none is still listed",
 
 test("a guest nobody drew is named rather than left out", () =>
   assert.match(lab((a) => a.guests.rows.push(row({ guest: "newbox", host: "Saruman" }))).note, /Not drawn on this map: newbox/));
+
+// ---------- the watch room ----------
+const { verdict, tally, score, cast, LATE_S } = await import(new URL("replay.js", dir));
+const RULE = "homelab-reg-save-hive";
+const at = (s) => new Date(NOW + s * 1000).toISOString();
+const heard = (change = {}) => ({ host: "titan", rule: RULE, event: at(2), written: at(8), ...change });
+const move = (alerts, change = {}) => ({ from: "phoenix", to: "titan", start: at(0), end: at(10), expect: [RULE], alerts, ...change });
+
+test("a move is caught only with an alert behind it", () => {
+  assert.equal(verdict(move([heard()])).text, "caught, 6 s");
+  for (const [why, alerts] of Object.entries({
+    "no alert": [],
+    "an alert from another machine": [heard({ host: "carbuncle" })],
+    "an alert from a rule nobody expected": [heard({ rule: "homelab-user-created" })],
+    "an alert that names no rule": [heard({ rule: "" })],
+    "an alert with no time": [heard({ event: null })],
+    "an alert from before the move": [heard({ event: at(-1) })],
+    "an alert from after the move": [heard({ event: at(11) })],
+  })) assert.equal(verdict(move(alerts)).word, "missed", why);
+  assert.equal(verdict(move([], { verdict: "caught", caught: true })).word, "missed", "a run that only claims it");
+});
+
+test("the seconds are real, late is late, and an unknown wait has no number", () => {
+  assert.equal(verdict(move([heard({ written: at(2 + LATE_S) })])).text, `caught, ${LATE_S} s`);
+  assert.equal(verdict(move([heard({ written: at(2.2 + LATE_S) })])).text, `caught late, ${LATE_S + 1} s`);
+  assert.equal(verdict(move([heard({ written: at(2.1) })])).text, "caught, 1 s");
+  for (const written of [null, at(1)]) assert.equal(verdict(move([heard({ written })])).text, "caught");
+  assert.deepEqual(verdict(move([heard()], { expect: [RULE, "homelab-net-user-add"] })).quiet, ["homelab-net-user-add"]);
+});
+
+test("the score counts late as caught, and leaves out what never ran", () => {
+  const run = { attacker: "phoenix", steps: [move([heard()]), move([heard({ written: at(50) })]), move([]), move([], { not_run: "a check failed" })] };
+  assert.deepEqual(tally(run), { caught: 2, late: 1, missed: 1, notRun: 1, of: 3 });
+  assert.equal(score(run), "odin caught 2 of 3 moves, 1 of them late, 1 did not run");
+  assert.equal(tally(run, 1).of, 1);
+  assert.deepEqual(cast(run), ["phoenix", "odin", "titan"]);
+});
+
+test("every recording holds together, and agrees with its record", () => {
+  const { runs } = JSON.parse(load("replays.json"));
+  assert.ok(runs.length);
+  assert.equal(new Set(runs.map((r) => r.id)).size, runs.length, "two runs share an id");
+  assert.deepEqual(runs.map((r) => r.date), runs.map((r) => r.date).sort().reverse(), "newest first");
+  assert.doesNotMatch(load("replays.json"), /\b\d{1,3}(\.\d{1,3}){3}\b/, "an address is in replays.json");
+  for (const r of runs) {
+    for (const k of ["title", "about", "attacker"]) assert.ok(r[k], `${r.id} has no ${k}`);
+    assert.match(r.record, /^docs\/exercises\/[\w-]+\.md$/);
+    const file = new URL(`../${r.record}`, import.meta.url);
+    assert.ok(existsSync(file), `${r.record} is not there`);
+    const record = readFileSync(file, "utf8");
+    assert.ok(record.includes(r.date), `${r.record} is not about ${r.date}`);
+    for (const id of cast(r)) assert.ok(id in B, `${r.id}: ${id} is not on the map`);
+    for (const s of r.steps) {
+      for (const k of Object.keys(s)) assert.ok(["name", "why", "technique", "from", "to", "start", "end", "expect", "alerts", "witness", "not_run"].includes(k), `${s.name}: ${k}`);
+      for (const k of ["name", "why"]) assert.ok(s[k], `a move of ${r.id} has no ${k}`);
+      assert.ok(record.includes(s.technique), `${s.name}: ${s.technique} is not in the record`);
+      if (s.witness) assert.ok(record.includes(s.witness.who), `${s.name}: ${s.witness.who} is not in the record`);
+      if (s.start && !s.end) assert.ok(record.includes(s.start.slice(11)), `${s.name}: ${s.start} is not in the record`);
+      for (const a of s.alerts) assert.ok(record.includes(a.rule), `${s.name}: the record names no alert ${a.rule}`);
+    }
+    if (tally(r).missed) assert.ok(r.gap?.text && Number.isInteger(r.gap.issue), `${r.id} missed a move and names no gap`);
+  }
+});
 
 process.exit(failed);

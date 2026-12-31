@@ -17,6 +17,7 @@
   --warn: #ffe08a;
   --unk: #93aaa5;
   --good: #a6e6a0;
+  --drill: #dca6ff;
   --rail: #6fd8c4;
   --head: Antonio, "Arial Narrow", sans-serif;
   --text: "Plex Mono", ui-monospace, monospace;
@@ -87,6 +88,7 @@ h1 { font: 600 clamp(24px, 2vw, 36px)/1.2 var(--head); text-transform: uppercase
 #side .x, #side .go {
   min-height: 44px; padding: 8px 14px; background: none; border: 1px solid var(--line); border-radius: 14px; text-align: left;
 }
+#side .top .x { white-space: nowrap; }
 #side .x:hover, #side .go:hover { border-color: var(--ink); }
 #side .row { display: flex; flex-wrap: wrap; gap: 8px; }
 .tag { font-weight: 600; }
@@ -172,6 +174,32 @@ svg text {
 }
 #strangers.still { display: none; }
 
+/* ---------- the watch room (ADR-0237) ---------- */
+[data-watch] h1 { color: var(--drill); }
+[data-watch] :is(.node:not(.inplay), .tag-of:not(.inplay), .zone, .ring, #wallfront) { opacity: .34; }
+[data-watch] .node { cursor: default; }
+[data-watch] .node:hover .hit { stroke: none; }
+[data-watch] :is(.halo, .link.live) { animation: none; }
+.inplay .bld { --k: var(--drill); }
+#fx { pointer-events: none; }
+#fx path { fill: none; stroke-linecap: round; }
+#fx .beam { stroke: var(--drill); stroke-width: 5; }
+#fx .ray { stroke-width: 4; }
+#fx .ray.good { stroke: var(--good); } #fx .ray.warn { stroke: var(--warn); } #fx .ray.bad { stroke: var(--bad); }
+#fx .trace { stroke: var(--dim); stroke-width: 2.5; stroke-dasharray: 3 8; }
+#fx .aim { fill: none; stroke: var(--drill); stroke-width: 3; }
+#fx .say { font: 600 25px/1 var(--head); letter-spacing: .02em; }
+#fx .say.good { fill: var(--good); } #fx .say.warn { fill: var(--warn); } #fx .say.bad { fill: var(--bad); }
+#side .run { border-top: 1px solid var(--faint); padding-bottom: 8px; }
+#side .run h3 { margin-top: 14px; }
+#side .status { min-height: 6em; }
+#side .tally { font-weight: 600; }
+#side .steps { list-style: none; margin: 16px 0 0; padding: 0; }
+#side .steps li { display: grid; grid-template-columns: 1fr auto; gap: 0 14px; padding-left: 10px; color: var(--dim); }
+#side .steps small { grid-column: 1 / -1; font-size: 14px; }
+#side .steps .now { color: var(--ink); box-shadow: inset 4px 0 0 var(--drill); }
+#side .steps .good { color: var(--good); } #side .steps .warn { color: var(--warn); } #side .steps .bad { color: var(--bad); }
+
 /* ---------- a phone or a tablet: the map slides inside its own frame ---------- */
 @media (max-width: 1180px) {
   #app { display: flex; flex-direction: column; height: auto; }
@@ -182,6 +210,7 @@ svg text {
   #ctl .b { min-height: 44px; border: 0; border-radius: 22px; padding: 8px 16px; }
   #map { overflow-x: auto; overscroll-behavior-x: contain; }
   #svg { width: 1240px; height: auto; }
+  [data-watch] #svg { width: 100%; }
   #side { order: 3; width: auto; margin: 0; border-width: 8px 0 0; border-radius: 0; padding: 14px 16px; }
   #log { order: 4; padding: 8px 16px; text-align: left; color: var(--dim); }
   #log .bad { color: var(--bad); }
