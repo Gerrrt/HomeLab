@@ -499,9 +499,9 @@ though not the only one — ImaginationLAN has two host-scoped passes to
 | laptop-02 | `10.0.50.80` | `4c:ea:41:xx:xx:xx` | Apple MacBook Pro[^MacBook] | macOS 26 | Roaming | Laptop |
 | workstation-01 | `10.0.50.69` | `e8:f6:73:xx:xx:xx` | Microsoft Surface Laptop 6[^Surface] | Windows 11 | Roaming | Corporate |
 | workstation-02 | `10.0.50.70` | `4c:ea:41:xx:xx:xx` | Microsoft Surface Laptop 6[^Surface] | Windows 11 | Roaming | Corporate |
-| mobile-01 | pool | `ce:2a:e8:xx:xx:xx` | Apple iPhone[^iPhone16] | iOS 26 | Roaming | Phone |
-| mobile-02 | pool | `fa:cc:aa:xx:xx:xx` | Google Pixel[^Pixel] | Android 13 | Roaming | Phone |
-| wearable-01 | `10.0.50.14` | `f6:b8:72:xx:xx:xx` | Apple Watch[^Watch10] | watchOS 26 | Roaming | Watch |
+| mobile-01 | pool | `ce:2a:e8:xx:xx:xx` | Apple iPhone[^iPhone16] | iOS 27 | Roaming | Phone |
+| mobile-02 | pool | `fa:cc:aa:xx:xx:xx` | Google Pixel[^Pixel] | Android 17 | Roaming | Phone |
+| wearable-01 | `10.0.50.14` | `f6:b8:72:xx:xx:xx` | Apple Watch[^Watch10] | watchOS 27 | Roaming | Watch |
 | heimdall | `10.0.50.15` | `88:a2:9e:xx:xx:xx` | Raspberry Pi 5 | Raspberry Pi OS 13 | Office, in the basement | Wall dashboard |
 | devbox-linux | `10.0.50.30` | `bc:24:11:xx:xx:xx` | KVM guest on `Saruman` | Ubuntu 26.04 LTS | Rack U3 | Offensive dev workstation (Linux), on demand ([ADR-0216](adr/0216-put-the-offensive-dev-vms-on-hicks-not-the-range.md)) |
 | devbox-win | `10.0.50.31` | `bc:24:11:xx:xx:xx` | KVM guest on `Saruman` | Windows 11 | Rack U3 | Offensive dev workstation (Windows + Visual Studio), on demand ([ADR-0216](adr/0216-put-the-offensive-dev-vms-on-hicks-not-the-range.md)) |
