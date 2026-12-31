@@ -7,7 +7,7 @@
 
 The house publishes nothing. Its one inbound path is the WireGuard tunnel to
 the lab ([ADR-0042](0042-terminate-the-remote-path-on-the-lab-and-route-it.md)).
-#447 was filed so that the design for publishing something would exist before
+Issue #447 was filed so that the design for publishing something would exist before
 it was wanted. It described a rented server that relays requests over WireGuard
 to a host on an isolated segment, and later named Cloudflare Tunnel as the
 alternative to weigh against it.
