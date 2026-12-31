@@ -153,13 +153,18 @@ export function read(map, { answers, contact, hosts = {}, now }) {
     else elsewhere.push(m);
   }
 
-  // ---------- the word under each building ----------
+  // ---------- the words for each building ----------
+  // `text` is the whole of it, for the panel and a screen reader. `tag` is what
+  // stands on the map, where a healthy building and one nobody watches need no
+  // word, and one in trouble needs only the trouble, not its count of alerts.
   for (const id of ids) {
     const o = out[id];
     const n = o.alerts.length;
     const sick = (o.sick || []).length > 0;
     o.level = o.alerts.some((m) => m.severity === "critical") ? "bad" : n || sick ? "warn" : "";
-    o.text = [o.word || WORDS[o.state], sick ? "service down" : "", n ? plural(n, "alert") : ""].filter(Boolean).join(", ");
+    const more = [sick ? "service down" : "", n ? plural(n, "alert") : ""];
+    o.text = [o.word || WORDS[o.state], ...more].filter(Boolean).join(", ");
+    o.tag = ["on", "unwatched"].includes(o.state) ? [o.word, ...more].filter(Boolean).join(", ") : WORDS[o.state];
   }
 
   // Machines the hypervisors list that no building stands for: the map is
