@@ -667,7 +667,7 @@ groups:
         # The kernel's own record of the machine-wide OOM killer. Case-sensitive
         # on purpose: a cgroup-limited kill prints "Memory cgroup out of memory"
         # and is not this rule's. Who owns those (#903):
-        #   a Docker container      ContainerOomKilled (containers.rules.yaml)
+        #   a Docker container      ContainerOomKilled, below
         #   a systemd unit          UnitOomKilled, below
         #   any other cgroup        nobody yet. Nothing here creates one.
         expr: |
@@ -682,6 +682,53 @@ groups:
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#host-resources"
           first_step: "Read {{ $labels.host }}'s kernel log in Loki for what was killed"
           summary: "{{ $labels.host }}: kernel OOM killer fired"
+
+      - alert: ContainerOomKilled
+        # A process in a Docker container was killed at the container's
+        # mem_limit. The kernel logs, ahead of its "Memory cgroup out of
+        # memory" line (read on fenrir, 2026-12-30, id shortened):
+        #
+        #   oom-kill:constraint=CONSTRAINT_MEMCG,...,oom_memcg=/system.slice/docker-14c4c3....scope,
+        #   task_memcg=...,task=tail,pid=257333,uid=0
+        #
+        # oom_memcg is the cgroup that hit its limit, so this line names the
+        # container and the other does not.
+        #
+        # It was a Prometheus rule on cAdvisor's container_oom_events_total
+        # until 2026-12-30, and could not fire. cAdvisor counts kills from
+        # /dev/kmsg, which Alloy's container does not have. The series still
+        # exists, at 0. Giving Alloy the device would take CAP_SYSLOG too, on
+        # every host, for a line the journal already ships.
+        #
+        # The journal's kernel transport only: no program can write to it, and
+        # syslog's copy of the line would count each kill twice. smaug ships
+        # no journal; NasOomKill has it.
+        #
+        # The kernel has no container names, so the alert carries the 12
+        # characters of the id that `docker ps` prints. A container recreated
+        # since has another id.
+        expr: |
+          sum by (host, container_id, oom_task) (
+            count_over_time(
+              {log_type="journal", transport="kernel"}
+              |= "oom-kill:constraint=CONSTRAINT_MEMCG"
+              |~ `oom_memcg=[^,]*/docker-[0-9a-f]{64}\.scope`
+              | regexp `oom_memcg=[^,]*/docker-(?P<container_id>\w{12})\w*\.scope,.*,task=(?P<oom_task>.+),pid=`
+              [15m]
+            )
+          ) > 0
+        labels:
+          component: containers
+          severity: warning
+          category: capacity
+        annotations:
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#containers"
+          first_step: >-
+            On {{ $labels.host }}: docker ps -a | grep {{ $labels.container_id }}
+            names it; then check its mem_limit
+          summary: >-
+            {{ $labels.host }}: container {{ $labels.container_id }} hit its
+            mem_limit and {{ $labels.oom_task }} was OOM-killed
 
       - alert: UnitOomKilled
         # A systemd unit lost a process to the OOM killer: the kernel inside

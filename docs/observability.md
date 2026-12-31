@@ -45,7 +45,7 @@ it is not closed by anything in this document.
 | --- | --- | --- | --- |
 | Linux hosts | Alloy → `node_exporter` | 60s | CPU, memory, filesystem, network, load, clock offset |
 | `smaug`, the NAS, and `heimdall`, the wall display | Prometheus → `node_exporter` | 60s | The same, minus network on `smaug` — the two hosts that are SCRAPED and not pushed to, and the two that ship no logs ([ADR-0016](adr/0016-open-casabonita-inward-and-keep-it-terminal-outward.md), [#255](https://github.com/Gerrrt/HomeLab/issues/255), [`build-heimdall.md`](runbooks/build-heimdall.md)) |
-| Docker containers | Alloy → cAdvisor | 60s | Per-container CPU, memory, network, restarts, OOM |
+| Docker containers | Alloy → cAdvisor | 60s | Per-container CPU, memory, network, restarts |
 | Container logs | Alloy → Docker socket | stream | stdout/stderr per container |
 | systemd journal | Alloy | stream | unit, boot ID, transport, priority. Delivery is watched by `JournalSourceStopped` |
 | `/var/log/auth.log` | Alloy | 60s poll | sshd, sudo, PAM |
@@ -397,7 +397,7 @@ separates a quiet stream from a stopped one.
 
 ## Alerting
 
-256 rules in total: 214 metric-based in `prometheus/rules/`, and 42 log-based in
+256 rules in total: 213 metric-based in `prometheus/rules/`, and 43 log-based in
 `loki/rules/`.
 
 ### Log-based (Loki ruler)
@@ -521,7 +521,11 @@ by up to that long
 **OOM kills have four owners** ([#903](https://github.com/Gerrrt/HomeLab/issues/903), [#1095](https://github.com/Gerrrt/HomeLab/issues/1095)):
 
 - `KernelOomKill`: the machine-wide killer, read from the kernel's line.
-- `ContainerOomKilled`: a Docker container at its `mem_limit`, read from cAdvisor.
+- `ContainerOomKilled`: a Docker container at its `mem_limit`, read from the
+  kernel's `oom-kill:` line in the journal. It names the container by id, not by
+  name, because that is all the kernel knows. It cannot read cAdvisor's
+  `container_oom_events_total`: cAdvisor counts kills from `/dev/kmsg`, which no
+  Alloy container here has, so the series exists and stays at 0.
 - `UnitOomKilled`: a systemd unit. It reads systemd's own verdict,
   `<unit>: Failed with result 'oom-kill'.`, from the journal, and names the
   unit from the line, because PID 1 writes it as `init.scope`. Only a systemd
@@ -535,7 +539,7 @@ by up to that long
 
 Those are the estate's. The lab's guests push to the lab's own Prometheus, where
 `HostOomKill` reads the same kernel counter for every one of them. It does not
-read cAdvisor's `container_oom_events_total`, because on `fenrir` that stayed at
+read cAdvisor's `container_oom_events_total` either: on `fenrir` that stayed at
 0 through real container OOM kills (measured 2026-12-30).
 
 `UnitOomKilled` can fire today on a unit killed by the machine-wide killer or
@@ -675,7 +679,7 @@ argument and for what to do when it exits 1.
 
 ### Metric-based (Prometheus)
 
-214 rules across 15 files in `prometheus/rules/`:
+213 rules across 15 files in `prometheus/rules/`:
 
 | File | Covers |
 | --- | --- |
@@ -718,7 +722,7 @@ as loaded and healthy and could not fire for any input ([#63](https://github.com
 `prometheus/tests/*.test.yaml` holds `promtool test rules` unit tests, which
 feed a rule synthetic series and assert it fires — paired with a case asserting
 it stays quiet, because a test that only ever expects silence would have passed
-against the broken rule too. Coverage is 214 rules of 214 so far ([#843](https://github.com/Gerrrt/HomeLab/issues/843)) — all twelve
+against the broken rule too. Coverage is 213 rules of 213 so far ([#843](https://github.com/Gerrrt/HomeLab/issues/843)) — all twelve
 in `blackbox.rules.yaml`, all three in `dns.rules.yaml`, all five in `range.rules.yaml`, `GatewayFilesystemCritical`, `ContainerHighMemory`,
 `ContainerNearMemoryLimit`, `ContainerRestartLoop`, `ContainerCpuThrottled`,
 the three container-state rules from
@@ -754,7 +758,7 @@ from [#483](https://github.com/Gerrrt/HomeLab/issues/483), the three ZFS leaf ru
 [#437](https://github.com/Gerrrt/HomeLab/issues/437), and the two silence rules from
 [#575](https://github.com/Gerrrt/HomeLab/issues/575), and the last twenty from
 [#843](https://github.com/Gerrrt/HomeLab/issues/843): the nine UPS rules, seven
-network rules, three stack rules and `ContainerOomKilled`.
+network rules, three stack rules and `ContainerOomKilled`, which is a Loki rule now.
 That leaves 0 rules without a unit test. The first test of `SwitchInterfaceDown`
 showed it had been unable to fire since it was written: it required the port's
 hourly maximum to be 1 while the port read 2. `scripts/check_rule_tests.py`
