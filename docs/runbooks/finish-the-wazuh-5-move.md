@@ -19,7 +19,7 @@ This removes them, once two collectors stop pointing at one of them.
 **What cannot be undone.** §3 and §4 delete 4.14's indexer, and with it every
 alert 4.14 recorded before the cutover. Nothing in 5.0 can read that store.
 Until §6, the `pre-wazuh5` snapshot on `Saruman` still holds it; after §6
-nothing does.
+only `golem`'s backups from before the cutover do, until they are pruned.
 
 ## 1. odin: take `main`
 
@@ -132,5 +132,14 @@ qm listsnapshot 160
 qm delsnapshot 160 pre-wazuh5
 ```
 
-`qm listsnapshot 160` afterwards shows only `current`. Then tell the thread,
-which re-triages #1008 to #1011 against the 5.0 images.
+`qm listsnapshot 160` afterwards shows only `current`.
+
+> **Done 2026-12-31**, two days early, on the owner's word. `large_data` went
+> from 78.7% to 72.9% full. `golem`'s backups of `odin` from before the
+> cutover still hold 4.14's alerts, until they are pruned.
+
+Nothing follows from this step. The CVE findings in the 5.0 images were
+triaged on 2026-12-28
+([#2492](https://github.com/Gerrrt/HomeLab/pull/2492)). What is still open is
+tracked in [#1009](https://github.com/Gerrrt/HomeLab/issues/1009) (dashboard)
+and [#1010](https://github.com/Gerrrt/HomeLab/issues/1010) (indexer).
