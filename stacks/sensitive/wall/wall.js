@@ -217,12 +217,17 @@
   // leaves out what is silenced or inhibited, as the Caddyfile's question
   // asks, but ALERTS knows nothing of silences: a silenced alert from a
   // Prometheus rule is still counted here, and can still take over.
+  // Severity `none` from Alertmanager is left out: that is the two alerts that
+  // always fire, LokiRulerWatchdog and its own copy of Watchdog. The first is
+  // not a fault (LokiRulerSilent says when it stops), and the second outlives
+  // a Prometheus that has stopped, so it must not pass for the live one.
   function firing() {
     const prom = answers.alerts || [];
     if (!fresh("am:alerts")) return prom;
     const known = new Set(prom.map((a) => a.metric.alertname));
     const more = (answers["am:alerts"] || [])
-      .filter((a) => a && a.labels && a.labels.alertname && !known.has(a.labels.alertname))
+      .filter((a) => a && a.labels && a.labels.alertname && a.labels.severity !== "none"
+        && !known.has(a.labels.alertname))
       .map((a) => ({ metric: { ...a.labels, __since: Date.parse(a.startsAt) } }));
     return prom.concat(more);
   }

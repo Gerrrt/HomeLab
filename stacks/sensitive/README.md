@@ -964,7 +964,9 @@ static files.
   ([ADR-0202](../../docs/adr/0202-let-the-reader-token-read-alertmanagers-alert-list.md)).
   It takes from that list only the alerts Prometheus does not report, so
   nothing counts twice, and they group, light tiles and take over like any
-  other. `ALERTS` knows nothing of silences, so a silenced alert from a
+  other. A `none` alert on that list is never a fault, so it is left out:
+  `LokiRulerWatchdog` always fires, and Alertmanager's copy of Watchdog can
+  outlast a Prometheus that has stopped. `ALERTS` knows nothing of silences, so a silenced alert from a
   Prometheus rule stays on the wall; only the Loki ruler's leave it when
   silenced. The status bar ages the list as `alertmanager`.
 - **The tiles.** Ten, five to a row: `morpheus`, `neo` and `mjolnir` by
