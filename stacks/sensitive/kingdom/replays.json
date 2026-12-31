@@ -2,6 +2,147 @@
   "_": "Finished attack runs the watch room plays back (ADR-0237), newest first. Each move says who did it to whom, which rules should have noticed and which alerts odin raised. It never says whether a move was caught: replay.js works that out from the alerts, and scripts/test_kingdom.mjs holds every alert and time to the run's record. `scripts/assert_atomics.py --save-replay` writes a run in this shape.",
   "runs": [
     {
+      "id": "2026-12-31-atomics",
+      "title": "The ten attack tests",
+      "date": "2026-12-31",
+      "attacker": "phoenix",
+      "about": "phoenix runs ten small attack steps on three lab machines, then undoes each one. No real intruder and nothing downloaded.",
+      "record": "docs/exercises/2026-12-31-atomics.md",
+      "steps": [
+        {
+          "name": "Copy titan's password store",
+          "why": "A built-in Windows tool saves the files that hold titan's scrambled passwords.",
+          "technique": "T1003.002",
+          "from": "phoenix",
+          "to": "titan",
+          "start": "2026-12-31T14:35:03.284Z",
+          "end": "2026-12-31T14:35:45.267Z",
+          "expect": ["homelab-reg-save-hive"],
+          "alerts": [
+            { "host": "titan", "rule": "homelab-reg-save-hive", "event": "2026-12-31T14:35:13.220Z", "written": "2026-12-31T14:35:14.742Z" }
+          ]
+        },
+        {
+          "name": "Turn off titan's PowerShell logs",
+          "why": "With these logs off, Windows stops writing down what PowerShell is told to do.",
+          "technique": "T1112",
+          "from": "phoenix",
+          "to": "titan",
+          "start": "2026-12-31T14:36:33.422Z",
+          "end": "2026-12-31T14:37:30.609Z",
+          "expect": ["homelab-powershell-logging-disabled"],
+          "alerts": [
+            { "host": "titan", "rule": "homelab-powershell-logging-disabled", "event": "2026-12-31T14:36:41.884Z", "written": "2026-12-31T14:36:45.271Z" }
+          ]
+        },
+        {
+          "name": "List everyone in the domain",
+          "why": "carbuncle asks the domain controller for every account. It is refused, but the asking is what gives an intruder away.",
+          "technique": "T1087.002",
+          "from": "phoenix",
+          "to": "carbuncle",
+          "start": "2026-12-31T14:38:26.371Z",
+          "end": "2026-12-31T14:38:47.305Z",
+          "expect": ["homelab-net-domain-discovery"],
+          "alerts": [
+            { "host": "carbuncle", "rule": "homelab-net-domain-discovery", "event": "2026-12-31T14:38:32.866Z", "written": "2026-12-31T14:38:42.443Z" }
+          ]
+        },
+        {
+          "name": "Look up who the administrators are",
+          "why": "carbuncle asks which accounts are in the powerful groups. It is refused again.",
+          "technique": "T1069.002",
+          "from": "phoenix",
+          "to": "carbuncle",
+          "start": "2026-12-31T14:39:02.359Z",
+          "end": "2026-12-31T14:39:36.952Z",
+          "expect": ["homelab-net-domain-discovery"],
+          "alerts": [
+            { "host": "carbuncle", "rule": "homelab-net-domain-discovery", "event": "2026-12-31T14:39:16.061Z", "written": "2026-12-31T14:39:22.772Z" }
+          ]
+        },
+        {
+          "name": "Find the domain controllers",
+          "why": "carbuncle asks which machines run the domain, the ones most worth attacking next. Refused too.",
+          "technique": "T1018",
+          "from": "phoenix",
+          "to": "carbuncle",
+          "start": "2026-12-31T14:39:51.616Z",
+          "end": "2026-12-31T14:40:07.420Z",
+          "expect": ["homelab-net-domain-discovery"],
+          "alerts": [
+            { "host": "carbuncle", "rule": "homelab-net-domain-discovery", "event": "2026-12-31T14:39:58.524Z", "written": "2026-12-31T14:40:03.129Z" }
+          ]
+        },
+        {
+          "name": "See which other domains are trusted",
+          "why": "carbuncle lists the domains this one trusts, to see where else a stolen account would work.",
+          "technique": "T1482",
+          "from": "phoenix",
+          "to": "carbuncle",
+          "start": "2026-12-31T14:40:28.264Z",
+          "end": "2026-12-31T14:40:48.688Z",
+          "expect": ["homelab-nltest-domain-trusts"],
+          "alerts": [
+            { "host": "carbuncle", "rule": "homelab-nltest-domain-trusts", "event": "2026-12-31T14:40:34.313Z", "written": "2026-12-31T14:40:43.413Z" }
+          ]
+        },
+        {
+          "name": "Schedule a program to run later",
+          "why": "A scheduled task lets an intruder come back without breaking in again.",
+          "technique": "T1053.005",
+          "from": "phoenix",
+          "to": "carbuncle",
+          "start": "2026-12-31T14:41:01.888Z",
+          "end": "2026-12-31T14:41:16.585Z",
+          "expect": ["windows-sysmon/e2643007-d130-58a2-a54d-1f42826abfd5"],
+          "alerts": [
+            { "host": "carbuncle", "rule": "windows-sysmon/e2643007-d130-58a2-a54d-1f42826abfd5", "event": "2026-12-31T14:41:08.635Z", "written": "2026-12-31T14:41:13.656Z" }
+          ]
+        },
+        {
+          "name": "Start a program at every sign-in",
+          "why": "A small change to Windows' settings starts the intruder's program each time someone signs in.",
+          "technique": "T1547.001",
+          "from": "phoenix",
+          "to": "carbuncle",
+          "start": "2026-12-31T14:41:36.839Z",
+          "end": "2026-12-31T14:41:50.972Z",
+          "expect": ["windows-sysmon/e7dab51d-f393-5402-b943-bd293ac8cf7a"],
+          "alerts": [
+            { "host": "carbuncle", "rule": "windows-sysmon/e7dab51d-f393-5402-b943-bd293ac8cf7a", "event": "2026-12-31T14:41:43.165Z", "written": "2026-12-31T14:41:43.924Z" }
+          ]
+        },
+        {
+          "name": "Make a new account on carbuncle",
+          "why": "A spare account keeps working even after the stolen one is locked.",
+          "technique": "T1136.001",
+          "from": "phoenix",
+          "to": "carbuncle",
+          "start": "2026-12-31T14:42:10.647Z",
+          "end": "2026-12-31T14:42:25.027Z",
+          "expect": ["homelab-user-created", "homelab-net-user-add"],
+          "alerts": [
+            { "host": "carbuncle", "rule": "homelab-user-created", "event": "2026-12-31T14:42:17.085Z", "written": "2026-12-31T14:42:24.240Z" },
+            { "host": "carbuncle", "rule": "homelab-net-user-add", "event": "2026-12-31T14:42:16.982Z", "written": "2026-12-31T14:42:24.240Z" }
+          ]
+        },
+        {
+          "name": "Weaken remote desktop on bahamut",
+          "why": "The domain controller stops asking people to prove who they are before it shows a remote desktop.",
+          "technique": "T1021.001",
+          "from": "phoenix",
+          "to": "bahamut",
+          "start": "2026-12-31T14:43:01.485Z",
+          "end": "2026-12-31T14:43:16.455Z",
+          "expect": ["homelab-rdp-nla-disabled"],
+          "alerts": [
+            { "host": "bahamut", "rule": "homelab-rdp-nla-disabled", "event": "2026-12-31T14:43:08.921Z", "written": "2026-12-31T14:43:14.623Z" }
+          ]
+        }
+      ]
+    },
+    {
       "id": "2026-12-29-relay",
       "title": "The relay",
       "date": "2026-12-29",

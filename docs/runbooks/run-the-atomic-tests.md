@@ -76,7 +76,9 @@ It reads the Wazuh 5.0 indexer's findings itself, through `docker exec` into
 an hour after its last end. It prints one row per test: expected rules, the
 rules raised from that host inside the test's window, and a verdict. It exits
 1 if anything expected is missing. Ours are named by their `sigma_id`
-(`homelab-...`), stock rules as `<integration>/<rule id>`.
+(`homelab-...`), stock rules as `<integration>/<rule id>`. A finding can name
+another integration than the rule's own (`windows` for a `windows-sysmon`
+rule), so a stock rule is matched by its id.
 
 Findings stay in the indexer's data streams, so the check can be run any day
 after the run, not only the same one.

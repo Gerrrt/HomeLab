@@ -22,7 +22,9 @@
 #              steps from here, so naming a host is all it takes.
 #   expect     Wazuh rules that must fire on that host while it runs: the
 #              sigma_id of one of ours (homelab-...), or a stock rule as
-#              <integration>/<rule id>, both as a finding carries them.
+#              <integration>/<rule id>. The integration is the one the rule
+#              belongs to; a finding may name another (windows, for
+#              windows-sysmon's rules), so the id is what is matched.
 #   inputs     overrides of the test's input arguments. "@random" is a fresh
 #              random value made at plan time, never written down, and the
 #              step that uses it is hidden from the playbook's output.
