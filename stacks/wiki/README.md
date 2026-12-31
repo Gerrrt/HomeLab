@@ -666,8 +666,12 @@ rehearsal found each of these:
   **Sync**, the key from `/dev/shm/wiki-git-key`. Not Push only: 3.x
   describes that mode as a force-push, which could replace step 5's history,
   and nothing else writes to this branch. Run **Add Untracked Changes**.
-  The first commit lands on the branch, not on `main`. 3.x's git module runs
-  ssh with `StrictHostKeyChecking=no` ([ADR-0108]).
+  The first commit lands on the branch, not on `main`. At the time of
+  the move, 3.x's git module ran ssh with `StrictHostKeyChecking=no`
+  ([ADR-0108]). Since the bump of 2026-12-28 it keeps the host key it is shown
+  on its first connection and refuses any other (GHSA-6jmp-3rwx-w5qv). If
+  GitHub ever replaces its key, the target's **Forget Host Key** action clears
+  the old one.
 - **The branch's tree.** Every page and the upload are back, 109 files
   besides the dotfiles and `frontmatter.json`, and against `main` git sees
   renames, not additions:
