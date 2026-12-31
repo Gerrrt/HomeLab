@@ -161,8 +161,9 @@ services:
     # the whole segment is the POINT rather than a hole. ADR-0012 asks for a
     # named off-host consumer; here it is every television on CasaBonita, which
     # reaches this port on the same broadcast domain without the firewall ever
-    # seeing the packet. The Hicks rule in build-the-nas.md §0.5 adds one more
-    # consumer — a workstation — and nothing else on the estate may reach it.
+    # seeing the packet. Two rules in build-the-nas.md §0.5 add a consumer each:
+    # a Hicks workstation, and prometheus's probe (ADR-0239). Nothing else on
+    # the estate may reach it.
     ports:
       - "${JELLYFIN_BIND_ADDR:?}:8096:8096"
     healthcheck:
@@ -176,10 +177,10 @@ services:
       # completed the wizard — a bootstrap deadlock, and on `restart:
       # unless-stopped` a restart loop. So this proves the listener is up and
       # answering, which is what a container healthcheck can honestly claim.
-      # Whether Jellyfin is WELL is not asked by any rule: #256 settled how
-      # this host is scraped, and what watches it is ContainerNotRunning, from
-      # collect-container-state.sh, and InstanceDown for the host. Nothing
-      # probes the service's own health.
+      # Whether Jellyfin is WELL is not asked by any rule. What watches it is
+      # prometheus's blackbox probe of this same path (ADR-0239), which fires
+      # SiteDown and proves no more than this does, ContainerNotRunning, from
+      # collect-container-state.sh, and InstanceDown for the host.
       test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8096/health"]
       interval: 30s
       timeout: 5s

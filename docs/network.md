@@ -780,6 +780,13 @@ Televisions, consoles and the NAS, `smaug`. Internet only.
   ([ADR-0114](adr/0114-rip-discs-on-smaug-with-makemkv-started-only-to-rip.md)).
   [`build-the-nas.md`](runbooks/build-the-nas.md) §6.11 created it on
   2026-11-28, above *Block access to CasaBonita*.
+- **One more from Winterfell is for the Jellyfin probe, and is not created
+  yet.** `Allow 8096 to smaug`, `10.0.99.20 → 10.0.40.30:8096`, goes above
+  *Block access to CasaBonita* on `igc0.99`. Hicks has a rule of the same name
+  on its own interface. It lets `prometheus` ask Jellyfin's `/health` each
+  minute, which is what its availability objective is measured from
+  ([ADR-0239](adr/0239-probe-jellyfin-from-prometheus-through-one-pass.md),
+  [#2326](https://github.com/Gerrrt/HomeLab/issues/2326)).
 - **One pair lets `smaug` initiate, and only to its own gateway.**
   `Allow NUT from smaug`, `10.0.40.30 → 10.0.40.1:3493`, sits above
   `Block NUT to pfSense`, CasaBonita net → `10.0.40.1:3493`, and both sit

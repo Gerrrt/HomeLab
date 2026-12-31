@@ -10,11 +10,14 @@
 #               about 3.4 hours of failed probes in 28 days; 0.99 about 6.7.
 #   rto         how long a restore of the service may take once its host is
 #               back, in minutes. restore-the-sensitive-tier.md: half an hour
-#               for the set on a rebuilt host.
+#               for the set on a rebuilt host. Jellyfin's is a target:
+#               build-the-nas.md §6.3 is its restore, and has not been timed.
 #   rpo         how much data a restore may lose, in hours: the period of the
-#               backup jobs that hold it. They belong in SENSITIVE_JOBS;
-#               check_slos.py checks only that each is a backup job in JOBS
-#               or SENSITIVE_JOBS, so an estate job here would pass.
+#               backup jobs that hold it. trinity's are in SENSITIVE_JOBS.
+#               Jellyfin's is backup-nas, in JOBS because prometheus pulls it,
+#               and weekly, so its rpo is 168. check_slos.py checks only that
+#               each is a backup job in one of the two, so the wrong one
+#               would pass.
 #   backup      those jobs. Immich needs two: its database and its library.
 #
 # The objectives were set on 2026-12-01 as starting values: 99.5% for what
@@ -42,3 +45,4 @@ slos:
   memos: {objective: 0.99, rto: 30, rpo: 24, backup: [backup-sensitive]}
   linkding: {objective: 0.99, rto: 30, rpo: 24, backup: [backup-sensitive]}
   stirling-pdf: {objective: 0.99, rto: 30, rpo: 24, backup: [backup-sensitive]}
+  jellyfin: {objective: 0.99, rto: 30, rpo: 168, backup: [backup-nas]}

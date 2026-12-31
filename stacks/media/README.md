@@ -129,6 +129,7 @@ every television would have to trust, and a second thing to be down.
 | A Hicks phone, on `13378` | `50 → 10.0.40.30:13378`, `Allow 13378 to smaug` — the fifth by [ADR-0050]'s count and the seventh to exist — **created by [`build-the-nas.md`] §6.5, and reached from a Hicks workstation on 2026-09-29** ([ADR-0050]) |
 | Prometheus, on `9100` | A third — `10.0.99.20 → 10.0.40.30:9100` |
 | Prometheus, on `22` | The fourth rule — `10.0.99.20 → 10.0.40.30:22`, live since [`build-the-nas.md`] §6.2 switched SSH on for the backup pull on 2026-09-19, as `frodo` with one key and read access to `erebor/apps` ([ADR-0045]) |
+| Prometheus, on `8096` | `10.0.99.20 → 10.0.40.30:8096`, `Allow 8096 to smaug` on Winterfell, for the blackbox probe of Jellyfin's `/health` ([ADR-0239]). **Not created yet** |
 | A Hicks phone, on `4533` | `50 → 10.0.40.30:4533`, `Allow 4533 to smaug`, for Navidrome — **created 2026-09-22**, ahead of the service and of the 13378 pass, so it is the fifth that exists; 445 is the sixth, and 13378 the seventh (§6.6) |
 | A Hicks workstation, on `445` | `50 → 10.0.40.30:445`, `Allow SMB to smaug`, to mount the `media` share as `samwise` — **created 2026-09-23** by [`build-the-nas.md`] §5's *Workstations* steps, and mounted from a Hicks workstation ([ADR-0051]) |
 | `Saruman`, on `2049` | `10.0.30.20 → 10.0.40.30:2049`, `Allow NFS from Saruman to smaug`, to mount `erebor/iso` as the ISO store. Not the media stack's, and listed because it is a way into this host. **Created 2026-10-01** by [`build-the-nas.md`] §5b, and mounted by `Saruman` ([ADR-0072]) |
@@ -184,16 +185,19 @@ unauthenticated by [ADR-0012], so centralising this host's logs would mean a
 `40 → 99:3100` rule that lets anything reaching the NAS write to the log store.
 The NAS gets metrics and no logs; [#255] is where that residual lives.
 
-Nor does it buy the servers' own health. Jellyfin, Audiobookshelf and
+Nor does it buy the servers' own health. **Jellyfin's is asked from outside**:
+`prometheus` probes its `/health`, `SiteDown` pages after ten minutes without an
+answer, and it has an availability objective in
+[`docs/slos.md`](../../docs/slos.md) ([ADR-0239]). Audiobookshelf and
 Navidrome each have a healthcheck, but nothing reads it: no rule or probe
 targets their ports, and `ContainerNotRunning` (from the host's
 `homelab_container_running`) fires on a container that has stopped, not on
 one that is running and `unhealthy` or not answering. Docker only marks the
-container; `restart: unless-stopped` acts on exit, not on health. So a server
-that hangs while its container runs is found by someone in the house who
+container; `restart: unless-stopped` acts on exit, not on health. So if either
+hangs while its container runs, it is found by someone in the house who
 cannot play anything. Whether to close that is open: a blackbox probe
-from `10.0.99.20` would need a firewall pass per port, which [ADR-0016] may
-rule out, and exporting the health status from the container collector is the
+from `10.0.99.20` would need a firewall pass per port, as Jellyfin's did, and
+exporting the health status from the container collector is the
 other way in.
 
 ## SMART, and why it is a cron job on the host
@@ -447,4 +451,5 @@ again. A text subtitle track, or none, keeps the whole transcode on the GPU.
 [#528]: https://github.com/Gerrrt/HomeLab/issues/528
 [#484]: https://github.com/Gerrrt/HomeLab/issues/484
 [ADR-0114]: ../../docs/adr/0114-rip-discs-on-smaug-with-makemkv-started-only-to-rip.md
+[ADR-0239]: ../../docs/adr/0239-probe-jellyfin-from-prometheus-through-one-pass.md
 [ADR-0147]: ../../docs/adr/0147-build-the-cd-ripper-on-smaug-from-debians-whipper.md
