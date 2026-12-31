@@ -34,9 +34,15 @@ does, from the run's first start to an hour after its last end:
 
   python3 scripts/assert_atomics.py atomics-<stamp>.json
 
-Usage: assert_atomics.py TIMELINE [--container NAME]
-       assert_atomics.py TIMELINE --findings FILE|-   a _search answer, or one
-                                                      finding per line
+One run writes a timeline per host; give them all to read them as one run.
+--save-replay also writes that run, with the alert behind each expected rule, in
+the shape the watch room plays (stacks/sensitive/kingdom/replays.json, ADR-0237).
+It holds host, test and rule names and times, and no verdict: the page works
+that out from the alerts.
+
+Usage: assert_atomics.py TIMELINE... [--container NAME] [--save-replay FILE]
+       assert_atomics.py TIMELINE... --findings FILE|-   a _search answer, or
+                                                         one finding per line
        assert_atomics.py --self-test
 """
 
@@ -77,11 +83,11 @@ def dig(doc: dict, path: str) -> object:
     return doc
 
 
-Finding = tuple[str, frozenset[str], dt.datetime]
+Finding = tuple[str, frozenset[str], dt.datetime, dt.datetime | None]
 
 
 def finding(src: dict, sigma: dict[str, str] | None = None) -> Finding | None:
-    """(host, the names its rule answers to, event time), or None.
+    """(host, the names its rule answers to, event time, time written), or None.
 
     sigma maps the indexer's id for each rule of ours to its sigma_id, for a
     finding that carries only the former.
@@ -99,7 +105,13 @@ def finding(src: dict, sigma: dict[str, str] | None = None) -> Finding | None:
     if dig(src, "wazuh.integration.name"):
         names.add(f"{dig(src, 'wazuh.integration.name')}/{rule}")
     try:
-        return str(host).split(".")[0].lower(), frozenset(names), when(str(stamp))
+        written = dig(src, "@timestamp")
+        return (
+            str(host).split(".")[0].lower(),
+            frozenset(names),
+            when(str(stamp)),
+            when(str(written)) if written else None,
+        )
     except ValueError:
         return None
 
@@ -193,7 +205,7 @@ def assess(timeline: dict, found: list[Finding]) -> tuple[list[str], int]:
     missed = 0
     for t in timeline.get("tests", []):
         start, end, host = when(t["start"]), when(t["end"]), t["host"].lower()
-        mine = [names for h, names, at in found if h == host and start <= at <= end]
+        mine = [names for h, names, at, _ in found if h == host and start <= at <= end]
         heard = set().union(*mine)
         lacking = [r for r in t["expect"] if r not in heard]
         raised = sorted({shown(n, t["expect"]) for n in mine})
@@ -208,6 +220,30 @@ def assess(timeline: dict, found: list[Finding]) -> tuple[list[str], int]:
             f"| {', '.join(raised) or 'nothing'} | {verdict} |"
         )
     return rows, missed
+
+
+def replay(timeline: dict, found: list[Finding]) -> dict:
+    """The run as the watch room plays it: each test in order, and the first
+    finding inside its window for each rule expected of it. A finding no test
+    expected is left out: it is not evidence that the move was noticed."""
+
+    def iso(t: dt.datetime | None) -> str | None:
+        return t.astimezone(dt.UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z") if t else None
+
+    steps = []
+    for t in sorted(timeline.get("tests", []), key=lambda t: when(t["start"])):
+        start, end, host = when(t["start"]), when(t["end"]), t["host"].lower()
+        alerts = []
+        for rule in t["expect"]:
+            mine = [(at, wrote) for h, names, at, wrote in found if h == host and rule in names and start <= at <= end]
+            if mine:
+                at, wrote = min(mine, key=lambda m: m[0])
+                alerts.append({"host": host, "rule": rule, "event": iso(at), "written": iso(wrote)})
+        step = {"name": t["name"], "technique": t["technique"], "from": "phoenix", "to": host}
+        step |= {"start": iso(start), "end": iso(end), "expect": t["expect"], "alerts": alerts}
+        steps.append(step | ({"not_run": t["not_run"]} if t.get("not_run") else {}))
+    day = (steps[0]["start"] or "")[:10] if steps else ""
+    return {"id": f"{day}-atomics", "title": "The ten attack tests", "date": day, "attacker": "phoenix", "steps": steps}
 
 
 def self_test() -> int:
@@ -326,22 +362,58 @@ def self_test() -> int:
         rng["gte"].startswith("2026-12-06T18:00:00") and rng["lte"].startswith("2026-12-06T19:01:10"),
         "the query runs from the first start to an hour after the last end",
     )
+
+    # The replay carries the evidence, in order, and never a verdict.
+    turned = {"tests": timeline["tests"][::-1]}
+    seen = findings_in(io.StringIO(answer))
+    run = replay(turned, [(h, n, at + dt.timedelta(seconds=1), w) for h, n, at, w in seen[:1]] + seen)
+    first, second = run["steps"]
+    expect((first["technique"], second["technique"]) == ("T1", "T2"), "a replay's moves are in the order they ran")
+    expect(
+        first["alerts"]
+        == [
+            {
+                "host": "carbuncle",
+                "rule": "homelab-net-domain-discovery",
+                "event": "2026-12-06T18:00:05.500Z",
+                "written": "2026-12-06T18:30:00.000Z",
+            }
+        ],
+        "a move keeps the first alert of its rule, with when it happened and when it was written",
+    )
+    expect(
+        [a["rule"] for a in second["alerts"]] == [sysmon],
+        "an alert after the window or from another host is not in the replay",
+    )
+    expect(
+        (first["start"], first["end"], first["to"])
+        == ("2026-12-06T18:00:00.000Z", "2026-12-06T18:00:10.000Z", "carbuncle"),
+        "a move keeps its window and its host",
+    )
+    expect(run["date"] == "2026-12-06" and run["id"] == "2026-12-06-atomics", "a replay is dated by its first move")
+    expect(
+        replay({"tests": [skipped]}, [])["steps"][0]["not_run"] == skipped["not_run"] and "not_run" not in first,
+        "a test that did not run says so in the replay, and only that one",
+    )
     return 1 if failed else 0
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("timeline", nargs="?")
+    ap.add_argument("timeline", nargs="*")
     ap.add_argument("--findings", help="a _search answer or one finding per line, or - for stdin")
     ap.add_argument("--container", default=CONTAINER, help=f"the indexer's container (default {CONTAINER})")
+    ap.add_argument("--save-replay", metavar="FILE", help="also write the run for the watch room to play")
     ap.add_argument("--self-test", action="store_true")
     args = ap.parse_args()
     if args.self_test:
         return self_test()
     if not args.timeline:
         ap.error("give the timeline")
-    with open(args.timeline, encoding="utf-8") as f:
-        timeline = json.load(f)
+    timeline: dict = {"tests": []}
+    for path in args.timeline:
+        with open(path, encoding="utf-8") as f:
+            timeline["tests"] += json.load(f).get("tests", [])
     if args.findings == "-":
         found = findings_in(sys.stdin)
     elif args.findings:
@@ -351,6 +423,10 @@ def main() -> int:
         from wazuh5_ruleset import docker_api
 
         found = fetch(docker_api(args.container), timeline)
+    if args.save_replay:
+        with open(args.save_replay, "w", encoding="utf-8") as f:
+            json.dump(replay(timeline, found), f, indent=2)
+            f.write("\n")
     rows, missed = assess(timeline, found)
     print("\n".join(rows))
     tests = len(timeline.get("tests", []))

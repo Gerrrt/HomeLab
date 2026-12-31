@@ -633,7 +633,10 @@ keys under `certificates/` among them.
 - **The kingdom map** answers fixed queries the same way, with no household half
   ([ADR-0235](adr/0235-draw-the-lab-as-a-read-only-map-on-a-name-of-its-own.md)).
   It shows every machine's name and what it is for, whether it is on, what
-  depends on what, and the names of firing alerts.
+  depends on what, and the names of firing alerts. Its watch room replays
+  finished attack runs from a file in this repository, so it also shows which
+  attacks went unnoticed. Those results are already public in `docs/exercises/`
+  ([ADR-0237](adr/0237-play-finished-attack-runs-back-on-the-kingdom-map.md)).
 
 **Inside the sensitive tier, what has no password is fenced by network:**
 

@@ -94,6 +94,27 @@ event reached the manager at all, in the Wazuh dashboard's events
 (`wazuh-events-v5-*`) or on the guest's Sysmon log: a miss can be Sysmon's
 config, the agent, or the event differing from the replay case.
 
+## 5. Save it for the watch room
+
+The kingdom map's watch room can play the run back
+([ADR-0237](../adr/0237-play-finished-attack-runs-back-on-the-kingdom-map.md)).
+On `odin`, give the command every timeline of the run at once, and a file to
+write:
+
+```zsh
+python3 scripts/assert_atomics.py --save-replay ~/replay.json atomics-carbuncle-<stamp>.json atomics-titan-<stamp>.json atomics-bahamut-<stamp>.json
+```
+
+It prints the same table for the whole run and writes `~/replay.json`: each
+test, its window, and the alert behind each expected rule. The file holds host,
+test and rule names and times, and no address or secret.
+
+In the pull request that records the exercise, add it to the top of `runs` in
+`stacks/sensitive/kingdom/replays.json`. Give it an `about`, a `record` (the
+exercise's path), and a `why` for each move in plain words. If a move was
+missed, add a `gap` with its issue. `node scripts/test_kingdom.mjs` says what is
+left out, and fails if the record does not name an alert the replay shows.
+
 ## Adding a test
 
 1. Pick one from upstream's `atomics/<T>/<T>.yaml` that runs built-in
