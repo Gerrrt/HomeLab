@@ -1074,9 +1074,13 @@ static files.
 Every machine in the lab as a building seen from above, at
 `https://kingdom.matrix.elysium`, for any browser that can already open Glance
 ([ADR-0235](../../docs/adr/0235-draw-the-lab-as-a-read-only-map-on-a-name-of-its-own.md)).
-Each building has a word under it, and selecting one shows what it is, what it
-depends on, what goes with it and what is firing on it. The sentence at the top
-is worked out from the same answers. It has no login and changes nothing.
+Each building has its name at its foot, and a word under the name only when
+there is something to say: *asleep*, *off*, *not answering*, *cut off*,
+*unknown*, or its alerts. A name alone is a machine that is on, and a grey
+building is one nothing checks. Selecting one shows its state in full, what it
+is, what it depends on, what goes with it and what is firing on it. The
+sentence at the top is worked out from the same answers. It has no login and
+changes nothing.
 
 - **It asks the way the wall page does.** Eight `/api/q/` questions and
   `/api/am/alerts`, each a handle in the Caddyfile with the reader token added

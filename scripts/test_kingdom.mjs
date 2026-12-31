@@ -177,6 +177,21 @@ test("a sick service inside a running guest is a warning", () => {
   assert.equal(s.mood, "unsure");
 });
 
+test("the map labels a building only when there is something to say", () => {
+  const tag = (said, id) => said.buildings[id].tag;
+  const fine = lab();
+  for (const id of ids) assert.equal(tag(fine, id), { on: "", unwatched: "" }[state(fine, id)] ?? fine.buildings[id].text, id);
+  assert.equal(tag(fine, "targets"), "asleep");
+  const s = lab((a) => {
+    a.alerts.rows.push(alert({ instance: "trinity" }), alert({ instance: "oracle" }));
+    set(a, "hosts", "instance", "oracle", 0);
+    set(a, "guests", "guest", "bahamut", 0);
+  });
+  assert.equal(tag(s, "trinity"), "1 alert");
+  assert.equal(tag(s, "oracle"), "not answering");
+  assert.equal(s.buildings.oracle.text, "not answering, 1 alert");
+  assert.equal(tag(s, "bahamut"), "off");
+});
 test("each alert lands on its building, and one that fits none is still listed", () => {
   const s = lab((a) => {
     a.alerts.rows.push(alert({ guest: "odin", host: "Saruman" }), alert({ device: "shiva" }), alert({ instance: "10.0.0.9:9100" }),
