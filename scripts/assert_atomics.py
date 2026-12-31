@@ -12,7 +12,10 @@ A finding names its rule as wazuh.rule.id, with wazuh.integration.name beside
 it. For a stock rule that id is the rule's own; for one of ours it is the id
 the indexer gave it at load, so the live rules are read first to map it back
 to the sigma_id. The catalogue writes ours as the sigma_id (homelab-...) and a
-stock rule as <integration>/<rule id>. The host is wazuh.agent.name.
+stock rule as <integration>/<rule id>, where the integration is the one the rule
+belongs to. A finding names the integration that decoded the event instead, and
+the two differ: windows-sysmon's rules are raised under windows. So a stock rule
+is matched by its id alone. The host is wazuh.agent.name.
 
 The window is in the guest's own clock, against the event's own time
 (event.start, which the decoders take from the event itself; @timestamp, the
@@ -188,9 +191,18 @@ def fetch(api: Api, timeline: dict) -> list[Finding]:
         body["search_after"] = hits[-1]["sort"]
 
 
+def answers(names: Iterable[str], rule: str) -> bool:
+    """Whether these names of a finding's rule include the catalogue's: ours by
+    sigma_id, a stock rule by the id after its integration."""
+    return rule.rpartition("/")[2] in names
+
+
 def shown(names: frozenset[str], expect: list[str]) -> str:
     """The name to print for a finding: the catalogue's own, else ours, else <integration>/<id>."""
-    for pick in (lambda n: n in expect, lambda n: n.startswith("homelab-"), lambda n: "/" in n):
+    for rule in expect:
+        if answers(names, rule):
+            return rule
+    for pick in (lambda n: n.startswith("homelab-"), lambda n: "/" in n):
         hit = sorted(n for n in names if pick(n))
         if hit:
             return hit[0]
@@ -207,7 +219,7 @@ def assess(timeline: dict, found: list[Finding]) -> tuple[list[str], int]:
         start, end, host = when(t["start"]), when(t["end"]), t["host"].lower()
         mine = [names for h, names, at, _ in found if h == host and start <= at <= end]
         heard = set().union(*mine)
-        lacking = [r for r in t["expect"] if r not in heard]
+        lacking = [r for r in t["expect"] if not answers(heard, r)]
         raised = sorted({shown(n, t["expect"]) for n in mine})
         missed += bool(lacking)
         verdict = "seen" if not lacking else f"**missed {', '.join(lacking)}**"
@@ -235,7 +247,11 @@ def replay(timeline: dict, found: list[Finding]) -> dict:
         start, end, host = when(t["start"]), when(t["end"]), t["host"].lower()
         alerts = []
         for rule in t["expect"]:
-            mine = [(at, wrote) for h, names, at, wrote in found if h == host and rule in names and start <= at <= end]
+            mine = [
+                (at, wrote)
+                for h, names, at, wrote in found
+                if h == host and answers(names, rule) and start <= at <= end
+            ]
             if mine:
                 at, wrote = min(mine, key=lambda m: m[0])
                 alerts.append({"host": host, "rule": rule, "event": iso(at), "written": iso(wrote)})
@@ -297,7 +313,7 @@ def self_test() -> int:
     }
     hits = [
         hit("u-1", "2026-12-06T18:00:05.5000000Z", sigma="homelab-net-domain-discovery"),
-        hit(sysmon.split("/")[1], "2026-12-06T18:01:02Z", integration="windows-sysmon"),
+        hit(sysmon.split("/")[1], "2026-12-06T18:01:02Z", integration="windows"),
         hit("u-2", "2026-12-06T18:01:11Z", sigma="homelab-net-user-add"),  # cleanup, after the window
         hit("u-2", "2026-12-06T18:01:05Z", agent="siren", sigma="homelab-net-user-add"),  # another host
         {"_source": {"wazuh": {"rule": {"id": "x"}}}},  # no host, no time
@@ -310,7 +326,9 @@ def self_test() -> int:
     rows, missed = assess(timeline, got)
     expect(missed == 1, "one test missed a rule")
     expect("| seen |" in rows[2], "one of ours inside its window is seen, by sigma_id")
-    expect(sysmon in rows[3].split("|")[5], "a stock rule is matched as <integration>/<rule id>")
+    expect(sysmon in rows[3].split("|")[5], "a stock rule is matched by its id, whatever integration raised it")
+    other = [("carbuncle", frozenset({"u-3", "windows-sysmon/u-3"}), when("2026-12-06T18:01:02Z"), None)]
+    expect(assess(timeline, other)[1] == 2, "another rule of the same integration is not a match")
     expect(
         "**missed homelab-net-user-add**" in rows[3], "a finding after the window, or on another host, does not count"
     )
