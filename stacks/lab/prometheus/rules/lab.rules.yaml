@@ -850,9 +850,12 @@ groups:
       # the data readable. ADR-0053 encrypts everything on Saruman before it
       # leaves, so this is a storage or job set up without the key, and its
       # data sits on smaug in the clear.
+      # `for` is longer than the hourly collector's interval because a backup
+      # still being written lists no data archive yet, and the collector counts
+      # that as unencrypted until its next run. A real one is still there then.
       - alert: PbsSnapshotUnencrypted
         expr: homelab_pbs_snapshots_unencrypted > 0
-        for: 5m
+        for: 2h
         labels:
           component: backup
           severity: critical

@@ -622,7 +622,9 @@ nothing behind it. Three pieces:
    `stacks/lab/prometheus/rules/lab.rules.yaml` reads it: `PbsJobFailed`,
    `PbsVerifyOverdue` (no verify for a fortnight), `PbsNoVerifyJob`,
    `PbsSnapshotVerifyFailed`,
-   `PbsBackupStale` (nothing for 36 hours), `PbsSnapshotUnencrypted`,
+   `PbsBackupStale` (nothing for 36 hours), `PbsSnapshotUnencrypted` (for two
+   hours, since a backup still being written reads as unencrypted until the
+   collector's next run),
    `PbsRestoreTestOverdue` (no restore for 35 days, §9), and
    `PbsTaskStateStale` for the collector itself. Like every lab rule they
    page nobody (ADR-0020); they are in the lab Prometheus's `/alerts` and in
