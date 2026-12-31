@@ -13,7 +13,9 @@ WHAT A SCORE MEANS. Each technique gets the highest of:
   1  configured: a rule names it, and nothing proves the rule fires;
   2  proved in CI: a rule naming it fires on a replayed or fixture event
      (a Wazuh rule with a case in stacks/soc/wazuh/ruleset/tests/*.json, a
-     Loki rule with a firing case in stacks/*/loki/tests/*.test.yaml);
+     Loki rule with a firing case in stacks/*/loki/tests/*.test.yaml), or an
+     Atomic Red Team test in atomics/catalogue.yaml is for it and every rule
+     the test expects is replayed;
   3  seen on the lab: a recorded exercise in docs/exercises/ lists it. A
      recovery drill's techniques are the damage it recovers from, not
      something it detected, so its row is left out.
@@ -49,6 +51,7 @@ import urllib.request
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from _deps import require_yaml
+from atomic_plan import replayed_rules
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 OUT = REPO / "docs" / "attack"
@@ -181,6 +184,32 @@ def loki(root: pathlib.Path, yaml) -> list[dict]:
     return out
 
 
+def atomics(root: pathlib.Path, yaml) -> list[dict]:
+    """One entry per catalogue test (ADR-0189) whose every expected rule is replayed.
+
+    The technique is the test's own, so this scores one whose rule carries no
+    ATT&CK id here: a stock Wazuh rule is not in the ruleset wazuh() reads. A
+    test with a rule not replayed adds nothing; atomic_plan.py --check fails it.
+    """
+    catalogue = root / "atomics/catalogue.yaml"
+    if not catalogue.is_file():
+        return []
+    replayed = replayed_rules(root / "stacks/soc/wazuh/ruleset/tests/atomics.json")
+    out = []
+    for a in (yaml.safe_load(catalogue.read_text(encoding="utf-8")) or {}).get("atomics") or []:
+        rules = a.get("expect") or []
+        if rules and set(rules) <= replayed.get(a["guid"], set()):
+            out.append(
+                {
+                    "technique": a["technique"],
+                    "source": f"atomic {a['guid'][:8]}",
+                    "what": f"raises {', '.join(rules)} on {a['host']}",
+                    "score": 2,
+                }
+            )
+    return out
+
+
 def exercises(root: pathlib.Path) -> list[dict]:
     """Techniques in the exercises index, recovery drills left out.
 
@@ -207,7 +236,7 @@ def exercises(root: pathlib.Path) -> list[dict]:
 def collect(root: pathlib.Path, yaml, known: dict[str, tuple[str, list[str]]]) -> dict[str, list[dict]]:
     by_tech: dict[str, list[dict]] = {}
     unknown = []
-    for e in wazuh(root) + loki(root, yaml) + exercises(root):
+    for e in wazuh(root) + loki(root, yaml) + atomics(root, yaml) + exercises(root):
         if not ID.match(e["technique"]) or e["technique"] not in known:
             unknown.append(f"{e['source']} names {e['technique']!r}, not a current technique in {TECHNIQUES.name}")
             continue
@@ -262,7 +291,8 @@ def table(version: str, known: dict, by_tech: dict[str, list[dict]]) -> str:
         "# ATT&CK coverage",
         "",
         "<!-- Written by scripts/attack_layer.py from the rules. Do not edit: change a rule's",
-        "     mitre ids or `attack` annotation, then run the script (ADR-0190). -->",
+        "     mitre ids or `attack` annotation, or atomics/catalogue.yaml, then run the",
+        "     script (ADR-0190). -->",
         "",
         f"Against Enterprise ATT&CK {version}. What a score means, and how to open",
         "[`layer.json`](layer.json) in the Navigator, is in [README.md](README.md).",
@@ -428,6 +458,47 @@ def self_test() -> int:
             expect(False, "a revoked technique fails")
         except LayerError:
             expect(True, "a revoked technique fails")
+
+        catalogue = root / "atomics/catalogue.yaml"
+        catalogue.parent.mkdir()
+
+        def write_atomic(expected=("homelab-x",), case=None, tid="T1558.003"):
+            entry = {"technique": tid, "guid": "0123456789", "host": "carbuncle", "expect": list(expected)}
+            catalogue.write_text(yaml.safe_dump({"atomics": [entry]}), encoding="utf-8")
+            case = {"atomic": "0123456789", "expect": "homelab-x", **(case or {})}
+            (tests / "atomics.json").write_text(json.dumps({"cases": [case]}), encoding="utf-8")
+
+        write(wazuh_ids=(), loki_attack=None)
+        write_atomic()
+        doc = json.loads(outputs(root, yaml, tsv)[root / "docs/attack/layer.json"])
+        expect(scores() == {"T1558.003": 2}, "a replayed atomic scores 2 where no rule names the technique")
+        expect(
+            [t["comment"] for t in doc["techniques"]]
+            == ["atomic 01234567 (proved in CI): raises homelab-x on carbuncle"],
+            "an atomic's evidence names its test, its rules and its host",
+        )
+        stock = {"expect": None, "expect_standard": [{"integration": "windows-sysmon", "rule": "r1"}]}
+        write_atomic(expected=("windows-sysmon/r1",), case=stock)
+        expect(scores() == {"T1558.003": 2}, "an atomic that expects a stock rule counts when it is replayed")
+        write_atomic(expected=("homelab-x", "homelab-y"))
+        expect(scores() == {}, "an atomic with one expected rule not replayed adds nothing")
+        write_atomic(expected=())
+        expect(scores() == {}, "an atomic that expects nothing adds nothing")
+        write_atomic(case={"atomic": "another"})
+        expect(scores() == {}, "a case for another test does not prove an atomic")
+        write_atomic()
+        write(wazuh_ids=(), loki_attack=None, ex="| 2026-12-31 | [a](a.md) | T1558.003 | seen |\n")
+        expect(scores() == {"T1558.003": 3}, "an exercise still lifts an atomic's technique to 3")
+        write_atomic(tid="T9999")
+        try:
+            outputs(root, yaml, tsv)
+            expect(False, "an atomic with an unknown technique fails, naming it")
+        except LayerError as e:
+            expect("atomic 01234567 names 'T9999'" in str(e), "an atomic with an unknown technique fails, naming it")
+        catalogue.unlink()
+        write(wazuh_ids=(), loki_attack=None)
+        expect(scores() == {}, "no catalogue adds nothing")
+        (tests / "atomics.json").unlink()
 
         write()
         doc = json.loads(outputs(root, yaml, tsv)[root / "docs/attack/layer.json"])

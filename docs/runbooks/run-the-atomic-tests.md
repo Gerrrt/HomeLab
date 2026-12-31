@@ -131,3 +131,5 @@ left out, and fails if the record does not name an alert the replay shows.
    with the test's GUID, for each expected rule, and run
    `scripts/check_detection_config.sh`. If the rule you expected does not
    fire, the case says what does: that is the expectation to record.
+5. Run `scripts/attack_layer.py` and commit `docs/attack/` with the rest. The
+   test is evidence in the ATT&CK coverage map, and CI fails on a stale one.
