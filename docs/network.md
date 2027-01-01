@@ -1285,9 +1285,8 @@ the least trusted.
   the test that the return traffic rides state and never reaches them. Skids
   stays terminal outbound. It is no longer terminal inbound, for `trinity`
   alone: to the Hue bridge on two ports since 2026-09-28, and to the HomePods
-  on ADR-0099's three rows since 2026-10-21. The HomePod rows are in force
-  and reach the devices. Adding the HomePods in Home Assistant is a separate
-  matter, waiting on pyatv.
+  on ADR-0099's three rows since 2026-10-21. Home Assistant
+  has been connected to all four HomePods over them since 2026-12-31.
 - **Eight addresses here are reserved, all below the `.100–.200` pool:**
   `bifrost` at `10.0.20.20` since 2026-09-28, the three eeros at
   `.11`–`.13` since 2026-10-20
@@ -1310,19 +1309,20 @@ the least trusted.
   held a lease there when `morpheus` was audited on 2026-11-13 and none on
   2026-11-23. On 2026-12-04 a device with an Apple prefix the HomePod row
   already carried answered at `.24`, so it is in the table as the fourth.
-  Whether discovery from `trinity` finds it is not settled.
   Traffic matching them is translated on its way out of the Skids interface,
   from `10.0.99.40` to `10.0.20.1`, because the HomePods ignore mDNS queries
-  from another subnet. With that, discovery from `trinity` finds the three at `.21`–`.23`.
+  from another subnet. With that, discovery from `trinity` finds all four.
   [ADR-0099](adr/0099-control-the-homepods-from-home-assistant-and-leave-their-audio-out.md)
   records the reading, the NAT and why audio stays out.
   [#1226](https://github.com/Gerrrt/HomeLab/issues/1226) created them.
-  Home Assistant has not added the HomePods yet. Its Apple TV scan by
-  address asks only for a service HomePods do not answer
+  Home Assistant added all four by address on 2026-12-31. Its Apple TV scan
+  by address asks only for a service HomePods do not answer
   ([postlund/pyatv#2929](https://github.com/postlund/pyatv/issues/2929)),
-  and
+  so adding them, and every reconnect, depends on the local patch in
   [ADR-0113](adr/0113-patch-pyatvs-unicast-scan-locally-until-upstream-ships-a-fix.md)
-  patches that locally until upstream ships the fix.
+  until upstream ships the fix. Each connection uses `7000/tcp` and two
+  ports the HomePod takes from a counter that climbs from `49152`, so the
+  third row cannot be narrower.
 - Device addresses and rooms are collapsed above deliberately. The exact
   camera-to-room mapping is not something a public repository needs to carry.
 - **The pool rows' prefixes were read from `morpheus`'s lease table on

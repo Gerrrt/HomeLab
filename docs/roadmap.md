@@ -44,16 +44,9 @@ Closes when it is empty.
 - **[#1226](https://github.com/Gerrrt/HomeLab/issues/1226) The HomePods in
   Home Assistant, for control.** Decided by
   [ADR-0099](adr/0099-control-the-homepods-from-home-assistant-and-leave-their-audio-out.md).
-  Gate: `pyatv_scan_guard` deployed. It patches pyatv 0.18.0's scan by
-  address, which cannot find a HomePod
-  ([postlund/pyatv#2929](https://github.com/postlund/pyatv/issues/2929)),
-  until Home Assistant pins a pyatv with the fix
-  ([ADR-0113](adr/0113-patch-pyatvs-unicast-scan-locally-until-upstream-ships-a-fix.md)).
-  The reservations and the rules on `morpheus` are in force. Left: adding each
-  HomePod by address from `trinity`, the Home app's speaker-access setting
-  that lets it connect, the HomePods' ports read from the firewall log while
-  pairing, and the lines in `network.md` and `security.md` that say Home
-  Assistant has not added them yet.
+  No gate. Left: reading the Home app's speaker-access setting, which the
+  HomePods connected without changing, and trying playback and volume on the
+  one at `10.0.20.22`, the only one of the four not tested.
 - **[#1383](https://github.com/Gerrrt/HomeLab/issues/1383) Retire
   `ring_push_guard`.** Decided by
   [ADR-0110](adr/0110-patch-firebase-messagings-header-parsing-locally-until-upstream-ships-a-fix.md).
