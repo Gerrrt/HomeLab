@@ -216,6 +216,7 @@ test("a guest nobody drew is named rather than left out", () =>
 
 // ---------- the watch room ----------
 const { verdict, tally, score, cast, LATE_S } = await import(new URL("replay.js", dir));
+const { paint } = await import(new URL("screens.js", dir));
 const RULE = "homelab-reg-save-hive";
 const at = (s) => new Date(NOW + s * 1000).toISOString();
 const heard = (change = {}) => ({ host: "titan", rule: RULE, event: at(2), written: at(8), ...change });
@@ -305,8 +306,9 @@ test("the screens name only machines on the map, inside the move, and no secret"
       assert.ok(screen.ran?.length || screen.note, `${name}: nothing ran, and no note says why`);
       assert.equal(secret(screen.note || ""), undefined, `${name}: ${screen.note}`);
       for (const c of screen.ran || []) {
-        assert.ok(c.on in B && c.line, `${name}: ${JSON.stringify(c)}`);
-        assert.equal(secret(c.line), undefined, `${name}: ${c.line}`);
+        assert.ok(c.on in B && c.line && c.means, `${name}: ${JSON.stringify(c)}`);
+        for (const words of [c.line, c.means]) assert.equal(secret(words), undefined, `${name}: ${words}`);
+        assert.equal(paint(c.line).map(([, text]) => text).join(""), c.line, "coloring a command must not change it");
       }
       for (const w of screen.wire) {
         assert.ok(w.from in B && w.to in B && w.what, `${name}: ${JSON.stringify(w)}`);
@@ -321,6 +323,14 @@ test("the screens name only machines on the map, inside the move, and no secret"
     }
     assert.ok(!shown.length || last, `${r.id}: fenrir recorded nothing at all`);
   }
+});
+
+test("a command is cut into the pieces that get a color", () => {
+  const kinds = (line) => paint(line).filter(([k]) => k).map(([k, text]) => `${k} ${text}`);
+  assert.deepEqual(kinds("reg delete HKCU\\A\\B /v X /f >nul 2>&1"), ["prog reg", "place HKCU\\A\\B", "flag /v", "flag /f", "redir >nul", "redir 2>&1"]);
+  assert.deepEqual(kinds('net group "domain admins" /domain'), ["prog net", 'str "domain admins"', "flag /domain"]);
+  assert.deepEqual(kinds("ntlmrelayx.py -t smb://titan -i"), ["prog ntlmrelayx.py", "flag -t", "place smb://titan", "flag -i"]);
+  assert.deepEqual(kinds('say "no end'), ["prog say"]);
 });
 
 process.exit(failed);

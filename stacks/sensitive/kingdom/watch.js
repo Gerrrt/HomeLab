@@ -6,13 +6,11 @@
 
 import { verdict, tally, score, cast } from "./replay.js";
 import { el } from "./landmarks.js";
-import { screens } from "./screens.js";
+import { screens, reading } from "./screens.js";
 
 const REPO = "https://github.com/Gerrrt/HomeLab/";
 const HOME = [0, 0, 1960, 1240];
 const DRAW_MS = 700;
-const READ_MS = 3400; // time to read what a move does
-const RESULT_MS = 2600; // and what came of it
 
 const day = (d) => new Date(`${d}T12:00:00`).toLocaleDateString([], { month: "long", day: "numeric", year: "numeric" });
 const frame = () => new Promise((r) => requestAnimationFrame(r));
@@ -23,7 +21,7 @@ const STOPPED = Symbol("stopped");
 // queries; head(title, line); dress(), repaint the map; leave(), close it.
 export function watchRoom(p) {
   let run = null; // the run on screen
-  let play = null; // this playing of it: { i, paused, over }
+  let play = null; // this playing of it: { i, paused, over, go }, `go` the move asked for
   let ui = null;
   let view = HOME;
   const lines = screens(p);
@@ -44,6 +42,7 @@ export function watchRoom(p) {
     while (spent < ms) {
       await frame();
       if (play !== mine) throw STOPPED;
+      if (mine.go !== null) return each(1); // on to another move: finish this one at once
       const t = performance.now();
       if (!mine.paused) spent += Math.min(t - last, 100); // a tab that slept does not skip ahead
       last = t;
@@ -140,7 +139,14 @@ export function watchRoom(p) {
       ui.pause.textContent = play.paused ? "Carry on" : "Pause";
     });
     const row = p.make("div", "", "row");
-    row.append(ui.pause);
+    const to = (by) => () => {
+      play.go = Math.max(0, play.i + by);
+      play.paused = false;
+      ui.pause.textContent = "Pause";
+    };
+    ui.back = p.button("Back", "go", to(-1));
+    ui.next = p.button("Next", "go", to(1));
+    row.append(ui.back, ui.pause, ui.next);
     ui.end = p.make("div");
     const ol = p.make("ol", "", "steps");
     for (const s of run.steps) {
@@ -162,7 +168,7 @@ export function watchRoom(p) {
   // ---------- playing ----------
   async function start(r) {
     run = r;
-    const mine = (play = { i: 0, paused: false, over: false });
+    const mine = (play = { i: 0, paused: false, over: false, go: null });
     clear();
     room();
     lines.open(run);
@@ -170,8 +176,13 @@ export function watchRoom(p) {
     look(around(cast(run)));
     if (p.small.matches) scrollTo(0, 0);
     try {
-      for (const [i, s] of run.steps.entries()) {
+      for (let i = 0; i < run.steps.length; i = mine.go ?? i + 1) {
+        const s = run.steps[i];
         mine.i = i;
+        mine.go = null;
+        for (const u of ui.steps.slice(i)) u.out.textContent = u.li.className = ""; // after going back
+        count(i);
+        ui.back.disabled = i === 0;
         const v = verdict(s);
         const { li, out } = ui.steps[i];
         clear();
@@ -179,13 +190,13 @@ export function watchRoom(p) {
         if (!p.small.matches) li.scrollIntoView({ block: "nearest" });
         p.dress();
         ui.status.textContent = s.why || s.name;
-        lines.move(s);
+        const ms = lines.move(s);
         await shoot(beam, s.from, s.to, 0.2, mine);
         ring.setAttribute("cx", p.spot[s.to][0]);
         ring.setAttribute("cy", p.spot[s.to][1]);
         ring.setAttribute("visibility", "visible");
-        if (p.calm.matches) lines.show(1);
-        await pass(READ_MS, mine, p.calm.matches ? undefined : lines.show);
+        if (p.calm.matches) lines.all();
+        await pass(ms, mine, p.calm.matches ? undefined : (k) => lines.show(k * ms));
 
         const caught = v.word.startsWith("caught");
         ray.setAttribute("class", `ray ${v.tone}`);
@@ -202,14 +213,15 @@ export function watchRoom(p) {
           s.witness ? `${p.label(s.witness.who)} recorded ${s.witness.saw}.` : "",
         ].filter(Boolean).join(" ");
         count(i + 1);
-        lines.result(i + 1, v.word, v.alerts);
-        await pass(RESULT_MS, mine);
+        lines.result(v.word, v.alerts);
+        await pass(reading(ui.status.textContent), mine);
       }
       clear();
       mine.over = true;
       p.dress();
       ui.status.hidden = true; // the headline has the score
       ui.pause.textContent = "Play it again";
+      ui.back.hidden = ui.next.hidden = true;
       if (run.gap) ui.end.append(p.make("h3", "The gap to fix"), para(run.gap.text), para(link(`Issue ${run.gap.issue}`, `issues/${run.gap.issue}`)));
       ui.end.append(para(link("Read the full record", `blob/main/${run.record}`)));
       p.side.scrollTop = 0;

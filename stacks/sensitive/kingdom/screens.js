@@ -4,11 +4,36 @@
 
 const clock = (t) => t.slice(11, 23);
 
+// How long things take, in ms. Nobody reads faster than about 17 letters a second.
+export const reading = (words) => 1200 + words.length * 60;
+const TYPE = 28; // each letter of a command
+const TYPE_MAX = 2600; // and the most one command takes to type
+const WIRE = 1300; // from one network record to the next
+
+// A command cut into [kind, text] pieces, to color it. Joined, they are the line.
+const KINDS = [
+  ["str", /^"[^"]*"/],
+  ["redir", /^\d?>(&\d|\s*\S+)/],
+  ["flag", /^(--?[A-Za-z][\w-]*|\/[A-Za-z]\w*)(?=\s|$)/],
+  ["place", /^(%\w+%|[A-Za-z]:\\|\\\\|HK\w+\\|\w+:\/\/)\S*/],
+  ["", /^\S+/],
+];
+export function paint(line) {
+  const out = [];
+  for (let rest = line; rest; ) {
+    const gap = /^\s+/.exec(rest)?.[0];
+    const [kind, text] = gap ? ["", gap] : KINDS.map(([k, re]) => [k, re.exec(rest)?.[0]]).find(([, t]) => t);
+    out.push([out.length ? kind : "prog", text]);
+    rest = rest.slice(text.length);
+  }
+  return out;
+}
+
 // p: what kingdom.js lends the watch room; make and label are used here.
 export function screens(p) {
   let box = null;
   let panes = {};
-  let rows = []; // this move's lines: { pane, e, at, grow, text }
+  let rows = []; // this move's lines: { pane, e, at, typed }
 
   // Change a pane and keep its newest line in view, unless someone has
   // scrolled back to read.
@@ -52,46 +77,95 @@ export function screens(p) {
     document.body.dataset.screens = "";
   }
 
-  // Lay out a move's lines against its reading time: the commands over the
-  // first two thirds, the network from a quarter of the way in.
-  function move(step) {
-    rows = [];
-    if (!box) return;
-    const { ran = [], note, wire = [] } = step.screen || {};
-    const all = ran.reduce((n, r) => n + r.line.length, 0);
-    let done = 0;
-    for (const r of ran) {
-      const text = p.make("span");
-      rows.push({ pane: "ran", e: line("cmd", p.make("b", `${p.label(r.on)}> `), text), at: (0.66 * done) / all, grow: (0.66 * r.line.length) / all, text, line: r.line });
-      done += r.line.length;
-    }
-    if (note) rows.push({ pane: "ran", e: line("aside", note), at: 0 });
-    wire.forEach((w, i) =>
-      rows.push({ pane: "wire", e: line("rec", p.make("time", clock(w.at)), p.make("b", `${p.label(w.from)} > ${p.label(w.to)}`), p.make("span", w.what)), at: 0.25 + (0.7 * i) / wire.length }));
-    if (!wire.length) rows.push({ pane: "wire", e: line("aside", "Nothing from this move crossed the network."), at: 0.25 });
+  // One command as a block: which it is, what it does, then the line itself. The
+  // whole line is there from the start and only hidden, so nothing jumps as it types.
+  function command(r, i, of) {
+    const code = p.make("code");
+    code.append(p.make("b", `${p.label(r.on)}> `));
+    // A long path may wrap after any of its slashes, rather than inside a name.
+    const pieces = paint(r.line).flatMap(([kind, text]) => text.split(/(?<=\\)(?!\\)/).map((part) => [kind, part]));
+    const bits = pieces.map(([kind, text]) => {
+      const shown = p.make("span");
+      const rest = p.make("span", text, "rest");
+      const bit = p.make("span", "", kind);
+      bit.append(shown, rest);
+      code.append(bit, ...(text.endsWith("\\") ? [p.make("wbr")] : []));
+      return { shown, rest, text };
+    });
+    const e = p.make("div", "", "cmd");
+    e.append(p.make("small", `Command ${i + 1} of ${of}`), p.make("p", r.means), code);
+    let was = -1;
+    return { e, typed: (n) => {
+      if (n === was) return;
+      was = n;
+      for (const { shown, rest, text } of bits) {
+        const k = Math.max(0, Math.min(text.length, n));
+        shown.textContent = text.slice(0, k);
+        rest.textContent = text.slice(k);
+        n -= text.length;
+      }
+    } };
   }
 
-  // k: how much of the move's reading time has gone, 0 to 1.
-  function show(k) {
-    for (const r of rows) {
-      if (k < r.at) continue;
-      if (!r.e.isConnected) put(r.pane, r.e);
-      if (!r.text) continue;
-      const n = Math.ceil(r.line.length * Math.min(1, (k - r.at) / r.grow));
-      if (n === r.text.textContent.length) continue;
-      add(r.pane, () => (r.text.textContent = r.line.slice(0, n)));
+  // Start a move on clean screens, and say how long it needs, in ms: each
+  // command is typed and then left alone long enough to read before the next.
+  function move(step) {
+    rows = [];
+    const why = reading(step.why || step.name);
+    if (!box) return why;
+    for (const out of Object.values(panes)) out.replaceChildren();
+    const { ran = [], note, wire = [] } = step.screen || {};
+    let t = Math.min(3000, why / 2); // a moment to read the move itself
+    const first = t;
+    if (note) {
+      rows.push({ pane: "ran", e: line("note", note), at: t });
+      t += reading(note);
     }
+    ran.forEach((r, i) => {
+      const grow = Math.min(TYPE_MAX, r.line.length * TYPE);
+      const { e, typed } = command(r, i, ran.length);
+      // what it does comes first, and the typing starts once that is half read
+      const wait = reading(r.means) / 2;
+      rows.push({ pane: "ran", e, at: t, typed: (ms) => typed(Math.ceil(r.line.length * Math.max(0, Math.min(1, (ms - wait) / grow)))) });
+      // a long command types faster than it reads, so it stays for the rest
+      t += wait + grow + Math.max(wait, reading(r.line) - grow) + 900;
+    });
+    const gap = Math.max(WIRE, (t - first) / (wire.length + 1));
+    wire.forEach((w, i) =>
+      rows.push({ pane: "wire", e: line("rec", p.make("time", clock(w.at)), p.make("b", `${p.label(w.from)} > ${p.label(w.to)}`), p.make("span", w.what)), at: first + gap * (i + 0.5) }));
+    if (!wire.length) rows.push({ pane: "wire", e: line("aside", "Nothing from this move crossed the network."), at: first });
+    put("soc", line("aside", "Watching."));
+    return Math.max(why, t, first + gap * (wire.length + 1));
+  }
+
+  // ms: how much of the move's time has gone.
+  function show(ms) {
+    let now = null;
+    for (const r of rows) {
+      if (ms < r.at) continue;
+      r.typed?.(ms - r.at);
+      if (!r.e.isConnected) put(r.pane, r.e);
+      if (r.typed) now = r.e;
+    }
+    for (const r of rows) if (r.typed) r.e.classList.toggle("now", r.e === now);
   }
 
   // `alerts` are the ones that count for this move (replay.js).
-  function result(n, word, alerts) {
+  function result(word, alerts) {
     if (!box) return;
-    if (!alerts.length) put("soc", line(word === "missed" ? "bad" : "aside", `move ${n}: ${word === "missed" ? "no alert" : word}`));
+    panes.soc.replaceChildren();
+    if (!alerts.length) put("soc", line(word === "missed" ? "bad" : "aside", word === "missed" ? "No alert." : "This move did not run."));
     for (const a of alerts) {
       const wait = (Date.parse(a.written) - Date.parse(a.event)) / 1000;
-      put("soc", line("good", `${clock(a.written || a.event)} ${p.label(a.host)} ${a.rule}${wait >= 0 ? ` +${wait.toFixed(1)} s` : ""}`));
+      put("soc", line("good", `${clock(a.written || a.event)} ${p.label(a.host)}: ${a.rule}${wait >= 0 ? `, ${wait.toFixed(1)} s after it happened` : ""}`));
     }
   }
 
-  return { open, close, move, show, result };
+  // For someone who asked for less motion: the whole move at once, from its start.
+  function all() {
+    show(Infinity);
+    for (const out of Object.values(panes)) out.scrollTop = 0;
+  }
+
+  return { open, close, move, show, all, result };
 }
