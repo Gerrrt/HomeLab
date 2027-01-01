@@ -261,7 +261,7 @@ first row here on ImaginationLAN. `golem`'s `2049` pass is ImaginationLAN's othe
 | Hicks (50) | `tcp` `vlan50 net` → `10.0.40.30` port `4533` | `Allow 4533 to smaug` | **above** *Block access to CasaBonita* — §6.6 |
 | Winterfell (99) | `tcp` `10.0.99.20` → `10.0.40.30` port `9100` | `Allow 9100 to smaug` | **above** *Block access to CasaBonita* |
 | Winterfell (99) | `tcp` `10.0.99.20` → `10.0.40.30` port `22` | `Allow SSH to smaug` | **above** *Block access to CasaBonita* |
-| Winterfell (99) | `tcp` `10.0.99.20` → `10.0.40.30` port `8096` | `Allow 8096 to smaug` | **above** *Block access to CasaBonita* — for the Jellyfin probe ([ADR-0240](../adr/0240-probe-jellyfin-from-prometheus-through-one-pass.md)), not created yet |
+| Winterfell (99) | `tcp` `10.0.99.20` → `10.0.40.30` port `8096` | `Allow 8096 to smaug` | **above** *Block access to CasaBonita* — for the Jellyfin probe ([ADR-0240](../adr/0240-probe-jellyfin-from-prometheus-through-one-pass.md)), answered since 2026-12-31 |
 | Hicks (50) | `tcp` `vlan50 net` → `10.0.40.30` port `13378` | `Allow 13378 to smaug` | **above** *Block access to CasaBonita* — §6.5 |
 | Hicks (50) | `tcp` `vlan50 net` → `10.0.40.30` port `445` | `Allow SMB to smaug` | **above** *Block access to CasaBonita* — §5 |
 | ImaginationLAN (30) | `tcp` `10.0.30.20` → `10.0.40.30` port `2049` | `Allow NFS from Saruman to smaug` | **above** *Block access to CasaBonita* on `igc0.30` — §5b |
@@ -322,8 +322,8 @@ pfctl -sr -vv \
 ```
 
 Each pass must appear **above** the *Block access to CasaBonita* rule on its
-own interface: `Allow 9100`/`Allow SSH`, and the Jellyfin probe's `Allow 8096`
-once it exists, before the block on `igc0.99`, and
+own interface: `Allow 9100`/`Allow SSH`, and the Jellyfin probe's `Allow 8096`,
+before the block on `igc0.99`, and
 `Allow HTTPS`/`Allow 8096`/`Allow 4533` — and, once §6.5 and §5 have
 created them, `Allow 13378` and `Allow SMB` — before it on `igc0.50`. **Read the order, not the
 numbers.** `-vv` numbers each ruleset from zero rather than counting output
@@ -361,8 +361,7 @@ not anything is mounted:
 nc -z -w3 10.0.40.30 445 && echo "WRONG: 99 can reach 445" || echo "correct: blocked"
 ```
 
-`8096` is the one that should answer from here, once its pass exists. Ask it
-the way the probe does. Expect `probe_success 1` and a status of 200:
+`8096` is the one that should answer from here. Ask it the way the probe does. Expect `probe_success 1` and a status of 200:
 
 ```bash
 docker exec blackbox-exporter wget -qO- \
@@ -1123,7 +1122,7 @@ because a scrape aimed at a port with nothing behind it means `up == 0` and
 [ADR-0017](../adr/0017-buy-ifrit-for-iops-and-keep-the-range-disposable.md)'s refusal.
 
 From the monitoring host, which can reach `9100`, `22` once §6.2 has run,
-`8096` once its pass exists (§0.5), and nothing else on this segment:
+`8096` for the Jellyfin probe (§0.5), and nothing else on this segment:
 
 ```bash
 curl -s http://10.0.40.30:9100/metrics | grep -c '^node_filesystem_avail_bytes'
@@ -2683,7 +2682,7 @@ done first: it read the drive's nodes and made `rips/`.
   `http://10.0.40.30:13378`, and plays a track through a Subsonic app pointed
   at `http://10.0.40.30:4533`
 - The monitoring host reaches `9100`, `22` for §6.2's pull, and `8096` for the
-  Jellyfin probe once its pass exists (§0.5), and **nothing
+  Jellyfin probe (§0.5), and **nothing
   else**. Both halves are checkable now: `443`, `13378`, `4533`,
   `445`, `5800` and `2049` must be refused from the monitoring host, and
   `node_exporter` must be answering — §6.1 is what stands it up, and

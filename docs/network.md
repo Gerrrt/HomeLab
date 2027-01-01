@@ -780,9 +780,10 @@ Televisions, consoles and the NAS, `smaug`. Internet only.
   ([ADR-0114](adr/0114-rip-discs-on-smaug-with-makemkv-started-only-to-rip.md)).
   [`build-the-nas.md`](runbooks/build-the-nas.md) §6.11 created it on
   2026-11-28, above *Block access to CasaBonita*.
-- **One more from Winterfell is for the Jellyfin probe, and is not created
-  yet.** `Allow 8096 to smaug`, `10.0.99.20 → 10.0.40.30:8096`, goes above
-  *Block access to CasaBonita* on `igc0.99`. Hicks has a rule of the same name
+- **One more from Winterfell is for the Jellyfin probe.**
+  `Allow 8096 to smaug`, `10.0.99.20 → 10.0.40.30:8096`, goes above
+  *Block access to CasaBonita* on `igc0.99`, and the probe was first answered
+  through it on 2026-12-31. Hicks has a rule of the same name
   on its own interface. It lets `prometheus` ask Jellyfin's `/health` each
   minute, which is what its availability objective is measured from
   ([ADR-0240](adr/0240-probe-jellyfin-from-prometheus-through-one-pass.md),

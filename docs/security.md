@@ -247,8 +247,8 @@ IoT, media and guest get internet and nothing more: that is about what they
   identity ([ADR-0045](adr/0045-pull-jellyfins-state-from-a-snapshot-over-ssh.md)).
 - **`prometheus` to `smaug`'s `8096`**, to probe Jellyfin
   ([ADR-0240](adr/0240-probe-jellyfin-from-prometheus-through-one-pass.md)).
-  Not created yet. The row names a port, so it opens Jellyfin's whole interface
-  and not only its health path. Jellyfin has its own login, and Hicks and
+  In use since 2026-12-31. The row names a port, so it opens Jellyfin's whole
+  interface and not only its health path. Jellyfin has its own login, and Hicks and
   CasaBonita already reach the port.
 - **Hicks to `smaug`'s `445`**, which writes. A workstation holding `samwise`'s
   password can delete or encrypt the library

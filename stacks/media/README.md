@@ -129,7 +129,7 @@ every television would have to trust, and a second thing to be down.
 | A Hicks phone, on `13378` | `50 → 10.0.40.30:13378`, `Allow 13378 to smaug` — the fifth by [ADR-0050]'s count and the seventh to exist — **created by [`build-the-nas.md`] §6.5, and reached from a Hicks workstation on 2026-09-29** ([ADR-0050]) |
 | Prometheus, on `9100` | A third — `10.0.99.20 → 10.0.40.30:9100` |
 | Prometheus, on `22` | The fourth rule — `10.0.99.20 → 10.0.40.30:22`, live since [`build-the-nas.md`] §6.2 switched SSH on for the backup pull on 2026-09-19, as `frodo` with one key and read access to `erebor/apps` ([ADR-0045]) |
-| Prometheus, on `8096` | `10.0.99.20 → 10.0.40.30:8096`, `Allow 8096 to smaug` on Winterfell, for the blackbox probe of Jellyfin's `/health` ([ADR-0240]). **Not created yet** |
+| Prometheus, on `8096` | `10.0.99.20 → 10.0.40.30:8096`, `Allow 8096 to smaug` on Winterfell, for the blackbox probe of Jellyfin's `/health` ([ADR-0240]). **First answered 2026-12-31** |
 | A Hicks phone, on `4533` | `50 → 10.0.40.30:4533`, `Allow 4533 to smaug`, for Navidrome — **created 2026-09-22**, ahead of the service and of the 13378 pass, so it is the fifth that exists; 445 is the sixth, and 13378 the seventh (§6.6) |
 | A Hicks workstation, on `445` | `50 → 10.0.40.30:445`, `Allow SMB to smaug`, to mount the `media` share as `samwise` — **created 2026-09-23** by [`build-the-nas.md`] §5's *Workstations* steps, and mounted from a Hicks workstation ([ADR-0051]) |
 | `Saruman`, on `2049` | `10.0.30.20 → 10.0.40.30:2049`, `Allow NFS from Saruman to smaug`, to mount `erebor/iso` as the ISO store. Not the media stack's, and listed because it is a way into this host. **Created 2026-10-01** by [`build-the-nas.md`] §5b, and mounted by `Saruman` ([ADR-0072]) |
