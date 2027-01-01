@@ -17,7 +17,7 @@ check it. This does that for `docs/`, following the pattern
     The device list must live in exactly one place. It is currently spread
     across five ... and --check asserts the other copies still agree.
 
-Fourteen assertions, each comparing prose against something machine-readable:
+Fifteen assertions, each comparing prose against something machine-readable:
 
   1. Counted claims        rules, unit-test coverage, dashboards, panels,
                            Alloy agents, ADRs, runbooks, and the size of this
@@ -59,6 +59,10 @@ Fourteen assertions, each comparing prose against something machine-readable:
                            are global; this is the per-file count that stood
                            at 9 and 12 in stacks/lab/README.md while the files
                            held 19 and 13.
+ 15. Live claim patterns   every pattern assertion 1 looks for matches a
+                           sentence in some checked document. One that matches
+                           none guards nothing: the sentence was reworded, and
+                           its count can now go stale unseen.
 
 Only present-tense documents are checked for their claims — the relative-link
 assertion (12) is the exception, and scans every tracked file including the
@@ -557,18 +561,15 @@ def _unreadable_pattern(pattern: str) -> re.Pattern[str]:
     return re.compile(pattern.replace(COUNT, UNPARSEABLE_NUMBER.pattern))
 
 
-def check_counts(f: dict, repo: pathlib.Path = REPO) -> list[str]:
+def count_claims(f: dict) -> tuple:
+    """Every counted claim, as (pattern, the values it may state, label)."""
     # "N alert rules" is genuinely ambiguous in this repository: README uses it
     # for the total, security.md for the Prometheus half. Both readings are
     # legitimate prose, so both are accepted — the check still catches a number
     # that is neither, which is what stale looks like.
-    claims = (
+    return (
         (rf"{COUNT}" + WS + r"alert rules", {f["prometheus_rules"], f["total_rules"]}, "alert rules"),
         (rf"{COUNT}" + WS + r"rules in total", {f["total_rules"]}, "total rules"),
-        # Matches no checked document today (audit 2026-12-21, F0606), and the
-        # "are still validated" pattern below matches none either. Both are
-        # kept for a sentence that may come back; neither guards anything now.
-        (rf"{COUNT}" + WS + r"rules loaded", {f["prometheus_rules"]}, "rules loaded"),
         (rf"{COUNT}" + WS + r"rules across", {f["prometheus_rules"]}, "Prometheus rules"),
         (rf"{COUNT}" + WS + r"metric-based", {f["prometheus_rules"]}, "metric-based rules"),
         (rf"{COUNT}" + WS + r"log-based", {f["loki_rules"]}, "log-based rules"),
@@ -586,10 +587,8 @@ def check_counts(f: dict, repo: pathlib.Path = REPO) -> list[str]:
         # blackbox.test.yaml had covered three more for weeks. This is the
         # figure most likely to drift, because it moves whenever a test lands.
         (r"[Cc]overage is" + WS + COUNT + WS + r"rules", {f["tested_rules"]}, "unit-tested rules"),
-        (r"[Oo]ther" + WS + COUNT + WS + r"are still validated", {f["untested_rules"]}, "rules without a unit test"),
-        # The same count in the wording #843 left it in, once it reached zero:
-        # "the other 0 are still validated" reads as nonsense, and a clearer
-        # sentence that nothing checked would drift silently.
+        # The other half, in the wording #843 left it in once it reached zero:
+        # "the other 0 are still validated" read as nonsense.
         (
             r"leaves" + WS + COUNT + WS + r"rules" + WS + r"without" + WS + r"a" + WS + r"unit" + WS + r"test",
             {f["untested_rules"]},
@@ -686,6 +685,21 @@ def check_counts(f: dict, repo: pathlib.Path = REPO) -> list[str]:
         (r"scrapes" + WS + COUNT + WS + r"jobs", {f["scrape_jobs"]}, "scrape jobs"),
         (r"(?:hosting|its)" + WS + COUNT + WS + r"guests", {f["saruman_guests"]}, "guests on Saruman"),
     )
+
+
+def check_claim_patterns(f: dict, repo: pathlib.Path = REPO) -> list[str]:
+    """Claim patterns that match no checked document, so guard nothing (F0606)."""
+    texts = [(repo / rel).read_text(encoding="utf-8") for rel in prose_files(repo) if (repo / rel).exists()]
+    return [
+        f"the counted-claim pattern for {label} ({pattern!r}) matches no checked document — "
+        f"follow the reworded sentence in count_claims(), or delete the pattern"
+        for pattern, _, label in count_claims(f)
+        if not any(re.search(pattern, text) for text in texts)
+    ]
+
+
+def check_counts(f: dict, repo: pathlib.Path = REPO) -> list[str]:
+    claims = count_claims(f)
     problems = []
     for rel in prose_files(repo):
         path = repo / rel
@@ -1732,6 +1746,7 @@ def registry(f: dict) -> tuple:
         ("relative Markdown links resolve to a file and an anchor", check_relative_links),
         ("network.png rendered with network.svg", check_diagram_render),
         ("stack READMEs' per-file rule counts against the rule files", check_stack_rule_files),
+        ("every counted-claim pattern matches a sentence", lambda: check_claim_patterns(f)),
     )
 
 
@@ -1997,7 +2012,19 @@ def self_test() -> int:
     # _fixture_repo, which every check must pass, and changes one fact; the
     # whole answer is compared, so a second, unexpected problem fails too.
     def counts(repo: pathlib.Path) -> list[str]:
-        return check_counts(facts(repo) | {"assertions": 14}, repo)
+        return check_counts(facts(repo) | {"assertions": 15}, repo)
+
+    # The fixture states one count, so every pattern but that one is dead in it.
+    with tempfile.TemporaryDirectory() as d:
+        root = pathlib.Path(d)
+        _fixture_repo(root)
+        known = facts(root) | {"assertions": 15}
+        dead = check_claim_patterns(known, root)
+        cases += [
+            ("a claim pattern with a sentence is live", not any("for alert rules (" in p for p in dead)),
+            ("a claim pattern with no sentence is caught", any("for ADRs (" in p for p in dead)),
+            ("only the live pattern is left out", len(dead) == len(count_claims(known)) - 1),
+        ]
 
     arch = "docs/architecture.md"
     # (what is wrong, the check, the file, the text to replace, its replacement,

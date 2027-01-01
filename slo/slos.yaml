@@ -18,9 +18,9 @@
 #               That one archives a snapshot, not the live service, so its rpo
 #               is 216: 168 between weekly pulls, plus the 48 the snapshot may
 #               be old (NAS_SNAPSHOT_MAX_AGE in backup-nas.sh).
-#               check_slos.py checks only that each is a backup job in one of
-#               the two and that the rpo covers its period. The wrong job, or
-#               a snapshot's age left out, would pass.
+#               check_slos.py checks that the jobs are the ones that hold the
+#               service, by its probe's host, and that the rpo covers their
+#               period. A snapshot's age left out would still pass.
 #   backup      those jobs. Immich needs two: its database and its library.
 #
 # The objectives were set on 2026-12-01 as starting values: 99.5% for what

@@ -27,7 +27,8 @@ comment on each technique says which rules and what they are.
 THE TECHNIQUE LIST. docs/attack/enterprise-techniques.tsv is every current
 (not revoked, not deprecated) Enterprise technique of one ATT&CK release, made
 by --refresh from MITRE's STIX bundle at that version, with the bundle's
-sha256 in its header. An ID a rule names that is not in it fails: a typo, or a
+sha256 in its header and a second over the rows themselves, so a row added or
+changed by hand fails. An ID a rule names that is not in it fails: a typo, or a
 technique MITRE revoked, would otherwise score a cell that does not exist.
 
 Usage: attack_layer.py                       rewrite layer.json and coverage.md
@@ -71,17 +72,28 @@ class LayerError(Exception):
 # --- the technique list ------------------------------------------------------
 
 
+def rows_sha256(rows: list[str]) -> str:
+    return hashlib.sha256("\n".join(rows).encode()).hexdigest()
+
+
 def read_techniques(path: pathlib.Path) -> tuple[str, dict[str, tuple[str, list[str]]]]:
-    """(ATT&CK version, {id: (name, tactics)}) from the TSV."""
-    version, out = "", {}
+    """(ATT&CK version, {id: (name, tactics)}) from the TSV, if its rows are as --refresh wrote them."""
+    version, recorded, rows = "", "", []
     for line in path.read_text(encoding="utf-8").splitlines():
         if line.startswith("# attack:"):
             version = line.split(":", 1)[1].strip()
+        elif line.startswith("# rows-sha256:"):
+            recorded = line.split(":", 1)[1].strip()
         elif line and not line.startswith("#"):
-            tid, name, tactics = line.split("\t")
-            out[tid] = (name, tactics.split(",") if tactics else [])
-    if not version or not out:
+            rows.append(line)
+    if not version or not rows:
         raise LayerError(f"{path}: no '# attack:' version or no techniques")
+    if rows_sha256(rows) != recorded:
+        raise LayerError(f"{path}: edited by hand, its rows are not the '# rows-sha256:' ones. Run --refresh {version}")
+    out = {}
+    for row in rows:
+        tid, name, tactics = row.split("\t")
+        out[tid] = (name, tactics.split(",") if tactics else [])
     return version, out
 
 
@@ -104,16 +116,17 @@ def write_techniques(path: pathlib.Path, version: str, url: str, raw: bytes) -> 
     techs = techniques_from_stix(json.loads(raw))
     if not techs:
         raise LayerError(f"{url}: no techniques in the bundle")
+    rows = [f"{t}\t{n}\t{','.join(tac)}" for t, (n, tac) in sorted(techs.items())]
     lines = [
         "# Every current Enterprise ATT&CK technique, written by scripts/attack_layer.py --refresh.",
         "# Do not edit: refresh to a newer release instead (ADR-0190).",
         f"# attack: {version}",
         f"# source: {url}",
         f"# sha256: {hashlib.sha256(raw).hexdigest()}",
+        f"# rows-sha256: {rows_sha256(rows)}",
         f"# fetched: {dt.datetime.now(dt.UTC).date().isoformat()}",
     ]
-    lines += [f"{t}\t{n}\t{','.join(tac)}" for t, (n, tac) in sorted(techs.items())]
-    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    path.write_text("\n".join(lines + rows) + "\n", encoding="utf-8")
     return len(techs)
 
 
@@ -392,8 +405,22 @@ def self_test() -> int:
         version, known = read_techniques(tsv)
         expect(n == 2 and set(known) == {"T1110", "T1558.003"}, "revoked and deprecated techniques are left out")
         expect(
-            version == "20.1" and "sha256:" in tsv.read_text(), "the list records its version and the bundle's sha256"
+            version == "20.1" and "# sha256:" in tsv.read_text(), "the list records its version and the bundle's sha256"
         )
+        written = tsv.read_text()
+        unhashed = "".join(line for line in written.splitlines(keepends=True) if "rows-sha256" not in line)
+        for what, text in (
+            ("a row added by hand", written + "T9999\tMade up\timpact\n"),
+            ("a row changed by hand", written.replace("credential-access", "impact")),
+            ("a list with no hash of its rows", unhashed),
+        ):
+            tsv.write_text(text)
+            try:
+                read_techniques(tsv)
+                expect(False, f"{what} fails")
+            except LayerError as e:
+                expect("edited by hand" in str(e), f"{what} fails")
+        tsv.write_text(written)
 
         rules = root / "stacks/soc/wazuh/ruleset/rules"
         tests = root / "stacks/soc/wazuh/ruleset/tests"

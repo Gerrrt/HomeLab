@@ -16,10 +16,11 @@ This fails when the file and the repository disagree:
     retention Prometheus is actually run with (.env.example's
     PROMETHEUS_RETENTION, or compose's fallback when that is unset), or the
     SLI would read a window it does not hold;
-  - every backup job named is a backup job (a backup-* row of JOBS or
-    SENSITIVE_JOBS, never converge or another non-backup job), and the RPO is no
-    shorter than the job's period, so the file cannot promise fresher data
-    than the backups keep.
+  - the backup jobs named are the ones that hold the service's data: the job
+    for the host its probe names (HOST_JOB), plus any it needs besides
+    (EXTRA_JOBS). Each is a backup-* row of JOBS or SENSITIVE_JOBS, and the
+    RPO is no shorter than the job's period, so the file cannot promise
+    fresher data than the backups keep.
 
 It also writes what is made from the file:
 
@@ -58,13 +59,19 @@ ENV_EXAMPLE = REPO / "stacks" / "observability" / ".env.example"
 RULES_WINDOW_DAYS = 28  # the 28d range slo.rules.yaml hard-codes
 PROM_NAME = "homelab-slos.prom"
 KEYS = {"objective", "rto", "rpo", "backup"}
+# The job that archives a host's household data, by the probe's `host` label.
+# trinity's runs there, over its volumes; smaug's is a pull from prometheus
+# (ADR-0045). A household service on another host needs a row here.
+HOST_JOB = {"trinity": "backup-sensitive", "smaug": "backup-nas"}
+# What the host's job does not hold: Immich's library is a bind mount, which
+# no volume set can contain (ADR-0064).
+EXTRA_JOBS = {"immich": {"backup-library"}}
 
 
-def household(targets: list) -> set[str]:
-    """Names of the blackbox probes labelled tier: household."""
-    return {
-        (g.get("labels") or {}).get("name") for g in targets or [] if (g.get("labels") or {}).get("tier") == "household"
-    } - {None}
+def household(targets: list) -> dict[str, str]:
+    """{name: host} of the blackbox probes labelled tier: household."""
+    labels = [g.get("labels") or {} for g in targets or []]
+    return {lb["name"]: lb.get("host", "") for lb in labels if lb.get("tier") == "household" and lb.get("name")}
 
 
 def retention_days(compose_text: str, env_text: str = "") -> int:
@@ -95,7 +102,7 @@ def job_periods(timers_text: str) -> dict[str, int]:
     return out
 
 
-def problems(doc: dict, probes: set[str], jobs: set[str], periods: dict[str, int], retention: int) -> list[str]:
+def problems(doc: dict, probes: dict[str, str], jobs: set[str], periods: dict[str, int], retention: int) -> list[str]:
     out: list[str] = []
     window = doc.get("window_days")
     if window != RULES_WINDOW_DAYS or isinstance(window, bool):
@@ -128,7 +135,13 @@ def problems(doc: dict, probes: set[str], jobs: set[str], periods: dict[str, int
                 out.append(f"{name}: rpo {s['rpo']}h is shorter than {job}'s period of {periods[job] // 3600}h")
         if name not in probes:
             out.append(f"{name}: no `tier: household` probe in targets/blackbox.yaml has this name")
-    for name in sorted(probes - set(slos)):
+        elif probes[name] not in HOST_JOB:
+            out.append(f"{name}: its probe's host {probes[name]!r} has no backup job in HOST_JOB")
+        else:
+            held_by = {HOST_JOB[probes[name]]} | EXTRA_JOBS.get(name, set())
+            if set(backups) != held_by:
+                out.append(f"{name}: its data on {probes[name]} is held by {', '.join(sorted(held_by))}, not {backups}")
+    for name in sorted(set(probes) - set(slos)):
         out.append(f"probe {name} is tier: household and has no SLO")
     return out
 
@@ -223,8 +236,8 @@ def main(argv: list[str]) -> int:
 
 def self_test() -> int:
     targets = [
-        {"targets": ["https://a/"], "labels": {"name": "photos", "tier": "household"}},
-        {"targets": ["https://b/"], "labels": {"name": "notes", "tier": "household"}},
+        {"targets": ["https://a/"], "labels": {"name": "photos", "tier": "household", "host": "trinity"}},
+        {"targets": ["https://b/"], "labels": {"name": "notes", "tier": "household", "host": "trinity"}},
         {"targets": ["https://c/"], "labels": {"name": "grafana"}},
     ]
     timers = """
@@ -234,6 +247,7 @@ SENSITIVE_JOBS=(
 )
 JOBS=(
   "converge          homelab-converge            3600    converge"
+  "backup-nas        homelab-backup-nas          172800  backup-nas"
 )
 """
     probes, jobs, periods = household(targets), parse_jobs(timers), job_periods(timers)
@@ -247,9 +261,32 @@ JOBS=(
     def bad(d: dict, fragment: str) -> bool:
         return any(fragment in p for p in problems(d, probes, jobs, periods, 30))
 
+    def held(name: str, host: str, *backup: str) -> list[str]:
+        """The problems of a file with one service, its probe on `host`."""
+        one = doc(slos={name: {**row, "backup": list(backup)}})
+        return problems(one, {name: host}, jobs, periods, 30)
+
     good = doc()
     cases = [
-        ("household probes only", probes, {"photos", "notes"}),
+        ("household probes only, with their hosts", probes, {"photos": "trinity", "notes": "trinity"}),
+        ("the job of the probe's own host passes", held("tv", "smaug", "backup-nas"), []),
+        (
+            "another host's backup job fails",
+            held("tv", "smaug", "backup-sensitive"),
+            ["tv: its data on smaug is held by backup-nas, not ['backup-sensitive']"],
+        ),
+        (
+            "an extra job that does not hold it fails",
+            len(held("notes", "trinity", "backup-sensitive", "backup-nas")),
+            1,
+        ),
+        ("Immich with both its jobs passes", held("immich", "trinity", "backup-library", "backup-sensitive"), []),
+        ("Immich without its library's job fails", len(held("immich", "trinity", "backup-sensitive")), 1),
+        (
+            "a host with no backup job fails",
+            held("notes", "golem", "backup-sensitive"),
+            ["notes: its probe's host 'golem' has no backup job in HOST_JOB"],
+        ),
         ("a job's period is half its max age", periods["backup-library"], 86400),
         (
             "retention read from compose",

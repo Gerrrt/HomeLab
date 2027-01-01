@@ -119,7 +119,7 @@ documents for different readers.
   dashboard-JSON and datasource checks, every dashboard's PromQL parsed, plus
   `gitleaks` over the full history.
 - **CI that validates the documentation too.**
-  <!-- GEN count:assertions -->14 assertions<!-- /GEN --> cross-check this prose
+  <!-- GEN count:assertions -->15 assertions<!-- /GEN --> cross-check this prose
   against the configs it describes — counted claims (rules,
   dashboards, panels, Alloy agents, VLANs, ADRs, runbooks), the SNMP
   inventory and the compute table against `docs/network.md`, the host/stack
