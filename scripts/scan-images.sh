@@ -35,8 +35,7 @@
 # are the linters and scanners CI and the Mac run (markdownlint, tofu, packer,
 # gitleaks, trivy, ...); they are pinned in stacks/observability/compose.yaml
 # so Dependabot sees them, and never run on prometheus. Reported under
-# `observability`, their CVE issues said they did. cve_report.py labels
-# `tooling` as `ci`. Every other profile (capture, backup, rip, ml, certs)
+# `observability`, their CVE reports said they did. Every other profile (capture, backup, rip, ml, certs)
 # runs on its stack's host, and keeps its stack.
 #
 # How
@@ -80,7 +79,7 @@
 # Writes DIR/images.tsv (index, reference, comma-separated stacks), per
 # image DIR/<index>.json or DIR/<index>.err, and DIR/vex.openvex.json when a
 # VEX statement is in force. DIR/images.complete, the row count, is written
-# only once every image has its row: cve_report.py closes an issue as "no
+# only once every image has its row: cve_report.py calls an image "no
 # longer pinned" only against a complete index, since a run that stopped short
 # has not shown an image unpinned.
 

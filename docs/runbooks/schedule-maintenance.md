@@ -745,8 +745,9 @@ secret, so it runs weekly in GitHub Actions
 off-host, which nothing else in this list is. `make scan-images` is not here
 either, for the same reason: the weekly CVE scan of those digests runs in
 [`cve-scan.yml`](../../.github/workflows/cve-scan.yml), and its findings
-arrive as issues labelled `security`
-([#852](https://github.com/Gerrrt/HomeLab/issues/852)). The household
+arrive in one issue labelled `security`
+([#852](https://github.com/Gerrrt/HomeLab/issues/852),
+[ADR-0242](../adr/0242-keep-one-issue-for-every-pinned-images-cves.md)). The household
 wiki's engine is watched the same way:
 [`wiki-watch.yml`](../../.github/workflows/wiki-watch.yml) reads
 `requarks/wiki`'s own advisories and releases every Monday against the
@@ -757,10 +758,10 @@ triggers for leaving 2.x are spent
 ([ADR-0108](../adr/0108-move-the-wiki-to-wikijs-3-by-export-and-import.md)).
 Run it locally with `python3 scripts/wiki_watch.py`.
 
-Some of the scan's issues stay open because there is nothing to bump to. The
-pinned digest is already upstream's newest, and the fix waits on a rebuild
-only upstream can make. Each one of these is triaged on its issue, and the
-issue closes itself on the first clean scan. It is never closed by hand.
+Most images in the scan's issue are there because there is nothing to bump to.
+The pinned digest is already upstream's newest, and the fix waits on a rebuild
+only upstream can make. An image leaves the issue on the first clean scan, and
+the issue closes itself when none is left. It is never closed by hand.
 There is no ignore list, as for the secret scan in
 [`security.md`](../security.md).
 

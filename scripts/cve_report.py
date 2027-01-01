@@ -6,37 +6,40 @@ reads them and does two things with them:
 
   * the summary: one row per pinned image, clean ones included, so a run
     shows it scanned everything, not only that it found something;
-  * the issues: one open issue per image REPOSITORY with fixable HIGH or
-    CRITICAL findings, labelled `security` and its stacks' labels.
+  * the issue: one open issue, labelled `security`, with a row for every image
+    REPOSITORY that has fixable HIGH or CRITICAL findings (ADR-0242).
 
-ONE ISSUE PER REPOSITORY, NOT PER TAG. The identity is `vaultwarden/server`,
-whatever tag is pinned, and lives in a hidden marker in the body. The fix for a
-finding is nearly always a bump, and a bump changes the tag: keyed on the
-tag, every Dependabot merge would close one issue and open its twin. Keyed on
-the repository, the issue survives the bump and closes when a scan finds the
-new digest clean. postgres:18.6 (sensitive) and postgres:17.11 (wiki) are
-therefore one issue with two sections — one upstream, one place to look.
+ONE ISSUE, ONE ROW PER REPOSITORY. Until 2027-01 each repository had its own
+issue, and 50 were open at once, nearly all waiting on the same few upstream
+rebuilds. The identity inside the issue is still the repository,
+`vaultwarden/server`, and not the tag: the fix is nearly always a bump, and a
+bump changes the tag, so keyed on the tag every Dependabot merge would announce
+the same findings again. postgres:18.6 (sensitive) and postgres:17.11 (wiki)
+are therefore one row.
 
-WHAT EACH RUN DOES TO AN ISSUE
-  fixable, no open issue        create it
-  fixable, open issue           rewrite the body to this run's picture; comment
-                                only when a finding appears that the last body
-                                did not have, because an edit notifies nobody
-  clean, open issue             comment the clean digest, close
-  no longer pinned, open issue  comment, close — which is also how the issue a
-                                `--extra` test image opened tidies itself away
-                                on the next scheduled run
-  any of its tags failed scan   leave it alone: unknown is not clean
-  not in an incomplete index    leave it alone: scan-images.sh writes
-                                images.complete only once every image has its
-                                row, and a run that stopped short has not shown
-                                an image unpinned
+WHAT EACH RUN DOES TO THE ISSUE
+  fixable, no issue open        create it
+  fixable, issue open           rewrite the body to this run's picture; comment
+                                only when a repository gains a finding the last
+                                body did not record, or leaves the list, because
+                                an edit notifies nobody
+  nothing fixable, issue open   comment, close
+  any of its tags failed scan   keep what the last scan recorded for that
+                                repository, and say so: unknown is not clean
+  not in an incomplete index    the same: scan-images.sh writes images.complete
+                                only once every image has its row, and a run
+                                that stopped short has not shown an image
+                                unpinned
+  a per-repository issue open   close it with a pointer to the one issue. This
+                                is the move to ADR-0242, and does nothing once
+                                they are gone
 
-WHAT "NEW" IS MEASURED AGAINST. Not the rendered table: an oversized body drops
-rows, and trivy's IDs are not all CVEs — GHSA-, GO- and ALAS- IDs appear too.
-The body carries every finding ID of the last scan in a second hidden marker, zlib-compressed and base64-encoded, and the next scan
-compares against that. A body without one (edited by hand, or older) falls
-back to the CVE and GHSA IDs visible in it.
+WHAT "NEW" IS MEASURED AGAINST. Not the rendered tables: they are cut to fit
+GitHub's limit on a body. The body carries every finding ID of the last scan, by
+repository, in a hidden marker, zlib-compressed and base64-encoded, and the next
+scan compares against that. A body whose marker cannot be read (edited by hand)
+announces everything again, which is the loud way to be wrong. The first run
+reads the per-repository issues' own markers, so the move announces nothing.
 
 WHAT IS NOT REPORTED (#985). Unfixed findings, which scan-images.sh already
 leaves out, and one shape of version: a Go main module stamped from a dirty
@@ -48,24 +51,20 @@ Dependencies come from the module cache and are never dirty, so the rule cannot
 hide a vulnerable library. It is a property of the version string, not a list
 of IDs, so it cannot grow. It trusts the version's shape, not the build's
 provenance, so it is never silent: the summary, the issue body and the
-closing comment all count what it dropped.
+comment for an image that left the list all count what it dropped.
 
 WHAT VEX ANSWERS (ADR-0186). A finding that a statement in vex/ marks not
 affected, for this image's digest and this package, is not fixable work: it
-is listed under "Not affected (VEX)" with the statement's justification and
-reason, and does not count. An image whose every finding is covered is clean,
-and its issue closes. The covered findings are never dropped: the summary, the
-issue body and the closing comment all list them, so the reasoning is read
-where the finding would have been. scripts/check_vex.py is what keeps a
+is listed under "Not affected (VEX)" and does not count. An image whose every
+finding is covered is clean, and leaves the issue. The covered findings are
+never dropped: the issue and the comment name them, and the job summary quotes
+each statement's justification and reason. scripts/check_vex.py is what keeps a
 statement narrow and makes it expire; this file only reports what trivy
 matched.
 
-LABELS. `security` plus one per stack the image is pinned in. Stack labels are
-the scanner's to manage, so an edit also removes a stack label the image no
-longer has — an image dropped from `sensitive` must not keep claiming it.
-Every other label on the issue, priority and triage included, is left alone.
-A stack label that does not exist is warned about and dropped: failing the
-sync for a missing label would hide every finding behind a cosmetic problem.
+LABELS. `security`, and nothing else. The issue spans every stack, so a stack
+label would say nothing; each row names its image's stacks instead. Labels put
+on the issue by hand are left alone.
 
 Usage: scripts/cve_report.py --dir DIR                 the summary, to stdout
        scripts/cve_report.py --dir DIR --sync-issues   create/edit/close via gh
@@ -75,7 +74,7 @@ Usage: scripts/cve_report.py --dir DIR                 the summary, to stdout
 Environment:
   GH_TOKEN              for --sync-issues; needs issues: write
   GITHUB_REPOSITORY     owner/name, default Gerrrt/HomeLab
-  GITHUB_SERVER_URL, GITHUB_RUN_ID   link each issue to the run that wrote it
+  GITHUB_SERVER_URL, GITHUB_RUN_ID   link the issue to the run that wrote it
 """
 
 from __future__ import annotations
@@ -99,6 +98,9 @@ GREEN = "\033[0;32m"
 OFF = "\033[0m"
 
 SEVERITIES = ("CRITICAL", "HIGH")
+TRACKER_MARKER = "<!-- cve-scan-all -->"
+SEEN_MARKER = re.compile(r"<!-- cve-scan-seen: ([A-Za-z0-9+/=]*) -->")
+# The per-repository issues from before ADR-0242.
 MARKER = re.compile(r"<!-- cve-scan: (\S+) -->")
 IDS_MARKER = re.compile(r"<!-- cve-scan-ids: ([A-Za-z0-9+/=]*) -->")
 FINDING_ID = re.compile(r"\b(?:CVE-\d{4}-\d{4,}|GHSA(?:-[0-9a-z]{4}){3})\b")
@@ -106,19 +108,15 @@ FINDING_ID = re.compile(r"\b(?:CVE-\d{4}-\d{4,}|GHSA(?:-[0-9a-z]{4}){3})\b")
 # release version. See WHAT IS NOT REPORTED above.
 UNCOMPARABLE = re.compile(r"^v0\.0\.0-\d{14}-[0-9a-f]{12}\+dirty$")
 
-# Stacks whose label is not their name. `test` is scan-images.sh --extra.
-# `tooling` is scan-images.sh's pseudo-stack for an image whose service is
-# profiled `lint` or `scan` only: CI's and the Mac's linters and scanners,
-# pinned in stacks/observability/compose.yaml but never run on prometheus.
-LABEL_FOR = {"test": "ci", "tooling": "ci"}
-# The pseudo-stacks: not in scripts/stacks.sh, but their labels are the
-# scanner's to add and remove all the same.
-PSEUDO_STACKS = frozenset(LABEL_FOR)
-
 # An issue body is capped at 65,536 characters; leave room for the frame.
 BODY_LIMIT = 60_000
 SUMMARY_ROWS_PER_IMAGE = 50
+# A finding in at least this many repositories is one upstream fix to wait for.
+SHARED_BY = 3
+SHARED_ROWS = 15
+COMMENT_IDS = 10
 PACE_SECONDS = 2
+TRACKER = "#TRACKER"
 
 
 @dataclasses.dataclass(frozen=True)
@@ -170,13 +168,10 @@ class Image:
 @dataclasses.dataclass
 class Action:
     kind: str  # create | edit | close
-    repo: str
     number: int | None = None
     title: str = ""
     body: str = ""
-    labels: tuple[str, ...] = ()
-    comment: str = ""
-    remove_labels: tuple[str, ...] = ()
+    comment: str = ""  # TRACKER in it becomes the one issue's #number
 
 
 def repo_of(ref: str) -> str:
@@ -301,6 +296,13 @@ def index_complete(directory: pathlib.Path) -> bool:
     return marker.read_text(encoding="utf-8").strip() == str(len(rows))
 
 
+def by_repository(images: list[Image]) -> dict[str, list[Image]]:
+    out: dict[str, list[Image]] = {}
+    for i in sorted(images, key=lambda i: (i.repo, i.name)):
+        out.setdefault(i.repo, []).append(i)
+    return out
+
+
 def status(image: Image) -> str:
     if image.findings is None:
         return "scan error"
@@ -362,7 +364,16 @@ def summary(images: list[Image]) -> str:
     covered = [i for i in ordered if i.waived]
     if covered:
         out += ["", "Not affected, by a VEX statement in `vex/` (ADR-0186), so not counted above:", ""]
-        out += [f"- `{i.name}`: {', '.join(w.finding.id for w in i.waived)}" for i in covered]
+        for i in covered:
+            out += [
+                "",
+                "<details>",
+                f"<summary><code>{i.name}</code>: {', '.join(w.finding.id for w in i.waived)}</summary>",
+                "",
+                *waived_table(i.waived),
+                "",
+                "</details>",
+            ]
     for i in errors:
         out += ["", f"### ❌ `{i.name}`", "", "```", i.error, "```"]
     for i in fixable:
@@ -387,19 +398,34 @@ def repo_name() -> str:
     return os.environ.get("GITHUB_REPOSITORY", "Gerrrt/HomeLab")
 
 
-def issue_title(repo: str, images: list[Image]) -> str:
-    crit = sum(i.count("CRITICAL") for i in images)
-    high = sum(i.count("HIGH") for i in images)
-    return f"Fixable CVEs in {repo} ({crit} critical, {high} high)"
+def issue_title(images: list[Image], carried: dict[str, set[str]]) -> str:
+    listed = [i for i in images if i.findings and i.repo not in carried]
+    crit = sum(i.count("CRITICAL") for i in listed)
+    high = sum(i.count("HIGH") for i in listed)
+    repos = {i.repo for i in listed} | set(carried)
+    return f"Fixable CVEs in {len(repos)} pinned image(s) ({crit} critical, {high} high)"
 
 
-def encode_ids(ids: set[str]) -> str:
-    raw = "\n".join(sorted(ids)).encode("utf-8")
-    return f"<!-- cve-scan-ids: {base64.b64encode(zlib.compress(raw, 9)).decode('ascii')} -->"
+def encode_seen(seen: dict[str, set[str]]) -> str:
+    raw = json.dumps({r: sorted(ids) for r, ids in sorted(seen.items())}, separators=(",", ":")).encode("utf-8")
+    return f"<!-- cve-scan-seen: {base64.b64encode(zlib.compress(raw, 9)).decode('ascii')} -->"
 
 
-def previous_ids(body: str) -> set[str]:
-    """The finding IDs the last scan recorded in this body. See the docstring."""
+def previous_seen(body: str) -> dict[str, set[str]] | None:
+    """Each repository's finding IDs as the last scan recorded them, or None if
+    the body has no marker that reads."""
+    m = SEEN_MARKER.search(body)
+    if not m:
+        return None
+    try:
+        doc = json.loads(zlib.decompress(base64.b64decode(m.group(1), validate=True)))
+        return {repo: set(ids) for repo, ids in doc.items()}
+    except (ValueError, zlib.error, AttributeError, TypeError):
+        return None
+
+
+def legacy_ids(body: str) -> set[str]:
+    """The finding IDs a per-repository issue recorded (before ADR-0242)."""
     m = IDS_MARKER.search(body)
     if m:
         try:
@@ -428,153 +454,169 @@ def waived_note(images: list[Image]) -> str:
     ids = sorted({w.finding.id for i in images for w in i.waived})
     if not ids:
         return ""
-    shown = ", ".join(ids[:20]) + (f" and {len(ids) - 20} more" if len(ids) > 20 else "")
-    return f" Not affected by a VEX statement in `vex/` (ADR-0186): {shown}."
+    return f" Not affected by a VEX statement in `vex/` (ADR-0186): {shorten(ids, 20)}."
 
 
-def waived_section(images: list[Image]) -> list[str]:
-    out: list[str] = []
-    for i in sorted(images, key=lambda i: i.name):
-        if i.waived:
-            out += ["", f"#### Not affected (VEX): `{i.name}`", ""] + waived_table(i.waived)
+def shorten(ids: list[str], limit: int) -> str:
+    return ", ".join(ids[:limit]) + (f" and {len(ids) - limit} more" if len(ids) > limit else "")
+
+
+def shared_table(images: list[Image]) -> list[str]:
+    """The findings several repositories carry: one upstream fix each."""
+    found: dict[str, list[tuple[str, Finding]]] = {}
+    for i in images:
+        for f in i.findings or []:
+            found.setdefault(f.id, []).append((i.repo, f))
+    shared = [(len({repo for repo, _ in hits}), ident, hits) for ident, hits in found.items()]
+    shared = sorted((row for row in shared if row[0] >= SHARED_BY), key=lambda row: (-row[0], row[1]))
+    if not shared:
+        return []
+    out = [
+        "",
+        "### Shared by several images",
+        "",
+        "| ID | Packages | Images |",
+        "|---|---|---:|",
+    ]
+    for n, ident, hits in shared[:SHARED_ROWS]:
+        url = hits[0][1].url
+        packages = sorted({f.package for _, f in hits})
+        out.append(f"| {f'[{ident}]({url})' if url else ident} | {cell(shorten(packages, 4))} | {n} |")
+    if len(shared) > SHARED_ROWS:
+        out.append(f"\n…and {len(shared) - SHARED_ROWS} more.")
     return out
 
 
-def issue_body(repo: str, images: list[Image], url: str) -> str:
-    ids = {f.id for i in images for f in i.findings or []}
+def issue_body(images: list[Image], seen: dict[str, set[str]], carried: dict[str, set[str]], url: str) -> str:
+    """`carried` is the repositories this run has no verdict on, with what the
+    last scan recorded for them."""
+    fixable = [i for i in sorted(images, key=lambda i: (i.repo, i.name)) if i.findings and i.repo not in carried]
     head = [
-        f"<!-- cve-scan: {repo} -->",
-        encode_ids(ids),
+        TRACKER_MARKER,
+        encode_seen(seen),
         (
-            "The weekly CVE scan found fixable HIGH or CRITICAL vulnerabilities in "
-            f"`{repo}`. This body is rewritten by every scan, and the issue closes "
-            "itself when a scan finds the pinned digest clean."
+            "The weekly CVE scan found fixable HIGH or CRITICAL vulnerabilities in these pinned images. "
+            "This body is rewritten by every scan. An image leaves it when a scan finds the pinned digest "
+            "clean, and the issue closes itself when none is left (ADR-0242)."
         ),
         "",
         (
-            "The fix is normally the Dependabot bump for this image. If upstream has "
-            "not released one, the fixed versions below say what to wait for."
+            "The fix is normally the Dependabot bump for the image. Where upstream has not released one, "
+            "the fixed versions say what to wait for. Every finding is in the run's job summary."
         ),
+        "",
+        "| Image | Stacks | Critical | High |",
+        "|---|---|---:|---:|",
     ]
+    head += [f"| `{i.name}` | {', '.join(i.stacks)} | {i.count('CRITICAL')} | {i.count('HIGH')} |" for i in fixable]
+    if carried:
+        head += ["", "Not scanned this time, so kept from the last scan:", ""]
+        head += [f"- `{repo}`: {len(ids)} finding ID(s)" for repo, ids in sorted(carried.items())]
+    head += shared_table(fixable)
+    covered = [i for i in sorted(images, key=lambda i: i.name) if i.waived]
+    foot: list[str] = []
+    if covered:
+        foot += ["", "### Not affected (VEX)", "", "The reasons are in `vex/` and in the job summary (ADR-0186).", ""]
+        foot += [f"- `{i.name}`: {shorten(sorted({w.finding.id for w in i.waived}), 20)}" for i in covered]
     note = uncompared_note(images).strip()
-    foot = (
-        waived_section(images)
-        + (["", note] if note else [])
-        + [
-            "",
-            "---",
-            "Written by `.github/workflows/cve-scan.yml`" + (f" in [this run]({url})." if url else "."),
-        ]
-    )
-    fixable = [i for i in sorted(images, key=lambda i: i.name) if i.findings]
+    foot += ["", note] if note else []
+    foot += ["", "---", "Written by `.github/workflows/cve-scan.yml`" + (f" in [this run]({url})." if url else ".")]
 
-    def render(limit: int | None, tables: bool = True) -> str:
-        sections = [
-            ["", f"### `{i.name}`", "", f"Stacks: {', '.join(i.stacks)}. Digest: `{i.digest}`.", ""]
-            + (
-                findings_table(i.findings or [], limit)
-                if tables
-                else [f"{len(i.findings or [])} fixable finding(s); the table is left out to fit the issue."]
-            )
-            for i in fixable
-        ]
-        return "\n".join(head + [line for s in sections for line in s] + foot)
+    def render(limit: int | None) -> str:
+        sections = [] if limit == 0 else ["", "### By image"]
+        for i in fixable if limit != 0 else []:
+            sections += ["", "<details>", f"<summary><code>{i.name}</code></summary>", "", f"Digest: `{i.digest}`.", ""]
+            sections += [*findings_table(i.findings or [], limit), "", "</details>"]
+        return "\n".join(head + sections + foot)
 
-    body = render(None)
-    if len(body) <= BODY_LIMIT:
-        return body
-    # Too long for an issue: keep the counts, drop rows from the bottom up, in
-    # the same order as above. A body still over the limit at three rows an
-    # image would make `gh issue create/edit` fail and stop the whole sync, so
-    # the last step drops the tables and keeps one count per image.
-    limit = 200
-    while limit > 5:
-        limit //= 2
+    # Too long for an issue: drop rows from the bottom of every image's table,
+    # and at last the tables themselves. A body over the limit would make
+    # `gh issue create/edit` fail; the counts above are kept whatever happens.
+    for limit in (None, 100, 50, 25, 12, 6, 3):
         body = render(limit)
         if len(body) <= BODY_LIMIT:
             return body
-    return render(None, tables=False)
+    return render(0)
 
 
-def plan(
-    images: list[Image],
-    existing: list[dict],
-    known_labels: set[str],
-    stack_names: set[str] | None = None,
-    complete: bool = True,
-) -> tuple[list[Action], list[str]]:
+def plan(images: list[Image], existing: list[dict], complete: bool = True) -> tuple[list[Action], list[str]]:
     """What to do to the issues, and the warnings to print. Pure, so the
     self-test can hold it to the table in the module docstring.
 
-    `stack_names` is every stack scripts/stacks.sh lists; their labels are the
-    ones an edit may remove. It defaults to the stacks the images name.
-    `complete` is index_complete(): without it, an issue whose image is not in
-    the index is left open rather than closed as no longer pinned."""
-    if stack_names is None:
-        stack_names = {s for i in images for s in i.stacks}
-    owned = {LABEL_FOR.get(s, s) for s in stack_names | PSEUDO_STACKS}
-    by_repo: dict[str, list[Image]] = {}
-    for i in images:
-        by_repo.setdefault(i.repo, []).append(i)
-    open_issues: dict[str, dict] = {}
+    `complete` is index_complete(): without it, a repository that is not in the
+    index keeps its last record rather than leaving as no longer pinned."""
+    tracker = next((i for i in existing if TRACKER_MARKER in (i.get("body") or "")), None)
+    legacy: dict[int, tuple[str, str]] = {}
     for issue in existing:
         m = MARKER.search(issue.get("body") or "")
-        if m:
-            open_issues.setdefault(m.group(1), issue)
+        if m and issue is not tracker:
+            legacy[issue["number"]] = (m.group(1), issue["body"])
+
+    warnings: list[str] = []
+    before: dict[str, set[str]] = {}
+    for repo, body in legacy.values():
+        before.setdefault(repo, set()).update(legacy_ids(body))
+    if tracker:
+        recorded = previous_seen(tracker["body"])
+        if recorded is None:
+            warnings.append(f"#{tracker['number']}: its record of the last scan cannot be read; announcing everything")
+        before.update(recorded or {})
+
+    repos = by_repository(images)
+    current: dict[str, set[str]] = {}
+    carried: dict[str, set[str]] = {}
+    for repo, imgs in repos.items():
+        ids = {f.id for i in imgs for f in i.findings or []}
+        if any(i.findings is None for i in imgs):
+            warnings.append(f"{repo}: a tag failed to scan; its last record is kept")
+            if before.get(repo):
+                carried[repo] = before[repo]
+                continue
+        if ids:
+            current[repo] = ids
+    for repo in sorted(before.keys() - repos.keys()):
+        if not complete:
+            warnings.append(f"{repo}: not in the scan's index, which is incomplete; its last record is kept")
+            carried[repo] = before[repo]
+    seen = {**current, **carried}
+
+    lines = []
+    for repo, ids in sorted(current.items()):
+        if new := sorted(ids - before.get(repo, set())):
+            lines.append(f"- New in `{repo}`: {shorten(new, COMMENT_IDS)}.")
+    for repo in sorted(before.keys() - seen.keys()):
+        imgs = repos.get(repo)
+        if imgs is None:
+            lines.append(f"- `{repo}` is no longer pinned in any stack's compose.yaml.")
+        elif all(i.findings is not None for i in imgs):
+            clean = ", ".join(f"`{i.name}`" for i in imgs)
+            lines.append(f"- Clean: {clean}.{waived_note(imgs)}{uncompared_note(imgs)}")
+    url = run_url()
+    tail = f"\n\n[Scan]({url})" if url else ""
+    comment = "\n".join(lines) + tail if lines else ""
 
     actions: list[Action] = []
-    warnings: list[str] = []
-    url = run_url()
-    for repo in sorted(by_repo):
-        imgs = by_repo[repo]
-        issue = open_issues.get(repo)
-        if any(i.findings is None for i in imgs):
-            warnings.append(f"{repo}: a tag failed to scan; its issue is left as it is")
+    if seen:
+        title, body = issue_title(images, carried), issue_body(images, seen, carried, url)
+        if tracker:
+            actions.append(Action("edit", tracker["number"], title, body, comment))
+        else:
+            actions.append(Action("create", None, title, body))
+    elif tracker and not any(i.findings is None for i in images):
+        actions.append(
+            Action("close", tracker["number"], comment="No pinned image has a fixable finding.\n\n" + comment)
+        )
+    for number, (repo, _) in sorted(legacy.items()):
+        if repo in seen:
+            text = f"Now a row in {TRACKER}, which tracks every pinned image in one issue (ADR-0242)."
+        elif repo not in repos:
+            text = f"`{repo}` is no longer pinned in any stack's compose.yaml.{tail}"
+        elif any(i.findings is None for i in repos[repo]):
             continue
-        if not any(i.findings for i in imgs):
-            if issue:
-                clean = ", ".join(f"`{i.ref}`" for i in imgs)
-                actions.append(
-                    Action(
-                        "close",
-                        repo,
-                        issue["number"],
-                        comment=f"Clean at {clean}: no fixable HIGH or CRITICAL findings."
-                        + waived_note(imgs)
-                        + uncompared_note(imgs)
-                        + (f" ([scan]({url}))" if url else ""),
-                    )
-                )
-            continue
-        labels = ["security"]
-        for stack in sorted({s for i in imgs for s in i.stacks}):
-            label = LABEL_FOR.get(stack, stack)
-            if label in known_labels:
-                labels.append(label)
-            else:
-                warnings.append(f"{repo}: no label `{label}` for stack {stack}; skipped")
-        title, body = issue_title(repo, imgs), issue_body(repo, imgs, url)
-        if issue is None:
-            actions.append(Action("create", repo, None, title, body, tuple(labels)))
-            continue
-        before = previous_ids(issue.get("body") or "")
-        new = sorted({f.id for i in imgs for f in i.findings or []} - before)
-        comment = ""
-        if new:
-            shown = ", ".join(new[:20]) + (f" and {len(new) - 20} more" if len(new) > 20 else "")
-            comment = f"New since the last scan: {shown}."
-        current = {label["name"] for label in issue.get("labels") or []}
-        stale = tuple(sorted((current & owned) - set(labels)))
-        actions.append(Action("edit", repo, issue["number"], title, body, tuple(labels), comment, stale))
-    for repo, issue in sorted(open_issues.items()):
-        if repo not in by_repo and not complete:
-            warnings.append(f"{repo}: not in the scan's index, which is incomplete; its issue is left as it is")
-        elif repo not in by_repo:
-            actions.append(
-                Action(
-                    "close", repo, issue["number"], comment=f"`{repo}` is no longer pinned in any stack's compose.yaml."
-                )
-            )
+        else:
+            imgs = repos[repo]
+            text = f"Clean: no fixable HIGH or CRITICAL findings.{waived_note(imgs)}{uncompared_note(imgs)}{tail}"
+        actions.append(Action("close", number, comment=text))
     return actions, warnings
 
 
@@ -590,65 +632,31 @@ def sync(images: list[Image], dry_run: bool, complete: bool = True) -> int:
     # Every open `security` issue, matched on the marker here rather than by
     # GitHub search: the marker is an HTML comment, and whether search indexes
     # one is not something to depend on.
-    existing = json.loads(
-        gh(
-            "issue",
-            "list",
-            "-R",
-            repo,
-            "--state",
-            "open",
-            "--label",
-            "security",
-            "--limit",
-            "1000",
-            "--json",
-            "number,title,body,labels",
-        )
-    )
-    known = {label["name"] for label in json.loads(gh("label", "list", "-R", repo, "--limit", "500", "--json", "name"))}
-    stacks = subprocess.run(
-        [str(pathlib.Path(__file__).with_name("stacks.sh"))], capture_output=True, text=True, check=True
-    ).stdout.split()
-    actions, warnings = plan(images, existing, known, set(stacks), complete)
+    fields = ["--state", "open", "--label", "security", "--limit", "1000", "--json", "number,title,body"]
+    actions, warnings = plan(images, json.loads(gh("issue", "list", "-R", repo, *fields)), complete)
     for w in warnings:
         print(f"{YELLOW}warning:{OFF} {w}", file=sys.stderr)
+    tracker = next((a.number for a in actions if a.kind == "edit"), None)
     for a in actions:
-        where = f"#{a.number}" if a.number else "new"
-        print(
-            f"{a.kind:6} {where:6} {a.repo}"
-            + (f"  [{', '.join(a.labels)}]" if a.labels else "")
-            + (f"  -[{', '.join(a.remove_labels)}]" if a.remove_labels else "")
-        )
+        print(f"{a.kind:6} {f'#{a.number}' if a.number else 'new':6} {a.title}".rstrip())
         if dry_run:
             continue
-        # The first run opens dozens at once, and GitHub's secondary rate limit
-        # is on content creation per minute, not on the token's hourly budget.
+        # GitHub's secondary rate limit is on content creation per minute, not
+        # on the token's hourly budget; the move to one issue closes dozens.
         time.sleep(PACE_SECONDS)
+        comment = a.comment.replace(TRACKER, f"#{tracker}")
         if a.kind == "create":
-            label_args = [arg for label in a.labels for arg in ("--label", label)]
-            gh("issue", "create", "-R", repo, "--title", a.title, "--body-file", "-", *label_args, stdin=a.body)
-        elif a.kind == "edit":
-            remove = ["--remove-label", ",".join(a.remove_labels)] if a.remove_labels else []
-            gh(
-                "issue",
-                "edit",
-                str(a.number),
-                "-R",
-                repo,
-                "--title",
-                a.title,
-                "--body-file",
-                "-",
-                "--add-label",
-                ",".join(a.labels),
-                *remove,
+            url = gh(
+                *("issue", "create", "-R", repo, "--title", a.title, "--body-file", "-", "--label", "security"),
                 stdin=a.body,
             )
-            if a.comment:
-                gh("issue", "comment", str(a.number), "-R", repo, "--body-file", "-", stdin=a.comment)
-        elif a.kind == "close":
-            gh("issue", "close", str(a.number), "-R", repo, "--comment", a.comment)
+            tracker = int(url.strip().rsplit("/", 1)[-1])
+        elif a.kind == "edit":
+            gh("issue", "edit", str(a.number), "-R", repo, "--title", a.title, "--body-file", "-", stdin=a.body)
+            if comment:
+                gh("issue", "comment", str(a.number), "-R", repo, "--body-file", "-", stdin=comment)
+        else:
+            gh("issue", "close", str(a.number), "-R", repo, "--comment", comment)
     if not actions:
         print(f"{GREEN}no issue changes{OFF}")
     return 0
@@ -766,12 +774,13 @@ def self_test() -> int:
     check("uncompared counts two dirty builds of one module twice", uncompared(two) == 2)
     velo = Image("ghcr.io/velocidex/velociraptor-server:0.77.3@sha256:ff", ["soc"], parse_trivy(go), "", 1)
     check("summary names what was not compared", "`ghcr.io/velocidex/velociraptor-server:0.77.3`: 1" in summary([velo]))
-    check("the issue body counts what was not compared", "1 finding(s)" in issue_body(velo.repo, [velo], ""))
+    check("the issue body counts what was not compared", "1 finding(s)" in issue_body([velo], {}, {}, ""))
     dropped_only = Image(velo.ref, ["soc"], [], "", 1)
-    closed, _ = plan([dropped_only], [{"number": 985, "body": f"<!-- cve-scan: {velo.repo} -->"}], {"soc"})
+    old = {"number": 985, "body": f"<!-- cve-scan: {velo.repo} -->\nCVE-2023-0242"}
+    closed, _ = plan([dropped_only], [old])
     check(
         "a close that dropped findings says so",
-        closed[0].kind == "close" and "1 finding(s)" in closed[0].comment,
+        [a.kind for a in closed] == ["close"] and "1 finding(s)" in closed[0].comment,
     )
     check(
         "summary says nothing when nothing was dropped",
@@ -779,7 +788,11 @@ def self_test() -> int:
     )
 
     vuln = parse_trivy(doc)
-    labels = {"security", "sensitive", "wiki", "ci", "observability"}
+    both_ids = {"CVE-2026-0001", "CVE-2026-0002"}
+
+    def tracker(seen: dict[str, set[str]], number: int = 1) -> dict:
+        return {"number": number, "body": issue_body([], seen, {}, "")}
+
     images = [
         Image("postgres:18.6@sha256:aa", ["sensitive"], vuln),
         Image("postgres:17.11@sha256:bb", ["wiki"], []),
@@ -787,117 +800,113 @@ def self_test() -> int:
         Image("vaultwarden/server:1@sha256:dd", ["sensitive"], None, "timeout"),
         Image("python:3.6-slim@sha256:ee", ["test"], vuln),
     ]
-    existing = [
-        {"number": 10, "body": "<!-- cve-scan: postgres -->\nCVE-2026-0001"},
-        {"number": 11, "body": "<!-- cve-scan: caddy -->"},
-        {"number": 12, "body": "<!-- cve-scan: vaultwarden/server -->"},
-        {"number": 13, "body": "<!-- cve-scan: gone/image -->"},
-        {"number": 14, "body": "an unrelated security issue"},
-    ]
-    actions, warnings = plan(images, existing, labels)
-    by = {a.repo: a for a in actions}
-    check("postgres: one issue for two tags, edited", by["postgres"].kind == "edit" and by["postgres"].number == 10)
-    check(
-        "postgres: comment names only the new finding",
-        by["postgres"].comment == "New since the last scan: CVE-2026-0002.",
+    last = tracker(
+        {
+            "postgres": {"CVE-2026-0001"},
+            "caddy": {"CVE-2026-0008"},
+            "vaultwarden/server": {"CVE-2026-0009"},
+            "gone/image": {"CVE-2026-0010"},
+        }
     )
+    unrelated = {"number": 14, "body": "an unrelated security issue"}
+    actions, warnings = plan(images, [unrelated, last])
+    check("one issue, edited, and nothing else touched", [(a.kind, a.number) for a in actions] == [("edit", 1)])
+    edit = actions[0]
     check(
-        "postgres: labelled by the stack with findings and the clean one",
-        by["postgres"].labels == ("security", "sensitive", "wiki"),
+        "title counts repositories and findings", edit.title == "Fixable CVEs in 3 pinned image(s) (2 critical, 2 high)"
     )
-    check("postgres: body carries the marker", "<!-- cve-scan: postgres -->" in by["postgres"].body)
+    check("postgres: the comment names only the new finding", "New in `postgres`: CVE-2026-0002." in edit.comment)
+    check("python: a new image is announced", "New in `python`: CVE-2026-0001, CVE-2026-0002." in edit.comment)
+    check("caddy: the comment says it is clean", "- Clean: `caddy:2.11.4`." in edit.comment)
+    check("gone/image: the comment says it is not pinned", "`gone/image` is no longer pinned" in edit.comment)
     check(
-        "postgres: only the fixable tag gets a section",
-        "postgres:18.6" in by["postgres"].body and "postgres:17.11" not in by["postgres"].body,
+        "postgres: only the fixable tag is listed", "postgres:18.6" in edit.body and "postgres:17.11" not in edit.body
     )
-    check("caddy: clean closes", by["caddy"].kind == "close" and by["caddy"].number == 11)
-    check("vaultwarden: scan error leaves the issue alone", "vaultwarden/server" not in by)
+    check("the row names the stack", "| `postgres:18.6` | sensitive | 1 | 1 |" in edit.body)
+    check("vaultwarden: a scan error keeps its record", "- `vaultwarden/server`: 1 finding ID(s)" in edit.body)
+    check("vaultwarden: and is neither clean nor new", "vaultwarden" not in edit.comment)
     check("vaultwarden: and says so", any("vaultwarden/server" in w for w in warnings))
-    check("gone/image: no longer pinned closes", by["gone/image"].kind == "close" and by["gone/image"].number == 13)
-    short, short_warnings = plan(images, existing, labels, complete=False)
-    check("gone/image: an incomplete index closes nothing as unpinned", all(a.repo != "gone/image" for a in short))
-    check("gone/image: and says so", any("gone/image" in w and "incomplete" in w for w in short_warnings))
-    check("an incomplete index still closes a clean image", any(a.repo == "caddy" for a in short))
     check(
-        "python: --extra creates, labelled ci",
-        by["python"].kind == "create" and by["python"].labels == ("security", "ci"),
+        "the body records what the next scan compares with",
+        previous_seen(edit.body) == {"postgres": both_ids, "python": both_ids, "vaultwarden/server": {"CVE-2026-0009"}},
     )
-    check("unrelated issue untouched", all(a.number != 14 for a in actions))
-    check("title counts", by["python"].title == "Fixable CVEs in python (1 critical, 1 high)")
+    short, short_warnings = plan(images, [last], complete=False)
+    check("gone/image: an incomplete index keeps its record", "gone/image" in (previous_seen(short[0].body) or {}))
+    check("gone/image: and is not called unpinned", "no longer pinned" not in short[0].comment)
+    check("gone/image: and says so", any("gone/image" in w and "incomplete" in w for w in short_warnings))
+    check("an incomplete index still drops a clean image", "caddy" not in (previous_seen(short[0].body) or {}))
 
-    actions, warnings = plan([Image("zeek/zeek:9@sha256:ff", ["sensor"], vuln)], [], labels)
-    check("missing label is dropped, not fatal", actions[0].labels == ("security",))
-    check("missing label is warned", any("`sensor`" in w for w in warnings))
+    again, _ = plan(images, [{"number": 1, "body": edit.body}])
+    check("the same picture twice: edited, no comment", again[0].kind == "edit" and again[0].comment == "")
+    made, _ = plan(images, [])
+    check("no issue open: created, no comment", [(a.kind, a.comment) for a in made] == [("create", "")])
+    clean = [Image("caddy:2@sha256:cc", ["lab"], [])]
+    closed, _ = plan(clean, [last])
+    check("nothing fixable left: closed", [(a.kind, a.number) for a in closed] == [("close", 1)])
+    check("nothing fixable and no issue: nothing to do", plan(clean, [unrelated]) == ([], []))
+    failed = [Image("new/app:1@sha256:dd", ["lab"], None, "timeout")]
+    check("a failed scan with no record does not close the issue", plan(failed, [tracker({})])[0] == [])
+    half = [Image("new/app:1@sha256:dd", ["lab"], None, "timeout"), Image("new/app:2@sha256:de", ["lab"], vuln)]
+    (first,), _ = plan(half, [])
+    check("a failed tag with no record does not hide its sibling", previous_seen(first.body) == {"new/app": both_ids})
+    actions, warnings = plan(images, [{"number": 1, "body": f"{TRACKER_MARKER}\n<!-- cve-scan-seen: !!! -->"}])
+    check("an unreadable record announces everything", "New in `postgres`: CVE-2026-0001" in actions[0].comment)
+    check("and is warned about", any("cannot be read" in w for w in warnings))
 
-    actions, _ = plan(
-        [Image("postgres:18.6@sha256:aa", ["sensitive"], vuln)],
-        [{"number": 10, "body": "<!-- cve-scan: postgres -->\nCVE-2026-0001 CVE-2026-0002"}],
-        labels,
+    # The move from one issue per repository (ADR-0242).
+    packed = base64.b64encode(zlib.compress(b"CVE-2026-0001\nCVE-2026-0002", 9)).decode("ascii")
+    old = [
+        {"number": 10, "body": f"<!-- cve-scan: postgres -->\n<!-- cve-scan-ids: {packed} -->"},
+        {"number": 11, "body": "<!-- cve-scan: caddy -->\nCVE-2026-0008"},
+        {"number": 12, "body": "<!-- cve-scan: vaultwarden/server -->\n<!-- cve-scan-ids: !!! --> CVE-2026-0009"},
+        {"number": 13, "body": "<!-- cve-scan: gone/image -->\nCVE-2026-0010"},
+        unrelated,
+    ]
+    actions, _ = plan(images, old)
+    check(
+        "the move: one created, the old ones closed after it",
+        [(a.kind, a.number) for a in actions]
+        == [("create", None), ("close", 10), ("close", 11), ("close", 12), ("close", 13)],
     )
-    check("no new finding, no comment", actions[0].comment == "")
+    by = {a.number: a.comment for a in actions}
+    check("the move: a repository still listed points at the new issue", TRACKER in by[10] and TRACKER in by[12])
+    check("the move: a clean one says clean", by[11].startswith("Clean"))
+    check("the move: an unpinned one says so", "no longer pinned" in by[13])
+    check(
+        "the move: a failed scan keeps the old record", "vaultwarden/server" in (previous_seen(actions[0].body) or {})
+    )
+    actions, _ = plan([images[0]], [old[0], tracker({"caddy": {"CVE-2026-0008"}})])
+    check("the move: what an old issue recorded is not new", "New in" not in actions[0].comment)
+
+    shared = [Image(f"img{n}:1@sha256:aa", ["lab"], vuln[:1] if n else vuln) for n in range(SHARED_BY)]
+    text = "\n".join(shared_table(shared))
+    check("shared: a finding in enough repositories is listed", f"| CVE-2026-0001 | openssl | {SHARED_BY} |" in text)
+    check("shared: a finding in one is not", "CVE-2026-0002" not in text)
+    check("shared: two tags of one repository are one", shared_table([images[0]] * SHARED_BY) == [])
 
     many = [
         Finding(f"CVE-2026-{n:05}", "HIGH", "pkg" * 30, "1" * 40, "2" * 40, "", "https://x/" + "y" * 60)
         for n in range(2000)
     ]
-    body = issue_body("big", [Image("big:1@sha256:aa", ["lab"], many)], "")
-    check("an oversized body is cut under the issue limit", len(body) <= BODY_LIMIT and "more." in body)
-    check("the cut body still records every finding ID", previous_ids(body) == {f.id for f in many})
-    wide = [Image(f"img{n:03}:1@sha256:aa", ["lab"], many[:3]) for n in range(400, 0, -1)]
-    body = issue_body("wide", wide, "")
-    check("a body too long even at three rows an image drops the tables", len(body) <= BODY_LIMIT)
-    check("and keeps a count per image", body.count("fixable finding(s); the table is left out") == 400)
-    check("and keeps the sections in name order", body.index("`img001:1`") < body.index("`img400:1`"))
-    deep = [Image(f"deep{n}:1@sha256:aa", ["lab"], many[:200]) for n in range(9, -1, -1)]
-    body = issue_body("deep", deep, "")
-    check("a cut body keeps its tables", len(body) <= BODY_LIMIT and "more." in body and "left out" not in body)
-    check("and the sections in name order, as an uncut one", body.index("`deep0:1`") < body.index("`deep9:1`"))
-    actions, _ = plan([Image("big:1@sha256:aa", ["lab"], many)], [{"number": 20, "body": body}], labels | {"lab"})
-    check("an unchanged oversized report announces nothing new", actions[0].comment == "")
+    big = [Image("big:1@sha256:aa", ["lab"], many)]
+    (made,), _ = plan(big, [])
+    check("an oversized body is cut under the issue limit", len(made.body) <= BODY_LIMIT and "more." in made.body)
+    check("the cut body still records every finding ID", previous_seen(made.body) == {"big": {f.id for f in many}})
+    again, _ = plan(big, [{"number": 20, "body": made.body}])
+    check("an unchanged oversized report announces nothing new", again[0].comment == "")
+    wide = [Image(f"img{n:03}:1@sha256:aa", ["lab"], many[:3]) for n in range(300, 0, -1)]
+    (made,), _ = plan(wide, [])
+    check("a body too long even at three rows an image drops the tables", len(made.body) <= BODY_LIMIT)
+    check("and keeps a row per image, in name order", made.body.index("`img001:1`") < made.body.index("`img300:1`"))
 
     go = [
         Finding("GO-2026-1234", "HIGH", "stdlib", "1.22.0", "1.22.5", "", ""),
         Finding("ALAS2023-2026-999", "HIGH", "curl", "8.1", "8.2", "", ""),
     ]
-    gobody = issue_body("go", [Image("go:1@sha256:aa", ["lab"], go)], "")
-    actions, _ = plan([Image("go:1@sha256:aa", ["lab"], go)], [{"number": 21, "body": gobody}], labels | {"lab"})
-    check("non-CVE IDs round-trip: unchanged report, no comment", actions[0].comment == "")
-    actions, _ = plan(
-        [Image("go:1@sha256:aa", ["lab"], [*go, Finding("GO-2026-9999", "HIGH", "x", "1", "2", "", "")])],
-        [{"number": 21, "body": gobody}],
-        labels | {"lab"},
-    )
-    check("a new non-CVE ID is announced", actions[0].comment == "New since the last scan: GO-2026-9999.")
-    check(
-        "a corrupt ID marker falls back to the visible IDs",
-        previous_ids("<!-- cve-scan-ids: !!! --> CVE-2026-0001") == {"CVE-2026-0001"},
-    )
-
-    moved = {
-        "number": 22,
-        "body": "<!-- cve-scan: postgres -->",
-        "labels": [{"name": "security"}, {"name": "sensitive"}, {"name": "priority/critical"}],
-    }
-    actions, _ = plan(
-        [Image("postgres:17.11@sha256:bb", ["wiki"], vuln)], [moved], labels, {"sensitive", "wiki", "lab"}
-    )
-    check("a stack the image left loses its label", actions[0].remove_labels == ("sensitive",))
-    check("and the image's current stack is added", actions[0].labels == ("security", "wiki"))
-    check("labels the scanner does not own are kept", "priority/critical" not in actions[0].remove_labels)
-
-    tool = {
-        "number": 23,
-        "body": "<!-- cve-scan: example/linter -->",
-        "labels": [{"name": "security"}, {"name": "observability"}],
-    }
-    actions, _ = plan(
-        [Image("example/linter:1@sha256:cc", ["tooling"], vuln)],
-        [tool],
-        labels,
-        {"observability", "sensitive", "wiki"},
-    )
-    check("a lint/scan tool is labelled ci", actions[0].labels == ("security", "ci"))
-    check("and loses the stack that only pins it", actions[0].remove_labels == ("observability",))
+    (made,), _ = plan([Image("go:1@sha256:aa", ["lab"], go)], [])
+    more = [*go, Finding("GO-2026-9999", "HIGH", "x", "1", "2", "", "")]
+    actions, _ = plan([Image("go:1@sha256:aa", ["lab"], more)], [{"number": 21, "body": made.body}])
+    check("only the new non-CVE ID is announced", actions[0].comment == "- New in `go`: GO-2026-9999.")
 
     # ADR-0186: trivy --show-suppressed, as it reported a statement in vex/
     # against adguardhome, with a statement it ignored for being affected.
@@ -956,15 +965,51 @@ def self_test() -> int:
     )
     check("vex: another digest gets no reason", parse_waived(covered, "sha256:00", reasons)[0].reason == "")
     ag = Image(f"adguard/adguardhome:v1@{dig}", ["lab"], [], waived=waived)
-    closed, _ = plan([ag], [{"number": 2100, "body": "<!-- cve-scan: adguard/adguardhome -->"}], {"lab"})
-    check("vex: an image whose every finding is covered closes", closed[0].kind == "close")
-    check("vex: and the close names what VEX covered", "CVE-2026-140044" in closed[0].comment)
-    check("vex: the summary lists a covered finding", "`adguard/adguardhome:v1`: CVE-2026-140044" in summary([ag]))
+    held = {"number": 1, "body": issue_body([], {ag.repo: {"CVE-2026-140044"}}, {}, "")}
+    closed, _ = plan([ag], [held])
+    check("vex: an image whose every finding is covered is clean", closed[0].kind == "close")
+    check("vex: and the comment names what VEX covered", "CVE-2026-140044" in closed[0].comment)
+    check("vex: the summary names a covered finding", "CVE-2026-140044" in summary([ag]))
+    check("vex: and quotes the reason", "No httpd init script" in summary([ag]))
     both = Image(ag.ref, ["lab"], vuln, waived=waived)
-    body = issue_body(both.repo, [both], "")
-    check("vex: the body quotes the reason", "Not affected (VEX)" in body and "No httpd init script" in body)
-    check("vex: a covered ID is not recorded as an open finding", "CVE-2026-140044" not in previous_ids(body))
+    (made,), _ = plan([both], [])
+    check(
+        "vex: the issue names a covered finding", "Not affected (VEX)" in made.body and "CVE-2026-140044" in made.body
+    )
+    check(
+        "vex: a covered ID is not recorded as an open finding",
+        previous_seen(made.body) == {both.repo: {"CVE-2026-0001", "CVE-2026-0002"}},
+    )
     check("vex: nothing covered, nothing said", waived_note([Image("caddy:2@sha256:aa", ["lab"], [])]) == "")
+
+    # sync() against a stand-in for gh: the order of its calls, and the new
+    # issue's number put into the comments that close the old ones.
+    calls: list[tuple[tuple[str, ...], str | None]] = []
+
+    def stand_in(*args: str, stdin: str | None = None) -> str:
+        calls.append((args, stdin))
+        if args[1] == "list":
+            return json.dumps(listed)
+        return "https://github.com/o/r/issues/77\n" if args[1] == "create" else ""
+
+    real_gh, real_pace = globals()["gh"], globals()["PACE_SECONDS"]
+    globals().update(gh=stand_in, PACE_SECONDS=0)
+    try:
+        listed = old
+        sync(images, dry_run=True)
+        check("sync: a dry run only lists", [c[0][1] for c in calls] == ["list"])
+        calls.clear()
+        sync(images, dry_run=False)
+        check("sync: creates before it closes", [c[0][1] for c in calls] == ["list", "create", *["close"] * 4])
+        check("sync: a closing comment names the new issue", "#77," in calls[2][0][-1])
+        check("sync: nothing keeps the placeholder", all(TRACKER not in " ".join(c[0]) for c in calls))
+        calls.clear()
+        listed = [last]
+        sync(images, dry_run=False)
+        check("sync: an edit, then its comment", [c[0][1] for c in calls] == ["list", "edit", "comment"])
+        check("sync: the comment is the run's news", "New in `python`" in (calls[2][1] or ""))
+    finally:
+        globals().update(gh=real_gh, PACE_SECONDS=real_pace)
 
     with tempfile.TemporaryDirectory() as tmp:
         d = pathlib.Path(tmp)
@@ -993,7 +1038,7 @@ def self_test() -> int:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     ap.add_argument("--dir", type=pathlib.Path, help="scan-images.sh --out directory")
-    ap.add_argument("--sync-issues", action="store_true", help="create, edit and close issues via gh")
+    ap.add_argument("--sync-issues", action="store_true", help="create, edit or close the issue via gh")
     ap.add_argument("--dry-run", action="store_true", help="with --sync-issues: print, change nothing")
     ap.add_argument("--self-test", action="store_true")
     args = ap.parse_args()
