@@ -32,8 +32,8 @@ What an entry here may contain:
 1. [**Nothing blocks these**](https://github.com/Gerrrt/HomeLab/milestone/1)
    — first because nothing gates them; most wait on an upstream release.
 2. [**exercises**](https://github.com/Gerrrt/HomeLab/milestone/5) — the
-   pipeline is built; what is left is using it, one exercise per weakness, and
-   then adding to it in ADR-0226's order.
+   pipeline is built and each of the six weaknesses has its exercise; what is left is one re-run, one
+   decision, and adding to the lab in ADR-0226's order.
 3. [**last**](https://github.com/Gerrrt/HomeLab/milestone/6) — gated on the
    domain, on a household observation, or on something to publish.
 
@@ -81,21 +81,22 @@ The milestone has no order between its issues.
 
 ## exercises
 
-Closes when #449 and the six additions below do. The pipeline it names is built: Packer, OpenTofu,
+Closes when #2569, #2570 and the six additions below do. The pipeline it names is built: Packer, OpenTofu,
 Ansible, Sysmon and BloodHound each closed with its issue, and the record is in
 [`changelog.md`](changelog.md).
 
-- **[#449](https://github.com/Gerrrt/HomeLab/issues/449) Users and deliberate
-  weaknesses.** Every weakness role exists, one tag each. What is left is
-  to use them: apply one weakness at a time, find its path in BloodHound, exploit it from `ragnarok`, and record
-  what Wazuh and Zeek saw as an exercise in [`exercises/`](exercises/). One
-  sub-issue per weakness, six in all; one is left:
-  #1479 unconstrained delegation. It closes when
-  all six are recorded, each with a detection outcome. The three switches of ADR-0141 (`unsigned_ldap`,
-  `maq`, `spooler`) are off by default and are not among the six. → [runbook](runbooks/build-the-lab-domain.md)
+- **[#2569](https://github.com/Gerrrt/HomeLab/issues/2569) Re-run constrained
+  delegation on Wazuh 5.0.** No gate. First, because it impersonates an
+  administrator to `titan`, which #2570 could stop. The first run was refused
+  before the use rule could fire, and its alerts were never read.
+  → [runbook](runbooks/build-the-lab-domain.md)
+- **[#2570](https://github.com/Gerrrt/HomeLab/issues/2570) Decide whether Domain
+  Admins keep network logon on the lab's members.** Gate: #2569. ADR-0142 kept
+  it until the exercises against `titan` were recorded, and they are
+  ([ADR-0142](adr/0142-keep-domain-admins-network-logon-on-members-until-the-titan-exercises.md)).
 - **The red-team additions, in order.** Decided by
   [ADR-0226](adr/0226-order-the-red-team-additions-to-the-lab.md), which says
-  why each sits where it does. Gate for all six: the exercises above.
+  why each sits where it does.
   1. [#2412](https://github.com/Gerrrt/HomeLab/issues/2412) gMSA and LAPS.
   2. [#2413](https://github.com/Gerrrt/HomeLab/issues/2413) AD CS, with ESC1 to ESC8 as switches. Gate: an ADR of its own,
      and the template rebuild (#2367).
