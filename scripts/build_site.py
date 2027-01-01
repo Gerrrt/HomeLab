@@ -170,7 +170,7 @@ def unread_host_tables(text: str) -> list[int]:
         if not line.lstrip().startswith("|"):
             continue
         cells = [c.strip() for c in line.strip().strip("|").split("|")]
-        if cells[0] != "Hostname" and any(re.match(r"MAC\b", c) for c in cells[1:]):
+        if cells[0] != "Hostname" and any(re.match(r"MAC\b", c) for c in cells):
             found.append(number)
     return found
 
@@ -608,6 +608,9 @@ def self_test() -> int:
         expect("a second host table is read", "ifrit" in inventory_names(root))
         (root / "docs/network.md").write_text(NETWORK_FIXTURE + second.replace("Hostname", "Name"), encoding="utf-8")
         expect("one renamed host table fails closed", "at line 10 does not start with `Hostname`" in refusal())
+        mac_first = second.replace("| Hostname | IP | MAC (OUI) |", "| MAC (OUI) | Hostname | IP |")
+        (root / "docs/network.md").write_text(NETWORK_FIXTURE + mac_first, encoding="utf-8")
+        expect("a host table with its MAC column first fails closed", "at line 10 does not start" in refusal())
 
     expect("nav reads", read_nav("index.md\n# comment\n\nguide/a.md  # trailing\n") == ["index.md", "guide/a.md"])
     for bad in ("/abs.md", "../up.md", "page.html", "a.md\na.md"):
