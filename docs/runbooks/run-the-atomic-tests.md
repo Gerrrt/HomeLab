@@ -117,7 +117,7 @@ exercise's path), and a `why` for each move in plain words. If a move was
 missed, add a `gap` with its issue. `node scripts/test_kingdom.mjs` says what is
 left out, and fails if the record does not name an alert the replay shows.
 
-To fill the three screens under the map, give every move a `screen`
+To fill the three screens beside the map, give every move a `screen`
 ([ADR-0243](../adr/0243-show-a-runs-commands-and-network-records-in-the-watch-room.md)):
 
 - `ran`: each command, the machine it ran `on`, and what it `means` in one

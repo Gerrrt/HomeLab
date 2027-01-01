@@ -151,6 +151,7 @@ export function watchRoom(p) {
     const ol = p.make("ol", "", "steps");
     for (const s of run.steps) {
       const li = p.make("li");
+      li.title = s.name;
       const out = p.make("b");
       li.append(p.make("span", s.name), out, p.make("small", `on ${p.label(s.to)}, ${s.technique}`));
       ui.steps.push({ li, out });
@@ -180,7 +181,10 @@ export function watchRoom(p) {
         const s = run.steps[i];
         mine.i = i;
         mine.go = null;
-        for (const u of ui.steps.slice(i)) u.out.textContent = u.li.className = ""; // after going back
+        for (const u of ui.steps.slice(i)) { // after going back
+          u.out.textContent = u.out.className = u.li.className = "";
+          u.li.title = u.li.firstChild.textContent;
+        }
         count(i);
         ui.back.disabled = i === 0;
         const v = verdict(s);
@@ -205,6 +209,7 @@ export function watchRoom(p) {
         say({ missed: "no alert", "not run": "did not run" }[v.word] || v.text, v.word === "not run" ? s.to : "odin", v.tone);
         out.textContent = v.text;
         out.className = v.tone;
+        li.title = `${s.name}: ${v.text}`;
         li.className = "";
         ui.status.textContent = [
           caught ? `odin raised an alert${v.seconds === null ? "" : ` after ${v.seconds} ${v.seconds === 1 ? "second" : "seconds"}`}.`
@@ -218,6 +223,9 @@ export function watchRoom(p) {
       }
       clear();
       mine.over = true;
+      // someone scrolling a screen from the keyboard would be left nowhere
+      if (document.activeElement?.closest("#screens")) ui.pause.focus();
+      lines.close(); // the panel comes back, with every move and its result
       p.dress();
       ui.status.hidden = true; // the headline has the score
       ui.pause.textContent = "Play it again";
