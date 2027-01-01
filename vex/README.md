@@ -2,9 +2,9 @@
 
 An OpenVEX document here tells the weekly CVE scan that one pinned image, at
 one digest, is **not affected** by one finding in one package, and why. The
-scan then lists the finding under *Not affected (VEX)* in the image's issue,
-with the reason quoted, instead of counting it as fixable. When every finding
-of an image is covered, the issue closes like a clean scan does
+scan then lists the finding under *Not affected (VEX)* in its issue, with the
+reason quoted in the job summary, instead of counting it as fixable. When every
+finding of an image is covered, the image leaves the issue as a clean one does
 ([ADR-0186](../docs/adr/0186-answer-cve-findings-that-do-not-apply-with-vex.md)).
 
 This is not an ignore list. `scripts/check_vex.py` holds every statement to
@@ -23,7 +23,7 @@ these rules, and CI fails a document that breaks one:
 
 ## Writing one
 
-1. Read the finding in the image's issue, and establish that it does not
+1. Read the finding in the scan's issue, and establish that it does not
    apply to this image as it runs here: the vulnerable file is absent, never
    executed, or not reachable by an attacker. "Not exposed to the internet" is
    not a justification on its own.

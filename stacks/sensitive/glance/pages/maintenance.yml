@@ -155,7 +155,7 @@
             {{ end }}
 
         # Open issues labelled `security` in this repository: the weekly CVE scan's
-        # one-per-image issues (cve-scan.yml) and the findings filed by hand. The
+        # one issue (cve-scan.yml) and the findings filed by hand. The
         # repository is public, so GitHub's search API answers without a key, and
         # this asks once an hour.
         - type: custom-api

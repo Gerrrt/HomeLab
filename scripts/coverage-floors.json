@@ -44,7 +44,7 @@
   "scripts/collect-port-state.py": 77,
   "scripts/collect-workflow-state.py": 71,
   "scripts/collect_silences.py": 69,
-  "scripts/cve_report.py": 89,
+  "scripts/cve_report.py": 95,
   "scripts/eol_watch.py": 70,
   "scripts/export_dashboards.py": 0,
   "scripts/fold_changelog.py": 78,
