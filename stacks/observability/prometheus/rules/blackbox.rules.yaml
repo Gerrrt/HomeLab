@@ -71,7 +71,7 @@ groups:
             like this — the runbook's openssl s_client check shows what is being served.
 
       # A household service is not answering (#855): a site behind trinity's
-      # Caddy, or Jellyfin on smaug, which has no Caddy (ADR-0239).
+      # Caddy, or Jellyfin on smaug, which has no Caddy (ADR-0240).
       # The same question as EndpointUnreachable, for the targets labelled
       # `tier: household`, asked two ways differently.
       #

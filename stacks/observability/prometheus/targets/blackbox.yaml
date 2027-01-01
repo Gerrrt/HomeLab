@@ -402,7 +402,7 @@
     renewal: acme
     tier: household
 
-# --- Jellyfin, on smaug (ADR-0239) -------------------------------------------
+# --- Jellyfin, on smaug (ADR-0240) -------------------------------------------
 # The one household service that is not on trinity. By address, over plain
 # http: the media tier has no proxy and no certificate (stacks/media), and its
 # clients are televisions that use the address too. So there is no `renewal`.

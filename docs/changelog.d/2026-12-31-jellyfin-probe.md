@@ -5,7 +5,7 @@
   days: `backup-nas` runs weekly, and the snapshot it archives may be two days
   old. It took one new firewall pass,
   `10.0.99.20 → 10.0.40.30:8096`
-  ([ADR-0239](../adr/0239-probe-jellyfin-from-prometheus-through-one-pass.md)).
+  ([ADR-0240](../adr/0240-probe-jellyfin-from-prometheus-through-one-pass.md)).
   `SiteDown`'s text used to assume `trinity` and its Caddy; it now covers
   `smaug` too ([#2326](https://github.com/Gerrrt/HomeLab/issues/2326)).
   Audiobookshelf and Navidrome still have no probe.

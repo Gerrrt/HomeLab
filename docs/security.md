@@ -246,7 +246,7 @@ IoT, media and guest get internet and nothing more: that is about what they
   password hashes, and lives on the host that already holds the estate's age
   identity ([ADR-0045](adr/0045-pull-jellyfins-state-from-a-snapshot-over-ssh.md)).
 - **`prometheus` to `smaug`'s `8096`**, to probe Jellyfin
-  ([ADR-0239](adr/0239-probe-jellyfin-from-prometheus-through-one-pass.md)).
+  ([ADR-0240](adr/0240-probe-jellyfin-from-prometheus-through-one-pass.md)).
   Not created yet. The row names a port, so it opens Jellyfin's whole interface
   and not only its health path. Jellyfin has its own login, and Hicks and
   CasaBonita already reach the port.

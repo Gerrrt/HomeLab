@@ -880,7 +880,7 @@ tests:
               first_step: "On trinity: docker ps -a, then docker logs for memos"
 
   # --- SiteDown: Jellyfin, the household service that is not on trinity ------
-  # Probed by address over plain http on smaug (ADR-0239), with no Caddy in
+  # Probed by address over plain http on smaug (ADR-0240), with no Caddy in
   # front. The alert has to name smaug, and `via: address` must not hand it to
   # EndpointUnreachable, which would page at five minutes as well.
   - interval: 1m

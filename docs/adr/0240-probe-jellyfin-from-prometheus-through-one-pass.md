@@ -1,4 +1,4 @@
-# ADR-0239: Probe Jellyfin from `prometheus` through one more pass
+# ADR-0240: Probe Jellyfin from `prometheus` through one more pass
 
 **Status:** Accepted · 2026-12 · fills the gap
 [ADR-0162](0162-hold-household-services-to-objectives-from-their-probes.md)
