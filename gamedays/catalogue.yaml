@@ -65,13 +65,18 @@ gamedays:
         within: 20
       - alert: SiteDown
         within: 15
-    recover: 15
+    recover: 25
     note: >-
       Two pages for one cause, and both are expected. ContainerGone's links
       triage-a-warning.md#containers. Stopping stirling-pdf also fails its
       household probe, so SiteDown, which is critical, pages after its ten
       minutes, with triage-a-critical-alert.md. Follow SiteDown's: it is the
-      critical one. The run records which one the responder followed.
+      critical one. The run records which one the responder followed. Do not
+      start the container until both have paged, or ContainerGone's budget has
+      run out: a fix made on the first page can stop the second from ever
+      firing, which would score as a miss. The recovery budget counts from
+      the first page, so it includes that wait, and `resolved` is the later
+      of the two resolved notices.
 
   - id: GD-03
     title: The prober dies, and every endpoint check goes blind with it

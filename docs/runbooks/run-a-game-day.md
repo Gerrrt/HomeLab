@@ -30,8 +30,8 @@ on that page, have it back. The rules:
 <!-- BEGIN GENERATED gamedays (make docs; edit gamedays/catalogue.yaml, not this table) -->
 | Game day | Host | Breaks | Must page | Runbook on the page | Recover in |
 | --- | --- | --- | --- | --- | --- |
-| GD-01 | trinity | The house's DNS filter stops answering | `AdGuardNotAnswering` in 10 min | [forward-dns-to-adguard.md](../../docs/runbooks/forward-dns-to-adguard.md#reversing-it) | 10 min |
-| GD-02 | trinity | A household service's container disappears | `ContainerGone` in 20 min<br>`SiteDown` in 15 min | [triage-a-warning.md](../../docs/runbooks/triage-a-warning.md#containers)<br>[triage-a-critical-alert.md](../../docs/runbooks/triage-a-critical-alert.md#sitedown) | 15 min |
+| GD-01 | trinity | The house's DNS filter stops answering | `AdGuardNotAnswering` in 10 min | [triage-a-critical-alert.md](../../docs/runbooks/triage-a-critical-alert.md#adguardnotanswering) | 10 min |
+| GD-02 | trinity | A household service's container disappears | `ContainerGone` in 20 min<br>`SiteDown` in 15 min | [triage-a-warning.md](../../docs/runbooks/triage-a-warning.md#containers)<br>[triage-a-critical-alert.md](../../docs/runbooks/triage-a-critical-alert.md#sitedown) | 25 min |
 | GD-03 | prometheus | The prober dies, and every endpoint check goes blind with it | `BlackboxExporterDown` in 10 min | [triage-a-critical-alert.md](../../docs/runbooks/triage-a-critical-alert.md#blackboxexporterdown) | 10 min |
 | GD-04 | oracle, or any host on the management segment | Something on the management segment touches the decoy | `DecoyTouched` in 5 min | [respond-to-a-security-alert.md](../../docs/runbooks/respond-to-a-security-alert.md#decoytouched) | 30 min |
 <!-- END GENERATED gamedays -->
@@ -87,7 +87,8 @@ nearly gone.
 ## 4. Wait for the resolve
 
 When the *resolved* notification arrives, write its time into `resolved`.
-That closes the run.
+Where the scenario expects more than one alert, that is the last of them to
+resolve. That closes the run.
 
 ## 5. Score it and record it
 
@@ -101,6 +102,10 @@ recovery, each with its budget, what it took and *met* or *missed*, and exits
 got wrong, and add the file to the index in
 [`docs/exercises/README.md`](../exercises/README.md). A miss, or a runbook
 that did not get you there, opens an issue, which the record links.
+
+Then run `make docs` and commit what it changes with the record. It writes the
+run into `stacks/sensitive/wall/maintenance.json`, which is how Glance knows
+when the next game day is due, and `make docs-check` fails CI without it.
 
 ## Adding a scenario
 
