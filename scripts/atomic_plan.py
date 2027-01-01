@@ -187,6 +187,20 @@ def step(yaml, vendor: pathlib.Path, entry: dict, make_secret=make_password) -> 
     }
 
 
+def replayed_rules(cases: pathlib.Path) -> dict[str, set[str]]:
+    """{test GUID: the rules its replay cases expect}, a stock rule as <integration>/<rule id>.
+
+    scripts/attack_layer.py reads this too, so both mean the same by "replayed"."""
+    tested: dict[str, set[str]] = {}
+    for c in json.loads(cases.read_text(encoding="utf-8")).get("cases", []):
+        if c.get("atomic"):
+            mine = c.get("expect") or []
+            rules = tested.setdefault(c["atomic"], set())
+            rules.update([mine] if isinstance(mine, str) else mine)
+            rules.update(f"{w['integration']}/{w['rule']}" for w in c.get("expect_standard", []))
+    return tested
+
+
 def check(yaml, catalogue: pathlib.Path, vendor: pathlib.Path, cases: pathlib.Path) -> list[str]:
     errors: list[str] = []
     recorded = recorded_hashes(vendor) if (vendor / "VENDORED").is_file() else {}
@@ -201,13 +215,7 @@ def check(yaml, catalogue: pathlib.Path, vendor: pathlib.Path, cases: pathlib.Pa
     entries = (yaml.safe_load(catalogue.read_text(encoding="utf-8")) or {}).get("atomics") or []
     if not entries:
         errors.append("the catalogue names no atomics")
-    tested: dict[str, set[str]] = {}
-    for c in json.loads(cases.read_text(encoding="utf-8")).get("cases", []):
-        if c.get("atomic"):
-            mine = c.get("expect") or []
-            rules = tested.setdefault(c["atomic"], set())
-            rules.update([mine] if isinstance(mine, str) else mine)
-            rules.update(f"{w['integration']}/{w['rule']}" for w in c.get("expect_standard", []))
+    tested = replayed_rules(cases)
     seen = set()
     for entry in entries:
         guid = entry.get("guid")
