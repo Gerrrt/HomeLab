@@ -139,6 +139,11 @@ h1 { font: 600 clamp(24px, 2vw, 36px)/1.2 var(--head); text-transform: uppercase
 [data-screens] #side .steps li:has(.good) { background: var(--good); border-color: var(--good); color: #07060c; }
 [data-screens] #side .steps li:has(.warn) { background: var(--warn); border-color: var(--warn); color: #07060c; }
 [data-screens] #side .steps li:has(.bad) { background: var(--bad); border-color: var(--bad); color: #07060c; }
+/* The result is a mark as well as a color. */
+[data-screens] #side .steps li:has(.good)::after { content: "✓"; }
+[data-screens] #side .steps li:has(.warn)::after { content: "!"; }
+[data-screens] #side .steps li:has(.bad)::after { content: "✗"; }
+[data-screens] #side .steps li:has(.unk)::after { content: "–"; }
 [data-screens] #side .steps .now { border: 2px solid var(--drill); color: var(--ink); }
 /* Said aloud by a screen reader, not drawn: the heading above has the move. */
 [data-screens] #side :is(h2, .tally, .steps li > *) { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
