@@ -1100,9 +1100,11 @@ after that and run the tag again. Do not add a backdated key beside it:
 
 ### What Wazuh says when a weakness is used
 
-Rules 100100 to 100106 mostly fire when a tag switches a weakness on. Eight
-more fire when one is used, all from the DCs' Security log except `100132`,
-which reads their Sysmon:
+Rules 100100 to 100106 mostly fire when a tag switches a weakness on. Nine
+more fire when one is used. All read the DCs' Security log except `100132`,
+which reads their Sysmon, and `100133`, which reads the Security log of
+whichever host was signed in to. The levels are Wazuh 4.x's; on 5.0 each is
+`high`:
 
 | Rule | Level | Fires on | Weakness |
 | --- | --- | --- | --- |
@@ -1114,12 +1116,15 @@ which reads their Sysmon:
 | 100130 | 12 | 4662 reading a gMSA's password, by anything but `RAMUH$` | `gmsa` |
 | 100131 | 12 | 4769 refused with encryption type `0xffffffff` (`0xe`): an RC4 downgrade | `kerberoast` |
 | 100132 | 12 | Sysmon 18 (pipe connected) on `\spoolss`, on a DC | `spooler` |
+| 100133 | none (5.0 only) | 4624 over the network or RDP as a weakness tag's `svc-` account, from any address but `ramuh`'s | any tag whose account was cracked |
 
-100123 was seen on the lab on 2026-12-23
-([exercise](../exercises/2026-12-23-rc4-kerberoast-refusal.md)); the rest are
-proved on replayed events only (`weakness-use.json` and `managed-passwords.json`
-in `stacks/soc/wazuh/ruleset/tests/`), written from Microsoft's field
-documentation. Three limits:
+Three were seen on the lab on 2026-12-23, on Wazuh 4.x: 100122
+([exercise](../exercises/2026-12-23-asreproast.md)), 100123
+([exercise](../exercises/2026-12-23-rc4-kerberoast-refusal.md)) and 100124
+([exercise](../exercises/2026-12-23-rbcd.md)). The rest, and all nine on 5.0,
+are proved on replayed events only (`weakness-use.json` and
+`managed-passwords.json` in `stacks/soc/wazuh/ruleset/tests/`), written from
+Microsoft's field documentation. Four limits:
 
 - S4U2Self on its own leaves *Transmitted Services* empty, so 100124 does not
   see it; to a user account's service it can raise 100123.
@@ -1131,6 +1136,12 @@ documentation. Three limits:
 - 100129 matches the property set the LAPS attributes belong to, because
   Microsoft does not publish their own GUIDs. On the first `laps` exercise, read
   the 4662 on the DC as well as the alert.
+- 100133 is quiet when the account is used from `ramuh`, the one server that
+  runs services as `svc-sql` and `svc-web`, and when a ticket is requested but
+  nothing is signed in to. It names the `svc-` accounts only, so an ordinary
+  user's stolen credential raises nothing
+  ([#2433](https://github.com/Gerrrt/HomeLab/issues/2433)). A new weakness
+  account must be added to it; `scripts/wazuh5_ruleset.py check` fails until it is.
 
 `unsigned_ldap` has no rule for its use.
 

@@ -20,7 +20,8 @@ Commands:
   check    Static, no indexer: the files parse, every rule names the
            integration, the regexes are ones the 5.0 rule engine runs as
            written, every rule has a case that must fire it, the honey
-           rules watch the account ansible makes (ADR-0188).
+           rules watch the account ansible makes (ADR-0188), the reuse
+           rule names every weakness tag's account (#2324).
   load     Make the draft space match the files: create and update
            decoders and rules, and delete rules the files no longer name (a
            decoder removed from decoders/ is not deleted, and stays in the
@@ -74,6 +75,8 @@ RULESET = REPO / "stacks/soc/wazuh/ruleset"
 # The case files kept on both sides. Named, so that deleting or renaming one
 # copy fails instead of ending the comparison.
 GROUP_VARS = REPO / "ansible/inventory/group_vars/all.yaml"
+# The rule on a lab service account signing in from where it does not run.
+REUSE_RULE = "homelab-100133"
 CONTAINER = "scratch-wazuh-indexer"
 CERTS = "/usr/share/wazuh-indexer/config/certs"
 CM = "/_plugins/_content_manager"
@@ -197,7 +200,16 @@ def honey_account(path: pathlib.Path) -> str | None:
     return m.group(1) if m else None
 
 
-def check(rs: dict, honey: str | None) -> list[str]:
+def weakness_accounts(path: pathlib.Path) -> list[str]:
+    """Every account a weakness tag makes or uses, each once, in file order."""
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError:
+        return []
+    return list(dict.fromkeys(re.findall(r"^lab_weakness_\w*account:\s*(\S+)\s*$", text, re.MULTILINE)))
+
+
+def check(rs: dict, honey: str | None, weak: list[str]) -> list[str]:
     problems: list[str] = []
     integ = rs["integration"]
     title = integ.get("metadata", {}).get("title", "")
@@ -273,6 +285,19 @@ def check(rs: dict, honey: str | None) -> list[str]:
             re.search(rx, honey) and re.search(rx, honey.upper()) and not re.search(rx, honey + "2") for rx in rxs
         ):
             problems.append(f"rules/{s}.json: its regex is not the honey account {honey!r} in any case, and only it")
+
+    # #2324: a weakness tag's account that the reuse rule does not name is one
+    # whose cracked password can be used unseen.
+    if not weak:
+        problems.append(f"{GROUP_VARS.relative_to(REPO)}: no lab_weakness_*_account")
+    reuse = rs["rules"].get(REUSE_RULE)
+    if reuse is None:
+        problems.append(f"rules/: no {REUSE_RULE}.json, the rule on a weakness account's use")
+    else:
+        rx = reuse.get("detection", {}).get("selection", {}).get("user.target.name|re", "")
+        for a in weak if isinstance(rx, str) and compiles(rx) else []:
+            if not (re.search(rx, a) and re.search(rx, a.upper())) or re.search(rx, a + "2"):
+                problems.append(f"rules/{REUSE_RULE}.json: its regex does not name {a!r} in any case, and only it")
     return problems
 
 
@@ -768,14 +793,15 @@ def self_test() -> int:
         results.append((bool(cond), name))
 
     honey = honey_account(GROUP_VARS)
+    weak = weakness_accounts(GROUP_VARS)
     real = read_ruleset(RULESET)
-    t(check(real, honey) == [], "the real ruleset passes check")
+    t(check(real, honey, weak) == [], "the real ruleset passes check")
     t(honey_account(REPO / "no-such-file") is None, "a missing group_vars reads as no honey account")
 
     def broken(edit: Callable[[dict], None]) -> list[str]:
         rs = json.loads(json.dumps(real))
         edit(rs)
-        return check(rs, honey)
+        return check(rs, honey, weak)
 
     def has(problems: list[str], text: str) -> bool:
         return any(text in p for p in problems)
@@ -876,7 +902,7 @@ def self_test() -> int:
         ),
         "a honey rule that misses the account in capitals, or matches a longer name, fails",
     )
-    t(has(check(real, None), "no lab_honey_account"), "no honey account in group_vars fails")
+    t(has(check(real, None, weak), "no lab_honey_account"), "no honey account in group_vars fails")
     t(
         has(
             broken(lambda rs: [r["metadata"].update(title="x" + s) for s, r in rs["rules"].items()]),
@@ -884,6 +910,23 @@ def self_test() -> int:
         ),
         "a ruleset with no honey rule fails",
     )
+    t("svc-sql" in weak and "svc-ops" in weak and len(weak) == len(set(weak)), "each weakness account is read once")
+    t(weakness_accounts(REPO / "no-such-file") == [], "a missing group_vars reads as no weakness accounts")
+    t(has(check(real, honey, []), "no lab_weakness_*_account"), "no weakness accounts in group_vars fails")
+    t(
+        has(check(real, honey, [*weak, "svc-new"]), "does not name 'svc-new'"),
+        "a weakness account the reuse rule does not name fails",
+    )
+
+    def reuse_regex(rx: str) -> list[str]:
+        return broken(lambda rs: rs["rules"][REUSE_RULE]["detection"]["selection"].update({"user.target.name|re": rx}))
+
+    t(has(reuse_regex("[sS][vV][cC]-.*"), "does not name"), "a reuse rule that matches a longer name fails")
+    t(
+        has(reuse_regex("^(" + "|".join(weak) + ")$"), "does not name"),
+        "a reuse rule that misses the accounts in capitals fails",
+    )
+    t(has(broken(lambda rs: rs["rules"].pop(REUSE_RULE)), "no homelab-100133.json"), "a missing reuse rule fails")
     t(
         has(broken(lambda rs: rs["integration"]["metadata"].update(title="home lab")), "is not a name"),
         "an integration title with a space fails",
@@ -1122,7 +1165,7 @@ def main() -> int:
     a = ap.parse_args()
     try:
         rs = read_ruleset(a.ruleset)
-        problems = check(rs, honey_account(GROUP_VARS))
+        problems = check(rs, honey_account(GROUP_VARS), weakness_accounts(GROUP_VARS))
         for p in problems:
             print(f"FAIL {p}")
         if problems or a.command == "check":
