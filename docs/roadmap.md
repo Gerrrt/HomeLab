@@ -84,14 +84,13 @@ Ansible, Sysmon and BloodHound each closed with its issue, and the record is in
 - **The red-team additions, in order.** Decided by
   [ADR-0226](adr/0226-order-the-red-team-additions-to-the-lab.md), which says
   why each sits where it does.
-  1. [#2412](https://github.com/Gerrrt/HomeLab/issues/2412) gMSA and LAPS.
-  2. [#2413](https://github.com/Gerrrt/HomeLab/issues/2413) AD CS, with ESC1 to ESC8 as switches. Gate: an ADR of its own,
+  1. [#2413](https://github.com/Gerrrt/HomeLab/issues/2413) AD CS, with ESC1 to ESC8 as switches. Gate: an ADR of its own,
      and the template rebuild (#2367).
-  3. [#2414](https://github.com/Gerrrt/HomeLab/issues/2414) A web and API target on `gandalf`. It depends on none of the
+  2. [#2414](https://github.com/Gerrrt/HomeLab/issues/2414) A web and API target on `gandalf`. It depends on none of the
      others and can move to any slot.
-  4. [#2415](https://github.com/Gerrrt/HomeLab/issues/2415) A domain-joined Linux host.
-  5. [#2416](https://github.com/Gerrrt/HomeLab/issues/2416) A second forest with a trust. Gate: an ADR of its own.
-  6. [#2417](https://github.com/Gerrrt/HomeLab/issues/2417) An EDR beyond Defender, on trial.
+  3. [#2415](https://github.com/Gerrrt/HomeLab/issues/2415) A domain-joined Linux host.
+  4. [#2416](https://github.com/Gerrrt/HomeLab/issues/2416) A second forest with a trust. Gate: an ADR of its own.
+  5. [#2417](https://github.com/Gerrrt/HomeLab/issues/2417) An EDR beyond Defender, on trial.
 
 ## last
 

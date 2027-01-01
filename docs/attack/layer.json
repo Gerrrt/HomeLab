@@ -235,8 +235,8 @@
     },
     {
       "techniqueID": "T1555",
-      "score": 2,
-      "comment": "Wazuh homelab-100129 (proved in CI): LAPS password read by ..., who does not read them here; Wazuh homelab-100130 (proved in CI): gMSA managed password read by ..., not the server that runs as it",
+      "score": 3,
+      "comment": "Wazuh homelab-100129 (proved in CI): LAPS password read by ..., who does not read them here; Wazuh homelab-100130 (proved in CI): gMSA managed password read by ..., not the server that runs as it; exercise 2027-01-01 (seen on the lab): Both read rules fired live on Wazuh 5.0, each naming the over-privileged reader and each carve-out quiet: 100129 (`svc-helpdesk` read CARBUNCLE's LAPS-managed admin password, `Administrator` quiet) and 100130 (`svc-deploy` read `gmsa-task`'s managed password, `RAMUH$` quiet). First lab confirmation of both, previously replay-only, and the first exercise of the read-audit path. Closes #2412",
       "enabled": true,
       "showSubtechniques": false
     },
