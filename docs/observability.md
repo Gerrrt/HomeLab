@@ -520,7 +520,8 @@ by up to that long
 
 **OOM kills have four owners** ([#903](https://github.com/Gerrrt/HomeLab/issues/903), [#1095](https://github.com/Gerrrt/HomeLab/issues/1095)):
 
-- `KernelOomKill`: the machine-wide killer, read from the kernel's line.
+- `KernelOomKill`: the machine-wide killer, read from the kernel's line in
+  syslog or in the journal.
 - `ContainerOomKilled`: a Docker container at its `mem_limit`, read from the
   kernel's `oom-kill:` line in the journal. It names the container by id, not by
   name, because that is all the kernel knows. It cannot read cAdvisor's
@@ -565,6 +566,16 @@ exception: it ships no logs and runs no Alloy (the table at the top of this
 page), so no journal verdict from it can reach Loki. An OOM kill on the NAS,
 of any kind, is not seen by `UnitOomKilled` or `KernelOomKill`. `NasOomKill`
 covers it instead, from the kernel's own counter.
+
+**The kernel-log rules read syslog and the journal.** `KernelOomKill`,
+`FilesystemRemountedReadOnly` and `DiskIoErrors` take the kernel's lines from
+`log_type=~"syslog|varlog"`, or from the journal's `transport="kernel"`.
+`Saruman` needs the second: it has no `/var/log/syslog`, and its `varlog`
+stream holds package logs only
+([#2355](https://github.com/Gerrrt/HomeLab/issues/2355)). smartd is not the
+kernel, so `DiskIoErrors` also reads its journal stream,
+`unit="smartmontools.service"`. None of them reads the rest of the journal,
+where `logger` could write the same sentence.
 
 The five authentication rules read a **three-branch union** — `authlog`, then
 `journal`, then `syslog` constrained to the `sshd`/`sudo` apps — joined with

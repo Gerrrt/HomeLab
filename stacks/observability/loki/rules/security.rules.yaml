@@ -656,10 +656,16 @@ groups:
             audit configuration. The PATH lines with the same time name the
             file: {host="{{ $labels.host }}", transport="audit"}.
 
-  # KernelOomKill, FilesystemRemountedReadOnly and DiskIoErrors read
-  # log_type syslog|varlog only, so they do not see Saruman, which ships its
-  # journal and nothing else: its kernel lines arrive as log_type="journal",
-  # transport="kernel". Found by the 2026-12-21 audit; covering it is open.
+  # KernelOomKill, FilesystemRemountedReadOnly and DiskIoErrors read two copies
+  # of the kernel's log, joined with `or` (#2355). Saruman has no
+  # /var/log/syslog, so its kernel lines arrive only as log_type="journal",
+  # transport="kernel"; until 2027-01-01 these rules read syslog|varlog alone
+  # and could not see it. It does ship a varlog stream, of package logs, so
+  # "the host has one" never meant the rules covered it. `or` keeps one row for
+  # a host that ships both copies.
+  #
+  # Not the whole journal: `logger` can write any of these sentences, but
+  # journald sets the transport and the unit itself.
   - name: system
     interval: 1m
     rules:
@@ -671,8 +677,14 @@ groups:
         #   a systemd unit          UnitOomKilled, below
         #   any other cgroup        nobody yet. Nothing here creates one.
         expr: |
-          sum by (host) (
-            count_over_time({log_type=~"syslog|varlog"} |~ "Out of memory: Kill(ed)? process" [15m])
+          (
+            sum by (host) (
+              count_over_time({log_type=~"syslog|varlog"} |~ "Out of memory: Kill(ed)? process" [15m])
+            )
+            or
+            sum by (host) (
+              count_over_time({log_type="journal", transport="kernel"} |~ "Out of memory: Kill(ed)? process" [15m])
+            )
           ) > 0
         labels:
           component: logs
@@ -848,8 +860,14 @@ groups:
 
       - alert: FilesystemRemountedReadOnly
         expr: |
-          sum by (host) (
-            count_over_time({log_type=~"syslog|varlog"} |~ "Remounting filesystem read-only" [15m])
+          (
+            sum by (host) (
+              count_over_time({log_type=~"syslog|varlog"} |~ "Remounting filesystem read-only" [15m])
+            )
+            or
+            sum by (host) (
+              count_over_time({log_type="journal", transport="kernel"} |~ "Remounting filesystem read-only" [15m])
+            )
           ) > 0
         labels:
           component: logs
@@ -876,12 +894,34 @@ groups:
         # on oracle, logs "failed to add device /sys/.../ata2/.../sr0: ... No
         # medium found" for the empty DVD drive, and this fired critical for 15
         # minutes each time on a healthy disk.
+        #
+        # In the journal the two sources are apart: the kernel's lines have the
+        # kernel transport, and smartd's have its unit, smartmontools.service,
+        # over the syslog transport. So the journal takes two branches here.
         expr: |
-          sum by (host) (
-            count_over_time(
-              {log_type=~"syslog|varlog"}
-              |~ "(I/O error|ata[0-9]+(\\.[0-9]+)?: .*failed|FAILED SMART|SMART Failure)"
-              [15m]
+          (
+            sum by (host) (
+              count_over_time(
+                {log_type=~"syslog|varlog"}
+                |~ "(I/O error|ata[0-9]+(\\.[0-9]+)?: .*failed|FAILED SMART|SMART Failure)"
+                [15m]
+              )
+            )
+            or
+            sum by (host) (
+              count_over_time(
+                {log_type="journal", transport="kernel"}
+                |~ "(I/O error|ata[0-9]+(\\.[0-9]+)?: .*failed)"
+                [15m]
+              )
+            )
+            or
+            sum by (host) (
+              count_over_time(
+                {log_type="journal", unit="smartmontools.service"}
+                |~ "(FAILED SMART|SMART Failure)"
+                [15m]
+              )
             )
           ) > 0
         labels:
