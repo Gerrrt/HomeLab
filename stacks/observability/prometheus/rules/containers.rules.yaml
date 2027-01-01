@@ -266,14 +266,19 @@ groups:
         #     itself stop: cAdvisor runs inside Alloy, so the host's container
         #     series stop with it and the last line below reads that as a dead
         #     host. AlloyDown in stack.rules.yaml is the alert for that.
-        # homelab.logs=off still excludes, for a throwaway started with
-        # `docker compose run` inside a deployed project.
+        # A `docker compose run` inside a deployed project is a throwaway that
+        # carries the project's label, so Compose's own mark for one,
+        # oneoff="True", excludes it. It is set by Compose and not by whoever
+        # types the command: on 2027-01-01 a test run of opencanary that had
+        # no homelab.logs=off held this alert up for a container that was
+        # never a service. homelab.logs=off still excludes too.
         #
         # 10m rides out a `make up` that recreates a container: the same name
         # comes straight back, and the series with it.
         expr: |
           max by (instance, name) (
             max_over_time(container_last_seen{name!="", container_label_homelab_logs!="off",
+              container_label_com_docker_compose_oneoff!="True",
               container_label_com_docker_compose_project=~"observability|sensitive|wiki|lab|soc|sensor"}[7d])
             or
             max_over_time(container_last_seen{name="alloy", container_label_homelab_logs!="off"}[7d])

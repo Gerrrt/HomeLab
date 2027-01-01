@@ -221,9 +221,9 @@ pass.
 | `eden` (10.0.30.41) | 🟢 30 | [`stacks/bloodhound`](../stacks/bloodhound) | BloodHound CE for the lab domain, off between sessions ([ADR-0081](adr/0081-run-bloodhound-ce-on-a-saruman-guest.md), [`build-the-bloodhound-guest.md`](runbooks/build-the-bloodhound-guest.md)). A guest on `Saruman`. Alloy agent (Docker) |
 | `diabolos` (10.0.30.61) | 🟢 30 | [`stacks/scratch`](../stacks/scratch) | **Not built yet**, and destroyed after each use: a disposable copy of `stacks/soc` ([ADR-0071](adr/0071-run-disposable-investigations-on-a-guest-that-is-destroyed.md), [`run-a-scratch-investigation.md`](runbooks/run-a-scratch-investigation.md)). A guest on `Saruman`. No Alloy |
 | `garuda` (10.0.30.62) | 🟢 30 | [`stacks/analyst`](../stacks/analyst) | The analyst workstation, Kali Purple without its SOC, always on ([ADR-0091](adr/0091-put-a-kali-purple-analyst-workstation-on-saruman.md), [`build-the-analyst-workstation.md`](runbooks/build-the-analyst-workstation.md)). A guest on `Saruman`. Alloy agent (Docker) |
-| `dot-bazzite` (10.0.30.87) | 🟢 30 | *(none — a test machine)* | Bazzite 45, made by hand. A dotfiles test guest on `Saruman` |
-| `dot-void` (10.0.30.88) | 🟢 30 | *(none — a test machine)* | Void Linux, made by hand. A dotfiles test guest on `Saruman` |
-| `dot-freebsd` (10.0.30.89) | 🟢 30 | *(none — a test machine)* | FreeBSD 15.2, from the project's cloud image, made by hand. A dotfiles test guest on `Saruman` |
+| `dot-bazzite` (10.0.30.87) | 🟢 30 | *(none — a test machine)* | Bazzite 45 with KDE, from its live image, made by hand, not in `tofu/`. A dotfiles test guest on `Saruman` |
+| `dot-void` (10.0.30.88) | 🟢 30 | *(none — a test machine)* | Void Linux (glibc), from its ROOTFS archive, made by hand, not in `tofu/`. A dotfiles test guest on `Saruman` |
+| `dot-freebsd` (10.0.30.89) | 🟢 30 | *(none — a test machine)* | FreeBSD 15.2, from its cloud image, made by hand, not in `tofu/`. A dotfiles test guest on `Saruman` |
 | `dot-debian` (10.0.30.91) | 🟢 30 | *(none — a test machine)* | Debian 13, from `tpl-debian-13` (903). A dotfiles test guest on `Saruman` |
 | `dot-fedora` (10.0.30.92) | 🟢 30 | *(none — a test machine)* | Fedora Server 44, from `tpl-fedora-server` (904). A dotfiles test guest on `Saruman` |
 | `dot-opensuse` (10.0.30.93) | 🟢 30 | *(none — a test machine)* | openSUSE Tumbleweed, from `tpl-opensuse-tw` (905). A dotfiles test guest on `Saruman` |
