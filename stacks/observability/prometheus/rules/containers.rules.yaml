@@ -335,10 +335,18 @@ groups:
         # run's answer for its 15 minutes, so a run that lands on a slow start
         # must be followed by a second. The `unless` leaves a paused media
         # container, which reads 0 in both series, to ContainerNotRunning.
+        #
+        # ONLY WHILE THE FILE IS FRESH. A collector that stops leaves its last
+        # file standing, and one bad answer in it would outlast any `for`. 18
+        # minutes (1080s) is over the 15-minute schedule and its minute of
+        # slack, so a working collector never resets this, and under the 20m,
+        # so one run alone never fires it.
         expr: |
           homelab_container_healthy == 0
           unless on (instance, project, name)
           homelab_container_running == 0
+          and on (instance, project)
+          (time() - homelab_container_state_timestamp_seconds < 1080)
         for: 20m
         labels:
           component: containers
@@ -413,8 +421,8 @@ groups:
           summary: "{{ $labels.project }} container state is {{ $value | humanizeDuration }} old"
           description: >-
             collect-container-state.sh has stopped running on {{ $labels.instance }}.
-            ContainerUnhealthy is reading an old answer for that stack. On smaug,
-            ContainerNotRunning and MediaContainerGone are too: check the cron
+            ContainerUnhealthy cannot see that stack until it does. On smaug,
+            nor can ContainerNotRunning and MediaContainerGone: check the cron
             job in TrueNAS (System → Advanced Settings → Cron Jobs) and run its
             command by hand with --print. On oracle it runs for the wiki, and
             Glance's Deploys card is stale as well: check `systemctl status

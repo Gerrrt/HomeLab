@@ -703,8 +703,8 @@ tests:
               summary: "media container state is 45m 0s old"
               description: >-
                 collect-container-state.sh has stopped running on smaug.
-                ContainerUnhealthy is reading an old answer for that stack. On
-                smaug, ContainerNotRunning and MediaContainerGone are too: check
+                ContainerUnhealthy cannot see that stack until it does. On
+                smaug, nor can ContainerNotRunning and MediaContainerGone: check
                 the cron job in TrueNAS (System → Advanced Settings → Cron Jobs)
                 and run its command by hand with --print. On oracle it runs for
                 the wiki, and Glance's Deploys card is stale as well: check `systemctl status
@@ -724,6 +724,10 @@ tests:
     input_series:
       - series: 'homelab_container_healthy{project="wiki",name="wiki-db",instance="oracle"}'
         values: "0x40"
+      - series: 'homelab_container_state_timestamp_seconds{project="wiki",instance="oracle"}'
+        values: "0+60x40"
+      - series: 'homelab_container_state_timestamp_seconds{project="media",instance="smaug"}'
+        values: "0+60x40"
       - series: 'homelab_container_healthy{project="wiki",name="wiki-app",instance="oracle"}'
         values: "1x40"
       - series: 'homelab_container_healthy{project="wiki",name="wiki-caddy",instance="oracle"}'
@@ -783,6 +787,39 @@ tests:
                 said.
               runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#containers"
               first_step: "On smaug: docker logs --tail 100 media-jellyfin"
+
+  # One bad run, and then the collector stops: the file goes on saying 0, and
+  # its timestamp freezes. That is not a second bad run, so it must not fire;
+  # ContainerStateStale is what says the collector stopped.
+  - interval: 1m
+    input_series:
+      - series: 'homelab_container_healthy{project="wiki",name="wiki-db",instance="oracle"}'
+        values: "0x45"
+      - series: 'homelab_container_state_timestamp_seconds{project="wiki",instance="oracle"}'
+        values: "0x45"
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: ContainerUnhealthy
+        exp_alerts: []
+      - eval_time: 45m
+        alertname: ContainerUnhealthy
+        exp_alerts: []
+
+  # The collector as it really runs: every 15 minutes, a minute late each
+  # time. The timestamp is up to 16 minutes old just before a run, which must
+  # not reset the alert, or it would never fire.
+  - interval: 1m
+    input_series:
+      - series: 'homelab_container_healthy{project="wiki",name="wiki-db",instance="oracle"}'
+        values: "0x40"
+      - series: 'homelab_container_state_timestamp_seconds{project="wiki",instance="oracle"}'
+        values: "0x15 960x15 1920x8"
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: ContainerUnhealthy
+        exp_alerts:
+          - exp_labels: *wiki_db_unhealthy
+            exp_annotations: *wiki_db_unhealthy_text
 
   # --- MediaContainerGone: removed, not stopped ------------------------------
   #
