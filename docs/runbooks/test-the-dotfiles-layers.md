@@ -47,6 +47,13 @@ and `dotfiles-Offense` on `gandalf`'s Kali
 | `dot-nixos` | 197 | `10.0.30.97` | 909 `tpl-nixos` | `dotgibson/dotfiles-NixOS` |
 | `dot-windows` | 198 | `10.0.30.98` | 911 `tpl-win11-pro` | `dotgibson/dotfiles-Windows` |
 
+Three more dotfiles guests run on `Saruman` and are **not** built by this
+runbook: `dot-bazzite` (187, `10.0.30.87`), `dot-void` (188, `10.0.30.88`) and
+`dot-freebsd` (189, `10.0.30.89`). They were made by hand on 2026-12-30 and
+2026-12-31, from no template here, with their addresses set in the guest and
+no Kea reservation. §1, §2 and §5 do not apply to them
+([`network.md`](../network.md)).
+
 The helpers below are used in every section. They call the API with the
 token in `phoenix.env`, as `provision-lab-guests.md` §4 does:
 
