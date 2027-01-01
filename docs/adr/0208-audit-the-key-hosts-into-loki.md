@@ -2,6 +2,11 @@
 
 **Status:** Accepted · 2026-12
 
+> [!NOTE]
+> [ADR-0241](0241-let-the-backup-jobs-read-the-age-key-without-paging.md)
+> lets the scheduled backup jobs read the age key with `age` and `age-keygen`
+> without paging. The text here is left as written, per ADR-0001 and ADR-0115.
+
 ## Context
 
 Three hosts hold what a foothold in the estate would go for next.

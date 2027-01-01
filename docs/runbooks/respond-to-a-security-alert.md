@@ -253,6 +253,11 @@ than sops (`homelab_agekey`); or sudoers changed (`homelab_sudoers`). The
 labels give the host, the key, the program and `audit_auid`, the login user's
 number (`4294967295` means no login: a service or a timer did it).
 
+The scheduled backup jobs read the age key with `age` and `age-keygen` every
+night, and do not fire this
+([ADR-0241](../adr/0241-let-the-backup-jobs-read-the-age-key-without-paging.md)).
+So a firing with no login is not one of them.
+
 Read the lines in Grafana's Explore, Loki. The `PATH` lines at the same
 second name the file:
 
