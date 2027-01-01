@@ -31,7 +31,9 @@ WHAT IT CANNOT SAY
 Anything only a host knows: whether the controls were fresh, what the SLOs
 attained, what fired. Those live in Prometheus on `prometheus`, which this
 does not reach. --offline, or a GitHub that cannot be read, prints "not read"
-for the GitHub rows rather than a zero.
+for the GitHub rows rather than a zero. So does an answer of the wrong kind:
+a token that cannot read issues is not refused an issue search, it is answered
+with pull requests, and the first report counted 1,478 issues that way.
 """
 
 from __future__ import annotations
@@ -174,6 +176,18 @@ def pending_entries(root: pathlib.Path, start: dt.date, end: dt.date) -> int:
     return n
 
 
+def search_total(answer: str, pulls: bool) -> int | None:
+    """The count in a search answer, or None unless its first result is the kind asked for."""
+    try:
+        got = json.loads(answer)
+        total, first_is_pull = got["n"], got["pr"]
+    except (ValueError, KeyError, TypeError):
+        return None
+    if not isinstance(total, int):
+        return None
+    return total if total == 0 or first_is_pull is pulls else None
+
+
 def github(start: dt.date, end: dt.date) -> dict[str, int | None]:
     """Counts from GitHub's search API, or None for each one that could not be read."""
     span = f"{start.isoformat()}..{(end - dt.timedelta(days=1)).isoformat()}"
@@ -182,15 +196,16 @@ def github(start: dt.date, end: dt.date) -> dict[str, int | None]:
         "opened": f"repo:{GH_REPO} is:issue created:{span}",
         "closed": f"repo:{GH_REPO} is:issue closed:{span}",
     }
+    shape = '{n: .total_count, pr: (.items[0] | if . then has("pull_request") else null end)}'
     out: dict[str, int | None] = {}
     for key, q in queries.items():
         run = subprocess.run(
-            ["gh", "api", "-X", "GET", "search/issues", "-f", f"q={q}", "-f", "per_page=1", "--jq", ".total_count"],
+            ["gh", "api", "-X", "GET", "search/issues", "-f", f"q={q}", "-f", "per_page=1", "--jq", shape],
             capture_output=True,
             text=True,
             check=False,
         )
-        out[key] = int(run.stdout.strip()) if run.returncode == 0 and run.stdout.strip().isdigit() else None
+        out[key] = search_total(run.stdout, pulls=key == "merged") if run.returncode == 0 else None
     return out
 
 
@@ -296,6 +311,17 @@ def self_test() -> int:
         ("a quarter that is not one is refused", raises(lambda: bounds("2026-Q5"))),
         ("in January the last quarter is last year's Q4", last_ended(dt.date(2027, 1, 5)) == "2026-Q4"),
         ("in May it is Q1", last_ended(dt.date(2027, 5, 1)) == "2027-Q1"),
+    ]
+    issue, pull = '{"n": 3, "pr": false}', '{"n": 3, "pr": true}'
+    cases += [
+        ("an issue count answered with issues is read", search_total(issue, pulls=False) == 3),
+        ("a pull request count answered with pull requests is read", search_total(pull, pulls=True) == 3),
+        ("an issue count answered with pull requests is not read", search_total(pull, pulls=False) is None),
+        ("a pull request count answered with issues is not read", search_total(issue, pulls=True) is None),
+        ("no results is zero", search_total('{"n": 0, "pr": null}', pulls=False) == 0),
+        ("a count with no first result is not read", search_total('{"n": 3, "pr": null}', pulls=False) is None),
+        ("an empty answer is not read", search_total("", pulls=False) is None),
+        ("an answer of another shape is not read", search_total("[]", pulls=False) is None),
     ]
     log = "# C\n\n## 2027-01-02\n\n- **a.** x\n  - nested\n- **b.** y\n\n## 2026-12-31\n\n- **old.** z\n"
     cases.append(
