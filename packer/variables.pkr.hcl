@@ -149,7 +149,7 @@ variable "cloud_image_build_address" {
 
 variable "nixos_iso_file" {
   type    = string
-  default = "smaug-iso:iso/nixos-minimal-26.05.11576.7c8764b7c7b0-x86_64-linux.iso"
+  default = "smaug-iso:iso/nixos-minimal-26.11.4395.32495c760d5d-x86_64-linux.iso"
 }
 
 variable "arch_iso_file" {
