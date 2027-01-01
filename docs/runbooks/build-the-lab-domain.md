@@ -1121,10 +1121,13 @@ whichever host was signed in to. The levels are Wazuh 4.x's; on 5.0 each is
 Three were seen on the lab on 2026-12-23, on Wazuh 4.x: 100122
 ([exercise](../exercises/2026-12-23-asreproast.md)), 100123
 ([exercise](../exercises/2026-12-23-rc4-kerberoast-refusal.md)) and 100124
-([exercise](../exercises/2026-12-23-rbcd.md)). The rest, and all nine on 5.0,
-are proved on replayed events only (`weakness-use.json` and
-`managed-passwords.json` in `stacks/soc/wazuh/ruleset/tests/`), written from
-Microsoft's field documentation. Four limits:
+([exercise](../exercises/2026-12-23-rbcd.md)). On 5.0, 100123 and 100133 were
+seen live on 2027-01-01
+([exercise](../exercises/2027-01-01-kerberoast-rerun.md), which also confirmed
+the config rule 100103 there). The rest are proved on replayed events only
+(`weakness-use.json` and `managed-passwords.json` in
+`stacks/soc/wazuh/ruleset/tests/`), written from Microsoft's field
+documentation. Four limits:
 
 - S4U2Self on its own leaves *Transmitted Services* empty, so 100124 does not
   see it; to a user account's service it can raise 100123.
