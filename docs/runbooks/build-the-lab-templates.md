@@ -249,7 +249,7 @@ as trustworthy as that list, so the list is written here, once, with care.
      wget -nc https://dl.fedoraproject.org/pub/fedora/linux/releases/44/Server/x86_64/iso/Fedora-Server-netinst-x86_64-44-1.7.iso && \
      wget -nc https://download.opensuse.org/tumbleweed/iso/openSUSE-Tumbleweed-NET-x86_64-Snapshot20261007-Media.iso && \
      wget -nc https://geo.mirror.pkgbuild.com/iso/2026.10.01/archlinux-2026.10.01-x86_64.iso && \
-     wget -nc https://releases.nixos.org/nixos/26.05/nixos-26.05.11576.7c8764b7c7b0/nixos-minimal-26.05.11576.7c8764b7c7b0-x86_64-linux.iso && \
+     wget -nc https://releases.nixos.org/nixos/26.11/nixos-26.11.4395.32495c760d5d/nixos-minimal-26.11.4395.32495c760d5d-x86_64-linux.iso && \
      wget -nc https://cdimage.kali.org/current/kali-linux-2026.2-installer-amd64.iso
    ```
 
@@ -287,7 +287,7 @@ as trustworthy as that list, so the list is written here, once, with care.
    | `Fedora-Server-netinst-x86_64-44-1.7.iso` | The release's `CHECKSUM` file beside it, clearsigned by Fedora 44's primary key `36F6 12DC F27F 7D1A 48A8 35E4 DBFC F71C 6D9F 90A6` |
    | `openSUSE-Tumbleweed-NET-x86_64-Snapshot20261007-Media.iso` | The `.sha256` beside it, with its `.sha256.asc` signed by the openSUSE Project Signing Key `AD48 5664 … 29B7 00A4`. Check that fingerprint against the key `build.opensuse.org` publishes for `openSUSE:Factory`, not only against the keys on the ISO |
    | `archlinux-2026.10.01-x86_64.iso` | `sha256sums.txt`, and the ISO's own detached `.sig` from the release key `3E80 CA1A … 5444 9A5C`, which is the fingerprint `archlinux.org/download` publishes. Fetch the key by WKD (`gpg --locate-external-key pierre@archlinux.org`) |
-   | `nixos-minimal-26.05.11576.7c8764b7c7b0-x86_64-linux.iso` | NixOS publishes no signature for its ISOs, only a SHA-256 over HTTPS. Check that `channels.nixos.org`'s `latest-…iso.sha256` and the release's own `.sha256` on `releases.nixos.org` agree, and that the download matches both |
+   | `nixos-minimal-26.11.4395.32495c760d5d-x86_64-linux.iso` | NixOS publishes no signature for its ISOs, only a SHA-256 over HTTPS. Check that `channels.nixos.org`'s `latest-…iso.sha256` and the release's own `.sha256` on `releases.nixos.org` agree, and that the download matches both |
    | `kali-linux-2026.2-installer-amd64.iso` | `SHA256SUMS` on `cdimage.kali.org/current`, signed by the Kali Linux Archive Automatic Signing Key. Check that key's fingerprint against the one kali.org's download docs publish |
 
    **A hash that disagrees with its source does not go in the list.**

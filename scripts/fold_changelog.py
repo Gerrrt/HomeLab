@@ -21,7 +21,9 @@ WHAT A FOLD DOES, AND DOES NOT
 
 The text of each entry moves verbatim, under the `## YYYY-MM-DD` heading its
 file name gives, with one change: relative links are rewritten from the entry
-file's directory to docs/, so `../adr/x.md` becomes `adr/x.md`. Within a date,
+file's directory to docs/, so `../adr/x.md` becomes `adr/x.md`. A link to
+another entry file becomes a link to that entry's date heading, `#YYYY-MM-DD`,
+because the fold deletes the file it named. Within a date,
 the entry added to git last goes first (newest first, as the file reads), and
 folded entries go above ones already under that heading. A date with no
 heading gets one in its place. Nothing already in changelog.md is changed, so
@@ -113,7 +115,9 @@ def _rebase_target(target: str, from_dir: str) -> str:
         return target
     path, sep, anchor = inner.partition("#")
     new = posixpath.normpath(posixpath.join(from_dir, path)) if path else path
-    new = f"{new}{sep}{anchor}"
+    # Another entry: the fold deletes its file, so point at the date it folds under.
+    entry = NAME_RE.match(posixpath.basename(new)) if posixpath.dirname(new) == from_dir else None
+    new = f"#{entry.group(1)}" if entry else f"{new}{sep}{anchor}"
     return f"<{new}>" if angled else new
 
 
@@ -136,7 +140,8 @@ def rebase_links(text: str, from_dir: str) -> str:
     """Rewrite relative link targets from `from_dir` (relative to docs/) to docs/.
 
     Inline links and images (with or without a title), and reference
-    definitions, are rebased. Fenced blocks and code spans are left as written.
+    definitions, are rebased, and one to another entry file becomes `#<date>`.
+    Fenced blocks and code spans are left as written.
     """
     out: list[str] = []
     prose: list[str] = []
@@ -341,6 +346,20 @@ def self_test() -> int:
         "code spans and fenced blocks are left as written",
         rebase_links("`[a](../x.md)` [b](../y.md)\n```\n[c](../z.md)\n```\n[d](../w.md)\n", "changelog.d")
         == "`[a](../x.md)` [b](y.md)\n```\n[c](../z.md)\n```\n[d](w.md)\n",
+    )
+    case(
+        "a link to another entry becomes a link to its date",
+        rebase_links("[a](2026-12-02-a.md) [b](2026-12-02-a.md#x) [c](<2026-12-01-b.md>)", "changelog.d")
+        == "[a](#2026-12-02) [b](#2026-12-02) [c](<#2026-12-01>)",
+    )
+    case(
+        "so does a reference definition",
+        rebase_links("[x]: ./2026-12-02-a.md\n", "changelog.d") == "[x]: #2026-12-02\n",
+    )
+    case(
+        "a dated file in another directory, and this one's README, are rebased as files",
+        rebase_links("[a](../exercises/2026-12-02-a.md) [b](README.md)", "changelog.d")
+        == "[a](exercises/2026-12-02-a.md) [b](changelog.d/README.md)",
     )
 
     got = fold(

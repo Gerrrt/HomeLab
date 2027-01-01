@@ -227,7 +227,7 @@ pass.
 | `dot-arch` (10.0.30.94) | 🟢 30 | *(none — a test machine)* | Arch Linux, from `tpl-arch` (906), Secure Boot off. A dotfiles test guest on `Saruman` |
 | `dot-alpine` (10.0.30.95) | 🟢 30 | *(none — a test machine)* | Alpine Linux 3.24, from `tpl-alpine` (907), Secure Boot off. A dotfiles test guest on `Saruman` |
 | `dot-gentoo` (10.0.30.96) | 🟢 30 | *(none — a test machine)* | Gentoo Linux on the systemd profile, from `tpl-gentoo` (908), Secure Boot off. A dotfiles test guest on `Saruman` |
-| `dot-nixos` (10.0.30.97) | 🟢 30 | *(none — a test machine)* | NixOS 26.05, from `tpl-nixos` (909), Secure Boot off. A dotfiles test guest on `Saruman` |
+| `dot-nixos` (10.0.30.97) | 🟢 30 | *(none — a test machine)* | NixOS 26.11, from `tpl-nixos` (909), Secure Boot off. A dotfiles test guest on `Saruman` |
 | `dot-windows` (10.0.30.98) | 🟢 30 | *(none — Windows)* | Windows 11 Pro, from `tpl-win11-pro` (911), unactivated. A dotfiles test guest on `Saruman` |
 | `phoenix` (10.0.30.70) | 🟢 30 | *(none — a toolchain host, no Docker)* | The deployment host for `packer/`, `tofu/` and `ansible/`, and the WireGuard endpoint ([ADR-0043](adr/0043-keep-the-ca-on-prometheus-and-build-phoenix-as-the-deployment-host.md), [`build-the-jumpbox.md`](runbooks/build-the-jumpbox.md)). A guest on `Saruman`. Alloy agent (native package) |
 | `golem` (10.0.30.80) | 🟢 30 | *(none — an appliance, no Docker)* | Proxmox Backup Server, its datastore on `smaug` over NFS ([ADR-0053](adr/0053-run-pbs-on-saruman-with-its-datastore-on-smaug-over-nfs.md), [`build-the-backup-guest.md`](runbooks/build-the-backup-guest.md)). A guest on `Saruman`. Alloy agent (native package) |
