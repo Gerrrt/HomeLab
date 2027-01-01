@@ -16,8 +16,10 @@
     Both came just after other domain guests were snapshotted, which was not
     tested. The disk's `io_uring` setting is neither blamed nor cleared.
   - Until the cause is known, shut `carbuncle` down before a manual snapshot. If
-    it hangs again, read its queues with `info virtio-queue-status` in
-    `qm monitor 154` before resetting it: a reset loses the evidence.
+    it hangs again, read the disk's two request queues before resetting it: a
+    reset loses the evidence. In `qm monitor 154`, run
+    `info virtio-queue-status /machine/peripheral/virtioscsi0/virtio-backend 2`,
+    then the same with `3`. `info virtio` lists the device paths.
   - All six domain guests now have a snapshot named `pre-2412-exercises`, to be
     rolled back together. `carbuncle` was rolled back to its own after the test,
     and its file system scan and domain trust are good. Refs #2412.
