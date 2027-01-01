@@ -117,11 +117,16 @@ def snapshot(root: pathlib.Path, rev: str | None) -> dict:
 
 
 def added(root: pathlib.Path, start: dt.date, end: dt.date, pattern: re.Pattern[str]) -> list[str]:
-    """Paths matching pattern that git added to HEAD's history inside the quarter, oldest first."""
+    """Paths matching pattern that git added to HEAD's history inside the quarter, oldest first.
+
+    A path gone from HEAD is left out, and a rename counts as adding the new
+    path, so a file renamed in the quarter is listed once, by the name it has now.
+    """
     out = git(
         root,
         "log",
         "--reverse",
+        "--no-renames",
         "--diff-filter=A",
         "--name-only",
         "--format=",
@@ -129,9 +134,10 @@ def added(root: pathlib.Path, start: dt.date, end: dt.date, pattern: re.Pattern[
         f"--until={end.isoformat()}T00:00:00Z",
         "HEAD",
     )
+    kept = set(git(root, "ls-tree", "-r", "--name-only", "HEAD").split("\n"))
     seen: list[str] = []
     for p in out.split("\n"):
-        if pattern.match(p) and p not in seen:
+        if pattern.match(p) and p in kept and p not in seen:
             seen.append(p)
     return seen
 
@@ -367,6 +373,17 @@ def self_test() -> int:
                 "None this quarter." in render(facts(root, "2026-Q3", True), dt.date(2026, 10, 1)),
             ),
         ]
+        # Two pull requests took one number, so the second ADR was renumbered.
+        body = "The same decision, in the same words, under a new number.\n" * 5
+        commit("2027-05-01T12:00:00Z", {"docs/adr/0003-third.md": "# ADR-0003: Third\n\n" + body})
+        (root / "docs/adr/0003-third.md").unlink()
+        commit("2027-05-02T12:00:00Z", {"docs/adr/0004-third.md": "# ADR-0004: Third\n\n" + body})
+        cases.append(
+            (
+                "an ADR renumbered in the quarter is listed once, by its new name",
+                facts(root, "2027-Q2", True)["adrs"] == [("docs/adr/0004-third.md", "ADR-0004: Third")],
+            )
+        )
     failed = 0
     for name, ok in cases:
         failed += not ok

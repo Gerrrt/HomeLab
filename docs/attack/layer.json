@@ -19,7 +19,7 @@
     {
       "techniqueID": "T1003.002",
       "score": 3,
-      "comment": "Wazuh homelab-reg-save-hive (proved in CI): Registry hive saved with reg.exe: ...; exercise 2026-12-31 (seen on the lab): 10 of 10 tests raised every expected finding, in 0.8 to 9.6 seconds. The script first called two of them missed, a naming mismatch fixed with this record; exercise 2026-12-29 (seen on the lab): `titan` relayable on its shipped `RequireSecuritySignature=False` (no weakness tag by design, ADR-0029). Both landings driven: a coerced `BAHAMUT$` read the Finance decoy (user session), and a forced-NTLM `AD\\Administrator` dumped the SAM (admin session) \u2014 bearing out ADR-0142. No Wazuh alert: the 4624 landing matches no rule above level 0 (100121 is honey-scoped to `svc-veeam`), so it is absent from the alerts index \u2014 member-side relay detection is a gap (#2433). Zeek on `fenrir` caught the whole relay, down to the SAM-dump scratch file, but its traffic logs are not shipped to the SOC's Loki \u2014 a telemetry-visibility gap found this run. Suricata blind by design; exercise 2026-12-23 (seen on the lab): 100104 (attribute write) and 100124 (S4U2Proxy) both fired \u2014 first lab confirmation of 100124; the BloodHound `AllowedToAct` edge appeared and cleared on teardown; Zeek saw the S4U chain and SMB read on fenrir, Suricata blind by design (the intra-VLAN chokepoint boundary); no issue opened",
+      "comment": "Wazuh homelab-reg-save-hive (proved in CI): Registry hive saved with reg.exe: ...; atomic 5c2571d0 (proved in CI): raises homelab-reg-save-hive on titan; exercise 2026-12-31 (seen on the lab): 10 of 10 tests raised every expected finding, in 0.8 to 9.6 seconds. The script first called two of them missed, a naming mismatch fixed with this record; exercise 2026-12-29 (seen on the lab): `titan` relayable on its shipped `RequireSecuritySignature=False` (no weakness tag by design, ADR-0029). Both landings driven: a coerced `BAHAMUT$` read the Finance decoy (user session), and a forced-NTLM `AD\\Administrator` dumped the SAM (admin session) \u2014 bearing out ADR-0142. No Wazuh alert: the 4624 landing matches no rule above level 0 (100121 is honey-scoped to `svc-veeam`), so it is absent from the alerts index \u2014 member-side relay detection is a gap (#2433). Zeek on `fenrir` caught the whole relay, down to the SAM-dump scratch file, but its traffic logs are not shipped to the SOC's Loki \u2014 a telemetry-visibility gap found this run. Suricata blind by design; exercise 2026-12-23 (seen on the lab): 100104 (attribute write) and 100124 (S4U2Proxy) both fired \u2014 first lab confirmation of 100124; the BloodHound `AllowedToAct` edge appeared and cleared on teardown; Zeek saw the S4U chain and SMB read on fenrir, Suricata blind by design (the intra-VLAN chokepoint boundary); no issue opened",
       "enabled": true,
       "showSubtechniques": false
     },
@@ -33,14 +33,14 @@
     {
       "techniqueID": "T1018",
       "score": 3,
-      "comment": "Wazuh homelab-net-domain-discovery (proved in CI): Domain accounts or groups listed with net: ...; Wazuh homelab-nltest-domain-trusts (proved in CI): Domain trusts or controllers listed with nltest: ...; exercise 2026-12-31 (seen on the lab): 10 of 10 tests raised every expected finding, in 0.8 to 9.6 seconds. The script first called two of them missed, a naming mismatch fixed with this record; exercise 2026-12-08 (seen on the lab): 7 of 7 tests raised every expected alert; exercise 2026-12-07 (seen on the lab): 6 of 7 tests raised every expected alert; the seventh did not run (#2160)",
+      "comment": "Wazuh homelab-net-domain-discovery (proved in CI): Domain accounts or groups listed with net: ...; Wazuh homelab-nltest-domain-trusts (proved in CI): Domain trusts or controllers listed with nltest: ...; atomic 5843529a (proved in CI): raises homelab-net-domain-discovery on carbuncle; exercise 2026-12-31 (seen on the lab): 10 of 10 tests raised every expected finding, in 0.8 to 9.6 seconds. The script first called two of them missed, a naming mismatch fixed with this record; exercise 2026-12-08 (seen on the lab): 7 of 7 tests raised every expected alert; exercise 2026-12-07 (seen on the lab): 6 of 7 tests raised every expected alert; the seventh did not run (#2160)",
       "enabled": true,
       "showSubtechniques": false
     },
     {
       "techniqueID": "T1021.001",
       "score": 3,
-      "comment": "Wazuh homelab-rdp-nla-disabled (proved in CI): RDP Network Level Authentication disabled with reg.exe: ...; exercise 2026-12-31 (seen on the lab): 10 of 10 tests raised every expected finding, in 0.8 to 9.6 seconds. The script first called two of them missed, a naming mismatch fixed with this record",
+      "comment": "Wazuh homelab-rdp-nla-disabled (proved in CI): RDP Network Level Authentication disabled with reg.exe: ...; atomic 01d1c6c0 (proved in CI): raises homelab-rdp-nla-disabled on bahamut; exercise 2026-12-31 (seen on the lab): 10 of 10 tests raised every expected finding, in 0.8 to 9.6 seconds. The script first called two of them missed, a naming mismatch fixed with this record",
       "enabled": true,
       "showSubtechniques": false
     },
@@ -75,14 +75,14 @@
     {
       "techniqueID": "T1053.005",
       "score": 3,
-      "comment": "exercise 2026-12-31 (seen on the lab): 10 of 10 tests raised every expected finding, in 0.8 to 9.6 seconds. The script first called two of them missed, a naming mismatch fixed with this record; exercise 2026-12-08 (seen on the lab): 7 of 7 tests raised every expected alert; exercise 2026-12-07 (seen on the lab): 6 of 7 tests raised every expected alert; the seventh did not run (#2160)",
+      "comment": "atomic 42f53695 (proved in CI): raises windows-sysmon/e2643007-d130-58a2-a54d-1f42826abfd5 on carbuncle; exercise 2026-12-31 (seen on the lab): 10 of 10 tests raised every expected finding, in 0.8 to 9.6 seconds. The script first called two of them missed, a naming mismatch fixed with this record; exercise 2026-12-08 (seen on the lab): 7 of 7 tests raised every expected alert; exercise 2026-12-07 (seen on the lab): 6 of 7 tests raised every expected alert; the seventh did not run (#2160)",
       "enabled": true,
       "showSubtechniques": false
     },
     {
       "techniqueID": "T1069.002",
       "score": 3,
-      "comment": "Wazuh homelab-net-domain-discovery (proved in CI): Domain accounts or groups listed with net: ...; exercise 2026-12-31 (seen on the lab): 10 of 10 tests raised every expected finding, in 0.8 to 9.6 seconds. The script first called two of them missed, a naming mismatch fixed with this record; exercise 2026-12-08 (seen on the lab): 7 of 7 tests raised every expected alert; exercise 2026-12-07 (seen on the lab): 6 of 7 tests raised every expected alert; the seventh did not run (#2160)",
+      "comment": "Wazuh homelab-net-domain-discovery (proved in CI): Domain accounts or groups listed with net: ...; atomic dd66d77d (proved in CI): raises homelab-net-domain-discovery on carbuncle; exercise 2026-12-31 (seen on the lab): 10 of 10 tests raised every expected finding, in 0.8 to 9.6 seconds. The script first called two of them missed, a naming mismatch fixed with this record; exercise 2026-12-08 (seen on the lab): 7 of 7 tests raised every expected alert; exercise 2026-12-07 (seen on the lab): 6 of 7 tests raised every expected alert; the seventh did not run (#2160)",
       "enabled": true,
       "showSubtechniques": false
     },
@@ -103,7 +103,7 @@
     {
       "techniqueID": "T1087.002",
       "score": 3,
-      "comment": "Wazuh homelab-net-domain-discovery (proved in CI): Domain accounts or groups listed with net: ...; exercise 2026-12-31 (seen on the lab): 10 of 10 tests raised every expected finding, in 0.8 to 9.6 seconds. The script first called two of them missed, a naming mismatch fixed with this record; exercise 2026-12-28 (seen on the lab): Full chain to a `krbtgt` DCSync proven despite Credential Guard (the machine-key relay path never touched LSASS). Enable caught by 100101 (first lab confirmation); the entire use path is a detection gap \u2014 100106 negates DC-account DCSync and 100124 covers only constrained S4U, so the non-DC `DRSGetNCChanges` that Zeek recorded raised no alert. Fix is a non-DC-source replication rule (follow-up); exercise 2026-12-23 (seen on the lab): 100104 (attribute write) and 100124 (S4U2Proxy) both fired \u2014 first lab confirmation of 100124; the BloodHound `AllowedToAct` edge appeared and cleared on teardown; Zeek saw the S4U chain and SMB read on fenrir, Suricata blind by design (the intra-VLAN chokepoint boundary); no issue opened; exercise 2026-12-08 (seen on the lab): 7 of 7 tests raised every expected alert; exercise 2026-12-07 (seen on the lab): 6 of 7 tests raised every expected alert; the seventh did not run (#2160)",
+      "comment": "Wazuh homelab-net-domain-discovery (proved in CI): Domain accounts or groups listed with net: ...; atomic 6fbc9e68 (proved in CI): raises homelab-net-domain-discovery on carbuncle; exercise 2026-12-31 (seen on the lab): 10 of 10 tests raised every expected finding, in 0.8 to 9.6 seconds. The script first called two of them missed, a naming mismatch fixed with this record; exercise 2026-12-28 (seen on the lab): Full chain to a `krbtgt` DCSync proven despite Credential Guard (the machine-key relay path never touched LSASS). Enable caught by 100101 (first lab confirmation); the entire use path is a detection gap \u2014 100106 negates DC-account DCSync and 100124 covers only constrained S4U, so the non-DC `DRSGetNCChanges` that Zeek recorded raised no alert. Fix is a non-DC-source replication rule (follow-up); exercise 2026-12-23 (seen on the lab): 100104 (attribute write) and 100124 (S4U2Proxy) both fired \u2014 first lab confirmation of 100124; the BloodHound `AllowedToAct` edge appeared and cleared on teardown; Zeek saw the S4U chain and SMB read on fenrir, Suricata blind by design (the intra-VLAN chokepoint boundary); no issue opened; exercise 2026-12-08 (seen on the lab): 7 of 7 tests raised every expected alert; exercise 2026-12-07 (seen on the lab): 6 of 7 tests raised every expected alert; the seventh did not run (#2160)",
       "enabled": true,
       "showSubtechniques": false
     },
@@ -138,7 +138,7 @@
     {
       "techniqueID": "T1112",
       "score": 3,
-      "comment": "Wazuh homelab-powershell-logging-disabled (proved in CI): PowerShell logging disabled with reg.exe: ...; exercise 2026-12-31 (seen on the lab): 10 of 10 tests raised every expected finding, in 0.8 to 9.6 seconds. The script first called two of them missed, a naming mismatch fixed with this record",
+      "comment": "Wazuh homelab-powershell-logging-disabled (proved in CI): PowerShell logging disabled with reg.exe: ...; atomic 95b25212 (proved in CI): raises homelab-powershell-logging-disabled on titan; exercise 2026-12-31 (seen on the lab): 10 of 10 tests raised every expected finding, in 0.8 to 9.6 seconds. The script first called two of them missed, a naming mismatch fixed with this record",
       "enabled": true,
       "showSubtechniques": false
     },
@@ -159,7 +159,7 @@
     {
       "techniqueID": "T1136.001",
       "score": 3,
-      "comment": "Wazuh homelab-net-user-add (proved in CI): Account created with net user /add: ...; Loki NewUserOrGroupCreated (proved in CI): {{ $labels.host }}: a user or group was created; Loki HostPersistenceChanged (proved in CI): {{ $labels.host }}: {{ $labels.audit_exe }} (auid {{ $labels.audit_auid }}) changed {{ $labels.audit_key }}; exercise 2026-12-31 (seen on the lab): 10 of 10 tests raised every expected finding, in 0.8 to 9.6 seconds. The script first called two of them missed, a naming mismatch fixed with this record; exercise 2026-12-08 (seen on the lab): 7 of 7 tests raised every expected alert; exercise 2026-12-07 (seen on the lab): 6 of 7 tests raised every expected alert; the seventh did not run (#2160)",
+      "comment": "Wazuh homelab-net-user-add (proved in CI): Account created with net user /add: ...; Loki NewUserOrGroupCreated (proved in CI): {{ $labels.host }}: a user or group was created; Loki HostPersistenceChanged (proved in CI): {{ $labels.host }}: {{ $labels.audit_exe }} (auid {{ $labels.audit_auid }}) changed {{ $labels.audit_key }}; atomic 6657864e (proved in CI): raises homelab-user-created, homelab-net-user-add on carbuncle; exercise 2026-12-31 (seen on the lab): 10 of 10 tests raised every expected finding, in 0.8 to 9.6 seconds. The script first called two of them missed, a naming mismatch fixed with this record; exercise 2026-12-08 (seen on the lab): 7 of 7 tests raised every expected alert; exercise 2026-12-07 (seen on the lab): 6 of 7 tests raised every expected alert; the seventh did not run (#2160)",
       "enabled": true,
       "showSubtechniques": false
     },
@@ -194,7 +194,7 @@
     {
       "techniqueID": "T1482",
       "score": 3,
-      "comment": "Wazuh homelab-nltest-domain-trusts (proved in CI): Domain trusts or controllers listed with nltest: ...; exercise 2026-12-31 (seen on the lab): 10 of 10 tests raised every expected finding, in 0.8 to 9.6 seconds. The script first called two of them missed, a naming mismatch fixed with this record; exercise 2026-12-08 (seen on the lab): 7 of 7 tests raised every expected alert",
+      "comment": "Wazuh homelab-nltest-domain-trusts (proved in CI): Domain trusts or controllers listed with nltest: ...; atomic 2e22641d (proved in CI): raises homelab-nltest-domain-trusts on carbuncle; exercise 2026-12-31 (seen on the lab): 10 of 10 tests raised every expected finding, in 0.8 to 9.6 seconds. The script first called two of them missed, a naming mismatch fixed with this record; exercise 2026-12-08 (seen on the lab): 7 of 7 tests raised every expected alert",
       "enabled": true,
       "showSubtechniques": false
     },
@@ -208,7 +208,7 @@
     {
       "techniqueID": "T1547.001",
       "score": 3,
-      "comment": "exercise 2026-12-31 (seen on the lab): 10 of 10 tests raised every expected finding, in 0.8 to 9.6 seconds. The script first called two of them missed, a naming mismatch fixed with this record; exercise 2026-12-08 (seen on the lab): 7 of 7 tests raised every expected alert; exercise 2026-12-07 (seen on the lab): 6 of 7 tests raised every expected alert; the seventh did not run (#2160)",
+      "comment": "atomic e55be3fd (proved in CI): raises windows-sysmon/e7dab51d-f393-5402-b943-bd293ac8cf7a on carbuncle; exercise 2026-12-31 (seen on the lab): 10 of 10 tests raised every expected finding, in 0.8 to 9.6 seconds. The script first called two of them missed, a naming mismatch fixed with this record; exercise 2026-12-08 (seen on the lab): 7 of 7 tests raised every expected alert; exercise 2026-12-07 (seen on the lab): 6 of 7 tests raised every expected alert; the seventh did not run (#2160)",
       "enabled": true,
       "showSubtechniques": false
     },
