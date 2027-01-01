@@ -10,10 +10,15 @@ export function screens(p) {
   let panes = {};
   let rows = []; // this move's lines: { pane, e, at, grow, text }
 
-  function put(pane, e) {
-    panes[pane].append(e);
-    panes[pane].scrollTop = panes[pane].scrollHeight;
+  // Change a pane and keep its newest line in view, unless someone has
+  // scrolled back to read.
+  function add(pane, change) {
+    const out = panes[pane];
+    const following = out.scrollHeight - out.scrollTop - out.clientHeight < 24;
+    change(out);
+    if (following) out.scrollTop = out.scrollHeight;
   }
+  const put = (pane, e) => add(pane, (out) => out.append(e));
   const line = (kind, ...kids) => {
     const e = p.make("p", "", kind);
     e.append(...kids);
@@ -74,8 +79,7 @@ export function screens(p) {
       if (!r.text) continue;
       const n = Math.ceil(r.line.length * Math.min(1, (k - r.at) / r.grow));
       if (n === r.text.textContent.length) continue;
-      r.text.textContent = r.line.slice(0, n);
-      panes[r.pane].scrollTop = panes[r.pane].scrollHeight;
+      add(r.pane, () => (r.text.textContent = r.line.slice(0, n)));
     }
   }
 

@@ -257,7 +257,7 @@
           "alerts": [],
           "witness": { "who": "fenrir", "saw": "a forced sign-in on the network" },
           "screen": {
-            "note": "One command, left out because it can carry a password: Coercer, asking bahamut to connect back over MS-EFSR.",
+            "note": "One command, left out because it can carry a password. It was Coercer, asking bahamut to connect back over MS-EFSR.",
             "wire": [
               { "at": "2026-12-29T10:30:13.790Z", "from": "ragnarok", "to": "bahamut", "what": "ntlm  acooper, success" },
               { "at": "2026-12-29T10:30:13.806Z", "from": "ragnarok", "to": "bahamut", "what": "dce_rpc  epmapper ept_lookup" },

@@ -284,15 +284,15 @@ const SECRETS = {
   "a MAC address": /\b[0-9a-f]{2}([:-][0-9a-f]{2}){5}\b/i,
   "a hash or a key": /\b[0-9a-f]{32,}\b/i,
   "a password flag": /(^|\s)(-p|-P|--?pass(word)?|--?hash(es)?|-H|\/p(ass)?)([\s:=]|$)/,
-  "a new account's password": /\bnet1?\s+user\s+(?!\/)\S+\s+(?!\/)\S+/i,
+  "a new account's password": /\bnet1?\s+user(\s+\/\S+)*\s+[^\s\/]\S*(\s+\/\S+)*\s+[^\s\/]/i,
   "a sign-in with its password": /\/user:|\S+:\S+@|\b(password|passwd|secret|token)\s*[:=]/i,
 };
 const secret = (line) => Object.keys(SECRETS).find((k) => SECRETS[k].test(line.replaceAll("127.0.0.1", "")));
 
 test("a line that carries a secret or an address is refused", () => {
-  for (const line of ["nmap 10.9.8.7", "Coercer coerce -u someone -p x", "nxc smb titan -H x", "net user T1136 Example! /add", "net use \\\\titan\\c$ /user:AD\\someone x",
+  for (const line of ["nmap 10.9.8.7", "Coercer coerce -u someone -p x", "nxc smb titan -H x", "net user T1136 Example! /add", 'net user /add "T1136" "Example!"', "net user /add T1136 /domain x", "net use \\\\titan\\c$ /user:AD\\someone x",
     "secretsdump.py ad/someone:x@titan", `ntlm ${"0123456789abcdef".repeat(2)}`, "conn 02:00:00:aa:bb:cc", "set password=x"]) assert.ok(secret(line), line);
-  for (const line of ["net user /domain", "nc 127.0.0.1 11000", "net use \\\\ragnarok\\IPC$"]) assert.equal(secret(line), undefined, line);
+  for (const line of ["net user /domain", "nc 127.0.0.1 11000", "net use \\\\ragnarok\\IPC$", "net user someone /domain"]) assert.equal(secret(line), undefined, line);
 });
 
 test("the screens name only machines on the map, inside the move, and no secret", () => {
@@ -303,6 +303,7 @@ test("the screens name only machines on the map, inside the move, and no secret"
     for (const { name, start, end, screen } of shown) {
       for (const k of Object.keys(screen)) assert.ok(["ran", "note", "wire"].includes(k), `${name}: ${k}`);
       assert.ok(screen.ran?.length || screen.note, `${name}: nothing ran, and no note says why`);
+      assert.equal(secret(screen.note || ""), undefined, `${name}: ${screen.note}`);
       for (const c of screen.ran || []) {
         assert.ok(c.on in B && c.line, `${name}: ${JSON.stringify(c)}`);
         assert.equal(secret(c.line), undefined, `${name}: ${c.line}`);
