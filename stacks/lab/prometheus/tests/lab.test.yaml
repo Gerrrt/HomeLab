@@ -268,14 +268,80 @@ tests:
                 guest is off, nothing is wrong with Alloy. Otherwise, on the
                 guest, run `docker ps -a --filter name=alloy`. Exited means
                 something stopped it: check `docker inspect` for FinishedAt
-                and OOMKilled, then start it. If it is running, it cannot reach
-                alexander's ingest relay; its metrics wait in its write-ahead
-                log for a bounded time.
+                and OOMKilled, then start it. golem and phoenix run Alloy as a
+                package, not in Docker: there, run `systemctl status alloy`. If
+                it is running, it cannot reach alexander's ingest relay; its
+                metrics wait in its write-ahead log for a bounded time.
               runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-lab-alert.md#the-lab-stack"
               first_step: "Check that garuda is on; then, on it: docker ps -a --filter name=alloy"
       - eval_time: 60m
         alertname: InstanceDown
         exp_alerts: []
+
+  # --- AlloyDown: a guest whose Alloy is the native package -----------------
+  # golem and phoenix have no Docker, so `docker ps` would find nothing there:
+  # the first step must name the systemd unit.
+  - interval: 1m
+    input_series:
+      - series: 'up{job="golem-alloy",instance="golem"}'
+        values: "1x30"
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: AlloyDown
+        exp_alerts: []
+      - eval_time: 60m
+        alertname: AlloyDown
+        exp_alerts:
+          - exp_labels:
+              instance: golem
+              component: lab
+              severity: warning
+              category: availability
+            exp_annotations:
+              summary: "Alloy on golem has stopped reporting to the lab"
+              description: >-
+                Nothing from golem's Alloy has arrived for over ten minutes,
+                so its metrics and its logs are not reaching alexander. If the
+                guest is off, nothing is wrong with Alloy. Otherwise, on the
+                guest, run `docker ps -a --filter name=alloy`. Exited means
+                something stopped it: check `docker inspect` for FinishedAt
+                and OOMKilled, then start it. golem and phoenix run Alloy as a
+                package, not in Docker: there, run `systemctl status alloy`. If
+                it is running, it cannot reach alexander's ingest relay; its
+                metrics wait in its write-ahead log for a bounded time.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-lab-alert.md#the-lab-stack"
+              first_step: "Check that golem is on; then, on it: systemctl status alloy"
+
+  - interval: 1m
+    input_series:
+      - series: 'up{job="phoenix-alloy",instance="phoenix"}'
+        values: "1x30"
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: AlloyDown
+        exp_alerts: []
+      - eval_time: 60m
+        alertname: AlloyDown
+        exp_alerts:
+          - exp_labels:
+              instance: phoenix
+              component: lab
+              severity: warning
+              category: availability
+            exp_annotations:
+              summary: "Alloy on phoenix has stopped reporting to the lab"
+              description: >-
+                Nothing from phoenix's Alloy has arrived for over ten minutes,
+                so its metrics and its logs are not reaching alexander. If the
+                guest is off, nothing is wrong with Alloy. Otherwise, on the
+                guest, run `docker ps -a --filter name=alloy`. Exited means
+                something stopped it: check `docker inspect` for FinishedAt
+                and OOMKilled, then start it. golem and phoenix run Alloy as a
+                package, not in Docker: there, run `systemctl status alloy`. If
+                it is running, it cannot reach alexander's ingest relay; its
+                metrics wait in its write-ahead log for a bounded time.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-lab-alert.md#the-lab-stack"
+              first_step: "Check that phoenix is on; then, on it: systemctl status alloy"
 
   # --- AlloyDown: quiet when on-demand eden is shut down ---------------------
   # eden is off between sessions (ADR-0079), so its agent going quiet at the
@@ -391,7 +457,7 @@ tests:
                 itself, so the drift alert cannot fire. Check that morpheus
                 still serves NTP on the ImaginationLAN interface.
               runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-lab-alert.md#the-domains-clocks"
-              first_step: "Check that morpheus still serves NTP on ImaginationLAN: ntpq -p there"
+              first_step: "On bahamut: w32tm /stripchart /computer:10.0.30.1 /samples:5 /dataonly"
       # The drift rule is silent for this input, which is the whole point of
       # there being two rules. If this expectation ever fails, one of them has
       # become redundant and the pair should be revisited.
@@ -872,7 +938,7 @@ tests:
                 build-the-backup-guest.md §9 does, check it boots, destroy it,
                 and record it in the changelog.
               runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-the-backup-guest.md#9-prove-it-one-backup-one-restore-then-delete-both"
-              first_step: "Restore one guest's newest nightly to VMID 979 on Saruman, check it boots, then destroy it"
+              first_step: "Restore a nightly to VMID 979 on Saruman; turn off autostart and unlink its NIC before boot"
 
   - interval: 1m
     input_series:

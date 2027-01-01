@@ -228,11 +228,16 @@ groups:
             the guest is off, nothing is wrong with Alloy. Otherwise, on the
             guest, run `docker ps -a --filter name=alloy`. Exited means
             something stopped it: check `docker inspect` for FinishedAt and
-            OOMKilled, then start it. If it is running, it cannot reach
-            alexander's ingest relay; its metrics wait in its write-ahead log
+            OOMKilled, then start it. golem and phoenix run Alloy as a package,
+            not in Docker: there, run `systemctl status alloy`. If it is
+            running, it cannot reach alexander's ingest relay; its metrics wait in its write-ahead log
             for a bounded time.
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-lab-alert.md#the-lab-stack"
-          first_step: "Check that {{ $labels.instance }} is on; then, on it: docker ps -a --filter name=alloy"
+          # golem and phoenix have no Docker; their Alloy is the native package.
+          first_step: >-
+            Check that {{ $labels.instance }} is on; then, on it:
+            {{ if match "^(golem|phoenix)$" $labels.instance }}systemctl status alloy
+            {{- else }}docker ps -a --filter name=alloy{{ end }}
 
       # The estate's rule of the same name (stack.rules.yaml), on the lab's
       # relay: a token's pushes named a job that is not its host's own. On
@@ -718,7 +723,7 @@ groups:
             itself, so the drift alert cannot fire. Check that morpheus still
             serves NTP on the ImaginationLAN interface.
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-lab-alert.md#the-domains-clocks"
-          first_step: "Check that morpheus still serves NTP on ImaginationLAN: ntpq -p there"
+          first_step: "On {{ $labels.instance }}: w32tm /stripchart /computer:10.0.30.1 /samples:5 /dataonly"
 
       # The four servers run evaluation media, and ADR-0029's answer to "an
       # estate that has to be rebuilt every 180 days is one that will not be
@@ -944,7 +949,7 @@ groups:
             build-the-backup-guest.md §9 does, check it boots, destroy it,
             and record it in the changelog.
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-the-backup-guest.md#9-prove-it-one-backup-one-restore-then-delete-both"
-          first_step: "Restore one guest's newest nightly to VMID 979 on Saruman, check it boots, then destroy it"
+          first_step: "Restore a nightly to VMID 979 on Saruman; turn off autostart and unlink its NIC before boot"
 
       # The collector stopped, which is not PBS being fine: every rule above
       # reads its last answer and cannot fire on a new failure. Three hours is

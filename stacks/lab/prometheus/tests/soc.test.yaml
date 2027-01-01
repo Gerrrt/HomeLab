@@ -273,7 +273,7 @@ tests:
                 the manager container, then its certificate against
                 wazuh.indexer.
               runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-lab-alert.md#the-wazuh-indexer"
-              first_step: "On odin: docker logs soc-wazuh-manager, once the description has said which case this is"
+              first_step: "On odin: docker logs soc-wazuh-manager, and look for filebeat"
       - eval_time: 160m
         alertname: WazuhIngestionStalled
         exp_alerts: []
@@ -348,7 +348,7 @@ tests:
                 elasticsearch_index_stats_indexing_index_total on wazuh-alerts-*,
                 then that odin's Alloy is pushing.
               runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-lab-alert.md#the-wazuh-indexer"
-              first_step: "On odin: docker logs soc-wazuh-manager, once the description has said which case this is"
+              first_step: "Check `indices = true` and the relabel in stacks/soc/alloy/opensearch.alloy"
 
   # --- WazuhAgentsNotConnected: a running guest the SOC cannot see (#1038) --
   # Four domain guests answer; ramuh's agent is not Active. carbuncle is off.

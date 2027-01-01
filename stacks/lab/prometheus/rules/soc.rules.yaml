@@ -238,7 +238,11 @@ groups:
             its relabel keeps elasticsearch_index_stats_indexing_index_total
             on wazuh-alerts-*, then that odin's Alloy is pushing.{{ end }}
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-lab-alert.md#the-wazuh-indexer"
-          first_step: "On odin: docker logs soc-wazuh-manager, once the description has said which case this is"
+          # The same query as the description's, so the two name the same case.
+          first_step: >-
+            {{ with query `count(elasticsearch_index_stats_indexing_index_total{job="wazuh-indexer",
+            index=~"wazuh-alerts-.+"})` }}On odin: docker logs soc-wazuh-manager, and look for filebeat
+            {{- else }}Check `indices = true` and the relabel in stacks/soc/alloy/opensearch.alloy{{ end }}
 
   # --- The manager, read off its own state (#1038) ------------------------
   #

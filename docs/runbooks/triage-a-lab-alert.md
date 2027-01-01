@@ -78,8 +78,9 @@ is the one on `alexander`, which only Hicks can open.
    ```
 
    If it exited, `docker inspect` shows `FinishedAt` and `OOMKilled`; then
-   start it. If it is running, it cannot reach `alexander`. On a guest
-   that runs Alloy as a package, such as `golem`, it is `systemctl status alloy`.
+   start it. If it is running, it cannot reach `alexander`. `golem`
+   and `phoenix` run Alloy as a package, with no Docker, so there it is
+   `systemctl status alloy`.
 6. **`IngestRelayDroppingSeries`.** A guest's token was used to push a job that
    is not its own. If you gave that agent a new job, allow it in
    `stacks/lab/ingest-relay/relay.alloy`. If nobody did, treat it as a security
