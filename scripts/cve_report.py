@@ -37,7 +37,9 @@ WHAT EACH RUN DOES TO THE ISSUE
 WHAT "NEW" IS MEASURED AGAINST. Not the rendered tables: they are cut to fit
 GitHub's limit on a body. The body carries every finding ID of the last scan, by
 repository, in a hidden marker, zlib-compressed and base64-encoded, and the next
-scan compares against that. A body whose marker cannot be read (edited by hand)
+scan compares against that. Past RECORD_LIMIT the longest lists are cut to a
+fingerprint, which still shows that a repository's findings changed but not
+which are new, and the comment says so. A body whose marker cannot be read (edited by hand)
 announces everything again, which is the loud way to be wrong. The first run
 reads the per-repository issues' own markers, so the move announces nothing.
 
@@ -82,6 +84,7 @@ from __future__ import annotations
 import argparse
 import base64
 import dataclasses
+import hashlib
 import json
 import os
 import pathlib
@@ -110,6 +113,8 @@ UNCOMPARABLE = re.compile(r"^v0\.0\.0-\d{14}-[0-9a-f]{12}\+dirty$")
 
 # An issue body is capped at 65,536 characters; leave room for the frame.
 BODY_LIMIT = 60_000
+# The record's share of that. Past it, the longest lists become fingerprints.
+RECORD_LIMIT = 30_000
 SUMMARY_ROWS_PER_IMAGE = 50
 # A finding in at least this many repositories is one upstream fix to wait for.
 SHARED_BY = 3
@@ -398,17 +403,43 @@ def repo_name() -> str:
     return os.environ.get("GITHUB_REPOSITORY", "Gerrrt/HomeLab")
 
 
+def unscanned(images: list[Image], carried: dict[str, set[str]]) -> set[str]:
+    """The repositories this run cannot give a full count for."""
+    return set(carried) | {i.repo for i in images if i.findings is None}
+
+
 def issue_title(images: list[Image], carried: dict[str, set[str]]) -> str:
     listed = [i for i in images if i.findings and i.repo not in carried]
     crit = sum(i.count("CRITICAL") for i in listed)
     high = sum(i.count("HIGH") for i in listed)
     repos = {i.repo for i in listed} | set(carried)
-    return f"Fixable CVEs in {len(repos)} pinned image(s) ({crit} critical, {high} high)"
+    counts = f"{crit} critical, {high} high"
+    if missing := unscanned(images, carried):
+        counts = f"at least {counts}; {len(missing)} not fully scanned"
+    return f"Fixable CVEs in {len(repos)} pinned image(s) ({counts})"
+
+
+def fingerprint(ids: set[str]) -> str:
+    """Stands in the record for a list of IDs too long to keep: it still tells
+    a changed list from an unchanged one. No finding ID starts with `=`."""
+    return f"={len(ids)}:{hashlib.sha256(chr(10).join(sorted(ids)).encode('utf-8')).hexdigest()[:16]}"
+
+
+def fingerprinted(ids: set[str]) -> str:
+    """The fingerprint a recorded list was cut to, or "" if it has its IDs."""
+    return next((i for i in ids if i.startswith("=")), "")
 
 
 def encode_seen(seen: dict[str, set[str]]) -> str:
-    raw = json.dumps({r: sorted(ids) for r, ids in sorted(seen.items())}, separators=(",", ":")).encode("utf-8")
-    return f"<!-- cve-scan-seen: {base64.b64encode(zlib.compress(raw, 9)).decode('ascii')} -->"
+    kept = dict(seen)
+    longest = sorted((r for r in kept if not fingerprinted(kept[r])), key=lambda r: (-len(kept[r]), r))
+    while True:
+        raw = json.dumps({r: sorted(ids) for r, ids in sorted(kept.items())}, separators=(",", ":")).encode("utf-8")
+        marker = f"<!-- cve-scan-seen: {base64.b64encode(zlib.compress(raw, 9)).decode('ascii')} -->"
+        if len(marker) <= RECORD_LIMIT or not longest:
+            return marker
+        repo = longest.pop(0)
+        kept[repo] = {fingerprint(kept[repo])}
 
 
 def previous_seen(body: str) -> dict[str, set[str]] | None:
@@ -457,7 +488,9 @@ def waived_note(images: list[Image]) -> str:
     return f" Not affected by a VEX statement in `vex/` (ADR-0186): {shorten(ids, 20)}."
 
 
-def shorten(ids: list[str], limit: int) -> str:
+def shorten(ids: list[str], limit: int | None) -> str:
+    if limit is None:
+        return ", ".join(ids)
     return ", ".join(ids[:limit]) + (f" and {len(ids) - limit} more" if len(ids) > limit else "")
 
 
@@ -504,39 +537,60 @@ def issue_body(images: list[Image], seen: dict[str, set[str]], carried: dict[str
             "The fix is normally the Dependabot bump for the image. Where upstream has not released one, "
             "the fixed versions say what to wait for. Every finding is in the run's job summary."
         ),
-        "",
-        "| Image | Stacks | Critical | High |",
-        "|---|---|---:|---:|",
     ]
-    head += [f"| `{i.name}` | {', '.join(i.stacks)} | {i.count('CRITICAL')} | {i.count('HIGH')} |" for i in fixable]
-    if carried:
-        head += ["", "Not scanned this time, so kept from the last scan:", ""]
-        head += [f"- `{repo}`: {len(ids)} finding ID(s)" for repo, ids in sorted(carried.items())]
-    head += shared_table(fixable)
+    rows = [f"| `{i.name}` | {', '.join(i.stacks)} | {i.count('CRITICAL')} | {i.count('HIGH')} |" for i in fixable]
+    missing = sorted(unscanned(images, carried))
     covered = [i for i in sorted(images, key=lambda i: i.name) if i.waived]
-    foot: list[str] = []
-    if covered:
-        foot += ["", "### Not affected (VEX)", "", "The reasons are in `vex/` and in the job summary (ADR-0186).", ""]
-        foot += [f"- `{i.name}`: {shorten(sorted({w.finding.id for w in i.waived}), 20)}" for i in covered]
+    shared = shared_table(fixable)
     note = uncompared_note(images).strip()
-    foot += ["", note] if note else []
+    foot = ["", note] if note else []
     foot += ["", "---", "Written by `.github/workflows/cve-scan.yml`" + (f" in [this run]({url})." if url else ".")]
 
-    def render(limit: int | None) -> str:
-        sections = [] if limit == 0 else ["", "### By image"]
-        for i in fixable if limit != 0 else []:
-            sections += ["", "<details>", f"<summary><code>{i.name}</code></summary>", "", f"Digest: `{i.digest}`.", ""]
-            sections += [*findings_table(i.findings or [], limit), "", "</details>"]
-        return "\n".join(head + sections + foot)
+    def last_record(repo: str, ids: int | None) -> str:
+        kept = carried.get(repo, set())
+        if cut := fingerprinted(kept):
+            return f"{cut[1:].split(':')[0]} finding ID(s), too many for the record to name"
+        return f"{len(kept)} finding ID(s): {shorten(sorted(kept), ids)}" if kept else "no earlier record"
+
+    def capped(lines: list[str], limit: int | None) -> list[str]:
+        more = len(lines) - limit if limit is not None else 0
+        return [*lines[:limit], "", f"…and {more} more."] if more > 0 else lines
+
+    def render(table: int | None, ids: int | None, images_shown: int | None) -> str:
+        out = [*head, "", "| Image | Stacks | Critical | High |", "|---|---|---:|---:|", *capped(rows, images_shown)]
+        if missing:
+            out += ["", "Not fully scanned this time, so not in the counts. What the last scan recorded:", ""]
+            out += capped([f"- `{repo}`: {last_record(repo, ids)}" for repo in missing], images_shown)
+        out += shared
+        if table != 0:
+            out += ["", "### By image"]
+            for i in fixable:
+                out += ["", "<details>", f"<summary><code>{i.name}</code></summary>", "", f"Digest: `{i.digest}`.", ""]
+                out += [*findings_table(i.findings or [], table), "", "</details>"]
+        if covered:
+            out += [
+                "",
+                "### Not affected (VEX)",
+                "",
+                "The reasons are in `vex/` and in the job summary (ADR-0186).",
+                "",
+            ]
+            lines = [f"- `{i.name}`: {shorten(sorted({w.finding.id for w in i.waived}), ids)}" for i in covered]
+            out += capped(lines, images_shown)
+        return "\n".join(out + foot)
 
     # Too long for an issue: drop rows from the bottom of every image's table,
-    # and at last the tables themselves. A body over the limit would make
-    # `gh issue create/edit` fail; the counts above are kept whatever happens.
-    for limit in (None, 100, 50, 25, 12, 6, 3):
-        body = render(limit)
+    # then the tables, then finding IDs, and at last images. A body over the
+    # limit would make `gh issue create/edit` fail. encode_seen() bounds the
+    # record itself, so the last step fits for a thousand repositories.
+    steps: list[tuple[int | None, int | None, int | None]] = [(n, None, None) for n in (None, 100, 50, 25, 12, 6, 3, 0)]
+    steps += [(0, 20, None), (0, 3, None), (0, 3, 100), (0, 3, 25)]
+    body = ""
+    for step in steps:
+        body = render(*step)
         if len(body) <= BODY_LIMIT:
-            return body
-    return render(0)
+            break
+    return body
 
 
 def plan(images: list[Image], existing: list[dict], complete: bool = True) -> tuple[list[Action], list[str]]:
@@ -582,7 +636,14 @@ def plan(images: list[Image], existing: list[dict], complete: bool = True) -> tu
 
     lines = []
     for repo, ids in sorted(current.items()):
-        if new := sorted(ids - before.get(repo, set())):
+        was = before.get(repo, set())
+        if cut := fingerprinted(was):
+            if cut != fingerprint(ids):
+                lines.append(
+                    f"- Changed in `{repo}`: {len(ids)} finding ID(s), {cut[1:].split(':')[0]} last time. "
+                    "The list was too long to record, so which are new is not known."
+                )
+        elif new := sorted(ids - was):
             lines.append(f"- New in `{repo}`: {shorten(new, COMMENT_IDS)}.")
     for repo in sorted(before.keys() - seen.keys()):
         imgs = repos.get(repo)
@@ -664,6 +725,8 @@ def sync(images: list[Image], dry_run: bool, complete: bool = True) -> int:
 
 def self_test() -> int:
     failures = []
+    # In CI the run's own link would be added to every comment compared below.
+    os.environ.pop("GITHUB_RUN_ID", None)
 
     def check(name: str, cond: bool) -> None:
         print(f"{GREEN}PASS{OFF} {name}" if cond else f"{RED}FAIL{OFF} {name}")
@@ -813,8 +876,10 @@ def self_test() -> int:
     check("one issue, edited, and nothing else touched", [(a.kind, a.number) for a in actions] == [("edit", 1)])
     edit = actions[0]
     check(
-        "title counts repositories and findings", edit.title == "Fixable CVEs in 3 pinned image(s) (2 critical, 2 high)"
+        "title counts repositories and findings, and says the count is short",
+        edit.title == "Fixable CVEs in 3 pinned image(s) (at least 2 critical, 2 high; 1 not fully scanned)",
     )
+    check("title: every image scanned, a plain count", issue_title(images[:1], {}).endswith("(1 critical, 1 high)"))
     check("postgres: the comment names only the new finding", "New in `postgres`: CVE-2026-0002." in edit.comment)
     check("python: a new image is announced", "New in `python`: CVE-2026-0001, CVE-2026-0002." in edit.comment)
     check("caddy: the comment says it is clean", "- Clean: `caddy:2.11.4`." in edit.comment)
@@ -823,7 +888,10 @@ def self_test() -> int:
         "postgres: only the fixable tag is listed", "postgres:18.6" in edit.body and "postgres:17.11" not in edit.body
     )
     check("the row names the stack", "| `postgres:18.6` | sensitive | 1 | 1 |" in edit.body)
-    check("vaultwarden: a scan error keeps its record", "- `vaultwarden/server`: 1 finding ID(s)" in edit.body)
+    check(
+        "vaultwarden: a scan error still names its findings",
+        "- `vaultwarden/server`: 1 finding ID(s): CVE-2026-0009" in edit.body,
+    )
     check("vaultwarden: and is neither clean nor new", "vaultwarden" not in edit.comment)
     check("vaultwarden: and says so", any("vaultwarden/server" in w for w in warnings))
     check(
@@ -838,6 +906,15 @@ def self_test() -> int:
 
     again, _ = plan(images, [{"number": 1, "body": edit.body}])
     check("the same picture twice: edited, no comment", again[0].kind == "edit" and again[0].comment == "")
+    os.environ["GITHUB_RUN_ID"] = "55"
+    linked, _ = plan(images, [last])
+    still, _ = plan(images, [{"number": 1, "body": edit.body}])
+    del os.environ["GITHUB_RUN_ID"]
+    check(
+        "in a workflow run, the comment and the body link to it",
+        all("/runs/55)" in t for t in (linked[0].comment, linked[0].body)),
+    )
+    check("and the link alone is not a comment", still[0].comment == "")
     made, _ = plan(images, [])
     check("no issue open: created, no comment", [(a.kind, a.comment) for a in made] == [("create", "")])
     clean = [Image("caddy:2@sha256:cc", ["lab"], [])]
@@ -849,6 +926,8 @@ def self_test() -> int:
     half = [Image("new/app:1@sha256:dd", ["lab"], None, "timeout"), Image("new/app:2@sha256:de", ["lab"], vuln)]
     (first,), _ = plan(half, [])
     check("a failed tag with no record does not hide its sibling", previous_seen(first.body) == {"new/app": both_ids})
+    check("a failed tag with no record is still named", "- `new/app`: no earlier record" in first.body)
+    check("and its sibling's count is called short", "at least 1 critical" in first.title)
     actions, warnings = plan(images, [{"number": 1, "body": f"{TRACKER_MARKER}\n<!-- cve-scan-seen: !!! -->"}])
     check("an unreadable record announces everything", "New in `postgres`: CVE-2026-0001" in actions[0].comment)
     check("and is warned about", any("cannot be read" in w for w in warnings))
@@ -898,6 +977,41 @@ def self_test() -> int:
     (made,), _ = plan(wide, [])
     check("a body too long even at three rows an image drops the tables", len(made.body) <= BODY_LIMIT)
     check("and keeps a row per image, in name order", made.body.index("`img001:1`") < made.body.index("`img300:1`"))
+
+    # 50 repositories with 500 findings of their own: the record alone is over
+    # GitHub's limit unless its longest lists are cut to fingerprints.
+    def crowd(repos: int, each: int) -> list[Image]:
+        ids = (f"CVE-2026-{hashlib.sha256(str(n).encode()).hexdigest()[:12]}" for n in range(repos * each))
+        return [
+            Image(
+                f"img{r:04}:1@sha256:aa",
+                ["lab"],
+                [Finding(next(ids), "HIGH", "p", "1", "2", "", "") for _ in range(each)],
+            )
+            for r in range(repos)
+        ]
+
+    packed_full = crowd(50, 500)
+    (made,), _ = plan(packed_full, [])
+    kept = previous_seen(made.body) or {}
+    check("a record too long is cut, and the whole body fits", len(made.body) <= BODY_LIMIT)
+    check("the cut record still has every repository", len(kept) == 50 and any(map(fingerprinted, kept.values())))
+    again, _ = plan(packed_full, [{"number": 22, "body": made.body}])
+    check("an unchanged report against a cut record announces nothing", again[0].comment == "")
+    cut = next(i for i in packed_full if fingerprinted(kept[i.repo]))
+    cut.findings = [*(cut.findings or []), vuln[0]]
+    again, _ = plan(packed_full, [{"number": 22, "body": made.body}])
+    check(
+        "a changed one names only its repository",
+        again[0].comment.startswith(f"- Changed in `{cut.repo}`: 501 finding ID(s), 500 last time.")
+        and again[0].comment.count("\n- ") == 0,
+    )
+    cut.findings = None
+    again, _ = plan(packed_full, [{"number": 22, "body": made.body}])
+    check("a failed scan keeps a cut record", (previous_seen(again[0].body) or {})[cut.repo] == kept[cut.repo])
+    check("and gives its count", f"- `{cut.repo}`: 500 finding ID(s), too many" in again[0].body)
+    (made,), _ = plan([dataclasses.replace(i, stacks=["stack"] * 10) for i in crowd(1000, 1)], [])
+    check("a row per image that does not fit is cut too", len(made.body) <= BODY_LIMIT and "more." in made.body)
 
     go = [
         Finding("GO-2026-1234", "HIGH", "stdlib", "1.22.0", "1.22.5", "", ""),
@@ -980,6 +1094,9 @@ def self_test() -> int:
         "vex: a covered ID is not recorded as an open finding",
         previous_seen(made.body) == {both.repo: {"CVE-2026-0001", "CVE-2026-0002"}},
     )
+    answered = [Waived(f, "", "") for f in many[:30]]
+    (made,), _ = plan([Image(ag.ref, ["lab"], vuln, waived=answered)], [])
+    check("vex: every covered finding is named while it fits", all(w.finding.id in made.body for w in answered))
     check("vex: nothing covered, nothing said", waived_note([Image("caddy:2@sha256:aa", ["lab"], [])]) == "")
 
     # sync() against a stand-in for gh: the order of its calls, and the new

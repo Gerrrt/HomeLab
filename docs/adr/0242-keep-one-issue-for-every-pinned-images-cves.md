@@ -29,7 +29,11 @@ grouping only the images that share a cause.**
 - **A comment is the notification.** The scan comments only when an image gains
   a finding, comes clean or stops being pinned.
 - **Unknown is not clean.** An image that could not be scanned keeps what the
-  last scan recorded, and the issue says so.
+  last scan recorded. The issue names those findings, and its title says the
+  count is short.
+- **The body is kept under GitHub's limit.** When the tables are not enough to cut, the longest
+  lists in the hidden record become fingerprints. The next scan can then say
+  that an image's findings changed, but not which are new.
 - **The reasons behind a VEX statement move to the job summary.** The issue
   still names each covered finding and its image. Every other rule of ADR-0186
   stands.
