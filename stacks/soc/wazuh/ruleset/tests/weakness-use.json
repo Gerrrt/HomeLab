@@ -1,5 +1,5 @@
 {
-  "about": "On Wazuh 5.0 (ADR-0219). Ported case for case from 4.14's, against homelab-100120 to homelab-100125 and homelab-100131. scripts/wazuh5_ruleset.py replay runs each through the indexer's logtest. soc's file says where its events come from: The #449 and ADR-0141 weaknesses being USED, against rules 100122 to 100125, and near misses that must stay quiet: AS-REP roasting, a single-SPN Kerberoast, S4U2Proxy delegation and a computer account made from the quota. The events are built from Microsoft's field documentation, not captured on the lab. Windows writes - in an unused field and the manager's decoder drops it, so the cases carry the - as a DC would.",
+  "about": "On Wazuh 5.0 (ADR-0219). Ported case for case from 4.14's, against homelab-100120 to homelab-100125, homelab-100131, homelab-100132 and homelab-100133. scripts/wazuh5_ruleset.py replay runs each through the indexer's logtest. soc's file says where its events come from: The #449 and ADR-0141 weaknesses being USED, against rules 100122 to 100125, and near misses that must stay quiet: AS-REP roasting, a single-SPN Kerberoast, S4U2Proxy delegation and a computer account made from the quota. The events are built from Microsoft's field documentation, not captured on the lab. Windows writes - in an unused field and the manager's decoder drops it, so the cases carry the - as a DC would. The homelab-100133 cases were written for 5.0 and have no 4.14 twin.",
   "cases": [
     {
       "name": "a TGT without pre-authentication fires homelab-100122",
@@ -335,6 +335,201 @@
       "data": {
         "PipeName": "\\spoolss",
         "Image": "C:\\Windows\\System32\\spoolsv.exe"
+      },
+      "expect": null
+    },
+    {
+      "name": "an NTLM sign-in to a DC as the roasted svc-sql fires homelab-100133",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "SubjectUserName": "-",
+        "TargetUserName": "svc-sql",
+        "TargetDomainName": "AD",
+        "LogonType": "3",
+        "AuthenticationPackageName": "NTLM",
+        "IpAddress": "10.0.30.32"
+      },
+      "expect": "homelab-100133"
+    },
+    {
+      "name": "a Kerberos sign-in to a member as svc-web, by its UPN in capitals, fires homelab-100133",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "titan",
+      "data": {
+        "SubjectUserName": "-",
+        "TargetUserName": "SVC-WEB@AD.MATRIX.ELYSIUM",
+        "TargetDomainName": "AD",
+        "LogonType": "3",
+        "AuthenticationPackageName": "Kerberos",
+        "IpAddress": "::ffff:10.0.30.32"
+      },
+      "expect": "homelab-100133"
+    },
+    {
+      "name": "a sign-in to ramuh itself as svc-sql, from elsewhere, fires homelab-100133",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "ramuh",
+      "data": {
+        "SubjectUserName": "-",
+        "TargetUserName": "svc-sql",
+        "TargetDomainName": "AD",
+        "LogonType": "3",
+        "AuthenticationPackageName": "NTLM",
+        "IpAddress": "10.0.50.30"
+      },
+      "expect": "homelab-100133"
+    },
+    {
+      "name": "an RDP sign-in as svc-backup fires homelab-100133",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "ramuh",
+      "data": {
+        "SubjectUserName": "-",
+        "TargetUserName": "svc-backup",
+        "TargetDomainName": "AD",
+        "LogonType": "10",
+        "AuthenticationPackageName": "Negotiate",
+        "IpAddress": "10.0.30.32"
+      },
+      "expect": "homelab-100133"
+    },
+    {
+      "name": "a sign-in to a DC as svc-sql from an address that only starts like ramuh's fires homelab-100133",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "SubjectUserName": "-",
+        "TargetUserName": "svc-sql",
+        "TargetDomainName": "AD",
+        "LogonType": "3",
+        "AuthenticationPackageName": "NTLM",
+        "IpAddress": "10.0.30.530"
+      },
+      "expect": "homelab-100133"
+    },
+    {
+      "name": "a sign-in to a DC as svc-sql from ramuh, where SQL Server runs as it, does not",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "SubjectUserName": "-",
+        "TargetUserName": "svc-sql",
+        "TargetDomainName": "AD",
+        "LogonType": "3",
+        "AuthenticationPackageName": "Kerberos",
+        "IpAddress": "::ffff:10.0.30.53"
+      },
+      "expect": null
+    },
+    {
+      "name": "svc-sql starting its service on ramuh does not",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "ramuh",
+      "data": {
+        "SubjectUserName": "-",
+        "TargetUserName": "svc-sql",
+        "TargetDomainName": "AD",
+        "LogonType": "5",
+        "AuthenticationPackageName": "Negotiate",
+        "IpAddress": "-"
+      },
+      "expect": null
+    },
+    {
+      "name": "a network logon as svc-web on ramuh with no address does not",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "ramuh",
+      "data": {
+        "SubjectUserName": "-",
+        "TargetUserName": "svc-web",
+        "TargetDomainName": "AD",
+        "LogonType": "3",
+        "AuthenticationPackageName": "Negotiate",
+        "IpAddress": "-"
+      },
+      "expect": null
+    },
+    {
+      "name": "a sign-in as svc-sql over loopback does not",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "ramuh",
+      "data": {
+        "SubjectUserName": "-",
+        "TargetUserName": "svc-sql",
+        "TargetDomainName": "AD",
+        "LogonType": "3",
+        "AuthenticationPackageName": "NTLM",
+        "IpAddress": "::1"
+      },
+      "expect": null
+    },
+    {
+      "name": "a sign-in as svc-sql over IPv4-mapped loopback does not",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "ramuh",
+      "data": {
+        "SubjectUserName": "-",
+        "TargetUserName": "svc-sql",
+        "TargetDomainName": "AD",
+        "LogonType": "3",
+        "AuthenticationPackageName": "NTLM",
+        "IpAddress": "::ffff:127.0.0.1"
+      },
+      "expect": null
+    },
+    {
+      "name": "a network logon as svc-sql on another host with no address fires homelab-100133",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "titan",
+      "data": {
+        "SubjectUserName": "-",
+        "TargetUserName": "svc-sql",
+        "TargetDomainName": "AD",
+        "LogonType": "3",
+        "AuthenticationPackageName": "NTLM",
+        "IpAddress": "-"
+      },
+      "expect": "homelab-100133"
+    },
+    {
+      "name": "a sign-in as an account whose name only starts like svc-sql does not",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "SubjectUserName": "-",
+        "TargetUserName": "svc-sql2",
+        "TargetDomainName": "AD",
+        "LogonType": "3",
+        "AuthenticationPackageName": "NTLM",
+        "IpAddress": "10.0.30.32"
+      },
+      "expect": null
+    },
+    {
+      "name": "an ordinary user's network sign-in does not",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "titan",
+      "data": {
+        "SubjectUserName": "-",
+        "TargetUserName": "jsmith",
+        "TargetDomainName": "AD",
+        "LogonType": "3",
+        "AuthenticationPackageName": "NTLM",
+        "IpAddress": "10.0.30.54"
       },
       "expect": null
     }

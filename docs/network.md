@@ -499,9 +499,9 @@ though not the only one — ImaginationLAN has two host-scoped passes to
 | laptop-02 | `10.0.50.80` | `4c:ea:41:xx:xx:xx` | Apple MacBook Pro[^MacBook] | macOS 26 | Roaming | Laptop |
 | workstation-01 | `10.0.50.69` | `e8:f6:73:xx:xx:xx` | Microsoft Surface Laptop 6[^Surface] | Windows 11 | Roaming | Corporate |
 | workstation-02 | `10.0.50.70` | `4c:ea:41:xx:xx:xx` | Microsoft Surface Laptop 6[^Surface] | Windows 11 | Roaming | Corporate |
-| mobile-01 | pool | `ce:2a:e8:xx:xx:xx` | Apple iPhone[^iPhone16] | iOS 26 | Roaming | Phone |
-| mobile-02 | pool | `fa:cc:aa:xx:xx:xx` | Google Pixel[^Pixel] | Android 13 | Roaming | Phone |
-| wearable-01 | `10.0.50.14` | `f6:b8:72:xx:xx:xx` | Apple Watch[^Watch10] | watchOS 26 | Roaming | Watch |
+| mobile-01 | pool | `ce:2a:e8:xx:xx:xx` | Apple iPhone[^iPhone16] | iOS 27 | Roaming | Phone |
+| mobile-02 | pool | `fa:cc:aa:xx:xx:xx` | Google Pixel[^Pixel] | Android 17 | Roaming | Phone |
+| wearable-01 | `10.0.50.14` | `f6:b8:72:xx:xx:xx` | Apple Watch[^Watch10] | watchOS 27 | Roaming | Watch |
 | heimdall | `10.0.50.15` | `88:a2:9e:xx:xx:xx` | Raspberry Pi 5 | Raspberry Pi OS 13 | Office, in the basement | Wall dashboard |
 | devbox-linux | `10.0.50.30` | `bc:24:11:xx:xx:xx` | KVM guest on `Saruman` | Ubuntu 26.04 LTS | Rack U3 | Offensive dev workstation (Linux), on demand ([ADR-0216](adr/0216-put-the-offensive-dev-vms-on-hicks-not-the-range.md)) |
 | devbox-win | `10.0.50.31` | `bc:24:11:xx:xx:xx` | KVM guest on `Saruman` | Windows 11 | Rack U3 | Offensive dev workstation (Windows + Visual Studio), on demand ([ADR-0216](adr/0216-put-the-offensive-dev-vms-on-hicks-not-the-range.md)) |
@@ -884,7 +884,7 @@ Where things get broken on purpose.
 | dot-arch | `10.0.30.94` | `bc:24:11:xx:xx:xx` | KVM guest on `Saruman` | Arch Linux | Rack U3 | Dotfiles test VM, on demand |
 | dot-alpine | `10.0.30.95` | `bc:24:11:xx:xx:xx` | KVM guest on `Saruman` | Alpine Linux 3.24, until it is re-cloned | Rack U3 | Dotfiles test VM, on demand |
 | dot-gentoo | `10.0.30.96` | `bc:24:11:xx:xx:xx` | KVM guest on `Saruman` | Gentoo Linux (systemd) | Rack U3 | Dotfiles test VM, on demand |
-| dot-nixos | `10.0.30.97` | `bc:24:11:xx:xx:xx` | KVM guest on `Saruman` | NixOS 26.05 | Rack U3 | Dotfiles test VM, on demand |
+| dot-nixos | `10.0.30.97` | `bc:24:11:xx:xx:xx` | KVM guest on `Saruman` | NixOS 26.11 | Rack U3 | Dotfiles test VM, on demand |
 | dot-windows | `10.0.30.98` | `bc:24:11:xx:xx:xx` | KVM guest on `Saruman` | Windows 11 Pro (unactivated) | Rack U3 | Dotfiles test VM, on demand |
 
 ### Notes
@@ -1022,6 +1022,7 @@ Where things get broken on purpose.
   `dot-opensuse`, `.94` `dot-arch`, `.95` `dot-alpine`, `.96` `dot-gentoo`,
   `.97` `dot-nixos`, `.98` `dot-windows`. `.91`, `.92` and `.98` were built
   on 2026-10-08 and `.93`–`.97` on 2026-10-09, and are in the table above.
+  `.97` was re-cloned with NixOS 26.11 on 2026-12-31.
   `dot-alpine` runs Alpine Linux 3.24 (3.24.2, read 2026-12-30). Its template,
   907 (`tpl-alpine`), was rebuilt with Alpine 3.25 on 2026-12-22, and a full
   clone does not follow its template, so the guest stays on 3.24 until 195 is
