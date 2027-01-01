@@ -38,8 +38,8 @@ sentence about what someone should do.**
   one's own claim with the day it was last proven. The panel is always there,
   where ADR-0180 showed it only when something was wrong.
 - **What went:** the CPU figures, the eero tile, the speed test's ping, the WAN
-  traffic and its sparkline. None of them asks anything of anyone, and Grafana
-  has them all. Their alerts still fire, and still reach the wall.
+  traffic and its sparkline. None of them asks anything of anyone. Glance's
+  Network page has the eeros, and Grafana the rest. Their alerts still fire, and still reach the wall.
 
 ## Consequences
 
