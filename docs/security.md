@@ -628,7 +628,9 @@ keys under `certificates/` among them.
   ([ADR-0146](adr/0146-let-glance-read-mealies-meal-plan-with-a-user-of-its-own.md)).
 - **The wall page** answers fixed queries written in the Caddyfile. The caller
   picks a name, never a query, and only GET and HEAD are served
-  ([ADR-0119](adr/0119-put-the-office-wall-dashboard-on-a-pi-5-on-hicks.md)). Its
+  ([ADR-0119](adr/0119-put-the-office-wall-dashboard-on-a-pi-5-on-hicks.md)). It
+  shows the same map as the kingdom page, below, and which machines need
+  attention ([ADR-0244](adr/0244-lay-the-wall-out-around-the-kingdom-map.md)). Its
   household half shows whether the doors are open, whether the alarm is set,
   whether anyone is home (never who), and the family's schedule for the coming
   week, with each event's title, time and location, the open to-do items and the

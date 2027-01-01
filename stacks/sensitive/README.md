@@ -866,17 +866,20 @@ is a file under `pages/`, an `$include` line in `glance.yml` and a mount in
 The office wall dashboard, at `https://wall.matrix.elysium`, shown full-screen
 by `heimdall`'s kiosk
 ([ADR-0119](../../docs/adr/0119-put-the-office-wall-dashboard-on-a-pi-5-on-hicks.md),
-[`build-heimdall.md`](../../docs/runbooks/build-heimdall.md)). It shows about
-eight things at a size read from across the room: the time, the firing
-alerts, ten tiles of hosts and devices, the internet, the UPS, and any source
-whose answer is late. No container of its own: Caddy serves `wall/` as
-static files.
+[`build-heimdall.md`](../../docs/runbooks/build-heimdall.md)). The kingdom map
+fills the middle
+([ADR-0244](../../docs/adr/0244-lay-the-wall-out-around-the-kingdom-map.md)).
+Beside it, top to bottom: what needs someone, the promises the lab keeps, and
+today's calendar. The header has the time, the weather, one card for whatever
+matters now and the verdict. The foot has the house in one row and any source
+whose answer is late. No container of its own: Caddy serves `wall/` as static
+files, and `kingdom/` beside it.
 
 - **The page chooses the question, never the query.** Each `/api/q/NAME` is a
   `handle` in the Caddyfile that rewrites to one PromQL query written there,
   and Caddy adds the reader token on the way to the ingest proxy on
   `prometheus`. A client's own query string is replaced, so
-  `/api/q/cpu?query=…` still asks the CPU question. Anything else under
+  `/api/q/ups?query=…` still asks the UPS question. Anything else under
   `/api/` is 404. Only GET and HEAD reach a handle: Prometheus reads a POST
   body's `query=` ahead of the URL's, so the method gate runs first, inside a
   `route` that keeps it there. `scripts/check_wall_proxy.sh` proves it in
@@ -895,8 +898,8 @@ static files.
   is the estate CA's, so Caddy trusts the committed
   `stacks/observability/alloy/ingest-ca.pem` for that one transport.
 - **It loads nothing from anywhere else.** The site's Content-Security-Policy
-  allows only itself. There are no web fonts; the stacks fall back to the
-  Pi's DejaVu.
+  allows only itself. The two fonts are the kingdom page's own files, and the
+  stacks fall back to the Pi's DejaVu.
 - **A change reaches the screen by itself.** The page reloads every six
   hours, and its files are served with `Cache-Control: no-cache`, so each
   load asks Caddy whether they changed instead of trusting the browser's
@@ -907,25 +910,22 @@ static files.
   delivers, the same rule the Glance *Estate* panel keeps. An `info` alert is
   recorded, never notified, and some fire for good
   (`HostBatteryTempNotMeasured`), so they leave "All quiet" standing and are
-  counted on one muted line under it ("2 info recorded"). `/api/q/alerts`
+  counted on one muted line under it ("2 noted for the record"). `/api/q/alerts`
   still returns every firing alert, so the page sees Watchdog.
 - **It says when it does not know.** No answer from Prometheus, or a
   Watchdog that is not firing, is shown in red as exactly that, never as
-  "All quiet". Under a real "All quiet", three lines say how the lab stands:
+  "All quiet". While nothing needs anyone, two lines say how the lab stands:
   the backups, the restore test and the off-site copy, each by its most
-  overdue job against its own allowance (`/api/q/backups`); the security
-  updates and reboots waiting (`/api/q/patches`); and how many of the
-  controls Prometheus can prove are unproven (`/api/q/controls`,
-  [ADR-0180]). Overdue, failed, never
+  overdue job against its own allowance (`/api/q/backups`); and the security
+  updates and reboots waiting (`/api/q/patches`). Overdue, failed, never
   succeeded or waiting is amber. What no host reports is left out rather
-  than shown as none, and with neither line, "Nothing is firing." stays
-  ("Nothing that notifies is firing." while an info alert is). A host that stops reporting reads *no data*. The status bar
+  than shown as none. The status bar
   names only a source that has fallen behind, with its age, amber from two
   and a half minutes and red from seven and a half or when it has never
   answered; with none behind it reads "all sources live". `heimdall`'s own
   temperature sits at its right end.
 - **A critical alert takes over.** While one fires, a red panel covers
-  every card but the header and the status bar, so the clock and each
+  everything but the header and the foot, so the clock and each
   source's age stay in view. When every critical has an age it names the
   oldest, since several at once usually share a cause and the first to fire
   is nearest it
@@ -933,55 +933,59 @@ static files.
   otherwise it says "one of N" and claims no order. It shows where the alert
   is and how long it has been active, from `ALERTS_FOR_STATE`
   (`/api/q/alert_since`); a rule with no `for:` writes none, so its age is
-  left out. Under the name it says what to do first and which runbook
-  section to open, from `alert-guide.json`. Fetches give up after 20 seconds, and the takeover and verdict
+  left out. Its headline is the alert's
+  plain sentence, with the rule's name under it, then what to do first and which
+  runbook section to open, from `alert-guide.json`. Fetches give up after 20 seconds, and the takeover and verdict
   are judged again every five, so a poll that hangs cannot leave an old
   critical on the wall. A stale answer or a silent Watchdog never
   takes over: the verdict already says the wall cannot be trusted. The
   header's verdict reads as a count of what wants a person ("2 things need
   you"), not of rules firing.
-- **Every alert says where and what to do.** The alert list groups what
-  fires by host, worst first, so one host with three alerts is one row that
-  names it, not three rows to piece together. Each row gives the host, the
-  alert names, the oldest age and a "Do:" line with the first step. That
-  step and the runbook title come from `alert-guide.json`, which
-  `scripts/gen_docs.py` writes from every rule's `first_step` and
-  `runbook_url` annotations and from the scrape targets' host names (`make
-  docs`; CI fails a stale copy). It is a static file beside the page. A node
-  tile whose host has an alert turns amber, or red for a critical, and names
-  the alert in place of its role.
+- **Every alert says what is wrong, where, and what to do.** What fires is
+  grouped by host, worst first, so one host with three alerts is one thing to
+  do. Each has the host and a plain sentence ("prometheus: network-inventory
+  failed"), how long it has lasted, what else is wrong there or what the failed
+  job is for, and a "Do:" line with the first step. What does not fit is counted
+  ("+2 more"). The sentences are `stacks/observability/alert-words.yaml`; the
+  steps are each rule's `first_step`. `scripts/gen_docs.py` writes both, with the
+  runbook titles and the hosts' names, into `alert-guide.json` (`make docs`; CI
+  fails a stale copy or a rule with no sentence).
+- **What ends by itself is counted apart.** An alert with a `clears` line in
+  `alert-words.yaml` goes under "Clearing on their own" and not into the
+  verdict. `DeployCodeHeld` is the only one. A critical alert cannot have one.
 - **The security alerts come from Alertmanager.** The Loki ruler's alerts,
   the security rules among them, never reach Prometheus's `ALERTS`. The wall
   also asks `/api/am/alerts`: Alertmanager's active alerts that are not
   silenced or inhibited, a fixed query string the caller cannot change,
   through the one Alertmanager path the reader token may GET
   ([ADR-0202](../../docs/adr/0202-let-the-reader-token-read-alertmanagers-alert-list.md)).
-  It takes from that list only the alerts Prometheus does not report, so
-  nothing counts twice, and they group, light tiles and take over like any
-  other. A `none` alert on that list is never a fault, so it is left out:
+  It takes from that list only the alerts Prometheus does not report, so nothing
+  counts twice, and they group, mark buildings and take over like any other. A
+  `none` alert on that list is never a fault, so it is left out:
   `LokiRulerWatchdog` always fires, and Alertmanager's copy of Watchdog can
-  outlast a Prometheus that has stopped. `ALERTS` knows nothing of silences, so a silenced alert from a
-  Prometheus rule stays on the wall; only the Loki ruler's leave it when
-  silenced. The status bar ages the list as `alertmanager`.
-- **The tiles.** Ten, five to a row: `morpheus`, `neo` and `mjolnir` by
-  whether they answer SNMP (`/api/q/snmp`); `Saruman`, `gandalf`,
-  `trinity`, `prometheus`, `oracle` and `smaug` by CPU (`/api/q/cpu`);
-  and the eero mesh as one tile, how many of its access points answer their
-  ping out of every configured target (`/api/q/eero` reads `up` as well as
-  `probe_success`, so a probe whose scrape failed still counts;
-  `targets/blackbox-eero.yaml`), amber when one is silent and red when all
-  are. The lab's guests report to `alexander`'s
-  Prometheus, not this one, so they have no tile.
-- **The Internet card is the last speed test.** Download, upload and ping
-  from speedtest-tracker, which runs every 30 minutes (`/api/q/speedtest`),
-  and how long ago it landed (`/api/q/speedtest_at`: the last minute in
-  three hours at which its result id changed, or for a first result the
-  minute its id appeared). A failed test exports only its result id, which
-  the page reads to say "last test failed". A figure is amber under the
-  bars `internet.rules.yaml` alerts on, 400 Mbit/s down and 100 up, and all
-  of them are when the test is over 90 minutes old. Under them, the WAN
-  port's traffic now (`/api/q/wan`), and the sparkline is its last hour of
-  download (`/api/q/wan_hour`).
+  outlast a Prometheus that has stopped. `ALERTS` knows nothing of silences, so a
+  silenced alert from a Prometheus rule stays on the wall; only the Loki ruler's
+  leave it when silenced. The status bar ages the list as `alertmanager`.
+- **The map is the kingdom page's own.** `draw.js`, `state.js`, `map.json` and
+  `map.css` come from `/kingdom/` on the wall's name, so both pages draw and
+  judge every machine the same way (*The kingdom map*, below). It asks the same
+  seven questions (`KINGDOM` in `wall.js`). A building has a name and a ring only
+  when it needs someone, and while one does the rest step back. Nothing on it
+  moves. A machine that has stopped before its alert fires is named and listed
+  as "just went quiet", outside the verdict. One the map does not draw is named
+  in the status bar. If the files do not load, the page says so and tries again.
+- **Promises are the controls catalogue** (`controls/controls.yaml`,
+  `/api/q/controls`): one bar for each control Prometheus can prove, full while
+  it holds, half and amber past 90% of its window, and an empty outline once it
+  is broken. Under them is the first broken one's claim, when it was last proven
+  and by which job or workflow.
+- **The Internet is the last speed test.** Download and upload from
+  speedtest-tracker, which runs every 30 minutes (`/api/q/speedtest`), and when
+  it landed (`/api/q/speedtest_at`). "down" is when neither outside address
+  answers a ping (`/api/q/internet`). A failed test exports only its result id,
+  which the page reads to say "last test failed". It is amber under the bars
+  `internet.rules.yaml` alerts on, 400 Mbit/s down and 100 up, and when the test
+  is over 90 minutes old, which it also says.
 - **The household half comes from Home Assistant, the same way.** Each
   `/api/ha/NAME` rewrites to `GET /api/states/<one entity>`. The rewrite ends
   in `?`, so the client's query string is dropped. Caddy adds
@@ -1011,22 +1015,19 @@ static files.
   `home-assistant/packages/wall_calendar.yaml` asks `calendar.get_events`
   every five minutes for the next seven days, from the calendars labelled
   `wall_calendar` in HA's UI, or from every calendar when none is labelled.
-  It keeps each event's title, start, end, location and a calendar number for
-  its colour. The page shows today and tomorrow in the Today panel under the
-  alerts, the rest of the week below them while there is room, and a
-  countdown to the next timed event in the header. The cell beside Internet
+  It keeps each event's title, start, end and location. The page shows today and tomorrow in the Today panel, the
+  rest of the week below them while there is room, and a countdown to the next
+  timed event in its heading. In the header
   is a context card that shows one thing at a time, whichever matters now
   (`CONTEXT` in `wall.js`), in this order of precedence: the drive to the
   next event with an address, from an hour before it is time to leave
   (`/api/ha/commute`); Shabbat or Yom Tov, from six hours before candle
   lighting to havdalah (`/api/ha/shabbat`); the bins, from 16:00 the evening
-  before pickup to noon on the day (`/api/ha/trash`); the controls heat-map,
-  one square per provable control shaded by how much of its window it has
-  used, while any is unproven or past 90% of its window (`/api/q/controls`);
+  before pickup to noon on the day (`/api/ha/trash`);
   packages to go and get (`/api/ha/deliveries`); the open to-do items (`/api/ha/todo`); what is
   playing on the players labelled `wall_media` (`/api/ha/media`); and
   otherwise a Hebrew word of the day from a static list in the page. The
-  others that also apply are named on the card's last line. Each source is a
+  others that also apply are named beside the card's title. Each source is a
   `wall_*.yaml` package and stays unavailable, its card hidden, until what
   it reads is set up in HA's UI: the Waze Travel Time integration (origin
   `Home`, region US, any destination, its polling off) and the label
@@ -1034,8 +1035,8 @@ static files.
   integration, a to-do list labelled `wall_todo`, the trash helpers'
   pickup day, the 17TRACK integration with the household's account, and the label
   `wall_media` on each player to show. The
-  commute card sends the next labelled event's location to Waze. The UPS's mains or battery,
-  charge and runtime are in its node tile, `mjolnir`. Booted on
+  commute card sends the next labelled event's location to Waze. The UPS is in the same row: mains, or
+  battery and the minutes left. Booted on
   Home Assistant 2026.11.1 against its demo calendars on 2026-11-18: the
   sensor held both events, and with no calendar it read unavailable, which
   the page shows as `calendar · unavailable`. The alarm's real id names the city,
@@ -1087,7 +1088,8 @@ changes nothing.
   `alert-guide.json`, served here as well.
 - **The files.** `map.json` says what stands on the map, what each building
   depends on and which answer it reads. `state.js` turns answers into words.
-  `landmarks.js` draws the buildings. `kingdom.js` asks and paints.
+  `landmarks.js` draws the buildings, and `draw.js` and `map.css` the whole map,
+  for this page and the wall. `kingdom.js` asks and paints.
 - **Where the words come from.** Hosts and SNMP devices answer for themselves
   every 30 seconds. A guest is on or off by its hypervisor's report, which can
   be ten minutes late, and *on* means only switched on unless the panel says
@@ -1882,7 +1884,6 @@ it matters:
 [ADR-0062]: ../../docs/adr/0062-add-actual-to-the-sensitive-tier.md
 [ADR-0063]: ../../docs/adr/0063-add-stirling-pdf-to-the-sensitive-tier-and-keep-its-documents-in-memory.md
 [ADR-0177]: ../../docs/adr/0177-add-wealthfolio-to-the-sensitive-tier-for-investments.md
-[ADR-0180]: ../../docs/adr/0180-show-the-controls-heat-map-on-the-wall.md
 [ADR-0220]: ../../docs/adr/0220-turn-on-wealthfolios-mcp-server-for-the-households-own-tools.md
 [ADR-0205]: ../../docs/adr/0205-make-the-household-page-a-family-page-with-a-shared-album.md
 [ADR-0217]: ../../docs/adr/0217-retire-the-household-and-garrett-pages-from-glance.md

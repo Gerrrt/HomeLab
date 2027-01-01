@@ -4,6 +4,10 @@
 [ADR-0154](0154-keep-a-controls-catalogue-joined-to-existing-evidence.md) and
 [ADR-0119](0119-put-the-office-wall-dashboard-on-a-pi-5-on-hicks.md)
 
+> Partly superseded by [ADR-0244](0244-lay-the-wall-out-around-the-kingdom-map.md):
+> the heat-map is now the wall's "Promises" panel, one bar per control, and it is
+> always shown. The recording rule stands.
+
 ## Context
 
 The 2026-11-30 audit handoff made a controls heat-map on the wall the Q2

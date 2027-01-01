@@ -1,15 +1,17 @@
 <!doctype html>
 <!--
-  The office wall dashboard (ADR-0119), served by trinity's Caddy at
-  wall.matrix.elysium and shown full-screen on heimdall.
+  The office wall dashboard (ADR-0119, laid out around the kingdom map by
+  ADR-0244), served by trinity's Caddy at wall.matrix.elysium and shown
+  full-screen on heimdall.
 
   Static on purpose: no build step, no framework, nothing fetched from
   anywhere but this site. Every number comes from /api/q/NAME, a fixed
   Prometheus question, /api/ha/NAME, one Home Assistant entity's state, or
-  /api/am/NAME, Alertmanager's alert list (ADR-0202); and each alert's first
-  step from the static alert-guide.json served beside the page. The Caddyfile
-  writes each question out and adds its token, so this page holds no
-  credential.
+  /api/am/NAME, Alertmanager's alert list (ADR-0202). What each alert means,
+  what to do about it and what each promise says come from the static
+  alert-guide.json beside the page, and the map from kingdom/, the kingdom
+  page's own files. The Caddyfile writes each question out and adds its token,
+  so this page holds no credential.
 
   It is laid out on a fixed 1920x1080 stage, the television's native size,
   and scaled to whatever window it is in, so a laptop shows what the wall
@@ -22,85 +24,63 @@
   <meta name="color-scheme" content="dark">
   <meta name="robots" content="noindex">
   <title>Elysian Wall</title>
+  <link rel="stylesheet" href="kingdom/map.css">
   <link rel="stylesheet" href="wall.css">
   <script src="wall.js" defer></script>
 </head>
-<body>
+<body data-mood="asking">
 <div id="viewport">
   <main id="stage" aria-live="polite">
 
     <header class="top">
-      <div class="when">
-        <div class="clock"><span id="hm">--:--</span><span class="ampm" id="ampm"></span></div>
-        <div class="date" id="date"></div>
+      <div class="clock"><span id="hm">--:--</span><span class="ampm" id="ampm"></span></div>
+      <div class="date"><div id="day"></div><div id="date"></div></div>
+      <div class="wx">
+        <div><span class="wx-temp" id="wx-temp">—</span><span class="wx-cond" id="wx-cond">—</span></div>
+        <div class="wx-sub" id="wx-sub"></div>
+        <div class="wx-sub" id="wx-sub2"></div>
       </div>
-      <div class="next" id="next" data-state="none">
-        <svg class="ring" viewBox="0 0 72 72" aria-hidden="true">
-          <circle class="track" cx="36" cy="36" r="30"></circle>
-          <circle class="arc" id="next-arc" cx="36" cy="36" r="30" stroke-dashoffset="188.5" transform="rotate(-90 36 36)"></circle>
-        </svg>
-        <div class="next-text">
-          <div class="lbl">Up next</div>
-          <div class="next-what" id="next-what">—</div>
-          <div class="next-when" id="next-when"></div>
-        </div>
-      </div>
-      <div class="wx" id="wx">
-        <div class="wx-temp" id="wx-temp">—</div>
-        <div class="wx-desc"><div id="wx-cond">—</div><div class="wx-sub" id="wx-sub"></div><div class="wx-sub" id="wx-sub2"></div></div>
-      </div>
-      <div class="verdict" id="verdict" data-state="unknown">
-        <span class="dot"></span><span id="verdict-text">Waiting for Prometheus</span>
-      </div>
+      <!-- One thing at a time, whichever matters now (wall.js, CONTEXT). -->
+      <section class="context" aria-labelledby="h-context">
+        <h3 class="lbl" id="h-context">—</h3>
+        <div id="context"></div>
+      </section>
+      <div class="verdict" id="verdict" data-state="unknown">Waiting for Prometheus</div>
     </header>
 
     <div class="left">
-      <section class="card alerts" aria-labelledby="h-alerts">
-        <h2 id="h-alerts">Alerts</h2>
+      <section class="needs" aria-labelledby="h-alerts">
+        <h2 id="h-alerts">Needs you</h2>
         <div id="alerts-body" class="alerts-body"></div>
+        <div id="waiting"></div>
       </section>
 
-      <section class="card today" aria-labelledby="h-today">
+      <!-- The controls catalogue (ADR-0154) in plain words: one bar each. -->
+      <section class="promises" aria-labelledby="h-promises">
+        <h2 id="h-promises">Promises</h2>
+        <div id="promises"></div>
+      </section>
+
+      <section class="today" aria-labelledby="h-today">
         <h2 id="h-today">Today</h2>
         <div id="today" class="agenda"></div>
       </section>
     </div>
 
-    <section class="card nodes" aria-labelledby="h-nodes">
-      <h2 id="h-nodes">Elysian</h2>
-      <div id="nodes" class="node-grid"></div>
-    </section>
-
-    <section class="card wan" aria-labelledby="h-wan">
-      <h2 id="h-wan">Internet</h2>
-      <!-- The last speed test (speedtest-tracker, every 30 minutes); the line
-           under it and the sparkline are the traffic on the WAN port now. -->
-      <div class="pair">
-        <div><div class="hero" id="st-down">—</div><div class="unit">Mb/s down</div></div>
-        <div><div class="hero dim" id="st-up">—</div><div class="unit">Mb/s up</div></div>
-        <div><div class="hero dim" id="st-ping">—</div><div class="unit">ms ping</div></div>
-      </div>
-      <div class="wan-now" id="wan-now"></div>
-      <svg id="wan-spark" class="spark" viewBox="0 0 600 80" preserveAspectRatio="none" aria-hidden="true"></svg>
-    </section>
-
-    <!-- One card at a time, whichever matters now (wall.js, CONTEXT). The UPS
-         that used to have this cell lives in its node tile, mjolnir. -->
-    <section class="card context" aria-labelledby="h-context">
-      <h2 id="h-context">—</h2>
-      <div id="context" class="context-body"></div>
-      <div id="context-also" class="context-also"></div>
-    </section>
-
-    <section class="card household" aria-labelledby="h-house">
-      <h2 id="h-house">Home</h2>
-      <div class="home" id="home"></div>
+    <!-- The kingdom (ADR-0235), drawn by kingdom/draw.js. Only a building in
+         trouble has its name on it. -->
+    <section class="map" aria-label="The kingdom">
+      <svg id="kingdom" role="img" aria-label="Every machine, grouped by network"></svg>
+      <p id="map-note" hidden></p>
     </section>
 
     <!-- Shown only while a critical alert fires (wall.js, renderTakeover). -->
     <section class="takeover" id="takeover" role="alert" hidden></section>
 
-    <footer class="status" id="status"></footer>
+    <footer class="foot">
+      <div class="home" id="home"></div>
+      <div class="status" id="status"></div>
+    </footer>
   </main>
 </div>
 </body>

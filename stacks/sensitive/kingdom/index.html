@@ -12,6 +12,8 @@
     map.json      what stands where, what it depends on, which answer it reads
     state.js      turns the answers into states; tested by scripts/test_kingdom.mjs
     landmarks.js  draws the buildings
+    draw.js       stands them on the map; the office wall uses it too (ADR-0244),
+                  with map.css, map.json and state.js
     kingdom.js    asks the questions and paints the page
 
   The watch room (ADR-0237) plays back finished attack runs on the same map:
@@ -27,6 +29,7 @@
   <meta name="robots" content="noindex">
   <title>The kingdom</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="map.css">
   <link rel="stylesheet" href="kingdom.css">
   <script src="kingdom.js" type="module"></script>
 </head>

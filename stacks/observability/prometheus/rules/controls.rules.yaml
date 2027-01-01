@@ -102,7 +102,7 @@ groups:
       # its pieces of evidence, so 0.5 is halfway to stale and anything over 1
       # is unproven. Evidence that has never reported, or has no window, reads
       # as +Inf, the same rule as above: a missing piece is never fresh. The
-      # office wall colours its controls heat-map by this (ADR-0180).
+      # office wall draws its promises by this (ADR-0180, ADR-0244).
       - record: homelab_control_window_used_ratio
         expr: |
           max by (control) (

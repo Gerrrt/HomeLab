@@ -1,0 +1,91 @@
+/* How the kingdom is drawn (ADR-0235): the colours of the ground and of every
+   building in each state. Shared by the map's own page and the office wall
+   (ADR-0244), so it only names colours; each page gives --bg, --ink, --dim,
+   --line, --panel, --fine, --bad, --warn, --unk, --rail, --head and --text. The
+   fonts come from this site, because the CSP lets nothing load from elsewhere. */
+@font-face { font-family: Antonio; font-weight: 600; font-display: swap; src: url("fonts/antonio-600.woff2") format("woff2"); }
+@font-face { font-family: "Plex Mono"; font-weight: 500; font-display: swap; src: url("fonts/plex-mono-500.woff2") format("woff2"); }
+@font-face { font-family: "Plex Mono"; font-weight: 600; font-display: swap; src: url("fonts/plex-mono-600.woff2") format("woff2"); }
+
+/* ---------- the map ---------- */
+svg text {
+  fill: var(--ink); text-anchor: middle; paint-order: stroke;
+  stroke: var(--bg); stroke-width: 5px; stroke-linejoin: round;
+}
+.star { fill: #7ba79d; }
+.land { fill: #0f3d2b; }
+[data-mood="trouble"] .land { fill: #16312a; }
+:is([data-mood="blind"], [data-mood="lost"], [data-mood="asking"]) .land { fill: #17201f; }
+.ring { fill: none; stroke: #1f5c45; stroke-width: 1.5; }
+.plat { fill: #0a2622; stroke: #2f6d62; } .plat2 { fill: #061815; stroke: #2f6d62; }
+.street { stroke: #17443c; stroke-width: 1.5; stroke-dasharray: 5 7; fill: none; }
+.zone text { text-anchor: start; font: 600 20px/1 var(--head); letter-spacing: .02em; fill: var(--dim); }
+.zone .sub { font: 500 16px/1 var(--text); }
+.link { fill: none; stroke: var(--line); stroke-width: 1.4; }
+.link.live { stroke: var(--fine); stroke-width: 2; stroke-dasharray: 2 26; stroke-linecap: round; opacity: .8; animation: flow 3s linear infinite; }
+.link.still { display: none; }
+@keyframes flow { to { stroke-dashoffset: -28; } }
+
+.node { cursor: pointer; outline: none; --c: var(--fine); }
+.node .hit { fill: transparent; }
+.node:focus-visible .hit, .node.sel .hit { stroke: var(--ink); stroke-width: 2; stroke-dasharray: 4 4; }
+.node:hover .hit { stroke: var(--rail); stroke-width: 2; }
+.node.cut { --c: var(--warn); } .node.off, .node.silent { --c: var(--bad); }
+.node.asleep, .node.unknown, .node.unwatched { --c: var(--unk); }
+
+.tag-of { pointer-events: none; }
+.tag-of text { font: 600 23px/1 var(--head); letter-spacing: .02em; }
+.tag-of .word { font-size: 20px; fill: var(--unk); }
+.tag-of .left { text-anchor: start; }
+.tag-of:is(.asleep, .unwatched) .nm { fill: var(--dim); }
+.tag-of:is(.warn, .cut) .word { fill: var(--warn); }
+.tag-of:is(.bad, .off, .silent) .word { fill: var(--bad); }
+
+.bld { --k: var(--m); }
+:is(.f1, .f2, .f3) { stroke: #020a0a; stroke-width: .8; stroke-linejoin: round; }
+.f1 { fill: color-mix(in srgb, var(--k) 64%, #03110f); }
+.f2 { fill: color-mix(in srgb, var(--k) 40%, #03110f); }
+.f3 { fill: color-mix(in srgb, var(--k) 97%, #03110f); }
+.ln { fill: none; stroke: color-mix(in srgb, var(--k) 90%, #03110f); stroke-linecap: round; }
+.teeth { fill: none; stroke: color-mix(in srgb, var(--k) 97%, #03110f); stroke-width: 5; stroke-dasharray: 7 5; }
+.win { stroke: #ffd98f; stroke-width: 1.6; stroke-dasharray: 2.5 3; fill: none; opacity: .85; }
+.dark { fill: #020a0a; } .face { fill: #fff6d8; stroke: #3a2a10; }
+.halo { fill: #ff5a1f; opacity: .35; animation: burn 2.6s ease-in-out infinite alternate; }
+@keyframes burn { to { opacity: .7; } }
+.fire { fill: #ff8a2a; } .slit { fill: #1a0400; } .lava { fill: none; stroke: #ff7a2a; stroke-width: 3; stroke-linecap: round; }
+.gold { fill: #ffcf5a; stroke: #3a2a10; stroke-width: .8; } .snow { fill: #f6fbfd; } .leaf { fill: #c8453a; }
+
+/* asleep: its own colours with the lights out */
+.asleep .f1 { fill: color-mix(in srgb, var(--k) 26%, #03110f); }
+.asleep .f2 { fill: color-mix(in srgb, var(--k) 16%, #03110f); }
+.asleep .f3 { fill: color-mix(in srgb, var(--k) 38%, #03110f); }
+.asleep :is(.gold, .ln) { opacity: .35; }
+/* not watched: standing there, plain grey */
+.unwatched :is(.f1, .f2, .f3) { fill: #12211e; stroke: #4c625d; }
+/* unknown and cut off: an outline */
+:is(.unknown, .cut) :is(.f1, .f2, .f3) { fill: var(--panel); stroke: var(--c); }
+.cut :is(.f1, .f2, .f3) { stroke-dasharray: 4 3; }
+/* off when it should be on, or silent: a dark red shell */
+:is(.off, .silent) :is(.f1, .f2, .f3) { fill: #1c0705; stroke: var(--bad); stroke-width: 2; }
+:is(.off, .silent) .ln { stroke: var(--bad); }
+:is(.unknown, .cut, .unwatched) .ln { stroke: var(--c); opacity: .6; }
+:is(.off, .silent, .cut, .unknown, .unwatched) :is(.halo, .fire, .slit, .lava, .gold, .snow, .leaf, .face, .win), .asleep .win { display: none; }
+:is(.off, .silent, .cut, .unknown) .teeth { stroke: var(--c); opacity: .6; }
+
+.lens { fill: #0a1413; stroke: var(--rail); stroke-width: 4; } .lens2 { fill: none; stroke: var(--line); }
+.iris { fill: var(--c); } .pupil { fill: #fff3df; }
+.gaze { transition: transform .5s cubic-bezier(.2, .8, .2, 1); }
+:is(.silent, .unknown) .gaze { opacity: .3; }
+/* decoration, and only while the wall is known to stand */
+#strangers circle { fill: var(--bad); opacity: 0; animation: turned 9.2s linear infinite; }
+@keyframes turned {
+  0% { opacity: 0; transform: none; } 6% { opacity: 1; }
+  20% { opacity: 1; transform: translate(var(--dx), var(--dy)); }
+  23% { opacity: 1; transform: translate(calc(var(--dx) * .8), calc(var(--dy) * .8)); }
+  32%, 100% { opacity: 0; transform: none; }
+}
+#strangers.still { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .link.live, .halo { animation: none; } #strangers { display: none; } .gaze { transition: none; }
+}
