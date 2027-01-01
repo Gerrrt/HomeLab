@@ -39,7 +39,7 @@ sentence about what someone should do.**
   where ADR-0180 showed it only when something was wrong.
 - **What went:** the CPU figures, the eero tile, the speed test's ping, the WAN
   traffic and its sparkline. None of them asks anything of anyone. Glance's
-  Network page has the eeros, and Grafana the rest. Their alerts still fire, and still reach the wall.
+  Homelab page has the eeros, and Grafana the rest. Their alerts still fire, and still reach the wall.
 
 ## Consequences
 

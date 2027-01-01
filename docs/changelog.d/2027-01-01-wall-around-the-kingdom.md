@@ -10,7 +10,7 @@
   - **All 247 warning and critical rules have a sentence,** in
     `stacks/observability/alert-words.yaml`. A rule without one fails CI.
   - **Gone from the wall:** the CPU figures, the eero tile, the ping, the WAN
-    traffic and its sparkline. The eeros are on Glance's Network page
+    traffic and its sparkline. The eeros are on Glance's Homelab page
     and the rest in Grafana.
   - **The kingdom page looks the same.** Its drawing moved into `draw.js` and
     `map.css`, which both pages load; screenshots before and after are identical.
