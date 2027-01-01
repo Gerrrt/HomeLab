@@ -393,14 +393,14 @@ the generator writes its `public` default into `snmp.yaml`, which the
 gitleaks community rule then catches (the generator header says why).
 
 Keep the OID list tight. The `ilo` module walks the HP Insight tree and produces
-~1,600 metrics from one device; that is fine once and a cardinality problem if
+~1,300 metrics from one device; that is fine once and a cardinality problem if
 repeated.
 
 Prefer listing the subtrees you want over the vendor's enterprise root. Several
 vendors define that root in more than one MIB under slightly different names,
 which leaves net-snmp with sibling nodes for the same OID; the generator
 descends only the first and quietly emits a handful of metrics instead of
-thousands. The `ilo` module walks seven explicit `1.3.6.1.4.1.232.*` subtrees
+thousands. The `ilo` module walks five explicit `1.3.6.1.4.1.232.*` subtrees
 for exactly that reason.
 
 Regenerating `snmp.yaml` after editing this file needs the vendor MIBs, which
