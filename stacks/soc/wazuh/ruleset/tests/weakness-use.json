@@ -474,6 +474,21 @@
       "expect": null
     },
     {
+      "name": "a sign-in as svc-sql over IPv4-mapped loopback does not",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "ramuh",
+      "data": {
+        "SubjectUserName": "-",
+        "TargetUserName": "svc-sql",
+        "TargetDomainName": "AD",
+        "LogonType": "3",
+        "AuthenticationPackageName": "NTLM",
+        "IpAddress": "::ffff:127.0.0.1"
+      },
+      "expect": null
+    },
+    {
       "name": "a network logon as svc-sql on another host with no address fires homelab-100133",
       "event": 4624,
       "outcome": "success",

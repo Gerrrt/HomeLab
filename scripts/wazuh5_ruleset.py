@@ -294,9 +294,15 @@ def check(rs: dict, honey: str | None, weak: list[str]) -> list[str]:
     if reuse is None:
         problems.append(f"rules/: no {REUSE_RULE}.json, the rule on a weakness account's use")
     else:
-        rx = reuse.get("detection", {}).get("selection", {}).get("user.target.name|re", "")
-        for a in weak if isinstance(rx, str) and compiles(rx) else []:
-            if not (re.search(rx, a) and re.search(rx, a.upper())) or re.search(rx, a + "2"):
+        val = reuse.get("detection", {}).get("selection", {}).get("user.target.name|re", [])
+        # A list matches when any of its patterns does.
+        rxs = [rx for rx in (val if isinstance(val, list) else [val]) if compiles(rx)]
+
+        def named(account: str) -> bool:
+            return any(re.search(rx, account) for rx in rxs)
+
+        for a in weak:
+            if not (named(a) and named(a.upper())) or named(a + "2"):
                 problems.append(f"rules/{REUSE_RULE}.json: its regex does not name {a!r} in any case, and only it")
     return problems
 
@@ -918,13 +924,19 @@ def self_test() -> int:
         "a weakness account the reuse rule does not name fails",
     )
 
-    def reuse_regex(rx: str) -> list[str]:
+    def reuse_regex(rx: str | list[str]) -> list[str]:
         return broken(lambda rs: rs["rules"][REUSE_RULE]["detection"]["selection"].update({"user.target.name|re": rx}))
 
     t(has(reuse_regex("[sS][vV][cC]-.*"), "does not name"), "a reuse rule that matches a longer name fails")
     t(
         has(reuse_regex("^(" + "|".join(weak) + ")$"), "does not name"),
         "a reuse rule that misses the accounts in capitals fails",
+    )
+    each = [f"^({a}|{a.upper()})$" for a in weak]
+    t(reuse_regex(each) == [], "a reuse rule that lists one regex per account passes")
+    t(
+        has(reuse_regex([rx for rx in each if "svc-ops" not in rx]), "does not name 'svc-ops'"),
+        "a reuse rule whose list misses an account fails",
     )
     t(has(broken(lambda rs: rs["rules"].pop(REUSE_RULE)), "no homelab-100133.json"), "a missing reuse rule fails")
     t(

@@ -27,7 +27,7 @@
       "event.reason|re": ";IpAddress=([^;]*[:])?10[.]0[.]30[.]53;"
     },
     "filter_loopback": {
-      "event.reason|re": ";IpAddress=(127[.][^;]*|[:][:]1);"
+      "event.reason|re": ";IpAddress=(([^;]*[:])?127[.][^;]*|[:][:]1);"
     },
     "filter_on_ramuh": {
       "host.name|re": "^[Rr][Aa][Mm][Uu][Hh]([.].*)?$",
