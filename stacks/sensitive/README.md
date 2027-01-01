@@ -1104,8 +1104,10 @@ changes nothing.
   ([ADR-0237](../../docs/adr/0237-play-finished-attack-runs-back-on-the-kingdom-map.md)).
   It reads `replays.json`, which ships with the page, and asks the lab nothing.
   `replay.js` works out each result from the alerts in the run, and `watch.js`
-  plays it. Under the map, `screens.js` types out what the attacker ran, what
-  `fenrir` recorded and what `odin` raised
+  plays it. Under the map, `screens.js` types out what the attacker ran, one
+  command at a time with what each does, beside what `fenrir` recorded and what
+  `odin` raised. A move lasts as long as it takes to read; *Back* and *Next*
+  step through them
   ([ADR-0243](../../docs/adr/0243-show-a-runs-commands-and-network-records-in-the-watch-room.md)).
   *Caught* means `odin` raised an alert, not that the move was
   blocked; more than 30 seconds is *caught late*. To add a run, record the

@@ -120,9 +120,9 @@ left out, and fails if the record does not name an alert the replay shows.
 To fill the three screens under the map, give every move a `screen`
 ([ADR-0243](../adr/0243-show-a-runs-commands-and-network-records-in-the-watch-room.md)):
 
-- `ran`: each command and the machine it ran `on`. `python3
-  scripts/atomic_plan.py plan` prints them. Leave out any test marked `secret`
-  and say so in `note`.
+- `ran`: each command, the machine it ran `on`, and what it `means` in one
+  plain sentence. `python3 scripts/atomic_plan.py plan` prints the commands.
+  Leave out any test marked `secret` and say so in `note`.
 - `wire`: what Zeek recorded during the move, from
   `/srv/sensor-data/zeek/archive/` on `fenrir`. Write machine names in place of
   addresses, and leave out traffic that is not the move's.
