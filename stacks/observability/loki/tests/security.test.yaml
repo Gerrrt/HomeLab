@@ -663,6 +663,39 @@ tests:
               Quota mode: none.
     expect: []
 
+  # Saruman ships its journal and no syslog file, so its kernel lines come over
+  # the journal's kernel transport, as the message alone (#2355). prometheus
+  # ships both copies, and must still be one row.
+  - alert: FilesystemRemountedReadOnly
+    name: the journal's kernel transport fires, and two copies are one row
+    streams:
+      - labels: {log_type: journal, host: Saruman, transport: kernel}
+        entries:
+          - before: 5m
+            line: "EXT4-fs (dm-1): Remounting filesystem read-only"
+      - labels: {log_type: journal, host: prometheus, transport: kernel}
+        entries:
+          - before: 5m
+            line: "EXT4-fs (sda2): Remounting filesystem read-only"
+      - labels: {log_type: syslog, host: prometheus}
+        entries:
+          - before: 5m
+            line: >-
+              2026-10-03T21:14:07.123456+00:00 prometheus kernel: EXT4-fs
+              (sda2): Remounting filesystem read-only
+    expect:
+      - {host: Saruman}
+      - {host: prometheus}
+
+  - alert: FilesystemRemountedReadOnly
+    name: the sentence in the journal from anything but the kernel does not
+    streams:
+      - labels: {log_type: journal, host: Saruman, unit: session-4.scope, transport: syslog}
+        entries:
+          - before: 5m
+            line: "EXT4-fs (dm-1): Remounting filesystem read-only"
+    expect: []
+
   # --- DiskIoErrors -----------------------------------------------------------
   # smartd's two failure lines are verbatim from smartd.cpp:
   #   "Device: %s, FAILED SMART self-check. BACK UP DATA NOW!"
@@ -745,6 +778,52 @@ tests:
             line: >-
               2026-10-03T21:14:07.123456+00:00 trinity kernel: ata1: SATA link
               up 6.0 Gbps (SStatus 133 SControl 300)
+    expect: []
+
+  # Saruman again (#2355). smartd logs through syslog(3), so its journal stream
+  # is not the kernel's: it is known by its unit.
+  - alert: DiskIoErrors
+    name: a journal-only host fires from the kernel transport and from smartd
+    streams:
+      - labels: {log_type: journal, host: Saruman, transport: kernel}
+        entries:
+          - before: 5m
+            line: >-
+              I/O error, dev sda, sector 123456789 op 0x0:(READ) flags 0x80700
+              phys_seg 1 prio class 2
+      - labels: {log_type: journal, host: golem, transport: kernel}
+        entries:
+          - before: 5m
+            line: "ata1.00: failed command: WRITE FPDMA QUEUED"
+      - labels: {log_type: journal, host: oracle, unit: smartmontools.service, transport: syslog}
+        entries:
+          - before: 5m
+            line: "Device: /dev/sda [SAT], FAILED SMART self-check. BACK UP DATA NOW!"
+      - labels: {log_type: journal, host: trinity, unit: smartmontools.service, transport: syslog}
+        entries:
+          - before: 5m
+            line: "Device: /dev/sda [SAT], SMART Failure: FAILURE PREDICTION THRESHOLD EXCEEDED"
+    expect:
+      - {host: Saruman}
+      - {host: golem}
+      - {host: oracle}
+      - {host: trinity}
+
+  - alert: DiskIoErrors
+    name: the same sentences in the journal from any other source do not
+    streams:
+      - labels: {log_type: journal, host: Saruman, unit: session-4.scope, transport: syslog}
+        entries:
+          - before: 5m
+            line: "I/O error, dev sda, sector 123456789 op 0x0:(READ)"
+          - before: 4m
+            line: "Device: /dev/sda [SAT], FAILED SMART self-check. BACK UP DATA NOW!"
+      - labels: {log_type: journal, host: Saruman, unit: smartmontools.service, transport: syslog}
+        entries:
+          - before: 5m
+            line: >-
+              Device: /dev/sda [SAT], SMART Usage Attribute: 194
+              Temperature_Celsius changed from 64 to 65
     expect: []
 
   # --- TerminalSegmentReachedInternalNetwork: a PASS from 10/20/40 inward ----
@@ -1178,6 +1257,52 @@ tests:
               out of memory: Killed process 5120 (node) total-vm:1204480kB,
               anon-rss:512000kB, file-rss:0kB, shmem-rss:0kB, UID:1000
               pgtables:1200kB oom_score_adj:0
+    expect: []
+
+  # Saruman ships its journal and no syslog file (#2355).
+  - alert: KernelOomKill
+    name: the journal's kernel transport fires, and two copies are one row
+    streams:
+      - labels: {log_type: journal, host: Saruman, transport: kernel}
+        entries:
+          - before: 10m
+            line: >-
+              Out of memory: Killed process 447048 (kvm) total-vm:6400068kB,
+              anon-rss:3083428kB, file-rss:7540kB, shmem-rss:0kB, UID:0
+              pgtables:7308kB oom_score_adj:0
+      - labels: {log_type: journal, host: oracle, transport: kernel}
+        entries:
+          - before: 10m
+            line: >-
+              Out of memory: Killed process 146604 (java) total-vm:2928428kB,
+              anon-rss:1753484kB, file-rss:40kB, shmem-rss:0kB, UID:101
+              pgtables:3592kB oom_score_adj:0
+      - labels: {log_type: syslog, host: oracle}
+        entries:
+          - before: 10m
+            line: >-
+              2026-12-30T04:08:12.318211+00:00 oracle kernel: Out of memory:
+              Killed process 146604 (java) total-vm:2928428kB,
+              anon-rss:1753484kB, file-rss:40kB, shmem-rss:0kB, UID:101
+              pgtables:3592kB oom_score_adj:0
+    expect:
+      - {host: Saruman}
+      - {host: oracle}
+
+  - alert: KernelOomKill
+    name: a cgroup OOM on the kernel transport, and a forged line, do not
+    streams:
+      - labels: {log_type: journal, host: Saruman, transport: kernel}
+        entries:
+          - before: 10m
+            line: >-
+              Memory cgroup out of memory: Killed process 5120 (node)
+              total-vm:1204480kB, anon-rss:512000kB, file-rss:0kB,
+              shmem-rss:0kB, UID:1000 pgtables:1200kB oom_score_adj:0
+      - labels: {log_type: journal, host: Saruman, unit: session-4.scope, transport: syslog}
+        entries:
+          - before: 10m
+            line: "Out of memory: Killed process 1 (forged)"
     expect: []
 
   # --- ContainerOomKilled ------------------------------------------------------
