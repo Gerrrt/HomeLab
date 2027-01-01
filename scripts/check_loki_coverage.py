@@ -113,6 +113,10 @@ and `varlog` are files a few programs write. So:
                                                      looks the same, so it is
                                                      said and not failed.
 
+"Reads" is what the selector names, by `log_type` and `host`, and not what
+arrived: a `transport="kernel"` branch reads the journal on a day the kernel
+says nothing.
+
 The second covers both system logs at once, because on a host that ships both,
 syslog is a copy of the journal: a line left out of one turns up in the other.
 And where the rule catches the line in either, the copy is not counted at all.
@@ -488,11 +492,44 @@ def caught_lines(url: str, fragments: list[tuple[str, str]], window: str) -> Cou
     return count_lines(url, [f"{selector} {positive_filters(p)}" for selector, p in fragments], window)
 
 
+_MATCHER = re.compile(r"""(\w+)\s*(=~|!~|!=|=)\s*("(?:\\.|[^"\\])*"|`[^`]*`)""")
+
+
+def selected_types(fragments: list[tuple[str, str]], estate: Counts) -> dict[str, set[str]]:
+    """The log types each host ships that the rule's selectors name.
+
+    Only the `host` and `log_type` matchers are read, so this is what the rule
+    means to read whether or not its other labels matched anything in the
+    window. A `transport="kernel"` branch reads the journal of a host whose
+    kernel said nothing today. A selector with no `log_type` names none.
+    """
+    found: dict[str, set[str]] = {host: set() for host in estate}
+    for selector, _pipeline in fragments:
+        matchers = [
+            (label, op, text[1:-1] if text[0] == "`" else json.loads(text))
+            for label, op, text in _MATCHER.findall(selector)
+            if label in ("host", "log_type")
+        ]
+        if not any(label == "log_type" for label, _op, _want in matchers):
+            continue
+        for host, types in estate.items():
+            for log_type in types:
+                have = {"host": host, "log_type": log_type}
+                if all(
+                    bool(re.fullmatch(want, have[label]) if "~" in op else want == have[label]) != op.startswith("!")
+                    for label, op, want in matchers
+                ):
+                    found[host].add(log_type)
+    return found
+
+
 def _tally(counts: dict[str, int]) -> str:
     return ", ".join(f"{log_type} {n}" for log_type, n in sorted(counts.items()))
 
 
-def judge(host: str, estate: Counts, reach: Counts, subject: Counts, caught: Counts) -> tuple[str, str]:
+def judge(
+    host: str, estate: Counts, reach: Counts, selected: dict[str, set[str]], subject: Counts, caught: Counts
+) -> tuple[str, str]:
     """(verdict, what to say) for one rule on one host. See the docstring.
 
     The verdict is "ok", "live" (fails), "latent" or "narrowed" (both warn).
@@ -509,14 +546,15 @@ def judge(host: str, estate: Counts, reach: Counts, subject: Counts, caught: Cou
         return "ok", ""
 
     only = ", ".join(sorted(reached))
+    reads_one = (reached | selected[host]) & SYSTEM_LOGS
     if lines:
-        if reached & SYSTEM_LOGS:
+        if reads_one:
             return "narrowed", f"{host} has {there}, all outside the labels the rule selects there"
         return "live", f"reaches {host} only through {only}, and catches none of its {there}"
 
     unread = set(estate[host]) & SYSTEM_LOGS
     reads_system_log = any(SYSTEM_LOGS & set(types) for types in reach.values())
-    if unread and reads_system_log and not reached & SYSTEM_LOGS:
+    if unread and reads_system_log and not reads_one:
         return "latent", (
             f"reaches {host} only through {only}, and does not read its "
             f"{', '.join(sorted(unread))}, though nothing there matches it today"
@@ -582,9 +620,10 @@ def main() -> int:
                 # Nothing to catch unless the lines exist, so a quiet rule costs
                 # no third query.
                 caught = caught_lines(args.url, fragments, args.window) if subject else {}
+                selected = selected_types(fragments, estate)
                 clean = True
                 for host in sorted(estate):
-                    verdict, why = judge(host, estate, reach, subject, caught)
+                    verdict, why = judge(host, estate, reach, selected, subject, caught)
                     if verdict == "ok":
                         continue
                     clean = False
@@ -940,6 +979,21 @@ def self_test() -> int:
             kernel_rule(files, kernel)
             code, out = run([*quiet, ships("Saruman", "journal", oom, transport="kernel")])
             check("the rule widened to the kernel's journal passes", (0, True), (code, "reaches all 2 hosts" in out))
+
+            # The kernel branch is quiet: what the rule reads is in its selector,
+            # not in whether the kernel happened to log today.
+            no_kernel = [*quiet[:3], ships("Saruman", "journal", "up", transport="syslog")]
+            code, out = run([*no_kernel, ships("Saruman", "journal", oom, transport="syslog")])
+            check(
+                "a logger line is narrowed out, not a failure, though the kernel's branch is quiet",
+                (0, True),
+                (code, "WARN" in out and "outside" in out),
+            )
+            code, out = run(no_kernel)
+            check("nor is a journal the rule selects called unread while that branch is quiet", 0, out.count("WARN"))
+            kernel_rule(files, '{log_type="journal", host!="Saruman", transport="kernel"}')
+            code, out = run([*no_kernel, ships("Saruman", "journal", oom, transport="kernel")])
+            check("a journal branch that leaves this host out does not read its journal", 1, code)
 
             kernel_rule(kernel)
             code, out = run(
