@@ -481,17 +481,25 @@ sudo nft list table inet homelab_host | grep -A1 'log prefix'
 
 Both `log prefix` lines are followed by `accept`, not `drop`.
 
-From a **second** Hicks machine, or a phone on the trusted Wi-Fi, open
-`https://10.0.99.20:3000` once. It loads, because log mode drops nothing but INVALID packets.
-Within a minute the kernel logs it:
+Then prove the logging, **from `oracle`**, which has no business with Grafana.
+A phone on the trusted Wi-Fi cannot prove it: `morpheus` drops the phone
+before `prometheus` sees it ([`network.md`](../network.md)).
 
 ```bash
-journalctl -k --since "-5min" --no-pager | grep homelab-host-fw | tail -3
+curl -sk -o /dev/null -w '%{http_code}\n' https://10.0.99.20:3000/
 ```
 
-A line `homelab-host-fw forward: ... SRC=<that device> ... DPT=3000` proves the
+It prints an HTTP status, not `000`, because log mode drops nothing but INVALID
+packets. Within a minute the kernel on `prometheus` logs it:
+
+```bash
+journalctl -k --since "-5min" --no-pager | grep homelab-host-fw | grep 'SRC=10.0.99.30 '
+```
+
+A line `homelab-host-fw forward: ... SRC=10.0.99.30 ... DPT=3000` proves the
 logging works. Within about 3 minutes `HostFirewallRefused` fires (warning) on
-the wall and on ntfy, naming that address. That proves the alert works.
+the wall and on ntfy, naming that address. That proves the alert works. Note
+the time: this is the one firing to discount in step 3.
 
 ### 3. Leave it a week
 
@@ -515,17 +523,21 @@ sudo systemctl restart homelab-host-firewall
 ```
 
 Go on to step 4 once a whole week passes with no line from a host that
-should be served.
+should be served. A quiet week counts only if step 2's line from `oracle` was
+seen: without it, silence may mean the logging is broken. If it was never
+proved, run that proof now. If it fails, fix it and start the week again.
 
 ### 4. Enforce, with a way back
 
 Keep an SSH session to `prometheus` open for the whole step.
 
 First, a timer that takes the table down in 10 minutes unless you cancel it.
-If anything below shuts you out, wait 10 minutes and the host is open again:
+If anything below shuts you out, wait 10 minutes and the host is open again.
+It sets `MODE=log` too, because the unit stays enabled: with `enforce` left in
+the file, the next reboot would shut you out again:
 
 ```bash
-sudo systemd-run --on-active=10min --unit=homelab-host-firewall-undo /bin/systemctl stop homelab-host-firewall.service
+sudo systemd-run --on-active=10min --unit=homelab-host-firewall-undo /bin/sh -c 'echo MODE=log > /etc/default/homelab-host-firewall; systemctl stop homelab-host-firewall.service'
 systemctl list-timers homelab-host-firewall-undo.timer --no-pager
 ```
 
@@ -546,8 +558,15 @@ Prove each path, each from where it starts:
 1. **SSH, from `desktop-02` or `laptop-02`**, a fresh connection:
    `ssh -o ControlPath=none robo@10.0.99.20 true` succeeds.
 2. **Grafana, from the same machine:** `https://10.0.99.20:3000` loads.
-3. **Grafana, from a phone on the trusted Wi-Fi:** `https://10.0.99.20:3000`
-   now times out.
+3. **The fence itself, from `oracle` and then from `trinity`:** neither may
+   reach `sshd` or Grafana. Both ports print `refused`:
+
+   ```bash
+   for p in 22 3000; do timeout 5 bash -c "</dev/tcp/10.0.99.20/$p" 2>/dev/null && echo "$p OPEN" || echo "$p refused"; done
+   ```
+
+   `HostFirewallRefused` then fires for each address and port, as it should.
+   Do not try the decoy's ports: they stay open, and a touch pages.
 4. **The ingest proxy, from `trinity` and from `oracle`:**
    `curl -sk -o /dev/null -w '%{http_code}\n' https://10.0.99.20:9090/`
    prints `401`. The proxy answered and wanted a token, so the path is open.
@@ -571,13 +590,22 @@ sudo systemctl stop homelab-host-firewall-undo.timer
 systemctl is-active homelab-host-firewall
 ```
 
-It reads `active`. If any of them fails, run
-`sudo systemctl stop homelab-host-firewall`, which removes the table at once,
-read the `homelab-host-fw` lines for what was refused, and fix the ruleset
-before trying again.
+It reads `active`. If any of them fails, remove the table at once and leave the
+file in log mode, so that a reboot does not enforce again:
+
+```bash
+sudo systemctl stop homelab-host-firewall
+echo 'MODE=log' | sudo tee /etc/default/homelab-host-firewall
+sudo systemctl stop homelab-host-firewall-undo.timer
+```
+
+Read the `homelab-host-fw` lines for what was refused, fix the ruleset, and
+`sudo systemctl start homelab-host-firewall` to go back to log mode before
+trying again. If the timer fired instead, the same start is what is left to do.
 
 **The way back at any time**, from the laptop's own keyboard in the rack if
-SSH is shut: `sudo systemctl stop homelab-host-firewall`. To go back to log
+SSH is shut: `sudo systemctl stop homelab-host-firewall`. That lasts until the
+next boot, which loads the table again in the file's mode. To go back to log
 mode: `echo 'MODE=log' | sudo tee /etc/default/homelab-host-firewall`, then
 `sudo systemctl restart homelab-host-firewall`.
 
