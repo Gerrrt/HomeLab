@@ -3,7 +3,8 @@
 # attack: 20.1
 # source: https://raw.githubusercontent.com/mitre-attack/attack-stix-data/master/enterprise-attack/enterprise-attack-20.1.json
 # sha256: 539a843a7b53ed9749740b2123dddae3726b1a4831841c32aca740b011b910b5
-# fetched: 2026-12-06
+# rows-sha256: 05c1f08a717fa715a012c0510c7cfeae37b29e6fbdad0db46688abaedb3a87a4
+# fetched: 2027-01-01
 T1001	Data Obfuscation	command-and-control
 T1001.001	Junk Data	command-and-control
 T1001.002	Steganography	command-and-control

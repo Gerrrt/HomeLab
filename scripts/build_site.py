@@ -26,11 +26,11 @@ would be served, and fails on
   - anything shaped like a credential: a private key, an age secret key, a
     GitHub, Slack or AWS token, or `password=`/`token:` with a value.
 
-It fails closed only all the way: no host names read from the inventory is
-an error, not an empty deny-list. One source missing, or yielding nothing (a
-renamed `Hostname` header, a moved file), is not caught; the other two still
-fill the list, which is then shorter. The build runs the check on its own
-output before it says it succeeded.
+It fails closed, source by source: each of the three files must be there and
+yield names, and every host table of docs/network.md (one with a MAC column)
+must start with `Hostname`, so a moved file or one renamed header is an error
+and not a shorter deny-list. The build runs the check on its own output before
+it says it succeeded.
 
 Product names that are also host names (the observability host is named for
 the metrics server it runs) are refused only in the host's own lower-case
@@ -159,20 +159,47 @@ def names_from_tofu(text: str) -> set[str]:
     return names
 
 
+def unread_host_tables(text: str) -> list[int]:
+    """Line numbers of the host tables names_from_tables() skips: a MAC column, and no `Hostname` first.
+
+    docs/network.md has one host table per segment, so with one header renamed
+    the others still yield names and an emptiness test passes.
+    """
+    found = []
+    for number, line in enumerate(text.splitlines(), start=1):
+        if not line.lstrip().startswith("|"):
+            continue
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if cells[0] != "Hostname" and any(re.match(r"MAC\b", c) for c in cells[1:]):
+            found.append(number)
+    return found
+
+
 def inventory_names(root: Path = ROOT) -> set[str]:
-    """Every host name the estate's inventory documents, plus EXTRA_NAMES."""
+    """Every host name the estate's inventory documents, plus EXTRA_NAMES.
+
+    Every source must yield something: a deny-list missing one passes a page
+    that names a host, and looks exactly like a clean run.
+    """
+    sources = (
+        ("docs/network.md", lambda text: names_from_tables(text, "Hostname")),
+        ("docs/hardware.md", lambda text: names_from_tables(text, "Host")),
+        ("tofu/guests.tf", names_from_tofu),
+    )
     names: set[str] = set()
-    network = root / "docs" / "network.md"
-    hardware = root / "docs" / "hardware.md"
-    guests = root / "tofu" / "guests.tf"
-    if network.is_file():
-        names |= names_from_tables(network.read_text(encoding="utf-8"), "Hostname")
-    if hardware.is_file():
-        names |= names_from_tables(hardware.read_text(encoding="utf-8"), "Host")
-    if guests.is_file():
-        names |= names_from_tofu(guests.read_text(encoding="utf-8"))
-    if not names:
-        raise SystemExit(f"FAIL no host names read from {network} or {hardware}: refusing to check against nothing")
+    for rel, read in sources:
+        path = root / rel
+        if not path.is_file():
+            raise SystemExit(f"FAIL {rel} is missing: refusing to check against a list without its host names")
+        text = path.read_text(encoding="utf-8")
+        found = read(text)
+        if not found:
+            raise SystemExit(f"FAIL no host names read from {rel}: has its table header or layout changed?")
+        unread = unread_host_tables(text) if rel == "docs/network.md" else []
+        if unread:
+            at = ", ".join(map(str, unread))
+            raise SystemExit(f"FAIL {rel}: the host table at line {at} does not start with `Hostname`, so is not read")
+        names |= found
     return names | set(EXTRA_NAMES)
 
 
@@ -547,18 +574,40 @@ def self_test() -> int:
         found = check_dir(root, pat)
         expect("finding names file and line", found == ["b.html: line 2: IPv4 address: 10.0.0.1"])
         expect("missing dir refused", check_dir(root / "nope", pat) != [])
-        (root / "docs").mkdir()
-        try:
-            inventory_names(root)
-            expect("no inventory fails closed", False)
-        except SystemExit:
-            expect("no inventory fails closed", True)
-        (root / "docs" / "network.md").write_text(NETWORK_FIXTURE, encoding="utf-8")
         expect("tofu guests read", names_from_tofu(TOFU_FIXTURE) == {"grendel", "ragnarok"})
+        (root / "docs").mkdir()
         (root / "tofu").mkdir()
-        (root / "tofu" / "guests.tf").write_text(TOFU_FIXTURE, encoding="utf-8")
-        expect("inventory reads tofu", "grendel" in inventory_names(root))
-        expect("inventory adds extras", {"morpheus", "Winterfell"} <= inventory_names(root))
+
+        def refusal() -> str:
+            try:
+                inventory_names(root)
+            except SystemExit as e:
+                return str(e)
+            return ""
+
+        whole = {
+            "docs/network.md": NETWORK_FIXTURE,
+            "docs/hardware.md": HARDWARE_FIXTURE,
+            "tofu/guests.tf": TOFU_FIXTURE,
+        }
+        for rel, text in whole.items():
+            (root / rel).write_text(text, encoding="utf-8")
+        expect("a whole inventory is accepted", refusal() == "")
+        expect(
+            "inventory reads every source and adds the extras",
+            {"morpheus", "Saruman", "grendel", "Winterfell"} <= inventory_names(root),
+        )
+        for rel, text in whole.items():
+            (root / rel).unlink()
+            expect(f"{rel} missing fails closed", f"{rel} is missing" in refusal())
+            (root / rel).write_text("nothing here\n", encoding="utf-8")
+            expect(f"{rel} yielding no names fails closed", f"no host names read from {rel}" in refusal())
+            (root / rel).write_text(text, encoding="utf-8")
+        second = "\n| Hostname | IP | MAC (OUI) |\n| --- | --- | --- |\n| ifrit | x | y |\n"
+        (root / "docs/network.md").write_text(NETWORK_FIXTURE + second, encoding="utf-8")
+        expect("a second host table is read", "ifrit" in inventory_names(root))
+        (root / "docs/network.md").write_text(NETWORK_FIXTURE + second.replace("Hostname", "Name"), encoding="utf-8")
+        expect("one renamed host table fails closed", "at line 10 does not start with `Hostname`" in refusal())
 
     expect("nav reads", read_nav("index.md\n# comment\n\nguide/a.md  # trailing\n") == ["index.md", "guide/a.md"])
     for bad in ("/abs.md", "../up.md", "page.html", "a.md\na.md"):

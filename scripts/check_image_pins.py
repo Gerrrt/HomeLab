@@ -21,8 +21,8 @@ arguments, at least one standalone token that resolves to scripts/image-for.sh:
 either `$NAME`/`${NAME}` for a NAME assigned on a statement that mentions
 image-for.sh in the same file, or an inline `$(... image-for.sh ...)`.
 
-Scope is the Makefile, scripts/*.sh, the workflows, and fenced shell blocks in
-the documents. A runbook is a shell recipe that a human executes, and
+Scope is the Makefile, the workflows, every tracked *.sh, and the fenced shell
+blocks of every tracked *.md, a stack's README included. A runbook is a shell recipe that a human executes, and
 docs/runbooks/add-monitored-device.md pinned `grafana/alloy` by hand for exactly
 as long as nothing checked it — the same argument check_docs.py makes for
 extending CI into prose (#73).
@@ -152,9 +152,7 @@ RESOLVER = "image-for.sh"
 RESOLVED = "\x00IMAGE_FOR\x00"
 SUBST = "\x00SUBST\x00"
 
-SHELL_GLOB = "scripts/*.sh"
 WORKFLOW_GLOBS = (".github/workflows/*.yml", ".github/workflows/*.yaml")
-MARKDOWN_GLOBS = ("*.md", "docs/*.md", "docs/**/*.md")
 SHELL_FENCES = {"bash", "sh", "shell", "console"}
 
 # Only run/pull/create: they are the verbs that fetch and execute an image.
@@ -657,18 +655,26 @@ def sources() -> list[tuple[str, list[Line]]]:
     out: list[tuple[str, list[Line]]] = []
     makefile = REPO / "Makefile"
     out.append(("Makefile", makefile_lines(makefile.read_text(encoding="utf-8"))))
-    for path in sorted(REPO.glob(SHELL_GLOB)):
-        out.append((str(path.relative_to(REPO)), shell_lines(path.read_text(encoding="utf-8"))))
     for glob in WORKFLOW_GLOBS:
         for path in sorted(REPO.glob(glob)):
             out.append((str(path.relative_to(REPO)), workflow_lines(path)))
-    seen: set[pathlib.Path] = set()
-    for glob in MARKDOWN_GLOBS:
-        for path in sorted(REPO.glob(glob)):
-            if path in seen:
-                continue
-            seen.add(path)
-            out.append((str(path.relative_to(REPO)), markdown_lines(path.read_text(encoding="utf-8"))))
+    return out + tracked_sources(tracked_files(), REPO)
+
+
+def tracked_sources(files: list[str], root: pathlib.Path) -> list[tuple[str, list[Line]]]:
+    """The shell of every *.sh and *.md in `files`, wherever it sits.
+
+    By suffix and not by directory: the scan once stopped at scripts/ and
+    docs/, so a stack's README could run an image nothing checked (#2358).
+    """
+    readers = {".sh": shell_lines, ".md": markdown_lines}
+    out = []
+    for rel in sorted(files):
+        path = root / rel
+        reader = readers.get(path.suffix)
+        # git still lists a file deleted and not yet committed.
+        if reader and path.is_file():
+            out.append((rel, reader(path.read_text(encoding="utf-8"))))
     return out
 
 
@@ -1140,6 +1146,18 @@ def self_test() -> int:
         f"  {'PASS' if got == 1 else 'FAIL'} a fenced block is read and prose is not"
         + ("" if got == 1 else f" (got {got})")
     )
+    # The scope: by suffix, in any directory (#2358).
+    with tempfile.TemporaryDirectory() as tmp:
+        tree = pathlib.Path(tmp)
+        (tree / "stacks" / "demo").mkdir(parents=True)
+        (tree / "stacks/demo/README.md").write_text(fenced, encoding="utf-8")
+        (tree / "stacks/demo/smoke.sh").write_text("docker run alpine\n", encoding="utf-8")
+        (tree / "stacks/demo/notes.txt").write_text("docker run alpine\n", encoding="utf-8")
+        listed = [f"stacks/demo/{name}" for name in ("README.md", "smoke.sh", "notes.txt", "deleted.md")]
+        scanned = {rel: check_file(rel, lines)[1] for rel, lines in tracked_sources(listed, tree)}
+    ok = scanned == {"stacks/demo/README.md": 1, "stacks/demo/smoke.sh": 1}
+    failed += not ok
+    print(f"  {'PASS' if ok else 'FAIL'} a stack's README and its shell are scanned" + ("" if ok else f" ({scanned})"))
 
     for name, want, text in network_cases:
         got = problems(*text, rule="--network")

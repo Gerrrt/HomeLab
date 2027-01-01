@@ -526,7 +526,7 @@ around it is here.
   docker:
 
   ```bash
-  docker run --rm -it "$(COMPOSE_FILE=stacks/sensitive/compose.yaml ./scripts/image-for.sh vaultwarden)" /vaultwarden hash --preset owasp
+  docker run --rm -it --network none "$(COMPOSE_FILE=stacks/sensitive/compose.yaml ./scripts/image-for.sh vaultwarden)" /vaultwarden hash --preset owasp
   ```
 
   The string is five `$`-delimited fields, and compose reads a `$` in `.env`
