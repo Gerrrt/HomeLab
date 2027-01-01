@@ -672,7 +672,25 @@ each host-scoped rule it compares the hosts the rule's own stream selectors
 reach against the hosts shipping logs at all, and for a host it cannot reach it
 asks whether lines matching what the rule hunts exist there anyway. A rule blind
 to a host that is producing exactly those lines fails; one blind to a host with
-nothing to see warns. A rule whose every selector names one host with `=`, such
+nothing to see warns.
+
+Reaching a host is not enough, because any stream counts as reach.
+`KernelOomKill` once passed for `Saruman` on the strength of a `varlog` stream
+of package logs, while the kernel's lines went to the journal
+([#2355](https://github.com/Gerrrt/HomeLab/issues/2355)). So for a host a rule
+does reach, the check also compares the lines that exist with the ones the
+rule's selectors catch:
+
+| On a host the rule reaches | Result |
+| --- | --- |
+| Lines exist, it catches none, and it reads neither `journal` nor `syslog` there | Fails: it is reading some other file |
+| Lines exist, it catches none, and it reads one of those two, narrowed by labels | Warns: usually a choice, such as the kernel's transport and not `logger`, but a wrong `unit` looks the same |
+| No such line, and it reads only `authlog` or `varlog` there, though it reads a system log on another host and this one ships one | Warns: a latent gap |
+
+It cannot see a rule that catches some of a host's lines and misses others,
+because that looks the same as a line shipped in both syslog and the journal.
+
+A rule whose every selector names one host with `=`, such
 as `FirewallGateRefusedRequest`'s `host="morpheus"`, is about that device, so
 it is skipped and named with the rules that do not aggregate by host.
 
