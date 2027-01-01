@@ -66,8 +66,8 @@
 # directory that ADR-0107 adds there and on no other host. pveversion would put
 # it on gandalf too, whose guests and sources are not harden-saruman.md's),
 # container-state (oracle only: its requirement is the wiki's checkout,
-# /opt/wiki/HomeLab, and its unit runs it --created-only for the wiki stack's
-# deploy times; smaug runs the same script from a TrueNAS cron job),
+# /opt/wiki/HomeLab, and its unit runs it --no-running for the wiki stack's
+# health and deploy times; smaug runs the same script from a TrueNAS cron job),
 # cert-expiry (the hypervisor's web UI and the iLO), lab-cert-expiry and range-state
 # (below), backup-retention (above), pi-throttle and wifi-signal (heimdall), plus
 # two rows that collect nothing (below) and zeek-archive-prune (#850), a

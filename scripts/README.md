@@ -193,7 +193,7 @@ they describe. The rest are installed on the host they describe by
 | `collect_silences.py` | Alertmanager's silences, one series each, so a silence is watched rather than remembered |
 | `collect-pi-throttle.sh` | The Raspberry Pi's under-voltage and throttle flags from `vcgencmd get_throttled`, on `heimdall` |
 | `collect-wifi-signal.sh` | A Wi-Fi host's signal level and link quality from `/proc/net/wireless`, on `heimdall` |
-| `collect-container-state.sh` | Whether each container of a compose project is running |
+| `collect-container-state.sh` | Whether each container of a compose project is running and healthy, and when it was created |
 | `collect-guest-state.sh`, `collect-guest-disk-state.sh`, `collect-thin-pool-state.sh` | The hypervisors' guests: whether they are running (`Saruman` and `gandalf`), how full they are (`Saruman` alone), and how full the thin pools are (both, though `gandalf` has none) |
 | `collect-wazuh-manager-state.sh` | The Wazuh manager's agent counts, analysisd queues and dropped events, for the lab's Prometheus ([#1038](https://github.com/Gerrrt/HomeLab/issues/1038)) |
 | `collect-wazuh-posture-state.sh` | Each Wazuh agent's SCA score and open vulnerabilities by severity, for the lab's Prometheus; counts only, the findings stay in the SOC |

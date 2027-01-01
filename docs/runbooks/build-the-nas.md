@@ -2151,7 +2151,9 @@ stayed stopped: smaug runs no cAdvisor, so `ContainerGone` cannot see it
 `media` project, with 1 meaning running, into the directory §6.4 made. It runs
 the same way as SMART, as a root cron job in TrueNAS's UI, and the scrape §6.1
 opened carries it. `ContainerNotRunning` fires on a 0, and `ContainerStateStale`
-fires if the job stops.
+fires if the job stops. A second gauge, `homelab_container_healthy`, says whether
+a running container's healthcheck passes, and `ContainerUnhealthy` fires on its 0
+([#2356](https://github.com/Gerrrt/HomeLab/issues/2356)).
 
 **1. Read one run** of the converge checkout's copy, in the TrueNAS shell:
 
@@ -2164,6 +2166,7 @@ PATH=/usr/sbin:/usr/bin:/sbin:/bin /bin/bash /mnt/erebor/apps/converge/HomeLab/s
 service, each `1`: `media-jellyfin`, `media-audiobookshelf`,
 `media-navidrome` and `media-node-exporter`. A service missing from the list means its container was
 not started from the `media` project. Check `docker ps -a` before going on.
+Then one `homelab_container_healthy` line for each of them that is up, also `1`.
 After those, one `homelab_container_created_timestamp_seconds` line per
 container: when Docker created it, which is when `docker compose up -d` last
 changed it. The newest is the media stack's last deploy, and Glance's Homelab
