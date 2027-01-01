@@ -93,24 +93,33 @@ the baseline, and neither raised a finding.
   to the over-privileged reader, and each carve-out held — `Administrator` for
   LAPS and `RAMUH$` for gMSA were quiet. This is the first lab confirmation of
   100129 and 100130 on real events; before today they had only passed CI replay.
-- **The carve-outs are name-based, by design.** A second admin tool reading LAPS
-  as itself, or a second server given the gMSA, would be quiet until added to
-  the rule — each rule's `falsepositives` says so. That is the documented
-  follow-up when such a reader is introduced, not a gap in this run.
+- **The carve-outs are name-based, by design.** Each rule fires for every reader
+  *except* its excluded principal, so a second admin tool reading LAPS as itself,
+  or a second server given the gMSA, would *raise* the rule — a false positive,
+  not a miss — until it is added to the carve-out. Each rule's `falsepositives`
+  says exactly that. Adding such a reader to the carve-out is the documented
+  follow-up when one is introduced, not a gap in this run.
 
 ## Lessons
 
-- **A read leaves only one mark.** Neither step touched the endpoint, so there
-  is no Sysmon process or file artifact to fall back on — the DC's 4662, audited
-  by the SACL on the domain head and matched by the rule, is the entire
-  detection. That makes the read-audit path the first thing to verify after any
-  change to the DCs' audit policy.
+- **The direct proof of the read is on the DC, not the endpoint.** Sysmon on
+  `carbuncle` does record the PowerShell that ran (process creation, T1059.001),
+  but that only shows a tool executed — not which secret it read, nor whether the
+  read was allowed. The 4662 on the DC, audited by the SACL on the domain head
+  and matched by the rule, is what names the attribute and the reader. Neither
+  read wrote a file, so there is no on-disk artifact, but the audited 4662 is the
+  evidence of the access itself — which makes the read-audit path the first thing
+  to verify after any change to the DCs' audit policy.
 - **Replay proves a rule; a live event proves the decoder and the pipeline.**
   Both rules passed CI replay already; only the lab showed the custom
   `homelab-ad` decoder parsing a real 4662 — which the standard decoder keeps no
   `EventData` for — into `;Properties=…;ObjectName=…;` end to end into a finding,
   on both DCs.
-- **The weakness is a group membership, nothing more.** The whole exercise is two
-  ordinary accounts added to the wrong reader group and retriever list. Removing
-  them is the real-world fix; the lab keeps them as the switchable weakness, off
-  by default.
+- **Cleanup is more than flipping the switch off.** The weakness itself is two
+  ordinary accounts added to the wrong reader group and retriever list, off by
+  default and removed with the same tag. But switching it off does not recall a
+  password already read: the credentials retrieved this run stay valid until they
+  are rotated — a `Reset-LapsPassword` on each endpoint, and the gMSA's rotation
+  or re-creation, as
+  [`build-the-lab-domain.md`](../runbooks/build-the-lab-domain.md) sets out.
+  Real-world remediation is both: revoke the access and invalidate what was taken.
