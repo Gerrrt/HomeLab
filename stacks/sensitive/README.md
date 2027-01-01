@@ -1004,7 +1004,8 @@ files, and `kingdom/` beside it.
   `/api/ha/thermostat`); and the Litter-Robot, always: `ok`, what it wants in
   amber, or `—` when it cannot be read (`sensor.wall_litter` at
   `/api/ha/litter`, from `wall_house.yaml`). A row too long for the screen
-  shortens the thermostat to its reading and target ("68° → 70"); if the
+  shortens the thermostat to its reading and target ("68° → 70"), then leaves
+  out the UPS on mains and a healthy Internet; if the
   warnings are still too wide, each says how many instead of which
   ("6 doors & windows").
   The header's high and low, the next rain and the next sunrise or sunset

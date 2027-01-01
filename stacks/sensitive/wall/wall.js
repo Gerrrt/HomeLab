@@ -358,10 +358,15 @@
       row.append(el("b", null, `${where}: ${saysOf(m)}`));
       // Under it: what else is wrong there, or what the job that failed is
       // for, and for how long.
-      const others = [...new Set(list.slice(1).map((a) => saysOf(a.metric)))].filter((t) => t !== saysOf(m));
+      // Two disks filling on one host read the same, so what reads the same
+      // is counted, never folded away without a word.
+      const same = new Map();
+      for (const a of list) same.set(saysOf(a.metric), (same.get(saysOf(a.metric)) || 0) + 1);
+      const first = same.get(saysOf(m));
+      const others = [...same].filter(([t]) => t !== saysOf(m)).map(([t, n]) => (n > 1 ? `${t} (${n} of these)` : t));
       const job = guide.jobs[m.homelab_job];
       const why = others.length ? `Also: ${others.join("; ")}` : job ? `Its work: ${job}` : "";
-      const line = [aged(list), why].filter(Boolean).join(" · ");
+      const line = [first > 1 ? `${first} of these` : "", aged(list), why].filter(Boolean).join(" · ");
       if (line) row.append(el("small", "why", line));
       // The title has just named the host, so the step needn't again.
       const step = stepOf(m).replace(`On ${where}: `, "");
@@ -705,14 +710,14 @@
     const old = !(Date.now() / 1000 - at <= TEST_STALE_S);
     const slow = num(down) < SLOW.download || num(up) < SLOW.upload;
     const speed = `${mbps(num(down))} down · ${mbps(num(up))} up`;
-    return homeItem("Internet", old ? `${speed} · old test` : speed, old || slow ? "warn" : "", 0, `${mbps(num(down))} down`);
+    return homeItem("Internet", old ? `${speed} · old test` : speed, old || slow ? "warn" : "", old || slow ? 0 : 1, `${mbps(num(down))} down`);
   }
   function powerItem() {
     const ups = new Map(fresh("ups") ? (answers.ups || []).map((r) => [r.metric.__name__, num(r)]) : []);
     if (!ups.has("upsSecondsOnBattery")) return homeItem("UPS", "—", "unknown");
-    if (!(ups.get("upsSecondsOnBattery") > 0)) return homeItem("UPS", "mains");
+    if (!(ups.get("upsSecondsOnBattery") > 0)) return homeItem("UPS", "mains", "", 2);
     const left = ups.has("upsEstimatedMinutesRemaining") ? ` · ${Math.round(ups.get("upsEstimatedMinutesRemaining"))} min left` : "";
-    return homeItem("UPS", `ON BATTERY${left}`, "alert");
+    return homeItem("UPS", `ON BATTERY${left}`, "alert", 0, "BATTERY");
   }
 
   // ---------- status bar: only the sources that have fallen behind ----------
@@ -834,24 +839,25 @@
     if (compact) span.dataset.compact = compact;
     return span;
   }
-  // A crowded row loses its quiet items first, whole, never half a word.
-  // If the warnings alone are still too wide, each says how many instead of
-  // which ("6 open"), which always fits, so no warning is ever clipped.
+  // A crowded row first shortens its quiet items, then loses the ones it may,
+  // whole, never half a word. If the warnings are still too wide, each says how
+  // many instead of which ("6 open"), so no warning is ever clipped.
   function fitRow(row) {
     const over = () => row.scrollWidth > row.clientWidth + 2;
-    while (over()) {
-      const items = [...row.querySelectorAll("[data-drop]")];
-      if (!items.length) break;
-      items.sort((a, b) => Number(b.dataset.drop) - Number(a.dataset.drop))[0].remove();
-    }
-    // Quiet items shorten before warnings, so what is open stays named for
-    // as long as the row allows.
-    const compactable = [...row.querySelectorAll("[data-compact]")]
-      .sort((a, b) => a.classList.contains("warn") - b.classList.contains("warn"));
-    for (const item of compactable) {
+    const quiet = (e) => !e.classList.contains("warn") && !e.classList.contains("alert");
+    const shorten = (items) => {
+      for (const item of items) {
+        if (!over()) return;
+        item.querySelector("b").textContent = item.dataset.compact;
+      }
+    };
+    const all = (q) => [...row.querySelectorAll(q)];
+    shorten(all("[data-compact]").filter(quiet));
+    for (const item of all("[data-drop]").sort((a, b) => b.dataset.drop - a.dataset.drop)) {
       if (!over()) return;
-      item.querySelector("b").textContent = item.dataset.compact;
+      item.remove();
     }
+    shorten(all("[data-compact]").filter((e) => !quiet(e)));
   }
   function openOf(list) {
     let unknown = false;
@@ -950,14 +956,14 @@
   // earlier, for something still going), 1 tomorrow, and so on.
   const dayOf = (e, now) => Math.max(0, Math.round((midnight(evStart(e)) - midnight(now)) / 86_400_000));
 
-  function eventRow(e, now, later) {
+  function eventRow(e, now, later, places) {
     const start = evStart(e);
     const going = start <= now;
     const cls = `ev${going && !e.all_day ? " now" : ""}${later ? " later" : ""}`;
     const row = el("div", cls);
     const t = e.all_day ? "All day" : going ? "Now" : hm(start);
     row.append(el("span", "t", t), el("span", "what", String(e.title || "Busy")));
-    if (e.location) row.append(el("span", "where", String(e.location)));
+    if (e.location && places) row.append(el("span", "where", String(e.location)));
     return row;
   }
 
@@ -972,7 +978,7 @@
   // Today and tomorrow in full; then the rest of the week, one dim line per
   // event under its day, for as long as the box has room. fitList takes the
   // overflow from the far end, so the week shortens before today does.
-  function renderToday() {
+  function renderToday(places = true) {
     const box = $("today");
     box.replaceChildren();
     const now = new Date();
@@ -989,21 +995,17 @@
     }
 
     const todays = byDay.get(0) || [];
-    if (todays.length) for (const e of todays) box.append(eventRow(e, now, false));
+    if (todays.length) for (const e of todays) box.append(eventRow(e, now, false, places));
     else box.append(el("div", "none", "Nothing else today"));
     for (const d of [...byDay.keys()].filter((k) => k > 0).sort((a, b) => a - b)) {
       const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() + d);
       box.append(el("div", "day", d === 1 ? "Tomorrow" : `${shortDays[date.getDay()]} ${date.getDate()}`));
-      for (const e of byDay.get(d)) box.append(eventRow(e, now, d > 1));
+      for (const e of byDay.get(d)) box.append(eventRow(e, now, d > 1, places));
     }
 
     fitList(box, "ev");
     // Too little room for even one event: the places go, and it fits again.
-    if (evs.length && !box.querySelector(".ev") && !box.classList.contains("tight")) {
-      box.classList.add("tight");
-      renderToday();
-      box.classList.remove("tight");
-    }
+    if (places && evs.length && !box.querySelector(".ev")) renderToday(false);
   }
 
   // ---------- the countdown to the next timed event, on the heading ----------

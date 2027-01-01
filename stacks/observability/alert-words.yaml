@@ -247,7 +247,7 @@ says:
   LabSegmentReachedInternalNetwork: "the lab got into the house network"
   RangeSubnetLeaked: "the attack range's traffic got out"
   IoTAttemptedLateralMovement: "a smart device is probing the house"
-  FirewallAddressClaimed: "another device is posing as the firewall"
+  FirewallAddressClaimed: "two devices claim the address {arp_ip}"
   GuestAttemptedLateralMovement: "a guest device is probing the house"
   LabAttemptedLateralMovement: "a lab machine is probing the house"
   MediaAttemptedLateralMovement: "a media device is probing the house"

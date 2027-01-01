@@ -432,7 +432,7 @@
    "first_step": "Find the MAC in the kernel line and identify the device",
    "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/respond-to-a-security-alert.md#firewalladdressclaimed",
    "runbook_title": "Respond to a security alert › FirewallAddressClaimed",
-   "says": "another device is posing as the firewall"
+   "says": "two devices claim the address {arp_ip}"
   },
   "FirewallGateRefusedRequest": {
    "severity": "critical",
