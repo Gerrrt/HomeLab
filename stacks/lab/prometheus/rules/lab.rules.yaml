@@ -94,6 +94,8 @@ groups:
             Alloy scrapes and pushes here (bloodhound), that Alloy's. ADR-0028 lets the estate see that
             a guest stopped, never that something inside one did, so for a
             container this alert is the only thing that reports it.
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-lab-alert.md#the-lab-stack"
+          first_step: "Check that {{ $labels.instance }}'s guest is on, then its {{ $labels.job }} service"
 
       - alert: PrometheusConfigReloadFailed
         expr: prometheus_config_last_reload_successful == 0
@@ -107,6 +109,8 @@ groups:
           description: >-
             It is still serving the config it last parsed successfully, so the
             change you deployed is not the one running.
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-lab-alert.md#the-lab-stack"
+          first_step: "On alexander: docker logs lab-prometheus names the config line it rejected"
 
       # The rule this stack most needs, because its retention figures are a
       # bound rather than a measurement — compose.yaml says so at length. If
@@ -127,6 +131,8 @@ groups:
           description: >-
             Re-derive the retention figures against the spindles rather than
             raising the ceiling blind; compose.yaml carries the queries.
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-lab-alert.md#the-lab-stack"
+          first_step: "On alexander: df -h, then re-derive retention from the queries in stacks/lab/compose.yaml"
 
       - alert: LokiIngestionStalled
         expr: |
@@ -147,6 +153,8 @@ groups:
             after an outage under 24 hours (its max_age); after a longer one,
             those journal lines are skipped. Loki refuses any line older than
             168 hours.
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-lab-alert.md#the-lab-stack"
+          first_step: "On alexander: docker ps -a, then docker logs for lab-alloy and lab-loki"
 
       # The estate's rule of the same name, carried here (#1552). Every guest's
       # Alloy pushes its own internals here as job="<host>-alloy" (config.alloy's
@@ -177,6 +185,8 @@ groups:
             is applying with `sum by (reason) (loki_discarded_samples_total)`.
             An entry older than 168 hours means an agent is re-sending old
             lines: a Docker log follow that keeps reconnecting does that (#1552).
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-lab-alert.md#the-lab-stack"
+          first_step: "Ask the lab's Prometheus: sum by (reason) (loki_discarded_samples_total)"
 
       # The estate's rule of the same name (stack.rules.yaml), for the guests
       # whose Alloy pushes here: garuda's analyst-alloy, odin's, fenrir's and
@@ -218,9 +228,16 @@ groups:
             the guest is off, nothing is wrong with Alloy. Otherwise, on the
             guest, run `docker ps -a --filter name=alloy`. Exited means
             something stopped it: check `docker inspect` for FinishedAt and
-            OOMKilled, then start it. If it is running, it cannot reach
-            alexander's ingest relay; its metrics wait in its write-ahead log
+            OOMKilled, then start it. golem and phoenix run Alloy as a package,
+            not in Docker: there, run `systemctl status alloy`. If it is
+            running, it cannot reach alexander's ingest relay; its metrics wait in its write-ahead log
             for a bounded time.
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-lab-alert.md#the-lab-stack"
+          # golem and phoenix have no Docker; their Alloy is the native package.
+          first_step: >-
+            Check that {{ $labels.instance }} is on; then, on it:
+            {{ if match "^(golem|phoenix)$" $labels.instance }}systemctl status alloy
+            {{- else }}docker ps -a --filter name=alloy{{ end }}
 
       # The estate's rule of the same name (stack.rules.yaml), on the lab's
       # relay: a token's pushes named a job that is not its host's own. On
@@ -252,6 +269,8 @@ groups:
             used to write another job's series, or the guest's agent has started
             a job stacks/lab/ingest-relay/relay.alloy does not yet allow (its
             `also_jobs`).
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-lab-alert.md#the-lab-stack"
+          first_step: "Find which job {{ $labels.token }}'s agent added; if nobody added it, treat it as security"
 
       # The guests' own disks: `alexander`, and `odin`, whose Alloy pushes here
       # (stacks/soc). The estate's HostDisk* rules cannot see either, because
@@ -286,6 +305,8 @@ groups:
             is below 30% free and, extrapolating the last 6 hours, reaches zero
             within a day. On a Docker host, `docker system df` first: superseded
             images are what filled odin.
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-lab-alert.md#guest-disks-and-memory"
+          first_step: "On {{ $labels.instance }}: df -h, then docker system df if it runs Docker"
 
       - alert: HostDiskCritical
         expr: |
@@ -298,6 +319,8 @@ groups:
           category: capacity
         annotations:
           summary: "{{ $labels.instance }}:{{ $labels.mountpoint }} below 10% free"
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-lab-alert.md#guest-disks-and-memory"
+          first_step: "On {{ $labels.instance }}: df -h, then docker system df if it runs Docker"
 
       # A container at its mem_limit, or anything else the kernel OOM-killed,
       # on any guest that pushes here. Until 2026-12-30 nothing said so.
@@ -332,6 +355,8 @@ groups:
             the process and the cgroup. A `docker-` cgroup is a container at
             its mem_limit, and `docker ps --no-trunc` matches the id to a
             name; anything else is the guest itself out of memory.
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-lab-alert.md#guest-disks-and-memory"
+          first_step: "On {{ $labels.host }}: sudo journalctl -k | grep -iE 'out of memory|oom-kill'"
 
       # -----------------------------------------------------------------------
       # The guests' patch state. homelab-patch-state writes
@@ -366,6 +391,8 @@ groups:
             sitting there means they are held, phased, or waiting on a reboot.
             Check with `apt list --upgradable` and
             `systemctl status unattended-upgrades.service`.
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-lab-alert.md#patches-and-reboots"
+          first_step: "On {{ $labels.host }}: apt list --upgradable and systemctl status unattended-upgrades"
 
       # The ring's last run finished and left a security update behind that
       # is still pending. The estate's host.rules.yaml carries the reasoning.
@@ -425,6 +452,8 @@ groups:
             window: rebooting odin stops the SIEM for a few minutes, and the
             agents queue meanwhile. Afterwards check the stack with
             docs/runbooks/build-the-soc-guest.md §10.
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-lab-alert.md#patches-and-reboots"
+          first_step: "On {{ $labels.host }}: cat /var/run/reboot-required.pkgs, then pick a window to reboot it"
 
       # A guest that was reporting patch state and has stopped. Without it, a
       # dead collector silences the four rules above in the way that looks
@@ -507,6 +536,8 @@ groups:
             `systemctl status homelab-patch-state.timer` on the guest, and that
             /var/lib/node_exporter/textfile_collector/apt-patch-state.prom is
             being written and is world-readable.
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-lab-alert.md#patches-and-reboots"
+          first_step: "On {{ $labels.host }}: systemctl status homelab-patch-state.timer"
 
       # -----------------------------------------------------------------------
       # The lab's own leaf, grafana-lab.matrix.elysium, as alexander serves it
@@ -545,6 +576,8 @@ groups:
             docs/runbooks/generate-certificates.md, The lab's leaf. It resolves
             at the next collection after both serve it, the next day, or now
             with `sudo systemctl start homelab-lab-cert-expiry` on alexander.
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/generate-certificates.md#the-labs-leaf"
+          first_step: "On prometheus: reissue the lab's leaf with make certs, then carry it to alexander from Hicks"
 
       - alert: TlsCertificateExpiryImminent
         expr: >-
@@ -565,6 +598,8 @@ groups:
             day it lapses every agent's push to the lab fails verification and
             Prometheus's own grafana scrape with it. Reissue it now:
             docs/runbooks/generate-certificates.md, The lab's leaf.
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/generate-certificates.md#the-labs-leaf"
+          first_step: "On prometheus: reissue the lab's leaf now with make certs, then carry it to alexander"
 
       # The reader ran and got no certificate. Kept apart from expiry, the
       # homelab_ddns_record_checked pattern: an unread leaf has no expiry
@@ -590,6 +625,8 @@ groups:
             lab-ingest, so for it this alert is the first word, and
             PatchStateStopped for every guest that pushes through it the
             second, about six hours later.
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-lab-alert.md#the-lab-leafs-reader"
+          first_step: "On alexander: sudo systemctl start homelab-lab-cert-expiry, then read its journal"
 
       # The collector stopped: its series went absent, or its file stopped being
       # rewritten and Alloy re-serves the last dates forever. PatchStateStopped's
@@ -623,6 +660,8 @@ groups:
             `systemctl status homelab-lab-cert-expiry.timer` on alexander, and
             that /etc/homelab/lab-guest still exists: the unit is conditioned on
             it.
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-lab-alert.md#the-lab-leafs-reader"
+          first_step: "On alexander: systemctl status homelab-lab-cert-expiry.timer"
 
       # -----------------------------------------------------------------------
       # The domain (ADR-0029). Scraped, never pushed — publishing a remote-write
@@ -652,6 +691,8 @@ groups:
           description: >-
             Kerberos tolerates five minutes. Past that every symptom in the
             domain points at credentials and none of them point at time.
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-lab-alert.md#the-domains-clocks"
+          first_step: "On {{ $labels.instance }}: w32tm /query /status"
 
       # The rule the one above cannot replace, and the reason there are two.
       #
@@ -681,6 +722,8 @@ groups:
             w32time has given up on 10.0.30.1 and is now synchronised with
             itself, so the drift alert cannot fire. Check that morpheus still
             serves NTP on the ImaginationLAN interface.
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-lab-alert.md#the-domains-clocks"
+          first_step: "On {{ $labels.instance }}: w32tm /stripchart /computer:10.0.30.1 /samples:5 /dataonly"
 
       # The four servers run evaluation media, and ADR-0029's answer to "an
       # estate that has to be rebuilt every 180 days is one that will not be
@@ -706,6 +749,8 @@ groups:
             Rebuild it from a freshly built template (build-the-lab-domain.md
             §7). Rearming is not an option: a clone of a generalised image has
             no rearm left.
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-the-lab-domain.md#7-windows_exporter-and-the-licence-clock"
+          first_step: "Plan {{ $labels.instance }}'s rebuild from a freshly built template, before the licence lapses"
 
       # The rule above reads a gauge a weekly task writes. A task that is
       # disabled or failing leaves licence.prom as it was, and windows_exporter
@@ -742,6 +787,7 @@ groups:
             or run C:\ProgramData\lab\licence-clock.ps1 by hand and read the
             error. Re-running ansible/roles/licence_clock puts both back.
           first_step: "On {{ $labels.instance }}: Get-ScheduledTaskInfo licence-clock"
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-the-lab-domain.md#7-windows_exporter-and-the-licence-clock"
 
       # --- golem's backups (ADR-0053, #485) ------------------------------------
       #
@@ -772,6 +818,8 @@ groups:
             names the snapshot; a failed garbage collection on this NFS
             datastore is worth reading build-the-backup-guest.md §11 for
             before the next one runs.
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-lab-alert.md#backups-on-golem"
+          first_step: "On golem: proxmox-backup-manager task list --all, then read the failed task's log"
 
       # The verify job's last run is more than a fortnight old, or it has never
       # run (the collector writes 0). Weekly is the schedule, so two missed
@@ -790,6 +838,8 @@ groups:
             Its last run ended {{ $value | humanizeDuration }} ago. Backups not
             re-read are backups not known to be readable. Check the job's
             schedule on golem (Datastore, Verify Jobs) and its task log.
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-lab-alert.md#backups-on-golem"
+          first_step: "In golem's web UI: check the schedule under Datastore, Verify Jobs, then its task log"
 
       # The verify job is gone: deleted, or never made on a rebuilt golem.
       # PbsVerifyOverdue cannot see that, because a job that does not exist
@@ -808,6 +858,8 @@ groups:
             Nothing re-reads its backups, so nothing finds a damaged one
             before a restore does. Recreate it as build-the-backup-guest.md
             §6 makes it: weekly, Sunday 03:00, re-verify after 30 days.
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-the-backup-guest.md#6-retention-garbage-collection-and-verification"
+          first_step: "On golem: recreate the weekly verify job"
 
       # A snapshot PBS has re-read and found damaged. Verify-job failures say
       # the same once; this says it for as long as the snapshot exists, and
@@ -826,6 +878,8 @@ groups:
             (Datastore, Content, the red mark). Missing chunks after a garbage
             collection are §11's atime case; roll erebor/pbs back to the
             newest TrueNAS snapshot from before that run.
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-lab-alert.md#backups-on-golem"
+          first_step: "In golem's web UI: Datastore, Content, and find the snapshot with the red mark"
 
       # Nothing has been backed up for a day and a half. The job runs nightly
       # at 21:00, so this is one missed night plus margin. An empty datastore
@@ -844,6 +898,8 @@ groups:
             Check the job's last run on Saruman (Datacenter, Backup; or
             /var/log/vzdump/), `pvesm status` for golem, and the 2049 pass to
             smaug if golem's datastore is unmounted.
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-lab-alert.md#backups-on-golem"
+          first_step: "On Saruman: read golem-nightly's last run in /var/log/vzdump/, then pvesm status"
 
       # A snapshot with a data archive not in `encrypt` mode: stored in the
       # clear, or `sign-only`, which carries the key's fingerprint and leaves
@@ -867,6 +923,8 @@ groups:
             line in /etc/pve/storage.cfg, and which job wrote the snapshot.
             Delete the unencrypted snapshots on golem once a good backup
             exists.
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-lab-alert.md#backups-on-golem"
+          first_step: "On Saruman: check golem's encryption-key line in /etc/pve/storage.cfg"
 
       # No disk image has been restored from the datastore for 35 days, or the
       # task log holds none (the collector writes 0). build-the-backup-guest.md
@@ -890,6 +948,8 @@ groups:
             guest's newest nightly to VMID 979 on Saruman, unlinked, as
             build-the-backup-guest.md §9 does, check it boots, destroy it,
             and record it in the changelog.
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-the-backup-guest.md#9-prove-it-one-backup-one-restore-then-delete-both"
+          first_step: "Restore a nightly to VMID 979 on Saruman; turn off autostart and unlink its NIC before boot"
 
       # The collector stopped, which is not PBS being fine: every rule above
       # reads its last answer and cannot fire on a new failure. Three hours is
@@ -909,6 +969,8 @@ groups:
             homelab-pbs-task-state.timer on golem and
             `journalctl -u homelab-pbs-task-state`, which says what PBS
             answered.
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-lab-alert.md#backups-on-golem"
+          first_step: "On golem: journalctl -u homelab-pbs-task-state -n 50"
 
       # fenrir's Zeek archive prune (#850), the one scheduled job whose outcome
       # lands here. It runs through run-scheduled.sh like the estate's jobs, so
@@ -936,6 +998,8 @@ groups:
             The last run failed. `journalctl -u homelab-{{ $labels.homelab_job }}.service -n 100`
             on the host has the output. Exit 75 means it never started because
             another job held its lock.
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-lab-alert.md#the-sensor"
+          first_step: "On {{ $labels.instance }}: journalctl -u homelab-{{ $labels.homelab_job }} -n 100"
 
       # No success for three days. The prune is daily, so this is three missed
       # nights: the timer stopped, fenrir has been off, or it fails every night
@@ -957,6 +1021,8 @@ groups:
             Check `systemctl list-timers homelab-zeek-archive-prune.timer` and
             `journalctl -u homelab-zeek-archive-prune` on fenrir —
             docs/runbooks/build-the-sensor-guest.md §4.
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-lab-alert.md#the-sensor"
+          first_step: "On fenrir: systemctl list-timers homelab-zeek-archive-prune.timer"
 
       # No run recorded at all: the timer was never installed (a rebuilt fenrir
       # where nobody ran the installer), its .prom was removed, or fenrir's
@@ -977,6 +1043,8 @@ groups:
             `make install-agent-collectors AGENT=atreus@10.0.30.90 ARGS='--only zeek-archive-prune'`
             (docs/runbooks/build-the-sensor-guest.md §4), and check that
             /var/lib/node_exporter/textfile_collector exists on fenrir.
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-lab-alert.md#the-sensor"
+          first_step: "On fenrir: check that homelab-zeek-archive-prune.timer is installed"
 
       # -----------------------------------------------------------------------
       # Whether fenrir is still the appliance build-the-sensor-guest.md §0
@@ -1012,6 +1080,8 @@ groups:
             put it back as docs/runbooks/build-the-sensor-guest.md §3 and §4
             leave it. If the change was meant, change the runbook and
             scripts/collect-appliance-state.sh in one PR.
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-lab-alert.md#the-sensor"
+          first_step: "On {{ $labels.host }}: journalctl -u homelab-appliance-state -n 20"
 
       # The checks have stopped reporting, which reads exactly like a guest
       # that passes them all. Two branches: the series is gone, or the file
@@ -1048,3 +1118,5 @@ groups:
             reading stale or no data for it. Check
             `systemctl status homelab-appliance-state.timer` on the guest. A
             stopped timer on a guest that was passing is itself worth a look.
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-lab-alert.md#the-sensor"
+          first_step: "On {{ $labels.host }}: systemctl status homelab-appliance-state.timer"

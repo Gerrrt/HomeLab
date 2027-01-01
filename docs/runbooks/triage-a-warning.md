@@ -2,7 +2,9 @@
 
 What to do when a warning fires that has no runbook of its own. A critical
 alert goes to [`triage-a-critical-alert.md`](triage-a-critical-alert.md) or
-[`respond-to-a-security-alert.md`](respond-to-a-security-alert.md) instead.
+[`respond-to-a-security-alert.md`](respond-to-a-security-alert.md) instead,
+and one from the lab's own Prometheus to
+[`triage-a-lab-alert.md`](triage-a-lab-alert.md).
 
 Every warning and critical rule carries two annotations besides its summary
 and description:
@@ -239,7 +241,8 @@ Home Assistant is the usual cause.
 7. **`LabAlertsUnattended`.** The lab pages nobody (ADR-0151), so this only
    says one has fired for six hours. Open the lab's Grafana from Hicks to see
    which, or on the lab's monitoring guest:
-   `curl -s 127.0.0.1:9090/api/v1/alerts`.
+   `curl -s 127.0.0.1:9090/api/v1/alerts`. Then go to
+   [`triage-a-lab-alert.md`](triage-a-lab-alert.md).
 8. **`DevBridgeLinkDown`.** `devbox-linux` and `devbox-win` are running with no
    network, because `Saruman`'s `eno3` has no link. On `Saruman`,
    `ethtool -p eno3 300` blinks that port's light for five minutes: the orange

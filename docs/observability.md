@@ -739,11 +739,10 @@ alerts with a runbook of their own go there, and the rest go to
 `check_docs.py` fails a critical rule with no `runbook_url`, a link to a file
 that does not exist, or an anchor that is not a heading in that file. A new
 critical rule therefore arrives with its runbook section, or CI says which is
-missing. That check reads only this stack's rules, under
-`stacks/observability/prometheus/rules/` and `loki/rules/`. The lab's rules in
-`stacks/lab/` are not checked, and most of their warning and critical alerts
-have no `runbook_url` or `first_step`: "every critical alert" here means the
-estate's.
+missing. It reads every stack's rules, the lab's included, and holds warnings
+to the same, with a `first_step` beside the link. The lab's alerts go to
+[`triage-a-lab-alert.md`](runbooks/triage-a-lab-alert.md) where no other
+runbook covers them.
 
 `promtool check rules` validates that these parse. It does not — and cannot —
 tell you whether a rule can ever be true: `ContainerHighMemory` passed it for
