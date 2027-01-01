@@ -1323,7 +1323,8 @@ the least trusted.
   [ADR-0113](adr/0113-patch-pyatvs-unicast-scan-locally-until-upstream-ships-a-fix.md)
   until upstream ships the fix. Each connection uses `7000/tcp` and two
   ports the HomePod takes from a counter that climbs from `49152`, so the
-  third row cannot be narrower.
+  third row cannot be narrower. The Home app's *Allow Speaker & TV Access* is
+  *Anyone on the Same Network*, and Home Assistant connects with it.
 - Device addresses and rooms are collapsed above deliberately. The exact
   camera-to-room mapping is not something a public repository needs to carry.
 - **The pool rows' prefixes were read from `morpheus`'s lease table on
