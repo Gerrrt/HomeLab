@@ -23,7 +23,8 @@ soc_agents_wazuh_manager: 10.0.30.60
 # §11). Read those pins rather than a number in a comment: one here said 4.14.8
 # while the manager ran 4.14.10 (#1439). Dependabot moves the servers and not
 # these, so scripts/check_tool_versions.py, weekly in digests.yml, fails while
-# either differs from its server. A bump moves version, product code and
+# either differs from its server, and scripts/check_image_pins.py fails a pull
+# request that puts either ahead of it. A bump moves version, product code and
 # sha256 together, in one commit:
 #   Wazuh         the vendor MSI from packages.wazuh.com, checked against the
 #                 vendor's published sha512 before its sha256 is pinned here.

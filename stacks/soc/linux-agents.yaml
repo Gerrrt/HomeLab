@@ -11,7 +11,8 @@
 # move-the-soc-agents-to-wazuh-5.md, which also gives it the manager's CA.
 # The six Windows agents keep their own pin in
 # ansible/roles/soc_agents/defaults/main.yml. Both are held to the manager
-# by scripts/check_tool_versions.py, weekly in digests.yml.
+# by scripts/check_tool_versions.py, weekly in digests.yml, and
+# scripts/check_image_pins.py fails a pull request that puts one ahead of it.
 #
 # The hash was taken on 2026-12-26 from the package, and agreed with the
 # SHA256 that Wazuh's 5.x apt index (production/5.x/apt) lists for
