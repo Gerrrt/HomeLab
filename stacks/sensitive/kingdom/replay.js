@@ -17,13 +17,13 @@ function counts(step, a) {
   return !(time(a.event) < time(step.start)) && !(time(a.event) > time(step.end));
 }
 
-// { word, text, tone, seconds, quiet }: `seconds` from the event to odin
+// { word, text, tone, seconds, quiet, alerts }: `seconds` from the event to odin
 // writing its alert, null when the run does not say; `quiet` the rules that
-// should have noticed too and did not.
+// should have noticed too and did not; `alerts` the ones that count.
 export function verdict(step) {
-  if (step.not_run) return { word: "not run", text: "not run", tone: "unk", seconds: null, quiet: [] };
+  if (step.not_run) return { word: "not run", text: "not run", tone: "unk", seconds: null, quiet: [], alerts: [] };
   const alerts = step.alerts.filter((a) => counts(step, a));
-  if (!alerts.length) return { word: "missed", text: "missed", tone: "bad", seconds: null, quiet: step.expect };
+  if (!alerts.length) return { word: "missed", text: "missed", tone: "bad", seconds: null, quiet: step.expect, alerts };
   const waits = alerts.map((a) => (time(a.written) - time(a.event)) / 1000).filter((s) => s >= 0);
   const wait = waits.length ? Math.min(...waits) : null;
   const late = wait > LATE_S;
@@ -36,6 +36,7 @@ export function verdict(step) {
     tone: late ? "warn" : "good",
     seconds,
     quiet: step.expect.filter((r) => !alerts.some((a) => a.rule === r)),
+    alerts,
   };
 }
 

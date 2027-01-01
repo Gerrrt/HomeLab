@@ -99,8 +99,8 @@ test("the page fetches only its own three files and its listed questions", () =>
   assert.equal(page.match(/\bfetch\(/g).length, 1);
   assert.deepEqual([...page.matchAll(/\bget\((["`].*?["`])\)/g)].map((m) => m[1]).sort(),
     ['"alert-guide.json"', '"map.json"', '"replays.json"', "`api/am/${name}`", "`api/q/${name}`"]);
-  for (const f of ["watch.js", "replay.js", "state.js", "landmarks.js"]) assert.doesNotMatch(load(f), /\bfetch\b/, f);
-  for (const f of ["kingdom.js", "watch.js", "replay.js", "state.js", "landmarks.js"])
+  for (const f of ["watch.js", "screens.js", "replay.js", "state.js", "landmarks.js"]) assert.doesNotMatch(load(f), /\bfetch\b/, f);
+  for (const f of ["kingdom.js", "watch.js", "screens.js", "replay.js", "state.js", "landmarks.js"])
     assert.doesNotMatch(load(f), /innerHTML|insertAdjacentHTML|document\.write|XMLHttpRequest|sendBeacon|WebSocket|EventSource|method:/, f);
 });
 
@@ -256,7 +256,7 @@ test("every recording holds together, and agrees with its record", () => {
   assert.ok(runs.length);
   assert.equal(new Set(runs.map((r) => r.id)).size, runs.length, "two runs share an id");
   assert.deepEqual(runs.map((r) => r.date), runs.map((r) => r.date).sort().reverse(), "newest first");
-  assert.doesNotMatch(load("replays.json"), /\b\d{1,3}(\.\d{1,3}){3}\b/, "an address is in replays.json");
+  assert.doesNotMatch(load("replays.json").replaceAll("127.0.0.1", ""), /\b\d{1,3}(\.\d{1,3}){3}\b/, "an address is in replays.json");
   for (const r of runs) {
     for (const k of ["title", "about", "attacker"]) assert.ok(r[k], `${r.id} has no ${k}`);
     assert.match(r.record, /^docs\/exercises\/[\w-]+\.md$/);
@@ -266,7 +266,7 @@ test("every recording holds together, and agrees with its record", () => {
     assert.ok(record.includes(r.date), `${r.record} is not about ${r.date}`);
     for (const id of cast(r)) assert.ok(id in B, `${r.id}: ${id} is not on the map`);
     for (const s of r.steps) {
-      for (const k of Object.keys(s)) assert.ok(["name", "why", "technique", "from", "to", "start", "end", "expect", "alerts", "witness", "not_run"].includes(k), `${s.name}: ${k}`);
+      for (const k of Object.keys(s)) assert.ok(["name", "why", "technique", "from", "to", "start", "end", "expect", "alerts", "witness", "not_run", "screen"].includes(k), `${s.name}: ${k}`);
       for (const k of ["name", "why"]) assert.ok(s[k], `a move of ${r.id} has no ${k}`);
       assert.ok(record.includes(s.technique), `${s.name}: ${s.technique} is not in the record`);
       if (s.witness) assert.ok(record.includes(s.witness.who), `${s.name}: ${s.witness.who} is not in the record`);
@@ -274,6 +274,51 @@ test("every recording holds together, and agrees with its record", () => {
       for (const a of s.alerts) assert.ok(record.includes(a.rule), `${s.name}: the record names no alert ${a.rule}`);
     }
     if (tally(r).missed) assert.ok(r.gap?.text && Number.isInteger(r.gap.issue), `${r.id} missed a move and names no gap`);
+  }
+});
+
+// The screens show a run's own commands and network records, and this
+// repository is public (ADR-0243).
+const SECRETS = {
+  "an address": /\b\d{1,3}(\.\d{1,3}){3}\b/,
+  "a MAC address": /\b[0-9a-f]{2}([:-][0-9a-f]{2}){5}\b/i,
+  "a hash or a key": /\b[0-9a-f]{32,}\b/i,
+  "a password flag": /(^|\s)(-p|-P|--?pass(word)?|--?hash(es)?|-H|\/p(ass)?)([\s:=]|$)/,
+  "a new account's password": /\bnet1?\s+user\s+(?!\/)\S+\s+(?!\/)\S+/i,
+  "a sign-in with its password": /\/user:|\S+:\S+@|\b(password|passwd|secret|token)\s*[:=]/i,
+};
+const secret = (line) => Object.keys(SECRETS).find((k) => SECRETS[k].test(line.replaceAll("127.0.0.1", "")));
+
+test("a line that carries a secret or an address is refused", () => {
+  for (const line of ["nmap 10.9.8.7", "Coercer coerce -u someone -p x", "nxc smb titan -H x", "net user T1136 Example! /add", "net use \\\\titan\\c$ /user:AD\\someone x",
+    "secretsdump.py ad/someone:x@titan", `ntlm ${"0123456789abcdef".repeat(2)}`, "conn 02:00:00:aa:bb:cc", "set password=x"]) assert.ok(secret(line), line);
+  for (const line of ["net user /domain", "nc 127.0.0.1 11000", "net use \\\\ragnarok\\IPC$"]) assert.equal(secret(line), undefined, line);
+});
+
+test("the screens name only machines on the map, inside the move, and no secret", () => {
+  for (const r of JSON.parse(load("replays.json")).runs) {
+    const shown = r.steps.filter((s) => s.screen);
+    assert.ok(!shown.length || shown.length === r.steps.length, `${r.id}: some moves have a screen and some do not`);
+    let last = "";
+    for (const { name, start, end, screen } of shown) {
+      for (const k of Object.keys(screen)) assert.ok(["ran", "note", "wire"].includes(k), `${name}: ${k}`);
+      assert.ok(screen.ran?.length || screen.note, `${name}: nothing ran, and no note says why`);
+      for (const c of screen.ran || []) {
+        assert.ok(c.on in B && c.line, `${name}: ${JSON.stringify(c)}`);
+        assert.equal(secret(c.line), undefined, `${name}: ${c.line}`);
+      }
+      for (const w of screen.wire) {
+        assert.ok(w.from in B && w.to in B && w.what, `${name}: ${JSON.stringify(w)}`);
+        assert.equal(secret(w.what), undefined, `${name}: ${w.what}`);
+        assert.match(w.at, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/);
+        assert.ok(w.at.startsWith(r.date), `${name}: ${w.at} is another day`);
+        if (start && end) assert.ok(w.at >= start && w.at <= end, `${name}: ${w.at} is outside the move`);
+      }
+      const times = screen.wire.map((w) => w.at);
+      assert.deepEqual(times, [...times].sort(), `${name}: out of order`);
+      if (times.length) last = times.at(-1);
+    }
+    assert.ok(!shown.length || last, `${r.id}: fenrir recorded nothing at all`);
   }
 });
 

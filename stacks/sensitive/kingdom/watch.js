@@ -6,6 +6,7 @@
 
 import { verdict, tally, score, cast } from "./replay.js";
 import { el } from "./landmarks.js";
+import { screens } from "./screens.js";
 
 const REPO = "https://github.com/Gerrrt/HomeLab/";
 const HOME = [0, 0, 1960, 1240];
@@ -25,6 +26,7 @@ export function watchRoom(p) {
   let play = null; // this playing of it: { i, paused, over }
   let ui = null;
   let view = HOME;
+  const lines = screens(p);
 
   const fx = el("g", { id: "fx", "aria-hidden": "true" }, p.svg);
   const beam = el("path", { class: "beam", pathLength: 1 }, fx);
@@ -163,6 +165,7 @@ export function watchRoom(p) {
     const mine = (play = { i: 0, paused: false, over: false });
     clear();
     room();
+    lines.open(run);
     p.dress();
     look(around(cast(run)));
     if (p.small.matches) scrollTo(0, 0);
@@ -176,11 +179,13 @@ export function watchRoom(p) {
         if (!p.small.matches) li.scrollIntoView({ block: "nearest" });
         p.dress();
         ui.status.textContent = s.why || s.name;
+        lines.move(s);
         await shoot(beam, s.from, s.to, 0.2, mine);
         ring.setAttribute("cx", p.spot[s.to][0]);
         ring.setAttribute("cy", p.spot[s.to][1]);
         ring.setAttribute("visibility", "visible");
-        await pass(READ_MS, mine);
+        if (p.calm.matches) lines.show(1);
+        await pass(READ_MS, mine, p.calm.matches ? undefined : lines.show);
 
         const caught = v.word.startsWith("caught");
         ray.setAttribute("class", `ray ${v.tone}`);
@@ -197,6 +202,7 @@ export function watchRoom(p) {
           s.witness ? `${p.label(s.witness.who)} recorded ${s.witness.saw}.` : "",
         ].filter(Boolean).join(" ");
         count(i + 1);
+        lines.result(i + 1, v.word, v.alerts);
         await pass(RESULT_MS, mine);
       }
       clear();
@@ -216,6 +222,7 @@ export function watchRoom(p) {
     play = null;
     run = null;
     clear();
+    lines.close();
     look(HOME);
     p.dress();
   }

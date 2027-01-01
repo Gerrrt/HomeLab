@@ -1,5 +1,5 @@
 {
-  "_": "Finished attack runs the watch room plays back (ADR-0237), newest first. Each move says who did it to whom, which rules should have noticed and which alerts odin raised. It never says whether a move was caught: replay.js works that out from the alerts, and scripts/test_kingdom.mjs holds every alert and time to the run's record. `scripts/assert_atomics.py --save-replay` writes a run in this shape.",
+  "_": "Finished attack runs the watch room plays back (ADR-0237), newest first. Each move says who did it to whom, which rules should have noticed and which alerts odin raised. It never says whether a move was caught: replay.js works that out from the alerts, and scripts/test_kingdom.mjs holds every alert and time to the run's record. `scripts/assert_atomics.py --save-replay` writes a run in this shape. `screen` is what the three screens under the map show: `ran`, the commands; `note`, said in place of one left out; `wire`, what fenrir recorded, with names for addresses. This file is public: no address, no password, no hash.",
   "runs": [
     {
       "id": "2026-12-31-atomics",
@@ -20,7 +20,15 @@
           "expect": ["homelab-reg-save-hive"],
           "alerts": [
             { "host": "titan", "rule": "homelab-reg-save-hive", "event": "2026-12-31T14:35:13.220Z", "written": "2026-12-31T14:35:14.742Z" }
-          ]
+          ],
+          "screen": {
+            "ran": [
+              { "on": "titan", "line": "reg save HKLM\\sam %temp%\\sam" },
+              { "on": "titan", "line": "reg save HKLM\\system %temp%\\system" },
+              { "on": "titan", "line": "reg save HKLM\\security %temp%\\security" }
+            ],
+            "wire": []
+          }
         },
         {
           "name": "Turn off titan's PowerShell logs",
@@ -33,7 +41,17 @@
           "expect": ["homelab-powershell-logging-disabled"],
           "alerts": [
             { "host": "titan", "rule": "homelab-powershell-logging-disabled", "event": "2026-12-31T14:36:41.884Z", "written": "2026-12-31T14:36:45.271Z" }
-          ]
+          ],
+          "screen": {
+            "ran": [
+              { "on": "titan", "line": "reg add HKCU\\Software\\Policies\\Microsoft\\Windows\\PowerShell\\ModuleLogging /v EnableModuleLogging /t REG_DWORD /d 0 /f" },
+              { "on": "titan", "line": "reg add HKCU\\Software\\Policies\\Microsoft\\Windows\\PowerShell\\ScriptBlockLogging /v EnableScriptBlockLogging /t REG_DWORD /d 0 /f" },
+              { "on": "titan", "line": "reg add HKCU\\Software\\Policies\\Microsoft\\Windows\\PowerShell\\Transcription /v EnableTranscripting /t REG_DWORD /d 0 /f" },
+              { "on": "titan", "line": "reg add HKCU\\Software\\Policies\\Microsoft\\Windows\\PowerShell /v EnableScripts /t REG_DWORD /d 0 /f" },
+              { "on": "titan", "line": "reg delete HKCU\\Software\\Policies\\Microsoft\\Windows\\PowerShell /v EnableScripts /f >nul 2>&1" }
+            ],
+            "wire": []
+          }
         },
         {
           "name": "List everyone in the domain",
@@ -46,7 +64,20 @@
           "expect": ["homelab-net-domain-discovery"],
           "alerts": [
             { "host": "carbuncle", "rule": "homelab-net-domain-discovery", "event": "2026-12-31T14:38:32.866Z", "written": "2026-12-31T14:38:42.443Z" }
-          ]
+          ],
+          "screen": {
+            "ran": [
+              { "on": "carbuncle", "line": "net user /domain" },
+              { "on": "carbuncle", "line": "net group /domain" }
+            ],
+            "wire": [
+              { "at": "2026-12-31T14:38:32.878Z", "from": "carbuncle", "to": "bahamut", "what": "conn  445/tcp, smb ntlm dce_rpc" },
+              { "at": "2026-12-31T14:38:32.926Z", "from": "carbuncle", "to": "bahamut", "what": "ntlm  success" },
+              { "at": "2026-12-31T14:38:32.933Z", "from": "carbuncle", "to": "bahamut", "what": "smb_mapping  \\\\bahamut\\IPC$" },
+              { "at": "2026-12-31T14:38:32.948Z", "from": "carbuncle", "to": "bahamut", "what": "dce_rpc  samr SamrConnect5" },
+              { "at": "2026-12-31T14:38:39.066Z", "from": "carbuncle", "to": "bahamut", "what": "dce_rpc  samr SamrConnect5" }
+            ]
+          }
         },
         {
           "name": "Look up who the administrators are",
@@ -59,7 +90,23 @@
           "expect": ["homelab-net-domain-discovery"],
           "alerts": [
             { "host": "carbuncle", "rule": "homelab-net-domain-discovery", "event": "2026-12-31T14:39:16.061Z", "written": "2026-12-31T14:39:22.772Z" }
-          ]
+          ],
+          "screen": {
+            "ran": [
+              { "on": "carbuncle", "line": "net localgroup" },
+              { "on": "carbuncle", "line": "net group /domain" },
+              { "on": "carbuncle", "line": "net group \"enterprise admins\" /domain" },
+              { "on": "carbuncle", "line": "net group \"domain admins\" /domain" }
+            ],
+            "wire": [
+              { "at": "2026-12-31T14:39:16.004Z", "from": "carbuncle", "to": "bahamut", "what": "conn  445/tcp, smb ntlm dce_rpc" },
+              { "at": "2026-12-31T14:39:16.012Z", "from": "carbuncle", "to": "bahamut", "what": "ntlm  success" },
+              { "at": "2026-12-31T14:39:16.018Z", "from": "carbuncle", "to": "bahamut", "what": "smb_mapping  \\\\bahamut\\IPC$" },
+              { "at": "2026-12-31T14:39:16.022Z", "from": "carbuncle", "to": "bahamut", "what": "dce_rpc  samr SamrConnect5" },
+              { "at": "2026-12-31T14:39:22.642Z", "from": "carbuncle", "to": "bahamut", "what": "dce_rpc  samr SamrConnect5" },
+              { "at": "2026-12-31T14:39:28.795Z", "from": "carbuncle", "to": "bahamut", "what": "dce_rpc  samr SamrConnect5" }
+            ]
+          }
         },
         {
           "name": "Find the domain controllers",
@@ -72,7 +119,18 @@
           "expect": ["homelab-net-domain-discovery"],
           "alerts": [
             { "host": "carbuncle", "rule": "homelab-net-domain-discovery", "event": "2026-12-31T14:39:58.524Z", "written": "2026-12-31T14:40:03.129Z" }
-          ]
+          ],
+          "screen": {
+            "ran": [
+              { "on": "carbuncle", "line": "net group /domain \"Domain controllers\"" }
+            ],
+            "wire": [
+              { "at": "2026-12-31T14:39:58.457Z", "from": "carbuncle", "to": "bahamut", "what": "conn  445/tcp, smb ntlm dce_rpc" },
+              { "at": "2026-12-31T14:39:58.467Z", "from": "carbuncle", "to": "bahamut", "what": "ntlm  success" },
+              { "at": "2026-12-31T14:39:58.473Z", "from": "carbuncle", "to": "bahamut", "what": "smb_mapping  \\\\bahamut\\IPC$" },
+              { "at": "2026-12-31T14:39:58.479Z", "from": "carbuncle", "to": "bahamut", "what": "dce_rpc  samr SamrConnect5" }
+            ]
+          }
         },
         {
           "name": "See which other domains are trusted",
@@ -85,7 +143,20 @@
           "expect": ["homelab-nltest-domain-trusts"],
           "alerts": [
             { "host": "carbuncle", "rule": "homelab-nltest-domain-trusts", "event": "2026-12-31T14:40:34.313Z", "written": "2026-12-31T14:40:43.413Z" }
-          ]
+          ],
+          "screen": {
+            "ran": [
+              { "on": "carbuncle", "line": "nltest /domain_trusts" },
+              { "on": "carbuncle", "line": "nltest /trusted_domains" }
+            ],
+            "wire": [
+              { "at": "2026-12-31T14:40:34.218Z", "from": "carbuncle", "to": "leviathan", "what": "ldap_search  389/udp" },
+              { "at": "2026-12-31T14:40:34.343Z", "from": "carbuncle", "to": "bahamut", "what": "dns  leviathan.ad.matrix.elysium" },
+              { "at": "2026-12-31T14:40:34.349Z", "from": "carbuncle", "to": "leviathan", "what": "dce_rpc  epmapper ept_map" },
+              { "at": "2026-12-31T14:40:34.354Z", "from": "carbuncle", "to": "bahamut", "what": "kerberos  TGS netlogon/leviathan, success" },
+              { "at": "2026-12-31T14:40:34.368Z", "from": "carbuncle", "to": "leviathan", "what": "dce_rpc  netlogon NetrLogonGetDomainInfo" }
+            ]
+          }
         },
         {
           "name": "Schedule a program to run later",
@@ -98,7 +169,13 @@
           "expect": ["windows-sysmon/e2643007-d130-58a2-a54d-1f42826abfd5"],
           "alerts": [
             { "host": "carbuncle", "rule": "windows-sysmon/e2643007-d130-58a2-a54d-1f42826abfd5", "event": "2026-12-31T14:41:08.635Z", "written": "2026-12-31T14:41:13.656Z" }
-          ]
+          ],
+          "screen": {
+            "ran": [
+              { "on": "carbuncle", "line": "SCHTASKS /Create /SC ONCE /TN spawn /TR C:\\windows\\system32\\cmd.exe /ST 20:10" }
+            ],
+            "wire": []
+          }
         },
         {
           "name": "Start a program at every sign-in",
@@ -111,7 +188,13 @@
           "expect": ["windows-sysmon/e7dab51d-f393-5402-b943-bd293ac8cf7a"],
           "alerts": [
             { "host": "carbuncle", "rule": "windows-sysmon/e7dab51d-f393-5402-b943-bd293ac8cf7a", "event": "2026-12-31T14:41:43.165Z", "written": "2026-12-31T14:41:43.924Z" }
-          ]
+          ],
+          "screen": {
+            "ran": [
+              { "on": "carbuncle", "line": "REG ADD \"HKCU\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run\" /V \"Atomic Red Team\" /t REG_SZ /F /D \"C:\\Path\\AtomicRedTeam.exe\"" }
+            ],
+            "wire": []
+          }
         },
         {
           "name": "Make a new account on carbuncle",
@@ -125,7 +208,11 @@
           "alerts": [
             { "host": "carbuncle", "rule": "homelab-user-created", "event": "2026-12-31T14:42:17.085Z", "written": "2026-12-31T14:42:24.240Z" },
             { "host": "carbuncle", "rule": "homelab-net-user-add", "event": "2026-12-31T14:42:16.982Z", "written": "2026-12-31T14:42:24.240Z" }
-          ]
+          ],
+          "screen": {
+            "note": "One command, left out because it sets a password.",
+            "wire": []
+          }
         },
         {
           "name": "Weaken remote desktop on bahamut",
@@ -138,7 +225,13 @@
           "expect": ["homelab-rdp-nla-disabled"],
           "alerts": [
             { "host": "bahamut", "rule": "homelab-rdp-nla-disabled", "event": "2026-12-31T14:43:08.921Z", "written": "2026-12-31T14:43:14.623Z" }
-          ]
+          ],
+          "screen": {
+            "ran": [
+              { "on": "bahamut", "line": "reg add \"HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\Terminal Server\\WinStations\\RDP-Tcp\" /v UserAuthentication /d 0 /t REG_DWORD /f" }
+            ],
+            "wire": []
+          }
         }
       ]
     },
@@ -162,7 +255,17 @@
           "to": "bahamut",
           "expect": [],
           "alerts": [],
-          "witness": { "who": "fenrir", "saw": "a forced sign-in on the network" }
+          "witness": { "who": "fenrir", "saw": "a forced sign-in on the network" },
+          "screen": {
+            "note": "One command, left out because it can carry a password: Coercer, asking bahamut to connect back over MS-EFSR.",
+            "wire": [
+              { "at": "2026-12-29T10:30:13.790Z", "from": "ragnarok", "to": "bahamut", "what": "ntlm  acooper, success" },
+              { "at": "2026-12-29T10:30:13.806Z", "from": "ragnarok", "to": "bahamut", "what": "dce_rpc  epmapper ept_lookup" },
+              { "at": "2026-12-29T10:30:14.056Z", "from": "ragnarok", "to": "bahamut", "what": "ntlm  acooper, success" },
+              { "at": "2026-12-29T10:30:14.082Z", "from": "bahamut", "to": "ragnarok", "what": "conn  445/tcp, smb ntlm" },
+              { "at": "2026-12-29T10:30:14.108Z", "from": "bahamut", "to": "ragnarok", "what": "ntlm  BAHAMUT$, success" }
+            ]
+          }
         },
         {
           "name": "Pass bahamut's sign-in on to titan",
@@ -172,7 +275,16 @@
           "to": "titan",
           "start": "2026-12-29T10:30:14Z",
           "expect": [],
-          "alerts": []
+          "alerts": [],
+          "screen": {
+            "ran": [
+              { "on": "ragnarok", "line": "ntlmrelayx.py -t smb://titan -smb2support -i" }
+            ],
+            "wire": [
+              { "at": "2026-12-29T10:30:14.084Z", "from": "ragnarok", "to": "titan", "what": "conn  445/tcp, smb ntlm dce_rpc, open 272 s" },
+              { "at": "2026-12-29T10:30:14.110Z", "from": "ragnarok", "to": "titan", "what": "ntlm  BAHAMUT$" }
+            ]
+          }
         },
         {
           "name": "Read the payroll file on titan",
@@ -181,7 +293,20 @@
           "from": "ragnarok",
           "to": "titan",
           "expect": [],
-          "alerts": []
+          "alerts": [],
+          "screen": {
+            "ran": [
+              { "on": "ragnarok", "line": "nc 127.0.0.1 11000" },
+              { "on": "ragnarok", "line": "shares" },
+              { "on": "ragnarok", "line": "use Finance" }
+            ],
+            "wire": [
+              { "at": "2026-12-29T10:31:49.050Z", "from": "ragnarok", "to": "titan", "what": "smb_mapping  \\\\titan\\IPC$" },
+              { "at": "2026-12-29T10:31:49.071Z", "from": "ragnarok", "to": "titan", "what": "dce_rpc  srvsvc NetrShareEnum" },
+              { "at": "2026-12-29T10:31:49.083Z", "from": "ragnarok", "to": "titan", "what": "smb_mapping  \\\\titan\\Finance" },
+              { "at": "2026-12-29T10:31:49.124Z", "from": "ragnarok", "to": "titan", "what": "smb_files  open payroll-2026-Q4.xlsx" }
+            ]
+          }
         },
         {
           "name": "Get the domain administrator to sign in to ragnarok",
@@ -190,7 +315,16 @@
           "from": "ragnarok",
           "to": "bahamut",
           "expect": [],
-          "alerts": []
+          "alerts": [],
+          "screen": {
+            "ran": [
+              { "on": "bahamut", "line": "net use \\\\ragnarok\\IPC$" }
+            ],
+            "wire": [
+              { "at": "2026-12-29T11:26:44.899Z", "from": "bahamut", "to": "ragnarok", "what": "conn  445/tcp, smb ntlm" },
+              { "at": "2026-12-29T11:26:44.963Z", "from": "bahamut", "to": "ragnarok", "what": "ntlm  Administrator, success" }
+            ]
+          }
         },
         {
           "name": "Pass the administrator's sign-in on to titan",
@@ -201,7 +335,20 @@
           "start": "2026-12-29T11:26:45Z",
           "expect": [],
           "alerts": [],
-          "witness": { "who": "fenrir", "saw": "the administrator's sign-in coming from ragnarok" }
+          "witness": { "who": "fenrir", "saw": "the administrator's sign-in coming from ragnarok" },
+          "screen": {
+            "ran": [
+              { "on": "ragnarok", "line": "ntlmrelayx.py -t smb://titan -smb2support" }
+            ],
+            "wire": [
+              { "at": "2026-12-29T11:26:44.903Z", "from": "ragnarok", "to": "titan", "what": "conn  445/tcp, smb ntlm dce_rpc, open 147 s" },
+              { "at": "2026-12-29T11:26:44.965Z", "from": "ragnarok", "to": "titan", "what": "ntlm  Administrator" },
+              { "at": "2026-12-29T11:26:45.105Z", "from": "ragnarok", "to": "titan", "what": "smb_mapping  \\\\titan\\IPC$" },
+              { "at": "2026-12-29T11:26:45.117Z", "from": "ragnarok", "to": "titan", "what": "dce_rpc  svcctl OpenSCManagerW" },
+              { "at": "2026-12-29T11:26:45.124Z", "from": "ragnarok", "to": "titan", "what": "dce_rpc  svcctl OpenServiceW" },
+              { "at": "2026-12-29T11:26:45.143Z", "from": "ragnarok", "to": "titan", "what": "dce_rpc  svcctl StartServiceW" }
+            ]
+          }
         },
         {
           "name": "Copy titan's password store",
@@ -211,7 +358,19 @@
           "to": "titan",
           "expect": [],
           "alerts": [],
-          "witness": { "who": "fenrir", "saw": "the copy itself, in a connection that ran 147 seconds" }
+          "witness": { "who": "fenrir", "saw": "the copy itself, in a connection that ran 147 seconds" },
+          "screen": {
+            "note": "Nothing new to run: ntlmrelayx goes on by itself.",
+            "wire": [
+              { "at": "2026-12-29T11:26:46.294Z", "from": "ragnarok", "to": "titan", "what": "dce_rpc  winreg BaseRegQueryInfoKey" },
+              { "at": "2026-12-29T11:26:46.364Z", "from": "ragnarok", "to": "titan", "what": "dce_rpc  winreg BaseRegCreateKey" },
+              { "at": "2026-12-29T11:26:46.370Z", "from": "ragnarok", "to": "titan", "what": "dce_rpc  winreg BaseRegSaveKey" },
+              { "at": "2026-12-29T11:26:46.413Z", "from": "ragnarok", "to": "titan", "what": "smb_mapping  \\\\titan\\ADMIN$" },
+              { "at": "2026-12-29T11:26:46.419Z", "from": "ragnarok", "to": "titan", "what": "smb_files  open Temp\\NNpCShaM.tmp, 45 KB" },
+              { "at": "2026-12-29T11:26:50.859Z", "from": "ragnarok", "to": "titan", "what": "smb_files  delete Temp\\NNpCShaM.tmp" },
+              { "at": "2026-12-29T11:26:50.870Z", "from": "ragnarok", "to": "titan", "what": "dce_rpc  svcctl ControlService" }
+            ]
+          }
         }
       ]
     }
