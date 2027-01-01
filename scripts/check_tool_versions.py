@@ -33,8 +33,8 @@ Three are not held to upstream's newest release:
     move the agents. This is weekly and not a pull request gate on purpose:
     the Velociraptor MSI is built by the new server, which deploys from main,
     so a gate would hold the server's bump for an MSI that cannot exist yet.
-    scripts/check_image_pins.py does gate the one order that breaks at once, a
-    Linux agent newer than its manager.
+    scripts/check_image_pins.py does gate the one order that is never right,
+    an agent newer than its server.
   * age is held to the package Ubuntu 26.04 ships, because CI tests with the
     age the hosts' apt installs.
   * Go is behind when upstream no longer supports the pinned minor. The pin

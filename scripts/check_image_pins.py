@@ -117,13 +117,18 @@ accepts and says why. The FROM lines read are those of every file named
 `Dockerfile` under stacks/ and of every file a `build:` names as its
 `dockerfile:`, whatever it is called.
 
-The Wazuh agent rule
---------------------
-An agent may not be newer than its manager. stacks/soc/linux-agents.yaml pins
-the .deb garuda installs, and its own header says the version is the
-manager's; a bump of that pin past the `wazuh/wazuh-manager` tag in
-stacks/soc/compose.yaml fails here. Level, or older while an upgrade waits, is
-allowed.
+The SOC agent rule
+------------------
+An agent may not be newer than its server. AGENT_PINS names the three pins:
+garuda's Wazuh .deb in stacks/soc/linux-agents.yaml, and the Wazuh and
+Velociraptor MSIs in ansible/roles/soc_agents/defaults/main.yml. One bumped
+past its server's tag in stacks/soc/compose.yaml fails here, and so does one
+that cannot be read.
+
+Older is allowed, because the server has to move first: the Velociraptor MSI
+is built by the new server, which deploys from main, so failing an older agent
+would block every server bump. scripts/check_tool_versions.py fails it weekly
+instead.
 
 Usage: scripts/check_image_pins.py
 """
@@ -925,8 +930,16 @@ def shared_config_problems() -> tuple[list[str], int]:
     return problems, pairs
 
 
-MANAGER_REPO = "wazuh/wazuh-manager"
-AGENT_PIN = "wazuh_agent_deb_version"
+# What each SOC agent is pinned at, and the server image it reports to.
+AGENT_PINS = (
+    ("stacks/soc/linux-agents.yaml", "wazuh_agent_deb_version", "wazuh/wazuh-manager"),
+    ("ansible/roles/soc_agents/defaults/main.yml", "soc_agents_wazuh_version", "wazuh/wazuh-manager"),
+    (
+        "ansible/roles/soc_agents/defaults/main.yml",
+        "soc_agents_velociraptor_version",
+        "ghcr.io/velocidex/velociraptor-server",
+    ),
+)
 
 
 def _version(text: str) -> tuple[int, ...] | None:
@@ -934,34 +947,36 @@ def _version(text: str) -> tuple[int, ...] | None:
     return tuple(int(x) for x in m.group(1).split(".")) if m else None
 
 
-def wazuh_agent_problems(stacks_root: pathlib.Path | None = None) -> list[str]:
-    """The Wazuh agent .deb pin is not newer than the manager compose.yaml runs."""
-    soc = (stacks_root or REPO / "stacks") / "soc"
-    agents, compose = soc / "linux-agents.yaml", soc / "compose.yaml"
-    if not agents.is_file():
-        return []
-    rel = f"stacks/soc/{agents.name}"
-    agent = _version(str((yaml.safe_load(agents.read_text(encoding="utf-8")) or {}).get(AGENT_PIN, "")))
-    if agent is None:
-        return [f"{rel}: {AGENT_PIN} is missing or not a version"]
-    managers = []
-    if compose.is_file():
-        doc = yaml.safe_load(compose.read_text(encoding="utf-8")) or {}
-        for svc in (doc.get("services") or {}).values():
-            image = str((svc or {}).get("image") or "")
-            if _repository(image) == MANAGER_REPO:
-                managers.append(_version(image.partition("@")[0].rpartition(":")[2]))
-    if not managers or None in managers:
-        return [f"{rel}: no {MANAGER_REPO} tag in stacks/soc/compose.yaml to hold the agent pin against"]
-    manager = min(managers)
-    if agent > manager:
-        msg = (
-            f"{rel}: the agent pin {'.'.join(map(str, agent))} is newer than the "
-            f"{MANAGER_REPO} tag {'.'.join(map(str, manager))} — an agent may not be "
-            f"newer than its manager"
-        )
-        return [msg]
-    return []
+def _yaml_doc(path: pathlib.Path) -> dict:
+    """The mapping in `path`, or an empty one where there is no such file."""
+    return (yaml.safe_load(path.read_text(encoding="utf-8")) or {}) if path.is_file() else {}
+
+
+def agent_problems(root: pathlib.Path = REPO) -> list[str]:
+    """No SOC agent pin is newer than the server compose.yaml runs.
+
+    A pin or a server that cannot be read is a problem too: skipping it would
+    turn the check off for that agent when a file or a key is renamed.
+    """
+    services = (_yaml_doc(root / "stacks/soc/compose.yaml").get("services") or {}).values()
+    images = [str((svc or {}).get("image") or "") for svc in services]
+    problems = []
+    for rel, key, repo in AGENT_PINS:
+        agent = _version(str(_yaml_doc(root / rel).get(key) or ""))
+        if agent is None:
+            problems.append(f"{rel}: {key} is missing or not a version")
+            continue
+        servers = [_version(i.partition("@")[0].rpartition(":")[2]) for i in images if _repository(i) == repo]
+        if not servers or None in servers:
+            problems.append(f"{rel}: {key} has no {repo} tag in stacks/soc/compose.yaml to be held against")
+            continue
+        server = min(servers)
+        if agent > server:
+            problems.append(
+                f"{rel}: {key} is {'.'.join(map(str, agent))}, newer than the {repo} tag "
+                f"{'.'.join(map(str, server))} — an agent may not be newer than its server"
+            )
+    return problems
 
 
 def main() -> int:
@@ -970,7 +985,7 @@ def main() -> int:
     problems.extend(digest_problems())
     problems.extend(arch_tag_problems())
     problems.extend(built_image_problems())
-    problems.extend(wazuh_agent_problems())
+    problems.extend(agent_problems())
     shared, pairs = shared_config_problems()
     problems.extend(shared)
     for rel, lines in sources():
@@ -989,8 +1004,8 @@ def main() -> int:
             f"not stating its --network, or "
             f"a compose image or Dockerfile FROM without a digest, on a "
             f"single-architecture tag, a built service that also names an image, "
-            f"apart from the stack whose config it mounts, or a Wazuh agent pin "
-            f"newer than its manager",
+            f"apart from the stack whose config it mounts, or a SOC agent pin "
+            f"missing or newer than its server",
             file=sys.stderr,
         )
         return 1
@@ -1235,27 +1250,52 @@ def self_test() -> int:
         failed += not ok
         print(f"  {'PASS' if ok else 'FAIL'} {name}" + ("" if ok else f" (got {got}, expected {want})"))
 
-    # The Wazuh agent rule, on fixture trees.
-    def manager(tag: str) -> dict:
-        return {"services": {"wazuh-manager": {"image": f"wazuh/wazuh-manager:{tag}@sha256:" + "a" * 64}}}
+    # The SOC agent rule, on fixture trees: every pin level at 4.14.9 with its
+    # server, then one pin or one server changed.
+    def agent_tree(root: pathlib.Path, pins: dict[str, str | None], servers: dict[str, str | None]) -> None:
+        files: dict[str, dict] = {}
+        for rel, key, _ in AGENT_PINS:
+            version = pins.get(key, "4.14.9")
+            files.setdefault(rel, {}).update({key: version} if version else {})
+        repos = {repo: servers.get(repo, "4.14.9") for _, _, repo in AGENT_PINS}
+        files["stacks/soc/compose.yaml"] = {
+            "services": {
+                f"s{n}": {"image": f"{repo}:{tag}@sha256:" + "a" * 64}
+                for n, (repo, tag) in enumerate(repos.items())
+                if tag
+            }
+        }
+        for rel, doc in files.items():
+            (root / rel).parent.mkdir(parents=True, exist_ok=True)
+            (root / rel).write_text(yaml.safe_dump(doc), encoding="utf-8")
 
-    wazuh_cases = [
-        ("an agent level with its manager passes", 0, "4.14.11", manager("4.14.11")),
-        ("an agent older than its manager passes", 0, "4.14.10", manager("4.14.11")),
-        ("an agent newer than its manager fails", 1, "4.14.12", manager("4.14.11")),
-        ("versions compare as numbers, not text", 1, "4.14.10", manager("4.14.9")),
-        ("no manager to compare with fails", 1, "4.14.10", {"services": {}}),
-    ]
-    for name, want, agent, compose in wazuh_cases:
+    agent_cases = [("every agent level with its server passes", None, {}, {})]
+    for _, key, repo in AGENT_PINS:
+        agent_cases += [
+            (f"{key} older than its server passes", None, {key: "4.14.8"}, {}),
+            # 4.14.10 sorts before 4.14.9 as text, so this is also the numeric case.
+            (f"{key} newer than its server fails", key, {key: "4.14.10"}, {}),
+            (f"{key} absent fails", key, {key: None}, {}),
+            (f"{key} that is not a version fails", key, {key: "latest"}, {}),
+            (f"{key} with no server to compare with fails", key, {}, {repo: None}),
+        ]
+    for name, blamed, pins, servers in agent_cases:
         with tempfile.TemporaryDirectory() as tmp:
-            soc = pathlib.Path(tmp) / "stacks" / "soc"
-            soc.mkdir(parents=True)
-            (soc / "linux-agents.yaml").write_text(f'wazuh_agent_deb_version: "{agent}"\n', encoding="utf-8")
-            (soc / "compose.yaml").write_text(yaml.safe_dump(compose), encoding="utf-8")
-            got = len(wazuh_agent_problems(soc.parent))
-        ok = got == want
+            agent_tree(pathlib.Path(tmp), pins, servers)
+            found = agent_problems(pathlib.Path(tmp))
+        # Two pins share the Wazuh manager, so its absence is two problems.
+        ok = any(f" {blamed} " in p for p in found) if blamed else not found
+        ok = ok and (bool(servers) or len(found) == bool(blamed))
         failed += not ok
-        print(f"  {'PASS' if ok else 'FAIL'} {name}" + ("" if ok else f" (got {got}, expected {want})"))
+        print(f"  {'PASS' if ok else 'FAIL'} {name}" + ("" if ok else f" (got {found})"))
+    for gone in sorted({rel for rel, _, _ in AGENT_PINS}):
+        with tempfile.TemporaryDirectory() as tmp:
+            agent_tree(pathlib.Path(tmp), {}, {})
+            (pathlib.Path(tmp) / gone).unlink()
+            found = agent_problems(pathlib.Path(tmp))
+        ok = len(found) == sum(rel == gone for rel, _, _ in AGENT_PINS) and all(gone in p for p in found)
+        failed += not ok
+        print(f"  {'PASS' if ok else 'FAIL'} {gone} missing fails" + ("" if ok else f" (got {found})"))
     return 1 if failed else 0
 
 
