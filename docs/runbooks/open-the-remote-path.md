@@ -137,8 +137,10 @@ after any restore anyway.
 > fixes it — an inbound port forward needs an address the ISP actually routes
 > to you. If the WAN address is in `100.64.0.0/10`, or step 1's two addresses
 > differ, stop here: ADR-0044's reopening clause names this case, and the
-> answer is [#447](https://github.com/Gerrrt/HomeLab/issues/447)'s relay or an
-> outbound-only overlay, which is a different ADR.
+> answer is a rented relay or an outbound-only overlay, which is a different
+> ADR. The Cloudflare Tunnel of
+> [ADR-0238](../adr/0238-publish-through-cloudflare-tunnel-from-a-segment-of-its-own.md)
+> publishes web services and is not that overlay.
 
 ## 1. Install WireGuard on the jumpbox
 

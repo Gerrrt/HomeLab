@@ -182,6 +182,50 @@ so follow [SmartDriveUnhealthy](#smartdriveunhealthy).
 reachable from Hicks, shows which. For the storage controller's battery,
 [`replace-the-smart-storage-battery.md`](records/replace-the-smart-storage-battery.md).
 
+## AdGuardNotAnswering
+
+AdGuard on `trinity` has not answered DNS for five minutes. It is the only
+forwarder behind Unbound
+([ADR-0055](../adr/0055-forward-to-adguard-alone.md)), so no device in the
+house can resolve an outside name. Names in `matrix.elysium` still resolve.
+
+1. On `trinity`, from the deployment checkout, see whether it is running and
+   what it last said:
+
+   ```bash
+   make ps STACK=sensitive
+   docker logs --tail 100 sensitive-adguard
+   ```
+
+2. If it is stopped, start it. If it is running and not answering, use
+   `restart` in place of `start`:
+
+   ```bash
+   docker compose -f stacks/sensitive/compose.yaml start adguard
+   ```
+
+   If the container is gone, `make up STACK=sensitive` creates it again.
+3. Ask AdGuard, then the firewall. Both should say `NOERROR`:
+
+   ```bash
+   dig @10.0.99.40 example.org A | grep status
+   dig @10.0.99.1 example.org A | grep status
+   ```
+
+   If only the firewall fails, Unbound may still have the forwarder marked
+   down. On `morpheus`:
+
+   ```bash
+   unbound-control -c /var/unbound/unbound.conf flush_infra all
+   ```
+
+4. If AdGuard will not come back soon, add `1.1.1.1` under *System → General
+   Setup → DNS Servers* on `morpheus` so the house has DNS while you work.
+   Remove it afterwards: while it is there, some queries skip the filter.
+
+To stop using AdGuard for good is a different job:
+[`forward-dns-to-adguard.md`, *Reversing it*](forward-dns-to-adguard.md#reversing-it).
+
 ## UnboundNotAnswering
 
 Unbound on morpheus is not answering, while AdGuard is not failing its own

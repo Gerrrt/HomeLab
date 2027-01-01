@@ -5,8 +5,8 @@
    "severity": "critical",
    "source": "prometheus",
    "first_step": "On trinity: make ps STACK=sensitive; restart AdGuard",
-   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/forward-dns-to-adguard.md#reversing-it",
-   "runbook_title": "Forward DNS to AdGuard Home › Reversing it"
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-critical-alert.md#adguardnotanswering",
+   "runbook_title": "Triage a critical alert › AdGuardNotAnswering"
   },
   "AdGuardNotFiltering": {
    "severity": "warning",
