@@ -138,7 +138,8 @@ The alert clears at the collector's next successful run.
 ## Containers
 
 `ContainerRestartLoop`, `ContainerOomKilled`, `ContainerHighMemory`,
-`ContainerNearMemoryLimit`, `ContainerGone` and `ContainerNotRunning`.
+`ContainerNearMemoryLimit`, `ContainerGone`, `ContainerNotRunning` and
+`ContainerUnhealthy`.
 
 1. On the host the alert names, see how the container exited.
    `ContainerOomKilled` gives an id in place of a name;
@@ -158,7 +159,21 @@ The alert clears at the collector's next successful run.
    checkout: `make up STACK=<stack>`. On `smaug`, run `docker compose up -d`
    from the stack's directory on the pool
    ([`build-the-nas.md`](build-the-nas.md)).
-4. If the container was removed on purpose, `ContainerGone` stops by itself
+4. For `ContainerUnhealthy`, the container is up and its own healthcheck is
+   failing. See what the check said:
+
+   ```bash
+   docker ps --filter name=<container>
+   docker inspect -f '{{json .State.Health}}' <container>
+   ```
+
+   If the status says `(Paused)`, run `docker unpause <container>`. Otherwise
+   read its log as in step 1, fix what it names, and restart the container
+   with `docker restart <container>` if it is hung. For `wiki-db`, do not take
+   the wiki's web probe as proof that it is fine: `/healthz` answers 200
+   without the database. The alert clears after the collector's next run, up
+   to 15 minutes later.
+5. If the container was removed on purpose, `ContainerGone` stops by itself
    seven days after it was last seen. Silence it until then, with the issue
    that removed it ([Silences](#silences)).
 
