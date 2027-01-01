@@ -11,8 +11,10 @@ The [2026-12-15 exercise](2026-12-15-kerberoast.md) left three things open, whic
 100103 was never queried that run. Two rules have been added since — 100123 for a
 single-account roast ([#1478](https://github.com/Gerrrt/HomeLab/issues/1478)) and
 100133 for a weakness account signing in from a host that does not run it
-([#2324](https://github.com/Gerrrt/HomeLab/issues/2324)) — but both were proved on
-replayed events only, and on `odin`'s Wazuh 5.0 ([ADR-0219](../adr/0219-re-platform-the-soc-onto-wazuh-5-starting-with-scratch.md),
+([#2324](https://github.com/Gerrrt/HomeLab/issues/2324)). 100123 fired live on
+Wazuh 4.x on 2026-12-23
+([exercise](2026-12-23-rc4-kerberoast-refusal.md)); 100133 is proved on replayed
+events only. But on `odin`'s Wazuh 5.0 ([ADR-0219](../adr/0219-re-platform-the-soc-onto-wazuh-5-starting-with-scratch.md),
 [ADR-0233](../adr/0233-cut-odin-over-to-wazuh-5.md)) none of the three had been seen
 on a live event. This run asks whether 100103, 100123 and 100133 fire on the lab,
 and whether 100120 stays quiet for a scoped roast that never touches the honey
