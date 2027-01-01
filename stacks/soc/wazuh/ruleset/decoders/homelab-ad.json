@@ -4,7 +4,7 @@
   "metadata": {
     "title": "Directory events the standard Windows decoder drops",
     "author": "HomeLab",
-    "description": "The standard windows-security decoder keeps no EventData for 5136 or 4662 and reads only one UAC flag of 4738 and 4742. This decoder, the root of the custom space, re-reads those four events and writes the fields soc's rules 100100-100106 matched into event.reason as ;Name=value; pairs. Every other event fails its check, so the custom space indexes nothing else.",
+    "description": "The standard windows-security decoder keeps no EventData for 5136 or 4662 and reads only one UAC flag of 4738 and 4742. This decoder, the root of the custom space, re-reads those events and writes the fields soc's rules 100100-100106 matched into event.reason as ;Name=value; pairs. It does the same for the Kerberos fields of 4768 and 4769, 4741's privileges, and the logon type, package and address of a 4624 for an account named svc-*. Every other event fails its check, so the custom space indexes nothing else.",
     "module": "windows",
     "references": [
       "https://learn.microsoft.com/en-us/windows/security/threat-protection/auditing/event-5136"
@@ -26,7 +26,7 @@
       ]
     },
     {
-      "check": "$event.code != '4738' AND $event.code != '4742' AND $event.code != '5136' AND $event.code != '4662' AND $event.code != '4768' AND $event.code != '4769' AND $event.code != '4741'",
+      "check": "$event.code != '4738' AND $event.code != '4742' AND $event.code != '5136' AND $event.code != '4662' AND $event.code != '4768' AND $event.code != '4769' AND $event.code != '4741' AND $event.code != '4624'",
       "map": [
         {
           "wazuh.space.event_discarded": "discard_event()"
@@ -40,6 +40,21 @@
         },
         {
           "event.original": "regex_not_match('(?i)(1131f6a[ad]-9c07-11d1-f79f-00c04fc2dcd2|f3531ec6-6330-4f8e-8d39-7a671fbac605|e362ed86-b728-0842-b27d-2dea7a9df218)')"
+        }
+      ],
+      "map": [
+        {
+          "wazuh.space.event_discarded": "discard_event()"
+        }
+      ]
+    },
+    {
+      "check": [
+        {
+          "event.code": "string_eq('4624')"
+        },
+        {
+          "event.original": "regex_not_match('(?i)TargetUserName.>svc-')"
         }
       ],
       "map": [
@@ -139,6 +154,17 @@
         },
         {
           "event.reason": "concat_any(';PrivilegeList=', $_w.EventData.PrivilegeList, ';')"
+        }
+      ]
+    },
+    {
+      "check": "$event.code == '4624'",
+      "map": [
+        {
+          "event.action": "logged-in"
+        },
+        {
+          "event.reason": "concat_any(';LogonType=', $_w.EventData.LogonType, ';AuthenticationPackageName=', $_w.EventData.AuthenticationPackageName, ';IpAddress=', $_w.EventData.IpAddress, ';')"
         }
       ]
     },
