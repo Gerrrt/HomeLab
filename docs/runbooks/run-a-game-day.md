@@ -1,5 +1,60 @@
 # Runbook: Run a game day
 
+A game day is a fire drill for the alerts. You turn one thing off on purpose,
+wait for your phone to buzz, follow the page to fix it, and write down the
+times.
+
+## Quick start: GD-03
+
+The easiest one, and nobody in the house notices it. It takes about 20
+minutes. The other scenarios work the same way, with the host and commands
+from [`gamedays/catalogue.yaml`](../../gamedays/catalogue.yaml).
+
+**Keep clear of a deploy**, which can start the container again before the page
+comes. `prometheus` and `trinity` deploy themselves at two times
+([`converge-the-host.md`](converge-the-host.md)):
+
+- **Every hour, between :25 and :30.** Start between :35 and :55.
+- **A few minutes after a merge**, once CI on `main` passes. Start only when
+  nothing was merged in the last half hour, and merge nothing until you are
+  done.
+
+1. Log in to the monitoring host:
+
+   ```bash
+   ssh robo@10.0.99.20
+   ```
+
+   Check that no deploy is running or about to. Both lines should say
+   `inactive`; if one says `activating`, wait until it does not:
+
+   ```bash
+   systemctl is-active homelab-converge.service homelab-converge-kick.service
+   ```
+
+2. Turn the prober off. This prints the time; keep it:
+
+   ```bash
+   cd ~/code/Gerrrt/HomeLab && date -u && docker compose -f stacks/observability/compose.yaml stop blackbox-exporter
+   ```
+
+3. Wait for the page, *blackbox-exporter is down*, in about six minutes. Note
+   when it arrived, open the runbook it links, and do what that says.
+4. If that does not get the prober back, or ten minutes pass with no page,
+   turn it on yourself:
+
+   ```bash
+   cd ~/code/Gerrrt/HomeLab && docker compose -f stacks/observability/compose.yaml start blackbox-exporter && date -u
+   ```
+
+5. Wait for the *resolved* notice, up to about six minutes, and note when it
+   arrived. Then [score it and record it](#5-score-it-and-record-it).
+
+The rest of this page is the detail: the rules, the other scenarios, and how
+to record a run.
+
+## Before you start
+
 **Target:** one scenario from `gamedays/catalogue.yaml`, on the host it
 names (today `trinity`, `prometheus` or a management-segment host).
 
