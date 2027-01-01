@@ -778,13 +778,14 @@ tests:
               runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-critical-alert.md#sitedown"
               summary: "vaultwarden is not answering on trinity"
               description: >-
-                Probed through Caddy by name for ten minutes, with no successful
-                response. If it is the only site firing, the service behind it is
-                down: `make ps STACK=sensitive` on trinity, then its
-                container's log. If every household site is firing, it is Caddy or
-                the host itself. A certificate that no longer verifies looks
-                exactly like this too.
-              first_step: "On trinity: make ps STACK=sensitive, then the container's log"
+                Probed for ten minutes from prometheus, with no successful
+                response. Read the container's state and log on trinity first.
+                On trinity, every household site firing at once means Caddy or
+                the host, and a certificate that no longer verifies looks
+                exactly like this too. On smaug, which has no Caddy, a service
+                that still plays on a television points at the firewall pass
+                from prometheus.
+              first_step: "On trinity: docker ps -a, then docker logs for vaultwarden"
       - eval_time: 11m
         alertname: EndpointUnreachable
         exp_alerts: []
@@ -849,13 +850,14 @@ tests:
               runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-critical-alert.md#sitedown"
               summary: "immich is not answering on trinity"
               description: >-
-                Probed through Caddy by name for ten minutes, with no successful
-                response. If it is the only site firing, the service behind it is
-                down: `make ps STACK=sensitive` on trinity, then its
-                container's log. If every household site is firing, it is Caddy or
-                the host itself. A certificate that no longer verifies looks
-                exactly like this too.
-              first_step: "On trinity: make ps STACK=sensitive, then the container's log"
+                Probed for ten minutes from prometheus, with no successful
+                response. Read the container's state and log on trinity first.
+                On trinity, every household site firing at once means Caddy or
+                the host, and a certificate that no longer verifies looks
+                exactly like this too. On smaug, which has no Caddy, a service
+                that still plays on a television points at the firewall pass
+                from prometheus.
+              first_step: "On trinity: docker ps -a, then docker logs for immich"
           - exp_labels:
               alertname: SiteDown
               name: memos
@@ -868,13 +870,54 @@ tests:
               runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-critical-alert.md#sitedown"
               summary: "memos is not answering on trinity"
               description: >-
-                Probed through Caddy by name for ten minutes, with no successful
-                response. If it is the only site firing, the service behind it is
-                down: `make ps STACK=sensitive` on trinity, then its
-                container's log. If every household site is firing, it is Caddy or
-                the host itself. A certificate that no longer verifies looks
-                exactly like this too.
-              first_step: "On trinity: make ps STACK=sensitive, then the container's log"
+                Probed for ten minutes from prometheus, with no successful
+                response. Read the container's state and log on trinity first.
+                On trinity, every household site firing at once means Caddy or
+                the host, and a certificate that no longer verifies looks
+                exactly like this too. On smaug, which has no Caddy, a service
+                that still plays on a television points at the firewall pass
+                from prometheus.
+              first_step: "On trinity: docker ps -a, then docker logs for memos"
+
+  # --- SiteDown: Jellyfin, the household service that is not on trinity ------
+  # Probed by address over plain http on smaug (ADR-0240), with no Caddy in
+  # front. The alert has to name smaug, and `via: address` must not hand it to
+  # EndpointUnreachable, which would page at five minutes as well.
+  - interval: 1m
+    input_series:
+      - series: 'probe_success{job="blackbox", instance="http://10.0.40.30:8096/health",
+                 name="jellyfin", role="media", host="smaug", via="address", tier="household"}'
+        values: "0+0x15"
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: SiteDown
+        exp_alerts: []
+      - eval_time: 11m
+        alertname: SiteDown
+        exp_alerts:
+          - exp_labels:
+              alertname: SiteDown
+              name: jellyfin
+              role: media
+              host: smaug
+              component: blackbox
+              severity: critical
+              category: availability
+            exp_annotations:
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-critical-alert.md#sitedown"
+              summary: "jellyfin is not answering on smaug"
+              description: >-
+                Probed for ten minutes from prometheus, with no successful
+                response. Read the container's state and log on smaug first.
+                On trinity, every household site firing at once means Caddy or
+                the host, and a certificate that no longer verifies looks
+                exactly like this too. On smaug, which has no Caddy, a service
+                that still plays on a television points at the firewall pass
+                from prometheus.
+              first_step: "On smaug: docker ps -a, then docker logs for jellyfin"
+      - eval_time: 11m
+        alertname: EndpointUnreachable
+        exp_alerts: []
 
   # --- SiteDown: a `make up` restart is not an outage -----------------------
   # Down from t=1m through t=9m — `0x8` is nine values, not eight — so at

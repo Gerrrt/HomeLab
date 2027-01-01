@@ -9,9 +9,10 @@
 # `renewal` is `acme` for a certificate something renews on its own on a short
 #          lifetime — today, the sensitive tier's — and absent otherwise. It
 #          selects which expiry rules apply (blackbox.rules.yaml).
-# `tier`   is `household` for a service the house uses behind trinity's Caddy,
-#          and absent otherwise. It moves the target from EndpointUnreachable
-#          (5m) to SiteDown (10m), which rides out a `make up` on trinity.
+# `tier`   is `household` for a service the house uses, behind trinity's Caddy
+#          or on smaug, and absent otherwise. It moves the target from
+#          EndpointUnreachable (5m) to SiteDown (10m), which rides out a
+#          `make up`, and check_slos.py then requires an SLO for it (ADR-0162).
 # `via`    is how the endpoint was addressed: `dns` by the name a person types,
 #          `address` by its IP, `compose` by its service name on the compose
 #          network. A `dns` probe should have an `address` twin, because both
@@ -399,6 +400,32 @@
     host: trinity
     via: dns
     renewal: acme
+    tier: household
+
+# --- Jellyfin, on smaug (ADR-0240) -------------------------------------------
+# The one household service that is not on trinity. By address, over plain
+# http: the media tier has no proxy and no certificate (stacks/media), and its
+# clients are televisions that use the address too. So there is no `renewal`.
+#
+# It crosses segments, 99 to 40, through a pass of its own on morpheus,
+# `Allow 8096 to smaug` on Winterfell (build-the-nas.md §0.5). If that pass
+# goes, this fails while every television still plays.
+#
+# `/health` is the path compose.yaml's healthcheck uses, and answers without a
+# session. It answers 200 even when its body reads `Degraded`, so this proves
+# Jellyfin is listening and answering, not that it is well.
+#
+#   docker exec blackbox-exporter wget -qO- \
+#     'http://localhost:9115/probe?target=http://10.0.40.30:8096/health&module=http_2xx_plain' \
+#     | grep -E '^probe_(success|http_status_code)'
+
+- targets: ["http://10.0.40.30:8096/health"]
+  labels:
+    module: http_2xx_plain
+    name: jellyfin
+    role: media
+    host: smaug
+    via: address
     tier: household
 
 # --- Devices that otherwise only have SNMP ---------------------------------

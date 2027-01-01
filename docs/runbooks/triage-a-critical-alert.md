@@ -67,10 +67,11 @@ fault, and the runbook says how to ask the daemon directly.
 
 ## SiteDown
 
-A household site behind `trinity`'s Caddy has not answered its blackbox probe
-for ten minutes. The ten is deliberate: a `make up STACK=sensitive` restarting
-the service is not an outage. The alert names the site; all of them arrive as
-one notification.
+A household service has not answered its blackbox probe for ten minutes. The
+ten is deliberate: a deploy restarting the service is not an outage. The alert
+names the service and its host; all of them arrive as one notification.
+
+On `trinity`, behind its Caddy:
 
 - **One site firing:** the service behind it is down and Caddy is answering
   502 for it. `make ps STACK=sensitive` on `trinity`, then
@@ -81,6 +82,18 @@ one notification.
 - **A certificate that no longer verifies** looks exactly like this. If
   `TlsAcmeRenewalStalled` fired first, it is that: see
   [`build-the-tier-ca.md`](build-the-tier-ca.md).
+
+On `smaug`, which is Jellyfin alone, with no Caddy and no certificate:
+
+- **`InstanceDown` for `smaug` is firing too:** it is the host. See
+  [InstanceDown](#instancedown).
+- **Jellyfin still plays on a television:** the service is up and the path from
+  `prometheus` is not. Check `Allow 8096 to smaug` on Winterfell's interface, in
+  position, with [`build-the-nas.md`](build-the-nas.md) §0.6.
+- **It does not play:** as root on `smaug`, `docker ps -a` and then
+  `docker logs media-jellyfin`. A container that is running and does not answer
+  has hung: `docker restart media-jellyfin`. If its database is damaged,
+  [`build-the-nas.md`](build-the-nas.md) §6.3 restores it.
 
 ## BlackboxExporterDown
 

@@ -1208,7 +1208,7 @@
   "SiteDown": {
    "severity": "critical",
    "source": "prometheus",
-   "first_step": "On {{ $labels.host }}: make ps STACK=sensitive, then the container's log",
+   "first_step": "On {{ $labels.host }}: docker ps -a, then docker logs for {{ $labels.name }}",
    "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-critical-alert.md#sitedown",
    "runbook_title": "Triage a critical alert › SiteDown"
   },
