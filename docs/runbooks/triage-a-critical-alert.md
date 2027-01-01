@@ -100,7 +100,14 @@ On `smaug`, which is Jellyfin alone, with no Caddy and no certificate:
 No probe is running, so every endpoint alert has stopped being evaluated.
 `make ps` on the monitoring host, then
 `make logs SERVICE=blackbox-exporter`. A config that no longer parses keeps
-it in a restart loop; `make validate` names the line.
+it in a restart loop; `make validate` names the line. If it is only stopped,
+start it, from the deployment checkout:
+
+```bash
+docker compose -f stacks/observability/compose.yaml start blackbox-exporter
+```
+
+The alert resolves within about five minutes.
 
 ## SnmpExporterDown
 
