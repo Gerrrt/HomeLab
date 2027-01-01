@@ -53,11 +53,17 @@
     };
   };
 
+  # cloud-init's ssh module and NixOS's sshd-keygen both make host keys on a
+  # first boot. Run at once, sshd-keygen found a key it had not made and failed
+  # before its last one, the ML-DSA key 26.11 added (2026-12-31). After
+  # cloud-init, it makes only what is missing.
+  systemd.services.sshd-keygen.after = [ "cloud-config.service" ];
+
   # git for the dotfiles' clone, curl for their preflights. Flakes on, which
   # dotfiles-NixOS's home-manager step may use.
   environment.systemPackages = with pkgs; [ git curl ];
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
 
   time.timeZone = "UTC";
-  system.stateVersion = "26.05";
+  system.stateVersion = "26.11";
 }
