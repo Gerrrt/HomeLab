@@ -594,12 +594,19 @@ groups:
         # `syscall=` keeps out the CONFIG_CHANGE lines that name the same keys
         # each time the rules are loaded. Gerrrt/Lemmiwinks#429 found these
         # unobserved.
+        #
+        # LEFT OUT: the backup jobs (ADR-0241). They read the age key with age
+        # and age-keygen every night. The line filter wants all of: no login
+        # (auid 4294967295, which a login cannot get back to without root), the
+        # jobs' user, no terminal, those two programs and no AppArmor profile.
+        # The same read from a login, or by another program, still fires.
         expr: |
           sum by (host, audit_key, audit_exe, audit_auid) (
             count_over_time(
               {log_type="journal", transport="audit"}
               |= "syscall="
               |~ `key="homelab_(ssh|agekey|sudoers)"`
+              !~ `auid=4294967295 uid=1000 .*tty=.none. .*"/usr/bin/age(-keygen)?" subj=unconfined key="homelab_agekey"`
               | regexp `auid=(?P<audit_auid>\d+) .*exe="?(?P<audit_exe>[^" ]+)"? .*key="(?P<audit_key>homelab_\w+)"`
               [10m]
             )

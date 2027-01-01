@@ -462,8 +462,9 @@ mode would drop
 ([ADR-0208](adr/0208-audit-the-key-hosts-into-loki.md),
 `scripts/install-host-audit.sh`), from the journal's audit transport. The
 first fires on what a foothold uses to stay or spread: an SSH key or sshd's
-configuration written, the age key read by anything but sops, or sudoers
-changed. The second fires on an account, a systemd unit, cron,
+configuration written, the age key read by anything but sops or a scheduled
+backup job ([ADR-0241](adr/0241-let-the-backup-jobs-read-the-age-key-without-paging.md)),
+or sudoers changed. The second fires on an account, a systemd unit, cron,
 `/etc/ld.so.preload` or the audit and journald configuration changing. An
 operator does those too, so it warns and does not page. Each host watches the
 paths its last `install-host-audit.sh --install` wrote; converge does not

@@ -595,6 +595,85 @@ tests:
             line: 'a quoted key="homelab_ssh" syscall=1 outside the audit transport'
     expect: []
 
+  - alert: HostCredentialTouched
+    name: the backup jobs reading the age key do not (ADR-0241)
+    streams:
+      - labels: {log_type: journal, transport: audit, host: prometheus}
+        entries:
+          - before: 2m
+            line: >-
+              SYSCALL arch=c000003e syscall=257 success=yes exit=3 a0=ffffffffffffff9c items=1 ppid=1 pid=2
+              auid=4294967295 uid=1000 gid=1000 euid=1000 tty=(none) ses=4294967295 comm="age" exe="/usr/bin/age"
+              subj=unconfined key="homelab_agekey"
+          - before: 2m
+            line: >-
+              SYSCALL arch=c000003e syscall=257 success=yes exit=3 a0=ffffffffffffff9c items=1 ppid=1 pid=2
+              auid=4294967295 uid=1000 gid=1000
+              euid=1000 tty=(none) ses=4294967295 comm="age-keygen" exe="/usr/bin/age-keygen"
+              subj=unconfined key="homelab_agekey"
+    expect: []
+
+  - alert: HostCredentialTouched
+    name: age from a login, terminal, container or root still fires, as do another program and key
+    streams:
+      - labels: {log_type: journal, transport: audit, host: login}
+        entries:
+          - before: 2m
+            line: >-
+              SYSCALL arch=c000003e syscall=257 success=yes exit=3 a0=ffffffffffffff9c items=1 ppid=1 pid=2
+              auid=1000 uid=1000 gid=1000 euid=1000 tty=(none) ses=3 comm="age" exe="/usr/bin/age"
+              subj=unconfined key="homelab_agekey"
+      - labels: {log_type: journal, transport: audit, host: terminal}
+        entries:
+          - before: 2m
+            line: >-
+              SYSCALL arch=c000003e syscall=257 success=yes exit=3 a0=ffffffffffffff9c items=1 ppid=1 pid=2
+              auid=4294967295 uid=1000 gid=1000 euid=1000 tty=pts0 ses=4294967295 comm="age" exe="/usr/bin/age"
+              subj=unconfined key="homelab_agekey"
+      - labels: {log_type: journal, transport: audit, host: container}
+        entries:
+          - before: 2m
+            line: >-
+              SYSCALL arch=c000003e syscall=257 success=yes exit=3 a0=ffffffffffffff9c items=1 ppid=1 pid=2
+              auid=4294967295 uid=1000 gid=1000 euid=1000 tty=(none) ses=4294967295 comm="age" exe="/usr/bin/age"
+              subj=docker-default key="homelab_agekey"
+      - labels: {log_type: journal, transport: audit, host: root}
+        entries:
+          - before: 2m
+            line: >-
+              SYSCALL arch=c000003e syscall=257 success=yes exit=3 a0=ffffffffffffff9c items=1 ppid=1 pid=2
+              auid=4294967295 uid=0 gid=0 euid=0 tty=(none) ses=4294967295 comm="age" exe="/usr/bin/age"
+              subj=unconfined key="homelab_agekey"
+      - labels: {log_type: journal, transport: audit, host: program}
+        entries:
+          - before: 2m
+            line: >-
+              SYSCALL arch=c000003e syscall=257 success=yes exit=3 a0=ffffffffffffff9c items=1 ppid=1 pid=2
+              auid=4294967295 uid=1000 gid=1000 euid=1000 tty=(none) ses=4294967295 comm="age" exe="/usr/bin/cat"
+              subj=unconfined key="homelab_agekey"
+      - labels: {log_type: journal, transport: audit, host: lookalike}
+        entries:
+          - before: 2m
+            line: >-
+              SYSCALL arch=c000003e syscall=257 success=yes exit=3 a0=ffffffffffffff9c items=1 ppid=1 pid=2
+              auid=4294967295 uid=1000 gid=1000 euid=1000 tty=(none) ses=4294967295 comm="age" exe="/tmp/usr/bin/age"
+              subj=unconfined key="homelab_agekey"
+      - labels: {log_type: journal, transport: audit, host: otherkey}
+        entries:
+          - before: 2m
+            line: >-
+              SYSCALL arch=c000003e syscall=257 success=yes exit=3 a0=ffffffffffffff9c items=1 ppid=1 pid=2
+              auid=4294967295 uid=1000 gid=1000 euid=1000 tty=(none) ses=4294967295 comm="age" exe="/usr/bin/age"
+              subj=unconfined key="homelab_ssh"
+    expect:
+      - {host: login, audit_key: homelab_agekey, audit_exe: /usr/bin/age, audit_auid: "1000"}
+      - {host: terminal, audit_key: homelab_agekey, audit_exe: /usr/bin/age, audit_auid: "4294967295"}
+      - {host: container, audit_key: homelab_agekey, audit_exe: /usr/bin/age, audit_auid: "4294967295"}
+      - {host: root, audit_key: homelab_agekey, audit_exe: /usr/bin/age, audit_auid: "4294967295"}
+      - {host: program, audit_key: homelab_agekey, audit_exe: /usr/bin/cat, audit_auid: "4294967295"}
+      - {host: lookalike, audit_key: homelab_agekey, audit_exe: /tmp/usr/bin/age, audit_auid: "4294967295"}
+      - {host: otherkey, audit_key: homelab_ssh, audit_exe: /usr/bin/age, audit_auid: "4294967295"}
+
   # --- HostPersistenceChanged: an audit key for accounts, units, cron, audit --
   - alert: HostPersistenceChanged
     name: a new cron file and an account change fire
