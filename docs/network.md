@@ -879,6 +879,9 @@ Where things get broken on purpose.
 | fenrir | `10.0.30.90` | `bc:24:11:xx:xx:xx` | KVM guest on `Saruman` | Ubuntu 26.04 LTS | Rack U3 | Zeek sensor |
 | eden | `10.0.30.41` | `bc:24:11:xx:xx:xx` | KVM guest on `Saruman` | Ubuntu 26.04 LTS | Rack U3 | BloodHound CE (on demand) |
 | garuda | `10.0.30.62` | `bc:24:11:xx:xx:xx` | KVM guest on `Saruman` | Kali Linux Rolling | Rack U3 | Analyst workstation (Kali Purple, without its SOC) |
+| dot-bazzite | `10.0.30.87` | `bc:24:11:xx:xx:xx` | KVM guest on `Saruman` | Bazzite 45 (KDE) | Rack U3 | Dotfiles test VM, on demand |
+| dot-void | `10.0.30.88` | `bc:24:11:xx:xx:xx` | KVM guest on `Saruman` | Void Linux (glibc) | Rack U3 | Dotfiles test VM, on demand |
+| dot-freebsd | `10.0.30.89` | `bc:24:11:xx:xx:xx` | KVM guest on `Saruman` | FreeBSD 15.2 | Rack U3 | Dotfiles test VM, on demand |
 | dot-debian | `10.0.30.91` | `bc:24:11:xx:xx:xx` | KVM guest on `Saruman` | Debian 13 | Rack U3 | Dotfiles test VM, on demand |
 | dot-fedora | `10.0.30.92` | `bc:24:11:xx:xx:xx` | KVM guest on `Saruman` | Fedora Server 44 | Rack U3 | Dotfiles test VM, on demand |
 | dot-opensuse | `10.0.30.93` | `bc:24:11:xx:xx:xx` | KVM guest on `Saruman` | openSUSE Tumbleweed | Rack U3 | Dotfiles test VM, on demand |
@@ -1036,6 +1039,12 @@ Where things get broken on purpose.
   they resolve at `10.0.30.1`. They need no rule of their own: a run reaches
   the internet for packages and `git clone`, and `phoenix` reaches them
   within the segment.
+- `10.0.30.87`–`.89`, VMIDs 187–189, are three more dotfiles test VMs, in the
+  table above: `.87` `dot-bazzite`, `.88` `dot-void`, `.89` `dot-freebsd`.
+  They were made by hand on 2026-12-31 and are not in `tofu/`. Each has a
+  `clean` and a `ready` snapshot and is tagged `on-demand`, like
+  `.91`–`.98`. Whether each address is a Kea reservation or set in the guest
+  has not been checked; all three are below the DHCP pool.
 - `10.0.30.99` is held only while template 907, 908 or 909 builds: those
   builds (`packer/alpine.pkr.hcl`, `packer/gentoo.pkr.hcl`,
   `packer/nixos.pkr.hcl`) give their machine this fixed address, because

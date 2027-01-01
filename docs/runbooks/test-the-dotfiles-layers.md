@@ -47,6 +47,11 @@ and `dotfiles-Offense` on `gandalf`'s Kali
 | `dot-nixos` | 197 | `10.0.30.97` | 909 `tpl-nixos` | `dotgibson/dotfiles-NixOS` |
 | `dot-windows` | 198 | `10.0.30.98` | 911 `tpl-win11-pro` | `dotgibson/dotfiles-Windows` |
 
+Three more test guests were made by hand on 2026-12-31: `dot-bazzite` (187,
+`10.0.30.87`), `dot-void` (188, `.88`) and `dot-freebsd` (189, `.89`). They
+have no template and are not in `tofu/`, so the create and re-clone steps
+below do not apply to them. Each has a `clean` and a `ready` snapshot.
+
 The helpers below are used in every section. They call the API with the
 token in `phoenix.env`, as `provision-lab-guests.md` §4 does:
 
