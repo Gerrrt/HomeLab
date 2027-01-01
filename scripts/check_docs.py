@@ -43,7 +43,7 @@ Fifteen assertions, each comparing prose against something machine-readable:
                            roadmap is a source here, not a target: that table
                            is the one place a purchase may enter or leave, so
                            it is what README's count answers to.
- 11. Runbook URLs         every warning and critical alert has a first_step
+ 11. Runbook URLs         every stack's warning and critical alerts have a first_step
                            and a runbook_url that names a file in
                            docs/runbooks/ and, if it has one, an anchor that is
                            a heading in that file (#842).
@@ -1484,17 +1484,16 @@ def check_runbook_urls(repo: pathlib.Path = REPO) -> list[str]:
     showing what to do and not only what fired: 162 of 170 warnings named no
     runbook. `first_step` is the one line those screens print, so it is
     required beside the URL. A warning with no runbook of its own points at a
-    section of docs/runbooks/triage-a-warning.md.
+    section of docs/runbooks/triage-a-warning.md, or of triage-a-lab-alert.md
+    for the lab's.
 
-    Only the estate stack's rules (STACK, stacks/observability) are read. The
-    lab's, under stacks/lab, are not, and most of them have neither
-    annotation (audit 2026-12-21, F0610).
+    Every stack's rules are read, so a stack that gains some is held to this
+    from its first. Only the estate's were until the audit of 2026-12-21
+    (F0610), and 52 of the lab's 54 alerts had no runbook.
     """
     problems = []
     anchors: dict[pathlib.Path, set[str]] = {}
-    rule_files = sorted((repo / STACK / "prometheus/rules").glob("*.yaml")) + sorted(
-        (repo / STACK / "loki/rules").glob("*.yaml")
-    )
+    rule_files = [p for kind in ("prometheus", "loki") for p in sorted(repo.glob(f"stacks/*/{kind}/rules/*.yaml"))]
     for path in rule_files:
         doc = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
         for group in doc.get("groups") or []:
@@ -2122,6 +2121,19 @@ def self_test() -> int:
                     "stacks/observability/prometheus/rules/a.rules.yaml: Down: docs/runbooks/fix.md has no heading "
                     "for #step-one"
                 )
+            ],
+        ),
+        (
+            "a second stack's alert with neither annotation",
+            check_runbook_urls,
+            (
+                "stacks/spare/prometheus/rules/b.rules.yaml",
+                "",
+                "groups:\n  - rules:\n      - alert: Up\n        labels: {severity: warning}\n",
+            ),
+            [
+                "stacks/spare/prometheus/rules/b.rules.yaml: Up is warning and has no first_step",
+                "stacks/spare/prometheus/rules/b.rules.yaml: Up is warning and has no runbook_url",
             ],
         ),
     ]
