@@ -1,54 +1,49 @@
 /*
- * The Elysian Wall (ADR-0119). Tokyo Night colours, sized for a 40" 1080p
- * screen read from about seven feet: body text at least 28px, labels at
- * least 20px. One pixel on that panel is about 0.46mm, so 28px is a 13mm
- * line, about 21 arcmin from the desk.
+ * The Elysian Wall (ADR-0119, ADR-0244): the kingdom's colours and lettering,
+ * sized for a 40" 1080p screen read from about seven feet. One pixel on that
+ * panel is about 0.46mm, so a 28px line is 13mm, about 21 arcmin from the desk.
  *
  * scripts/check_wall_css.py holds every size to 20px or more, in px, and
- * every text colour to 4.5:1 on each of the four surfaces below. --mute was
- * Tokyo Night's #737aa2, 3.5:1 on a node tile; #888fb6 is the least lift
- * toward --fg-dim that clears it.
+ * every text colour to 4.5:1 on each of the four surfaces below.
  *
- * Quiet when healthy: neutral colours, no motion. Colour and the pulse are
- * kept for a warning or worse, so a change is what catches the eye. The one
- * other movement is wall.js nudging the whole stage by up to 4 px every ten
- * minutes, against image retention, too slow and small to read as motion.
+ * Quiet when healthy: a dark page, no motion, and no name on a building that
+ * is fine. Colour, a ring and a name are kept for what is wrong, so a change
+ * is what catches the eye. The one movement is wall.js nudging the whole stage
+ * by up to 4 px every ten minutes, against image retention.
  *
- * No web fonts. The CSP allows nothing but this site, and the Pi has DejaVu,
- * so the stacks below fall back to it.
+ * kingdom/map.css, loaded before this, has the fonts and colours the buildings
+ * from the names in :root. The sizes inside the drawing are in its own units,
+ * about two thirds of a pixel each here.
  */
 :root {
-  --bg: #1a1b26;
-  --bg-deep: #16161e;
-  --panel: #1f2335;
-  --panel-2: #24283b;
-  --line: #2b3049;
-  --fg: #c0caf5;
-  --fg-dim: #a9b1d6;
-  --mute: #888fb6;
-  --blue: #7aa2f7;
-  --cyan: #7dcfff;
-  --purple: #bb9af7;
-  --green: #9ece6a;
-  --yellow: #e0af68;
-  --red: #f7768e;
-  --mono: "JetBrains Mono", "DejaVu Sans Mono", ui-monospace, monospace;
-  --sans: "Sora", "Inter", "DejaVu Sans", system-ui, sans-serif;
+  --bg: #020a0a;
+  --bg-deep: #010606;
+  --panel: #04130f;
+  --panel-2: #0a2622;
+  --line: #2f6d62;
+  --ink: #e6f4ec;
+  --dim: #8fc1b5;
+  --unk: #93aaa5;
+  --rail: #6fd8c4;
+  --fine: #ffb06b;
+  --good: #a6e6a0;
+  --warn: #ffe08a;
+  --bad: #ff7a68;
+  --head: Antonio, "Arial Narrow", "DejaVu Sans Condensed", sans-serif;
+  --text: "Plex Mono", "DejaVu Sans Mono", ui-monospace, monospace;
   color-scheme: dark;
 }
 
 html, body {
   height: 100%;
   margin: 0;
-  background: var(--bg-deep);
-  color: var(--fg);
-  font-family: var(--sans);
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--text);
   overflow: hidden;
   cursor: none;
 }
-
 #viewport { position: relative; width: 100%; height: 100%; overflow: hidden; }
-
 #stage {
   position: absolute;
   left: 50%;
@@ -56,240 +51,117 @@ html, body {
   width: 1920px;
   height: 1080px;
   box-sizing: border-box;
-  padding: 36px 44px 24px;
   transform-origin: 0 0;
   background: var(--bg);
+  border-top: 14px solid var(--rail);
   display: grid;
-  grid-template-columns: 620px 1fr 1fr;
-  grid-template-rows: 112px 1fr 300px 64px 40px;
-  grid-template-areas:
-    "top  top   top"
-    "left nodes nodes"
-    "left wan   context"
-    "house  house house"
-    "status status status";
-  gap: 22px;
+  grid-template: 104px minmax(0, 1fr) 104px / 620px minmax(0, 1fr);
+  grid-template-areas: "top top" "left map" "foot foot";
 }
+[hidden] { display: none !important; }
+h2 { margin: 0 0 12px; font: 600 30px/1.1 var(--head); letter-spacing: .03em; text-transform: uppercase; color: var(--rail); }
+h2 .soon { color: var(--warn); }
 
 /* ---------- header ---------- */
-.top {
-  grid-area: top;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  border-bottom: 1px solid var(--line);
-}
-.clock {
-  font: 700 76px/1 var(--mono);
-  letter-spacing: -0.04em;
-  font-variant-numeric: tabular-nums;
-}
-.ampm { font: 500 24px/1 var(--mono); color: var(--mute); margin-left: 14px; letter-spacing: 0; }
-.date { font: 300 24px/1.2 var(--sans); color: var(--fg-dim); margin-top: 4px; }
+.top { grid-area: top; display: flex; align-items: center; gap: 44px; padding: 0 44px; min-width: 0; }
+.top > * { flex: none; }
+.clock { font: 600 80px/1 var(--head); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ampm { font-size: 34px; color: var(--dim); margin-left: 12px; }
+.date { font: 500 24px/1.35 var(--text); color: var(--dim); white-space: nowrap; }
+.wx { max-width: 430px; white-space: nowrap; }
+.wx-temp { font: 600 40px/1.05 var(--head); color: var(--rail); }
+.wx-cond { font: 600 24px/1 var(--text); margin-left: 14px; }
+.wx-sub { font: 500 20px/1.3 var(--text); color: var(--dim); overflow: hidden; text-overflow: ellipsis; }
+.top .context { flex: 1 1 0; min-width: 0; }
+.lbl { margin: 0; font: 600 20px/1.2 var(--head); letter-spacing: .06em; text-transform: uppercase; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ctx-hero { font: 600 34px/1.25 var(--head); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ctx-hero.warn { color: var(--warn); }
+.ctx-hero.alert { color: var(--bad); }
+.ctx-hero.word { font-family: "DejaVu Sans", sans-serif; text-align: left; }
+.ctx-sub { font: 500 22px/1.3 var(--text); color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.verdict { font: 600 64px/1 var(--head); text-transform: uppercase; white-space: nowrap; color: var(--dim); }
+.verdict[data-state="ok"] { color: var(--good); }
+.verdict[data-state="warning"] { color: var(--warn); }
+.verdict:is([data-state="critical"], [data-state="broken"]) { color: var(--bad); }
 
-.verdict {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  font: 600 26px/1.1 var(--sans);
-  padding: 10px 20px;
-  border-radius: 18px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-}
-.verdict { white-space: nowrap; flex: none; }
-.verdict .dot { width: 16px; height: 16px; border-radius: 50%; background: var(--mute); flex: none; }
-.verdict[data-state="ok"] .dot { background: var(--green); }
-.verdict[data-state="warning"] { color: var(--yellow); }
-.verdict[data-state="warning"] .dot { background: var(--yellow); }
-.verdict[data-state="critical"], .verdict[data-state="broken"] { color: var(--red); }
-.verdict[data-state="critical"] .dot, .verdict[data-state="broken"] .dot { background: var(--red); }
+/* ---------- the left column ----------
+   What needs a person is on top and gives way last; the calendar always keeps
+   room for its first lines and takes whatever is left. */
+.left { grid-area: left; display: flex; flex-direction: column; gap: 22px; padding: 10px 0 6px 44px; min-height: 0; min-width: 0; }
+.needs { flex: 0 1 auto; display: flex; flex-direction: column; min-height: 0; }
+.alerts-body { flex: 0 1 auto; display: flex; flex-direction: column; gap: 16px; min-height: 0; overflow: hidden; }
+#waiting { flex: none; }
+.al { flex: none; border-left: 8px solid var(--warn); padding-left: 18px; overflow-wrap: anywhere; }
+.al.critical { border-color: var(--bad); }
+.al b { display: block; font: 600 34px/1.14 var(--head); letter-spacing: .01em; }
+.al.critical b { color: var(--bad); }
+.al small { display: block; font: 500 22px/1.35 var(--text); color: var(--dim); }
+.al small.why { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.al small.do { color: var(--ink); font-size: 23px; }
+.al.wait { border-color: var(--line); margin-top: 14px; }
+.al.wait b { font-size: 28px; }
+.al.wait small { font-size: 20px; }
+.more { flex: none; font: 500 24px/1.3 var(--text); color: var(--dim); }
+.broken { flex: none; font: 600 38px/1.2 var(--head); color: var(--bad); }
+.broken small { display: block; font: 500 26px/1.4 var(--text); color: var(--ink); margin-top: 10px; }
+.quiet { flex: none; font: 600 40px/1.2 var(--head); color: var(--good); }
+.quiet small { display: block; font: 500 24px/1.45 var(--text); color: var(--dim); }
+.quiet .warn { color: var(--warn); }
 
-/* ---------- cards ---------- */
-.card {
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 18px;
-  padding: 20px 26px;
-  min-width: 0;
-  min-height: 0;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-}
-.card h2 {
-  margin: 0 0 14px;
-  font: 500 22px/1 var(--mono);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--mute);
-}
-/* The left column: alerts on top, sized to what is firing, and the day's
-   events in what is left. Alerts come first, but only up to half the column:
-   at most four rows and a "+N more", so the calendar always keeps room for
-   about four events. */
-.left { grid-area: left; display: flex; flex-direction: column; gap: 22px; min-height: 0; }
-.alerts { flex: 0 0 auto; max-height: 50%; box-sizing: border-box; }
-.today { flex: 1 1 0; min-height: 300px; }
-.nodes { grid-area: nodes; }
-.wan { grid-area: wan; }
-.context { grid-area: context; }
-.household { grid-area: house; flex-direction: row; align-items: center; gap: 30px; }
-.household h2 { margin: 0; }
-
-/* ---------- alerts ---------- */
-.alerts-body { display: flex; flex-direction: column; gap: 14px; min-height: 0; overflow: hidden; }
-.quiet { font: 600 38px/1.15 var(--sans); color: var(--fg-dim); margin-top: 20px; }
-.quiet small { display: block; font: 400 28px/1.4 var(--sans); color: var(--mute); margin-top: 12px; }
-.quiet small.lab { font-size: 24px; margin-top: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.quiet small.lab:first-of-type { margin-top: 14px; }
-.quiet .lab .warn { color: var(--yellow); }
-.al { display: flex; gap: 16px; align-items: stretch; }
-.al .sev { width: 8px; border-radius: 4px; flex: none; background: var(--blue); }
-.al.warning .sev { background: var(--yellow); }
-.al.critical .sev { background: var(--red); }
-.al .m { font: 600 30px/1.2 var(--sans); min-width: 0; overflow-wrap: anywhere; }
-.al .m small { display: block; font: 400 22px/1.3 var(--mono); color: var(--mute); margin-top: 4px; }
-.al.critical .m { color: var(--red); }
-.al .m small.do { font: 500 24px/1.3 var(--sans); color: var(--fg); margin-top: 6px; }
-.more { font: 400 24px/1.3 var(--mono); color: var(--mute); }
-.broken { font: 600 30px/1.2 var(--sans); color: var(--red); }
-.broken small { display: block; font: 400 26px/1.4 var(--sans); color: var(--fg-dim); margin-top: 10px; }
-
-/* ---------- nodes ---------- */
-.node-grid {
-  flex: 1;
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  grid-template-rows: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-  min-height: 0;
-}
-.node {
-  background: var(--panel-2);
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  padding: 16px 16px;
-  display: grid;
-  grid-template-columns: auto 1fr;
-  grid-template-rows: auto auto 1fr;
-  column-gap: 14px;
-  row-gap: 4px;
-  align-items: center;
-  min-height: 0;
-}
-.node .dot { width: 16px; height: 16px; border-radius: 50%; background: var(--green); }
-.node .name { font: 600 24px/1.1 var(--mono); overflow: hidden; text-overflow: ellipsis; }
-.node .role { grid-column: 1 / 3; font: 400 22px/1.3 var(--sans); color: var(--mute); align-self: start; }
-.node .val { grid-column: 1 / 3; align-self: end; font: 500 28px/1 var(--mono); color: var(--fg-dim); font-variant-numeric: tabular-nums; }
-.node .val small { font-size: 22px; color: var(--mute); margin-left: 8px; }
-.node.warning .dot { background: var(--yellow); color: var(--yellow); }
-.node.warning .val { color: var(--yellow); }
-.node.down .dot { background: var(--red); color: var(--red); }
-.node.down .name, .node.down .val { color: var(--red); }
-.node .role.alerted { color: var(--yellow); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.node.down .role.alerted { color: var(--red); }
-.node.unknown .dot { background: var(--line); }
-.node.unknown .val { color: var(--mute); }
-
-/* ---------- wan and power ---------- */
-.pair { display: flex; gap: 40px; align-items: flex-end; }
-.hero { font: 500 44px/1 var(--mono); color: var(--cyan); font-variant-numeric: tabular-nums; letter-spacing: -0.03em; }
-.hero.dim { color: var(--fg-dim); font-size: 40px; }
-.unit { font: 400 22px/1.4 var(--sans); color: var(--mute); margin-top: 6px; }
-.hero.warn { color: var(--yellow); }
-.wan-now { font: 400 22px/1.4 var(--sans); color: var(--fg-dim); margin-top: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.wan-now .warn { color: var(--yellow); }
-.wan-now .sep { color: var(--mute); }
-.spark { flex: 1; width: 100%; min-height: 0; margin-top: 14px; }
-.spark path.line { fill: none; stroke: var(--green); stroke-width: 2.5; vector-effect: non-scaling-stroke; }
-.spark path.fill { fill: var(--green); fill-opacity: 0.12; stroke: none; }
-
-/* The UPS, in its node tile: red and pulsing on battery. */
-.node.battery .dot { background: var(--red); color: var(--red); }
-.node.battery .role, .node.battery .val { color: var(--red); }
-
-/* ---------- home row: one line, quiet unless something is open ---------- */
-.home { display: flex; gap: 48px; align-items: baseline; flex: 1; min-width: 0; }
-.home .item { font: 400 28px/1.2 var(--sans); color: var(--fg-dim); white-space: nowrap; }
-.home .item b { font-weight: 600; color: var(--fg); margin-left: 10px; }
-.home .item.warn b { color: var(--yellow); }
-.home .item.alert b { color: var(--red); }
-.home .item.unknown b { color: var(--mute); }
+/* Promises: a full bar is kept, a half one is about to run out, and an empty
+   outline is broken, so each differs in shape as well as colour. */
+.promises { flex: none; }
+.bars { display: flex; gap: 5px; height: 26px; }
+.bars i { flex: 1 1 0; box-sizing: border-box; background: var(--line); }
+.bars i.near { background: linear-gradient(to top, var(--warn) 50%, var(--panel-2) 50%); }
+.bars i.broken-promise { background: none; border: 4px solid var(--warn); }
+.promises p { margin: 10px 0 0; font: 500 23px/1.35 var(--text); color: var(--dim); }
+.promises p b { font-weight: 600; color: var(--ink); }
 
 /* ---------- today: the calendar ---------- */
-.agenda { flex: 1; display: flex; flex-direction: column; gap: 14px; min-height: 0; overflow: hidden; }
-.ev { display: grid; grid-template-columns: 8px 150px 1fr; column-gap: 16px; align-items: start; }
-.ev .bar { grid-row: 1 / 3; align-self: stretch; border-radius: 4px; background: var(--blue); }
-.ev .t { font: 500 28px/1.2 var(--mono); color: var(--fg-dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.ev .what { font: 600 28px/1.2 var(--sans); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ev .where { grid-column: 3; font: 400 22px/1.3 var(--sans); color: var(--mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ev.now .t { color: var(--cyan); }
-.ev.c1 .bar { background: var(--purple); }
-.ev.c2 .bar { background: var(--green); }
-.ev.c3 .bar { background: var(--cyan); }
-.ev.c4 .bar { background: var(--fg-dim); }
-.ev.c5 .bar { background: var(--mute); }
-.day { font: 500 20px/1 var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--mute); margin-top: 6px; }
-.agenda .none { font: 400 28px/1.3 var(--sans); color: var(--fg-dim); }
-/* Past tomorrow, the week is one line per event and dimmer: it is there to
-   be glanced at, not read. */
-.ev.later .t, .ev.later .what { color: var(--mute); font-weight: 400; }
+.today { flex: 1 0 128px; display: flex; flex-direction: column; min-height: 0; }
+.agenda { flex: 1; display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow: hidden; }
+.ev { flex: none; display: grid; grid-template-columns: 150px 1fr; column-gap: 14px; font: 500 26px/1.25 var(--text); }
+.ev .t { color: var(--dim); white-space: nowrap; }
+.ev .what { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ev .where { grid-column: 2; font-size: 22px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ev.now .t { color: var(--rail); }
+.day { flex: none; font: 600 22px/1.2 var(--head); letter-spacing: .04em; text-transform: uppercase; color: var(--dim); margin-top: 4px; }
+.agenda .none { font: 500 26px/1.3 var(--text); color: var(--dim); }
+.ev.later .what { color: var(--dim); }
 .ev.later .where { display: none; }
 
-/* ---------- up next, in the header ---------- */
-.next { display: flex; align-items: center; gap: 20px; max-width: 470px; min-width: 0; margin-left: 40px; }
-.next .ring { width: 52px; height: 52px; flex: none; }
-.next .ring circle { fill: none; stroke-width: 7; }
-.next .ring .track { stroke: var(--line); }
-.next .ring .arc { stroke: var(--blue); stroke-linecap: round; stroke-dasharray: 188.5; }
-.next[data-state="soon"] .ring .arc { stroke: var(--yellow); }
-.next[data-state="soon"] .next-when { color: var(--yellow); }
-.next-text { min-width: 0; }
-.lbl { font: 500 20px/1 var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--mute); }
-.next-what { font: 600 26px/1.2 var(--sans); margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.next-when { font: 400 24px/1.3 var(--mono); color: var(--fg-dim); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.next[data-state="none"] .next-what { color: var(--mute); font-weight: 400; }
+/* ---------- the map ---------- */
+.map { grid-area: map; position: relative; min-width: 0; min-height: 0; }
+.map svg { display: block; width: 100%; height: 100%; }
+#map-note { position: absolute; left: 24px; bottom: 6px; margin: 0; font: 500 22px/1.3 var(--text); color: var(--warn); }
+.map .node, .map .hit { cursor: none; }
+.map .zone text { font-size: 32px; }
+.map .zone .sub { display: none; }
+.map .zone.hid { visibility: hidden; }
+.map .tag-of { display: none; }
+.map .tag-of.named { display: inline; }
+.map .tag-of text { font-size: 42px; stroke-width: 9px; }
+.map .tag-of .nm { fill: var(--warn); }
+.map .tag-of .word { font-size: 32px; transform: translateY(14px); }
+.map .tag-of:is(.bad, .off, .silent) .nm { fill: var(--bad); }
+.mark { display: none; fill: rgba(255, 224, 138, .16); stroke: var(--warn); stroke-width: 5; }
+.named .mark { display: inline; }
+.named:is(.bad, .off, .silent) .mark { fill: rgba(255, 122, 104, .18); stroke: var(--bad); }
+/* While something is wrong, what is fine steps back. No text is on it. */
+.worried .node:not(.named) .bld { opacity: .5; }
+.worried #n-morpheus .bld, .worried #wallfront .bld { opacity: .8; }
+/* Nothing on the wall moves. */
+.map :is(.link.live, .halo) { animation: none; }
+.map #strangers { display: none; }
 
-/* ---------- controls heat-map (ADR-0180) ----------
- * One square per control. Quiet shades while a control is well inside its
- * window, yellow past 90% of it, and an empty red square once unproven, so
- * the worst state changes shape as well as colour. */
-.heat { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
-.heat i { width: 24px; height: 24px; border-radius: 4px; box-sizing: border-box; flex: none; }
-.heat i.h0 { background: var(--line); }
-.heat i.h1 { background: var(--mute); }
-.heat i.h2 { background: var(--yellow); }
-.heat i.h3 { background: transparent; border: 4px solid var(--red); }
-.heat i.gap { width: 10px; background: none; }
-
-/* ---------- context: one card, whichever matters now ---------- */
-.context-body { flex: 1; display: flex; flex-direction: column; justify-content: center; min-height: 0; overflow: hidden; }
-.context-also { font: 400 22px/1.3 var(--mono); color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.word { font: 600 44px/1.15 var(--sans); color: var(--purple); align-self: flex-start; }
-.word-sub { font: 400 28px/1.4 var(--sans); color: var(--fg-dim); margin-top: 10px; }
-.word-sub b { font-weight: 600; color: var(--fg); }
-.ctx-hero { font: 600 38px/1.15 var(--sans); color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ctx-hero.media { font-size: 32px; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.ctx-hero.warn { color: var(--yellow); }
-.ctx-hero.alert { color: var(--red); }
-.ctx-sub { font: 400 28px/1.35 var(--sans); color: var(--fg-dim); margin-top: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.todo-list { display: flex; flex-direction: column; gap: 10px; min-height: 0; max-height: 100%; overflow: hidden; align-self: stretch; }
-.todo-item { display: flex; align-items: center; gap: 16px; font: 400 30px/1.25 var(--sans); color: var(--fg); }
-.todo-item i { width: 20px; height: 20px; border: 2px solid var(--mute); border-radius: 5px; flex: none; }
-.todo-item span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-/* ---------- weather, in the header ---------- */
-.wx { display: flex; align-items: center; gap: 22px; margin-left: auto; margin-right: 36px; }
-.wx-temp { font: 500 52px/1 var(--mono); color: var(--cyan); letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
-.wx-desc { font: 600 26px/1.2 var(--sans); }
-.wx-sub { font: 400 22px/1.3 var(--mono); color: var(--mute); margin-top: 4px; }
-
-/* ---------- incident takeover: over every card, under the header ---------- */
+/* ---------- incident takeover: over everything but the header and foot ---------- */
+#stage:has(.takeover:not([hidden])) :is(.left, .map) { visibility: hidden; }
 .takeover {
-  grid-row: 2 / 5;
-  grid-column: 1 / 4;
+  grid-row: 2 / 3;
+  grid-column: 1 / 3;
   z-index: 1;
+  margin: 8px 44px;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -298,49 +170,27 @@ html, body {
   min-width: 0;
   overflow: hidden;
   background: var(--panel);
-  border: 2px solid var(--red);
-  border-radius: 18px;
+  border: 4px solid var(--bad);
+  border-radius: 34px 0 0 0;
 }
-.takeover[hidden] { display: none; }
-.takeover .lbl { font-size: 28px; color: var(--red); }
-.to-name { font: 700 96px/1.05 var(--sans); color: var(--red); overflow-wrap: anywhere; }
-.to-where { font: 500 48px/1.1 var(--mono); color: var(--fg); }
-.to-do { font: 600 40px/1.25 var(--sans); color: var(--fg); margin-top: 16px; overflow-wrap: anywhere; }
-.to-facts { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; font: 400 32px/1.3 var(--mono); color: var(--fg-dim); }
+.takeover .lbl { font-size: 32px; color: var(--bad); }
+.to-name { font: 600 104px/1.1 var(--head); color: var(--bad); overflow-wrap: anywhere; }
+.to-where { font: 600 48px/1.1 var(--text); }
+.to-do { font: 600 40px/1.3 var(--text); margin-top: 16px; overflow-wrap: anywhere; }
+.to-facts { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; font: 500 30px/1.3 var(--text); color: var(--dim); }
 
-/* ---------- status bar ---------- */
-.status {
-  grid-area: status;
-  display: flex;
-  align-items: center;
-  gap: 30px;
-  font: 500 20px/1 var(--mono);
-  color: var(--mute);
-  border-top: 1px solid var(--line);
-  padding-top: 10px;
-}
-.status .src::before {
-  content: "";
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  margin-right: 10px;
-  background: var(--green);
-}
-.status .src.stale { color: var(--yellow); }
-.status .src.stale::before { background: var(--yellow); }
-.status .src.dead { color: var(--red); }
-.status .src.dead::before { background: var(--red); }
+/* ---------- the foot: the house in one row, then any source that is late ---------- */
+.foot { grid-area: foot; display: flex; flex-direction: column; justify-content: center; gap: 14px; padding: 0 44px; border-top: 2px solid var(--line); min-width: 0; }
+.home { display: flex; gap: 40px; align-items: baseline; min-width: 0; }
+.home .item { font: 500 24px/1.2 var(--text); color: var(--dim); white-space: nowrap; }
+.home .item b { font-weight: 600; color: var(--ink); margin-left: 10px; }
+.home .item.warn b { color: var(--warn); }
+.home .item.alert b { color: var(--bad); }
+.home .item.unknown b { color: var(--unk); }
+.status { display: flex; align-items: center; gap: 30px; font: 500 20px/1.1 var(--text); color: var(--dim); white-space: nowrap; }
+.status .src::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 10px; background: var(--good); }
+.status .src.stale { color: var(--warn); }
+.status .src.stale::before { background: var(--warn); }
+.status .src.dead { color: var(--bad); }
+.status .src.dead::before { background: var(--bad); }
 .status .push { margin-left: auto; }
-
-/* The only motion: a pulse on what needs looking at. */
-@media (prefers-reduced-motion: no-preference) {
-  .node.warning .dot, .node.down .dot, .node.battery .dot, .verdict[data-state="critical"] .dot,
-  .verdict[data-state="broken"] .dot { animation: pulse 1.6s ease-out infinite; }
-}
-@keyframes pulse {
-  0% { box-shadow: 0 0 0 0 currentColor; }
-  70% { box-shadow: 0 0 0 14px transparent; }
-  100% { box-shadow: 0 0 0 0 transparent; }
-}

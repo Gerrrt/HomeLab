@@ -14,6 +14,10 @@ and description:
 - `runbook_url`: where to go after that. For a warning with no runbook of its
   own, that is a section of this page, one per family of alerts.
 
+The plain sentence the wall shows for it is a line in
+`stacks/observability/alert-words.yaml`, and `make docs` fails on a rule that
+has none.
+
 `scripts/check_docs.py` fails a warning or critical rule that is missing
 either, or whose `runbook_url` names a file or heading that does not exist.
 

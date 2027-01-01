@@ -37,7 +37,8 @@
 #     listed and a path below a listed one all get 404;
 #   - the questions the page's script asks (wall.js, kingdom.js) are exactly
 #     the handles, both ways, for all three kinds;
-#   - a handle for one named file outside /api/ only serves a file.
+#   - a handle for one named file outside /api/, and the kingdom's folder that
+#     the wall borrows its map from (ADR-0244), only serve files.
 #
 # First, and without Docker, it runs scripts/test_kingdom.mjs: what the map
 # says in each kind of outage.
@@ -53,7 +54,8 @@
 # that no longer matches its comment (a query's, and Alertmanager's), the
 # method gate removed, a catch-all
 # /api/ha/* handle, a handle on a named matcher, a question wall.js asks with
-# no handle, and handles wall.js no longer polls. Then the kingdom map's: a
+# no handle, handles wall.js no longer polls, the kingdom's folder made to
+# proxy, and a handle_path nobody listed. Then the kingdom map's: a
 # question with no handle, a handle never asked, and a named file handle that
 # proxies. The real runs must pass and each copy must fail.
 
@@ -177,20 +179,21 @@ echo = 'respond "{http.request.method} {http.request.uri} auth={http.request.hea
 questions, entities, alerts, others = {}, {}, {}, []
 lines = site.splitlines()
 for i, line in enumerate(lines):
-    if not re.match(r"\s*handle\b", line):
+    if not re.match(r"\s*handle(_path|_errors)?\b", line):
         continue
     m = re.match(r"\s*handle (/api/\S*) \{", line)
     if not m:
         # Only one other shape is understood: the page's own `handle {`.
         # Anything else (a named matcher, a path outside /api/) could reach
         # an upstream with a token and never be asked about, so it fails.
-        # Or one named file, whose body can only serve it.
+        # Or one named file, or the kingdom's folder (ADR-0244), whose body can
+        # only serve files.
         body = []
         for inner in lines[i + 1 :]:
             if inner.strip() == "}":
                 break
             body.append(inner.strip())
-        static = re.fullmatch(r"\s*handle /[a-z-]+\.json \{", line) and all(
+        static = re.fullmatch(r"\s*handle( /[a-z-]+\.json|_path /kingdom/\*) \{", line) and all(
             re.fullmatch(r"header Cache-Control no-cache|root \* /srv/[a-z]+|file_server", b) for b in body
         )
         if not static and not re.fullmatch(r"\s*handle \{", line):
@@ -506,6 +509,10 @@ if ((SELF_TEST)); then
     's|^(\t\t\trewrite \* /alertmanager/api/v2/alerts\?active=true)&silenced=false|\1|'
   broken "handles wall.js no longer polls are caught" wall.js \
     's/const HA = \[\.\.\.HOUSE, "today", \.\.\.CARDS\];/const HA = [...HOUSE, "today"];/'
+  broken "a served folder that proxies is caught" Caddyfile \
+    's|^\t\thandle_path /kingdom/\* \{$|&\n\t\t\timport wall_prometheus|'
+  broken "a handle_path nobody listed is caught" Caddyfile \
+    's|^\t\thandle /api/\* \{$|\t\thandle_path /raw/* {\n\t\t\timport wall_prometheus\n\t\t}\n\n\t\thandle /api/* {|'
   broken "a question kingdom.js asks with no handle is caught" kingdom.js \
     's/const QUESTIONS = \["alerts",/const QUESTIONS = ["alerts", "ghost",/' kingdom
   broken "a handle kingdom.js never asks is caught" kingdom.js \

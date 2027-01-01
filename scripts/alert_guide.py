@@ -23,14 +23,22 @@ warning and critical rule it holds:
   runbook        the rule's `runbook_url`
   runbook_title  the runbook's title, and the section's, as a person reads them
   source         prometheus or loki: a Loki-ruler alert is never in ALERTS
+  says           the alert in plain words, from alert-words.yaml, with {label}
+                 left in for the page to fill
+  clears         why it ends by itself, for the few that do; absent otherwise
 
-and `hosts`, each scrape address that the target files name, so a page can
-print `smaug` where an alert carries only `10.0.40.30:9100`.
+and three lookups for the same pages:
+
+  hosts     each scrape address that the target files name, so a page can
+            print `smaug` where an alert carries only `10.0.40.30:9100`
+  jobs      what each scheduled job does, from its unit's Description=
+  controls  each control's claim and what proves it, from controls.yaml, for
+            the controls Prometheus can prove (ADR-0244)
 
 gen_docs.py writes it with `make docs`, and `--check` fails CI when a rule
 changed and the file did not. check_docs.py requires `first_step` and
-`runbook_url` on every warning and critical rule, so a rule cannot reach a
-screen without them.
+`runbook_url` on every warning and critical rule, and this script requires a
+line in alert-words.yaml, so a rule cannot reach a screen without them.
 """
 
 from __future__ import annotations
@@ -47,6 +55,8 @@ REPO = pathlib.Path(__file__).resolve().parent.parent
 RUNBOOK_BASE = "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/"
 RULES = (("prometheus", "stacks/observability/prometheus/rules"), ("loki", "stacks/observability/loki/rules"))
 TARGETS = "stacks/observability/prometheus/targets"
+WORDS = "stacks/observability/alert-words.yaml"
+CONTROLS = "controls/controls.yaml"
 OUTPUT = "stacks/sensitive/wall/alert-guide.json"
 NAME_LABELS = ("instance", "device", "host")
 
@@ -100,8 +110,15 @@ def runbook_title(root: pathlib.Path, url: str, cache: dict) -> str:
     return f"{title} › {found[section]}"
 
 
+def words(root: pathlib.Path) -> tuple[dict[str, str], dict[str, str]]:
+    path = root / WORDS
+    doc = (yaml.safe_load(path.read_text(encoding="utf-8")) if path.is_file() else None) or {}
+    return doc.get("says") or {}, doc.get("clears") or {}
+
+
 def alerts(root: pathlib.Path) -> dict[str, dict]:
     out: dict[str, dict] = {}
+    says, clears = words(root)
     cache: dict = {}
     for source, rel in RULES:
         for path in sorted((root / rel).glob("*.yaml")):
@@ -122,11 +139,53 @@ def alerts(root: pathlib.Path) -> dict[str, dict]:
                         "first_step": " ".join(str(step).split()),
                         "runbook": url,
                         "runbook_title": runbook_title(root, url, cache),
+                        "says": plain(name, says, json.dumps(notes)),
                     }
+                    if name in clears:
+                        if severity == "critical":
+                            raise GuideError(f"{WORDS}: {name} is critical, so it cannot be one that clears itself")
+                        entry["clears"] = clears[name]
                     if name in out and out[name] != entry:
                         raise GuideError(f"{name} is defined twice, differently; one guide entry cannot hold both")
                     out[name] = entry
+    stale = sorted((says.keys() | clears.keys()) - out.keys())
+    if out and stale:
+        raise GuideError(f"{WORDS} has lines for no warning or critical rule: {', '.join(stale)}")
     return dict(sorted(out.items()))
+
+
+def plain(name: str, says: dict[str, str], notes: str) -> str:
+    """The alert's line in alert-words.yaml, its {labels} checked against the rule's own."""
+    line = says.get(name)
+    if not line:
+        raise GuideError(f"{name} has no line under `says` in {WORDS}")
+    for label in re.findall(r"\{(\w+)\}", line):
+        if not re.search(rf"\$labels\.{label}\b", notes):
+            raise GuideError(f"{WORDS}: {name} uses {{{label}}}, which its rule's annotations never do")
+    return line
+
+
+def jobs(root: pathlib.Path) -> dict[str, str]:
+    """What each scheduled job does, by its name: its unit's Description=."""
+    out: dict[str, str] = {}
+    for path in sorted((root / "systemd").rglob("homelab-*.service")):
+        m = re.search(r"^Description=(?:HomeLab: )?(.+)$", path.read_text(encoding="utf-8"), re.MULTILINE)
+        if m:
+            out.setdefault(path.stem.removeprefix("homelab-"), m.group(1).strip())
+    return dict(sorted(out.items()))
+
+
+def controls(root: pathlib.Path) -> dict[str, dict]:
+    """Each control with evidence Prometheus can read. One proven only by a
+    required check has no series (ADR-0180), so the wall never asks about it."""
+    path = root / CONTROLS
+    doc = (yaml.safe_load(path.read_text(encoding="utf-8")) if path.is_file() else None) or {}
+    out = {}
+    for c in doc.get("controls") or []:
+        by = [str(e[k]) for e in c.get("evidence") or [] for k in ("job", "workflow", "metric") if k in e]
+        if by:
+            out[c["id"]] = {"claim": " ".join(str(c["claim"]).split()), "by": by}
+    return out
 
 
 def hosts(root: pathlib.Path) -> dict[str, str]:
@@ -156,18 +215,31 @@ def render(root: pathlib.Path) -> str:
         "_": "Written by scripts/alert_guide.py through `make docs`, from the alert rules. Do not edit.",
         "alerts": found,
         "hosts": hosts(root),
+        "jobs": jobs(root),
+        "controls": controls(root),
     }
     return json.dumps(guide, indent=1, ensure_ascii=False) + "\n"
 
 
 def self_test() -> int:
     cases = []
+    words_ok = 'says: {DiskFull: "the disk on {instance} is full"}\nclears: {DiskFull: It empties itself.}\n'
 
-    def tree(d: pathlib.Path, rule: str, runbook: str = "# Fix it\n\n## The disk\n") -> pathlib.Path:
+    def tree(
+        d: pathlib.Path, rule: str, runbook: str = "# Fix it\n\n## The disk\n", said: str = words_ok
+    ) -> pathlib.Path:
         (d / "docs/runbooks").mkdir(parents=True)
         (d / "docs/runbooks/fix.md").write_text(runbook)
         for _, rel in RULES:
             (d / rel).mkdir(parents=True)
+        (d / WORDS).write_text(said)
+        (d / "controls").mkdir()
+        (d / CONTROLS).write_text(
+            "controls:\n- {id: A-01, claim: It runs., evidence: [{job: a}, {ci: Lint}]}\n"
+            "- {id: A-02, claim: It merges., evidence: [{ci: Lint}]}\n"
+        )
+        (d / "systemd/sensitive").mkdir(parents=True)
+        (d / "systemd/sensitive/homelab-a.service").write_text("[Unit]\nDescription=HomeLab: do a\n")
         (d / RULES[0][1] / "a.yaml").write_text(rule)
         (d / TARGETS).mkdir(parents=True)
         (d / TARGETS / "node.yaml").write_text(
@@ -209,6 +281,13 @@ def self_test() -> int:
                 "an address maps to its name, with and without the port",
                 got["hosts"].get("10.0.40.30:9100") == "smaug" and got["hosts"].get("10.0.40.30") == "smaug",
             ),
+            ("the plain words are carried", a.get("says") == "the disk on {instance} is full"),
+            ("so is why it clears by itself", a.get("clears") == "It empties itself."),
+            ("a job is described by its unit", got["jobs"] == {"a": "do a"}),
+            (
+                "only a control Prometheus can prove is listed, with what proves it",
+                got["controls"] == {"A-01": {"claim": "It runs.", "by": ["a"]}},
+            ),
             ("a URL target is not an address", not any("://" in k for k in got["hosts"])),
         ]
     with tempfile.TemporaryDirectory() as d:
@@ -217,6 +296,15 @@ def self_test() -> int:
     with tempfile.TemporaryDirectory() as d:
         root = tree(pathlib.Path(d), good.replace('      first_step: "On {{ $labels.instance }}:   df -h"\n', ""))
         cases.append(("a warning with no first_step is refused", raises(lambda: render(root))))
+    for label, rule, said in (
+        ("a warning with no plain words is refused", good, "says: {}\n"),
+        ("plain words for no rule are refused", good, 'says: {DiskFull: "full", Gone: "gone"}\n'),
+        ("a label the rule does not use is refused", good, 'says: {DiskFull: "{disk} is full"}\n'),
+        ("a critical alert cannot clear itself", good.replace("severity: warning", "severity: critical"), words_ok),
+    ):
+        with tempfile.TemporaryDirectory() as d:
+            root = tree(pathlib.Path(d), rule, said=said)
+            cases.append((label, raises(lambda root=root: render(root))))
     with tempfile.TemporaryDirectory() as d:
         root = tree(pathlib.Path(d), good, runbook="# Fix it\n\n```\n## The disk\n```\n")
         cases.append(("a heading inside a fence is not a heading", raises(lambda: render(root))))

@@ -1,4 +1,4 @@
-// The Elysian Wall (ADR-0119). Every number here is the answer to a fixed
+// The Elysian Wall (ADR-0119, ADR-0244). Every number here is the answer to a fixed
 // question: /api/q/NAME for Prometheus, /api/ha/NAME for one Home Assistant
 // entity's state, /api/am/NAME for Alertmanager's alert list (ADR-0202), each
 // written out in the sensitive tier's Caddyfile. The
@@ -22,31 +22,14 @@
   // without anyone touching the Pi.
   const RELOAD_MS = 6 * 60 * 60 * 1000;
 
-  // The ten tiles, five to a row, in the order they sit. `cpu` hosts are
-  // node_exporter hosts, keyed by `instance`; `snmp` devices by the `device`
-  // label in prometheus/targets/snmp.yaml. `eero` is the mesh as one tile:
-  // how many access points answer their ping (targets/blackbox-eero.yaml).
-  const HOSTS = [
-    { name: "morpheus", src: "snmp", role: "firewall" },
-    { name: "neo", src: "snmp", role: "core switch" },
-    { name: "Saruman", src: "cpu", role: "hypervisor" },
-    { name: "gandalf", src: "cpu", role: "range hypervisor" },
-    { name: "trinity", src: "cpu", role: "sensitive tier" },
-    { name: "prometheus", src: "cpu", role: "monitoring" },
-    { name: "oracle", src: "cpu", role: "wiki, off-host jobs" },
-    { name: "smaug", src: "cpu", role: "NAS" },
-    { name: "eero", src: "eero", role: "Wi-Fi mesh" },
-    // The UPS's tile carries what the Power card used to: mains or battery,
-    // charge and runtime (renderNodes).
-    { name: "mjolnir", src: "snmp", role: "UPS" },
-  ];
-
-  // "backups" and "patches" are the quiet Alerts card's two lines: the
-  // backups' proofs, and security updates and reboots waiting (renderLab).
-  // "controls" is the controls catalogue, as its heat-map and a third line.
+  // The kingdom map's questions, the same as its own page asks: who answers,
+  // which guests run, which may be off, and what they say of themselves.
+  const KINGDOM = ["hosts", "snmp", "internet", "guests", "may_be_off", "guest_report", "services"];
+  // "backups" and "patches" are two lines shown while nothing needs anyone
+  // (labLines). "controls" is the controls catalogue, the promises panel.
   // "speedtest" and "speedtest_at" are speedtest-tracker's last result and
-  // when it landed; "wan" and "wan_hour" are the traffic on the WAN port.
-  const QUESTIONS = ["alerts", "cpu", "snmp", "eero", "wan", "wan_hour", "speedtest", "speedtest_at",
+  // when it landed.
+  const QUESTIONS = ["alerts", ...KINGDOM, "speedtest", "speedtest_at",
     "ups", "pi_temp", "backups", "patches", "alert_since", "controls"];
   // Home Assistant entities, by the names the Caddyfile gives them.
   const DOORS = [
@@ -76,6 +59,7 @@
   const states = {};    // HA name -> the entity's state object
   const answers = {};   // name -> data.result of the last good answer
   const lastOk = {};    // name -> Date.now() of the last good answer
+  let contact = 0;      // when trinity last answered at all, even with an error
 
   const $ = (id) => document.getElementById(id);
   const el = (tag, cls, text) => {
@@ -157,7 +141,8 @@
     const h = d.getHours();
     $("hm").textContent = `${h % 12 || 12}:${String(d.getMinutes()).padStart(2, "0")}`;
     $("ampm").textContent = h < 12 ? "AM" : "PM";
-    $("date").textContent = `${days[d.getDay()]}, ${months[d.getMonth()]} ${d.getDate()}`;
+    $("day").textContent = days[d.getDay()];
+    $("date").textContent = `${months[d.getMonth()]} ${d.getDate()}`;
   }
   tick();
   setInterval(tick, 10_000);
@@ -166,6 +151,7 @@
   async function ask(name) {
     try {
       const res = await fetch(`/api/q/${name}`, { cache: "no-store", signal: AbortSignal.timeout(FETCH_MS) });
+      contact = Date.now();
       if (!res.ok) return;
       const body = await res.json();
       if (body.status !== "success") return;
@@ -185,6 +171,7 @@
   async function askHa(name) {
     try {
       const res = await fetch(`/api/ha/${name}`, { cache: "no-store", signal: AbortSignal.timeout(FETCH_MS) });
+      contact = Date.now();
       if (!res.ok) return;
       const body = await res.json();
       if (typeof body.state !== "string") return;
@@ -199,6 +186,7 @@
   async function askAm(name) {
     try {
       const res = await fetch(`/api/am/${name}`, { cache: "no-store", signal: AbortSignal.timeout(FETCH_MS) });
+      contact = Date.now();
       if (!res.ok) return;
       const body = await res.json();
       if (!Array.isArray(body)) return;
@@ -236,16 +224,17 @@
   // alert-guide.json is written from the alert rules by `make docs`
   // (scripts/alert_guide.py) and served beside this page. ALERTS carries an
   // alert's labels and not its annotations, so this file is how the wall
-  // knows each rule's first step and runbook, for the Loki ruler's alerts
-  // too. It is fetched with the page and again at each
+  // knows what each alert means in plain words (alert-words.yaml), its first
+  // step and its runbook, for the Loki ruler's alerts too, and what each
+  // promise claims. It is fetched with the page and again at each
   // six-hourly reload; without it the rows show what they always did.
-  let guide = { alerts: {}, hosts: {} };
+  let guide = { alerts: {}, hosts: {}, jobs: {}, controls: {} };
   async function loadGuide() {
     try {
       const res = await fetch("alert-guide.json", { cache: "no-cache", signal: AbortSignal.timeout(FETCH_MS) });
       if (!res.ok) return;
       const body = await res.json();
-      if (body && typeof body.alerts === "object" && typeof body.hosts === "object") guide = body;
+      if (body && typeof body.alerts === "object" && typeof body.hosts === "object") guide = { jobs: {}, controls: {}, ...body };
     } catch (_) {
       // Keep the empty guide: the rows lose their step, nothing else.
     }
@@ -273,9 +262,15 @@
       .replace(/\s+/g, " ")
       .trim();
   }
-  // A host tile's name, matched without case: the labels say "saruman" where
-  // the tile says "Saruman".
-  const sameHost = (a, b) => a && b && a.toLowerCase() === b.toLowerCase();
+  // What an alert means, in plain words, with its {labels} filled in; its own
+  // name when the guide has no line for it, so nothing is ever left out.
+  function saysOf(m) {
+    const g = guide.alerts[m.alertname];
+    if (!g || !g.says) return `${m.alertname} is firing`;
+    return g.says.replace(/\{(\w+)\}/g, (_, k) => (k === "instance" ? whereOf(m) : m[k]) || "?");
+  }
+  // Why an alert ends by itself, or "" for the many that want a person.
+  const clearsOf = (m) => (m.severity !== "critical" && (guide.alerts[m.alertname] || {}).clears) || "";
 
   const fresh = (name) => lastOk[name] !== undefined && Date.now() - lastOk[name] < STALE_MS;
   const haFresh = (name) => fresh(`ha:${name}`) && states[name]
@@ -283,96 +278,126 @@
 
   // ---------- alerts and the verdict ----------
   const SEVERITY_RANK = { critical: 0, warning: 1, info: 2 };
+  const byRank = (a, b) => (SEVERITY_RANK[a.metric.severity] ?? 3) - (SEVERITY_RANK[b.metric.severity] ?? 3);
+  const aged = (list) => {
+    const since = list.map((a) => sinceOf(a.metric)).filter(Number.isFinite);
+    return since.length ? `for ${ago(Math.max(0, (Date.now() - Math.min(...since)) / 1000))}` : "";
+  };
+
+  // What fires, split into what wants a person and what ends by itself.
+  // Only warning and critical count, as those are what Alertmanager delivers.
+  // An info rule is recorded, never notified, and some fire for good
+  // (HostBatteryTempNotMeasured), so they would hold the wall amber forever.
+  // Null while the alerts cannot be trusted: no fresh answer, or Watchdog
+  // silent, which means nothing is checking the rules.
+  function sorted() {
+    const all = fresh("alerts") ? firing() : [];
+    if (!all.some((a) => a.metric.alertname === "Watchdog")) return null;
+    const faults = all.filter((a) => a.metric.alertname !== "Watchdog" && a.metric.severity !== "info").sort(byRank);
+    return {
+      needs: faults.filter((a) => !clearsOf(a.metric)),
+      waits: faults.filter((a) => clearsOf(a.metric)),
+      info: all.filter((a) => a.metric.severity === "info").length,
+    };
+  }
+
   function renderAlerts() {
     const body = $("alerts-body");
     const verdict = $("verdict");
-    const text = $("verdict-text");
     body.replaceChildren();
+    $("waiting").replaceChildren();
+    const say = (state, text) => {
+      verdict.dataset.state = state;
+      verdict.textContent = text;
+    };
+    const broken = (title, why) => {
+      const b = el("div", "broken", title);
+      b.append(el("small", null, why));
+      body.append(b);
+    };
 
     if (!fresh("alerts")) {
-      verdict.dataset.state = "broken";
-      text.textContent = "No answer from Prometheus";
-      const b = el("div", "broken", "Cannot read alerts");
-      b.append(el("small", null, "The wall has no recent answer from Prometheus, so nothing here can be trusted."));
-      body.append(b);
+      say("broken", "No answer");
+      broken("The monitoring isn't answering",
+        "The wall has no recent answer from Prometheus, so nothing here about the lab can be trusted.");
       return;
     }
-
-    const all = firing();
-    const watchdog = all.some((a) => a.metric.alertname === "Watchdog");
-    // Without Watchdog firing, rule evaluation has stopped, and "no alerts"
-    // would mean nothing. Say so instead of looking calm.
-    if (!watchdog) {
-      verdict.dataset.state = "broken";
-      text.textContent = "Alerting has stopped";
-      const b = el("div", "broken", "Watchdog is not firing");
-      b.append(el("small", null, "Prometheus answered, but its rules are not being evaluated."));
-      body.append(b);
+    const now = sorted();
+    if (!now) {
+      say("broken", "Alerts have stopped");
+      broken("Nothing is checking for trouble", "Prometheus answers, but Watchdog is silent: its rules are not running, so quiet means nothing.");
       return;
     }
-
-    // Only warning and critical count, as those are what Alertmanager
-    // delivers. An info rule is recorded, never notified, and some fire for
-    // good (HostBatteryTempNotMeasured), so they would hold the wall amber
-    // forever. They are counted on one muted line under "All quiet".
-    const others = all.filter((a) => a.metric.alertname !== "Watchdog");
-    const info = others.filter((a) => a.metric.severity === "info").length;
-    const faults = others
-      .filter((a) => a.metric.severity !== "info")
-      .sort((a, b) => (SEVERITY_RANK[a.metric.severity] ?? 3) - (SEVERITY_RANK[b.metric.severity] ?? 3));
-
-    if (faults.length === 0) {
-      verdict.dataset.state = "ok";
-      text.textContent = "All quiet";
-      const q = el("div", "quiet", "All quiet");
-      // With nothing firing, the space under it says how the backups and
-      // patches stand. Without an answer for them, it says what it always did.
-      const lab = labLines();
-      if (lab.length) for (const line of lab) q.append(line);
-      else q.append(el("small", null, info ? "Nothing that notifies is firing." : "Nothing is firing."));
-      if (info) q.append(el("small", "lab", `${info} info recorded`));
-      body.append(q);
-      return;
-    }
-
-    const worst = faults[0].metric.severity === "critical" ? "critical" : "warning";
-    verdict.dataset.state = worst;
-    // The header's one line, read from the doorway: how many things want a
-    // person, not how many rules fired.
-    text.textContent = faults.length === 1 ? "1 thing needs you" : `${faults.length} things need you`;
 
     // Grouped by host, worst host first: several alerts on one host usually
-    // share a cause (triage-a-warning.md, Before anything else), so the host
-    // is what the row leads with. Each row says how long its oldest alert has
-    // been active and the first thing to do, from the worst of them. At most
-    // four, so a bad day cannot push the calendar off the wall; the rest are
-    // counted, and so is any row the box cannot fit.
+    // share a cause (triage-a-warning.md, Before anything else), so one host
+    // is one thing to do.
     const groups = new Map();
-    for (const a of faults) {
-      const w = whereOf(a.metric) || "unknown";
+    for (const a of now.needs) {
+      const w = whereOf(a.metric) || "the lab";
       if (!groups.has(w)) groups.set(w, []);
       groups.get(w).push(a);
     }
-    const ranked = [...groups.entries()].sort((x, y) =>
-      (SEVERITY_RANK[x[1][0].metric.severity] ?? 3) - (SEVERITY_RANK[y[1][0].metric.severity] ?? 3)
-      || y[1].length - x[1].length);
-    const SHOWN = 4;
-    for (const [where, list] of ranked.slice(0, SHOWN)) {
+    const ranked = [...groups.entries()].sort((x, y) => byRank(x[1][0], y[1][0]) || y[1].length - x[1].length);
+
+    // The header's one line, read from the doorway: how many things want a
+    // person, not how many rules fired.
+    const critical = now.needs.some((a) => a.metric.severity === "critical");
+    if (ranked.length) say(critical ? "critical" : "warning", ranked.length === 1 ? "1 thing needs you" : `${ranked.length} things need you`);
+    else say("ok", now.waits.length ? "Nothing needs you" : "All quiet");
+
+    if (!ranked.length) {
+      const q = el("div", "quiet", now.waits.length ? "Nothing, for now" : "Nothing. All quiet.");
+      for (const line of labLines()) q.append(line);
+      if (now.info) q.append(el("small", null, `${now.info} noted for the record, nothing to do`));
+      body.append(q);
+    }
+    for (const [where, list] of ranked) {
       const m = list[0].metric;
       const row = el("div", `al ${m.severity || ""}`);
-      row.append(el("i", "sev"));
-      const head = list.length === 1 ? `${where} · ${m.alertname}` : `${where} · ${list.length} alerts`;
-      const msg = el("div", "m", head);
-      const since = list.map((a) => sinceOf(a.metric)).filter(Number.isFinite);
-      const names = list.length === 1 ? m.severity : [...new Set(list.map((a) => a.metric.alertname))].join(", ");
-      const aged = since.length ? `${ago(Math.max(0, (Date.now() - Math.min(...since)) / 1000))}` : "";
-      msg.append(el("small", null, [names, aged].filter(Boolean).join(" · ")));
-      const step = stepOf(m);
-      if (step) msg.append(el("small", "do", `Do: ${step}`));
-      row.append(msg);
+      row.append(el("b", null, `${where}: ${saysOf(m)}`));
+      // Under it: what else is wrong there, or what the job that failed is
+      // for, and for how long.
+      // Two disks filling on one host read the same, so what reads the same
+      // is counted, never folded away without a word.
+      const same = new Map();
+      for (const a of list) same.set(saysOf(a.metric), (same.get(saysOf(a.metric)) || 0) + 1);
+      const first = same.get(saysOf(m));
+      const others = [...same].filter(([t]) => t !== saysOf(m)).map(([t, n]) => (n > 1 ? `${t} (${n} of these)` : t));
+      const job = guide.jobs[m.homelab_job];
+      const why = others.length ? `Also: ${others.join("; ")}` : job ? `Its work: ${job}` : "";
+      const line = [first > 1 ? `${first} of these` : "", aged(list), why].filter(Boolean).join(" · ");
+      if (line) row.append(el("small", "why", line));
+      // The title has just named the host, so the step needn't again.
+      const step = stepOf(m).replace(`On ${where}: `, "");
+      if (step) row.append(el("small", "do", `Do: ${step}`));
       body.append(row);
     }
-    fitList(body, "al", Math.max(0, ranked.length - SHOWN));
+    renderWaiting(now.waits);
+    fitAlerts();
+  }
+  // Last of all in a round, once every panel in the column has its height.
+  const fitAlerts = () => fitList($("alerts-body"), "al");
+
+  // What asks nothing of anyone: the alerts that end by themselves, and what
+  // the map has seen stop too lately for its alert to have fired.
+  function renderWaiting(waits) {
+    const box = $("waiting");
+    if (waits.length) {
+      const row = el("div", "al wait");
+      row.append(el("b", null, `Clearing on ${waits.length === 1 ? "its" : "their"} own: ${waits.length}`));
+      const where = [...new Set(waits.map((a) => whereOf(a.metric)).filter(Boolean))].join(", ");
+      const why = [...new Set(waits.map((a) => clearsOf(a.metric)))].join(" ");
+      row.append(el("small", null, [where, why].filter(Boolean).join(" · ")));
+      box.append(row);
+    }
+    const seen = justSeen();
+    if (seen.length) {
+      const row = el("div", "al wait");
+      row.append(el("b", null, seen.length > 2 ? `${seen.length} machines just went quiet` : `${seen.join(" and ")} just went quiet`));
+      row.append(el("small", null, "An alert follows if it lasts."));
+      box.append(row);
+    }
   }
 
   // ---------- incident takeover: a critical alert fills the middle ----------
@@ -416,8 +441,8 @@
 
     const which = allAged ? "oldest" : "one";
     box.append(el("div", "lbl", crit.length > 1 ? `Critical · ${which} of ${crit.length}` : "Critical"));
-    box.append(el("div", "to-name", m.alertname));
-    if (where) box.append(el("div", "to-where", where));
+    box.append(el("div", "to-name", `${where ? `${where}: ` : ""}${saysOf(m)}`));
+    box.append(el("div", "to-where", m.alertname));
     const facts = el("div", "to-facts");
     const t = sinceOf(m);
     if (Number.isFinite(t)) {
@@ -437,7 +462,7 @@
       : "Its runbook is linked from the notification and in Alertmanager."));
   }
 
-  // ---------- lab depth: backups and patches, under "All quiet" ----------
+  // ---------- lab depth: backups and patches, while nothing needs anyone ----------
   // An age in words, short: "40 min", "5 h", "12 d".
   const ago = (s) => (s < 5400 ? `${Math.max(1, Math.round(s / 60))} min`
     : s < 172800 ? `${Math.round(s / 3600)} h` : `${Math.round(s / 86400)} d`);
@@ -475,7 +500,7 @@
         }
         return w;
       };
-      const line = el("small", "lab");
+      const line = el("small");
       for (const [label, test] of [
         ["Backups", (n) => n.startsWith("backup-")],
         ["tested", (n) => n.startsWith("verify-backups")],
@@ -503,7 +528,7 @@
         if (r.metric.__name__ === "homelab_reboot_required") reboot.push(r.metric.instance);
         else { updates += v; updating.add(r.metric.instance); }
       }
-      const line = el("small", "lab");
+      const line = el("small");
       if (seen.has("homelab_apt_security_upgrades_pending")) {
         part(line, updates ? `${updates} security update${updates === 1 ? "" : "s"} on ${updating.size} host${updating.size === 1 ? "" : "s"}`
           : "No security updates", updates > 0);
@@ -513,214 +538,186 @@
       }
       if (line.childElementCount) lines.push(line);
     }
-    if (fresh("controls")) {
-      const rows = controlRows();
-      const bad = rows.filter((c) => heatOf(c) === 3).length;
-      if (rows.length) {
-        const line = el("small", "lab");
-        part(line, bad ? `Controls: ${bad} of ${rows.length} unproven` : `Controls: all ${rows.length} proven`, bad > 0);
-        lines.push(line);
-      }
-    }
     return lines;
   }
 
-  // ---------- controls heat-map (ADR-0180) ----------
-  // One square per control that Prometheus can prove: a timer job, a
-  // scheduled workflow or a person's proof (controls/controls.yaml). A
-  // control proven by a required check has no series, since every merge
-  // proves it, and so no square. The shade is the share of its window the
-  // control has used: homelab_control_window_used_ratio, +Inf for evidence
-  // that never reported. Grouped by family, the prefix of the id.
+  // ---------- promises: the controls catalogue in plain words ----------
+  // One bar per control that Prometheus can prove: a timer job, a scheduled
+  // workflow or a person's proof (controls/controls.yaml). A control proven by
+  // a required check has no series, since every merge proves it, and so no
+  // bar. homelab_control_window_used_ratio is the share of its window a
+  // control has used, +Inf for evidence that never reported.
   function controlRows() {
     const by = new Map();
     for (const r of answers.controls || []) {
       const id = String(r.metric.control || "");
       if (!id) continue;
-      const c = by.get(id) || { id, proven: false, used: NaN };
+      const c = by.get(id) || { id, proven: false, used: NaN, last: 0 };
       if (r.metric.__name__ === "homelab_control_proven") c.proven = num(r) === 1;
-      else c.used = num(r);
+      else if (r.metric.__name__ === "homelab_control_window_used_ratio") c.used = num(r);
+      else c.last = num(r);
       by.set(id, c);
     }
     return [...by.values()].sort((a, b) => a.id.localeCompare(b.id));
   }
-  // 0 well inside its window, 1 past half, 2 past 90%, 3 unproven. A ratio
-  // that is missing or not a number counts as unproven, never as fresh.
-  const heatOf = (c) => (!c.proven || !(c.used <= 1) ? 3 : c.used > 0.9 ? 2 : c.used > 0.5 ? 1 : 0);
-
-  function controlsLive() {
-    return fresh("controls") && controlRows().some((c) => heatOf(c) >= 2);
-  }
-  function renderControls(box) {
-    const rows = controlRows();
-    const bad = rows.filter((c) => heatOf(c) === 3);
-    const near = rows.filter((c) => heatOf(c) === 2);
-    hero(box, bad.length ? `${bad.length} of ${rows.length} unproven` : `${near.length} near the end of their window`,
-      bad.length ? "alert" : "warn");
-    const grid = el("div", "heat");
-    grid.setAttribute("aria-hidden", "true");
-    let family = "";
-    for (const c of rows) {
-      const f = c.id.split("-")[0];
-      if (family && f !== family) grid.append(el("i", "gap"));
-      family = f;
-      grid.append(el("i", `h${heatOf(c)}`));
+  // Kept, close to running out (past 90% of its window), or broken. A ratio
+  // that is missing or not a number counts as broken, never as kept.
+  const keptOf = (c) => (!c.proven || !(c.used <= 1) ? "broken" : c.used > 0.9 ? "near" : "kept");
+  const dated = (t) => {
+    const d = new Date(t * 1000);
+    return `${months[d.getMonth()].slice(0, 3)} ${d.getDate()}`;
+  };
+  function renderPromises() {
+    const box = $("promises");
+    const rows = fresh("controls") ? controlRows() : [];
+    box.replaceChildren();
+    if (!rows.length) {
+      $("h-promises").textContent = "Promises";
+      box.append(el("p", null, "Can't be read right now."));
+      return;
     }
-    box.append(grid);
-    // One line, so the card never ends on half of a second: the unproven
-    // first, then those past 90%.
-    sub(box, [...bad.map((c) => c.id), ...near.map((c) => `${c.id} near`)].join(" · "));
+    const broken = rows.filter((c) => keptOf(c) === "broken");
+    const near = rows.filter((c) => keptOf(c) === "near");
+    $("h-promises").textContent = `Promises: ${rows.length - broken.length} of ${rows.length} kept`;
+    const bars = el("div", "bars");
+    bars.setAttribute("aria-hidden", "true");
+    for (const c of rows) bars.append(el("i", { broken: "broken-promise", near: "near", kept: "" }[keptOf(c)]));
+    box.append(bars);
+    const first = broken[0] || near[0];
+    if (!first) return;
+    // The first one in full; any others are counted, and their bars show.
+    const about = guide.controls[first.id] || { claim: first.id, by: [] };
+    const p = el("p");
+    p.append(el("b", null, about.claim));
+    const by = about.by.length === 1 ? ` by ${about.by[0]}` : "";
+    const when = !(first.last > 0) ? "Not proven yet."
+      : broken.length ? `Last proven ${dated(first.last)}${by}.` : `Due to be proven again${by}.`;
+    const more = (broken.length || near.length) - 1;
+    p.append(` ${when}${more > 0 ? ` And ${more} more.` : ""}`);
+    box.append(p);
   }
 
-  // ---------- nodes ----------
-  function renderNodes() {
-    const grid = $("nodes");
-    grid.replaceChildren();
-    const cpu = new Map((answers.cpu || []).map((r) => [r.metric.instance, num(r)]));
-    const snmp = new Map((answers.snmp || []).map((r) => [r.metric.device, num(r)]));
-    const ups = new Map(fresh("ups") ? (answers.ups || []).map((r) => [r.metric.__name__, num(r)]) : []);
-
-    // The alerts each tile's host carries, so the grid says where a problem
-    // is from the doorway. Only what the alerts card counts: warning and
-    // critical, from a fresh answer with Watchdog firing.
-    const all = fresh("alerts") ? firing() : [];
-    const live = all.some((a) => a.metric.alertname === "Watchdog")
-      ? all.filter((a) => a.metric.severity === "warning" || a.metric.severity === "critical") : [];
-
-    for (const h of HOSTS) {
-      const tile = el("div", "node");
-      const dot = el("i", "dot");
-      const name = el("div", "name", h.name);
-      const role = el("div", "role", h.role);
-      const val = el("div", "val");
-      let state = "ok";
-
-      if (h.src === "cpu") {
-        if (!fresh("cpu")) state = "unknown";
-        else if (!cpu.has(h.name)) state = "down";
-        if (state === "ok") {
-          const pct = cpu.get(h.name);
-          val.textContent = `${Math.round(pct)}%`;
-          val.append(el("small", null, "cpu"));
-          if (pct >= 90) state = "warning";
-        } else {
-          val.textContent = state === "down" ? "no data" : "—";
-        }
-      } else if (h.src === "eero") {
-        // The total is every configured target, from `up`; an access point
-        // counts as answering only when its probe ran and succeeded. A probe
-        // whose scrape failed has no probe_success at all, and still counts
-        // against the mesh rather than leaving the total. Some silent is a
-        // warning; all silent is down, as the mesh is then gone.
-        const rows = fresh("eero") ? answers.eero || [] : [];
-        const targets = new Set(rows.filter((r) => r.metric.__name__ === "up").map((r) => r.metric.instance));
-        const answered = new Set(rows
-          .filter((r) => r.metric.__name__ === "probe_success" && num(r) === 1)
-          .map((r) => r.metric.instance));
-        const up = [...targets].filter((t) => answered.has(t)).length;
-        if (!targets.size) state = "unknown";
-        else if (up === 0) state = "down";
-        else if (up < targets.size) state = "warning";
-        if (state === "unknown") val.textContent = "—";
-        else {
-          val.textContent = `${up}/${targets.size}`;
-          val.append(el("small", null, "up"));
-        }
-      } else {
-        if (!fresh("snmp")) state = "unknown";
-        else if (snmp.get(h.name) !== 1) state = "down";
-        if (state === "ok" && h.name === "mjolnir" && ups.size) {
-          // On battery outranks everything else the tile could say, and does
-          // not wait on the charge: a missing charge is only a "—".
-          const onBattery = (ups.get("upsSecondsOnBattery") || 0) > 0;
-          const runtime = ups.has("upsEstimatedMinutesRemaining")
-            ? `${Math.round(ups.get("upsEstimatedMinutesRemaining"))} min` : "";
-          if (onBattery) state = "battery";
-          // Short enough to stay on one line in the tile.
-          role.textContent = [onBattery ? "BATTERY" : "mains", runtime].filter(Boolean).join(" · ");
-          if (ups.has("upsEstimatedChargeRemaining")) {
-            val.textContent = `${Math.round(ups.get("upsEstimatedChargeRemaining"))}%`;
-            val.append(el("small", null, "charge"));
-          } else {
-            val.textContent = "—";
-          }
-        } else {
-          val.textContent = state === "ok" ? "up" : state === "down" ? "down" : "—";
-        }
+  // ---------- the kingdom map (ADR-0235, ADR-0244) ----------
+  // Drawn by the kingdom page's own files, served here under kingdom/, and
+  // judged by its own rules (state.js). They are loaded by hand, and tried
+  // again until they come, so a wall without them still shows everything else.
+  let kingdom = null;
+  async function loadKingdom() {
+    try {
+      const [draw, state, res] = await Promise.all([
+        import("./kingdom/draw.js"), import("./kingdom/state.js"),
+        fetch("kingdom/map.json", { cache: "no-cache", signal: AbortSignal.timeout(FETCH_MS) }),
+      ]);
+      if (!res.ok) throw new Error(`map.json: ${res.status}`);
+      const map = await res.json();
+      const svg = $("kingdom");
+      svg.replaceChildren();
+      draw.drawMap(svg, map);
+      svg.setAttribute("viewBox", "0 20 1960 1220");
+      // A ring at the foot of each building, for the ones in trouble.
+      for (const id in map.buildings) {
+        const g = $(`n-${id}`);
+        const hit = g.querySelector(".hit");
+        const ring = document.createElementNS("http://www.w3.org/2000/svg", "ellipse");
+        ring.setAttribute("class", "mark");
+        ring.setAttribute("cy", String(id === "morpheus" ? 84 : hit.height.baseVal.value - 58));
+        ring.setAttribute("rx", "88");
+        ring.setAttribute("ry", "46");
+        g.prepend(ring);
       }
-
-      // A host that answers but carries alerts says how many, in its role's
-      // place, amber for warnings and red for a critical. A host already down
-      // or on battery keeps saying that: it is the bigger fact.
-      const mine = live.filter((a) => sameHost(whereOf(a.metric), h.name));
-      if (mine.length && (state === "ok" || state === "warning")) {
-        const crit = mine.some((a) => a.metric.severity === "critical");
-        state = crit ? "down" : "warning";
-        role.textContent = mine.length === 1 ? mine[0].metric.alertname : `${mine.length} alerts`;
-        role.classList.add("alerted");
-      }
-      if (state !== "ok") tile.classList.add(state);
-      tile.append(dot, name, role, val);
-      grid.append(tile);
+      kingdom = { map, gaze: draw.gaze, spot: draw.spot, read: state.read };
+      $("map-note").hidden = true;
+      render();
+    } catch (_) {
+      $("map-note").textContent = "The map couldn't load. Trying again.";
+      $("map-note").hidden = false;
+      setTimeout(loadKingdom, POLL_MS);
     }
   }
+  function readKingdom() {
+    const asked = {};
+    for (const n of ["alerts", ...KINGDOM]) if (lastOk[n]) asked[n] = { at: lastOk[n], rows: answers[n] };
+    if (lastOk["am:alerts"]) asked["am:alerts"] = { at: lastOk["am:alerts"], rows: answers["am:alerts"] };
+    return kingdom.read(kingdom.map, { answers: asked, contact, hosts: guide.hosts, now: Date.now() });
+  }
+  const stopped = (b) => b.state === "silent" || b.state === "off";
+  // Buildings that have stopped with no alert about them yet.
+  function justSeen() {
+    if (!kingdom) return [];
+    const { buildings } = readKingdom();
+    return Object.keys(buildings).filter((id) => stopped(buildings[id]) && !buildings[id].alerts.length)
+      .map((id) => kingdom.map.buildings[id].label);
+  }
+  // Written only where it changed: the drawing is big, and the Pi repaints
+  // whatever is touched.
+  const setClass = (e, cls) => {
+    if (e.getAttribute("class") !== cls) e.setAttribute("class", cls);
+  };
+  function renderMap() {
+    if (!kingdom) return;
+    const now = readKingdom();
+    document.body.dataset.mood = now.mood;
+    let first = null;
+    for (const id in now.buildings) {
+      const b = now.buildings[id];
+      const wants = b.alerts.filter((m) => !clearsOf(m));
+      const sick = (b.sick || []).length > 0;
+      const named = stopped(b) || wants.length > 0 || sick;
+      const level = wants.some((m) => m.severity === "critical") ? "bad" : named ? "warn" : "";
+      if (named && (!first || level === "bad")) first = id;
+      const cls = `${b.state} ${level} ${named ? "named" : ""}`;
+      setClass($(`n-${id}`), `node ${cls}`);
+      setClass($(`t-${id}`), `tag-of ${cls}`);
+      const word = $(`t-${id}`).querySelector(".word");
+      const text = stopped(b) ? b.tag : sick && !wants.length ? "service down" : "";
+      if (word.textContent !== text) word.textContent = text;
+    }
+    const lit = (id) => now.buildings[id].state === "on";
+    setClass($("wallfront"), `node ${now.buildings.morpheus.state}`);
+    clearSigns();
+    for (const l of document.querySelectorAll("[data-to]")) l.classList.toggle("still", !l.dataset.to.split(" ").some(lit));
+    document.querySelector(".map").classList.toggle("worried", first !== null);
+    // morpheus looks at the worst of it.
+    if (first && first !== "morpheus") kingdom.gaze(...kingdom.spot[first]);
+    else $("eye").style.transform = "";
+    strangers = now.strangers;
+  }
+  // A district's sign steps aside for a name that would be written over it.
+  function clearSigns() {
+    const names = [...document.querySelectorAll(".tag-of.named .nm")].map((e) => e.getBoundingClientRect());
+    for (const sign of document.querySelectorAll(".zone")) {
+      const z = sign.getBoundingClientRect();
+      sign.classList.toggle("hid", names.some((n) => n.left < z.right && n.right > z.left && n.top < z.bottom && n.bottom > z.top));
+    }
+  }
+  let strangers = []; // machines the lab lists and the map does not draw
 
-  // ---------- internet ----------
-  // The heroes are the last speed test; the line under them is the WAN port's
-  // traffic now. Amber below the bars internet.rules.yaml alerts on (400 down,
-  // 100 up, in Mbit/s), and when the newest test is older than 90 minutes,
-  // SpeedtestStale's mark: the tracker runs every 30.
+  // ---------- internet and power, for the row at the foot ----------
+  // The last speed test. Amber below the bars internet.rules.yaml alerts on
+  // (400 down, 100 up, in Mbit/s), and when the newest test is older than 90
+  // minutes, SpeedtestStale's mark: the tracker runs every 30.
   const mbps = (bits) => (bits >= 100e6 ? Math.round(bits / 1e6) : (bits / 1e6).toFixed(1));
   const SLOW = { download: 400e6, upload: 100e6 };
   const TEST_STALE_S = 90 * 60;
-  function renderWan() {
+  function internetItem() {
+    if (fresh("internet") && num((answers.internet || [])[0]) === 0) return homeItem("Internet", "down", "alert");
     const st = fresh("speedtest") ? answers.speedtest || [] : [];
     const metric = (n) => st.find((r) => r.metric.__name__ === `speedtest_tracker_${n}`);
-    const failed = st.some((r) => r.metric.status && r.metric.status !== "completed");
+    if (st.some((r) => r.metric.status && r.metric.status !== "completed")) return homeItem("Internet", "last test failed", "warn");
+    const [down, up] = [metric("download_bits"), metric("upload_bits")];
+    if (!down || !up) return homeItem("Internet", "—", "unknown");
     const at = fresh("speedtest_at") ? num((answers.speedtest_at || [])[0]) : NaN;
-    const age = Number.isFinite(at) ? Date.now() / 1000 - at : NaN;
-    const old = !(age <= TEST_STALE_S);
-    const hero = (id, r, slow) => {
-      const e = $(id);
-      e.classList.toggle("warn", Boolean(r) && !failed && (old || (slow !== undefined && num(r) < slow)));
-      if (!r || failed) e.textContent = "—";
-      else e.textContent = slow !== undefined ? mbps(num(r)) : Math.round(num(r));
-    };
-    hero("st-down", metric("download_bits"), SLOW.download);
-    hero("st-up", metric("upload_bits"), SLOW.upload);
-    hero("st-ping", metric("ping_ms"));
-
-    const wan = answers.wan || [];
-    const dir = (d) => wan.find((r) => r.metric.direction === d);
-    const down = dir("receive");
-    const up = dir("transmit");
-    const nowLine = $("wan-now");
-    nowLine.replaceChildren();
-    const said = !fresh("speedtest") ? "no speed test answer"
-      : failed ? "last test failed"
-      : !fresh("speedtest_at") ? "test time unknown"
-      : Number.isFinite(age) ? `tested ${ago(Math.max(60, age))} ago` : "no test in 3 h";
-    nowLine.append(el("span", !fresh("speedtest") || failed || old ? "warn" : null, said));
-    if (fresh("wan") && down && up) {
-      nowLine.append(el("span", "sep", " · "), document.createTextNode(`now ${mbps(num(down))} down, ${mbps(num(up))} up`));
-    }
-
-    const svg = $("wan-spark");
-    svg.replaceChildren();
-    const series = (answers.wan_hour || [])[0];
-    if (!fresh("wan_hour") || !series || series.values.length < 2) return;
-    const ys = series.values.map((v) => Number(v[1]));
-    const max = Math.max(...ys, 1);
-    const step = 600 / (ys.length - 1);
-    const pts = ys.map((y, i) => `${(i * step).toFixed(1)} ${(76 - (y / max) * 70).toFixed(1)}`);
-    const ns = "http://www.w3.org/2000/svg";
-    const fill = document.createElementNS(ns, "path");
-    fill.setAttribute("class", "fill");
-    fill.setAttribute("d", `M${pts.join(" L")} L600 80 L0 80 Z`);
-    const line = document.createElementNS(ns, "path");
-    line.setAttribute("class", "line");
-    line.setAttribute("d", `M${pts.join(" L")}`);
-    svg.append(fill, line);
+    const old = !(Date.now() / 1000 - at <= TEST_STALE_S);
+    const slow = num(down) < SLOW.download || num(up) < SLOW.upload;
+    const speed = `${mbps(num(down))} down · ${mbps(num(up))} up`;
+    return homeItem("Internet", old ? `${speed} · old test` : speed, old || slow ? "warn" : "", old || slow ? 0 : 1, `${mbps(num(down))} down`);
+  }
+  function powerItem() {
+    const ups = new Map(fresh("ups") ? (answers.ups || []).map((r) => [r.metric.__name__, num(r)]) : []);
+    if (!ups.has("upsSecondsOnBattery")) return homeItem("UPS", "—", "unknown");
+    if (!(ups.get("upsSecondsOnBattery") > 0)) return homeItem("UPS", "mains", "", 2);
+    const left = ups.has("upsEstimatedMinutesRemaining") ? ` · ${Math.round(ups.get("upsEstimatedMinutesRemaining"))} min left` : "";
+    return homeItem("UPS", `ON BATTERY${left}`, "alert", 0, "BATTERY");
   }
 
   // ---------- status bar: only the sources that have fallen behind ----------
@@ -737,35 +734,37 @@
     const groups = [
       ["alerts", ["alerts", "alert_since"]],
       ["alertmanager", AM.map((n) => `am:${n}`)],
-      ["hosts", ["cpu", "snmp", "eero"]],
-      ["internet", ["speedtest", "speedtest_at", "wan", "wan_hour"]],
+      ["map", KINGDOM],
+      ["internet", ["speedtest", "speedtest_at"]],
       ["power", ["ups"]],
       ["house", HOUSE.map((n) => `ha:${n}`)],
       ["calendar", ["ha:today"]],
       ["cards", CARDS.map((n) => `ha:${n}`)],
       ["lab", ["backups", "patches", "controls"]],
     ];
+    // Sources that say the same thing share one entry, so a dead Prometheus
+    // is one line of names and not a row too long for the screen.
+    const late = new Map();
+    const note = (cls, text, label) => {
+      const at = late.get(text) || { cls, labels: [] };
+      at.labels.push(label);
+      late.set(text, at);
+    };
     for (const [label, names] of groups) {
       const oldest = Math.min(...names.map((n) => lastOk[n] ?? 0));
-      const span = el("span", "src");
       // HA answers for a calendar it cannot read, with the state
       // "unavailable" (an expired Google sign-in, most often). That answer is
       // fresh and still says nothing, so it shows as dead.
-      if (label === "calendar" && oldest && states.today && states.today.state === "unavailable") {
-        span.classList.add("dead");
-        span.textContent = "calendar · unavailable";
-      } else if (!oldest) {
-        span.classList.add("dead");
-        span.textContent = `${label} · no answer yet`;
-      } else {
+      if (label === "calendar" && oldest && states.today && states.today.state === "unavailable") note("dead", "unavailable", label);
+      else if (!oldest) note("dead", "no answer yet", label);
+      else {
         const ms = Date.now() - oldest;
-        if (ms < STALE_MS) continue;
-        span.classList.add(ms >= 3 * STALE_MS ? "dead" : "stale");
-        span.textContent = `${label} · ${age(ms)} old`;
+        if (ms >= STALE_MS) note(ms >= 3 * STALE_MS ? "dead" : "stale", `${age(ms)} old`, label);
       }
-      bar.append(span);
     }
-    if (!bar.childElementCount) bar.append(el("span", "src", "all sources live"));
+    for (const [text, { cls, labels }] of late) bar.append(el("span", `src ${cls}`, `${labels.join(", ")} · ${text}`));
+    if (!late.size) bar.append(el("span", "src", "all sources live"));
+    if (strangers.length) bar.append(el("span", null, `not on the map: ${strangers.join(", ")}`));
     const t = (answers.pi_temp || [])[0];
     bar.append(el("span", "push", `heimdall · ${fresh("pi_temp") && t ? `${num(t).toFixed(0)}°C` : "—"}`));
   }
@@ -840,24 +839,25 @@
     if (compact) span.dataset.compact = compact;
     return span;
   }
-  // A crowded row loses its quiet items first, whole, never half a word.
-  // If the warnings alone are still too wide, each says how many instead of
-  // which ("6 open"), which always fits, so no warning is ever clipped.
+  // A crowded row first shortens its quiet items, then loses the ones it may,
+  // whole, never half a word. If the warnings are still too wide, each says how
+  // many instead of which ("6 open"), so no warning is ever clipped.
   function fitRow(row) {
     const over = () => row.scrollWidth > row.clientWidth + 2;
-    while (over()) {
-      const items = [...row.querySelectorAll("[data-drop]")];
-      if (!items.length) break;
-      items.sort((a, b) => Number(b.dataset.drop) - Number(a.dataset.drop))[0].remove();
-    }
-    // Quiet items shorten before warnings, so what is open stays named for
-    // as long as the row allows.
-    const compactable = [...row.querySelectorAll("[data-compact]")]
-      .sort((a, b) => a.classList.contains("warn") - b.classList.contains("warn"));
-    for (const item of compactable) {
+    const quiet = (e) => !e.classList.contains("warn") && !e.classList.contains("alert");
+    const shorten = (items) => {
+      for (const item of items) {
+        if (!over()) return;
+        item.querySelector("b").textContent = item.dataset.compact;
+      }
+    };
+    const all = (q) => [...row.querySelectorAll(q)];
+    shorten(all("[data-compact]").filter(quiet));
+    for (const item of all("[data-drop]").sort((a, b) => b.dataset.drop - a.dataset.drop)) {
       if (!over()) return;
-      item.querySelector("b").textContent = item.dataset.compact;
+      item.remove();
     }
+    shorten(all("[data-compact]").filter((e) => !quiet(e)));
   }
   function openOf(list) {
     let unknown = false;
@@ -871,6 +871,7 @@
   function renderHome() {
     const row = $("home");
     row.replaceChildren();
+    row.append(internetItem(), powerItem());
 
     if (haFresh("alarm")) {
       const [text, cls] = ALARM[states.alarm.state] || [states.alarm.state, "warn"];
@@ -892,8 +893,8 @@
     const wins = openOf(WINDOWS);
     const open = [...doors.open, ...wins.open.map((w) => `${w} window`)];
     if (open.length) row.append(homeItem("Open", open.join(", "), "warn", 0, `${open.length} doors & windows`));
-    else if (doors.unknown || wins.unknown) row.append(homeItem("Doors & windows", "—", "unknown"));
-    else row.append(homeItem("Doors & windows", "closed"));
+    else if (doors.unknown || wins.unknown) row.append(homeItem("Doors", "—", "unknown"));
+    else row.append(homeItem("Doors", "closed"));
 
     // The hallway thermostat. Its own alerts are thermostat.yaml's; this is
     // the reading, then what it is set to: "68° · 45% · heat to 70", or a
@@ -955,14 +956,14 @@
   // earlier, for something still going), 1 tomorrow, and so on.
   const dayOf = (e, now) => Math.max(0, Math.round((midnight(evStart(e)) - midnight(now)) / 86_400_000));
 
-  function eventRow(e, now, later) {
+  function eventRow(e, now, later, places) {
     const start = evStart(e);
     const going = start <= now;
-    const cls = `ev c${Number(e.cal) % 6}${going && !e.all_day ? " now" : ""}${later ? " later" : ""}`;
+    const cls = `ev${going && !e.all_day ? " now" : ""}${later ? " later" : ""}`;
     const row = el("div", cls);
     const t = e.all_day ? "All day" : going ? "Now" : hm(start);
-    row.append(el("span", "bar"), el("span", "t", t), el("span", "what", String(e.title || "Busy")));
-    if (e.location) row.append(el("span", "where", String(e.location)));
+    row.append(el("span", "t", t), el("span", "what", String(e.title || "Busy")));
+    if (e.location && places) row.append(el("span", "where", String(e.location)));
     return row;
   }
 
@@ -977,7 +978,7 @@
   // Today and tomorrow in full; then the rest of the week, one dim line per
   // event under its day, for as long as the box has room. fitList takes the
   // overflow from the far end, so the week shortens before today does.
-  function renderToday() {
+  function renderToday(places = true) {
     const box = $("today");
     box.replaceChildren();
     const now = new Date();
@@ -994,55 +995,37 @@
     }
 
     const todays = byDay.get(0) || [];
-    if (todays.length) for (const e of todays) box.append(eventRow(e, now, false));
+    if (todays.length) for (const e of todays) box.append(eventRow(e, now, false, places));
     else box.append(el("div", "none", "Nothing else today"));
     for (const d of [...byDay.keys()].filter((k) => k > 0).sort((a, b) => a - b)) {
       const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() + d);
       box.append(el("div", "day", d === 1 ? "Tomorrow" : `${shortDays[date.getDay()]} ${date.getDate()}`));
-      for (const e of byDay.get(d)) box.append(eventRow(e, now, d > 1));
+      for (const e of byDay.get(d)) box.append(eventRow(e, now, d > 1, places));
     }
 
     fitList(box, "ev");
+    // Too little room for even one event: the places go, and it fits again.
+    if (places && evs.length && !box.querySelector(".ev")) renderToday(false);
   }
 
-  // ---------- up next: the header's countdown ----------
-  // The next timed event that has not started. The ring is the last hour:
-  // full an hour out, empty at the start, amber inside fifteen minutes.
-  const RING = 188.5; // 2πr, r = 30, as in index.html
+  // ---------- the countdown to the next timed event, on the heading ----------
+  // Only today's: amber inside fifteen minutes.
   function renderNext() {
-    const card = $("next");
-    const arc = $("next-arc");
     const now = new Date();
-    const evs = upcoming(now);
-    const next = evs && evs.find((e) => !e.all_day && evStart(e) > now);
-    if (!next) {
-      card.dataset.state = "none";
-      $("next-what").textContent = evs ? "Nothing this week" : "—";
-      $("next-when").textContent = "";
-      arc.setAttribute("stroke-dashoffset", String(RING));
-      return;
-    }
-    const start = evStart(next);
-    const mins = Math.max(0, Math.round((start - now) / 60_000));
-    const d = dayOf(next, now);
-    let when;
-    if (d === 0 && mins < 60) when = `in ${mins} min · ${hm(start)}`;
-    else if (d === 0) when = `in ${Math.floor(mins / 60)} h ${mins % 60} min · ${hm(start)}`;
-    else if (d === 1) when = `tomorrow · ${hm(start)}`;
-    else when = `${shortDays[start.getDay()]} · ${hm(start)}`;
-    card.dataset.state = mins <= 15 ? "soon" : "later";
-    $("next-what").textContent = String(next.title || "Busy");
-    $("next-when").textContent = when;
-    arc.setAttribute("stroke-dashoffset", String(RING * (1 - Math.min(mins, 60) / 60)));
+    const next = (upcoming(now) || []).find((e) => !e.all_day && evStart(e) > now);
+    const h = $("h-today");
+    h.textContent = "Today";
+    if (!next || dayOf(next, now) !== 0) return;
+    const mins = Math.max(0, Math.round((evStart(next) - now) / 60_000));
+    h.append(" · ", el("span", mins <= 15 ? "soon" : null, `next in ${until(evStart(next))}`));
   }
 
   // ---------- context: one card, whichever matters now ----------
   // In order of precedence. The first whose `when` is true gets the card; the
-  // others that are also true are named on its last line, so nothing that
+  // others that are also true are named beside its title, so nothing that
   // matters is hidden without a word. The last entry always applies, so the
   // card is never empty. Each card's source is a wall_*.yaml package in Home
-  // Assistant, or /api/q/controls for the heat-map, and a card stays hidden
-  // while its source is unavailable.
+  // Assistant, and a card stays hidden while its source is unavailable.
   const MIN = 60_000;
   const attrs = (name) => (haFresh(name) && states[name].attributes) || {};
   const until = (t) => {
@@ -1054,7 +1037,13 @@
     return d === 0 ? hm(t) : d === 1 ? `tomorrow ${hm(t)}` : `${shortDays[t.getDay()]} ${hm(t)}`;
   };
   function hero(box, text, cls) { box.append(el("div", `ctx-hero ${cls || ""}`, text)); }
-  function sub(box, text) { if (text) box.append(el("div", "ctx-sub", text)); }
+  // One line under the hero, however many parts a card gives it.
+  function sub(box, text) {
+    if (!text) return;
+    const line = box.querySelector(".ctx-sub");
+    if (line) line.append(` · ${text}`);
+    else box.append(el("div", "ctx-sub", text));
+  }
 
   // Commute: from an hour before it is time to leave until the event starts.
   function commuteLive() {
@@ -1136,22 +1125,16 @@
   function todoLive() { return haFresh("todo") && Number(states.todo.state) > 0; }
   function renderTodo(box) {
     const items = attrs("todo").items || [];
-    const list = el("div", "todo-list");
-    for (const i of items) {
-      const row = el("div", "todo-item");
-      row.append(el("i"), el("span", null, String(i.title || "")));
-      list.append(row);
-    }
-    box.append(list);
-    // The sensor sends at most twelve; its state counts all of them.
-    fitList(list, "todo-item", Math.max(0, (Number(states.todo.state) || 0) - items.length));
+    hero(box, String((items[0] || {}).title || "Something to do"));
+    const more = (Number(states.todo.state) || 0) - 1;
+    if (more > 0) sub(box, `and ${more} more`);
   }
 
   // Now playing: while any player labelled wall_media is.
   function mediaLive() { return haFresh("media") && states.media.state === "playing" && attrs("media").title; }
   function renderMedia(box) {
     const a = attrs("media");
-    box.append(el("div", "ctx-hero media", String(a.title)));
+    hero(box, String(a.title));
     sub(box, a.artist ? String(a.artist) : "");
     sub(box, a.app ? String(a.app) : "");
   }
@@ -1161,7 +1144,6 @@
     { title: () => (attrs("shabbat").holiday ? String(attrs("shabbat").holiday) : "Shabbat"),
       short: "shabbat", when: shabbatLive, render: renderShabbat },
     { title: "Trash", short: "trash", when: trashLive, render: renderTrash },
-    { title: "Controls", short: "controls", when: controlsLive, render: renderControls },
     { title: "Packages", short: "packages", when: deliveriesLive, render: renderDeliveries },
     { title: "To-do", short: "to-do", when: todoLive, render: renderTodo },
     { title: "Now playing", short: "playing", when: mediaLive, render: renderMedia },
@@ -1205,12 +1187,11 @@
     const now = new Date();
     const dayOfYear = Math.round((midnight(now) - new Date(now.getFullYear(), 0, 1)) / 86_400_000);
     const [he, tr, en] = WORDS[dayOfYear % WORDS.length];
-    const w = el("div", "word", he);
+    const w = el("div", "ctx-hero word", he);
     w.lang = "he";
     w.dir = "rtl";
-    const sub = el("div", "word-sub");
-    sub.append(el("b", null, tr), document.createTextNode(` · ${en}`));
-    box.append(w, sub);
+    box.append(w);
+    sub(box, `${tr} · ${en}`);
   }
 
   function renderContext() {
@@ -1218,23 +1199,24 @@
     box.replaceChildren();
     const live = CONTEXT.filter((c) => c.when());
     const top = live[0];
-    $("h-context").textContent = typeof top.title === "function" ? top.title() : top.title;
-    top.render(box);
+    const title = typeof top.title === "function" ? top.title() : top.title;
     const rest = live.slice(1, -1).map((c) => c.short);
-    $("context-also").textContent = rest.length ? `also: ${rest.join(" · ")}` : "";
+    $("h-context").textContent = rest.length ? `${title} · also ${rest.join(", ")}` : title;
+    top.render(box);
   }
 
   function render() {
     renderWeather();
     renderHome();
+    renderMap();
+    renderContext();
+    // The column from the bottom up: the alerts and the calendar fit
+    // themselves to what the promises leave.
+    renderPromises();
+    $("today").replaceChildren();
     renderAlerts();
-    // After the alerts: they take the height they need, and the calendar
-    // fits itself into what is left.
     renderToday();
     renderNext();
-    renderNodes();
-    renderWan();
-    renderContext();
     renderTakeover();
     renderStatus();
   }
@@ -1246,13 +1228,16 @@
 
   render();
   loadGuide().then(render);
+  loadKingdom();
   poll();
   setInterval(poll, POLL_MS);
   // Between polls, staleness is judged again on its own clock: an alerts
   // answer that has aged past STALE_MS takes the takeover down and turns the
   // verdict to "No answer" even if a poll is still waiting.
   setInterval(() => {
+    renderMap();
     renderAlerts();
+    renderToday();
     renderTakeover();
     renderStatus();
   }, 5_000);

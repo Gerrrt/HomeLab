@@ -415,12 +415,12 @@
       }
     },
     "dots": {
-      "label": "8 test boxes",
+      "label": "11 test boxes",
       "zone": "lab",
       "depends_on": "Saruman",
       "what": "The machines the dotfiles are tested on.",
       "drawn_as": "the Easter Island heads",
-      "because": "eight of them, all standing in a row waiting",
+      "because": "a row of them, all standing there waiting",
       "source": {
         "kind": "guest",
         "names": [
@@ -431,7 +431,10 @@
           "dot-alpine",
           "dot-gentoo",
           "dot-nixos",
-          "dot-windows"
+          "dot-windows",
+          "dot-bazzite",
+          "dot-void",
+          "dot-freebsd"
         ]
       },
       "of": "test boxes"

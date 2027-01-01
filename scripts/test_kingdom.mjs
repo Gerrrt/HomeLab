@@ -89,9 +89,9 @@ test("map.json holds together, and every building has a drawing", () => {
     if (s.kind === "guest") assert.ok(s.names.length && ["Saruman", "gandalf"].includes(b.depends_on), `${id}: a guest of nothing`);
     if (s.kind === "host" || s.kind === "snmp") assert.ok(s.name, `${id}: no name to look for`);
   }
-  const page = load("kingdom.js");
+  const page = load("draw.js");
   for (const id of ids.filter((i) => !["morpheus", "neo", "internet"].includes(i)))
-    assert.match(page.match(/const CITY = \{(.*?)\n\};/s)[1], new RegExp(`"${id}"`), `${id} stands nowhere in kingdom.js`);
+    assert.match(page.match(/const CITY = \{(.*?)\n\};/s)[1], new RegExp(`"${id}"`), `${id} stands nowhere in draw.js`);
 });
 
 test("the page fetches only its own three files and its listed questions", () => {
@@ -99,8 +99,8 @@ test("the page fetches only its own three files and its listed questions", () =>
   assert.equal(page.match(/\bfetch\(/g).length, 1);
   assert.deepEqual([...page.matchAll(/\bget\((["`].*?["`])\)/g)].map((m) => m[1]).sort(),
     ['"alert-guide.json"', '"map.json"', '"replays.json"', "`api/am/${name}`", "`api/q/${name}`"]);
-  for (const f of ["watch.js", "screens.js", "replay.js", "state.js", "landmarks.js"]) assert.doesNotMatch(load(f), /\bfetch\b/, f);
-  for (const f of ["kingdom.js", "watch.js", "screens.js", "replay.js", "state.js", "landmarks.js"])
+  for (const f of ["watch.js", "screens.js", "replay.js", "state.js", "draw.js", "landmarks.js"]) assert.doesNotMatch(load(f), /\bfetch\b/, f);
+  for (const f of ["kingdom.js", "watch.js", "screens.js", "replay.js", "state.js", "draw.js", "landmarks.js"])
     assert.doesNotMatch(load(f), /innerHTML|insertAdjacentHTML|document\.write|XMLHttpRequest|sendBeacon|WebSocket|EventSource|method:/, f);
 });
 
@@ -125,7 +125,7 @@ test("off with no list of what may be off is unknown, not a guess", () =>
 
 test("one of the test boxes off: the building says how many are on", () => {
   const s = lab((a) => { set(a, "guests", "guest", "dot-arch", 0); a.may_be_off.rows.push(row({ guest: "dot-arch", host: "Saruman" })); });
-  assert.equal(s.buildings.dots.text, "7 of 8 on");
+  assert.equal(s.buildings.dots.text, "10 of 11 on");
 });
 
 test("Saruman silent: it is the cause, and its guests are cut off", () => {
