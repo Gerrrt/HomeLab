@@ -362,6 +362,11 @@ is the effective one only when the guest is itself named `fimbulwinter`. Then
 [`build-the-bloodhound-guest.md`](build-the-bloodhound-guest.md) §6's three
 checks, and its patch-state collector with `AGENT=garnet@10.0.30.31`.
 
+**Join its patch ring.** `scripts/configure-patching.sh` puts `fimbulwinter` on
+ring 1, and a rebuilt guest has none of it until the script installs it again, as
+[`patch-the-hosts.md`](patch-the-hosts.md) describes (`--install`, then
+`--check`).
+
 **Prune old images.** Each image bump leaves the old image behind, and nothing
 removes it until this weekly timer is installed. From the same checkout on
 Hicks; it asks for the guest's sudo password, and runs the prune once at once:
