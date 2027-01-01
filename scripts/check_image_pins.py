@@ -943,8 +943,12 @@ AGENT_PINS = (
 
 
 def _version(text: str) -> tuple[int, ...] | None:
-    m = re.match(r"^v?(\d+(?:\.\d+)*)", text.strip())
-    return tuple(int(x) for x in m.group(1).split(".")) if m else None
+    """`X.Y.Z` as numbers, or None for anything else.
+
+    The whole text has to match. stage-agent-msis.sh puts the pin in a file
+    name as it is written, and a prerelease is not the release it precedes.
+    """
+    return tuple(int(x) for x in text.split(".")) if re.fullmatch(r"\d+\.\d+\.\d+", text) else None
 
 
 def _yaml_doc(path: pathlib.Path) -> dict:
@@ -964,11 +968,11 @@ def agent_problems(root: pathlib.Path = REPO) -> list[str]:
     for rel, key, repo in AGENT_PINS:
         agent = _version(str(_yaml_doc(root / rel).get(key) or ""))
         if agent is None:
-            problems.append(f"{rel}: {key} is missing or not a version")
+            problems.append(f"{rel}: {key} is missing or not an X.Y.Z version")
             continue
         servers = [_version(i.partition("@")[0].rpartition(":")[2]) for i in images if _repository(i) == repo]
         if not servers or None in servers:
-            problems.append(f"{rel}: {key} has no {repo} tag in stacks/soc/compose.yaml to be held against")
+            problems.append(f"{rel}: {key} has no X.Y.Z {repo} tag in stacks/soc/compose.yaml to be held against")
             continue
         server = min(servers)
         if agent > server:
@@ -1250,50 +1254,71 @@ def self_test() -> int:
         failed += not ok
         print(f"  {'PASS' if ok else 'FAIL'} {name}" + ("" if ok else f" (got {got}, expected {want})"))
 
-    # The SOC agent rule, on fixture trees: every pin level at 4.14.9 with its
-    # server, then one pin or one server changed.
+    # The SOC agent rule, on fixture trees: every pin level with its server,
+    # then one pin or one server changed. The mapping is written out here and
+    # not read from AGENT_PINS, so an entry dropped from that table or pointed
+    # at the wrong server fails these rows. The two servers run different
+    # versions for the same reason.
+    linux, role = "stacks/soc/linux-agents.yaml", "ansible/roles/soc_agents/defaults/main.yml"
+    wazuh, velociraptor = "wazuh/wazuh-manager", "ghcr.io/velocidex/velociraptor-server"
+    tags = {wazuh: "5.0.9", velociraptor: "0.77.9"}
+    expected = [
+        (linux, "wazuh_agent_deb_version", wazuh, "5.0.8", "5.0.10"),
+        (role, "soc_agents_wazuh_version", wazuh, "5.0.8", "5.0.10"),
+        (role, "soc_agents_velociraptor_version", velociraptor, "0.77.8", "0.77.10"),
+    ]
+
     def agent_tree(root: pathlib.Path, pins: dict[str, str | None], servers: dict[str, str | None]) -> None:
-        files: dict[str, dict] = {}
-        for rel, key, _ in AGENT_PINS:
-            version = pins.get(key, "4.14.9")
-            files.setdefault(rel, {}).update({key: version} if version else {})
-        repos = {repo: servers.get(repo, "4.14.9") for _, _, repo in AGENT_PINS}
+        files: dict[str, dict] = {linux: {}, role: {}}
+        for rel, key, repo, _, _ in expected:
+            version = pins.get(key, tags[repo])
+            files[rel].update({key: version} if version else {})
+        images = {repo: tag for repo, tag in (tags | servers).items() if tag}
         files["stacks/soc/compose.yaml"] = {
-            "services": {
-                f"s{n}": {"image": f"{repo}:{tag}@sha256:" + "a" * 64}
-                for n, (repo, tag) in enumerate(repos.items())
-                if tag
-            }
+            "services": {f"s{n}": {"image": f"{r}:{t}@sha256:" + "a" * 64} for n, (r, t) in enumerate(images.items())}
         }
         for rel, doc in files.items():
             (root / rel).parent.mkdir(parents=True, exist_ok=True)
             (root / rel).write_text(yaml.safe_dump(doc), encoding="utf-8")
 
-    agent_cases = [("every agent level with its server passes", None, {}, {})]
-    for _, key, repo in AGENT_PINS:
+    # Each row: the keys that must be blamed, and no others.
+    agent_cases: list[tuple[str, set[str], dict, dict]] = [("every agent level with its server passes", set(), {}, {})]
+    for _, key, repo, older, newer in expected:
         agent_cases += [
-            (f"{key} older than its server passes", None, {key: "4.14.8"}, {}),
-            # 4.14.10 sorts before 4.14.9 as text, so this is also the numeric case.
-            (f"{key} newer than its server fails", key, {key: "4.14.10"}, {}),
-            (f"{key} absent fails", key, {key: None}, {}),
-            (f"{key} that is not a version fails", key, {key: "latest"}, {}),
-            (f"{key} with no server to compare with fails", key, {}, {repo: None}),
+            (f"{key} older than its server passes", set(), {key: older}, {}),
+            # .10 sorts before .9 as text, so this is also the numeric case.
+            (f"{key} newer than its server fails", {key}, {key: newer}, {}),
+            (f"{key} absent fails", {key}, {key: None}, {}),
+        ]
+        agent_cases += [
+            (f"{key} at {bad!r} is not a version", {key}, {key: bad}, {})
+            for bad in (
+                "latest",
+                tags[repo] + ".",
+                "v" + tags[repo],
+                tags[repo] + "-rc1",
+                tags[repo].rpartition(".")[0],
+            )
+        ]
+    for repo, tag in tags.items():
+        reporting = {key for _, key, r, _, _ in expected if r == repo}
+        agent_cases += [
+            (f"no {repo} to compare with fails", reporting, {}, {repo: None}),
+            (f"a prerelease {repo} is not its release", reporting, {}, {repo: f"{tag}-rc1"}),
         ]
     for name, blamed, pins, servers in agent_cases:
         with tempfile.TemporaryDirectory() as tmp:
             agent_tree(pathlib.Path(tmp), pins, servers)
             found = agent_problems(pathlib.Path(tmp))
-        # Two pins share the Wazuh manager, so its absence is two problems.
-        ok = any(f" {blamed} " in p for p in found) if blamed else not found
-        ok = ok and (bool(servers) or len(found) == bool(blamed))
+        ok = sorted(p.split()[1] for p in found) == sorted(blamed)
         failed += not ok
         print(f"  {'PASS' if ok else 'FAIL'} {name}" + ("" if ok else f" (got {found})"))
-    for gone in sorted({rel for rel, _, _ in AGENT_PINS}):
+    for gone in (linux, role):
         with tempfile.TemporaryDirectory() as tmp:
             agent_tree(pathlib.Path(tmp), {}, {})
             (pathlib.Path(tmp) / gone).unlink()
             found = agent_problems(pathlib.Path(tmp))
-        ok = len(found) == sum(rel == gone for rel, _, _ in AGENT_PINS) and all(gone in p for p in found)
+        ok = sorted(p.split()[1] for p in found) == sorted(key for rel, key, *_ in expected if rel == gone)
         failed += not ok
         print(f"  {'PASS' if ok else 'FAIL'} {gone} missing fails" + ("" if ok else f" (got {found})"))
     return 1 if failed else 0
