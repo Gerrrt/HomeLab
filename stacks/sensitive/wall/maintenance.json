@@ -26,6 +26,11 @@
    "updates": "Thu 03:30",
    "reboot": "04:15"
   },
+  "fimbulwinter": {
+   "ring": 1,
+   "updates": "Thu 03:30",
+   "reboot": "04:15"
+  },
   "golem": {
    "ring": 1,
    "updates": "Thu 03:30",

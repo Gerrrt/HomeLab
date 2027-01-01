@@ -75,6 +75,7 @@ RING_RECORD=/usr/local/sbin/homelab-ring-record
 declare -A HOST_RING=(
   [odin]=0 [phoenix]=0
   [prometheus]=1 [oracle]=1 [fenrir]=1 [eden]=1 [golem]=1 [alexander]=1
+  [fimbulwinter]=1
   [trinity]=2
 )
 

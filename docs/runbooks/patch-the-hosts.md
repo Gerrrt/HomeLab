@@ -44,7 +44,7 @@ one there, and what stays manual.
 | Ring | Hosts | Updates | Reboots itself |
 | --- | --- | --- | --- |
 | 0, canaries | `odin`, `phoenix` | daily 03:30 | yes, at 04:00 if one is needed |
-| 1 | `prometheus`, `oracle`, `fenrir`, `eden`, `golem`, `alexander` | Thursday 03:30 | yes, at 04:15 if one is needed |
+| 1 | `prometheus`, `oracle`, `fenrir`, `eden`, `golem`, `alexander`, `fimbulwinter` | Thursday 03:30 | yes, at 04:15 if one is needed |
 | 2, family-critical | `trinity` | Sunday 04:00 | **no**: `RebootRequired` says when, and a person picks the window |
 
 Each time is the host's own zone. `trinity` keeps the house's
@@ -82,31 +82,33 @@ until it is added (or `--ring` is passed).
   ([ADR-0137](../adr/0137-leave-the-lab-domain-unpatched-and-refresh-it-by-rebuild.md)).
 - **`devbox-linux`** (Ubuntu, a dev VM on `Saruman`'s Hicks leg). On demand,
   and rebuilt from the template at will
-  ([ADR-0216](../adr/0216-put-the-offensive-dev-vms-on-hicks-not-the-range.md)),
-  so it has not been given a ring.
-- **`fimbulwinter`** (Ubuntu, a range guest on `gandalf`). Range guests have
-  not been given a ring. Read on 2026-12-29, the template's stock
-  unattended-upgrades runs there daily and installs security updates; its other
-  updates and its reboots are by hand. Its patch-state collector writes what
-  is pending.
-- **`gjallarhorn`** (Ubuntu, a range guest on `gandalf`). No ring either, but
-  not kept up by hand: read on 2026-12-29, the template's stock
-  unattended-upgrades runs there daily, and it installed updates on 2026-12-23
-  and 2026-12-25. No collector on it reports what is pending, so
-  `SecurityUpdatesPending` cannot fire for it.
+  ([ADR-0216](../adr/0216-put-the-offensive-dev-vms-on-hicks-not-the-range.md)).
+  The template's stock unattended-upgrades runs there daily and last installed
+  updates on 2026-12-31. A ring's own reboot would end whatever session is open.
+- **`gjallarhorn`** (Ubuntu, a range guest on `gandalf`). The same stock daily
+  run, which last installed updates on 2026-12-30. A ring's own reboot would
+  drop live Sliver sessions, so a person reboots it between exercises.
 - **`garuda`** (Kali Linux Rolling, the analyst workstation on `Saruman`). A
   rolling release, like `ragnarok`, and the script's `-security` origins do
-  not fit one.
-- **The `dot-*` dotfiles test VMs on `Saruman`.** On demand, most of them not
-  Debian-family, and each one exists to test the dotfiles on a fresh install,
-  so it is rebuilt rather than kept up.
+  not fit one. Its unattended-upgrades runs daily and installs nothing, because
+  its origins are Debian's. It is upgraded by hand each month
+  ([`build-the-analyst-workstation.md`](build-the-analyst-workstation.md#15-keep-it-patched)
+  §15).
+- **The `dot-*` dotfiles test VMs on `Saruman`.** On demand, and each one exists
+  to test the dotfiles on a fresh install, so it is rebuilt rather than kept
+  up. `dot-debian` is the one that runs apt. Its unattended-upgrades runs daily
+  and had nothing pending, but a reboot was due.
 
-None of these is on a ring, so neither ring alert covers them. The Ubuntu
-ones are clones of template 901, which keeps Ubuntu's stock
-unattended-upgrades. Except on `fimbulwinter` and `gjallarhorn`, whether that
-still runs, and whether anything reports pending updates for `SecurityUpdatesPending`, has not
-been read off the hosts. Whether any of them should join a ring is the
-owner's call.
+The last four were read on 2027-01-01 (UTC), and the owner decided then that
+they stay off the rings
+([#2353](https://github.com/Gerrrt/HomeLab/issues/2353)). Neither ring alert
+covers a host in this list. On `gjallarhorn` and `devbox-linux` no patch-state
+collector is installed, and none is known on `dot-debian`, so nothing reports
+pending updates or a due reboot there. Check by hand:
+
+```zsh
+apt list --upgradable; ls /var/run/reboot-required
+```
 
 ## Put a host on its ring
 
@@ -244,3 +246,4 @@ systemctl list-timers apt-daily-upgrade.timer
 | 2026-12-03 | `golem` | 1 | Had not run at 06:06 UTC: its clock is `America/Los_Angeles`, so the timer reads Thursday 03:30 PST, 11:30 UTC. Kept on house time on purpose |
 | 2026-12-03 | `golem` | 1 | First ring 1 run at 03:30 PST (11:30 UTC): no packages to upgrade. No reboot (up since 2026-11-30) |
 | 2026-12-04 | `prometheus` | 1 | The 2026-12-03 run missed 25 security updates. Its lists were from 2026-12-02 03:19 UTC and refreshed at 05:39 UTC, after the 03:30 run. `robo` ran `apt-get full-upgrade` at 14:07 UTC the same day, and no security update was left on 2026-12-04 at 03:03 UTC |
+| 2027-01-01 | `fimbulwinter` | 1 | `--install`, then `--check`: five OK. No run started and no reboot was due. First ring run Thursday 2027-01-07 03:30 UTC, with a reboot at 04:15 UTC if one is needed. Its stock daily run last installed updates on 2026-12-31 |
