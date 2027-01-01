@@ -702,15 +702,124 @@ tests:
             exp_annotations:
               summary: "media container state is 45m 0s old"
               description: >-
-                collect-container-state.sh has stopped running on smaug. On smaug,
-                ContainerNotRunning and MediaContainerGone cannot see the media
-                stack: check the cron job in TrueNAS (System → Advanced Settings →
-                Cron Jobs) and run its command by hand with --print. On oracle it
-                runs --created-only for the wiki, so what is stale is Glance's
-                Deploys card: check `systemctl status
+                collect-container-state.sh has stopped running on smaug.
+                ContainerUnhealthy cannot see that stack until it does. On
+                smaug, nor can ContainerNotRunning and MediaContainerGone: check
+                the cron job in TrueNAS (System → Advanced Settings → Cron Jobs)
+                and run its command by hand with --print. On oracle it runs for
+                the wiki, and Glance's Deploys card is stale as well: check `systemctl status
                 homelab-container-state.timer` and its journal.
               runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing"
               first_step: "smaug: its TrueNAS cron job; oracle: systemctl status homelab-container-state.timer"
+
+  # --- ContainerUnhealthy (#2356): up, and its healthcheck failing ------------
+  #
+  # wiki-db is unhealthy and oracle writes no running gauge, so the `unless`
+  # has nothing to match and must not swallow it. The 18m read holds
+  # `for: 20m`. wiki-app is healthy. wiki-caddy is one bad run, read for its
+  # 15 minutes and then healthy, and never fires. media-jellyfin runs and is
+  # hung, so its running 1 must not hide it. media-navidrome is paused: 0 in
+  # both series, and ContainerNotRunning's alone.
+  - interval: 1m
+    input_series:
+      - series: 'homelab_container_healthy{project="wiki",name="wiki-db",instance="oracle"}'
+        values: "0x40"
+      - series: 'homelab_container_state_timestamp_seconds{project="wiki",instance="oracle"}'
+        values: "0+60x40"
+      - series: 'homelab_container_state_timestamp_seconds{project="media",instance="smaug"}'
+        values: "0+60x40"
+      - series: 'homelab_container_healthy{project="wiki",name="wiki-app",instance="oracle"}'
+        values: "1x40"
+      - series: 'homelab_container_healthy{project="wiki",name="wiki-caddy",instance="oracle"}'
+        values: "1x4 0x14 1x20"
+      - series: 'homelab_container_healthy{project="media",name="media-jellyfin",instance="smaug"}'
+        values: "1x9 0x30"
+      - series: 'homelab_container_running{project="media",name="media-jellyfin",instance="smaug"}'
+        values: "1x40"
+      - series: 'homelab_container_healthy{project="media",name="media-navidrome",instance="smaug"}'
+        values: "0x40"
+      - series: 'homelab_container_running{project="media",name="media-navidrome",instance="smaug"}'
+        values: "0x40"
+    alert_rule_test:
+      - eval_time: 18m
+        alertname: ContainerUnhealthy
+        exp_alerts: []
+      - eval_time: 25m
+        alertname: ContainerUnhealthy
+        exp_alerts:
+          - exp_labels: &wiki_db_unhealthy
+              alertname: ContainerUnhealthy
+              project: wiki
+              name: wiki-db
+              instance: oracle
+              component: containers
+              severity: warning
+              category: availability
+            exp_annotations: &wiki_db_unhealthy_text
+              summary: "wiki-db (wiki) on oracle is up but not healthy"
+              description: >-
+                Its healthcheck has not passed in two collector runs, or it is
+                paused. What depends on it may still look up: the wiki's web
+                probe passes without its database. `docker inspect -f '{{json
+                .State.Health}}' wiki-db` on oracle shows what the check said.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#containers"
+              first_step: "On oracle: docker logs --tail 100 wiki-db"
+      - eval_time: 35m
+        alertname: ContainerUnhealthy
+        exp_alerts:
+          - exp_labels: *wiki_db_unhealthy
+            exp_annotations: *wiki_db_unhealthy_text
+          - exp_labels:
+              alertname: ContainerUnhealthy
+              project: media
+              name: media-jellyfin
+              instance: smaug
+              component: containers
+              severity: warning
+              category: availability
+            exp_annotations:
+              summary: "media-jellyfin (media) on smaug is up but not healthy"
+              description: >-
+                Its healthcheck has not passed in two collector runs, or it is
+                paused. What depends on it may still look up: the wiki's web
+                probe passes without its database. `docker inspect -f '{{json
+                .State.Health}}' media-jellyfin` on smaug shows what the check
+                said.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#containers"
+              first_step: "On smaug: docker logs --tail 100 media-jellyfin"
+
+  # One bad run, and then the collector stops: the file goes on saying 0, and
+  # its timestamp freezes. That is not a second bad run, so it must not fire;
+  # ContainerStateStale is what says the collector stopped.
+  - interval: 1m
+    input_series:
+      - series: 'homelab_container_healthy{project="wiki",name="wiki-db",instance="oracle"}'
+        values: "0x45"
+      - series: 'homelab_container_state_timestamp_seconds{project="wiki",instance="oracle"}'
+        values: "0x45"
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: ContainerUnhealthy
+        exp_alerts: []
+      - eval_time: 45m
+        alertname: ContainerUnhealthy
+        exp_alerts: []
+
+  # The collector as it really runs: every 15 minutes, a minute late each
+  # time. The timestamp is up to 16 minutes old just before a run, which must
+  # not reset the alert, or it would never fire.
+  - interval: 1m
+    input_series:
+      - series: 'homelab_container_healthy{project="wiki",name="wiki-db",instance="oracle"}'
+        values: "0x40"
+      - series: 'homelab_container_state_timestamp_seconds{project="wiki",instance="oracle"}'
+        values: "0x15 960x15 1920x8"
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: ContainerUnhealthy
+        exp_alerts:
+          - exp_labels: *wiki_db_unhealthy
+            exp_annotations: *wiki_db_unhealthy_text
 
   # --- MediaContainerGone: removed, not stopped ------------------------------
   #

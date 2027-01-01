@@ -634,12 +634,6 @@ more useful.
 - **Probed.** The blackbox target `household-page` still asks
   `https://home.matrix.elysium/api/healthz`, which is Glance's health through
   that name.
-- **Left to unset.** The retired page's keys (`GLANCE_IMMICH_API_KEY`,
-  `GLANCE_PAPERLESS_TOKEN`, `GLANCE_IMMICH_SHARE_KEY`,
-  `GLANCE_HOUSEHOLD_PEOPLE`, `GLANCE_GARRETT_INTERESTS`,
-  `GLANCE_GARRETT_CALENDAR`) are still in SOPS until the next sops edit;
-  nothing renders them. Revoke the Immich key, the share link and the
-  Paperless `homepage` user's token in their apps.
 
 ## Glance
 

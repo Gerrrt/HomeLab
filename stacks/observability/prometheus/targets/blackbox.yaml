@@ -37,7 +37,8 @@
 # own: 3.x has none, and oracle's Caddy rewrites it to the site's favicon
 # route (stacks/wiki/Caddyfile). That answers without a session, so a 200
 # means Caddy, the proxy and Wiki.js all answered. It does not prove the
-# database.
+# database: it stayed 200 with wiki-db paused (2027-01-01). ContainerUnhealthy
+# watches that, from the container's own healthcheck (#2356).
 
 - targets: ["https://lemmiwinks.matrix.elysium/healthz"]
   labels:

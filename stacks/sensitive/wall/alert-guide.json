@@ -148,6 +148,13 @@
    "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#a-collector-stopped-writing",
    "runbook_title": "Triage a warning › A collector stopped writing"
   },
+  "ContainerUnhealthy": {
+   "severity": "warning",
+   "source": "prometheus",
+   "first_step": "On {{ $labels.instance }}: docker logs --tail 100 {{ $labels.name }}",
+   "runbook": "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#containers",
+   "runbook_title": "Triage a warning › Containers"
+  },
   "DdnsRecordStale": {
    "severity": "warning",
    "source": "prometheus",
