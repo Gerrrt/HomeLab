@@ -1043,8 +1043,9 @@ Where things get broken on purpose.
   table above: `.87` `dot-bazzite`, `.88` `dot-void`, `.89` `dot-freebsd`.
   They were made by hand on 2026-12-31 and are not in `tofu/`. Each has a
   `clean` and a `ready` snapshot and is tagged `on-demand`, like
-  `.91`–`.98`. Whether each address is a Kea reservation or set in the guest
-  has not been checked; all three are below the DHCP pool.
+  `.91`–`.98`. Unlike those, they have **no Kea reservation** (read from the
+  firewall 2027-01-01): each address is set in the guest, below the DHCP
+  pool. No backup job selects them.
 - `10.0.30.99` is held only while template 907, 908 or 909 builds: those
   builds (`packer/alpine.pkr.hcl`, `packer/gentoo.pkr.hcl`,
   `packer/nixos.pkr.hcl`) give their machine this fixed address, because
