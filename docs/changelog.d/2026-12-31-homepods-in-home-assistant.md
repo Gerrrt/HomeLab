@@ -5,8 +5,7 @@
   ([ADR-0099](../adr/0099-control-the-homepods-from-home-assistant-and-leave-their-audio-out.md),
   [#1226](https://github.com/Gerrrt/HomeLab/issues/1226)). None asked for a
   PIN, and nothing was changed in the Home app. State and volume show for all
-  four. Play, pause and volume were tried on `.21`, `.23` and `.24`, and not
-  on `.22`, which was offline until that afternoon. After a restart of Home
+  four, and play, pause and volume work on all four. After a restart of Home
   Assistant all four were connected again within 16 seconds.
 - **The HomePods' port range cannot be narrowed.** Each session uses `7000/tcp`
   and two ports next to each other that the HomePod counts up from `49152`,
@@ -15,7 +14,7 @@
   not from the firewall log.
 - **Playing a HomePod from idle reports an error and works.**
   `media_player.media_play` failed with *Failed to send the command to the
-  Apple TV* on each of the three tried, and each was playing about a second
+  Apple TV* on all four, and each was playing about a second
   later. From paused, tried on one, there was no error. An automation that
   starts a HomePod needs `continue_on_error: true` on that step, or it stops
   there.
