@@ -431,6 +431,9 @@ tests:
   # still reporting. It fires once the series is stale (5m) and the `for` (10m)
   # has run. Beside it, on the same host:
   #   - a homelab.logs=off throwaway that exits by design, which must not fire;
+  #   - a `docker compose run` in a deployed project, with no homelab.logs
+  #     label: Compose marks it oneoff="True", and it must not fire, while
+  #     vaultwarden, marked "False" as every service is, must;
   #   - immich, recreated by a `make up` with a 3-minute gap, which must not fire;
   #   - (#901) a bare `docker run` container with a random name and no compose
   #     project, and a compose service in a project nothing deploys (mfscratch),
@@ -444,9 +447,11 @@ tests:
     input_series:
       - series: 'container_last_seen{name="alloy",instance="trinity"}'
         values: "1+60x80"
-      - series: 'container_last_seen{name="vaultwarden",instance="trinity",container_label_com_docker_compose_project="sensitive"}'
+      - series: 'container_last_seen{name="vaultwarden",instance="trinity",container_label_com_docker_compose_project="sensitive",container_label_com_docker_compose_oneoff="False"}'
         values: "1+60x30 _x50"
       - series: 'container_last_seen{name="archiver-1",instance="trinity",container_label_com_docker_compose_project="observability",container_label_homelab_logs="off"}'
+        values: "1+60x10 _x70"
+      - series: 'container_last_seen{name="observability-opencanary-run-aa1300cee2ee",instance="trinity",container_label_com_docker_compose_project="observability",container_label_com_docker_compose_oneoff="True"}'
         values: "1+60x10 _x70"
       - series: 'container_last_seen{name="immich-server",instance="trinity",container_label_com_docker_compose_project="sensitive"}'
         values: "1+60x20 _x3 1500+60x57"
