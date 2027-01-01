@@ -877,7 +877,7 @@ Where things get broken on purpose.
 | dot-arch | `10.0.30.94` | `bc:24:11:xx:xx:xx` | KVM guest on `Saruman` | Arch Linux | Rack U3 | Dotfiles test VM, on demand |
 | dot-alpine | `10.0.30.95` | `bc:24:11:xx:xx:xx` | KVM guest on `Saruman` | Alpine Linux 3.24, until it is re-cloned | Rack U3 | Dotfiles test VM, on demand |
 | dot-gentoo | `10.0.30.96` | `bc:24:11:xx:xx:xx` | KVM guest on `Saruman` | Gentoo Linux (systemd) | Rack U3 | Dotfiles test VM, on demand |
-| dot-nixos | `10.0.30.97` | `bc:24:11:xx:xx:xx` | KVM guest on `Saruman` | NixOS 26.05 | Rack U3 | Dotfiles test VM, on demand |
+| dot-nixos | `10.0.30.97` | `bc:24:11:xx:xx:xx` | KVM guest on `Saruman` | NixOS 26.11 | Rack U3 | Dotfiles test VM, on demand |
 | dot-windows | `10.0.30.98` | `bc:24:11:xx:xx:xx` | KVM guest on `Saruman` | Windows 11 Pro (unactivated) | Rack U3 | Dotfiles test VM, on demand |
 
 ### Notes
@@ -1015,6 +1015,7 @@ Where things get broken on purpose.
   `dot-opensuse`, `.94` `dot-arch`, `.95` `dot-alpine`, `.96` `dot-gentoo`,
   `.97` `dot-nixos`, `.98` `dot-windows`. `.91`, `.92` and `.98` were built
   on 2026-10-08 and `.93`–`.97` on 2026-10-09, and are in the table above.
+  `.97` was re-cloned with NixOS 26.11 on 2026-12-31.
   `dot-alpine` runs Alpine Linux 3.24 (3.24.2, read 2026-12-30). Its template,
   907 (`tpl-alpine`), was rebuilt with Alpine 3.25 on 2026-12-22, and a full
   clone does not follow its template, so the guest stays on 3.24 until 195 is

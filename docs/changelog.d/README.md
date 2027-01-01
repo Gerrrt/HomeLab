@@ -16,6 +16,8 @@ Until then, the newest entries are the files in this directory.
   puts it under its date.
 - **Links:** relative to this directory, so `../adr/0169-….md` and
   `../runbooks/….md`. The fold rewrites them for `changelog.md`.
+  A link to another entry file becomes a link to that entry's date, because
+  the fold deletes the file.
 - **A correction** is a new file that names the entry it corrects. Never edit
   an entry once it is written.
 

@@ -347,11 +347,11 @@ Then, per layer:
   from the binary host where it can, and builds the rest.
 - **NixOS:** `ssh tester@10.0.30.97`, in the layer's own order, which is
   `nix` first. Its README names the 25.05 channels; take the release that
-  matches the guest, 26.05:
+  matches the guest, 26.11:
 
   ```bash
   git clone https://github.com/dotgibson/dotfiles-NixOS ~/dotfiles-NixOS
-  sudo nix-channel --add https://github.com/nix-community/home-manager/archive/release-26.05.tar.gz home-manager
+  sudo nix-channel --add https://github.com/nix-community/home-manager/archive/release-26.11.tar.gz home-manager
   sudo nix-channel --update
   # nix/nixos.nix: set username = "tester" and uncomment users.users.${username}.shell
   ```
@@ -493,9 +493,15 @@ rolls back first, so it does not matter.
 ## 5. Rebuild
 
 When a template is rebuilt (`build-the-lab-templates.md` §8), its guests still
-hold the old install, because every clone is full. Re-clone one:
+hold the old install, because every clone is full. Before re-cloning one,
+run `qm listsnapshot` on it: a guest in use for its desktop has a `ready`
+snapshot beside `clean`, and replacing the guest deletes both. Save what it
+holds first.
+
+Then shut the guest down, and re-clone it:
 
 ```bash
+task /nodes/Saruman/qemu/191/status/shutdown
 tofu -chdir=tofu apply \
   -target='module.guest["dot-debian"]' \
   -replace='module.guest["dot-debian"].proxmox_virtual_environment_vm.this'
@@ -505,8 +511,12 @@ tofu -chdir=tofu apply \
 its own it would also apply anything else pending in the state, as
 `provision-lab-guests.md`'s rebuild rule says.
 
-Then repeat §3: first boot, shut down, `clean`. Replacing a guest deletes its
-snapshots with it.
+The shutdown is what gives the address back. A guest destroyed while it runs
+never releases its DHCP lease, and Kea keeps the reserved address for the old
+client ID until the lease runs out, up to two hours. Until then the new guest
+gets an address from the pool (`dot-nixos`, 2026-12-31).
+
+Then repeat §3: first boot, shut down, `clean`.
 
 ## 6. Take it out
 
@@ -542,3 +552,4 @@ reservations. The templates are `build-the-lab-templates.md` §10's.
 | 2026-10-09 | GlazeWM added to the §3 bake | Rolled back to `clean`, then installed as SYSTEM: VC++ 14.51.36247 and GlazeWM 3.10.1, each matching winget's manifest SHA-256, and both exited 0. The GlazeWM bundle also installed Zebar 3.3.1. winget lists all three. `clean` retaken stopped |
 | 2026-10-09 | RDP added to the §3 bake | Applied from `clean` as SYSTEM: `fDenyTSConnections=0` and NLA on. Windows' own Remote Desktop rules are disabled, and one rule admits 3389 TCP and UDP from `10.0.50.80`, `.90` and `.102` only. `tester` is in Remote Desktop Users. Port 3389 from `Saruman` (`10.0.30.110`) is refused. From the Mac, RDP as `.\tester` reached the desktop (logon type 10, from `10.0.50.102`). Password reset to random, then `clean` retaken stopped |
 | 2026-12-22 | Templates 907 and 908 rebuilt from newer images | Alpine 3.25.1-r0 and Gentoo `di-amd64-cloudinit-20261220T170102Z` imported as 917 and 918, then one `-force` build of each: Alpine 1 min 14 s, Gentoo 10 min 12 s. Both passed their smoke test. `dot-alpine` and `dot-gentoo` were not re-cloned, so they and their `clean` snapshots are still from the October images |
+| 2026-12-31 | Template 909 (NixOS) and `dot-nixos` moved to NixOS 26.11 | 909 built twice from the 26.11.4395 minimal ISO, in 4 min 23 s and 4 min 32 s, and smoke-tested both times. A clone of the first had one failed unit, `sshd-keygen.service`: cloud-init made the RSA key while it was making its own, so it stopped before the ML-DSA key that 26.11 adds. `packer/nixos/configuration.nix` now orders it after `cloud-config.service`, and a clone of the second build has no failed unit and all four keys. `dot-nixos` (197) was re-cloned from it: `tester` has `sudo`, the `nixos-26.11` channel is present, root grew to 39G, and `clean` was taken stopped. The first re-clone destroyed a running guest, so its lease held .97 and the new one took a pool address (§5). Then the desktop: the `home-manager` channel (release-26.11), `nix/nixos.nix`, `nix/desktop.nix` and `nix/home.nix`, `nixos-rebuild switch` exit 0, and `./bootstrap.sh --desktop` exit 0 (Core v7.26.1). `ready` was taken stopped. `nix/desktop.nix` still uses the `xorg.*` package names, which 26.11 warns are deprecated |

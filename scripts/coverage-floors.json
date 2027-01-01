@@ -3,7 +3,7 @@
   "scripts/alert_guide.py": 92,
   "scripts/assert_atomics.py": 87,
   "scripts/atomic_plan.py": 86,
-  "scripts/attack_layer.py": 90,
+  "scripts/attack_layer.py": 92,
   "scripts/bh_autoingest.py": 85,
   "scripts/bloodhound_paths.py": 85,
   "scripts/build_site.py": 93,

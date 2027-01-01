@@ -101,10 +101,11 @@ Ansible, Sysmon and BloodHound each closed with its issue, and the record is in
 
 Gated on the domain, on a household observation, or on something to publish.
 
-- **[#447](https://github.com/Gerrrt/HomeLab/issues/447) A cloud relay** —
-  only if there is ever something to publish; the day it exists it replaces
-  the dynamic DNS record
-  ([ADR-0044](adr/0044-answer-the-endpoint-with-dynamic-dns-from-morpheus.md)).
+- **[#447](https://github.com/Gerrrt/HomeLab/issues/447) Publish something from
+  the house.** Decided by
+  [ADR-0238](adr/0238-publish-through-cloudflare-tunnel-from-a-segment-of-its-own.md):
+  Cloudflare Tunnel, from a host on a new isolated segment. Gate: something
+  that must be served live from the house.
 
 ## Tier extras
 
@@ -149,9 +150,12 @@ list, and each names what would put it there:
   forms: [ADR-0044](adr/0044-answer-the-endpoint-with-dynamic-dns-from-morpheus.md)
   answers it with a free dynamic DNS record instead. A **static address** is
   not sold on the residential service the house buys and enters only if that
-  service changes; a **VPS relay** is
-  [#447](https://github.com/Gerrrt/HomeLab/issues/447)'s purchase, entered
-  when there is something to publish.
+  service changes; a **VPS relay** enters only if
+  [ADR-0238](adr/0238-publish-through-cloudflare-tunnel-from-a-segment-of-its-own.md)
+  is reopened, since publishing no longer needs one.
+- A machine to publish from: only if
+  [#447](https://github.com/Gerrrt/HomeLab/issues/447) is built and its host is
+  not one already here, which ADR-0238 leaves to the build.
 
 **Never**, and the documents say so: anything to make `prometheus` or `oracle`
 faster or bigger, and any disk or memory on account of Wazuh — ADR-0030 sizes
