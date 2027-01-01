@@ -36,8 +36,10 @@ Three things kept a probe from being one more line in the targets file:
    It is probed by address over plain HTTP because that is how the televisions
    reach it, and the media tier has no proxy or certificate.
 3. **99% over 28 days**, ADR-0162's figure for what the household would not
-   miss within the hour. The RPO is 168 hours, the backup's period. The RTO is
-   30 minutes, a target: the restore has not been timed.
+   miss within the hour. The RPO is 216 hours: seven days between pulls,
+   plus the two days old that `backup-nas` lets the snapshot it archives be. Any
+   pull that succeeds then meets it. The RTO is 30 minutes, a target: the
+   restore has not been timed.
 4. **It pages as the other household services do**, through `SiteDown` after
    ten minutes. That alert's text now covers a service on either host.
 

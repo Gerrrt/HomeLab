@@ -14,10 +14,13 @@
 #               build-the-nas.md §6.3 is its restore, and has not been timed.
 #   rpo         how much data a restore may lose, in hours: the period of the
 #               backup jobs that hold it. trinity's are in SENSITIVE_JOBS.
-#               Jellyfin's is backup-nas, in JOBS because prometheus pulls it,
-#               and weekly, so its rpo is 168. check_slos.py checks only that
-#               each is a backup job in one of the two, so the wrong one
-#               would pass.
+#               Jellyfin's is backup-nas, in JOBS because prometheus pulls it.
+#               That one archives a snapshot, not the live service, so its rpo
+#               is 216: 168 between weekly pulls, plus the 48 the snapshot may
+#               be old (NAS_SNAPSHOT_MAX_AGE in backup-nas.sh).
+#               check_slos.py checks only that each is a backup job in one of
+#               the two and that the rpo covers its period. The wrong job, or
+#               a snapshot's age left out, would pass.
 #   backup      those jobs. Immich needs two: its database and its library.
 #
 # The objectives were set on 2026-12-01 as starting values: 99.5% for what
@@ -45,4 +48,4 @@ slos:
   memos: {objective: 0.99, rto: 30, rpo: 24, backup: [backup-sensitive]}
   linkding: {objective: 0.99, rto: 30, rpo: 24, backup: [backup-sensitive]}
   stirling-pdf: {objective: 0.99, rto: 30, rpo: 24, backup: [backup-sensitive]}
-  jellyfin: {objective: 0.99, rto: 30, rpo: 168, backup: [backup-nas]}
+  jellyfin: {objective: 0.99, rto: 30, rpo: 216, backup: [backup-nas]}
