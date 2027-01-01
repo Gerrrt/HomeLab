@@ -128,8 +128,10 @@ left out, and fails if the record does not name an alert the replay shows.
 3. `scripts/vendor-atomics.sh <commit>` to vendor its file, at the same commit
    as the others or a newer one for all.
 4. Add a replay case to `stacks/soc/wazuh/ruleset/tests/atomics.json`, tagged
-   with the test's GUID, for each expected rule, and run
-   `scripts/check_detection_config.sh`. If the rule you expected does not
-   fire, the case says what does: that is the expectation to record.
-5. Run `scripts/attack_layer.py` and commit `docs/attack/` with the rest. The
-   test is evidence in the ATT&CK coverage map, and CI fails on a stale one.
+   with the test's GUID, for each expected rule.
+5. Run `scripts/attack_layer.py` to rewrite `docs/attack/`, and commit it with
+   the rest. The test is evidence in the ATT&CK coverage map, and the next step
+   fails on a stale one.
+6. Run `scripts/check_detection_config.sh`. If the rule you expected does not
+   fire, the case says what does: that is the expectation to record. Then
+   repeat step 5.
