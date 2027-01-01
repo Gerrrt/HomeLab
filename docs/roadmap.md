@@ -44,8 +44,7 @@ Closes when it is empty.
 - **[#1226](https://github.com/Gerrrt/HomeLab/issues/1226) The HomePods in
   Home Assistant, for control.** Decided by
   [ADR-0099](adr/0099-control-the-homepods-from-home-assistant-and-leave-their-audio-out.md).
-  No gate. Left: reading the Home app's speaker-access setting, which the
-  HomePods connected without changing.
+  No gate.
 - **[#1383](https://github.com/Gerrrt/HomeLab/issues/1383) Retire
   `ring_push_guard`.** Decided by
   [ADR-0110](adr/0110-patch-firebase-messagings-header-parsing-locally-until-upstream-ships-a-fix.md).
