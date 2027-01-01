@@ -222,10 +222,22 @@ what makes the next one mean anything.
 > - **The phones received walls of text** until #716 and #719 gave both copies
 >   a title and a line.
 >
-> **Not run:** step 8's second half. Neither the lowered Watchdog route (daily
-> route to the in-house alerts topic only) nor the `category=security` page
-> has been observed. The daily Watchdog has arrived in-house only since the
-> cutover, which is evidence for the first but not a drill.
+> **Step 8's second half, not run at the cutover, was run on 2027-01-01** on
+> `prometheus`, with one phone in hand
+> ([#2352](https://github.com/Gerrrt/HomeLab/issues/2352)). Times are UTC:
+>
+> | | |
+> | --- | --- |
+> | Synthetic `category=security` page, phone on home Wi-Fi | 04:55:08 |
+> | **Seen under the in-house security topic** | by 04:55:48 |
+> | Second page, under its own alert name, Wi-Fi off | 04:56:04 |
+> | **Seen under the ntfy.sh security topic** | by 04:56:31 |
+> | Both resolved by hand | 04:56:31 |
+> | *Resolved* notices sent, on each group's next five-minute tick | 05:00:12, 05:01:04 |
+> | Latest daily Watchdog, found on the in-house alerts topic and no other | read the same evening, its own time not noted |
+>
+> The first page's first ntfy.sh attempt was cut off (`connection reset by peer`).
+> Alertmanager retried and delivered it, and no failure was counted.
 
 1. **Secrets on `trinity`.** Run `make secrets-edit STACK=sensitive` and set
    the `NTFY_*` keys, as `secrets/sensitive.example.yaml` describes them.
@@ -285,12 +297,36 @@ what makes the next one mean anything.
      --end="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
    ```
 
-   Then lower the second Watchdog route as in *Confirming it actually works*,
-   below. It must arrive on the in-house alerts topic, and nowhere else. The
-   same check with `category=security` proves the security pair.
-   Resolve before firing again. While it is still firing, `urgent` does not
-   resend it for four hours. Changes to a group that has already notified go
-   out on its next `group_interval` tick, up to five minutes later.
+   Then prove the security pair the same way. Each page has its own alert
+   name, so each is its own group, and the second need not wait for the first
+   to resolve. Send the first on Wi-Fi: it arrives on the in-house security
+   topic. Turn Wi-Fi off and send the second: it arrives on the ntfy.sh one.
+
+   ```bash
+   docker exec alertmanager amtool alert add --alertmanager.url=http://localhost:9093 \
+     alertname=AlertPathDrillWifi severity=critical category=security \
+     --annotation=summary='"Drill 1 of 2: security, on Wi-Fi"'
+   ```
+
+   ```bash
+   docker exec alertmanager amtool alert add --alertmanager.url=http://localhost:9093 \
+     alertname=AlertPathDrillMobile severity=critical category=security \
+     --annotation=summary='"Drill 2 of 2: security, Wi-Fi off"'
+   ```
+
+   Resolve each with the same labels and `--end`, as above. One left alone
+   expires after `resolve_timeout`, five minutes. Do not send between :25 and
+   :35 past the hour, when converge can recreate Alertmanager.
+
+   Last, find the daily Watchdog, *Alerting path is alive*, on the phone. It
+   must be on the in-house alerts topic, and nowhere else. Lowering its route
+   as in *Confirming it actually works*, below, shows the same thing without
+   the wait, but it leaves the deployment checkout dirty, which stops converge.
+
+   Resolve before firing the same alert name again. While it is still firing,
+   `urgent` does not resend it for four hours, nor `security` for one. Changes
+   to a group that has already notified go out on its next `group_interval`
+   tick, up to five minutes later.
 9. **Kill it, and be paged anyway.** Run `docker stop sensitive-ntfy` on
    `trinity`. `EndpointUnreachable` for `ntfy` must arrive on the ntfy.sh
    urgent topic, about six minutes later: a probe cycle, then the rule's
