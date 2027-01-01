@@ -7,7 +7,7 @@
 Against Enterprise ATT&CK 20.1. What a score means, and how to open
 [`layer.json`](layer.json) in the Navigator, is in [README.md](README.md).
 
-38 techniques: 0 configured, 18 proved in CI, 20 seen on the lab.
+38 techniques: 0 configured, 17 proved in CI, 21 seen on the lab.
 
 | Technique | Name | Tactics | Score | Evidence |
 | --- | --- | --- | --- | --- |
@@ -42,7 +42,7 @@ Against Enterprise ATT&CK 20.1. What a score means, and how to open
 | T1548.003 | Sudo and Sudo Caching | privilege-escalation | 2 | Loki SudoFailure, proved in CI<br>Loki HostCredentialTouched, proved in CI |
 | T1550.003 | Pass the Ticket | lateral-movement | 3 | exercise 2026-12-28, seen on the lab<br>exercise 2026-12-23, seen on the lab |
 | T1552.004 | Private Keys | credential-access | 2 | Loki HostCredentialTouched, proved in CI |
-| T1555 | Credentials from Password Stores | credential-access | 2 | Wazuh homelab-100129, proved in CI<br>Wazuh homelab-100130, proved in CI |
+| T1555 | Credentials from Password Stores | credential-access | 3 | Wazuh homelab-100129, proved in CI<br>Wazuh homelab-100130, proved in CI<br>exercise 2027-01-01, seen on the lab |
 | T1557 | Adversary-in-the-Middle | credential-access, collection | 3 | exercise 2026-12-29, seen on the lab |
 | T1557.002 | ARP Cache Poisoning | credential-access, collection | 2 | Loki FirewallAddressClaimed, proved in CI |
 | T1558 | Steal or Forge Kerberos Tickets | credential-access | 3 | Wazuh homelab-100101, proved in CI<br>Wazuh homelab-100102, proved in CI<br>Wazuh homelab-100124, proved in CI<br>exercise 2026-12-28, seen on the lab |
