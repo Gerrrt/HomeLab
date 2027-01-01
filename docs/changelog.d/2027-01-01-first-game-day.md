@@ -6,8 +6,8 @@
   [#2169](https://github.com/Gerrrt/HomeLab/issues/2169)).
   - What it found was in the runbooks.
     [`run-a-game-day.md`](../runbooks/run-a-game-day.md) never said what to
-    type, and now opens with a worked example, which also says to keep clear
-    of the hourly deploy. *BlackboxExporterDown* in
+    type, and now opens with a worked example, which also says how to keep
+    clear of a deploy, hourly or after a merge. *BlackboxExporterDown* in
     [`triage-a-critical-alert.md`](../runbooks/triage-a-critical-alert.md#blackboxexporterdown)
     now has the command that starts the prober.
   - By the kit's rule the next one is due by 2027-06-30.

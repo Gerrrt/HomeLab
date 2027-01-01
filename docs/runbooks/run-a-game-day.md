@@ -10,15 +10,26 @@ The easiest one, and nobody in the house notices it. It takes about 20
 minutes. The other scenarios work the same way, with the host and commands
 from [`gamedays/catalogue.yaml`](../../gamedays/catalogue.yaml).
 
-**Start between :35 and :55 past the hour.** `prometheus` and `trinity`
-deploy themselves between :25 and :30
-([`converge-the-host.md`](converge-the-host.md)), and a deploy can start the
-container again before the page comes.
+**Keep clear of a deploy**, which can start the container again before the page
+comes. `prometheus` and `trinity` deploy themselves at two times
+([`converge-the-host.md`](converge-the-host.md)):
+
+- **Every hour, between :25 and :30.** Start between :35 and :55.
+- **A few minutes after a merge**, once CI on `main` passes. Start only when
+  nothing was merged in the last half hour, and merge nothing until you are
+  done.
 
 1. Log in to the monitoring host:
 
    ```bash
    ssh robo@10.0.99.20
+   ```
+
+   Check that no deploy is running or about to. Both lines should say
+   `inactive`; if one says `activating`, wait until it does not:
+
+   ```bash
+   systemctl is-active homelab-converge.service homelab-converge-kick.service
    ```
 
 2. Turn the prober off. This prints the time; keep it:
