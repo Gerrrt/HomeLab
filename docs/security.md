@@ -643,6 +643,9 @@ keys under `certificates/` among them.
   finished attack runs from a file in this repository, so it also shows which
   attacks went unnoticed. Those results are already public in `docs/exercises/`
   ([ADR-0237](adr/0237-play-finished-attack-runs-back-on-the-kingdom-map.md)).
+  It shows some of each run's commands and network records too, with names for
+  addresses and any command that can carry a password left out
+  ([ADR-0243](adr/0243-show-a-runs-commands-and-network-records-in-the-watch-room.md)).
 
 **Inside the sensitive tier, what has no password is fenced by network:**
 
