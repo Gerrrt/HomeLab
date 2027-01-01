@@ -17,7 +17,7 @@ and the DHCP rules only ever see `morpheus` — so the obvious design is a
 per-rule table of which hosts should report. A table like that drifts, and a
 drifting table is exactly the class of defect this check exists to catch.
 
-There is no table here. Two questions per rule, in this order:
+There is no table here. Three questions per rule, in this order:
 
   REACH       do the rule's own stream selectors, unioned across its `or`
               branches, reach every host that ships host logs at all? This is
@@ -29,6 +29,10 @@ There is no table here. Two questions per rule, in this order:
               a rule blind to a host that is producing exactly the lines it
               hunts is a live hole; one blind to a host with nothing to see is
               latent.
+
+  SOURCE      for a host the rule does reach, is it through a stream that could
+              hold those lines? REACH alone is satisfied by any stream at all,
+              which is how #2355 passed; the section below is about this one.
 
 "What the rule is looking for" is its POSITIVE line filters (`|~`, `|=`) with
 its negative ones (`!=`, `!~`) dropped, and the distinction matters. The
@@ -83,6 +87,51 @@ The cost of requiring it, stated plainly: a genuine host log arriving with no
 `log_type` is invisible here. That is an Alloy misconfiguration rather than a
 rule defect, and it is a different check from this one.
 
+Reaching a host is not reading the right log (#2355)
+----------------------------------------------------
+KernelOomKill, FilesystemRemountedReadOnly and DiskIoErrors selected
+`{log_type=~"syslog|varlog"}`, and passed here as reaching Saruman. They did
+reach it: it ships a `varlog` stream, of dpkg.log and pveam.log. Its kernel
+lines are only in the journal, so none of the three could ever have fired for
+it. SUBJECT was never asked, because it graded only hosts a rule missed.
+
+So SUBJECT is now asked for every host. Where the lines exist and the rule's
+own selectors catch none of them, one fact about the labels decides what that
+means. `journal` and `syslog` each carry a host's WHOLE system log. `authlog`
+and `varlog` are files a few programs write. So:
+
+  the rule reads neither system log on that host     FAIL. It reached the host
+                                                     by way of some other file,
+                                                     and is blind to it.
+
+  it reads one of them, narrowed by other labels     WARN. Narrowing is how a
+                                                     rule says which writer it
+                                                     believes: the kernel's
+                                                     transport and not
+                                                     `logger`'s. That is a
+                                                     choice, but a wrong `unit`
+                                                     looks the same, so it is
+                                                     said and not failed.
+
+"Reads" is what the selector names, by `log_type` and `host`, and not what
+arrived: a `transport="kernel"` branch reads the journal on a day the kernel
+says nothing.
+
+The second covers both system logs at once, because on a host that ships both,
+syslog is a copy of the journal: a line left out of one turns up in the other.
+And where the rule catches the line in either, the copy is not counted at all.
+
+With no such line in the window there is nothing to compare, and the three
+rules' lines are ones a healthy host never writes. So the latent form is read
+from the streams alone: a rule that reads a system log on some host, and on
+this one reaches part files only while the host ships a system log, WARNs. The
+first half is what keeps a rule about dpkg.log from being told to read the
+journal.
+
+What this still cannot see: a rule that catches SOME of a host's lines and not
+others, such as a DiskIoErrors that read the kernel's transport and not
+smartd's unit. The count it misses looks the same as syslog's second copy.
+
 What is skipped, and named
 --------------------------
 Rules that do not aggregate `by (host)` — the firewall, DHCP and IDS groups, and
@@ -130,6 +179,11 @@ RESET = "\033[0m"
 # host log is, so it is one constant with the reasoning above it rather than a
 # string built somewhere in the query.
 CANDIDATE_SELECTOR = '{log_type=~".+", log_type!="docker"}'
+
+# The log types that carry a host's whole system log, as against a file that a
+# few programs write (`authlog`, `varlog`). A fact about how Alloy labels logs,
+# like the selector above, and not about any rule or host. See the docstring.
+SYSTEM_LOGS = frozenset({"journal", "syslog"})
 
 # A rule is host-scoped if it aggregates by host. That is the marker every
 # host-scoped rule in this repository uses, and a rule that meant to be
@@ -382,65 +436,130 @@ def query(url: str, logql: str) -> list[dict]:
     return payload["data"]["result"]
 
 
-def hosts_with_logs(url: str, window: str) -> dict[str, int]:
-    """Every host shipping host logs in the window — the denominator.
+# host -> log_type -> lines
+Counts = dict[str, dict[str, int]]
+
+
+def count_lines(url: str, sources: list[str], window: str) -> Counts:
+    """Lines per host and log type over every source, a selector and its filters.
+
+    Each source is asked about once. The `or` branches of a rule repeat one set
+    of filters across several selectors, so without that the same query runs
+    three times and the counts treble.
 
     Series without a `host` label are dropped rather than counted as a host:
     there are a handful, they are not a machine, and letting one through would
     make every rule fail against a host that does not exist.
     """
-    found: dict[str, int] = {}
-    logql = f"sum by (host) (count_over_time({CANDIDATE_SELECTOR} [{window}]))"
-    for series in query(url, logql):
-        host = series["metric"].get("host")
-        if host:
-            found[host] = int(float(series["value"][1]))
+    found: Counts = {}
+    for source in dict.fromkeys(sources):
+        for series in query(url, f"sum by (host, log_type) (count_over_time({source} [{window}]))"):
+            metric = series["metric"]
+            host, log_type = metric.get("host"), metric.get("log_type", "?")
+            if host:
+                by_type = found.setdefault(host, {})
+                by_type[log_type] = by_type.get(log_type, 0) + int(float(series["value"][1]))
     return found
 
 
-def selector_reach(url: str, fragments: list[tuple[str, str]], window: str) -> dict[str, int]:
-    """Hosts the rule's stream selectors reach, line filters removed.
+def hosts_with_logs(url: str, window: str) -> Counts:
+    """Every host shipping host logs in the window — the denominator."""
+    return count_lines(url, [CANDIDATE_SELECTOR], window)
+
+
+def selector_reach(url: str, fragments: list[tuple[str, str]], window: str) -> Counts:
+    """What the rule's stream selectors reach, line filters removed.
 
     The filters are dropped on purpose. This is the question "can the rule see
     this host at all", which has an answer on a quiet week; "did the rule match
     something" does not.
     """
-    found: dict[str, int] = {}
-    for selector, _pipeline in fragments:
-        logql = f"sum by (host) (count_over_time({selector} [{window}]))"
-        for series in query(url, logql):
-            host = series["metric"].get("host")
-            if host:
-                found[host] = found.get(host, 0) + int(float(series["value"][1]))
-    return found
+    return count_lines(url, [selector for selector, _pipeline in fragments], window)
 
 
-def subject_lines(url: str, fragments: list[tuple[str, str]], window: str) -> dict[str, dict[str, int]]:
-    """Hosts carrying lines the rule is looking for, under any host log source.
+def subject_lines(url: str, fragments: list[tuple[str, str]], window: str) -> Counts:
+    """Lines the rule is looking for, under any host log source.
 
     The rule's stream selector is replaced and its positive filters kept, which
     is the whole trick: the filters are what the rule is looking FOR, the
     selector is only where it happens to be looking.
     """
-    found: dict[str, dict[str, int]] = {}
-    seen: set[str] = set()
-    for _selector, pipeline in fragments:
-        filters = positive_filters(pipeline)
-        if filters in seen:
-            # The `or` branches of a rule repeat one set of filters across
-            # several selectors, so without this the same query runs three
-            # times and the counts treble.
+    return count_lines(url, [f"{CANDIDATE_SELECTOR} {positive_filters(p)}" for _selector, p in fragments], window)
+
+
+def caught_lines(url: str, fragments: list[tuple[str, str]], window: str) -> Counts:
+    """Lines the rule is looking for that its own selectors catch."""
+    return count_lines(url, [f"{selector} {positive_filters(p)}" for selector, p in fragments], window)
+
+
+_MATCHER = re.compile(r"""(\w+)\s*(=~|!~|!=|=)\s*("(?:\\.|[^"\\])*"|`[^`]*`)""")
+
+
+def selected_types(fragments: list[tuple[str, str]], estate: Counts) -> dict[str, set[str]]:
+    """The log types each host ships that the rule's selectors name.
+
+    Only the `host` and `log_type` matchers are read, so this is what the rule
+    means to read whether or not its other labels matched anything in the
+    window. A `transport="kernel"` branch reads the journal of a host whose
+    kernel said nothing today. A selector with no `log_type` names none.
+    """
+    found: dict[str, set[str]] = {host: set() for host in estate}
+    for selector, _pipeline in fragments:
+        matchers = [
+            (label, op, text[1:-1] if text[0] == "`" else json.loads(text))
+            for label, op, text in _MATCHER.findall(selector)
+            if label in ("host", "log_type")
+        ]
+        if not any(label == "log_type" for label, _op, _want in matchers):
             continue
-        seen.add(filters)
-        logql = f"sum by (host, log_type) (count_over_time({CANDIDATE_SELECTOR} {filters} [{window}]))"
-        for series in query(url, logql):
-            metric = series["metric"]
-            host, log_type = metric.get("host"), metric.get("log_type", "?")
-            if not host:
-                continue
-            by_type = found.setdefault(host, {})
-            by_type[log_type] = by_type.get(log_type, 0) + int(float(series["value"][1]))
+        for host, types in estate.items():
+            for log_type in types:
+                have = {"host": host, "log_type": log_type}
+                if all(
+                    bool(re.fullmatch(want, have[label]) if "~" in op else want == have[label]) != op.startswith("!")
+                    for label, op, want in matchers
+                ):
+                    found[host].add(log_type)
     return found
+
+
+def _tally(counts: dict[str, int]) -> str:
+    return ", ".join(f"{log_type} {n}" for log_type, n in sorted(counts.items()))
+
+
+def judge(
+    host: str, estate: Counts, reach: Counts, selected: dict[str, set[str]], subject: Counts, caught: Counts
+) -> tuple[str, str]:
+    """(verdict, what to say) for one rule on one host. See the docstring.
+
+    The verdict is "ok", "live" (fails), "latent" or "narrowed" (both warn).
+    """
+    reached = set(reach.get(host, {}))
+    lines = subject.get(host, {})
+    there = f"{sum(lines.values())} line(s) it is looking for ({_tally(lines)})"
+
+    if not reached:
+        if lines:
+            return "live", f"cannot see {host}, which has {there}"
+        return "latent", f"cannot see {host} at all, though nothing there matches it today"
+    if caught.get(host):
+        return "ok", ""
+
+    only = ", ".join(sorted(reached))
+    reads_one = (reached | selected[host]) & SYSTEM_LOGS
+    if lines:
+        if reads_one:
+            return "narrowed", f"{host} has {there}, all outside the labels the rule selects there"
+        return "live", f"reaches {host} only through {only}, and catches none of its {there}"
+
+    unread = set(estate[host]) & SYSTEM_LOGS
+    reads_system_log = any(SYSTEM_LOGS & set(types) for types in reach.values())
+    if unread and reads_system_log and not reads_one:
+        return "latent", (
+            f"reaches {host} only through {only}, and does not read its "
+            f"{', '.join(sorted(unread))}, though nothing there matches it today"
+        )
+    return "ok", ""
 
 
 def main() -> int:
@@ -471,11 +590,13 @@ def main() -> int:
             f"labelled. Either way this check cannot say anything, and saying "
             f"nothing is not the same as passing."
         )
-    print(f"{BLUE}--{RESET} hosts shipping logs: {', '.join(f'{h} ({n})' for h, n in sorted(estate.items()))}")
+    shipping = ", ".join(f"{host} ({sum(types.values())})" for host, types in sorted(estate.items()))
+    print(f"{BLUE}--{RESET} hosts shipping logs: {shipping}")
 
     checked = 0
     skipped: list[str] = []
     latent: list[str] = []
+    narrowed: list[str] = []
     live: list[str] = []
 
     for path in files:
@@ -495,32 +616,22 @@ def main() -> int:
 
                 checked += 1
                 reach = selector_reach(args.url, fragments, args.window)
-                blind = sorted(set(estate) - set(reach))
-                if not blind:
-                    print(f"{GREEN}  PASS{RESET} {name}: reaches all {len(estate)} hosts")
-                    continue
-
-                # Only now is the second query worth making: it exists to grade
-                # a gap, and there is no gap to grade unless the selectors
-                # already missed a host.
                 subject = subject_lines(args.url, fragments, args.window)
-                for host in blind:
-                    where = subject.get(host)
-                    if where:
-                        total = sum(where.values())
-                        detail = ", ".join(f"{lt} {n}" for lt, n in sorted(where.items()))
-                        live.append(f"{name}/{host}")
-                        print(
-                            f"{RED}  FAIL{RESET} {name}: cannot see {host}, "
-                            f"which has {total} line(s) it is looking for "
-                            f"({detail})"
-                        )
-                    else:
-                        latent.append(f"{name}/{host}")
-                        print(
-                            f"{YELLOW}  WARN{RESET} {name}: cannot see {host} "
-                            f"at all, though nothing there matches it today"
-                        )
+                # Nothing to catch unless the lines exist, so a quiet rule costs
+                # no third query.
+                caught = caught_lines(args.url, fragments, args.window) if subject else {}
+                selected = selected_types(fragments, estate)
+                clean = True
+                for host in sorted(estate):
+                    verdict, why = judge(host, estate, reach, selected, subject, caught)
+                    if verdict == "ok":
+                        continue
+                    clean = False
+                    {"live": live, "latent": latent, "narrowed": narrowed}[verdict].append(f"{name}/{host}")
+                    label = f"{RED}  FAIL{RESET}" if verdict == "live" else f"{YELLOW}  WARN{RESET}"
+                    print(f"{label} {name}: {why}")
+                if clean:
+                    print(f"{GREEN}  PASS{RESET} {name}: reaches all {len(estate)} hosts")
 
     if skipped:
         # Named, not counted away. A check that silently examined eight of
@@ -544,7 +655,8 @@ def main() -> int:
         f"\nLoki coverage OK — {checked} host-scoped rule(s) over "
         f"{args.window} against {len(estate)} host(s); no rule is blind to a "
         f"host that is producing lines it hunts. "
-        f"{len(latent)} latent gap(s) warned, {len(skipped)} rule(s) not "
+        f"{len(latent)} latent gap(s) and {len(narrowed)} narrowed source(s) "
+        f"warned, {len(skipped)} rule(s) not "
         f"host-scoped."
     )
     return 0
@@ -715,16 +827,35 @@ def self_test() -> int:
         ("not a network fault" in refused, "{a=1} | b [1h]" in refused, "cannot reach" in refused),
     )
 
-    def series(host: str, value: int, **extra: str) -> dict:
-        return {"metric": {"host": host, **extra}, "value": [0, str(value)]}
+    # A fake Loki that holds streams and evaluates what this script asks of it:
+    # label matchers, then `|=` and `|~`. Canned per-host counts cannot show
+    # #2355, where a selector reached a host through the wrong stream.
+    Stream = tuple[dict[str, str], list[str]]
 
-    def fake(estate: dict[str, int], reach: dict[str, int], subject: dict[str, int]):
+    def fake(streams: list[Stream]):
         def answer(_url: str, logql: str) -> list[dict]:
-            if "by (host, log_type)" in logql:
-                return [series(h, n, log_type="journal") for h, n in subject.items()]
-            if CANDIDATE_SELECTOR in logql:
-                return [series(h, n) for h, n in estate.items()]
-            return [series(h, n) for h, n in reach.items()]
+            by = re.match(r"sum by \(([^)]*)\)", logql)
+            ((selector, pipeline),) = split_fragments(logql)
+            matchers = re.findall(r'(\w+)\s*(=~|!~|!=|=)\s*"([^"]*)"', selector)
+            filters = [(t[:2], t[2:].strip()[1:-1]) for _kind, t in pipeline_stages(pipeline)]
+            totals: dict[tuple, int] = {}
+            for labels, lines in streams:
+                tests = {
+                    "=": lambda have, want: have == want,
+                    "!=": lambda have, want: have != want,
+                    "=~": lambda have, want: bool(re.fullmatch(want, have)),
+                    "!~": lambda have, want: not re.fullmatch(want, have),
+                }
+                if not all(tests[op](labels.get(key, ""), want) for key, op, want in matchers):
+                    continue
+                hits = sum(
+                    all(want in line if op == "|=" else bool(re.search(want, line)) for op, want in filters)
+                    for line in lines
+                )
+                if hits:
+                    key = tuple((k.strip(), labels[k.strip()]) for k in by.group(1).split(",") if k.strip() in labels)
+                    totals[key] = totals.get(key, 0) + hits
+            return [{"metric": dict(key), "value": [0, str(n)]} for key, n in totals.items()]
 
         return answer
 
@@ -748,9 +879,9 @@ def self_test() -> int:
         ]
     }
 
-    def run(estate: dict[str, int], reach: dict[str, int], subject: dict[str, int]) -> tuple[int, str]:
+    def run(streams: list[Stream]) -> tuple[int, str]:
         global query
-        query = fake(estate, reach, subject)
+        query = fake(streams)
         out = io.StringIO()
         saved = sys.argv
         sys.argv = ["check_loki_coverage.py", "est"]
@@ -770,14 +901,15 @@ def self_test() -> int:
             rules_dir = REPO / "stacks/est/loki/rules"
             rules_dir.mkdir(parents=True)
             (rules_dir / "auth.rules.yaml").write_text(yaml.safe_dump(rules), encoding="utf-8")
-            hosts = {"oracle": 900, "saruman": 400}
+            auth = ({"host": "oracle", "log_type": "authlog"}, ["session opened"])
+            guess = "sudo: pam_unix: incorrect password attempt"
 
-            code, out = run(hosts, {"oracle": 50}, {"saruman": 2})
+            code, out = run([auth, ({"host": "saruman", "log_type": "journal"}, [guess, guess])])
             check("a rule blind to a host producing its lines fails (#261)", 1, code)
-            check("and names the host", True, "cannot see saruman" in out)
-            code, out = run(hosts, {"oracle": 50}, {})
+            check("and names the host and the log type", True, "cannot see saruman" in out and "journal 2" in out)
+            code, out = run([auth, ({"host": "saruman", "log_type": "journal"}, ["quiet"])])
             check("a rule blind to a quiet host only warns", (0, True), (code, "WARN" in out))
-            code, out = run(hosts, {"oracle": 50, "saruman": 3}, {})
+            code, out = run([auth, ({"host": "saruman", "log_type": "authlog"}, ["quiet"])])
             check("a rule that reaches every host passes", (0, True), (code, "reaches all 2 hosts" in out))
             check(
                 "a rule not aggregated by host is skipped and named, not checked",
@@ -789,8 +921,100 @@ def self_test() -> int:
                 (True, False),
                 ("FirewallBlocks, GateRefused" in out, "GateRefused: reaches" in out),
             )
-            code, _ = run({}, {}, {})
+            code, _ = run([])
             check("a Loki with no host logs at all stops rather than passing", True, code != 0)
+            code, _ = run([({"log_type": "journal"}, ["no host label"])])
+            check("a stream with no host label is not a host", True, code != 0)
+
+            # #2355: the rules as they stood at 83cee888, over the streams those
+            # hosts ship. Saruman's varlog is package logs.
+            def kernel_rule(*selectors: str) -> None:
+                counts = " or ".join(
+                    f'sum by (host) (count_over_time({sel} |~ "Out of memory: Kill(ed)? process" [15m]))'
+                    for sel in selectors
+                )
+                group = {"name": "system", "rules": [{"alert": "KernelOomKill", "expr": f"({counts}) > 0"}]}
+                (rules_dir / "auth.rules.yaml").write_text(yaml.safe_dump({"groups": [group]}), encoding="utf-8")
+
+            def ships(host: str, log_type: str, *lines: str, **labels: str) -> Stream:
+                return {"host": host, "log_type": log_type, **labels}, list(lines)
+
+            files = '{log_type=~"syslog|varlog"}'
+            kernel = '{log_type="journal", transport="kernel"}'
+            oom = "Out of memory: Killed process 4242 (java)"
+            packages = ships("Saruman", "varlog", "status installed libc6", source="varlog")
+            quiet = [
+                ships("oracle", "syslog", "oracle kernel: eth0: link up", source="syslog"),
+                ships("oracle", "journal", "eth0: link up", transport="kernel"),
+                packages,
+                ships("Saruman", "journal", "vmbr0: port 1 entered forwarding state", transport="kernel"),
+            ]
+
+            kernel_rule(files)
+            code, out = run([*quiet, ships("Saruman", "journal", oom, transport="kernel")])
+            check(
+                "a rule that reaches a host only through an unrelated stream fails when its lines are elsewhere (#2355)",
+                (1, True, True),
+                (code, "FAIL" in out and "Saruman" in out, "journal 1" in out and "varlog" in out),
+            )
+            code, out = run(quiet)
+            check(
+                "and warns before any such line exists, naming the host and the log it does not read",
+                (0, True, False, 1),
+                (code, "only through varlog" in out, "reaches all" in out, out.count("WARN")),
+            )
+            code, out = run([*quiet, ships("golem", "varlog", "startup"), ships("golem", "journal", "up")])
+            check("a second host of the same shape does not vouch for the first", 2, out.count("only through varlog"))
+            code, out = run([*quiet, ships("oracle", "varlog", oom)])
+            check("nor does a part log that carried the line on another host", 1, out.count("only through varlog"))
+            code, out = run([*quiet, ships("Saruman", "varlog", oom)])
+            check("one that carried it on this host is a source for it", True, "reaches all 2" in out)
+
+            kernel_rule('{log_type="varlog"}')
+            code, out = run([packages, quiet[3]])
+            check("a rule about a part log alone is not told to read the system log", True, "reaches all 1" in out)
+            code, out = run([packages])
+            check("nor is one on a host that ships no system log", True, "reaches all 1" in out)
+
+            kernel_rule(files, kernel)
+            code, out = run([*quiet, ships("Saruman", "journal", oom, transport="kernel")])
+            check("the rule widened to the kernel's journal passes", (0, True), (code, "reaches all 2 hosts" in out))
+
+            # The kernel branch is quiet: what the rule reads is in its selector,
+            # not in whether the kernel happened to log today.
+            no_kernel = [*quiet[:3], ships("Saruman", "journal", "up", transport="syslog")]
+            code, out = run([*no_kernel, ships("Saruman", "journal", oom, transport="syslog")])
+            check(
+                "a logger line is narrowed out, not a failure, though the kernel's branch is quiet",
+                (0, True),
+                (code, "WARN" in out and "outside" in out),
+            )
+            code, out = run(no_kernel)
+            check("nor is a journal the rule selects called unread while that branch is quiet", 0, out.count("WARN"))
+            kernel_rule(files, '{log_type="journal", host!="Saruman", transport="kernel"}')
+            code, out = run([*no_kernel, ships("Saruman", "journal", oom, transport="kernel")])
+            check("a journal branch that leaves this host out does not read its journal", 1, code)
+
+            kernel_rule(kernel)
+            code, out = run(
+                [
+                    quiet[1],
+                    ships("oracle", "journal", oom, transport="syslog"),
+                    ships("oracle", "syslog", f"oracle logger: {oom}"),
+                ]
+            )
+            check(
+                "lines left out of a system log the rule reads are warned about, not failed (logger)",
+                (0, True),
+                (code, "WARN" in out and "outside" in out and "journal 1, syslog 1" in out),
+            )
+            code, out = run(
+                [
+                    ships("oracle", "journal", oom, transport="kernel"),
+                    ships("oracle", "syslog", f"oracle kernel: {oom}"),
+                ]
+            )
+            check("syslog's copy of a line the rule caught is nothing", (0, True), (code, "reaches all 1" in out))
     finally:
         REPO, query = saved_repo, saved_query
 
