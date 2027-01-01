@@ -20,6 +20,16 @@
 > are answered
 > ([postlund/pyatv#2929](https://github.com/postlund/pyatv/issues/2929)).
 > Adding them waits on that fix.
+>
+> **Added on 2026-12-31, and the third row stays as wide as it is.** With
+> ADR-0113's patch in place, Home Assistant added all four by address, with no
+> PIN and no change in the Home app. The ports were read from the container's
+> own connections, not the firewall log. Every session used `7000` and two
+> ports next to each other, and each new session took higher ones: `49273`
+> and `49274` rose to `49285` and `49286` over four more sessions on one
+> HomePod, and one that had just started began at `49170`. The HomePod counts
+> up from `49152`, so no narrower band would hold.
+> Companion's `49153` is advertised but was never connected to.
 
 ## Context
 
