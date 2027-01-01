@@ -29,6 +29,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+      issues: read                # without it, search answers an issue query with pull requests
     env:
       BRANCH: state/report
     steps:
