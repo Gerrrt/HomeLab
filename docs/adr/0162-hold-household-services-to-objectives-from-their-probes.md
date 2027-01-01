@@ -2,6 +2,11 @@
 
 **Status:** Accepted · 2026-12
 
+> [!NOTE]
+> [ADR-0239](0239-decline-the-monthly-household-service-report.md) declines
+> the monthly family service report that the Consequences below list as not
+> built. The text here is left as written, per ADR-0001 and ADR-0115.
+
 ## Context
 
 Every household service on `trinity` has a blackbox probe labelled
