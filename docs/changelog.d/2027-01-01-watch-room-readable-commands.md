@@ -3,4 +3,4 @@
   number, a plain sentence saying what it does, and colors for its parts. The
   screens clear at the start of each move, and a move lasts as long as its text
   takes to read: the relay now plays in about 1 min 50 s and the ten attack
-  tests in about 3 min 40 s. *Back* and *Next* step through the moves.
+  tests in about 4 min. *Back* and *Next* step through the moves.

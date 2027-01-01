@@ -127,7 +127,8 @@ export function screens(p) {
       // what it does comes first, and the typing starts once that is half read
       const wait = reading(r.means) / 2;
       rows.push({ pane: "ran", e, at: t, typed: (ms) => typed(Math.ceil(r.line.length * Math.max(0, Math.min(1, (ms - wait) / grow)))) });
-      t += wait + grow + wait + 900;
+      // a long command types faster than it reads, so it stays for the rest
+      t += wait + grow + Math.max(wait, reading(r.line) - grow) + 900;
     });
     const gap = Math.max(WIRE, (t - first) / (wire.length + 1));
     wire.forEach((w, i) =>
