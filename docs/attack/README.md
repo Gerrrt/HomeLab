@@ -16,15 +16,15 @@ All three are written by `scripts/attack_layer.py`. Do not edit them.
 In the [ATT&CK Navigator](https://mitre-attack.github.io/attack-navigator/),
 choose *Open Existing Layer*, then *Upload from local* with `layer.json`, or
 *Load from URL* with its raw GitHub URL on `main`. Techniques are coloured by
-score, highest first in each tactic, and hovering one shows which rules or
-exercises gave it the score.
+score, highest first in each tactic, and hovering one shows which rules,
+atomics or exercises gave it the score.
 
 ## What a score means
 
 | Score | Means | Evidence |
 | --- | --- | --- |
 | 1 | Configured | A rule names the technique, and nothing proves the rule fires |
-| 2 | Proved in CI | A rule naming it fires on a replayed event (Wazuh, `stacks/soc/wazuh/ruleset/tests/`) or a fixture line (Loki, `stacks/*/loki/tests/`) |
+| 2 | Proved in CI | A rule naming it fires on a replayed event (Wazuh, `stacks/soc/wazuh/ruleset/tests/`) or a fixture line (Loki, `stacks/*/loki/tests/`), or an Atomic Red Team test for it has every rule it expects replayed |
 | 3 | Seen on the lab | A recorded exercise in [`docs/exercises/`](../exercises/README.md) lists it |
 
 A 3 means a recorded exercise ran the technique and the exercises index does
@@ -46,6 +46,12 @@ rules claim and what has been proved, nothing more.
   subtechniques is listed, so a rule for T1558.003 scores that cell alone.
 - **Loki:** the `attack` annotation on a rule, comma-separated, in
   `stacks/*/loki/rules/*.rules.yaml`.
+- **Atomics:** the `technique` of each test in
+  [`atomics/catalogue.yaml`](../../atomics/catalogue.yaml)
+  ([ADR-0189](../adr/0189-run-pinned-atomic-red-team-tests-and-assert-what-the-soc-raised.md)),
+  counted only when every rule the test expects has a replay case tagged with
+  its GUID. This is how a technique only a stock Wazuh rule catches is scored:
+  stock rules are not in the ruleset above.
 - **Exercises:** the *Techniques* column of the exercises index. A recovery
   drill's row is left out: its techniques are the damage it rehearses
   recovery from.
