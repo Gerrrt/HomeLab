@@ -151,6 +151,7 @@ export function watchRoom(p) {
     const ol = p.make("ol", "", "steps");
     for (const s of run.steps) {
       const li = p.make("li");
+      li.title = s.name;
       const out = p.make("b");
       li.append(p.make("span", s.name), out, p.make("small", `on ${p.label(s.to)}, ${s.technique}`));
       ui.steps.push({ li, out });
@@ -218,6 +219,7 @@ export function watchRoom(p) {
       }
       clear();
       mine.over = true;
+      lines.close(); // the panel comes back, with every move and its result
       p.dress();
       ui.status.hidden = true; // the headline has the score
       ui.pause.textContent = "Play it again";
