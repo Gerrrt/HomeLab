@@ -19,8 +19,9 @@
 #
 # On gandalf, through its provider alias and in no pool: the range's
 # ragnarok (130), fimbulwinter (131) and gjallarhorn (132), ADR-0215's
-# Windows targets grendel (103) and fafnir (104), and the web target nidhogg
-# (105). Each block below says more.
+# Windows targets grendel (103) and fafnir (104), the web target nidhogg
+# (105), and ADR-0246's trial EDR server garm (106). Each block below says
+# more.
 #
 # Beside them is the proof guest, declared only under -var proof=true. It
 # exists to put a real secret, a cloud-init password, into real state, so the
@@ -350,6 +351,14 @@ module "guest" {
 # scripts/stage-web-target.sh brings in Docker and the images
 # (build-nidhogg.md). On demand, unwatched and not backed up (ADR-0017).
 #
+# garm (106), the Elastic server for one 30-day EDR trial (ADR-0246). Like
+# nidhogg its net0 is on vmbr1, beside grendel and fafnir, which have no route
+# off that bridge, and it has no gateway either. Its VMID is its last octet, as
+# theirs is. It is on vmbr0 once, for the build window in
+# trial-an-edr-on-the-range.md, moved by hand and moved back, so what is
+# declared here is the sealed state. On demand, not backed up, and destroyed
+# after the trial unless ADR-0246's verdict is to keep it.
+#
 # secure_boot is each guest's own, and must match its template's EFI disk: a
 # clone keeps the template's whatever is declared here, so a mismatch shows only
 # as a later plan that would swap the EFI disk for an empty one and reboot the
@@ -423,6 +432,23 @@ locals {
       extra_networks = []
       data_disks     = []
       ipv4           = { address = "172.30.30.105/24", gateway = null }
+      dns_servers    = []
+    }
+    garm = {
+      vm_id          = 106
+      on_boot        = false
+      template       = 901
+      bridge         = "vmbr1"
+      secure_boot    = true
+      cores          = 4
+      memory_mib     = 12288
+      disk_gib       = 100
+      tags           = ["edr", "range", "on-demand"]
+      username       = "gerrrt"
+      ssh_keys       = [trimspace(file(pathexpand(var.ssh_public_key_file)))]
+      extra_networks = []
+      data_disks     = []
+      ipv4           = { address = "172.30.30.106/24", gateway = null }
       dns_servers    = []
     }
   }

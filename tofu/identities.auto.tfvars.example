@@ -32,5 +32,6 @@ guest_identities = {
   grendel      = { mac_address = "BC:24:11:00:00:67" }
   fafnir       = { mac_address = "BC:24:11:00:00:68" }
   nidhogg      = { mac_address = "BC:24:11:00:00:69" }
+  garm         = { mac_address = "BC:24:11:00:00:6A" }
   gjallarhorn  = { mac_address = "BC:24:11:00:00:84" }
 }

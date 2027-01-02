@@ -99,7 +99,11 @@ Ansible, Sysmon and BloodHound each closed with its issue, and the record is in
      which moves it ahead of the others, and its code is written. Left: build
      `zodiark`, turn its scrape on, and record the exercise across the trust.
      → [runbook](runbooks/build-the-second-forest.md)
-  5. [#2417](https://github.com/Gerrrt/HomeLab/issues/2417) An EDR beyond Defender, on trial.
+  5. [#2417](https://github.com/Gerrrt/HomeLab/issues/2417) An EDR beyond Defender, on trial: Elastic Defend,
+     self-hosted on `vmbr1`. It depends on none of the others and may run at any time
+     ([ADR-0250](adr/0250-trial-elastic-defend-on-the-range-for-one-campaign.md)).
+     Left: build `garm`, run the campaign, record the verdict.
+     → [runbook](runbooks/trial-an-edr-on-the-range.md)
 
 ## last
 
