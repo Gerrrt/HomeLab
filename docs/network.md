@@ -1183,7 +1183,10 @@ Where things get broken on purpose.
   [`build-the-range-targets.md`](runbooks/build-the-range-targets.md) with
   Microsoft Defender left on
   ([ADR-0215](adr/0215-add-defender-on-windows-targets-on-gandalfs-no-egress-bridge.md)).
-  It sits on this segment single-homed, on
+  A sixth target, `nidhogg` (105) at `172.30.30.105`, is OWASP crAPI with Juice
+  Shop beside it. It is declared in `tofu/` and not built yet
+  ([`build-nidhogg.md`](runbooks/build-nidhogg.md)).
+  `gandalf` sits on this segment single-homed, on
   `neo`'s untagged `ether20`, at `10.0.30.30`: a static below `.100`, with a
   reservation. Its Intel AMT, which would be the name `ifrit`, is disabled
   ([ADR-0106](adr/0106-name-the-range-host-gandalf-and-leave-ifrit-to-its-disabled-amt.md)).

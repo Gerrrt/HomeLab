@@ -89,7 +89,9 @@ Ansible, Sysmon and BloodHound each closed with its issue, and the record is in
   1. [#2413](https://github.com/Gerrrt/HomeLab/issues/2413) AD CS, with ESC1 to ESC8 as switches. Gate: an ADR of its own,
      and the template rebuild (#2367).
   2. [#2414](https://github.com/Gerrrt/HomeLab/issues/2414) A web and API target on `gandalf`. It depends on none of the
-     others and can move to any slot.
+     others and can move to any slot. `nidhogg` is declared and its staging is
+     rehearsed; what is left is the build and the memory reading.
+     → [runbook](runbooks/build-nidhogg.md)
   3. [#2415](https://github.com/Gerrrt/HomeLab/issues/2415) A domain-joined Linux host.
   4. [#2416](https://github.com/Gerrrt/HomeLab/issues/2416) A second forest with a trust. Gate: an ADR of its own.
   5. [#2417](https://github.com/Gerrrt/HomeLab/issues/2417) An EDR beyond Defender, on trial.
