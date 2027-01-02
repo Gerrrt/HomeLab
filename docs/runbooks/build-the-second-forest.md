@@ -19,12 +19,15 @@ reuses the lab domain's roles.
 Until §5 is done, `zodiark` is in the inventory and cannot answer, so:
 
 - run `verify.yml` as `ansible-playbook verify.yml --limit lab_domain`;
-- `scripts/lab-known-hosts.sh` stops at `zodiark` and keeps the old file.
+- name the guests when you pin host keys: `scripts/lab-known-hosts.sh titan`, for
+  example, after `titan` is rebuilt. Without a name it reads every guest in the
+  inventory, stops at `zodiark` and keeps the old file.
 
 ## 1. Three passwords, on `phoenix`
 
 They must not be the lab domain's. With a password in common, one forest's hash
-opens the other and no trust is needed. The playbook refuses to run if any match.
+opens the other and no trust is needed. The playbook refuses to run if any match,
+or if the weak one below is also an administrator's.
 
 Generate the two nobody types. This replaces any earlier pair, so on a live
 forest it loses the working password. Run it for a new one only:
@@ -122,7 +125,7 @@ the forest that is not there yet:
 
 ```bash
 set -a; . ~/.config/proxmox/phoenix.env; set +a
-scripts/lab-known-hosts.sh
+scripts/lab-known-hosts.sh zodiark     # the other six keep their keys
 ```
 
 ```bash
@@ -189,6 +192,9 @@ ansible-playbook second-forest.yml --tags trust,roast
 ansible-playbook verify.yml
 ```
 
+`verify.yml` asks `leviathan` too. The change reaches it by replication, so
+that step can wait up to ten minutes.
+
 Wazuh must raise **homelab-100138** on `bahamut` and on `zodiark` when the trust
 is made, and again when it is removed. If either is missing on the first run,
 read the event itself on that DC (4706 or 4707, Security log). Correct the
@@ -226,9 +232,9 @@ again.
 Afterwards:
 
 - Switch both off and run a plain `verify.yml`.
-- Step 4 needs `ivalice.internal`'s `krbtgt` key. Restore `zodiark` from before
-  the exercise, or reset that account's password twice, before the trust is next
-  switched on.
+- Step 4 needs `ivalice.internal`'s `krbtgt` key. Before the trust is next
+  switched on, reset that account's password twice, or rebuild the forest (§9).
+  Restoring `zodiark` from a backup is not enough: it brings back the same key.
 - The pull request that adds the exercise finishes the issue.
 
 ## 9. Rebuild it when the evaluation runs out

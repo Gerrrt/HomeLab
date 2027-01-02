@@ -44,16 +44,28 @@
     - name: Refuse to run with a password both forests share
       ansible.builtin.assert:
         that: >-
-          [second.lab_admin_password, second.lab_dsrm_password] | intersect(
+          [second.lab_admin_password, second.lab_dsrm_password, second.lab_weak_password]
+          | select | intersect(
             [first.lab_admin_password, first.lab_dsrm_password,
              first.lab_member_admin_password, first.lab_tier0_admin_password,
-             first.lab_tier_admin_password]) | length == 0
+             first.lab_tier_admin_password, first.lab_endpoint_admin_password,
+             first.lab_weak_password]) | length == 0
         fail_msg: >-
           A LAB_FOREST2_ password is also one of the lab domain's. Generate a new
           one: a shared password opens each forest with the other's hash.
         quiet: true
       vars:
         first: "{{ hostvars[groups['dc_primary'][0]] }}"
+        second: "{{ hostvars[groups['second_forest'][0]] }}"
+
+    - name: Refuse to run if the password meant to be cracked is an administrator's
+      ansible.builtin.assert:
+        that: second.lab_weak_password not in [second.lab_admin_password, second.lab_dsrm_password]
+        fail_msg: >-
+          LAB_FOREST2_WEAK_PASSWORD is also this forest's Administrator or DSRM
+          password. Roasting svc-ledger would hand over the DC.
+        quiet: true
+      vars:
         second: "{{ hostvars[groups['second_forest'][0]] }}"
 
 - name: The guest — name, address, build password rotated
@@ -123,14 +135,22 @@
   hosts: second_forest
   gather_facts: false
   pre_tasks:
-    - name: Its weak password is set, and is this forest's own
+    # An extra var outranks group_vars, so the lab domain's switch given here
+    # would make this forest's account while verify.yml expects it absent.
+    - name: Only second_forest_roast_state decides this
       ansible.builtin.assert:
-        that:
-          - lab_weak_password | length >= 1
-          - lab_weak_password != hostvars[groups['dc_primary'][0]].lab_weak_password
+        that: weakness_kerberoast_state == second_forest_roast_state | default('absent')
         fail_msg: >-
-          LAB_FOREST2_WEAK_PASSWORD is missing from phoenix.env, or is the lab
-          domain's LAB_WEAK_PASSWORD. Cracking one must not hand over the other.
+          weakness_kerberoast_state is the lab domain's switch. Use
+          second_forest_roast_state for the account in {{ lab_domain }}.
+        quiet: true
+      tags: [roast]
+
+    # That it is no other account's password is checked at the top.
+    - name: Its weak password is set
+      ansible.builtin.assert:
+        that: lab_weak_password | length >= 1
+        fail_msg: LAB_FOREST2_WEAK_PASSWORD is missing from phoenix.env.
         quiet: true
       when: weakness_kerberoast_state == 'present'
       tags: [roast]

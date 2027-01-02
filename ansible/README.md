@@ -12,7 +12,7 @@ to run it.
 
 ```bash
 set -a; . ~/.config/proxmox/phoenix.env; set +a
-scripts/lab-known-hosts.sh                       # after any guest is rebuilt
+scripts/lab-known-hosts.sh titan                 # after that guest is rebuilt
 cd ansible
 ansible-playbook lab-domain.yml --check --diff   # what would change (existing domain only)
 ansible-playbook lab-domain.yml                  # apply
@@ -20,7 +20,7 @@ ansible-playbook verify.yml                      # read-only proof
 ```
 
 `zodiark` is not built yet. Until it is, run `verify.yml` with
-`--limit lab_domain`.
+`--limit lab_domain`, and give `lab-known-hosts.sh` the guests to read.
 
 **What `--check` reports instead of doing.** On a guest this playbook has
 never touched, `base` would create `C:\ProgramData\lab`, but check mode does

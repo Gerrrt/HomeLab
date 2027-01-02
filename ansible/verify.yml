@@ -878,7 +878,7 @@
           $r['the spooler is stopped and disabled'] =
             [bool]($spl -and $spl.Status -eq 'Stopped' -and $spl.StartType -eq 'Disabled')
           $u = Get-ADUser -Filter "SamAccountName -eq '$RoastAccount'" `
-            -Properties servicePrincipalName, 'msDS-SupportedEncryptionTypes'
+            -Properties servicePrincipalName, 'msDS-SupportedEncryptionTypes' -ErrorAction Stop
           $r['roast matches its toggle'] = if ($RoastState -eq 'present') {
             [bool]($u -and $u.Enabled -and $u.servicePrincipalName -contains $RoastSpn)
           } else { -not $u }
@@ -900,42 +900,52 @@
 
 # The trust, from each end. Absent by default, so a plain run proves that no
 # trust to any domain, no forwarder and no trust account is left on either side.
+# leviathan is asked as well: the forwarder and the trust reach it by replication,
+# which takes minutes, so it is asked again until it agrees or the time is up.
+# Every read stops on an error: an unanswered query must not count as "none".
 - name: Verify that the forest trust is as its switch says
-  hosts: dc_primary:second_forest
+  hosts: dcs:second_forest
   gather_facts: false
   tasks:
     - name: Ask each end
       ansible.windows.win_powershell:
+        error_action: stop
         parameters:
+          Patience: "{{ 600 if inventory_hostname in groups['dc_replica'] else 0 }}"
           State: "{{ forest_trust_state | default('absent') }}"
           FarDomain: "{{ hostvars[groups[lab_trust_partner_group][0]].lab_domain }}"
           FarNetbios: "{{ hostvars[groups[lab_trust_partner_group][0]].lab_netbios }}"
           FarDns: "{{ hostvars[groups[lab_trust_partner_group][0]].lab_dc_addresses }}"
         script: |
-          param([string]$State, [string]$FarDomain, [string]$FarNetbios, [string[]]$FarDns)
+          param([int]$Patience, [string]$State, [string]$FarDomain, [string]$FarNetbios, [string[]]$FarDns)
           $Ansible.Changed = $false
-          $r = [ordered]@{}
-          $trusts = @(Get-ADObject -SearchBase "CN=System,$((Get-ADDomain).DistinguishedName)" -SearchScope OneLevel `
-            -LDAPFilter '(objectClass=trustedDomain)' -Properties trustPartner, trustDirection, trustAttributes)
-          $zones = @(Get-DnsServerZone | Where-Object ZoneType -eq 'Forwarder')
-          if ($State -eq 'present') {
-            $t = $trusts | Where-Object trustPartner -eq $FarDomain
-            $r["the one trust is with $FarDomain"] = [bool]($t -and $trusts.Count -eq 1)
-            $bits = [int]$t.trustAttributes
-            $r['it is two-way'] = ([int]$t.trustDirection -eq 3)
-            $r['it is a forest trust'] = [bool]($bits -band 0x8)
-            # TREAT_AS_EXTERNAL lets SIDs of other domains through the filter.
-            $r['SID filtering is not relaxed'] = [bool]($t -and -not ($bits -band 0x40))
-            $r['no full ticket is delegated across'] = [bool]($t -and -not ($bits -band 0x800))
-            $r["only $FarDomain is forwarded, to its own DCs"] = ($zones.Count -eq 1 -and
-              $zones[0].ZoneName -eq $FarDomain -and
-              (@($zones[0].MasterServers.IPAddressToString) -join ',') -eq ($FarDns -join ','))
-          } else {
-            $r['no trust with any domain'] = ($trusts.Count -eq 0)
-            $r['no conditional forwarder'] = ($zones.Count -eq 0)
-            # The account the other forest signs in with over the trust.
-            $sam = $FarNetbios + '$'
-            $r["no trust account $sam"] = -not (Get-ADObject -LDAPFilter "(sAMAccountName=$sam)")
+          $give = (Get-Date).AddSeconds($Patience)
+          while ($true) {
+            $r = [ordered]@{}
+            $trusts = @(Get-ADObject -SearchBase "CN=System,$((Get-ADDomain).DistinguishedName)" -SearchScope OneLevel `
+              -LDAPFilter '(objectClass=trustedDomain)' -Properties trustPartner, trustDirection, trustAttributes)
+            $zones = @(Get-DnsServerZone | Where-Object ZoneType -eq 'Forwarder')
+            if ($State -eq 'present') {
+              $t = $trusts | Where-Object trustPartner -eq $FarDomain
+              $r["the one trust is with $FarDomain"] = [bool]($t -and $trusts.Count -eq 1)
+              $bits = [int]$t.trustAttributes
+              $r['it is two-way'] = ([int]$t.trustDirection -eq 3)
+              $r['it is a forest trust'] = [bool]($bits -band 0x8)
+              # TREAT_AS_EXTERNAL lets SIDs of other domains through the filter.
+              $r['SID filtering is not relaxed'] = [bool]($t -and -not ($bits -band 0x40))
+              $r['no full ticket is delegated across'] = [bool]($t -and -not ($bits -band 0x800))
+              $r["only $FarDomain is forwarded, to its own DCs"] = ($zones.Count -eq 1 -and
+                $zones[0].ZoneName -eq $FarDomain -and
+                (@($zones[0].MasterServers.IPAddressToString) -join ',') -eq ($FarDns -join ','))
+            } else {
+              $r['no trust with any domain'] = ($trusts.Count -eq 0)
+              $r['no conditional forwarder'] = ($zones.Count -eq 0)
+              # The account the other forest signs in with over the trust.
+              $sam = $FarNetbios + '$'
+              $r["no trust account $sam"] = -not (Get-ADObject -LDAPFilter "(sAMAccountName=$sam)")
+            }
+            if ($r.Values -notcontains $false -or (Get-Date) -gt $give) { break }
+            Start-Sleep -Seconds 15
           }
           $r
       register: verify_trust_answer

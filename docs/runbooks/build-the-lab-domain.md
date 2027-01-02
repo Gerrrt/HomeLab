@@ -520,7 +520,7 @@ skips step 4.
 
    ```bash
    set -a; . ~/.config/proxmox/phoenix.env; set +a
-   scripts/lab-known-hosts.sh       # PASS and a SHA256 fingerprint per guest
+   scripts/lab-known-hosts.sh bahamut leviathan titan ramuh carbuncle siren
    ```
 
 8. **Configure, one stage at a time.** On a fresh domain `--check` cannot see
