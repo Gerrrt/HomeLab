@@ -82,7 +82,7 @@ gpos_defs:
   # refusal is a 4769 the rule catches.
   # #2568 adds Detailed File Share: a 5145 names the pipe a caller opens over
   # IPC$, and from where, which is how a coercion over \efsrpc or \spoolss
-  # shows (rules 100137 and 100132). Sysmon does not record either pipe: the
+  # shows (rules 100142 and 100132). Sysmon does not record either pipe: the
   # vendored config leaves one out and excludes the other. There is no SACL to
   # narrow it, so every SYSVOL file a member reads is an event too.
   - name: Lab - Audit Domain Controllers

@@ -1,13 +1,13 @@
 - **The steps that set up an unconstrained delegation relay now have rules.**
   The [2026-12-28 exercise](../exercises/2026-12-28-ucd.md) found four that
   raised nothing. Each has one now, proved on replayed events only:
-  - `homelab-100134`: an additional DNS name added to a computer account.
-  - `homelab-100135`: a computer's Kerberos encryption types set to a value
+  - `homelab-100139`: an additional DNS name added to a computer account.
+  - `homelab-100140`: a computer's Kerberos encryption types set to a value
     that is not a known-good one. Windows writes 28 itself at boot, so the rule
     reads the value, which the custom decoder now keeps.
-  - `homelab-100136`: an RC4 or DES service ticket granted. 100131 saw only the
+  - `homelab-100141`: an RC4 or DES service ticket granted. 100131 saw only the
     refused request.
-  - `homelab-100137`: the `\efsrpc` pipe opened on a DC, the MS-EFSR coercion.
+  - `homelab-100142`: the `\efsrpc` pipe opened on a DC, the MS-EFSR coercion.
     The same calls over `\lsarpc` or straight over TCP are still not seen, and
     the exercise's records do not say which way its coercion went.
   - **The DCs did not log most of this.** `ds_audit` now audits writes to the

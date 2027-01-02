@@ -1117,10 +1117,10 @@ which reads the Security log of whichever host was signed in to. The levels are 
 | 100131 | 12 | 4769 refused with encryption type `0xffffffff` (`0xe`): an RC4 downgrade | `kerberoast` |
 | 100132 | 12 | 5145 opening the `\spoolss` pipe on a DC | `spooler` |
 | 100133 | none (5.0 only) | 4624 over the network or RDP as a weakness tag's `svc-` account, from any address but `ramuh`'s | any tag whose account was cracked |
-| 100134 | none (5.0 only) | 5136 adding an additional DNS name to a computer account | `ucd`, the relay's setup |
-| 100135 | none (5.0 only) | 5136 setting a computer's encryption types to anything but 24, 28, 31, 2147483640 or 2147483644 | `ucd`, the relay's setup |
-| 100136 | none (5.0 only) | 4769 granted with an RC4 or DES ticket | `ucd`, and any account downgraded from AES |
-| 100137 | none (5.0 only) | 5145 opening the `\efsrpc` pipe on a DC | none needed: every DC answers it |
+| 100139 | none (5.0 only) | 5136 adding an additional DNS name to a computer account | `ucd`, the relay's setup |
+| 100140 | none (5.0 only) | 5136 setting a computer's encryption types to anything but 24, 28, 31, 2147483640 or 2147483644 | `ucd`, the relay's setup |
+| 100141 | none (5.0 only) | 4769 granted with an RC4 or DES ticket | `ucd`, and any account downgraded from AES |
+| 100142 | none (5.0 only) | 5145 opening the `\efsrpc` pipe on a DC | none needed: every DC answers it |
 
 Three were seen on the lab on 2026-12-23, on Wazuh 4.x: 100122
 ([exercise](../exercises/2026-12-23-asreproast.md)), 100123
@@ -1149,17 +1149,17 @@ documentation. Limits:
   user's stolen credential raises nothing
   ([#2433](https://github.com/Gerrrt/HomeLab/issues/2433)). A new weakness
   account must be added to it; `scripts/wazuh5_ruleset.py check` fails until it is.
-- 100132 and 100137 see a coercion only when it opens that pipe. MS-EFSR also
+- 100132 and 100142 see a coercion only when it opens that pipe. MS-EFSR also
   answers on `\lsarpc`, which every member opens, and may answer straight over
   TCP; neither raises anything. On the next coercion exercise, read the DC's
   5145s as well as the alert, to learn which way the tool went.
-- 100134 also fires when a computer is renamed or given a name with
+- 100139 also fires when a computer is renamed or given a name with
   `netdom computername /add`.
-- 100135 lists the good values because Windows writes the attribute itself at
+- 100140 lists the good values because Windows writes the attribute itself at
   every boot. A Group Policy that sets another list needs its value added.
   Before loading the rule, compare the list with what the lab has:
   `Get-ADComputer -Filter * -Properties msDS-SupportedEncryptionTypes | Select-Object Name, msDS-SupportedEncryptionTypes`.
-- An RC4 ticket for a user account's service raises 100123 and 100136 both.
+- An RC4 ticket for a user account's service raises 100123 and 100141 both.
 
 `unsigned_ldap` has no rule for its use.
 

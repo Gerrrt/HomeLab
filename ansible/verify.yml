@@ -428,7 +428,7 @@
             $r['Kerberos Service Ticket Operations audits failure'] =
               ((& $audited '0CCE9240-69AE-11D9-BED3-505054503030') -match 'Failure')
             # #2568: a 5145 is the only record of a caller opening \efsrpc or
-            # \spoolss on a DC; rules 100137 and 100132 read it.
+            # \spoolss on a DC; rules 100142 and 100132 read it.
             $r['Detailed File Share is audited'] =
               ((& $audited '0CCE9244-69AE-11D9-BED3-505054503030') -match 'Success')
           }

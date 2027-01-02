@@ -1,5 +1,5 @@
 {
-  "about": "On Wazuh 5.0 (ADR-0219). Ported case for case from 4.14's, against homelab-100120 to homelab-100125 and homelab-100131 to homelab-100137. scripts/wazuh5_ruleset.py replay runs each through the indexer's logtest. soc's file says where its events come from: The #449 and ADR-0141 weaknesses being USED, against rules 100122 to 100125, and near misses that must stay quiet: AS-REP roasting, a single-SPN Kerberoast, S4U2Proxy delegation and a computer account made from the quota. The events are built from Microsoft's field documentation, not captured on the lab. Windows writes - in an unused field and the manager's decoder drops it, so the cases carry the - as a DC would. The cases for homelab-100132 to homelab-100137 were written for 5.0 and have no 4.14 twin; those for 100134 to 100137 follow the relay setup of docs/exercises/2026-12-28-ucd.md (#2568).",
+  "about": "On Wazuh 5.0 (ADR-0219). Ported case for case from 4.14's, against homelab-100120 to homelab-100125 and homelab-100131 to homelab-100142. scripts/wazuh5_ruleset.py replay runs each through the indexer's logtest. soc's file says where its events come from: The #449 and ADR-0141 weaknesses being USED, against rules 100122 to 100125, and near misses that must stay quiet: AS-REP roasting, a single-SPN Kerberoast, S4U2Proxy delegation and a computer account made from the quota. The events are built from Microsoft's field documentation, not captured on the lab. Windows writes - in an unused field and the manager's decoder drops it, so the cases carry the - as a DC would. The cases for homelab-100132 to homelab-100142 were written for 5.0 and have no 4.14 twin; those for 100139 to 100142 follow the relay setup of docs/exercises/2026-12-28-ucd.md (#2568).",
   "cases": [
     {
       "name": "a TGT without pre-authentication fires homelab-100122",
@@ -512,7 +512,7 @@
       "expect": null
     },
     {
-      "name": "a computer adding a DNS name to itself fires homelab-100134",
+      "name": "a computer adding a DNS name to itself fires homelab-100139",
       "event": 5136,
       "outcome": "success",
       "computer": "bahamut",
@@ -525,10 +525,10 @@
         "AttributeValue": "relay.ad.matrix.elysium",
         "OperationType": "%%14674"
       },
-      "expect": "homelab-100134"
+      "expect": "homelab-100139"
     },
     {
-      "name": "the same name added by someone else fires homelab-100134",
+      "name": "the same name added by someone else fires homelab-100139",
       "event": 5136,
       "outcome": "success",
       "computer": "bahamut",
@@ -541,7 +541,7 @@
         "AttributeValue": "relay.ad.matrix.elysium",
         "OperationType": "%%14674"
       },
-      "expect": "homelab-100134"
+      "expect": "homelab-100139"
     },
     {
       "name": "a computer dropping an additional DNS name does not",
@@ -576,7 +576,7 @@
       "expect": null
     },
     {
-      "name": "a computer setting itself to RC4 only fires homelab-100135",
+      "name": "a computer setting itself to RC4 only fires homelab-100140",
       "event": 5136,
       "outcome": "success",
       "computer": "bahamut",
@@ -589,10 +589,10 @@
         "AttributeValue": "4",
         "OperationType": "%%14674"
       },
-      "expect": "homelab-100135"
+      "expect": "homelab-100140"
     },
     {
-      "name": "RC4 only with an unrelated flag set fires homelab-100135",
+      "name": "RC4 only with an unrelated flag set fires homelab-100140",
       "event": 5136,
       "outcome": "success",
       "computer": "bahamut",
@@ -605,10 +605,10 @@
         "AttributeValue": "65540",
         "OperationType": "%%14674"
       },
-      "expect": "homelab-100135"
+      "expect": "homelab-100140"
     },
     {
-      "name": "RC4 with an AES session key fires homelab-100135",
+      "name": "RC4 with an AES session key fires homelab-100140",
       "event": 5136,
       "outcome": "success",
       "computer": "bahamut",
@@ -621,7 +621,7 @@
         "AttributeValue": "36",
         "OperationType": "%%14674"
       },
-      "expect": "homelab-100135"
+      "expect": "homelab-100140"
     },
     {
       "name": "the value Windows writes at boot (28) does not",
@@ -688,7 +688,7 @@
       "expect": null
     },
     {
-      "name": "an RC4 ticket for a computer's service fires homelab-100136",
+      "name": "an RC4 ticket for a computer's service fires homelab-100141",
       "event": 4769,
       "outcome": "success",
       "computer": "bahamut",
@@ -701,10 +701,10 @@
         "Status": "0x0",
         "TransmittedServices": "-"
       },
-      "expect": "homelab-100136"
+      "expect": "homelab-100141"
     },
     {
-      "name": "a DES ticket fires homelab-100136",
+      "name": "a DES ticket fires homelab-100141",
       "event": 4769,
       "outcome": "success",
       "computer": "bahamut",
@@ -717,10 +717,10 @@
         "Status": "0x0",
         "TransmittedServices": "-"
       },
-      "expect": "homelab-100136"
+      "expect": "homelab-100141"
     },
     {
-      "name": "an RC4 ticket for a user account's SPN fires homelab-100123 and homelab-100136",
+      "name": "an RC4 ticket for a user account's SPN fires homelab-100123 and homelab-100141",
       "event": 4769,
       "outcome": "success",
       "computer": "bahamut",
@@ -735,7 +735,7 @@
       },
       "expect": [
         "homelab-100123",
-        "homelab-100136"
+        "homelab-100141"
       ]
     },
     {
@@ -771,7 +771,7 @@
       "expect": "homelab-100120"
     },
     {
-      "name": "the \\efsrpc pipe opened on a DC fires homelab-100137",
+      "name": "the \\efsrpc pipe opened on a DC fires homelab-100142",
       "event": 5145,
       "outcome": "success",
       "computer": "bahamut",
@@ -786,10 +786,10 @@
         "RelativeTargetName": "efsrpc",
         "AccessMask": "0x12019f"
       },
-      "expect": "homelab-100137"
+      "expect": "homelab-100142"
     },
     {
-      "name": "the same on the other DC, by its full name, fires homelab-100137",
+      "name": "the same on the other DC, by its full name, fires homelab-100142",
       "event": 5145,
       "outcome": "success",
       "computer": "leviathan.ad.matrix.elysium",
@@ -804,7 +804,7 @@
         "RelativeTargetName": "efsrpc",
         "AccessMask": "0x12019f"
       },
-      "expect": "homelab-100137"
+      "expect": "homelab-100142"
     },
     {
       "name": "the \\efsrpc pipe opened on a member server does not",
