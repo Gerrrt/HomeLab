@@ -39,9 +39,17 @@
           - lab_admin_password | length >= 14
           - lab_dsrm_password | length >= 14
           - lab_tier_admin_password | length >= 14
+          - lab_tier0_admin_password | length >= 14
+          - lab_member_admin_password | length >= 14
+          # ADR-0246: shared, a hash taken from a member would open a DC.
+          - >-
+            [lab_admin_password, lab_member_admin_password, lab_tier0_admin_password,
+            lab_tier_admin_password] | unique(case_sensitive=true) | length == 4
         fail_msg: >-
-          LAB_ADMIN_PASSWORD, LAB_DSRM_PASSWORD or LAB_TIER_ADMIN_PASSWORD is
-          missing or shorter than 14 characters. Export phoenix.env first:
+          LAB_ADMIN_PASSWORD, LAB_MEMBER_ADMIN_PASSWORD, LAB_DSRM_PASSWORD,
+          LAB_TIER_ADMIN_PASSWORD or LAB_TIER0_ADMIN_PASSWORD is missing or
+          shorter than 14 characters, or two of them other than the DSRM one are
+          the same. Export phoenix.env first:
           set -a; . ~/.config/proxmox/phoenix.env; set +a
         quiet: true
 
@@ -97,6 +105,18 @@
   gather_facts: false
   roles:
     - role: tiers
+      tags: [tiers]
+
+# ADR-0246: before the gpos stage, which refuses Domain Admins the members. In
+# the other order no domain account could administer one in between. Fatal to
+# the whole run for the same reason: gpos runs on bahamut, which would carry on
+# after titan or ramuh had failed here.
+- name: Tier 1 Admins administers the member servers
+  hosts: members
+  gather_facts: false
+  any_errors_fatal: true
+  roles:
+    - role: tier1_admin
       tags: [tiers]
 
 # #2412: managed local passwords and a managed service account, correctly

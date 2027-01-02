@@ -102,4 +102,13 @@ regexes = [
   # original — the history scan would stay red after a successful purge, and a
   # purge you cannot prove worked is worth very little.
   '''REDACTED-ROTATED-CREDENTIAL''',
+  # OWASP crAPI's public names in range/web-target/compose.yaml and
+  # scripts/stage-web-target.sh (#2414). Its `crapi-community` service and
+  # image end in `community:`, which snmp-community-plaintext reads as an SNMP
+  # string, and CRAPI_COMMIT reads as an API key. Each is anchored to the one
+  # value: a service key followed by `image:`, an image digest, and the public
+  # v1.1.6 commit.
+  '''^community:\n\s+image:$''',
+  '''^community:latest@sha256:[0-9a-f]{64}$''',
+  '''^700f03d12a392d9e408260b4beae72ed02a4a1a4$''',
 ]

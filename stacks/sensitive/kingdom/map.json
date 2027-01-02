@@ -540,7 +540,7 @@
       "label": "practice targets",
       "zone": "range",
       "depends_on": "gandalf",
-      "what": "Three machines built to be broken into.",
+      "what": "Machines built to be broken into.",
       "drawn_as": "the Colosseum",
       "because": "fighters go there to practise",
       "source": {
@@ -548,7 +548,8 @@
         "names": [
           "ms2",
           "ms3-ub1404",
-          "mrrobot"
+          "mrrobot",
+          "nidhogg"
         ]
       }
     }

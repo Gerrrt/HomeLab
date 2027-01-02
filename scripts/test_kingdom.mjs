@@ -26,7 +26,7 @@ const ids = Object.keys(B);
 const NOW = 1_800_000_000_000;
 
 // A lab with nothing wrong: every source answers, the on-demand guests are off.
-const IDLE = ["ms2", "ms3-ub1404", "mrrobot"];
+const IDLE = ["ms2", "ms3-ub1404", "mrrobot", "nidhogg"];
 const row = (metric, v = 1) => ({ metric, value: [NOW / 1000, String(v)] });
 const named = (kind) => ids.filter((id) => B[id].source.kind === kind);
 function lab(change = () => {}) {
