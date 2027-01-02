@@ -61,7 +61,7 @@
     {
       "techniqueID": "T1046",
       "score": 2,
-      "comment": "Loki IoTAttemptedLateralMovement (proved in CI): IoT probing the house on {{ $labels.interface }}: >10 destinations or >200 blocks in 10m; Loki GuestAttemptedLateralMovement (proved in CI): Guest probing the house on {{ $labels.interface }}: >10 destinations or >400 blocks in 10m; Loki LabAttemptedLateralMovement (proved in CI): {{ $value }} blocked lab\u2192house attempts in 10 minutes on {{ $labels.interface }}; Loki MediaAttemptedLateralMovement (proved in CI): {{ $value }} blocked media\u2192internal attempts in 10 minutes on {{ $labels.interface }}; Loki DecoyTouched (proved in CI): {{ $labels.src_host }} connected to the decoy on port {{ $labels.dst_port }}",
+      "comment": "Loki IoTAttemptedLateralMovement (proved in CI): IoT probing the house on {{ $labels.interface }}: >10 destinations or >200 blocks in 10m; Loki GuestAttemptedLateralMovement (proved in CI): Guest probing the house on {{ $labels.interface }}: >10 address:port pairs or >400 blocks in 10m; Loki LabAttemptedLateralMovement (proved in CI): {{ $value }} blocked lab\u2192house attempts in 10 minutes on {{ $labels.interface }}; Loki MediaAttemptedLateralMovement (proved in CI): {{ $value }} blocked media\u2192internal attempts in 10 minutes on {{ $labels.interface }}; Loki DecoyTouched (proved in CI): {{ $labels.src_host }} connected to the decoy on port {{ $labels.dst_port }}",
       "enabled": true,
       "showSubtechniques": false
     },
@@ -195,6 +195,13 @@
       "techniqueID": "T1482",
       "score": 3,
       "comment": "Wazuh homelab-nltest-domain-trusts (proved in CI): Domain trusts or controllers listed with nltest: ...; atomic 2e22641d (proved in CI): raises homelab-nltest-domain-trusts on carbuncle; exercise 2026-12-31 (seen on the lab): 10 of 10 tests raised every expected finding, in 0.8 to 9.6 seconds. The script first called two of them missed, a naming mismatch fixed with this record; exercise 2026-12-08 (seen on the lab): 7 of 7 tests raised every expected alert",
+      "enabled": true,
+      "showSubtechniques": false
+    },
+    {
+      "techniqueID": "T1484.002",
+      "score": 2,
+      "comment": "Wazuh homelab-100138 (proved in CI): Domain trust created, removed or changed by ...",
       "enabled": true,
       "showSubtechniques": false
     },

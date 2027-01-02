@@ -1289,14 +1289,14 @@ groups:
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#security-warnings"
           first_step: "Find the source in filterlog, then match it in the Kea lease log"
           attack: "T1046"
-          summary: "Guest probing the house on {{ $labels.interface }}: >10 destinations or >400 blocks in 10m"
+          summary: "Guest probing the house on {{ $labels.interface }}: >10 address:port pairs or >400 blocks in 10m"
           description: >-
             Segmentation held. Something on the guest segment is trying to
             reach the rest of the house, toward more than 10 distinct
-            destinations or with more than 400 blocked lines in ten minutes.
-            Read the source address and the destinations from the filterlog
-            lines, match the address to a device in the Kea lease log, and
-            decide whether it is a misconfigured guest or a scan.
+            destination:port pairs or with more than 400 blocked lines in ten
+            minutes. Read the source address and the destinations from the
+            filterlog lines, match the address to a device in the Kea lease
+            log, and decide whether it is a misconfigured guest or a scan.
 
       - alert: LabAttemptedLateralMovement
         # The guest rule's twin for the lab: correctly BLOCKED attempts from

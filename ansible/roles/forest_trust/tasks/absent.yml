@@ -1,0 +1,39 @@
+---
+# Each DC removes its own end and asks nothing of the other, so the trust can be
+# taken down with the far DC off. The far end then goes on its next run.
+
+- name: Remove this end of the trust
+  ansible.windows.win_powershell:
+    script: |
+      [CmdletBinding(SupportsShouldProcess)]
+      param([string]$NearDomain, [pscredential]$NearAdmin, [string]$FarDomain)
+      $Ansible.Changed = $true
+      if ($Ansible.CheckMode) { return }
+      $ad = 'System.DirectoryServices.ActiveDirectory'
+      $context = New-Object "$ad.DirectoryContext" -ArgumentList 'Forest', $NearDomain, $NearAdmin.UserName,
+        $NearAdmin.GetNetworkCredential().Password
+      ("$ad.Forest" -as [type])::GetForest($context).DeleteLocalSideOfTrustRelationship($FarDomain)
+    parameters:
+      NearDomain: "{{ lab_domain }}"
+      FarDomain: "{{ forest_trust_far_domain }}"
+    sensitive_parameters:
+      - name: NearAdmin
+        username: '{{ lab_netbios }}\{{ ansible_user }}'
+        password: "{{ lab_admin_password }}"
+    error_action: stop
+  when: forest_trust_here.output[0] | bool
+
+- name: Stop forwarding the other forest's zone
+  ansible.windows.win_powershell:
+    script: |
+      [CmdletBinding(SupportsShouldProcess)]
+      param([string]$FarDomain)
+      $Ansible.Changed = $false
+      # A forwarder only: a real zone of that name is not this role's.
+      if (Get-DnsServerZone | Where-Object { $_.ZoneName -eq $FarDomain -and $_.ZoneType -eq 'Forwarder' }) {
+        $Ansible.Changed = $true
+        if (-not $Ansible.CheckMode) { Remove-DnsServerZone -Name $FarDomain -Force }
+      }
+    parameters:
+      FarDomain: "{{ forest_trust_far_domain }}"
+    error_action: stop

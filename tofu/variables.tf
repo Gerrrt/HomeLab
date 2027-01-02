@@ -28,10 +28,11 @@ variable "dev_operator_key_files" {
   description = "The dev operator's own workstation public keys (laptop, desktop), each a file on the host that runs tofu, kept beside the credentials as eden_operator_key_file is. They go on devbox-linux beside phoenix's own (ADR-0216), so a cloud-init rebuild keeps the operator's SSH access rather than the toolchain having to re-inject it by hand. Empty, the default, leaves the dev box trusting only phoenix. devbox-win takes no cloud-init user (a Windows clone), so its keys are placed by build-the-dev-workstations.md §3 instead, not from here."
 }
 
-# Each guest's MAC and, for the six domain guests, the SMBIOS UUID the
-# hand-built one had. They are not in this repository: docs/security.md's
-# "What this repository deliberately does not publish" withholds full MACs,
-# and a UUID is the same kind of hardware fingerprint. The working copy is
+# Each guest's MAC and, for the seven lab-domain guests, an SMBIOS UUID. Six of
+# those are the ones the hand-built guests had, and zodiark's (ADR-0249) was made
+# for it. They are not in this repository: docs/security.md's "What this
+# repository deliberately does not publish" withholds full MACs, and a UUID is
+# the same kind of hardware fingerprint. The working copy is
 # tofu/identities.auto.tfvars on phoenix, gitignored and loaded automatically.
 # The escrow copy is TOFU_GUEST_IDENTITIES in secrets/tofu.sops.yaml, written by
 # phoenix as the state passphrase's is (provision-lab-guests.md §3).
@@ -51,11 +52,11 @@ variable "guest_identities" {
   # Refuse it here instead.
   validation {
     condition = alltrue([
-      for name in ["bahamut", "leviathan", "titan", "ramuh", "carbuncle", "siren"] :
+      for name in ["bahamut", "leviathan", "titan", "ramuh", "carbuncle", "siren", "zodiark"] :
       try(var.guest_identities[name].smbios_uuid != null, false)
     ])
 
-    error_message = "Each of the six domain guests needs its smbios_uuid in guest_identities, as tofu/identities.auto.tfvars.example shows."
+    error_message = "Each of the seven lab-domain guests needs its smbios_uuid in guest_identities, as tofu/identities.auto.tfvars.example shows."
   }
 }
 

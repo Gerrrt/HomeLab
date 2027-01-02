@@ -101,6 +101,12 @@ scrape_configs:
       - targets: ["10.0.30.55:9182"]
         labels: {instance: siren, role: endpoint}
   #
+  # The second forest's one DC (ADR-0249). Uncomment once zodiark is built
+  # (build-the-second-forest.md §6): until then this would be a critical
+  # InstanceDown for a guest that does not exist.
+  #     - targets: ["10.0.30.58:9182"]
+  #       labels: {instance: zodiark, role: dc}
+  #
   # `instance` is set explicitly because the default is the address, and an alert
   # reading "10.0.30.53:9182 has fallen back to its own CMOS clock" is one more
   # lookup than a person mid-incident should have to do.
@@ -128,8 +134,8 @@ scrape_configs:
   #      pointed at the lab's own evidence. The direction the connection travels
   #      is the control.
   #   2. The property architecture.md cites for preferring remote-write does not
-  #      hold here. There is no target list to maintain — it is six addresses
-  #      fixed by an ADR — and no firewall hole to avoid, because this guest and
+  #      hold here. There is no target list to maintain — it is seven
+  #      addresses fixed by two ADRs — and no firewall hole to avoid, because this guest and
   #      the domain share a segment.
   #   3. config.alloy does not port to Windows. It uses prometheus.exporter.unix,
   #      loki.source.journal and file tails of /var/log/auth.log and

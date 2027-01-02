@@ -6,7 +6,7 @@
 # local accounts after promotion, the name resolves to AD\Administrator. On a
 # member it resolves to the member's own local Administrator, not the domain's
 # (ramuh's Security log, 2026-11-16). Both are in Administrators, so the same
-# key file applies on all six.
+# key file applies on every guest here.
 ansible_connection: ssh
 ansible_shell_type: powershell
 ansible_user: Administrator
@@ -14,7 +14,7 @@ ansible_ssh_private_key_file: ~/.ssh/id_ed25519
 # Host keys are checked against ansible/.known_hosts and nothing else, not
 # ~/.ssh/known_hosts and not whatever the network presents first.
 # scripts/lab-known-hosts.sh writes that file from each guest's own key, read
-# through the Proxmox guest agent; run it after any of the six is rebuilt
+# through the Proxmox guest agent; run it after any guest here is rebuilt
 # (ADR-0085, which amends ADR-0077 decision 2). inventory_dir is
 # ansible/inventory, so this holds for ad-hoc `ansible` as well as for every
 # playbook.
@@ -110,8 +110,8 @@ lab_wazuh_registration_password: "{{ lookup('ansible.builtin.env', 'LAB_WAZUH_RE
 # address and its CA's pin, no credential (move-the-soc-agents-to-wazuh-5.md).
 # roles/soc_agents needs it only for an agent without the manager's CA.
 lab_wazuh_enrollment_token: "{{ lookup('ansible.builtin.env', 'LAB_WAZUH_ENROLLMENT_TOKEN') }}"
-# Where the six fetch the two agent MSIs: the SOC stack's caddy service on odin
-# (container soc-agent-msi), which answers these six addresses and garuda's
+# Where the guests fetch the two agent MSIs: the SOC stack's caddy service on odin
+# (container soc-agent-msi), which answers their addresses and garuda's
 # (#1068, ADR-0092; garuda takes two .debs by its runbook, not from here). It serves what
 # scripts/stage-agent-msis.sh put there, named by the pinned versions in
 # roles/soc_agents/defaults/main.yml, so a bump there needs that script re-run
@@ -281,6 +281,14 @@ lab_weakness_acl_writedacl_account: svc-sql
 # removes only the membership.
 lab_weakness_localadmin_account: svc-sql
 lab_weakness_localadmin_computer: RAMUH
+
+# --- The second forest (ADR-0249) --------------------------------------------
+# Its own values are in group_vars/second_forest.yaml. Two are here instead.
+# The roasted account, because scripts/wazuh5_ruleset.py holds rule
+# homelab-100133 to every lab_weakness_*_account in this file. And the group
+# that holds the other end of the forest trust, as seen from this forest.
+lab_weakness_forest2_roast_account: svc-ledger
+lab_trust_partner_group: second_forest
 
 # --- Honey credentials (ADR-0188) ------------------------------------------
 # A Tier 1 service account nothing uses, made by roles/honey_credentials and

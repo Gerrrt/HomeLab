@@ -1,0 +1,6 @@
+---
+# The DC at the other end, and what this end needs to know of it.
+# lab_trust_partner_group is in group_vars, one value for each forest.
+forest_trust_partner: "{{ groups[lab_trust_partner_group][0] }}"
+forest_trust_far_domain: "{{ hostvars[forest_trust_partner].lab_domain }}"
+forest_trust_far_dns: "{{ hostvars[forest_trust_partner].lab_dc_addresses }}"
