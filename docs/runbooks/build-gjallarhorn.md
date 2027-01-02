@@ -552,7 +552,9 @@ redirector from `redteam-c2-infra` first.
 
 The state on the guest goes with it, but its backups do not
 ([ADR-0245](../adr/0245-back-up-gjallarhorn-beside-ragnarok.md)): they keep the
-certificate authority, the loot and the guest's keys for up to five years. If
+certificate authority, the loot and the guest's keys. Nothing expires them: the
+prune job counts backups, not age, so once new ones stop, the last ones stay
+until someone removes them. If
 [`back-up-the-attack-vm.md`](back-up-the-attack-vm.md) has been run, take 132
 out of the job on `gandalf`:
 
@@ -585,15 +587,70 @@ committed secrets file both still work.
    lost server ran), the tools, the clone and `sops`, the `sliver` user and the
    unit. Do not run `make secrets-init`, do not start `sliver.service`, and do
    not cut a new operator config. Then load §4's fence.
-2. In `gandalf`'s web UI from the Mac: *VM 132 → Backup*, select the last backup
-   from before the loss, *File Restore*, and open the disk's root partition.
-   Download `var/lib/sliver` and `home/gerrrt/.config/sops/age/keys.txt`, the
-   directory as `.tar.zst`, which keeps owners and modes. Both are credentials.
-3. Copy them to the guest, from the directory they downloaded to. Use the names
-   the browser gave them:
+2. Take the two things needed out of the backup, as root on `gandalf`. Use the
+   command line: the web UI's *File Restore* gives a VM's directory only as a ZIP,
+   which leaves out symlinks. Log in with `ssh gandalf`, and keep this one shell
+   for all of step 2. Both results are credentials, so they go in a directory only
+   root can read:
+
+   ```bash
+   umask 077 && mkdir -p /root/gj-restore && cd /root/gj-restore
+   ```
+
+   Give the tool the storage's own token, fingerprint and key:
+
+   ```bash
+   export PBS_REPOSITORY='gandalf@pbs!gandalf@10.0.30.80:erebor' PBS_PASSWORD="$(cat /etc/pve/priv/storage/golem.pw)" PBS_FINGERPRINT="$(awk '/^pbs: golem$/ {f=1; next} /^[a-z]+:/ {f=0} f && $1 == "fingerprint" {print $2}' /etc/pve/storage.cfg)"
+   ```
+
+   List the backups, and pick the last one from before the loss:
+
+   ```bash
+   pvesm list golem --vmid 132
+   ```
+
+   Set it, without the `golem:backup/` in front:
+
+   ```bash
+   SNAP='vm/132/<time>'
+   ```
+
+   Find the root partition. Start at `/`, then go down into the disk's `.img.fidx`
+   and its `part`, one level at a time, until a listing shows `var` and `home`:
+
+   ```bash
+   proxmox-file-restore list "$SNAP" / --ns range --keyfile /etc/pve/priv/storage/golem.enc
+   ```
+
+   Set that path. It looks like this, but the number may differ:
+
+   ```bash
+   ROOT='/drive-scsi0.img.fidx/part/1'
+   ```
+
+   Sliver's state, as a tar, which keeps owners, modes and symlinks:
+
+   ```bash
+   proxmox-file-restore extract "$SNAP" "$ROOT/var/lib/sliver" - --format tar --zstd true --ns range --keyfile /etc/pve/priv/storage/golem.enc > sliver.tar.zst
+   ```
+
+   And the age key:
+
+   ```bash
+   proxmox-file-restore extract "$SNAP" "$ROOT/home/gerrrt/.config/sops/age/keys.txt" - --ns range --keyfile /etc/pve/priv/storage/golem.enc > keys.txt
+   ```
+
+   Neither may be empty:
+
+   ```bash
+   ls -l /root/gj-restore
+   ```
+
+3. Send them to the guest from the Mac. The guest's fence refuses `gandalf`, and
+   `-3` passes them through the Mac without writing them to its disk:
 
    ```zsh
-   scp -p sliver.tar.zst keys.txt gerrrt@10.0.30.33:
+   scp -3 gandalf:/root/gj-restore/sliver.tar.zst gandalf:/root/gj-restore/keys.txt gerrrt@10.0.30.33:
    ```
 
 4. On `gjallarhorn`, put the age key back:
@@ -627,7 +684,11 @@ committed secrets file both still work.
    values.
 6. The tunnel needs a key too. §3 makes a new one with the next redirector, so
    the old one does not have to come back.
-7. Delete both downloads from the Mac.
+7. Delete both copies from `gandalf`, from the Mac:
+
+   ```zsh
+   ssh gandalf 'rm -r /root/gj-restore'
+   ```
 
 ### Rebuild with new values
 

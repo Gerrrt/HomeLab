@@ -56,11 +56,13 @@ everything else in ADR-0211 stands.**
 
 ## Consequences
 
-- **The backups hold live secrets, for up to five years.** They carry Sliver's
+- **The backups hold live secrets, with no expiry date.** They carry Sliver's
   certificate authority, the tunnel's WireGuard key and the guest's own age
   key, which opens `secrets/gjallarhorn.sops.yaml`. Until now losing the guest
   destroyed all of them. They are encrypted on `gandalf`, so reading them takes
-  `gandalf`'s backup key or its paper copy.
+  `gandalf`'s backup key or its paper copy. PBS's retention counts backups and
+  not age: a year without a backup does not count towards the five yearly ones.
+  So once backups stop, the last ones stay until someone removes them.
 - **Destroying the guest no longer destroys its state.** Taking `gjallarhorn`
   out for good means removing its backups on `golem` as well.
 - **A compromise of the server reaches back into the backups.** A backup taken

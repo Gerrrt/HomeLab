@@ -409,8 +409,8 @@ Caddyfile.
   - `gjallarhorn`: a rebuilt server refuses the old operator config, and the
     tunnel's key is made again. Its rule has held the guest's own key since
     2026-12-23. The guest's nightly backup, decided and not built yet, will carry
-    this key, Sliver's certificate authority and any loot for up to five years,
-    encrypted on `gandalf`
+    this key, Sliver's certificate authority and any loot, encrypted on `gandalf`.
+    Retention counts backups, not age, so they stay until someone removes them
     ([ADR-0245](adr/0245-back-up-gjallarhorn-beside-ragnarok.md));
   - `eden`, `fimbulwinter` and `garuda`: everything the key guards can be
     re-issued. `eden`'s graph never leaves the guest
