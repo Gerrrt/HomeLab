@@ -38,9 +38,9 @@ one sanctioned ingress is unchanged.
 | Address | `10.0.30.33`, static via cloud-init | A durable server with a Hicks-only console and a stable operator config wants a fixed address (as `fimbulwinter` does); an Ubuntu clone honours the cloud-init network, so no in-guest step |
 | Size | 2 cores, 6 GiB, 40 GiB on `range` | A Sliver team server is light; the headroom is `gandalf`'s 64 GB |
 | Power | On demand, tagged `c2`, `range`, `on-demand`; `on_boot` false, **not** snapshot-reverted | Durable state (operator config, profiles, listeners, loot) persists across reboots; it is powered on to develop or exercise, not 24/7 |
-| Backup | None, by decision: its state is accepted as losable (2026-12-22, ADR-0017's note) | A lost guest is rebuilt from this runbook with new values for both secrets (§9); its loot and profiles are lost. Unlike `ragnarok`, it is not meant to have a PBS job ([ADR-0211](../adr/0211-back-up-ragnarok-for-the-work-in-its-home-directory.md), not built as of 2026-12-29) |
+| Backup | Nightly to `golem`, in `ragnarok`'s job. **Decided 2027-01-01, not built yet**: [`back-up-the-attack-vm.md`](back-up-the-attack-vm.md) makes it | [ADR-0245](../adr/0245-back-up-gjallarhorn-beside-ragnarok.md). Until it runs, a lost guest is rebuilt with new values for both secrets (§9), and its loot and profiles are lost |
 | Pool | None | The range uses no pool; `gandalf`'s token holds no pool grant (ADR-0116) |
-| Secrets | `secrets/gjallarhorn.sops.yaml` — operator config and the WireGuard key. Its own key, one recipient, no backup | Its own, never in `redteam-c2-infra`, never rendered to a tracked file (ADR-0214). No estate key opens it, and both values are made again if the guest is lost |
+| Secrets | `secrets/gjallarhorn.sops.yaml` — operator config and the WireGuard key. Its own key, one recipient, with no copy but the one the guest's backup will carry | Its own, never in `redteam-c2-infra`, never rendered to a tracked file (ADR-0214). No estate key opens it, and both values can be made again |
 | Redirector | A disposable hourly VPS, IaC in `redteam-c2-infra`, one per exercise | Reached outbound; stood up for a session and destroyed after it, so no standing internet-exposed host between sessions |
 
 ## 1. The guest, from `phoenix`
@@ -139,8 +139,8 @@ Install the team server as a durable service, on `gjallarhorn` over SSH from
 
    One `recipient:` line, the same key as the diff's. Two means the file was
    encrypted by another rule: delete it and stop. `secrets-init` also says to
-   back the key up and to run `make up`. Do neither: the key has no backup by
-   decision (§0), and this guest runs no stack.
+   back the key up and to run `make up`. Do neither: the guest's own backup is the
+   key's only copy, once it exists (§0), and this guest runs no stack.
 3. **The durable service, then the operator config against it.** Set up
    on the live guest on 2026-12-23. The installed unit matches the one below,
    and the service came back by itself after a reboot on 2026-12-29. On a
@@ -548,12 +548,155 @@ same pull request. In that pull request, also delete
 `gjallarhorn` rule in `.sops.yaml` and its two rows in
 `controls/credentials.yaml`: `check_sops_rules.py` fails a rule that matches no
 file, and `check_credentials.py` a row whose key is gone. Destroy any live
-redirector from `redteam-c2-infra` first. The durable state goes with the guest,
-by design: it is not re-cloned from a template like the disposable targets.
+redirector from `redteam-c2-infra` first.
+
+The state on the guest goes with it, but its backups do not
+([ADR-0245](../adr/0245-back-up-gjallarhorn-beside-ragnarok.md)): they keep the
+certificate authority, the loot and the guest's keys. Nothing expires them: the
+prune job counts backups, not age, so once new ones stop, the last ones stay
+until someone removes them. If
+[`back-up-the-attack-vm.md`](back-up-the-attack-vm.md) has been run, take 132
+out of the job on `gandalf`:
+
+```zsh
+ssh gandalf 'pvesh set /cluster/backup/range-nightly --vmid 130'
+```
+
+Then, in `golem`'s web UI, *Datastore → erebor → Content*, choose the `range`
+namespace and remove the group `vm/132`. `gandalf`'s token cannot delete it. This
+is permanent, so first restore anything worth keeping. The TrueNAS snapshots of
+`erebor/pbs` still hold the chunks until they age out.
 
 ## 9. Lost the guest, or its key
 
-The age key has no backup, so a rebuilt `gjallarhorn` cannot open the committed
+Which half to follow depends on why:
+
+- **The guest is lost or broken, nothing suggests anyone got into it, and it has
+  a backup:** *Restore its state*.
+- **Anything else:** *Rebuild with new values*. That is a guest or a key that may
+  have been taken, or a guest with no backup, which is every case until
+  [`back-up-the-attack-vm.md`](back-up-the-attack-vm.md) has been run.
+
+### Restore its state
+
+Not yet tested: there has been no backup to restore. It puts Sliver's state and
+the guest's age key back on a new guest, so the `gerrrt.cfg` on Hicks and the
+committed secrets file both still work.
+
+1. Rebuild the guest: §1, then in §2 only the Sliver binary (the same version the
+   lost server ran), the tools, the clone and `sops`, the `sliver` user and the
+   unit. Do not run `make secrets-init`, do not start `sliver.service`, and do
+   not cut a new operator config. Then load §4's fence.
+2. Take the two things needed out of the backup, as root on `gandalf`. Use the
+   command line: the web UI's *File Restore* gives a VM's directory only as a ZIP,
+   which leaves out symlinks. Log in with `ssh gandalf`, and keep this one shell
+   for all of step 2. Both results are credentials, so they go in a directory only
+   root can read:
+
+   ```bash
+   umask 077 && mkdir -p /root/gj-restore && cd /root/gj-restore
+   ```
+
+   Give the tool the storage's own token, fingerprint and key:
+
+   ```bash
+   export PBS_REPOSITORY='gandalf@pbs!gandalf@10.0.30.80:erebor' PBS_PASSWORD="$(cat /etc/pve/priv/storage/golem.pw)" PBS_FINGERPRINT="$(awk '/^pbs: golem$/ {f=1; next} /^[a-z]+:/ {f=0} f && $1 == "fingerprint" {print $2}' /etc/pve/storage.cfg)"
+   ```
+
+   List the backups, and pick the last one from before the loss:
+
+   ```bash
+   pvesm list golem --vmid 132
+   ```
+
+   Set it, without the `golem:backup/` in front:
+
+   ```bash
+   SNAP='vm/132/<time>'
+   ```
+
+   Find the root partition. Start at `/`, then go down into the disk's `.img.fidx`
+   and its `part`, one level at a time, until a listing shows `var` and `home`:
+
+   ```bash
+   proxmox-file-restore list "$SNAP" / --ns range --keyfile /etc/pve/priv/storage/golem.enc
+   ```
+
+   Set that path. It looks like this, but the number may differ:
+
+   ```bash
+   ROOT='/drive-scsi0.img.fidx/part/1'
+   ```
+
+   Sliver's state, as a tar, which keeps owners, modes and symlinks:
+
+   ```bash
+   proxmox-file-restore extract "$SNAP" "$ROOT/var/lib/sliver" - --format tar --zstd true --ns range --keyfile /etc/pve/priv/storage/golem.enc > sliver.tar.zst
+   ```
+
+   And the age key:
+
+   ```bash
+   proxmox-file-restore extract "$SNAP" "$ROOT/home/gerrrt/.config/sops/age/keys.txt" - --ns range --keyfile /etc/pve/priv/storage/golem.enc > keys.txt
+   ```
+
+   Neither may be empty:
+
+   ```bash
+   ls -l /root/gj-restore
+   ```
+
+3. Send them to the guest from the Mac. The guest's fence refuses `gandalf`, and
+   `-3` passes them through the Mac without writing them to its disk:
+
+   ```zsh
+   scp -3 gandalf:/root/gj-restore/sliver.tar.zst gandalf:/root/gj-restore/keys.txt gerrrt@10.0.30.33:
+   ```
+
+4. On `gjallarhorn`, put the age key back:
+
+   ```zsh
+   install -d -m 0700 ~/.config/sops/age && install -m 0600 ~/keys.txt ~/.config/sops/age/keys.txt && rm ~/keys.txt
+   ```
+
+   Then look at how the archive's paths start:
+
+   ```zsh
+   sudo apt-get install -y zstd && tar --zstd -tf ~/sliver.tar.zst | head
+   ```
+
+   If they start with `sliver/`, extract it into `/var/lib`. If they start with
+   something else, change `-C` so the files land in `/var/lib/sliver` itself:
+
+   ```zsh
+   sudo tar --zstd -xpf ~/sliver.tar.zst -C /var/lib && sudo chown -R sliver:sliver /var/lib/sliver && sudo chmod 0700 /var/lib/sliver && rm ~/sliver.tar.zst
+   ```
+
+5. Start it, and check it is listening:
+
+   ```zsh
+   sudo systemctl daemon-reload && sudo systemctl enable --now sliver.service && sudo ss -ltn 'sport = :31337'
+   ```
+
+   Connect from Hicks with the **old** `gerrrt.cfg`. If it logs in and the
+   profiles are there, the restore worked. If it is refused, the certificate
+   authority did not come back: check the paths in step 4 before making new
+   values.
+6. The tunnel needs a key too. §3 makes a new one with the next redirector, so
+   the old one does not have to come back.
+7. Delete both copies from `gandalf`, from the Mac:
+
+   ```zsh
+   ssh gandalf 'rm -r /root/gj-restore'
+   ```
+
+### Rebuild with new values
+
+If the guest may have been compromised, never restore its certificate authority,
+its keys or the whole VM. Loot may be taken from a backup with *File Restore*,
+and is untrusted: a backup taken after the compromise carries what was planted.
+
+Without its old age key, a rebuilt `gjallarhorn` cannot open the committed
 file. Nothing in it is worth opening: the rebuilt server has a new certificate
 authority and an empty operator database, so it refuses the old `gerrrt.cfg`,
 and the WireGuard key's only peer was a redirector that is gone. If the key may

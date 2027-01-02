@@ -403,13 +403,17 @@ Caddyfile.
   credential from outside would retire that. Recovering an admin is in
   [`stacks/media/README.md`](../stacks/media/README.md).
 - **Each lab stack has a key and a `.sops.yaml` rule of its own**, so no lab guest
-  opens the estate's secrets or another guest's. These have no backup, on purpose:
+  opens the estate's secrets or another guest's. These have no backup of their own,
+  on purpose:
   - `diabolos`: key, secrets and data are destroyed together. The rule's
     placeholder is permanent in git, and `secrets/scratch.sops.yaml` is gitignored
     ([ADR-0071](adr/0071-run-disposable-investigations-on-a-guest-that-is-destroyed.md));
   - `gjallarhorn`: a rebuilt server refuses the old operator config, and the
     tunnel's key is made again. Its rule has held the guest's own key since
-    2026-12-23;
+    2026-12-23. The guest's nightly backup, decided and not built yet, will carry
+    this key, Sliver's certificate authority and any loot, encrypted on `gandalf`.
+    Retention counts backups, not age, so they stay until someone removes them
+    ([ADR-0245](adr/0245-back-up-gjallarhorn-beside-ragnarok.md));
   - `eden`, `fimbulwinter` and `garuda`: everything the key guards can be
     re-issued. `eden`'s graph never leaves the guest
     ([ADR-0081](adr/0081-run-bloodhound-ce-on-a-saruman-guest.md)).
