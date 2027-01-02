@@ -95,8 +95,10 @@ windows_exporter_scraper: 10.0.30.40
 # rebuild loses nothing. The population and the switchable weaknesses on top of
 # it are #449's (roles/population); these are the tiers, shares and SOC agents.
 lab_tier_ous: [Tier0, Tier1, Tier2, Servers, Workstations]
-# A distinct password for the three tier admin accounts, set only when they are
-# made on a fresh rebuild (roles/tiers use on_create), never the domain admin's.
+# The tier admin accounts' passwords, set only when they are made on a fresh
+# rebuild (roles/tiers use on_create), never the domain admin's. t0-admin is a
+# Domain Admin and has its own; t1-admin and t2-admin share the other (ADR-0246).
+lab_tier0_admin_password: "{{ lookup('ansible.builtin.env', 'LAB_TIER0_ADMIN_PASSWORD') }}"
 lab_tier_admin_password: "{{ lookup('ansible.builtin.env', 'LAB_TIER_ADMIN_PASSWORD') }}"
 # The Wazuh enrolment password, from phoenix.env rather than readable in SYSVOL
 # as the deploy GPO left it (build-the-soc-guest.md §11, now roles/soc_agents).

@@ -39,9 +39,12 @@
           - lab_admin_password | length >= 14
           - lab_dsrm_password | length >= 14
           - lab_tier_admin_password | length >= 14
+          - lab_tier0_admin_password | length >= 14
+          - lab_tier0_admin_password != lab_tier_admin_password
         fail_msg: >-
-          LAB_ADMIN_PASSWORD, LAB_DSRM_PASSWORD or LAB_TIER_ADMIN_PASSWORD is
-          missing or shorter than 14 characters. Export phoenix.env first:
+          LAB_ADMIN_PASSWORD, LAB_DSRM_PASSWORD, LAB_TIER_ADMIN_PASSWORD or
+          LAB_TIER0_ADMIN_PASSWORD is missing or shorter than 14 characters, or
+          the two tier passwords are the same. Export phoenix.env first:
           set -a; . ~/.config/proxmox/phoenix.env; set +a
         quiet: true
 
@@ -97,6 +100,15 @@
   gather_facts: false
   roles:
     - role: tiers
+      tags: [tiers]
+
+# ADR-0246: before the gpos stage, which refuses Domain Admins the members. In
+# the other order no domain account could administer one in between.
+- name: Tier 1 Admins administers the member servers
+  hosts: members
+  gather_facts: false
+  roles:
+    - role: tier1_admin
       tags: [tiers]
 
 # #2412: managed local passwords and a managed service account, correctly
