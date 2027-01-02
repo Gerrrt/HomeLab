@@ -11,6 +11,10 @@ and two playbooks in `ansible/`)
 > Wazuh, and it was already closed. #1035 adds the channel through the
 > `default` group's shared `agent.conf` in `stacks/soc`. The text below is left
 > as written, per ADR-0001.
+>
+> **[ADR-0247](0247-audit-process-creation-where-sysmon-drops-it-at-boot.md)
+> adds a second record of process creation, 2027-01-01.** Sysmon drops events
+> at every boot of the two Windows 11 guests, so those also audit 4688.
 
 ## Context
 
