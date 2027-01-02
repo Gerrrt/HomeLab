@@ -34,7 +34,7 @@ cat > ~/sysmon-drops/count.ps1 <<'EOF'
 $log = 'Microsoft-Windows-Sysmon/Operational'
 $atBoot = [timespan]'00:10:00'
 $oldest = (Get-WinEvent -LogName $log -MaxEvents 1 -Oldest).TimeCreated
-$boots = @(Get-WinEvent -FilterHashtable @{ LogName = 'System'; ProviderName = 'Microsoft-Windows-Kernel-General'; Id = 12; StartTime = $oldest } -ErrorAction SilentlyContinue | Sort-Object TimeCreated | ForEach-Object TimeCreated)
+$boots = @(Get-WinEvent -FilterHashtable @{ LogName = 'System'; ProviderName = 'Microsoft-Windows-Kernel-General'; Id = 12; StartTime = $oldest - $atBoot } -ErrorAction SilentlyContinue | Sort-Object TimeCreated | ForEach-Object TimeCreated)
 $drops = @(Get-WinEvent -FilterHashtable @{ LogName = $log; Id = 255 } -ErrorAction SilentlyContinue | Where-Object { $_.Message -match 'dropped from driver queue' })
 
 function Add-Drops($events) {
@@ -47,13 +47,15 @@ function Add-Drops($events) {
   if ($sum.Count) { ($sum.GetEnumerator() | Sort-Object Name | ForEach-Object { "$($_.Name)=$($_.Value)" }) -join ' ' } else { 'none' }
 }
 
-"$env:COMPUTERNAME, Sysmon log since $($oldest.ToUniversalTime().ToString('u')), $($boots.Count) boots"
+"$env:COMPUTERNAME, Sysmon log since $($oldest.ToUniversalTime().ToString('u'))"
 for ($i = 0; $i -lt $boots.Count; $i++) {
   $b = $boots[$i]
   $end = $b + $atBoot
   if ($i + 1 -lt $boots.Count -and $boots[$i + 1] -lt $end) { $end = $boots[$i + 1] }
+  if ($end -le $oldest) { continue }
+  $note = if ($b -lt $oldest) { '  (partial: the log starts after this boot)' }
   $near = @($drops | Where-Object { $_.TimeCreated -ge $b -and $_.TimeCreated -lt $end })
-  "boot $($b.ToUniversalTime().ToString('u'))  dropped: $(Add-Drops $near)"
+  "boot $($b.ToUniversalTime().ToString('u'))  dropped: $(Add-Drops $near)$note"
 }
 $away = @($drops | Where-Object { $t = $_.TimeCreated; -not ($boots | Where-Object { $t -ge $_ -and $t -lt $_ + $atBoot }) })
 "away from a boot: $(Add-Drops $away)"
@@ -68,7 +70,8 @@ ansible lab_domain -m ansible.builtin.script -a ~/sysmon-drops/count.ps1
 Each guest prints one line per boot in its Sysmon log, with what was dropped in
 the 10 minutes after it, and then any drop away from a boot. On 2026-12-23
 `carbuncle` and `siren` had drops at every boot and the servers had none. A
-typical boot reads about `ProcessCreate=75` and `RegistryEvent=26500`.
+typical boot reads about `ProcessCreate=75` and `RegistryEvent=26500`. Do not
+count a boot marked `partial`: the log no longer holds all of it.
 
 Run it again after the servers have had a few more restarts. A server with no
 drops over five boots or so can be called unaffected.
@@ -193,10 +196,21 @@ function Read-Fields($e) {
   $f
 }
 $audited = @(Get-WinEvent -FilterHashtable @{ LogName = 'Security'; Id = 4688; StartTime = $boot; EndTime = $end } -ErrorAction SilentlyContinue | Sort-Object TimeCreated)
-$seen = @{}
-foreach ($e in $audited) { $f = Read-Fields $e; $seen["$([Convert]::ToInt64($f.NewProcessId, 16)) $(Split-Path -Leaf $f.NewProcessName)"] = 1 }
-$sysmon = @(Get-WinEvent -FilterHashtable @{ LogName = 'Microsoft-Windows-Sysmon/Operational'; Id = 1; StartTime = $boot; EndTime = $end } -ErrorAction SilentlyContinue | ForEach-Object { Read-Fields $_ })
-$missed = @($sysmon | Where-Object { -not $seen["$($_.ProcessId) $(Split-Path -Leaf $_.Image)"] })
+$free = @{}
+foreach ($e in $audited) {
+  $f = Read-Fields $e
+  $key = "$([Convert]::ToInt64($f.NewProcessId, 16)) $(Split-Path -Leaf $f.NewProcessName)"
+  if (-not $free[$key]) { $free[$key] = New-Object System.Collections.ArrayList }
+  [void]$free[$key].Add($e.TimeCreated.ToUniversalTime())
+}
+$sysmon = @(Get-WinEvent -FilterHashtable @{ LogName = 'Microsoft-Windows-Sysmon/Operational'; Id = 1; StartTime = $boot; EndTime = $end } -ErrorAction SilentlyContinue | ForEach-Object { Read-Fields $_ } | Sort-Object { $_.UtcTime })
+# A PID can be reused, so each 4688 answers for one Sysmon event, within 5 seconds.
+$missed = @(foreach ($p in $sysmon) {
+  $at = [datetime]::ParseExact($p.UtcTime, 'yyyy-MM-dd HH:mm:ss.fff', [cultureinfo]::InvariantCulture)
+  $times = $free["$($p.ProcessId) $(Split-Path -Leaf $p.Image)"]
+  $hit = $times | Where-Object { [math]::Abs(($_ - $at).TotalSeconds) -le 5 } | Select-Object -First 1
+  if ($hit) { $times.Remove($hit) } else { $p }
+})
 
 "$env:COMPUTERNAME, boot $($boot.ToUniversalTime().ToString('u')), first 10 minutes"
 "4688 events: $($audited.Count)"
