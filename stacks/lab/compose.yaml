@@ -185,12 +185,12 @@ services:
     command: -config.file=/etc/loki/loki-config.yaml
     volumes:
       - ./loki/loki-config.yaml:/etc/loki/loki-config.yaml:ro
+      # Recording rules only; "fake" is the tenant's name with auth off.
+      - ./loki/rules:/etc/loki/rules/fake:ro
       - loki-data:/loki
-    # No rules mount, unlike the estate's. Loki's ruler needs an Alertmanager
-    # to deliver to and this stack has none (ADR-0020) — a ruler configured
-    # with nowhere to send is a rule that evaluates and is discarded, which
-    # reads as coverage and is not. Log-based alerting for the lab is part of
-    # the liveness question in #257, not something to half-wire here.
+    # The ruler records and does not alert: this stack has no Alertmanager
+    # (ADR-0020), so an alerting rule here would be evaluated and discarded.
+    # What it records goes to `prometheus` above, which alerts on it (ADR-0245).
     #
     # Loopback, with the `caddy` service below in front (#834), for
     # prometheus's reason and one of its own: auth_enabled is false. What
@@ -621,8 +621,8 @@ services:
 # Prometheus and Loki, Prometheus scrapes Grafana and the ingest relay, the
 # ingest proxy forwards pushes to the relay and reads to Prometheus and Loki,
 # and the relay writes to both (grafana; see the Caddyfile). Alloy reads the Docker
-# API (socket-proxy). Loki has no ruler here, and Prometheus's other targets
-# are lab guests, reached through the host.
+# API (socket-proxy). Loki's ruler writes what it records to Prometheus (lab),
+# and Prometheus's other targets are lab guests, reached through the host.
 networks:
   lab:
     driver: bridge

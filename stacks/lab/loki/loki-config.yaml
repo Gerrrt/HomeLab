@@ -14,11 +14,12 @@
 #                      Keep the two in step: a log store outliving the metrics
 #                      that explain it is half an investigation.
 #
-#   no `ruler:` block  The estate's ruler delivers to its Alertmanager. This
-#                      stack has none (ADR-0020), and a ruler with nowhere to
-#                      deliver evaluates rules and discards the result, which
-#                      reads as coverage and is not. compose.yaml therefore
-#                      mounts no rules directory either.
+#   `ruler:`           Recording rules only, written to lab-prometheus. The
+#                      estate's ruler delivers alerts to its Alertmanager. This
+#                      stack has none (ADR-0020), and an alerting rule with
+#                      nowhere to deliver is evaluated and discarded, which
+#                      reads as coverage and is not. A recorded series is not
+#                      discarded: Prometheus alerts on it (ADR-0245).
 
 auth_enabled: false
 
@@ -74,6 +75,29 @@ limits_config:
   # Grafana's network reaches Loki directly. Retention above is unaffected: it
   # is the compactor's own pass, not a delete request.
   deletion_mode: disabled
+
+ruler:
+  storage:
+    type: local
+    local:
+      # <directory>/<tenant>/*.yaml, and with auth_enabled: false the tenant is
+      # literally "fake". compose.yaml mounts loki/rules/ at
+      # /etc/loki/rules/fake, outside the data volume, as the estate does.
+      directory: /etc/loki/rules
+  rule_path: /loki/rules-temp
+  # No alertmanager_url, on purpose: see the header.
+  #
+  # The results go to lab-prometheus over the `lab` network, which both
+  # containers are on. It already runs the remote-write receiver for the agents.
+  # The WAL holds what Prometheus has not taken yet, on the data volume, since
+  # the root filesystem is read-only.
+  wal:
+    dir: /loki/ruler-wal
+  remote_write:
+    enabled: true
+    clients:
+      lab-prometheus:
+        url: http://prometheus:9090/api/v1/write
 
 analytics:
   reporting_enabled: false

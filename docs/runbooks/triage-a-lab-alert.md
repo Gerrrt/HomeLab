@@ -223,7 +223,9 @@ before you run anything against the datastore.
 
 `ScheduledJobFailed`, `ScheduledJobStale`, `ScheduledJobNeverRan`,
 `ApplianceCheckFailed`, `ApplianceStateStopped` and `ZeekConnLogStopped`, all
-for `fenrir`.
+for `fenrir`, and `LokiRulerSilent`, for the rules on `alexander` that read
+Zeek's logs. `DirectoryReplicationFromNonDC` has
+[its own section](#directory-replication-from-a-non-dc).
 
 1. **The archive prune.** While it is not running, `/srv/sensor-data` fills. On
    `fenrir`:
@@ -255,6 +257,52 @@ for `fenrir`.
    docker logs sensor-zeek 2>&1 | tail -50
    tail -2 /srv/sensor-data/zeek/conn.log
    ```
+
+4. **`LokiRulerSilent`.** Loki on `alexander` is not evaluating its recording
+   rules, or cannot write the results to `lab-prometheus`, so
+   `DirectoryReplicationFromNonDC` cannot fire
+   ([ADR-0245](../adr/0245-let-the-labs-loki-record-what-zeek-saw-for-prometheus-to-alert-on.md)).
+   On `alexander`:
+
+   ```bash
+   docker ps -a --filter name=lab-loki
+   docker logs lab-loki 2>&1 | grep -iE 'ruler|remote' | tail -20
+   ```
+
+   If it is running, a rule file that does not parse
+   is named in the log, and a refused write names the Prometheus URL.
+   `make up STACK=lab` recreates both.
+
+## Directory replication from a non-DC
+
+`DirectoryReplicationFromNonDC`. A machine that is not `bahamut` or `leviathan`
+asked one of them for the directory's contents, password hashes included. This
+is DCSync. Wazuh's `homelab-100106` may be quiet: it exempts the DCs' own
+accounts, and this alert exists for a request made with one of their tickets.
+
+1. **Find the source.** The alert names both addresses, and
+   [`network.md`](../network.md) names the machine.
+2. **Was it an exercise?** If you were running one from that machine at that
+   time, record it in its `docs/exercises/` page. The alert clears by itself
+   twelve hours after the last call, and the phone's notice at six hours is the
+   same alert.
+3. **Is it a new domain controller?** Then add its address to
+   `stacks/lab/loki/rules/zeek.rules.yaml` and its name to `homelab-100106`, in
+   one pull request.
+4. **Otherwise, read what it did.** In the lab's Grafana, Explore, Loki, over
+   the hour before the first call, with the alert's source address:
+
+   ```logql
+   {job="zeek", log_type=~"dce_rpc|kerberos|ntlm|conn"} | json | id_orig_h="<source>"
+   ```
+
+   `kerberos` and `ntlm` name the account it used.
+5. **Treat the domain as compromised.** Whoever made the call may hold
+   `krbtgt`'s key, which outlives every other password change. Shut the source
+   machine down from `Saruman`, keep its disk, and roll the domain back to a
+   snapshot from before the first call, or
+   [rebuild it](build-the-lab-domain.md#rebuild-from-the-pipeline). Resetting the one
+   account is not enough.
 
 ## The Wazuh indexer
 

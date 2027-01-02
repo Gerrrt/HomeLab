@@ -39,7 +39,8 @@ WHAT THIS DOES NOT TEST
 Tests live in stacks/<stack>/loki/tests/*.test.yaml:
 
   tests:
-    - alert: SshBruteForceSevere          # must name a rule in loki/rules/
+    - alert: SshBruteForceSevere          # must name a rule in loki/rules/;
+                                          # `record:` for a recording rule
       name: 101 failures in five minutes fire
       window: 5m                          # optional; see the spacing note above
       isolated_by: mac                    # optional, instead of window, ditto
@@ -93,14 +94,23 @@ GAP = 1200  # seconds between one test's span and the next. Any rule reaching
 # 48h, and the 107th case (HostFirewallRefused's two) took the run to 150.2h.
 # Eight hours inside the limit is still a run's whole length to spare.
 MAX_LOOKBACK = 160 * 3600
+# Both tables are keyed by stack, because an entry that names no rule of the
+# stack being tested is an error, and each stack has its own rules.
+#
 # Rules that need no behaviour test, each with the reason. Empty: every rule
 # has one. An entry here is a decision, and its reason should say who is
 # answerable for the rule instead.
-EXEMPT: dict[str, str] = {}
+EXEMPT: dict[str, dict[str, str]] = {}
 # Rules that cannot have a quiet case, each with the reason.
-FIRES_ONLY: dict[str, str] = {
-    "LokiRulerWatchdog": "vector(1): it fires forever by design, and "
-    "LokiRulerSilent (Prometheus) is what notices it stop",
+FIRES_ONLY: dict[str, dict[str, str]] = {
+    "observability": {
+        "LokiRulerWatchdog": "vector(1): it fires forever by design, and "
+        "LokiRulerSilent (Prometheus) is what notices it stop",
+    },
+    "lab": {
+        "lab:loki_ruler_heartbeat": "vector(1): it is recorded forever by design, and "
+        "the lab's LokiRulerSilent (Prometheus) is what notices it stop",
+    },
 }
 
 _DUR = re.compile(r"(\d+)([smhd])")
@@ -143,8 +153,9 @@ def label_sets(series: list[dict]) -> list[tuple]:
     return sorted(tuple(sorted((str(k), str(v)) for k, v in s.items() if k != "__name__")) for s in series)
 
 
-def coverage(rules: dict[str, dict], tests: list[dict]) -> list[str]:
+def coverage(rules: dict[str, dict], tests: list[dict], stack: str = "observability") -> list[str]:
     """Problems with WHICH rules are tested, before any of them is run."""
+    exempt, fires_only = EXEMPT.get(stack, {}), FIRES_ONLY.get(stack, {})
     problems = []
     kinds: dict[str, set[str]] = {}
     for t in tests:
@@ -155,7 +166,7 @@ def coverage(rules: dict[str, dict], tests: list[dict]) -> list[str]:
         kinds.setdefault(name, set()).add("fires" if t.get("expect") else "quiet")
     for name, have in sorted(kinds.items()):
         for kind in ("fires", "quiet"):
-            if kind == "quiet" and name in FIRES_ONLY:
+            if kind == "quiet" and name in fires_only:
                 continue
             if kind not in have:
                 problems.append(
@@ -163,9 +174,9 @@ def coverage(rules: dict[str, dict], tests: list[dict]) -> list[str]:
                     f"Each tested rule needs both, or a broken rule can still pass"
                 )
     for name in sorted(rules):
-        if name not in kinds and name not in EXEMPT:
+        if name not in kinds and name not in exempt:
             problems.append(f"{name} has no behaviour test, and EXEMPT does not say why")
-    for name in sorted(set(EXEMPT) | set(FIRES_ONLY)):
+    for name in sorted(set(exempt) | set(fires_only)):
         if name not in rules:
             problems.append(f"{name} is excused in test_loki_rules.py but is no rule in loki/rules/")
     return problems
@@ -290,8 +301,11 @@ def load_rules(rules_dir: pathlib.Path) -> dict[str, dict]:
     for f in sorted(rules_dir.glob("*.yaml")):
         for group in (yaml.safe_load(f.read_text(encoding="utf-8")) or {}).get("groups", []):
             for r in group.get("rules", []):
-                if "alert" in r:
-                    rules[r["alert"]] = {"expr": r["expr"]}
+                # A recording rule (stacks/lab, ADR-0245) is tested the same
+                # way: its expr is what has to match.
+                name = r.get("alert") or r.get("record")
+                if name:
+                    rules[name] = {"expr": r["expr"]}
     return rules
 
 
@@ -300,6 +314,9 @@ def load_tests(tests_dir: pathlib.Path) -> list[dict]:
     for f in sorted(tests_dir.glob("*.test.yaml")):
         for t in (yaml.safe_load(f.read_text(encoding="utf-8")) or {}).get("tests", []):
             t["_file"] = f.name
+            # Everything downstream names a case's rule by `alert`.
+            if "record" in t:
+                t["alert"] = t["record"]
             tests.append(t)
     return tests
 
@@ -506,7 +523,7 @@ def run(stack_name: str, skips_file: str | None) -> int:
         return 0
     rules, tests = load_rules(rules_dir), load_tests(tests_dir)
 
-    problems = coverage(rules, tests) + isolation(rules, tests)
+    problems = coverage(rules, tests, stack_name) + isolation(rules, tests)
     base = (int(time.time()) // 60) * 60 - 300
     plan, laid_out = layout(tests, base, rules)
     problems += laid_out
@@ -564,7 +581,7 @@ def run(stack_name: str, skips_file: str | None) -> int:
     print(
         f"\033[0;{'31' if failed else '32'}m  {'FAIL' if failed else 'PASS'}\033[0m "
         f"{len(plan) - failed}/{len(plan)} Loki rule test(s) over {len(tested)} of "
-        f"{len(rules)} rule(s); {len(EXEMPT)} exempt"
+        f"{len(rules)} rule(s); {len(EXEMPT.get(stack_name, {}))} exempt"
     )
     return 1 if failed else 0
 
@@ -649,6 +666,11 @@ def self_test() -> int:
             "FIRES_ONLY excuses the watchdog's missing quiet case, and no other",
             not any("LokiRulerWatchdog" in p for p in coverage(rules, both)),
         ),
+        (
+            "FIRES_ONLY is per stack: another stack is not asked for the watchdog",
+            coverage({"Crit": {"expr": "x"}}, both[:2], "other") == [],
+        ),
+        ("a recording rule and its cases load by `record`", _loads_recording_rules()),
         (
             "an absence test's window is kept clear of the next test's lines",
             _clear(
@@ -832,6 +854,18 @@ def _raises(fn) -> bool:
     except (ValueError, KeyError):
         return True
     return False
+
+
+def _loads_recording_rules() -> bool:
+    """Through real files, because the loaders are the only code that reads the key."""
+    with tempfile.TemporaryDirectory() as d:
+        root = pathlib.Path(d)
+        (root / "a.rules.yaml").write_text(
+            "groups: [{name: g, rules: [{record: 'lab:x', expr: y}, {alert: Z, expr: w}]}]", encoding="utf-8"
+        )
+        (root / "a.test.yaml").write_text("tests: [{record: 'lab:x', name: n}, {alert: Z, name: m}]", encoding="utf-8")
+        rules, tests = load_rules(root), load_tests(root)
+    return rules == {"lab:x": {"expr": "y"}, "Z": {"expr": "w"}} and [t["alert"] for t in tests] == ["lab:x", "Z"]
 
 
 def main(argv: list[str]) -> int:

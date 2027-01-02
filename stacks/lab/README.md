@@ -23,7 +23,7 @@ make up STACK=lab        # from the repository root
 | Service | Image | Port | Purpose |
 | --- | --- | --- | --- |
 | `prometheus` | `prom/prometheus` | 9090 (localhost) | Metrics store, remote-write receiver, rule evaluation |
-| `loki` | `grafana/loki` | 3100 (localhost) | Log store |
+| `loki` | `grafana/loki` | 3100 (localhost) | Log store, and the recording rules over Zeek's logs ([ADR-0245](../../docs/adr/0245-let-the-labs-loki-record-what-zeek-saw-for-prometheus-to-alert-on.md)) |
 | `caddy` | `caddy` | 9443, 13100 (https) on 10.0.30.40; 3000 (https) | The ingest proxy: odin, phoenix, fenrir, golem, eden, garuda and fimbulwinter push through it with a token each; apart from the health paths, everything else on the segment gets a 401 ([#834]). On 3000 it is also Grafana's fence: Hicks's `10.0.50.0/24` only ([#1428](https://github.com/Gerrrt/HomeLab/issues/1428)) |
 | `ingest-relay` | `grafana/alloy` | *internal* | Binds each agent token to its guest: caddy sends a token's pushes to its own two ports here, which force `host` and `instance` before Prometheus or Loki store anything ([ADR-0149](../../docs/adr/0149-bind-each-ingest-token-to-its-host-through-a-relay.md)) |
 | `grafana` | `grafana/grafana` | *internal* (https) | Dashboards, the one service a human opens, through caddy's 3000 |
@@ -76,19 +76,26 @@ prometheus/
                            state, two for whether fenrir is still an
                            appliance (#1577) and four for the lab's own
                            leaf
-  rules/soc.rules.yaml     18 rules — the SOC's indexer on odin, whose health is
+  rules/soc.rules.yaml     20 rules — the SOC's indexer on odin, whose health is
                            pushed here by stacks/soc's Alloy (ADR-0030); the
                            manager's agents, queues and drops, from odin's
                            wazuh-manager-state collector, and on Wazuh 5.0
                            the days left on its agent certificate
                            (ADR-0219); each agent's SCA
                            score and High and Critical vulnerability count,
-                           from its wazuh-posture-state collector; and Zeek's
-                           conn stream, from fenrir's Alloy (#1038)
+                           from its wazuh-posture-state collector; Zeek's
+                           conn stream, from fenrir's Alloy (#1038); and
+                           directory replication by a host that is not a DC,
+                           with the ruler that records it (ADR-0245)
   tests/lab.test.yaml      promtool unit tests; every rule in lab.rules.yaml,
                            firing + quiet
   tests/soc.test.yaml      the same for soc.rules.yaml
-loki/loki-config.yaml      single-binary, filesystem, 15-day retention, no ruler
+loki/
+  loki-config.yaml         single-binary, filesystem, 15-day retention; its
+                           ruler only records, into this stack's Prometheus
+  rules/zeek.rules.yaml    what Zeek's logs are counted for, and a heartbeat; no
+                           alerts, with no Alertmanager to send one to (ADR-0245)
+  tests/zeek.test.yaml     scripts/test_loki_rules.py cases, firing + quiet
 grafana/
   provisioning/            two datasources + dashboard provider
   dashboards/              lab-overview.json, and the README on what it draws

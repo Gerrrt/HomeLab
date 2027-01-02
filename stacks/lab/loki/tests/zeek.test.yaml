@@ -1,0 +1,95 @@
+---
+# Behaviour tests for loki/rules/zeek.rules.yaml, run by
+# scripts/test_loki_rules.py --stack lab. The format is the estate's
+# (stacks/observability/loki/tests/security.test.yaml), except that these are
+# recording rules, so a case names its rule with `record:`.
+#
+# The lines are in Zeek's dce_rpc.log format as local.zeek writes it: JSON,
+# ISO 8601 times, `id.orig_h` with a dot, which `| json` reads as id_orig_h.
+# They are built from that format and from what the exercises recorded
+# (2026-12-28-ucd.md), not copied from a capture: the uid and ports are made up.
+tests:
+  # --- lab:drs_replication_from_non_dc:count5m --------------------------------
+  - record: lab:drs_replication_from_non_dc:count5m
+    name: ragnarok asking bahamut to replicate, as on 2026-12-29, is counted by source and target
+    streams:
+      - labels: {job: zeek, log_type: dce_rpc, host: fenrir}
+        entries:
+          - before: 3m
+            count: 2
+            line: '{"ts":"2026-12-29T06:50:06.412803Z","uid":"CHhAvVGS1DHFjwGM9","id.orig_h":"10.0.30.32","id.orig_p":51544,"id.resp_h":"10.0.30.50","id.resp_p":49668,"rtt":0.0021,"named_pipe":"49668","endpoint":"drsuapi","operation":"DRSGetNCChanges"}'
+    expect:
+      - {id_orig_h: 10.0.30.32, id_resp_h: 10.0.30.50}
+
+  - record: lab:drs_replication_from_non_dc:count5m
+    name: the two DCs replicating from each other stay quiet
+    streams:
+      - labels: {job: zeek, log_type: dce_rpc, host: fenrir}
+        entries:
+          - before: 4m
+            count: 30
+            every: 5s
+            line: '{"ts":"2026-12-29T06:49:10.118204Z","uid":"C4J4Th3PJpwUYZZ6gc","id.orig_h":"10.0.30.51","id.orig_p":50122,"id.resp_h":"10.0.30.50","id.resp_p":49668,"rtt":0.0009,"named_pipe":"49668","endpoint":"drsuapi","operation":"DRSGetNCChanges"}'
+          - before: 1m
+            count: 30
+            line: '{"ts":"2026-12-29T06:49:40.300417Z","uid":"CtPZjS20MLrsMUOJi2","id.orig_h":"10.0.30.50","id.orig_p":50301,"id.resp_h":"10.0.30.51","id.resp_p":49670,"rtt":0.0011,"named_pipe":"49670","endpoint":"drsuapi","operation":"DRSGetNCChanges"}'
+    expect: []
+
+  - record: lab:drs_replication_from_non_dc:count5m
+    name: an attacker hiding in ordinary replication is the only one returned
+    streams:
+      - labels: {job: zeek, log_type: dce_rpc, host: fenrir}
+        entries:
+          - before: 4m
+            count: 60
+            line: '{"ts":"2026-12-29T06:49:10.118204Z","uid":"C4J4Th3PJpwUYZZ6gc","id.orig_h":"10.0.30.51","id.orig_p":50122,"id.resp_h":"10.0.30.50","id.resp_p":49668,"rtt":0.0009,"named_pipe":"49668","endpoint":"drsuapi","operation":"DRSGetNCChanges"}'
+          - before: 2m
+            line: '{"ts":"2026-12-29T06:50:06.412803Z","uid":"CHhAvVGS1DHFjwGM9","id.orig_h":"10.0.30.32","id.orig_p":51544,"id.resp_h":"10.0.30.50","id.resp_p":49668,"rtt":0.0021,"named_pipe":"49668","endpoint":"drsuapi","operation":"DRSGetNCChanges"}'
+    expect:
+      - {id_orig_h: 10.0.30.32, id_resp_h: 10.0.30.50}
+
+  # The exemption is two whole addresses, not a prefix: 10.0.30.5 and
+  # 10.0.30.52 are not DCs.
+  - record: lab:drs_replication_from_non_dc:count5m
+    name: an address that only starts like a DC's is not exempt
+    streams:
+      - labels: {job: zeek, log_type: dce_rpc, host: fenrir}
+        entries:
+          - before: 2m
+            line: '{"ts":"2026-12-29T06:50:06.412803Z","uid":"CHhAvVGS1DHFjwGM9","id.orig_h":"10.0.30.5","id.orig_p":51544,"id.resp_h":"10.0.30.51","id.resp_p":49670,"rtt":0.0021,"named_pipe":"49670","endpoint":"drsuapi","operation":"DRSGetNCChanges"}'
+          - before: 1m
+            line: '{"ts":"2026-12-29T06:50:07.412803Z","uid":"CUM0KZ3MLUfNB0cl11","id.orig_h":"10.0.30.52","id.orig_p":51601,"id.resp_h":"10.0.30.51","id.resp_p":49670,"rtt":0.0021,"named_pipe":"49670","endpoint":"drsuapi","operation":"DRSGetNCChanges"}'
+    expect:
+      - {id_orig_h: 10.0.30.5, id_resp_h: 10.0.30.51}
+      - {id_orig_h: 10.0.30.52, id_resp_h: 10.0.30.51}
+
+  # DRSCrackNames is an ordinary name lookup any domain member may make.
+  - record: lab:drs_replication_from_non_dc:count5m
+    name: another drsuapi call from a member is not replication
+    streams:
+      - labels: {job: zeek, log_type: dce_rpc, host: fenrir}
+        entries:
+          - before: 2m
+            line: '{"ts":"2026-12-29T06:50:05.902114Z","uid":"CHhAvVGS1DHFjwGM9","id.orig_h":"10.0.30.54","id.orig_p":51544,"id.resp_h":"10.0.30.50","id.resp_p":49668,"rtt":0.0013,"named_pipe":"49668","endpoint":"drsuapi","operation":"DRSCrackNames"}'
+    expect: []
+
+  # One unreadable line must not fail the whole query, which is what Loki does
+  # with a parse error that reaches a metric query.
+  - record: lab:drs_replication_from_non_dc:count5m
+    name: a truncated line beside a real one does not blind the rule
+    streams:
+      - labels: {job: zeek, log_type: dce_rpc, host: fenrir}
+        entries:
+          - before: 3m
+            line: '{"ts":"2026-12-29T06:50:05.902114Z","uid":"CHhAv","operation":"DRSGetNCChanges","id.orig'
+          - before: 2m
+            line: '{"ts":"2026-12-29T06:50:06.412803Z","uid":"CHhAvVGS1DHFjwGM9","id.orig_h":"10.0.30.32","id.orig_p":51544,"id.resp_h":"10.0.30.50","id.resp_p":49668,"rtt":0.0021,"named_pipe":"49668","endpoint":"drsuapi","operation":"DRSGetNCChanges"}'
+    expect:
+      - {id_orig_h: 10.0.30.32, id_resp_h: 10.0.30.50}
+
+  # --- lab:loki_ruler_heartbeat -----------------------------------------------
+  - record: lab:loki_ruler_heartbeat
+    name: it is always there, with no logs at all
+    streams: []
+    expect:
+      - {}

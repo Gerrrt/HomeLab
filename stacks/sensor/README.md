@@ -109,8 +109,8 @@ limit is about 7x. Alloy peaked at 297 MiB, median 286, over the 12 days to
 
 ## What says it stopped
 
-Not anything in this stack, and not the lab's Loki, which has no ruler
-(ADR-0020). Three rules elsewhere, each proving a different thing:
+Not anything in this stack, and not the lab's Loki, whose ruler only
+records and sends no alerts (ADR-0020, ADR-0245). Three rules elsewhere, each proving a different thing:
 
 - **`ZeekMirrorInactive`**, on the estate, pages when
   `homelab_zeek_mirror_active` on the hypervisor reads 0. It reads 1 only

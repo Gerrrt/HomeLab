@@ -19,8 +19,8 @@
 # crosses no router and which Suricata on morpheus therefore never sees
 # (ADR-0006, ADR-0014).
 #
-# WHAT SAYS IT STOPPED. Not anything here. The lab's Loki has no ruler
-# (ADR-0020), so "Zeek went quiet" cannot be alerted where its logs land (#441).
+# WHAT SAYS IT STOPPED. Not anything here. The lab's Loki sends no alerts
+# (ADR-0020, ADR-0245), so "Zeek went quiet" cannot be alerted where its logs land (#441).
 # Three rules elsewhere do it, each proving something different (README.md):
 # ZeekMirrorInactive (estate) proves the mirror delivers packets to this
 # guest, not that Zeek reads them; GuestServiceUnhealthy (estate, ADR-0088)

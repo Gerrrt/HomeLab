@@ -4,7 +4,7 @@
 #
 # Firing case AND quiet case for every rule, for the reason lab.test.yaml
 # gives: a case that only ever expects silence passes against a rule that can
-# never fire (#63). All eighteen are covered; two of the quiet cases prove a rule
+# never fire (#63). All twenty are covered; two of the quiet cases prove a rule
 # stays quiet for a state that is CORRECT rather than merely absent — a green
 # cluster is not yellow, and a heap that sawtooths under the line is a JVM
 # working as designed.
@@ -15,7 +15,8 @@
 # posture's (soc-manager, soc-posture): odin's textfile collectors, as
 # job="odin-metrics", with windows_exporter's `up{job="windows"}` and the
 # other guests' Alloy jobs where a rule reads them. The sensor's: fenrir's
-# Alloy tailer, as job="fenrir-alloy". host="odin" is the remote-write
+# Alloy tailer, as job="fenrir-alloy", and what the lab's Loki ruler records
+# from Zeek's lines (loki/rules/zeek.rules.yaml), which carries no job. host="odin" is the remote-write
 # external label and is omitted where the rules never read it.
 rule_files:
   - ../rules/soc.rules.yaml
@@ -892,6 +893,135 @@ tests:
     alert_rule_test:
       - eval_time: 65m
         alertname: ZeekConnLogStopped
+        exp_alerts: []
+
+  # --- DirectoryReplicationFromNonDC: seconds of DCSync, held twelve hours --
+  # The recorded series exists only while a call is inside Loki's 5m window:
+  # five samples from t=10m. It fires at once, is still firing past the six
+  # hours the estate's one bit needs (ADR-0151), and clears twelve hours after
+  # the last sample, at t=14m.
+  - interval: 1m
+    input_series:
+      - series: 'lab:drs_replication_from_non_dc:count5m{id_orig_h="10.0.30.32",id_resp_h="10.0.30.50"}'
+        values: "_x10 2x4 _x900"
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: DirectoryReplicationFromNonDC
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: DirectoryReplicationFromNonDC
+        exp_alerts:
+          - exp_labels:
+              id_orig_h: 10.0.30.32
+              id_resp_h: 10.0.30.50
+              component: sensor
+              severity: critical
+              category: security
+            exp_annotations:
+              summary: "10.0.30.32 is no DC, but asked 10.0.30.50 for the directory: DCSync"
+              description: >-
+                Zeek on fenrir saw DRSGetNCChanges from 10.0.30.32 to
+                10.0.30.50 in the last 12 hours. Only bahamut and leviathan
+                should ever make that call, whichever account it is made with.
+                If no exercise explains it, treat the domain as compromised,
+                krbtgt included.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-lab-alert.md#directory-replication-from-a-non-dc"
+              first_step: "Find who 10.0.30.32 is in docs/network.md, and whether an exercise was running"
+      - eval_time: 6h25m
+        alertname: DirectoryReplicationFromNonDC
+        exp_alerts:
+          - exp_labels:
+              id_orig_h: 10.0.30.32
+              id_resp_h: 10.0.30.50
+              component: sensor
+              severity: critical
+              category: security
+            exp_annotations:
+              summary: "10.0.30.32 is no DC, but asked 10.0.30.50 for the directory: DCSync"
+              description: >-
+                Zeek on fenrir saw DRSGetNCChanges from 10.0.30.32 to
+                10.0.30.50 in the last 12 hours. Only bahamut and leviathan
+                should ever make that call, whichever account it is made with.
+                If no exercise explains it, treat the domain as compromised,
+                krbtgt included.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-lab-alert.md#directory-replication-from-a-non-dc"
+              first_step: "Find who 10.0.30.32 is in docs/network.md, and whether an exercise was running"
+      - eval_time: 12h10m
+        alertname: DirectoryReplicationFromNonDC
+        exp_alerts:
+          - exp_labels:
+              id_orig_h: 10.0.30.32
+              id_resp_h: 10.0.30.50
+              component: sensor
+              severity: critical
+              category: security
+            exp_annotations:
+              summary: "10.0.30.32 is no DC, but asked 10.0.30.50 for the directory: DCSync"
+              description: >-
+                Zeek on fenrir saw DRSGetNCChanges from 10.0.30.32 to
+                10.0.30.50 in the last 12 hours. Only bahamut and leviathan
+                should ever make that call, whichever account it is made with.
+                If no exercise explains it, treat the domain as compromised,
+                krbtgt included.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-lab-alert.md#directory-replication-from-a-non-dc"
+              first_step: "Find who 10.0.30.32 is in docs/network.md, and whether an exercise was running"
+      - eval_time: 12h20m
+        alertname: DirectoryReplicationFromNonDC
+        exp_alerts: []
+
+  # --- DirectoryReplicationFromNonDC: the ruler up and nothing recorded ------
+  # What DC-to-DC replication looks like from here: the recording rule returns
+  # no series for it, and only the heartbeat arrives.
+  - interval: 1m
+    input_series:
+      - series: 'lab:loki_ruler_heartbeat'
+        values: "1x60"
+    alert_rule_test:
+      - eval_time: 1h
+        alertname: DirectoryReplicationFromNonDC
+        exp_alerts: []
+      - eval_time: 1h
+        alertname: LokiRulerSilent
+        exp_alerts: []
+
+  # --- LokiRulerSilent: the heartbeat stops ---------------------------------
+  # Last sample at t=10m. The 15m range is empty just after t=25m, and five
+  # minutes pending makes it firing by t=32m.
+  - interval: 1m
+    input_series:
+      - series: 'lab:loki_ruler_heartbeat'
+        values: "1x10 _x50"
+    alert_rule_test:
+      - eval_time: 24m
+        alertname: LokiRulerSilent
+        exp_alerts: []
+      - eval_time: 32m
+        alertname: LokiRulerSilent
+        exp_alerts:
+          - exp_labels:
+              component: sensor
+              severity: warning
+              category: monitoring
+            exp_annotations:
+              summary: "The lab's Loki ruler has recorded nothing for 15 minutes"
+              description: >-
+                Loki on alexander is not evaluating its rules, or cannot write
+                the results to lab-prometheus. Until it does,
+                DirectoryReplicationFromNonDC cannot fire.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-lab-alert.md#the-sensor"
+              first_step: "On alexander: docker logs lab-loki 2>&1 | grep -iE 'ruler|remote' | tail -20"
+
+  # --- LokiRulerSilent: a restart is not silence ----------------------------
+  - interval: 1m
+    input_series:
+      - series: 'lab:loki_ruler_heartbeat'
+        values: "1x10 _x8 1x20"
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: LokiRulerSilent
+        exp_alerts: []
+      - eval_time: 35m
+        alertname: LokiRulerSilent
         exp_alerts: []
 
   # --- WazuhScaScoreRegressed: a score seven points under its week ---------
