@@ -45,10 +45,13 @@ lab_dc_addresses: [10.0.30.50, 10.0.30.51]
 lab_functional_level: WinThreshold
 
 # --- Secrets: from phoenix.env, never from this tree (ADR-0077 decision 3) --
-# The local Administrator before promotion and AD\Administrator after it are
+# The DCs' local Administrator before promotion and AD\Administrator after it are
 # the same password: Install-ADDSForest makes bahamut's local Administrator the
 # domain's, so one variable is the truth for both.
 lab_admin_password: "{{ lookup('ansible.builtin.env', 'LAB_ADMIN_PASSWORD') }}"
+# The local Administrator on the other four, which are built to be compromised.
+# Never the domain's: its hash is in each one's SAM, and would open a DC (ADR-0246).
+lab_member_admin_password: "{{ lookup('ansible.builtin.env', 'LAB_MEMBER_ADMIN_PASSWORD') }}"
 lab_dsrm_password: "{{ lookup('ansible.builtin.env', 'LAB_DSRM_PASSWORD') }}"
 # labadmin's first password, on the two endpoints (roles/endpoint_admin). Set
 # only when the account is made; LAPS then replaces it (roles/laps_policy).
@@ -95,8 +98,10 @@ windows_exporter_scraper: 10.0.30.40
 # rebuild loses nothing. The population and the switchable weaknesses on top of
 # it are #449's (roles/population); these are the tiers, shares and SOC agents.
 lab_tier_ous: [Tier0, Tier1, Tier2, Servers, Workstations]
-# A distinct password for the three tier admin accounts, set only when they are
-# made on a fresh rebuild (roles/tiers use on_create), never the domain admin's.
+# The tier admin accounts' passwords, set only when they are made on a fresh
+# rebuild (roles/tiers use on_create), never the domain admin's. t0-admin is a
+# Domain Admin and has its own; t1-admin and t2-admin share the other (ADR-0246).
+lab_tier0_admin_password: "{{ lookup('ansible.builtin.env', 'LAB_TIER0_ADMIN_PASSWORD') }}"
 lab_tier_admin_password: "{{ lookup('ansible.builtin.env', 'LAB_TIER_ADMIN_PASSWORD') }}"
 # The Wazuh enrolment password, from phoenix.env rather than readable in SYSVOL
 # as the deploy GPO left it (build-the-soc-guest.md §11, now roles/soc_agents).

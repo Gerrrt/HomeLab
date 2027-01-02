@@ -30,6 +30,11 @@
         $want = $g.content
         if ($g.name -eq 'Deny Tier 0 Logon on Members') {
           if (-not $tier0) { throw 'Tier 0 Admins group not found; run the tiers role first' }
+          # ADR-0246: refusing Domain Admins network logon before Tier 1 Admins
+          # has anyone in it leaves no domain account to administer a member.
+          if (-not (Get-ADGroup -Filter "Name -eq 'Tier 1 Admins'" -Properties member).member) {
+            throw 'Tier 1 Admins is missing or empty; run the tiers role first'
+          }
           # ADR-0136: Domain Admins (512) and Enterprise Admins (519), from
           # the domain SID; a one-domain forest, so the root's is this one.
           $domSid = (Get-ADDomain).DomainSID.Value

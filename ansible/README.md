@@ -101,7 +101,11 @@ covered in the runbook's [*Run it from `phoenix`*][run] section.
   - `endpoint_admin`: `labadmin`, the local administrator on the two
     endpoints, created when missing. LAPS manages its password from then on.
   - `tiers`: the five tier OUs, the three tier admins, the `Tier 0 Admins`
-    group, and the members placed in `Servers`/`Workstations` (#448).
+    and `Tier 1 Admins` groups, and the members placed in
+    `Servers`/`Workstations` (#448).
+  - `tier1_admin`: `Tier 1 Admins` in the local Administrators of `titan` and
+    `ramuh`, before `gpos` refuses Domain Admins there ([ADR-0246]). It runs
+    under the `tiers` tag.
   - `kds_root_key`: the forest's one KDS root key, on both DCs before LAPS or
     the gMSA asks for it.
   - `laps_directory`, `laps_policy`: Windows LAPS ([ADR-0229]). The first runs on
@@ -114,7 +118,7 @@ covered in the runbook's [*Run it from `phoenix`*][run] section.
     writes nothing.
     - *Deny Tier 0 Logon on Members*, as #414 built it by hand, and since
       ADR-0136 refusing Domain and Enterprise Admins the console and RDP on
-      members too, never network logon.
+      members too, and since [ADR-0246] network logon.
     - *Lab - Audit File Share*: the member servers' audit policy, the Windows
       default set plus File Share (#1077).
     - *Lab - Audit Domain Controllers*: the DCs' 17 subcategories plus
@@ -187,7 +191,7 @@ covered in the runbook's [*Run it from `phoenix`*][run] section.
 | `population` | The people: OUs, groups, users | §5 |
 | `authgen` | The generator on the endpoints, as `authgen` | §6 |
 | `honey` | The honey account, `svc-veeam`, which only an attacker touches | §5a |
-| `tiers` | The tier OUs, admins, `Tier 0 Admins`, member placement | §5 |
+| `tiers` | The tier OUs, admins, `Tier 0 Admins`, member placement, and `Tier 1 Admins` on the servers | §5 |
 | `gpos` | Deny Tier 0 logon, and the audit policies of servers and DCs | §5 |
 | `audit` | The domain head's audit entries for attribute writes and password reads (`ds_audit`); needs `laps_base` | §5 |
 | `shares` | `titan`'s `Public` and `Finance`, with the decoy | §5 |
@@ -283,11 +287,13 @@ guest.
   `ad.matrix.elysium` and `ivalice.internal` goes in the inventory. Compose stacks converge on their
   own timer (ADR-0021), and `phoenix` never pushes to them (ADR-0043).
 - **Secrets come from `phoenix.env`.** The variables are
-  `LAB_ADMIN_PASSWORD`, `LAB_DSRM_PASSWORD`, `LAB_ENDPOINT_ADMIN_PASSWORD`,
-  `LAB_POPULATION_SEED`, `LAB_TIER_ADMIN_PASSWORD`, `LAB_WAZUH_REGISTRATION_PASSWORD` and
-  `LAB_WEAK_PASSWORD` (the deliberately crackable one the weakness accounts
-  share, ADR-0083). The second forest has three of its own, never the same as
-  these: `LAB_FOREST2_ADMIN_PASSWORD`, `LAB_FOREST2_DSRM_PASSWORD` and
+  `LAB_ADMIN_PASSWORD`, `LAB_MEMBER_ADMIN_PASSWORD`, `LAB_DSRM_PASSWORD`,
+  `LAB_ENDPOINT_ADMIN_PASSWORD`,
+  `LAB_POPULATION_SEED`, `LAB_TIER0_ADMIN_PASSWORD`, `LAB_TIER_ADMIN_PASSWORD`,
+  `LAB_WAZUH_REGISTRATION_PASSWORD` and `LAB_WEAK_PASSWORD` (the
+  deliberately crackable one the weakness accounts share, ADR-0083). The second
+  forest has three of its own, never the same as these:
+  `LAB_FOREST2_ADMIN_PASSWORD`, `LAB_FOREST2_DSRM_PASSWORD` and
   `LAB_FOREST2_WEAK_PASSWORD`. Every task that uses one is `no_log`, or passes it
   as a sensitive parameter. Beside them,
   `LAB_WAZUH_ENROLLMENT_TOKEN` is not a secret: a Wazuh 5.0 token made with
@@ -321,3 +327,4 @@ guest.
 [runbook]: ../docs/runbooks/build-the-lab-domain.md
 [runbook2]: ../docs/runbooks/build-the-second-forest.md
 [run]: ../docs/runbooks/build-the-lab-domain.md#run-it-from-phoenix
+[ADR-0246]: ../docs/adr/0246-deny-domain-admins-network-logon-on-members-and-give-the-servers-a-tier-1-group.md

@@ -74,7 +74,8 @@ locals {
   # this file.
   #
   # No password here. A Windows clone's comes from the template's build
-  # password, which `base` rotates to LAB_ADMIN_PASSWORD on its first run.
+  # password, which `base` rotates on its first run: to LAB_ADMIN_PASSWORD on
+  # the DCs, and LAB_MEMBER_ADMIN_PASSWORD on the rest (ADR-0246).
   lab_domain = {
     for name, g in {
       bahamut   = { vm_id = 150, template = 912, memory_mib = 4096, disk_gib = 60, startup = 1 }

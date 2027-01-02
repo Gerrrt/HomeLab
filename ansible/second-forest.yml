@@ -44,13 +44,17 @@
     - name: Refuse to run with a password both forests share
       ansible.builtin.assert:
         that: >-
-          [lab_admin_password, lab_dsrm_password] | intersect(
-            [hostvars[groups[lab_trust_partner_group][0]].lab_admin_password,
-             hostvars[groups[lab_trust_partner_group][0]].lab_dsrm_password]) | length == 0
+          [second.lab_admin_password, second.lab_dsrm_password] | intersect(
+            [first.lab_admin_password, first.lab_dsrm_password,
+             first.lab_member_admin_password, first.lab_tier0_admin_password,
+             first.lab_tier_admin_password]) | length == 0
         fail_msg: >-
           A LAB_FOREST2_ password is also one of the lab domain's. Generate a new
           one: a shared password opens each forest with the other's hash.
         quiet: true
+      vars:
+        first: "{{ hostvars[groups['dc_primary'][0]] }}"
+        second: "{{ hostvars[groups['second_forest'][0]] }}"
 
 - name: The guest — name, address, build password rotated
   hosts: second_forest

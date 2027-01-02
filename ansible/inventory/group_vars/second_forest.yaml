@@ -11,9 +11,6 @@ lab_dc_addresses: [10.0.30.58]
 # one Administrator password for both would open each with the other's hash,
 # trust or no trust. second-forest.yml refuses to run while any two match.
 lab_admin_password: "{{ lookup('ansible.builtin.env', 'LAB_FOREST2_ADMIN_PASSWORD') }}"
-# zodiark has no members beside it, so there is one Administrator password here.
-# base takes this name for any guest it does not count as a DC.
-lab_member_admin_password: "{{ lab_admin_password }}"
 lab_dsrm_password: "{{ lookup('ansible.builtin.env', 'LAB_FOREST2_DSRM_PASSWORD') }}"
 lab_weak_password: "{{ lookup('ansible.builtin.env', 'LAB_FOREST2_WEAK_PASSWORD') }}"
 

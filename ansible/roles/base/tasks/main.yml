@@ -158,7 +158,10 @@
 
 # The template's build password stays valid until this runs (ADR-0074). A DC
 # has no local SAM to rotate; its Administrator is the domain's, and that one
-# was set from this same variable when the forest was made.
+# was lab_admin_password when the forest was made. So a guest that is to be a DC
+# gets that one here, before promotion, and the four others get a password of
+# their own: sharing it would put the domain's hash in every member's SAM
+# (ADR-0246).
 #
 # Not win_user's update_password: always (#2184). That decides whether the
 # password is already right by trying a network logon with it. On the four
@@ -170,7 +173,7 @@
 # password it records a PBKDF2 fingerprint of it, with its salt and the time
 # the SAM says the password was set, in a key only SYSTEM and Administrators
 # can read. A later run sets it again only if the fingerprint does not match
-# (LAB_ADMIN_PASSWORD changed), the SAM's time moved (someone else set it), or
+# (its variable changed), the SAM's time moved (someone else set it), or
 # there is no record (a fresh clone, or a guest built before #2184, where the
 # first run sets it once more). The SAM already holds the password's
 # unsalted NT hash, readable by the same two, so the record adds nothing a local
@@ -218,7 +221,7 @@
       Set-ItemProperty -LiteralPath $key -Name Fingerprint -Value (Get-Fingerprint $salt)
       Set-ItemProperty -LiteralPath $key -Name PasswordLastSet -Value ([string]$set)
     parameters:
-      Password: "{{ lab_admin_password }}"
+      Password: "{{ lab_admin_password if lab_role == 'dc' else lab_member_admin_password }}"
   when: not domain_role_is_dc
   no_log: true
 

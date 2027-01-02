@@ -18,11 +18,11 @@ gpos_names: "{{ gpos_defs | map(attribute='name') | list }}"
 # ADR-0136: the domain's own admins are refused the console and RDP on members,
 # as Tier 0 Admins always were, because AD\Administrator is in neither Tier 0
 # Admins nor anything else this GPO named, and the 2026-11 titan audit found it
-# logged on interactively there. They keep NETWORK logon, which nothing here
-# needs (ADR-0140): on a member, Ansible's `Administrator` is the member's own
-# local account, not AD\Administrator. ADR-0142 keeps it until the exercises
-# against titan are recorded. The console on a member is the local
-# Administrator's.
+# logged on interactively there. ADR-0246 refuses them NETWORK logon too, which
+# nothing here needs (ADR-0140): on a member, Ansible's `Administrator` is the
+# member's own local account, not AD\Administrator. Over the network a member
+# server is Tier 1 Admins' (roles/tier1_admin), and the console on any member is
+# the local Administrator's.
 #
 # `cse` is gPCMachineExtensionNames, the client-side-extension GUIDs that tell a
 # member which engines to run for this GPO; without it the file in SYSVOL is
@@ -41,7 +41,7 @@ gpos_defs:
       Revision=1
       [Privilege Rights]
       SeDenyInteractiveLogonRight = *__TIER0SID__,*__DASID__,*__EASID__
-      SeDenyNetworkLogonRight = *__TIER0SID__
+      SeDenyNetworkLogonRight = *__TIER0SID__,*__DASID__,*__EASID__
       SeDenyRemoteInteractiveLogonRight = *__TIER0SID__,*__DASID__,*__EASID__
   # #1077: the member servers' advanced audit policy. #414 built it with the
   # File Share line alone, and an advanced policy replaces the basic one
