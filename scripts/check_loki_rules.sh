@@ -242,7 +242,7 @@ for f in pathlib.Path(sys.argv[1]).glob("*.yaml"):
 SPEEDUP
 
 # Counted only when there are committed rules: a stack with dashboards and no
-# rules directory (stacks/lab until ADR-0245) left the glob unexpanded, and grep's complaint
+# rules directory (stacks/lab until ADR-0252) left the glob unexpanded, and grep's complaint
 # about it printed above a blank count.
 n_rules=0
 if ((n_committed)); then

@@ -21,7 +21,8 @@ Commands:
            integration, the regexes are ones the 5.0 rule engine runs as
            written, every rule has a case that must fire it, the honey
            rules watch the account ansible makes (ADR-0188), the reuse
-           rule names every weakness tag's account (#2324).
+           rule names every weakness tag's account (#2324), the relay
+           rule's addresses are the inventory's (#2433).
   load     Make the draft space match the files: create and update
            decoders and rules, and delete rules the files no longer name (a
            decoder removed from decoders/ is not deleted, and stays in the
@@ -64,6 +65,7 @@ import pathlib
 import re
 import subprocess
 import sys
+import tempfile
 from collections.abc import Callable
 from unittest import mock
 
@@ -77,6 +79,10 @@ RULESET = REPO / "stacks/soc/wazuh/ruleset"
 GROUP_VARS = REPO / "ansible/inventory/group_vars/all.yaml"
 # The rule on a lab service account signing in from where it does not run.
 REUSE_RULE = "homelab-100133"
+# The rule on an NTLM sign-in to a lab machine from an address not the account's,
+# and the inventory its addresses are copied from.
+RELAY_RULE = "homelab-100134"
+INVENTORY = REPO / "ansible/inventory/hosts.yaml"
 CONTAINER = "scratch-wazuh-indexer"
 CERTS = "/usr/share/wazuh-indexer/config/certs"
 CM = "/_plugins/_content_manager"
@@ -209,7 +215,89 @@ def weakness_accounts(path: pathlib.Path) -> list[str]:
     return list(dict.fromkeys(re.findall(r"^lab_weakness_\w*account:\s*(\S+)\s*$", text, re.MULTILINE)))
 
 
-def check(rs: dict, honey: str | None, weak: list[str]) -> list[str]:
+def domain_hosts(path: pathlib.Path) -> dict[str, str]:
+    """Each lab Windows machine's address, by name, in either forest.
+
+    Read by pattern, not with a YAML parser: odin runs this with a bare Python.
+    So an entry written any other way is an error, not a machine left out.
+    """
+    try:
+        text = re.sub(r"#.*", "", path.read_text(encoding="utf-8"))
+    except OSError as e:
+        raise Failed(f"{path}: {e}") from e
+    found = re.findall(r"^\s*([\w-]+):\s*\{ansible_host:\s*([\d.]+),\s*lab_role:\s*\w+\}\s*$", text, re.MULTILINE)
+    if not found or len(found) != max(text.count("ansible_host"), text.count("lab_role")):
+        raise Failed(f"{path}: a machine is not written as `name: {{ansible_host: ADDRESS, lab_role: ROLE}}`")
+    return dict(found)
+
+
+def gmsa(path: pathlib.Path) -> tuple[str, str]:
+    """The group managed service account, and the one machine that runs as it."""
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError as e:
+        raise Failed(f"{path}: {e}") from e
+    got = [re.search(rf"^lab_gmsa_{k}:\s*([\w-]+)\s*$", text, re.MULTILINE) for k in ("account", "host")]
+    if not (got[0] and got[1]):
+        raise Failed(f"{path}: no lab_gmsa_account or lab_gmsa_host")
+    # The host is a computer name there, in capitals, and an inventory name here.
+    return got[0].group(1), got[1].group(1).lower()
+
+
+def any_case(names: list[str]) -> str:
+    """A regex for any of the names in any case, as the 5.0 engine reads it."""
+    return "(" + "|".join("".join(f"[{c.upper()}{c}]" if c.isalpha() else c for c in n.lower()) for n in names) + ")"
+
+
+def relay_blocks(hosts: dict[str, str], managed: tuple[str, str], other_rules: list[str]) -> dict[str, dict[str, str]]:
+    """The relay rule's |re fields that are copies of ansible's (#2433).
+
+    other_rules are the accounts that 100121 and 100133 alert on. The rule must
+    hold exactly these: comparing is surer than trying the regexes on examples,
+    which says nothing of an address nobody thought to try.
+    """
+    account, runs_on = managed
+    if runs_on not in hosts:
+        raise Failed(f"lab_gmsa_host {runs_on!r} is not in the inventory")
+
+    def source(addresses: list[str]) -> str:
+        return ";IpAddress=([^;]*[:])?(" + "|".join(a.replace(".", "[.]") for a in addresses) + ");"
+
+    blocks = {
+        "selection": {"host.name|re": f"^{any_case(list(hosts))}([.].*)?$"},
+        "filter_user": {
+            "user.target.name|re": "^[^$]*$",
+            "event.reason|re": source(list(hosts.values())),
+        },
+        "filter_other_rules": {"user.target.name|re": f"^{any_case(other_rules)}([@].*)?$"},
+    }
+    for host, address in hosts.items():
+        names = [host, account] if host == runs_on else [host]
+        blocks[f"filter_{host}"] = {
+            "user.target.name|re": f"^{any_case(names)}[$]$",
+            "event.reason|re": source([address]),
+        }
+    return blocks
+
+
+def relay_problems(rule: dict, want: dict[str, dict[str, str]]) -> list[str]:
+    det = rule.get("detection", {})
+    problems = [
+        f"detection.{block} {field} is not what ansible's inventory gives: {value}"
+        for block, fields in want.items()
+        for field, value in fields.items()
+        if det.get(block, {}).get(field) != value
+    ]
+    filters = [b for b in det if b.startswith("filter_")]
+    # Each machine has a filter; one for a machine that is gone is also drift.
+    fixed = {"filter_loopback", "filter_no_address", "filter_anonymous"}
+    problems += [f"detection.{b} is for no machine in the inventory" for b in filters if b not in {*want, *fixed}]
+    if det.get("condition") != f"selection and not ({' or '.join(filters)})":
+        problems.append("the condition must be the selection and not any of the filters, in their order")
+    return problems
+
+
+def check(rs: dict, honey: str | None, weak: list[str], relay_want: dict[str, dict[str, str]]) -> list[str]:
     problems: list[str] = []
     integ = rs["integration"]
     title = integ.get("metadata", {}).get("title", "")
@@ -304,6 +392,13 @@ def check(rs: dict, honey: str | None, weak: list[str]) -> list[str]:
         for a in weak:
             if not (named(a) and named(a.upper())) or named(a + "2"):
                 problems.append(f"rules/{REUSE_RULE}.json: its regex does not name {a!r} in any case, and only it")
+
+    # #2433: the relay rule is only as good as its copy of the inventory.
+    relay = rs["rules"].get(RELAY_RULE)
+    if relay is None:
+        problems.append(f"rules/: no {RELAY_RULE}.json, the rule on an NTLM sign-in from an unexpected address")
+    else:
+        problems += [f"rules/{RELAY_RULE}.json: {p}" for p in relay_problems(relay, relay_want)]
     return problems
 
 
@@ -800,14 +895,17 @@ def self_test() -> int:
 
     honey = honey_account(GROUP_VARS)
     weak = weakness_accounts(GROUP_VARS)
+    hosts, managed = domain_hosts(INVENTORY), gmsa(GROUP_VARS)
+    others = [str(honey), *weak]
+    relay_want = relay_blocks(hosts, managed, others)
     real = read_ruleset(RULESET)
-    t(check(real, honey, weak) == [], "the real ruleset passes check")
+    t(check(real, honey, weak, relay_want) == [], "the real ruleset passes check")
     t(honey_account(REPO / "no-such-file") is None, "a missing group_vars reads as no honey account")
 
     def broken(edit: Callable[[dict], None]) -> list[str]:
         rs = json.loads(json.dumps(real))
         edit(rs)
-        return check(rs, honey, weak)
+        return check(rs, honey, weak, relay_want)
 
     def has(problems: list[str], text: str) -> bool:
         return any(text in p for p in problems)
@@ -908,7 +1006,7 @@ def self_test() -> int:
         ),
         "a honey rule that misses the account in capitals, or matches a longer name, fails",
     )
-    t(has(check(real, None, weak), "no lab_honey_account"), "no honey account in group_vars fails")
+    t(has(check(real, None, weak, relay_want), "no lab_honey_account"), "no honey account in group_vars fails")
     t(
         has(
             broken(lambda rs: [r["metadata"].update(title="x" + s) for s, r in rs["rules"].items()]),
@@ -918,9 +1016,9 @@ def self_test() -> int:
     )
     t("svc-sql" in weak and "svc-ops" in weak and len(weak) == len(set(weak)), "each weakness account is read once")
     t(weakness_accounts(REPO / "no-such-file") == [], "a missing group_vars reads as no weakness accounts")
-    t(has(check(real, honey, []), "no lab_weakness_*_account"), "no weakness accounts in group_vars fails")
+    t(has(check(real, honey, [], relay_want), "no lab_weakness_*_account"), "no weakness accounts in group_vars fails")
     t(
-        has(check(real, honey, [*weak, "svc-new"]), "does not name 'svc-new'"),
+        has(check(real, honey, [*weak, "svc-new"], relay_want), "does not name 'svc-new'"),
         "a weakness account the reuse rule does not name fails",
     )
 
@@ -939,6 +1037,87 @@ def self_test() -> int:
         "a reuse rule whose list misses an account fails",
     )
     t(has(broken(lambda rs: rs["rules"].pop(REUSE_RULE)), "no homelab-100133.json"), "a missing reuse rule fails")
+
+    t(
+        len(hosts) == 7
+        and hosts.get("bahamut") == "10.0.30.50"
+        and hosts.get("siren") == "10.0.30.55"
+        and hosts.get("zodiark") == "10.0.30.58",
+        "the inventory's machines are read with their address",
+    )
+    t(managed == ("gmsa-task", "ramuh"), "the gMSA is read with the machine that runs as it")
+
+    def refuses(call: Callable[[], object], text: str) -> bool:
+        try:
+            call()
+        except Failed as e:
+            return text in str(e)
+        return False
+
+    with tempfile.TemporaryDirectory() as tmp:
+        inv = pathlib.Path(tmp) / "hosts.yaml"
+        line = "titan: {ansible_host: 10.0.30.52, lab_role: member}\n"
+        inv.write_text(line + "# golbez: {ansible_host: 10.0.30.57}\n", encoding="utf-8")
+        t(domain_hosts(inv) == {"titan": "10.0.30.52"}, "a commented-out machine is not one")
+        for extra, name in (
+            ("golbez:\n  ansible_host: 10.0.30.57\n  lab_role: member\n", "a machine written over several lines"),
+            ("golbez: {lab_role: member}\n", "a machine with no address"),
+            ("golbez: {ansible_host: 10.0.30.57}\n", "a machine with no role"),
+        ):
+            inv.write_text(line + extra, encoding="utf-8")
+            t(refuses(lambda: domain_hosts(inv), "is not written as"), f"{name} is refused, not skipped")
+        inv.write_text("all:\n", encoding="utf-8")
+        t(refuses(lambda: domain_hosts(inv), "is not written as"), "an inventory with no machine is refused")
+        t(refuses(lambda: gmsa(inv), "no lab_gmsa_account"), "group_vars with no gMSA is refused")
+    gone = REPO / "no-such-file"
+    t(refuses(lambda: domain_hosts(gone), "no-such-file"), "a missing inventory is refused")
+    t(refuses(lambda: gmsa(gone), "no-such-file"), "a missing group_vars is refused")
+    t(
+        refuses(lambda: relay_blocks(hosts, ("gmsa-task", "golbez"), others), "not in the inventory"),
+        "a gMSA on a machine the inventory lacks is refused",
+    )
+    t(has(broken(lambda rs: rs["rules"].pop(RELAY_RULE)), "no homelab-100134.json"), "a missing relay rule fails")
+
+    def drift(block: str, **now: object) -> bool:
+        """Whether a change on ansible's side fails the rule's block."""
+        args = {"hosts": hosts, "managed": managed, "other_rules": others, **now}
+        return has(check(real, honey, weak, relay_blocks(**args)), f"detection.{block} ")
+
+    readdressed = {**hosts, "siren": "10.0.30.56"}
+    t(
+        drift("filter_user", hosts=readdressed) and drift("filter_siren", hosts=readdressed),
+        "a machine readdressed in the inventory fails until the relay rule follows",
+    )
+    added = {**hosts, "golbez": "10.0.31.9"}
+    t(
+        drift("selection", hosts=added) and drift("filter_user", hosts=added) and drift("filter_golbez", hosts=added),
+        "a new machine, on another subnet too, fails until the relay rule has it",
+    )
+    t(
+        drift("filter_siren", hosts={h: v for h, v in hosts.items() if h != "siren"}),
+        "a filter left for a machine that is gone fails",
+    )
+    t(drift("filter_ramuh", managed=("gmsa-new", "ramuh")), "a renamed gMSA fails")
+    t(
+        drift("filter_ramuh", managed=("gmsa-task", "titan")) and drift("filter_titan", managed=("gmsa-task", "titan")),
+        "a gMSA moved to another machine fails",
+    )
+    t(drift("filter_other_rules", other_rules=others[:-1]), "an account the other rules dropped fails")
+
+    def relay_edit(edit: Callable[[dict], object]) -> list[str]:
+        return broken(lambda rs: edit(rs["rules"][RELAY_RULE]["detection"]))
+
+    t(
+        has(
+            relay_edit(lambda d: d["filter_user"].update({"event.reason|re": ";IpAddress=10[.]"})),
+            "detection.filter_user event.reason|re",
+        ),
+        "a wider source in the relay rule fails",
+    )
+    t(
+        has(relay_edit(lambda d: d.update(condition=d["condition"].replace(" or filter_titan", ""))), "the condition"),
+        "a filter the condition leaves out fails",
+    )
     t(
         has(broken(lambda rs: rs["integration"]["metadata"].update(title="home lab")), "is not a name"),
         "an integration title with a space fails",
@@ -1177,7 +1356,9 @@ def main() -> int:
     a = ap.parse_args()
     try:
         rs = read_ruleset(a.ruleset)
-        problems = check(rs, honey_account(GROUP_VARS), weakness_accounts(GROUP_VARS))
+        honey, weak = honey_account(GROUP_VARS), weakness_accounts(GROUP_VARS)
+        others = [honey, *weak] if honey else weak
+        problems = check(rs, honey, weak, relay_blocks(domain_hosts(INVENTORY), gmsa(GROUP_VARS), others))
         for p in problems:
             print(f"FAIL {p}")
         if problems or a.command == "check":

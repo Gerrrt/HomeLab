@@ -64,6 +64,18 @@ tests:
       - {id_orig_h: 10.0.30.5, id_resp_h: 10.0.30.51, value: 1}
       - {id_orig_h: 10.0.30.52, id_resp_h: 10.0.30.51, value: 1}
 
+  # zodiark is a DC, but the only one of its own forest, so it has nobody to
+  # replicate with (ADR-0249). Exempting it would hide an attack over the trust.
+  - record: lab:drs_replication_from_non_dc:count5m
+    name: the second forest's only DC is not exempt
+    streams:
+      - labels: {job: zeek, log_type: dce_rpc, host: fenrir}
+        entries:
+          - before: 2m
+            line: '{"ts":"2026-12-29T06:50:06.412803Z","uid":"CHhAvVGS1DHFjwGM9","id.orig_h":"10.0.30.58","id.orig_p":51544,"id.resp_h":"10.0.30.50","id.resp_p":49668,"rtt":0.0021,"named_pipe":"49668","endpoint":"drsuapi","operation":"DRSGetNCChanges"}'
+    expect:
+      - {id_orig_h: 10.0.30.58, id_resp_h: 10.0.30.50, value: 1}
+
   # DRSCrackNames is an ordinary name lookup any domain member may make.
   - record: lab:drs_replication_from_non_dc:count5m
     name: another drsuapi call from a member is not replication

@@ -9,7 +9,7 @@
 # tap it sat on without it, and a sensor restart leaves every filter pointing at
 # an interface that no longer exists — `tc` shows that as
 # `Egress Mirror to device *` and carries on, mirroring nothing, silently. The
-# lab's Loki sends no alerts (ADR-0020, ADR-0245), so "Zeek went quiet" cannot
+# lab's Loki sends no alerts (ADR-0020, ADR-0252), so "Zeek went quiet" cannot
 # page from where Zeek's logs land (#441). This is where it is answered instead.
 #
 # WHY IT IS NOT THE SCRIPT THAT BUILDS THE MIRROR. A unit that reports on its own

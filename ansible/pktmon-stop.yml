@@ -9,7 +9,7 @@
 # ready for Wireshark, tshark or capinfos.
 
 - name: Stop a Pktmon capture and fetch it
-  hosts: lab_domain
+  hosts: lab_domain:second_forest
   gather_facts: false
   vars:
     pktmon_dir: C:\ProgramData\lab\pktmon

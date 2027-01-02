@@ -63,7 +63,7 @@ def scratch(cfg: dict, work: str, for_tests: bool = False) -> dict:
     ruler.setdefault("storage", {"type": "local"}).setdefault("local", {})["directory"] = f"{work}/rules"
     ruler["rule_path"] = f"{work}/data/rules-temp"
     # stacks/lab's ruler writes its recorded series to lab-prometheus
-    # (ADR-0245), which a scratch run has no copy of. The rules are still
+    # (ADR-0252), which a scratch run has no copy of. The rules are still
     # evaluated; only the delivery goes, and the WAL that feeds it moves.
     ruler.pop("remote_write", None)
     if "wal" in ruler:

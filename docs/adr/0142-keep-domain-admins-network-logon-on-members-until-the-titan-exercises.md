@@ -4,6 +4,12 @@
 [ADR-0140](0140-correct-why-adr-0136-leaves-domain-admins-network-logon.md),
 taking the decision it left open
 
+> [!NOTE]
+> Superseded by [ADR-0246](0246-deny-domain-admins-network-logon-on-members-and-give-the-servers-a-tier-1-group.md):
+> the three exercises are recorded, and Domain and Enterprise Admins are now
+> refused network logon on members. The text here is left as written, per
+> ADR-0001 and ADR-0115.
+
 ## Context
 
 [ADR-0136](0136-deny-the-domains-own-admins-the-console-on-members.md)

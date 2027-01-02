@@ -19,7 +19,7 @@
 #                      stack has none (ADR-0020), and an alerting rule with
 #                      nowhere to deliver is evaluated and discarded, which
 #                      reads as coverage and is not. A recorded series is not
-#                      discarded: Prometheus alerts on it (ADR-0245).
+#                      discarded: Prometheus alerts on it (ADR-0252).
 
 auth_enabled: false
 

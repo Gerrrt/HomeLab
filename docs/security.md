@@ -26,7 +26,8 @@ What this network is actually built to survive:
 | Someone on the lab segment logging in to `odin` | **Closed at `sshd`.** It holds the SOC's CA key and its own age key. `sshd` is key-only, with no root login ([`build-the-soc-guest.md`](runbooks/build-the-soc-guest.md) §2) |
 | Someone on the lab segment logging in to `golem` | **Key-only `sshd`, a TOTP factor on `root@pam`, and a host firewall** that admits `Saruman` and Hicks ([`build-the-backup-guest.md`](runbooks/build-the-backup-guest.md) §2), and will admit `gandalf` to `8007` alone once [`back-up-the-attack-vm.md`](runbooks/back-up-the-attack-vm.md) §3 has run |
 | Someone on the lab segment reading the domain's metrics | **Scoped, unauthenticated, and accepted.** `windows_exporter` on `9182` admits `alexander` alone ([`build-the-lab-domain.md`](runbooks/build-the-lab-domain.md) §7) |
-| Someone on the lab segment fetching a Velociraptor client package | **Scoped by address, and accepted.** `odin`'s Caddy serves the agent packages to the six domain guests and `garuda` ([ADR-0092](adr/0092-enrol-garuda-in-odins-soc-with-debian-packages-staged-on-odin.md)) |
+| Someone on the lab segment fetching a Velociraptor client package | **Scoped by address, and accepted.** `odin`'s Caddy serves the agent packages to the six domain guests, the address kept for the second forest's `zodiark` ([ADR-0249](adr/0249-build-the-second-forest-as-one-dc-with-the-trust-as-a-switch.md)) and `garuda` ([ADR-0092](adr/0092-enrol-garuda-in-odins-soc-with-debian-packages-staged-on-odin.md)) |
+| Someone with one of the lab's two forests reaching into the other | **Closed by default.** There is no trust, no forwarder and no shared password unless an exercise switches the trust on, and then Windows' SID filtering stays on. `verify.yml` proves the trust is gone afterwards ([ADR-0249](adr/0249-build-the-second-forest-as-one-dc-with-the-trust-as-a-switch.md)). The second forest is not built yet |
 | An OpenVAS plugin on `garuda` reaching a non-target | **Fenced at layer 2.** The scanner's one route is a macvlan whose egress hook drops every frame, ARP and raw included, to anything but the six ([ADR-0093](adr/0093-run-openvas-on-garuda-on-demand-scoped-to-the-domain-by-nftables.md)) |
 | Someone on the lab segment logging in to `garuda` | **Closed at `sshd`.** Keys only, from Hicks and `phoenix` alone, forwarding nothing. It holds no GitHub write credential ([`build-the-analyst-workstation.md`](runbooks/build-the-analyst-workstation.md) §4) |
 | Someone on the lab segment reaching the SOC's web UIs | **Scoped by address, and accepted.** Caddy answers Hicks and refuses everyone else, WireGuard peers included, and verifies both hops behind it ([ADR-0183](adr/0183-verify-the-velociraptor-gui-against-its-own-ca.md)) |
@@ -402,13 +403,17 @@ Caddyfile.
   credential from outside would retire that. Recovering an admin is in
   [`stacks/media/README.md`](../stacks/media/README.md).
 - **Each lab stack has a key and a `.sops.yaml` rule of its own**, so no lab guest
-  opens the estate's secrets or another guest's. These have no backup, on purpose:
+  opens the estate's secrets or another guest's. These have no backup of their own,
+  on purpose:
   - `diabolos`: key, secrets and data are destroyed together. The rule's
     placeholder is permanent in git, and `secrets/scratch.sops.yaml` is gitignored
     ([ADR-0071](adr/0071-run-disposable-investigations-on-a-guest-that-is-destroyed.md));
   - `gjallarhorn`: a rebuilt server refuses the old operator config, and the
     tunnel's key is made again. Its rule has held the guest's own key since
-    2026-12-23;
+    2026-12-23. The guest's nightly backup, decided and not built yet, will carry
+    this key, Sliver's certificate authority and any loot, encrypted on `gandalf`.
+    Retention counts backups, not age, so they stay until someone removes them
+    ([ADR-0245](adr/0245-back-up-gjallarhorn-beside-ragnarok.md));
   - `eden`, `fimbulwinter` and `garuda`: everything the key guards can be
     re-issued. `eden`'s graph never leaves the guest
     ([ADR-0081](adr/0081-run-bloodhound-ce-on-a-saruman-guest.md)).

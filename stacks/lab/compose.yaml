@@ -190,7 +190,7 @@ services:
       - loki-data:/loki
     # The ruler records and does not alert: this stack has no Alertmanager
     # (ADR-0020), so an alerting rule here would be evaluated and discarded.
-    # What it records goes to `prometheus` above, which alerts on it (ADR-0245).
+    # What it records goes to `prometheus` above, which alerts on it (ADR-0252).
     #
     # Loopback, with the `caddy` service below in front (#834), for
     # prometheus's reason and one of its own: auth_enabled is false. What

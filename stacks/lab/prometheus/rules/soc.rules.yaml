@@ -479,7 +479,7 @@ groups:
       # count and never above it. A patch that closes as many as it opens
       # nets out and does not fire; this is a count, not a set.
       #
-      # Not the lab domain's six Windows guests: ADR-0137 leaves them
+      # Not the lab's seven Windows guests: ADR-0137 leaves them
       # unpatched by decision, so their counts climb with every feed refresh
       # and only a rebuild brings them down. Kept in, they re-fired almost
       # daily from 2026-12-01 to 12-07 (High 2232 to 2425 on ramuh, titan and
@@ -487,7 +487,7 @@ groups:
       # phone. Their counts stay on the Wazuh dashboard.
       - alert: WazuhSevereVulnerabilitiesRose
         expr: |
-          homelab_wazuh_vulnerabilities{cve_severity=~"critical|high",agent!~"bahamut|leviathan|titan|ramuh|carbuncle|siren"}
+          homelab_wazuh_vulnerabilities{cve_severity=~"critical|high",agent!~"bahamut|leviathan|titan|ramuh|carbuncle|siren|zodiark"}
             > max_over_time(homelab_wazuh_vulnerabilities{cve_severity=~"critical|high"}[7d] offset 1d)
         for: 1h
         labels:
@@ -598,7 +598,7 @@ groups:
       # A DCSync made with a DC's own ticket, which Wazuh's homelab-100106 must
       # exempt (#2567). The lab's Loki counts the calls in Zeek's dce_rpc log
       # that come from any address but the two DCs' and writes the count here
-      # (loki/rules/zeek.rules.yaml, ADR-0245). It returns nothing for ordinary
+      # (loki/rules/zeek.rules.yaml, ADR-0252). It returns nothing for ordinary
       # replication, so any sample at all is the finding.
       #
       # Held for twelve hours because a DCSync takes seconds and nothing here
@@ -617,7 +617,7 @@ groups:
           severity: critical
           category: security
         annotations:
-          summary: "{{ $labels.id_orig_h }} is no DC, but asked {{ $labels.id_resp_h }} for the directory: DCSync"
+          summary: "{{ $labels.id_orig_h }} is no partner of {{ $labels.id_resp_h }}, but replicated from it: DCSync"
           description: >-
             Zeek on fenrir saw DRSGetNCChanges from {{ $labels.id_orig_h }} to
             {{ $labels.id_resp_h }} in the last 12 hours. Only bahamut and leviathan

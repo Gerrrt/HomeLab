@@ -894,7 +894,7 @@ services:
   # 128m: 14 MiB and ten tasks on that boot. Ten times, to bound a leak.
   ntfy:
     <<: *service-defaults
-    image: binwiederhier/ntfy:v2.39.0@sha256:0d9454429e6ae94723076da75068319e9ad6a9a0d1a4cf73004ba9f21a48e16d
+    image: binwiederhier/ntfy:v2.41.0@sha256:08ef0c00ff7d0d6b2bbd706944fdd3e0da30f317905426ffbc76c3d73d33cb90
     container_name: sensitive-ntfy
     command: ["serve"]
     mem_limit: 128m
@@ -2100,7 +2100,7 @@ services:
   # depends_on, for Vaultwarden's reason.
   actual:
     <<: *service-defaults
-    image: actualbudget/actual-server:26.12.0-alpine@sha256:a846c0e2696fb80ef7778def4997bdc906a85356148d4a38f62293b16d01b8bd
+    image: actualbudget/actual-server:27.1.0-alpine@sha256:72221a9a8ee0cbc9c5f1ac7c50cdfd38d194b32228e87fd89331225ad6b98739
     container_name: sensitive-actual
     # DIFFERENCE 17: not on `sensitive`. Bank sync is off (above), and it is
     # the only thing Actual's server would send out, so `actual-front`,

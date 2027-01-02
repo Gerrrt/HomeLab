@@ -1,0 +1,124 @@
+---
+# Names first, then the trust: each DC finds the other through its forwarder.
+
+- name: Both ends are in this run, and they agree
+  ansible.builtin.assert:
+    that:
+      - hostvars[forest_trust_partner].forest_trust_here.output is defined
+      - hostvars[forest_trust_partner].forest_trust_here.output[0] == forest_trust_here.output[0]
+    fail_msg: >-
+      {{ forest_trust_partner }} did not answer, or only one end has the trust.
+      Bring both DCs up. If one end is left over, run --tags trust with the
+      default (absent) first, then present again.
+    quiet: true
+
+- name: Forward the other forest's zone to its DCs
+  ansible.windows.win_powershell:
+    script: |
+      [CmdletBinding(SupportsShouldProcess)]
+      param([string]$FarDomain, [string[]]$FarDns)
+      $Ansible.Changed = $false
+      $zone = Get-DnsServerZone | Where-Object ZoneName -eq $FarDomain
+      if ($zone -and $zone.ZoneType -ne 'Forwarder') {
+        throw "$FarDomain is a $($zone.ZoneType) zone here, not a forwarder; left alone"
+      }
+      if (-not $zone) {
+        $Ansible.Changed = $true
+        if (-not $Ansible.CheckMode) {
+          # In the directory, so the forest's other DC forwards as well.
+          Add-DnsServerConditionalForwarderZone -Name $FarDomain -MasterServers $FarDns -ReplicationScope Domain
+        }
+      } elseif ((@($zone.MasterServers.IPAddressToString) -join ',') -ne ($FarDns -join ',')) {
+        $Ansible.Changed = $true
+        if (-not $Ansible.CheckMode) {
+          Set-DnsServerConditionalForwarderZone -Name $FarDomain -MasterServers $FarDns
+        }
+      }
+    parameters:
+      FarDomain: "{{ forest_trust_far_domain }}"
+      FarDns: "{{ forest_trust_far_dns }}"
+    error_action: stop
+
+# A DC that failed above is out of the play, and the other would carry on alone.
+- name: Both ends are still in this run
+  ansible.builtin.assert:
+    that: forest_trust_partner in ansible_play_hosts
+    fail_msg: >-
+      {{ forest_trust_partner }} failed before the trust was touched, so this
+      end stops too. Correct that and run the tag again.
+    quiet: true
+
+# One call makes both ends, and Windows picks the trust's password, so there is
+# none to keep. The flags are the defaults: SID filtering on, and no delegation
+# of a full ticket across. Then the trust is asked for, on every present run:
+# an object at each end is not yet a trust that answers. If this fails after the
+# first end is made, the next run says so and asks for absent.
+- name: Create both ends of the trust, and check that it answers
+  ansible.windows.win_powershell:
+    script: |
+      [CmdletBinding(SupportsShouldProcess)]
+      param([string]$NearDomain, [pscredential]$NearAdmin,
+            [string]$FarDomain, [pscredential]$FarAdmin, [bool]$Exists)
+      $Ansible.Changed = -not $Exists
+      if ($Ansible.CheckMode) { return }
+      $give = (Get-Date).AddMinutes(2)
+      while (-not (Resolve-DnsName -Name "_ldap._tcp.dc._msdcs.$FarDomain" -Type SRV -Server 127.0.0.1 `
+          -DnsOnly -ErrorAction SilentlyContinue)) {
+        if ((Get-Date) -gt $give) { throw "$FarDomain's DCs do not resolve here after two minutes" }
+        Start-Sleep -Seconds 5
+      }
+      $ad = 'System.DirectoryServices.ActiveDirectory'
+      function Open-Forest([string]$Name, [pscredential]$Admin) {
+        $context = New-Object "$ad.DirectoryContext" -ArgumentList 'Forest', $Name, $Admin.UserName,
+          $Admin.GetNetworkCredential().Password
+        ("$ad.Forest" -as [type])::GetForest($context)
+      }
+      $near = Open-Forest $NearDomain $NearAdmin
+      $far = Open-Forest $FarDomain $FarAdmin
+      if (-not $Exists) { $near.CreateTrustRelationship($far, 'Bidirectional') }
+      for ($try = 1; ; $try++) {
+        try { $near.VerifyTrustRelationship($far, 'Bidirectional'); break } catch {
+          if ($try -ge 6) { throw }
+          Start-Sleep -Seconds 10
+        }
+      }
+    parameters:
+      NearDomain: "{{ lab_domain }}"
+      FarDomain: "{{ forest_trust_far_domain }}"
+      Exists: "{{ forest_trust_here.output[0] | bool }}"
+    sensitive_parameters:
+      - name: NearAdmin
+        username: '{{ lab_netbios }}\{{ ansible_user }}'
+        password: "{{ lab_admin_password }}"
+      - name: FarAdmin
+        username: '{{ hostvars[forest_trust_partner].lab_netbios }}\{{ ansible_user }}'
+        password: "{{ hostvars[forest_trust_partner].lab_admin_password }}"
+    error_action: stop
+  when: inventory_hostname in groups['dc_primary']
+
+# A trust that answers can still have been loosened since it was made. Reported,
+# not put back: what loosened it is worth knowing first. verify.yml reads the
+# same settings.
+- name: The trust is two-way and forest-wide, and neither filter is loosened
+  ansible.windows.win_powershell:
+    script: |
+      param([string]$FarDomain)
+      $Ansible.Changed = $false
+      $t = @(Get-ADObject -SearchBase "CN=System,$((Get-ADDomain).DistinguishedName)" -SearchScope OneLevel `
+        -LDAPFilter '(objectClass=trustedDomain)' -Properties trustPartner, trustDirection, trustAttributes |
+        Where-Object trustPartner -eq $FarDomain)
+      if ($t.Count -ne 1) { throw "expected one trust with $FarDomain here, found $($t.Count)" }
+      $bits = [int]$t[0].trustAttributes
+      $wrong = @(
+        if ([int]$t[0].trustDirection -ne 3) { 'it is not two-way' }
+        if (-not ($bits -band 0x8)) { 'it is not a forest trust' }
+        if ($bits -band 0x40) { 'SID filtering is relaxed' }
+        if ($bits -band 0x800) { 'full tickets are delegated across it' }
+      )
+      if ($wrong) { throw "the trust with $FarDomain has drifted: $($wrong -join '; '). Run absent, then present" }
+    parameters:
+      FarDomain: "{{ forest_trust_far_domain }}"
+    error_action: stop
+  # In check mode there is nothing to read unless the trust was already there.
+  when: forest_trust_here.output[0] | bool or not ansible_check_mode
+  check_mode: false

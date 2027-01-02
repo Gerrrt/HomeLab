@@ -328,7 +328,7 @@ def load_rules(rules_dir: pathlib.Path) -> dict[str, dict]:
     for f in sorted(rules_dir.glob("*.yaml")):
         for group in (yaml.safe_load(f.read_text(encoding="utf-8")) or {}).get("groups", []):
             for r in group.get("rules", []):
-                # A recording rule (stacks/lab, ADR-0245) is tested the same
+                # A recording rule (stacks/lab, ADR-0252) is tested the same
                 # way: its expr is what has to match.
                 name = r.get("alert") or r.get("record")
                 if name:

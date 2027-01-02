@@ -261,7 +261,7 @@ Zeek's logs. `DirectoryReplicationFromNonDC` has
 4. **`LokiRulerSilent`.** Loki on `alexander` is not evaluating its recording
    rules, or cannot write the results to `lab-prometheus`, so
    `DirectoryReplicationFromNonDC` cannot fire
-   ([ADR-0245](../adr/0245-let-the-labs-loki-record-what-zeek-saw-for-prometheus-to-alert-on.md)).
+   ([ADR-0252](../adr/0252-let-the-labs-loki-record-what-zeek-saw-for-prometheus-to-alert-on.md)).
    On `alexander`:
 
    ```bash
@@ -286,9 +286,12 @@ accounts, and this alert exists for a request made with one of their tickets.
    time, record it in its `docs/exercises/` page. The alert clears by itself
    twelve hours after the last call, and the phone's notice at six hours is the
    same alert.
-3. **Is it a new domain controller?** Then add its address to
-   `stacks/lab/loki/rules/zeek.rules.yaml` and its name to `homelab-100106`, in
-   one pull request.
+3. **Is it a new domain controller of `ad.matrix.elysium`?** Then add its
+   address to `stacks/lab/loki/rules/zeek.rules.yaml` and its name to
+   `homelab-100106`, in one pull request. Never add `zodiark` (`10.0.30.58`)
+   for this: it is the only controller of its own forest and has nobody to
+   replicate with, so treat a call from it as an attack
+   ([ADR-0249](../adr/0249-build-the-second-forest-as-one-dc-with-the-trust-as-a-switch.md)).
 4. **Otherwise, read what it did.** In the lab's Grafana, Explore, Loki, over
    the hour before the first call, with the alert's source address:
 

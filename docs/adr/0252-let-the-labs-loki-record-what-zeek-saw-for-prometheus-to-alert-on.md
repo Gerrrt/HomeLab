@@ -1,4 +1,4 @@
-# ADR-0245: Let the lab's Loki record what Zeek saw, for the lab's Prometheus to alert on
+# ADR-0252: Let the lab's Loki record what Zeek saw, for the lab's Prometheus to alert on
 
 **Status:** Accepted · 2027-01 · extends
 [ADR-0020](0020-run-the-lab-stack-in-a-guest-with-its-own-prometheus.md) and
@@ -68,8 +68,11 @@ There were three ways to close it:
   minutes, in Prometheus and Grafana.
 - **Every replication exercise raises it, and the phone's notice six hours
   later.** The alert cannot tell an exercise from an attack.
-- **The exemption is two addresses.** A new domain controller must be added to
-  the rule and to `homelab-100106`, or its first replication fires both.
+- **The exemption is two addresses.** A controller that joins `bahamut`
+  and `leviathan` must be added to the rule and to `homelab-100106`, or its
+  first replication fires both. A controller with nobody to replicate with must
+  not be: `zodiark`, the only one of its forest, is left out of both
+  ([ADR-0249](0249-build-the-second-forest-as-one-dc-with-the-trust-as-a-switch.md)).
 - **It does not see** a replication run on a domain controller itself, one from
   a host that has taken a controller's address, or one that never crosses the
   mirrored bridge.

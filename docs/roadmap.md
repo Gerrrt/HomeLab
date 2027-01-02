@@ -74,24 +74,31 @@ Ansible, Sysmon and BloodHound each closed with its issue, and the record is in
 
 - **[#2569](https://github.com/Gerrrt/HomeLab/issues/2569) Re-run constrained
   delegation on Wazuh 5.0.** No gate. First, because it impersonates an
-  administrator to `titan`, which #2570 could stop. The first run was refused
+  administrator to `titan`, which applying #2570 stops. The first run was refused
   before the use rule could fire, and its alerts were never read.
   → [runbook](runbooks/build-the-lab-domain.md)
-- **[#2570](https://github.com/Gerrrt/HomeLab/issues/2570) Decide whether Domain
-  Admins keep network logon on the lab's members.** Gate: #2569. ADR-0142 kept
-  it until the exercises against `titan` were recorded, and they are
-  ([ADR-0142](adr/0142-keep-domain-admins-network-logon-on-members-until-the-titan-exercises.md)).
+- **[#2570](https://github.com/Gerrrt/HomeLab/issues/2570) Refuse Domain Admins
+  network logon on the lab's members.** Gate: #2569. Decided and written, not
+  applied ([ADR-0246](adr/0246-deny-domain-admins-network-logon-on-members-and-give-the-servers-a-tier-1-group.md)).
+  Left: the steps in §5, from `phoenix`. The first two split and reset the
+  Administrator passwords, and have no gate.
+  → [runbook](runbooks/build-the-lab-domain.md#5-join-the-members-and-build-the-tiers)
 - **The red-team additions, in order.** Decided by
   [ADR-0226](adr/0226-order-the-red-team-additions-to-the-lab.md), which says
   why each sits where it does.
-  1. [#2413](https://github.com/Gerrrt/HomeLab/issues/2413) AD CS, with ESC1 to ESC8 as switches. Gate: an ADR of its own,
-     and the template rebuild (#2367).
+  1. [#2413](https://github.com/Gerrrt/HomeLab/issues/2413) AD CS, with ESC1 to ESC8 as switches. Decided by
+     [ADR-0248](adr/0248-add-ad-cs-to-the-lab-domain-as-a-switch-and-remove-it-on-a-plain-run.md).
+     Gate: the template rebuild (#2367).
   2. [#2414](https://github.com/Gerrrt/HomeLab/issues/2414) A web and API target on `gandalf`. It depends on none of the
      others and can move to any slot. `nidhogg` is declared and its staging is
      rehearsed; what is left is the build and the memory reading.
      → [runbook](runbooks/build-nidhogg.md)
   3. [#2415](https://github.com/Gerrrt/HomeLab/issues/2415) A domain-joined Linux host.
-  4. [#2416](https://github.com/Gerrrt/HomeLab/issues/2416) A second forest with a trust. Gate: an ADR of its own.
+  4. [#2416](https://github.com/Gerrrt/HomeLab/issues/2416) A second forest with a trust, `ivalice.internal`. Decided by
+     [ADR-0249](adr/0249-build-the-second-forest-as-one-dc-with-the-trust-as-a-switch.md),
+     which moves it ahead of the others, and its code is written. Left: build
+     `zodiark`, turn its scrape on, and record the exercise across the trust.
+     → [runbook](runbooks/build-the-second-forest.md)
   5. [#2417](https://github.com/Gerrrt/HomeLab/issues/2417) An EDR beyond Defender, on trial.
 
 ## last

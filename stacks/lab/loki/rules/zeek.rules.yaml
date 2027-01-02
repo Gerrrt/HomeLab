@@ -1,6 +1,6 @@
 ---
 # What the lab's Loki reads out of Zeek's logs, for the lab's Prometheus to
-# alert on (#2567, ADR-0245).
+# alert on (#2567, ADR-0252).
 #
 # RECORDING RULES ONLY. This stack has no Alertmanager (ADR-0020), so an
 # `alert:` here would be evaluated and thrown away, which reads as coverage and
@@ -14,8 +14,8 @@ groups:
   - name: zeek
     interval: 1m
     rules:
-      # Directory replication asked for by an address that is not a domain
-      # controller: DCSync, whichever account it is made with.
+      # Directory replication asked for by an address that is not one of the two
+      # DCs that replicate with each other: DCSync, whichever account it is made with.
       #
       # Wazuh's homelab-100106 names the ACCOUNT that replicates, and has to
       # exempt BAHAMUT$ and LEVIATHAN$ because the two replicate from each
@@ -25,8 +25,11 @@ groups:
       # borrowed ticket does not change.
       #
       # The two addresses are bahamut and leviathan in
-      # ansible/inventory/hosts.yaml. ADD A DC HERE WHEN THE INVENTORY GAINS
-      # ONE, and in homelab-100106, or its first replication fires this.
+      # ansible/inventory/hosts.yaml, which replicate with each other. ADD A DC
+      # HERE ONLY WHEN IT JOINS THEM, and in homelab-100106, or its first
+      # replication fires this. zodiark (10.0.30.58) is left out on purpose: it
+      # is the only DC of its own forest, so it has nobody to replicate with and
+      # a replication by it should alert (ADR-0249).
       #
       # `host` is the one label here a sender cannot choose. The ingest relay
       # forces it to the host each token belongs to, and passes job and
