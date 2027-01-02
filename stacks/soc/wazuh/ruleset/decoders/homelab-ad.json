@@ -4,7 +4,7 @@
   "metadata": {
     "title": "Directory events the standard Windows decoder drops",
     "author": "HomeLab",
-    "description": "The standard windows-security decoder keeps no EventData for 5136 or 4662 and reads only one UAC flag of 4738 and 4742. This decoder, the root of the custom space, re-reads those events and writes the fields soc's rules 100100-100106 matched into event.reason as ;Name=value; pairs. It does the same for the Kerberos fields of 4768 and 4769, 4741's privileges, and the logon type, package and address of a 4624 for an account named svc-*. Every other event fails its check, so the custom space indexes nothing else.",
+    "description": "The standard windows-security decoder keeps no EventData for 5136 or 4662 and reads only one UAC flag of 4738 and 4742. This decoder, the root of the custom space, re-reads those events and writes the fields soc's rules 100100-100106 matched into event.reason as ;Name=value; pairs. It does the same for the Kerberos fields of 4768 and 4769, 4741's privileges, and the logon type, package and address of a 4624 that is for an account named svc-* or came over NTLM. Every other event fails its check, so the custom space indexes nothing else.",
     "module": "windows",
     "references": [
       "https://learn.microsoft.com/en-us/windows/security/threat-protection/auditing/event-5136"
@@ -54,7 +54,7 @@
           "event.code": "string_eq('4624')"
         },
         {
-          "event.original": "regex_not_match('(?i)TargetUserName.>svc-')"
+          "event.original": "regex_not_match('(?i)(TargetUserName.>svc-|AuthenticationPackageName.>NTLM<)')"
         }
       ],
       "map": [

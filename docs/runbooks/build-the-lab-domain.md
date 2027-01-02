@@ -1101,10 +1101,10 @@ after that and run the tag again. Do not add a backdated key beside it:
 
 ### What Wazuh says when a weakness is used
 
-Rules 100100 to 100106 mostly fire when a tag switches a weakness on. Nine
+Rules 100100 to 100106 mostly fire when a tag switches a weakness on. Ten
 more fire when one is used. All read the DCs' Security log except `100132`,
-which reads their Sysmon, and `100133`, which reads the Security log of
-whichever host was signed in to. The levels are Wazuh 4.x's; on 5.0 each is
+which reads their Sysmon, and `100133` and `100134`, which read the Security
+log of whichever host was signed in to. The levels are Wazuh 4.x's; on 5.0 each is
 `high`:
 
 | Rule | Level | Fires on | Weakness |
@@ -1118,6 +1118,7 @@ whichever host was signed in to. The levels are Wazuh 4.x's; on 5.0 each is
 | 100131 | 12 | 4769 refused with encryption type `0xffffffff` (`0xe`): an RC4 downgrade | `kerberoast` |
 | 100132 | 12 | Sysmon 18 (pipe connected) on `\spoolss`, on a DC | `spooler` |
 | 100133 | none (5.0 only) | 4624 over the network or RDP as a weakness tag's `svc-` account, from any address but `ramuh`'s | any tag whose account was cracked |
+| 100134 | none (5.0 only) | 4624 over the network by NTLM, as any other account, from an address that is none of the six hosts' | none: `titan`'s shipped SMB default, or any stolen password or hash |
 
 Three were seen on the lab on 2026-12-23, on Wazuh 4.x: 100122
 ([exercise](../exercises/2026-12-23-asreproast.md)), 100123
@@ -1128,7 +1129,7 @@ seen live on 2027-01-01
 the config rule 100103 there). The rest are proved on replayed events only
 (`weakness-use.json` and `managed-passwords.json` in
 `stacks/soc/wazuh/ruleset/tests/`), written from Microsoft's field
-documentation. Four limits:
+documentation. Five limits:
 
 - S4U2Self on its own leaves *Transmitted Services* empty, so 100124 does not
   see it; to a user account's service it can raise 100123.
@@ -1142,10 +1143,19 @@ documentation. Four limits:
   the 4662 on the DC as well as the alert.
 - 100133 is quiet when the account is used from `ramuh`, the one server that
   runs services as `svc-sql` and `svc-web`, and when a ticket is requested but
-  nothing is signed in to. It names the `svc-` accounts only, so an ordinary
-  user's stolen credential raises nothing
-  ([#2433](https://github.com/Gerrrt/HomeLab/issues/2433)). A new weakness
-  account must be added to it; `scripts/wazuh5_ruleset.py check` fails until it is.
+  nothing is signed in to. It names the `svc-` accounts only. A new weakness
+  account must be added to it and to 100134's `filter_owned`;
+  `scripts/wazuh5_ruleset.py check` fails until it is.
+- 100134 is what sees an NTLM relay land, as on `titan` in the
+  [2026-12-29 exercise](../exercises/2026-12-29-ntlm-relay.md). Its baseline is
+  the six addresses in `ansible/inventory/hosts.yaml`, so it is quiet when the
+  logon comes from one of the six, and for an ordinary user's stolen credential
+  used over Kerberos. It leaves out null sessions (`ANONYMOUS LOGON`), which a
+  scan makes in bursts. An OpenVAS scan from `garuda` that logs on will raise
+  it. So may one of the six reaching another over link-local IPv6. A new domain
+  host must be added to its `filter_domain`; `check` fails until it is. It has
+  yet to be seen on the lab
+  ([#2433](https://github.com/Gerrrt/HomeLab/issues/2433)).
 
 `unsigned_ldap` has no rule for its use.
 

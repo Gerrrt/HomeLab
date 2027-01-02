@@ -1,0 +1,93 @@
+{
+  "sigma_id": "homelab-100134",
+  "enabled": true,
+  "status": "stable",
+  "level": "high",
+  "metadata": {
+    "title": "NTLM network logon to {{host.name}} as {{user.target.name}} from an address outside the lab domain",
+    "author": "HomeLab",
+    "description": "A successful 4624 of logon type 3 over NTLM, on any of the lab domain's six hosts, from an address that is none of theirs (ansible/inventory/hosts.yaml): an NTLM relay landing, as on titan on 2026-12-29, or a stolen password or hash used from an attack box. The six are managed over SSH and answer no RDP, so the domain's own addresses are the baseline. The honey account and the weakness accounts are left to homelab-100121 and homelab-100133, so that one logon raises one alert. ANONYMOUS LOGON, a null session, is left out: a scan makes a burst of them and none is a stolen identity. A relay run from one of the six is not seen.",
+    "references": [
+      "https://attack.mitre.org/techniques/T1557/001/",
+      "https://attack.mitre.org/techniques/T1550/002/",
+      "https://learn.microsoft.com/en-us/windows/security/threat-protection/auditing/event-4624"
+    ]
+  },
+  "logsource": {
+    "product": "homelab"
+  },
+  "detection": {
+    "condition": "selection and selection_ntlm and not (filter_domain or filter_loopback or filter_no_address or filter_anonymous or filter_owned)",
+    "selection": {
+      "event.dataset": "homelab-ad",
+      "event.code": "4624",
+      "event.reason|re": ";LogonType=3;"
+    },
+    "selection_ntlm": {
+      "event.reason|re": ";AuthenticationPackageName=NTLM;"
+    },
+    "filter_domain": {
+      "event.reason|re": ";IpAddress=([^;]*[:])?10[.]0[.]30[.]5[0-5];"
+    },
+    "filter_loopback": {
+      "event.reason|re": ";IpAddress=(([^;]*[:])?127[.][^;]*|[:][:]1);"
+    },
+    "filter_no_address": {
+      "event.reason|re": ";IpAddress=-?;"
+    },
+    "filter_anonymous": {
+      "user.target.name|re": "^[Aa][Nn][Oo][Nn][Yy][Mm][Oo][Uu][Ss] [Ll][Oo][Gg][Oo][Nn]$"
+    },
+    "filter_owned": {
+      "user.target.name|re": [
+        "^[Ss][Vv][Cc]-[Vv][Ee][Ee][Aa][Mm]([@].*)?$",
+        "^[Ss][Vv][Cc]-([Ss][Qq][Ll]|[Bb][Aa][Cc][Kk][Uu][Pp]|[Ss][Yy][Nn][Cc]|[Ww][Ee][Bb]|[Rr][Bb][Cc][Dd]|[Hh][Ee][Ll][Pp][Dd][Ee][Ss][Kk]|[Dd][Ee][Pp][Ll][Oo][Yy]|[Aa][Pp][Pp]|[Oo][Pp][Ss])([@].*)?$"
+      ]
+    }
+  },
+  "falsepositives": [
+    "An OpenVAS scan from garuda that logs on.",
+    "One of the six reaching another over link-local IPv6, whose address is not in the carve-out.",
+    "A new domain host: add it to ansible/inventory/hosts.yaml and to filter_domain."
+  ],
+  "tags": [
+    "attack.credential-access",
+    "attack.lateral-movement",
+    "attack.t1557",
+    "attack.t1557.001",
+    "attack.t1550",
+    "attack.t1550.002"
+  ],
+  "mitre": {
+    "tactic": {
+      "id": [
+        "TA0006",
+        "TA0008"
+      ],
+      "name": [
+        "Credential Access",
+        "Lateral Movement"
+      ]
+    },
+    "technique": {
+      "id": [
+        "T1557",
+        "T1550"
+      ],
+      "name": [
+        "Adversary-in-the-Middle",
+        "Use Alternate Authentication Material"
+      ]
+    },
+    "subtechnique": {
+      "id": [
+        "T1557.001",
+        "T1550.002"
+      ],
+      "name": [
+        "Name Resolution Poisoning and SMB Relay",
+        "Pass the Hash"
+      ]
+    }
+  }
+}

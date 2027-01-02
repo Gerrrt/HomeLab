@@ -1,5 +1,5 @@
 {
-  "about": "On Wazuh 5.0 (ADR-0219). Ported case for case from 4.14's, against homelab-100120 to homelab-100125, homelab-100131, homelab-100132 and homelab-100133. scripts/wazuh5_ruleset.py replay runs each through the indexer's logtest. soc's file says where its events come from: The #449 and ADR-0141 weaknesses being USED, against rules 100122 to 100125, and near misses that must stay quiet: AS-REP roasting, a single-SPN Kerberoast, S4U2Proxy delegation and a computer account made from the quota. The events are built from Microsoft's field documentation, not captured on the lab. Windows writes - in an unused field and the manager's decoder drops it, so the cases carry the - as a DC would. The homelab-100133 cases were written for 5.0 and have no 4.14 twin.",
+  "about": "On Wazuh 5.0 (ADR-0219). Ported case for case from 4.14's, against homelab-100120 to homelab-100125, homelab-100131, homelab-100132, homelab-100133 and homelab-100134. scripts/wazuh5_ruleset.py replay runs each through the indexer's logtest. soc's file says where its events come from: The #449 and ADR-0141 weaknesses being USED, against rules 100122 to 100125, and near misses that must stay quiet: AS-REP roasting, a single-SPN Kerberoast, S4U2Proxy delegation and a computer account made from the quota. The events are built from Microsoft's field documentation, not captured on the lab. Windows writes - in an unused field and the manager's decoder drops it, so the cases carry the - as a DC would. The homelab-100133 and homelab-100134 cases were written for 5.0 and have no 4.14 twin; the first two of homelab-100134 are the landings of docs/exercises/2026-12-29-ntlm-relay.md, by its account of them.",
   "cases": [
     {
       "name": "a TGT without pre-authentication fires homelab-100122",
@@ -504,7 +504,7 @@
       "expect": "homelab-100133"
     },
     {
-      "name": "a sign-in as an account whose name only starts like svc-sql does not",
+      "name": "a sign-in as an account whose name only starts like svc-sql fires homelab-100134, not homelab-100133",
       "event": 4624,
       "outcome": "success",
       "computer": "bahamut",
@@ -516,7 +516,7 @@
         "AuthenticationPackageName": "NTLM",
         "IpAddress": "10.0.30.32"
       },
-      "expect": null
+      "expect": "homelab-100134"
     },
     {
       "name": "an ordinary user's network sign-in does not",
@@ -530,6 +530,216 @@
         "LogonType": "3",
         "AuthenticationPackageName": "NTLM",
         "IpAddress": "10.0.30.54"
+      },
+      "expect": null
+    },
+    {
+      "name": "bahamut's machine account relayed into titan from ragnarok fires homelab-100134",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "titan",
+      "data": {
+        "SubjectUserName": "-",
+        "TargetUserName": "BAHAMUT$",
+        "TargetDomainName": "AD",
+        "LogonType": "3",
+        "AuthenticationPackageName": "NTLM",
+        "IpAddress": "10.0.30.32"
+      },
+      "expect": "homelab-100134"
+    },
+    {
+      "name": "a Domain Admin relayed into titan from ragnarok fires homelab-100134",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "titan",
+      "data": {
+        "SubjectUserName": "-",
+        "TargetUserName": "Administrator",
+        "TargetDomainName": "AD",
+        "LogonType": "3",
+        "AuthenticationPackageName": "NTLM",
+        "IpAddress": "10.0.30.32"
+      },
+      "expect": "homelab-100134"
+    },
+    {
+      "name": "an NTLM logon to titan from an IPv4-mapped address outside the domain fires homelab-100134",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "titan",
+      "data": {
+        "SubjectUserName": "-",
+        "TargetUserName": "acooper",
+        "TargetDomainName": "AD",
+        "LogonType": "3",
+        "AuthenticationPackageName": "NTLM",
+        "IpAddress": "::ffff:10.0.30.32"
+      },
+      "expect": "homelab-100134"
+    },
+    {
+      "name": "an NTLM logon to a DC from outside the domain fires homelab-100134",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "leviathan",
+      "data": {
+        "SubjectUserName": "-",
+        "TargetUserName": "acooper",
+        "TargetDomainName": "AD",
+        "LogonType": "3",
+        "AuthenticationPackageName": "NTLM",
+        "IpAddress": "10.0.30.32"
+      },
+      "expect": "homelab-100134"
+    },
+    {
+      "name": "an NTLM logon from another segment as a local account fires homelab-100134",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "carbuncle",
+      "data": {
+        "SubjectUserName": "-",
+        "TargetUserName": "labadmin",
+        "TargetDomainName": "CARBUNCLE",
+        "LogonType": "3",
+        "AuthenticationPackageName": "NTLM",
+        "IpAddress": "10.0.50.30"
+      },
+      "expect": "homelab-100134"
+    },
+    {
+      "name": "an NTLM logon from an address that only starts like titan's fires homelab-100134",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "titan",
+      "data": {
+        "SubjectUserName": "-",
+        "TargetUserName": "acooper",
+        "TargetDomainName": "AD",
+        "LogonType": "3",
+        "AuthenticationPackageName": "NTLM",
+        "IpAddress": "10.0.30.520"
+      },
+      "expect": "homelab-100134"
+    },
+    {
+      "name": "an NTLM logon from a host next to the domain's addresses fires homelab-100134",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "titan",
+      "data": {
+        "SubjectUserName": "-",
+        "TargetUserName": "acooper",
+        "TargetDomainName": "AD",
+        "LogonType": "3",
+        "AuthenticationPackageName": "NTLM",
+        "IpAddress": "10.0.30.60"
+      },
+      "expect": "homelab-100134"
+    },
+    {
+      "name": "an NTLM logon from the first of the domain's addresses does not",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "titan",
+      "data": {
+        "SubjectUserName": "-",
+        "TargetUserName": "acooper",
+        "TargetDomainName": "AD",
+        "LogonType": "3",
+        "AuthenticationPackageName": "NTLM",
+        "IpAddress": "10.0.30.50"
+      },
+      "expect": null
+    },
+    {
+      "name": "an NTLM logon from the last of the domain's addresses, IPv4-mapped does not",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "titan",
+      "data": {
+        "SubjectUserName": "-",
+        "TargetUserName": "acooper",
+        "TargetDomainName": "AD",
+        "LogonType": "3",
+        "AuthenticationPackageName": "NTLM",
+        "IpAddress": "::ffff:10.0.30.55"
+      },
+      "expect": null
+    },
+    {
+      "name": "a Kerberos logon from outside the domain as an ordinary user does not",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "titan",
+      "data": {
+        "SubjectUserName": "-",
+        "TargetUserName": "acooper",
+        "TargetDomainName": "AD",
+        "LogonType": "3",
+        "AuthenticationPackageName": "Kerberos",
+        "IpAddress": "10.0.30.32"
+      },
+      "expect": null
+    },
+    {
+      "name": "an RDP sign-in from outside the domain as an ordinary user does not",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "titan",
+      "data": {
+        "SubjectUserName": "-",
+        "TargetUserName": "acooper",
+        "TargetDomainName": "AD",
+        "LogonType": "10",
+        "AuthenticationPackageName": "Negotiate",
+        "IpAddress": "10.0.30.32"
+      },
+      "expect": null
+    },
+    {
+      "name": "an NTLM logon over loopback does not",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "titan",
+      "data": {
+        "SubjectUserName": "-",
+        "TargetUserName": "acooper",
+        "TargetDomainName": "AD",
+        "LogonType": "3",
+        "AuthenticationPackageName": "NTLM",
+        "IpAddress": "127.0.0.1"
+      },
+      "expect": null
+    },
+    {
+      "name": "an NTLM logon with no address does not",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "titan",
+      "data": {
+        "SubjectUserName": "-",
+        "TargetUserName": "acooper",
+        "TargetDomainName": "AD",
+        "LogonType": "3",
+        "AuthenticationPackageName": "NTLM",
+        "IpAddress": "-"
+      },
+      "expect": null
+    },
+    {
+      "name": "a null session from outside the domain does not",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "titan",
+      "data": {
+        "SubjectUserName": "-",
+        "TargetUserName": "ANONYMOUS LOGON",
+        "TargetDomainName": "NT AUTHORITY",
+        "LogonType": "3",
+        "AuthenticationPackageName": "NTLM",
+        "IpAddress": "10.0.30.32"
       },
       "expect": null
     }

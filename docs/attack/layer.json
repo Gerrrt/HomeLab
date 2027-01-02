@@ -220,6 +220,13 @@
       "showSubtechniques": false
     },
     {
+      "techniqueID": "T1550.002",
+      "score": 2,
+      "comment": "Wazuh homelab-100134 (proved in CI): NTLM network logon to ... as ... from an address outside the lab domain",
+      "enabled": true,
+      "showSubtechniques": false
+    },
+    {
       "techniqueID": "T1550.003",
       "score": 3,
       "comment": "exercise 2026-12-28 (seen on the lab): Full chain to a `krbtgt` DCSync proven despite Credential Guard (the machine-key relay path never touched LSASS). Enable caught by 100101 (first lab confirmation); the entire use path is a detection gap \u2014 100106 negates DC-account DCSync and 100124 covers only constrained S4U, so the non-DC `DRSGetNCChanges` that Zeek recorded raised no alert. Fix is a non-DC-source replication rule (follow-up); exercise 2026-12-23 (seen on the lab): 100104 (attribute write) and 100124 (S4U2Proxy) both fired \u2014 first lab confirmation of 100124; the BloodHound `AllowedToAct` edge appeared and cleared on teardown; Zeek saw the S4U chain and SMB read on fenrir, Suricata blind by design (the intra-VLAN chokepoint boundary); no issue opened",
@@ -244,6 +251,13 @@
       "techniqueID": "T1557",
       "score": 3,
       "comment": "exercise 2026-12-29 (seen on the lab): `titan` relayable on its shipped `RequireSecuritySignature=False` (no weakness tag by design, ADR-0029). Both landings driven: a coerced `BAHAMUT$` read the Finance decoy (user session), and a forced-NTLM `AD\\Administrator` dumped the SAM (admin session) \u2014 bearing out ADR-0142. No Wazuh alert: the 4624 landing matches no rule above level 0 (100121 is honey-scoped to `svc-veeam`), so it is absent from the alerts index \u2014 member-side relay detection is a gap (#2433). Zeek on `fenrir` caught the whole relay, down to the SAM-dump scratch file, but its traffic logs are not shipped to the SOC's Loki \u2014 a telemetry-visibility gap found this run. Suricata blind by design",
+      "enabled": true,
+      "showSubtechniques": false
+    },
+    {
+      "techniqueID": "T1557.001",
+      "score": 2,
+      "comment": "Wazuh homelab-100134 (proved in CI): NTLM network logon to ... as ... from an address outside the lab domain",
       "enabled": true,
       "showSubtechniques": false
     },
