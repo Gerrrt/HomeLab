@@ -22,9 +22,10 @@ protection artifacts from the mirror on `garm`, not the internet. `garm` itself
 reaches the internet **only** during the one build window in §3, on `vmbr0`,
 and is sealed back onto `vmbr1` before a single target agent enrols.
 
-> This is a trial. Unless §9's verdict is *keep*, `garm` is destroyed and the
-> targets are rolled back to Defender-on. Read ADR-0246 first: it fixes the
-> verdict rule before the run, so the result cannot move the goalposts.
+> This is a trial. Whatever §9's verdict, `grendel` and `fafnir` are always
+> rolled back to Defender-on (ADR-0215's state); only on *drop* or *buy* is
+> `garm` destroyed as well. Read ADR-0246 first: it fixes the verdict rule
+> before the run, so the result cannot move the goalposts.
 
 ## 0. What is decided, and why
 
@@ -88,40 +89,48 @@ stop a wasted trial. Run 1–3 now; 4 and 5 come after the agents enrol (§6), a
    cd ~/code/Gerrrt/HomeLab && umask 077 && set -a && . ~/.config/proxmox/phoenix.env && . ~/.config/proxmox/gandalf.env && set +a
    ```
 
-3. Build `garm` **on `vmbr0` for the install window**, so it can reach Elastic's
-   package and artifact hosts. The sealed state in `tofu/` is `vmbr1`, so this
-   one apply overrides the bridge; do not commit the override. Plan gate one
-   (§1) first, then apply with the bridge set to `vmbr0`:
+3. Build `garm`, then move it **onto `vmbr0` for the install window** so it can
+   reach Elastic's package and artifact hosts. The sealed state in `tofu/` is
+   `vmbr1`; rather than edit the tree (and risk committing the override), create
+   the guest as declared and move its NIC by hand.
 
-   ```zsh
-   tofu -chdir=tofu plan -target='module.range_guest["garm"]' -var-file=/dev/stdin -out=garm.tfplan <<< ''
-   ```
-
-   The guest module takes its bridge from `guests.tf`; to build on `vmbr0`
-   without editing the tree, set the NIC after the clone instead, as root in
-   `gandalf`'s **Shell**, the moment the VM exists (the apply below creates it
-   on `vmbr1`, with no DHCP, so it comes up with no address):
-
-   ```zsh
-   cur=$(qm config 105 | sed -n 's/^net0: //p'); qm set 105 --net0 "$(printf '%s' "$cur" | sed 's/bridge=vmbr1/bridge=vmbr0/')"
-   ```
-
-   Change only the bridge, keeping the same `virtio=<MAC>`, exactly as
-   [`build-the-range-targets.md`](build-the-range-targets.md) §4 warns: a value
-   without the MAC makes Proxmox mint a new one, which the next `tofu plan`
-   reads as drift. Apply:
+   Apply the plan gate one (§1) already produced. It creates VM 105 on `vmbr1`
+   with no DHCP, so the guest comes up with its static `172.30.30.105` and no
+   route — which is why the NIC move and the lease below are both needed:
 
    ```zsh
    tofu -chdir=tofu apply garm.tfplan && rm tofu/garm.tfplan
    ```
 
-   On `vmbr0` the cloud-init drive gives it its address from `morpheus` (the
-   `172.30.30.105` in `tofu/` is its **sealed** `vmbr1` address, applied in §5),
-   so read the lease and confirm it answers, from `phoenix`:
+   Now move the NIC to `vmbr0`, as root in `gandalf`'s **Shell**, keeping the
+   same `virtio=<MAC>`:
+
+   ```zsh
+   cur=$(qm config 105 | sed -n 's/^net0: //p'); qm set 105 --net0 "$(printf '%s' "$cur" | sed 's/bridge=vmbr1/bridge=vmbr0/')"
+   ```
+
+   Change only the bridge, exactly as
+   [`build-the-range-targets.md`](build-the-range-targets.md) §4 warns: a value
+   without the MAC makes Proxmox mint a new one, which the next `tofu plan`
+   reads as drift.
+
+   cloud-init has already written the static `172.30.30.105`/no-gateway config
+   (that is `garm`'s **sealed** `vmbr1` address, per `tofu/`), so on `vmbr0` it
+   has no lease and no way to the internet. Add a temporary DHCP drop-in for the
+   build window, as root in `gandalf`'s **Shell**:
+
+   ```zsh
+   qm guest exec 105 -- bash -lc "printf 'network:\n  version: 2\n  ethernets:\n    eth0:\n      dhcp4: true\n' >/etc/netplan/99-build-dhcp.yaml && chmod 600 /etc/netplan/99-build-dhcp.yaml && netplan apply"
+   ```
+
+   Then read the lease and confirm it answers, from `phoenix`:
 
    ```zsh
    ssh gerrrt@<garm-vmbr0-lease> 'hostnamectl --static && ip -4 addr show dev eth0 | grep inet'
    ```
+
+   §5 removes this drop-in and restores the static/no-route config when it seals
+   `garm` back onto `vmbr1`.
 
 ## 3. Install the Elastic stack, on `garm`, in the build window
 
@@ -136,8 +145,12 @@ from the internet is pulled now; after §5 there is no route out.
    pins to it.
 2. **Install Elasticsearch, Kibana and Fleet Server** from Elastic's packages,
    following Elastic's *Install a self-managed Elastic Stack* tutorial for the
-   version from step 1. Single node, on `garm`. Record the Elasticsearch CA
-   fingerprint and a Fleet Server service token; the agents need them in §6.
+   version from step 1. Single node, on `garm`. Standing up Fleet Server itself
+   needs a **service token** and the Elasticsearch CA fingerprint; generate them
+   as the tutorial shows. What the **agents** enrol with is different and comes
+   later: a per-policy **enrolment token** and the **Fleet Server CA**, both
+   issued once the policies exist (§4) and used in §6 — do not hand agents the
+   service token.
 3. **Add the artifact mirror.** Install nginx on `garm` and set it up as the
    offline endpoint-artifact server from Elastic's *Configure offline endpoints
    and air-gapped environments*: download the endpoint global artifacts for your
@@ -157,8 +170,12 @@ from the internet is pulled now; after §5 there is no route out.
 Still on `vmbr0`.
 
 1. In Kibana, add the **Elastic Defend** integration. Create two agent
-   policies, `range-win11` and `range-server`, so `grendel` and `fafnir` can
-   differ on antivirus registration (§6).
+   policies, `range-win11` and `range-server`. On `range-win11`, set **Register
+   as antivirus = Enabled** explicitly — *not* *Sync with malware protection
+   level*, which deregisters whenever malware protection is in Detect (that is
+   round 1) and would let Defender wake back up mid-measurement. `range-server`
+   needs no registration setting: Server has no Security Center hand-off and §6
+   removes Defender there by hand.
 2. On each policy's Defend integration, set the malware, ransomware, memory and
    behaviour protections to **Detect** for round 1 (§8). Leave them able to move
    to Prevent for round 2.
@@ -184,15 +201,17 @@ Still on `vmbr0`.
    ```
 
    The line must carry the same `virtio=<MAC>` with `bridge=vmbr1`.
-2. Give `garm` its static `vmbr1` address in-guest (no DHCP on `vmbr1`, and no
-   gateway), as root in `gandalf`'s **Shell**:
+2. Remove the build-window DHCP drop-in and give `garm` its static `vmbr1`
+   address in-guest (no DHCP on `vmbr1`, and no gateway), as root in `gandalf`'s
+   **Shell**:
 
    ```zsh
-   qm guest exec 105 -- bash -lc "ip addr flush dev eth0; ip addr add 172.30.30.105/24 dev eth0"
+   qm guest exec 105 -- bash -lc "rm -f /etc/netplan/99-build-dhcp.yaml; ip addr flush dev eth0; ip addr add 172.30.30.105/24 dev eth0"
    ```
 
-   Make it survive a reboot with a netplan drop-in that sets the address and
-   **no routes**, matching `tofu/`'s declared state.
+   With `99-build-dhcp.yaml` gone, cloud-init's static/no-gateway config is the
+   only netplan file again; confirm it survives a reboot (it sets the address
+   and **no routes**, matching `tofu/`'s declared state).
 3. **Gate three — no default route.** On `garm`:
 
    ```zsh
@@ -211,10 +230,10 @@ first, so the campaign starts from a known state
 
 1. **Defender, per ADR-0246's exception.** Snapshot each target `clean` if not
    already, then:
-   - `grendel` (Win 11): in §4 its policy has **Register as antivirus** enabled
-     (or left to *sync with malware protection level* with malware set to
-     Prevent), so enrolling the agent puts Defender into disabled mode through
-     Security Center.
+   - `grendel` (Win 11): its `range-win11` policy has **Register as antivirus =
+     Enabled** (§4), so enrolling the agent puts Defender into passive/disabled
+     mode through Security Center — and keeps it there in round 1's Detect mode,
+     not only in Prevent. Confirm Defender is disabled before each round.
    - `fafnir` (Server 2025): Server has no Security Center hand-off, so remove
      Defender by hand, as root in `gandalf`'s **Shell**:
 
@@ -223,28 +242,28 @@ first, so the campaign starts from a known state
      ```
 
 2. **Install and enrol the agent** on each target from the staged installer,
-   against Fleet on `garm` (`https://172.30.30.105:8220`), with the service
-   token and CA fingerprint from §3 and the matching policy. Run it in-guest
-   with `qm guest exec`, as the targets have no other path to `garm`.
+   against Fleet on `garm` (`https://172.30.30.105:8220`), with that policy's
+   **enrolment token** (Fleet → the `range-win11` / `range-server` policy) and
+   the **Fleet Server CA** (`--certificate-authorities`, as the CA is
+   self-signed) — not the §3 service token. Run it in-guest with
+   `qm guest exec`, as the targets have no other path to `garm`.
 3. **Gate four — agents healthy, artifacts from the mirror.** In Kibana (from
    `ragnarok`), both agents show **Healthy**, and each endpoint's artifact
    manifest version matches what the mirror serves. A target that cannot reach
    the mirror shows a stale or empty manifest — fix the firewall or the
    `base_url` before going on.
 4. **Gate five — EICAR on Basic.** Before starting the trial (still Basic
-   licence, malware protection only), drop the EICAR test string on each target
-   and confirm Elastic quarantines it and raises an alert in Kibana. This proves
-   the agent, the policy and the alert path end to end on the free tier.
+   licence, malware protection only), set malware protection to **Prevent** on
+   both policies, drop the EICAR test string on each target, and confirm Elastic
+   both **quarantines** it and raises an alert in Kibana. This proves the agent,
+   the policy and the alert path end to end on the free tier. Then set malware
+   protection back to **Detect** for round 1 (§4, §8): Detect alerts but does
+   not quarantine, so the quarantine check has to run in Prevent.
 
 ## 7. Start the trial
 
 Only once all five gates (§1, §5, §6) are green. Start the 30-day trial from
-Kibana (**Stack Management → License Management → Start trial**) or the
-Elasticsearch API on `garm`:
-
-```zsh
-qm guest exec 105 -- bash -lc "curl -s -XPOST -u elastic:\$ES_PW --cacert /etc/elasticsearch/certs/http_ca.crt 'https://localhost:9200/_license/start_trial?acknowledge=true'"
-```
+Kibana, on `ragnarok`: **Stack Management → License Management → Start trial**.
 
 Record the start date: the behavioural, memory and ransomware protections, and
 the campaign, have 30 days. Note that the trial can be started **once per major
@@ -295,10 +314,12 @@ Decide against ADR-0246's fixed rule: **drop** (little beyond Defender),
 Enterprise quote or a cloud tier, since self-managed Platinum is closed to new
 customers; a buy is a new row in `docs/roadmap.md`'s *Everything still to buy*).
 
-**Teardown** (drop or buy — restore the range to ADR-0215's state):
+**Teardown — restore the targets to ADR-0215's state on every verdict**
+(*keep*, *drop* or *buy* alike):
 
 1. Roll `grendel` and `fafnir` back to their `clean` snapshots, as root in
-   `gandalf`'s **Shell**:
+   `gandalf`'s **Shell**. This takes the campaign's agents off the targets and
+   makes Defender the control again:
 
    ```zsh
    qm rollback 103 clean && qm rollback 104 clean
@@ -312,7 +333,7 @@ customers; a buy is a new row in `docs/roadmap.md`'s *Everything still to buy*).
 
    `fafnir`'s rollback restores the removed feature with the snapshot; confirm
    the same way.
-3. Destroy `garm`, from `phoenix`:
+3. **On *drop* or *buy* only — remove `garm`.** Destroy it, from `phoenix`:
 
    ```zsh
    tofu -chdir=tofu destroy -target='module.range_guest["garm"]'
@@ -323,9 +344,11 @@ customers; a buy is a new row in `docs/roadmap.md`'s *Everything still to buy*).
    the same pull request as the verdict. Nothing is lost: `garm` re-clones from
    901.
 
-**On a keep:** leave `garm` in `tofu/` (drop the *planned* notes), and open a
-follow-up to give it a `stacks/` home, a backup decision and a licence past the
-trial — none of which a trial guest should carry.
+**On a keep:** steps 1–2 still run (the targets go back to Defender-on); leave
+`garm` in `tofu/` (drop the *planned* notes), and open a follow-up to give it a
+`stacks/` home, a backup decision and a licence past the trial — none of which a
+trial guest should carry. Whether the targets then keep an agent or stay
+Defender-only is that follow-up's call, not left open here.
 
 ## 10. Write it down
 
