@@ -313,7 +313,7 @@ build, preview one stage at a time and apply it before previewing the next:
 | `honey` | §5a | `svc-veeam`, the honey account: an SPN, `adminCount` 1, a lure in its description, a random password nobody holds. Present by default ([ADR-0188](../adr/0188-plant-a-honey-account-in-the-lab-domain.md)) |
 | `tiers` | §5 | The five tier OUs, the three tier admins, the `Tier 0 Admins` and `Tier 1 Admins` groups, the members placed in `Servers`/`Workstations`, and `Tier 1 Admins` in the local Administrators of `titan` and `ramuh` (ADR-0246) |
 | `gpos` | §5 | *Deny Tier 0 Logon on Members* (with Domain and Enterprise Admins refused the console, RDP and network logon, ADR-0136 and ADR-0246), and the three audit policies: the member servers' (Windows defaults plus File Share), the workstations' (Windows defaults plus Process Creation, [ADR-0247](../adr/0247-audit-process-creation-where-sysmon-drops-it-at-boot.md)) and the DCs' (their 17 subcategories plus Directory Service Changes, and failures of Kerberos authentication, Kerberos service ticket operations and credential validation), #1077, ADR-0188 and ADR-0194 |
-| `audit` | §5 | Inherited audit entries on the domain head, so SPN and delegation writes on users and computers log a 5136 (#1077), and reads of a LAPS or gMSA password a 4662 (#2412). Needs `laps_base` first |
+| `audit` | §5 | Inherited audit entries on the domain head, so SPN and delegation writes on users and computers, and a write to a trust's flags (ADR-0249), log a 5136 (#1077), and reads of a LAPS or gMSA password a 4662 (#2412). Needs `laps_base` first |
 | `shares` | §5 | `titan`'s `Public` and `Finance` shares, with the decoy |
 | `soc` | §11 | Wazuh and Velociraptor installed on all six, in place of the deploy GPOs |
 | `kerberoast` | §5a | `svc-sql`, an SPN on a crackable account, `ramuh`'s target |
@@ -520,7 +520,7 @@ skips step 4.
 
    ```bash
    set -a; . ~/.config/proxmox/phoenix.env; set +a
-   scripts/lab-known-hosts.sh       # PASS and a SHA256 fingerprint per guest
+   scripts/lab-known-hosts.sh bahamut leviathan titan ramuh carbuncle siren
    ```
 
 8. **Configure, one stage at a time.** On a fresh domain `--check` cannot see
@@ -1186,8 +1186,8 @@ after that and run the tag again. Do not add a backdated key beside it:
 
 ### What Wazuh says when a weakness is used
 
-Rules 100100 to 100106 mostly fire when a tag switches a weakness on. Ten
-more fire when one is used. All read the DCs' Security log except `100132`,
+Rules 100100 to 100106 mostly fire when a tag switches a weakness on, and so
+does 100138. Ten more fire when one is used. All read the DCs' Security log except `100132`,
 which reads their Sysmon, and `100133` and `100134`, which read the Security
 log of whichever host was signed in to. The levels are Wazuh 4.x's; on 5.0 each is
 `high`:
@@ -1203,7 +1203,8 @@ log of whichever host was signed in to. The levels are Wazuh 4.x's; on 5.0 each 
 | 100131 | 12 | 4769 refused with encryption type `0xffffffff` (`0xe`): an RC4 downgrade | `kerberoast` |
 | 100132 | 12 | Sysmon 18 (pipe connected) on `\spoolss`, on a DC | `spooler` |
 | 100133 | none (5.0 only) | 4624 over the network or RDP as a weakness tag's `svc-` account, from any address but `ramuh`'s | any tag whose account was cracked |
-| 100134 | none (5.0 only) | 4624 over the network by NTLM, on any of the six domain machines, from an address that is none of theirs, or as a machine account from any address but its own | none: `titan` is relayable as shipped (ADR-0029) |
+| 100134 | none (5.0 only) | 4624 over the network by NTLM, on any of the six domain machines or `zodiark`, from an address that is none of theirs, or as a machine account from any address but its own | none: `titan` is relayable as shipped (ADR-0029) |
+| 100138 | none (5.0 only) | 4706, 4707 or 4716: a trust created, removed or changed, or a 5136 writing a trust's flags. Not the password change Windows makes by itself | `trust`, in [`build-the-second-forest.md`](build-the-second-forest.md) |
 
 Three were seen on the lab on 2026-12-23, on Wazuh 4.x: 100122
 ([exercise](../exercises/2026-12-23-asreproast.md)), 100123
@@ -1212,7 +1213,7 @@ Three were seen on the lab on 2026-12-23, on Wazuh 4.x: 100122
 seen live on 2027-01-01
 ([exercise](../exercises/2027-01-01-kerberoast-rerun.md), which also confirmed
 the config rule 100103 there). The rest are proved on replayed events only
-(`weakness-use.json` and `managed-passwords.json` in
+(`weakness-use.json`, `managed-passwords.json` and `second-forest.json` in
 `stacks/soc/wazuh/ruleset/tests/`), written from Microsoft's field
 documentation. Five limits:
 
@@ -1234,7 +1235,7 @@ documentation. Five limits:
   hash used from outside the domain
   ([#2433](https://github.com/Gerrrt/HomeLab/issues/2433)). Its baseline is a copy
   of `ansible/inventory/hosts.yaml`, and `check` fails when the two disagree. It
-  does not see a user relayed through one of the six machines themselves, a
+  does not see a user relayed through one of those seven machines themselves, either forest's, a
   Kerberos sign-in, or a null session. It relies on nothing outside the domain
   using NTLM, so an OpenVAS scan from `garuda` that logs on will raise it, and so
   will a new tool that mounts a share by password.

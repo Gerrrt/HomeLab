@@ -1,7 +1,8 @@
 ---
-# bahamut: the forest, its forwarder, and the clock — in that order, and all of
-# it before anything joins (runbook §3). The play order in lab-domain.yml is
-# what enforces "before anything joins"; this role asserts the clock took.
+# A forest's first DC (bahamut, and zodiark for the second forest): the forest,
+# its forwarder, and the clock — in that order, and all of it before anything
+# joins (runbook §3). The play order in lab-domain.yml is what enforces "before
+# anything joins"; this role asserts the clock took.
 
 - name: Install AD DS
   ansible.windows.win_feature:
@@ -75,7 +76,7 @@
   ansible.builtin.assert:
     that: "lab_gateway in dc_forest_source.stdout"
     fail_msg: >-
-      bahamut reports "{{ dc_forest_source.stdout | trim }}", not {{ lab_gateway }}.
+      {{ inventory_hostname }} reports "{{ dc_forest_source.stdout | trim }}", not {{ lab_gateway }}.
       Nothing may join until it does — see build-the-lab-domain.md §3 and the
       fallback to two public sources there.
   when: not ansible_check_mode

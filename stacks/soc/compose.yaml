@@ -482,7 +482,8 @@ services:
   # its runbook. Nothing in the image builds them: scripts/stage-agent-msis.sh
   # puts all four in ${SOC_DATA_DIR}/agent-msi on this guest, the vendor ones
   # checked against their pins, and this serves that directory read-only. The
-  # Caddyfile answers ADR-0029's six addresses and garuda's, and refuses
+  # Caddyfile answers ADR-0029's six addresses, zodiark's (ADR-0249) and
+  # garuda's, and refuses
   # everyone else, because each Velociraptor package carries the client's
   # enrolment config.
   #
@@ -543,7 +544,7 @@ services:
       # Velociraptor's CA certificate, copied out by velociraptor-ca above.
       - ./velociraptor/etc/gui-ca.pem:/etc/caddy/tls/velociraptor-ca.pem:ro
     ports:
-      # The six domain guests fetch from here during `--tags soc`. Fixed, not
+      # The lab's Windows guests fetch from here during `--tags soc`. Fixed, not
       # a tunable: ansible/inventory/group_vars/all.yaml names this port in
       # both URLs, and a second copy of a number is how they drift apart.
       - "${BIND_ADDR:-0.0.0.0}:8448:8448"

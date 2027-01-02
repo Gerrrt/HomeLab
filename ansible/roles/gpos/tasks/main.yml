@@ -16,7 +16,8 @@
       Import-Module GroupPolicy, ActiveDirectory
       $Ansible.Changed = $false
       $dn = (Get-ADDomain).DistinguishedName
-      $tier0 = (Get-ADGroup 'Tier 0 Admins' -ErrorAction SilentlyContinue).SID.Value
+      # By filter: the second forest has no such group, and -Identity throws.
+      $tier0 = (Get-ADGroup -Filter "Name -eq 'Tier 0 Admins'").SID.Value
       $polRoot = Join-Path $env:SystemRoot 'SYSVOL\domain\Policies'
 
       function Norm($t) {
@@ -94,7 +95,7 @@
         }
       }
     parameters:
-      Gpos: "{{ gpos_defs }}"
+      Gpos: "{{ gpos_defs | selectattr('name', 'in', gpos_names) | list }}"
   # lab-domain.yml's next play reads this from the primary DC's hostvars, and
   # refreshes policy on the guests only when a GPO actually changed (#1077).
   register: gpos_result

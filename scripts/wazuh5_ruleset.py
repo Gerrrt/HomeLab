@@ -216,7 +216,7 @@ def weakness_accounts(path: pathlib.Path) -> list[str]:
 
 
 def domain_hosts(path: pathlib.Path) -> dict[str, str]:
-    """Each lab domain machine's address, by name.
+    """Each lab Windows machine's address, by name, in either forest.
 
     Read by pattern, not with a YAML parser: odin runs this with a bare Python.
     So an entry written any other way is an error, not a machine left out.
@@ -1039,7 +1039,10 @@ def self_test() -> int:
     t(has(broken(lambda rs: rs["rules"].pop(REUSE_RULE)), "no homelab-100133.json"), "a missing reuse rule fails")
 
     t(
-        len(hosts) == 6 and hosts.get("bahamut") == "10.0.30.50" and hosts.get("siren") == "10.0.30.55",
+        len(hosts) == 7
+        and hosts.get("bahamut") == "10.0.30.50"
+        and hosts.get("siren") == "10.0.30.55"
+        and hosts.get("zodiark") == "10.0.30.58",
         "the inventory's machines are read with their address",
     )
     t(managed == ("gmsa-task", "ramuh"), "the gMSA is read with the machine that runs as it")

@@ -6,7 +6,7 @@
   "metadata": {
     "title": "Sign-in as the lab service account {{user.target.name}} from a host that does not run it",
     "author": "HomeLab",
-    "description": "A successful 4624 of logon type 3, 8 or 10 (network, network in clear text, RDP) as one of the lab_weakness_*_account names in ansible/inventory/group_vars/all.yaml, from any address but ramuh's (10.0.30.53) or loopback: a roasted credential being used. ramuh is the only server that runs a service as one of them (ADR-0228). It covers NTLM and Kerberos, on a DC or a member. The same sign-in made from ramuh stays quiet, and so does one on ramuh with no address. The standard decoder's fields are not relied on: the custom decoder writes the logon type and address into event.reason.",
+    "description": "A successful 4624 of logon type 3, 8 or 10 (network, network in clear text, RDP) as one of the lab_weakness_*_account names in ansible/inventory/group_vars/all.yaml, from any address but ramuh's (10.0.30.53) or loopback: a roasted credential being used. ramuh is the only server that runs a service as one of them (ADR-0228). It covers NTLM and Kerberos, on a DC or a member. The same sign-in made from ramuh stays quiet, and so does one on ramuh with no address. svc-ledger, in the second forest (ADR-0249), runs nowhere, so it gets neither exception. The standard decoder's fields are not relied on: the custom decoder writes the logon type and address into event.reason.",
     "references": [
       "https://attack.mitre.org/techniques/T1078/002/",
       "https://learn.microsoft.com/en-us/windows/security/threat-protection/auditing/event-4624"
@@ -16,12 +16,15 @@
     "product": "homelab"
   },
   "detection": {
-    "condition": "selection and not (filter_ramuh or filter_loopback or filter_on_ramuh)",
+    "condition": "selection and not filter_loopback and (selection_ledger or not (filter_ramuh or filter_on_ramuh))",
     "selection": {
       "event.dataset": "homelab-ad",
       "event.code": "4624",
-      "user.target.name|re": "^[Ss][Vv][Cc]-([Ss][Qq][Ll]|[Bb][Aa][Cc][Kk][Uu][Pp]|[Ss][Yy][Nn][Cc]|[Ww][Ee][Bb]|[Rr][Bb][Cc][Dd]|[Hh][Ee][Ll][Pp][Dd][Ee][Ss][Kk]|[Dd][Ee][Pp][Ll][Oo][Yy]|[Aa][Pp][Pp]|[Oo][Pp][Ss])([@].*)?$",
+      "user.target.name|re": "^[Ss][Vv][Cc]-([Ss][Qq][Ll]|[Bb][Aa][Cc][Kk][Uu][Pp]|[Ss][Yy][Nn][Cc]|[Ww][Ee][Bb]|[Rr][Bb][Cc][Dd]|[Hh][Ee][Ll][Pp][Dd][Ee][Ss][Kk]|[Dd][Ee][Pp][Ll][Oo][Yy]|[Aa][Pp][Pp]|[Oo][Pp][Ss]|[Ll][Ee][Dd][Gg][Ee][Rr])([@].*)?$",
       "event.reason|re": ";LogonType=(3|8|10);"
+    },
+    "selection_ledger": {
+      "user.target.name|re": "^[Ss][Vv][Cc]-[Ll][Ee][Dd][Gg][Ee][Rr]([@].*)?$"
     },
     "filter_ramuh": {
       "event.reason|re": ";IpAddress=([^;]*[:])?10[.]0[.]30[.]53;"

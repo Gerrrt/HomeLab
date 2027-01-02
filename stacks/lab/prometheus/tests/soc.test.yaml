@@ -983,7 +983,8 @@ tests:
         exp_alerts: []
 
   # --- WazuhSevereVulnerabilitiesRose: the lab domain climbs by decision ----
-  # ADR-0137 leaves the six unpatched, so a feed refresh adds to all three of
+  # ADR-0137 leaves the six unpatched, and the second forest's zodiark
+  # (ADR-0249) like them, so a feed refresh adds to all three of
   # ramuh, titan and leviathan every few days (2232 to 2425, 2026-11-30 to
   # 12-07). The same rise that fires on garuda above stays quiet here.
   - interval: 5m
@@ -992,6 +993,8 @@ tests:
         values: "2220x576 2230x48"
       - series: 'homelab_wazuh_vulnerabilities{job="odin-metrics",instance="odin",agent="leviathan",cve_severity="critical"}'
         values: "110x576 114x48"
+      - series: 'homelab_wazuh_vulnerabilities{job="odin-metrics",instance="odin",agent="zodiark",cve_severity="high"}'
+        values: "2220x576 2230x48"
     alert_rule_test:
       - eval_time: 50h
         alertname: WazuhSevereVulnerabilitiesRose

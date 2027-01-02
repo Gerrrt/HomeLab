@@ -1,5 +1,5 @@
 ---
-# Wazuh and Velociraptor on all six. Decided by product code, like roles/exporter:
+# Wazuh and Velociraptor on every lab Windows guest. Decided by product code, like roles/exporter:
 # already installed means the download and install are skipped, so a second run
 # changes nothing and check mode needs no MSI on disk.
 
