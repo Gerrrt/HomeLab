@@ -1,4 +1,4 @@
-- **The EDR trial is decided and its build is staged.** [ADR-0246](../adr/0246-trial-elastic-defend-on-the-range-for-one-campaign.md)
+- **The EDR trial is decided and its build is staged.** [ADR-0250](../adr/0250-trial-elastic-defend-on-the-range-for-one-campaign.md)
   chooses Elastic Defend, self-hosted, for item 6 of
   [ADR-0226](../adr/0226-order-the-red-team-additions-to-the-lab.md)'s order: a
   new on-demand guest `garm` (106) on `gandalf`'s routeless `vmbr1` runs the

@@ -1,4 +1,4 @@
-# ADR-0246: Trial Elastic Defend on the range for one campaign
+# ADR-0250: Trial Elastic Defend on the range for one campaign
 
 **Status:** Accepted · 2027-01 · builds item 6 of
 [ADR-0226](0226-order-the-red-team-additions-to-the-lab.md), the EDR beyond

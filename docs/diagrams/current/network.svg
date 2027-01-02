@@ -562,49 +562,55 @@
 <text x="1672.0" y="978" class="ip" text-anchor="end" fill="#2ea043">.90</text>
 <text x="1467.0" y="996" class="sub">stacks/sensor · Zeek on vmbr1</text>
 </g>
-<rect x="1208" y="1022" width="480" height="210" rx="8" fill="none" stroke="#2ea043" stroke-opacity="0.5" stroke-dasharray="4 4"/>
-<text x="1220" y="1042" class="sub">ad.matrix.elysium · lab domain</text>
+<rect x="1208" y="1016" width="480" height="186" rx="8" fill="none" stroke="#2ea043" stroke-opacity="0.5" stroke-dasharray="4 4"/>
+<text x="1220" y="1033" class="sub">ad.matrix.elysium · lab domain</text>
 <g class="host" data-host="bahamut">
-<rect x="1212.0" y="1052" width="231.0" height="50" rx="8" class="card"/>
-<rect x="1212.0" y="1058" width="4" height="38" rx="2" fill="#2ea043"/>
-<text x="1226.0" y="1074" class="hn">bahamut</text>
-<text x="1431.0" y="1074" class="ip" text-anchor="end" fill="#2ea043">.50</text>
-<text x="1226.0" y="1092" class="sub">Server 2025 · DC, PDC</text>
+<rect x="1212.0" y="1040" width="231.0" height="50" rx="8" class="card"/>
+<rect x="1212.0" y="1046" width="4" height="38" rx="2" fill="#2ea043"/>
+<text x="1226.0" y="1062" class="hn">bahamut</text>
+<text x="1431.0" y="1062" class="ip" text-anchor="end" fill="#2ea043">.50</text>
+<text x="1226.0" y="1080" class="sub">Server 2025 · DC, PDC</text>
 </g>
 <g class="host" data-host="leviathan">
-<rect x="1453.0" y="1052" width="231.0" height="50" rx="8" class="card"/>
-<rect x="1453.0" y="1058" width="4" height="38" rx="2" fill="#2ea043"/>
-<text x="1467.0" y="1074" class="hn">leviathan</text>
-<text x="1672.0" y="1074" class="ip" text-anchor="end" fill="#2ea043">.51</text>
-<text x="1467.0" y="1092" class="sub">Server 2025 · DC</text>
+<rect x="1453.0" y="1040" width="231.0" height="50" rx="8" class="card"/>
+<rect x="1453.0" y="1046" width="4" height="38" rx="2" fill="#2ea043"/>
+<text x="1467.0" y="1062" class="hn">leviathan</text>
+<text x="1672.0" y="1062" class="ip" text-anchor="end" fill="#2ea043">.51</text>
+<text x="1467.0" y="1080" class="sub">Server 2025 · DC</text>
 </g>
 <g class="host" data-host="titan">
-<rect x="1212.0" y="1110" width="231.0" height="50" rx="8" class="card"/>
-<rect x="1212.0" y="1116" width="4" height="38" rx="2" fill="#2ea043"/>
-<text x="1226.0" y="1132" class="hn">titan</text>
-<text x="1431.0" y="1132" class="ip" text-anchor="end" fill="#2ea043">.52</text>
-<text x="1226.0" y="1150" class="sub">Server 2025 · file</text>
+<rect x="1212.0" y="1093" width="231.0" height="50" rx="8" class="card"/>
+<rect x="1212.0" y="1099" width="4" height="38" rx="2" fill="#2ea043"/>
+<text x="1226.0" y="1115" class="hn">titan</text>
+<text x="1431.0" y="1115" class="ip" text-anchor="end" fill="#2ea043">.52</text>
+<text x="1226.0" y="1133" class="sub">Server 2025 · file</text>
 </g>
 <g class="host" data-host="ramuh">
-<rect x="1453.0" y="1110" width="231.0" height="50" rx="8" class="card"/>
-<rect x="1453.0" y="1116" width="4" height="38" rx="2" fill="#2ea043"/>
-<text x="1467.0" y="1132" class="hn">ramuh</text>
-<text x="1672.0" y="1132" class="ip" text-anchor="end" fill="#2ea043">.53</text>
-<text x="1467.0" y="1150" class="sub">Server 2025 · app</text>
+<rect x="1453.0" y="1093" width="231.0" height="50" rx="8" class="card"/>
+<rect x="1453.0" y="1099" width="4" height="38" rx="2" fill="#2ea043"/>
+<text x="1467.0" y="1115" class="hn">ramuh</text>
+<text x="1672.0" y="1115" class="ip" text-anchor="end" fill="#2ea043">.53</text>
+<text x="1467.0" y="1133" class="sub">Server 2025 · app</text>
 </g>
 <g class="host" data-host="carbuncle">
-<rect x="1212.0" y="1168" width="231.0" height="50" rx="8" class="card"/>
-<rect x="1212.0" y="1174" width="4" height="38" rx="2" fill="#2ea043"/>
-<text x="1226.0" y="1190" class="hn">carbuncle</text>
-<text x="1431.0" y="1190" class="ip" text-anchor="end" fill="#2ea043">.54</text>
-<text x="1226.0" y="1208" class="sub">Windows 11 · endpoint</text>
+<rect x="1212.0" y="1146" width="231.0" height="50" rx="8" class="card"/>
+<rect x="1212.0" y="1152" width="4" height="38" rx="2" fill="#2ea043"/>
+<text x="1226.0" y="1168" class="hn">carbuncle</text>
+<text x="1431.0" y="1168" class="ip" text-anchor="end" fill="#2ea043">.54</text>
+<text x="1226.0" y="1186" class="sub">Windows 11 · endpoint</text>
 </g>
 <g class="host" data-host="siren">
-<rect x="1453.0" y="1168" width="231.0" height="50" rx="8" class="card"/>
-<rect x="1453.0" y="1174" width="4" height="38" rx="2" fill="#2ea043"/>
-<text x="1467.0" y="1190" class="hn">siren</text>
-<text x="1672.0" y="1190" class="ip" text-anchor="end" fill="#2ea043">.55</text>
-<text x="1467.0" y="1208" class="sub">Windows 11 · endpoint</text>
+<rect x="1453.0" y="1146" width="231.0" height="50" rx="8" class="card"/>
+<rect x="1453.0" y="1152" width="4" height="38" rx="2" fill="#2ea043"/>
+<text x="1467.0" y="1168" class="hn">siren</text>
+<text x="1672.0" y="1168" class="ip" text-anchor="end" fill="#2ea043">.55</text>
+<text x="1467.0" y="1186" class="sub">Windows 11 · endpoint</text>
+</g>
+<g class="host" data-host="zodiark">
+<rect x="1212.0" y="1207" width="472.0" height="23" rx="6" class="card planned"/>
+<text x="1226.0" y="1223" class="hn planned-t" style="font-size:13px">zodiark</text>
+<text x="1290.0" y="1223" class="sub planned-t">planned · DC of the second forest, ivalice.internal</text>
+<text x="1672.0" y="1223" class="ip planned-t" style="font-size:12px" text-anchor="end">.58</text>
 </g>
 <text x="1536" y="1244" class="pill" fill="#6e7681">PLANNED</text>
 <g class="host" data-host="eden">

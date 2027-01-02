@@ -3,7 +3,7 @@
 **Target:** one 30-day Elastic Defend campaign against the range's Defender-on
 Windows targets `grendel` and `fafnir`, run from a self-hosted Elastic server
 `garm` on `gandalf`'s routeless `vmbr1`, then a recorded verdict to keep, buy
-or drop ([ADR-0246](../adr/0246-trial-elastic-defend-on-the-range-for-one-campaign.md),
+or drop ([ADR-0250](../adr/0250-trial-elastic-defend-on-the-range-for-one-campaign.md),
 [#2417](https://github.com/Gerrrt/HomeLab/issues/2417)):
 
 | Name | VMID | Template | OS | `vmbr1` address |

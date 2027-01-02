@@ -7,7 +7,7 @@
 Against Enterprise ATT&CK 20.1. What a score means, and how to open
 [`layer.json`](layer.json) in the Navigator, is in [README.md](README.md).
 
-38 techniques: 0 configured, 17 proved in CI, 21 seen on the lab.
+39 techniques: 0 configured, 18 proved in CI, 21 seen on the lab.
 
 | Technique | Name | Tactics | Score | Evidence |
 | --- | --- | --- | --- | --- |
@@ -22,7 +22,7 @@ Against Enterprise ATT&CK 20.1. What a score means, and how to open
 | T1053.005 | Scheduled Task | execution, persistence, privilege-escalation | 3 | atomic 42f53695, proved in CI<br>exercise 2026-12-31, seen on the lab<br>exercise 2026-12-08, seen on the lab<br>exercise 2026-12-07, seen on the lab |
 | T1069.002 | Domain Groups | discovery | 3 | Wazuh homelab-net-domain-discovery, proved in CI<br>atomic dd66d77d, proved in CI<br>exercise 2026-12-31, seen on the lab<br>exercise 2026-12-08, seen on the lab<br>exercise 2026-12-07, seen on the lab |
 | T1078 | Valid Accounts | stealth, persistence, privilege-escalation, initial-access | 2 | Loki SshLoginOutsideExpectedSet, proved in CI<br>Loki SwitchLoginFromUnexpectedSource, proved in CI |
-| T1078.002 | Domain Accounts | stealth, persistence, privilege-escalation, initial-access | 3 | Wazuh homelab-100121, proved in CI<br>Wazuh homelab-100133, proved in CI<br>exercise 2027-01-01, seen on the lab<br>exercise 2026-12-23, seen on the lab<br>exercise 2026-12-23, seen on the lab |
+| T1078.002 | Domain Accounts | stealth, persistence, privilege-escalation, initial-access | 3 | Wazuh homelab-100121, proved in CI<br>Wazuh homelab-100133, proved in CI<br>Wazuh homelab-100134, proved in CI<br>exercise 2027-01-01, seen on the lab<br>exercise 2026-12-23, seen on the lab<br>exercise 2026-12-23, seen on the lab |
 | T1087.002 | Domain Account | discovery | 3 | Wazuh homelab-net-domain-discovery, proved in CI<br>atomic 6fbc9e68, proved in CI<br>exercise 2026-12-31, seen on the lab<br>exercise 2026-12-28, seen on the lab<br>exercise 2026-12-23, seen on the lab<br>exercise 2026-12-08, seen on the lab<br>exercise 2026-12-07, seen on the lab |
 | T1098 | Account Manipulation | persistence, privilege-escalation | 3 | exercise 2026-12-28, seen on the lab |
 | T1098.004 | SSH Authorized Keys | persistence, privilege-escalation | 2 | Loki HostCredentialTouched, proved in CI |
@@ -37,13 +37,14 @@ Against Enterprise ATT&CK 20.1. What a score means, and how to open
 | T1200 | Hardware Additions | initial-access | 2 | Loki UnknownDeviceOnTrustedSegment, proved in CI<br>Loki UnknownDeviceOnManagementSegment, proved in CI |
 | T1222 | File and Directory Permissions Modification | defense-impairment | 2 | Wazuh homelab-100105, proved in CI |
 | T1482 | Domain Trust Discovery | discovery | 3 | Wazuh homelab-nltest-domain-trusts, proved in CI<br>atomic 2e22641d, proved in CI<br>exercise 2026-12-31, seen on the lab<br>exercise 2026-12-08, seen on the lab |
+| T1484.002 | Trust Modification | defense-impairment, privilege-escalation | 2 | Wazuh homelab-100138, proved in CI |
 | T1543.002 | Systemd Service | persistence, privilege-escalation | 2 | Loki HostPersistenceChanged, proved in CI |
 | T1547.001 | Registry Run Keys / Startup Folder | persistence, privilege-escalation | 3 | atomic e55be3fd, proved in CI<br>exercise 2026-12-31, seen on the lab<br>exercise 2026-12-08, seen on the lab<br>exercise 2026-12-07, seen on the lab |
 | T1548.003 | Sudo and Sudo Caching | privilege-escalation | 2 | Loki SudoFailure, proved in CI<br>Loki HostCredentialTouched, proved in CI |
 | T1550.003 | Pass the Ticket | lateral-movement | 3 | exercise 2026-12-28, seen on the lab<br>exercise 2026-12-23, seen on the lab |
 | T1552.004 | Private Keys | credential-access | 2 | Loki HostCredentialTouched, proved in CI |
 | T1555 | Credentials from Password Stores | credential-access | 3 | Wazuh homelab-100129, proved in CI<br>Wazuh homelab-100130, proved in CI<br>exercise 2027-01-01, seen on the lab |
-| T1557 | Adversary-in-the-Middle | credential-access, collection | 3 | exercise 2026-12-29, seen on the lab |
+| T1557 | Adversary-in-the-Middle | credential-access, collection | 3 | Wazuh homelab-100134, proved in CI<br>exercise 2026-12-29, seen on the lab |
 | T1557.002 | ARP Cache Poisoning | credential-access, collection | 2 | Loki FirewallAddressClaimed, proved in CI |
 | T1558 | Steal or Forge Kerberos Tickets | credential-access | 3 | Wazuh homelab-100101, proved in CI<br>Wazuh homelab-100102, proved in CI<br>Wazuh homelab-100124, proved in CI<br>exercise 2026-12-28, seen on the lab |
 | T1558.003 | Kerberoasting | credential-access | 3 | Wazuh homelab-100103, proved in CI<br>Wazuh homelab-100120, proved in CI<br>Wazuh homelab-100123, proved in CI<br>Wazuh homelab-100131, proved in CI<br>exercise 2027-01-01, seen on the lab<br>exercise 2026-12-23, seen on the lab<br>exercise 2026-12-15, seen on the lab |
