@@ -222,7 +222,7 @@
     {
       "techniqueID": "T1548.003",
       "score": 2,
-      "comment": "Wazuh homelab-100137 (proved in CI): ... run as root on a Linux member in the session of ...; Loki SudoFailure (proved in CI): {{ $labels.host }}: repeated sudo authentication failures; Loki HostCredentialTouched (proved in CI): {{ $labels.host }}: {{ $labels.audit_exe }} (auid {{ $labels.audit_auid }}) touched {{ $labels.audit_key }}",
+      "comment": "Wazuh homelab-100141 (proved in CI): ... run as root on a Linux member in the session of ...; Loki SudoFailure (proved in CI): {{ $labels.host }}: repeated sudo authentication failures; Loki HostCredentialTouched (proved in CI): {{ $labels.host }}: {{ $labels.audit_exe }} (auid {{ $labels.audit_auid }}) touched {{ $labels.audit_key }}",
       "enabled": true,
       "showSubtechniques": false
     },
@@ -236,7 +236,7 @@
     {
       "techniqueID": "T1552.001",
       "score": 2,
-      "comment": "Wazuh homelab-100135 (proved in CI): Keytab ... read on a Linux member in the session of ...",
+      "comment": "Wazuh homelab-100139 (proved in CI): Keytab ... read on a Linux member in the session of ...",
       "enabled": true,
       "showSubtechniques": false
     },
@@ -292,7 +292,7 @@
     {
       "techniqueID": "T1558.005",
       "score": 2,
-      "comment": "Wazuh homelab-100136 (proved in CI): Ticket cache ... read on a Linux member by ..., not its owner",
+      "comment": "Wazuh homelab-100140 (proved in CI): Ticket cache ... read on a Linux member by ..., not its owner",
       "enabled": true,
       "showSubtechniques": false
     },

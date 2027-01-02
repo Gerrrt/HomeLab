@@ -6,7 +6,7 @@
   `verify.yml`. Two weaknesses come with it, off by default: `keytab`, a service
   account's keytab any user can read, and `sudo_group`, root for a directory
   group.
-  - **Three Wazuh rules**, 100135 to 100137, alert on a keytab read, a ticket
+  - **Three Wazuh rules**, 100139 to 100141, alert on a keytab read, a ticket
     cache read by someone else, and root in a domain account's session. Rule
     100133 now names `svc-linux`. The replay harness builds Linux audit events as
     well as Windows ones, and every case passes on the pinned engine.

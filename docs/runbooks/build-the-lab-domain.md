@@ -1402,9 +1402,9 @@ domain account signed in to, which `sudo` does not hide.
 
 | Rule | Fires on | Weakness |
 | --- | --- | --- |
-| 100135 | A keytab opened, or refused: `/etc/krb5.keytab`, or one in `/etc/lab` | `keytab` |
-| 100136 | A ticket cache, `/tmp/krb5cc_*`, opened by someone other than its owner | what `sudo_group` leads to |
-| 100137 | A program started as root. One finding per program, so a root shell raises many | `sudo_group` |
+| 100139 | A keytab opened, or refused: `/etc/krb5.keytab`, or one in `/etc/lab` | `keytab` |
+| 100140 | A ticket cache, `/tmp/krb5cc_*`, opened by someone other than its owner | what `sudo_group` leads to |
+| 100141 | A program started as root. One finding per program, so a root shell raises many | `sudo_group` |
 
 Using `svc-linux`'s keytab against a Windows guest raises 100133 as well. All
 of this is proved on replayed events only
@@ -1413,7 +1413,7 @@ has an exercise.
 
 - `garnet`'s own reads are recorded and raise nothing.
 - Listing `/etc/lab` raises nothing. Opening the file does.
-- Root can stop auditd. 100137 reports the program that does it, and nothing
+- Root can stop auditd. 100141 reports the program that does it, and nothing
   after that.
 
 ### After an exercise

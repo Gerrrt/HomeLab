@@ -17,8 +17,8 @@ lab_linux_ou: "OU=Servers,{{ lab_domain_dn }}"
 
 # SSSD numbers a domain account from its SID, starting at 200000 (its own
 # default, ldap_idmap_range_min). roles/linux_audit tells a domain sign-in
-# from a local one by this floor, and so do Wazuh rules homelab-100135 to
-# homelab-100137, as an ID of six digits or more.
+# from a local one by this floor, and so do Wazuh rules homelab-100139 to
+# homelab-100141, as an ID of six digits or more.
 lab_linux_domain_uid_min: 200000
 
 # --- node_exporter (roles/linux_exporter) ------------------------------------

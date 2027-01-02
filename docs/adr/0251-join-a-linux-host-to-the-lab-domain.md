@@ -61,9 +61,9 @@ use of each.**
 
    | Rule | Fires on |
    | --- | --- |
-   | 100135 | A keytab opened in a domain account's session, refused or not |
-   | 100136 | A ticket cache opened by someone other than its owner |
-   | 100137 | A program started as root in a domain account's session |
+   | 100139 | A keytab opened in a domain account's session, refused or not |
+   | 100140 | A ticket cache opened by someone other than its owner |
+   | 100141 | A program started as root in a domain account's session |
 
    Each asks for a real sign-in by a domain account, read from the login uid,
    which `sudo` does not change. SSSD and `sshd` have none, so they are quiet.
@@ -91,7 +91,7 @@ roles, and the pinned Wazuh 5.0 manager and indexer.
 - **Both attacks work and are recorded**, and a plain sign-in raises nothing.
   `ls -l` on a keytab is recorded too, without a path, so no rule fires on it.
 - **The message of the day runs programs as root inside the new session**, which
-  rule 100137 would report at every sign-in. It is turned off.
+  rule 100141 would report at every sign-in. It is turned off.
 
 Samba is not Server 2025, and a container is not the guest. Not proved until
 `ixion` is built: the join to the real domain, the clock, the exporter's scrape,
@@ -121,8 +121,8 @@ will say whether the rules fire on the lab.
   exercise `ixion`'s own keytab has been readable, and it has to be re-keyed.
   The runbook says how.
 - **Root on `ixion` is not silent, but it is not contained either.** Root can
-  stop auditd. Rule 100137 reports the program that does it.
-- **Rule 100137 fires once per program.** A root shell raises many findings.
+  stop auditd. Rule 100141 reports the program that does it.
+- **Rule 100141 fires once per program.** A root shell raises many findings.
   That is accepted, because with the switches off it raises none.
 - **Prometheus does not scrape `ixion` yet.** A target that does not answer
   raises `InstanceDown`, so the scrape is added once the guest is up.

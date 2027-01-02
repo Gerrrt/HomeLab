@@ -1,8 +1,8 @@
 {
-  "about": "The Linux member (ADR-0251), against homelab-100135 to homelab-100137: a keytab read, a ticket cache read by someone else, and root in a domain session, with near misses that must stay quiet. Each case is an audit event, built by scripts/wazuh_rule_cases.py's audit_event() in the form of events captured on 2027-01-01 from a throwaway SSSD member of a Samba domain, with auditd's records joined by the pinned 5.0 agent. Nothing here was captured on ixion. key is the audit rule's own, set in ansible/roles/linux_audit.",
+  "about": "The Linux member (ADR-0251), against homelab-100139 to homelab-100141: a keytab read, a ticket cache read by someone else, and root in a domain session, with near misses that must stay quiet. Each case is an audit event, built by scripts/wazuh_rule_cases.py's audit_event() in the form of events captured on 2027-01-01 from a throwaway SSSD member of a Samba domain, with auditd's records joined by the pinned 5.0 agent. Nothing here was captured on ixion. key is the audit rule's own, set in ansible/roles/linux_audit.",
   "cases": [
     {
-      "name": "a domain user copying svc-linux's keytab fires homelab-100135",
+      "name": "a domain user copying svc-linux's keytab fires homelab-100139",
       "audit": {
         "key": "lab_keytab",
         "call": "openat",
@@ -12,10 +12,10 @@
         "exe": "/usr/bin/gnucp",
         "path": "/etc/lab/svc-linux.keytab"
       },
-      "expect": "homelab-100135"
+      "expect": "homelab-100139"
     },
     {
-      "name": "a domain user's refused read of the host's keytab fires homelab-100135",
+      "name": "a domain user's refused read of the host's keytab fires homelab-100139",
       "audit": {
         "key": "lab_keytab",
         "call": "openat",
@@ -26,10 +26,10 @@
         "path": "/etc/krb5.keytab",
         "success": false
       },
-      "expect": "homelab-100135"
+      "expect": "homelab-100139"
     },
     {
-      "name": "the host's keytab read through sudo fires homelab-100135: auid is still the user's",
+      "name": "the host's keytab read through sudo fires homelab-100139: auid is still the user's",
       "audit": {
         "key": "lab_keytab",
         "call": "openat",
@@ -39,7 +39,7 @@
         "exe": "/usr/bin/cat",
         "path": "/etc/krb5.keytab"
       },
-      "expect": "homelab-100135"
+      "expect": "homelab-100139"
     },
     {
       "name": "garnet, the local account Ansible uses, reading the host's keytab is quiet",
@@ -81,7 +81,7 @@
       "expect": null
     },
     {
-      "name": "another user's ticket cache read as root fires homelab-100136",
+      "name": "another user's ticket cache read as root fires homelab-100140",
       "audit": {
         "key": "lab_ccache",
         "call": "openat",
@@ -92,7 +92,7 @@
         "path": "/tmp/krb5cc_1203201106_JJQSna",
         "owner": 1203201106
       },
-      "expect": "homelab-100136"
+      "expect": "homelab-100140"
     },
     {
       "name": "a domain user reading another user's ordinary file in /tmp is quiet",
@@ -123,7 +123,7 @@
       "expect": null
     },
     {
-      "name": "a root shell in a domain user's session fires homelab-100137",
+      "name": "a root shell in a domain user's session fires homelab-100141",
       "audit": {
         "key": "lab_adroot",
         "call": "execve",
@@ -132,7 +132,7 @@
         "uid": 0,
         "exe": "/usr/bin/dash"
       },
-      "expect": "homelab-100137"
+      "expect": "homelab-100141"
     },
     {
       "name": "the home directory helper at a first sign-in is quiet",
