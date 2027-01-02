@@ -787,6 +787,21 @@
         "IpAddress": "10.0.30.32"
       },
       "expect": "homelab-100133"
+    },
+    {
+      "name": "the same on a machine outside the domain, as a scratch investigation may watch, does not",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "desktop-02",
+      "data": {
+        "SubjectUserName": "-",
+        "TargetUserName": "jsmith",
+        "TargetDomainName": "AD",
+        "LogonType": "3",
+        "AuthenticationPackageName": "NTLM",
+        "IpAddress": "10.0.50.90"
+      },
+      "expect": null
     }
   ]
 }

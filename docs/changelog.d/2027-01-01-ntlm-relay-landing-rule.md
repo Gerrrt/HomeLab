@@ -1,6 +1,6 @@
 - **Wazuh now has a rule for an NTLM relay landing on a lab member.**
-  `homelab-100134` fires on a network sign-in (4624, type 3) over NTLM to any
-  guest but a DC, when a user comes from an address that is not one of the six
+  `homelab-100134` fires on a network sign-in (4624, type 3) over NTLM to a
+  member server or endpoint, when a user comes from an address that is not one of the six
   domain machines', or a machine account from any address but its own. The
   [2026-12-29 relay](../exercises/2026-12-29-ntlm-relay.md) landed `BAHAMUT$`
   and `AD\Administrator` on `titan` from `ragnarok` and raised nothing; both are
