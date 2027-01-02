@@ -6,6 +6,9 @@
 #
 #   ansible-playbook verify.yml
 #
+# Two plays: the Windows guests, then the Linux member (ADR-0245). Until ixion is
+# built, `--limit lab_domain` is the run that can pass.
+#
 # Each host answers with a map of check -> true/false, and the assert names
 # every false one. Nothing is changed, so it is safe to run at any time and is
 # the second half of the rebuild proof #448 closes on.
@@ -88,6 +91,10 @@
             acl_forcechange_account: "{{ lab_weakness_acl_forcechange_account }}"
             localadmin_state: "{{ weakness_localadmin_state | default('absent') }}"
             localadmin_account: "{{ lab_weakness_localadmin_account }}"
+            # #2415: keytab's account. Its file, and sudo_group, are checked on
+            # ixion by the second play.
+            keytab_state: "{{ weakness_keytab_state | default('absent') }}"
+            keytab_account: "{{ lab_weakness_keytab_account }}"
           # #2412: LAPS on the endpoints and the gMSA on ramuh, which a plain
           # run keeps present.
           Managed:
@@ -519,7 +526,8 @@
                 @{s = $Weak.laps_account;       on = ($Weak.laps_state -eq 'present')},
                 @{s = $Weak.gmsa_account;       on = ($Weak.gmsa_state -eq 'present')},
                 @{s = $Weak.acl_genericall_account; on = ($Weak.acl_genericall_state -eq 'present')},
-                @{s = $Weak.acl_forcechange_account; on = ($Weak.acl_forcechange_state -eq 'present')})) {
+                @{s = $Weak.acl_forcechange_account; on = ($Weak.acl_forcechange_state -eq 'present')},
+                @{s = $Weak.keytab_account;     on = ($Weak.keytab_state -eq 'present')})) {
               if ($w.on) { $svcAccts += $w.s }
             }
             foreach ($sam in $svcAccts) {
@@ -531,8 +539,8 @@
           }
 
           # --- #449: each deliberate weakness is in the state its toggle names -
-          # Default absent, so a plain run asserts every one of these seventeen
-          # primitives is NOT there — the per-primitive negative test. It does
+          # Default absent, so a plain run asserts every one of these nineteen
+          # primitives is NOT there (sudo_group in the next play) — the per-primitive negative test. It does
           # not walk the authorization graph, so it is not on its own a proof
           # that no path to Domain Admin exists; that graph-level check is the
           # BloodHound collector run with the tags off (#451). To prove one that
@@ -548,6 +556,11 @@
               -Properties servicePrincipalName -ErrorAction SilentlyContinue
             $kHave = [bool]($ku -and ($ku.servicePrincipalName -contains $Weak.kerberoast_spn))
             $r['kerberoast matches its toggle'] = ($kHave -eq ($Weak.kerberoast_state -eq 'present'))
+
+            # keytab (#2415): the account its keytab is for.
+            $kt = Get-ADUser -Filter "SamAccountName -eq '$($Weak.keytab_account)'" -ErrorAction SilentlyContinue
+            $r["keytab's account matches its toggle"] =
+              ([bool]($kt -and $kt.Enabled) -eq ($Weak.keytab_state -eq 'present'))
 
             # asreproast: the account exists with pre-auth disabled.
             $au = Get-ADUser -Filter "SamAccountName -eq '$($Weak.asreproast_account)'" `
@@ -757,3 +770,82 @@
       vars:
         verify_checks: "{{ verify_answer.output[0] }}"
         verify_failed: "{{ verify_checks | dict2items | rejectattr('value') | map(attribute='key') | list }}"
+
+# One line per check, "ok" or "no" and its name, so that a failure is named
+# as it is above. Each asks for the working thing and not for its
+# configuration, where the two can differ.
+- name: Verify the Linux member
+  hosts: linux_members
+  gather_facts: false
+  tasks:
+    - name: Ask the guest
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -uo pipefail
+          check() { local name="$1"; shift; if "$@" >/dev/null 2>&1; then echo "ok $name"; else echo "no $name"; fi; }
+          both() { [[ "$1" == "$2" ]]; }
+          yes() { if "$@" >/dev/null 2>&1; then echo present; else echo absent; fi; }
+
+          check 'named as ADR-0245 names it' both "$(hostname -s)" "$NAME"
+          check "a member of $DOMAIN, by its own keytab" adcli testjoin --domain="$DOMAIN"
+          check 'the host keytab is root alone' both "$(stat -c %U:%a /etc/krb5.keytab)" root:600
+          check 'SSSD runs' systemctl is-active sssd
+          member="$(getent group "$SIGNIN_GROUP" | cut -d: -f4 | cut -d, -f1)"
+          check "the directory answers for $SIGNIN_GROUP" test -n "$member"
+          uid="$(id -u "$member")"
+          check "a domain account numbers from $UID_MIN" test "${uid:-0}" -ge "$UID_MIN"
+          check 'the clock follows the gateway' bash -c "chronyc -n sources | grep -qF '^* $GATEWAY'"
+
+          for key in lab_keytab lab_ccache lab_adroot; do
+            check "auditd has the $key rules" bash -c "auditctl -l | grep -q 'key=$key'"
+          done
+          check 'auditd runs' systemctl is-active auditd
+          check 'the Wazuh agent is connected' grep -q "^status='connected'" /var/ossec/var/run/wazuh-agentd.state
+          check 'the Wazuh agent has its group, which reads the audit log' \
+            grep -rqs /var/log/audit/audit.log /var/ossec/etc/shared
+          check 'no enrolment password is left behind' test ! -e /var/ossec/etc/authd.pass
+          check 'the Velociraptor client runs' systemctl is-active velociraptor_client
+          check 'the exporter answers' curl -fsS -m 5 "http://127.0.0.1:$PORT/metrics"
+          check 'the exporter is filtered to alexander' \
+            bash -c "nft list table inet lab | grep -q 'dport $PORT ip saddr $SCRAPER accept' &&
+              nft list table inet lab | grep -q 'dport $PORT drop'"
+
+          # keytab: there, world-readable and accepted by the DC, or not there.
+          keytab_works() {
+            [[ "$(stat -c %a "$KEYTAB")" == 644 ]] && kinit -k -t "$KEYTAB" -c MEMORY: "$KEYTAB_PRINCIPAL"
+          }
+          if [[ "$KEYTAB_STATE" == present ]]; then
+            check "keytab's file matches its toggle" keytab_works
+          else
+            check "keytab's file matches its toggle" test ! -e "$KEYTAB"
+          fi
+          # sudo_group: what sudo says of a member, not whether our file is there.
+          may_root() { sudo -l -U "$member" | grep -E '\(ALL ?: ?ALL\) ALL'; }
+          check 'sudo_group matches its toggle' both "$(yes may_root)" "$SUDO_STATE"
+      environment:
+        NAME: "{{ inventory_hostname }}"
+        DOMAIN: "{{ lab_domain }}"
+        GATEWAY: "{{ lab_gateway }}"
+        SIGNIN_GROUP: "{{ lab_linux_signin_group }}"
+        UID_MIN: "{{ lab_linux_domain_uid_min }}"
+        PORT: "{{ node_exporter_port }}"
+        SCRAPER: "{{ windows_exporter_scraper }}"
+        KEYTAB: "{{ lab_weakness_keytab_file }}"
+        KEYTAB_PRINCIPAL: "{{ lab_weakness_keytab_account }}@{{ lab_domain | upper }}"
+        KEYTAB_STATE: "{{ weakness_keytab_state | default('absent') }}"
+        SUDO_STATE: "{{ weakness_sudo_group_state | default('absent') }}"
+      register: verify_linux
+      changed_when: false
+      check_mode: false
+
+    - name: Every check holds
+      ansible.builtin.assert:
+        that:
+          - verify_linux.stdout_lines | length > 0
+          - verify_linux_failed | length == 0
+        fail_msg: "{{ inventory_hostname }} fails: {{ verify_linux_failed | join('; ') }}"
+        success_msg: "{{ inventory_hostname }}: {{ verify_linux.stdout_lines | length }} checks hold"
+      vars:
+        verify_linux_failed: >-
+          {{ verify_linux.stdout_lines | select('match', 'no ') | map('regex_replace', '^no ', '') | list }}

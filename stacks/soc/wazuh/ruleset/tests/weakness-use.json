@@ -504,6 +504,21 @@
       "expect": "homelab-100133"
     },
     {
+      "name": "a Kerberos sign-in to titan as svc-linux, with the ticket its keytab bought on ixion, fires homelab-100133",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "titan",
+      "data": {
+        "SubjectUserName": "-",
+        "TargetUserName": "svc-linux",
+        "TargetDomainName": "AD.MATRIX.ELYSIUM",
+        "LogonType": "3",
+        "AuthenticationPackageName": "Kerberos",
+        "IpAddress": "10.0.30.56"
+      },
+      "expect": "homelab-100133"
+    },
+    {
       "name": "a sign-in as an account whose name only starts like svc-sql does not",
       "event": 4624,
       "outcome": "success",

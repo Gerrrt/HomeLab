@@ -1,0 +1,59 @@
+{
+  "sigma_id": "homelab-100135",
+  "enabled": true,
+  "status": "stable",
+  "level": "high",
+  "metadata": {
+    "title": "Ticket cache {{file.path}} read on a Linux member by {{user.name}}, not its owner",
+    "author": "HomeLab",
+    "description": "auditd on ixion recorded a domain account opening a Kerberos ticket cache, /tmp/krb5cc_*, as a user who does not own it (ADR-0245). A cache is mode 0600, so the reader was root: this is what follows sudo_group, and it is pass the ticket's first half. The comparison of reader and owner is the kernel's, in the audit rule behind the key lab_ccache (ansible/roles/linux_audit). SSSD writes and renews caches with no login uid and is not recorded.",
+    "references": [
+      "https://attack.mitre.org/techniques/T1558/005/"
+    ]
+  },
+  "logsource": {
+    "product": "homelab"
+  },
+  "detection": {
+    "condition": "selection",
+    "selection": {
+      "rule.name": "lab_ccache",
+      "user.id|re": "^[0-9]{6,}$",
+      "file.path|re": "krb5cc_"
+    }
+  },
+  "falsepositives": [
+    "A domain account reading its own cache through sudo: the reader is root, so the owner differs."
+  ],
+  "tags": [
+    "attack.credential-access",
+    "attack.t1558",
+    "attack.t1558.005"
+  ],
+  "mitre": {
+    "tactic": {
+      "id": [
+        "TA0006"
+      ],
+      "name": [
+        "Credential Access"
+      ]
+    },
+    "technique": {
+      "id": [
+        "T1558"
+      ],
+      "name": [
+        "Steal or Forge Kerberos Tickets"
+      ]
+    },
+    "subtechnique": {
+      "id": [
+        "T1558.005"
+      ],
+      "name": [
+        "Ccache Files"
+      ]
+    }
+  }
+}

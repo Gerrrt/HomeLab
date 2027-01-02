@@ -1,0 +1,20 @@
+---
+- name: The service account the keytab is for
+  microsoft.ad.user:
+    identity: "{{ lab_weakness_keytab_account }}"
+    name: "{{ lab_weakness_keytab_account }}"
+    sam_account_name: "{{ lab_weakness_keytab_account }}"
+    upn: "{{ lab_weakness_keytab_account }}@{{ lab_domain }}"
+    description: "#2415 keytab: its keytab is readable on ixion (ADR-0083)"
+    path: "{{ lab_weakness_ou }}"
+    password: "{{ lab_weak_password }}"
+    update_password: when_changed
+    password_never_expires: true
+    enabled: true
+    attributes:
+      set:
+        # ADR-0218: AES-only (0x18), like every lab service account.
+        msDS-SupportedEncryptionTypes: "{{ lab_service_account_enctypes }}"
+    state: present
+  no_log: true
+  when: weakness_keytab_state == 'present'

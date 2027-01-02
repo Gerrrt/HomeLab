@@ -1,0 +1,41 @@
+---
+# node_exporter for alexander's Prometheus, from Ubuntu's archive: the lab pins
+# its Windows exporter because no package manager carries it, and here one does.
+
+# The filter first, so the port is never open to the segment.
+- name: The firewall tool
+  ansible.builtin.apt:
+    name: nftables
+    state: present
+    install_recommends: false
+
+- name: Only alexander reaches the exporter
+  ansible.builtin.template:
+    src: nftables.conf.j2
+    dest: /etc/nftables.conf
+    owner: root
+    group: root
+    mode: "0644"
+    validate: /usr/sbin/nft -c -f %s
+  notify: Reload nftables
+
+- name: The filter loads at boot
+  ansible.builtin.systemd_service:
+    name: nftables
+    enabled: true
+    state: started
+
+- name: Load a changed filter before the exporter starts
+  ansible.builtin.meta: flush_handlers
+
+- name: The exporter
+  ansible.builtin.apt:
+    name: prometheus-node-exporter
+    state: present
+    install_recommends: false
+
+- name: The exporter runs
+  ansible.builtin.systemd_service:
+    name: prometheus-node-exporter
+    enabled: true
+    state: started

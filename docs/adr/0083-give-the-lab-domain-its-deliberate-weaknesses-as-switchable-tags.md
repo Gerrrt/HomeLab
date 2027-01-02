@@ -16,6 +16,9 @@ secret in `phoenix.env`) and
 > [ADR-0229](0229-manage-labadmin-with-laps-and-give-ramuh-a-gmsa-each-with-a-reader-switch.md) adds two more switches in this model, `laps`
 > and `gmsa`. Each widens who may read a managed password that a plain run
 > configures correctly.
+>
+> [ADR-0245](0245-join-a-linux-host-to-the-lab-domain.md) adds two more, `keytab`
+> and `sudo_group`, on the domain's Linux member.
 
 ## Context
 

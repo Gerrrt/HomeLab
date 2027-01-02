@@ -243,6 +243,7 @@ pass.
 | `ramuh` (10.0.30.53) | 🟢 30 | *(none — Windows)* | Windows Server 2025 application server, for the service account that Kerberoasting roasts. The SQL service its SPN names is not installed. Tier 1 |
 | `carbuncle` (10.0.30.54) | 🟢 30 | *(none — Windows)* | Windows 11 Pro endpoint, run per session. Tier 2 |
 | `siren` (10.0.30.55) | 🟢 30 | *(none — Windows)* | Windows 11 Pro endpoint, run per session. Tier 2 |
+| `ixion` (10.0.30.56) | 🟢 30 | *(none)* | **Not built yet**: Ubuntu, the domain's one Linux member, always on, for keytab, ticket cache and sudo exercises ([ADR-0245](adr/0245-join-a-linux-host-to-the-lab-domain.md)). Tier 1. No Alloy |
 | `fimbulwinter` (10.0.30.31) | 🟢 30 | [`stacks/bloodhound`](../stacks/bloodhound) | The range's own BloodHound CE, always on, open to Hicks and `ragnarok` alone. A guest on `gandalf` ([ADR-0213](adr/0213-give-the-range-its-own-bloodhound-guest-and-ship-zips-to-it.md), [`build-fimbulwinter.md`](runbooks/build-fimbulwinter.md)) |
 | `ragnarok` (10.0.30.32) | 🟢 30 | *(none)* | The range's attack VM, a Kali desktop, always on, dual-homed with `172.30.30.10` on `vmbr1`. A guest on `gandalf` ([ADR-0209](adr/0209-keep-ragnarok-on-as-a-desktop-that-reaches-hackthebox.md)) |
 | `gjallarhorn` (10.0.30.33) | 🟢 30 | *(none)* | A Sliver team server, on demand, dialling out to a disposable cloud redirector. A guest on `gandalf` ([ADR-0214](adr/0214-run-a-durable-sliver-team-server-behind-cloud-redirectors.md), [`build-gjallarhorn.md`](runbooks/build-gjallarhorn.md)) |

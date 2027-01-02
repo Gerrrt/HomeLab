@@ -29,7 +29,8 @@ tofu -chdir=tofu apply next.tfplan && rm tofu/next.tfplan
   neither is ever written to state.
 - `guests.tf` lists the guests. The pools are derived from them, so a pool
   lives exactly as long as a guest in it does. It holds ADR-0029's six domain
-  guests (150–155), in the `lab-domain` pool, #920's on-demand dotfiles
+  guests (150–155) and the domain's Linux member `ixion` (156, [ADR-0245]), in
+  the `lab-domain` pool, #920's on-demand dotfiles
   VMs (191–198, [ADR-0090]), in the `dotfiles` pool, #921's always-on
   analyst workstation `garuda` (162, [ADR-0091]), in the `analyst` pool,
   #451's BloodHound guest `eden` (141, [ADR-0081]), in the `bloodhound` pool,
@@ -74,6 +75,7 @@ tofu -chdir=tofu apply next.tfplan && rm tofu/next.tfplan
   the image `stacks/observability/compose.yaml` pins. A change here is only
   finished once the runbook's §4 has passed against a real apply.
 
+[ADR-0245]: ../docs/adr/0245-join-a-linux-host-to-the-lab-domain.md
 [ADR-0090]: ../docs/adr/0090-test-the-dotfiles-os-layers-on-on-demand-saruman-guests.md
 [ADR-0081]: ../docs/adr/0081-run-bloodhound-ce-on-a-saruman-guest.md
 [ADR-0116]: ../docs/adr/0116-build-the-range-attack-vm-with-opentofu-and-prove-it-with-a-script.md

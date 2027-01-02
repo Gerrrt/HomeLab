@@ -1,0 +1,125 @@
+---
+# ixion joins, and one population group may sign in (ADR-0245). NOTHING HERE IS
+# A WEAKNESS: the keytab is root's alone, the group gets no sudo, and the two
+# tags that change that are roles/weakness_keytab and roles/weakness_sudo_group.
+
+# Before the join: adcli takes the encryption types it gives the computer
+# account from permitted_enctypes, so an AES-only file makes an AES-only
+# computer (ADR-0218).
+- name: Kerberos for the domain, AES only, tickets in files under /tmp
+  ansible.builtin.template:
+    src: krb5.conf.j2
+    dest: /etc/krb5.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart SSSD
+
+- name: Read whether this guest is joined
+  ansible.builtin.command:
+    argv: [adcli, testjoin, "--domain={{ lab_domain }}"]
+  register: linux_member_joined
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Report the join as pending, in check mode
+  ansible.builtin.debug:
+    msg: "{{ inventory_hostname }} would join {{ lab_domain }} in {{ lab_linux_ou }}"
+  changed_when: true
+  when:
+    - ansible_check_mode
+    - linux_member_joined.rc != 0
+
+# As Administrator, which is the one account Wazuh rule homelab-100125 expects
+# to make a computer, and with the password on standard input, never an
+# argument. A rebuilt ixion finds its old computer account and takes it over.
+- name: Join the domain
+  ansible.builtin.command:
+    argv:
+      - adcli
+      - join
+      - "--domain={{ lab_domain }}"
+      - "--domain-ou={{ lab_linux_ou }}"
+      - "--computer-name={{ inventory_hostname | upper }}"
+      - "--host-fqdn={{ inventory_hostname }}.{{ lab_domain }}"
+      - --login-user=Administrator
+      - --stdin-password
+    stdin: "{{ lab_admin_password }}"
+    stdin_add_newline: false
+  register: linux_member_join
+  changed_when: linux_member_join.rc == 0
+  failed_when: false
+  no_log: true
+  when:
+    - linux_member_joined.rc != 0
+    - not ansible_check_mode
+  notify: Restart SSSD
+
+# The join's own result is hidden, because it echoes its input. Its error is not
+# secret and is the one thing worth reading.
+- name: The join worked
+  ansible.builtin.assert:
+    that: linux_member_join.rc == 0
+    fail_msg: "adcli could not join {{ lab_domain }}: {{ linux_member_join.stderr }}"
+    quiet: true
+  when: linux_member_join is not skipped
+
+- name: SSSD, with the one group that may sign in
+  ansible.builtin.template:
+    src: sssd.conf.j2
+    dest: /etc/sssd/sssd.conf
+    # What Ubuntu's unit sets each time SSSD starts: it runs as `sssd`.
+    owner: root
+    group: sssd
+    mode: "0640"
+  notify: Restart SSSD
+
+- name: SSSD runs
+  ansible.builtin.systemd_service:
+    name: sssd
+    enabled: true
+    state: started
+  when: linux_member_joined.rc == 0 or not ansible_check_mode
+
+- name: Read whether a first sign-in makes a home directory
+  ansible.builtin.command:
+    argv: [grep, -q, pam_mkhomedir.so, /etc/pam.d/common-session]
+  register: linux_member_mkhomedir
+  changed_when: false
+  failed_when: linux_member_mkhomedir.rc > 1
+  check_mode: false
+
+- name: A first sign-in makes a home directory
+  ansible.builtin.command:
+    argv: [pam-auth-update, --enable, mkhomedir]
+  changed_when: true
+  when:
+    - linux_member_mkhomedir.rc != 0
+    - not ansible_check_mode
+
+# The message of the day runs a dozen scripts as root inside the session that
+# is signing in, after pam_loginuid has named it. To auditd each one is a
+# domain user's process running as root, which is what rule homelab-100136
+# looks for. A lab guest does not need the greeting.
+- name: No message of the day at sign-in
+  ansible.builtin.replace:
+    path: /etc/pam.d/sshd
+    regexp: '^(session\s+optional\s+pam_motd\.so.*)$'
+    replace: '# \1'
+
+# The cloud image turns passwords off for SSH. They come back for the one
+# group, so that a phished or sprayed domain password is worth something here;
+# everyone else, garnet included, still needs a key.
+- name: SSH takes a domain password from the sign-in group alone
+  ansible.builtin.template:
+    src: sshd.conf.j2
+    dest: /etc/ssh/sshd_config.d/10-lab.conf
+    owner: root
+    group: root
+    mode: "0644"
+    validate: /usr/sbin/sshd -t -f %s
+  notify: Reload sshd
+
+- name: Apply changes before anything depends on a domain name
+  ansible.builtin.meta: flush_handlers

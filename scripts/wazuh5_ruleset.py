@@ -31,8 +31,9 @@ Commands:
            custom and point the detector at the custom rules.
   replay   The replay alone, against what the test space holds now.
 
-How a case is replayed. Each is wrapped in the XML a Windows agent sends
-(scripts/wazuh_rule_cases.py's event_xml) and normalized twice, as the
+How a case is replayed. Each is made into what an agent sends, a Windows
+event's XML or a Linux audit event's records (scripts/wazuh_rule_cases.py's
+message), and normalized twice, as the
 manager does with every event: by the standard space, and by the test space,
 whose root decoder keeps only the directory events the standard decoder
 strips. Each normalized event that comes out is run through detection with
@@ -69,7 +70,7 @@ from unittest import mock
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "scripts"))
-from wazuh_rule_cases import event_xml
+from wazuh_rule_cases import message, missing
 
 RULESET = REPO / "stacks/soc/wazuh/ruleset"
 # The case files kept on both sides. Named, so that deleting or renaming one
@@ -266,9 +267,7 @@ def check(rs: dict, honey: str | None, weak: list[str]) -> list[str]:
                 if e not in rs["rules"]:
                     problems.append(f"tests/{name}: {c.get('name')!r} expects {e!r}, which is not in rules/")
                 fired.add(e)
-            for key in ("name", "event", "data"):
-                if key not in c:
-                    problems.append(f"tests/{name}: a case has no {key!r}")
+            problems += [f"tests/{name}: a case has no {key!r}" for key in missing(c)]
     for stem in rs["rules"]:
         if stem not in fired:
             problems.append(f"rules/{stem}.json: no case in tests/ expects it to fire")
@@ -544,14 +543,14 @@ def replay(api: Api, rs: dict, log: Callable[[str], None]) -> int:
     for fname, f in rs["tests"].items():
         for c in f["cases"]:
             record += 1
-            xml = event_xml(c, record)
+            location, event = message(c, record)
             docs = []
             for space in ("standard", "test"):
                 n = ok(
                     api,
                     "POST",
                     f"{CM}/logtest/normalization",
-                    {"space": space, "queue": 1, "location": "EventChannel", "event": xml, "trace_level": "NONE"},
+                    {"space": space, "queue": 1, "location": location, "event": event, "trace_level": "NONE"},
                 )
                 out = n["message"]["output"]
                 w = out.get("wazuh", {})
@@ -966,6 +965,13 @@ def self_test() -> int:
     t(
         has(broken(lambda rs: next(iter(rs["tests"].values()))["cases"][0].pop("data")), "has no 'data'"),
         "a case with no data fails",
+    )
+    t(
+        has(
+            broken(lambda rs: next(iter(rs["tests"].values()))["cases"].append({"name": "x", "audit": {}})),
+            "has no 'audit.key'",
+        ),
+        "an audit case with no key fails",
     )
     t(
         has(

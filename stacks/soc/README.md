@@ -30,7 +30,7 @@ make up STACK=soc        # from the repository root, on odin
 | `alloy` | `grafana/alloy` | 12345 (localhost) | This guest's collector, pushing to the lab's stores on `alexander` — and the indexer-health exporter |
 | `docker-socket-proxy` | `tecnativa/docker-socket-proxy` | *internal* | Holds the Docker socket so Alloy does not: GET-only, the estate's allowlist ([#836](https://github.com/Gerrrt/HomeLab/issues/836)) |
 | `velociraptor-ca` | `caddy` | *none* (one-shot, no network) | Copies Velociraptor's CA certificate, and not its key, out of `server.config.yaml` to `velociraptor/etc/gui-ca.pem` on each `up`, so `caddy` verifies the GUI instead of skipping verification ([ADR-0183](../../docs/adr/0183-verify-the-velociraptor-gui-against-its-own-ca.md)) |
-| `caddy` | `caddy` | 8448, 443, 8889 | The two agent MSIs `ansible/roles/soc_agents` installs on the six, and the two `.deb`s `garuda` installs, staged by `scripts/stage-agent-msis.sh` and served to the six domain addresses and `garuda` only ([#1068](https://github.com/Gerrrt/HomeLab/issues/1068), [ADR-0092]); and the front door to the Wazuh dashboard (443) and the Velociraptor GUI (8889), answering Hicks's `10.0.50.0/24` only ([#1139](https://github.com/Gerrrt/HomeLab/issues/1139)) |
+| `caddy` | `caddy` | 8448, 443, 8889 | The two agent MSIs `ansible/roles/soc_agents` installs on the six, and the two `.deb`s `garuda` and `ixion` install, staged by `scripts/stage-agent-msis.sh` and served to the six domain addresses and `garuda` only ([#1068](https://github.com/Gerrrt/HomeLab/issues/1068), [ADR-0092]); and the front door to the Wazuh dashboard (443) and the Velociraptor GUI (8889), answering Hicks's `10.0.50.0/24` only ([#1139](https://github.com/Gerrrt/HomeLab/issues/1139)) |
 | `wazuh.certs` | `wazuh/wazuh-indexer` | *none* (no network) | Behind the `certs` profile: run once, before the first start, to mint the CA and the indexer/manager/dashboard leaves with the vendored 5.0 cert tool |
 
 Eight services and a one-off cert mint, and what is absent is as deliberate as what is here:
@@ -144,7 +144,7 @@ blackbox job and no container-state rule, and odin's guest-service check
 
 ```text
 compose.yaml                     eight services and the cert mint, one network, health-gated ordering
-Caddyfile                        the caddy service: the agent packages, to the six domain addresses and garuda only (#1068); the dashboard on 443 and the Velociraptor GUI on 8889, to Hicks only (#1139)
+Caddyfile                        the caddy service: the agent packages, to the six Windows addresses, ixion and garuda only (#1068); the dashboard on 443 and the Velociraptor GUI on 8889, to Hicks only (#1139)
 .env.example                     non-sensitive tunables — edit this, not .env
 linux-agents.yaml                garuda's Wazuh agent .deb pin (ADR-0092), read by scripts/stage-agent-msis.sh
 alloy/opensearch.alloy           the indexer-health exporter (see above)
@@ -157,6 +157,7 @@ wazuh/
                                  .rendered/ by scripts/render-config.sh and handed over as Docker secrets
   credentials/authd.pass         TEMPLATE — the enrolment password the agents already hold (ADR-0233)
   manager/shared/default/agent.conf  the `default` group's shared agent config: the Sysmon channel (#1035)
+  manager/shared/linux-members/agent.conf  the `linux-members` group's: auditd's log on `ixion` (ADR-0245)
   ruleset/                       the lab's own detections as Wazuh 5.0 Sigma rules, a root decoder and the
                                  replay cases CI runs on a throwaway 5.0 indexer (ADR-0219); loaded with
                                  scripts/wazuh5_ruleset.py, never mounted

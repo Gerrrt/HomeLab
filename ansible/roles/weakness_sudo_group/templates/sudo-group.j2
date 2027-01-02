@@ -1,0 +1,6 @@
+# {{ ansible_managed }}
+# #2415 sudo_group, a deliberate weakness (ADR-0083). Both spellings: SSSD
+# returns the directory's names in lower case, and not every sudo ignores case.
+{% for g in [lab_weakness_sudo_group, lab_weakness_sudo_group | lower] | unique(case_sensitive=true) %}
+%{{ g }} ALL=(ALL:ALL) ALL
+{% endfor %}

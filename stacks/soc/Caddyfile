@@ -54,9 +54,9 @@
 		respond "ok" 200
 	}
 
-	# bahamut .50 through siren .55, as ansible/inventory/hosts.yaml has them,
-	# and garuda (ADR-0092).
-	@agents remote_ip 10.0.30.50/31 10.0.30.52/31 10.0.30.54/31 10.0.30.62/32
+	# bahamut .50 through siren .55 and ixion .56, as
+	# ansible/inventory/hosts.yaml has them, and garuda (ADR-0092).
+	@agents remote_ip 10.0.30.50/31 10.0.30.52/31 10.0.30.54/31 10.0.30.56/32 10.0.30.62/32
 	handle @agents {
 		root * /srv/agent-msi
 		file_server

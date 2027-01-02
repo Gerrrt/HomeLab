@@ -8,8 +8,9 @@
 # exercise depends on.
 #
 # Static, everywhere (python3, no network):
-#   - stacks/soc/wazuh/manager/shared/default/agent.conf parses as XML (it
-#     may hold several top-level elements, so it is read inside a wrapper);
+#   - each agent group's stacks/soc/wazuh/manager/shared/*/agent.conf parses
+#     as XML (it may hold several top-level elements, so it is read inside a
+#     wrapper);
 #   - scripts/wazuh5_ruleset.py check: the Wazuh 5.0 Sigma rules in
 #     stacks/soc/wazuh/ruleset hold to what the 5.0 rule engine runs as
 #     written, every rule has a case that must fire it, and the honey rules
@@ -125,6 +126,8 @@ if ((SELF_TEST)); then
   fixture "the real configuration passes" ok "" "" "${replay}"
   fixture "an agent.conf that is not well-formed fails" 'not well-formed XML' "${AGENT}" \
     '0,/<\/agent_config>/s//<\/agent_confi>/'
+  fixture "a second group's agent.conf that is not well-formed fails" 'linux-members.*not well-formed XML' \
+    "${WAZUH}/manager/shared/linux-members/agent.conf" '0,/<\/agent_config>/s//<\/agent_confi>/'
   fixture "a honey rule watching another account fails" 'Wazuh 5.0 ruleset' "${RULESET}/rules/homelab-100120.json" \
     's/\[Vv\]\[Ee\]\[Ee\]\[Aa\]\[Mm\]/[Oo][Tt][Hh][Ee][Rr]/'
   if ((replay)); then
@@ -173,20 +176,25 @@ else
 fi
 
 # --- static -----------------------------------------------------------------
-if out="$(python3 -I - "${AGENT}" 2>&1 <<'PY'
+if out="$(python3 -I - "${AGENT}" "${WAZUH}"/manager/shared/*/agent.conf 2>&1 <<'PY'
 import re, sys, xml.etree.ElementTree as ET
-f = sys.argv[1]
-text = open(f, encoding="utf-8").read()
-# agent.conf may have several top-level elements and a leading comment.
-try:
-    ET.fromstring("<wrap>" + re.sub(r"^\s*<\?xml[^>]*\?>", "", text) + "</wrap>")
-except ET.ParseError as e:
-    print(f"FAIL {f}: not well-formed XML: {e}")
-    sys.exit(1)
-print(f"ok   {f} parses as XML")
+bad = 0
+# The default group's is named as well as globbed, so losing it fails.
+for f in dict.fromkeys(sys.argv[1:]):
+    # agent.conf may have several top-level elements and a leading comment.
+    try:
+        text = open(f, encoding="utf-8").read()
+        ET.fromstring("<wrap>" + re.sub(r"^\s*<\?xml[^>]*\?>", "", text) + "</wrap>")
+    except OSError as e:
+        print(f"FAIL {e}")
+        bad = 1
+    except ET.ParseError as e:
+        print(f"FAIL {f}: not well-formed XML: {e}")
+        bad = 1
+sys.exit(bad)
 PY
 )"; then
-  pass "Wazuh agent.conf parses as XML"
+  pass "each Wazuh agent.conf parses as XML"
 else
   printf '%s\n' "${out}" | sed 's/^/        /'
   fail "Wazuh agent.conf"

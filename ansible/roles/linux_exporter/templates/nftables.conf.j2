@@ -1,0 +1,18 @@
+#!/usr/sbin/nft -f
+# {{ ansible_managed }}
+# One rule: the exporter answers alexander. Everything else ixion listens on is
+# meant to be reachable from the segment, as the Windows members are.
+#
+# Its own table, replaced whole: declaring it first makes the delete safe on a
+# guest that has never had it.
+table inet lab
+delete table inet lab
+
+table inet lab {
+  chain input {
+    type filter hook input priority filter; policy accept;
+    iif "lo" accept
+    tcp dport {{ node_exporter_port }} ip saddr {{ windows_exporter_scraper }} accept
+    tcp dport {{ node_exporter_port }} drop
+  }
+}

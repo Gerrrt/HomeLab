@@ -1,0 +1,15 @@
+# {{ ansible_managed }}
+[libdefaults]
+    default_realm = {{ lab_domain | upper }}
+    dns_lookup_realm = false
+    dns_lookup_kdc = true
+    rdns = false
+    # ADR-0218: the domain is AES-only, and so is this member.
+    permitted_enctypes = aes256-cts-hmac-sha1-96 aes128-cts-hmac-sha1-96
+    # A file, not the kernel keyring: a file is what the ticket cache exercise
+    # takes, and what auditd can watch (roles/linux_audit).
+    default_ccache_name = FILE:/tmp/krb5cc_%{uid}
+
+[domain_realm]
+    .{{ lab_domain }} = {{ lab_domain | upper }}
+    {{ lab_domain }} = {{ lab_domain | upper }}

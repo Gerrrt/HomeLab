@@ -981,6 +981,10 @@ Where things get broken on purpose.
   An override would put a nameserver on the attackers' segment into the house
   resolver's path. So an AD name that resolves from `alexander` is a design
   regression, not a fix.
+- `10.0.30.56` and VMID 156 are reserved for `ixion`, the lab domain's Linux
+  member ([ADR-0245](adr/0245-join-a-linux-host-to-the-lab-domain.md)), which
+  is declared in `tofu/` and not built yet. It will be a static, set by
+  cloud-init, and like the other domain members it resolves at the two DCs.
 - `10.0.30.61` and VMID 161 are reserved for `diabolos`, the disposable
   investigation guest of
   [ADR-0071](adr/0071-run-disposable-investigations-on-a-guest-that-is-destroyed.md)

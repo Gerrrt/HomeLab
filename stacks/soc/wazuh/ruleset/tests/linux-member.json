@@ -1,0 +1,163 @@
+{
+  "about": "The Linux member (ADR-0245), against homelab-100134 to homelab-100136: a keytab read, a ticket cache read by someone else, and root in a domain session, with near misses that must stay quiet. Each case is an audit event, built by scripts/wazuh_rule_cases.py's audit_event() in the form of events captured on 2027-01-01 from a throwaway SSSD member of a Samba domain, with auditd's records joined by the pinned 5.0 agent. Nothing here was captured on ixion. key is the audit rule's own, set in ansible/roles/linux_audit.",
+  "cases": [
+    {
+      "name": "a domain user copying svc-linux's keytab fires homelab-100134",
+      "audit": {
+        "key": "lab_keytab",
+        "call": "openat",
+        "auid": 1203201105,
+        "user": "alice.eng@ad.matrix.elysium",
+        "uid": 1203201105,
+        "exe": "/usr/bin/gnucp",
+        "path": "/etc/lab/svc-linux.keytab"
+      },
+      "expect": "homelab-100134"
+    },
+    {
+      "name": "a domain user's refused read of the host's keytab fires homelab-100134",
+      "audit": {
+        "key": "lab_keytab",
+        "call": "openat",
+        "auid": 1203201105,
+        "user": "alice.eng@ad.matrix.elysium",
+        "uid": 1203201105,
+        "exe": "/usr/bin/cat",
+        "path": "/etc/krb5.keytab",
+        "success": false
+      },
+      "expect": "homelab-100134"
+    },
+    {
+      "name": "the host's keytab read through sudo fires homelab-100134: auid is still the user's",
+      "audit": {
+        "key": "lab_keytab",
+        "call": "openat",
+        "auid": 1203201105,
+        "user": "alice.eng@ad.matrix.elysium",
+        "uid": 0,
+        "exe": "/usr/bin/cat",
+        "path": "/etc/krb5.keytab"
+      },
+      "expect": "homelab-100134"
+    },
+    {
+      "name": "garnet, the local account Ansible uses, reading the host's keytab is quiet",
+      "audit": {
+        "key": "lab_keytab",
+        "call": "openat",
+        "auid": 1000,
+        "user": "garnet",
+        "uid": 0,
+        "exe": "/usr/bin/cat",
+        "path": "/etc/krb5.keytab"
+      },
+      "expect": null
+    },
+    {
+      "name": "ls -l on the keytab is quiet: it asks for attributes, and the event names no file",
+      "audit": {
+        "key": "lab_keytab",
+        "call": "listxattr",
+        "auid": 1203201105,
+        "user": "alice.eng@ad.matrix.elysium",
+        "uid": 1203201105,
+        "exe": "/usr/bin/ls",
+        "path": "/etc/lab/svc-linux.keytab"
+      },
+      "expect": null
+    },
+    {
+      "name": "a domain user listing /etc/lab is quiet: no keytab was opened",
+      "audit": {
+        "key": "lab_keytab",
+        "call": "openat",
+        "auid": 1203201105,
+        "user": "alice.eng@ad.matrix.elysium",
+        "uid": 1203201105,
+        "exe": "/usr/bin/ls",
+        "path": "/etc/lab"
+      },
+      "expect": null
+    },
+    {
+      "name": "another user's ticket cache read as root fires homelab-100135",
+      "audit": {
+        "key": "lab_ccache",
+        "call": "openat",
+        "auid": 1203201105,
+        "user": "alice.eng@ad.matrix.elysium",
+        "uid": 0,
+        "exe": "/usr/bin/cat",
+        "path": "/tmp/krb5cc_1203201106_JJQSna",
+        "owner": 1203201106
+      },
+      "expect": "homelab-100135"
+    },
+    {
+      "name": "a domain user reading another user's ordinary file in /tmp is quiet",
+      "audit": {
+        "key": "lab_ccache",
+        "call": "openat",
+        "auid": 1203201105,
+        "user": "alice.eng@ad.matrix.elysium",
+        "uid": 1203201105,
+        "exe": "/usr/bin/cat",
+        "path": "/tmp/notes.txt",
+        "owner": 1203201106
+      },
+      "expect": null
+    },
+    {
+      "name": "garnet reading a ticket cache as root is quiet",
+      "audit": {
+        "key": "lab_ccache",
+        "call": "openat",
+        "auid": 1000,
+        "user": "garnet",
+        "uid": 0,
+        "exe": "/usr/bin/cat",
+        "path": "/tmp/krb5cc_1203201106_JJQSna",
+        "owner": 1203201106
+      },
+      "expect": null
+    },
+    {
+      "name": "a root shell in a domain user's session fires homelab-100136",
+      "audit": {
+        "key": "lab_adroot",
+        "call": "execve",
+        "auid": 1203201105,
+        "user": "alice.eng@ad.matrix.elysium",
+        "uid": 0,
+        "exe": "/usr/bin/dash"
+      },
+      "expect": "homelab-100136"
+    },
+    {
+      "name": "the home directory helper at a first sign-in is quiet",
+      "audit": {
+        "key": "lab_adroot",
+        "call": "execve",
+        "auid": 1203201105,
+        "user": "alice.eng@ad.matrix.elysium",
+        "uid": 0,
+        "exe": "/usr/sbin/mkhomedir_helper"
+      },
+      "expect": null
+    },
+    {
+      "name": "a program root could not start is quiet: a PATH search is mostly failures",
+      "audit": {
+        "key": "lab_adroot",
+        "call": "execve",
+        "auid": 1203201105,
+        "user": "alice.eng@ad.matrix.elysium",
+        "uid": 0,
+        "exe": "/usr/bin/dash",
+        "success": false
+      },
+      "expect": null
+    }
+  ]
+}

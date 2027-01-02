@@ -1,0 +1,5 @@
+---
+- name: Load the audit rules
+  ansible.builtin.command:
+    argv: [augenrules, --load]
+  changed_when: true

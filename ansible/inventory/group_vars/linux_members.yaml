@@ -1,0 +1,27 @@
+---
+# ixion, the domain's Linux member (ADR-0245). all.yaml describes how to reach
+# a Windows guest; these undo it. The key file, the pinned known_hosts and
+# the ServerAlive options are the same and stay there.
+#
+# garnet is the cloud-init user (tofu/guests.tf), local to the guest, with
+# phoenix's key and passwordless sudo. Nothing signs in to ixion as a domain
+# account but the exercises.
+ansible_shell_type: sh
+ansible_user: garnet
+ansible_become: true
+lab_host_key_file: /etc/ssh/ssh_host_ed25519_key.pub
+
+# --- The join (roles/linux_member) -------------------------------------------
+# Straight into the OU the Windows servers sit in, so nothing moves it later.
+lab_linux_ou: "OU=Servers,{{ lab_domain_dn }}"
+
+# SSSD numbers a domain account from its SID, starting at 200000 (its own
+# default, ldap_idmap_range_min). roles/linux_audit tells a domain sign-in
+# from a local one by this floor, and so do Wazuh rules homelab-100134 to
+# homelab-100136, as an ID of six digits or more.
+lab_linux_domain_uid_min: 200000
+
+# --- node_exporter (roles/linux_exporter) ------------------------------------
+# Ubuntu's own package and its port, admitted from alexander alone, as the
+# Windows exporter is (windows_exporter_scraper).
+node_exporter_port: 9100

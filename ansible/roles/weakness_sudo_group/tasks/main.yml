@@ -1,0 +1,35 @@
+---
+# #2415: a broad sudo rule granted to a directory group. Every member of the
+# group that may sign in to ixion is root there with their own password, and
+# membership is changed in the directory, where nobody reading ixion's
+# configuration would see it. From root, the host's keytab and every other
+# user's ticket cache are readable.
+#
+# No directory object is made, so the DC has no step.
+
+- name: The toggle is a state this role understands
+  ansible.builtin.assert:
+    that: weakness_sudo_group_state in ['present', 'absent']
+    fail_msg: >-
+      weakness_sudo_group_state is '{{ weakness_sudo_group_state }}', not
+      'present' or 'absent'. A typo must fail here, not take the teardown
+      branch and silently remove the weakness.
+    quiet: true
+
+# visudo first: a sudoers file that does not parse locks every sudo user out,
+# the one Ansible signs in as included.
+- name: The directory group may run anything as root
+  ansible.builtin.template:
+    src: sudo-group.j2
+    dest: "{{ lab_weakness_sudo_group_file }}"
+    owner: root
+    group: root
+    mode: "0440"
+    validate: /usr/sbin/visudo -cf %s
+  when: weakness_sudo_group_state == 'present'
+
+- name: Remove the rule when the weakness is off
+  ansible.builtin.file:
+    path: "{{ lab_weakness_sudo_group_file }}"
+    state: absent
+  when: weakness_sudo_group_state != 'present'

@@ -6,6 +6,9 @@
 # remove them, and are then rebuilt from the templates (build-the-lab-domain.md,
 # "Rebuild from the pipeline").
 #
+# #2415's ixion (156), the domain's Linux member, in the same `lab-domain` pool
+# and configured by the same playbook (ADR-0245).
+#
 # #920's on-demand dotfiles VMs (191-198), one per dotfiles OS layer, in the
 # `dotfiles` pool (ADR-0090).
 #
@@ -99,6 +102,33 @@ locals {
       tags     = concat(["lab-domain", "backup"], g.startup == null ? ["on-demand"] : [])
       password = null
       username = "operator" # unused: a Windows clone takes no cloud-init user
+    })
+  }
+
+  # #2415's ixion (156), the domain's one Linux member (ADR-0245). A map of its
+  # own, because `lab_domain` above is the six Windows guests: no cloud-init
+  # user, no address, a UUID that is checked for. Ubuntu from 901, always on
+  # like the servers it sits beside. Its address is static, eden's shape, and
+  # its resolvers are the two DCs, because a domain member that asks morpheus
+  # finds the DCs by a forwarder at best. In the `lab-domain` pool, so
+  # phoenix's grant to read a host key through the guest agent already covers
+  # it (scripts/lab-known-hosts.sh). Startup order 5 is after the DCs and the
+  # members, and is set by root on Saruman, as theirs is.
+  linux_members = {
+    for name, g in {
+      ixion = { vm_id = 156, template = 901, cores = 2, memory_mib = 4096, disk_gib = 32, startup = 5 }
+    } :
+    name => merge(g, {
+      pool        = "lab-domain"
+      mac_address = var.guest_identities[name].mac_address
+      smbios_uuid = null
+      linux       = true
+      on_boot     = true
+      tags        = ["lab-domain", "backup"]
+      password    = null
+      username    = "garnet"
+      ipv4        = { address = "10.0.30.56/24", gateway = "10.0.30.1" }
+      dns_servers = ["10.0.30.50", "10.0.30.51"]
     })
   }
 
@@ -241,7 +271,7 @@ locals {
     })
   }
 
-  guests = merge(local.lab_domain, local.dotfiles, local.analyst, local.bloodhound, local.dev_vms, local.proof_guests)
+  guests = merge(local.lab_domain, local.linux_members, local.dotfiles, local.analyst, local.bloodhound, local.dev_vms, local.proof_guests)
 
   # A pool exists exactly while it groups a guest: it is derived from the
   # guests, not listed beside them, so the last guest leaving a pool takes the

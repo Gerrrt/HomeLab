@@ -1,0 +1,215 @@
+---
+# roles/soc_agents for Linux (ADR-0092, ADR-0245). Installed at the pinned
+# version and enrolled means nothing is downloaded, so a second run changes
+# nothing and needs neither the token nor the password.
+
+- name: Read the Wazuh agent's pin
+  ansible.builtin.include_vars:
+    file: "{{ linux_soc_agents_wazuh_pin }}"
+    name: linux_soc_agents_wazuh
+
+- name: Read Velociraptor's version
+  ansible.builtin.include_vars:
+    file: "{{ linux_soc_agents_velociraptor_pin }}"
+    name: linux_soc_agents_velociraptor
+
+- name: Read the installed packages
+  ansible.builtin.package_facts:
+    manager: apt
+
+- name: Read whether the Wazuh agent has enrolled
+  ansible.builtin.stat:
+    path: "{{ linux_soc_agents_dir }}/etc/client.keys"
+  register: linux_soc_agents_keys
+
+- name: Note which are still to install
+  ansible.builtin.set_fact:
+    linux_soc_agents_wazuh_present: >-
+      {{ (ansible_facts.packages['wazuh-agent'] | default([{'version': ''}]))[0].version.split('-')[0]
+         == linux_soc_agents_wazuh.wazuh_agent_deb_version }}
+    linux_soc_agents_wazuh_enrolled: "{{ linux_soc_agents_keys.stat.exists and linux_soc_agents_keys.stat.size > 0 }}"
+    linux_soc_agents_velociraptor_present: >-
+      {{ (ansible_facts.packages['velociraptor-client'] | default([{'version': ''}]))[0].version
+         == linux_soc_agents_velociraptor.soc_agents_velociraptor_version }}
+
+- name: Report the agents as pending, in check mode
+  ansible.builtin.debug:
+    msg: "{{ inventory_hostname }} would install or enrol {{ item.name }} {{ item.ver }}"
+  changed_when: true
+  when: ansible_check_mode and not item.present
+  loop:
+    - name: Wazuh
+      ver: "{{ linux_soc_agents_wazuh.wazuh_agent_deb_version }}"
+      present: "{{ linux_soc_agents_wazuh_present and linux_soc_agents_wazuh_enrolled }}"
+    - name: Velociraptor
+      ver: "{{ linux_soc_agents_velociraptor.soc_agents_velociraptor_version }}"
+      present: "{{ linux_soc_agents_velociraptor_present }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+# Before anything is installed: an agent without them installs, runs and never
+# enrols, and the service check would still pass.
+- name: What enrolment needs is set
+  ansible.builtin.assert:
+    that:
+      - lab_wazuh_registration_password | length > 0
+      - lab_wazuh_enrollment_token | length > 0
+    fail_msg: >-
+      The Wazuh agent has to enrol, and LAB_WAZUH_REGISTRATION_PASSWORD or
+      LAB_WAZUH_ENROLLMENT_TOKEN is unset. Both are in phoenix.env; the token is
+      minted on odin with --no-credential (move-the-soc-agents-to-wazuh-5.md).
+    quiet: true
+  when:
+    - not linux_soc_agents_wazuh_enrolled
+    - not ansible_check_mode
+
+- name: The Velociraptor package's hash is set
+  ansible.builtin.assert:
+    that: linux_soc_agents_velociraptor_sha256 is match('^[0-9a-f]{64}$')
+    fail_msg: >-
+      Velociraptor is not installed and LAB_VELOCIRAPTOR_DEB_SHA256 is not a
+      sha256. Read the hash staging printed, on odin over SSH, and set it in
+      phoenix.env (build-the-lab-domain.md, "The Linux member").
+    quiet: true
+  when:
+    - not linux_soc_agents_velociraptor_present
+    - not ansible_check_mode
+
+- name: Somewhere only root can write to put the packages
+  ansible.builtin.file:
+    path: /var/cache/lab
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+# The package reads the token once, when it is first installed, and one it
+# refuses leaves an agent with no manager that no later install will repair. So
+# an agent that never enrolled is taken off and installed again. It has no key,
+# and so nothing to lose.
+- name: Remove an agent that never enrolled
+  ansible.builtin.apt:
+    name: wazuh-agent
+    state: absent
+    purge: true
+  when:
+    - "'wazuh-agent' in ansible_facts.packages"
+    - not linux_soc_agents_wazuh_enrolled
+    - not ansible_check_mode
+
+- name: Install the Wazuh agent
+  when:
+    - not (linux_soc_agents_wazuh_present and linux_soc_agents_wazuh_enrolled)
+    - not ansible_check_mode
+  block:
+    - name: Fetch the Wazuh package
+      ansible.builtin.get_url:
+        url: "{{ soc_agents_msi_base }}/wazuh-agent_{{ linux_soc_agents_wazuh.wazuh_agent_deb_version }}_amd64.deb"
+        dest: /var/cache/lab/wazuh-agent.deb
+        checksum: "sha256:{{ linux_soc_agents_wazuh.wazuh_agent_deb_sha256 }}"
+        mode: "0600"
+
+    # The token names the manager and pins its CA, and holds no credential. On
+    # an upgrade the package keeps the agent's settings and ignores these.
+    - name: Install the Wazuh package
+      ansible.builtin.apt:
+        deb: /var/cache/lab/wazuh-agent.deb
+      environment:
+        WAZUH_ENROLLMENT_TOKEN: "{{ lab_wazuh_enrollment_token }}"
+        WAZUH_AGENT_NAME: "{{ inventory_hostname }}"
+        WAZUH_AGENT_GROUP: "{{ linux_soc_agents_group }}"
+
+    - name: Read whether the package took the token
+      ansible.builtin.command:
+        argv: [grep, -q, '<endpoint>MANAGER_IP</endpoint>', "{{ linux_soc_agents_dir }}/etc/ossec.conf"]
+      register: linux_soc_agents_placeholder
+      changed_when: false
+      failed_when: false
+
+    - name: The package took the token
+      ansible.builtin.assert:
+        that: linux_soc_agents_placeholder.rc == 1
+        fail_msg: >-
+          The package refused LAB_WAZUH_ENROLLMENT_TOKEN, so the agent has no
+          manager. {{ linux_soc_agents_dir }}/logs/ossec.log says why. Mint
+          another (move-the-soc-agents-to-wazuh-5.md) and run this again.
+        quiet: true
+  always:
+    - name: Remove the Wazuh package
+      ansible.builtin.file:
+        path: /var/cache/lab/wazuh-agent.deb
+        state: absent
+
+# The password is on disk only while the agent enrols, and goes again whatever
+# happens: every machine in the lab would enrol with it.
+- name: Enrol the Wazuh agent
+  when:
+    - not linux_soc_agents_wazuh_enrolled
+    - not ansible_check_mode
+  block:
+    - name: Write the enrolment password
+      ansible.builtin.copy:
+        content: "{{ lab_wazuh_registration_password }}\n"
+        dest: "{{ linux_soc_agents_dir }}/etc/authd.pass"
+        owner: root
+        group: wazuh
+        mode: "0640"
+      no_log: true
+
+    - name: Start the agent, which enrols it
+      ansible.builtin.systemd_service:
+        name: wazuh-agent
+        enabled: true
+        state: restarted
+        daemon_reload: true
+
+    - name: Wait until the manager has given it a key and it is connected
+      ansible.builtin.command:
+        argv: [grep, -q, "^status='connected'", "{{ linux_soc_agents_dir }}/var/run/wazuh-agentd.state"]
+      register: linux_soc_agents_state
+      until: linux_soc_agents_state.rc == 0
+      retries: 24
+      delay: 5
+      changed_when: false
+  always:
+    - name: Remove the enrolment password
+      ansible.builtin.file:
+        path: "{{ linux_soc_agents_dir }}/etc/authd.pass"
+        state: absent
+
+- name: The Wazuh agent runs
+  ansible.builtin.systemd_service:
+    name: wazuh-agent
+    enabled: true
+    state: started
+  when: linux_soc_agents_wazuh_present or not ansible_check_mode
+
+- name: Install the Velociraptor client
+  when:
+    - not linux_soc_agents_velociraptor_present
+    - not ansible_check_mode
+  block:
+    - name: Fetch the Velociraptor package
+      ansible.builtin.get_url:
+        url: >-
+          {{ soc_agents_msi_base }}/velociraptor-client_{{
+          linux_soc_agents_velociraptor.soc_agents_velociraptor_version }}_amd64.deb
+        dest: /var/cache/lab/velociraptor-client.deb
+        checksum: "sha256:{{ linux_soc_agents_velociraptor_sha256 }}"
+        mode: "0600"
+
+    - name: Install the Velociraptor package
+      ansible.builtin.apt:
+        deb: /var/cache/lab/velociraptor-client.deb
+  always:
+    - name: Remove the Velociraptor package
+      ansible.builtin.file:
+        path: /var/cache/lab/velociraptor-client.deb
+        state: absent
+
+- name: The Velociraptor client runs
+  ansible.builtin.systemd_service:
+    name: velociraptor_client
+    enabled: true
+    state: started
+  when: linux_soc_agents_velociraptor_present or not ansible_check_mode
