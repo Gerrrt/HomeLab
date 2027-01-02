@@ -27,7 +27,14 @@
       "event.reason|re": ";AuthenticationPackageName=NTLM;"
     },
     "filter_domain": {
-      "event.reason|re": ";IpAddress=([^;]*[:])?10[.]0[.]30[.]5[0-5];"
+      "event.reason|re": [
+        ";IpAddress=([^;]*[:])?10[.]0[.]30[.]50;",
+        ";IpAddress=([^;]*[:])?10[.]0[.]30[.]51;",
+        ";IpAddress=([^;]*[:])?10[.]0[.]30[.]52;",
+        ";IpAddress=([^;]*[:])?10[.]0[.]30[.]53;",
+        ";IpAddress=([^;]*[:])?10[.]0[.]30[.]54;",
+        ";IpAddress=([^;]*[:])?10[.]0[.]30[.]55;"
+      ]
     },
     "filter_loopback": {
       "event.reason|re": ";IpAddress=(([^;]*[:])?127[.][^;]*|[:][:]1);"

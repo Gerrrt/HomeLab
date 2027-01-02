@@ -81,6 +81,8 @@ GROUP_VARS = REPO / "ansible/inventory/group_vars/all.yaml"
 REUSE_RULE = "homelab-100133"
 # The rule on an NTLM logon from an address that is not one of the domain's hosts.
 OUTSIDE_RULE = "homelab-100134"
+# The rules whose accounts it leaves to them: the honey account's and the reuse rule.
+OWNING_RULES = ("homelab-100121", REUSE_RULE)
 HOSTS = REPO / "ansible/inventory/hosts.yaml"
 CONTAINER = "scratch-wazuh-indexer"
 CERTS = "/usr/share/wazuh-indexer/config/certs"
@@ -223,42 +225,39 @@ def domain_addresses(path: pathlib.Path) -> list[str]:
     return re.findall(r"^[^#\n]*\bansible_host:\s*([0-9.]+)", text, re.MULTILINE)
 
 
-def block_regexes(rule: dict, block: str, field: str) -> list[str]:
+def patterns(rule: dict, block: str, field: str) -> set[str]:
     """The regexes one detection block puts on a field; a list matches when any does."""
     val = rule.get("detection", {}).get(block, {}).get(f"{field}|re", [])
-    return [rx for rx in (val if isinstance(val, list) else [val]) if compiles(rx)]
+    return set(val if isinstance(val, list) else [val])
 
 
-def outside_problems(rule: dict, accounts: list[str], addresses: list[str]) -> list[str]:
-    """Where the outside rule's carve-outs are not the domain's hosts and the watched accounts."""
+def address_pattern(address: str) -> str:
+    """The carve-out for one address, plain or IPv4-mapped, as the custom decoder writes it."""
+    return f";IpAddress=([^;]*[:])?{address.replace('.', '[.]')};"
+
+
+def outside_problems(rules: dict, addresses: list[str]) -> list[str]:
+    """Where the outside rule's carve-outs are not the domain's hosts and the watched accounts.
+
+    Compared as text, not by trying samples: a sample cannot show that nothing
+    else is carved out, and a carve-out too many is where a logon goes unseen.
+    """
     problems = []
     where = f"rules/{OUTSIDE_RULE}.json"
-    by_address = block_regexes(rule, "filter_domain", "event.reason")
-    by_account = block_regexes(rule, "filter_owned", "user.target.name")
-
-    def quiet(address: str) -> bool:
-        return any(
-            re.search(rx, f";LogonType=3;AuthenticationPackageName=NTLM;IpAddress={address};") for rx in by_address
-        )
-
-    for a in addresses:
-        if not (quiet(a) and quiet(f"::ffff:{a}")):
-            problems.append(f"{where}: filter_domain does not carve out the lab domain's {a}, plain and IPv4-mapped")
-    # Every other address on the domain's /24, and each one's near misses.
-    nets = {a.rpartition(".")[0] for a in addresses}
-    others = (
-        {f"{n}.{i}" for n in nets for i in range(256)} | {f"{a}0" for a in addresses} | {f"1{a}" for a in addresses}
-    )
-    loose = sorted(o for o in others - set(addresses) if quiet(o) or quiet(f"::ffff:{o}"))
-    if loose:
-        problems.append(f"{where}: filter_domain also carves out {', '.join(loose[:3])}, not a lab domain host")
-
-    def owned(account: str) -> bool:
-        return any(re.search(rx, account) for rx in by_account)
-
-    for a in accounts:
-        if not (owned(a) and owned(a.upper())) or owned(a + "2"):
-            problems.append(f"{where}: filter_owned does not name {a!r} in any case, and only it")
+    wanted = {
+        ("filter_domain", "event.reason", "ansible/inventory/hosts.yaml's addresses"): {
+            address_pattern(a) for a in addresses
+        },
+        ("filter_owned", "user.target.name", f"the accounts {' and '.join(OWNING_RULES)} watch"): {
+            rx for r in OWNING_RULES for rx in patterns(rules.get(r, {}), "selection", "user.target.name")
+        },
+    }
+    for (block, field, source), want in wanted.items():
+        have = patterns(rules[OUTSIDE_RULE], block, field)
+        problems += [f"{where}: {block} lacks {rx!r}, from {source}" for rx in sorted(want - have)]
+        problems += [f"{where}: {block} has {rx!r}, which is not from {source}" for rx in sorted(have - want)]
+        if set(rules[OUTSIDE_RULE].get("detection", {}).get(block, {})) != {f"{field}|re"}:
+            problems.append(f"{where}: {block} must match on {field}|re and nothing else")
     return problems
 
 
@@ -362,11 +361,10 @@ def check(rs: dict, honey: str | None, weak: list[str], addresses: list[str]) ->
     # logons, and one it should not carve out is where a relay goes unseen.
     if not addresses:
         problems.append(f"{HOSTS.relative_to(REPO)}: no ansible_host address")
-    outside = rs["rules"].get(OUTSIDE_RULE)
-    if outside is None:
+    if OUTSIDE_RULE not in rs["rules"]:
         problems.append(f"rules/: no {OUTSIDE_RULE}.json, the rule on an NTLM logon from outside the domain")
     else:
-        problems += outside_problems(outside, [*([honey] if honey else []), *weak], addresses)
+        problems += outside_problems(rs["rules"], addresses)
     return problems
 
 
@@ -997,7 +995,7 @@ def self_test() -> int:
         "a reuse rule that misses the accounts in capitals fails",
     )
     each = [f"^({a}|{a.upper()})$" for a in weak]
-    t(reuse_regex(each) == [], "a reuse rule that lists one regex per account passes")
+    t(not has(reuse_regex(each), "does not name"), "a reuse rule that lists one regex per account names them all")
     t(
         has(reuse_regex([rx for rx in each if "svc-ops" not in rx]), "does not name 'svc-ops'"),
         "a reuse rule whose list misses an account fails",
@@ -1008,36 +1006,49 @@ def self_test() -> int:
     t(domain_addresses(REPO / "no-such-file") == [], "a missing inventory reads as no addresses")
     t(has(check(real, honey, weak, []), "no ansible_host address"), "no address in the inventory fails")
     t(
-        has(check(real, honey, weak, [*addresses, "10.0.30.56"]), "does not carve out the lab domain's 10.0.30.56"),
+        has(check(real, honey, weak, [*addresses, "10.0.30.56"]), "filter_domain lacks"),
         "a domain host the outside rule does not carve out fails",
     )
     t(
-        has(check(real, honey, weak, addresses[:-1]), f"also carves out {addresses[-1]}"),
+        has(check(real, honey, weak, addresses[:-1]), "filter_domain has"),
         "an address carved out after its host has left the inventory fails",
     )
 
-    def outside_regex(block: str, field: str, rx: str | list[str]) -> list[str]:
-        return broken(lambda rs: rs["rules"][OUTSIDE_RULE]["detection"][block].update({f"{field}|re": rx}))
+    def outside_edit(block: str, edit: Callable[[dict], None]) -> list[str]:
+        return broken(lambda rs: edit(rs["rules"][OUTSIDE_RULE]["detection"][block]))
 
     t(
-        has(outside_regex("filter_domain", "event.reason", ";IpAddress=([^;]*[:])?10[.]0[.]30[.]5[0-5]"), "0.30.500"),
-        "an address carve-out with no end, which takes in longer addresses, fails",
+        has(
+            outside_edit("filter_domain", lambda b: b["event.reason|re"].append(";IpAddress=10[.]0[.]50[.]31;")),
+            "filter_domain has",
+        ),
+        "an extra address carved out, on another segment, fails",
     )
     t(
-        has(outside_regex("filter_domain", "event.reason", ";IpAddress=10[.]0[.]30[.]5[0-5];"), "IPv4-mapped"),
-        "an address carve-out that misses the IPv4-mapped form fails",
+        has(
+            outside_edit("filter_domain", lambda b: b.update({"event.reason|re": ";IpAddress=.*10[.]0[.]30[.]5"})),
+            "filter_domain has",
+        ),
+        "a looser pattern in place of the addresses fails",
     )
     t(
-        has(outside_regex("filter_owned", "user.target.name", "^[sS][vV][cC]-.*"), "filter_owned does not name"),
-        "an account carve-out that takes in every svc- name fails",
+        has(outside_edit("filter_owned", lambda b: b["user.target.name|re"].append("^Guest$")), "filter_owned has"),
+        "an extra account carved out, which no other rule watches, fails",
     )
     t(
-        has(outside_regex("filter_owned", "user.target.name", each), f"filter_owned does not name {honey!r}"),
-        "an account carve-out that misses the honey account fails",
+        has(outside_edit("filter_owned", lambda b: b["user.target.name|re"].pop()), "filter_owned lacks"),
+        "an account another rule watches, not carved out, fails",
     )
     t(
-        outside_regex("filter_owned", "user.target.name", [*each, f"^({honey}|{str(honey).upper()})$"]) == [],
-        "an account carve-out that lists one regex per account passes",
+        has(
+            broken(lambda rs: rs["rules"][REUSE_RULE]["detection"]["selection"].update({"user.target.name|re": each})),
+            "filter_owned lacks",
+        ),
+        "a reuse rule changed without the outside rule fails",
+    )
+    t(
+        has(outside_edit("filter_domain", lambda b: b.update({"event.code": "4624"})), "and nothing else"),
+        "a carve-out with a second field fails",
     )
     t(has(broken(lambda rs: rs["rules"].pop(OUTSIDE_RULE)), "no homelab-100134.json"), "a missing outside rule fails")
     t(
