@@ -1,0 +1,34 @@
+---
+# ADR-0249: a two-way forest trust between ad.matrix.elysium and ivalice.internal,
+# on demand. Runs on one DC of each forest in the same play. Each end also gets a
+# conditional forwarder for the other's zone, which belongs to the switch: with
+# the trust absent, each forest's DNS is as ADR-0029 has it.
+#
+# Every call names its credentials. Ansible's SSH key logon carries none that
+# another machine would accept, and making both ends needs an admin of each.
+
+- name: The toggle is a state this role understands
+  ansible.builtin.assert:
+    that: forest_trust_state in ['present', 'absent']
+    fail_msg: >-
+      forest_trust_state is '{{ forest_trust_state }}', not 'present' or
+      'absent'. A typo must fail here, not take the teardown branch and
+      silently remove the trust.
+    quiet: true
+
+- name: Read whether this end has the trust
+  ansible.windows.win_powershell:
+    script: |
+      param([string]$FarDomain)
+      $Ansible.Changed = $false
+      $system = "CN=System,$((Get-ADDomain).DistinguishedName)"
+      [bool](Get-ADObject -SearchBase $system -SearchScope OneLevel -LDAPFilter '(objectClass=trustedDomain)' `
+        -Properties trustPartner | Where-Object trustPartner -eq $FarDomain)
+    parameters:
+      FarDomain: "{{ forest_trust_far_domain }}"
+    error_action: stop
+  register: forest_trust_here
+  check_mode: false
+
+- name: Make the trust, or take it away
+  ansible.builtin.include_tasks: "{{ forest_trust_state }}.yml"

@@ -464,7 +464,7 @@ Print it, and keep it where the age key's own backup lives
 | --- | --- |
 | Storage | `golem` |
 | Schedule | `21:00` |
-| Selection | `odin` (160), `garuda` (162), `phoenix` (170) and the domain's six, as each is built |
+| Selection | `odin` (160), `garuda` (162), `phoenix` (170), the domain's six, and the second forest's `zodiark` (158), as each is built |
 | Mode | Snapshot |
 | Retention | *Keep all backups* — PBS's prune job in §6 decides |
 
@@ -499,7 +499,7 @@ afterwards. A 5014 with no 5004 after it, or one at another hour, is a real
 fault.
 
 **Every guest in the job carries the Proxmox tag `backup`.** For the domain's
-six and `garuda` it comes from `tofu/guests.tf`. `odin` is hand-built, so
+six, `zodiark` and `garuda` it comes from `tofu/guests.tf`. `odin` is hand-built, so
 `qm set 160 --tags` gives it the tag, keeping its existing ones.
 `scripts/collect-guest-state.sh` reads the tag, and reads which guests an
 enabled job selects from `/etc/pve/jobs.cfg`. `GuestNotInBackupJob` fires

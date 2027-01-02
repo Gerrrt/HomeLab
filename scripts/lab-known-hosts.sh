@@ -18,22 +18,25 @@
 # C:\ProgramData\ssh\ssh_host_ed25519_key.pub through agent/file-read. It
 # writes "<ansible_host> <type> <key>" to ansible/.known_hosts, which
 # group_vars/all.yaml names as the only known_hosts file ssh may use. The
-# file is replaced only when all six reads succeed, so a failed run leaves the
-# last good file, not a partial one.
+# file is replaced only when every read succeeds, so a failed run leaves the
+# last good file, not a partial one. Given guest names, it reads only those and
+# keeps every other line, so a guest that is off or not built yet (zodiark,
+# ADR-0249) does not stand in the way of one that was just rebuilt.
 #
-# WHEN. After `tofu apply` creates or replaces any of the six, before the first
+# WHEN. After `tofu apply` creates or replaces any guest in the inventory, before the first
 # `ansible-playbook`. Until it runs, ansible/ refuses every guest whose key
 # changed: "REMOTE HOST IDENTIFICATION HAS CHANGED", which is the point.
 #
 # WHAT IT NEEDS. phoenix.env exported (PROXMOX_URL, PROXMOX_TOKEN_ID,
 # PROXMOX_TOKEN_SECRET), curl, jq, ansible-inventory, and the token holding
-# VM.GuestAgent.FileRead on the six. That grant is the PhoenixHostKeys role on
+# VM.GuestAgent.FileRead on each of them. That grant is the PhoenixHostKeys role on
 # /pool/lab-domain (provision-lab-guests.md §2). It is not in PhoenixBuilder,
 # because PhoenixBuilder is granted on /vms, and FileRead there would let
 # phoenix read any file on any guest on Saruman, the SOC's included.
 #
 # Usage (from the repository root or anywhere):
-#   scripts/lab-known-hosts.sh
+#   scripts/lab-known-hosts.sh                  every guest in the inventory
+#   scripts/lab-known-hosts.sh <guest>...       only these
 set -euo pipefail
 
 die() { printf '\033[0;31merror:\033[0m %s\n' "$*" >&2; exit 1; }
@@ -67,10 +70,23 @@ api_get() {
 hosts="$(ansible-inventory -i "${INVENTORY}" --list \
   | jq -r '._meta.hostvars | to_entries[] | "\(.key) \(.value.ansible_host // "")"')"
 [[ -n "${hosts}" ]] || die "no hosts in ${INVENTORY}"
+if (($#)); then
+  chosen=""
+  for want in "$@"; do
+    line="$(awk -v n="${want}" '$1 == n' <<<"${hosts}")"
+    [[ -n "${line}" ]] || die "${want} is not in ${INVENTORY}"
+    chosen+="${line}"$'\n'
+  done
+  hosts="$(sort -u <<<"${chosen%$'\n'}")"
+fi
 guests="$(api_get /cluster/resources --data-urlencode type=vm)" || die "cannot list guests on ${PROXMOX_URL}"
 
 tmp="$(mktemp "${OUT}.XXXXXX")"
 trap 'rm -f "${tmp}"' EXIT
+# The pins of the guests that were not asked for.
+if (($#)) && [[ -f "${OUT}" ]]; then
+  awk 'NR == FNR { asked[$2]; next } !($1 in asked)' <(printf '%s\n' "${hosts}") "${OUT}" >"${tmp}"
+fi
 
 while read -r name addr; do
   [[ -n "${addr}" ]] || die "${name} has no ansible_host in ${INVENTORY}"

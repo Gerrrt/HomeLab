@@ -20,6 +20,10 @@ secret in `phoenix.env`) and
 > [ADR-0248](0248-add-ad-cs-to-the-lab-domain-as-a-switch-and-remove-it-on-a-plain-run.md)
 > adds `adcs`, which installs a whole CA and removes it again, and a switch for
 > each ESC path that is proved to work on this domain.
+>
+> [ADR-0249](0249-build-the-second-forest-as-one-dc-with-the-trust-as-a-switch.md)
+> adds two more in a second forest, the forest trust and one roastable account.
+> The text here is left as written, per ADR-0001 and ADR-0115.
 
 ## Context
 

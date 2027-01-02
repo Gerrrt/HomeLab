@@ -1,0 +1,364 @@
+{
+  "about": "The second forest and its trust (ADR-0249, #2416), against homelab-100138, and the older rules as they apply to zodiark: 100106, 100123, 100132, 100133 and 100134. The trust events are built from Microsoft's field documentation, not captured on the lab. 4707's fields and the name a DC gives the referral ticket are the two least certain; the first switch-on and the exercise settle them.",
+  "cases": [
+    {
+      "name": "4706 creating the forest trust fires homelab-100138",
+      "event": 4706,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "SubjectUserName": "Administrator",
+        "SubjectDomainName": "AD",
+        "DomainName": "ivalice.internal",
+        "DomainSid": "S-1-5-21-4-5-6",
+        "TdoType": "2",
+        "TdoDirection": "3",
+        "TdoAttributes": "8",
+        "SidFilteringEnabled": "%%1796"
+      },
+      "expect": "homelab-100138"
+    },
+    {
+      "name": "4706 on the second forest's side fires homelab-100138",
+      "event": 4706,
+      "outcome": "success",
+      "computer": "zodiark",
+      "data": {
+        "SubjectUserName": "Administrator",
+        "SubjectDomainName": "IVALICE",
+        "DomainName": "ad.matrix.elysium",
+        "DomainSid": "S-1-5-21-4-5-6",
+        "TdoType": "2",
+        "TdoDirection": "3",
+        "TdoAttributes": "8",
+        "SidFilteringEnabled": "%%1796"
+      },
+      "expect": "homelab-100138"
+    },
+    {
+      "name": "4706 creating a trust as ANONYMOUS LOGON still fires homelab-100138",
+      "event": 4706,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "SubjectUserName": "ANONYMOUS LOGON",
+        "SubjectDomainName": "NT AUTHORITY",
+        "DomainName": "ivalice.internal",
+        "DomainSid": "S-1-5-21-4-5-6",
+        "TdoType": "2",
+        "TdoDirection": "3",
+        "TdoAttributes": "8",
+        "SidFilteringEnabled": "%%1796"
+      },
+      "expect": "homelab-100138"
+    },
+    {
+      "name": "4707 removing the trust, which names only the domain, fires homelab-100138",
+      "event": 4707,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "SubjectUserName": "Administrator",
+        "SubjectDomainName": "AD",
+        "DomainName": "ivalice.internal",
+        "DomainSid": "S-1-5-21-4-5-6"
+      },
+      "expect": "homelab-100138"
+    },
+    {
+      "name": "4716 changing the trust fires homelab-100138",
+      "event": 4716,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "SubjectUserName": "Administrator",
+        "SubjectDomainName": "AD",
+        "DomainName": "-",
+        "DomainSid": "S-1-5-21-4-5-6",
+        "TdoType": "2",
+        "TdoDirection": "3",
+        "TdoAttributes": "72",
+        "SidFilteringEnabled": "-"
+      },
+      "expect": "homelab-100138"
+    },
+    {
+      "name": "4716 by a user named like the anonymous account fires homelab-100138",
+      "event": 4716,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "SubjectUserName": "ANONYMOUS LOGON",
+        "SubjectDomainName": "AD",
+        "DomainName": "-",
+        "DomainSid": "S-1-5-21-4-5-6",
+        "TdoType": "2",
+        "TdoDirection": "3",
+        "TdoAttributes": "8",
+        "SidFilteringEnabled": "%%1796"
+      },
+      "expect": "homelab-100138"
+    },
+    {
+      "name": "4716 when Windows rotates the trust's password does not",
+      "event": 4716,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "SubjectUserName": "ANONYMOUS LOGON",
+        "SubjectDomainName": "NT AUTHORITY",
+        "DomainName": "-",
+        "DomainSid": "S-1-5-21-4-5-6",
+        "TdoType": "2",
+        "TdoDirection": "3",
+        "TdoAttributes": "8",
+        "SidFilteringEnabled": "-"
+      },
+      "expect": null
+    },
+    {
+      "name": "5136 writing trustAttributes on the trust fires homelab-100138",
+      "event": 5136,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "SubjectUserName": "mallory",
+        "SubjectDomainName": "AD",
+        "ObjectDN": "CN=ivalice.internal,CN=System,DC=ad,DC=matrix,DC=elysium",
+        "ObjectClass": "trustedDomain",
+        "AttributeLDAPDisplayName": "trustAttributes",
+        "AttributeValue": "72",
+        "OperationType": "%%14674"
+      },
+      "expect": "homelab-100138"
+    },
+    {
+      "name": "5136 removing the old trustAttributes value does not",
+      "event": 5136,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "SubjectUserName": "mallory",
+        "SubjectDomainName": "AD",
+        "ObjectDN": "CN=ivalice.internal,CN=System,DC=ad,DC=matrix,DC=elysium",
+        "ObjectClass": "trustedDomain",
+        "AttributeLDAPDisplayName": "trustAttributes",
+        "AttributeValue": "8",
+        "OperationType": "%%14675"
+      },
+      "expect": null
+    },
+    {
+      "name": "5136 writing another attribute of the trust does not",
+      "event": 5136,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "SubjectUserName": "mallory",
+        "SubjectDomainName": "AD",
+        "ObjectDN": "CN=ivalice.internal,CN=System,DC=ad,DC=matrix,DC=elysium",
+        "ObjectClass": "trustedDomain",
+        "AttributeLDAPDisplayName": "description",
+        "AttributeValue": "x",
+        "OperationType": "%%14674"
+      },
+      "expect": null
+    },
+    {
+      "name": "4662 replication by zodiark, which has no partner, fires homelab-100106",
+      "event": 4662,
+      "outcome": "success",
+      "computer": "zodiark",
+      "data": {
+        "SubjectUserName": "ZODIARK$",
+        "SubjectDomainName": "IVALICE",
+        "ObjectServer": "DS",
+        "AccessMask": "0x100",
+        "Properties": "%%7688\r\n\t\t{1131f6aa-9c07-11d1-f79f-00c04fc2dcd2}"
+      },
+      "expect": "homelab-100106"
+    },
+    {
+      "name": "a roast of svc-ledger by a user from the other forest fires homelab-100123",
+      "event": 4769,
+      "outcome": "success",
+      "computer": "zodiark",
+      "data": {
+        "TargetUserName": "acooper@AD.MATRIX.ELYSIUM",
+        "TargetDomainName": "AD.MATRIX.ELYSIUM",
+        "ServiceName": "svc-ledger",
+        "Status": "0x0",
+        "TicketEncryptionType": "0x12",
+        "TransmittedServices": "-",
+        "IpAddress": "::ffff:10.0.30.54"
+      },
+      "expect": "homelab-100123"
+    },
+    {
+      "name": "the referral ticket bahamut issues, named for the trust account, does not",
+      "event": 4769,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "TargetUserName": "acooper@AD.MATRIX.ELYSIUM",
+        "TargetDomainName": "AD.MATRIX.ELYSIUM",
+        "ServiceName": "IVALICE$",
+        "Status": "0x0",
+        "TicketEncryptionType": "0x12",
+        "TransmittedServices": "-",
+        "IpAddress": "::ffff:10.0.30.54"
+      },
+      "expect": null
+    },
+    {
+      "name": "the same referral, named for the other realm's krbtgt, does not",
+      "event": 4769,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "TargetUserName": "acooper@AD.MATRIX.ELYSIUM",
+        "TargetDomainName": "AD.MATRIX.ELYSIUM",
+        "ServiceName": "krbtgt/IVALICE.INTERNAL",
+        "Status": "0x0",
+        "TicketEncryptionType": "0x12",
+        "TransmittedServices": "-",
+        "IpAddress": "::ffff:10.0.30.54"
+      },
+      "expect": null
+    },
+    {
+      "name": "a sign-in to zodiark as svc-ledger fires homelab-100133",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "zodiark",
+      "data": {
+        "SubjectUserName": "-",
+        "SubjectDomainName": "-",
+        "TargetUserName": "svc-ledger",
+        "TargetDomainName": "IVALICE",
+        "LogonType": "3",
+        "AuthenticationPackageName": "NTLM",
+        "IpAddress": "10.0.30.54"
+      },
+      "expect": "homelab-100133"
+    },
+    {
+      "name": "the same from ramuh, which does not run svc-ledger, fires homelab-100133",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "zodiark",
+      "data": {
+        "SubjectUserName": "-",
+        "SubjectDomainName": "-",
+        "TargetUserName": "svc-ledger",
+        "TargetDomainName": "IVALICE",
+        "LogonType": "3",
+        "AuthenticationPackageName": "NTLM",
+        "IpAddress": "10.0.30.53"
+      },
+      "expect": "homelab-100133"
+    },
+    {
+      "name": "a sign-in on ramuh as svc-ledger with no address fires homelab-100133",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "ramuh",
+      "data": {
+        "SubjectUserName": "-",
+        "SubjectDomainName": "-",
+        "TargetUserName": "svc-ledger",
+        "TargetDomainName": "IVALICE",
+        "LogonType": "3",
+        "AuthenticationPackageName": "NTLM",
+        "IpAddress": "-"
+      },
+      "expect": "homelab-100133"
+    },
+    {
+      "name": "a sign-in as an account whose name only starts like svc-ledger does not",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "zodiark",
+      "data": {
+        "SubjectUserName": "-",
+        "SubjectDomainName": "-",
+        "TargetUserName": "svc-ledger2",
+        "TargetDomainName": "IVALICE",
+        "LogonType": "3",
+        "AuthenticationPackageName": "NTLM",
+        "IpAddress": "10.0.30.54"
+      },
+      "expect": null
+    },
+    {
+      "name": "a relayed Administrator landing on zodiark from ragnarok fires homelab-100134",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "zodiark",
+      "data": {
+        "SubjectUserName": "-",
+        "SubjectDomainName": "-",
+        "TargetUserName": "Administrator",
+        "TargetDomainName": "IVALICE",
+        "LogonType": "3",
+        "AuthenticationPackageName": "NTLM",
+        "IpAddress": "10.0.30.32"
+      },
+      "expect": "homelab-100134"
+    },
+    {
+      "name": "BAHAMUT$ landing on zodiark from zodiark's own address fires homelab-100134",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "zodiark",
+      "data": {
+        "SubjectUserName": "-",
+        "SubjectDomainName": "-",
+        "TargetUserName": "BAHAMUT$",
+        "TargetDomainName": "IVALICE",
+        "LogonType": "3",
+        "AuthenticationPackageName": "NTLM",
+        "IpAddress": "10.0.30.58"
+      },
+      "expect": "homelab-100134"
+    },
+    {
+      "name": "ZODIARK$ from its own address does not",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "zodiark",
+      "data": {
+        "SubjectUserName": "-",
+        "SubjectDomainName": "-",
+        "TargetUserName": "ZODIARK$",
+        "TargetDomainName": "IVALICE",
+        "LogonType": "3",
+        "AuthenticationPackageName": "NTLM",
+        "IpAddress": "10.0.30.58"
+      },
+      "expect": null
+    },
+    {
+      "name": "a \\spoolss pipe connect on zodiark fires homelab-100132",
+      "event": 18,
+      "channel": "Microsoft-Windows-Sysmon/Operational",
+      "computer": "zodiark",
+      "data": {
+        "PipeName": "\\spoolss",
+        "Image": "C:\\Windows\\System32\\spoolsv.exe"
+      },
+      "expect": "homelab-100132"
+    },
+    {
+      "name": "the same with the host's full name in capitals fires homelab-100132",
+      "event": 18,
+      "channel": "Microsoft-Windows-Sysmon/Operational",
+      "computer": "ZODIARK.ivalice.internal",
+      "data": {
+        "PipeName": "\\spoolss",
+        "Image": "C:\\Windows\\System32\\spoolsv.exe"
+      },
+      "expect": "homelab-100132"
+    }
+  ]
+}

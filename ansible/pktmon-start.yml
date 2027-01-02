@@ -18,7 +18,7 @@
 # capture; pktmon-stop.yml still fetches what it wrote before the reboot.
 
 - name: Start a Pktmon capture
-  hosts: lab_domain
+  hosts: lab_domain:second_forest
   gather_facts: false
   vars:
     pktmon_dir: C:\ProgramData\lab\pktmon
