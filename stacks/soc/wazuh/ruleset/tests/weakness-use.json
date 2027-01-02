@@ -1,5 +1,5 @@
 {
-  "about": "On Wazuh 5.0 (ADR-0219). Ported case for case from 4.14's, against homelab-100120 to homelab-100125, homelab-100131, homelab-100132 and homelab-100133. scripts/wazuh5_ruleset.py replay runs each through the indexer's logtest. soc's file says where its events come from: The #449 and ADR-0141 weaknesses being USED, against rules 100122 to 100125, and near misses that must stay quiet: AS-REP roasting, a single-SPN Kerberoast, S4U2Proxy delegation and a computer account made from the quota. The events are built from Microsoft's field documentation, not captured on the lab. Windows writes - in an unused field and the manager's decoder drops it, so the cases carry the - as a DC would. The homelab-100133 cases were written for 5.0 and have no 4.14 twin.",
+  "about": "On Wazuh 5.0 (ADR-0219). Ported case for case from 4.14's, against homelab-100120 to homelab-100125 and homelab-100131 to homelab-100137. scripts/wazuh5_ruleset.py replay runs each through the indexer's logtest. soc's file says where its events come from: The #449 and ADR-0141 weaknesses being USED, against rules 100122 to 100125, and near misses that must stay quiet: AS-REP roasting, a single-SPN Kerberoast, S4U2Proxy delegation and a computer account made from the quota. The events are built from Microsoft's field documentation, not captured on the lab. Windows writes - in an unused field and the manager's decoder drops it, so the cases carry the - as a DC would. The cases for homelab-100132 to homelab-100137 were written for 5.0 and have no 4.14 twin; those for 100134 to 100137 follow the relay setup of docs/exercises/2026-12-28-ucd.md (#2568).",
   "cases": [
     {
       "name": "a TGT without pre-authentication fires homelab-100122",
@@ -317,28 +317,6 @@
       "expect": null
     },
     {
-      "name": "a \\spoolss pipe connect on a DC fires homelab-100132",
-      "event": 18,
-      "channel": "Microsoft-Windows-Sysmon/Operational",
-      "computer": "bahamut",
-      "data": {
-        "PipeName": "\\spoolss",
-        "Image": "C:\\Windows\\System32\\spoolsv.exe"
-      },
-      "expect": "homelab-100132"
-    },
-    {
-      "name": "a \\spoolss pipe connect on a member server does not",
-      "event": 18,
-      "channel": "Microsoft-Windows-Sysmon/Operational",
-      "computer": "carbuncle",
-      "data": {
-        "PipeName": "\\spoolss",
-        "Image": "C:\\Windows\\System32\\spoolsv.exe"
-      },
-      "expect": null
-    },
-    {
       "name": "an NTLM sign-in to a DC as the roasted svc-sql fires homelab-100133",
       "event": 4624,
       "outcome": "success",
@@ -530,6 +508,391 @@
         "LogonType": "3",
         "AuthenticationPackageName": "NTLM",
         "IpAddress": "10.0.30.54"
+      },
+      "expect": null
+    },
+    {
+      "name": "a computer adding a DNS name to itself fires homelab-100134",
+      "event": 5136,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "SubjectUserName": "RAMUH$",
+        "SubjectDomainName": "AD",
+        "ObjectDN": "CN=RAMUH,OU=Servers,DC=ad,DC=matrix,DC=elysium",
+        "ObjectClass": "computer",
+        "AttributeLDAPDisplayName": "msDS-AdditionalDnsHostName",
+        "AttributeValue": "relay.ad.matrix.elysium",
+        "OperationType": "%%14674"
+      },
+      "expect": "homelab-100134"
+    },
+    {
+      "name": "the same name added by someone else fires homelab-100134",
+      "event": 5136,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "SubjectUserName": "mallory",
+        "SubjectDomainName": "AD",
+        "ObjectDN": "CN=RAMUH,OU=Servers,DC=ad,DC=matrix,DC=elysium",
+        "ObjectClass": "computer",
+        "AttributeLDAPDisplayName": "msDS-AdditionalDnsHostName",
+        "AttributeValue": "relay.ad.matrix.elysium",
+        "OperationType": "%%14674"
+      },
+      "expect": "homelab-100134"
+    },
+    {
+      "name": "a computer dropping an additional DNS name does not",
+      "event": 5136,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "SubjectUserName": "RAMUH$",
+        "SubjectDomainName": "AD",
+        "ObjectDN": "CN=RAMUH,OU=Servers,DC=ad,DC=matrix,DC=elysium",
+        "ObjectClass": "computer",
+        "AttributeLDAPDisplayName": "msDS-AdditionalDnsHostName",
+        "AttributeValue": "relay.ad.matrix.elysium",
+        "OperationType": "%%14675"
+      },
+      "expect": null
+    },
+    {
+      "name": "a computer writing its own dNSHostName does not",
+      "event": 5136,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "SubjectUserName": "RAMUH$",
+        "SubjectDomainName": "AD",
+        "ObjectDN": "CN=RAMUH,OU=Servers,DC=ad,DC=matrix,DC=elysium",
+        "ObjectClass": "computer",
+        "AttributeLDAPDisplayName": "dNSHostName",
+        "AttributeValue": "ramuh.ad.matrix.elysium",
+        "OperationType": "%%14674"
+      },
+      "expect": null
+    },
+    {
+      "name": "a computer setting itself to RC4 only fires homelab-100135",
+      "event": 5136,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "SubjectUserName": "RAMUH$",
+        "SubjectDomainName": "AD",
+        "ObjectDN": "CN=RAMUH,OU=Servers,DC=ad,DC=matrix,DC=elysium",
+        "ObjectClass": "computer",
+        "AttributeLDAPDisplayName": "msDS-SupportedEncryptionTypes",
+        "AttributeValue": "4",
+        "OperationType": "%%14674"
+      },
+      "expect": "homelab-100135"
+    },
+    {
+      "name": "RC4 only with an unrelated flag set fires homelab-100135",
+      "event": 5136,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "SubjectUserName": "RAMUH$",
+        "SubjectDomainName": "AD",
+        "ObjectDN": "CN=RAMUH,OU=Servers,DC=ad,DC=matrix,DC=elysium",
+        "ObjectClass": "computer",
+        "AttributeLDAPDisplayName": "msDS-SupportedEncryptionTypes",
+        "AttributeValue": "65540",
+        "OperationType": "%%14674"
+      },
+      "expect": "homelab-100135"
+    },
+    {
+      "name": "RC4 with an AES session key fires homelab-100135",
+      "event": 5136,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "SubjectUserName": "RAMUH$",
+        "SubjectDomainName": "AD",
+        "ObjectDN": "CN=RAMUH,OU=Servers,DC=ad,DC=matrix,DC=elysium",
+        "ObjectClass": "computer",
+        "AttributeLDAPDisplayName": "msDS-SupportedEncryptionTypes",
+        "AttributeValue": "36",
+        "OperationType": "%%14674"
+      },
+      "expect": "homelab-100135"
+    },
+    {
+      "name": "the value Windows writes at boot (28) does not",
+      "event": 5136,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "SubjectUserName": "RAMUH$",
+        "SubjectDomainName": "AD",
+        "ObjectDN": "CN=RAMUH,OU=Servers,DC=ad,DC=matrix,DC=elysium",
+        "ObjectClass": "computer",
+        "AttributeLDAPDisplayName": "msDS-SupportedEncryptionTypes",
+        "AttributeValue": "28",
+        "OperationType": "%%14674"
+      },
+      "expect": null
+    },
+    {
+      "name": "AES only (24) does not",
+      "event": 5136,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "SubjectUserName": "RAMUH$",
+        "SubjectDomainName": "AD",
+        "ObjectDN": "CN=RAMUH,OU=Servers,DC=ad,DC=matrix,DC=elysium",
+        "ObjectClass": "computer",
+        "AttributeLDAPDisplayName": "msDS-SupportedEncryptionTypes",
+        "AttributeValue": "24",
+        "OperationType": "%%14674"
+      },
+      "expect": null
+    },
+    {
+      "name": "the Group Policy value for AES and future types does not",
+      "event": 5136,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "SubjectUserName": "RAMUH$",
+        "SubjectDomainName": "AD",
+        "ObjectDN": "CN=RAMUH,OU=Servers,DC=ad,DC=matrix,DC=elysium",
+        "ObjectClass": "computer",
+        "AttributeLDAPDisplayName": "msDS-SupportedEncryptionTypes",
+        "AttributeValue": "2147483640",
+        "OperationType": "%%14674"
+      },
+      "expect": null
+    },
+    {
+      "name": "the old RC4-only value being removed does not",
+      "event": 5136,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "SubjectUserName": "RAMUH$",
+        "SubjectDomainName": "AD",
+        "ObjectDN": "CN=RAMUH,OU=Servers,DC=ad,DC=matrix,DC=elysium",
+        "ObjectClass": "computer",
+        "AttributeLDAPDisplayName": "msDS-SupportedEncryptionTypes",
+        "AttributeValue": "4",
+        "OperationType": "%%14675"
+      },
+      "expect": null
+    },
+    {
+      "name": "an RC4 ticket for a computer's service fires homelab-100136",
+      "event": 4769,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "TargetUserName": "BAHAMUT$@AD.MATRIX.ELYSIUM",
+        "TargetDomainName": "AD.MATRIX.ELYSIUM",
+        "ServiceName": "RAMUH$",
+        "TicketEncryptionType": "0x17",
+        "IpAddress": "::ffff:10.0.30.50",
+        "Status": "0x0",
+        "TransmittedServices": "-"
+      },
+      "expect": "homelab-100136"
+    },
+    {
+      "name": "a DES ticket fires homelab-100136",
+      "event": 4769,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "TargetUserName": "BAHAMUT$@AD.MATRIX.ELYSIUM",
+        "TargetDomainName": "AD.MATRIX.ELYSIUM",
+        "ServiceName": "RAMUH$",
+        "TicketEncryptionType": "0x3",
+        "IpAddress": "::ffff:10.0.30.50",
+        "Status": "0x0",
+        "TransmittedServices": "-"
+      },
+      "expect": "homelab-100136"
+    },
+    {
+      "name": "an RC4 ticket for a user account's SPN fires homelab-100123 and homelab-100136",
+      "event": 4769,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "TargetUserName": "mallory@AD.MATRIX.ELYSIUM",
+        "TargetDomainName": "AD.MATRIX.ELYSIUM",
+        "ServiceName": "svc-sql",
+        "TicketEncryptionType": "0x17",
+        "IpAddress": "::ffff:10.0.30.32",
+        "Status": "0x0",
+        "TransmittedServices": "-"
+      },
+      "expect": [
+        "homelab-100123",
+        "homelab-100136"
+      ]
+    },
+    {
+      "name": "an AES ticket from a DC for a computer's service does not",
+      "event": 4769,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "TargetUserName": "BAHAMUT$@AD.MATRIX.ELYSIUM",
+        "TargetDomainName": "AD.MATRIX.ELYSIUM",
+        "ServiceName": "RAMUH$",
+        "TicketEncryptionType": "0x12",
+        "IpAddress": "::ffff:10.0.30.50",
+        "Status": "0x0",
+        "TransmittedServices": "-"
+      },
+      "expect": null
+    },
+    {
+      "name": "an RC4 ticket for the honey SPN stays with homelab-100120",
+      "event": 4769,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "TargetUserName": "mallory@AD.MATRIX.ELYSIUM",
+        "TargetDomainName": "AD.MATRIX.ELYSIUM",
+        "ServiceName": "svc-veeam",
+        "TicketEncryptionType": "0x17",
+        "IpAddress": "::ffff:10.0.30.32",
+        "Status": "0x0",
+        "TransmittedServices": "-"
+      },
+      "expect": "homelab-100120"
+    },
+    {
+      "name": "the \\efsrpc pipe opened on a DC fires homelab-100137",
+      "event": 5145,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "SubjectUserName": "acooper",
+        "SubjectDomainName": "AD",
+        "ObjectType": "File",
+        "IpAddress": "10.0.30.32",
+        "IpPort": "47912",
+        "ShareName": "\\\\*\\IPC$",
+        "ShareLocalPath": "",
+        "RelativeTargetName": "efsrpc",
+        "AccessMask": "0x12019f"
+      },
+      "expect": "homelab-100137"
+    },
+    {
+      "name": "the same on the other DC, by its full name, fires homelab-100137",
+      "event": 5145,
+      "outcome": "success",
+      "computer": "leviathan.ad.matrix.elysium",
+      "data": {
+        "SubjectUserName": "acooper",
+        "SubjectDomainName": "AD",
+        "ObjectType": "File",
+        "IpAddress": "10.0.30.32",
+        "IpPort": "47912",
+        "ShareName": "\\\\*\\IPC$",
+        "ShareLocalPath": "",
+        "RelativeTargetName": "efsrpc",
+        "AccessMask": "0x12019f"
+      },
+      "expect": "homelab-100137"
+    },
+    {
+      "name": "the \\efsrpc pipe opened on a member server does not",
+      "event": 5145,
+      "outcome": "success",
+      "computer": "titan",
+      "data": {
+        "SubjectUserName": "acooper",
+        "SubjectDomainName": "AD",
+        "ObjectType": "File",
+        "IpAddress": "10.0.30.32",
+        "IpPort": "47912",
+        "ShareName": "\\\\*\\IPC$",
+        "ShareLocalPath": "",
+        "RelativeTargetName": "efsrpc",
+        "AccessMask": "0x12019f"
+      },
+      "expect": null
+    },
+    {
+      "name": "the \\lsarpc pipe opened on a DC, which every member does, does not",
+      "event": 5145,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "SubjectUserName": "acooper",
+        "SubjectDomainName": "AD",
+        "ObjectType": "File",
+        "IpAddress": "10.0.30.32",
+        "IpPort": "47912",
+        "ShareName": "\\\\*\\IPC$",
+        "ShareLocalPath": "",
+        "RelativeTargetName": "lsarpc",
+        "AccessMask": "0x12019f"
+      },
+      "expect": null
+    },
+    {
+      "name": "a SYSVOL file called efsrpc does not",
+      "event": 5145,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "SubjectUserName": "acooper",
+        "SubjectDomainName": "AD",
+        "ObjectType": "File",
+        "IpAddress": "10.0.30.32",
+        "IpPort": "47912",
+        "ShareName": "\\\\*\\SYSVOL",
+        "ShareLocalPath": "",
+        "RelativeTargetName": "efsrpc",
+        "AccessMask": "0x12019f"
+      },
+      "expect": null
+    },
+    {
+      "name": "the \\spoolss pipe opened on a DC fires homelab-100132",
+      "event": 5145,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "SubjectUserName": "acooper",
+        "SubjectDomainName": "AD",
+        "ObjectType": "File",
+        "IpAddress": "10.0.30.32",
+        "IpPort": "47912",
+        "ShareName": "\\\\*\\IPC$",
+        "ShareLocalPath": "",
+        "RelativeTargetName": "spoolss",
+        "AccessMask": "0x12019f"
+      },
+      "expect": "homelab-100132"
+    },
+    {
+      "name": "the \\spoolss pipe opened on a member server does not",
+      "event": 5145,
+      "outcome": "success",
+      "computer": "carbuncle",
+      "data": {
+        "SubjectUserName": "acooper",
+        "SubjectDomainName": "AD",
+        "ObjectType": "File",
+        "IpAddress": "10.0.30.32",
+        "IpPort": "47912",
+        "ShareName": "\\\\*\\IPC$",
+        "ShareLocalPath": "",
+        "RelativeTargetName": "spoolss",
+        "AccessMask": "0x12019f"
       },
       "expect": null
     }

@@ -106,10 +106,12 @@ covered in the runbook's [*Run it from `phoenix`*][run] section.
     - *Lab - Audit File Share*: the member servers' audit policy, the Windows
       default set plus File Share (#1077).
     - *Lab - Audit Domain Controllers*: the DCs' 17 subcategories plus
-      Directory Service Changes (#1077), with failures of Kerberos
-      authentication and credential validation audited too ([ADR-0188]).
+      Directory Service Changes (#1077) and Detailed File Share (#2568), with
+      failures of Kerberos authentication and credential validation audited
+      too ([ADR-0188]).
   - `ds_audit`: inherited audit entries on the domain head, so a write to an
     SPN or a delegation attribute on a user or computer logs a 5136 (#1077),
+    as does one to a computer's additional DNS names or encryption types (#2568),
     and a read of a LAPS or gMSA password logs a 4662 (#2412).
   - `shares`: `titan`'s `Public` and `Finance` shares, with the decoy (#448).
   - `sysmon`: Sysmon at the pinned version, running sysmon-modular's balanced

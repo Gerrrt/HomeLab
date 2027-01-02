@@ -1,0 +1,58 @@
+{
+  "sigma_id": "homelab-100134",
+  "enabled": true,
+  "status": "stable",
+  "level": "high",
+  "metadata": {
+    "title": "Additional DNS name given to a computer account by {{user.name}}: possible Kerberos relay setup",
+    "author": "HomeLab",
+    "description": "A 5136 adding a value to msDS-AdditionalDnsHostName on a computer. AD derives service principal names from it, so a machine whose key is stolen can name the attacker's host and have tickets for it issued to itself: the first step of the unconstrained delegation relay (docs/exercises/2026-12-28-ucd.md, #2568). The machine may make the write itself, so who wrote it is no defence. Needs roles/ds_audit's audit entry for the attribute.",
+    "references": [
+      "https://attack.mitre.org/techniques/T1098/",
+      "https://learn.microsoft.com/windows/win32/adschema/a-msds-additionaldnshostname"
+    ]
+  },
+  "logsource": {
+    "product": "homelab"
+  },
+  "detection": {
+    "condition": "selection",
+    "selection": {
+      "event.dataset": "homelab-ad",
+      "event.code": "5136",
+      "event.reason|contains|all": [
+        ";AttributeLDAPDisplayName=msDS-AdditionalDnsHostName;",
+        ";ObjectClass=computer;",
+        ";OperationType=%%14674;"
+      ]
+    }
+  },
+  "falsepositives": [
+    "A computer being renamed, or given an alternate name with netdom computername /add."
+  ],
+  "tags": [
+    "attack.persistence",
+    "attack.privilege-escalation",
+    "attack.t1098"
+  ],
+  "mitre": {
+    "tactic": {
+      "id": [
+        "TA0003",
+        "TA0004"
+      ],
+      "name": [
+        "Persistence",
+        "Privilege Escalation"
+      ]
+    },
+    "technique": {
+      "id": [
+        "T1098"
+      ],
+      "name": [
+        "Account Manipulation"
+      ]
+    }
+  }
+}
