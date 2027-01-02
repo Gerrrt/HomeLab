@@ -3,6 +3,13 @@
 **Status:** Accepted · 2026-12 · amends
 [ADR-0053](0053-run-pbs-on-saruman-with-its-datastore-on-smaug-over-nfs.md)
 
+> [!NOTE]
+> **The job covers `gjallarhorn` too.**
+> [ADR-0245](0245-back-up-gjallarhorn-beside-ragnarok.md) (2027-01) adds VMID
+> 132 to it, for the Sliver server's state. Where the text below selects VMID
+> `130` alone, read `130,132`. The rest stands, and is left as written, per
+> ADR-0001 and ADR-0115.
+
 ## Context
 
 `ragnarok` (VMID 130 on `gandalf`) is where HackTheBox and practice work

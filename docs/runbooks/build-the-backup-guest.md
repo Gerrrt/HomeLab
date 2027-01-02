@@ -129,8 +129,10 @@ address other than loopback, but nothing holds it there, and both answer all
 of VLAN 30: the domain, the range's targets and every lab guest. Only two
 places need them. `Saruman` stores to `8007` and runs §10's collector
 installer over `22`. Hicks is where the operator logs in and opens the UI. `gandalf`
-will store `ragnarok` to `8007` and gets nothing else, on a line of its own
-([ADR-0211](../adr/0211-back-up-ragnarok-for-the-work-in-its-home-directory.md)).
+will store `ragnarok` and `gjallarhorn` to `8007` and gets nothing else, on a
+line of its own
+([ADR-0211](../adr/0211-back-up-ragnarok-for-the-work-in-its-home-directory.md),
+[ADR-0245](../adr/0245-back-up-gjallarhorn-beside-ragnarok.md)).
 That line is not in the ruleset below:
 [`back-up-the-attack-vm.md`](back-up-the-attack-vm.md) §3 adds it, not yet run
 as of 2026-12-29.
@@ -482,9 +484,10 @@ tag, keeping its existing ones. `garuda`
 is in, because its case notes are in no repository
 ([ADR-0091](../adr/0091-put-a-kali-purple-analyst-workstation-on-saruman.md)).
 The job selects VMIDs, so a new guest stays out unless someone adds it.
-`ragnarok` (130), on `gandalf`, is to be backed up by a job of `gandalf`'s own,
-into the `range` namespace with longer retention
-([ADR-0211](../adr/0211-back-up-ragnarok-for-the-work-in-its-home-directory.md)).
+`ragnarok` (130) and `gjallarhorn` (132), on `gandalf`, are to be backed up by a
+job of `gandalf`'s own, into the `range` namespace with longer retention
+([ADR-0211](../adr/0211-back-up-ragnarok-for-the-work-in-its-home-directory.md),
+[ADR-0245](../adr/0245-back-up-gjallarhorn-beside-ragnarok.md)).
 **That job does not exist yet**, as of 2026-12-29:
 [`back-up-the-attack-vm.md`](back-up-the-attack-vm.md) makes it. `gandalf`
 itself stays out.
