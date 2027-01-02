@@ -626,7 +626,7 @@ Parsing is not matching, so `scripts/test_loki_rules.py` behaviour-tests them
 lines in `loki/tests/*.test.yaml` into the same pinned Loki, each in its
 source's real format and with the labels Alloy attaches. Then it runs each
 rule's own `expr` as an instant query and compares the series returned with
-the ones the case expects. Every rule must have a case that fires and one that
+the ones the case expects. A recording rule's case also states the value. Every rule must have a case that fires and one that
 does not, or the run refuses to start. The exceptions are named, each with its
 reason, in the runner: today only `LokiRulerWatchdog` here and the lab's
 `lab:loki_ruler_heartbeat`, which are `vector(1)` and cannot be quiet. A rule that looks back further than the spacing between cases

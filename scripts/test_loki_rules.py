@@ -52,7 +52,9 @@ Tests live in stacks/<stack>/loki/tests/*.test.yaml:
               every: 1s                   # optional spacing, default 1s, forwards in time
               line: "Failed password for root from 203.0.113.7 port 52144 ssh2"
       expect:                             # the series the expression returns;
-        - {host: oracle}                  # [] means it must return nothing
+        - {host: oracle}                  # [] means it must return nothing.
+                                          # A `record:` case adds `value: N`,
+                                          # the number recorded, to each series
 
 Coverage, checked before anything boots: every rule has a test, unless
 EXEMPT names it with a reason, and every tested rule has at least one case that
@@ -151,6 +153,31 @@ def expand(test: dict, eval_at: int) -> list[tuple[dict, int, str]]:
 def label_sets(series: list[dict]) -> list[tuple]:
     """Order-free, comparable form of a list of label dicts."""
     return sorted(tuple(sorted((str(k), str(v)) for k, v in s.items() if k != "__name__")) for s in series)
+
+
+def returned(series: list[dict], recorded: bool) -> list[dict]:
+    """What Loki returned, in the shape a case's `expect` has.
+
+    A recording rule stores its value, so its cases are compared on that too.
+    An alert's value only says that it fired, and its cases name labels alone."""
+    return [{**s["metric"], **({"value": float(s["value"][1])} if recorded else {})} for s in series]
+
+
+def expected(test: dict) -> list[dict]:
+    """A case's `expect`, with `value` as the float Loki's answer is read as."""
+    return [{k: float(v) if k == "value" else v for k, v in e.items()} for e in test.get("expect") or []]
+
+
+def value_problems(tests: list[dict]) -> list[str]:
+    """A recorded number nobody stated, or one stated where it is not compared."""
+    problems = []
+    for t in tests:
+        has = ["value" in e for e in t.get("expect") or []]
+        if "record" in t and not all(has):
+            problems.append(f"{t.get('name')!r} is a `record:` case, so each series it expects needs a `value:`")
+        if "record" not in t and any(has):
+            problems.append(f"{t.get('name')!r} gives a `value:`, which only a `record:` case is compared on")
+    return problems
 
 
 def coverage(rules: dict[str, dict], tests: list[dict], stack: str = "observability") -> list[str]:
@@ -370,7 +397,7 @@ def instant(query: str, at: int) -> list[dict]:
     data = json.loads(text)["data"]
     if data["resultType"] != "vector":
         raise RuntimeError(f"expected a vector, got {data['resultType']}")
-    return [s["metric"] for s in data["result"]]
+    return data["result"]
 
 
 def expected_counts(entries: list[tuple[dict, int, str]]) -> tuple[dict, dict]:
@@ -523,7 +550,7 @@ def run(stack_name: str, skips_file: str | None) -> int:
         return 0
     rules, tests = load_rules(rules_dir), load_tests(tests_dir)
 
-    problems = coverage(rules, tests, stack_name) + isolation(rules, tests)
+    problems = coverage(rules, tests, stack_name) + value_problems(tests) + isolation(rules, tests)
     base = (int(time.time()) // 60) * 60 - 300
     plan, laid_out = layout(tests, base, rules)
     problems += laid_out
@@ -552,8 +579,8 @@ def run(stack_name: str, skips_file: str | None) -> int:
         push(everything)
         barrier(everything, base + 60, work / "loki.log")
         for t, at, _ in plan:
-            got = label_sets(instant(rules[t["alert"]]["expr"], at))
-            want = label_sets(t.get("expect") or [])
+            got = label_sets(returned(instant(rules[t["alert"]]["expr"], at), "record" in t))
+            want = label_sets(expected(t))
             ok = got == want
             failed += not ok
             verdict = "\033[0;32mPASS\033[0m" if ok else "\033[0;31mFAIL\033[0m"
@@ -671,6 +698,23 @@ def self_test() -> int:
             coverage({"Crit": {"expr": "x"}}, both[:2], "other") == [],
         ),
         ("a recording rule and its cases load by `record`", _loads_recording_rules()),
+        ("a recorded value that matches passes", _matches({"record": "r", "expect": [{"h": "x", "value": 2}]}, "2")),
+        ("a recorded value that differs fails", not _matches({"record": "r", "expect": [{"h": "x", "value": 2}]}, "3")),
+        ("an alert's value is not compared", _matches({"alert": "A", "expect": [{"h": "x"}]}, "3")),
+        (
+            "a recording case that states no value is refused, and so is an alert case that does",
+            [
+                len(value_problems([t]))
+                for t in (
+                    {"record": "r", "expect": [{"h": "x"}]},
+                    {"record": "r", "expect": [{"h": "x", "value": 0}]},
+                    {"record": "r", "expect": []},
+                    {"alert": "A", "expect": [{"h": "x", "value": 1}]},
+                    {"alert": "A", "expect": [{"h": "x"}]},
+                )
+            ]
+            == [1, 0, 0, 1, 0],
+        ),
         (
             "an absence test's window is kept clear of the next test's lines",
             _clear(
@@ -854,6 +898,12 @@ def _raises(fn) -> bool:
     except (ValueError, KeyError):
         return True
     return False
+
+
+def _matches(test: dict, value: str) -> bool:
+    """The comparison run() makes, against one series in Loki's own shape."""
+    got = returned([{"metric": {"h": "x"}, "value": [1, value]}], "record" in test)
+    return label_sets(got) == label_sets(expected(test))
 
 
 def _loads_recording_rules() -> bool:

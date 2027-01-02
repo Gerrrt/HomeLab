@@ -605,8 +605,13 @@ groups:
       # pages by name: the one bit that reaches the phone needs an alert that
       # is firing now and was six hours ago (ADR-0151). A replication exercise
       # raises that bit too.
+      #
+      # `job=""` is what makes this the ruler's series and nobody else's. An
+      # agent's token may write any metric NAME, but the ingest relay keeps it
+      # only with one of that host's own jobs (ADR-0149). The ruler writes
+      # straight to Prometheus, with no job.
       - alert: DirectoryReplicationFromNonDC
-        expr: max_over_time(lab:drs_replication_from_non_dc:count5m[12h]) > 0
+        expr: max_over_time(lab:drs_replication_from_non_dc:count5m{job=""}[12h]) > 0
         labels:
           component: sensor
           severity: critical
@@ -626,8 +631,9 @@ groups:
       # to say the ruler behind it is alive. The heartbeat is a recording rule
       # in the same group, so it stops if Loki stops evaluating or if its
       # remote-write stops arriving. ZeekConnLogStopped covers the lines.
+      # `job=""` as above: an agent's own heartbeat must not hide the silence.
       - alert: LokiRulerSilent
-        expr: absent_over_time(lab:loki_ruler_heartbeat[15m])
+        expr: absent_over_time(lab:loki_ruler_heartbeat{job=""}[15m])
         for: 5m
         labels:
           component: sensor

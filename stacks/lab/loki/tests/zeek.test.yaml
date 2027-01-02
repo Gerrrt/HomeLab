@@ -2,7 +2,8 @@
 # Behaviour tests for loki/rules/zeek.rules.yaml, run by
 # scripts/test_loki_rules.py --stack lab. The format is the estate's
 # (stacks/observability/loki/tests/security.test.yaml), except that these are
-# recording rules, so a case names its rule with `record:`.
+# recording rules, so a case names its rule with `record:`
+# and gives each series the `value:` recorded.
 #
 # The lines are in Zeek's dce_rpc.log format as local.zeek writes it: JSON,
 # ISO 8601 times, `id.orig_h` with a dot, which `| json` reads as id_orig_h.
@@ -19,7 +20,7 @@ tests:
             count: 2
             line: '{"ts":"2026-12-29T06:50:06.412803Z","uid":"CHhAvVGS1DHFjwGM9","id.orig_h":"10.0.30.32","id.orig_p":51544,"id.resp_h":"10.0.30.50","id.resp_p":49668,"rtt":0.0021,"named_pipe":"49668","endpoint":"drsuapi","operation":"DRSGetNCChanges"}'
     expect:
-      - {id_orig_h: 10.0.30.32, id_resp_h: 10.0.30.50}
+      - {id_orig_h: 10.0.30.32, id_resp_h: 10.0.30.50, value: 2}
 
   - record: lab:drs_replication_from_non_dc:count5m
     name: the two DCs replicating from each other stay quiet
@@ -46,7 +47,7 @@ tests:
           - before: 2m
             line: '{"ts":"2026-12-29T06:50:06.412803Z","uid":"CHhAvVGS1DHFjwGM9","id.orig_h":"10.0.30.32","id.orig_p":51544,"id.resp_h":"10.0.30.50","id.resp_p":49668,"rtt":0.0021,"named_pipe":"49668","endpoint":"drsuapi","operation":"DRSGetNCChanges"}'
     expect:
-      - {id_orig_h: 10.0.30.32, id_resp_h: 10.0.30.50}
+      - {id_orig_h: 10.0.30.32, id_resp_h: 10.0.30.50, value: 1}
 
   # The exemption is two whole addresses, not a prefix: 10.0.30.5 and
   # 10.0.30.52 are not DCs.
@@ -60,8 +61,8 @@ tests:
           - before: 1m
             line: '{"ts":"2026-12-29T06:50:07.412803Z","uid":"CUM0KZ3MLUfNB0cl11","id.orig_h":"10.0.30.52","id.orig_p":51601,"id.resp_h":"10.0.30.51","id.resp_p":49670,"rtt":0.0021,"named_pipe":"49670","endpoint":"drsuapi","operation":"DRSGetNCChanges"}'
     expect:
-      - {id_orig_h: 10.0.30.5, id_resp_h: 10.0.30.51}
-      - {id_orig_h: 10.0.30.52, id_resp_h: 10.0.30.51}
+      - {id_orig_h: 10.0.30.5, id_resp_h: 10.0.30.51, value: 1}
+      - {id_orig_h: 10.0.30.52, id_resp_h: 10.0.30.51, value: 1}
 
   # DRSCrackNames is an ordinary name lookup any domain member may make.
   - record: lab:drs_replication_from_non_dc:count5m
@@ -71,6 +72,17 @@ tests:
         entries:
           - before: 2m
             line: '{"ts":"2026-12-29T06:50:05.902114Z","uid":"CHhAvVGS1DHFjwGM9","id.orig_h":"10.0.30.54","id.orig_p":51544,"id.resp_h":"10.0.30.50","id.resp_p":49668,"rtt":0.0013,"named_pipe":"49668","endpoint":"drsuapi","operation":"DRSCrackNames"}'
+    expect: []
+
+  # The ingest relay forces `host` to the one each token belongs to, and leaves
+  # job and log_type as sent (ADR-0149). Only fenrir's token writes as fenrir.
+  - record: lab:drs_replication_from_non_dc:count5m
+    name: another lab host's agent claiming to be Zeek is not believed
+    streams:
+      - labels: {job: zeek, log_type: dce_rpc, host: golem}
+        entries:
+          - before: 2m
+            line: '{"ts":"2026-12-29T06:50:06.412803Z","uid":"CHhAvVGS1DHFjwGM9","id.orig_h":"10.0.30.32","id.orig_p":51544,"id.resp_h":"10.0.30.50","id.resp_p":49668,"rtt":0.0021,"named_pipe":"49668","endpoint":"drsuapi","operation":"DRSGetNCChanges"}'
     expect: []
 
   # One unreadable line must not fail the whole query, which is what Loki does
@@ -85,11 +97,11 @@ tests:
           - before: 2m
             line: '{"ts":"2026-12-29T06:50:06.412803Z","uid":"CHhAvVGS1DHFjwGM9","id.orig_h":"10.0.30.32","id.orig_p":51544,"id.resp_h":"10.0.30.50","id.resp_p":49668,"rtt":0.0021,"named_pipe":"49668","endpoint":"drsuapi","operation":"DRSGetNCChanges"}'
     expect:
-      - {id_orig_h: 10.0.30.32, id_resp_h: 10.0.30.50}
+      - {id_orig_h: 10.0.30.32, id_resp_h: 10.0.30.50, value: 1}
 
   # --- lab:loki_ruler_heartbeat -----------------------------------------------
   - record: lab:loki_ruler_heartbeat
     name: it is always there, with no logs at all
     streams: []
     expect:
-      - {}
+      - {value: 1}

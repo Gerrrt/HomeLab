@@ -28,6 +28,11 @@ groups:
       # ansible/inventory/hosts.yaml. ADD A DC HERE WHEN THE INVENTORY GAINS
       # ONE, and in homelab-100106, or its first replication fires this.
       #
+      # `host` is the one label here a sender cannot choose. The ingest relay
+      # forces it to the host each token belongs to, and passes job and
+      # log_type through (ADR-0149). Without it, any lab host's agent could
+      # write a line that reads as Zeek's.
+      #
       # `__error__=""` is load-bearing: one line `| json` cannot parse would
       # otherwise fail the whole query, and the rule with it. 5m against a 1m
       # interval means a late line is still counted; the alert reads only
@@ -36,7 +41,7 @@ groups:
         expr: |
           sum by (id_orig_h, id_resp_h) (
             count_over_time(
-              {job="zeek", log_type="dce_rpc"}
+              {job="zeek", log_type="dce_rpc", host="fenrir"}
                 |= "DRSGetNCChanges"
                 | json
                 | __error__=""

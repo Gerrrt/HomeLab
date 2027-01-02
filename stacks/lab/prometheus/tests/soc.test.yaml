@@ -1011,6 +1011,37 @@ tests:
               runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-lab-alert.md#the-sensor"
               first_step: "On alexander: docker logs lab-loki 2>&1 | grep -iE 'ruler|remote' | tail -20"
 
+  # --- Both: what an agent writes is not the ruler's --------------------------
+  # The ingest relay keeps a series only if its job is one of that host's own,
+  # and never looks at its name (ADR-0149). So an agent can send either of
+  # these, but only with a job. The ruler writes without one. The first must
+  # not fire, and the second must not hide that the ruler is silent.
+  - interval: 1m
+    input_series:
+      - series: 'lab:drs_replication_from_non_dc:count5m{id_orig_h="10.0.30.32",id_resp_h="10.0.30.50",job="golem-metrics",host="golem",instance="golem"}'
+        values: "2x60"
+      - series: 'lab:loki_ruler_heartbeat{job="golem-metrics",host="golem",instance="golem"}'
+        values: "1x60"
+    alert_rule_test:
+      - eval_time: 32m
+        alertname: DirectoryReplicationFromNonDC
+        exp_alerts: []
+      - eval_time: 32m
+        alertname: LokiRulerSilent
+        exp_alerts:
+          - exp_labels:
+              component: sensor
+              severity: warning
+              category: monitoring
+            exp_annotations:
+              summary: "The lab's Loki ruler has recorded nothing for 15 minutes"
+              description: >-
+                Loki on alexander is not evaluating its rules, or cannot write
+                the results to lab-prometheus. Until it does,
+                DirectoryReplicationFromNonDC cannot fire.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-lab-alert.md#the-sensor"
+              first_step: "On alexander: docker logs lab-loki 2>&1 | grep -iE 'ruler|remote' | tail -20"
+
   # --- LokiRulerSilent: a restart is not silence ----------------------------
   - interval: 1m
     input_series:

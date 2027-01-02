@@ -9,6 +9,9 @@
     hours, so an unattended one reaches the phone through `LabAlertsUnattended`.
   - **`LokiRulerSilent`** warns if that ruler stops, since the first rule is
     silent on every ordinary day.
+  - **Another lab host's agent can neither raise it nor hide it.** The rules take
+    the Zeek lines only from `fenrir`, and the count and heartbeat only from the
+    ruler. `fenrir`'s own token is still trusted.
   - **Proved on the pinned images, not yet on the lab.** A throwaway Loki and
     Prometheus on the real configuration were sent one call from a DC and one
     from `10.0.30.32`. Only the second was recorded, and the alert fired.

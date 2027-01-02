@@ -48,6 +48,13 @@ There were three ways to close it:
 - **A heartbeat is recorded beside it.** The first rule returns nothing on an
   ordinary day, and so would a dead ruler. `LokiRulerSilent` warns when the
   heartbeat has been missing for fifteen minutes.
+- **Each rule reads only what its real writer can send.** The ingest relay
+  ([ADR-0149](0149-bind-each-ingest-token-to-its-host-through-a-relay.md)) forces the `host` of
+  a log line but not its `job` or `log_type`, and keeps a metric by its `job`
+  but not by its name. So the recording rule selects `host="fenrir"`, and both
+  alerts select `job=""`: the ruler writes straight to Prometheus without a job,
+  and the relay drops an agent's series that has none. Without that, any lab
+  host's token could raise the alert, or send a heartbeat that hid a dead ruler.
 - **Nothing new is opened.** Both containers are on the `lab` network, and
   Prometheus already takes remote-write there from the lab's Alloy.
 
@@ -66,8 +73,11 @@ There were three ways to close it:
 - **It does not see** a replication run on a domain controller itself, one from
   a host that has taken a controller's address, or one that never crosses the
   mirrored bridge.
+- **`fenrir`'s own token is trusted.** Whoever holds it can invent a Zeek line or
+  withhold one, and these rules cannot tell.
 - **The lab can now alert on any Zeek log** the same way, one recording rule and
   one Prometheus rule at a time. Each has to keep its labels few, because every
   label value it records is a series.
 - **`scripts/test_loki_rules.py` tests recording rules** as it tests alerting
-  ones: a case that returns a series and a case that does not.
+  ones: a case that returns a series and a case that does not. A recording case
+  also states the value it expects.

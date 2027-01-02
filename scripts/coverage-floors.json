@@ -58,7 +58,7 @@
   "scripts/qga-resync.py": 82,
   "scripts/segment_proof.py": 84,
   "scripts/state_of_elysian.py": 80,
-  "scripts/test_loki_rules.py": 52,
+  "scripts/test_loki_rules.py": 59,
   "scripts/test_zeek_replay.py": 63,
   "scripts/verify_image_signatures.py": 60,
   "scripts/wazuh5_ruleset.py": 90,
