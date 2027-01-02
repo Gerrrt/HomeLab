@@ -51,8 +51,13 @@ for tool in skopeo curl sha256sum apt-get dpkg-query ssh tar; do
 done
 
 # The host key is checked against the one the runbook reads through gandalf,
-# so a wrong or missing known_hosts line stops here and asks nothing.
-guest() { ssh -J "${JUMP}" -o BatchMode=yes -o StrictHostKeyChecking=yes "${GUEST}" "$@"; }
+# so a wrong or missing known_hosts line stops here and asks nothing. No
+# multiplexing: an open master connection would skip that check, the failure
+# finish-attack-vm.sh met on phoenix.
+guest() {
+  ssh -J "${JUMP}" -o BatchMode=yes -o StrictHostKeyChecking=yes \
+    -o ControlMaster=no -o ControlPath=none "${GUEST}" "$@"
+}
 
 work=$(mktemp -d /var/tmp/stage-web-target.XXXXXX)
 trap 'rm -rf "${work}"' EXIT
@@ -153,7 +158,8 @@ ok "every container is up, and every one with a health check is healthy"
 
 info "reachable from ragnarok"
 for port in 8888 8025 3000; do
-  ssh -o BatchMode=yes "${JUMP}" "curl -fsS -m 10 -o /dev/null http://${ADDR}:${port}/" || die "port ${port} does not answer from ragnarok"
+  ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o ControlMaster=no -o ControlPath=none \
+    "${JUMP}" "curl -fsS -m 10 -o /dev/null http://${ADDR}:${port}/" || die "port ${port} does not answer from ragnarok"
   ok "http://${ADDR}:${port}/"
 done
 

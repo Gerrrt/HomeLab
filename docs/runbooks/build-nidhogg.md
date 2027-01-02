@@ -54,15 +54,22 @@ Two limits:
    cd ~/code/Gerrrt/HomeLab && umask 077 && set -a && . ~/.config/proxmox/phoenix.env && . ~/.config/proxmox/gandalf.env && set +a
    ```
 
-3. Plan the one guest:
+3. Plan all four range guests, to read and not to apply. Every one of them now
+   states its `bridge`, and a plan aimed at `nidhogg` alone would not show what
+   that did to the others:
+
+   ```zsh
+   tofu -chdir=tofu plan -target='module.range_guest'
+   ```
+
+   It must **add 105 and change nothing else**. The other three keep `vmbr0`, the
+   module's default. If 130, 131 or 132 shows as changed, stop.
+
+4. Plan and apply the one guest. The plan must add one VM:
 
    ```zsh
    tofu -chdir=tofu plan -target='module.range_guest["nidhogg"]' -out=nidhogg.tfplan
    ```
-
-   The plan must **add one VM and change nothing else**. This change gives every
-   range guest a `bridge` value, and the other three keep `vmbr0`, the module's
-   default. If 130, 131 or 132 shows as changed, stop.
 
    ```zsh
    tofu -chdir=tofu apply nidhogg.tfplan && rm tofu/nidhogg.tfplan
