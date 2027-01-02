@@ -1187,9 +1187,9 @@ after that and run the tag again. Do not add a backdated key beside it:
 ### What Wazuh says when a weakness is used
 
 Rules 100100 to 100106 mostly fire when a tag switches a weakness on, and so
-does 100138. Nine more fire when one is used. All read the DCs' Security log except `100132`,
-which reads their Sysmon, and `100133`, which reads the Security log of
-whichever host was signed in to. The levels are Wazuh 4.x's; on 5.0 each is
+does 100138. Ten more fire when one is used. All read the DCs' Security log except `100132`,
+which reads their Sysmon, and `100133` and `100134`, which read the Security
+log of whichever host was signed in to. The levels are Wazuh 4.x's; on 5.0 each is
 `high`:
 
 | Rule | Level | Fires on | Weakness |
@@ -1203,6 +1203,7 @@ whichever host was signed in to. The levels are Wazuh 4.x's; on 5.0 each is
 | 100131 | 12 | 4769 refused with encryption type `0xffffffff` (`0xe`): an RC4 downgrade | `kerberoast` |
 | 100132 | 12 | Sysmon 18 (pipe connected) on `\spoolss`, on a DC | `spooler` |
 | 100133 | none (5.0 only) | 4624 over the network or RDP as a weakness tag's `svc-` account, from any address but `ramuh`'s | any tag whose account was cracked |
+| 100134 | none (5.0 only) | 4624 over the network by NTLM, on any of the six domain machines or `zodiark`, from an address that is none of theirs, or as a machine account from any address but its own | none: `titan` is relayable as shipped (ADR-0029) |
 | 100138 | none (5.0 only) | 4706, 4707 or 4716: a trust created, removed or changed, or a 5136 writing a trust's flags. Not the password change Windows makes by itself | `trust`, in [`build-the-second-forest.md`](build-the-second-forest.md) |
 
 Three were seen on the lab on 2026-12-23, on Wazuh 4.x: 100122
@@ -1214,7 +1215,7 @@ seen live on 2027-01-01
 the config rule 100103 there). The rest are proved on replayed events only
 (`weakness-use.json`, `managed-passwords.json` and `second-forest.json` in
 `stacks/soc/wazuh/ruleset/tests/`), written from Microsoft's field
-documentation. Four limits:
+documentation. Five limits:
 
 - S4U2Self on its own leaves *Transmitted Services* empty, so 100124 does not
   see it; to a user account's service it can raise 100123.
@@ -1228,10 +1229,16 @@ documentation. Four limits:
   the 4662 on the DC as well as the alert.
 - 100133 is quiet when the account is used from `ramuh`, the one server that
   runs services as `svc-sql` and `svc-web`, and when a ticket is requested but
-  nothing is signed in to. It names the `svc-` accounts only, so an ordinary
-  user's stolen credential raises nothing
-  ([#2433](https://github.com/Gerrrt/HomeLab/issues/2433)). A new weakness
+  nothing is signed in to. It names the `svc-` accounts only. A new weakness
   account must be added to it; `scripts/wazuh5_ruleset.py check` fails until it is.
+- 100134 is where an NTLM relay lands, or an ordinary user's stolen password or
+  hash used from outside the domain
+  ([#2433](https://github.com/Gerrrt/HomeLab/issues/2433)). Its baseline is a copy
+  of `ansible/inventory/hosts.yaml`, and `check` fails when the two disagree. It
+  does not see a user relayed through one of those seven machines themselves, either forest's, a
+  Kerberos sign-in, or a null session. It relies on nothing outside the domain
+  using NTLM, so an OpenVAS scan from `garuda` that logs on will raise it, and so
+  will a new tool that mounts a share by password.
 
 `unsigned_ldap` has no rule for its use.
 

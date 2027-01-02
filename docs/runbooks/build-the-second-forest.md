@@ -89,7 +89,7 @@ python3 scripts/wazuh5_ruleset.py load --container soc-wazuh-indexer
 ```
 
 The second replays every case before it promotes anything. It must exit 0 and
-say the detector runs 27 rules.
+say the detector runs 28 rules.
 
 ## 4. The guest
 

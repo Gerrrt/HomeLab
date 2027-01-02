@@ -9,7 +9,8 @@
     Kerberoast. The passwords must differ from the lab domain's, or it refuses to run.
   - **Wazuh rule 100138** alerts on a trust created, removed or changed, and is
     quiet when Windows changes a trust's password by itself. Rules 100132 and
-    100133 now cover `zodiark` and `svc-ledger`. Rule 100106 was left alone:
+    100133 now cover `zodiark` and `svc-ledger`, and 100134 covers `zodiark`.
+    Rule 100106 was left alone:
     `zodiark` has no partner to replicate with, so a replication by it should alert.
   - **Not done here:** the guest, its scrape, its place on the kingdom map and the
     exercise across the trust. That the trust can be made over Ansible's SSH logon,

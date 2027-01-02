@@ -11,6 +11,11 @@
 > `unsigned_ldap` switch, and stays enforced as shipped otherwise. The text
 > here is left as written, per ADR-0001 and ADR-0115.
 >
+> [ADR-0248](0248-add-ad-cs-to-the-lab-domain-as-a-switch-and-remove-it-on-a-plain-run.md)
+> adds a seventh guest, `cerberus` at `10.0.30.56`, for an enterprise CA. It is
+> on demand, and is built once #2367 has rebuilt the templates. The text here
+> is left as written, per ADR-0001 and ADR-0115.
+>
 > The host this ADR calls `zion` is named **`smaug`** since 2026-09
 > ([ADR-0038](0038-name-the-nas-smaug-and-reserve-zion-for-the-box-that-does-not-exist.md)).
 > The address, the rules and the decision are unchanged — only the label. The

@@ -1,5 +1,5 @@
 {
-  "about": "The second forest and its trust (ADR-0249, #2416), against homelab-100138, and the older rules as they apply to zodiark: 100106, 100123, 100132 and 100133. The trust events are built from Microsoft's field documentation, not captured on the lab. 4707's fields and the name a DC gives the referral ticket are the two least certain; the first switch-on and the exercise settle them.",
+  "about": "The second forest and its trust (ADR-0249, #2416), against homelab-100138, and the older rules as they apply to zodiark: 100106, 100123, 100132, 100133 and 100134. The trust events are built from Microsoft's field documentation, not captured on the lab. 4707's fields and the name a DC gives the referral ticket are the two least certain; the first switch-on and the exercise settle them.",
   "cases": [
     {
       "name": "4706 creating the forest trust fires homelab-100138",
@@ -287,6 +287,54 @@
         "LogonType": "3",
         "AuthenticationPackageName": "NTLM",
         "IpAddress": "10.0.30.54"
+      },
+      "expect": null
+    },
+    {
+      "name": "a relayed Administrator landing on zodiark from ragnarok fires homelab-100134",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "zodiark",
+      "data": {
+        "SubjectUserName": "-",
+        "SubjectDomainName": "-",
+        "TargetUserName": "Administrator",
+        "TargetDomainName": "IVALICE",
+        "LogonType": "3",
+        "AuthenticationPackageName": "NTLM",
+        "IpAddress": "10.0.30.32"
+      },
+      "expect": "homelab-100134"
+    },
+    {
+      "name": "BAHAMUT$ landing on zodiark from zodiark's own address fires homelab-100134",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "zodiark",
+      "data": {
+        "SubjectUserName": "-",
+        "SubjectDomainName": "-",
+        "TargetUserName": "BAHAMUT$",
+        "TargetDomainName": "IVALICE",
+        "LogonType": "3",
+        "AuthenticationPackageName": "NTLM",
+        "IpAddress": "10.0.30.58"
+      },
+      "expect": "homelab-100134"
+    },
+    {
+      "name": "ZODIARK$ from its own address does not",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "zodiark",
+      "data": {
+        "SubjectUserName": "-",
+        "SubjectDomainName": "-",
+        "TargetUserName": "ZODIARK$",
+        "TargetDomainName": "IVALICE",
+        "LogonType": "3",
+        "AuthenticationPackageName": "NTLM",
+        "IpAddress": "10.0.30.58"
       },
       "expect": null
     },
