@@ -78,6 +78,7 @@ One row per step, in the order run. Describe the activity, not the payload.
 | 3 | — | T1558 | S4U2Proxy from an additional ticket | `impacket-getST -additional-ticket` | Fed an already-forwardable service ticket for `Administrator` (to `svc-web`'s SPN) to `getST`, which ran S4U2Proxy for `CIFS/titan` as `Administrator` — the **granted** delegated ticket |
 | 4 | — | T1550.003 | Pass the ticket | `KRB5CCNAME` + `-k` | Presented the minted `CIFS/titan` ticket to `titan` over SMB as `Administrator` |
 | 5 | — | T1003.002 | OS credential dumping (SAM) | `impacket-secretsdump -k` | Dumped `titan`'s local secrets through the impersonated session |
+| 6 | — | — | Teardown (disable) | ansible | Applied `cd` default (`absent`): deleted `svc-web` and the delegation with it; `titan` untouched. Then re-collected the graph to confirm the edge is gone |
 
 **Why the additional ticket.** Classic Kerberos-only CD (no
 `TRUSTED_TO_AUTH_FOR_DELEGATION`) returns a non-forwardable S4U2Self ticket, and
@@ -95,6 +96,7 @@ Written before the run, from the live 5.0 rule set.
 | --- | --- | --- |
 | 0 | Wazuh | **`homelab-100102`** (level high, 4738/4742 naming a target in `msDS-AllowedToDelegateTo`) at enable: the config tripwire the 2026-12-27 run never read |
 | 1 | BloodHound | The `SVC-WEB@AD.MATRIX.ELYSIUM -[AllowedToDelegate]-> TITAN.AD.MATRIX.ELYSIUM` edge present; `assert --present cd` row `ok` |
+| 6 | BloodHound | After disabling `cd` and re-collecting: the same edge **absent** — plain `assert` (no `--present cd`) `ok`, and `diff` shows only the `cd` edge leaving. Clearing `msDS-AllowedToDelegateTo` writes a 5136 that `homelab-100102`'s `filter_unset` deliberately does **not** fire on, so "edge gone" rests on BloodHound + `verify.yml`, not a Wazuh clear alert |
 | 2 | Wazuh | **`homelab-100123`** (level high, 4769 for a user-account service, *Transmitted Services* empty) on the S4U2Self leg to `svc-web`'s own SPN |
 | 3 | Wazuh | **`homelab-100124`** (level high, 4769 `Status 0x0` with *Transmitted Services* filled) on the granted S4U2Proxy — the first live fire of this rule on the CD path |
 | 5 | — | `secretsdump` as the impersonated `Administrator` on `titan`: expected a clean reuse with no scoped alert — the credential-access gap, as in the `rbcd` run |
@@ -113,6 +115,7 @@ Written before the run, from the live 5.0 rule set.
 | 2 | | | |
 | 3 | | | |
 | 5 | | | |
+| 6 | | | |
 
 | Source | Saw it? | Where, and how long after the step | Notes |
 | --- | --- | --- | --- |
