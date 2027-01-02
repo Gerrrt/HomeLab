@@ -689,7 +689,7 @@ services:
   # ---------------------------------------------------------------------------
   speedtest-tracker:
     <<: *service-defaults
-    image: lscr.io/linuxserver/speedtest-tracker:1.16.1@sha256:86d16096a03ec2c436c4b385d1567c240bf7618ee26b9aaa6bdbc1783c109c2a
+    image: lscr.io/linuxserver/speedtest-tracker:1.19.0@sha256:d28fc3e10bd9b888b12f8ca695549c8e1166ff4dec7d4c7b5f036e5481211909
     container_name: speedtest-tracker
     # No docker-init. The linuxserver image is built on s6-overlay, whose
     # suexec refuses to start anywhere but PID 1 — "s6-overlay-suexec: fatal:
@@ -1594,7 +1594,7 @@ services:
   # zizmor.
   zizmor:
     profiles: ["lint"]
-    image: ghcr.io/zizmorcore/zizmor:1.33.1@sha256:ecd3ffe6158de1322e05a044ed43749bee12b1dccb7e1a7859bc6ac4b2a1c516
+    image: ghcr.io/zizmorcore/zizmor:1.34.0@sha256:7f345fd799c6c70a228d2e32e36cd5cf679fd622bc4431bc9cd8a8c02cda27c3
     command: ["--version"]
 
   # markdownlint-cli2 and shellcheck (#848). They ran from `npx --yes` and the
