@@ -6,7 +6,7 @@
   "metadata": {
     "title": "NTLM sign-in to {{host.name}} as {{user.target.name}} from an address that is not its own: a relay or a passed hash",
     "author": "HomeLab",
-    "description": "A successful 4624 of logon type 3 over NTLM on a lab member or endpoint (never a DC, and no machine outside the domain), from an address the account has no business at: where an NTLM relay lands (docs/exercises/2026-12-29-ntlm-relay.md, #2433). The baseline is ansible/inventory/hosts.yaml, as is the list of machines: a user may come from any of the six domain machines, and a machine account only from its own address (gmsa-task$ from ramuh's). scripts/wazuh5_ruleset.py check builds these fields from ansible's files and fails when the rule's differ. Nothing else signs in to a member over NTLM: RDP is off and Ansible uses SSH keys. A null session is not a principal, and an event with no address has nothing to compare, so both stay quiet. The honey account stays with homelab-100121 and the weakness accounts with homelab-100133.",
+    "description": "A successful 4624 of logon type 3 over NTLM on any of the lab domain's six machines, from an address the account has no business at: where an NTLM relay lands (docs/exercises/2026-12-29-ntlm-relay.md, #2433). The baseline is ansible/inventory/hosts.yaml, as is the list of machines: a user may come from any of the six domain machines, and a machine account only from its own address (gmsa-task$ from ramuh's). scripts/wazuh5_ruleset.py check builds these fields from ansible's files and fails when the rule's differ. Nothing else is meant to sign in to them over NTLM: RDP is off and Ansible uses SSH keys. A null session is not a principal, and an event with no address has nothing to compare, so both stay quiet. The honey account stays with homelab-100121 and the weakness accounts with homelab-100133.",
     "references": [
       "https://attack.mitre.org/techniques/T1557/",
       "https://learn.microsoft.com/en-us/windows/security/threat-protection/auditing/event-4624"
@@ -21,7 +21,7 @@
       "event.dataset": "homelab-ad",
       "event.code": "4624",
       "event.reason|re": ";LogonType=3;AuthenticationPackageName=NTLM;",
-      "host.name|re": "^([Tt][Ii][Tt][Aa][Nn]|[Rr][Aa][Mm][Uu][Hh]|[Cc][Aa][Rr][Bb][Uu][Nn][Cc][Ll][Ee]|[Ss][Ii][Rr][Ee][Nn])([.].*)?$"
+      "host.name|re": "^([Bb][Aa][Hh][Aa][Mm][Uu][Tt]|[Ll][Ee][Vv][Ii][Aa][Tt][Hh][Aa][Nn]|[Tt][Ii][Tt][Aa][Nn]|[Rr][Aa][Mm][Uu][Hh]|[Cc][Aa][Rr][Bb][Uu][Nn][Cc][Ll][Ee]|[Ss][Ii][Rr][Ee][Nn])([.].*)?$"
     },
     "filter_user": {
       "user.target.name|re": "^[^$]*$",
@@ -65,7 +65,8 @@
     }
   },
   "falsepositives": [
-    "A domain machine reaching a member over link-local IPv6, whose address is not in the baseline.",
+    "An OpenVAS scan from garuda that logs on.",
+    "A domain machine reaching another over link-local IPv6, whose address is not in the baseline.",
     "A new domain machine, or one readdressed: change the baseline with the inventory.",
     "A tool on a machine outside the domain that signs in to a share by password."
   ],

@@ -1118,7 +1118,7 @@ log of whichever host was signed in to. The levels are Wazuh 4.x's; on 5.0 each 
 | 100131 | 12 | 4769 refused with encryption type `0xffffffff` (`0xe`): an RC4 downgrade | `kerberoast` |
 | 100132 | 12 | Sysmon 18 (pipe connected) on `\spoolss`, on a DC | `spooler` |
 | 100133 | none (5.0 only) | 4624 over the network or RDP as a weakness tag's `svc-` account, from any address but `ramuh`'s | any tag whose account was cracked |
-| 100134 | none (5.0 only) | 4624 over the network by NTLM, on a member server or endpoint, from an address that is not one of the six domain machines', or as a machine account from any address but its own | none: `titan` is relayable as shipped (ADR-0029) |
+| 100134 | none (5.0 only) | 4624 over the network by NTLM, on any of the six domain machines, from an address that is none of theirs, or as a machine account from any address but its own | none: `titan` is relayable as shipped (ADR-0029) |
 
 Three were seen on the lab on 2026-12-23, on Wazuh 4.x: 100122
 ([exercise](../exercises/2026-12-23-asreproast.md)), 100123
@@ -1146,13 +1146,13 @@ documentation. Five limits:
   nothing is signed in to. It names the `svc-` accounts only. A new weakness
   account must be added to it; `scripts/wazuh5_ruleset.py check` fails until it is.
 - 100134 is where an NTLM relay lands, or an ordinary user's stolen password or
-  hash used against a member
+  hash used from outside the domain
   ([#2433](https://github.com/Gerrrt/HomeLab/issues/2433)). Its baseline is a copy
   of `ansible/inventory/hosts.yaml`, and `check` fails when the two disagree. It
   does not see a user relayed through one of the six machines themselves, a
-  Kerberos sign-in, a sign-in to a DC, or a null session. It relies on nothing
-  outside the domain using NTLM to a member, so a new tool that mounts a share by
-  password will raise it.
+  Kerberos sign-in, or a null session. It relies on nothing outside the domain
+  using NTLM, so an OpenVAS scan from `garuda` that logs on will raise it, and so
+  will a new tool that mounts a share by password.
 
 `unsigned_ldap` has no rule for its use.
 

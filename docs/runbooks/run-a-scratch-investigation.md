@@ -240,7 +240,7 @@ python3 scripts/wazuh5_ruleset.py load
 ```
 
 It prints a `created` line for the integration, the decoder and each of the
-27 rules, an `ok` line for each of the 122 replay cases, then
+27 rules, an `ok` line for each of the 124 replay cases, then
 `promoted 30 changes from test` and `detector homelab: created with 27 rules`,
 and exits 0. A `FAIL` line names a case the indexer did not raise as expected:
 the run stops before the custom space, so nothing half-tested goes live. Keep

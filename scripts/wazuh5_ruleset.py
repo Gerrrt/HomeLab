@@ -79,7 +79,7 @@ RULESET = REPO / "stacks/soc/wazuh/ruleset"
 GROUP_VARS = REPO / "ansible/inventory/group_vars/all.yaml"
 # The rule on a lab service account signing in from where it does not run.
 REUSE_RULE = "homelab-100133"
-# The rule on an NTLM sign-in to a member from an address not the account's,
+# The rule on an NTLM sign-in to a lab machine from an address not the account's,
 # and the inventory its addresses are copied from.
 RELAY_RULE = "homelab-100134"
 INVENTORY = REPO / "ansible/inventory/hosts.yaml"
@@ -215,8 +215,8 @@ def weakness_accounts(path: pathlib.Path) -> list[str]:
     return list(dict.fromkeys(re.findall(r"^lab_weakness_\w*account:\s*(\S+)\s*$", text, re.MULTILINE)))
 
 
-def domain_hosts(path: pathlib.Path) -> dict[str, tuple[str, str]]:
-    """Each lab domain machine's address and lab_role, by name.
+def domain_hosts(path: pathlib.Path) -> dict[str, str]:
+    """Each lab domain machine's address, by name.
 
     Read by pattern, not with a YAML parser: odin runs this with a bare Python.
     So an entry written any other way is an error, not a machine left out.
@@ -225,10 +225,10 @@ def domain_hosts(path: pathlib.Path) -> dict[str, tuple[str, str]]:
         text = re.sub(r"#.*", "", path.read_text(encoding="utf-8"))
     except OSError as e:
         raise Failed(f"{path}: {e}") from e
-    found = re.findall(r"^\s*([\w-]+):\s*\{ansible_host:\s*([\d.]+),\s*lab_role:\s*(\w+)\}\s*$", text, re.MULTILINE)
+    found = re.findall(r"^\s*([\w-]+):\s*\{ansible_host:\s*([\d.]+),\s*lab_role:\s*\w+\}\s*$", text, re.MULTILINE)
     if not found or len(found) != max(text.count("ansible_host"), text.count("lab_role")):
         raise Failed(f"{path}: a machine is not written as `name: {{ansible_host: ADDRESS, lab_role: ROLE}}`")
-    return {name: (address, role) for name, address, role in found}
+    return dict(found)
 
 
 def gmsa(path: pathlib.Path) -> tuple[str, str]:
@@ -249,9 +249,7 @@ def any_case(names: list[str]) -> str:
     return "(" + "|".join("".join(f"[{c.upper()}{c}]" if c.isalpha() else c for c in n.lower()) for n in names) + ")"
 
 
-def relay_blocks(
-    hosts: dict[str, tuple[str, str]], managed: tuple[str, str], other_rules: list[str]
-) -> dict[str, dict[str, str]]:
+def relay_blocks(hosts: dict[str, str], managed: tuple[str, str], other_rules: list[str]) -> dict[str, dict[str, str]]:
     """The relay rule's |re fields that are copies of ansible's (#2433).
 
     other_rules are the accounts that 100121 and 100133 alert on. The rule must
@@ -265,16 +263,15 @@ def relay_blocks(
     def source(addresses: list[str]) -> str:
         return ";IpAddress=([^;]*[:])?(" + "|".join(a.replace(".", "[.]") for a in addresses) + ");"
 
-    members = [h for h, (_, role) in hosts.items() if role != "dc"]
     blocks = {
-        "selection": {"host.name|re": f"^{any_case(members)}([.].*)?$"},
+        "selection": {"host.name|re": f"^{any_case(list(hosts))}([.].*)?$"},
         "filter_user": {
             "user.target.name|re": "^[^$]*$",
-            "event.reason|re": source([address for address, _ in hosts.values()]),
+            "event.reason|re": source(list(hosts.values())),
         },
         "filter_other_rules": {"user.target.name|re": f"^{any_case(other_rules)}([@].*)?$"},
     }
-    for host, (address, _) in hosts.items():
+    for host, address in hosts.items():
         names = [host, account] if host == runs_on else [host]
         blocks[f"filter_{host}"] = {
             "user.target.name|re": f"^{any_case(names)}[$]$",
@@ -1042,8 +1039,8 @@ def self_test() -> int:
     t(has(broken(lambda rs: rs["rules"].pop(REUSE_RULE)), "no homelab-100133.json"), "a missing reuse rule fails")
 
     t(
-        hosts.get("bahamut") == ("10.0.30.50", "dc") and hosts.get("siren", ("", ""))[1] == "endpoint",
-        "the inventory's machines are read with their address and role",
+        len(hosts) == 6 and hosts.get("bahamut") == "10.0.30.50" and hosts.get("siren") == "10.0.30.55",
+        "the inventory's machines are read with their address",
     )
     t(managed == ("gmsa-task", "ramuh"), "the gMSA is read with the machine that runs as it")
 
@@ -1058,7 +1055,7 @@ def self_test() -> int:
         inv = pathlib.Path(tmp) / "hosts.yaml"
         line = "titan: {ansible_host: 10.0.30.52, lab_role: member}\n"
         inv.write_text(line + "# golbez: {ansible_host: 10.0.30.57}\n", encoding="utf-8")
-        t(domain_hosts(inv) == {"titan": ("10.0.30.52", "member")}, "a commented-out machine is not one")
+        t(domain_hosts(inv) == {"titan": "10.0.30.52"}, "a commented-out machine is not one")
         for extra, name in (
             ("golbez:\n  ansible_host: 10.0.30.57\n  lab_role: member\n", "a machine written over several lines"),
             ("golbez: {lab_role: member}\n", "a machine with no address"),
@@ -1083,12 +1080,12 @@ def self_test() -> int:
         args = {"hosts": hosts, "managed": managed, "other_rules": others, **now}
         return has(check(real, honey, weak, relay_blocks(**args)), f"detection.{block} ")
 
-    readdressed = {**hosts, "siren": ("10.0.30.56", "endpoint")}
+    readdressed = {**hosts, "siren": "10.0.30.56"}
     t(
         drift("filter_user", hosts=readdressed) and drift("filter_siren", hosts=readdressed),
         "a machine readdressed in the inventory fails until the relay rule follows",
     )
-    added = {**hosts, "golbez": ("10.0.31.9", "member")}
+    added = {**hosts, "golbez": "10.0.31.9"}
     t(
         drift("selection", hosts=added) and drift("filter_user", hosts=added) and drift("filter_golbez", hosts=added),
         "a new machine, on another subnet too, fails until the relay rule has it",
@@ -1096,11 +1093,6 @@ def self_test() -> int:
     t(
         drift("filter_siren", hosts={h: v for h, v in hosts.items() if h != "siren"}),
         "a filter left for a machine that is gone fails",
-    )
-    t(
-        drift("selection", hosts={**hosts, "titan": ("10.0.30.52", "dc")})
-        and not drift("filter_titan", hosts={**hosts, "titan": ("10.0.30.52", "dc")}),
-        "a member made a DC fails until the relay rule stops watching it",
     )
     t(drift("filter_ramuh", managed=("gmsa-new", "ramuh")), "a renamed gMSA fails")
     t(

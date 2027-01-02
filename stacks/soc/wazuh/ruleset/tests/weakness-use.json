@@ -504,7 +504,7 @@
       "expect": "homelab-100133"
     },
     {
-      "name": "a sign-in as an account whose name only starts like svc-sql does not",
+      "name": "a sign-in as an account whose name only starts like svc-sql fires homelab-100134, not 100133",
       "event": 4624,
       "outcome": "success",
       "computer": "bahamut",
@@ -516,7 +516,7 @@
         "AuthenticationPackageName": "NTLM",
         "IpAddress": "10.0.30.32"
       },
-      "expect": null
+      "expect": "homelab-100134"
     },
     {
       "name": "an ordinary user's network sign-in does not",
@@ -714,7 +714,7 @@
       "expect": null
     },
     {
-      "name": "an NTLM sign-in to a DC from ragnarok does not: the rule is for members",
+      "name": "an ordinary user's NTLM sign-in to a DC from ragnarok fires homelab-100134",
       "event": 4624,
       "outcome": "success",
       "computer": "leviathan.ad.matrix.elysium",
@@ -726,7 +726,7 @@
         "AuthenticationPackageName": "NTLM",
         "IpAddress": "10.0.30.32"
       },
-      "expect": null
+      "expect": "homelab-100134"
     },
     {
       "name": "a null session on titan from ragnarok does not: it is no principal",
@@ -802,6 +802,36 @@
         "IpAddress": "10.0.50.90"
       },
       "expect": null
+    },
+    {
+      "name": "LEVIATHAN$ to bahamut from leviathan's own address does not",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "SubjectUserName": "-",
+        "TargetUserName": "LEVIATHAN$",
+        "TargetDomainName": "AD",
+        "LogonType": "3",
+        "AuthenticationPackageName": "NTLM",
+        "IpAddress": "10.0.30.51"
+      },
+      "expect": null
+    },
+    {
+      "name": "LEVIATHAN$ to bahamut from ragnarok fires homelab-100134",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "SubjectUserName": "-",
+        "TargetUserName": "LEVIATHAN$",
+        "TargetDomainName": "AD",
+        "LogonType": "3",
+        "AuthenticationPackageName": "NTLM",
+        "IpAddress": "10.0.30.32"
+      },
+      "expect": "homelab-100134"
     }
   ]
 }
