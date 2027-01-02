@@ -16,6 +16,10 @@
 > [ADR-0229](0229-manage-labadmin-with-laps-and-give-ramuh-a-gmsa-each-with-a-reader-switch.md)
 > makes the switch a membership of that group.
 >
+> **Item 2's open question is settled, 2027-01.** A plain run removes the CA.
+> [ADR-0248](0248-add-ad-cs-to-the-lab-domain-as-a-switch-and-remove-it-on-a-plain-run.md)
+> says what that removes, and adds the guest.
+>
 > **Item 4 is built before item 2, 2027-01.** The domain-joined Linux host goes
 > ahead of AD CS, the swap *Alternatives considered* names.
 > [ADR-0245](0245-join-a-linux-host-to-the-lab-domain.md) is its decision.

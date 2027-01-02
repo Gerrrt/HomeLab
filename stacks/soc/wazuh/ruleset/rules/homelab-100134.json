@@ -4,56 +4,106 @@
   "status": "stable",
   "level": "high",
   "metadata": {
-    "title": "Keytab {{file.path}} read on a Linux member in the session of {{user.name}}",
+    "title": "NTLM sign-in to {{host.name}} as {{user.target.name}} from an address that is not its own: a relay or a passed hash",
     "author": "HomeLab",
-    "description": "auditd on ixion recorded a domain account opening a keytab: the host's own, /etc/krb5.keytab, or one in /etc/lab, where the keytab weakness leaves svc-linux's (ADR-0245). A keytab is a password in a file, so the read is the theft. rule.name is the audit rule's key, set in ansible/roles/linux_audit, and user.id is the login uid, which sudo does not change; SSSD numbers domain accounts from 200000, so six digits or more is a domain account. SSSD and sshd read the host's keytab with no login uid and are not recorded. A refused read fires too. A listing does not: its event has no path.",
+    "description": "A successful 4624 of logon type 3 over NTLM on any of the lab domain's six Windows machines, from an address the account has no business at: where an NTLM relay lands (docs/exercises/2026-12-29-ntlm-relay.md, #2433). The baseline is ansible/inventory/hosts.yaml, as is the list of machines, without the Linux member, which has no use for NTLM: a user may come from any of the six domain machines, and a machine account only from its own address (gmsa-task$ from ramuh's). scripts/wazuh5_ruleset.py check builds these fields from ansible's files and fails when the rule's differ. Nothing else is meant to sign in to them over NTLM: RDP is off and Ansible uses SSH keys. A null session is not a principal, and an event with no address has nothing to compare, so both stay quiet. The honey account stays with homelab-100121 and the weakness accounts with homelab-100133.",
     "references": [
-      "https://attack.mitre.org/techniques/T1552/001/",
-      "https://web.mit.edu/kerberos/krb5-latest/doc/basic/keytab_def.html"
+      "https://attack.mitre.org/techniques/T1557/",
+      "https://learn.microsoft.com/en-us/windows/security/threat-protection/auditing/event-4624"
     ]
   },
   "logsource": {
     "product": "homelab"
   },
   "detection": {
-    "condition": "selection",
+    "condition": "selection and not (filter_user or filter_bahamut or filter_leviathan or filter_titan or filter_ramuh or filter_carbuncle or filter_siren or filter_loopback or filter_no_address or filter_anonymous or filter_other_rules)",
     "selection": {
-      "rule.name": "lab_keytab",
-      "user.id|re": "^[0-9]{6,}$",
-      "file.path|re": "keytab"
+      "event.dataset": "homelab-ad",
+      "event.code": "4624",
+      "event.reason|re": ";LogonType=3;AuthenticationPackageName=NTLM;",
+      "host.name|re": "^([Bb][Aa][Hh][Aa][Mm][Uu][Tt]|[Ll][Ee][Vv][Ii][Aa][Tt][Hh][Aa][Nn]|[Tt][Ii][Tt][Aa][Nn]|[Rr][Aa][Mm][Uu][Hh]|[Cc][Aa][Rr][Bb][Uu][Nn][Cc][Ll][Ee]|[Ss][Ii][Rr][Ee][Nn])([.].*)?$"
+    },
+    "filter_user": {
+      "user.target.name|re": "^[^$]*$",
+      "event.reason|re": ";IpAddress=([^;]*[:])?(10[.]0[.]30[.]50|10[.]0[.]30[.]51|10[.]0[.]30[.]52|10[.]0[.]30[.]53|10[.]0[.]30[.]54|10[.]0[.]30[.]55);"
+    },
+    "filter_bahamut": {
+      "user.target.name|re": "^([Bb][Aa][Hh][Aa][Mm][Uu][Tt])[$]$",
+      "event.reason|re": ";IpAddress=([^;]*[:])?(10[.]0[.]30[.]50);"
+    },
+    "filter_leviathan": {
+      "user.target.name|re": "^([Ll][Ee][Vv][Ii][Aa][Tt][Hh][Aa][Nn])[$]$",
+      "event.reason|re": ";IpAddress=([^;]*[:])?(10[.]0[.]30[.]51);"
+    },
+    "filter_titan": {
+      "user.target.name|re": "^([Tt][Ii][Tt][Aa][Nn])[$]$",
+      "event.reason|re": ";IpAddress=([^;]*[:])?(10[.]0[.]30[.]52);"
+    },
+    "filter_ramuh": {
+      "user.target.name|re": "^([Rr][Aa][Mm][Uu][Hh]|[Gg][Mm][Ss][Aa]-[Tt][Aa][Ss][Kk])[$]$",
+      "event.reason|re": ";IpAddress=([^;]*[:])?(10[.]0[.]30[.]53);"
+    },
+    "filter_carbuncle": {
+      "user.target.name|re": "^([Cc][Aa][Rr][Bb][Uu][Nn][Cc][Ll][Ee])[$]$",
+      "event.reason|re": ";IpAddress=([^;]*[:])?(10[.]0[.]30[.]54);"
+    },
+    "filter_siren": {
+      "user.target.name|re": "^([Ss][Ii][Rr][Ee][Nn])[$]$",
+      "event.reason|re": ";IpAddress=([^;]*[:])?(10[.]0[.]30[.]55);"
+    },
+    "filter_loopback": {
+      "event.reason|re": ";IpAddress=(([^;]*[:])?127[.][^;]*|[:][:]1);"
+    },
+    "filter_no_address": {
+      "event.reason|re": ";IpAddress=-?;"
+    },
+    "filter_anonymous": {
+      "user.target.name|re": "^[Aa][Nn][Oo][Nn][Yy][Mm][Oo][Uu][Ss] [Ll][Oo][Gg][Oo][Nn]$"
+    },
+    "filter_other_rules": {
+      "user.target.name|re": "^([Ss][Vv][Cc]-[Vv][Ee][Ee][Aa][Mm]|[Ss][Vv][Cc]-[Ss][Qq][Ll]|[Ss][Vv][Cc]-[Bb][Aa][Cc][Kk][Uu][Pp]|[Ss][Vv][Cc]-[Ss][Yy][Nn][Cc]|[Ss][Vv][Cc]-[Ww][Ee][Bb]|[Ss][Vv][Cc]-[Rr][Bb][Cc][Dd]|[Ss][Vv][Cc]-[Hh][Ee][Ll][Pp][Dd][Ee][Ss][Kk]|[Ss][Vv][Cc]-[Dd][Ee][Pp][Ll][Oo][Yy]|[Ss][Vv][Cc]-[Aa][Pp][Pp]|[Ss][Vv][Cc]-[Oo][Pp][Ss]|[Ss][Vv][Cc]-[Ll][Ii][Nn][Uu][Xx])([@].*)?$"
     }
   },
   "falsepositives": [
-    "A domain account given a reason to use a keytab on ixion; nothing there has one. garnet, the local account Ansible signs in as, is recorded by auditd and does not match."
+    "An OpenVAS scan from garuda that logs on.",
+    "A domain machine reaching another over link-local IPv6, whose address is not in the baseline.",
+    "A new domain machine, or one readdressed: change the baseline with the inventory.",
+    "A tool on a machine outside the domain that signs in to a share by password."
   ],
   "tags": [
     "attack.credential-access",
-    "attack.t1552",
-    "attack.t1552.001"
+    "attack.initial-access",
+    "attack.t1557",
+    "attack.t1078",
+    "attack.t1078.002"
   ],
   "mitre": {
     "tactic": {
       "id": [
-        "TA0006"
+        "TA0006",
+        "TA0001"
       ],
       "name": [
-        "Credential Access"
+        "Credential Access",
+        "Initial Access"
       ]
     },
     "technique": {
       "id": [
-        "T1552"
+        "T1557",
+        "T1078"
       ],
       "name": [
-        "Unsecured Credentials"
+        "Adversary-in-the-Middle",
+        "Valid Accounts"
       ]
     },
     "subtechnique": {
       "id": [
-        "T1552.001"
+        "T1078.002"
       ],
       "name": [
-        "Credentials In Files"
+        "Domain Accounts"
       ]
     }
   }

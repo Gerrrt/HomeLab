@@ -1,5 +1,5 @@
 ---
-# auditd, and the few rules Wazuh's homelab-100134 to homelab-100136 read
+# auditd, and the few rules Wazuh's homelab-100135 to homelab-100137 read
 # (ADR-0245). Not scripts/install-host-audit.sh, which is the estate's: that
 # one records what an operator does to a host, and this one what an attacker
 # does to a domain credential.

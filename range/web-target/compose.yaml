@@ -1,0 +1,46 @@
+---
+# What nidhogg runs on top of crAPI's own compose file: every image's pin, and
+# Juice Shop beside it (#2414, docs/runbooks/build-nidhogg.md).
+#
+# NOT A STACK. It is an override, merged over upstream's docker-compose.yml on
+# the guest by scripts/stage-web-target.sh, and it is vulnerable on purpose. So
+# it is not under stacks/, where the hardening gates, Dependabot and the CVE
+# scan look. A target is never patched (build-the-playground.md §6): to move a
+# pin, edit it here and rebuild the guest.
+#
+# It is still a compose.yaml, because that is the one place an image version
+# may live. The script reads each pin from here with scripts/image-for.sh.
+#
+# crAPI publishes no image tag for its 1.1.6 release. These `latest` digests,
+# read on 2027-01-01, are the images built on its release date, 2025-09-22.
+
+services:
+  crapi-identity:
+    image: crapi/crapi-identity:latest@sha256:5d1db5b3ba8e02bc68711ec6fc4e35ed7cd8b87e63785ece9e7ff5b5e36c5260
+  crapi-community:
+    image: crapi/crapi-community:latest@sha256:8ba0c7eda86ae065a673f1fa554d0109a24f25c5a8d65097ae024e5ee715c54e
+  crapi-workshop:
+    image: crapi/crapi-workshop:latest@sha256:d4d2d94d35a31e211b04d5a771881f5ae13e358e8fa0804463ae3bace05dd815
+  crapi-chatbot:
+    image: crapi/crapi-chatbot:latest@sha256:36d274d54182a8baddba7ede17282035bb43ab9cb9cf87927e1fe7109901e0aa
+  crapi-web:
+    image: crapi/crapi-web:latest@sha256:b27d246c646bd33898e7d1d2095b6e7576c0993a7b81a73aa7386929493d7151
+  api.mypremiumdealership.com:
+    image: crapi/gateway-service:latest@sha256:97dade9daf0e758547b1686e2d3303c8c9b79838167f728a9211f0ee1f4622b0
+  mailhog:
+    image: crapi/mailhog:latest@sha256:015c23f79d40c9dc1800cd0a458503b89aeda3b585a12c37d53829d6c7d61fdd
+  postgresdb:
+    image: postgres:14@sha256:c0e9c0e9bac7e4c1834b698217a03ee5c708de30d313c84a506972de0e24b059
+  mongodb:
+    image: mongo:4.4@sha256:4be76f674fc4b27859816811b8baa3c51830eb1dbf4ca81a51e26b79edd662ef
+  chromadb:
+    image: chromadb/chroma:1.5.9@sha256:1e0b73a187a28757c572acba508c46f48c9e8b0acaf5c20e6d95cdedce1acdf6
+  juice-shop:
+    container_name: juice-shop
+    image: bkimminich/juice-shop:v20.5.0@sha256:c9fee339f833aafdcd7da115c9b99409f2766de5e2882f0267838efafbfedd09
+    ports:
+      - "${LISTEN_IP:?set by stage-web-target.sh}:3000:3000"
+    deploy:
+      resources:
+        limits:
+          memory: 512M

@@ -4,11 +4,12 @@
   "status": "stable",
   "level": "high",
   "metadata": {
-    "title": "Ticket cache {{file.path}} read on a Linux member by {{user.name}}, not its owner",
+    "title": "Keytab {{file.path}} read on a Linux member in the session of {{user.name}}",
     "author": "HomeLab",
-    "description": "auditd on ixion recorded a domain account opening a Kerberos ticket cache, /tmp/krb5cc_*, as a user who does not own it (ADR-0245). A cache is mode 0600, so the reader was root: this is what follows sudo_group, and it is pass the ticket's first half. The comparison of reader and owner is the kernel's, in the audit rule behind the key lab_ccache (ansible/roles/linux_audit). SSSD writes and renews caches with no login uid and is not recorded.",
+    "description": "auditd on ixion recorded a domain account opening a keytab: the host's own, /etc/krb5.keytab, or one in /etc/lab, where the keytab weakness leaves svc-linux's (ADR-0245). A keytab is a password in a file, so the read is the theft. rule.name is the audit rule's key, set in ansible/roles/linux_audit, and user.id is the login uid, which sudo does not change; SSSD numbers domain accounts from 200000, so six digits or more is a domain account. SSSD and sshd read the host's keytab with no login uid and are not recorded. A refused read fires too. A listing does not: its event has no path.",
     "references": [
-      "https://attack.mitre.org/techniques/T1558/005/"
+      "https://attack.mitre.org/techniques/T1552/001/",
+      "https://web.mit.edu/kerberos/krb5-latest/doc/basic/keytab_def.html"
     ]
   },
   "logsource": {
@@ -17,18 +18,18 @@
   "detection": {
     "condition": "selection",
     "selection": {
-      "rule.name": "lab_ccache",
+      "rule.name": "lab_keytab",
       "user.id|re": "^[0-9]{6,}$",
-      "file.path|re": "krb5cc_"
+      "file.path|re": "keytab"
     }
   },
   "falsepositives": [
-    "A domain account reading its own cache through sudo: the reader is root, so the owner differs."
+    "A domain account given a reason to use a keytab on ixion; nothing there has one. garnet, the local account Ansible signs in as, is recorded by auditd and does not match."
   ],
   "tags": [
     "attack.credential-access",
-    "attack.t1558",
-    "attack.t1558.005"
+    "attack.t1552",
+    "attack.t1552.001"
   ],
   "mitre": {
     "tactic": {
@@ -41,18 +42,18 @@
     },
     "technique": {
       "id": [
-        "T1558"
+        "T1552"
       ],
       "name": [
-        "Steal or Forge Kerberos Tickets"
+        "Unsecured Credentials"
       ]
     },
     "subtechnique": {
       "id": [
-        "T1558.005"
+        "T1552.001"
       ],
       "name": [
-        "Ccache Files"
+        "Credentials In Files"
       ]
     }
   }

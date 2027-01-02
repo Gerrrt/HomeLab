@@ -29,9 +29,12 @@ The pipeline, the SOC's decoder and its replay harness were all Windows-only.
 same pipeline, with two weaknesses that are off by default and a rule for the
 use of each.**
 
-1. **The guest.** VMID 156 at `10.0.30.56`, from template 901, 2 cores, 4 GiB,
+1. **The guest.** VMID 157 at `10.0.30.57`, from template 901, 2 cores, 4 GiB,
    always on, in the `lab-domain` pool. Its address is static and its
-   resolvers are the two DCs. It is ADR-0029's seventh guest.
+   resolvers are the two DCs. It is one guest more than
+   ADR-0029 sized, beside the CA host that
+   [ADR-0248](0248-add-ad-cs-to-the-lab-domain-as-a-switch-and-remove-it-on-a-plain-run.md)
+   adds.
 2. **A group of its own in the inventory.** `linux_members` sits beside
    `lab_domain`, not inside it, because every play on `lab_domain` uses Windows
    modules. The playbook, the tags, `verify.yml` and the pinned host keys are
@@ -58,14 +61,16 @@ use of each.**
 
    | Rule | Fires on |
    | --- | --- |
-   | 100134 | A keytab opened in a domain account's session, refused or not |
-   | 100135 | A ticket cache opened by someone other than its owner |
-   | 100136 | A program started as root in a domain account's session |
+   | 100135 | A keytab opened in a domain account's session, refused or not |
+   | 100136 | A ticket cache opened by someone other than its owner |
+   | 100137 | A program started as root in a domain account's session |
 
    Each asks for a real sign-in by a domain account, read from the login uid,
    which `sudo` does not change. SSSD and `sshd` have none, so they are quiet.
    Rule 100133 now names `svc-linux` too, so using the stolen keytab against a
-   Windows host is seen as well.
+   Windows host is seen as well. The NTLM relay rule, 100134, does not list
+   `ixion` among the machines NTLM may come from: nothing on it uses NTLM, and
+   it is where the exercises start.
 7. **Its own agent group.** `linux-members` carries the setting that reads
    auditd's log. Ansible installs both agents, where `garuda`'s are installed
    by hand (ADR-0092), because `ixion` is rebuilt with the domain.
@@ -86,7 +91,7 @@ roles, and the pinned Wazuh 5.0 manager and indexer.
 - **Both attacks work and are recorded**, and a plain sign-in raises nothing.
   `ls -l` on a keytab is recorded too, without a path, so no rule fires on it.
 - **The message of the day runs programs as root inside the new session**, which
-  rule 100136 would report at every sign-in. It is turned off.
+  rule 100137 would report at every sign-in. It is turned off.
 
 Samba is not Server 2025, and a container is not the guest. Not proved until
 `ixion` is built: the join to the real domain, the clock, the exporter's scrape,
@@ -108,7 +113,7 @@ will say whether the rules fire on the lab.
 
 ## Consequences
 
-- **The domain is seven guests,** and `Saruman` has 4 GiB less to spare.
+- **The domain is one guest larger,** and `Saruman` has 4 GiB less to spare.
 - **A forest rebuild makes `ixion` again too.** Its machine account goes with
   the forest.
 - **A ticket outlives its switch.** Turning `keytab` off does not recall a
@@ -116,8 +121,8 @@ will say whether the rules fire on the lab.
   exercise `ixion`'s own keytab has been readable, and it has to be re-keyed.
   The runbook says how.
 - **Root on `ixion` is not silent, but it is not contained either.** Root can
-  stop auditd. Rule 100136 reports the program that does it.
-- **Rule 100136 fires once per program.** A root shell raises many findings.
+  stop auditd. Rule 100137 reports the program that does it.
+- **Rule 100137 fires once per program.** A root shell raises many findings.
   That is accepted, because with the switches off it raises none.
 - **Prometheus does not scrape `ixion` yet.** A target that does not answer
   raises `InstanceDown`, so the scrape is added once the guest is up.

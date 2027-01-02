@@ -61,13 +61,6 @@
    "lapses_unix": 1812153600
   },
   {
-   "image": "glance",
-   "cve": "CVE-2026-140044",
-   "dated": "2026-12-07",
-   "lapses": "2027-06-05",
-   "lapses_unix": 1812153600
-  },
-  {
    "image": "memos",
    "cve": "CVE-2026-140044",
    "dated": "2026-12-08",
@@ -91,20 +84,6 @@
   {
    "image": "trivy",
    "cve": "CVE-2026-107494",
-   "dated": "2026-12-16",
-   "lapses": "2027-06-14",
-   "lapses_unix": 1812931200
-  },
-  {
-   "image": "zizmor",
-   "cve": "CVE-2026-107494",
-   "dated": "2026-12-16",
-   "lapses": "2027-06-14",
-   "lapses_unix": 1812931200
-  },
-  {
-   "image": "zizmor",
-   "cve": "CVE-2026-124709",
    "dated": "2026-12-16",
    "lapses": "2027-06-14",
    "lapses_unix": 1812931200

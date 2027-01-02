@@ -17,6 +17,10 @@ secret in `phoenix.env`) and
 > and `gmsa`. Each widens who may read a managed password that a plain run
 > configures correctly.
 >
+> [ADR-0248](0248-add-ad-cs-to-the-lab-domain-as-a-switch-and-remove-it-on-a-plain-run.md)
+> adds `adcs`, which installs a whole CA and removes it again, and a switch for
+> each ESC path that is proved to work on this domain.
+>
 > [ADR-0245](0245-join-a-linux-host-to-the-lab-domain.md) adds two more, `keytab`
 > and `sudo_group`, on the domain's Linux member.
 

@@ -150,9 +150,9 @@ documents for different readers.
   180 days, and the issue quotes its reason
   ([ADR-0186](docs/adr/0186-answer-cve-findings-that-do-not-apply-with-vex.md)).
 - **Documented decisions and runbooks.**
-  <!-- GEN count:adrs -->245 ADRs<!-- /GEN --> covering what was chosen
+  <!-- GEN count:adrs -->247 ADRs<!-- /GEN --> covering what was chosen
   and what was rejected — including the costs accepted knowingly;
-  <!-- GEN count:runbooks -->71 runbooks<!-- /GEN --> for the operations that are easy to get wrong at 1am, one of which
+  <!-- GEN count:runbooks -->72 runbooks<!-- /GEN --> for the operations that are easy to get wrong at 1am, one of which
   is the handover page a successor reads first. Every warning and critical
   alert links to one and names the first thing to do.
 
@@ -236,6 +236,7 @@ inbound passes may still reach it. Data flow and the maintained Mermaid topology
 │   ├── analyst/              # Alloy on garuda, the Kali Purple workstation (ADR-0091)
 │   └── scratch/              # a DISPOSABLE copy of soc on diabolos (ADR-0071)
 ├── packer/  tofu/  ansible/  # lab templates, guests and domain, run from phoenix
+├── range/                    # what the range's web target runs (ADR-0226); not a stack
 ├── secrets/                  # SOPS-encrypted; see secrets/README.md
 ├── scripts/                  # bootstrap, render, validate, check_docs… — see its README
 ├── systemd/                  # the timers that back up, verify and converge — see its README

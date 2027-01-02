@@ -4,58 +4,55 @@
   "status": "stable",
   "level": "high",
   "metadata": {
-    "title": "{{process.executable}} run as root on a Linux member in the session of {{user.name}}",
+    "title": "Ticket cache {{file.path}} read on a Linux member by {{user.name}}, not its owner",
     "author": "HomeLab",
-    "description": "auditd on ixion recorded a program started with uid 0 in a domain account's session. No domain account has root there unless the sudo_group weakness is on (ADR-0245), so each one is its use, or another way to root. It fires once per program, so a root shell raises many. sudo itself is quiet: it starts with the caller's uid. The one exception is the helper that makes a home directory at a first sign-in, which PAM runs as root inside the new session. Only programs that started count: a shell's search of PATH is a run of failures.",
+    "description": "auditd on ixion recorded a domain account opening a Kerberos ticket cache, /tmp/krb5cc_*, as a user who does not own it (ADR-0245). A cache is mode 0600, so the reader was root: this is what follows sudo_group, and it is pass the ticket's first half. The comparison of reader and owner is the kernel's, in the audit rule behind the key lab_ccache (ansible/roles/linux_audit). SSSD writes and renews caches with no login uid and is not recorded.",
     "references": [
-      "https://attack.mitre.org/techniques/T1548/003/"
+      "https://attack.mitre.org/techniques/T1558/005/"
     ]
   },
   "logsource": {
     "product": "homelab"
   },
   "detection": {
-    "condition": "selection and not filter_mkhomedir",
+    "condition": "selection",
     "selection": {
-      "rule.name": "lab_adroot",
+      "rule.name": "lab_ccache",
       "user.id|re": "^[0-9]{6,}$",
-      "event.outcome": "success"
-    },
-    "filter_mkhomedir": {
-      "process.executable": "/usr/sbin/mkhomedir_helper"
+      "file.path|re": "krb5cc_"
     }
   },
   "falsepositives": [
-    "Another PAM module that runs a program as root at sign-in. The message of the day did, and ansible/roles/linux_member turns it off."
+    "A domain account reading its own cache through sudo: the reader is root, so the owner differs."
   ],
   "tags": [
-    "attack.privilege-escalation",
-    "attack.t1548",
-    "attack.t1548.003"
+    "attack.credential-access",
+    "attack.t1558",
+    "attack.t1558.005"
   ],
   "mitre": {
     "tactic": {
       "id": [
-        "TA0004"
+        "TA0006"
       ],
       "name": [
-        "Privilege Escalation"
+        "Credential Access"
       ]
     },
     "technique": {
       "id": [
-        "T1548"
+        "T1558"
       ],
       "name": [
-        "Abuse Elevation Control Mechanism"
+        "Steal or Forge Kerberos Tickets"
       ]
     },
     "subtechnique": {
       "id": [
-        "T1548.003"
+        "T1558.005"
       ],
       "name": [
-        "Sudo and Sudo Caching"
+        "Ccache Files"
       ]
     }
   }

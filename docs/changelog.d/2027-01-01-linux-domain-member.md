@@ -1,12 +1,12 @@
 - **The lab domain's first Linux member is written, and not built yet.**
   [ADR-0245](../adr/0245-join-a-linux-host-to-the-lab-domain.md) puts `ixion`,
-  an Ubuntu guest at `10.0.30.56`, ahead of AD CS in ADR-0226's order. The
+  an Ubuntu guest at `10.0.30.57`, ahead of AD CS in ADR-0226's order. The
   pipeline that builds the domain now has a Linux half: the guest in `tofu/`, its
   join, SSSD, auditd and both SOC agents in `ansible/`, and a second play in
   `verify.yml`. Two weaknesses come with it, off by default: `keytab`, a service
   account's keytab any user can read, and `sudo_group`, root for a directory
   group.
-  - **Three Wazuh rules**, 100134 to 100136, alert on a keytab read, a ticket
+  - **Three Wazuh rules**, 100135 to 100137, alert on a keytab read, a ticket
     cache read by someone else, and root in a domain account's session. Rule
     100133 now names `svc-linux`. The replay harness builds Linux audit events as
     well as Windows ones, and every case passes on the pinned engine.

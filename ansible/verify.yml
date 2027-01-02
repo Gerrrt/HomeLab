@@ -353,6 +353,18 @@
             $r['localadmin matches its toggle'] = ($laHave -eq ($Weak.localadmin_state -eq 'present'))
           }
 
+          # --- ADR-0246: Tier 1 Admins administers the member servers ----------
+          # By SID, as above. Without it the GPO's network denial leaves no
+          # domain account that can administer titan or ramuh.
+          if ($LabRole -eq 'member') {
+            $t1Sid = try { (New-Object System.Security.Principal.NTAccount(
+              "$Netbios\Tier 1 Admins")).Translate(
+              [System.Security.Principal.SecurityIdentifier]).Value } catch { $null }
+            $r['Tier 1 Admins is a local administrator'] =
+              [bool]($t1Sid -and (Get-LocalGroupMember -SID 'S-1-5-32-544' -EA SilentlyContinue |
+                Where-Object { $_.SID.Value -eq $t1Sid }))
+          }
+
           # --- #448: the tiers #414 built, the skeleton the population sits in --
           if ([bool]::Parse($IsPrimary)) {
             $base = (Get-ADDomain).DistinguishedName
@@ -369,6 +381,14 @@
             $r['Tier 0 Admins holds t0-admin'] = [bool]($t0 | Where-Object SamAccountName -eq 't0-admin')
             $r['t0-admin is a Domain Admin'] =
               [bool]((Get-ADGroupMember -Identity 'Domain Admins') | Where-Object SamAccountName -eq 't0-admin')
+            # ADR-0246: the group that administers the member servers. t1-admin
+            # in a group the GPO denies, nested or not, would be refused there.
+            $t1 = Get-ADGroupMember -Identity 'Tier 1 Admins' -ErrorAction SilentlyContinue
+            $r['Tier 1 Admins holds t1-admin'] = [bool]($t1 | Where-Object SamAccountName -eq 't1-admin')
+            foreach ($g in 'Tier 0 Admins', 'Domain Admins', 'Enterprise Admins') {
+              $r["t1-admin is not in $g, directly or nested"] =
+                -not ((Get-ADGroupMember -Identity $g -Recursive) | Where-Object SamAccountName -eq 't1-admin')
+            }
             foreach ($m in @(@{n='TITAN';ou='Servers'}, @{n='RAMUH';ou='Servers'},
                              @{n='CARBUNCLE';ou='Workstations'}, @{n='SIREN';ou='Workstations'})) {
               $c = Get-ADComputer -Identity $m.n -ErrorAction SilentlyContinue
@@ -396,20 +416,22 @@
                 -not ((Get-GPInheritance -Target "OU=$_,$($base)").GpoLinks | Where-Object DisplayName -eq $lk.g)
               })
             }
-            # ADR-0136: Deny Tier 0 refuses Domain Admins the console and RDP on
-            # members, and leaves them network logon (ADR-0136, ADR-0140, ADR-0142).
+            # Deny Tier 0 refuses Domain and Enterprise Admins the console and
+            # RDP on members (ADR-0136), and network logon (ADR-0246).
             $deny = Get-GPO -Name 'Deny Tier 0 Logon on Members' -ErrorAction SilentlyContinue
             $inf = if ($deny) { Join-Path $env:SystemRoot `
               "SYSVOL\domain\Policies\{$($deny.Id)}\Machine\Microsoft\Windows NT\SecEdit\GptTmpl.inf" }
             $denyLines = if ($inf -and (Test-Path -LiteralPath $inf)) {
               [IO.File]::ReadAllText($inf, [Text.Encoding]::Unicode) -split "`r?`n" } else { @() }
-            $daSid = [regex]::Escape("*$((Get-ADDomain).DomainSID.Value)-512")
+            $domSid = (Get-ADDomain).DomainSID.Value
             $names = { param($right) ($denyLines | Where-Object { $_ -match "^\s*$right\s*=" }) -join '' }
-            foreach ($right in 'SeDenyInteractiveLogonRight', 'SeDenyRemoteInteractiveLogonRight') {
-              $r["Deny Tier 0 refuses Domain Admins $right"] = ((& $names $right) -match "$daSid(,|\s*$)")
+            foreach ($who in @(@{n='Domain Admins'; rid=512}, @{n='Enterprise Admins'; rid=519})) {
+              $sid = [regex]::Escape("*$domSid-$($who.rid)")
+              foreach ($right in 'SeDenyInteractiveLogonRight', 'SeDenyRemoteInteractiveLogonRight',
+                                 'SeDenyNetworkLogonRight') {
+                $r["Deny Tier 0 gives $($who.n) $right"] = ((& $names $right) -match "$sid(,|\s*$)")
+              }
             }
-            $r['Deny Tier 0 leaves Domain Admins network logon'] =
-              -not ((& $names 'SeDenyNetworkLogonRight') -match "$daSid(,|\s*$)")
           }
 
           # --- #1077: what each guest audits, as auditpol reads it -------------

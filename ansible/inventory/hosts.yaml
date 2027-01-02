@@ -44,4 +44,4 @@ all:
     # every machine in the domain names both groups.
     linux_members:
       hosts:
-        ixion: {ansible_host: 10.0.30.56, lab_role: linux}
+        ixion: {ansible_host: 10.0.30.57, lab_role: linux}

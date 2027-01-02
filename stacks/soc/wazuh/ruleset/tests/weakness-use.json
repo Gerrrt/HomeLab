@@ -1,5 +1,5 @@
 {
-  "about": "On Wazuh 5.0 (ADR-0219). Ported case for case from 4.14's, against homelab-100120 to homelab-100125, homelab-100131, homelab-100132 and homelab-100133. scripts/wazuh5_ruleset.py replay runs each through the indexer's logtest. soc's file says where its events come from: The #449 and ADR-0141 weaknesses being USED, against rules 100122 to 100125, and near misses that must stay quiet: AS-REP roasting, a single-SPN Kerberoast, S4U2Proxy delegation and a computer account made from the quota. The events are built from Microsoft's field documentation, not captured on the lab. Windows writes - in an unused field and the manager's decoder drops it, so the cases carry the - as a DC would. The homelab-100133 cases were written for 5.0 and have no 4.14 twin.",
+  "about": "On Wazuh 5.0 (ADR-0219). Ported case for case from 4.14's, against homelab-100120 to homelab-100125, homelab-100131, homelab-100132, homelab-100133 and homelab-100134. scripts/wazuh5_ruleset.py replay runs each through the indexer's logtest. soc's file says where its events come from: The #449 and ADR-0141 weaknesses being USED, against rules 100122 to 100125, and near misses that must stay quiet: AS-REP roasting, a single-SPN Kerberoast, S4U2Proxy delegation and a computer account made from the quota. The events are built from Microsoft's field documentation, not captured on the lab. Windows writes - in an unused field and the manager's decoder drops it, so the cases carry the - as a DC would. The homelab-100133 and homelab-100134 cases were written for 5.0 and have no 4.14 twin.",
   "cases": [
     {
       "name": "a TGT without pre-authentication fires homelab-100122",
@@ -514,7 +514,7 @@
         "TargetDomainName": "AD.MATRIX.ELYSIUM",
         "LogonType": "3",
         "AuthenticationPackageName": "Kerberos",
-        "IpAddress": "10.0.30.56"
+        "IpAddress": "10.0.30.57"
       },
       "expect": "homelab-100133"
     },
@@ -564,7 +564,7 @@
       "expect": "homelab-100133"
     },
     {
-      "name": "a sign-in as an account whose name only starts like svc-sql does not",
+      "name": "a sign-in as an account whose name only starts like svc-sql fires homelab-100134, not 100133",
       "event": 4624,
       "outcome": "success",
       "computer": "bahamut",
@@ -576,7 +576,7 @@
         "AuthenticationPackageName": "NTLM",
         "IpAddress": "10.0.30.32"
       },
-      "expect": null
+      "expect": "homelab-100134"
     },
     {
       "name": "an ordinary user's network sign-in does not",
@@ -592,6 +592,321 @@
         "IpAddress": "10.0.30.54"
       },
       "expect": null
+    },
+    {
+      "name": "a relayed Administrator landing on titan from ragnarok fires homelab-100134",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "titan",
+      "data": {
+        "SubjectUserName": "-",
+        "TargetUserName": "Administrator",
+        "TargetDomainName": "AD",
+        "LogonType": "3",
+        "AuthenticationPackageName": "NTLM",
+        "IpAddress": "10.0.30.32"
+      },
+      "expect": "homelab-100134"
+    },
+    {
+      "name": "the same with an IPv4-mapped address fires homelab-100134",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "titan",
+      "data": {
+        "SubjectUserName": "-",
+        "TargetUserName": "Administrator",
+        "TargetDomainName": "AD",
+        "LogonType": "3",
+        "AuthenticationPackageName": "NTLM",
+        "IpAddress": "::ffff:10.0.30.32"
+      },
+      "expect": "homelab-100134"
+    },
+    {
+      "name": "a coerced BAHAMUT$ landing on titan from ragnarok fires homelab-100134",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "titan",
+      "data": {
+        "SubjectUserName": "-",
+        "TargetUserName": "BAHAMUT$",
+        "TargetDomainName": "AD",
+        "LogonType": "3",
+        "AuthenticationPackageName": "NTLM",
+        "IpAddress": "10.0.30.32"
+      },
+      "expect": "homelab-100134"
+    },
+    {
+      "name": "BAHAMUT$ landing on titan from another domain machine, carbuncle, fires homelab-100134",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "titan",
+      "data": {
+        "SubjectUserName": "-",
+        "TargetUserName": "BAHAMUT$",
+        "TargetDomainName": "AD",
+        "LogonType": "3",
+        "AuthenticationPackageName": "NTLM",
+        "IpAddress": "10.0.30.54"
+      },
+      "expect": "homelab-100134"
+    },
+    {
+      "name": "titan's own local Administrator from ragnarok, a passed hash, fires homelab-100134",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "titan",
+      "data": {
+        "SubjectUserName": "-",
+        "TargetUserName": "Administrator",
+        "TargetDomainName": "TITAN",
+        "LogonType": "3",
+        "AuthenticationPackageName": "NTLM",
+        "IpAddress": "10.0.30.32"
+      },
+      "expect": "homelab-100134"
+    },
+    {
+      "name": "an NTLM sign-in from an address that only starts like siren's fires homelab-100134",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "titan",
+      "data": {
+        "SubjectUserName": "-",
+        "TargetUserName": "jsmith",
+        "TargetDomainName": "AD",
+        "LogonType": "3",
+        "AuthenticationPackageName": "NTLM",
+        "IpAddress": "10.0.30.550"
+      },
+      "expect": "homelab-100134"
+    },
+    {
+      "name": "an ordinary user's NTLM sign-in to an endpoint from Hicks fires homelab-100134",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "carbuncle.ad.matrix.elysium",
+      "data": {
+        "SubjectUserName": "-",
+        "TargetUserName": "jsmith",
+        "TargetDomainName": "AD",
+        "LogonType": "3",
+        "AuthenticationPackageName": "NTLM",
+        "IpAddress": "10.0.50.90"
+      },
+      "expect": "homelab-100134"
+    },
+    {
+      "name": "an NTLM sign-in from a link-local IPv6 address fires homelab-100134",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "titan",
+      "data": {
+        "SubjectUserName": "-",
+        "TargetUserName": "jsmith",
+        "TargetDomainName": "AD",
+        "LogonType": "3",
+        "AuthenticationPackageName": "NTLM",
+        "IpAddress": "fe80::1234"
+      },
+      "expect": "homelab-100134"
+    },
+    {
+      "name": "an ordinary user's NTLM sign-in to titan from ixion, which uses only Kerberos, fires homelab-100134",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "titan",
+      "data": {
+        "SubjectUserName": "-",
+        "TargetUserName": "jsmith",
+        "TargetDomainName": "AD",
+        "LogonType": "3",
+        "AuthenticationPackageName": "NTLM",
+        "IpAddress": "10.0.30.57"
+      },
+      "expect": "homelab-100134"
+    },
+    {
+      "name": "an ordinary user's NTLM sign-in from a domain machine, IPv4-mapped, does not",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "titan",
+      "data": {
+        "SubjectUserName": "-",
+        "TargetUserName": "jsmith",
+        "TargetDomainName": "AD",
+        "LogonType": "3",
+        "AuthenticationPackageName": "NTLM",
+        "IpAddress": "::ffff:10.0.30.55"
+      },
+      "expect": null
+    },
+    {
+      "name": "CARBUNCLE$ from carbuncle's own address does not",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "titan",
+      "data": {
+        "SubjectUserName": "-",
+        "TargetUserName": "CARBUNCLE$",
+        "TargetDomainName": "AD",
+        "LogonType": "3",
+        "AuthenticationPackageName": "NTLM",
+        "IpAddress": "10.0.30.54"
+      },
+      "expect": null
+    },
+    {
+      "name": "the gMSA gmsa-task$ from ramuh does not",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "titan",
+      "data": {
+        "SubjectUserName": "-",
+        "TargetUserName": "gmsa-task$",
+        "TargetDomainName": "AD",
+        "LogonType": "3",
+        "AuthenticationPackageName": "NTLM",
+        "IpAddress": "10.0.30.53"
+      },
+      "expect": null
+    },
+    {
+      "name": "a Kerberos sign-in to titan from ragnarok does not: only NTLM is relayed here",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "titan",
+      "data": {
+        "SubjectUserName": "-",
+        "TargetUserName": "jsmith",
+        "TargetDomainName": "AD",
+        "LogonType": "3",
+        "AuthenticationPackageName": "Kerberos",
+        "IpAddress": "10.0.30.32"
+      },
+      "expect": null
+    },
+    {
+      "name": "an ordinary user's NTLM sign-in to a DC from ragnarok fires homelab-100134",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "leviathan.ad.matrix.elysium",
+      "data": {
+        "SubjectUserName": "-",
+        "TargetUserName": "jsmith",
+        "TargetDomainName": "AD",
+        "LogonType": "3",
+        "AuthenticationPackageName": "NTLM",
+        "IpAddress": "10.0.30.32"
+      },
+      "expect": "homelab-100134"
+    },
+    {
+      "name": "a null session on titan from ragnarok does not: it is no principal",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "titan",
+      "data": {
+        "SubjectUserName": "-",
+        "TargetUserName": "ANONYMOUS LOGON",
+        "TargetDomainName": "NT AUTHORITY",
+        "LogonType": "3",
+        "AuthenticationPackageName": "NTLM",
+        "IpAddress": "10.0.30.32"
+      },
+      "expect": null
+    },
+    {
+      "name": "an NTLM sign-in over loopback does not",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "titan",
+      "data": {
+        "SubjectUserName": "-",
+        "TargetUserName": "jsmith",
+        "TargetDomainName": "AD",
+        "LogonType": "3",
+        "AuthenticationPackageName": "NTLM",
+        "IpAddress": "::1"
+      },
+      "expect": null
+    },
+    {
+      "name": "an NTLM sign-in with no address does not: there is nothing to compare",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "titan",
+      "data": {
+        "SubjectUserName": "-",
+        "TargetUserName": "jsmith",
+        "TargetDomainName": "AD",
+        "LogonType": "3",
+        "AuthenticationPackageName": "NTLM",
+        "IpAddress": "-"
+      },
+      "expect": null
+    },
+    {
+      "name": "svc-sql on titan from ragnarok stays with homelab-100133",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "titan",
+      "data": {
+        "SubjectUserName": "-",
+        "TargetUserName": "svc-sql",
+        "TargetDomainName": "AD",
+        "LogonType": "3",
+        "AuthenticationPackageName": "NTLM",
+        "IpAddress": "10.0.30.32"
+      },
+      "expect": "homelab-100133"
+    },
+    {
+      "name": "the same on a machine outside the domain, as a scratch investigation may watch, does not",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "desktop-02",
+      "data": {
+        "SubjectUserName": "-",
+        "TargetUserName": "jsmith",
+        "TargetDomainName": "AD",
+        "LogonType": "3",
+        "AuthenticationPackageName": "NTLM",
+        "IpAddress": "10.0.50.90"
+      },
+      "expect": null
+    },
+    {
+      "name": "LEVIATHAN$ to bahamut from leviathan's own address does not",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "SubjectUserName": "-",
+        "TargetUserName": "LEVIATHAN$",
+        "TargetDomainName": "AD",
+        "LogonType": "3",
+        "AuthenticationPackageName": "NTLM",
+        "IpAddress": "10.0.30.51"
+      },
+      "expect": null
+    },
+    {
+      "name": "LEVIATHAN$ to bahamut from ragnarok fires homelab-100134",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "bahamut",
+      "data": {
+        "SubjectUserName": "-",
+        "TargetUserName": "LEVIATHAN$",
+        "TargetDomainName": "AD",
+        "LogonType": "3",
+        "AuthenticationPackageName": "NTLM",
+        "IpAddress": "10.0.30.32"
+      },
+      "expect": "homelab-100134"
     }
   ]
 }

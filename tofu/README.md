@@ -29,7 +29,7 @@ tofu -chdir=tofu apply next.tfplan && rm tofu/next.tfplan
   neither is ever written to state.
 - `guests.tf` lists the guests. The pools are derived from them, so a pool
   lives exactly as long as a guest in it does. It holds ADR-0029's six domain
-  guests (150–155) and the domain's Linux member `ixion` (156, [ADR-0245]), in
+  guests (150–155) and the domain's Linux member `ixion` (157, [ADR-0245]), in
   the `lab-domain` pool, #920's on-demand dotfiles
   VMs (191–198, [ADR-0090]), in the `dotfiles` pool, #921's always-on
   analyst workstation `garuda` (162, [ADR-0091]), in the `analyst` pool,
@@ -40,8 +40,9 @@ tofu -chdir=tofu apply next.tfplan && rm tofu/next.tfplan
   through the provider's `gandalf` alias, it holds the range's attack VM
   `ragnarok` (130, [ADR-0116]), its BloodHound guest `fimbulwinter` (131,
   [ADR-0213]) and the Sliver team server `gjallarhorn` (132, [ADR-0214]),
-  in no pool, and the Defender-on Windows targets `grendel` (103) and
-  `fafnir` (104, [ADR-0215]) on `vmbr1`. `scripts/finish-attack-vm.sh`
+  in no pool, and on `vmbr1` the Defender-on Windows targets `grendel` (103)
+  and `fafnir` (104, [ADR-0215]) and the web target `nidhogg` (105,
+  [`build-nidhogg.md`](../docs/runbooks/build-nidhogg.md)). `scripts/finish-attack-vm.sh`
   finishes and proves `ragnarok` after every apply.
 - `identities.auto.tfvars` holds each guest's MAC and SMBIOS UUID. It exists
   only on `phoenix`, is gitignored, and is escrowed in

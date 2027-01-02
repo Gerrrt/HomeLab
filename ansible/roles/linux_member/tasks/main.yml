@@ -100,7 +100,7 @@
 
 # The message of the day runs a dozen scripts as root inside the session that
 # is signing in, after pam_loginuid has named it. To auditd each one is a
-# domain user's process running as root, which is what rule homelab-100136
+# domain user's process running as root, which is what rule homelab-100137
 # looks for. A lab guest does not need the greeting.
 - name: No message of the day at sign-in
   ansible.builtin.replace:
