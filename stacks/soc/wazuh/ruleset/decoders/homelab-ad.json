@@ -153,7 +153,7 @@
           "event.action": "domain-trust-changed"
         },
         {
-          "event.reason": "concat_any(';TrustedDomain=', $_w.EventData.DomainName, ';TdoType=', $_w.EventData.TdoType, ';TdoDirection=', $_w.EventData.TdoDirection, ';TdoAttributes=', $_w.EventData.TdoAttributes, ';SidFilteringEnabled=', $_w.EventData.SidFilteringEnabled, ';')"
+          "event.reason": "concat_any(';TrustedDomain=', $_w.EventData.DomainName, ';TrustedDomainSid=', $_w.EventData.DomainSid, ';TdoType=', $_w.EventData.TdoType, ';TdoDirection=', $_w.EventData.TdoDirection, ';TdoAttributes=', $_w.EventData.TdoAttributes, ';SidFilteringEnabled=', $_w.EventData.SidFilteringEnabled, ';')"
         }
       ]
     },

@@ -243,6 +243,38 @@
       "expect": "homelab-100133"
     },
     {
+      "name": "the same from ramuh, which does not run svc-ledger, fires homelab-100133",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "zodiark",
+      "data": {
+        "SubjectUserName": "-",
+        "SubjectDomainName": "-",
+        "TargetUserName": "svc-ledger",
+        "TargetDomainName": "IVALICE",
+        "LogonType": "3",
+        "AuthenticationPackageName": "NTLM",
+        "IpAddress": "10.0.30.53"
+      },
+      "expect": "homelab-100133"
+    },
+    {
+      "name": "a sign-in on ramuh as svc-ledger with no address fires homelab-100133",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "ramuh",
+      "data": {
+        "SubjectUserName": "-",
+        "SubjectDomainName": "-",
+        "TargetUserName": "svc-ledger",
+        "TargetDomainName": "IVALICE",
+        "LogonType": "3",
+        "AuthenticationPackageName": "NTLM",
+        "IpAddress": "-"
+      },
+      "expect": "homelab-100133"
+    },
+    {
       "name": "a sign-in as an account whose name only starts like svc-ledger does not",
       "event": 4624,
       "outcome": "success",
