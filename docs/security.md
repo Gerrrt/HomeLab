@@ -443,6 +443,7 @@ public repository must be treated as compromised.
 | Loki's log volume has no size ceiling | **Accepted residual, not a fix in progress**; see [below](#loki-has-no-size-ceiling-and-rate-limits-would-not-give-it-one). `HostDiskWillFillIn24h` is the control |
 | The hypervisor's BMC shares a broadcast domain with the attack VM | **Accepted residual, not a fix in progress**; see [below](#the-bmc-stays-on-the-lab-segment) |
 | `smaug` ships no logs, and no absence rule can say so | **Accepted residual, not a fix in progress** ([#255](https://github.com/Gerrrt/HomeLab/issues/255)); see [below](#smaug-ships-no-logs) |
+| Sysmon drops events at every boot of the two Windows 11 lab guests | **Being narrowed**, on [#2426](https://github.com/Gerrrt/HomeLab/issues/2426). Lost image loads and registry events have no second record. Security event 4688 is meant to cover the lost process creations, and that is not measured yet ([ADR-0247](adr/0247-audit-process-creation-where-sysmon-drops-it-at-boot.md)) |
 
 A row that is still pending links the issue that tracks it. The procedures are in
 [`rotate-snmp-community.md`](runbooks/rotate-snmp-community.md) and

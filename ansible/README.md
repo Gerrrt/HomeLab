@@ -124,6 +124,9 @@ covered in the runbook's [*Run it from `phoenix`*][run] section.
     - *Lab - Audit Domain Controllers*: the DCs' 17 subcategories plus
       Directory Service Changes (#1077), with failures of Kerberos
       authentication and credential validation audited too ([ADR-0188]).
+    - *Lab - Audit Workstations*: the Windows default set plus Process
+      Creation (4688), because Sysmon drops some at every boot there
+      ([ADR-0247]).
   - `ds_audit`: inherited audit entries on the domain head, so a write to an
     SPN or a delegation attribute on a user or computer, or to a trust's flags,
     logs a 5136 (#1077),
@@ -192,7 +195,7 @@ covered in the runbook's [*Run it from `phoenix`*][run] section.
 | `authgen` | The generator on the endpoints, as `authgen` | §6 |
 | `honey` | The honey account, `svc-veeam`, which only an attacker touches | §5a |
 | `tiers` | The tier OUs, admins, `Tier 0 Admins`, member placement, and `Tier 1 Admins` on the servers | §5 |
-| `gpos` | Deny Tier 0 logon, and the audit policies of servers and DCs | §5 |
+| `gpos` | Deny Tier 0 logon, and the audit policies of servers, DCs and workstations | §5 |
 | `audit` | The domain head's audit entries for attribute writes and password reads (`ds_audit`); needs `laps_base` | §5 |
 | `shares` | `titan`'s `Public` and `Finance`, with the decoy | §5 |
 | `soc` | Wazuh and Velociraptor, in place of the deploy GPOs | [`build-the-soc-guest.md`](../docs/runbooks/build-the-soc-guest.md) §11 |
@@ -281,8 +284,8 @@ guest.
   TCP/IP, IPv6, WPAD or the DNS `GlobalQueryBlockList`, and `verify.yml` fails
   if any of them has changed. Do not add a hardening role, from a collection
   or by reflex. It deletes the exercises the segment exists for. Auditing is
-  not hardening: `gpos` and `ds_audit` make the DCs and servers record more,
-  and change nothing an exercise can reach (#1077).
+  not hardening: `gpos` and `ds_audit` make the guests record more, and
+  change nothing an exercise can reach (#1077).
 - **The lab's two forests, and nothing else.** No host outside
   `ad.matrix.elysium` and `ivalice.internal` goes in the inventory. Compose stacks converge on their
   own timer (ADR-0021), and `phoenix` never pushes to them (ADR-0043).
@@ -322,6 +325,7 @@ guest.
 [ADR-0188]: ../docs/adr/0188-plant-a-honey-account-in-the-lab-domain.md
 [ADR-0228]: ../docs/adr/0228-give-a-roasted-credential-a-next-hop.md
 [ADR-0229]: ../docs/adr/0229-manage-labadmin-with-laps-and-give-ramuh-a-gmsa-each-with-a-reader-switch.md
+[ADR-0247]: ../docs/adr/0247-audit-process-creation-where-sysmon-drops-it-at-boot.md
 [ADR-0085]: ../docs/adr/0085-check-the-lab-domains-host-keys-against-keys-read-through-the-guest-agent.md
 [ADR-0249]: ../docs/adr/0249-build-the-second-forest-as-one-dc-with-the-trust-as-a-switch.md
 [runbook]: ../docs/runbooks/build-the-lab-domain.md

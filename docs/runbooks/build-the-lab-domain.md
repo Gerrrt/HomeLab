@@ -312,7 +312,7 @@ build, preview one stage at a time and apply it before previewing the next:
 | `authgen` | §6 | The batch-logon right and the `Lab-AuthGenerator` task on both endpoints, as `authgen` |
 | `honey` | §5a | `svc-veeam`, the honey account: an SPN, `adminCount` 1, a lure in its description, a random password nobody holds. Present by default ([ADR-0188](../adr/0188-plant-a-honey-account-in-the-lab-domain.md)) |
 | `tiers` | §5 | The five tier OUs, the three tier admins, the `Tier 0 Admins` and `Tier 1 Admins` groups, the members placed in `Servers`/`Workstations`, and `Tier 1 Admins` in the local Administrators of `titan` and `ramuh` (ADR-0246) |
-| `gpos` | §5 | *Deny Tier 0 Logon on Members* (with Domain and Enterprise Admins refused the console, RDP and network logon, ADR-0136 and ADR-0246), and the two audit policies: the member servers' (Windows defaults plus File Share) and the DCs' (their 17 subcategories plus Directory Service Changes, and failures of Kerberos authentication, Kerberos service ticket operations and credential validation), #1077, ADR-0188 and ADR-0194 |
+| `gpos` | §5 | *Deny Tier 0 Logon on Members* (with Domain and Enterprise Admins refused the console, RDP and network logon, ADR-0136 and ADR-0246), and the three audit policies: the member servers' (Windows defaults plus File Share), the workstations' (Windows defaults plus Process Creation, [ADR-0247](../adr/0247-audit-process-creation-where-sysmon-drops-it-at-boot.md)) and the DCs' (their 17 subcategories plus Directory Service Changes, and failures of Kerberos authentication, Kerberos service ticket operations and credential validation), #1077, ADR-0188 and ADR-0194 |
 | `audit` | §5 | Inherited audit entries on the domain head, so SPN and delegation writes on users and computers, and a write to a trust's flags (ADR-0249), log a 5136 (#1077), and reads of a LAPS or gMSA password a 4662 (#2412). Needs `laps_base` first |
 | `shares` | §5 | `titan`'s `Public` and `Finance` shares, with the decoy |
 | `soc` | §11 | Wazuh and Velociraptor installed on all six, in place of the deploy GPOs |
@@ -1487,6 +1487,17 @@ config is sysmon-modular's balanced profile, vendored at one release.
 Wazuh reads this channel through the `default` group's shared `agent.conf` on
 `odin` ([#1035](https://github.com/Gerrrt/HomeLab/issues/1035),
 [`build-the-soc-guest.md`](build-the-soc-guest.md) §11).
+
+**Sysmon misses part of every boot on `carbuncle` and `siren`**
+([#2426](https://github.com/Gerrrt/HomeLab/issues/2426)). Its driver queue
+fills before its service starts reading, and about 70 process creations and
+2,000 image loads are lost each time. The servers have logged no such loss.
+The `Lab - Audit Workstations` GPO turns on Security event 4688 as a second
+record of the process creations
+([ADR-0247](../adr/0247-audit-process-creation-where-sysmon-drops-it-at-boot.md)).
+Whether 4688 catches what Sysmon loses is not measured yet.
+[`measure-sysmon-boot-drops.md`](measure-sysmon-boot-drops.md) does that, and
+counts the drops.
 
 **For a packet capture from inside one guest,** use the two Pktmon playbooks
 in [`ansible/README.md`](../../ansible/README.md#capture-on-demand). It takes

@@ -397,13 +397,15 @@
                 Where-Object { Get-GPO -Name $_ -ErrorAction SilentlyContinue })
             $r['no enrolment password left in SYSVOL'] =
               -not (Test-Path 'C:\Windows\SYSVOL\domain\scripts\wazuh-agent.ps1')
-            # The two hand-built GPOs (§5, §6), present and linked where #414 put
-            # them. Deny Tier 0 is a deliberate control, not hardening: §0's list
-            # is unchanged, and the tiering exists so a violation is an event.
+            # The two hand-built GPOs (§5, §6) and the two audit policies added
+            # since (#1077, ADR-0247), present and linked where §5 puts them.
+            # Deny Tier 0 is a deliberate control, not hardening: §0's list is
+            # unchanged, and the tiering exists so a violation is an event.
             foreach ($lk in @(
               @{g='Deny Tier 0 Logon on Members'; ous=@('Servers','Workstations')},
               @{g='Lab - Audit File Share'; ous=@('Servers')},
-              @{g='Lab - Audit Domain Controllers'; ous=@('Domain Controllers')})) {
+              @{g='Lab - Audit Domain Controllers'; ous=@('Domain Controllers')},
+              @{g='Lab - Audit Workstations'; ous=@('Workstations')})) {
               $r["$($lk.g) exists"] = [bool](Get-GPO -Name $lk.g -ErrorAction SilentlyContinue)
               $r["$($lk.g) is linked where §5 puts it"] = -not ($lk.ous | Where-Object {
                 -not ((Get-GPInheritance -Target "OU=$_,$($base)").GpoLinks | Where-Object DisplayName -eq $lk.g)
@@ -452,6 +454,10 @@
           }
           if ($LabRole -eq 'member') {
             $r['File Share is audited'] = ((& $audited '0CCE9224-69AE-11D9-BED3-505054503030') -match 'Success')
+          }
+          # ADR-0247: 4688 is the second record of what Sysmon drops at boot.
+          if ($LabRole -eq 'endpoint') {
+            $r['Process Creation is audited'] = ((& $audited '0CCE922B-69AE-11D9-BED3-505054503030') -match 'Success')
           }
           if ([bool]::Parse($IsPrimary)) {
             # roles/ds_audit's inherited entries, five writes and four reads, by
