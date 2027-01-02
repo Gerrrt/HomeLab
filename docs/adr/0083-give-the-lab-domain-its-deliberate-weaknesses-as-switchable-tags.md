@@ -16,6 +16,10 @@ secret in `phoenix.env`) and
 > [ADR-0229](0229-manage-labadmin-with-laps-and-give-ramuh-a-gmsa-each-with-a-reader-switch.md) adds two more switches in this model, `laps`
 > and `gmsa`. Each widens who may read a managed password that a plain run
 > configures correctly.
+>
+> [ADR-0249](0249-build-the-second-forest-as-one-dc-with-the-trust-as-a-switch.md)
+> adds two more in a second forest, the forest trust and one roastable account.
+> The text here is left as written, per ADR-0001 and ADR-0115.
 
 ## Context
 

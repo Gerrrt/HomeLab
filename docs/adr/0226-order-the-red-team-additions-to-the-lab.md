@@ -15,6 +15,11 @@
 > in the group they are encrypted to.
 > [ADR-0229](0229-manage-labadmin-with-laps-and-give-ramuh-a-gmsa-each-with-a-reader-switch.md)
 > makes the switch a membership of that group.
+>
+> **Item 5 is built out of order and always on, 2027-01.** It is placed after
+> items 2 and 4 below, and its DC is described as started on demand.
+> [ADR-0249](0249-build-the-second-forest-as-one-dc-with-the-trust-as-a-switch.md)
+> builds it before both, and keeps the DC running.
 
 ## Context
 

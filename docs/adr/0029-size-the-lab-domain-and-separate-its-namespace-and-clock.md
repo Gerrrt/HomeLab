@@ -17,6 +17,11 @@
 > text here is left as written, per ADR-0001. `zion` is now reserved for the
 > dedicated firewall cold spare ADR-0034 defers, which does not exist.
 >
+> [ADR-0249](0249-build-the-second-forest-as-one-dc-with-the-trust-as-a-switch.md) adds a seventh guest, `zodiark`, under
+> the reopen clause below. It is the DC of a second forest,
+> `ivalice.internal`, and no part of this domain. The text here is left as
+> written, per ADR-0001 and ADR-0115.
+>
 > The number "By spindle" and "The duty cycle is a spindle decision" rest on
 > was measured on 2026-09-20 by
 > [#527](https://github.com/Gerrrt/HomeLab/issues/527), at the parameters the
