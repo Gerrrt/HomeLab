@@ -5,9 +5,11 @@
 # Directory Service Changes (the "Lab - Audit Domain Controllers" GPO) turns
 # 5136 on, but a write is only recorded where an object's SACL asks for it, and
 # the domain head's SACL out of the box covers the domain object alone. These
-# entries go on the domain head, inherited by every user or computer below it:
-# Everyone, Success, WriteProperty on one attribute. Each is an attribute a
-# #449 weakness writes, and one an attacker writes to do the same thing.
+# entries go on the domain head, inherited by every object of its class below it:
+# Everyone, Success, WriteProperty on one attribute. All but
+# the last are attributes a #449 weakness writes, and one an attacker writes to
+# do the same thing. The last is a trust's own flags (ADR-0249): SID filtering is
+# relaxed by writing them, and a write over LDAP need not raise 4716.
 #
 # The replication grant DCSync needs is a change to the domain head's own DACL,
 # which its default SACL (Everyone: WriteProperty, WriteDacl, WriteOwner)
@@ -24,6 +26,8 @@ ds_audit_attribute_writes:
     object_class: computer
   - attribute: msDS-AllowedToActOnBehalfOfOtherIdentity
     object_class: computer                      # resource-based constrained delegation
+  - attribute: trustAttributes
+    object_class: trustedDomain                 # a trust's SID filtering
 
 # Reads of a managed password (#2412). Directory Service Access, which the DCs
 # audit already, turns 4662 on. The LAPS attributes are confidential, so a read

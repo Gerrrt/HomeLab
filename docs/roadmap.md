@@ -98,7 +98,11 @@ Ansible, Sysmon and BloodHound each closed with its issue, and the record is in
      others and can move to any slot. `nidhogg` is declared and its staging is
      rehearsed; what is left is the build and the memory reading.
      → [runbook](runbooks/build-nidhogg.md)
-  4. [#2416](https://github.com/Gerrrt/HomeLab/issues/2416) A second forest with a trust. Gate: an ADR of its own.
+  4. [#2416](https://github.com/Gerrrt/HomeLab/issues/2416) A second forest with a trust, `ivalice.internal`. Decided by
+     [ADR-0249](adr/0249-build-the-second-forest-as-one-dc-with-the-trust-as-a-switch.md),
+     which moves it ahead of the others, and its code is written. Left: build
+     `zodiark`, turn its scrape on, and record the exercise across the trust.
+     → [runbook](runbooks/build-the-second-forest.md)
   5. [#2417](https://github.com/Gerrrt/HomeLab/issues/2417) An EDR beyond Defender, on trial.
 
 ## last

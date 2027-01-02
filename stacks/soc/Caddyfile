@@ -6,7 +6,8 @@
 #    (ADR-0092): the Wazuh agent and the Velociraptor client of each. All four
 #    are staged on odin by scripts/stage-agent-msis.sh.
 #
-#    Served to ADR-0029's six and garuda (.62), and nothing else. odin is single-homed on VLAN
+#    Served to ADR-0029's six, zodiark (.58, ADR-0249) and garuda (.62), and
+#    nothing else. odin is single-homed on VLAN
 #    30, but Hicks reaches it over the 50 -> 30 rule, so the bind address alone
 #    would not hold the line. And each Velociraptor package carries the
 #    client config: the server URL, its CA and the enrolment nonce, which #864 took
@@ -23,7 +24,7 @@
 #    and nothing else (#1139). ADR-0030 named "a browser on Hicks" as the one
 #    consumer of each, but both were published straight from their containers
 #    on every address odin has, and odin is single-homed on VLAN 30. Traffic
-#    between VLAN 30 hosts never crosses pfSense, so every lab host — the six
+#    between VLAN 30 hosts never crosses pfSense, so every lab host — the seven
 #    the SOC watches among them — reached both login pages, and no firewall
 #    rule could say otherwise. The filter has to be on odin, and this is it.
 #    WireGuard peers (172.31.0.0/24) are not in the list, by decision: the
@@ -54,9 +55,9 @@
 		respond "ok" 200
 	}
 
-	# bahamut .50 through siren .55 and ixion .57, as
-	# ansible/inventory/hosts.yaml has them, and garuda (ADR-0092).
-	@agents remote_ip 10.0.30.50/31 10.0.30.52/31 10.0.30.54/31 10.0.30.57/32 10.0.30.62/32
+	# bahamut .50 through siren .55, ixion .57 and the second forest's zodiark
+	# .58, as ansible/inventory/hosts.yaml has them, and garuda (ADR-0092).
+	@agents remote_ip 10.0.30.50/31 10.0.30.52/31 10.0.30.54/31 10.0.30.57/32 10.0.30.58/32 10.0.30.62/32
 	handle @agents {
 		root * /srv/agent-msi
 		file_server

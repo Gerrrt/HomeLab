@@ -20,27 +20,24 @@
 # writes "<ansible_host> <type> <key>" to ansible/.known_hosts, which
 # group_vars/all.yaml names as the only known_hosts file ssh may use. The
 # file is replaced only when every read succeeds, so a failed run leaves the
-# last good file, not a partial one.
+# last good file, not a partial one. Given guest names, it reads only those and
+# keeps every other line, so a guest that is off or not built yet (ixion,
+# ADR-0245; zodiark, ADR-0249) does not stand in the way of one that was just rebuilt.
 #
-# --limit takes an Ansible host pattern, as the playbooks' --limit does, and
-# reads only those guests. Each of them must still succeed. Every other host
-# keeps the line it had, so a limited run unpins nothing. It is for a guest the
-# inventory names and nobody has built yet: without it, that one guest would
-# stop every refresh.
-#
-# WHEN. After `tofu apply` creates or replaces any of them, before the first
+# WHEN. After `tofu apply` creates or replaces any guest in the inventory, before the first
 # `ansible-playbook`. Until it runs, ansible/ refuses every guest whose key
 # changed: "REMOTE HOST IDENTIFICATION HAS CHANGED", which is the point.
 #
 # WHAT IT NEEDS. phoenix.env exported (PROXMOX_URL, PROXMOX_TOKEN_ID,
 # PROXMOX_TOKEN_SECRET), curl, jq, ansible-inventory, and the token holding
-# VM.GuestAgent.FileRead on each. That grant is the PhoenixHostKeys role on
+# VM.GuestAgent.FileRead on each of them. That grant is the PhoenixHostKeys role on
 # /pool/lab-domain (provision-lab-guests.md §2). It is not in PhoenixBuilder,
 # because PhoenixBuilder is granted on /vms, and FileRead there would let
 # phoenix read any file on any guest on Saruman, the SOC's included.
 #
 # Usage (from the repository root or anywhere):
-#   scripts/lab-known-hosts.sh [--limit PATTERN]
+#   scripts/lab-known-hosts.sh                  every guest in the inventory
+#   scripts/lab-known-hosts.sh <guest>...       only these
 set -euo pipefail
 
 die() { printf '\033[0;31merror:\033[0m %s\n' "$*" >&2; exit 1; }
@@ -50,18 +47,6 @@ ok() { printf '\033[0;32m  PASS\033[0m %s\n' "$*"; }
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 INVENTORY="${REPO}/ansible/inventory/hosts.yaml"
 OUT="${REPO}/ansible/.known_hosts"
-
-LIMIT=()
-while (($#)); do
-  case "$1" in
-    --limit)
-      [[ -n "${2:-}" ]] || die "--limit needs a host pattern, as ansible-playbook's does"
-      LIMIT=(--limit "$2")
-      shift 2
-      ;;
-    *) die "unknown argument: $1 (usage: lab-known-hosts.sh [--limit PATTERN])" ;;
-  esac
-done
 
 for v in PROXMOX_URL PROXMOX_TOKEN_ID PROXMOX_TOKEN_SECRET; do
   [[ -n "${!v:-}" ]] || die "${v} is unset — set -a; . ~/.config/proxmox/phoenix.env; set +a"
@@ -82,13 +67,26 @@ api_get() {
     | curl -K - -fsS --max-time 60 "${CURL_TLS[@]}" -G "$@" "${PROXMOX_URL}${path}"
 }
 
-hosts="$(ansible-inventory -i "${INVENTORY}" --list "${LIMIT[@]}" \
+hosts="$(ansible-inventory -i "${INVENTORY}" --list \
   | jq -r '._meta.hostvars | to_entries[] | "\(.key) \(.value.ansible_host // "-") \(.value.lab_host_key_file // "-")"')"
-[[ -n "${hosts}" ]] || die "no hosts in ${INVENTORY}${LIMIT[1]:+ matching ${LIMIT[1]}}"
+[[ -n "${hosts}" ]] || die "no hosts in ${INVENTORY}"
+if (($#)); then
+  chosen=""
+  for want in "$@"; do
+    line="$(awk -v n="${want}" '$1 == n' <<<"${hosts}")"
+    [[ -n "${line}" ]] || die "${want} is not in ${INVENTORY}"
+    chosen+="${line}"$'\n'
+  done
+  hosts="$(sort -u <<<"${chosen%$'\n'}")"
+fi
 guests="$(api_get /cluster/resources --data-urlencode type=vm)" || die "cannot list guests on ${PROXMOX_URL}"
 
 tmp="$(mktemp "${OUT}.XXXXXX")"
 trap 'rm -f "${tmp}"' EXIT
+# The pins of the guests that were not asked for.
+if (($#)) && [[ -f "${OUT}" ]]; then
+  awk 'NR == FNR { asked[$2]; next } !($1 in asked)' <(printf '%s\n' "${hosts}") "${OUT}" >"${tmp}"
+fi
 
 while read -r name addr key_file; do
   [[ "${addr}" != - ]] || die "${name} has no ansible_host in ${INVENTORY}"
@@ -126,11 +124,6 @@ while read -r name addr key_file; do
   printf '%s %s %s\n' "${addr}" "${ktype}" "${kblob}" >>"${tmp}"
   ok "${name} ${addr} (VMID ${vmid}): $(ssh-keygen -lf - <<<"${ktype} ${kblob}" | cut -d' ' -f2)"
 done <<<"${hosts}"
-
-# A limited run carries over the lines of the hosts it was not asked about.
-if ((${#LIMIT[@]})) && [[ -f "${OUT}" ]]; then
-  awk 'NR == FNR { read_now[$2]; next } !($1 in read_now)' <(printf '%s\n' "${hosts}") "${OUT}" >>"${tmp}"
-fi
 
 chmod 0644 "${tmp}"
 mv -f "${tmp}" "${OUT}"

@@ -1,7 +1,8 @@
 # Every guest this tree manages, and the pools that group them.
 #
 # ADR-0029's six domain guests (150-155), cloned from 911 and 912 and then
-# configured by ansible/ (ADR-0077). They were built by hand first, for #414.
+# configured by ansible/ (ADR-0077), and the second forest's one DC (158,
+# ADR-0249), which this tree made. The six were built by hand first, for #414.
 # #448 brings them here: they are imported once, so that `tofu destroy` can
 # remove them, and are then rebuilt from the templates (build-the-lab-domain.md,
 # "Rebuild from the pipeline").
@@ -86,6 +87,8 @@ locals {
       ramuh     = { vm_id = 153, template = 912, memory_mib = 6144, disk_gib = 80, startup = 4 }
       carbuncle = { vm_id = 154, template = 911, memory_mib = 4096, disk_gib = 64, startup = null }
       siren     = { vm_id = 155, template = 911, memory_mib = 4096, disk_gib = 64, startup = null }
+      # The only DC of ivalice.internal (ADR-0249). Not a member of the domain above.
+      zodiark = { vm_id = 158, template = 912, memory_mib = 4096, disk_gib = 60, startup = 5 }
     } :
     name => merge(g, {
       mac_address = var.guest_identities[name].mac_address
@@ -95,11 +98,11 @@ locals {
       cores   = try(g.cores, 2)
       linux   = false
       on_boot = g.startup != null
-      # `lab-domain` on all six, so no clone keeps its template's
+      # `lab-domain` on all seven, so no clone keeps its template's
       # `template;windows` (modules/guest/variables.tf). `on-demand` is what
       # the hand-built endpoints carry, and what an endpoint left running is
       # found by.
-      # `backup` because golem holds all six (ADR-0053), and
+      # `backup` because golem holds all seven (ADR-0053), and
       # GuestNotInBackupJob reads the tag.
       tags     = concat(["lab-domain", "backup"], g.startup == null ? ["on-demand"] : [])
       password = null

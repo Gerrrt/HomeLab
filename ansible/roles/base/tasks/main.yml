@@ -45,14 +45,14 @@
       Gateway: "{{ lab_gateway }}"
   register: base_static_probe
   check_mode: false
-  when: inventory_hostname in groups['dcs']
+  when: lab_role == 'dc'
 
 - name: Report the static address as a change, in check mode
   ansible.builtin.debug:
     msg: "{{ inventory_hostname }} would move to a static {{ ansible_host }}/{{ lab_prefix_length }}"
   changed_when: true
   when:
-    - inventory_hostname in groups['dcs']
+    - lab_role == 'dc'
     - not base_static_probe.output[0]
     - ansible_check_mode
 
@@ -72,7 +72,7 @@
         -DefaultGateway $Gateway | Out-Null
     parameters: *base_static_params
   when:
-    - inventory_hostname in groups['dcs']
+    - lab_role == 'dc'
     - not base_static_probe.output[0]
     - not ansible_check_mode
   async: 60
@@ -117,7 +117,7 @@
     name: dns_client
   vars:
     dns_client_servers: "{{ lab_dc_addresses }}"
-  when: inventory_hostname not in groups['dcs']
+  when: lab_role != 'dc'
 
 # UTC on every guest, hand-built or cloned, so that event times line up with
 # Wazuh, Velociraptor, Zeek and Prometheus without converting. The six built by
@@ -221,7 +221,7 @@
       Set-ItemProperty -LiteralPath $key -Name Fingerprint -Value (Get-Fingerprint $salt)
       Set-ItemProperty -LiteralPath $key -Name PasswordLastSet -Value ([string]$set)
     parameters:
-      Password: "{{ lab_admin_password if inventory_hostname in groups['dcs'] else lab_member_admin_password }}"
+      Password: "{{ lab_admin_password if lab_role == 'dc' else lab_member_admin_password }}"
   when: not domain_role_is_dc
   no_log: true
 

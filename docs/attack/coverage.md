@@ -7,7 +7,7 @@
 Against Enterprise ATT&CK 20.1. What a score means, and how to open
 [`layer.json`](layer.json) in the Navigator, is in [README.md](README.md).
 
-40 techniques: 0 configured, 19 proved in CI, 21 seen on the lab.
+41 techniques: 0 configured, 20 proved in CI, 21 seen on the lab.
 
 | Technique | Name | Tactics | Score | Evidence |
 | --- | --- | --- | --- | --- |
@@ -37,6 +37,7 @@ Against Enterprise ATT&CK 20.1. What a score means, and how to open
 | T1200 | Hardware Additions | initial-access | 2 | Loki UnknownDeviceOnTrustedSegment, proved in CI<br>Loki UnknownDeviceOnManagementSegment, proved in CI |
 | T1222 | File and Directory Permissions Modification | defense-impairment | 2 | Wazuh homelab-100105, proved in CI |
 | T1482 | Domain Trust Discovery | discovery | 3 | Wazuh homelab-nltest-domain-trusts, proved in CI<br>atomic 2e22641d, proved in CI<br>exercise 2026-12-31, seen on the lab<br>exercise 2026-12-08, seen on the lab |
+| T1484.002 | Trust Modification | defense-impairment, privilege-escalation | 2 | Wazuh homelab-100138, proved in CI |
 | T1543.002 | Systemd Service | persistence, privilege-escalation | 2 | Loki HostPersistenceChanged, proved in CI |
 | T1547.001 | Registry Run Keys / Startup Folder | persistence, privilege-escalation | 3 | atomic e55be3fd, proved in CI<br>exercise 2026-12-31, seen on the lab<br>exercise 2026-12-08, seen on the lab<br>exercise 2026-12-07, seen on the lab |
 | T1548.003 | Sudo and Sudo Caching | privilege-escalation | 2 | Wazuh homelab-100137, proved in CI<br>Loki SudoFailure, proved in CI<br>Loki HostCredentialTouched, proved in CI |

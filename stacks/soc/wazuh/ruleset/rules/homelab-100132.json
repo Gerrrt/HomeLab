@@ -6,7 +6,7 @@
   "metadata": {
     "title": "\\spoolss named pipe connected on domain controller {{host.name}}: Print Spooler coercion",
     "author": "HomeLab",
-    "description": "Sysmon pipe-connected (event 18) on the \\spoolss named pipe of a domain controller (bahamut or leviathan). A DC is trusted for unconstrained delegation, so with the spooler weakness on (ADR-0141) any domain user can drive MS-RPRN against it to coerce the DC's machine account into authenticating to a host of their choosing (PrinterBug / SpoolSample). A DC never prints, so any \\spoolss connection on one is the coercion; it is scoped to the DCs because a member server's own printing would be the connection there. Mirrors soc's local rule 100132. The event carries no source address, so it names the DC, not the coercer; pair it with the 4769/5145 that follow, or a Zeek MS-RPRN record, for the where.",
+    "description": "Sysmon pipe-connected (event 18) on the \\spoolss named pipe of a domain controller (bahamut, leviathan, or the second forest's zodiark). A DC is trusted for unconstrained delegation, so with the spooler weakness on (ADR-0141) any domain user can drive MS-RPRN against it to coerce the DC's machine account into authenticating to a host of their choosing (PrinterBug / SpoolSample). A DC never prints, so any \\spoolss connection on one is the coercion; it is scoped to the DCs because a member server's own printing would be the connection there. Mirrors soc's local rule 100132. The event carries no source address, so it names the DC, not the coercer; pair it with the 4769/5145 that follow, or a Zeek MS-RPRN record, for the where.",
     "references": [
       "https://attack.mitre.org/techniques/T1187/"
     ]
@@ -22,7 +22,7 @@
       "file.name|re": "(^|[\\\\])[Ss][Pp][Oo][Oo][Ll][Ss][Ss]$"
     },
     "selection_dc": {
-      "host.name|re": "^([Bb][Aa][Hh][Aa][Mm][Uu][Tt]|[Ll][Ee][Vv][Ii][Aa][Tt][Hh][Aa][Nn])([.].*)?$"
+      "host.name|re": "^([Bb][Aa][Hh][Aa][Mm][Uu][Tt]|[Ll][Ee][Vv][Ii][Aa][Tt][Hh][Aa][Nn]|[Zz][Oo][Dd][Ii][Aa][Rr][Kk])([.].*)?$"
     }
   },
   "falsepositives": [

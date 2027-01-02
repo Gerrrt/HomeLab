@@ -217,7 +217,7 @@ def weakness_accounts(path: pathlib.Path) -> list[str]:
 
 
 def domain_hosts(path: pathlib.Path) -> dict[str, str]:
-    """Each Windows machine's address in the lab domain, by name.
+    """Each lab Windows machine's address, by name, in either forest.
 
     Not the Linux member's (`lab_role: linux`): it logs no 4624, and nothing on
     it signs in to Windows over NTLM, so NTLM from it is a finding (ADR-0245).
@@ -1041,7 +1041,10 @@ def self_test() -> int:
     t(has(broken(lambda rs: rs["rules"].pop(REUSE_RULE)), "no homelab-100133.json"), "a missing reuse rule fails")
 
     t(
-        len(hosts) == 6 and hosts.get("bahamut") == "10.0.30.50" and hosts.get("siren") == "10.0.30.55",
+        len(hosts) == 7
+        and hosts.get("bahamut") == "10.0.30.50"
+        and hosts.get("siren") == "10.0.30.55"
+        and hosts.get("zodiark") == "10.0.30.58",
         "the inventory's machines are read with their address",
     )
     t(managed == ("gmsa-task", "ramuh"), "the gMSA is read with the machine that runs as it")

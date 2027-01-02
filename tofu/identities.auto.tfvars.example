@@ -15,6 +15,7 @@ guest_identities = {
   carbuncle    = { mac_address = "BC:24:11:00:00:9A", smbios_uuid = "00000000-0000-0000-0000-000000000154" }
   siren        = { mac_address = "BC:24:11:00:00:9B", smbios_uuid = "00000000-0000-0000-0000-000000000155" }
   ixion        = { mac_address = "BC:24:11:00:00:9C" }
+  zodiark      = { mac_address = "BC:24:11:00:00:9E", smbios_uuid = "00000000-0000-0000-0000-000000000158" }
   dot-debian   = { mac_address = "BC:24:11:00:00:BF" }
   dot-fedora   = { mac_address = "BC:24:11:00:00:C0" }
   dot-opensuse = { mac_address = "BC:24:11:00:00:C1" }

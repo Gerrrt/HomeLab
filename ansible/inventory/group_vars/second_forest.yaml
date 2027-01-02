@@ -1,0 +1,35 @@
+---
+# The second forest, ivalice.internal (ADR-0249). These override all.yaml for
+# zodiark, so the roles second-forest.yml shares with lab-domain.yml act on this
+# forest without knowing there are two.
+lab_domain: ivalice.internal
+lab_netbios: IVALICE
+# zodiark's ansible_host in inventory/hosts.yaml; readdress it in both.
+lab_dc_addresses: [10.0.30.58]
+
+# Its own passwords, from phoenix.env like the others. Never the first forest's:
+# one Administrator password for both would open each with the other's hash,
+# trust or no trust. second-forest.yml refuses to run while any two match.
+lab_admin_password: "{{ lookup('ansible.builtin.env', 'LAB_FOREST2_ADMIN_PASSWORD') }}"
+lab_dsrm_password: "{{ lookup('ansible.builtin.env', 'LAB_FOREST2_DSRM_PASSWORD') }}"
+lab_weak_password: "{{ lookup('ansible.builtin.env', 'LAB_FOREST2_WEAK_PASSWORD') }}"
+
+# No members and no tiers, so of the lab's GPOs only the DCs' audit policy.
+gpos_names: [Lab - Audit Domain Controllers]
+
+# No LAPS here, so its attributes are not in this schema and ds_audit would fail
+# looking them up. The write entries are the first forest's.
+ds_audit_attribute_reads:
+  - attribute: msDS-ManagedPassword
+    object_class: msDS-GroupManagedServiceAccount
+
+# The account to roast across the trust, made by roles/weakness_kerberoast.
+# Its switch has its own name, so that turning the first forest's kerberoast on
+# for verify.yml says nothing about this one. There is no Tier 1 OU here.
+weakness_kerberoast_state: "{{ second_forest_roast_state | default('absent') }}"
+lab_weakness_ou: "CN=Users,{{ lab_domain_dn }}"
+lab_weakness_kerberoast_account: "{{ lab_weakness_forest2_roast_account }}"
+lab_weakness_kerberoast_spn: "HTTP/ledger.{{ lab_domain }}"
+
+# The other end of the trust, as seen from this forest.
+lab_trust_partner_group: dc_primary

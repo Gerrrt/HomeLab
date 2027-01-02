@@ -985,6 +985,15 @@ Where things get broken on purpose.
   member ([ADR-0245](adr/0245-join-a-linux-host-to-the-lab-domain.md)), which
   is declared in `tofu/` and not built yet. It will be a static, set by
   cloud-init, and like the other domain members it resolves at the two DCs.
+- `10.0.30.58` and VMID 158 are reserved for `zodiark`, the one domain controller
+  of a second forest, `ivalice.internal`
+  ([ADR-0249](adr/0249-build-the-second-forest-as-one-dc-with-the-trust-as-a-switch.md)),
+  which is declared in `tofu/` and not built yet
+  ([`build-the-second-forest.md`](runbooks/build-the-second-forest.md)). It will
+  be a static set inside Windows, with a reservation for its first boot, as
+  `bahamut` and `leviathan` have. It resolves at itself and forwards to
+  `10.0.30.1`. Each forest forwards the other's zone only while the trust between
+  them is switched on, and Unbound has an override for neither.
 - `10.0.30.61` and VMID 161 are reserved for `diabolos`, the disposable
   investigation guest of
   [ADR-0071](adr/0071-run-disposable-investigations-on-a-guest-that-is-destroyed.md)

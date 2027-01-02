@@ -1,5 +1,5 @@
 ---
-# windows_exporter on all six, and the one firewall rule that lets alexander
+# windows_exporter on every lab Windows guest, and the one firewall rule that lets alexander
 # scrape it (runbook §7). Scraped, never published: ADR-0029.
 
 - name: Make the textfile directory

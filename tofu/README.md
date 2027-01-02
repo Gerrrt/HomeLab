@@ -29,8 +29,9 @@ tofu -chdir=tofu apply next.tfplan && rm tofu/next.tfplan
   neither is ever written to state.
 - `guests.tf` lists the guests. The pools are derived from them, so a pool
   lives exactly as long as a guest in it does. It holds ADR-0029's six domain
-  guests (150–155) and the domain's Linux member `ixion` (157, [ADR-0245]), in
-  the `lab-domain` pool, #920's on-demand dotfiles
+  guests (150–155), the domain's Linux member `ixion` (157, [ADR-0245]) and the
+  second forest's `zodiark` (158, [ADR-0249]), neither built yet, in the
+  `lab-domain` pool, #920's on-demand dotfiles
   VMs (191–198, [ADR-0090]), in the `dotfiles` pool, #921's always-on
   analyst workstation `garuda` (162, [ADR-0091]), in the `analyst` pool,
   #451's BloodHound guest `eden` (141, [ADR-0081]), in the `bloodhound` pool,
@@ -62,7 +63,7 @@ tofu -chdir=tofu apply next.tfplan && rm tofu/next.tfplan
   of those can fail.
 - **Full clones only**, because `packer build -force` rebuilds a template at
   the same VMID (ADR-0074).
-- **The six domain guests keep their MACs and SMBIOS UUIDs.** `morpheus`'s
+- **The `lab-domain` guests keep their MACs and SMBIOS UUIDs.** `morpheus`'s
   reservations are keyed by MAC. The UUID does not carry the endpoints'
   Windows activation (measured 2026-10-10); it is kept so a rebuilt guest
   differs in nothing that need not change.
@@ -84,5 +85,6 @@ tofu -chdir=tofu apply next.tfplan && rm tofu/next.tfplan
 [ADR-0214]: ../docs/adr/0214-run-a-durable-sliver-team-server-behind-cloud-redirectors.md
 [ADR-0215]: ../docs/adr/0215-add-defender-on-windows-targets-on-gandalfs-no-egress-bridge.md
 [ADR-0216]: ../docs/adr/0216-put-the-offensive-dev-vms-on-hicks-not-the-range.md
+[ADR-0249]: ../docs/adr/0249-build-the-second-forest-as-one-dc-with-the-trust-as-a-switch.md
 [ADR-0076]: ../docs/adr/0076-provision-lab-guests-with-opentofu-and-encrypt-its-state-from-the-first-apply.md
 [runbook]: ../docs/runbooks/provision-lab-guests.md

@@ -199,6 +199,13 @@
       "showSubtechniques": false
     },
     {
+      "techniqueID": "T1484.002",
+      "score": 2,
+      "comment": "Wazuh homelab-100138 (proved in CI): Domain trust created, removed or changed by ...",
+      "enabled": true,
+      "showSubtechniques": false
+    },
+    {
       "techniqueID": "T1543.002",
       "score": 2,
       "comment": "Loki HostPersistenceChanged (proved in CI): {{ $labels.host }}: {{ $labels.audit_exe }} (auid {{ $labels.audit_auid }}) changed {{ $labels.audit_key }}",

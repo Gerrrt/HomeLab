@@ -23,6 +23,10 @@ secret in `phoenix.env`) and
 >
 > [ADR-0245](0245-join-a-linux-host-to-the-lab-domain.md) adds two more, `keytab`
 > and `sudo_group`, on the domain's Linux member.
+>
+> [ADR-0249](0249-build-the-second-forest-as-one-dc-with-the-trust-as-a-switch.md)
+> adds two more in a second forest, the forest trust and one roastable account.
+> The text here is left as written, per ADR-0001 and ADR-0115.
 
 ## Context
 
