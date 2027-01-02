@@ -89,6 +89,12 @@
 > left as written, per ADR-0001 and ADR-0115.
 >
 > [!NOTE]
+> **`gjallarhorn`'s state is to be kept after all.**
+> [ADR-0245](0245-back-up-gjallarhorn-beside-ragnarok.md) (2027-01) puts it in
+> `ragnarok`'s backup job, so the note below no longer holds where it accepts
+> that state as losable. It is left as written.
+>
+> [!NOTE]
 > **`gjallarhorn` keeps state too, and it is not backed up.**
 > [ADR-0214](0214-run-a-durable-sliver-team-server-behind-cloud-redirectors.md)
 > (2026-12) makes `gjallarhorn`, the durable Sliver team server on
