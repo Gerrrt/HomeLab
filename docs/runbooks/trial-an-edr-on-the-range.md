@@ -8,7 +8,7 @@ or drop ([ADR-0246](../adr/0246-trial-elastic-defend-on-the-range-for-one-campai
 
 | Name | VMID | Template | OS | `vmbr1` address |
 | --- | --- | --- | --- | --- |
-| `garm` | 105 | 901 | Ubuntu 26.04 LTS | `172.30.30.105` |
+| `garm` | 106 | 901 | Ubuntu 26.04 LTS | `172.30.30.106` |
 
 `garm` is the Elastic stack (Elasticsearch, Kibana, Fleet Server) and a local
 artifact mirror. `grendel` (103) and `fafnir` (104) run the Elastic Agent with
@@ -31,18 +31,20 @@ and is sealed back onto `vmbr1` before a single target agent enrols.
 
 | What | Value | Why |
 | --- | --- | --- |
-| Server | `garm` (105, from 901) on `gandalf` | ADR-0246. One guest runs the whole single-node stack |
+| Server | `garm` (106, from 901) on `gandalf` | ADR-0246. One guest runs the whole single-node stack |
 | Bridge | `vmbr1` in the sealed state, `vmbr0` for §3 only | No egress for the targets; `garm` needs the internet once, to install (ADR-0014) |
-| Address | `172.30.30.105`, static via cloud-init, **no gateway** | An Ubuntu clone honours the cloud-init network, so unlike the Windows targets there is no in-guest step; no gateway keeps it off any route out |
+| Address | `172.30.30.106`, static via cloud-init, **no gateway** | An Ubuntu clone honours the cloud-init network, so unlike the Windows targets there is no in-guest step; no gateway keeps it off any route out |
 | Size | 4 cores, 12 GiB, 100 GiB on `range` | An estimate: Elastic publishes no single-node minimum. §1 measures it with the other on-demand guests off |
 | Power | On demand, tagged `edr`, `range`, `on-demand`; not `on_boot`, not backed up | A trial fixture, re-clonable, gone at teardown (ADR-0017) |
 | Pool | None | The range uses no pool; `gandalf`'s token holds no pool grant (ADR-0116) |
 | Stack | Elastic packages on the guest, **no `stacks/` entry** | A 30-day trial adds nothing to CI, the image pins or the CVE tracking (ADR-0242) |
 | Targets | `grendel` (Win 11) and `fafnir` (Server 2025), Defender controlled per §6 | The exception to ADR-0215 that ADR-0246 sets, rolled back at teardown |
 
-`garm` is declared in [`tofu/guests.tf`](../../tofu/guests.tf) as a fourth
-`range_guest`, which is why that module carries a per-guest `bridge`. The three
-other range guests stay on `vmbr0`, so only `garm` sits on the range bridge.
+`garm` is declared in [`tofu/guests.tf`](../../tofu/guests.tf) as a fifth
+`range_guest`, sitting on `vmbr1` through the per-guest `bridge` field that the
+web target `nidhogg` (105, #2414) added to that module. `ragnarok`,
+`fimbulwinter` and `gjallarhorn` stay on `vmbr0`; `garm` and `nidhogg` are the
+two range guests on the range bridge.
 
 ## 1. Preflight — the five gates
 
@@ -58,13 +60,14 @@ stop a wasted trial. Run 1–3 now; 4 and 5 come after the agents enrol (§6), a
    ```
 
    It must **create one VM**. `module.range_guest["ragnarok"]`,
-   `["fimbulwinter"]` and `["gjallarhorn"]`, and every `module.range_target`,
-   must not appear. The per-guest `bridge` this change introduces leaves the
-   three others at `vmbr0`, so none may show as changed. If the plan would
-   replace 130, 131, 132, 103 or 104, **stop**.
-2. **Free the memory.** `garm` wants 12 GiB. Power off `gjallarhorn` and the
-   three Linux targets (100–102) for the trial, and confirm `gandalf` has the
-   room, as root in `gandalf`'s **Shell**:
+   `["fimbulwinter"]`, `["gjallarhorn"]` and `["nidhogg"]`, and every
+   `module.range_target`, must not appear. `garm` reuses the module's existing
+   per-guest `bridge`, so the other range guests stay as they are and none may
+   show as changed. If the plan would replace 130, 131, 132, 105, 103 or 104,
+   **stop**.
+2. **Free the memory.** `garm` wants 12 GiB. Power off `gjallarhorn`, `nidhogg`
+   (if built) and the three Linux targets (100–102) for the trial, and confirm
+   `gandalf` has the room, as root in `gandalf`'s **Shell**:
 
    ```zsh
    free -g && qm list | awk '$3=="running"'
@@ -79,7 +82,7 @@ stop a wasted trial. Run 1–3 now; 4 and 5 come after the agents enrol (§6), a
 ## 2. The guest, from `phoenix`
 
 1. Add `garm`'s line to `tofu/identities.auto.tfvars`, beside the other range
-   guests, with the MAC the example gives it (`BC:24:11:00:00:69`, the VMID in
+   guests, with the MAC the example gives it (`BC:24:11:00:00:6A`, the VMID in
    hex). No SMBIOS UUID: a trial guest carries no bought activation. Then
    escrow the file again into `TOFU_GUEST_IDENTITIES`
    ([`provision-lab-guests.md`](provision-lab-guests.md)).
@@ -94,8 +97,8 @@ stop a wasted trial. Run 1–3 now; 4 and 5 come after the agents enrol (§6), a
    `vmbr1`; rather than edit the tree (and risk committing the override), create
    the guest as declared and move its NIC by hand.
 
-   Apply the plan gate one (§1) already produced. It creates VM 105 on `vmbr1`
-   with no DHCP, so the guest comes up with its static `172.30.30.105` and no
+   Apply the plan gate one (§1) already produced. It creates VM 106 on `vmbr1`
+   with no DHCP, so the guest comes up with its static `172.30.30.106` and no
    route — which is why the NIC move and the lease below are both needed:
 
    ```zsh
@@ -106,7 +109,7 @@ stop a wasted trial. Run 1–3 now; 4 and 5 come after the agents enrol (§6), a
    same `virtio=<MAC>`:
 
    ```zsh
-   cur=$(qm config 105 | sed -n 's/^net0: //p'); qm set 105 --net0 "$(printf '%s' "$cur" | sed 's/bridge=vmbr1/bridge=vmbr0/')"
+   cur=$(qm config 106 | sed -n 's/^net0: //p'); qm set 106 --net0 "$(printf '%s' "$cur" | sed 's/bridge=vmbr1/bridge=vmbr0/')"
    ```
 
    Change only the bridge, exactly as
@@ -114,13 +117,13 @@ stop a wasted trial. Run 1–3 now; 4 and 5 come after the agents enrol (§6), a
    without the MAC makes Proxmox mint a new one, which the next `tofu plan`
    reads as drift.
 
-   cloud-init has already written the static `172.30.30.105`/no-gateway config
+   cloud-init has already written the static `172.30.30.106`/no-gateway config
    (that is `garm`'s **sealed** `vmbr1` address, per `tofu/`), so on `vmbr0` it
    has no lease and no way to the internet. Add a temporary DHCP drop-in for the
    build window, as root in `gandalf`'s **Shell**:
 
    ```zsh
-   qm guest exec 105 -- bash -lc "printf 'network:\n  version: 2\n  ethernets:\n    eth0:\n      dhcp4: true\n' >/etc/netplan/99-build-dhcp.yaml && chmod 600 /etc/netplan/99-build-dhcp.yaml && netplan apply"
+   qm guest exec 106 -- bash -lc "printf 'network:\n  version: 2\n  ethernets:\n    eth0:\n      dhcp4: true\n' >/etc/netplan/99-build-dhcp.yaml && chmod 600 /etc/netplan/99-build-dhcp.yaml && netplan apply"
    ```
 
    Then read the lease and confirm it answers, from `phoenix`:
@@ -196,8 +199,8 @@ Still on `vmbr0`.
 1. Move the NIC back, as root in `gandalf`'s **Shell**, keeping the MAC:
 
    ```zsh
-   cur=$(qm config 105 | sed -n 's/^net0: //p'); qm set 105 --net0 "$(printf '%s' "$cur" | sed 's/bridge=vmbr0/bridge=vmbr1/')"
-   qm config 105 | grep '^net0:'
+   cur=$(qm config 106 | sed -n 's/^net0: //p'); qm set 106 --net0 "$(printf '%s' "$cur" | sed 's/bridge=vmbr0/bridge=vmbr1/')"
+   qm config 106 | grep '^net0:'
    ```
 
    The line must carry the same `virtio=<MAC>` with `bridge=vmbr1`.
@@ -206,7 +209,7 @@ Still on `vmbr0`.
    **Shell**:
 
    ```zsh
-   qm guest exec 105 -- bash -lc "rm -f /etc/netplan/99-build-dhcp.yaml; ip addr flush dev eth0; ip addr add 172.30.30.105/24 dev eth0"
+   qm guest exec 106 -- bash -lc "rm -f /etc/netplan/99-build-dhcp.yaml; ip addr flush dev eth0; ip addr add 172.30.30.106/24 dev eth0"
    ```
 
    With `99-build-dhcp.yaml` gone, cloud-init's static/no-gateway config is the
@@ -215,7 +218,7 @@ Still on `vmbr0`.
 3. **Gate three — no default route.** On `garm`:
 
    ```zsh
-   qm guest exec 105 -- ip route
+   qm guest exec 106 -- ip route
    ```
 
    No `default` line. A `tofu plan` now must show no change for `garm` (its NIC
@@ -242,7 +245,7 @@ first, so the campaign starts from a known state
      ```
 
 2. **Install and enrol the agent** on each target from the staged installer,
-   against Fleet on `garm` (`https://172.30.30.105:8220`), with that policy's
+   against Fleet on `garm` (`https://172.30.30.106:8220`), with that policy's
    **enrolment token** (Fleet → the `range-win11` / `range-server` policy) and
    the **Fleet Server CA** (`--certificate-authorities`, as the CA is
    self-signed) — not the §3 service token. Run it in-guest with

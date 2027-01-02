@@ -17,9 +17,10 @@
 # (171, 172), in the `dev` pool.
 #
 # On gandalf, through its provider alias and in no pool: the range's
-# ragnarok (130), fimbulwinter (131), gjallarhorn (132) and ADR-0246's trial
-# EDR server garm (105), and ADR-0215's Windows targets grendel (103) and
-# fafnir (104). Each block below says more.
+# ragnarok (130), fimbulwinter (131) and gjallarhorn (132), ADR-0215's
+# Windows targets grendel (103) and fafnir (104), the web target nidhogg
+# (105), and ADR-0246's trial EDR server garm (106). Each block below says
+# more.
 #
 # Beside them is the proof guest, declared only under -var proof=true. It
 # exists to put a real secret, a cloud-init password, into real state, so the
@@ -338,10 +339,18 @@ module "guest" {
 # per-exercise redirector are build-gjallarhorn.md's, not this tree's; here it
 # is only the guest.
 #
-# garm (105), the Elastic server for one 30-day EDR trial (ADR-0246). The one
-# guest here whose net0 is on vmbr1: it has to sit beside grendel and fafnir,
-# which have no route off that bridge, and it has no gateway either. Its VMID is
-# its last octet, as theirs is. It is on vmbr0 once, for the build window in
+# nidhogg (105), the web and API target (ADR-0226 item 3, #2414): OWASP crAPI
+# with Juice Shop beside it. A target, so its one NIC is on vmbr1 and it has
+# NO gateway, like the Windows targets below; it is in this map and not theirs
+# because it is a Linux clone, whose address cloud-init does set. phoenix's key
+# reaches it only through ragnarok (`ssh -J`), which is how
+# scripts/stage-web-target.sh brings in Docker and the images
+# (build-nidhogg.md). On demand, unwatched and not backed up (ADR-0017).
+#
+# garm (106), the Elastic server for one 30-day EDR trial (ADR-0246). Like
+# nidhogg its net0 is on vmbr1, beside grendel and fafnir, which have no route
+# off that bridge, and it has no gateway either. Its VMID is its last octet, as
+# theirs is. It is on vmbr0 once, for the build window in
 # trial-an-edr-on-the-range.md, moved by hand and moved back, so what is
 # declared here is the sealed state. On demand, not backed up, and destroyed
 # after the trial unless ADR-0246's verdict is to keep it.
@@ -357,11 +366,11 @@ locals {
       vm_id          = 130
       on_boot        = true
       template       = 902
+      bridge         = "vmbr0"
       secure_boot    = false
       cores          = 6
       memory_mib     = 12288
       disk_gib       = 64
-      bridge         = "vmbr0"
       tags           = ["attack", "range"]
       username       = "kali"
       ssh_keys       = [trimspace(file(pathexpand(var.ssh_public_key_file))), trimspace(file(pathexpand(var.ragnarok_operator_key_file)))]
@@ -374,11 +383,11 @@ locals {
       vm_id          = 131
       on_boot        = true
       template       = 901
+      bridge         = "vmbr0"
       secure_boot    = true
       cores          = 4
       memory_mib     = 8192
       disk_gib       = 32
-      bridge         = "vmbr0"
       tags           = ["bloodhound", "range"]
       username       = "garnet"
       ssh_keys       = [trimspace(file(pathexpand(var.ssh_public_key_file))), trimspace(file(pathexpand(var.eden_operator_key_file)))]
@@ -391,11 +400,11 @@ locals {
       vm_id          = 132
       on_boot        = false
       template       = 901
+      bridge         = "vmbr0"
       secure_boot    = true
       cores          = 2
       memory_mib     = 6144
       disk_gib       = 40
-      bridge         = "vmbr0"
       tags           = ["c2", "range", "on-demand"]
       username       = "gerrrt"
       ssh_keys       = [trimspace(file(pathexpand(var.ssh_public_key_file)))]
@@ -404,21 +413,38 @@ locals {
       ipv4           = { address = "10.0.30.33/24", gateway = "10.0.30.1" }
       dns_servers    = ["10.0.30.1"]
     }
-    garm = {
+    nidhogg = {
       vm_id          = 105
       on_boot        = false
       template       = 901
-      secure_boot    = true
-      cores          = 4
-      memory_mib     = 12288
-      disk_gib       = 100
       bridge         = "vmbr1"
-      tags           = ["edr", "range", "on-demand"]
+      secure_boot    = true
+      cores          = 2
+      memory_mib     = 4096
+      disk_gib       = 40
+      tags           = ["target", "linux", "on-demand"]
       username       = "gerrrt"
       ssh_keys       = [trimspace(file(pathexpand(var.ssh_public_key_file)))]
       extra_networks = []
       data_disks     = []
       ipv4           = { address = "172.30.30.105/24", gateway = null }
+      dns_servers    = []
+    }
+    garm = {
+      vm_id          = 106
+      on_boot        = false
+      template       = 901
+      bridge         = "vmbr1"
+      secure_boot    = true
+      cores          = 4
+      memory_mib     = 12288
+      disk_gib       = 100
+      tags           = ["edr", "range", "on-demand"]
+      username       = "gerrrt"
+      ssh_keys       = [trimspace(file(pathexpand(var.ssh_public_key_file)))]
+      extra_networks = []
+      data_disks     = []
+      ipv4           = { address = "172.30.30.106/24", gateway = null }
       dns_servers    = []
     }
   }
@@ -452,12 +478,12 @@ module "range_guest" {
   name           = each.key
   node           = "gandalf"
   datastore      = "range"
+  bridge         = each.value.bridge
   vm_id          = each.value.vm_id
   template       = each.value.template
   cores          = each.value.cores
   memory_mib     = each.value.memory_mib
   disk_gib       = each.value.disk_gib
-  bridge         = each.value.bridge
   linux          = true
   on_boot        = each.value.on_boot
   secure_boot    = each.value.secure_boot

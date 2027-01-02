@@ -67,11 +67,12 @@ Nothing is bought, and nothing is fed to the SOC.**
 
 ### 1. The server: `garm`
 
-- `garm`, VMID 105, a clone of Ubuntu template 901 on `gandalf`, at
-  `172.30.30.105` on `vmbr1` with **no gateway**. The hound at Hel's gate,
-  beside the range's other Norse names; VMID 105 is its last octet, as the
-  targets' are. Declared in `tofu/guests.tf` as a fourth `range_guest`, which
-  is why that module gains a per-guest `bridge`.
+- `garm`, VMID 106, a clone of Ubuntu template 901 on `gandalf`, at
+  `172.30.30.106` on `vmbr1` with **no gateway**. The hound at Hel's gate,
+  beside the range's other Norse names; VMID 106 is its last octet, as the
+  targets' are. Declared in `tofu/guests.tf` as a `range_guest`, sitting on
+  `vmbr1` through the per-guest `bridge` field that `nidhogg` (#2414) added to
+  that module.
 - 4 cores, 12 GiB, 100 GiB on `range`. On demand, tagged `edr`, `range`,
   `on-demand`; not `on_boot`, not backed up. The size is an estimate: Elastic
   publishes no single-node minimum, so the runbook measures it and the trial
@@ -146,9 +147,9 @@ runbook; the finished record is a new file in `docs/exercises/`.
 ## Consequences
 
 - **One guest is added to `tofu/` and the current-state docs**, marked planned,
-  and removed again on a *drop* or *buy* verdict. The guest module gains a
-  per-guest `bridge`; the three existing range guests keep `vmbr0`, so their
-  plans do not change.
+  and removed again on a *drop* or *buy* verdict. It reuses the per-guest
+  `bridge` field the module already carries for `nidhogg`; `ragnarok`,
+  `fimbulwinter` and `gjallarhorn` keep `vmbr0`, so their plans do not change.
 - **ADR-0215 stands**, with the single, recorded, time-limited exception above.
   ADR-0029's guest count is unaffected: `garm` is a range guest on `gandalf`,
   not a lab-domain guest, and it is temporary.

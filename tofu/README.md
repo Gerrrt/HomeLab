@@ -39,8 +39,10 @@ tofu -chdir=tofu apply next.tfplan && rm tofu/next.tfplan
   through the provider's `gandalf` alias, it holds the range's attack VM
   `ragnarok` (130, [ADR-0116]), its BloodHound guest `fimbulwinter` (131,
   [ADR-0213]) and the Sliver team server `gjallarhorn` (132, [ADR-0214]),
-  in no pool, the trial EDR server `garm` (105, [ADR-0246]), and the Defender-on Windows targets `grendel` (103) and
-  `fafnir` (104, [ADR-0215]) on `vmbr1`. `scripts/finish-attack-vm.sh`
+  in no pool, and on `vmbr1` the Defender-on Windows targets `grendel` (103)
+  and `fafnir` (104, [ADR-0215]), the web target `nidhogg` (105,
+  [`build-nidhogg.md`](../docs/runbooks/build-nidhogg.md)) and the trial EDR
+  server `garm` (106, [ADR-0246]). `scripts/finish-attack-vm.sh`
   finishes and proves `ragnarok` after every apply.
 - `identities.auto.tfvars` holds each guest's MAC and SMBIOS UUID. It exists
   only on `phoenix`, is gitignored, and is escrowed in

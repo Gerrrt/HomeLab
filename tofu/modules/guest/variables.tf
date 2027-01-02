@@ -173,7 +173,7 @@ variable "ipv4" {
     gateway = string
   })
   default     = null
-  description = "A static address in CIDR form and its gateway, written to cloud-init. A null gateway writes none, for a guest on the routeless vmbr1 (garm, ADR-0246). Null is DHCP from morpheus's reservation, as every other Linux guest has."
+  description = "A static address in CIDR form and its gateway, written to cloud-init. A null gateway writes none: nidhogg and garm, on the routeless vmbr1. Null is DHCP from morpheus's reservation, as every other Linux guest has."
 }
 
 variable "dns_servers" {
