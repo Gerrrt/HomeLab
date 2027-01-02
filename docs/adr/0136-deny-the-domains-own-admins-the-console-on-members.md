@@ -12,6 +12,9 @@ and [ADR-0077](0077-configure-the-lab-domain-with-ansible-from-phoenix.md)
 > `AD\Administrator`, so the pipeline does not depend on it. The rights
 > decided here are unchanged. The text here is left as written, per ADR-0001
 > and ADR-0115.
+>
+> Extended by [ADR-0246](0246-deny-domain-admins-network-logon-on-members-and-give-the-servers-a-tier-1-group.md),
+> which refuses them network logon as well.
 
 ## Context
 
