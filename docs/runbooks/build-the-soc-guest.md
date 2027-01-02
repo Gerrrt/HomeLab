@@ -594,7 +594,9 @@ All four must read `no`.
 
 **The pipeline's MSIs come from this guest (#1068).** The stack's `caddy`
 service (container `soc-agent-msi`) serves `${SOC_DATA_DIR}/agent-msi` on port 8448, to the six domain
-addresses (`.50`–`.55`), the second forest's `zodiark` (`.58`,
+addresses (`.50`–`.55`), `ixion` (`.57`,
+[ADR-0251](../adr/0251-join-a-linux-host-to-the-lab-domain.md)), the second
+forest's `zodiark` (`.58`,
 [ADR-0249](../adr/0249-build-the-second-forest-as-one-dc-with-the-trust-as-a-switch.md)) and `garuda` (`.62`,
 [ADR-0092](../adr/0092-enrol-garuda-in-odins-soc-with-debian-packages-staged-on-odin.md)),
 and nobody else. What it serves is staged by one script, run as root on `odin`
@@ -608,9 +610,9 @@ It reads the versions and sha256s from
 [`roles/soc_agents/defaults/main.yml`](../../ansible/roles/soc_agents/defaults/main.yml).
 It fetches the Wazuh MSI from the vendor, and finds the Velociraptor MSI this
 server repacked by its hash in the datastore. It refuses either if the hash is
-not the pinned one. For `garuda` it also stages the Wazuh agent `.deb`, pinned
+not the pinned one. For `garuda` and `ixion` it also stages the Wazuh agent `.deb`, pinned
 in `stacks/soc/linux-agents.yaml`, and a Velociraptor client `.deb` this server
-builds with its config inside, whose sha256 it prints for `garuda`'s install to
+builds with its config inside, whose sha256 it prints for both installs to
 check against. Run it once after the first `make up`, and again after any
 bump of either pin. A Velociraptor upgrade that means a new client MSI is two
 steps: run *Server.Utils.CreateMSI*, then move the role's pins to what it
@@ -666,7 +668,7 @@ can be rotated with one `make secrets-edit STACK=soc` and one `make up`.
 Confirm in the dashboard: *Agents* shows four active while the servers run
 and six during a session, and each server's events arrive in *Discover*.
 
-**What each agent reads.** Two sources:
+**What each Windows agent reads.** Two sources:
 
 - the MSI's own config (`ossec.conf` on the agent), which collects
   Application, Security and System;
@@ -675,6 +677,13 @@ and six during a session, and each server's events arrive in *Discover*.
   which the manager serves. It adds the Sysmon channel that
   [ADR-0080](../adr/0080-record-the-lab-domain-with-sysmon-and-capture-on-demand-with-pktmon.md)
   put on every guest (#1035).
+
+`ixion`'s agent is in a second group, `linux-members`, whose own
+[`agent.conf`](../../stacks/soc/wazuh/manager/shared/linux-members/agent.conf)
+reads auditd's log
+([ADR-0251](../adr/0251-join-a-linux-host-to-the-lab-domain.md)). The manager
+can serve that file only if it owns the group's directory, which the stack's
+`post_start` hook sees to. The hook needs Compose 2.30 or later.
 
 An agent picks up a change to the shared file by itself and restarts to apply
 it. The dashboard's agent page says whether its group configuration is synced,

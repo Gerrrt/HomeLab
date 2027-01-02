@@ -14,14 +14,15 @@
 # rebuild, and a key the network presents is checked against them.
 #
 # WHAT IT DOES. For each host in ansible/inventory/hosts.yaml it finds the
-# guest of that name in /cluster/resources and reads
-# C:\ProgramData\ssh\ssh_host_ed25519_key.pub through agent/file-read. It
+# guest of that name in /cluster/resources and reads its ed25519 public key
+# through agent/file-read, from the path the inventory gives as
+# lab_host_key_file (one for Windows, one for ixion). It
 # writes "<ansible_host> <type> <key>" to ansible/.known_hosts, which
 # group_vars/all.yaml names as the only known_hosts file ssh may use. The
 # file is replaced only when every read succeeds, so a failed run leaves the
 # last good file, not a partial one. Given guest names, it reads only those and
-# keeps every other line, so a guest that is off or not built yet (zodiark,
-# ADR-0249) does not stand in the way of one that was just rebuilt.
+# keeps every other line, so a guest that is off or not built yet (ixion,
+# ADR-0251; zodiark, ADR-0249) does not stand in the way of one that was just rebuilt.
 #
 # WHEN. After `tofu apply` creates or replaces any guest in the inventory, before the first
 # `ansible-playbook`. Until it runs, ansible/ refuses every guest whose key
@@ -46,7 +47,6 @@ ok() { printf '\033[0;32m  PASS\033[0m %s\n' "$*"; }
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 INVENTORY="${REPO}/ansible/inventory/hosts.yaml"
 OUT="${REPO}/ansible/.known_hosts"
-KEY_FILE='C:\ProgramData\ssh\ssh_host_ed25519_key.pub'
 
 for v in PROXMOX_URL PROXMOX_TOKEN_ID PROXMOX_TOKEN_SECRET; do
   [[ -n "${!v:-}" ]] || die "${v} is unset — set -a; . ~/.config/proxmox/phoenix.env; set +a"
@@ -68,7 +68,7 @@ api_get() {
 }
 
 hosts="$(ansible-inventory -i "${INVENTORY}" --list \
-  | jq -r '._meta.hostvars | to_entries[] | "\(.key) \(.value.ansible_host // "")"')"
+  | jq -r '._meta.hostvars | to_entries[] | "\(.key) \(.value.ansible_host // "-") \(.value.lab_host_key_file // "-")"')"
 [[ -n "${hosts}" ]] || die "no hosts in ${INVENTORY}"
 if (($#)); then
   chosen=""
@@ -88,8 +88,9 @@ if (($#)) && [[ -f "${OUT}" ]]; then
   awk 'NR == FNR { asked[$2]; next } !($1 in asked)' <(printf '%s\n' "${hosts}") "${OUT}" >"${tmp}"
 fi
 
-while read -r name addr; do
-  [[ -n "${addr}" ]] || die "${name} has no ansible_host in ${INVENTORY}"
+while read -r name addr key_file; do
+  [[ "${addr}" != - ]] || die "${name} has no ansible_host in ${INVENTORY}"
+  [[ "${key_file}" != - ]] || die "${name} has no lab_host_key_file in ansible/inventory/group_vars"
   # Exactly one guest of that name. Two would mean a stray clone, and reading
   # the wrong one's key would pin a guest ansible/ is not about to talk to.
   match="$(jq -c --arg n "${name}" '[.data[] | select(.name == $n and .template != 1)]' <<<"${guests}")"
@@ -109,17 +110,17 @@ while read -r name addr; do
   # 2026-10-06. A token without FileRead fails all three the same way.
   body=""
   for try in 1 2 3; do
-    body="$(api_get "/nodes/${node}/qemu/${vmid}/agent/file-read" --data-urlencode "file=${KEY_FILE}")" && break
+    body="$(api_get "/nodes/${node}/qemu/${vmid}/agent/file-read" --data-urlencode "file=${key_file}")" && break
     body=""
     ((try < 3)) && sleep 5
   done
   [[ -n "${body}" ]] \
     || die "${name} (${vmid}): agent/file-read failed three times — is the agent running, and does the token hold VM.GuestAgent.FileRead there?"
-  # The file ends "system@<name>\r\n". Keep the type and the key: the comment
+  # On Windows the file ends "system@<name>\r\n". Keep the type and the key: the comment
   # is the guest's to choose, and the CR would end up inside the key.
   read -r ktype kblob _ <<<"$(jq -r '.data.content' <<<"${body}" | tr -d '\r')"
   [[ "${ktype}" == ssh-ed25519 && "${kblob}" =~ ^[A-Za-z0-9+/]{68}$ ]] \
-    || die "${name} (${vmid}): ${KEY_FILE} is not an ed25519 public key"
+    || die "${name} (${vmid}): ${key_file} is not an ed25519 public key"
   printf '%s %s %s\n' "${addr}" "${ktype}" "${kblob}" >>"${tmp}"
   ok "${name} ${addr} (VMID ${vmid}): $(ssh-keygen -lf - <<<"${ktype} ${kblob}" | cut -d' ' -f2)"
 done <<<"${hosts}"

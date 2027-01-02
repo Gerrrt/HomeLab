@@ -504,6 +504,66 @@
       "expect": "homelab-100133"
     },
     {
+      "name": "a Kerberos sign-in to titan as svc-linux, with the ticket its keytab bought on ixion, fires homelab-100133",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "titan",
+      "data": {
+        "SubjectUserName": "-",
+        "TargetUserName": "svc-linux",
+        "TargetDomainName": "AD.MATRIX.ELYSIUM",
+        "LogonType": "3",
+        "AuthenticationPackageName": "Kerberos",
+        "IpAddress": "10.0.30.57"
+      },
+      "expect": "homelab-100133"
+    },
+    {
+      "name": "a sign-in to titan as svc-linux from ramuh, which runs nothing as it, fires homelab-100133",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "titan",
+      "data": {
+        "SubjectUserName": "-",
+        "TargetUserName": "svc-linux",
+        "TargetDomainName": "AD.MATRIX.ELYSIUM",
+        "LogonType": "3",
+        "AuthenticationPackageName": "Kerberos",
+        "IpAddress": "10.0.30.53"
+      },
+      "expect": "homelab-100133"
+    },
+    {
+      "name": "a sign-in to ramuh as svc-linux over loopback fires homelab-100133",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "ramuh",
+      "data": {
+        "SubjectUserName": "-",
+        "TargetUserName": "svc-linux",
+        "TargetDomainName": "AD.MATRIX.ELYSIUM",
+        "LogonType": "3",
+        "AuthenticationPackageName": "Kerberos",
+        "IpAddress": "127.0.0.1"
+      },
+      "expect": "homelab-100133"
+    },
+    {
+      "name": "a sign-in on ramuh as svc-linux with no address fires homelab-100133",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "ramuh",
+      "data": {
+        "SubjectUserName": "-",
+        "TargetUserName": "svc-linux",
+        "TargetDomainName": "AD.MATRIX.ELYSIUM",
+        "LogonType": "3",
+        "AuthenticationPackageName": "Kerberos",
+        "IpAddress": "-"
+      },
+      "expect": "homelab-100133"
+    },
+    {
       "name": "a sign-in as an account whose name only starts like svc-sql fires homelab-100134, not 100133",
       "event": 4624,
       "outcome": "success",
@@ -650,6 +710,21 @@
         "LogonType": "3",
         "AuthenticationPackageName": "NTLM",
         "IpAddress": "fe80::1234"
+      },
+      "expect": "homelab-100134"
+    },
+    {
+      "name": "an ordinary user's NTLM sign-in to titan from ixion, which uses only Kerberos, fires homelab-100134",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "titan",
+      "data": {
+        "SubjectUserName": "-",
+        "TargetUserName": "jsmith",
+        "TargetDomainName": "AD",
+        "LogonType": "3",
+        "AuthenticationPackageName": "NTLM",
+        "IpAddress": "10.0.30.57"
       },
       "expect": "homelab-100134"
     },

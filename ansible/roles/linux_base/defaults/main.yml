@@ -1,0 +1,13 @@
+---
+linux_base_packages:
+  - acl
+  - adcli
+  - bind9-dnsutils
+  - chrony
+  - krb5-user
+  - libnss-sss
+  - libpam-sss
+  - python3-apt
+  - sssd-ad
+  - sssd-tools
+  - curl  # verify.yml asks the exporter with it

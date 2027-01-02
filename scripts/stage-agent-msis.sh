@@ -2,7 +2,8 @@
 #
 # Put the agent installers into the directory the SOC stack's caddy service
 # (container soc-agent-msi) serves on :8448: the two MSIs roles/soc_agents
-# fetches (#1068), and the two Debian packages garuda installs (ADR-0092). Run on odin, as root, from the
+# fetches (#1068), and the two Debian packages garuda and ixion install
+# (ADR-0092, ADR-0251). Run on odin, as root, from the
 # repository checkout, after `make up STACK=soc` and after any bump of either
 # pin in ansible/roles/soc_agents/defaults/main.yml or stacks/soc/linux-agents.yaml,
 # and after the Velociraptor server's image is bumped.
@@ -25,7 +26,7 @@
 #                 client's. If none matches, the pin and the server have moved
 #                 apart, and that is for a person to settle.
 #
-# AND FOR GARUDA, the same two as Debian packages:
+# AND FOR GARUDA AND IXION, the same two as Debian packages:
 #   Wazuh         the vendor's .deb from its apt pool, pinned by version and
 #                 sha256 in stacks/soc/linux-agents.yaml.
 #   Velociraptor  a .deb the server builds: its client config, dumped with
@@ -34,7 +35,8 @@
 #                 build is not byte-reproducible, so it has no pin; one already
 #                 staged for the running server's version is kept rather than
 #                 rebuilt, and its sha256 is printed here. garuda's runbook
-#                 checks the downloaded file against that hash.
+#                 checks the downloaded file against that hash, and ixion's
+#                 role does, from LAB_VELOCIRAPTOR_DEB_SHA256.
 #
 # The MSIs are written as <name>-<version>.msi and the packages as
 # <name>_<version>_amd64.deb, mode 0644, and anything else in the directory is

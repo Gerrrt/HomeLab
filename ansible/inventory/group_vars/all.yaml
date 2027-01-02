@@ -29,6 +29,10 @@ ansible_ssh_common_args: >-
   -o StrictHostKeyChecking=yes
   -o ServerAliveInterval=5
   -o ServerAliveCountMax=3
+# Where a guest keeps the host key scripts/lab-known-hosts.sh reads. The Linux
+# member overrides this and the four connection settings above
+# (group_vars/linux_members.yaml).
+lab_host_key_file: C:\ProgramData\ssh\ssh_host_ed25519_key.pub
 
 # --- ADR-0029, encoded, not re-decided --------------------------------------
 lab_domain: ad.matrix.elysium
@@ -111,7 +115,7 @@ lab_wazuh_registration_password: "{{ lookup('ansible.builtin.env', 'LAB_WAZUH_RE
 # roles/soc_agents needs it only for an agent without the manager's CA.
 lab_wazuh_enrollment_token: "{{ lookup('ansible.builtin.env', 'LAB_WAZUH_ENROLLMENT_TOKEN') }}"
 # Where the guests fetch the two agent MSIs: the SOC stack's caddy service on odin
-# (container soc-agent-msi), which answers their addresses and garuda's
+# (container soc-agent-msi), which answers their addresses, ixion's and garuda's
 # (#1068, ADR-0092; garuda takes two .debs by its runbook, not from here). It serves what
 # scripts/stage-agent-msis.sh put there, named by the pinned versions in
 # roles/soc_agents/defaults/main.yml, so a bump there needs that script re-run
@@ -132,9 +136,10 @@ soc_agents_velociraptor_msi_url: >-
 # dcsync and delegation exercises. Like every secret it comes from phoenix.env,
 # never this tree, and the dedicated accounts share it. A role refuses to
 # enable a weakness while it is unset. Nothing is enabled by default: a plain
-# run leaves all seventeen absent, which is #449's negative test. Three (ADR-0141)
+# run leaves all nineteen absent, which is #449's negative test. Three (ADR-0141)
 # are shipped defaults on the DCs: a plain run turns MAQ and Spooler off, and
-# leaves LDAP signing enforced. laps and gmsa are #2412's.
+# leaves LDAP signing enforced. laps and gmsa are #2412's, and keytab and
+# sudo_group, on the Linux member, are #2415's.
 lab_weak_password: "{{ lookup('ansible.builtin.env', 'LAB_WEAK_PASSWORD') }}"
 # The dedicated accounts model Tier 1 service identities, so they live in the
 # Tier 1 OU the skeleton already owns; absent deletes them and the OU stays.
@@ -281,6 +286,24 @@ lab_weakness_acl_writedacl_account: svc-sql
 # removes only the membership.
 lab_weakness_localadmin_account: svc-sql
 lab_weakness_localadmin_computer: RAMUH
+
+# --- The Linux member (#2415, ADR-0251) -------------------------------------
+# Here and not in group_vars/linux_members.yaml because bahamut reads them too:
+# roles/weakness_keytab makes the account there, and verify.yml proves it.
+#
+# The one population group that may sign in to ixion, unprivileged. It is the
+# foothold every exercise on ixion starts from, so it is not a weakness tag.
+lab_linux_signin_group: Engineering
+# Everything the keytab exercise leaves on ixion, and the directory auditd
+# watches for it. It exists, empty, while the weakness is off: an audit rule
+# on a directory that is not there does not load.
+lab_linux_dir: /etc/lab
+# keytab: a service account whose keytab was left readable by every local user.
+lab_weakness_keytab_account: svc-linux
+lab_weakness_keytab_file: "{{ lab_linux_dir }}/{{ lab_weakness_keytab_account }}.keytab"
+# sudo_group: a directory group given every command as root on ixion.
+lab_weakness_sudo_group: "{{ lab_linux_signin_group }}"
+lab_weakness_sudo_group_file: /etc/sudoers.d/50-lab-sudo-group
 
 # --- The second forest (ADR-0249) --------------------------------------------
 # Its own values are in group_vars/second_forest.yaml. Two are here instead.

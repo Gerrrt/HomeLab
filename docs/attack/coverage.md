@@ -7,7 +7,7 @@
 Against Enterprise ATT&CK 20.1. What a score means, and how to open
 [`layer.json`](layer.json) in the Navigator, is in [README.md](README.md).
 
-39 techniques: 0 configured, 18 proved in CI, 21 seen on the lab.
+41 techniques: 0 configured, 20 proved in CI, 21 seen on the lab.
 
 | Technique | Name | Tactics | Score | Evidence |
 | --- | --- | --- | --- | --- |
@@ -40,8 +40,9 @@ Against Enterprise ATT&CK 20.1. What a score means, and how to open
 | T1484.002 | Trust Modification | defense-impairment, privilege-escalation | 2 | Wazuh homelab-100138, proved in CI |
 | T1543.002 | Systemd Service | persistence, privilege-escalation | 2 | Loki HostPersistenceChanged, proved in CI |
 | T1547.001 | Registry Run Keys / Startup Folder | persistence, privilege-escalation | 3 | atomic e55be3fd, proved in CI<br>exercise 2026-12-31, seen on the lab<br>exercise 2026-12-08, seen on the lab<br>exercise 2026-12-07, seen on the lab |
-| T1548.003 | Sudo and Sudo Caching | privilege-escalation | 2 | Loki SudoFailure, proved in CI<br>Loki HostCredentialTouched, proved in CI |
+| T1548.003 | Sudo and Sudo Caching | privilege-escalation | 2 | Wazuh homelab-100141, proved in CI<br>Loki SudoFailure, proved in CI<br>Loki HostCredentialTouched, proved in CI |
 | T1550.003 | Pass the Ticket | lateral-movement | 3 | exercise 2026-12-28, seen on the lab<br>exercise 2026-12-23, seen on the lab |
+| T1552.001 | Credentials In Files | credential-access | 2 | Wazuh homelab-100139, proved in CI |
 | T1552.004 | Private Keys | credential-access | 2 | Loki HostCredentialTouched, proved in CI |
 | T1555 | Credentials from Password Stores | credential-access | 3 | Wazuh homelab-100129, proved in CI<br>Wazuh homelab-100130, proved in CI<br>exercise 2027-01-01, seen on the lab |
 | T1557 | Adversary-in-the-Middle | credential-access, collection | 3 | Wazuh homelab-100134, proved in CI<br>exercise 2026-12-29, seen on the lab |
@@ -49,4 +50,5 @@ Against Enterprise ATT&CK 20.1. What a score means, and how to open
 | T1558 | Steal or Forge Kerberos Tickets | credential-access | 3 | Wazuh homelab-100101, proved in CI<br>Wazuh homelab-100102, proved in CI<br>Wazuh homelab-100124, proved in CI<br>exercise 2026-12-28, seen on the lab |
 | T1558.003 | Kerberoasting | credential-access | 3 | Wazuh homelab-100103, proved in CI<br>Wazuh homelab-100120, proved in CI<br>Wazuh homelab-100123, proved in CI<br>Wazuh homelab-100131, proved in CI<br>exercise 2027-01-01, seen on the lab<br>exercise 2026-12-23, seen on the lab<br>exercise 2026-12-15, seen on the lab |
 | T1558.004 | AS-REP Roasting | credential-access | 3 | Wazuh homelab-100100, proved in CI<br>Wazuh homelab-100122, proved in CI<br>exercise 2026-12-23, seen on the lab |
+| T1558.005 | Ccache Files | credential-access | 2 | Wazuh homelab-100140, proved in CI |
 | T1574.006 | Dynamic Linker Hijacking | stealth, execution | 2 | Loki HostPersistenceChanged, proved in CI |

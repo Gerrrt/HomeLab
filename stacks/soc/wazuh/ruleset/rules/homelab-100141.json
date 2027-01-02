@@ -1,0 +1,62 @@
+{
+  "sigma_id": "homelab-100141",
+  "enabled": true,
+  "status": "stable",
+  "level": "high",
+  "metadata": {
+    "title": "{{process.executable}} run as root on a Linux member in the session of {{user.name}}",
+    "author": "HomeLab",
+    "description": "auditd on ixion recorded a program started with uid 0 in a domain account's session. No domain account has root there unless the sudo_group weakness is on (ADR-0251), so each one is its use, or another way to root. It fires once per program, so a root shell raises many. sudo itself is quiet: it starts with the caller's uid. The one exception is the helper that makes a home directory at a first sign-in, which PAM runs as root inside the new session. Only programs that started count: a shell's search of PATH is a run of failures.",
+    "references": [
+      "https://attack.mitre.org/techniques/T1548/003/"
+    ]
+  },
+  "logsource": {
+    "product": "homelab"
+  },
+  "detection": {
+    "condition": "selection and not filter_mkhomedir",
+    "selection": {
+      "rule.name": "lab_adroot",
+      "user.id|re": "^[0-9]{6,}$",
+      "event.outcome": "success"
+    },
+    "filter_mkhomedir": {
+      "process.executable": "/usr/sbin/mkhomedir_helper"
+    }
+  },
+  "falsepositives": [
+    "Another PAM module that runs a program as root at sign-in. The message of the day did, and ansible/roles/linux_member turns it off."
+  ],
+  "tags": [
+    "attack.privilege-escalation",
+    "attack.t1548",
+    "attack.t1548.003"
+  ],
+  "mitre": {
+    "tactic": {
+      "id": [
+        "TA0004"
+      ],
+      "name": [
+        "Privilege Escalation"
+      ]
+    },
+    "technique": {
+      "id": [
+        "T1548"
+      ],
+      "name": [
+        "Abuse Elevation Control Mechanism"
+      ]
+    },
+    "subtechnique": {
+      "id": [
+        "T1548.003"
+      ],
+      "name": [
+        "Sudo and Sudo Caching"
+      ]
+    }
+  }
+}

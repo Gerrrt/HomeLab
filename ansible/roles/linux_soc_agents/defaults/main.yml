@@ -1,0 +1,17 @@
+---
+# The Wazuh agent and the Velociraptor client on ixion, from the same origin
+# as the Windows six: odin's :8448, filled by scripts/stage-agent-msis.sh.
+# Versions come from the files that already pin them, so a bump stays one edit:
+# the Wazuh .deb from stacks/soc/linux-agents.yaml (garuda's, ADR-0092) and
+# Velociraptor's version from roles/soc_agents/defaults/main.yml.
+linux_soc_agents_wazuh_pin: "{{ playbook_dir }}/../stacks/soc/linux-agents.yaml"
+linux_soc_agents_velociraptor_pin: "{{ role_path }}/../soc_agents/defaults/main.yml"
+# Its own agent group: stacks/soc/wazuh/manager/shared/linux-members/agent.conf
+# tells the group to read auditd's log.
+linux_soc_agents_group: linux-members
+# The Velociraptor .deb is built on odin with the client's config inside, so
+# its hash is staging's to know and not this repository's. Read it on odin over
+# SSH, not from :8448, and put it in phoenix.env
+# (build-the-lab-domain.md, "The Linux member").
+linux_soc_agents_velociraptor_sha256: "{{ lookup('ansible.builtin.env', 'LAB_VELOCIRAPTOR_DEB_SHA256') }}"
+linux_soc_agents_dir: /var/ossec

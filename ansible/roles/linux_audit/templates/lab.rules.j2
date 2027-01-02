@@ -1,0 +1,28 @@
+# {{ ansible_managed }}
+#
+# The key on each rule is what the SOC matches (stacks/soc/wazuh/ruleset/rules,
+# homelab-100139 to homelab-100141), so a key renamed here is a rule gone
+# quiet there.
+#
+# auid is the account that signed in, and it survives sudo. Unset means no
+# sign-in at all: SSSD and sshd read the host's keytab all day, and are not
+# what these are for. From 1000, so that garnet's reads are recorded too; the
+# SOC alerts on the domain's accounts alone ({{ lab_linux_domain_uid_min }} and up).
+
+# A keytab is a password in a file. A refused read counts as well.
+-a always,exit -F arch=b64 -F path=/etc/krb5.keytab -F perm=r -F auid>=1000 -F auid!=unset -k lab_keytab
+-a always,exit -F arch=b32 -F path=/etc/krb5.keytab -F perm=r -F auid>=1000 -F auid!=unset -k lab_keytab
+-a always,exit -F arch=b64 -F dir={{ lab_linux_dir }} -F perm=r -F auid>=1000 -F auid!=unset -k lab_keytab
+-a always,exit -F arch=b32 -F dir={{ lab_linux_dir }} -F perm=r -F auid>=1000 -F auid!=unset -k lab_keytab
+
+# A ticket cache read by anyone but its owner. The kernel cannot match a name
+# by pattern, so this is every such read in /tmp, and the SOC picks out
+# krb5cc_*.
+-a always,exit -F arch=b64 -F dir=/tmp -F perm=r -C uid!=obj_uid -F auid>=1000 -F auid!=unset -k lab_ccache
+-a always,exit -F arch=b32 -F dir=/tmp -F perm=r -C uid!=obj_uid -F auid>=1000 -F auid!=unset -k lab_ccache
+
+# A program started as root in a domain account's session. uid and not euid:
+# sudo, su and passwd start with the caller's own uid and only their euid is
+# root, so the set-uid program itself is quiet and what it runs is not.
+-a always,exit -F arch=b64 -S execve,execveat -F uid=0 -F auid>={{ lab_linux_domain_uid_min }} -F auid!=unset -k lab_adroot
+-a always,exit -F arch=b32 -S execve,execveat -F uid=0 -F auid>={{ lab_linux_domain_uid_min }} -F auid!=unset -k lab_adroot

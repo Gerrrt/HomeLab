@@ -241,7 +241,7 @@ through the Proxmox guest agent, so the key is not learned from whatever
 answers on VLAN 30. Run it once now, and again after any of the six is
 rebuilt; until then, `ansible/` refuses that guest with `REMOTE HOST
 IDENTIFICATION HAS CHANGED`. Its token needs `VM.GuestAgent.FileRead` on the
-six, and nowhere else. On `/vms`, where `PhoenixBuilder` is granted, that would
+six and `ixion`, and nowhere else. On `/vms`, where `PhoenixBuilder` is granted, that would
 let `phoenix` read any file on any guest, the SOC's included. On the six it
 adds nothing: `phoenix` already holds their Administrator password. So it is a
 role of its own, granted on the `lab-domain` pool, whose grant outlives a
@@ -275,6 +275,10 @@ Then, on `phoenix`:
 set -a; . ~/.config/proxmox/phoenix.env; set +a
 scripts/lab-known-hosts.sh       # PASS and a SHA256 fingerprint per guest
 ```
+
+It stops, and pins nothing, if any guest in the inventory is missing. To read
+only some, name them: `scripts/lab-known-hosts.sh titan ramuh`. The guests left
+out keep the keys they had.
 
 Then, every time. **First applied to the hand-built six on 2026-10-03**: a
 run on `main` after #825 reported `changed=0` everywhere, and `verify.yml`
@@ -334,6 +338,9 @@ build, preview one stage at a time and apply it before previewing the next:
 | `acl_forcechange` | §5a | `svc-sql` granted ForceChangePassword over `svc-ops`, a new Tier-1 user |
 | `localadmin` | §5a | `svc-sql` added to `ramuh`'s local Administrators |
 | `sysmon` | §7 | Sysmon and its vendored config on all six |
+| `linux` | §5b | Everything on `ixion`, the Linux member, but its two weaknesses. Its parts are `linux_base`, `linux_join`, `linux_audit`, `linux_soc` and `linux_exporter` |
+| `keytab` | §5b | `svc-linux`, and its keytab left readable on `ixion` |
+| `sudo_group` | §5b | `Engineering` given every command as root on `ixion` |
 
 The tiers, the shares and the SOC agents (the rest of §5, and §11's deployment)
 are applied by the `tiers`, `shares` and `soc` tags. The seventeen from
@@ -341,7 +348,7 @@ are applied by the `tiers`, `shares` and `soc` tags. The seventeen from
 [ADR-0141](../adr/0141-switch-three-of-the-dcs-shipped-defaults-and-keep-dsheuristics.md)
 for `unsigned_ldap`/`maq`/`spooler`, ADR-0229 for `laps`/`gmsa`, and [ADR-0228](../adr/0228-give-a-roasted-credential-a-next-hop.md)
 for the last six), each off until asked for and driven one at a time — §5a
-below.
+below. `keytab` and `sudo_group` are two more, on the Linux member (§5b).
 `ansible-playbook population-credentials.yml` prints the population's passwords,
 on `phoenix`, when you need one.
 
@@ -425,6 +432,7 @@ imports them once, so that the destroy is OpenTofu's. Every later rebuild
 skips step 4.
 
 1. **What the rebuild needs**, as for any run above, plus:
+   - `ixion`, if it is built, goes with the six (§5b);
    - the `/pool/lab-domain` grant on `Saruman`
      ([`provision-lab-guests.md` §2](provision-lab-guests.md#2-what-the-token-is-missing-on-saruman));
    - `LAB_ENDPOINT_ADMIN_PASSWORD` in `phoenix.env`;
@@ -516,7 +524,7 @@ skips step 4.
    Then, back on `phoenix`, pin the new guests' host keys. Each rebuilt guest
    has a new one, so until this runs `ansible/` refuses all six with `REMOTE
    HOST IDENTIFICATION HAS CHANGED`. The grant it needs is on the pool, so it
-   outlived the destroy:
+   outlived the destroy. If `ixion` was rebuilt too, add it to the list:
 
    ```bash
    set -a; . ~/.config/proxmox/phoenix.env; set +a
@@ -530,12 +538,16 @@ skips step 4.
    ```bash
    cd ansible
    for t in base forest replica join endpoint_admin tiers laps_base gmsa_base gpos audit shares sysmon soc exporter licence population authgen \
-            honey kerberoast asreproast dcsync ucd cd rbcd unsigned_ldap maq spooler laps gmsa; do
+            honey kerberoast asreproast dcsync ucd cd rbcd unsigned_ldap maq spooler laps gmsa \
+            linux keytab sudo_group; do
      ansible-playbook lab-domain.yml --tags "$t" || break
    done
    ansible-playbook lab-domain.yml        # again: must report changed=0
    ansible-playbook lab-domain.yml        # and once more: changed=0 twice in a row
    ```
+
+   Until `ixion` is built, leave the loop's last line out and give the two full
+   runs `--limit lab_domain`.
 
    `sysmon` goes before `soc`, as in `lab-domain.yml`. The Wazuh agent
    subscribes to the Sysmon channel once, when it starts, and an agent started
@@ -1072,7 +1084,9 @@ on `ramuh`), `acl_genericall`, `acl_writedacl`, `acl_forcechange` and
 `localadmin`
 ([ADR-0228](../adr/0228-give-a-roasted-credential-a-next-hop.md)); each asserts
 its upstream account (`svc-sql`, `svc-web`) exists, so enable `kerberoast` and
-`cd` first. A plain run leaves all seventeen absent.
+`cd` first. Two more, `keytab` and `sudo_group`, are on the Linux member and
+have [§5b](#5b-the-linux-member) to themselves. A plain run leaves all nineteen
+absent.
 
 > [!IMPORTANT]
 > **The observation is the deliverable, not the compromise.** The point of each
@@ -1117,7 +1131,7 @@ ansible-playbook lab-domain.yml --tags kerberoast                       # defaul
 ansible-playbook verify.yml                                             # confirm it is gone
 ```
 
-A plain `ansible-playbook verify.yml`, with nothing enabled, asserts all seventeen
+A plain `ansible-playbook verify.yml`, with nothing enabled, asserts all nineteen
 of these primitives are absent — the **per-primitive negative test**. It does not
 collect the authorization graph, so the graph-level test #449 names — "run the
 collector with the tags off and confirm the path to Domain Admin is not there" —
@@ -1187,7 +1201,8 @@ after that and run the tag again. Do not add a backdated key beside it:
 ### What Wazuh says when a weakness is used
 
 Rules 100100 to 100106 mostly fire when a tag switches a weakness on, and so
-does 100138. Ten more fire when one is used. All read the DCs' Security log except `100132`,
+does 100138. Ten more fire when one is used on a Windows
+guest; §5b has the Linux member's three. All read the DCs' Security log except `100132`,
 which reads their Sysmon, and `100133` and `100134`, which read the Security
 log of whichever host was signed in to. The levels are Wazuh 4.x's; on 5.0 each is
 `high`:
@@ -1202,7 +1217,7 @@ log of whichever host was signed in to. The levels are Wazuh 4.x's; on 5.0 each 
 | 100130 | 12 | 4662 reading a gMSA's password, by anything but `RAMUH$` | `gmsa` |
 | 100131 | 12 | 4769 refused with encryption type `0xffffffff` (`0xe`): an RC4 downgrade | `kerberoast` |
 | 100132 | 12 | Sysmon 18 (pipe connected) on `\spoolss`, on a DC | `spooler` |
-| 100133 | none (5.0 only) | 4624 over the network or RDP as a weakness tag's `svc-` account, from any address but `ramuh`'s | any tag whose account was cracked |
+| 100133 | none (5.0 only) | 4624 over the network or RDP as a weakness tag's `svc-` account, from any address but `ramuh`'s. As `svc-linux`, from any address | any tag whose account was cracked |
 | 100134 | none (5.0 only) | 4624 over the network by NTLM, on any of the six domain machines or `zodiark`, from an address that is none of theirs, or as a machine account from any address but its own | none: `titan` is relayable as shipped (ADR-0029) |
 | 100138 | none (5.0 only) | 4706, 4707 or 4716: a trust created, removed or changed, or a 5136 writing a trust's flags. Not the password change Windows makes by itself | `trust`, in [`build-the-second-forest.md`](build-the-second-forest.md) |
 
@@ -1228,13 +1243,15 @@ documentation. Five limits:
   Microsoft does not publish their own GUIDs. On the first `laps` exercise, read
   the 4662 on the DC as well as the alert.
 - 100133 is quiet when the account is used from `ramuh`, the one server that
-  runs services as `svc-sql` and `svc-web`, and when a ticket is requested but
+  runs services as `svc-sql` and `svc-web` (`svc-linux`, §5b, runs nowhere and
+  has no such exception), and when a ticket is requested but
   nothing is signed in to. It names the `svc-` accounts only. A new weakness
   account must be added to it; `scripts/wazuh5_ruleset.py check` fails until it is.
 - 100134 is where an NTLM relay lands, or an ordinary user's stolen password or
   hash used from outside the domain
   ([#2433](https://github.com/Gerrrt/HomeLab/issues/2433)). Its baseline is a copy
   of `ansible/inventory/hosts.yaml`, and `check` fails when the two disagree. It
+  leaves out `ixion`, so NTLM from there alerts. It
   does not see a user relayed through one of those seven machines themselves, either forest's, a
   Kerberos sign-in, or a null session. It relies on nothing outside the domain
   using NTLM, so an OpenVAS scan from `garuda` that logs on will raise it, and so
@@ -1271,6 +1288,154 @@ To instead see a granted ticket, request it with AES:
 Each should show in the Wazuh dashboard within a minute. `verify.yml` fails if
 the account loses its SPN or `adminCount`, joins a group, or has ever signed in.
 To remove it: `--tags honey -e honey_credentials_state=absent`.
+
+## 5b. The Linux member
+
+`ixion` is the domain's one Linux guest
+([ADR-0251](../adr/0251-join-a-linux-host-to-the-lab-domain.md)): Ubuntu,
+VMID 157, `10.0.30.57`, always on. **It is not built yet.** Until it is, run
+both playbooks with `--limit lab_domain`, or they end by reporting `ixion`
+unreachable. Give `scripts/lab-known-hosts.sh` the names of the guests to read,
+or it stops at `ixion` and pins no key at all.
+
+### Build it
+
+1. **Its identity, on `phoenix`.** Add `ixion` to `tofu/identities.auto.tfvars`
+   with a new MAC, as
+   [`identities.auto.tfvars.example`](../../tofu/identities.auto.tfvars.example)
+   shows, and escrow the file again
+   ([`provision-lab-guests.md` §3](provision-lab-guests.md#3-escrow-the-passphrase-and-the-guest-identities-before-the-first-apply)).
+   It needs no reservation: cloud-init sets its address.
+   Until this is done, every `tofu plan` in the tree stops on the missing entry,
+   whichever guest it is for.
+2. **The guest.** The plan must **create one guest and change nothing else**.
+   Anything more is a stop.
+
+   ```bash
+   set -a; . ~/.config/proxmox/phoenix.env; set +a
+   tofu -chdir=tofu plan -target='module.guest["ixion"]' -out=next.tfplan
+   tofu -chdir=tofu apply next.tfplan && rm tofu/next.tfplan
+   ```
+
+3. **Root on `Saruman`** sets its place in the boot order, after the domain
+   controllers, and adds 157 to the backup job that holds the other guests:
+
+   ```bash
+   qm set 157 --startup order=5,up=60,down=60
+   ```
+
+4. **The SOC, on `odin`.** Check that `docker compose version` is 2.30 or later.
+   Redeploying gives the manager the `linux-members` group and lets `.57` fetch
+   the packages. Staging prints the Velociraptor package's sha256. The load
+   replays every case before it changes a rule.
+
+   ```bash
+   make up STACK=soc
+   docker exec soc-wazuh-manager ls -l /etc/wazuh-manager/shared/linux-members   # merged.mg is there
+   sudo scripts/stage-agent-msis.sh
+   python3 scripts/wazuh5_ruleset.py load
+   ```
+
+5. **Two values in `phoenix.env`.** `LAB_WAZUH_ENROLLMENT_TOKEN`, minted again
+   if the last one has expired
+   ([`move-the-soc-agents-to-wazuh-5.md`](move-the-soc-agents-to-wazuh-5.md)),
+   and `LAB_VELOCIRAPTOR_DEB_SHA256`, the hash step 4 printed. Copy the hash
+   from `odin`'s terminal and not from `:8448`, which is what it checks.
+   Neither is a secret.
+6. **Configure it.**
+
+   ```bash
+   set -a; . ~/.config/proxmox/phoenix.env; set +a
+   scripts/lab-known-hosts.sh ixion         # the others keep their keys
+   cd ansible
+   ansible-playbook lab-domain.yml --tags linux,keytab,sudo_group
+   ansible-playbook lab-domain.yml          # the whole domain: changed=0
+   ansible-playbook verify.yml
+   ```
+
+   Until the second forest's `zodiark` is built, give `verify.yml`
+   `--limit lab_domain:linux_members`, here and below.
+
+   The join is made as `Administrator`, so rule 100125 stays quiet. If it fires,
+   something else joined a computer.
+
+Then finish the record: `ixion`'s row in `docs/network.md`, the *Not built yet*
+marker in `docs/architecture.md`, the guest counts, the diagram, and the scrape
+on `alexander`.
+
+**When the forest is rebuilt, rebuild `ixion` with it.** Its computer account
+goes with the old forest, and SSSD would keep names from the old one. Add
+`-target='module.guest["ixion"]'` to the destroy and the apply, remove its
+Wazuh registration with the six, and repeat step 3's startup order. Step 8's
+loop configures it last.
+
+### Who can sign in
+
+- `garnet`, from `phoenix`, by key. It is local to `ixion` and is what Ansible
+  uses.
+- Members of `Engineering`, with their domain password, over SSH. They are
+  ordinary users. This is where each exercise starts, and it is not a weakness
+  tag. `ansible-playbook population-credentials.yml` prints the passwords.
+
+### The two weaknesses
+
+They work as §5a's do: one at a time, with `verify.yml` after each change.
+`keytab` needs `LAB_WEAK_PASSWORD`.
+
+| Tag | What `present` makes | What `absent` restores |
+| --- | --- | --- |
+| `keytab` | `svc-linux` in `OU=Tier1`, weak password, and its keytab at `/etc/lab/svc-linux.keytab`, readable by every user of `ixion` | deletes the keytab, then `svc-linux` |
+| `sudo_group` | a sudoers rule: `Engineering` may run anything as root on `ixion` | deletes the rule |
+
+```bash
+ansible-playbook lab-domain.yml --tags keytab -e weakness_keytab_state=present
+ansible-playbook verify.yml     -e weakness_keytab_state=present
+# ... sign in to ixion as a member of Engineering, take the keytab, use it ...
+ansible-playbook lab-domain.yml --tags keytab
+ansible-playbook verify.yml
+```
+
+### What Wazuh says
+
+auditd records on `ixion`, and three rules read it. Each asks for a session a
+domain account signed in to, which `sudo` does not hide.
+
+| Rule | Fires on | Weakness |
+| --- | --- | --- |
+| 100139 | A keytab opened, or refused: `/etc/krb5.keytab`, or one in `/etc/lab` | `keytab` |
+| 100140 | A ticket cache, `/tmp/krb5cc_*`, opened by someone other than its owner | what `sudo_group` leads to |
+| 100141 | A program started as root. One finding per program, so a root shell raises many | `sudo_group` |
+
+Using `svc-linux`'s keytab against a Windows guest raises 100133 as well. All
+of this is proved on replayed events only
+(`linux-member.json` in `stacks/soc/wazuh/ruleset/tests/`), until each switch
+has an exercise.
+
+- `garnet`'s own reads are recorded and raise nothing.
+- Listing `/etc/lab` raises nothing. Opening the file does.
+- Root can stop auditd. 100141 reports the program that does it, and nothing
+  after that.
+
+### After an exercise
+
+Switching a tag off does not take back what was stolen.
+
+- **`keytab`:** the key is dead once `svc-linux` is deleted. A ticket already
+  issued works until it expires, up to ten hours.
+- **`sudo_group`:** root could read `ixion`'s own keytab and every ticket cache
+  on it. Give `ixion` a new machine password. Do it twice, because a domain
+  controller also accepts the one before. Then sign everyone out and clear the
+  caches:
+
+  ```bash
+  sudo adcli update --domain=ad.matrix.elysium --computer-password-lifetime=0
+  sudo adcli update --domain=ad.matrix.elysium --computer-password-lifetime=0
+  sudo rm -f /tmp/krb5cc_*
+  sudo systemctl restart sssd
+  ```
+
+  If root was used for more than reading, rebuild the guest or go back to the
+  snapshot instead.
 
 ## 6. The authentication generator
 

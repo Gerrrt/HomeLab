@@ -1,0 +1,35 @@
+---
+# #2415: a service account's keytab, readable by every local user. svc-linux
+# is an ordinary Tier 1 account with the shared weak password; whoever can sign
+# in to ixion can copy the file and be svc-linux anywhere, without the
+# password and without cracking anything.
+#
+# Two machines, so lab-domain.yml runs this role three times under one tag:
+#   1. on the primary DC, step `make`      the account, when on
+#   2. on ixion, step `file`               the keytab, both ways
+#   3. on the primary DC, step `remove`    the account, when off
+# On enable the account exists before its keytab is made; on disable the file
+# goes before the account, so no step leaves a keytab for an account that
+# cannot be taken away. A ticket already issued outlives both until it
+# expires, ten hours by default: build-the-lab-domain.md, "The Linux member".
+
+- name: The toggle is a state this role understands
+  ansible.builtin.assert:
+    that: weakness_keytab_state in ['present', 'absent']
+    fail_msg: >-
+      weakness_keytab_state is '{{ weakness_keytab_state }}', not 'present' or
+      'absent'. A typo must fail here, not take the teardown branch and
+      silently remove the weakness.
+    quiet: true
+
+- name: Refuse to enable keytab without the weak password
+  ansible.builtin.assert:
+    that: lab_weak_password | length >= 1
+    fail_msg: >-
+      LAB_WEAK_PASSWORD is missing from phoenix.env. svc-linux needs a
+      password, and its keytab is made from it.
+    quiet: true
+  when: weakness_keytab_state == 'present'
+
+- name: Take this machine's step
+  ansible.builtin.include_tasks: "{{ weakness_keytab_step }}.yml"

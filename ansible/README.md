@@ -4,9 +4,10 @@
 [![VLAN 30: ImaginationLAN](https://img.shields.io/badge/VLAN%2030-ImaginationLAN-2ea043?style=plastic)](../docs/network.md#imaginationlan--vlan-30--lab)
 [![Ansible](https://img.shields.io/badge/Ansible-EE0000?style=plastic&logo=ansible&logoColor=white)](https://docs.ansible.com)
 
-This directory configures the lab domain's six guests from `phoenix`
-([ADR-0077]), and the second forest's one DC, `zodiark` ([ADR-0249]). The *why*
-is in [`build-the-lab-domain.md`][runbook] and ADR-0029, and in
+This directory configures the lab domain's six Windows guests and its one Linux
+member, `ixion`, from `phoenix` ([ADR-0077], [ADR-0251]), and the second
+forest's one DC, `zodiark` ([ADR-0249]). The *why* is in
+[`build-the-lab-domain.md`][runbook] and ADR-0029, and in
 [`build-the-second-forest.md`][runbook2]. This page covers what is here and how
 to run it.
 
@@ -19,8 +20,9 @@ ansible-playbook lab-domain.yml                  # apply
 ansible-playbook verify.yml                      # read-only proof
 ```
 
-`zodiark` is not built yet. Until it is, run `verify.yml` with
-`--limit lab_domain`, and give `lab-known-hosts.sh` the guests to read.
+`ixion` and `zodiark` are not built yet. Until they are, run `lab-domain.yml` and
+`verify.yml` with `--limit lab_domain`, and give `lab-known-hosts.sh` the guests
+to read.
 
 **What `--check` reports instead of doing.** On a guest this playbook has
 never touched, `base` would create `C:\ProgramData\lab`, but check mode does
@@ -43,10 +45,11 @@ covered in the runbook's [*Run it from `phoenix`*][run] section.
 ## What is here
 
 - `inventory/hosts.yaml`: the guests, at their final addresses.
-  - Groups: `lab_domain` (all six), `dc_primary`, `dc_replica`, `dcs`,
+  - Groups: `lab_domain` (the six Windows guests), `dc_primary`, `dc_replica`, `dcs`,
     `members`, `endpoints`, and `servers` (the four evaluation-licensed
-    guests). `second_forest` holds `zodiark` and is outside `lab_domain`, so no
-    play of `lab-domain.yml` reaches it.
+    guests). `linux_members` holds `ixion` and is outside `lab_domain`, whose
+    plays all use Windows modules. `second_forest` holds `zodiark` and is outside
+    it too, so no play of `lab-domain.yml` reaches it.
   - `lab_role` matches the `role` label in the lab Prometheus.
 - `inventory/group_vars/all.yaml`: ADR-0029's values, plus how a guest is
   reached:
@@ -55,6 +58,8 @@ covered in the runbook's [*Run it from `phoenix`*][run] section.
   - The pinned Sysmon version, the zip's sha256, and the vendored config's
     sha256, read from `roles/sysmon/files/VENDORED`.
   - How a population password is derived from `LAB_POPULATION_SEED`.
+- `inventory/group_vars/linux_members.yaml`: what differs for `ixion`, which is
+  reached as `garnet` with a POSIX shell and `sudo`.
 - `inventory/group_vars/second_forest.yaml`: what differs for `ivalice.internal`:
   its names, its own passwords, and the shorter lists of GPOs and audit entries.
 - `population/`: the domain's people (#449).
@@ -163,6 +168,13 @@ covered in the runbook's [*Run it from `phoenix`*][run] section.
     and the local-admin path there; the three ACL edges from `svc-sql` on
     `bahamut`. Each asserts its upstream account (`svc-sql`, `svc-web`) exists
     before enabling rather than creating it.
+  - `linux_base`, `linux_member`, `linux_audit`, `linux_soc_agents`,
+    `linux_exporter`: `ixion` ([ADR-0251]). In order: packages and the clock; the
+    join with `adcli`, SSSD and who may sign in; auditd's rules; Wazuh and
+    Velociraptor from `odin`; and node_exporter, filtered to `alexander`.
+  - `weakness_keytab`, `weakness_sudo_group`: `ixion`'s two weaknesses
+    ([ADR-0251]), off by default. `keytab` makes an account on `bahamut` and a
+    file on `ixion`, so it runs on both.
   - `forest_trust`: the trust between the two forests and the forwarder each
     needs for it, on `bahamut` and `zodiark`, off by default ([ADR-0249]).
   - `dns_forwarder`: shared by both DC roles.
@@ -213,7 +225,10 @@ covered in the runbook's [*Run it from `phoenix`*][run] section.
 | `acl_writedacl` | `svc-sql` → WriteDACL on the domain head | §5a |
 | `acl_forcechange` | `svc-sql` → ForceChangePassword over `svc-ops` | §5a |
 | `localadmin` | `svc-sql` in `ramuh`'s local Administrators | §5a |
-| `sysmon` | Sysmon and its config, on every guest | §7 |
+| `sysmon` | Sysmon and its config, on every Windows guest | §7 |
+| `linux` | `ixion`, all but its weaknesses; its parts are `linux_base`, `linux_join`, `linux_audit`, `linux_soc`, `linux_exporter` | §5b |
+| `keytab` | `svc-linux`'s keytab, readable on `ixion` | §5b |
+| `sudo_group` | `Engineering` is root on `ixion` through `sudo` | §5b |
 
 `second-forest.yml` has `base`, `forest`, `gpos`, `audit`, `sysmon`, `soc`,
 `exporter`, `licence`, `maq` and `spooler` with the same meaning on `zodiark`, and
@@ -226,7 +241,8 @@ The `tiers`, `shares` and `soc` tags (#448) apply the rest of §5's skeleton and
 `localadmin` are
 [#449](https://github.com/Gerrrt/HomeLab/issues/449)'s and #2412's deliberate weaknesses
 ([ADR-0083]; [ADR-0141] for `unsigned_ldap`/`maq`/`spooler`, [ADR-0229] for
-`laps`/`gmsa`, [ADR-0228] for the last six), each off until asked for:
+`laps`/`gmsa`, [ADR-0228] for the last six), and `keytab` and `sudo_group` are #2415's
+([ADR-0251]). Each is off until asked for:
 `weakness_<name>_state` is `absent` by default, so a plain run leaves none of
 them present. `unsigned_ldap`, `maq` and `spooler` are shipped defaults on the
 DCs, so for `maq` and `spooler` a plain run is the change: it sets the quota to
@@ -240,10 +256,10 @@ see it, disable it, confirm the signal goes:
 ansible-playbook lab-domain.yml --tags kerberoast -e weakness_kerberoast_state=present
 ansible-playbook verify.yml      -e weakness_kerberoast_state=present   # it is on
 ansible-playbook lab-domain.yml --tags kerberoast                       # off again
-ansible-playbook verify.yml                                             # all seventeen absent
+ansible-playbook verify.yml                                             # all nineteen absent
 ```
 
-A plain `ansible-playbook verify.yml` asserts every one of these seventeen weakness
+A plain `ansible-playbook verify.yml` asserts every one of these nineteen weakness
 primitives is absent, and that `dsHeuristics` is still unset ([ADR-0141]) — the per-primitive negative test. It does not walk the
 domain's authorization graph, so it does not by itself prove *no* path to
 Domain Admin exists; that graph-level check is a BloodHound collector run with
@@ -298,8 +314,10 @@ guest.
   as a sensitive parameter. Beside them,
   `LAB_WAZUH_ENROLLMENT_TOKEN` is not a secret: a Wazuh 5.0 token made with
   `--no-credential`, the manager's address and its CA's pin, which
-  `roles/soc_agents` needs only for an agent without that CA
-  (`move-the-soc-agents-to-wazuh-5.md`). The exception is
+  `roles/soc_agents` needs only for an agent without that CA, and
+  `roles/linux_soc_agents` only to enrol one
+  (`move-the-soc-agents-to-wazuh-5.md`). Nor is `LAB_VELOCIRAPTOR_DEB_SHA256`,
+  the hash of the package `odin` builds. The exception is
   `population-credentials.yml`, which exists to print passwords and is run
   by hand.
 - **A second run changes nothing.** Every task compares before it acts. A
@@ -322,6 +340,7 @@ guest.
 [ADR-0188]: ../docs/adr/0188-plant-a-honey-account-in-the-lab-domain.md
 [ADR-0228]: ../docs/adr/0228-give-a-roasted-credential-a-next-hop.md
 [ADR-0229]: ../docs/adr/0229-manage-labadmin-with-laps-and-give-ramuh-a-gmsa-each-with-a-reader-switch.md
+[ADR-0251]: ../docs/adr/0251-join-a-linux-host-to-the-lab-domain.md
 [ADR-0085]: ../docs/adr/0085-check-the-lab-domains-host-keys-against-keys-read-through-the-guest-agent.md
 [ADR-0249]: ../docs/adr/0249-build-the-second-forest-as-one-dc-with-the-trust-as-a-switch.md
 [runbook]: ../docs/runbooks/build-the-lab-domain.md

@@ -32,8 +32,9 @@ Commands:
            custom and point the detector at the custom rules.
   replay   The replay alone, against what the test space holds now.
 
-How a case is replayed. Each is wrapped in the XML a Windows agent sends
-(scripts/wazuh_rule_cases.py's event_xml) and normalized twice, as the
+How a case is replayed. Each is made into what an agent sends, a Windows
+event's XML or a Linux audit event's records (scripts/wazuh_rule_cases.py's
+message), and normalized twice, as the
 manager does with every event: by the standard space, and by the test space,
 whose root decoder keeps only the directory events the standard decoder
 strips. Each normalized event that comes out is run through detection with
@@ -71,7 +72,7 @@ from unittest import mock
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "scripts"))
-from wazuh_rule_cases import event_xml
+from wazuh_rule_cases import message, missing
 
 RULESET = REPO / "stacks/soc/wazuh/ruleset"
 # The case files kept on both sides. Named, so that deleting or renaming one
@@ -218,6 +219,9 @@ def weakness_accounts(path: pathlib.Path) -> list[str]:
 def domain_hosts(path: pathlib.Path) -> dict[str, str]:
     """Each lab Windows machine's address, by name, in either forest.
 
+    Not the Linux member's (`lab_role: linux`): it logs no 4624, and nothing on
+    it signs in to Windows over NTLM, so NTLM from it is a finding (ADR-0251).
+
     Read by pattern, not with a YAML parser: odin runs this with a bare Python.
     So an entry written any other way is an error, not a machine left out.
     """
@@ -225,10 +229,10 @@ def domain_hosts(path: pathlib.Path) -> dict[str, str]:
         text = re.sub(r"#.*", "", path.read_text(encoding="utf-8"))
     except OSError as e:
         raise Failed(f"{path}: {e}") from e
-    found = re.findall(r"^\s*([\w-]+):\s*\{ansible_host:\s*([\d.]+),\s*lab_role:\s*\w+\}\s*$", text, re.MULTILINE)
+    found = re.findall(r"^\s*([\w-]+):\s*\{ansible_host:\s*([\d.]+),\s*lab_role:\s*(\w+)\}\s*$", text, re.MULTILINE)
     if not found or len(found) != max(text.count("ansible_host"), text.count("lab_role")):
         raise Failed(f"{path}: a machine is not written as `name: {{ansible_host: ADDRESS, lab_role: ROLE}}`")
-    return dict(found)
+    return {name: address for name, address, role in found if role != "linux"}
 
 
 def gmsa(path: pathlib.Path) -> tuple[str, str]:
@@ -354,9 +358,7 @@ def check(rs: dict, honey: str | None, weak: list[str], relay_want: dict[str, di
                 if e not in rs["rules"]:
                     problems.append(f"tests/{name}: {c.get('name')!r} expects {e!r}, which is not in rules/")
                 fired.add(e)
-            for key in ("name", "event", "data"):
-                if key not in c:
-                    problems.append(f"tests/{name}: a case has no {key!r}")
+            problems += [f"tests/{name}: a case has no {key!r}" for key in missing(c)]
     for stem in rs["rules"]:
         if stem not in fired:
             problems.append(f"rules/{stem}.json: no case in tests/ expects it to fire")
@@ -639,14 +641,14 @@ def replay(api: Api, rs: dict, log: Callable[[str], None]) -> int:
     for fname, f in rs["tests"].items():
         for c in f["cases"]:
             record += 1
-            xml = event_xml(c, record)
+            location, event = message(c, record)
             docs = []
             for space in ("standard", "test"):
                 n = ok(
                     api,
                     "POST",
                     f"{CM}/logtest/normalization",
-                    {"space": space, "queue": 1, "location": "EventChannel", "event": xml, "trace_level": "NONE"},
+                    {"space": space, "queue": 1, "location": location, "event": event, "trace_level": "NONE"},
                 )
                 out = n["message"]["output"]
                 w = out.get("wazuh", {})
@@ -1059,6 +1061,8 @@ def self_test() -> int:
         line = "titan: {ansible_host: 10.0.30.52, lab_role: member}\n"
         inv.write_text(line + "# golbez: {ansible_host: 10.0.30.57}\n", encoding="utf-8")
         t(domain_hosts(inv) == {"titan": "10.0.30.52"}, "a commented-out machine is not one")
+        inv.write_text(line + "ixion: {ansible_host: 10.0.30.57, lab_role: linux}\n", encoding="utf-8")
+        t(domain_hosts(inv) == {"titan": "10.0.30.52"}, "the Linux member is not a source NTLM may come from")
         for extra, name in (
             ("golbez:\n  ansible_host: 10.0.30.57\n  lab_role: member\n", "a machine written over several lines"),
             ("golbez: {lab_role: member}\n", "a machine with no address"),
@@ -1145,6 +1149,13 @@ def self_test() -> int:
     t(
         has(broken(lambda rs: next(iter(rs["tests"].values()))["cases"][0].pop("data")), "has no 'data'"),
         "a case with no data fails",
+    )
+    t(
+        has(
+            broken(lambda rs: next(iter(rs["tests"].values()))["cases"].append({"name": "x", "audit": {}})),
+            "has no 'audit.key'",
+        ),
+        "an audit case with no key fails",
     )
     t(
         has(

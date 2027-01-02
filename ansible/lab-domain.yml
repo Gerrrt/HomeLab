@@ -8,9 +8,9 @@
 #   ansible-playbook lab-domain.yml --check --diff  what would change
 #
 # Tags are stages, so one playbook serves a rebuild and a repair. #449's
-# population and authgen come after the agents; then the honey account, and
-# last its deliberate weaknesses, each a tag on this same file (kerberoast to
-# localadmin).
+# population and authgen come after the agents; then the honey account, and its
+# deliberate weaknesses, each a tag on this same file (kerberoast to
+# localadmin). The Linux member comes last, with two weaknesses of its own.
 #
 # NOTHING HERE HARDENS ANYTHING. LLMNR, NetBIOS over TCP/IP, IPv6, WPAD and the
 # DNS GlobalQueryBlockList are the exercises ADR-0014 built the segment for;
@@ -20,7 +20,7 @@
 # "" and base would rotate Administrator to an empty password, silently: the
 # task is no_log, so even its error would be hidden (#846). Fourteen is the
 # floor packer/variables.pkr.hcl sets for the build password. Tagged always,
-# so a one-stage run (--tags exporter) is guarded too. It targets lab_domain,
+# so a one-stage run (--tags exporter) is guarded too. It targets every guest,
 # not localhost, so that --limit cannot leave it out: `--limit titan --tags
 # base` would select no localhost, and skip it. assert runs on the controller
 # and connects to nothing, so evaluating it per host costs nothing, and
@@ -28,7 +28,7 @@
 # Wazuh password and the endpoint admin's are asserted by the roles that use
 # them.
 - name: The secrets are present before anything uses them
-  hosts: lab_domain
+  hosts: lab_domain:linux_members
   gather_facts: false
   any_errors_fatal: true
   tags: [always]
@@ -401,3 +401,75 @@
   roles:
     - role: weakness_localadmin
       tags: [localadmin]
+
+# --- The Linux member (#2415, ADR-0251) ---------------------------------------
+# Last, because it needs all of the above: the DCs to join, the Servers OU to
+# join into, and the population for someone to sign in as. `linux` is the whole
+# stage; the others are its parts. Every play here is on linux_members except
+# the two on the primary DC that make and remove keytab's account.
+- name: The Linux member — clock and packages
+  hosts: linux_members
+  gather_facts: false
+  roles:
+    - role: linux_base
+      tags: [linux, linux_base]
+
+- name: The Linux member joins, and one group may sign in
+  hosts: linux_members
+  gather_facts: false
+  roles:
+    - role: linux_member
+      tags: [linux, linux_join]
+
+- name: The Linux member records who reads a credential
+  hosts: linux_members
+  gather_facts: false
+  roles:
+    - role: linux_audit
+      tags: [linux, linux_audit]
+
+- name: The Linux member's SOC agents
+  hosts: linux_members
+  gather_facts: false
+  roles:
+    - role: linux_soc_agents
+      tags: [linux, linux_soc]
+
+- name: The Linux member's exporter, for alexander alone
+  hosts: linux_members
+  gather_facts: false
+  roles:
+    - role: linux_exporter
+      tags: [linux, linux_exporter]
+
+# Its two weaknesses, off by default like every other (ADR-0083).
+- name: Readable keytab — svc-linux, before its keytab
+  hosts: dc_primary
+  gather_facts: false
+  roles:
+    - role: weakness_keytab
+      vars: {weakness_keytab_step: make}
+      tags: [keytab]
+
+- name: Readable keytab — the file on the Linux member
+  hosts: linux_members
+  gather_facts: false
+  roles:
+    - role: weakness_keytab
+      vars: {weakness_keytab_step: file}
+      tags: [keytab]
+
+- name: Readable keytab — svc-linux, after its keytab
+  hosts: dc_primary
+  gather_facts: false
+  roles:
+    - role: weakness_keytab
+      vars: {weakness_keytab_step: remove}
+      tags: [keytab]
+
+- name: Broad sudo — every command as root, to a directory group
+  hosts: linux_members
+  gather_facts: false
+  roles:
+    - role: weakness_sudo_group
+      tags: [sudo_group]

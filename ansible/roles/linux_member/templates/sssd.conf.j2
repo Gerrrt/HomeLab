@@ -1,0 +1,20 @@
+# {{ ansible_managed }}
+[sssd]
+services = nss, pam
+domains = {{ lab_domain }}
+
+[domain/{{ lab_domain }}]
+id_provider = ad
+# simple, not ad: the list below is the whole rule. `ad` would read logon
+# rights from the domain's GPOs, which are written for the Windows guests.
+access_provider = simple
+simple_allow_groups = {{ lab_linux_signin_group }}
+use_fully_qualified_names = false
+fallback_homedir = /home/%u
+default_shell = /bin/bash
+krb5_ccachedir = /tmp
+krb5_ccname_template = FILE:%d/krb5cc_%U_XXXXXX
+# Its own A record, as a Windows member registers one. No PTR: the lab has no
+# reverse zone in the domain's DNS.
+dyndns_update = true
+dyndns_update_ptr = false

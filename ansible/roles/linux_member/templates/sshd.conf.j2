@@ -1,0 +1,8 @@
+# {{ ansible_managed }}
+# Passwords are off, as the cloud image has them, and on for one group. Both
+# spellings: SSSD returns the directory's names in lower case, and sshd
+# compares them exactly.
+PasswordAuthentication no
+
+Match Group {{ [lab_linux_signin_group, lab_linux_signin_group | lower] | unique(case_sensitive=true) | join(',') }}
+    PasswordAuthentication yes

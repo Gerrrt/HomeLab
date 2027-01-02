@@ -6,7 +6,7 @@
   "metadata": {
     "title": "NTLM sign-in to {{host.name}} as {{user.target.name}} from an address that is not its own: a relay or a passed hash",
     "author": "HomeLab",
-    "description": "A successful 4624 of logon type 3 over NTLM on any of the lab domain's six machines or the second forest's zodiark (ADR-0249), from an address the account has no business at: where an NTLM relay lands (docs/exercises/2026-12-29-ntlm-relay.md, #2433). The baseline is ansible/inventory/hosts.yaml, as is the list of machines: a user may come from any of the seven, and a machine account only from its own address (gmsa-task$ from ramuh's). scripts/wazuh5_ruleset.py check builds these fields from ansible's files and fails when the rule's differ. Nothing else is meant to sign in to them over NTLM: RDP is off and Ansible uses SSH keys. A null session is not a principal, and an event with no address has nothing to compare, so both stay quiet. The honey account stays with homelab-100121 and the weakness accounts with homelab-100133.",
+    "description": "A successful 4624 of logon type 3 over NTLM on any of the lab domain's six Windows machines or the second forest's zodiark (ADR-0249), from an address the account has no business at: where an NTLM relay lands (docs/exercises/2026-12-29-ntlm-relay.md, #2433). The baseline is ansible/inventory/hosts.yaml, as is the list of machines, without the Linux member, which has no use for NTLM: a user may come from any of the seven, and a machine account only from its own address (gmsa-task$ from ramuh's). scripts/wazuh5_ruleset.py check builds these fields from ansible's files and fails when the rule's differ. Nothing else is meant to sign in to them over NTLM: RDP is off and Ansible uses SSH keys. A null session is not a principal, and an event with no address has nothing to compare, so both stay quiet. The honey account stays with homelab-100121 and the weakness accounts with homelab-100133.",
     "references": [
       "https://attack.mitre.org/techniques/T1557/",
       "https://learn.microsoft.com/en-us/windows/security/threat-protection/auditing/event-4624"
@@ -65,7 +65,7 @@
       "user.target.name|re": "^[Aa][Nn][Oo][Nn][Yy][Mm][Oo][Uu][Ss] [Ll][Oo][Gg][Oo][Nn]$"
     },
     "filter_other_rules": {
-      "user.target.name|re": "^([Ss][Vv][Cc]-[Vv][Ee][Ee][Aa][Mm]|[Ss][Vv][Cc]-[Ss][Qq][Ll]|[Ss][Vv][Cc]-[Bb][Aa][Cc][Kk][Uu][Pp]|[Ss][Vv][Cc]-[Ss][Yy][Nn][Cc]|[Ss][Vv][Cc]-[Ww][Ee][Bb]|[Ss][Vv][Cc]-[Rr][Bb][Cc][Dd]|[Ss][Vv][Cc]-[Hh][Ee][Ll][Pp][Dd][Ee][Ss][Kk]|[Ss][Vv][Cc]-[Dd][Ee][Pp][Ll][Oo][Yy]|[Ss][Vv][Cc]-[Aa][Pp][Pp]|[Ss][Vv][Cc]-[Oo][Pp][Ss]|[Ss][Vv][Cc]-[Ll][Ee][Dd][Gg][Ee][Rr])([@].*)?$"
+      "user.target.name|re": "^([Ss][Vv][Cc]-[Vv][Ee][Ee][Aa][Mm]|[Ss][Vv][Cc]-[Ss][Qq][Ll]|[Ss][Vv][Cc]-[Bb][Aa][Cc][Kk][Uu][Pp]|[Ss][Vv][Cc]-[Ss][Yy][Nn][Cc]|[Ss][Vv][Cc]-[Ww][Ee][Bb]|[Ss][Vv][Cc]-[Rr][Bb][Cc][Dd]|[Ss][Vv][Cc]-[Hh][Ee][Ll][Pp][Dd][Ee][Ss][Kk]|[Ss][Vv][Cc]-[Dd][Ee][Pp][Ll][Oo][Yy]|[Ss][Vv][Cc]-[Aa][Pp][Pp]|[Ss][Vv][Cc]-[Oo][Pp][Ss]|[Ss][Vv][Cc]-[Ll][Ii][Nn][Uu][Xx]|[Ss][Vv][Cc]-[Ll][Ee][Dd][Gg][Ee][Rr])([@].*)?$"
     }
   },
   "falsepositives": [

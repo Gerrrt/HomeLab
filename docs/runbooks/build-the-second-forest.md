@@ -23,6 +23,11 @@ Until §5 is done, `zodiark` is in the inventory and cannot answer, so:
   example, after `titan` is rebuilt. Without a name it reads every guest in the
   inventory, stops at `zodiark` and keeps the old file.
 
+The lab domain's Linux member, `ixion`, is not built yet either
+([§5b](build-the-lab-domain.md#5b-the-linux-member)). If it still is not when you
+reach §5, add `--limit lab_domain` to each `lab-domain.yml` below and
+`--limit lab_domain:second_forest` to each `verify.yml`.
+
 ## 1. Three passwords, on `phoenix`
 
 They must not be the lab domain's. With a password in common, one forest's hash

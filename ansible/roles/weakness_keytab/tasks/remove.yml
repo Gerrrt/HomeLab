@@ -1,0 +1,9 @@
+---
+- name: Remove the account when the weakness is off
+  microsoft.ad.user:
+    identity: "{{ lab_weakness_keytab_account }}"
+    name: "{{ lab_weakness_keytab_account }}"
+    sam_account_name: "{{ lab_weakness_keytab_account }}"
+    state: absent
+  no_log: true
+  when: weakness_keytab_state != 'present'

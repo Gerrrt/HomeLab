@@ -1,0 +1,101 @@
+---
+# Whether the file is right is whether the DC accepts it: that catches a
+# rotated password as well as a missing file, and prints no key. The ticket
+# goes to memory and dies with the command.
+- name: Read whether the keytab still signs in
+  ansible.builtin.command:
+    argv:
+      - kinit
+      - -k
+      - -t
+      - "{{ lab_weakness_keytab_file }}"
+      - -c
+      - "MEMORY:"
+      - "{{ lab_weakness_keytab_account }}@{{ lab_domain | upper }}"
+  register: weakness_keytab_works
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: weakness_keytab_state == 'present'
+
+- name: Report the keytab as pending, in check mode
+  ansible.builtin.debug:
+    msg: "{{ inventory_hostname }} would write {{ lab_weakness_keytab_file }}"
+  changed_when: true
+  when:
+    - ansible_check_mode
+    - weakness_keytab_state == 'present'
+    - weakness_keytab_works.rc != 0
+
+# ktutil appends to a file it finds, so it is given a new name and the result is
+# moved over the old one. -f asks the DC for the salt, as a client would. The
+# password is ktutil's second line of input, never an argument.
+- name: Make the keytab from the account's password
+  when:
+    - weakness_keytab_state == 'present'
+    - weakness_keytab_works.rc != 0
+    - not ansible_check_mode
+  block:
+    - name: Remove a half-made keytab
+      ansible.builtin.file:
+        path: "{{ lab_weakness_keytab_file }}.new"
+        state: absent
+
+    - name: Write the two AES keys
+      ansible.builtin.command:
+        argv: [ktutil]
+        stdin: |
+          addent -password -p {{ weakness_keytab_principal }} -k 1 -e aes256-cts-hmac-sha1-96 -f
+          {{ lab_weak_password }}
+          addent -password -p {{ weakness_keytab_principal }} -k 1 -e aes128-cts-hmac-sha1-96 -f
+          {{ lab_weak_password }}
+          wkt {{ lab_weakness_keytab_file }}.new
+          quit
+        creates: "{{ lab_weakness_keytab_file }}.new"
+      vars:
+        weakness_keytab_principal: "{{ lab_weakness_keytab_account }}@{{ lab_domain | upper }}"
+      no_log: true
+
+    - name: Put it in place
+      ansible.builtin.copy:
+        src: "{{ lab_weakness_keytab_file }}.new"
+        dest: "{{ lab_weakness_keytab_file }}"
+        remote_src: true
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: The DC accepts it
+      ansible.builtin.command:
+        argv:
+          - kinit
+          - -k
+          - -t
+          - "{{ lab_weakness_keytab_file }}"
+          - -c
+          - "MEMORY:"
+          - "{{ lab_weakness_keytab_account }}@{{ lab_domain | upper }}"
+      changed_when: false
+  always:
+    - name: Remove the working copy
+      ansible.builtin.file:
+        path: "{{ lab_weakness_keytab_file }}.new"
+        state: absent
+
+# The weakness itself, apart from the contents: 0644 where 0600 belongs.
+- name: The keytab is readable by every local user
+  ansible.builtin.file:
+    path: "{{ lab_weakness_keytab_file }}"
+    state: file
+    owner: root
+    group: root
+    mode: "0644"
+  when:
+    - weakness_keytab_state == 'present'
+    - weakness_keytab_works.rc == 0 or not ansible_check_mode
+
+- name: Remove the keytab when the weakness is off
+  ansible.builtin.file:
+    path: "{{ lab_weakness_keytab_file }}"
+    state: absent
+  when: weakness_keytab_state != 'present'

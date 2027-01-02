@@ -85,15 +85,19 @@ Ansible, Sysmon and BloodHound each closed with its issue, and the record is in
   → [runbook](runbooks/build-the-lab-domain.md#5-join-the-members-and-build-the-tiers)
 - **The red-team additions, in order.** Decided by
   [ADR-0226](adr/0226-order-the-red-team-additions-to-the-lab.md), which says
-  why each sits where it does.
-  1. [#2413](https://github.com/Gerrrt/HomeLab/issues/2413) AD CS, with ESC1 to ESC8 as switches. Decided by
+  why each sits where it does. The Linux host was moved ahead of AD CS by
+  [ADR-0251](adr/0251-join-a-linux-host-to-the-lab-domain.md).
+  1. [#2415](https://github.com/Gerrrt/HomeLab/issues/2415) A domain-joined
+     Linux host, `ixion`. Its code is written. Left: build it, add its scrape,
+     and record an exercise for each of its two switches.
+     → [runbook](runbooks/build-the-lab-domain.md#5b-the-linux-member)
+  2. [#2413](https://github.com/Gerrrt/HomeLab/issues/2413) AD CS, with ESC1 to ESC8 as switches. Decided by
      [ADR-0248](adr/0248-add-ad-cs-to-the-lab-domain-as-a-switch-and-remove-it-on-a-plain-run.md).
      Gate: the template rebuild (#2367).
-  2. [#2414](https://github.com/Gerrrt/HomeLab/issues/2414) A web and API target on `gandalf`. It depends on none of the
+  3. [#2414](https://github.com/Gerrrt/HomeLab/issues/2414) A web and API target on `gandalf`. It depends on none of the
      others and can move to any slot. `nidhogg` is declared and its staging is
      rehearsed; what is left is the build and the memory reading.
      → [runbook](runbooks/build-nidhogg.md)
-  3. [#2415](https://github.com/Gerrrt/HomeLab/issues/2415) A domain-joined Linux host.
   4. [#2416](https://github.com/Gerrrt/HomeLab/issues/2416) A second forest with a trust, `ivalice.internal`. Decided by
      [ADR-0249](adr/0249-build-the-second-forest-as-one-dc-with-the-trust-as-a-switch.md),
      which moves it ahead of the others, and its code is written. Left: build

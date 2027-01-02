@@ -1,0 +1,47 @@
+---
+# What ixion needs before it can join: a clock the DCs agree with, and the
+# packages. Its name, address and resolvers are cloud-init's (tofu/guests.tf),
+# so they are asserted here and not set.
+
+- name: Read the facts the rest of the playbook uses
+  ansible.builtin.setup:
+    gather_subset: ['!all', min, network]
+
+- name: The guest is the one tofu made
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.hostname == inventory_hostname
+      - ansible_facts.distribution == 'Ubuntu'
+    fail_msg: >-
+      {{ ansible_host }} calls itself {{ ansible_facts.hostname }}
+      ({{ ansible_facts.distribution }}), not {{ inventory_hostname }} on
+      Ubuntu. Check the guest's cloud-init before anything joins the domain.
+    quiet: true
+
+- name: The packages a domain member needs
+  ansible.builtin.apt:
+    name: "{{ linux_base_packages }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+    install_recommends: false
+
+# Kerberos refuses a clock more than five minutes out. The DCs take theirs from
+# this same address (lab_ntp_peers), so ixion and they drift together.
+- name: The clock comes from the gateway and nowhere else
+  ansible.builtin.template:
+    src: chrony.conf.j2
+    dest: /etc/chrony/chrony.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart chrony
+
+- name: Chrony runs
+  ansible.builtin.systemd_service:
+    name: chrony
+    enabled: true
+    state: started
+
+- name: Apply a changed clock source before the join
+  ansible.builtin.meta: flush_handlers
