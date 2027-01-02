@@ -16,6 +16,10 @@ secret in `phoenix.env`) and
 > [ADR-0229](0229-manage-labadmin-with-laps-and-give-ramuh-a-gmsa-each-with-a-reader-switch.md) adds two more switches in this model, `laps`
 > and `gmsa`. Each widens who may read a managed password that a plain run
 > configures correctly.
+>
+> [ADR-0248](0248-add-ad-cs-to-the-lab-domain-as-a-switch-and-remove-it-on-a-plain-run.md)
+> adds `adcs`, which installs a whole CA and removes it again, and a switch for
+> each ESC path that is proved to work on this domain.
 
 ## Context
 

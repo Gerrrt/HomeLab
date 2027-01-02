@@ -4,6 +4,13 @@
 [ADR-0029](0029-size-the-lab-domain-and-separate-its-namespace-and-clock.md)
 and [ADR-0083](0083-give-the-lab-domain-its-deliberate-weaknesses-as-switchable-tags.md)
 
+> [!NOTE]
+> [ADR-0248](0248-add-ad-cs-to-the-lab-domain-as-a-switch-and-remove-it-on-a-plain-run.md)
+> is the decision this ADR asks for. A CA may exist while the `adcs` switch is
+> on. The switch is off by default and a plain run removes the CA, so the text
+> below still describes the domain whenever it is off. It is left as written,
+> per ADR-0001 and ADR-0115.
+
 ## Context
 
 A read-only audit of `leviathan` (2026-11-13 to 2026-11-26) found that neither
