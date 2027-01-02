@@ -152,7 +152,7 @@ documents for different readers.
 - **Documented decisions and runbooks.**
   <!-- GEN count:adrs -->245 ADRs<!-- /GEN --> covering what was chosen
   and what was rejected — including the costs accepted knowingly;
-  <!-- GEN count:runbooks -->72 runbooks<!-- /GEN --> for the operations that are easy to get wrong at 1am, one of which
+  <!-- GEN count:runbooks -->73 runbooks<!-- /GEN --> for the operations that are easy to get wrong at 1am, one of which
   is the handover page a successor reads first. Every warning and critical
   alert links to one and names the first thing to do.
 
