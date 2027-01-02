@@ -519,6 +519,51 @@
       "expect": "homelab-100133"
     },
     {
+      "name": "a sign-in to titan as svc-linux from ramuh, which runs nothing as it, fires homelab-100133",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "titan",
+      "data": {
+        "SubjectUserName": "-",
+        "TargetUserName": "svc-linux",
+        "TargetDomainName": "AD.MATRIX.ELYSIUM",
+        "LogonType": "3",
+        "AuthenticationPackageName": "Kerberos",
+        "IpAddress": "10.0.30.53"
+      },
+      "expect": "homelab-100133"
+    },
+    {
+      "name": "a sign-in to ramuh as svc-linux over loopback fires homelab-100133",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "ramuh",
+      "data": {
+        "SubjectUserName": "-",
+        "TargetUserName": "svc-linux",
+        "TargetDomainName": "AD.MATRIX.ELYSIUM",
+        "LogonType": "3",
+        "AuthenticationPackageName": "Kerberos",
+        "IpAddress": "127.0.0.1"
+      },
+      "expect": "homelab-100133"
+    },
+    {
+      "name": "a sign-in on ramuh as svc-linux with no address fires homelab-100133",
+      "event": 4624,
+      "outcome": "success",
+      "computer": "ramuh",
+      "data": {
+        "SubjectUserName": "-",
+        "TargetUserName": "svc-linux",
+        "TargetDomainName": "AD.MATRIX.ELYSIUM",
+        "LogonType": "3",
+        "AuthenticationPackageName": "Kerberos",
+        "IpAddress": "-"
+      },
+      "expect": "homelab-100133"
+    },
+    {
       "name": "a sign-in as an account whose name only starts like svc-sql does not",
       "event": 4624,
       "outcome": "success",

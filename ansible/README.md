@@ -17,7 +17,8 @@ ansible-playbook lab-domain.yml                  # apply
 ansible-playbook verify.yml                      # read-only proof
 ```
 
-`ixion` is not built yet. Until it is, add `--limit lab_domain` to both.
+`ixion` is not built yet. Until it is, add `--limit lab_domain` to
+the script and to both playbooks.
 
 **What `--check` reports instead of doing.** On a guest this playbook has
 never touched, `base` would create `C:\ProgramData\lab`, but check mode does

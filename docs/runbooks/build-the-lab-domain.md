@@ -258,6 +258,10 @@ set -a; . ~/.config/proxmox/phoenix.env; set +a
 scripts/lab-known-hosts.sh       # PASS and a SHA256 fingerprint per guest
 ```
 
+It stops, and pins nothing, if any guest in the inventory is missing. To read
+only some, give it `--limit` with the pattern the playbooks take. The guests
+left out keep the keys they had.
+
 Then, every time. **First applied to the hand-built six on 2026-10-03**: a
 run on `main` after #825 reported `changed=0` everywhere, and `verify.yml`
 passed on all six (`changelog.md`, 2026-10-03).
@@ -502,7 +506,7 @@ skips step 4.
    Then, back on `phoenix`, pin the new guests' host keys. Each rebuilt guest
    has a new one, so until this runs `ansible/` refuses all six with `REMOTE
    HOST IDENTIFICATION HAS CHANGED`. The grant it needs is on the pool, so it
-   outlived the destroy:
+   outlived the destroy. Until `ixion` is built, add `--limit lab_domain`:
 
    ```bash
    set -a; . ~/.config/proxmox/phoenix.env; set +a
@@ -1127,7 +1131,7 @@ whichever host was signed in to. The levels are Wazuh 4.x's; on 5.0 each is
 | 100130 | 12 | 4662 reading a gMSA's password, by anything but `RAMUH$` | `gmsa` |
 | 100131 | 12 | 4769 refused with encryption type `0xffffffff` (`0xe`): an RC4 downgrade | `kerberoast` |
 | 100132 | 12 | Sysmon 18 (pipe connected) on `\spoolss`, on a DC | `spooler` |
-| 100133 | none (5.0 only) | 4624 over the network or RDP as a weakness tag's `svc-` account, from any address but `ramuh`'s | any tag whose account was cracked |
+| 100133 | none (5.0 only) | 4624 over the network or RDP as a weakness tag's `svc-` account, from any address but `ramuh`'s. As `svc-linux`, from any address | any tag whose account was cracked |
 
 Three were seen on the lab on 2026-12-23, on Wazuh 4.x: 100122
 ([exercise](../exercises/2026-12-23-asreproast.md)), 100123
@@ -1151,7 +1155,8 @@ documentation. Four limits:
   Microsoft does not publish their own GUIDs. On the first `laps` exercise, read
   the 4662 on the DC as well as the alert.
 - 100133 is quiet when the account is used from `ramuh`, the one server that
-  runs services as `svc-sql` and `svc-web`, and when a ticket is requested but
+  runs services as `svc-sql` and `svc-web` (`svc-linux`, §5b, runs nowhere and
+  has no such exception), and when a ticket is requested but
   nothing is signed in to. It names the `svc-` accounts only, so an ordinary
   user's stolen credential raises nothing
   ([#2433](https://github.com/Gerrrt/HomeLab/issues/2433)). A new weakness
@@ -1194,8 +1199,9 @@ To remove it: `--tags honey -e honey_credentials_state=absent`.
 `ixion` is the domain's one Linux guest
 ([ADR-0245](../adr/0245-join-a-linux-host-to-the-lab-domain.md)): Ubuntu,
 VMID 156, `10.0.30.56`, always on. **It is not built yet.** Until it is, run
-both playbooks with `--limit lab_domain`, or they end by reporting `ixion`
-unreachable.
+both playbooks and `scripts/lab-known-hosts.sh` with `--limit lab_domain`.
+Without it the playbooks end by reporting `ixion` unreachable, and the script
+pins no key at all.
 
 ### Build it
 
