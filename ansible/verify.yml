@@ -375,11 +375,13 @@
             $r['t0-admin is a Domain Admin'] =
               [bool]((Get-ADGroupMember -Identity 'Domain Admins') | Where-Object SamAccountName -eq 't0-admin')
             # ADR-0246: the group that administers the member servers. t1-admin
-            # in Domain Admins as well would be refused there with the rest.
+            # in a group the GPO denies, nested or not, would be refused there.
             $t1 = Get-ADGroupMember -Identity 'Tier 1 Admins' -ErrorAction SilentlyContinue
             $r['Tier 1 Admins holds t1-admin'] = [bool]($t1 | Where-Object SamAccountName -eq 't1-admin')
-            $r['t1-admin is not a Domain Admin'] =
-              -not ((Get-ADGroupMember -Identity 'Domain Admins') | Where-Object SamAccountName -eq 't1-admin')
+            foreach ($g in 'Tier 0 Admins', 'Domain Admins', 'Enterprise Admins') {
+              $r["t1-admin is not in $g, directly or nested"] =
+                -not ((Get-ADGroupMember -Identity $g -Recursive) | Where-Object SamAccountName -eq 't1-admin')
+            }
             foreach ($m in @(@{n='TITAN';ou='Servers'}, @{n='RAMUH';ou='Servers'},
                              @{n='CARBUNCLE';ou='Workstations'}, @{n='SIREN';ou='Workstations'})) {
               $c = Get-ADComputer -Identity $m.n -ErrorAction SilentlyContinue

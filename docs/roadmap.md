@@ -80,7 +80,8 @@ Ansible, Sysmon and BloodHound each closed with its issue, and the record is in
 - **[#2570](https://github.com/Gerrrt/HomeLab/issues/2570) Refuse Domain Admins
   network logon on the lab's members.** Gate: #2569. Decided and written, not
   applied ([ADR-0246](adr/0246-deny-domain-admins-network-logon-on-members-and-give-the-servers-a-tier-1-group.md)).
-  Left: the five steps in §5, from `phoenix`.
+  Left: the steps in §5, from `phoenix`. The first two split and reset the
+  Administrator passwords, and have no gate.
   → [runbook](runbooks/build-the-lab-domain.md#5-join-the-members-and-build-the-tiers)
 - **The red-team additions, in order.** Decided by
   [ADR-0226](adr/0226-order-the-red-team-additions-to-the-lab.md), which says

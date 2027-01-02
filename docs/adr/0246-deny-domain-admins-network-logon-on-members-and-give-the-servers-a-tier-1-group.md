@@ -36,6 +36,11 @@ Giving `t1-admin` real rights exposes a second problem. A rebuild created all
 three tier admins with one password, so `t1-admin`'s hash, taken from `titan`,
 would also open a DC as `t0-admin`, a Domain Admin.
 
+Review of this change found a third, older and wider. `roles/base` set the local
+Administrator of all four members from `LAB_ADMIN_PASSWORD`, which is
+`AD\Administrator`'s. Every member's SAM held the domain Administrator's hash, so
+both SAM reads above were already a way to a DC, whoever may log on where.
+
 ## Decision
 
 **Domain and Enterprise Admins are refused network logon on members.** All
@@ -50,8 +55,11 @@ denial while the group is missing or empty. The endpoints get no such group:
 they have `labadmin`, managed by LAPS.
 
 **`t0-admin` has a password of its own**, `LAB_TIER0_ADMIN_PASSWORD`.
-`lab-domain.yml` refuses to start if it is missing, or the same as
-`LAB_TIER_ADMIN_PASSWORD`.
+
+**The members' local Administrator has one too**, `LAB_MEMBER_ADMIN_PASSWORD`.
+The DCs keep `LAB_ADMIN_PASSWORD`, because promotion makes `bahamut`'s local
+Administrator the domain's. `lab-domain.yml` refuses to start unless the domain,
+member, Tier 0 and lower-tier passwords are all set and all different.
 
 **It is merged before #2569 is recorded and applied after.** Nothing applies
 `ansible/` by itself, so the merge changes no guest. The denial cannot suppress
@@ -88,7 +96,12 @@ possible.
   each server. No query in `stacks/bloodhound/paths.json` expects otherwise.
 - **Until it is applied, a plain `verify.yml` fails**, on the new checks and by
   name.
-- **What stays open.** Batch and service logon are not denied, though Microsoft
+- **`AD\Administrator`'s password counts as read.** The exercises dumped it with
+  `titan`'s SAM. It is reset when the members' is split from it, which waits for
+  nothing and is the first part of the runbook's §5 steps.
+- **What stays open.** The four members share one local Administrator password, so
+  a hash from one opens the others, endpoints and servers alike. LAPS would
+  close that, and `roles/laps_policy` says why it leaves the account alone. Batch and service logon are not denied, though Microsoft
   lists both. `t1-admin` and `t2-admin` still share a password on a rebuild;
   `t2-admin` administers nothing. The live accounts date from the hand build and
   are never reset by the role, so whether `t0-admin` and `t1-admin` differ there

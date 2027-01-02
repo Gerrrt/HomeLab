@@ -105,7 +105,7 @@ cd ~/code/Gerrrt/HomeLab/ansible && ansible-galaxy collection install -r require
 After a `git pull` that moves a pin, re-run the `pip install` line if
 `requirements.txt` changed, and the `ansible-galaxy` line if
 `requirements.yml` did. Then add the
-two secrets to the file that already holds the token and the build password
+secrets below to the file that already holds the token and the build password
 (ADR-0077 decision 3).
 
 For a domain built by hand, `LAB_ADMIN_PASSWORD` must be AD\Administrator's
@@ -156,12 +156,22 @@ prints `ok` afterwards:
 )
 ```
 
+Either way, generate `LAB_MEMBER_ADMIN_PASSWORD` too. It is the local
+Administrator's on `titan`, `ramuh`, `carbuncle` and `siren`, and is never the
+domain's: a member's SAM holds its hash, and those four are built to be
+compromised
+([ADR-0246](../adr/0246-deny-domain-admins-network-logon-on-members-and-give-the-servers-a-tier-1-group.md)):
+
+```bash
+(f=~/.config/proxmox/phoenix.env; umask 077; sed -i '/^LAB_MEMBER_ADMIN_PASSWORD=/d' "$f"; printf "LAB_MEMBER_ADMIN_PASSWORD='%s'\n" "$(openssl rand -base64 18)"'Aa1!' >> "$f")
+```
+
 The `'Aa1!'` suffixes here and below stay in single quotes. Inside double
 quotes, an interactive zsh reads `!"` as history syntax, and the paste stops
 at a `dquote>` prompt with nothing written.
 
 The population ([#449](https://github.com/Gerrrt/HomeLab/issues/449)) needs a
-third entry, `LAB_POPULATION_SEED`. Every population password is derived from
+further entry, `LAB_POPULATION_SEED`. Every population password is derived from
 it and the account's name, so it is generated once and never typed. It is the
 one value that gives back every population password, so treat it as one
 (ADR-0078). It replaces any earlier entry:
@@ -218,9 +228,10 @@ shows. Generate one:
 (f=~/.config/proxmox/phoenix.env; umask 077; sed -i '/^LAB_ENDPOINT_ADMIN_PASSWORD=/d' "$f"; printf "LAB_ENDPOINT_ADMIN_PASSWORD='%s'\n" "$(openssl rand -base64 18)"'Aa1!' >> "$f")
 ```
 
-`lab-domain.yml` refuses to start if `LAB_ADMIN_PASSWORD`, `LAB_DSRM_PASSWORD`,
-`LAB_TIER_ADMIN_PASSWORD` or `LAB_TIER0_ADMIN_PASSWORD` is missing or shorter
-than 14 characters, or if the last two are the same. That check runs first on every tag
+`lab-domain.yml` refuses to start if `LAB_ADMIN_PASSWORD`,
+`LAB_MEMBER_ADMIN_PASSWORD`, `LAB_DSRM_PASSWORD`, `LAB_TIER_ADMIN_PASSWORD` or
+`LAB_TIER0_ADMIN_PASSWORD` is missing or shorter than 14 characters, or if any
+two of them other than the DSRM one are the same. That check runs first on every tag
 ([#846](https://github.com/Gerrrt/HomeLab/issues/846)).
 
 **Host keys are checked, against `ansible/.known_hosts` only** (ADR-0085,
@@ -287,7 +298,7 @@ build, preview one stage at a time and apply it before previewing the next:
 
 | Tag | This page | What it applies |
 | --- | --- | --- |
-| `base` | §2 | Names, the DCs' static addresses, members' resolvers, the build password rotated to `LAB_ADMIN_PASSWORD`, and the build's `packer-winrm` certificate removed |
+| `base` | §2 | Names, the DCs' static addresses, members' resolvers, the build password rotated (to `LAB_ADMIN_PASSWORD` on the DCs, `LAB_MEMBER_ADMIN_PASSWORD` on the other four), and the build's `packer-winrm` certificate removed |
 | `packer_cert` | §2 | Only that certificate removal, for a guest cloned from a template built before [#1031](https://github.com/Gerrrt/HomeLab/pull/1031) |
 | `forest` | §3 | `bahamut`'s forest, the forwarder, the root hints removed, and the clock from `10.0.30.1`. It stops if the clock reads anything else |
 | `replica` | §4 | `leviathan` promoted and left on NT5DS, then each DC's resolver set to its partner and loopback |
@@ -339,8 +350,7 @@ run against stopped endpoints reports them `UNREACHABLE`, not configured.
 
 The run needs these three in place first:
 
-- **`LAB_ADMIN_PASSWORD` and `LAB_DSRM_PASSWORD` in `phoenix.env`**, as
-  above.
+- **The passwords in `phoenix.env`**, as above.
 - **A reservation on `morpheus` for all six, by MAC.** That includes the two
   DCs at `.50` and `.51`. A rebuilt DC first boots on DHCP, and `base` then
   makes the same address static. The reservations survive a rebuild because
@@ -422,8 +432,9 @@ skips step 4.
      ([`build-the-soc-guest.md` §11](build-the-soc-guest.md#11-agents-by-gpo--the-second-evening-and-after-414)).
      `--tags soc` fetches them from there, and stops on a fresh guest if they
      are not;
-   - new `LAB_ADMIN_PASSWORD` and `LAB_DSRM_PASSWORD`, generated as above. A
-     fresh forest takes whatever they say.
+   - new `LAB_ADMIN_PASSWORD`, `LAB_DSRM_PASSWORD` and
+     `LAB_MEMBER_ADMIN_PASSWORD`, generated as above. A fresh forest takes
+     whatever they say.
 2. **The templates pass their smoke test.**
    `scripts/packer-smoke.sh 912` and `911`
    ([`build-the-lab-templates.md`](build-the-lab-templates.md)).
@@ -961,15 +972,38 @@ ordinary users, and one service account with an SPN on a real service on
 > `AD\Administrator`
 > ([ADR-0140](../adr/0140-correct-why-adr-0136-leaves-domain-admins-network-logon.md)).
 
-**The domain built before ADR-0246 does not have the network denial yet.** It is
-applied once [#2569](https://github.com/Gerrrt/HomeLab/issues/2569) is recorded,
+**The domain built before ADR-0246 has neither its passwords nor its denial
+yet.** Steps 1 and 2 wait for nothing. The denial, steps 3 to 7, is applied once
+[#2569](https://github.com/Gerrrt/HomeLab/issues/2569) is recorded,
 and [#2570](https://github.com/Gerrrt/HomeLab/issues/2570) tracks it. Until then
 a plain `verify.yml` fails on its checks, and a full run or `--tags gpos` would
 apply it early, so run #2569 with its own tag only. Every tag needs
-`LAB_TIER0_ADMIN_PASSWORD` in `phoenix.env` first (*Run it from `phoenix`*). A
-rebuild needs none of these steps:
+`LAB_MEMBER_ADMIN_PASSWORD` and `LAB_TIER0_ADMIN_PASSWORD` in `phoenix.env` first
+(*Run it from `phoenix`*). A rebuild needs none of these steps:
 
-1. On `bahamut`, give `t0-admin` a password no other account has. The role never
+1. On `phoenix`, with the endpoints started, give the members' local
+   Administrator its own password. The check should report the rotation on those
+   four and on neither DC. `phoenix` signs in with a key, so it keeps its access:
+
+   ```bash
+   ansible-playbook lab-domain.yml --tags base --check
+   ```
+
+   ```bash
+   ansible-playbook lab-domain.yml --tags base
+   ```
+
+2. Reset `AD\Administrator`. Until step 1 every member's SAM held its hash, and
+   the exercises dumped `titan`'s. On `bahamut`:
+
+   ```powershell
+   Set-ADAccountPassword Administrator -Reset -NewPassword (Read-Host -AsSecureString)
+   ```
+
+   Then put the same value in `LAB_ADMIN_PASSWORD` with the prompt in *Run it from
+   `phoenix`*. It asks for the DSRM password too; give it the current one.
+
+3. On `bahamut`, give `t0-admin` a password no other account has. The role never
    resets an existing account. Do the same for `t1-admin` if its password is not
    known.
 
@@ -977,21 +1011,21 @@ rebuild needs none of these steps:
    Set-ADAccountPassword t0-admin -Reset -NewPassword (Read-Host -AsSecureString)
    ```
 
-2. On `phoenix`, make the group and put it on both servers. Do not start with
+4. On `phoenix`, make the group and put it on both servers. Do not start with
    `--check`: the servers cannot resolve a group that was not made.
 
    ```bash
    ansible-playbook lab-domain.yml --tags tiers
    ```
 
-3. On `bahamut`, confirm that `t1-admin` gets in **before** denying anyone else:
+5. On `bahamut`, confirm that `t1-admin` gets in **before** denying anyone else:
 
    ```powershell
    net use \\titan\C$ /user:AD\t1-admin *
    net use \\titan\C$ /delete
    ```
 
-4. On `phoenix`, check first: one task, the GPOs', should report a change. Then
+6. On `phoenix`, check first: one task, the GPOs', should report a change. Then
    apply it, which also refreshes policy on the guests:
 
    ```bash
@@ -1002,12 +1036,12 @@ rebuild needs none of these steps:
    ansible-playbook lab-domain.yml --tags gpos
    ```
 
-5. On `bahamut`, as `AD\Administrator`, `net use \\titan\C$` must now fail with
-   system error 1385, and `titan`'s Security log must hold the 4625. Step 3 must
+7. On `bahamut`, as `AD\Administrator`, `net use \\titan\C$` must now fail with
+   system error 1385, and `titan`'s Security log must hold the 4625. Step 5 must
    still work. Then run `verify.yml` from `phoenix`, which also proves Ansible
    still reaches every member.
 
-To undo it, take the two SIDs back out of `SeDenyNetworkLogonRight` in
+To undo the denial, take the two SIDs back out of `SeDenyNetworkLogonRight` in
 `roles/gpos` and run `--tags gpos` again.
 
 `titan` gets the shares — including one obviously-interesting decoy, because a

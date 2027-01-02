@@ -266,7 +266,8 @@ guest.
   `ad.matrix.elysium` goes in the inventory. Compose stacks converge on their
   own timer (ADR-0021), and `phoenix` never pushes to them (ADR-0043).
 - **Secrets come from `phoenix.env`.** The variables are
-  `LAB_ADMIN_PASSWORD`, `LAB_DSRM_PASSWORD`, `LAB_ENDPOINT_ADMIN_PASSWORD`,
+  `LAB_ADMIN_PASSWORD`, `LAB_MEMBER_ADMIN_PASSWORD`, `LAB_DSRM_PASSWORD`,
+  `LAB_ENDPOINT_ADMIN_PASSWORD`,
   `LAB_POPULATION_SEED`, `LAB_TIER0_ADMIN_PASSWORD`, `LAB_TIER_ADMIN_PASSWORD`,
   `LAB_WAZUH_REGISTRATION_PASSWORD` and `LAB_WEAK_PASSWORD` (the
   deliberately crackable one the weakness accounts share, ADR-0083). Every task that uses one is `no_log`. Beside them,
