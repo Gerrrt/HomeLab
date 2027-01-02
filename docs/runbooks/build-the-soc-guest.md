@@ -594,7 +594,8 @@ All four must read `no`.
 
 **The pipeline's MSIs come from this guest (#1068).** The stack's `caddy`
 service (container `soc-agent-msi`) serves `${SOC_DATA_DIR}/agent-msi` on port 8448, to the six domain
-addresses (`.50`–`.55`) and `garuda` (`.62`,
+addresses (`.50`–`.55`), the second forest's `zodiark` (`.58`,
+[ADR-0249](../adr/0249-build-the-second-forest-as-one-dc-with-the-trust-as-a-switch.md)) and `garuda` (`.62`,
 [ADR-0092](../adr/0092-enrol-garuda-in-odins-soc-with-debian-packages-staged-on-odin.md)),
 and nobody else. What it serves is staged by one script, run as root on `odin`
 from the checkout:
