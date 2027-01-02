@@ -1,0 +1,111 @@
+{
+  "sigma_id": "homelab-100134",
+  "enabled": true,
+  "status": "stable",
+  "level": "high",
+  "metadata": {
+    "title": "NTLM sign-in to {{host.name}} as {{user.target.name}} from an address that is not its own: a relay or a passed hash",
+    "author": "HomeLab",
+    "description": "A successful 4624 of logon type 3 over NTLM on any guest but a DC, from an address the account has no business at: where an NTLM relay lands (docs/exercises/2026-12-29-ntlm-relay.md, #2433). The baseline is ansible/inventory/hosts.yaml: a user may come from any of the six domain machines, and a machine account only from its own address (gmsa-task$ from ramuh's). scripts/wazuh5_ruleset.py check fails when the two disagree. Nothing else signs in to a member over NTLM: RDP is off and Ansible uses SSH keys. A null session is not a principal, and an event with no address has nothing to compare, so both stay quiet. The honey account stays with homelab-100121 and the weakness accounts with homelab-100133.",
+    "references": [
+      "https://attack.mitre.org/techniques/T1557/",
+      "https://learn.microsoft.com/en-us/windows/security/threat-protection/auditing/event-4624"
+    ]
+  },
+  "logsource": {
+    "product": "homelab"
+  },
+  "detection": {
+    "condition": "selection and not (filter_dc or filter_user or filter_bahamut or filter_leviathan or filter_titan or filter_ramuh or filter_carbuncle or filter_siren or filter_loopback or filter_no_address or filter_anonymous or filter_other_rules)",
+    "selection": {
+      "event.dataset": "homelab-ad",
+      "event.code": "4624",
+      "event.reason|re": ";LogonType=3;AuthenticationPackageName=NTLM;"
+    },
+    "filter_dc": {
+      "host.name|re": "^([Bb][Aa][Hh][Aa][Mm][Uu][Tt]|[Ll][Ee][Vv][Ii][Aa][Tt][Hh][Aa][Nn])([.].*)?$"
+    },
+    "filter_user": {
+      "user.target.name|re": "^[^$]*$",
+      "event.reason|re": ";IpAddress=([^;]*[:])?10[.]0[.]30[.](50|51|52|53|54|55);"
+    },
+    "filter_bahamut": {
+      "user.target.name|re": "^[Bb][Aa][Hh][Aa][Mm][Uu][Tt][$]$",
+      "event.reason|re": ";IpAddress=([^;]*[:])?10[.]0[.]30[.]50;"
+    },
+    "filter_leviathan": {
+      "user.target.name|re": "^[Ll][Ee][Vv][Ii][Aa][Tt][Hh][Aa][Nn][$]$",
+      "event.reason|re": ";IpAddress=([^;]*[:])?10[.]0[.]30[.]51;"
+    },
+    "filter_titan": {
+      "user.target.name|re": "^[Tt][Ii][Tt][Aa][Nn][$]$",
+      "event.reason|re": ";IpAddress=([^;]*[:])?10[.]0[.]30[.]52;"
+    },
+    "filter_ramuh": {
+      "user.target.name|re": "^([Rr][Aa][Mm][Uu][Hh]|[Gg][Mm][Ss][Aa]-[Tt][Aa][Ss][Kk])[$]$",
+      "event.reason|re": ";IpAddress=([^;]*[:])?10[.]0[.]30[.]53;"
+    },
+    "filter_carbuncle": {
+      "user.target.name|re": "^[Cc][Aa][Rr][Bb][Uu][Nn][Cc][Ll][Ee][$]$",
+      "event.reason|re": ";IpAddress=([^;]*[:])?10[.]0[.]30[.]54;"
+    },
+    "filter_siren": {
+      "user.target.name|re": "^[Ss][Ii][Rr][Ee][Nn][$]$",
+      "event.reason|re": ";IpAddress=([^;]*[:])?10[.]0[.]30[.]55;"
+    },
+    "filter_loopback": {
+      "event.reason|re": ";IpAddress=(([^;]*[:])?127[.][^;]*|[:][:]1);"
+    },
+    "filter_no_address": {
+      "event.reason|re": ";IpAddress=-?;"
+    },
+    "filter_anonymous": {
+      "user.target.name|re": "^[Aa][Nn][Oo][Nn][Yy][Mm][Oo][Uu][Ss] [Ll][Oo][Gg][Oo][Nn]$"
+    },
+    "filter_other_rules": {
+      "user.target.name|re": "^[Ss][Vv][Cc]-([Vv][Ee][Ee][Aa][Mm]|[Ss][Qq][Ll]|[Bb][Aa][Cc][Kk][Uu][Pp]|[Ss][Yy][Nn][Cc]|[Ww][Ee][Bb]|[Rr][Bb][Cc][Dd]|[Hh][Ee][Ll][Pp][Dd][Ee][Ss][Kk]|[Dd][Ee][Pp][Ll][Oo][Yy]|[Aa][Pp][Pp]|[Oo][Pp][Ss])([@].*)?$"
+    }
+  },
+  "falsepositives": [
+    "A domain machine reaching a member over link-local IPv6, whose address is not in the baseline.",
+    "A new domain machine, or one readdressed: change the baseline with the inventory.",
+    "A tool on a machine outside the domain that signs in to a share by password."
+  ],
+  "tags": [
+    "attack.credential-access",
+    "attack.initial-access",
+    "attack.t1557",
+    "attack.t1078",
+    "attack.t1078.002"
+  ],
+  "mitre": {
+    "tactic": {
+      "id": [
+        "TA0006",
+        "TA0001"
+      ],
+      "name": [
+        "Credential Access",
+        "Initial Access"
+      ]
+    },
+    "technique": {
+      "id": [
+        "T1557",
+        "T1078"
+      ],
+      "name": [
+        "Adversary-in-the-Middle",
+        "Valid Accounts"
+      ]
+    },
+    "subtechnique": {
+      "id": [
+        "T1078.002"
+      ],
+      "name": [
+        "Domain Accounts"
+      ]
+    }
+  }
+}

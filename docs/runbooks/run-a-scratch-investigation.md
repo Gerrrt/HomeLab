@@ -240,15 +240,15 @@ python3 scripts/wazuh5_ruleset.py load
 ```
 
 It prints a `created` line for the integration, the decoder and each of the
-25 rules, an `ok` line for each of the 91 replay cases, then
-`promoted 28 changes from test` and `detector homelab: created with 25 rules`,
+27 rules, an `ok` line for each of the 121 replay cases, then
+`promoted 30 changes from test` and `detector homelab: created with 27 rules`,
 and exits 0. A `FAIL` line names a case the indexer did not raise as expected:
 the run stops before the custom space, so nothing half-tested goes live. Keep
 the output for the case notes and stop there, because the investigation would
 be relying on a rule that does not fire.
 
 Run it a second time. It prints `nothing to promote` twice and
-`detector homelab: already runs the 25 custom rules`.
+`detector homelab: already runs the 27 custom rules`.
 
 ## 6. The investigation
 
