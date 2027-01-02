@@ -4,7 +4,7 @@
   "metadata": {
     "title": "Directory events the standard Windows decoder drops",
     "author": "HomeLab",
-    "description": "The standard windows-security decoder keeps no EventData for 5136 or 4662 and reads only one UAC flag of 4738 and 4742. This decoder, the root of the custom space, re-reads those events and writes the fields soc's rules 100100-100106 matched into event.reason as ;Name=value; pairs. It does the same for the Kerberos fields of 4768 and 4769, 4741's privileges, and the logon type, package and address of a 4624 for an account named svc-*. Every other event fails its check, so the custom space indexes nothing else.",
+    "description": "The standard windows-security decoder keeps no EventData for 5136 or 4662 and reads only one UAC flag of 4738 and 4742. This decoder, the root of the custom space, re-reads those events and writes the fields soc's rules 100100-100106 matched into event.reason as ;Name=value; pairs. It does the same for the Kerberos fields of 4768 and 4769, 4741's privileges, the logon type, package and address of a 4624 for an account named svc-*, and the trust named by a 4706, 4707 or 4716. Every other event fails its check, so the custom space indexes nothing else.",
     "module": "windows",
     "references": [
       "https://learn.microsoft.com/en-us/windows/security/threat-protection/auditing/event-5136"
@@ -26,7 +26,7 @@
       ]
     },
     {
-      "check": "$event.code != '4738' AND $event.code != '4742' AND $event.code != '5136' AND $event.code != '4662' AND $event.code != '4768' AND $event.code != '4769' AND $event.code != '4741' AND $event.code != '4624'",
+      "check": "$event.code != '4738' AND $event.code != '4742' AND $event.code != '5136' AND $event.code != '4662' AND $event.code != '4768' AND $event.code != '4769' AND $event.code != '4741' AND $event.code != '4624' AND $event.code != '4706' AND $event.code != '4707' AND $event.code != '4716'",
       "map": [
         {
           "wazuh.space.event_discarded": "discard_event()"
@@ -143,6 +143,17 @@
         },
         {
           "event.reason": "concat_any(';ServiceName=', $_w.EventData.ServiceName, ';Status=', $_w.EventData.Status, ';TicketEncryptionType=', $_w.EventData.TicketEncryptionType, ';TransmittedServices=', $_w.EventData.TransmittedServices, ';IpAddress=', $_w.EventData.IpAddress, ';')"
+        }
+      ]
+    },
+    {
+      "check": "$event.code == '4706' OR $event.code == '4707' OR $event.code == '4716'",
+      "map": [
+        {
+          "event.action": "domain-trust-changed"
+        },
+        {
+          "event.reason": "concat_any(';TrustedDomain=', $_w.EventData.DomainName, ';TdoType=', $_w.EventData.TdoType, ';TdoDirection=', $_w.EventData.TdoDirection, ';TdoAttributes=', $_w.EventData.TdoAttributes, ';SidFilteringEnabled=', $_w.EventData.SidFilteringEnabled, ';')"
         }
       ]
     },

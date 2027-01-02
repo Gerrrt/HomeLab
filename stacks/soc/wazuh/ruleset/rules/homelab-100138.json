@@ -1,0 +1,81 @@
+{
+  "sigma_id": "homelab-100138",
+  "enabled": true,
+  "status": "stable",
+  "level": "high",
+  "metadata": {
+    "title": "Domain trust created, removed or changed by {{user.name}}",
+    "author": "HomeLab",
+    "description": "A 4706 (trust created), 4707 (removed) or 4716 (changed) on a domain controller, or a 5136 that wrote trustAttributes on a trust object, which is how SID filtering is relaxed without going through the trust tools. The lab's one trust is a switch, absent by default (ADR-0249), so outside an exercise nothing should raise this. Left out: the 4716 that ANONYMOUS LOGON raises when Windows rotates a trust's password on its own, which Microsoft documents. Only that event and that account together are left out. One change made through the tools can raise it twice, as 4716 and 5136. The custom decoder writes the trusted domain, direction, attributes and SID filtering state into event.reason.",
+    "references": [
+      "https://attack.mitre.org/techniques/T1484/002/",
+      "https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/auditing/event-4706",
+      "https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/auditing/event-4716"
+    ]
+  },
+  "logsource": {
+    "product": "homelab"
+  },
+  "detection": {
+    "condition": "(selection_event or selection_attribute) and not filter_password_rotation",
+    "selection_event": {
+      "event.dataset": "homelab-ad",
+      "event.code": [
+        "4706",
+        "4707",
+        "4716"
+      ]
+    },
+    "selection_attribute": {
+      "event.dataset": "homelab-ad",
+      "event.code": "5136",
+      "event.reason|contains|all": [
+        ";AttributeLDAPDisplayName=trustAttributes;",
+        ";ObjectClass=trustedDomain;",
+        ";OperationType=%%14674;"
+      ]
+    },
+    "filter_password_rotation": {
+      "event.code": "4716",
+      "user.name": "ANONYMOUS LOGON",
+      "user.domain": "NT AUTHORITY"
+    }
+  },
+  "falsepositives": [
+    "The forest trust being switched on or off with ansible/second-forest.yml --tags trust."
+  ],
+  "tags": [
+    "attack.privilege-escalation",
+    "attack.defense-evasion",
+    "attack.t1484",
+    "attack.t1484.002"
+  ],
+  "mitre": {
+    "tactic": {
+      "id": [
+        "TA0004",
+        "TA0005"
+      ],
+      "name": [
+        "Privilege Escalation",
+        "Defense Evasion"
+      ]
+    },
+    "technique": {
+      "id": [
+        "T1484"
+      ],
+      "name": [
+        "Domain or Tenant Policy Modification"
+      ]
+    },
+    "subtechnique": {
+      "id": [
+        "T1484.002"
+      ],
+      "name": [
+        "Trust Modification"
+      ]
+    }
+  }
+}

@@ -20,7 +20,7 @@
     "selection": {
       "event.dataset": "homelab-ad",
       "event.code": "4624",
-      "user.target.name|re": "^[Ss][Vv][Cc]-([Ss][Qq][Ll]|[Bb][Aa][Cc][Kk][Uu][Pp]|[Ss][Yy][Nn][Cc]|[Ww][Ee][Bb]|[Rr][Bb][Cc][Dd]|[Hh][Ee][Ll][Pp][Dd][Ee][Ss][Kk]|[Dd][Ee][Pp][Ll][Oo][Yy]|[Aa][Pp][Pp]|[Oo][Pp][Ss])([@].*)?$",
+      "user.target.name|re": "^[Ss][Vv][Cc]-([Ss][Qq][Ll]|[Bb][Aa][Cc][Kk][Uu][Pp]|[Ss][Yy][Nn][Cc]|[Ww][Ee][Bb]|[Rr][Bb][Cc][Dd]|[Hh][Ee][Ll][Pp][Dd][Ee][Ss][Kk]|[Dd][Ee][Pp][Ll][Oo][Yy]|[Aa][Pp][Pp]|[Oo][Pp][Ss]|[Ll][Ee][Dd][Gg][Ee][Rr])([@].*)?$",
       "event.reason|re": ";LogonType=(3|8|10);"
     },
     "filter_ramuh": {
