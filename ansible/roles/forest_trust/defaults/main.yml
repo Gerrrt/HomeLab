@@ -1,0 +1,5 @@
+---
+# Off by default: the two forests are strangers unless this is present. Enable with
+#   ansible-playbook second-forest.yml --tags trust -e forest_trust_state=present
+# and disable by applying the same tag with the default (or =absent). ADR-0249.
+forest_trust_state: absent

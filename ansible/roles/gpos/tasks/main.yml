@@ -16,7 +16,8 @@
       Import-Module GroupPolicy, ActiveDirectory
       $Ansible.Changed = $false
       $dn = (Get-ADDomain).DistinguishedName
-      $tier0 = (Get-ADGroup 'Tier 0 Admins' -ErrorAction SilentlyContinue).SID.Value
+      # By filter: the second forest has no such group, and -Identity throws.
+      $tier0 = (Get-ADGroup -Filter "Name -eq 'Tier 0 Admins'").SID.Value
       $polRoot = Join-Path $env:SystemRoot 'SYSVOL\domain\Policies'
 
       function Norm($t) {
@@ -29,6 +30,11 @@
         $want = $g.content
         if ($g.name -eq 'Deny Tier 0 Logon on Members') {
           if (-not $tier0) { throw 'Tier 0 Admins group not found; run the tiers role first' }
+          # ADR-0246: refusing Domain Admins network logon before Tier 1 Admins
+          # has anyone in it leaves no domain account to administer a member.
+          if (-not (Get-ADGroup -Filter "Name -eq 'Tier 1 Admins'" -Properties member).member) {
+            throw 'Tier 1 Admins is missing or empty; run the tiers role first'
+          }
           # ADR-0136: Domain Admins (512) and Enterprise Admins (519), from
           # the domain SID; a one-domain forest, so the root's is this one.
           $domSid = (Get-ADDomain).DomainSID.Value
@@ -89,7 +95,7 @@
         }
       }
     parameters:
-      Gpos: "{{ gpos_defs }}"
+      Gpos: "{{ gpos_defs | selectattr('name', 'in', gpos_names) | list }}"
   # lab-domain.yml's next play reads this from the primary DC's hostvars, and
   # refreshes policy on the guests only when a GPO actually changed (#1077).
   register: gpos_result

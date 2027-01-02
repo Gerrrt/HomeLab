@@ -1,0 +1,19 @@
+---
+# ADR-0246: Tier 1 Admins administers the member servers. roles/gpos refuses
+# Domain and Enterprise Admins every kind of logon a person uses there, so
+# without this no domain account could administer titan or ramuh at all.
+#
+# Runs on the members, after roles/tiers has made the group on the PDC emulator
+# and before roles/gpos applies the denial. The member resolves the group
+# through its own computer account, not the SSH key logon's, which carries no
+# network credentials (as roles/weakness_localadmin does).
+#
+# win_group_membership compares first, so a second run writes nothing. Domain
+# Admins, which the join put there, stays: the GPO is what refuses it, and
+# Microsoft advises against removing the nesting. verify.yml reads this back
+# by SID.
+- name: Tier 1 Admins is a local administrator
+  ansible.windows.win_group_membership:
+    name: Administrators
+    members: "{{ lab_netbios }}\\Tier 1 Admins"
+    state: present

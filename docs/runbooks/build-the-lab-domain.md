@@ -105,7 +105,7 @@ cd ~/code/Gerrrt/HomeLab/ansible && ansible-galaxy collection install -r require
 After a `git pull` that moves a pin, re-run the `pip install` line if
 `requirements.txt` changed, and the `ansible-galaxy` line if
 `requirements.yml` did. Then add the
-two secrets to the file that already holds the token and the build password
+secrets below to the file that already holds the token and the build password
 (ADR-0077 decision 3).
 
 For a domain built by hand, `LAB_ADMIN_PASSWORD` must be AD\Administrator's
@@ -156,12 +156,22 @@ prints `ok` afterwards:
 )
 ```
 
+Either way, generate `LAB_MEMBER_ADMIN_PASSWORD` too. It is the local
+Administrator's on `titan`, `ramuh`, `carbuncle` and `siren`, and is never the
+domain's: a member's SAM holds its hash, and those four are built to be
+compromised
+([ADR-0246](../adr/0246-deny-domain-admins-network-logon-on-members-and-give-the-servers-a-tier-1-group.md)):
+
+```bash
+(f=~/.config/proxmox/phoenix.env; umask 077; sed -i '/^LAB_MEMBER_ADMIN_PASSWORD=/d' "$f"; printf "LAB_MEMBER_ADMIN_PASSWORD='%s'\n" "$(openssl rand -base64 18)"'Aa1!' >> "$f")
+```
+
 The `'Aa1!'` suffixes here and below stay in single quotes. Inside double
 quotes, an interactive zsh reads `!"` as history syntax, and the paste stops
 at a `dquote>` prompt with nothing written.
 
 The population ([#449](https://github.com/Gerrrt/HomeLab/issues/449)) needs a
-third entry, `LAB_POPULATION_SEED`. Every population password is derived from
+further entry, `LAB_POPULATION_SEED`. Every population password is derived from
 it and the account's name, so it is generated once and never typed. It is the
 one value that gives back every population password, so treat it as one
 (ADR-0078). It replaces any earlier entry:
@@ -170,12 +180,19 @@ one value that gives back every population password, so treat it as one
 (f=~/.config/proxmox/phoenix.env; umask 077; sed -i '/^LAB_POPULATION_SEED=/d' "$f"; printf "LAB_POPULATION_SEED='%s'\n" "$(openssl rand -hex 24)" >> "$f")
 ```
 
-The skeleton (#448) adds two more. `LAB_TIER_ADMIN_PASSWORD` is the password the
-three tier admins are **created** with on a fresh rebuild (the roles use
-`on_create`, so existing accounts are untouched); generate one. The Wazuh
+The skeleton (#448) adds three more. `LAB_TIER0_ADMIN_PASSWORD` is the password
+`t0-admin` is **created** with on a fresh rebuild, and `LAB_TIER_ADMIN_PASSWORD`
+the one `t1-admin` and `t2-admin` are (the roles use `on_create`, so existing
+accounts are untouched); generate both. They must differ: `t0-admin` is a Domain
+Admin, and `t1-admin` signs in to servers built to be compromised (ADR-0246).
+The Wazuh
 enrolment password, `LAB_WAZUH_REGISTRATION_PASSWORD`, is the manager's
 `authd.pass` — the value `make secrets-edit STACK=soc` holds — so copy it
-rather than generating it. Both replace any earlier entry:
+rather than generating it. Each replaces any earlier entry:
+
+```bash
+(f=~/.config/proxmox/phoenix.env; umask 077; sed -i '/^LAB_TIER0_ADMIN_PASSWORD=/d' "$f"; printf "LAB_TIER0_ADMIN_PASSWORD='%s'\n" "$(openssl rand -base64 18)"'Aa1!' >> "$f")
+```
 
 ```bash
 (f=~/.config/proxmox/phoenix.env; umask 077; sed -i '/^LAB_TIER_ADMIN_PASSWORD=/d' "$f"; printf "LAB_TIER_ADMIN_PASSWORD='%s'\n" "$(openssl rand -base64 18)"'Aa1!' >> "$f")
@@ -191,7 +208,7 @@ Since the SOC agents moved to Wazuh 5.0, a rebuild also needs
 [`move-the-soc-agents-to-wazuh-5.md`](move-the-soc-agents-to-wazuh-5.md) make
 it and save it.
 
-The deliberate weaknesses (#449, §5a) add a sixth, `LAB_WEAK_PASSWORD`. It is
+The deliberate weaknesses (#449, §5a) add another, `LAB_WEAK_PASSWORD`. It is
 the one entry here that is meant to be *weak*: the crackable password the
 weakness accounts share (ADR-0083). Set it to something a wordlist would find —
 that is the exercise — not with `openssl rand`. Only needed before you enable a
@@ -211,9 +228,10 @@ shows. Generate one:
 (f=~/.config/proxmox/phoenix.env; umask 077; sed -i '/^LAB_ENDPOINT_ADMIN_PASSWORD=/d' "$f"; printf "LAB_ENDPOINT_ADMIN_PASSWORD='%s'\n" "$(openssl rand -base64 18)"'Aa1!' >> "$f")
 ```
 
-`lab-domain.yml` refuses to start if `LAB_ADMIN_PASSWORD`, `LAB_DSRM_PASSWORD`
-or `LAB_TIER_ADMIN_PASSWORD` is missing or shorter than 14 characters. That
-check runs first on every tag
+`lab-domain.yml` refuses to start if `LAB_ADMIN_PASSWORD`,
+`LAB_MEMBER_ADMIN_PASSWORD`, `LAB_DSRM_PASSWORD`, `LAB_TIER_ADMIN_PASSWORD` or
+`LAB_TIER0_ADMIN_PASSWORD` is missing or shorter than 14 characters, or if any
+two of them other than the DSRM one are the same. That check runs first on every tag
 ([#846](https://github.com/Gerrrt/HomeLab/issues/846)).
 
 **Host keys are checked, against `ansible/.known_hosts` only** (ADR-0085,
@@ -280,7 +298,7 @@ build, preview one stage at a time and apply it before previewing the next:
 
 | Tag | This page | What it applies |
 | --- | --- | --- |
-| `base` | §2 | Names, the DCs' static addresses, members' resolvers, the build password rotated to `LAB_ADMIN_PASSWORD`, and the build's `packer-winrm` certificate removed |
+| `base` | §2 | Names, the DCs' static addresses, members' resolvers, the build password rotated (to `LAB_ADMIN_PASSWORD` on the DCs, `LAB_MEMBER_ADMIN_PASSWORD` on the other four), and the build's `packer-winrm` certificate removed |
 | `packer_cert` | §2 | Only that certificate removal, for a guest cloned from a template built before [#1031](https://github.com/Gerrrt/HomeLab/pull/1031) |
 | `forest` | §3 | `bahamut`'s forest, the forwarder, the root hints removed, and the clock from `10.0.30.1`. It stops if the clock reads anything else |
 | `replica` | §4 | `leviathan` promoted and left on NT5DS, then each DC's resolver set to its partner and loopback |
@@ -293,9 +311,9 @@ build, preview one stage at a time and apply it before previewing the next:
 | `population` | §5 | The people in [`population.yaml`](../../ansible/population/population.yaml): an OU per department under `OU=People`, their groups under `OU=Groups`, and the users, `authgen` among them, with passwords derived from `LAB_POPULATION_SEED` |
 | `authgen` | §6 | The batch-logon right and the `Lab-AuthGenerator` task on both endpoints, as `authgen` |
 | `honey` | §5a | `svc-veeam`, the honey account: an SPN, `adminCount` 1, a lure in its description, a random password nobody holds. Present by default ([ADR-0188](../adr/0188-plant-a-honey-account-in-the-lab-domain.md)) |
-| `tiers` | §5 | The five tier OUs, the three tier admins, the `Tier 0 Admins` group, and the members placed in `Servers`/`Workstations` |
-| `gpos` | §5 | *Deny Tier 0 Logon on Members* (with Domain and Enterprise Admins refused the console and RDP, ADR-0136), and the two audit policies: the member servers' (Windows defaults plus File Share) and the DCs' (their 17 subcategories plus Directory Service Changes, Detailed File Share, and failures of Kerberos authentication, Kerberos service ticket operations and credential validation), #1077, #2568, ADR-0188 and ADR-0194 |
-| `audit` | §5 | Inherited audit entries on the domain head, so SPN and delegation writes on users and computers log a 5136 (#1077), as do a computer's additional DNS names and encryption types (#2568), and reads of a LAPS or gMSA password a 4662 (#2412). Needs `laps_base` first |
+| `tiers` | §5 | The five tier OUs, the three tier admins, the `Tier 0 Admins` and `Tier 1 Admins` groups, the members placed in `Servers`/`Workstations`, and `Tier 1 Admins` in the local Administrators of `titan` and `ramuh` (ADR-0246) |
+| `gpos` | §5 | *Deny Tier 0 Logon on Members* (with Domain and Enterprise Admins refused the console, RDP and network logon, ADR-0136 and ADR-0246), and the two audit policies: the member servers' (Windows defaults plus File Share) and the DCs' (their 17 subcategories plus Directory Service Changes, Detailed File Share, and failures of Kerberos authentication, Kerberos service ticket operations and credential validation), #1077, #2568, ADR-0188 and ADR-0194 |
+| `audit` | §5 | Inherited audit entries on the domain head, so SPN and delegation writes on users and computers, and a write to a trust's flags (ADR-0249), log a 5136 (#1077), as do a computer's additional DNS names and encryption types (#2568), and reads of a LAPS or gMSA password a 4662 (#2412). Needs `laps_base` first |
 | `shares` | §5 | `titan`'s `Public` and `Finance` shares, with the decoy |
 | `soc` | §11 | Wazuh and Velociraptor installed on all six, in place of the deploy GPOs |
 | `kerberoast` | §5a | `svc-sql`, an SPN on a crackable account, `ramuh`'s target |
@@ -332,8 +350,7 @@ run against stopped endpoints reports them `UNREACHABLE`, not configured.
 
 The run needs these three in place first:
 
-- **`LAB_ADMIN_PASSWORD` and `LAB_DSRM_PASSWORD` in `phoenix.env`**, as
-  above.
+- **The passwords in `phoenix.env`**, as above.
 - **A reservation on `morpheus` for all six, by MAC.** That includes the two
   DCs at `.50` and `.51`. A rebuilt DC first boots on DHCP, and `base` then
   makes the same address static. The reservations survive a rebuild because
@@ -415,8 +432,9 @@ skips step 4.
      ([`build-the-soc-guest.md` §11](build-the-soc-guest.md#11-agents-by-gpo--the-second-evening-and-after-414)).
      `--tags soc` fetches them from there, and stops on a fresh guest if they
      are not;
-   - new `LAB_ADMIN_PASSWORD` and `LAB_DSRM_PASSWORD`, generated as above. A
-     fresh forest takes whatever they say.
+   - new `LAB_ADMIN_PASSWORD`, `LAB_DSRM_PASSWORD` and
+     `LAB_MEMBER_ADMIN_PASSWORD`, generated as above. A fresh forest takes
+     whatever they say.
 2. **The templates pass their smoke test.**
    `scripts/packer-smoke.sh 912` and `911`
    ([`build-the-lab-templates.md`](build-the-lab-templates.md)).
@@ -502,7 +520,7 @@ skips step 4.
 
    ```bash
    set -a; . ~/.config/proxmox/phoenix.env; set +a
-   scripts/lab-known-hosts.sh       # PASS and a SHA256 fingerprint per guest
+   scripts/lab-known-hosts.sh bahamut leviathan titan ramuh carbuncle siren
    ```
 
 8. **Configure, one stage at a time.** On a fresh domain `--check` cannot see
@@ -944,20 +962,87 @@ ordinary users, and one service account with an SPN on a real service on
 > that group lets it log on anywhere. Since
 > [ADR-0136](../adr/0136-deny-the-domains-own-admins-the-console-on-members.md)
 > the same GPO also refuses Domain and Enterprise Admins the console and RDP
-> on members. It does not refuse them network logon. ADR-0136 gives
-> `phoenix`'s SSH as the reason, but on a member Ansible does not log on as a
-> Domain Admin: it connects as `Administrator`, which a member resolves to its
-> own local account and only a DC resolves to `AD\Administrator`
+> on members, and since [ADR-0246](../adr/0246-deny-domain-admins-network-logon-on-members-and-give-the-servers-a-tier-1-group.md)
+> network logon too. `titan` and `ramuh` are administered by `Tier 1 Admins`,
+> which holds `t1-admin`. At a member's console, log on as its local
+> `Administrator`.
+>
+> This does not lock `phoenix` out. Ansible connects as `Administrator`, which a
+> member resolves to its own local account and only a DC resolves to
+> `AD\Administrator`
 > ([ADR-0140](../adr/0140-correct-why-adr-0136-leaves-domain-admins-network-logon.md)).
-> `ramuh`'s Security log showed `RAMUH\Administrator` for each of `phoenix`'s
-> logons on 2026-11-16, and `whoami` on `titan` printed `titan\administrator`
-> on 2026-11-26. The network logon was kept for the exercises against `titan`
-> (#1478, #1480, #1781), because its only domain administrators are Domain
-> Admins and a deny would have left those exercises nothing to land as
-> ([ADR-0142](../adr/0142-keep-domain-admins-network-logon-on-members-until-the-titan-exercises.md)).
-> All three are recorded. It stays until
-> [#2570](https://github.com/Gerrrt/HomeLab/issues/2570) decides. At a
-> member's console, log on as its local `Administrator`.
+
+**The domain built before ADR-0246 has neither its passwords nor its denial
+yet.** Steps 1 and 2 wait for nothing. The denial, steps 3 to 7, is applied once
+[#2569](https://github.com/Gerrrt/HomeLab/issues/2569) is recorded,
+and [#2570](https://github.com/Gerrrt/HomeLab/issues/2570) tracks it. Until then
+a plain `verify.yml` fails on its checks, and a full run or `--tags gpos` would
+apply it early, so run #2569 with its own tag only. Every tag needs
+`LAB_MEMBER_ADMIN_PASSWORD` and `LAB_TIER0_ADMIN_PASSWORD` in `phoenix.env` first
+(*Run it from `phoenix`*). A rebuild needs none of these steps:
+
+1. On `phoenix`, with the endpoints started, give the members' local
+   Administrator its own password. The check should report the rotation on those
+   four and on neither DC. `phoenix` signs in with a key, so it keeps its access:
+
+   ```bash
+   ansible-playbook lab-domain.yml --tags base --check
+   ```
+
+   ```bash
+   ansible-playbook lab-domain.yml --tags base
+   ```
+
+2. Reset `AD\Administrator`. Until step 1 every member's SAM held its hash, and
+   the exercises dumped `titan`'s. On `bahamut`:
+
+   ```powershell
+   Set-ADAccountPassword Administrator -Reset -NewPassword (Read-Host -AsSecureString)
+   ```
+
+   Then put the same value in `LAB_ADMIN_PASSWORD` with the prompt in *Run it from
+   `phoenix`*. It asks for the DSRM password too; give it the current one.
+
+3. On `bahamut`, give `t0-admin` a password no other account has. The role never
+   resets an existing account. Do the same for `t1-admin` if its password is not
+   known.
+
+   ```powershell
+   Set-ADAccountPassword t0-admin -Reset -NewPassword (Read-Host -AsSecureString)
+   ```
+
+4. On `phoenix`, make the group and put it on both servers. Do not start with
+   `--check`: the servers cannot resolve a group that was not made.
+
+   ```bash
+   ansible-playbook lab-domain.yml --tags tiers
+   ```
+
+5. On `bahamut`, confirm that `t1-admin` gets in **before** denying anyone else:
+
+   ```powershell
+   net use \\titan\C$ /user:AD\t1-admin *
+   net use \\titan\C$ /delete
+   ```
+
+6. On `phoenix`, check first: one task, the GPOs', should report a change. Then
+   apply it, which also refreshes policy on the guests:
+
+   ```bash
+   ansible-playbook lab-domain.yml --tags gpos --check
+   ```
+
+   ```bash
+   ansible-playbook lab-domain.yml --tags gpos
+   ```
+
+7. On `bahamut`, as `AD\Administrator`, `net use \\titan\C$` must now fail with
+   system error 1385, and `titan`'s Security log must hold the 4625. Step 5 must
+   still work. Then run `verify.yml` from `phoenix`, which also proves Ansible
+   still reaches every member.
+
+To undo the denial, take the two SIDs back out of `SeDenyNetworkLogonRight` in
+`roles/gpos` and run `--tags gpos` again.
 
 `titan` gets the shares — including one obviously-interesting decoy, because a
 share nobody would open is not a share anyone will be caught opening. And check
@@ -1001,7 +1086,7 @@ Before the first one, two things:
 - **Snapshot every guest on the hypervisor.** A weakness is a deliberate change
   to the domain; a snapshot is how you get back to clean if an exercise goes
   further than intended.
-- **`LAB_WEAK_PASSWORD` in `phoenix.env`.** A sixth entry beside the others. It
+- **`LAB_WEAK_PASSWORD` in `phoenix.env`.** One more entry beside the others. It
   is the deliberately *crackable* password the weakness accounts share — the
   crack target for `kerberoast`/`asreproast`, and the login the `dcsync`, `cd`,
   `rbcd`, `laps` and `gmsa` exercises authenticate with. A role refuses to *enable* a weakness
@@ -1101,9 +1186,10 @@ after that and run the tag again. Do not add a backdated key beside it:
 
 ### What Wazuh says when a weakness is used
 
-Rules 100100 to 100106 mostly fire when a tag switches a weakness on. Thirteen
-more fire when one is used. All read the DCs' Security log except `100133`,
-which reads the Security log of whichever host was signed in to. The levels are Wazuh 4.x's; on 5.0 each is
+Rules 100100 to 100106 mostly fire when a tag switches a weakness on, and so
+does 100138. Fourteen more fire when one is used. All read the DCs' Security log
+except `100133` and `100134`, which read the Security
+log of whichever host was signed in to. The levels are Wazuh 4.x's; on 5.0 each is
 `high`:
 
 | Rule | Level | Fires on | Weakness |
@@ -1117,6 +1203,8 @@ which reads the Security log of whichever host was signed in to. The levels are 
 | 100131 | 12 | 4769 refused with encryption type `0xffffffff` (`0xe`): an RC4 downgrade | `kerberoast` |
 | 100132 | 12 | 5145 opening the `\spoolss` pipe on a DC | `spooler` |
 | 100133 | none (5.0 only) | 4624 over the network or RDP as a weakness tag's `svc-` account, from any address but `ramuh`'s | any tag whose account was cracked |
+| 100134 | none (5.0 only) | 4624 over the network by NTLM, on any of the six domain machines or `zodiark`, from an address that is none of theirs, or as a machine account from any address but its own | none: `titan` is relayable as shipped (ADR-0029) |
+| 100138 | none (5.0 only) | 4706, 4707 or 4716: a trust created, removed or changed, or a 5136 writing a trust's flags. Not the password change Windows makes by itself | `trust`, in [`build-the-second-forest.md`](build-the-second-forest.md) |
 | 100139 | none (5.0 only) | 5136 adding an additional DNS name to a computer account | `ucd`, the relay's setup |
 | 100140 | none (5.0 only) | 5136 setting a computer's encryption types to anything but 24, 28, 31, 2147483640 or 2147483644 | `ucd`, the relay's setup |
 | 100141 | none (5.0 only) | 4769 granted with an RC4 or DES ticket | `ucd`, and any account downgraded from AES |
@@ -1129,7 +1217,7 @@ Three were seen on the lab on 2026-12-23, on Wazuh 4.x: 100122
 seen live on 2027-01-01
 ([exercise](../exercises/2027-01-01-kerberoast-rerun.md), which also confirmed
 the config rule 100103 there). The rest are proved on replayed events only
-(`weakness-use.json` and `managed-passwords.json` in
+(`weakness-use.json`, `managed-passwords.json` and `second-forest.json` in
 `stacks/soc/wazuh/ruleset/tests/`), written from Microsoft's field
 documentation. Limits:
 
@@ -1145,10 +1233,16 @@ documentation. Limits:
   the 4662 on the DC as well as the alert.
 - 100133 is quiet when the account is used from `ramuh`, the one server that
   runs services as `svc-sql` and `svc-web`, and when a ticket is requested but
-  nothing is signed in to. It names the `svc-` accounts only, so an ordinary
-  user's stolen credential raises nothing
-  ([#2433](https://github.com/Gerrrt/HomeLab/issues/2433)). A new weakness
+  nothing is signed in to. It names the `svc-` accounts only. A new weakness
   account must be added to it; `scripts/wazuh5_ruleset.py check` fails until it is.
+- 100134 is where an NTLM relay lands, or an ordinary user's stolen password or
+  hash used from outside the domain
+  ([#2433](https://github.com/Gerrrt/HomeLab/issues/2433)). Its baseline is a copy
+  of `ansible/inventory/hosts.yaml`, and `check` fails when the two disagree. It
+  does not see a user relayed through one of those seven machines themselves, either forest's, a
+  Kerberos sign-in, or a null session. It relies on nothing outside the domain
+  using NTLM, so an OpenVAS scan from `garuda` that logs on will raise it, and so
+  will a new tool that mounts a share by password.
 - 100132 and 100142 see a coercion only when it opens that pipe. MS-EFSR also
   answers on `\lsarpc`, which every member opens, and may answer straight over
   TCP; neither raises anything. On the next coercion exercise, read the DC's
@@ -1160,6 +1254,9 @@ documentation. Limits:
   Before loading the rule, compare the list with what the lab has:
   `Get-ADComputer -Filter * -Properties msDS-SupportedEncryptionTypes | Select-Object Name, msDS-SupportedEncryptionTypes`.
 - An RC4 ticket for a user account's service raises 100123 and 100141 both.
+- 100141 would also fire on a referral ticket to the second forest if the trust
+  used RC4. AES is expected (ADR-0249). On the first switch-on, read the
+  encryption type of the 4769 for the trust before treating the alert as a find.
 
 `unsigned_ldap` has no rule for its use.
 

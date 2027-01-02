@@ -346,6 +346,18 @@
             $r['localadmin matches its toggle'] = ($laHave -eq ($Weak.localadmin_state -eq 'present'))
           }
 
+          # --- ADR-0246: Tier 1 Admins administers the member servers ----------
+          # By SID, as above. Without it the GPO's network denial leaves no
+          # domain account that can administer titan or ramuh.
+          if ($LabRole -eq 'member') {
+            $t1Sid = try { (New-Object System.Security.Principal.NTAccount(
+              "$Netbios\Tier 1 Admins")).Translate(
+              [System.Security.Principal.SecurityIdentifier]).Value } catch { $null }
+            $r['Tier 1 Admins is a local administrator'] =
+              [bool]($t1Sid -and (Get-LocalGroupMember -SID 'S-1-5-32-544' -EA SilentlyContinue |
+                Where-Object { $_.SID.Value -eq $t1Sid }))
+          }
+
           # --- #448: the tiers #414 built, the skeleton the population sits in --
           if ([bool]::Parse($IsPrimary)) {
             $base = (Get-ADDomain).DistinguishedName
@@ -362,6 +374,14 @@
             $r['Tier 0 Admins holds t0-admin'] = [bool]($t0 | Where-Object SamAccountName -eq 't0-admin')
             $r['t0-admin is a Domain Admin'] =
               [bool]((Get-ADGroupMember -Identity 'Domain Admins') | Where-Object SamAccountName -eq 't0-admin')
+            # ADR-0246: the group that administers the member servers. t1-admin
+            # in a group the GPO denies, nested or not, would be refused there.
+            $t1 = Get-ADGroupMember -Identity 'Tier 1 Admins' -ErrorAction SilentlyContinue
+            $r['Tier 1 Admins holds t1-admin'] = [bool]($t1 | Where-Object SamAccountName -eq 't1-admin')
+            foreach ($g in 'Tier 0 Admins', 'Domain Admins', 'Enterprise Admins') {
+              $r["t1-admin is not in $g, directly or nested"] =
+                -not ((Get-ADGroupMember -Identity $g -Recursive) | Where-Object SamAccountName -eq 't1-admin')
+            }
             foreach ($m in @(@{n='TITAN';ou='Servers'}, @{n='RAMUH';ou='Servers'},
                              @{n='CARBUNCLE';ou='Workstations'}, @{n='SIREN';ou='Workstations'})) {
               $c = Get-ADComputer -Identity $m.n -ErrorAction SilentlyContinue
@@ -389,20 +409,22 @@
                 -not ((Get-GPInheritance -Target "OU=$_,$($base)").GpoLinks | Where-Object DisplayName -eq $lk.g)
               })
             }
-            # ADR-0136: Deny Tier 0 refuses Domain Admins the console and RDP on
-            # members, and leaves them network logon (ADR-0136, ADR-0140, ADR-0142).
+            # Deny Tier 0 refuses Domain and Enterprise Admins the console and
+            # RDP on members (ADR-0136), and network logon (ADR-0246).
             $deny = Get-GPO -Name 'Deny Tier 0 Logon on Members' -ErrorAction SilentlyContinue
             $inf = if ($deny) { Join-Path $env:SystemRoot `
               "SYSVOL\domain\Policies\{$($deny.Id)}\Machine\Microsoft\Windows NT\SecEdit\GptTmpl.inf" }
             $denyLines = if ($inf -and (Test-Path -LiteralPath $inf)) {
               [IO.File]::ReadAllText($inf, [Text.Encoding]::Unicode) -split "`r?`n" } else { @() }
-            $daSid = [regex]::Escape("*$((Get-ADDomain).DomainSID.Value)-512")
+            $domSid = (Get-ADDomain).DomainSID.Value
             $names = { param($right) ($denyLines | Where-Object { $_ -match "^\s*$right\s*=" }) -join '' }
-            foreach ($right in 'SeDenyInteractiveLogonRight', 'SeDenyRemoteInteractiveLogonRight') {
-              $r["Deny Tier 0 refuses Domain Admins $right"] = ((& $names $right) -match "$daSid(,|\s*$)")
+            foreach ($who in @(@{n='Domain Admins'; rid=512}, @{n='Enterprise Admins'; rid=519})) {
+              $sid = [regex]::Escape("*$domSid-$($who.rid)")
+              foreach ($right in 'SeDenyInteractiveLogonRight', 'SeDenyRemoteInteractiveLogonRight',
+                                 'SeDenyNetworkLogonRight') {
+                $r["Deny Tier 0 gives $($who.n) $right"] = ((& $names $right) -match "$sid(,|\s*$)")
+              }
             }
-            $r['Deny Tier 0 leaves Domain Admins network logon'] =
-              -not ((& $names 'SeDenyNetworkLogonRight') -match "$daSid(,|\s*$)")
           }
 
           # --- #1077: what each guest audits, as auditpol reads it -------------
@@ -436,7 +458,7 @@
             $r['File Share is audited'] = ((& $audited '0CCE9224-69AE-11D9-BED3-505054503030') -match 'Success')
           }
           if ([bool]::Parse($IsPrimary)) {
-            # roles/ds_audit's inherited entries, six writes and four reads, by
+            # roles/ds_audit's inherited entries, seven writes and four reads, by
             # attribute name, matched as exactly as the role writes them: an entry
             # for another principal, for the wrong right, or that does not reach
             # descendants audits nothing.
@@ -448,7 +470,8 @@
                              @('msDS-AllowedToDelegateTo','computer'),
                              @('msDS-AllowedToActOnBehalfOfOtherIdentity','computer'),
                              @('msDS-AdditionalDnsHostName','computer','validated'),
-                             @('msDS-SupportedEncryptionTypes','computer'))) {
+                             @('msDS-SupportedEncryptionTypes','computer'),
+                             @('trustAttributes','trustedDomain'))) {
               $a = & $guid $w[0]; $c = & $guid $w[1]
               $writeBits = [System.DirectoryServices.ActiveDirectoryRights]::WriteProperty
               if ($w[2]) { $writeBits = $writeBits -bor [System.DirectoryServices.ActiveDirectoryRights]::Self }
@@ -764,4 +787,183 @@
         success_msg: "{{ inventory_hostname }}: {{ verify_checks | length }} checks hold"
       vars:
         verify_checks: "{{ verify_answer.output[0] }}"
+        verify_failed: "{{ verify_checks | dict2items | rejectattr('value') | map(attribute='key') | list }}"
+
+# The second forest (ADR-0249). Its own, shorter play: most of the one above is
+# about ad.matrix.elysium's members, tiers and population, none of which it has.
+- name: Verify the second forest
+  hosts: second_forest
+  gather_facts: false
+  tasks:
+    - name: Ask its DC
+      ansible.windows.win_powershell:
+        parameters:
+          Domain: "{{ lab_domain }}"
+          Netbios: "{{ lab_netbios }}"
+          Name: "{{ inventory_hostname }}"
+          Gateway: "{{ lab_gateway }}"
+          Scraper: "{{ windows_exporter_scraper }}"
+          Port: "{{ windows_exporter_port }}"
+          SysmonVersion: "{{ sysmon_version }}"
+          SysmonConfig: "{{ sysmon_config_sha256 }}"
+          EncTypes: "{{ lab_service_account_enctypes }}"
+          MaqAbsent: "{{ lab_weakness_maq_absent }}"
+          # Its own switch, not weakness_kerberoast_state: that one, given on the
+          # command line, would speak for both forests.
+          RoastState: "{{ second_forest_roast_state | default('absent') }}"
+          RoastAccount: "{{ lab_weakness_forest2_roast_account }}"
+          RoastSpn: "{{ lab_weakness_kerberoast_spn }}"
+        script: |
+          param([string]$Domain, [string]$Netbios, [string]$Name, [string]$Gateway, [string]$Scraper,
+                [string]$Port, [string]$SysmonVersion, [string]$SysmonConfig, [int]$EncTypes, [int]$MaqAbsent,
+                [string]$RoastState, [string]$RoastAccount, [string]$RoastSpn)
+          $Ansible.Changed = $false
+          $r = [ordered]@{}
+
+          # --- what was built -------------------------------------------------
+          $ad = Get-ADDomain
+          $forest = Get-ADForest
+          $r['named as ADR-0249 names it'] = ($env:COMPUTERNAME -eq $Name.ToUpper())
+          $r["the domain is $Domain, $Netbios"] = ($ad.DNSRoot -eq $Domain -and $ad.NetBIOSName -eq $Netbios)
+          $r['it is a forest of its own, with one domain'] =
+            ($forest.RootDomain -eq $Domain -and @($forest.Domains).Count -eq 1)
+          # Rule 100106 lists the DCs that may replicate, and this one is not
+          # there because it has no partner. A second DC here changes that.
+          $r['it is the only DC'] = (@(Get-ADDomainController -Filter *).Count -eq 1)
+
+          # --- what watches it: the same checks as the play above ---------------
+          $running = { param($n) (Get-Service $n -ErrorAction SilentlyContinue).Status -eq 'Running' }
+          foreach ($n in 'windows_exporter', 'WazuhSvc', 'Velociraptor', 'Sysmon64', 'SysmonDrv') {
+            $r["$n running"] = (& $running $n)
+          }
+          $r['Wazuh agent holds the manager CA'] = (Test-Path 'C:\Program Files (x86)\ossec-agent\certs\root-ca.pem')
+          $sx = (Get-Item C:\Windows\Sysmon64.exe -ErrorAction SilentlyContinue).VersionInfo
+          $r["Sysmon is $SysmonVersion"] =
+            [bool]($sx -and ('{0}.{1}' -f $sx.FileMajorPart, $sx.FileMinorPart) -eq $SysmonVersion)
+          $sp = Get-ItemProperty HKLM:\SYSTEM\CurrentControlSet\Services\SysmonDrv\Parameters `
+            -ErrorAction SilentlyContinue
+          $r['Sysmon runs the vendored config'] = (([string]$sp.ConfigHash -replace '^SHA256=', '') -eq $SysmonConfig)
+          $open = Get-NetFirewallPortFilter -Protocol TCP |
+            Where-Object LocalPort -eq $Port | Get-NetFirewallRule |
+            Where-Object { $_.Enabled -eq 'True' -and $_.Direction -eq 'Inbound' -and $_.Action -eq 'Allow' } |
+            Get-NetFirewallAddressFilter
+          $sources = @($open | ForEach-Object { $_.RemoteAddress }) -replace '/(255\.255\.255\.255|32)$', ''
+          $r["$Port admits $Scraper and nothing else"] = ($sources.Count -gt 0 -and -not ($sources -ne $Scraper))
+
+          # --- DNS and the clock, as on bahamut ---------------------------------
+          $f = Get-DnsServerForwarder
+          $r["forwards to $Gateway only"] = ((@($f.IPAddress.IPAddressToString) -join ',') -eq $Gateway)
+          $r['no root hints'] = -not (Get-DnsServerRootHint)
+          $r["clock from $Gateway"] = ((w32tm /query /source | Out-String).Trim() -like "$Gateway*")
+
+          # --- what it audits ---------------------------------------------------
+          $audited = { param($g) $row = @(auditpol /get /subcategory:"{$g}" /r | ConvertFrom-Csv)[0]
+            [string]$row.'Inclusion Setting' }
+          foreach ($a in @(@('Logon', '0CCE9215', 'Success'), @('Directory Service Changes', '0CCE923C', 'Success'),
+                           @('Directory Service Access', '0CCE923B', 'Success'),
+                           @('Authentication Policy Change', '0CCE9230', 'Success'),
+                           @('Kerberos Service Ticket Operations', '0CCE9240', 'Failure'))) {
+            $r["$($a[0]) audits $($a[2])"] = ((& $audited "$($a[1])-69AE-11D9-BED3-505054503030") -match $a[2])
+          }
+          $schema = (Get-ADRootDSE).schemaNamingContext
+          $guid = { param($n) [guid](Get-ADObject -SearchBase $schema -Filter "lDAPDisplayName -eq '$n'" `
+            -Properties schemaIDGUID).schemaIDGUID }
+          $sacl = (Get-Acl -Audit -Path "AD:\$($ad.DistinguishedName)").Audit
+          foreach ($w in @(@('servicePrincipalName', 'user'), @('trustAttributes', 'trustedDomain'))) {
+            $a = & $guid $w[0]; $c = & $guid $w[1]
+            $r["the domain head audits writes to $($w[0])"] = [bool]($sacl | Where-Object {
+              $_.IdentityReference.Translate([System.Security.Principal.SecurityIdentifier]).Value -eq 'S-1-1-0' -and
+              ($_.ActiveDirectoryRights -band [System.DirectoryServices.ActiveDirectoryRights]::WriteProperty) -and
+              $_.InheritanceType -eq 'Descendents' -and
+              $_.ObjectType -eq $a -and $_.InheritedObjectType -eq $c -and $_.AuditFlags -eq 'Success' })
+          }
+
+          # --- the only ways in are the two switches ----------------------------
+          $q = (Get-ADObject -Identity $ad.DistinguishedName `
+            -Properties 'ms-DS-MachineAccountQuota').'ms-DS-MachineAccountQuota'
+          $r["machine account quota is $MaqAbsent"] = ([int]$q -eq $MaqAbsent)
+          $spl = Get-Service Spooler -ErrorAction SilentlyContinue
+          $r['the spooler is stopped and disabled'] =
+            [bool]($spl -and $spl.Status -eq 'Stopped' -and $spl.StartType -eq 'Disabled')
+          $u = Get-ADUser -Filter "SamAccountName -eq '$RoastAccount'" `
+            -Properties servicePrincipalName, 'msDS-SupportedEncryptionTypes' -ErrorAction Stop
+          $r['roast matches its toggle'] = if ($RoastState -eq 'present') {
+            [bool]($u -and $u.Enabled -and $u.servicePrincipalName -contains $RoastSpn)
+          } else { -not $u }
+          if ($RoastState -eq 'present') {
+            $r["$RoastAccount is AES-only"] = [bool]($u -and [int]$u.'msDS-SupportedEncryptionTypes' -eq $EncTypes)
+          }
+          $r
+      register: verify_forest2_answer
+      check_mode: false
+
+    - name: Every check holds in the second forest
+      ansible.builtin.assert:
+        that: verify_failed | length == 0
+        fail_msg: "{{ inventory_hostname }} fails: {{ verify_failed | join('; ') }}"
+        success_msg: "{{ inventory_hostname }}: {{ verify_checks | length }} checks hold"
+      vars:
+        verify_checks: "{{ verify_forest2_answer.output[0] }}"
+        verify_failed: "{{ verify_checks | dict2items | rejectattr('value') | map(attribute='key') | list }}"
+
+# The trust, from each end. Absent by default, so a plain run proves that no
+# trust to any domain, no forwarder and no trust account is left on either side.
+# leviathan is asked as well: the forwarder and the trust reach it by replication,
+# which takes minutes, so it is asked again until it agrees or the time is up.
+# Every read stops on an error: an unanswered query must not count as "none".
+- name: Verify that the forest trust is as its switch says
+  hosts: dcs:second_forest
+  gather_facts: false
+  tasks:
+    - name: Ask each end
+      ansible.windows.win_powershell:
+        error_action: stop
+        parameters:
+          Patience: "{{ 600 if inventory_hostname in groups['dc_replica'] else 0 }}"
+          State: "{{ forest_trust_state | default('absent') }}"
+          FarDomain: "{{ hostvars[groups[lab_trust_partner_group][0]].lab_domain }}"
+          FarNetbios: "{{ hostvars[groups[lab_trust_partner_group][0]].lab_netbios }}"
+          FarDns: "{{ hostvars[groups[lab_trust_partner_group][0]].lab_dc_addresses }}"
+        script: |
+          param([int]$Patience, [string]$State, [string]$FarDomain, [string]$FarNetbios, [string[]]$FarDns)
+          $Ansible.Changed = $false
+          $give = (Get-Date).AddSeconds($Patience)
+          while ($true) {
+            $r = [ordered]@{}
+            $trusts = @(Get-ADObject -SearchBase "CN=System,$((Get-ADDomain).DistinguishedName)" -SearchScope OneLevel `
+              -LDAPFilter '(objectClass=trustedDomain)' -Properties trustPartner, trustDirection, trustAttributes)
+            $zones = @(Get-DnsServerZone | Where-Object ZoneType -eq 'Forwarder')
+            if ($State -eq 'present') {
+              $t = $trusts | Where-Object trustPartner -eq $FarDomain
+              $r["the one trust is with $FarDomain"] = [bool]($t -and $trusts.Count -eq 1)
+              $bits = [int]$t.trustAttributes
+              $r['it is two-way'] = ([int]$t.trustDirection -eq 3)
+              $r['it is a forest trust'] = [bool]($bits -band 0x8)
+              # TREAT_AS_EXTERNAL lets SIDs of other domains through the filter.
+              $r['SID filtering is not relaxed'] = [bool]($t -and -not ($bits -band 0x40))
+              $r['no full ticket is delegated across'] = [bool]($t -and -not ($bits -band 0x800))
+              $r["only $FarDomain is forwarded, to its own DCs"] = ($zones.Count -eq 1 -and
+                $zones[0].ZoneName -eq $FarDomain -and
+                (@($zones[0].MasterServers.IPAddressToString) -join ',') -eq ($FarDns -join ','))
+            } else {
+              $r['no trust with any domain'] = ($trusts.Count -eq 0)
+              $r['no conditional forwarder'] = ($zones.Count -eq 0)
+              # The account the other forest signs in with over the trust.
+              $sam = $FarNetbios + '$'
+              $r["no trust account $sam"] = -not (Get-ADObject -LDAPFilter "(sAMAccountName=$sam)")
+            }
+            if ($r.Values -notcontains $false -or (Get-Date) -gt $give) { break }
+            Start-Sleep -Seconds 15
+          }
+          $r
+      register: verify_trust_answer
+      check_mode: false
+
+    - name: Every check holds at this end of the trust
+      ansible.builtin.assert:
+        that: verify_failed | length == 0
+        fail_msg: "{{ inventory_hostname }} fails: {{ verify_failed | join('; ') }}"
+        success_msg: "{{ inventory_hostname }}: {{ verify_checks | length }} checks hold"
+      vars:
+        verify_checks: "{{ verify_trust_answer.output[0] }}"
         verify_failed: "{{ verify_checks | dict2items | rejectattr('value') | map(attribute='key') | list }}"

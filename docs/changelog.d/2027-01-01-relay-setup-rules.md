@@ -15,6 +15,8 @@
     (5145), which also logs every SYSVOL file a member reads. None of it takes
     effect until `lab-domain.yml` runs with `--tags gpos,audit` and the rules
     are loaded on `odin`.
+  - 100132 and 100142 cover the second forest's `zodiark` too. It gets the same
+    audit GPO, from `second-forest.yml`, once it is built.
   - **Correction to
     [2026-12-27](2026-12-27-spooler-coercion-detection.md):** `homelab-100132`
     read a Sysmon event the lab never writes, because the vendored

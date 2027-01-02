@@ -1,7 +1,8 @@
 # Every guest this tree manages, and the pools that group them.
 #
 # ADR-0029's six domain guests (150-155), cloned from 911 and 912 and then
-# configured by ansible/ (ADR-0077). They were built by hand first, for #414.
+# configured by ansible/ (ADR-0077), and the second forest's one DC (158,
+# ADR-0249), which this tree made. The six were built by hand first, for #414.
 # #448 brings them here: they are imported once, so that `tofu destroy` can
 # remove them, and are then rebuilt from the templates (build-the-lab-domain.md,
 # "Rebuild from the pipeline").
@@ -17,8 +18,9 @@
 # (171, 172), in the `dev` pool.
 #
 # On gandalf, through its provider alias and in no pool: the range's
-# ragnarok (130), fimbulwinter (131) and gjallarhorn (132), and ADR-0215's
-# Windows targets grendel (103) and fafnir (104). Each block below says more.
+# ragnarok (130), fimbulwinter (131) and gjallarhorn (132), ADR-0215's
+# Windows targets grendel (103) and fafnir (104), and the web target nidhogg
+# (105). Each block below says more.
 #
 # Beside them is the proof guest, declared only under -var proof=true. It
 # exists to put a real secret, a cloud-init password, into real state, so the
@@ -72,7 +74,8 @@ locals {
   # this file.
   #
   # No password here. A Windows clone's comes from the template's build
-  # password, which `base` rotates to LAB_ADMIN_PASSWORD on its first run.
+  # password, which `base` rotates on its first run: to LAB_ADMIN_PASSWORD on
+  # the DCs, and LAB_MEMBER_ADMIN_PASSWORD on the rest (ADR-0246).
   lab_domain = {
     for name, g in {
       bahamut   = { vm_id = 150, template = 912, memory_mib = 4096, disk_gib = 60, startup = 1 }
@@ -81,6 +84,8 @@ locals {
       ramuh     = { vm_id = 153, template = 912, memory_mib = 6144, disk_gib = 80, startup = 4 }
       carbuncle = { vm_id = 154, template = 911, memory_mib = 4096, disk_gib = 64, startup = null }
       siren     = { vm_id = 155, template = 911, memory_mib = 4096, disk_gib = 64, startup = null }
+      # The only DC of ivalice.internal (ADR-0249). Not a member of the domain above.
+      zodiark = { vm_id = 158, template = 912, memory_mib = 4096, disk_gib = 60, startup = 5 }
     } :
     name => merge(g, {
       mac_address = var.guest_identities[name].mac_address
@@ -90,11 +95,11 @@ locals {
       cores   = try(g.cores, 2)
       linux   = false
       on_boot = g.startup != null
-      # `lab-domain` on all six, so no clone keeps its template's
+      # `lab-domain` on all seven, so no clone keeps its template's
       # `template;windows` (modules/guest/variables.tf). `on-demand` is what
       # the hand-built endpoints carry, and what an endpoint left running is
       # found by.
-      # `backup` because golem holds all six (ADR-0053), and
+      # `backup` because golem holds all seven (ADR-0053), and
       # GuestNotInBackupJob reads the tag.
       tags     = concat(["lab-domain", "backup"], g.startup == null ? ["on-demand"] : [])
       password = null
@@ -337,6 +342,14 @@ module "guest" {
 # per-exercise redirector are build-gjallarhorn.md's, not this tree's; here it
 # is only the guest.
 #
+# nidhogg (105), the web and API target (ADR-0226 item 3, #2414): OWASP crAPI
+# with Juice Shop beside it. A target, so its one NIC is on vmbr1 and it has
+# NO gateway, like the Windows targets below; it is in this map and not theirs
+# because it is a Linux clone, whose address cloud-init does set. phoenix's key
+# reaches it only through ragnarok (`ssh -J`), which is how
+# scripts/stage-web-target.sh brings in Docker and the images
+# (build-nidhogg.md). On demand, unwatched and not backed up (ADR-0017).
+#
 # secure_boot is each guest's own, and must match its template's EFI disk: a
 # clone keeps the template's whatever is declared here, so a mismatch shows only
 # as a later plan that would swap the EFI disk for an empty one and reboot the
@@ -348,6 +361,7 @@ locals {
       vm_id          = 130
       on_boot        = true
       template       = 902
+      bridge         = "vmbr0"
       secure_boot    = false
       cores          = 6
       memory_mib     = 12288
@@ -364,6 +378,7 @@ locals {
       vm_id          = 131
       on_boot        = true
       template       = 901
+      bridge         = "vmbr0"
       secure_boot    = true
       cores          = 4
       memory_mib     = 8192
@@ -380,6 +395,7 @@ locals {
       vm_id          = 132
       on_boot        = false
       template       = 901
+      bridge         = "vmbr0"
       secure_boot    = true
       cores          = 2
       memory_mib     = 6144
@@ -391,6 +407,23 @@ locals {
       data_disks     = []
       ipv4           = { address = "10.0.30.33/24", gateway = "10.0.30.1" }
       dns_servers    = ["10.0.30.1"]
+    }
+    nidhogg = {
+      vm_id          = 105
+      on_boot        = false
+      template       = 901
+      bridge         = "vmbr1"
+      secure_boot    = true
+      cores          = 2
+      memory_mib     = 4096
+      disk_gib       = 40
+      tags           = ["target", "linux", "on-demand"]
+      username       = "gerrrt"
+      ssh_keys       = [trimspace(file(pathexpand(var.ssh_public_key_file)))]
+      extra_networks = []
+      data_disks     = []
+      ipv4           = { address = "172.30.30.105/24", gateway = null }
+      dns_servers    = []
     }
   }
 
@@ -423,6 +456,7 @@ module "range_guest" {
   name           = each.key
   node           = "gandalf"
   datastore      = "range"
+  bridge         = each.value.bridge
   vm_id          = each.value.vm_id
   template       = each.value.template
   cores          = each.value.cores
