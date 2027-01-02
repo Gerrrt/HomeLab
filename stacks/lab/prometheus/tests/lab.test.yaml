@@ -503,6 +503,36 @@ tests:
               runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-the-lab-domain.md#7-windows_exporter-and-the-licence-clock"
               first_step: "Plan titan's rebuild from a freshly built template, before the licence lapses"
 
+  # The second forest's DC (ADR-0249) has an evaluation clock of its own, and
+  # the same rule watches it, by role. bahamut, rebuilt later, stays quiet.
+  - interval: 1m
+    input_series:
+      - series: 'windows_eval_grace_days_remaining{instance="zodiark",job="windows",role="dc"}'
+        values: "29+0x120"
+      - series: 'windows_eval_grace_days_remaining{instance="bahamut",job="windows",role="dc"}'
+        values: "90+0x120"
+    alert_rule_test:
+      - eval_time: 90m
+        alertname: LabWindowsEvaluationExpiring
+        exp_alerts:
+          - exp_labels:
+              alertname: LabWindowsEvaluationExpiring
+              instance: zodiark
+              job: windows
+              role: dc
+              component: domain
+              severity: warning
+              category: availability
+            exp_annotations:
+              summary: "zodiark's evaluation licence has under 30 days left"
+              description: >-
+                At expiry the machine stops being usable rather than degrading.
+                Rebuild it from a freshly built template (build-the-lab-domain.md
+                §7). Rearming is not an option: a clone of a generalised image
+                has no rearm left.
+              runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/build-the-lab-domain.md#7-windows_exporter-and-the-licence-clock"
+              first_step: "Plan zodiark's rebuild from a freshly built template, before the licence lapses"
+
   # A server with most of its evaluation left, and an ENDPOINT reading zero.
   # The endpoint holds a purchased Pro licence, so GracePeriodRemaining is zero
   # because there is no grace period — the opposite of the condition this rule
