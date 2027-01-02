@@ -1,16 +1,19 @@
-# Runbook: Back up `ragnarok`, the attack VM, to `golem`
+# Runbook: Back up `ragnarok` and `gjallarhorn` to `golem`
 
-**Target:** a nightly, encrypted backup of `ragnarok` (VMID 130 on `gandalf`)
-into the `range` namespace of `golem`'s `erebor` datastore, as
+**Target:** a nightly, encrypted backup of `ragnarok`, the attack VM (VMID 130
+on `gandalf`), and `gjallarhorn`, the Sliver team server (132), into the
+`range` namespace of `golem`'s `erebor` datastore.
 [ADR-0211](../adr/0211-back-up-ragnarok-for-the-work-in-its-home-directory.md)
-decided.
+decided it for `ragnarok`, and
+[ADR-0245](../adr/0245-back-up-gjallarhorn-beside-ragnarok.md) added
+`gjallarhorn`.
 
 > **Not yet run, as of 2026-12-29.** `gandalf` has no `golem` storage and no
 > backup job. `golem` has no `range` namespace, no `gandalf@pbs` user and no
 > firewall line for `gandalf`, so it does not answer it on `8007`. Until §6
-> passes, `ragnarok` has no backup.
+> passes, neither guest has a backup.
 
-**Time:** about an hour, most of it waiting for the first backup.
+**Time:** about an hour, most of it waiting for the first backups.
 
 **You will need:** root on `golem` (SSH from the Mac, with its TOTP for the
 web UI) and on `gandalf`, `golem`'s web UI from Hicks, `alexander` for the
@@ -19,8 +22,9 @@ SOPS step, and a printer for the paper key.
 **What does not change:** `ragnarok` itself, and `dotfiles-Offense`.
 `mklab` still writes `~/labs/<box>`, `mkengagement` still writes
 `~/engagements/<name>`, and `bhce` still writes its zips into the active
-one's `loot/bloodhound/`, so the zips are kept with the box. The backup reads the VM's disk from `gandalf`, so
-the VM gets no key, token or mount.
+one's `loot/bloodhound/`, so the zips are kept with the box. Nor does
+`gjallarhorn`: it stays on demand, behind its own fence. The backup reads each
+VM's disk from `gandalf`, so neither VM gets a key, token or mount.
 
 Every command below is one line. Paste them one at a time.
 
@@ -176,17 +180,21 @@ proxmox-backup-client key paperkey /etc/pve/priv/storage/golem.enc --output-form
 ## 5. The job, and the first backup
 
 On `gandalf`. The job runs at `22:00`, after `Saruman`'s at `21:00`, and keeps
-everything on the PVE side, because §1's prune job decides:
+everything on the PVE side, because §1's prune job decides. `gjallarhorn` is
+often off at that hour, which is fine: Proxmox reads a stopped VM's disk without
+booting its operating system.
 
 ```bash
-pvesh create /cluster/backup --id ragnarok-nightly --schedule '22:00' --storage golem --vmid 130 --mode snapshot --prune-backups keep-all=1 --enabled 1
+pvesh create /cluster/backup --id range-nightly --schedule '22:00' --storage golem --vmid 130,132 --mode snapshot --prune-backups keep-all=1 --enabled 1
 ```
 
 ```bash
 pvesh get /cluster/backup --output-format json-pretty | grep -E '"(id|schedule|storage|vmid)"'
 ```
 
-Then the first one, now. It copies the VM's used space, about 40 GB, so it
+`vmid` must show both, `130,132`.
+
+Then the first ones, now. `ragnarok`'s copies its used space, about 40 GB, so it
 takes a while over the 1 Gb link:
 
 ```bash
@@ -198,16 +206,29 @@ warns that the guest agent's freeze failed, the backup is crash-consistent
 rather than frozen. That is still usable, but check that `qemu-guest-agent` is
 running on `ragnarok`.
 
+Then `gjallarhorn`, which is smaller. It must end the same way, naming VM 132:
+
+```bash
+vzdump 132 --storage golem --mode snapshot
+```
+
 ## 6. Prove a file comes back
 
 On `golem`'s web UI: *Datastore → erebor*, choose the `range` namespace, and
-check the new `vm/130` snapshot is marked **encrypted**. Run *Verify* on it.
-It must pass.
+check the new `vm/130` and `vm/132` snapshots are both marked **encrypted**.
+Run *Verify* on each. Both must pass.
 
 On `gandalf`'s web UI: *VM 130 → Backup*, select the backup, then *File
 Restore*. Open the disk, then `home/kali/labs`. Your boxes must be listed.
 Download one box's directory as a zip and open it on the Mac. That proves the
 key works, not just that the backup exists.
+
+Then the same for `gjallarhorn`: *VM 132 → Backup*, *File Restore*, open the
+disk and its root partition, then `var/lib/sliver`. Sliver's files must be
+listed. Download one small file and check it is not empty, then delete it from
+the Mac: that directory holds the server's certificate authority and its
+operators' credentials. [`build-gjallarhorn.md`](build-gjallarhorn.md) §9 is the
+full restore.
 
 ## 7. Clearing space on `ragnarok`, once a box is retired
 
@@ -248,13 +269,25 @@ its data may go into this backup at all (ADR-0211).
 ## 8. Write it down
 
 Add a changelog entry under `docs/changelog.d/`, dated the day this was built,
-naming the first backup's size and that §6's restore worked. Update
+naming each first backup's size and that §6's restore worked for both guests. Update
 `docs/security.md`'s `golem` row with the date `gandalf` was admitted to
 `8007`.
 
 Then change what says this is not built yet: the note at the top of this
 runbook, [`build-the-backup-guest.md`](build-the-backup-guest.md) §2 (its
-ruleset gains §3's line) and §8, the *Backup* row in
-[`build-gjallarhorn.md`](build-gjallarhorn.md), the *Secrets* row in
+ruleset gains §3's line) and §8, the *Backup* and *Secrets* rows, §2, §8 and §9
+in [`build-gjallarhorn.md`](build-gjallarhorn.md), the `gjallarhorn` bullet
+under the lab's own keys in `docs/security.md`, the *NOTHING HERE IS BACKED UP*
+comment in `secrets/gjallarhorn.example.yaml`, the *Secrets* row in
 [`build-fimbulwinter.md`](build-fimbulwinter.md), and the `gandalf-backup-key`
 comment in `controls/credentials.yaml`.
+
+Last, let the estate watch the job. In the same pull request, add the tag
+`backup` to `ragnarok`'s and `gjallarhorn`'s `tags` in `tofu/guests.tf`, and
+apply it from `phoenix` once it merges. The `GuestNotInBackupJob` alert then
+fires if either guest drops out of the job. Its advice names `golem-nightly`,
+which is `Saruman`'s job; on `gandalf` the job is `range-nightly`. Not before §5:
+with the tag and no job, the alert fires at once.
+
+[#2369](https://github.com/Gerrrt/HomeLab/issues/2369) is done when §6 has
+passed for `gjallarhorn`.
