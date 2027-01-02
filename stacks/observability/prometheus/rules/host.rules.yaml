@@ -1982,7 +1982,7 @@ groups:
       # --- The Zeek mirror on the lab bridge (#437, ADR-0068) ---------------
       #
       # Zeek's absence detection, inherited from #441. The lab's Loki, where
-      # Zeek's logs land, has no ruler (ADR-0020), so the question is asked on
+      # Zeek's logs land, sends no alerts (ADR-0020), so the question is asked on
       # the hypervisor instead, as guest state under ADR-0028:
       # scripts/collect-zeek-mirror-state.sh. It proves the mirror delivers
       # packets to the sensor; it cannot see whether Zeek inside the guest is

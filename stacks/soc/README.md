@@ -78,7 +78,7 @@ That is what says *the SIEM stopped ingesting*, which is the #62/#63 failure
 this repository keeps paying for and the one thing worth alerting on across
 the boundary. The rules live where the series arrive:
 [`stacks/lab/prometheus/rules/soc.rules.yaml`](../lab/prometheus/rules/soc.rules.yaml),
-eighteen of them, each with a firing and a quiet promtool case.
+twenty of them, each with a firing and a quiet promtool case.
 
 **The manager's own numbers** come from a collector on odin, not from Alloy:
 [`scripts/collect-wazuh-manager-state.sh`](../../scripts/collect-wazuh-manager-state.sh)
@@ -285,7 +285,7 @@ image-pin and digest checks, `alloy fmt --test` on `opensearch.alloy`,
 the pinned image — `/bin/sh` for the three Wazuh images, whose checks are
 `CMD-SHELL`, so a `curl` or `wazuh-control` dropped from one would not be
 caught statically; busybox `wget` in Velociraptor's), and
-`check_sops_rules.py` on the `soc` rule. The eighteen rules in
+`check_sops_rules.py` on the `soc` rule. The twenty rules in
 `soc.rules.yaml` and their tests run under the lab stack's promtool step, because that is
 where they live.
 

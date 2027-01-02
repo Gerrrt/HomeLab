@@ -29,8 +29,9 @@
 #
 # Since #1038 the file also holds three more groups, below the indexer's: the
 # manager's own state (soc-manager), each agent's SCA score and vulnerability
-# counts (soc-posture), and Zeek's conn stream (sensor). Eighteen rules in all. Their
-# series arrive the same way, by push. soc-manager keeps the same limit on
+# counts (soc-posture), and Zeek's conn stream (sensor). Since #2567 sensor also
+# reads what the lab's own Loki records from Zeek's lines. Twenty rules in all.
+# Their series arrive the same way, by push. soc-manager keeps the same limit on
 # absence. sensor does not: ZeekConnLogStopped has an absent_over_time branch
 # (its comment says why), so it fires when fenrir stops pushing, and fires
 # permanently on a lab with no fenrir.
@@ -593,3 +594,56 @@ groups:
             sensor-zeek` and the newest lines of conn.log.
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-lab-alert.md#the-sensor"
           first_step: "On fenrir: docker logs sensor-zeek, and check the estate's ZeekMirrorInactive"
+
+      # A DCSync made with a DC's own ticket, which Wazuh's homelab-100106 must
+      # exempt (#2567). The lab's Loki counts the calls in Zeek's dce_rpc log
+      # that come from any address but the two DCs' and writes the count here
+      # (loki/rules/zeek.rules.yaml, ADR-0252). It returns nothing for ordinary
+      # replication, so any sample at all is the finding.
+      #
+      # Held for twelve hours because a DCSync takes seconds and nothing here
+      # pages by name: the one bit that reaches the phone needs an alert that
+      # is firing now and was six hours ago (ADR-0151). A replication exercise
+      # raises that bit too.
+      #
+      # `job=""` is what makes this the ruler's series and nobody else's. An
+      # agent's token may write any metric NAME, but the ingest relay keeps it
+      # only with one of that host's own jobs (ADR-0149). The ruler writes
+      # straight to Prometheus, with no job.
+      - alert: DirectoryReplicationFromNonDC
+        expr: max_over_time(lab:drs_replication_from_non_dc:count5m{job=""}[12h]) > 0
+        labels:
+          component: sensor
+          severity: critical
+          category: security
+        annotations:
+          summary: "{{ $labels.id_orig_h }} is no partner of {{ $labels.id_resp_h }}, but replicated from it: DCSync"
+          description: >-
+            Zeek on fenrir saw DRSGetNCChanges from {{ $labels.id_orig_h }} to
+            {{ $labels.id_resp_h }} in the last 12 hours. Only bahamut and leviathan
+            should ever make that call, whichever account it is made with.
+            If no exercise explains it, treat the domain as compromised,
+            krbtgt included.
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-lab-alert.md#directory-replication-from-a-non-dc"
+          first_step: "Find who {{ $labels.id_orig_h }} is in docs/network.md, and whether an exercise was running"
+
+      # The alert above is silent on every ordinary day, so it needs something
+      # to say the ruler behind it is alive. The heartbeat is a recording rule
+      # in the same group, so it stops if Loki stops evaluating or if its
+      # remote-write stops arriving. ZeekConnLogStopped covers the lines.
+      # `job=""` as above: an agent's own heartbeat must not hide the silence.
+      - alert: LokiRulerSilent
+        expr: absent_over_time(lab:loki_ruler_heartbeat{job=""}[15m])
+        for: 5m
+        labels:
+          component: sensor
+          severity: warning
+          category: monitoring
+        annotations:
+          summary: "The lab's Loki ruler has recorded nothing for 15 minutes"
+          description: >-
+            Loki on alexander is not evaluating its rules, or cannot write
+            the results to lab-prometheus. Until it does,
+            DirectoryReplicationFromNonDC cannot fire.
+          runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-lab-alert.md#the-sensor"
+          first_step: "On alexander: docker logs lab-loki 2>&1 | grep -iE 'ruler|remote' | tail -20"

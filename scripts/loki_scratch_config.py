@@ -56,12 +56,18 @@ def scratch(cfg: dict, work: str, for_tests: bool = False) -> dict:
     }
     cfg["storage_config"]["filesystem"] = {"directory": f"{work}/data/chunks"}
     cfg["compactor"]["working_directory"] = f"{work}/data/compactor"
-    # A stack whose Loki runs no ruler (stacks/lab: no Loki rules, ADR-0020)
-    # still has dashboard LogQL to parse, and the ruler is what parses it, so
-    # the scratch copy gets one even where production has none.
+    # A stack whose Loki runs no ruler may still have dashboard LogQL to parse,
+    # and the ruler is what parses it, so the scratch copy gets one even where
+    # production has none.
     ruler = cfg.setdefault("ruler", {})
     ruler.setdefault("storage", {"type": "local"}).setdefault("local", {})["directory"] = f"{work}/rules"
     ruler["rule_path"] = f"{work}/data/rules-temp"
+    # stacks/lab's ruler writes its recorded series to lab-prometheus
+    # (ADR-0252), which a scratch run has no copy of. The rules are still
+    # evaluated; only the delivery goes, and the WAL that feeds it moves.
+    ruler.pop("remote_write", None)
+    if "wal" in ruler:
+        ruler["wal"]["dir"] = f"{work}/data/ruler-wal"
     if for_tests:
         cfg.setdefault("querier", {})["query_ingesters_within"] = "0"
         ingester = cfg.setdefault("ingester", {})
@@ -106,6 +112,14 @@ def self_test() -> int:
         tests["querier"]["query_ingesters_within"] == "0"
         and tests["ingester"]["max_chunk_age"] == "168h"
         and tests["ingester"]["chunk_retain_period"] == "1h",
+    )
+    recording = base()
+    recording["ruler"]["wal"] = {"dir": "/loki/ruler-wal"}
+    recording["ruler"]["remote_write"] = {"enabled": True, "clients": {"p": {"url": "http://prometheus:9090/w"}}}
+    out = scratch(recording, "/w")
+    check(
+        "a recording ruler keeps its WAL under <work> and writes to nobody",
+        out["ruler"]["wal"]["dir"] == "/w/data/ruler-wal" and "remote_write" not in out["ruler"],
     )
     no_ruler = base()
     del no_ruler["ruler"]

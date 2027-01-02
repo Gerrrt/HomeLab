@@ -1,0 +1,62 @@
+---
+# What the lab's Loki reads out of Zeek's logs, for the lab's Prometheus to
+# alert on (#2567, ADR-0252).
+#
+# RECORDING RULES ONLY. This stack has no Alertmanager (ADR-0020), so an
+# `alert:` here would be evaluated and thrown away, which reads as coverage and
+# is not. A `record:` is remote-written to lab-prometheus as a series
+# (loki-config.yaml, `ruler:`), and the alert on it is in
+# prometheus/rules/soc.rules.yaml, group `sensor`, with every other lab alert.
+#
+# The lines are fenrir's: stacks/sensor/alloy/zeek.alloy tails every Zeek log
+# and ships it as {job="zeek", log_type="<log>"}.
+groups:
+  - name: zeek
+    interval: 1m
+    rules:
+      # Directory replication asked for by an address that is not one of the two
+      # DCs that replicate with each other: DCSync, whichever account it is made with.
+      #
+      # Wazuh's homelab-100106 names the ACCOUNT that replicates, and has to
+      # exempt BAHAMUT$ and LEVIATHAN$ because the two replicate from each
+      # other all day. On 2026-12-29 ragnarok did it with bahamut's own
+      # captured ticket, and that exemption covered it
+      # (docs/exercises/2026-12-28-ucd.md). Zeek sees the address, which a
+      # borrowed ticket does not change.
+      #
+      # The two addresses are bahamut and leviathan in
+      # ansible/inventory/hosts.yaml, which replicate with each other. ADD A DC
+      # HERE ONLY WHEN IT JOINS THEM, and in homelab-100106, or its first
+      # replication fires this. zodiark (10.0.30.58) is left out on purpose: it
+      # is the only DC of its own forest, so it has nobody to replicate with and
+      # a replication by it should alert (ADR-0249).
+      #
+      # `host` is the one label here a sender cannot choose. The ingest relay
+      # forces it to the host each token belongs to, and passes job and
+      # log_type through (ADR-0149). Without it, any lab host's agent could
+      # write a line that reads as Zeek's.
+      #
+      # `__error__=""` is load-bearing: one line `| json` cannot parse would
+      # otherwise fail the whole query, and the rule with it. 5m against a 1m
+      # interval means a late line is still counted; the alert reads only
+      # whether there was one, so counting it five times costs nothing.
+      - record: lab:drs_replication_from_non_dc:count5m
+        expr: |
+          sum by (id_orig_h, id_resp_h) (
+            count_over_time(
+              {job="zeek", log_type="dce_rpc", host="fenrir"}
+                |= "DRSGetNCChanges"
+                | json
+                | __error__=""
+                | operation="DRSGetNCChanges"
+                | id_orig_h!="10.0.30.50"
+                | id_orig_h!="10.0.30.51"
+              [5m]
+            )
+          )
+
+      # Proof that this ruler evaluates and that its results reach Prometheus.
+      # The rule above returns nothing on every ordinary day, so a dead ruler
+      # would look the same. LokiRulerSilent reads this.
+      - record: lab:loki_ruler_heartbeat
+        expr: vector(1)
