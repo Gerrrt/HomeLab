@@ -1305,7 +1305,12 @@ placement rule, and it is the question to ask before adding anything here.
 | 101 | `ms3-ub1404` | `172.30.30.101` | Metasploitable 3, Ubuntu 14.04, Vagrant Cloud's `rapid7/metasploitable3-ub1404` 0.1.12-weekly, VirtualBox provider | `sata0`, `e1000` | `vagrant`, the box's default |
 | 102 | `mrrobot` | `172.30.30.102` | VulnHub's Mr-Robot: 1, `mrRobot.ova` | `sata0`, `e1000` | None: root is the exercise |
 
-All three run with one core (two for 101) and 1–2 GB, which leaves ADR-0017's
+Three more are declared in `tofu/` instead and have runbooks of their own:
+`grendel` (103) and `fafnir` (104) in
+[`build-the-range-targets.md`](build-the-range-targets.md), and `nidhogg` (105),
+a web and API target not built yet, in [`build-nidhogg.md`](build-nidhogg.md).
+
+All three in the table run with one core (two for 101) and 1–2 GB, which leaves ADR-0017's
 32 GB room for `ragnarok` and a fourth target. The old kernels get IDE or SATA
 and an `e1000` rather than virtio, so the disk and NIC names match what the
 image was built with.
