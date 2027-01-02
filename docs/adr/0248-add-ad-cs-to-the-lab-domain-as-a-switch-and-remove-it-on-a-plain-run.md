@@ -56,7 +56,7 @@ toggle as it does every other weakness.
 | --- | --- |
 | The CA's host | The role services, then the private key, the CA certificate and the database, which an uninstall leaves. Then a reboot |
 | The directory, from the PDC emulator | The enrollment service if it is still there, the AIA, CDP and Certification Authorities entries, the CA's certificate in `NTAuthCertificates`, and every certificate template |
-| Both DCs | Certificates this CA issued, and the registry copy of NTAuth |
+| Both DCs | Certificates this CA issued, the one LDAPS is still serving, and the registry copy of NTAuth |
 | Every other domain machine | The CA's root certificate, and the registry copy of NTAuth |
 
 - **Removing every template is safe only because this is the forest's one CA.**
@@ -65,7 +65,15 @@ toggle as it does every other weakness.
 - **The directory half does not need the CA's host.** It has to work with that
   guest off, broken or destroyed, or a failed exercise could leave a trusted CA
   behind.
-- **`verify.yml` checks each row**, not only the two objects it reads today.
+- **Deleting a DC's certificate may not stop LDAPS.** AD DS can go on serving
+  the one it has loaded. So each DC is told to load its certificates again,
+  through the
+  [`renewServerCertificate`](https://learn.microsoft.com/troubleshoot/windows-server/active-directory/enable-ldap-over-ssl-3rd-certification-authority#improvements)
+  operation. If that does not drop a certificate that has no replacement, the
+  DCs restart, one at a time.
+- **`verify.yml` checks each row**, not only the two objects it reads today. For
+  LDAPS it opens a new TLS connection to `636` on each DC, which has to fail. An
+  empty certificate store does not prove that.
 
 An exercise therefore ends when its CA does. Each install makes a new key, so a
 certificate issued under an earlier one, or that CA's stolen key, no longer logs
@@ -88,6 +96,12 @@ It is VMID 156 on `Saruman`, cloned from template 912 after
   the CA that would be a standing path from Tier 1 to Domain Admin. The separate
   role also keeps the alerts scoped to `dc|member` quiet while it is off. The
   two licence-clock rules have to add `ca`.
+- **Its local Administrator has a password of its own.** `base` sets one password
+  on every guest that is not a DC, so the hash taken from any member would open
+  the CA's host, and its key, whatever group it is in. #2612 separates the
+  members' password from the DCs', and `cerberus` takes neither. The playbook
+  refuses to run if the CA's password is empty or matches any other lab
+  password.
 - **It gets an OU of its own under `Servers`**, so it inherits *Deny Tier 0
   Logon on Members* and can carry its own audit policy.
 - **Installing the CA needs Enterprise Admin rights, used on the network only.**
@@ -189,5 +203,6 @@ Not yet proved, and to be settled by the work above:
 - every row of the ESC table;
 - that the install works with a network-only credential;
 - that the DCs enroll on their own once a CA exists;
+- that `renewServerCertificate` is enough to stop LDAPS, without a restart;
 - that a CA installs cleanly after a teardown that removed every template;
 - that 4 GiB is enough for the CA with web enrollment.
