@@ -20,8 +20,9 @@ row.
 > **The runs from Skids, Degens, CasaBonita and ImaginationLAN each raise an
 > alert.** A run from one of them also tries every other segment's canary on
 > ports 7 and 9 ([ADR-0196](../adr/0196-sweep-two-ports-per-canary-so-the-segment-proof-trips-its-alert.md)):
-> eighteen blocked attempts, over the ten of each `*AttemptedLateralMovement`
-> rule. The sweep is not judged. The alert fires about five minutes after the
+> eighteen blocked attempts at eighteen distinct destination:port pairs. That is
+> over the ten lines of the lab and media `*AttemptedLateralMovement` rules, and
+> the ten pairs of the guest and IoT ones. The sweep is not judged. The alert fires about five minutes after the
 > run and resolves about ten minutes later, so note each run's time, and
 > record which alerts fired. On 2026-12-07, before the sweep, only
 > `MediaAttemptedLateralMovement` did
