@@ -4,7 +4,7 @@ variable "name" {
 
 variable "vm_id" {
   type        = number
-  description = "Proxmox's VMID. For the six domain guests and the range targets it is also the last octet of the guest's address (build-the-lab-domain.md §1); eden, fimbulwinter, gjallarhorn and ragnarok do not follow that."
+  description = "Proxmox's VMID. For the six domain guests, the range targets and garm it is also the last octet of the guest's address (build-the-lab-domain.md §1); eden, fimbulwinter, gjallarhorn and ragnarok do not follow that."
 
   validation {
     condition     = var.vm_id >= 100 && var.vm_id < 1000 && !(var.vm_id >= 900 && var.vm_id < 990)
@@ -173,7 +173,7 @@ variable "ipv4" {
     gateway = string
   })
   default     = null
-  description = "A static address in CIDR form and its gateway, written to cloud-init. Null is DHCP from morpheus's reservation, as every other Linux guest has."
+  description = "A static address in CIDR form and its gateway, written to cloud-init. A null gateway writes none, for a guest on the routeless vmbr1 (garm, ADR-0246). Null is DHCP from morpheus's reservation, as every other Linux guest has."
 }
 
 variable "dns_servers" {

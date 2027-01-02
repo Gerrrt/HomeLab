@@ -90,7 +90,11 @@ Ansible, Sysmon and BloodHound each closed with its issue, and the record is in
      others and can move to any slot.
   3. [#2415](https://github.com/Gerrrt/HomeLab/issues/2415) A domain-joined Linux host.
   4. [#2416](https://github.com/Gerrrt/HomeLab/issues/2416) A second forest with a trust. Gate: an ADR of its own.
-  5. [#2417](https://github.com/Gerrrt/HomeLab/issues/2417) An EDR beyond Defender, on trial.
+  5. [#2417](https://github.com/Gerrrt/HomeLab/issues/2417) An EDR beyond Defender, on trial: Elastic Defend,
+     self-hosted on `vmbr1`. It depends on none of the others and may run at any time
+     ([ADR-0246](adr/0246-trial-elastic-defend-on-the-range-for-one-campaign.md)).
+     Left: build `garm`, run the campaign, record the verdict.
+     → [runbook](runbooks/trial-an-edr-on-the-range.md)
 
 ## last
 

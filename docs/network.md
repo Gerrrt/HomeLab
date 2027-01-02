@@ -866,6 +866,7 @@ Where things get broken on purpose.
 | fimbulwinter | `10.0.30.31` | `bc:24:11:xx:xx:xx` | KVM guest on `gandalf` | Ubuntu 26.04 LTS | Rack U18 | The range's BloodHound CE, always on, built 2026-12-15 ([ADR-0213](adr/0213-give-the-range-its-own-bloodhound-guest-and-ship-zips-to-it.md), [`build-fimbulwinter.md`](runbooks/build-fimbulwinter.md)) |
 | ragnarok | `10.0.30.32` | `bc:24:11:xx:xx:xx` | KVM guest on `gandalf` | Kali Linux Rolling | Rack U18 | Attack VM, a DHCP reservation so `fimbulwinter`'s filter can name it ([ADR-0213](adr/0213-give-the-range-its-own-bloodhound-guest-and-ship-zips-to-it.md)) |
 | gjallarhorn | `10.0.30.33` | `bc:24:11:xx:xx:xx` | KVM guest on `gandalf` | Ubuntu 26.04 LTS | Rack U18 | Durable Sliver C2, on demand, dials out over WireGuard to a disposable redirector ([ADR-0214](adr/0214-run-a-durable-sliver-team-server-behind-cloud-redirectors.md), [`build-gjallarhorn.md`](runbooks/build-gjallarhorn.md)) |
+| garm | `172.30.30.105` | `bc:24:11:xx:xx:xx` | KVM guest on `gandalf` | Ubuntu 26.04 LTS | Rack U18 | Planned: the Elastic EDR trial server, on `vmbr1` only, for one 30-day campaign then destroyed ([ADR-0246](adr/0246-trial-elastic-defend-on-the-range-for-one-campaign.md), [`trial-an-edr-on-the-range.md`](runbooks/trial-an-edr-on-the-range.md)) |
 | alexander | `10.0.30.40` | `bc:24:11:xx:xx:xx` | KVM guest on `Saruman` | Ubuntu 26.04 LTS | Rack U3 | Lab observability |
 | phoenix | `10.0.30.70` | `bc:24:11:xx:xx:xx` | KVM guest on `Saruman` | Ubuntu 26.04 LTS | Rack U3 | Deployment host |
 | golem | `10.0.30.80` | `bc:24:11:xx:xx:xx` | KVM guest on `Saruman` | Proxmox Backup Server 4 | Rack U3 | Backups (PBS) |
@@ -1182,7 +1183,11 @@ Where things get broken on purpose.
   [`tofu/`](../tofu/README.md) and built by
   [`build-the-range-targets.md`](runbooks/build-the-range-targets.md) with
   Microsoft Defender left on
-  ([ADR-0215](adr/0215-add-defender-on-windows-targets-on-gandalfs-no-egress-bridge.md)).
+  ([ADR-0215](adr/0215-add-defender-on-windows-targets-on-gandalfs-no-egress-bridge.md)). A fifth
+  `vmbr1` guest is planned: `garm` (105) at `172.30.30.105`, an Elastic Defend
+  server for one 30-day EDR trial, built and destroyed by
+  [`trial-an-edr-on-the-range.md`](runbooks/trial-an-edr-on-the-range.md)
+  ([ADR-0246](adr/0246-trial-elastic-defend-on-the-range-for-one-campaign.md)).
   It sits on this segment single-homed, on
   `neo`'s untagged `ether20`, at `10.0.30.30`: a static below `.100`, with a
   reservation. Its Intel AMT, which would be the name `ifrit`, is disabled

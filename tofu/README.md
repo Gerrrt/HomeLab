@@ -39,7 +39,7 @@ tofu -chdir=tofu apply next.tfplan && rm tofu/next.tfplan
   through the provider's `gandalf` alias, it holds the range's attack VM
   `ragnarok` (130, [ADR-0116]), its BloodHound guest `fimbulwinter` (131,
   [ADR-0213]) and the Sliver team server `gjallarhorn` (132, [ADR-0214]),
-  in no pool, and the Defender-on Windows targets `grendel` (103) and
+  in no pool, the trial EDR server `garm` (105, [ADR-0246]), and the Defender-on Windows targets `grendel` (103) and
   `fafnir` (104, [ADR-0215]) on `vmbr1`. `scripts/finish-attack-vm.sh`
   finishes and proves `ragnarok` after every apply.
 - `identities.auto.tfvars` holds each guest's MAC and SMBIOS UUID. It exists
@@ -80,6 +80,7 @@ tofu -chdir=tofu apply next.tfplan && rm tofu/next.tfplan
 [ADR-0213]: ../docs/adr/0213-give-the-range-its-own-bloodhound-guest-and-ship-zips-to-it.md
 [ADR-0214]: ../docs/adr/0214-run-a-durable-sliver-team-server-behind-cloud-redirectors.md
 [ADR-0215]: ../docs/adr/0215-add-defender-on-windows-targets-on-gandalfs-no-egress-bridge.md
+[ADR-0246]: ../docs/adr/0246-trial-elastic-defend-on-the-range-for-one-campaign.md
 [ADR-0216]: ../docs/adr/0216-put-the-offensive-dev-vms-on-hicks-not-the-range.md
 [ADR-0076]: ../docs/adr/0076-provision-lab-guests-with-opentofu-and-encrypt-its-state-from-the-first-apply.md
 [runbook]: ../docs/runbooks/provision-lab-guests.md
