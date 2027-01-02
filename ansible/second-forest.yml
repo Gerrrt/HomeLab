@@ -1,0 +1,144 @@
+---
+# The second forest, ivalice.internal: one DC, zodiark, and the switchable
+# forest trust between it and the lab domain (ADR-0249). The steps and the
+# exercise are in docs/runbooks/build-the-second-forest.md.
+#
+# Run from ansible/ on phoenix, with phoenix.env exported:
+#   ansible-playbook second-forest.yml                 the whole forest
+#   ansible-playbook second-forest.yml --check --diff  what would change
+#   ansible-playbook second-forest.yml --tags trust -e forest_trust_state=present
+#   ansible-playbook second-forest.yml --tags roast -e second_forest_roast_state=present
+#
+# The stages are lab-domain.yml's roles in lab-domain.yml's order, acting on the
+# values in group_vars/second_forest.yaml. A plain run leaves both switches off,
+# and removes the trust and the account if an exercise left them on.
+#
+# Only the trust play touches the lab domain, and only bahamut in it. Like
+# lab-domain.yml, nothing here hardens anything but the two shipped defaults
+# ADR-0141 already turned into switches.
+
+# First, and on every tag, for lab-domain.yml's reason: an unset variable is an
+# empty password. bahamut is here because the trust play needs its
+# Administrator too. The two forests' passwords must differ: with one shared,
+# either forest's hash opens the other and the trust is beside the point.
+- name: The secrets are present, and are not the first forest's
+  hosts: second_forest:dc_primary
+  gather_facts: false
+  any_errors_fatal: true
+  tags: [always]
+  tasks:
+    - name: Refuse to run without the passwords from phoenix.env
+      ansible.builtin.assert:
+        that:
+          - lab_admin_password | length >= 14
+          - lab_dsrm_password | length >= 14
+          - lab_admin_password != lab_dsrm_password
+        fail_msg: >-
+          A password for {{ lab_domain }} is missing, shorter than 14 characters,
+          or used for both Administrator and DSRM. This needs
+          LAB_FOREST2_ADMIN_PASSWORD and LAB_FOREST2_DSRM_PASSWORD beside
+          LAB_ADMIN_PASSWORD and LAB_DSRM_PASSWORD. Export phoenix.env first:
+          set -a; . ~/.config/proxmox/phoenix.env; set +a
+        quiet: true
+
+    - name: Refuse to run with a password both forests share
+      ansible.builtin.assert:
+        that: >-
+          [lab_admin_password, lab_dsrm_password] | intersect(
+            [hostvars[groups[lab_trust_partner_group][0]].lab_admin_password,
+             hostvars[groups[lab_trust_partner_group][0]].lab_dsrm_password]) | length == 0
+        fail_msg: >-
+          A LAB_FOREST2_ password is also one of the lab domain's. Generate a new
+          one: a shared password opens each forest with the other's hash.
+        quiet: true
+
+- name: The guest — name, address, build password rotated
+  hosts: second_forest
+  gather_facts: false
+  roles:
+    - role: base
+      tags: [base]
+
+- name: The forest, its forwarder, and the clock
+  hosts: second_forest
+  gather_facts: false
+  roles:
+    - role: dc_forest
+      tags: [forest]
+    # Its own DNS and nothing else: there is no second DC to ask first.
+    - role: dns_client
+      vars:
+        dns_client_servers: [127.0.0.1]
+      tags: [forest]
+
+- name: What the DC audits
+  hosts: second_forest
+  gather_facts: false
+  roles:
+    - role: gpos
+      tags: [gpos]
+    - role: ds_audit
+      tags: [audit]
+  tasks:
+    - name: Refresh computer policy
+      ansible.windows.win_command: gpupdate /target:computer /force
+      changed_when: true
+      when:
+        - not ansible_check_mode
+        - gpos_result.changed | default(false)
+      tags: [gpos]
+
+# Sysmon before the agent, for the reason lab-domain.yml gives.
+- name: Sysmon, the SOC agents, the exporter and the evaluation clock
+  hosts: second_forest
+  gather_facts: false
+  roles:
+    - role: sysmon
+      tags: [sysmon]
+    - role: soc_agents
+      tags: [soc]
+    - role: exporter
+      tags: [exporter]
+    - role: licence_clock
+      tags: [licence]
+
+# ADR-0141's two shipped defaults that hand an attacker something on any DC:
+# ordinary users may add computers, and the spooler can be made to sign in
+# elsewhere. Off here as on the lab domain's DCs, so that the trust is the only
+# way in this forest offers. Their switches are lab-domain.yml's exercises.
+- name: No machine account quota, and no Print Spooler
+  hosts: second_forest
+  gather_facts: false
+  roles:
+    - role: weakness_maq
+      tags: [maq]
+    - role: weakness_spooler
+      tags: [spooler]
+
+- name: Roast — an account of this forest to Kerberoast across the trust
+  hosts: second_forest
+  gather_facts: false
+  pre_tasks:
+    - name: Its weak password is set, and is this forest's own
+      ansible.builtin.assert:
+        that:
+          - lab_weak_password | length >= 1
+          - lab_weak_password != hostvars[groups['dc_primary'][0]].lab_weak_password
+        fail_msg: >-
+          LAB_FOREST2_WEAK_PASSWORD is missing from phoenix.env, or is the lab
+          domain's LAB_WEAK_PASSWORD. Cracking one must not hand over the other.
+        quiet: true
+      when: weakness_kerberoast_state == 'present'
+      tags: [roast]
+  roles:
+    - role: weakness_kerberoast
+      tags: [roast]
+
+# Last, and the only play with a guest of each forest in it. Both DCs must be up
+# to switch it on; either can take its own end down alone.
+- name: The forest trust — off until asked for
+  hosts: dc_primary:second_forest
+  gather_facts: false
+  roles:
+    - role: forest_trust
+      tags: [trust]

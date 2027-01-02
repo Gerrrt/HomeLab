@@ -18,16 +18,16 @@
 # C:\ProgramData\ssh\ssh_host_ed25519_key.pub through agent/file-read. It
 # writes "<ansible_host> <type> <key>" to ansible/.known_hosts, which
 # group_vars/all.yaml names as the only known_hosts file ssh may use. The
-# file is replaced only when all six reads succeed, so a failed run leaves the
+# file is replaced only when every read succeeds, so a failed run leaves the
 # last good file, not a partial one.
 #
-# WHEN. After `tofu apply` creates or replaces any of the six, before the first
+# WHEN. After `tofu apply` creates or replaces any guest in the inventory, before the first
 # `ansible-playbook`. Until it runs, ansible/ refuses every guest whose key
 # changed: "REMOTE HOST IDENTIFICATION HAS CHANGED", which is the point.
 #
 # WHAT IT NEEDS. phoenix.env exported (PROXMOX_URL, PROXMOX_TOKEN_ID,
 # PROXMOX_TOKEN_SECRET), curl, jq, ansible-inventory, and the token holding
-# VM.GuestAgent.FileRead on the six. That grant is the PhoenixHostKeys role on
+# VM.GuestAgent.FileRead on each of them. That grant is the PhoenixHostKeys role on
 # /pool/lab-domain (provision-lab-guests.md §2). It is not in PhoenixBuilder,
 # because PhoenixBuilder is granted on /vms, and FileRead there would let
 # phoenix read any file on any guest on Saruman, the SOC's included.
