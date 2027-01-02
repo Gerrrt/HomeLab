@@ -1,5 +1,5 @@
 ---
-# ixion, the domain's Linux member (ADR-0245). all.yaml describes how to reach
+# ixion, the domain's Linux member (ADR-0251). all.yaml describes how to reach
 # a Windows guest; these undo it. The key file, the pinned known_hosts and
 # the ServerAlive options are the same and stay there.
 #

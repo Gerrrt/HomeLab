@@ -223,7 +223,7 @@ services:
       # agents pull, so nothing on the guests changes. The file says why it
       # lives here.
       - ./wazuh/manager/shared/default/agent.conf:/etc/wazuh-manager/shared/default/agent.conf:ro
-      # The `linux-members` group's: auditd's log on `ixion` (ADR-0245).
+      # The `linux-members` group's: auditd's log on `ixion` (ADR-0251).
       - ./wazuh/manager/shared/linux-members/agent.conf:/etc/wazuh-manager/shared/linux-members/agent.conf:ro
     # Docker makes that group's directory for the mount, as root, and remoted
     # runs as wazuh-manager and writes the group's merged.mg there: measured on
@@ -492,7 +492,7 @@ services:
   # its runbook. Nothing in the image builds them: scripts/stage-agent-msis.sh
   # puts all four in ${SOC_DATA_DIR}/agent-msi on this guest, the vendor ones
   # checked against their pins, and this serves that directory read-only. The
-  # Caddyfile answers ADR-0029's six addresses, ixion's (ADR-0245), zodiark's
+  # Caddyfile answers ADR-0029's six addresses, ixion's (ADR-0251), zodiark's
   # (ADR-0249) and garuda's, and refuses
   # everyone else, because each Velociraptor package carries the client's
   # enrolment config.

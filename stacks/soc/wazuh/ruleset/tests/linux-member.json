@@ -1,5 +1,5 @@
 {
-  "about": "The Linux member (ADR-0245), against homelab-100135 to homelab-100137: a keytab read, a ticket cache read by someone else, and root in a domain session, with near misses that must stay quiet. Each case is an audit event, built by scripts/wazuh_rule_cases.py's audit_event() in the form of events captured on 2027-01-01 from a throwaway SSSD member of a Samba domain, with auditd's records joined by the pinned 5.0 agent. Nothing here was captured on ixion. key is the audit rule's own, set in ansible/roles/linux_audit.",
+  "about": "The Linux member (ADR-0251), against homelab-100135 to homelab-100137: a keytab read, a ticket cache read by someone else, and root in a domain session, with near misses that must stay quiet. Each case is an audit event, built by scripts/wazuh_rule_cases.py's audit_event() in the form of events captured on 2027-01-01 from a throwaway SSSD member of a Samba domain, with auditd's records joined by the pinned 5.0 agent. Nothing here was captured on ixion. key is the audit rule's own, set in ansible/roles/linux_audit.",
   "cases": [
     {
       "name": "a domain user copying svc-linux's keytab fires homelab-100135",

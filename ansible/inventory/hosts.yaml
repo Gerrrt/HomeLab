@@ -1,5 +1,5 @@
 ---
-# ADR-0029's six, ADR-0245's Linux member and the second forest's one DC
+# ADR-0029's six, ADR-0251's Linux member and the second forest's one DC
 # (ADR-0249), and nothing else. This inventory is the lab forests', not the
 # estate's: no host outside ad.matrix.elysium or ivalice.internal belongs here,
 # and phoenix pushing to one would be the push plane ADR-0043 refuses (ADR-0077
@@ -47,7 +47,7 @@ all:
       children:
         dcs:
         members:
-    # The domain's Linux member (#2415, ADR-0245). Beside lab_domain and not in
+    # The domain's Linux member (#2415, ADR-0251). Beside lab_domain and not in
     # it: every play on lab_domain runs PowerShell modules. A play that means
     # every machine in the domain names both groups.
     linux_members:

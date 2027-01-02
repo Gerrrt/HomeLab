@@ -3,7 +3,7 @@
 **Status:** Accepted · 2026-09
 
 > [!NOTE]
-> [ADR-0245](0245-join-a-linux-host-to-the-lab-domain.md), 2027-01, adds one
+> [ADR-0251](0251-join-a-linux-host-to-the-lab-domain.md), 2027-01, adds one
 > more guest, `ixion`, a domain-joined Linux host. The text here is left as
 > written, per ADR-0001 and ADR-0115.
 >

@@ -1,4 +1,4 @@
-# ADR-0245: Join a Linux host, `ixion`, to the lab domain
+# ADR-0251: Join a Linux host, `ixion`, to the lab domain
 
 **Status:** Accepted · 2027-01 · amends the guest count in
 [ADR-0029](0029-size-the-lab-domain-and-separate-its-namespace-and-clock.md),

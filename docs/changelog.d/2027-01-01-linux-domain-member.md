@@ -1,5 +1,5 @@
 - **The lab domain's first Linux member is written, and not built yet.**
-  [ADR-0245](../adr/0245-join-a-linux-host-to-the-lab-domain.md) puts `ixion`,
+  [ADR-0251](../adr/0251-join-a-linux-host-to-the-lab-domain.md) puts `ixion`,
   an Ubuntu guest at `10.0.30.57`, ahead of AD CS in ADR-0226's order. The
   pipeline that builds the domain now has a Linux half: the guest in `tofu/`, its
   join, SSSD, auditd and both SOC agents in `ansible/`, and a second play in

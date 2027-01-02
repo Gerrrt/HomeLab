@@ -104,7 +104,7 @@
     "spooler": "A service's state on the DCs. Coercion through it is a technique, not an edge.",
     "mssql": "A running SQL Server service on ramuh (ADR-0228). SharpHound draws no edge for a service; the roast of its SPN and the sysadmin login are proven by verify.yml.",
     "iis": "A running IIS service on ramuh (ADR-0228). Same as mssql: no edge for a service; verify.yml is its proof.",
-    "keytab": "A file on ixion (ADR-0245). SharpHound does not read a Linux host's disk; svc-linux appears as one more user, and verify.yml is the proof.",
-    "sudo_group": "A sudoers rule on ixion (ADR-0245). The group and its members are in the graph, and that it means root on ixion is not."
+    "keytab": "A file on ixion (ADR-0251). SharpHound does not read a Linux host's disk; svc-linux appears as one more user, and verify.yml is the proof.",
+    "sudo_group": "A sudoers rule on ixion (ADR-0251). The group and its members are in the graph, and that it means root on ixion is not."
   }
 }

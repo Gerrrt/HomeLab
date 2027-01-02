@@ -1,6 +1,6 @@
 ---
 # The Wazuh agent garuda and ixion install from odin's :8448 (ADR-0092,
-# ADR-0245), pinned by version and sha256. ansible/roles/linux_soc_agents
+# ADR-0251), pinned by version and sha256. ansible/roles/linux_soc_agents
 # reads it for ixion. scripts/stage-agent-msis.sh reads these, fetches the
 # package from Wazuh's apt pool and refuses one that does not match.
 #

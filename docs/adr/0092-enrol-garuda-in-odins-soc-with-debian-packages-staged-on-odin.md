@@ -3,7 +3,7 @@
 **Status:** Accepted · 2026-10
 
 > [!NOTE]
-> [ADR-0245](0245-join-a-linux-host-to-the-lab-domain.md), 2027-01, gives a second
+> [ADR-0251](0251-join-a-linux-host-to-the-lab-domain.md), 2027-01, gives a second
 > Linux guest, `ixion`, these packages. Ansible installs them there, in an
 > agent group of its own. The text here is left as written, per ADR-0001 and
 > ADR-0115.

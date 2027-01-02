@@ -8,7 +8,7 @@
 # "Rebuild from the pipeline").
 #
 # #2415's ixion (157), the domain's Linux member, in the same `lab-domain` pool
-# and configured by the same playbook (ADR-0245).
+# and configured by the same playbook (ADR-0251).
 #
 # #920's on-demand dotfiles VMs (191-198), one per dotfiles OS layer, in the
 # `dotfiles` pool (ADR-0090).
@@ -110,7 +110,7 @@ locals {
     })
   }
 
-  # #2415's ixion (157), the domain's one Linux member (ADR-0245). A map of its
+  # #2415's ixion (157), the domain's one Linux member (ADR-0251). A map of its
   # own, because `lab_domain` above is the six Windows guests: no cloud-init
   # user, no address, a UUID that is checked for. Ubuntu from 901, always on
   # like the servers it sits beside. Its address is static, eden's shape, and

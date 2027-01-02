@@ -220,7 +220,7 @@ def domain_hosts(path: pathlib.Path) -> dict[str, str]:
     """Each lab Windows machine's address, by name, in either forest.
 
     Not the Linux member's (`lab_role: linux`): it logs no 4624, and nothing on
-    it signs in to Windows over NTLM, so NTLM from it is a finding (ADR-0245).
+    it signs in to Windows over NTLM, so NTLM from it is a finding (ADR-0251).
 
     Read by pattern, not with a YAML parser: odin runs this with a bare Python.
     So an entry written any other way is an error, not a machine left out.

@@ -1292,7 +1292,7 @@ To remove it: `--tags honey -e honey_credentials_state=absent`.
 ## 5b. The Linux member
 
 `ixion` is the domain's one Linux guest
-([ADR-0245](../adr/0245-join-a-linux-host-to-the-lab-domain.md)): Ubuntu,
+([ADR-0251](../adr/0251-join-a-linux-host-to-the-lab-domain.md)): Ubuntu,
 VMID 157, `10.0.30.57`, always on. **It is not built yet.** Until it is, run
 both playbooks with `--limit lab_domain`, or they end by reporting `ixion`
 unreachable. Give `scripts/lab-known-hosts.sh` the names of the guests to read,

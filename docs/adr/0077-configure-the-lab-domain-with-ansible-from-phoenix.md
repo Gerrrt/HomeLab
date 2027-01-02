@@ -8,7 +8,7 @@ consequence of
 
 > [!NOTE]
 > Decision 1's inventory, the six and nothing else, is amended by
-> [ADR-0245](0245-join-a-linux-host-to-the-lab-domain.md), 2027-01: the
+> [ADR-0251](0251-join-a-linux-host-to-the-lab-domain.md), 2027-01: the
 > domain's Linux member joins it, in a group of its own. The text here is left
 > as written, per ADR-0001 and ADR-0115.
 >

@@ -402,7 +402,7 @@
     - role: weakness_localadmin
       tags: [localadmin]
 
-# --- The Linux member (#2415, ADR-0245) ---------------------------------------
+# --- The Linux member (#2415, ADR-0251) ---------------------------------------
 # Last, because it needs all of the above: the DCs to join, the Servers OU to
 # join into, and the population for someone to sign in as. `linux` is the whole
 # stage; the others are its parts. Every play here is on linux_members except

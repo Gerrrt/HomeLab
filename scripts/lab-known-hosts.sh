@@ -22,7 +22,7 @@
 # file is replaced only when every read succeeds, so a failed run leaves the
 # last good file, not a partial one. Given guest names, it reads only those and
 # keeps every other line, so a guest that is off or not built yet (ixion,
-# ADR-0245; zodiark, ADR-0249) does not stand in the way of one that was just rebuilt.
+# ADR-0251; zodiark, ADR-0249) does not stand in the way of one that was just rebuilt.
 #
 # WHEN. After `tofu apply` creates or replaces any guest in the inventory, before the first
 # `ansible-playbook`. Until it runs, ansible/ refuses every guest whose key

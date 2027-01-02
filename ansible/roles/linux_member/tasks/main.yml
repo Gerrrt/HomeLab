@@ -1,5 +1,5 @@
 ---
-# ixion joins, and one population group may sign in (ADR-0245). NOTHING HERE IS
+# ixion joins, and one population group may sign in (ADR-0251). NOTHING HERE IS
 # A WEAKNESS: the keytab is root's alone, the group gets no sudo, and the two
 # tags that change that are roles/weakness_keytab and roles/weakness_sudo_group.
 

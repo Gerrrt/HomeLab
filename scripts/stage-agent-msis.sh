@@ -3,7 +3,7 @@
 # Put the agent installers into the directory the SOC stack's caddy service
 # (container soc-agent-msi) serves on :8448: the two MSIs roles/soc_agents
 # fetches (#1068), and the two Debian packages garuda and ixion install
-# (ADR-0092, ADR-0245). Run on odin, as root, from the
+# (ADR-0092, ADR-0251). Run on odin, as root, from the
 # repository checkout, after `make up STACK=soc` and after any bump of either
 # pin in ansible/roles/soc_agents/defaults/main.yml or stacks/soc/linux-agents.yaml,
 # and after the Velociraptor server's image is bumped.

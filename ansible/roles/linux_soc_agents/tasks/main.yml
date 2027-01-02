@@ -1,5 +1,5 @@
 ---
-# roles/soc_agents for Linux (ADR-0092, ADR-0245). Installed at the pinned
+# roles/soc_agents for Linux (ADR-0092, ADR-0251). Installed at the pinned
 # version and enrolled means nothing is downloaded, so a second run changes
 # nothing and needs neither the token nor the password.
 

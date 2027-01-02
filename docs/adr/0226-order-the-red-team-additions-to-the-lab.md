@@ -22,7 +22,7 @@
 >
 > **Item 4 is built before item 2, 2027-01.** The domain-joined Linux host goes
 > ahead of AD CS, the swap *Alternatives considered* names.
-> [ADR-0245](0245-join-a-linux-host-to-the-lab-domain.md) is its decision.
+> [ADR-0251](0251-join-a-linux-host-to-the-lab-domain.md) is its decision.
 >
 > **Item 5 is built out of order and always on, 2027-01.** It is placed after
 > items 2 and 4 below, and its DC is described as started on demand.

@@ -8,7 +8,7 @@ scripts/wazuh5_ruleset.py replays that through the 5.0 engine. A case is one
 of two kinds:
 
   event, data   a Windows event (Security or Sysmon), sent as XML: event_xml()
-  audit         a Linux audit event (ADR-0245), sent as its records joined
+  audit         a Linux audit event (ADR-0251), sent as its records joined
                 with spaces, as logcollector joins them: audit_event()
 
 This file once also ran the cases through a 4.14 wazuh-analysisd's queue
@@ -79,7 +79,7 @@ def event_xml(case: dict, record: int) -> str:
 
 def audit_event(case: dict, record: int) -> str:
     """One audit event as the agent sends it, modelled on events captured from
-    an SSSD member with auditd's enriched log format (ADR-0245). A record's
+    an SSSD member with auditd's enriched log format (ADR-0251). A record's
     enriched half follows a group separator, and the agent keeps it."""
     a = case["audit"]
     ok = a.get("success", True)

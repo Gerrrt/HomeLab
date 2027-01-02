@@ -6,7 +6,7 @@
 #
 #   ansible-playbook verify.yml
 #
-# Four plays: the lab domain's Windows guests, its Linux member (ADR-0245), the
+# Four plays: the lab domain's Windows guests, its Linux member (ADR-0251), the
 # second forest, and the trust (both ADR-0249). Until ixion and zodiark are
 # built, `--limit lab_domain` is the run that can pass.
 #
@@ -811,7 +811,7 @@
           both() { [[ "$1" == "$2" ]]; }
           yes() { if "$@" >/dev/null 2>&1; then echo present; else echo absent; fi; }
 
-          check 'named as ADR-0245 names it' both "$(hostname -s)" "$NAME"
+          check 'named as ADR-0251 names it' both "$(hostname -s)" "$NAME"
           check "a member of $DOMAIN, by its own keytab" adcli testjoin --domain="$DOMAIN"
           check 'the host keytab is root alone' both "$(stat -c %U:%a /etc/krb5.keytab)" root:600
           check 'SSSD runs' systemctl is-active sssd

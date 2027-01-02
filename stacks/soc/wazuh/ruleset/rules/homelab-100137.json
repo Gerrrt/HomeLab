@@ -6,7 +6,7 @@
   "metadata": {
     "title": "{{process.executable}} run as root on a Linux member in the session of {{user.name}}",
     "author": "HomeLab",
-    "description": "auditd on ixion recorded a program started with uid 0 in a domain account's session. No domain account has root there unless the sudo_group weakness is on (ADR-0245), so each one is its use, or another way to root. It fires once per program, so a root shell raises many. sudo itself is quiet: it starts with the caller's uid. The one exception is the helper that makes a home directory at a first sign-in, which PAM runs as root inside the new session. Only programs that started count: a shell's search of PATH is a run of failures.",
+    "description": "auditd on ixion recorded a program started with uid 0 in a domain account's session. No domain account has root there unless the sudo_group weakness is on (ADR-0251), so each one is its use, or another way to root. It fires once per program, so a root shell raises many. sudo itself is quiet: it starts with the caller's uid. The one exception is the helper that makes a home directory at a first sign-in, which PAM runs as root inside the new session. Only programs that started count: a shell's search of PATH is a run of failures.",
     "references": [
       "https://attack.mitre.org/techniques/T1548/003/"
     ]

@@ -6,7 +6,7 @@
   "metadata": {
     "title": "Keytab {{file.path}} read on a Linux member in the session of {{user.name}}",
     "author": "HomeLab",
-    "description": "auditd on ixion recorded a domain account opening a keytab: the host's own, /etc/krb5.keytab, or one in /etc/lab, where the keytab weakness leaves svc-linux's (ADR-0245). A keytab is a password in a file, so the read is the theft. rule.name is the audit rule's key, set in ansible/roles/linux_audit, and user.id is the login uid, which sudo does not change; SSSD numbers domain accounts from 200000, so six digits or more is a domain account. SSSD and sshd read the host's keytab with no login uid and are not recorded. A refused read fires too. A listing does not: its event has no path.",
+    "description": "auditd on ixion recorded a domain account opening a keytab: the host's own, /etc/krb5.keytab, or one in /etc/lab, where the keytab weakness leaves svc-linux's (ADR-0251). A keytab is a password in a file, so the read is the theft. rule.name is the audit rule's key, set in ansible/roles/linux_audit, and user.id is the login uid, which sudo does not change; SSSD numbers domain accounts from 200000, so six digits or more is a domain account. SSSD and sshd read the host's keytab with no login uid and are not recorded. A refused read fires too. A listing does not: its event has no path.",
     "references": [
       "https://attack.mitre.org/techniques/T1552/001/",
       "https://web.mit.edu/kerberos/krb5-latest/doc/basic/keytab_def.html"

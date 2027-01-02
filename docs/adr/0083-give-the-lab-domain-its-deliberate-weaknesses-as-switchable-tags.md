@@ -21,7 +21,7 @@ secret in `phoenix.env`) and
 > adds `adcs`, which installs a whole CA and removes it again, and a switch for
 > each ESC path that is proved to work on this domain.
 >
-> [ADR-0245](0245-join-a-linux-host-to-the-lab-domain.md) adds two more, `keytab`
+> [ADR-0251](0251-join-a-linux-host-to-the-lab-domain.md) adds two more, `keytab`
 > and `sudo_group`, on the domain's Linux member.
 >
 > [ADR-0249](0249-build-the-second-forest-as-one-dc-with-the-trust-as-a-switch.md)

@@ -287,7 +287,7 @@ lab_weakness_acl_writedacl_account: svc-sql
 lab_weakness_localadmin_account: svc-sql
 lab_weakness_localadmin_computer: RAMUH
 
-# --- The Linux member (#2415, ADR-0245) -------------------------------------
+# --- The Linux member (#2415, ADR-0251) -------------------------------------
 # Here and not in group_vars/linux_members.yaml because bahamut reads them too:
 # roles/weakness_keytab makes the account there, and verify.yml proves it.
 #

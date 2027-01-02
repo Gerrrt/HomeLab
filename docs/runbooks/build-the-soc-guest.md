@@ -595,7 +595,7 @@ All four must read `no`.
 **The pipeline's MSIs come from this guest (#1068).** The stack's `caddy`
 service (container `soc-agent-msi`) serves `${SOC_DATA_DIR}/agent-msi` on port 8448, to the six domain
 addresses (`.50`–`.55`), `ixion` (`.57`,
-[ADR-0245](../adr/0245-join-a-linux-host-to-the-lab-domain.md)), the second
+[ADR-0251](../adr/0251-join-a-linux-host-to-the-lab-domain.md)), the second
 forest's `zodiark` (`.58`,
 [ADR-0249](../adr/0249-build-the-second-forest-as-one-dc-with-the-trust-as-a-switch.md)) and `garuda` (`.62`,
 [ADR-0092](../adr/0092-enrol-garuda-in-odins-soc-with-debian-packages-staged-on-odin.md)),
@@ -681,7 +681,7 @@ and six during a session, and each server's events arrive in *Discover*.
 `ixion`'s agent is in a second group, `linux-members`, whose own
 [`agent.conf`](../../stacks/soc/wazuh/manager/shared/linux-members/agent.conf)
 reads auditd's log
-([ADR-0245](../adr/0245-join-a-linux-host-to-the-lab-domain.md)). The manager
+([ADR-0251](../adr/0251-join-a-linux-host-to-the-lab-domain.md)). The manager
 can serve that file only if it owns the group's directory, which the stack's
 `post_start` hook sees to. The hook needs Compose 2.30 or later.
 

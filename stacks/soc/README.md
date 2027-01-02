@@ -157,7 +157,7 @@ wazuh/
                                  .rendered/ by scripts/render-config.sh and handed over as Docker secrets
   credentials/authd.pass         TEMPLATE — the enrolment password the agents already hold (ADR-0233)
   manager/shared/default/agent.conf  the `default` group's shared agent config: the Sysmon channel (#1035)
-  manager/shared/linux-members/agent.conf  the `linux-members` group's: auditd's log on `ixion` (ADR-0245)
+  manager/shared/linux-members/agent.conf  the `linux-members` group's: auditd's log on `ixion` (ADR-0251)
   ruleset/                       the lab's own detections as Wazuh 5.0 Sigma rules, a root decoder and the
                                  replay cases CI runs on a throwaway 5.0 indexer (ADR-0219); loaded with
                                  scripts/wazuh5_ruleset.py, never mounted

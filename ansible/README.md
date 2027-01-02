@@ -5,7 +5,7 @@
 [![Ansible](https://img.shields.io/badge/Ansible-EE0000?style=plastic&logo=ansible&logoColor=white)](https://docs.ansible.com)
 
 This directory configures the lab domain's six Windows guests and its one Linux
-member, `ixion`, from `phoenix` ([ADR-0077], [ADR-0245]), and the second
+member, `ixion`, from `phoenix` ([ADR-0077], [ADR-0251]), and the second
 forest's one DC, `zodiark` ([ADR-0249]). The *why* is in
 [`build-the-lab-domain.md`][runbook] and ADR-0029, and in
 [`build-the-second-forest.md`][runbook2]. This page covers what is here and how
@@ -169,11 +169,11 @@ covered in the runbook's [*Run it from `phoenix`*][run] section.
     `bahamut`. Each asserts its upstream account (`svc-sql`, `svc-web`) exists
     before enabling rather than creating it.
   - `linux_base`, `linux_member`, `linux_audit`, `linux_soc_agents`,
-    `linux_exporter`: `ixion` ([ADR-0245]). In order: packages and the clock; the
+    `linux_exporter`: `ixion` ([ADR-0251]). In order: packages and the clock; the
     join with `adcli`, SSSD and who may sign in; auditd's rules; Wazuh and
     Velociraptor from `odin`; and node_exporter, filtered to `alexander`.
   - `weakness_keytab`, `weakness_sudo_group`: `ixion`'s two weaknesses
-    ([ADR-0245]), off by default. `keytab` makes an account on `bahamut` and a
+    ([ADR-0251]), off by default. `keytab` makes an account on `bahamut` and a
     file on `ixion`, so it runs on both.
   - `forest_trust`: the trust between the two forests and the forwarder each
     needs for it, on `bahamut` and `zodiark`, off by default ([ADR-0249]).
@@ -242,7 +242,7 @@ The `tiers`, `shares` and `soc` tags (#448) apply the rest of §5's skeleton and
 [#449](https://github.com/Gerrrt/HomeLab/issues/449)'s and #2412's deliberate weaknesses
 ([ADR-0083]; [ADR-0141] for `unsigned_ldap`/`maq`/`spooler`, [ADR-0229] for
 `laps`/`gmsa`, [ADR-0228] for the last six), and `keytab` and `sudo_group` are #2415's
-([ADR-0245]). Each is off until asked for:
+([ADR-0251]). Each is off until asked for:
 `weakness_<name>_state` is `absent` by default, so a plain run leaves none of
 them present. `unsigned_ldap`, `maq` and `spooler` are shipped defaults on the
 DCs, so for `maq` and `spooler` a plain run is the change: it sets the quota to
@@ -340,7 +340,7 @@ guest.
 [ADR-0188]: ../docs/adr/0188-plant-a-honey-account-in-the-lab-domain.md
 [ADR-0228]: ../docs/adr/0228-give-a-roasted-credential-a-next-hop.md
 [ADR-0229]: ../docs/adr/0229-manage-labadmin-with-laps-and-give-ramuh-a-gmsa-each-with-a-reader-switch.md
-[ADR-0245]: ../docs/adr/0245-join-a-linux-host-to-the-lab-domain.md
+[ADR-0251]: ../docs/adr/0251-join-a-linux-host-to-the-lab-domain.md
 [ADR-0085]: ../docs/adr/0085-check-the-lab-domains-host-keys-against-keys-read-through-the-guest-agent.md
 [ADR-0249]: ../docs/adr/0249-build-the-second-forest-as-one-dc-with-the-trust-as-a-switch.md
 [runbook]: ../docs/runbooks/build-the-lab-domain.md
