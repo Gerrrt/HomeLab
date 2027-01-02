@@ -312,8 +312,8 @@ build, preview one stage at a time and apply it before previewing the next:
 | `authgen` | §6 | The batch-logon right and the `Lab-AuthGenerator` task on both endpoints, as `authgen` |
 | `honey` | §5a | `svc-veeam`, the honey account: an SPN, `adminCount` 1, a lure in its description, a random password nobody holds. Present by default ([ADR-0188](../adr/0188-plant-a-honey-account-in-the-lab-domain.md)) |
 | `tiers` | §5 | The five tier OUs, the three tier admins, the `Tier 0 Admins` and `Tier 1 Admins` groups, the members placed in `Servers`/`Workstations`, and `Tier 1 Admins` in the local Administrators of `titan` and `ramuh` (ADR-0246) |
-| `gpos` | §5 | *Deny Tier 0 Logon on Members* (with Domain and Enterprise Admins refused the console, RDP and network logon, ADR-0136 and ADR-0246), and the two audit policies: the member servers' (Windows defaults plus File Share) and the DCs' (their 17 subcategories plus Directory Service Changes, and failures of Kerberos authentication, Kerberos service ticket operations and credential validation), #1077, ADR-0188 and ADR-0194 |
-| `audit` | §5 | Inherited audit entries on the domain head, so SPN and delegation writes on users and computers, and a write to a trust's flags (ADR-0249), log a 5136 (#1077), and reads of a LAPS or gMSA password a 4662 (#2412). Needs `laps_base` first |
+| `gpos` | §5 | *Deny Tier 0 Logon on Members* (with Domain and Enterprise Admins refused the console, RDP and network logon, ADR-0136 and ADR-0246), and the two audit policies: the member servers' (Windows defaults plus File Share) and the DCs' (their 17 subcategories plus Directory Service Changes, Detailed File Share, and failures of Kerberos authentication, Kerberos service ticket operations and credential validation), #1077, #2568, ADR-0188 and ADR-0194 |
+| `audit` | §5 | Inherited audit entries on the domain head, so SPN and delegation writes on users and computers, and a write to a trust's flags (ADR-0249), log a 5136 (#1077), as do a computer's additional DNS names and encryption types (#2568), and reads of a LAPS or gMSA password a 4662 (#2412). Needs `laps_base` first |
 | `shares` | §5 | `titan`'s `Public` and `Finance` shares, with the decoy |
 | `soc` | §11 | Wazuh and Velociraptor installed on all six, in place of the deploy GPOs |
 | `kerberoast` | §5a | `svc-sql`, an SPN on a crackable account, `ramuh`'s target |
@@ -1187,8 +1187,8 @@ after that and run the tag again. Do not add a backdated key beside it:
 ### What Wazuh says when a weakness is used
 
 Rules 100100 to 100106 mostly fire when a tag switches a weakness on, and so
-does 100138. Ten more fire when one is used. All read the DCs' Security log except `100132`,
-which reads their Sysmon, and `100133` and `100134`, which read the Security
+does 100138. Fourteen more fire when one is used. All read the DCs' Security log
+except `100133` and `100134`, which read the Security
 log of whichever host was signed in to. The levels are Wazuh 4.x's; on 5.0 each is
 `high`:
 
@@ -1201,10 +1201,14 @@ log of whichever host was signed in to. The levels are Wazuh 4.x's; on 5.0 each 
 | 100129 | 12 | 4662 reading a LAPS password, by anyone but `Administrator` | `laps` |
 | 100130 | 12 | 4662 reading a gMSA's password, by anything but `RAMUH$` | `gmsa` |
 | 100131 | 12 | 4769 refused with encryption type `0xffffffff` (`0xe`): an RC4 downgrade | `kerberoast` |
-| 100132 | 12 | Sysmon 18 (pipe connected) on `\spoolss`, on a DC | `spooler` |
+| 100132 | 12 | 5145 opening the `\spoolss` pipe on a DC | `spooler` |
 | 100133 | none (5.0 only) | 4624 over the network or RDP as a weakness tag's `svc-` account, from any address but `ramuh`'s | any tag whose account was cracked |
 | 100134 | none (5.0 only) | 4624 over the network by NTLM, on any of the six domain machines or `zodiark`, from an address that is none of theirs, or as a machine account from any address but its own | none: `titan` is relayable as shipped (ADR-0029) |
 | 100138 | none (5.0 only) | 4706, 4707 or 4716: a trust created, removed or changed, or a 5136 writing a trust's flags. Not the password change Windows makes by itself | `trust`, in [`build-the-second-forest.md`](build-the-second-forest.md) |
+| 100139 | none (5.0 only) | 5136 adding an additional DNS name to a computer account | `ucd`, the relay's setup |
+| 100140 | none (5.0 only) | 5136 setting a computer's encryption types to anything but 24, 28, 31, 2147483640 or 2147483644 | `ucd`, the relay's setup |
+| 100141 | none (5.0 only) | 4769 granted with an RC4 or DES ticket | `ucd`, and any account downgraded from AES |
+| 100142 | none (5.0 only) | 5145 opening the `\efsrpc` pipe on a DC | none needed: every DC answers it |
 
 Three were seen on the lab on 2026-12-23, on Wazuh 4.x: 100122
 ([exercise](../exercises/2026-12-23-asreproast.md)), 100123
@@ -1215,7 +1219,7 @@ seen live on 2027-01-01
 the config rule 100103 there). The rest are proved on replayed events only
 (`weakness-use.json`, `managed-passwords.json` and `second-forest.json` in
 `stacks/soc/wazuh/ruleset/tests/`), written from Microsoft's field
-documentation. Five limits:
+documentation. Limits:
 
 - S4U2Self on its own leaves *Transmitted Services* empty, so 100124 does not
   see it; to a user account's service it can raise 100123.
@@ -1239,6 +1243,20 @@ documentation. Five limits:
   Kerberos sign-in, or a null session. It relies on nothing outside the domain
   using NTLM, so an OpenVAS scan from `garuda` that logs on will raise it, and so
   will a new tool that mounts a share by password.
+- 100132 and 100142 see a coercion only when it opens that pipe. MS-EFSR also
+  answers on `\lsarpc`, which every member opens, and may answer straight over
+  TCP; neither raises anything. On the next coercion exercise, read the DC's
+  5145s as well as the alert, to learn which way the tool went.
+- 100139 also fires when a computer is renamed or given a name with
+  `netdom computername /add`.
+- 100140 lists the good values because Windows writes the attribute itself at
+  every boot. A Group Policy that sets another list needs its value added.
+  Before loading the rule, compare the list with what the lab has:
+  `Get-ADComputer -Filter * -Properties msDS-SupportedEncryptionTypes | Select-Object Name, msDS-SupportedEncryptionTypes`.
+- An RC4 ticket for a user account's service raises 100123 and 100141 both.
+- 100141 would also fire on a referral ticket to the second forest if the trust
+  used RC4. AES is expected (ADR-0249). On the first switch-on, read the
+  encryption type of the 4769 for the trust before treating the alert as a find.
 
 `unsigned_ldap` has no rule for its use.
 

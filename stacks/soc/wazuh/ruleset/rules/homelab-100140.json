@@ -1,0 +1,61 @@
+{
+  "sigma_id": "homelab-100140",
+  "enabled": true,
+  "status": "stable",
+  "level": "high",
+  "metadata": {
+    "title": "Computer account's Kerberos encryption types changed by {{user.name}} to a value Windows does not write: possible RC4 downgrade",
+    "author": "HomeLab",
+    "description": "A 5136 setting msDS-SupportedEncryptionTypes on a computer to anything but a known-good value: 24 (AES), 28 (RC4 and AES, what Windows writes at boot), 31 (DES, RC4 and AES), and 2147483640 or 2147483644 (Group Policy's AES and future types, without and with RC4). Windows makes this write itself at every boot, so the value is the signal and not the write. 4 is RC4 alone, which makes a ticket for the machine readable with its NT hash (docs/exercises/2026-12-28-ucd.md, #2568). A list of good values, not bad ones, so an unrelated flag added to 4 does not hide it. Needs roles/ds_audit's audit entry for the attribute.",
+    "references": [
+      "https://attack.mitre.org/techniques/T1098/",
+      "https://learn.microsoft.com/windows-server/security/kerberos/detect-remediate-rc4-kerberos"
+    ]
+  },
+  "logsource": {
+    "product": "homelab"
+  },
+  "detection": {
+    "condition": "selection and not filter_known_good",
+    "selection": {
+      "event.dataset": "homelab-ad",
+      "event.code": "5136",
+      "event.reason|contains|all": [
+        ";AttributeLDAPDisplayName=msDS-SupportedEncryptionTypes;",
+        ";ObjectClass=computer;",
+        ";OperationType=%%14674;"
+      ]
+    },
+    "filter_known_good": {
+      "event.reason|re": ";AttributeValue=(24|28|31|2147483640|2147483644);"
+    }
+  },
+  "falsepositives": [
+    "A Group Policy that sets another list of Kerberos encryption types; if it includes AES, add its value to filter_known_good."
+  ],
+  "tags": [
+    "attack.persistence",
+    "attack.privilege-escalation",
+    "attack.t1098"
+  ],
+  "mitre": {
+    "tactic": {
+      "id": [
+        "TA0003",
+        "TA0004"
+      ],
+      "name": [
+        "Persistence",
+        "Privilege Escalation"
+      ]
+    },
+    "technique": {
+      "id": [
+        "T1098"
+      ],
+      "name": [
+        "Account Manipulation"
+      ]
+    }
+  }
+}

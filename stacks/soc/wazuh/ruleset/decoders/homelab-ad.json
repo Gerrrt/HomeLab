@@ -4,7 +4,7 @@
   "metadata": {
     "title": "Directory events the standard Windows decoder drops",
     "author": "HomeLab",
-    "description": "The standard windows-security decoder keeps no EventData for 5136 or 4662 and reads only one UAC flag of 4738 and 4742. This decoder, the root of the custom space, re-reads those events and writes the fields soc's rules 100100-100106 matched into event.reason as ;Name=value; pairs. It does the same for the Kerberos fields of 4768 and 4769, 4741's privileges, the logon type, package and address of a 4624 that is for an account named svc-* or was made over NTLM, and the trust named by a 4706, 4707 or 4716. Every other event fails its check, so the custom space indexes nothing else.",
+    "description": "The standard windows-security decoder keeps no EventData for 5136 or 4662 and reads only one UAC flag of 4738 and 4742. This decoder, the root of the custom space, re-reads those events and writes the fields soc's rules 100100-100106 matched into event.reason as ;Name=value; pairs. It does the same for the Kerberos fields of 4768 and 4769, 4741's privileges, the logon type, package and address of a 4624 that is for an account named svc-* or was made over NTLM, and the trust named by a 4706, 4707 or 4716. Of 5136's values it keeps only msDS-SupportedEncryptionTypes', an integer, so a written value cannot pose as another field. It keeps a 5145 only for the efsrpc and spoolss pipes, with the share and the caller's address. Every other event fails its check, so the custom space indexes nothing else.",
     "module": "windows",
     "references": [
       "https://learn.microsoft.com/en-us/windows/security/threat-protection/auditing/event-5136"
@@ -26,7 +26,7 @@
       ]
     },
     {
-      "check": "$event.code != '4738' AND $event.code != '4742' AND $event.code != '5136' AND $event.code != '4662' AND $event.code != '4768' AND $event.code != '4769' AND $event.code != '4741' AND $event.code != '4624' AND $event.code != '4706' AND $event.code != '4707' AND $event.code != '4716'",
+      "check": "$event.code != '4738' AND $event.code != '4742' AND $event.code != '5136' AND $event.code != '4662' AND $event.code != '4768' AND $event.code != '4769' AND $event.code != '4741' AND $event.code != '4624' AND $event.code != '4706' AND $event.code != '4707' AND $event.code != '4716' AND $event.code != '5145'",
       "map": [
         {
           "wazuh.space.event_discarded": "discard_event()"
@@ -58,6 +58,21 @@
         },
         {
           "event.original": "regex_not_match('AuthenticationPackageName.>NTLM<')"
+        }
+      ],
+      "map": [
+        {
+          "wazuh.space.event_discarded": "discard_event()"
+        }
+      ]
+    },
+    {
+      "check": [
+        {
+          "event.code": "string_eq('5145')"
+        },
+        {
+          "event.original": "regex_not_match('(?i)RelativeTargetName.>.?(efsrpc|spoolss)<')"
         }
       ],
       "map": [
@@ -102,6 +117,21 @@
         },
         {
           "event.reason": "concat_any(';', 'AttributeLDAPDisplayName=', $_w.EventData.AttributeLDAPDisplayName, ';ObjectClass=', $_w.EventData.ObjectClass, ';OperationType=', $_w.EventData.OperationType, ';ObjectDN=', $_w.EventData.ObjectDN, ';')"
+        }
+      ]
+    },
+    {
+      "check": [
+        {
+          "event.code": "string_eq('5136')"
+        },
+        {
+          "event.original": "regex_match('AttributeLDAPDisplayName.>msDS-SupportedEncryptionTypes<')"
+        }
+      ],
+      "map": [
+        {
+          "event.reason": "concat_any(';', 'AttributeLDAPDisplayName=', $_w.EventData.AttributeLDAPDisplayName, ';ObjectClass=', $_w.EventData.ObjectClass, ';OperationType=', $_w.EventData.OperationType, ';ObjectDN=', $_w.EventData.ObjectDN, ';AttributeValue=', $_w.EventData.AttributeValue, ';')"
         }
       ]
     },
@@ -179,6 +209,17 @@
         },
         {
           "event.reason": "concat_any(';LogonType=', $_w.EventData.LogonType, ';AuthenticationPackageName=', $_w.EventData.AuthenticationPackageName, ';IpAddress=', $_w.EventData.IpAddress, ';')"
+        }
+      ]
+    },
+    {
+      "check": "$event.code == '5145'",
+      "map": [
+        {
+          "event.action": "network-share-object-checked"
+        },
+        {
+          "event.reason": "concat_any(';ShareName=', $_w.EventData.ShareName, ';RelativeTargetName=', $_w.EventData.RelativeTargetName, ';IpAddress=', $_w.EventData.IpAddress, ';')"
         }
       ]
     },

@@ -1,0 +1,54 @@
+{
+  "sigma_id": "homelab-100142",
+  "enabled": true,
+  "status": "stable",
+  "level": "high",
+  "metadata": {
+    "title": "\\efsrpc named pipe opened on domain controller {{host.name}} by {{user.name}}: EFS coercion",
+    "author": "HomeLab",
+    "description": "A 5145 for the \\efsrpc pipe over IPC$ on a domain controller (bahamut, leviathan, or the second forest's zodiark). MS-EFSR lets any domain user make the DC's machine account authenticate to a host of their choosing (PetitPotam), and a DC is trusted for unconstrained delegation. Nothing here manages encrypted files on a DC. event.reason carries the caller's address. The same calls sent over \\lsarpc, which every member opens, or straight over TCP are not seen. Needs Detailed File Share audited on the DCs (roles/gpos, #2568).",
+    "references": [
+      "https://attack.mitre.org/techniques/T1187/",
+      "https://learn.microsoft.com/en-us/windows/security/threat-protection/auditing/event-5145"
+    ]
+  },
+  "logsource": {
+    "product": "homelab"
+  },
+  "detection": {
+    "condition": "selection and selection_dc",
+    "selection": {
+      "event.dataset": "homelab-ad",
+      "event.code": "5145",
+      "event.reason|re": ";ShareName=[^;]*[Ii][Pp][Cc][$];RelativeTargetName=[\\\\]?[Ee][Ff][Ss][Rr][Pp][Cc];"
+    },
+    "selection_dc": {
+      "host.name|re": "^([Bb][Aa][Hh][Aa][Mm][Uu][Tt]|[Ll][Ee][Vv][Ii][Aa][Tt][Hh][Aa][Nn]|[Zz][Oo][Dd][Ii][Aa][Rr][Kk])([.].*)?$"
+    }
+  },
+  "falsepositives": [
+    "Someone managing encrypted files on a domain controller remotely; nobody does here."
+  ],
+  "tags": [
+    "attack.credential-access",
+    "attack.t1187"
+  ],
+  "mitre": {
+    "tactic": {
+      "id": [
+        "TA0006"
+      ],
+      "name": [
+        "Credential Access"
+      ]
+    },
+    "technique": {
+      "id": [
+        "T1187"
+      ],
+      "name": [
+        "Forced Authentication"
+      ]
+    }
+  }
+}

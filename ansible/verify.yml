@@ -449,12 +449,16 @@
             # unrecorded, and rule 100120 never fires.
             $r['Kerberos Service Ticket Operations audits failure'] =
               ((& $audited '0CCE9240-69AE-11D9-BED3-505054503030') -match 'Failure')
+            # #2568: a 5145 is the only record of a caller opening \efsrpc or
+            # \spoolss on a DC; rules 100142 and 100132 read it.
+            $r['Detailed File Share is audited'] =
+              ((& $audited '0CCE9244-69AE-11D9-BED3-505054503030') -match 'Success')
           }
           if ($LabRole -eq 'member') {
             $r['File Share is audited'] = ((& $audited '0CCE9224-69AE-11D9-BED3-505054503030') -match 'Success')
           }
           if ([bool]::Parse($IsPrimary)) {
-            # roles/ds_audit's inherited entries, five writes and four reads, by
+            # roles/ds_audit's inherited entries, seven writes and four reads, by
             # attribute name, matched as exactly as the role writes them: an entry
             # for another principal, for the wrong right, or that does not reach
             # descendants audits nothing.
@@ -465,11 +469,15 @@
             foreach ($w in @(@('servicePrincipalName','user'), @('msDS-AllowedToDelegateTo','user'),
                              @('msDS-AllowedToDelegateTo','computer'),
                              @('msDS-AllowedToActOnBehalfOfOtherIdentity','computer'),
+                             @('msDS-AdditionalDnsHostName','computer','validated'),
+                             @('msDS-SupportedEncryptionTypes','computer'),
                              @('trustAttributes','trustedDomain'))) {
               $a = & $guid $w[0]; $c = & $guid $w[1]
+              $writeBits = [System.DirectoryServices.ActiveDirectoryRights]::WriteProperty
+              if ($w[2]) { $writeBits = $writeBits -bor [System.DirectoryServices.ActiveDirectoryRights]::Self }
               $r["the domain head audits writes to $($w[0]) on $($w[1])s"] = [bool]($sacl | Where-Object {
                 $_.IdentityReference.Translate([System.Security.Principal.SecurityIdentifier]).Value -eq 'S-1-1-0' -and
-                ($_.ActiveDirectoryRights -band [System.DirectoryServices.ActiveDirectoryRights]::WriteProperty) -and
+                ($_.ActiveDirectoryRights -band $writeBits) -eq $writeBits -and
                 $_.InheritanceType -eq 'Descendents' -and
                 $_.ObjectType -eq $a -and $_.InheritedObjectType -eq $c -and $_.AuditFlags -eq 'Success' })
             }

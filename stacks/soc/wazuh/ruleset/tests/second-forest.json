@@ -1,5 +1,5 @@
 {
-  "about": "The second forest and its trust (ADR-0249, #2416), against homelab-100138, and the older rules as they apply to zodiark: 100106, 100123, 100132, 100133 and 100134. The trust events are built from Microsoft's field documentation, not captured on the lab. 4707's fields and the name a DC gives the referral ticket are the two least certain; the first switch-on and the exercise settle them.",
+  "about": "The second forest and its trust (ADR-0249, #2416), against homelab-100138, and the older rules as they apply to zodiark: 100106, 100123, 100132, 100133, 100134 and 100142. The trust events are built from Microsoft's field documentation, not captured on the lab. 4707's fields and the name a DC gives the referral ticket are the two least certain; the first switch-on and the exercise settle them.",
   "cases": [
     {
       "name": "4706 creating the forest trust fires homelab-100138",
@@ -339,26 +339,58 @@
       "expect": null
     },
     {
-      "name": "a \\spoolss pipe connect on zodiark fires homelab-100132",
-      "event": 18,
-      "channel": "Microsoft-Windows-Sysmon/Operational",
+      "name": "a \\spoolss pipe opened on zodiark fires homelab-100132",
+      "event": 5145,
+      "outcome": "success",
       "computer": "zodiark",
       "data": {
-        "PipeName": "\\spoolss",
-        "Image": "C:\\Windows\\System32\\spoolsv.exe"
+        "SubjectUserName": "acooper",
+        "SubjectDomainName": "AD",
+        "ObjectType": "File",
+        "IpAddress": "10.0.30.32",
+        "IpPort": "47912",
+        "ShareName": "\\\\*\\IPC$",
+        "ShareLocalPath": "",
+        "RelativeTargetName": "spoolss",
+        "AccessMask": "0x12019f"
       },
       "expect": "homelab-100132"
     },
     {
       "name": "the same with the host's full name in capitals fires homelab-100132",
-      "event": 18,
-      "channel": "Microsoft-Windows-Sysmon/Operational",
+      "event": 5145,
+      "outcome": "success",
       "computer": "ZODIARK.ivalice.internal",
       "data": {
-        "PipeName": "\\spoolss",
-        "Image": "C:\\Windows\\System32\\spoolsv.exe"
+        "SubjectUserName": "acooper",
+        "SubjectDomainName": "AD",
+        "ObjectType": "File",
+        "IpAddress": "10.0.30.32",
+        "IpPort": "47912",
+        "ShareName": "\\\\*\\IPC$",
+        "ShareLocalPath": "",
+        "RelativeTargetName": "spoolss",
+        "AccessMask": "0x12019f"
       },
       "expect": "homelab-100132"
+    },
+    {
+      "name": "a \\efsrpc pipe opened on zodiark fires homelab-100142",
+      "event": 5145,
+      "outcome": "success",
+      "computer": "zodiark",
+      "data": {
+        "SubjectUserName": "acooper",
+        "SubjectDomainName": "AD",
+        "ObjectType": "File",
+        "IpAddress": "10.0.30.32",
+        "IpPort": "47912",
+        "ShareName": "\\\\*\\IPC$",
+        "ShareLocalPath": "",
+        "RelativeTargetName": "efsrpc",
+        "AccessMask": "0x12019f"
+      },
+      "expect": "homelab-100142"
     }
   ]
 }
