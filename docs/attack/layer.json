@@ -61,7 +61,7 @@
     {
       "techniqueID": "T1046",
       "score": 2,
-      "comment": "Loki IoTAttemptedLateralMovement (proved in CI): IoT probing the house on {{ $labels.interface }}: >10 destinations or >200 blocks in 10m; Loki GuestAttemptedLateralMovement (proved in CI): {{ $value }} blocked guest\u2192internal attempts in 10 minutes on {{ $labels.interface }}; Loki LabAttemptedLateralMovement (proved in CI): {{ $value }} blocked lab\u2192house attempts in 10 minutes on {{ $labels.interface }}; Loki MediaAttemptedLateralMovement (proved in CI): {{ $value }} blocked media\u2192internal attempts in 10 minutes on {{ $labels.interface }}; Loki DecoyTouched (proved in CI): {{ $labels.src_host }} connected to the decoy on port {{ $labels.dst_port }}",
+      "comment": "Loki IoTAttemptedLateralMovement (proved in CI): IoT probing the house on {{ $labels.interface }}: >10 destinations or >200 blocks in 10m; Loki GuestAttemptedLateralMovement (proved in CI): Guest probing the house on {{ $labels.interface }}: >10 destinations or >400 blocks in 10m; Loki LabAttemptedLateralMovement (proved in CI): {{ $value }} blocked lab\u2192house attempts in 10 minutes on {{ $labels.interface }}; Loki MediaAttemptedLateralMovement (proved in CI): {{ $value }} blocked media\u2192internal attempts in 10 minutes on {{ $labels.interface }}; Loki DecoyTouched (proved in CI): {{ $labels.src_host }} connected to the decoy on port {{ $labels.dst_port }}",
       "enabled": true,
       "showSubtechniques": false
     },

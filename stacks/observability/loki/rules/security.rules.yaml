@@ -1239,13 +1239,20 @@ groups:
         # scanning the house, and nothing else here would say so. Suricata on
         # igc0.10 sees no signature in a port scan.
         #
-        # The segment blocks on igc0.10 have logged since 2026-11-30. Before
-        # that a blocked probe left no line at all, so there is no baseline:
-        # the week before the change holds no block from a 10.0.10.x source
-        # to an internal prefix. 10 lines in ten minutes, one arm only, is far
-        # below the IoT rule's volume arm of 200 and has no breadth arm,
-        # because a guest has no reason to send even one, and it is to be
-        # re-read against the first weeks of the new lines.
+        # TWO ARMS, the IoT rule's shape, set from 30 days of lines read on
+        # 2027-01-02 (#2384). The rule was "more than 10 lines" until then,
+        # and would have fired 67 times, two of them segmentation proofs. The
+        # rest was phones and laptops retrying a few addresses in the house:
+        # up to 286 lines in ten minutes, but never at more than 8 distinct
+        # destination:port pairs. So no line count separates a guest from a
+        # scan and breadth does: more than 10 pairs, which a proof's 18 clear
+        # (ADR-0196). The second arm, more than 400 lines, is one port being
+        # hammered. What neither sees is a guest trying ten targets or fewer,
+        # slowly; the blocks hold and the lines are in Loki.
+        #
+        # The ports are optional in the regexp for the IoT rule's reason, an
+        # ICMP line has none, and $value is pairs or lines as it is there, so
+        # the summary names neither.
         #
         # Probes of the firewall itself (Block everything else to pfSense)
         # log too and are left out: a phone asks its gateway for NAT-PMP and
@@ -1255,14 +1262,24 @@ groups:
         # second filter drops a destination of 10.0.x.1 or 10.7.7.1.
         # 172.31.0.0/24 is phoenix's side of the tunnel, so it stays in.
         expr: |
+          count by (interface) (
+            sum by (interface, dst, dport) (
+              count_over_time(
+                {host="morpheus", app="filterlog", action="block"}
+                |~ `,10\.0\.10\.[0-9]+,(10\.0\.(20|30|40|50|99)|10\.7\.7|172\.31\.0)\.[0-9]+,`
+                !~ `,10\.0\.10\.[0-9]+,(10\.0\.[0-9]+|10\.7\.7)\.1,`
+                | regexp `,10\.0\.10\.[0-9]+,(?P<dst>[0-9.]+),(?:[0-9]+,(?P<dport>[0-9]+),)?` [10m]
+              )
+            )
+          ) > 10
+          or
           sum by (interface) (
             count_over_time(
               {host="morpheus", app="filterlog", action="block"}
               |~ `,10\.0\.10\.[0-9]+,(10\.0\.(20|30|40|50|99)|10\.7\.7|172\.31\.0)\.[0-9]+,`
-              !~ `,10\.0\.10\.[0-9]+,(10\.0\.[0-9]+|10\.7\.7)\.1,`
-              [10m]
+              !~ `,10\.0\.10\.[0-9]+,(10\.0\.[0-9]+|10\.7\.7)\.1,` [10m]
             )
-          ) > 10
+          ) > 400
         for: 5m
         labels:
           component: logs
@@ -1272,13 +1289,14 @@ groups:
           runbook_url: "https://github.com/Gerrrt/HomeLab/blob/main/docs/runbooks/triage-a-warning.md#security-warnings"
           first_step: "Find the source in filterlog, then match it in the Kea lease log"
           attack: "T1046"
-          summary: "{{ $value }} blocked guest→internal attempts in 10 minutes on {{ $labels.interface }}"
+          summary: "Guest probing the house on {{ $labels.interface }}: >10 destinations or >400 blocks in 10m"
           description: >-
-            Segmentation held. Something on the guest segment is repeatedly
-            trying to reach the rest of the house. Read the source address and
-            the destinations from the filterlog lines, match the address to a
-            device in the Kea lease log, and decide whether it is a
-            misconfigured guest or a scan.
+            Segmentation held. Something on the guest segment is trying to
+            reach the rest of the house, toward more than 10 distinct
+            destinations or with more than 400 blocked lines in ten minutes.
+            Read the source address and the destinations from the filterlog
+            lines, match the address to a device in the Kea lease log, and
+            decide whether it is a misconfigured guest or a scan.
 
       - alert: LabAttemptedLateralMovement
         # The guest rule's twin for the lab: correctly BLOCKED attempts from
@@ -1289,17 +1307,18 @@ groups:
         # something compromised. The blocks held, so this is a warning, not
         # LabSegmentReachedInternalNetwork.
         #
-        # The lab's five segment blocks have logged since 2026-11-30; the
-        # peers' six and the lab's switch-LAN block logged before. Seven days
-        # before the change held no block from either source toward an
-        # internal prefix, and the first minutes after held only a test
-        # probe. So 10 in ten minutes is the guest rule's number, to be
-        # re-read against the first weeks of lines.
+        # 10 was a guess until 30 days of lines were read on 2027-01-02
+        # (#2384). The rule would have fired 8 times: one segmentation proof,
+        # two lab hosts trying Hicks and Winterfell, which is what it is for,
+        # and five runs of Windows Delivery Optimization, which offers updates
+        # to other Windows machines on 7680/tcp. That one port from the lab to
+        # Hicks is left out, by the last filter, and 10 stays. 7680 to any
+        # other segment still counts.
         #
         # Not counted: the lab's own prefix (its gateway, and the iLO's block
         # inside the segment), the WireGuard peers as a destination (the lab
         # reaches them through the firewall by design), and the internet. The
-        # two filters after the match are MediaAttemptedLateralMovement's:
+        # first two filters after the match are MediaAttemptedLateralMovement's:
         # the firewall's own .1 on any segment is not the house, and TCP
         # counts only as a bare SYN, so a lab host's late reply to a Hicks
         # session that pf has already closed is not read as a probe.
@@ -1310,6 +1329,7 @@ groups:
               |~ `,(10\.0\.30|172\.31\.0)\.[0-9]+,(10\.0\.(10|20|40|50|99)|10\.7\.7)\.[0-9]+,`
               !~ `,(10\.0\.30|172\.31\.0)\.[0-9]+,(10\.0\.[0-9]+|10\.7\.7)\.1,`
               !~ `,tcp,[0-9]+,[0-9.]+,[0-9.]+,[0-9]+,[0-9]+,[0-9]+,([^S,]|S[^,]*A)`
+              !~ `,tcp,[0-9]+,10\.0\.30\.[0-9]+,10\.0\.50\.[0-9]+,[0-9]+,7680,`
               [10m]
             )
           ) > 10
@@ -1345,8 +1365,15 @@ groups:
         # by *Block access to Winterfell*. They are TCP segments that are not a
         # bare SYN, and so is every other out-of-state straggler, so TCP counts
         # here only when its flags are a SYN without ACK. UDP and ICMP count as
-        # they are. The threshold has no baseline and is to be re-read against
-        # the first weeks of lines.
+        # they are.
+        #
+        # 10 was a guess until 30 days of lines were read on 2027-01-02
+        # (#2384). The rule would have fired 51 times: two segmentation
+        # proofs, and 49 runs of mediatv, at its reserved 10.0.40.40, retrying
+        # the Hue bridge on 80 and 443 and eero-trusted-1 on 80, and nothing
+        # else. The last filter leaves out those three targets from that one
+        # address, and 10 stays. The television at any other target, and any
+        # other device at those, still count.
         #
         # Blocks to the firewall itself (Block everything else to pfSense) are
         # left out: they are not the house. The firewall is .1 on every
@@ -1360,6 +1387,7 @@ groups:
               |~ `,10\.0\.40\.[0-9]+,(10\.0\.(10|20|30|50|99)|10\.7\.7|172\.31\.0)\.[0-9]+,`
               !~ `,10\.0\.40\.[0-9]+,(10\.0\.[0-9]+|10\.7\.7)\.1,`
               !~ `,tcp,[0-9]+,[0-9.]+,[0-9.]+,[0-9]+,[0-9]+,[0-9]+,([^S,]|S[^,]*A)`
+              !~ `,tcp,[0-9]+,10\.0\.40\.40,(10\.0\.20\.20,[0-9]+,(80|443)|10\.0\.50\.11,[0-9]+,80),`
               [10m]
             )
           ) > 10

@@ -691,8 +691,10 @@ Televisions, consoles and the NAS, `smaug`. Internet only.
   (`Tunnel_Peers`), which the catch-all passed toward `phoenix` until then,
   and the block to the switch LAN is IPv4+IPv6. The #223 tripwire points at
   `CasaBonita_Tripwire`, every internal prefix but this one plus `fc00::/7`,
-  in both families. A run of blocked attempts to open a connection toward the
-  house raises `MediaAttemptedLateralMovement`. None of it touches the
+  in both families. More than 10 blocked attempts in ten minutes to open a
+  connection toward the house raise `MediaAttemptedLateralMovement`;
+  `mediatv`'s retries at `bifrost` on `80,443/tcp` and `eero-trusted-1` on
+  `80/tcp` are not counted. None of it touches the
   inbound passes ADR-0016 decided: they sit on the other segments'
   interfaces, and their replies leave this one on the state they created.
 - **`streambox` has a Kea reservation at `.50` since 2026-11-29**, below the
@@ -909,7 +911,8 @@ Where things get broken on purpose.
   #223 tripwire and *Allow internet*. All six log, both families, since
   2026-11-30; before that only the untagged LAN's did, so a probe of the
   house from the lab left no line. More than 10 in ten minutes, from the lab
-  or the peers, raises `LabAttemptedLateralMovement`. A pass from this segment to `smaug`
+  or the peers, raises `LabAttemptedLateralMovement`; Windows Delivery
+  Optimization, `7680/tcp` from the lab to Hicks, is not counted. A pass from this segment to `smaug`
   goes directly above it. `Allow NFS from Saruman to smaug` does, since
   2026-10-01 ([ADR-0072](adr/0072-put-the-iso-store-on-smaug-over-nfs-to-saruman-alone.md)),
   and `Allow NFS from golem to smaug` does, since 2026-10-03
@@ -1398,8 +1401,10 @@ the least trusted.
   blocks the WireGuard peer subnet (`Tunnel_Peers`), which the catch-all
   passed toward `phoenix` until then, and the block to the switch LAN is
   IPv4+IPv6. The #223 tripwire points at `Degens_Tripwire`, every internal
-  prefix but this one plus `fc00::/7`, in both families. A blocked probe of
-  the house raises `GuestAttemptedLateralMovement`.
+  prefix but this one plus `fc00::/7`, in both families. Blocked probes of
+  the house raise `GuestAttemptedLateralMovement` when, in ten minutes, they
+  reach for more than 10 distinct destination:port pairs or leave more than
+  400 lines. A few retried addresses are normal here and do not.
 - Internet only, no access to any other segment. **Guests are not isolated
   from each other.** Tested on 2026-12-11 from two guest Wi-Fi devices
   (`10.0.10.104` and `.105`): a page served on one loaded on the other, and
